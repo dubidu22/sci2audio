@@ -873,6 +873,17 @@ def _power_said(language: str) -> re.Pattern[str] | None:
 
 
 @cache
+def _power_base(language: str) -> re.Pattern[str] | None:
+    """A number and the numbers step's words for a power after it, up to its exponent: the
+    "10 to the power of " of "10 to the power of 3"."""
+    said = words_of("numbers", language).signs
+    if "^" not in said:
+        return None
+    power, minus = re.escape(said["^"]), re.escape(said["\u2212"])
+    return re.compile(rf"(?<![\w.,/-])\d+(?:[.,]\d+)* {power} (?:{minus} )?\Z")
+
+
+@cache
 def _out_of(language: str) -> re.Pattern[str] | None:
     out_of = words_of("numbers", language).signs.get("/")
     return re.compile(rf"(?<![\w.,])\d{{1,3}} {re.escape(out_of)} \Z") if out_of else None
@@ -1419,6 +1430,15 @@ def _in_algebra(
     ("y = 2x + 1", "3x^2", "= 4x."), so the x is the variable, not "times". The word this
     step reads for "×" counts as that operator, on either side, so "×5x" and its reading
     "times 5x" agree, and "5x×" and "5x times" (#253)."""
+    # a number that ends a power the numbers step read in words ("= 10 to the power of 3x")
+    # is judged by what stands before the power's base too, as it was before the power was
+    # read ("= 10³x", #2073)
+    base = _power_base("en" if english else "de")
+    found = base.search(text, max(0, start - 64), start) if base else None
+    if found is not None and _in_algebra(
+        text, found.start(), end, times, said, compared, english=english
+    ):
+        return True
     head = text[max(0, start - len(times) - 3) : start].rstrip(" ")
     if head.endswith(times) and not head[: -len(times)][-1:].isalnum():
         return True

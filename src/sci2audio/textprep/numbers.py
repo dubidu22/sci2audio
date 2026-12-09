@@ -743,7 +743,9 @@ def _xs_read_after_powers(
     xs = []
     for c in powers:
         if _X_BEFORE_A_NUMBER.match(printed, c.end) is None:
-            continue  # "= 10³x": no number after the x, a reading of its own (#2073)
+            # "= 10³x": no number after the x, which the units step judges itself on both
+            # runs, by what stands before the power's base (#2073)
+            continue
         x = _x_borrowed(printed, c.end, c.replacement, "a power")
         if x is not None:
             xs.append((c, x))
