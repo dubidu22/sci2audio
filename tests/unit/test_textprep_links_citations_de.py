@@ -316,6 +316,8 @@ PIECES = st.sampled_from(
         "Müller (2019)",
         "Müller u. a. (2019)",
         "(Müller, o. J.)",
+        "(Lindqvist in Vorb.)",  # #2150
+        "Müller (in Vorb.)",
         "[12]",
         "[2–6, 16]",
         "[1,2; 3,4]",
