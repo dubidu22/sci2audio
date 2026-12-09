@@ -8453,3 +8453,22 @@ expected = [
     "5 Joule pro Sekunde hier",
     "Es sind 2 Kilogramm pro Quadratmeter hier.",
 ]
+
+[[case]]
+id = "de-a-lone-letter-used-as-a-symbol-after-a-list-word-is-no-roman-numeral"
+audit = 0
+issue = 2089
+language = "de"
+goal = "Ein einzelnes I, V oder X, das nach einem Listenwort oder Komma in einem römischen Lauf als Symbol steht (ein Rechen- oder Relationszeichen oder ein Zirkumflex danach: 'X = 3', 'X^2'), ist ein Buchstabe, keine Zahl, wie nach einem Gedankenstrich (#1231): der Lauf endet vor dem Listenwort oder Komma, das mit dem Buchstaben wie gedruckt bleibt (Entscheidung vom 8. Dez. 2026, #2089; vorher 'Phase 1 und 10 gleich 3'). 'Kapitel I. und II. folgen.' bleibt wie gedruckt ganz (#996), ebenso 'Kapitel I und X folgen' eine Liste."
+blocks = [
+    { kind = "paragraph", text = "Phase I und X = 3 gilt." },
+    { kind = "paragraph", text = "Phase I, X = 3 gilt." },
+    { kind = "paragraph", text = "Kapitel I. und II. folgen." },
+    { kind = "paragraph", text = "Kapitel I und X folgen." },
+]
+expected = [
+    "Phase 1 und X gleich 3 gilt.",
+    "Phase 1, X gleich 3 gilt.",
+    "Kapitel I. und II. folgen.",
+    "Kapitel 1 und 10 folgen.",
+]

@@ -206,6 +206,16 @@ def read(text: str, kind: BlockKind = BlockKind.PARAGRAPH) -> str:
         ("Chapter IV — V is short", "Chapter 4 — V is short"),
         ("Parts X — V are short", "Parts 10 — V are short"),
         ("Phases I and X, I–V's", "Phases 1 and 10, 1 to 5's"),  # no dash before the lone X
+        # a full stop after each numeral of a list goes with its reading, as before a dash;
+        # the last one's stays (#2089)
+        ("Chapters I. and II. follow", "Chapters 1 and 2. follow"),
+        ("Chapters I., II. and III. follow", "Chapters 1, 2 and 3. follow"),
+        ("Chapters I./II. follow", "Chapters 1 and 2. follow"),
+        ("Type I. And then, Chapter I., I argue", "Type 1. And then, Chapter 1., I argue"),
+        # a lone letter used as a symbol after a list word or a comma is a letter (#2089)
+        ("Phase I and X = 3, Phase I, X^2", "Phase 1 and X = 3, Phase 1, X squared"),
+        ("Chapters I and V's themes", "Chapters 1 and 5's themes"),  # no symbol: a list
+        ("Phases I and V are", "Phases 1 and 5 are"),
         ("Types I and II", "Types 1 and 2"),
         ("Chapter XII, Part IV", "Chapter 12, Part 4"),
         ("Studies XXXIX", "Studies 39"),

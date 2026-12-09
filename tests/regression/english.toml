@@ -10073,3 +10073,57 @@ expected = [
     "It is 2 kilograms per square metre here.",
     "5 joules per kilogram per second here",
 ]
+
+[[case]]
+id = "a-roman-list-with-a-full-stop-after-each-numeral-is-read-whole"
+audit = 0
+issue = 2089
+goal = "A Roman list with a full stop after each numeral ('Chapters I. and II.', 'Chapters I., II. and III.', 'Chapters I./II.') is read whole, as 'Chapters I. — II.' is (#1300): a full stop between a numeral and a comma, a lower-case 'and', 'or' or '&', or a slash goes with that numeral's reading, and the full stop after the last numeral stays as printed (ruling of 8 Dec 2026, #2089; before, 'Chapters 1. and II.'). A capitalised 'And' after the stop opens a sentence and joins nothing; a numeral after the joint with no full stop of its own is no such list, so a pronoun there stays a word ('In Chapter I., I argue'). Unchanged: 'Chapters I and II follow', 'Chapter II. The next'."
+blocks = [
+    { kind = "paragraph", text = "Chapters I. and II. follow." },
+    { kind = "paragraph", text = "Chapters I., II. and III. follow." },
+    { kind = "paragraph", text = "Chapters I./II. follow." },
+    { kind = "paragraph", text = "Parts I. or II. follow." },
+    { kind = "paragraph", text = "Parts I. & II. follow." },
+    { kind = "paragraph", text = "Phase I. and X-rays were used." },
+    { kind = "paragraph", text = "Type I. And then it ended." },
+    { kind = "paragraph", text = "In Chapter I., I argue that." },
+    { kind = "paragraph", text = "Chapters I and II follow." },
+    { kind = "paragraph", text = "Chapter II. The next part." },
+]
+expected = [
+    "Chapters 1 and 2. follow.",
+    "Chapters 1, 2 and 3. follow.",
+    "Chapters 1 and 2. follow.",
+    "Parts 1 or 2. follow.",
+    "Parts 1 & 2. follow.",
+    "Phase 1. and X-rays were used.",
+    "Type 1. And then it ended.",
+    "In Chapter 1., I argue that.",
+    "Chapters 1 and 2 follow.",
+    "Chapter 2. The next part.",
+]
+
+[[case]]
+id = "a-lone-letter-used-as-a-symbol-after-a-list-word-is-no-roman-numeral"
+audit = 0
+issue = 2089
+goal = "A lone I, V or X used as a symbol after a list word or a comma in a Roman run (a maths or relation sign or a caret after it: 'X = 3', 'X^2') is a letter, not a numeral, as after a parenthetical dash (#1231): the run ends before the list word or comma, which stays as printed with the letter (ruling of 8 Dec 2026, #2089; before, 'Phase 1 and 10 equals 3'). A possessive or a copula after a list word does not count: 'Chapters I and V's themes' and 'Phases I and V are' stay lists. Unchanged: 'Phase I — X = 3 holds'."
+blocks = [
+    { kind = "paragraph", text = "Phase I and X = 3 holds." },
+    { kind = "paragraph", text = "Phase I, X = 3 holds." },
+    { kind = "paragraph", text = "Phase I and X^2 holds." },
+    { kind = "paragraph", text = "Phase I or V ∈ W holds." },
+    { kind = "paragraph", text = "Chapters I and V's themes differ." },
+    { kind = "paragraph", text = "Phases I and V are short." },
+    { kind = "paragraph", text = "Phase I — X = 3 holds." },
+]
+expected = [
+    "Phase 1 and X equals 3 holds.",
+    "Phase 1, X equals 3 holds.",
+    "Phase 1 and X squared holds.",
+    "Phase 1 or V ∈ W holds.",
+    "Chapters 1 and 5's themes differ.",
+    "Phases 1 and 5 are short.",
+    "Phase 1 — X equals 3 holds.",
+]
