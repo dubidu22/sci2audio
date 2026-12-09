@@ -8707,3 +8707,114 @@ expected = [
     "Es waren Bot.45–3 Punkte.",
     "Es waren x0 Komma 4 5 Punkte.",
 ]
+
+[[case]]
+id = "de-a-date-after-a-range-dash-across-a-long-run-of-white-space"
+audit = 0
+issue = 1337
+goal = "Ein Datum nach einem Bereichsstrich wird gelesen, wie weit der Leerraum um den Strich auch ist: die 8 Zeichen, in denen die Datumsregel vor dem Datum nach der Zahl vor dem Strich sucht, zählen einen Leerraum als ein Zeichen, wie ein zweiter Lauf ihn sieht. Vorher las der erste Lauf '1' und 7 Leerzeichen vor '–5.4.2019' als '1 bis 5.4.2019', der zweite als '1 bis fünften April 2019' (D-577, Entscheidung vom 8. Dezember 2026, #1337)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "1       –5.4.2019" },
+    { kind = "paragraph", text = "1–       5.4.2019" },
+    { kind = "paragraph", text = "1       –       5.4.2019" },
+    { kind = "paragraph", text = "1\n\t     –5.4.2019" },
+    { kind = "paragraph", text = "1      –5.4.2019" },
+    { kind = "paragraph", text = "3.4.2019     –     5.4.2019" },
+]
+expected = [
+    "1 bis fünften April 2019",
+    "1 bis fünften April 2019",
+    "1 bis fünften April 2019",
+    "1 bis fünften April 2019",
+    "1 bis fünften April 2019",
+    "dritter April 2019 bis fünften April 2019",
+]
+
+[[case]]
+id = "de-a-ratio-before-a-decimal-is-judged-whole-however-long-its-number"
+audit = 0
+issue = 1337
+goal = "Ein Verhältnis vor einer Dezimalzahl wird ab dem Anfang seiner ganzen Ziffernfolge vor dem Doppelpunkt beurteilt, nicht in 16 Zeichen: '1234567890123456:2,5:' bleibt wie gedruckt, wie '123456789012345:2,5:' und '12:2,5:'. Vorher las der erste Lauf '2 Komma 5', der zweite dann '1234567890123456 zu 2 Komma 5' (D-577, Entscheidung vom 8. Dezember 2026, #1337). Ein gelesenes Verhältnis bleibt gelesen."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "1234567890123456:2,5:" },
+    { kind = "paragraph", text = "12345678901234567890:2,5:" },
+    { kind = "paragraph", text = "1234567890123,456:2,5:" },
+    { kind = "paragraph", text = "123456789012345:2,5:" },
+    { kind = "paragraph", text = "Es gilt 1234567890123456:2,5 hier." },
+]
+expected = [
+    "1234567890123456:2,5:",
+    "12345678901234567890:2,5:",
+    "1234567890123,456:2,5:",
+    "123456789012345:2,5:",
+    "Es gilt 1234567890123456 zu 2 Komma 5 hier.",
+]
+
+[[case]]
+id = "de-a-roman-chapter-numeral-before-a-long-run-of-white-space-and-a-noun"
+audit = 0
+issue = 1337
+goal = "Eine römische Zahl nach 'Kapitel' bleibt vor ihrem Punkt wie gedruckt, wo '1.' im zweiten Lauf eine Ordnungszahl oder ein Datum wäre (#976), wie weit der Leerraum bis zum Nomen auch ist: das Fenster nach der Zahl zählt einen Leerraum als ein Zeichen, wie ein zweiter Lauf ihn sieht. Vorher las der erste Lauf 'Kapitel I.' und 130 Leerzeichen vor 'Teil' als 'Kapitel 1. Teil', der zweite als 'Kapitel erster Teil' (D-577, Entscheidung vom 8. Dezember 2026, #1337)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Kapitel I.                                                                                                                                  Teil" },
+    { kind = "paragraph", text = "Kapitel I.                                                                                                                            Teil" },
+    { kind = "paragraph", text = "Kapitel I.                                                                                                                           Teil" },
+    { kind = "paragraph", text = "Kapitel I.                                                                                                                                  Mai" },
+    { kind = "paragraph", text = "Kapitel I.\n                                                                                                                                  \tTeil" },
+]
+expected = [
+    "Kapitel I. Teil",
+    "Kapitel I. Teil",
+    "Kapitel I. Teil",
+    "Kapitel I. Mai",
+    "Kapitel I. Teil",
+]
+
+[[case]]
+id = "de-a-thousands-number-in-a-round-bracket-opened-before-a-long-run-of-white-space"
+audit = 0
+issue = 1337
+goal = "Eine Tausenderzahl in runder Klammer wird mit Leerzeichen gelesen ('( 12 345)'), wie weit der Leerraum nach der öffnenden Klammer auch ist: die 200 Zeichen, in denen die Regel rückwärts nach der Klammer sucht, zählen einen Leerraum als ein Zeichen, wie ein zweiter Lauf ihn sieht. Vorher las der erste Lauf '(' und 200 Leerzeichen vor '12.345)' als '( 12345)', und der zweite entfernte die Klammer ganz (D-577, Entscheidung vom 8. Dezember 2026, #1337). Am Rand: eine Klammer 199 gezählte Zeichen vor der Zahl gilt, eine 200 Zeichen davor nicht, mit einem oder fünf Leerzeichen zwischen den Wörtern."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "(                                                                                                                                                                                                        12.345)" },
+    { kind = "paragraph", text = "(                                                                                                                                                                                                      12.345)" },
+    { kind = "paragraph", text = "(Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt abcdef 12.345)" },
+    { kind = "paragraph", text = "(Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     abcdef     12.345)" },
+    { kind = "paragraph", text = "(Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt abcdefg 12.345)" },
+    { kind = "paragraph", text = "(Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     abcdefg     12.345)" },
+]
+expected = [
+    "( 12 345)",
+    "( 12 345)",
+    "(Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt abcdef 12 345)",
+    "(Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt abcdef 12 345)",
+    "(Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt abcdefg 12345)",
+    "(Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt abcdefg 12345)",
+]
+
+[[case]]
+id = "de-a-thousands-number-in-a-round-bracket-closed-after-a-long-run-of-white-space"
+audit = 0
+issue = 1337
+goal = "Eine Tausenderzahl in runder Klammer wird mit Leerzeichen gelesen ('(12 345 )'), wie weit der Leerraum vor der schließenden Klammer auch ist: die 200 Zeichen, in denen die Regel vorwärts nach der Klammer sucht, zählen einen Leerraum als ein Zeichen, wie ein zweiter Lauf ihn sieht. Vorher las der erste Lauf '(12.345' und 194 Leerzeichen vor ')' als '(12345 )', und der zweite entfernte die Klammer ganz (D-577, Entscheidung vom 8. Dezember 2026, #1337). Am Rand: eine Klammer 199 gezählte Zeichen nach dem Anfang der Zahl gilt, eine 200 Zeichen danach nicht, mit einem oder fünf Leerzeichen zwischen den Wörtern."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "(12.345                                                                                                                                                                                                  )" },
+    { kind = "paragraph", text = "(12.345                                                                                                                                                                                                )" },
+    { kind = "paragraph", text = "(12.345 Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt )" },
+    { kind = "paragraph", text = "(12.345     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     )" },
+    { kind = "paragraph", text = "(12.345 Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt abcdefghijkl )" },
+    { kind = "paragraph", text = "(12.345     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     Teilprojekt     abcdefghijkl     )" },
+]
+expected = [
+    "(12 345 )",
+    "(12 345 )",
+    "(12 345 Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt )",
+    "(12 345 Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt )",
+    "(12345 Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt abcdefghijkl )",
+    "(12345 Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt abcdefghijkl )",
+]
