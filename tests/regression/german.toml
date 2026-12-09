@@ -8649,3 +8649,61 @@ expected = [
     "Es misst ein Kelvin hier.",
     "Siehe Quelle 1, Seite 3 oder Quelle 5 2 hier.",
 ]
+
+[[case]]
+id = "de-numbers-a-unit-or-x-after-a-number-glued-to-max-reads-as-after-the-spaced-one"
+audit = 0
+issue = 2172
+goal = "Eine Zahl direkt nach dem Punkt einer Abkürzung, die der Abkürzungsschritt ausschreibt ('Max.452,5 m', 'Max.45x', 'Max.45'), wird in jedem Schritt gelesen wie nach der gesperrten Abkürzung: Einheit und 'x' werden gelesen ('Maximal 452 Komma 5 Meter', 'Maximal 45 mal'), eine ganze Zahl wird kein Punktdezimal ('Maximal 45', nie 'Max0 Komma 4 5'), eine Tausenderzahl vor einem kleinen Wort wird wie nach 'max. ' gelesen ('maximal 1 234 und'); nach einem doppelten Punkt steht der zweite Punkt nach 'Maximal', also nach einem Buchstaben ('Maximal.452 Komma 5'). Beide Läufe lesen gleich (D-577). Nach einem Label ('Abb.452,5 m') und mit Leerzeichen bleibt alles, wie es ist (#1339, #2172)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es waren Max.452,5 m Höhe." },
+    { kind = "paragraph", text = "Es waren Max.1.234 m Höhe." },
+    { kind = "paragraph", text = "Es waren Max.452,5x so viel." },
+    { kind = "paragraph", text = "Es waren max.12,5x so viel." },
+    { kind = "paragraph", text = "Es waren Max.45 m Höhe." },
+    { kind = "paragraph", text = "Es waren Max.45x so viel." },
+    { kind = "paragraph", text = "Es waren Max.45 Punkte." },
+    { kind = "paragraph", text = "Es waren Max.1998 Punkte." },
+    { kind = "paragraph", text = "Es waren max.1.234 und mehr." },
+    { kind = "paragraph", text = "Es waren Max..452,5 Punkte." },
+    { kind = "paragraph", text = "Es waren Max. 452,5 m Höhe." },
+    { kind = "paragraph", text = "Es waren Abb.452,5 m Höhe." },
+    { kind = "paragraph", text = "Es waren Nr.12,5 Punkte." },
+]
+expected = [
+    "Es waren Maximal 452 Komma 5 Meter Höhe.",
+    "Es waren Maximal 1234 Meter Höhe.",
+    "Es waren Maximal 452 Komma 5 mal so viel.",
+    "Es waren maximal 12 Komma 5 mal so viel.",
+    "Es waren Maximal 45 Meter Höhe.",
+    "Es waren Maximal 45 mal so viel.",
+    "Es waren Maximal 45 Punkte.",
+    "Es waren Maximal 1998 Punkte.",
+    "Es waren maximal 1 234 und mehr.",
+    "Es waren Maximal.452 Komma 5 Punkte.",
+    "Es waren Maximal 452 Komma 5 Meter Höhe.",
+    "Es waren Abbildung 452,5 m Höhe.",
+    "Es waren Nummer 12 Komma 5 Punkte.",
+]
+
+[[case]]
+id = "de-numbers-a-point-after-a-word-ending-in-x-starts-no-decimal"
+audit = 0
+issue = 2172
+goal = "Ein Punkt nach einem Wort aus zwei oder mehr Buchstaben, das auf 'x' endet ('Box.45', 'Box.45–3', 'Box.0–3'), beginnt kein Punktdezimal, wie nach jedem anderen Buchstaben ('Bot.45–3'): die Zahl bleibt wie gedruckt, auf beiden Läufen. Nur ein einzelnes 'x' davor ist eine Variable mit Dezimalzahl ('x.45', 'x0 Komma 4 5') (#2172)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es waren Box.45 Punkte." },
+    { kind = "paragraph", text = "Es waren Box.45–3 Punkte." },
+    { kind = "paragraph", text = "Es waren Box.0–3 Punkte." },
+    { kind = "paragraph", text = "Es waren Bot.45–3 Punkte." },
+    { kind = "paragraph", text = "Es waren x.45 Punkte." },
+]
+expected = [
+    "Es waren Box.45 Punkte.",
+    "Es waren Box.45–3 Punkte.",
+    "Es waren Box.0–3 Punkte.",
+    "Es waren Bot.45–3 Punkte.",
+    "Es waren x0 Komma 4 5 Punkte.",
+]

@@ -92,6 +92,7 @@ from sci2audio.textprep.readings import (
     first_from,
     holding,
     last_before,
+    read_in_full_to,
     readings_of,
     words_of,
 )
@@ -448,6 +449,8 @@ def _bare_year(
     if _joined_past_removal(text, start, removed, worded):
         return False
     seen_before, at_start = removed.seen_before(start)
+    if read_in_full_to(text, start, "de"):
+        seen_before += " "  # "max.1.234" is "maximal 1.234" to a second run, as "max. 1.234"
     before = seen_before[-WINDOW:]
     # the removals cut out only white space after `before`'s last word, so a number in it
     # ends where it ends in `text`
@@ -567,7 +570,9 @@ _STOP = (
 # stays (#1082, #1083), and so does "A~.3/4", whose "~" is "etwa " with a space, before which
 # a second run sees a decimal point (#1235). The symbol is looked for first, so "}." after a
 # brace is asked too: "m^{2}." is "Quadratmeter.", a lone "}." stays (#1234)
-_STOP_OR_SYMBOL = r"(?:(?<=[^\w\s.]\.)(?P<symbol>)|" + _STOP + ")"
+# A full stop after an abbreviation's own counts as such a symbol: "Max..452,5" is
+# "Maximal.452,5" to a second run, whose full stop follows a letter (#2172)
+_STOP_OR_SYMBOL = r"(?:(?<=[^\w\s]\.)(?P<symbol>)|" + _STOP + ")"
 
 
 @cache
@@ -614,9 +619,12 @@ def _sign_before() -> re.Pattern[str]:
 
 # not before a ratio or fraction: ".5:1" read "0 Komma 5:1" would be a ratio on a second run;
 # not after "×" or an x after a number, which the units step may read "mal" ("×.45" and
-# "1x.45" are "mal.45", no decimal; "1 x0 Komma 4 5" would be "1 mal 0 ..." next time)
+# "1x.45" are "mal.45", no decimal; "1 x0 Komma 4 5" would be "1 mal 0 ..." next time);
+# only a lone "x" is the variable before one: after a word that ends in "x" the point is a
+# word's, as after any other letter ("Box.45" stays, "Max.45" is "Maximal 45", #2172)
 _POINT_DECIMAL = re.compile(
-    r"(?<![.,/:^×])(?<![^\WxX])(?<!\d[xX])(?<!\d [xX])(?P<whole>\d*)\.(?P<fraction>\d+)"
+    r"(?<![.,/:^×])(?<![^\WxX])(?<!\d[xX])(?<!\d [xX])(?<![^\W\d_][xX])"
+    r"(?P<whole>\d*)\.(?P<fraction>\d+)"
     # a letter after it is checked in code: a unit the units step reads ("2.5Å") is fine
     r"(?![\d_]|[⁺⁻^]|[.,:/]\d|-\n?\d)"
 )
@@ -792,8 +800,7 @@ def _leading_point(text: str, start: int) -> bool:
     "Maximal" then, whose "x" is never "mal", so "Max.452,5" reads as "Max. 452,5" (#1339)."""
     if not _LEADING_POINT.search(text, max(0, start - 2), start):
         return False
-    found = last_before(readings_of("abbreviations", text, "de"), start)
-    return found is None or found.end != start
+    return read_in_full_to(text, start, "de") is None
 
 
 _RATIO_BEFORE = re.compile(r"(?<![\d,])\d+(?:,\d+)?:\Z")
@@ -1477,6 +1484,9 @@ _SPACES = re.compile(r"\s*")
 _ARROW_AHEAD = re.compile(DOUBLE_ARROW)
 
 
+_LETTER_BUT_X = re.compile(r"[^\W\d_xX]")
+
+
 class _AfterNumber:
     """What a second run sees right after a number where the first run sees no word: the
     words of a sign the statistics step reads ("<" is "kleiner als"), of a "1" the units
@@ -1530,9 +1540,14 @@ class _AfterNumber:
 
     def word_ends_at(self, end: int) -> bool:
         """True if what the units step reads as words ends at `end` with a letter, glued to
-        what follows ("%" before ".452" is "Prozent.452"), not with a space ("etwa .5")."""
+        what follows ("%" before ".452" is "Prozent.452"), not with a space ("etwa .5"); or
+        an abbreviation the abbreviations step reads in full, with a letter but "x", after
+        which a point starts no decimal ("Max." before ".452" is "Maximal.452", #2172)."""
         found = holding(readings_of("units", self.printed, "de"), end - 1)
-        return found is not None and found.end == end and not found.words[-1:].isspace()
+        if found is not None and found.end == end:
+            return not found.words[-1:].isspace()
+        found = read_in_full_to(self.printed, end, "de")
+        return found is not None and _LETTER_BUT_X.fullmatch(found.words[-1:]) is not None
 
     def unit_ends_at(self, end: int) -> bool:
         """True if what the units step reads as words ends at `end` ("%" after a number is
