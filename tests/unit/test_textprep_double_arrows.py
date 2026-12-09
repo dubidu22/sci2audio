@@ -140,10 +140,11 @@ def test_arrows_and_signs_read_the_same_on_a_second_run(text: str, language: str
 
 
 # an arrow before negation signs, citations the citations step removes or reads, join words
-# and what follows them (#1246, #1302)
+# and what follows them (#1246, #1302), and prose words that name an arrow (#2179)
 _CITED_PIECES = ["A", "B", "⇒", "⇔", "¬", "[1]", "[2]", "[12, p. 3]", "[1, S. 3]",
                  "(Smith, 2019)", "(Müller 2019)", "[Smith et al. 2019]", "and", "und", "or",
-                 "oder", "bzw.", "&", ",", ";", ".", "∗"]  # fmt: skip
+                 "oder", "bzw.", "&", ",", ";", ".", "∗",
+                 "the arrow", "holds"]  # fmt: skip
 
 
 @st.composite
@@ -179,8 +180,8 @@ def test_an_arrow_before_citations_reads_the_same_on_a_second_run(text: str, lan
         ("en", "A ⇐= [5] B.", "A is implied by B."),
         ("en", "A ⇐ [5] B.", "A is implied by B."),
         ("de", "⇐=[1]", "⇐"),
-        ("de", "Ein Pfeil ⇐= [5] steht.", "Ein Pfeil folgt aus steht."),
-        ("de", "Ein Pfeil ⇐ [5] steht.", "Ein Pfeil folgt aus steht."),
+        ("de", "Ein Pfeil ⇐= [5] steht.", "Ein Pfeil ⇐ steht."),
+        ("de", "Ein Pfeil ⇐ [5] steht.", "Ein Pfeil ⇐ steht."),
     ],
 )  # fmt: skip
 def test_a_citation_after_a_pieced_left_arrow_goes_as_after_one_glyph(
@@ -188,6 +189,34 @@ def test_a_citation_after_a_pieced_left_arrow_goes_as_after_one_glyph(
 ) -> None:
     """#1408: the "=" of "⇐=" is a piece of the arrow, no maths sign, so the citation after it
     goes on the first run as it does after the "⇐" a second run sees."""
+    assert first_and_second_run(printed, language) == (said, said)
+
+
+@pytest.mark.parametrize(
+    ("language", "printed", "said"),
+    [
+        ("en", "the arrow ⇒ [5] holds", "the arrow ⇒ holds"),
+        ("en", "a lone arrow ⇐ [5] in the appendix", "a lone arrow ⇐ in the appendix"),
+        ("en", "a lone arrow ⇐= [5] in the appendix", "a lone arrow ⇐ in the appendix"),
+        ("de", "Ein einzelner Pfeil ⇐ [5] steht", "Ein einzelner Pfeil ⇐ steht"),
+        ("de", "Ein einzelner Pfeil ⇐= [5] steht", "Ein einzelner Pfeil ⇐ steht"),
+        ("en", "the arrow ⇒ (Smith, 2020) holds", "the arrow ⇒ holds"),
+        ("en", "the arrow ⇒ [1], [2] holds", "the arrow ⇒ holds"),
+        ("en", "the arrow ⇒ [12, p. 3] holds", "the arrow ⇒ holds"),
+        # a pair the citations step reads leaves its noun after the arrow, a prose word
+        ("en", "the arrow ⇒ [1] or [2] holds", "the arrow ⇒ references 1 or 2 holds"),
+        ("de", "Der Pfeil ⇒ [1] bzw. [2] steht", "Der Pfeil ⇒ Quellen 1 beziehungsweise 2 steht"),
+        # unchanged: an operand after the citation, a citation the only operand (#1302)
+        ("en", "A ⇐ [5] B.", "A is implied by B."),
+        ("en", "A ⇒ [1].", "A ⇒."),
+        ("en", "the arrow ⇒ [5] B holds", "the arrow implies B holds"),
+    ],
+)  # fmt: skip
+def test_an_arrow_named_before_a_removed_citation_stays_as_printed(
+    language: str, printed: str, said: str
+) -> None:
+    """#2179: whether prose names the arrow (#867, #1411) is judged on the words a second run
+    sees beside it, past the citations the citations step removes there."""
     assert first_and_second_run(printed, language) == (said, said)
 
 
