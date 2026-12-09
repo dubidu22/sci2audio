@@ -388,6 +388,18 @@ def test_a_bracket_that_keeps_a_word_after_a_join_word_and_a_citation_stays() ->
 
 
 @given(german_documents())
+@example(  # #2092 (nightly): the "=" before a link that took the number of "95 %-KI"
+    make_document(
+        [
+            (
+                BlockKind.PARAGRAPH,
+                "Die Die https://example.org/daten. = https://example.org/daten.\n"
+                "95 %-KI https://example.org/daten. https://example.org/daten.",
+            )
+        ],
+        "de",
+    )
+)
 def test_a_german_job_with_links_and_citations_reads_the_same_on_a_second_run(
     document: Document,
 ) -> None:
