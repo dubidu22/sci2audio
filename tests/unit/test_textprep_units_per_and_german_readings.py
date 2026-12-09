@@ -82,7 +82,76 @@ def test_the_numbers_step_leaves_the_power_of_a_unit_after_per() -> None:
     assert readings_of("units", "x m³", "en") == ()
 
 
-# ---- #250 "pro Quadratsekunde" -------------------------------------------------------------
+def first_and_second_run(text: str, language: str) -> tuple[str, str]:
+    document = make_document([(BlockKind.PARAGRAPH, text)], language)
+    script = run_steps(document, StepContext(language), strict=True).script()
+    again = rebuilt_from_script(document, script)
+    second = run_steps(again, StepContext(language), strict=True).script()
+    return spoken_text(script), spoken_text(second)
+
+
+@pytest.mark.parametrize(
+    ("language", "printed", "said"),
+    [
+        ("de", "pro µm hier.", "pro Mikrometer hier."),
+        ("de", "pro µm² hier.", "pro Quadratmikrometer hier."),
+        ("de", "je µs hier.", "je Mikrosekunde hier."),
+        ("de", "pro µm^5", "pro Mikrometer hoch 5"),
+        ("en", "per µm here.", "per micrometre here."),
+        ("en", "per µm² here.", "per square micrometre here."),
+        ("en", "per µm^5", "per micrometre^5"),
+        # a micro sign that starts no unit after "pro" is the Greek letter, as before
+        ("de", "Die µ-Werte pro µ hier.", "Die μ-Werte pro μ hier."),
+    ],
+)
+def test_a_unit_with_the_micro_sign_after_per_is_read_on_the_first_run(
+    language: str, printed: str, said: str
+) -> None:
+    """The micro sign "µ" (U+00B5) is the unit prefix after "per" / "pro" / "je" as after a
+    number, not the Greek letter it becomes elsewhere, so the first run reads the unit as
+    the second run does once the letter is "μ" (#2178, D-577)."""
+    assert first_and_second_run(printed, language) == (said, said)
+
+
+def test_the_micro_sign_of_a_unit_after_per_gets_no_edit_of_its_own() -> None:
+    units = Category.NUMBERS_AND_UNITS
+    assert readings_of("units", "pro µm", "de") == (Reading(4, 6, "Mikrometer", units),)
+    assert readings_of("units", "per µm²", "en") == (Reading(4, 7, "square micrometre", units),)
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        ("2x °C^+5:3", "2 mal °C hoch 5 zu 3"),
+        ("um 13:30 2x °C^+5:3", "um 13 Uhr 30 2 mal °C hoch 5 zu 3"),
+        ("°C^+5:3", "°C hoch 5 zu 3"),
+        ("x^+5:3", "x hoch 5 zu 3"),
+        ("10^+5:3", "10 hoch 5 zu 3"),
+    ],
+)
+def test_a_signed_caret_power_before_a_ratio_reads_hoch_on_the_first_run(
+    printed: str, said: str
+) -> None:
+    """The ratio's colon after a caret power with a plus sign does not stop its "hoch": a
+    second run reads the power before the ratio's "zu" (#2178, #1364)."""
+    assert first_and_second_run(printed, "de") == (said, said)
+
+
+@pytest.mark.parametrize(
+    ("language", "printed", "said"),
+    [
+        ("de", "2x °C^-5:3", "2 mal °C^-5:3"),
+        ("de", "2x °C^2:3", "2 mal °C^2:3"),
+        ("en", "2x °C^+5:3", "2 times °C^+5 to 3"),
+    ],
+)
+def test_other_caret_powers_before_a_ratio_stay_as_they_read(
+    language: str, printed: str, said: str
+) -> None:
+    assert first_and_second_run(printed, language) == (said, said)
+
+
+# ---- #250 "pro Quadratsekunde"-------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -331,9 +400,9 @@ _PER = {
 _UNIT = st.sampled_from(
     ["m²", "m³", "s", "kg", "A", "A-Gruppe", "km/h", "m s⁻¹", "s²", "Std.", "Kopf", "kg-Packung",
      "2x", "Kapitel 3", "1 %-Hürde", "3. Abschnitt", "2019. Kapitel", "§ 3", "BDSG", "Art. 4",
-     "Abs. 2", "Satz 2", "Hs. 2", "Die Norm", "12.03.2015"]
+     "Abs. 2", "Satz 2", "Hs. 2", "Die Norm", "12.03.2015", "µm", "µm²", "µs", "µ"]
 )  # fmt: skip
-_POWERS = frozenset(("m²", "m³", "m s⁻¹", "s²"))
+_POWERS = frozenset(("m²", "m³", "m s⁻¹", "s²", "µm²"))
 _AFTER = st.sampled_from(["", " Fläche", " of area", " und mehr", " Dann mehr", " here", "."])
 
 
