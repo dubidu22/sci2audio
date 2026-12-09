@@ -426,7 +426,9 @@ def test_an_arrow_before_only_a_citation_or_a_spaced_negation_and_a_word_is_not_
         ("Also A ⇒ ¬[1] und [2].", "Also A ⇒ ¬[1] und [2]."),
         ("Also A ⇒ [1] sowie [2].", "Also A ⇒ [1] sowie [2]."),
         ("Also A ⇒ [1] bzw. [2].", "Also A daraus folgt [1] bzw. [2]."),
-        ("Also A ⇒ [1] beziehungsweise [2].", "Also A ⇒ [1] beziehungsweise [2]."),
+        # the citations step reads a pair joined by any form of "bzw." (#2147)
+        ("Also A ⇒ [1] beziehungsweise [2].", "Also A daraus folgt [1] beziehungsweise [2]."),
+        ("Also A ⇒ [1] bzw [2].", "Also A daraus folgt [1] bzw [2]."),
         ("Also A ⇒ ¬ und B", "Also A ⇒ ¬ und B"),
         ("Also A ⇒ ¬B.", "Also A daraus folgt ¬B."),
     ],
