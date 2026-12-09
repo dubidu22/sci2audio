@@ -8056,7 +8056,7 @@ expected = [
 id = "de-a-unit-with-a-caret-power-other-than-two-or-three-reads-hoch"
 audit = 0
 issue = 1364
-goal = "A unit with a caret power other than 2 or 3 reads '<unit> hoch N', as '10^5' reads '10 hoch 5' and English reads 'to the power of' ('2 m^5' is '2 Meter hoch 5', never 'Meter^5'); a negative one too ('m^-4', 'Meter hoch minus 4'), after 'pro' too, and after a unit of more than one letter ('km^4'); 'm^2' stays 'Quadratmeter', 'm^3' 'Kubikmeter' and 's^-1' 'pro Sekunde', on both runs (#1364)."
+goal = "A unit with a caret power other than 2 or 3 reads '<unit> hoch N', as '10^5' reads '10 hoch 5' and English reads 'to the power of' ('2 m^5' is '2 Meter hoch 5', never 'Meter^5'); a negative one too, which reads 'pro' first since #2176 ('m^-4', 'pro Meter hoch 4', as 'm^-1' is 'pro Meter'), after 'pro' too, and after a unit of more than one letter ('km^4'); 'm^2' stays 'Quadratmeter', 'm^3' 'Kubikmeter' and 's^-1' 'pro Sekunde', on both runs (#1364)."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "Die Fläche als 2 m^5 hier." },
@@ -8071,7 +8071,7 @@ expected = [
     "Die Fläche als 2 Meter hoch 5 hier.",
     "Es dauerte 2 Sekunden hoch 5 hier.",
     "Es sind 2 Meter hoch 5 und 2 Meter hoch 5 hier.",
-    "Es sind 2 Meter hoch minus 4 hier.",
+    "Es sind 2 pro Meter hoch 4 hier.",
     "Es kostet 3 Euro pro Meter hoch 5 hier.",
     "Es sind 2 Kilometer hoch 4 und 2 Meter Sekunden hoch 5 hier.",
     "Es sind 2 Quadratmeter, 2 Kubikmeter und 2 pro Sekunde hier.",
@@ -8362,7 +8362,7 @@ expected = [
 id = "de-numbers-a-signed-caret-power-read-into-a-word-joins-no-number-on"
 audit = 0
 issue = 2134
-goal = "A caret power with a signed exponent, '^-N' or '^−N' (U+2212), whose unit the first run reads into a word ('m^-2' as 'pro Quadratmeter', 's^-1' as 'pro Sekunde') joins no number on after it, as 'm^2' does since #1970 (ruling of 8 Dec 2026, #2134): a second run sees 'pro Quadratmeter und 1600', so both runs read '16 hundert', as after 'm^{-2}' and 'm⁻²'. The same holds before a range, as for 'm^2' (#1082): '5 m^-2 bis 1998' reads the year after 'bis', and '5 m^-2–1998' keeps its dash as printed. A power the first run does not read into a word ('m^-12') still joins the number on, which stays as printed."
+goal = "A caret power with a signed exponent, '^-N' or '^−N' (U+2212), whose unit the first run reads into a word ('m^-2' as 'pro Quadratmeter', 's^-1' as 'pro Sekunde') joins no number on after it, as 'm^2' does since #1970 (ruling of 8 Dec 2026, #2134): a second run sees 'pro Quadratmeter und 1600', so both runs read '16 hundert', as after 'm^{-2}' and 'm⁻²'. The same holds before a range, as for 'm^2' (#1082): '5 m^-2 bis 1998' reads the year after 'bis', and '5 m^-2–1998' keeps its dash as printed. A power whose reading ends in its number still joins the number on, which stays as printed: since #2176 that is 'm^-12', which the units step reads 'pro Meter hoch 12', where it stayed as printed before."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "Es gab 5 m^-2 und 1600 und mehr." },
@@ -8376,7 +8376,7 @@ expected = [
     "Es gab 5 pro Quadratmeter und 16 hundert und mehr.",
     "Es gab 5 pro Quadratmeter und 16 hundert und mehr.",
     "Es gab 5 pro Sekunde und 16 hundert und mehr.",
-    "Es gab 5 m^-12 und 1600 und mehr.",
+    "Es gab 5 pro Meter hoch 12 und 1600 und mehr.",
     "5 pro Quadratmeter\u20131998",
     "5 pro Quadratmeter bis 19 hundert 98",
 ]
@@ -8490,4 +8490,41 @@ expected = [
     "Siehe Quellen 5 beziehungsweise 1 und 2.",
     "Siehe Quellen 1, 2 oder 3.",
     "Siehe Quellen 1, 2, 3 und 4.",
+]
+
+[[case]]
+id = "de-every-integer-caret-power-is-part-of-its-compound"
+audit = 0
+issue = 2176
+goal = "Die ganzzahlige Caret-Potenz einer Einheit gehört zu ihrem Kompositum, welche Zahl sie auch hat, und der Einheitenschritt liest das ganze Kompositum (Entscheidung vom 8. Dez. 2026, #2176, #2174): '2 m^4 s^-1' ist '2 Meter hoch 4 pro Sekunde', wo die Potenz das Kompositum beendete ('2 Meter^4 s hoch minus 1'); eine negative liest erst 'pro' ('2 m^-4' ist '2 pro Meter hoch 4', wie '2 m^-1' '2 pro Meter' ist). '2 m^2 s^-1' ist in beiden Läufen '2 Quadratmeter pro Sekunde' (im ersten Lauf las es '2 m^2 s hoch minus 1'). Eine Hochzahl, die der Zahlenschritt auf einem Einheitenbuchstaben gleich nach 'pro' liest, liest die Einheit wie im zweiten Lauf ('pro m⁵' ist 'pro Meter hoch 5'). Unverändert: '^2', '^3' und '^-1' bis '^-3' behalten ihre Wörter, und eine Hochzahl außer '²' und '³' in einem Kompositum bleibt wie gedruckt."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es sind 2 m^4 s^-1 hier." },
+    { kind = "paragraph", text = "Es sind 2 m^4/s hier." },
+    { kind = "paragraph", text = "Es sind 2 m s^-4 hier." },
+    { kind = "paragraph", text = "Es sind 2 m^-4 hier." },
+    { kind = "paragraph", text = "Es sind 2 m^2 s^-1 hier." },
+    { kind = "paragraph", text = "Es sind 2 m^3 s^-1 hier." },
+    { kind = "paragraph", text = "Es sind 2 m^2 s^-2 hier." },
+    { kind = "paragraph", text = "Es sind 2 m^2·s^-1 hier." },
+    { kind = "paragraph", text = "Es kostet 3 Euro pro m⁵ hier." },
+    { kind = "paragraph", text = "Es sind 2 m^2 kg^-1 hier." },
+    { kind = "paragraph", text = "Es sind 2 m² s^-1 hier." },
+    { kind = "paragraph", text = "Es sind 2 m^-1 und 2 m^4 hier." },
+    { kind = "paragraph", text = "Es sind 2 m⁴ s⁻¹ und 2 km⁴ hier." },
+]
+expected = [
+    "Es sind 2 Meter hoch 4 pro Sekunde hier.",
+    "Es sind 2 Meter hoch 4 pro Sekunde hier.",
+    "Es sind 2 Meter pro Sekunde hoch 4 hier.",
+    "Es sind 2 pro Meter hoch 4 hier.",
+    "Es sind 2 Quadratmeter pro Sekunde hier.",
+    "Es sind 2 Kubikmeter pro Sekunde hier.",
+    "Es sind 2 Quadratmeter pro Quadratsekunde hier.",
+    "Es sind 2 Quadratmeter pro Sekunde hier.",
+    "Es kostet 3 Euro pro Meter hoch 5 hier.",
+    "Es sind 2 Quadratmeter pro Kilogramm hier.",
+    "Es sind 2 Quadratmeter pro Sekunde hier.",
+    "Es sind 2 pro Meter und 2 Meter hoch 4 hier.",
+    "Es sind 2 m⁴ s⁻¹ und 2 km⁴ hier.",
 ]

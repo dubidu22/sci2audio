@@ -167,7 +167,9 @@ def test_the_word_before_the_number_says_which_option_the_rule_takes(text: str, 
         "Es galt x^{1600} Proben.",  # a power's exponent, on both runs (#1897)
         "Es galt x hoch 1600 Proben.",
         "Es galt x hoch 12 und 1600 Proben.",  # an exponent printed as a number joins on
-        "Es gab 5 m^-12 und 1600 Proben.",  # a power no step reads into a word (#2134)
+        # ... and one read in words ending in it (#2134, #2176): "pro Meter hoch 12 und 1600"
+        "Es gab 5 m^-12 und 1600 Proben.",
+        "Es gab 5 m^4 und 1600 Proben.",
     ],
 )
 def test_other_numbers_raise_no_doubt(text: str) -> None:
