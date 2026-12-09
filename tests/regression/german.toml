@@ -8196,3 +8196,34 @@ expected = [
     "Es steht. Und ist neu.",
     "Wir danken Müller hier.",
 ]
+
+[[case]]
+id = "de-citations-after-beziehungsweise-and-dotless-bzw-read-as-after-bzw"
+audit = 0
+issue = 2147
+goal = "'beziehungsweise' und das 'bzw' ohne Punkt führen eine Zahlenquelle und verbinden eckige Klammern wie 'bzw.' (Entscheid vom 8. Dez. 2026, #2147): 'Es gilt beziehungsweise [1] hier.' liest 'Es gilt beziehungsweise Quelle 1 hier.' (vorher 'Es gilt beziehungsweise hier.'), 'Es gilt [1] beziehungsweise [2] hier.' liest 'Es gilt Quellen 1 beziehungsweise 2 hier.' (vorher 'Es gilt hier.'). Das 'bzw' ohne Punkt bleibt wie gedruckt, wie es der Abkürzungsschritt überall sonst lässt (D-57): 'Es gilt bzw [1] hier.' liest 'Es gilt bzw Quelle 1 hier.' (vorher 'Es gilt bzw hier.'); 'Siehe [1] bzw [2].' liest in beiden Läufen 'Siehe Quellen 1 bzw 2.' (vorher 'Siehe Quelle 1 bzw.', im zweiten Lauf 'Siehe Quelle 1 beziehungsweise', D-577). 'bzw.' und 'oder' lesen wie bisher."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es gilt beziehungsweise [1] hier." },
+    { kind = "paragraph", text = "Die Daten beziehungsweise [1] zeigen es." },
+    { kind = "paragraph", text = "Es gilt [1] beziehungsweise [2] hier." },
+    { kind = "paragraph", text = "Siehe [1] beziehungsweise [2]." },
+    { kind = "paragraph", text = "Es gilt bzw [1] hier." },
+    { kind = "paragraph", text = "Es gilt [1] bzw [2] hier." },
+    { kind = "paragraph", text = "Siehe [1] bzw [2]." },
+    { kind = "paragraph", text = "Es gilt bzw hier." },
+    { kind = "paragraph", text = "Es gilt bzw. [1] hier." },
+    { kind = "paragraph", text = "Es gilt [1] oder [2] hier." },
+]
+expected = [
+    "Es gilt beziehungsweise Quelle 1 hier.",
+    "Die Daten beziehungsweise Quelle 1 zeigen es.",
+    "Es gilt Quellen 1 beziehungsweise 2 hier.",
+    "Siehe Quellen 1 beziehungsweise 2.",
+    "Es gilt bzw Quelle 1 hier.",
+    "Es gilt Quellen 1 bzw 2 hier.",
+    "Siehe Quellen 1 bzw 2.",
+    "Es gilt bzw hier.",
+    "Es gilt beziehungsweise Quelle 1 hier.",
+    "Es gilt Quellen 1 oder 2 hier.",
+]
