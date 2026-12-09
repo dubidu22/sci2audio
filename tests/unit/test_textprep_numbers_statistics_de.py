@@ -1009,6 +1009,28 @@ def test_thousands_and_joined_numbers_after_a_year_word(printed: str, said: str)
 @pytest.mark.parametrize(
     ("printed", "said"),
     [
+        ("Im Jahr 1687,5 Newton.", "Im Jahr 1687 Komma 5 Newton."),
+        ("Im Jahr 1687,25 Newton.", "Im Jahr 1687 Komma 2 5 Newton."),
+        ("Im Jahr 1687,5 % mehr", "Im Jahr 1687 Komma 5 Prozent mehr"),
+        ("seit 1687,5 Jahren", "seit 1687 Komma 5 Jahren"),
+        ("bis 1687,5 m", "bis 1687 Komma 5 Meter"),
+        # a year has no decimal part, so a printed "Komma" and a digit after it is none either
+        ("Im Jahr 1687 Komma 5 Newton.", "Im Jahr 1687 Komma 5 Newton."),
+        # a year: no digit after the word, or no decimal word at all
+        ("Im Jahr 1687 Newton.", "Im Jahr 16 hundert 87 Newton."),
+        ("Im Jahr 1687 Komma Newton.", "Im Jahr 16 hundert 87 Komma Newton."),
+    ],
+)
+def test_a_decimal_after_a_year_word_is_no_year_on_a_second_run(printed: str, said: str) -> None:
+    """#2127: "1687,5" is a decimal, never a year; a second run sees "1687 Komma 5", the
+    numbers step's own decimal word, and reads no year either (D-577)."""
+    assert read_all(printed) == said
+    assert read_all(said) == said
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
         ("(Ausgabe 1998)", "(Ausgabe 19 hundert 98)"),
         ("(Stand 1998)", "(Stand 19 hundert 98)"),
         ("(Fassung 1998)", "(Fassung 19 hundert 98)"),
