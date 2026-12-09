@@ -742,21 +742,27 @@ def _xs_read_after_powers(
     "to the power of 1", so this run does too, as "2^4 x1" and "10² x 3" read (#1906). The
     units step is asked over the power's words and a window after it, as `_xs_read_after_dates`
     asks over a date's; a power read "squared" leaves the x as printed on both runs ("x² x1").
-    Borrowing the units step's words is bound by "A step that proposes another step's reading"
-    in `readings.py`. Each x comes with its power, as it is read only where that is."""
+    A comma and digits glued after the power make one number with its last for a second run
+    ("y¹,1 x 3" is "… to the power of 1,1 times 3" then), so the x after them is asked about
+    with them (#2145). Borrowing the units step's words is bound by "A step that proposes
+    another step's reading" in `readings.py`. Each x comes with its power, as it is read only
+    where that is."""
     xs = []
     for c in powers:
-        if _X_BEFORE_A_NUMBER.match(printed, c.end) is None:
+        groups = _COMMA_DIGITS.match(printed, c.end)
+        end = groups.end() if groups is not None else c.end
+        if _X_BEFORE_A_NUMBER.match(printed, end) is None:
             # "= 10³x": no number after the x, which the units step judges itself on both
             # runs, by what stands before the power's base (#2073)
             continue
-        x = _x_borrowed(printed, c.end, c.replacement, "a power")
+        x = _x_borrowed(printed, end, c.replacement + printed[c.end : end], "a power")
         if x is not None:
             xs.append((c, x))
     return xs
 
 
 _DIGITS = re.compile(r"\d+")
+_COMMA_DIGITS = re.compile(r"(?:,\d+)+")
 # an "x" right after a power, glued or after one space, before a number, glued or after one
 # space (#1906)
 _X_BEFORE_A_NUMBER = re.compile(r" ?[xX] ?\d")
