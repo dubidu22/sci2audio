@@ -10,7 +10,7 @@ and German."""
 import pytest
 
 from sci2audio.core import BlockKind
-from sci2audio.testing import make_document
+from sci2audio.testing import make_document, rebuilt_from_script
 from sci2audio.textprep import StepContext, run_steps, spoken_text
 from sci2audio.textprep.notation import in_ascii_run
 
@@ -330,6 +330,44 @@ def _both_runs(text: str, language: str, kind: BlockKind = BlockKind.PARAGRAPH) 
 )
 def test_the_reading_is_the_same_on_both_runs(printed: str, language: str, said: str) -> None:
     assert _both_runs(printed, language) == (said, said)
+
+
+def _first_and_second_run(text: str, language: str) -> tuple[str, str]:
+    document = make_document([(BlockKind.PARAGRAPH, text)], language)
+    context = StepContext(language)
+    first = run_steps(document, context, strict=True)
+    assert not first.problems
+    second = run_steps(rebuilt_from_script(document, first.script()), context, strict=True)
+    return spoken_text(first.script()), spoken_text(second.script())
+
+
+@pytest.mark.parametrize(
+    ("printed", "language", "said"),
+    [
+        # #2192: a lone accent between "Nx" and a square bracket is dropped once "x" reads
+        # "times" (#550), so the bracket stands after "times" and a space, as in "3x [2]"
+        ("3x¸[2]", "en", "3 times"),
+        ("3x¨[2]", "en", "3 times"),
+        ("3X¸[2]", "en", "3 times"),
+        ("3x¸[2] here.", "en", "3 times here."),
+        ("In 4x¸[2] here.", "en", "In 4 times here."),
+        ("00X˛¨[2]", "en", "00 times"),
+        ("3x¸[2]", "de", "3 mal"),
+        # ... as these already read on both runs, a bracket glued to "x" staying (#1360)
+        ("3x [2]", "en", "3 times"),
+        ("3x [2]", "de", "3 mal"),
+        ("3x¸ [2]", "en", "3 times"),
+        ("3x¸(Smith, 2019)", "en", "3 times"),
+        ("3x[2]", "en", "3x[2]"),
+        # ... and an accent dropped after a word read as printed glues nothing apart
+        ("Smith´[2] here.", "en", "Smith[2] here."),
+        ("It is 3x´[2] here.", "en", "It is 3x[2] here."),
+    ],
+)
+def test_a_bracket_after_an_accent_dropped_after_nx_is_judged_as_a_second_run_sees_it(
+    printed: str, language: str, said: str
+) -> None:
+    assert _first_and_second_run(printed, language) == (said, said)
 
 
 @pytest.mark.parametrize(

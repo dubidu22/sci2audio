@@ -172,6 +172,22 @@ def dropped_accents(text: str, language: str | None = None) -> list[tuple[int, i
     ]
 
 
+def spaced_past_dropped(text: str, i: int, language: str) -> bool:
+    """True if lone accents this step drops stand right before `i`, after a letter the units
+    step reads as words and a space ("3x¸[2]" as "3 times [2]"): a second run finds a space
+    before what stands at `i`, where the text without the accents glues it to that letter
+    (#550, #2192). The units step reads the letter so only past an accent it sees: one
+    dropped on the text alone ("3x´[2]") is read through, and the letter stays glued."""
+    k = _skip_back(text, i - 1)
+    seen = False
+    while k >= 0 and text[k] in ACCENTS:
+        if not _is_dropped(text, k, language):
+            return False
+        seen = seen or not _is_dropped(text, k, None)
+        k = _skip_back(text, k - 1)
+    return seen and _read_as_spaced_words(text, k, language)
+
+
 def joined_accents(text: str, language: str | None = None) -> list[tuple[int, int]]:
     """The spans of the spacing accents this step joins to the letter after them, in order:
     "Garc´ıa" reads "García", so a step that judges a word by its letters ("´Marasovic" a

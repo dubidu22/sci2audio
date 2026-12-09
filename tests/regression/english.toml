@@ -10519,3 +10519,34 @@ expected = [
     "It is 2 square metres. Then it goes on.",
     "It is 2 per metre,5 here.",
 ]
+
+# ---- #2187 a chained caret power ---------------------------------------------------------------
+
+[[case]]
+id = "numbers-a-chained-caret-power-stays-as-printed"
+audit = 0
+issue = 2187
+language = "en"
+goal = "A caret power with another caret right after its exponent, or a number base right after a caret, is not read: the whole chain stays as printed on both runs, as German leaves it, since print does not settle whether it is a tower, a power of a power or two powers glued together (before: '10 to the power of 210^2', and '10 to the power of 210 to the power of 2' on the second run); a single caret power and 'e^x^2' read as before (ruling of 8 Dec 2026, #2187)."
+blocks = [
+    { kind = "paragraph", text = "We take 10^210^2 here." },
+    { kind = "paragraph", text = "We take 2^3^4 here." },
+    { kind = "paragraph", text = "We take 10^2^3 here." },
+    { kind = "paragraph", text = "We take 10^{2}^3 here." },
+    { kind = "paragraph", text = "We take 10^-2^3 here." },
+    { kind = "paragraph", text = "We take x^2^3 here." },
+    { kind = "paragraph", text = "We take 10^210 here." },
+    { kind = "paragraph", text = "Take x^2." },
+    { kind = "paragraph", text = "We take e^x^2 here." },
+]
+expected = [
+    "We take 10^210^2 here.",
+    "We take 2^3^4 here.",
+    "We take 10^2^3 here.",
+    "We take 10^{2}^3 here.",
+    "We take 10^-2^3 here.",
+    "We take x^2^3 here.",
+    "We take 10 to the power of 210 here.",
+    "Take x squared.",
+    "We take e^x squared here.",
+]
