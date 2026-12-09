@@ -1390,6 +1390,22 @@ def test_footnote_marks_that_go_up_with_the_page_are_read() -> None:
     assert [text for text in texts(doc) if "Note" in text] == read
 
 
+@pytest.mark.parametrize("shape", ["({})", "[{}]"])
+def test_bracketed_footnote_marks_that_go_up_with_the_page_are_read(shape: str) -> None:
+    """#2099: a small mark in brackets prints a page-number shape but names no page and no
+    total, so it is a footnote mark as a bare one is, though it goes up with the page."""
+    pages = []
+    for n in (1, 2, 3):
+        body = column(f"p{n}-", LEFT, RIGHT, 100, 40)
+        body[-1] = short(body[-1])
+        mark = line(shape.format(n), LEFT, 760 - 10 * n, LEFT + 6, size=6)
+        note = line(f"Note {'abc'[n - 1]} in small letters.", LEFT + 10, 760 - 10 * n, 400, size=8)
+        pages.append([*body, mark, note])
+    doc = build_document(content(*pages))
+    assert texts(doc, BlockKind.FURNITURE) == []
+    assert doc.page_labels == ("", "", "")
+
+
 def test_a_lone_superscript_digit_at_the_foot_does_not_stop_layout() -> None:
     body = column("p-", LEFT, RIGHT, 100, 10)
     doc = build_document(content([*body, line("\u00b2", 300, 770, 305, size=6)]))
@@ -1409,6 +1425,48 @@ def test_a_page_number_beside_a_footer_goes_up_with_the_page() -> None:
     doc = build_document(content(*pages))
     assert roles(doc) == ["running-head", "page-number"] * 3
     assert doc.page_labels == ("41", "42", "43")
+
+
+def footer_rows(numbers: list[str], size: float = 10.0) -> list[list[TextLine]]:
+    """Pages whose footer row holds a citation line at the left and a numbered line at the
+    right end, as eLife sets "1 of 7" beside its citation (#2099)."""
+    pages = []
+    for page, number in enumerate(numbers, 1):
+        body = column(f"p{page}-", LEFT, RIGHT, 100, 40)
+        body[-1] = short(body[-1])
+        cite = line("Journal 2026;15:e112987. DOI: a paper", LEFT, 770, 400, size=8)
+        pages.append([*body, cite, line(number, 480, 770, 520, size=size)])
+    return pages
+
+
+def number_roles(doc: Document) -> list[tuple[str, str]]:
+    """The text and role of each furniture block but the citation of `footer_rows`."""
+    return [(b.text, b.role.value) for b in doc.blocks if b.role and "Journal" not in b.text]
+
+
+@pytest.mark.parametrize("size", [10.0, 8.0])
+def test_a_page_number_of_n_of_m_beside_a_footer_goes_up_with_the_page(size: float) -> None:
+    """#2099 (eLife): "N of M" at the outer end of a footer row is a page number when its
+    label goes up with the page, as a bare number there is; the page label is N. Set
+    smaller than the body, as eLife sets it (8 points to a body of 9), it still is: no
+    footnote mark prints a total or the word "page"."""
+    for shape in ("{} of 3", "Page {}/3", "Page {}"):
+        numbers = [shape.format(n) for n in (1, 2, 3)]
+        doc = build_document(content(*footer_rows(numbers, size)))
+        assert number_roles(doc) == [(n, "page-number") for n in numbers]
+        assert doc.page_labels == ("1", "2", "3")
+
+
+def test_an_n_of_m_beside_a_footer_that_does_not_follow_the_pages_stays_as_it_was() -> None:
+    """#2099: the same "1 of 3" on every page does not go up with the page, and a roman
+    label never counts there, so neither becomes a page number: each keeps its role."""
+    same = build_document(content(*footer_rows(["1 of 3"] * 3)))
+    assert number_roles(same) == [("1 of 3", "running-head")] * 3
+    assert same.page_labels == ("", "", "")
+    numbers = ["i of 3", "ii of 3", "iii of 3"]
+    roman = build_document(content(*footer_rows(numbers)))
+    assert number_roles(roman) == [(n, "footer") for n in numbers]
+    assert roman.page_labels == ("", "", "")
 
 
 def test_in_page_order_moves_a_block_back_past_every_later_page_block() -> None:

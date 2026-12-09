@@ -82,11 +82,9 @@ NOT_YET_CAPTIONS: dict[tuple[str, int, str], int] = {}
 # close above the text, on pages 2 to 7 since #2098.
 NOT_YET_FURNITURE: dict[tuple[str, int, str], int] = {}
 # Truth furniture in furniture blocks of another role, as (paper, page, kind): the role layout
-# gives today, and the Issue that brings it to the truth's. The eLife paper's page numbers,
-# "1 of 7", are running heads today (#1871, #2099).
-NOT_YET_ROLES: dict[tuple[str, int, str], tuple[str, int]] = {
-    ("elife2026-fine-theory", page, "page-number"): ("running-head", 2099) for page in range(1, 8)
-}
+# gives today, and the Issue that brings it to the truth's. Empty since #2099: the eLife
+# paper's page numbers, "1 of 7" beside its citation line, are page numbers.
+NOT_YET_ROLES: dict[tuple[str, int, str], tuple[str, int]] = {}
 # Pages whose FIGURE or unnumbered FORMULA blocks are not yet the truth's: the count layout
 # gives today, and the Issue that brings it to the truth (#1698). Empty since #2102: the
 # eLife paper's logo and its open-access and licence marks, drawn in shapes in the header
