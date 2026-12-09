@@ -82,7 +82,9 @@ def test_a_numeric_citation_that_is_an_aside_is_removed(text: str, spoken: str) 
         ("Similar to [8–10, 16, 44].", "Similar to references 8 to 10, 16 and 44."),
         ("The blueprint of Refs. [53, 58].", "The blueprint of references 53 and 58."),
         ("In the sense used in Ref. [1] for it.", "In the sense used in reference 1 for it."),
-        ("A thought ( [53] discusses it).", "A thought (reference 53 discusses it)."),
+        # the space printed after the bracket stays, as the read citation changes nothing
+        # around it ("(reference 53" until #2131)
+        ("A thought ( [53] discusses it).", "A thought ( reference 53 discusses it)."),
         ("It holds. [12] showed that.", "It holds. Reference 12 showed that."),
         ("8See [47] for discussions.", "8See reference 47 for discussions."),
         ("(see also [15] for a recent view)", "(see also reference 15 for a recent view)"),
@@ -138,6 +140,38 @@ def test_numeric_edits_name_the_citation_as_printed() -> None:
     assert reading.reason == (
         'citation "Refs. [3, 5]" is part of the sentence: read as "references 3 and 5" (TP-04)'
     )
+
+
+@pytest.mark.parametrize(
+    ("language", "text", "printed", "spoken"),
+    [
+        ("en", "Eq. ( [1] x =", "[1]", "reference 1"),
+        ("en", "Fig. ( [1] [2] x =", "[1] [2]", "references 1 and 2"),
+        ("en", "A thought ( [53] discusses it).", "[53]", "reference 53"),
+        ("de", "Abb. ( [1] x =", "[1]", "Quelle 1"),
+    ],
+)
+def test_a_citation_read_after_a_spaced_bracket_keeps_the_space(
+    language: str, text: str, printed: str, spoken: str
+) -> None:
+    # the reading changes the citation only: had it taken the space, a second run would see
+    # "(reference" glued to the bracket, and read "Eq." before it as "Equation" (#2131)
+    document = make_document([(BlockKind.PARAGRAPH, text)], language)
+    (reading,) = STEP.find(document, StepContext(language))
+    assert reading.kind is EditKind.REPLACE
+    assert text[reading.span.start : reading.span.end] == printed
+    assert reading.replacement == spoken
+
+
+@pytest.mark.parametrize(
+    ("text", "printed"),
+    [("Eq. ( [1]", " [1]"), ("as in ( [1], here", " [1]"), ("Fig. ( [1] [2]", " [1] [2]")],
+)
+def test_a_citation_removed_after_a_spaced_bracket_takes_the_space(text: str, printed: str) -> None:
+    # a removal leaves no space hanging after the bracket: "as in (, here" (#2131)
+    (removed,) = edits(text)
+    assert removed.kind is EditKind.REMOVE
+    assert text[removed.span.start : removed.span.end] == printed
 
 
 @pytest.mark.parametrize(

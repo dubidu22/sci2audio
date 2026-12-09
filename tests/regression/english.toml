@@ -1344,9 +1344,9 @@ expected = ["We follow the blueprint of references 53 and 58, in the sense used 
 id = "numeric-citation-subject"
 audit = 0
 issue = 66
-goal = "A citation that is the subject is read: 'reference 53 discusses' (TP-04)."
+goal = "A citation that is the subject is read: 'reference 53 discusses' (TP-04); the space printed after the bracket stays (#2131)."
 blocks = [{ kind = "paragraph", text = "The sense of a sentence is a thought ( [53] discusses the metaphysics). [12] showed that it holds." }]
-expected = ["The sense of a sentence is a thought (reference 53 discusses the metaphysics). Reference 12 showed that it holds."]
+expected = ["The sense of a sentence is a thought ( reference 53 discusses the metaphysics). Reference 12 showed that it holds."]
 
 [[case]]
 id = "numeric-citation-range-read"
@@ -8508,7 +8508,7 @@ expected = [
 id = "citations-full-stop-after-a-removed-citation-at-a-bracket-start-goes"
 audit = 0
 issue = 1913
-goal = "A full stop that follows a removed citation goes with it inside a bracket, as at the block's start: the script is '( (RNNGs))', with no lone ' .', and '(RNNGs)' is kept; an author-year citation leaves none either. A citation followed by a word is read as before (ruled at triage on 5 Dec 2026, #1913)."
+goal = "A full stop that follows a removed citation goes with it inside a bracket, as at the block's start: the script is '( (RNNGs))', with no lone ' .', and '(RNNGs)' is kept; an author-year citation leaves none either. A citation followed by a word is read as before (ruled at triage on 5 Dec 2026, #1913), the space after the bracket kept since #2131."
 blocks = [
     { kind = "paragraph", text = "[12]. ( Smith (2019); [12]. (RNNGs; Dyer et al., 2016))" },
     { kind = "paragraph", text = "It holds ( [12]. as shown)." },
@@ -8521,7 +8521,7 @@ expected = [
     "It holds ( as shown).",
     "It holds ( as shown).",
     "It holds ( as shown).",
-    "It holds (reference 12 shows it).",
+    "It holds ( reference 12 shows it).",
 ]
 
 [[case]]
@@ -8594,7 +8594,7 @@ expected = [
 id = "citations-brackets-joined-by-and-or-side-by-side-are-one-run"
 audit = 0
 issue = 1392
-goal = "Citation brackets joined by 'and', '&', ',' or ';', or standing side by side with only a space or nothing between them, are one run whatever their kind, a run of author-year brackets alone too, and the whole run decides together: if any bracket of it is the sentence's own the whole run is read, the joins as printed and a space or nothing read as a comma; otherwise it goes whole as an aside, so no join word is left behind (ruling of 5 Dec 2026, #1392; #1396 point 4). Unchanged: single brackets and the numeric and mixed runs that already read well ('Between [12] and (Smith, 2019) it lies.')."
+goal = "Citation brackets joined by 'and', '&', ',' or ';', or standing side by side with only a space or nothing between them, are one run whatever their kind, a run of author-year brackets alone too, and the whole run decides together: if any bracket of it is the sentence's own the whole run is read, the joins as printed and a space or nothing read as a comma; otherwise it goes whole as an aside, so no join word is left behind (ruling of 5 Dec 2026, #1392; #1396 point 4). Unchanged: single brackets and the numeric and mixed runs that already read well ('Between [12] and (Smith, 2019) it lies.'). A run read after a bracket and a space keeps that space (#2131)."
 blocks = [
     { kind = "paragraph", text = "See (Smith, 2019) and (Jones, 2020)." },
     { kind = "paragraph", text = "It holds (Smith, 2019) and (Lee, 2020) here." },
@@ -8617,7 +8617,7 @@ expected = [
     "It holds here.",
     "It holds here.",
     "Noise here.",
-    "(reference 53 and Smith discuss it).",
+    "( reference 53 and Smith discuss it).",
     "See Smith & Jones.",
     "It lies between Smith and Lee.",
     "Smith and Lee show it.",
@@ -10366,4 +10366,28 @@ utterances = [
     "Smith wrote it).",
     "See “Appendix C.",
     "Smith wrote it”.",
+]
+
+[[case]]
+id = "citations-a-citation-read-after-a-spaced-bracket-keeps-the-space"
+audit = 0
+issue = 2131
+goal = "A numeric citation read in words after an opening bracket and a space keeps that space; only a citation that goes takes it. So a second run sees no '(reference' glued to the bracket, and 'Eq.' before it stays as printed on both runs, as before '( 3)'. Without the space the label is read out, as before (D-577, D-57, ruling of 8 Dec 2026)."
+blocks = [
+    { kind = "paragraph", text = "Eq. ( [1] x =" },
+    { kind = "paragraph", text = "Fig. ( [1] [2] x =" },
+    { kind = "paragraph", text = "See Eq. ( [1] and more" },
+    { kind = "paragraph", text = "Eq. ([1] x =" },
+    { kind = "paragraph", text = "Eq. ( 3) holds" },
+    { kind = "paragraph", text = "Eq. ( [1]" },
+    { kind = "paragraph", text = "As in ( [1], here" },
+]
+expected = [
+    "Eq. ( reference 1 x =",
+    "Fig. ( references 1 and 2 x =",
+    "See Eq. ( reference 1 and more",
+    "Equation (reference 1 x =",
+    "Eq. ( 3) holds",
+    "Eq. (",
+    "As in (, here",
 ]
