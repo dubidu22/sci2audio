@@ -2671,10 +2671,11 @@ class _Rules:
             self._run_item(node, edge, glued_number, node.open, end, False, spoken)
             return [self._removed(text, node.open, end, what)]
         paged_run = self._paged_or_runs.get(node.open)
-        if paged_run is not None and self.both_said in paged_run[1]:
+        if paged_run is not None and (self.both_said in paged_run[1] or glued_number):
             # "and/or" makes no citation after it needed, so read bracket by bracket the run
             # would lose its later items and leave "and/or" alone: it reads whole, as the
-            # needed pair of `_paged_or_aside` does (#2139)
+            # needed pair of `_paged_or_aside` does (#2139); so does a run a number is glued
+            # after, read after a reference word, with its own join words (#2085)
             end, spoken = self._paged_or_said(text, *paged_run)
             printed = _printed(text[node.open : end])
         else:
@@ -2977,8 +2978,8 @@ class _Rules:
         brackets joined by dashes are one item, a range, as "[1–3]" is: alone ("[1]–[3]",
         #623) or in a longer run ("[1]–[3], [5]", #1239), holding lists or chained ("[1,
         2]–[3]", "[1]–[3]–[5]", #1280).
-        A later bracket that a number is glued after ends a run of single brackets before it;
-        a range, or a run that holds one, takes it as its last (#1280). Whether the
+        A later bracket that a number is glued after is a run's last, so the run goes or
+        stays as printed whole, as "[2]2" does, whatever joins it (#1280, #2085). Whether the
         brackets are citations at all (no interval, no label's number) is decided at the first
         one in `_numeric`, as for one bracket: with only "," and "and" between them, a later
         bracket is an interval only after an interval ("CIs [1, 3], [2, 4]"). Where the first
@@ -2986,10 +2987,10 @@ class _Rules:
         [3]"), the brackets joined on to it are of its kind and the whole run stays as
         printed, whatever they hold (`_run_as_printed`, #634); after a statistics word ("CI
         [1, 3] and [12]") they read one by one (#151). A run that "or" joins on to a bracket
-        that cannot join it (a key, a page in an "or" run, a number glued after) is a list
-        all the same, so no reference of it goes unheard: "See [1], [2] or [3, p. 4]" reads
-        "references 1 and 2 or reference 3, page 4", as "[1, 2] or [3, p. 4]" does (#1900;
-        no list before, and its second bracket went as an aside, #414). One pass over
+        that cannot join it (a key, a page in an "or" run) is a list all the same, so no
+        reference of it goes unheard: "See [1], [2] or [3, p. 4]" reads "references 1 and 2
+        or reference 3, page 4", as "[1, 2] or [3, p. 4]" does (#1900; no list before, and
+        its second bracket went as an aside, #414). One pass over
         the square brackets in text order, each gap read once, so a block of n brackets costs
         O(n)."""
         squares: list[_Bracket] = []
@@ -3010,11 +3011,15 @@ class _Rules:
             last, items, joins = self._run(text, squares, first, pages=True)
             paged = [self._paged_item(text, item) for item in items]
             if any(paged) and any(join not in (None, "and") for join in joins):
+                self._paged_or_runs[head.open] = (items, joins)
+            if head.open in self._paged_or_runs and not _NUMBER_GLUED_AFTER.match(
+                text, items[-1][-1].close + 1
+            ):
                 # a page in an "or" run is #622's question: its brackets read as before #625
                 # where the run is needed; an aside run is decided as the same run without
-                # the page, so no reference and no join word of it is left alone (#2146)
-                if _NUMBER_GLUED_AFTER.match(text, items[-1][-1].close + 1) is None:
-                    self._paged_or_runs[head.open] = (items, joins)
+                # the page, so no reference and no join word of it is left alone (#2146).
+                # One a number is glued after goes or stays as printed whole, as "[2]2" does
+                # (#2085)
                 last, items, joins = self._run(text, squares, first, pages=False)
                 paged = [False] * len(items)
             if last > first:
@@ -3063,35 +3068,15 @@ class _Rules:
             if gap is None or self._item_kind(text, ahead, pages) != kind:
                 break
             end = self._item_end(text, squares, last + 1, kind)
+            # a bracket a number is glued after is the run's last, and the run goes or stays
+            # as printed whole, as "[2]2" does: cut before it, its first would go as an aside
+            # and leave its join ("It holds, [5]2", #2085), or lose "between" an object
             glued = _NUMBER_GLUED_AFTER.match(text, squares[end].close + 1) is not None
-            if (
-                glued
-                and end == last + 1
-                and all(len(item) == 1 for item in items)
-                and not self._glued_run(text, squares[first], squares[end])
-            ):
-                # a bracket a number is glued after ends a run of single brackets before it,
-                # so "Between [1] and [3]2" keeps reading its first (#1298); a run with a
-                # dash range takes it and stays as printed whole, as "[2]2" does (#1280)
-                break
             self._following[squares[last].open] = ahead
             items.append(squares[last + 1 : end + 1])
             joins.append(join)
             last = end
         return last, items, joins
-
-    def _glued_run(self, text: str, head: _Bracket, glued: _Bracket) -> bool:
-        """True if the run that starts at `head` takes on `glued`, a bracket a number is
-        glued after, whole: where that number is said as a word the run goes as one bracket
-        "[2]1 K" does, and after a reference word it is read as its spaced form, so no piece
-        of it stays ("und [2], [3]1 K" is "und ein Kelvin", "refs. [2], [3]1 K" "references
-        2 and 3 1 kelvin", #1283)."""
-        if self._said_as_a_word(text, glued.close + 1):
-            return True
-        before = text[max(0, head.open - _LOOK_BACK) : head.open].split()
-        return text[glued.close + 1 : glued.close + 2].isdigit() and bool(
-            before and self._is_ref_word(before[-1])
-        )
 
     def _is_ref_word(self, word: str) -> bool:
         return word.lower() in self.words.refs or word in self.words.ref_words

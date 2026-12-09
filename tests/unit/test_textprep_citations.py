@@ -3120,8 +3120,9 @@ def test_a_soft_hyphen_at_a_line_end_before_a_removed_citation_reads_the_same_on
             "See [1], [2], or [3, p. 4] for it.",
             "See references 1 and 2, or reference 3, page 4 for it.",
         ),
-        # the glued "[3]1" stays with #1232
-        ("en", "See [1], [2] or [3]1 K for it.", "See references 1 and 2 or [3]1 kelvin for it."),
+        # a run whose last bracket a number is glued to stays as printed whole, as "[2]2" does
+        # (#2085 ruling; "references 1 and 2 or [3]1 kelvin" before, cut before "[3]1")
+        ("en", "See [1], [2] or [3]1 K for it.", "See [1], [2] or [3]1 kelvin for it."),
         (
             "de",
             "Siehe [1], [2] oder [3, S. 4] dazu.",
@@ -3156,6 +3157,11 @@ def test_a_run_before_or_reads_as_its_one_bracket_form(before: str, end: str, af
     if before == "It holds " and after == "[3, p. 4]":
         assert runs == ("It holds here.",) * 2
         assert bracket == ("It holds references 1 and 2 or reference 3, page 4 here.",) * 2
+        return
+    if after == "[3]1 K":
+        # glued to a number, each stays as printed whole, as "[2]2" does (#2085 ruling)
+        assert runs == (f"{before}[1], [2] or [3]1 kelvin{end}",) * 2
+        assert bracket == (f"{before}[1, 2] or [3]1 kelvin{end}",) * 2
         return
     assert runs == bracket
 
