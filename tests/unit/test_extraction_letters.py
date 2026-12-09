@@ -227,7 +227,7 @@ def test_without_the_word_step_c_and_e_drawn_alike_are_refused(
 # A Times New Roman digit lies about as near several of Tinos's (3, 5 and 8 within 0.06 of
 # each other) and no word tells 3 from 5. The fixtures draw one letter as another, so that
 # only the glyph's number can say which it is. Caladea draws the comma and U+201A alike, so
-# its texts hold no comma (each would be read as U+FFFD).
+# its texts hold no comma: before #2076 each was read as U+FFFD.
 NO_COMMAS = [
     "The book was written in 1980 at a time when the work in the neighbourhoods had to be",
     "thought anew (see pages 12-14). The people who live there know what is missing: 3/4 of",
@@ -297,6 +297,68 @@ def test_italic_marks_drawn_alike_are_told_apart_by_the_usual_glyph_order() -> N
     and no word tells them apart; the usual order does."""
     content = read(twin_pdf(GERMAN, "times-italic", order="mac", same=(";", ":")))
     assert texts(content) == GERMAN
+
+
+# ---- commas and low quotes drawn alike (#2076) -------------------------------------------
+# Caladea, Cambria's twin, draws "," and the low quote U+201A alike and as wide: no drawing,
+# no word and no glyph order tells them apart, only where the glyph stands in its words.
+GERMAN_LOW_QUOTE = [
+    "Das Buch \u201aGemeinwesenarbeit\u2018 wurde 1980 geschrieben, für Menschen im Quartier.",
+    *GERMAN[1:],
+]
+LOW_MARKS = ",\u201a"
+
+
+def marks_unknown(source: list[str], found: list[str]) -> None:
+    """Every comma and low quote of `source` is read as U+FFFD, every other letter right."""
+    assert len(found) == len(source)
+    for want, line in zip(source, found, strict=True):
+        assert len(line) == len(want)
+        for letter, got in zip(want, line, strict=True):
+            assert got == (UNKNOWN if letter in LOW_MARKS else letter)
+
+
+@pytest.mark.parametrize("lines", [ENGLISH, GERMAN_LOW_QUOTE], ids=["en", "de"])
+def test_commas_drawn_as_low_quotes_are_told_apart_by_where_they_stand(lines: list[str]) -> None:
+    """After a word and before white space a comma, before a word after white space the
+    opening low quote: the place in the font's words settles what the drawing cannot."""
+    content = read(twin_pdf(lines, "cambria", same=(",", "\u201a")))
+    assert texts(content) == lines
+    (page,) = content.pages
+    assert page.recovered == page.characters
+
+
+@pytest.mark.parametrize("lines", [ENGLISH, GERMAN_LOW_QUOTE], ids=["en", "de"])
+def test_without_the_places_commas_drawn_as_low_quotes_stay_unknown(
+    lines: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The proof the place count settles them: without it each comma and low quote is read
+    as U+FFFD, as before #2076."""
+    monkeypatch.setattr(letters, "_mark_place", lambda *args: None)
+    marks_unknown(lines, texts(read(twin_pdf(lines, "cambria", same=(",", "\u201a")))))
+
+
+def test_a_comma_only_between_spaces_stays_unknown() -> None:
+    """A glyph standing only between white space stands neither after nor before a word:
+    its places decide nothing, and it is left unknown, never guessed."""
+    spaced = [line.replace(",", " ,") for line in ENGLISH]
+    marks_unknown(spaced, texts(read(twin_pdf(spaced, "cambria", same=(",", "\u201a")))))
+
+
+@pytest.mark.parametrize(
+    ("word", "at", "mark"),
+    [("sound,", 5, ","), ("1980,", 4, ","), ("1,5", 1, ","), ("so,\u201c", 2, ","),
+     ("so,)", 2, ","), ("\u201aWort", 0, "\u201a"), ("\u201a1980", 0, "\u201a"), (",", 0, None),
+     ("a,b", 1, None), ("\u201a\u2018", 0, None), ("(\u201aWort", 1, None), ("so,,", 2, None),
+     (["s", "o", ",", None], 2, None), ([None, ","], 1, None), (["\u201a", None], 0, None)],
+)  # fmt: skip
+def test_where_a_low_mark_stands_says_which_it_is(
+    word: str | list[str | None], at: int, mark: str | None
+) -> None:
+    """After a letter or digit and at the word's end or before a closing mark, or between
+    two digits: a comma; at the word's start before a letter or digit: the low quote;
+    anywhere else, or next to a glyph not recognised, nothing (#2076)."""
+    assert letters._mark_place(list(word), at) == mark
 
 
 def test_the_usual_order_past_ascii_is_used_only_while_nothing_there_disagrees() -> None:

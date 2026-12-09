@@ -102,10 +102,15 @@ fonts with no Unicode source (`extraction.letters`):
    half the best distance of it (`CLOSE_SHARE`, at least `CLOSE_FLOOR` = 0.01), the readings
    that use only the letters English and German use are kept; if more than one is left, the
    one that makes at least 2 more common English and German words, or numbers, among the
-   font's words wins (a closed list of 272 words in `extraction.letters`). A close
-   call left unsettled leaves unrecognised the glyphs whose letter its readings differ in
-   (a glyph with the same letter in each keeps it; #1068), and all of its glyphs where
-   there are too many letters to try. A test proves the word step on a
+   font's words wins (a closed list of 272 words in `extraction.letters`). Where the
+   readings differ only in which glyph is "," and which the low quote "‚" (Caladea draws
+   them alike and as wide), each reading also counts the places where a glyph stands as its
+   letter does (#2076): after a letter or digit and before white space, the end of the text
+   or a closing mark, or between two digits, a comma; after white space or the start of the
+   text and before a letter or digit, the low quote; a place next to a glyph not recognised
+   counts for neither. A close call left unsettled leaves unrecognised the glyphs whose
+   letter its readings differ in (a glyph with the same letter in each keeps it; #1068), and
+   all of its glyphs where there are too many letters to try. A test proves the word step on a
    font that draws "e" exactly as "c": with the step patched out, the font is refused.
    A rare letter (one English and German text does not use, an "º") nearest a glyph has
    the common letters within twice its distance as rivals too (`UNCOMMON_SHARE`): Carlito
@@ -213,17 +218,24 @@ Cambria, with the fonts' own glyph numbers, as an Office PDF embeds them:
 |---|---|---|---|---|
 | Times New Roman | 3 | 13 of 842 | 16 | 2 of 4,476 |
 | Arial | 8 | 30 of 2,412 | 16 | 8 of 4,476 |
-| Calibri | 2 | 16 of 568 | 5 | 32 of 1,403 |
-| Cambria | 14 | 110 of 4,256 | 15 | 92 of 4,366 |
+| Calibri | 2 | 16 of 568 | 5 | 12 of 1,403 |
+| Cambria | 14 | 110 of 4,256 | 15 | 41 of 4,366 |
+
+Calibri's and Cambria's last column was measured again with the places of commas (9 Dec
+2026, #2076); it was 32 and 92 before.
 
 No letter came out wrong, before or now; nor with the glyph numbers compacted in the
 order of first use or shuffled (64 PDFs each), where no order shows and the fonts read as
 before. Calibri Italic and Bold Italic are still refused: Calibri numbers its small
 letters with their accented forms between them, so no run of letters shows, and Carlito's italic
 "a", "g" and "q" are too close to settle. Caladea draws "," and the low single quote
-alike, so Cambria's commas stay U+FFFD. Without the rule for rare letters, Calibri Bold's
-"“" and "–" were read as "º" and "~". The reference drawings are made by
-`scripts/letter_shapes.py shapes` from the pinned ChromeOS releases (SHA-256 in the script;
+alike; where the glyph stands in its words tells them apart (#2076), so Cambria's and
+Calibri's commas are read, and no letter came out wrong (192 PDFs: own, compacted and
+shuffled glyph numbers); Calibri's German text with compacted or shuffled glyph numbers,
+refused before, is now read. Cambria Bold Italic's comma lies within a close call of the
+full stop too, which the places do not settle: its 13 commas and 16 full stops stay U+FFFD.
+Without the rule for rare letters, Calibri Bold's "“" and "–" were read as "º" and "~".
+The reference drawings are made by `scripts/letter_shapes.py shapes` from the pinned ChromeOS releases (SHA-256 in the script;
 licences in `THIRD_PARTY_LICENSES.md`), downloading only when a person runs it; the file it
 writes is committed, and no font file ships with sci2audio.
 
