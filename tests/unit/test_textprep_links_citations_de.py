@@ -687,3 +687,25 @@ def test_bzw_joins_citations_as_oder_does(printed: str) -> None:
     bzw = read_all(printed.replace("X", "bzw."))
     assert bzw == oder.replace("oder", "beziehungsweise")
     assert read_all(bzw) == bzw
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        # "Quellen 5, 1 oder 2" vorher
+        ("Siehe [5] oder [1, 2].", "Siehe Quellen 5 oder 1 und 2."),
+        ("Siehe [5] bzw. [1, 2].", "Siehe Quellen 5 beziehungsweise 1 und 2."),
+        ("Siehe [1, 2] oder [5].", "Siehe Quellen 1 und 2 oder 5."),
+        ("Siehe [5] oder [1, 2] und [7].", "Siehe Quellen 5 oder 1, 2 und 7."),
+        # unverändert
+        ("Siehe [1], [2] oder [3].", "Siehe Quellen 1, 2 oder 3."),
+        ("Siehe [1, 2] und [3, 4].", "Siehe Quellen 1, 2, 3 und 4."),
+    ],
+)
+def test_a_bracket_that_holds_a_list_in_an_oder_run_keeps_the_oder_where_it_is_printed(
+    printed: str, said: str
+) -> None:
+    """ "oder" and "bzw." stand where they are printed, a bracket's own list closes with "und"
+    (ruling of 8 Dec 2026, #2086)."""
+    assert read_all(printed) == said
+    assert read_all(said) == said
