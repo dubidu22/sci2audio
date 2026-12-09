@@ -980,15 +980,17 @@ def shown(
     text: str, start: int = 0, end: int | None = None, joined: Collection[int] = frozenset()
 ) -> str:
     """Characters `start` to `end` of a block's text as the page shows them: layout's
-    line breaks are spaces, except after a hyphen, where the word is joined. A hyphen at
-    one of the `joined` offsets (a word the line-end-hyphens step joined) is left out with
-    its line break, as the voice reads the word (#286); any other is kept as printed. Pieces
-    of one text shown one by one join up to the whole."""
+    line breaks are spaces, except after a hyphen, where the word is joined. A character at
+    one of the `joined` offsets (one the line-end-hyphens step removed: a joined word's
+    hyphen, a line break) is left out, as the voice reads the word (#286); a hyphen it kept
+    shows as printed, and so does an accent between the hyphen and its line break, as the
+    page shows every accent the Unicode step drops (#2129). Pieces of one text shown one by
+    one join up to the whole."""
     stop = len(text) if end is None else end
     out = []
     for index in range(start, stop):
         char = text[index]
-        if index in joined or (char == "\n" and index - 1 in joined):
+        if index in joined:
             char = ""
         elif char == "\n":
             char = "" if index > 0 and text[index - 1] == "-" else " "
@@ -1001,10 +1003,11 @@ def joined_hyphens(
     switched_off: frozenset[str],
     steps: Sequence[TextStep] = BUILT_IN_STEPS,
 ) -> dict[int, frozenset[int]]:
-    """By block, the offsets of the line-end hyphens whose words the voice read joined: the
-    line-end-hyphens step's joins that the settled run of `steps` accepted, with the job's
-    categories (#286, #666). A join set aside because an earlier step won (a link, a
-    citation, the reference list) is not one: that text shows as printed."""
+    """By block, the offsets of the characters the voice read without: those the
+    line-end-hyphens step's edits remove (a joined word's hyphen, a line break) that the
+    settled run of `steps` accepted, with the job's categories (#286, #666, #2129). A join
+    set aside because an earlier step won (a link, a citation, the reference list) is not
+    one: that text shows as printed."""
     return _joins(_settled(document, switched_off, steps).run)
 
 
@@ -1126,10 +1129,13 @@ def _steps_key(steps: Sequence[TextStep]) -> tuple[tuple[str, str, str], ...]:
 
 
 def _joins(run: StepRun) -> dict[int, frozenset[int]]:
+    # every offset, not the hyphen alone: a join past an accent the Unicode step drops is two
+    # edits, and a hyphen kept there has its line break removed with no hyphen next to it
+    # (#1948, #2129)
     found: dict[int, set[int]] = {}
     for edit in run.accepted:
-        if edit.step == LineEndHyphenStep.id and edit.span.end - edit.span.start == 2:
-            found.setdefault(edit.span.block, set()).add(edit.span.start)  # hyphen + break
+        if edit.step == LineEndHyphenStep.id and edit.kind is EditKind.REMOVE:
+            found.setdefault(edit.span.block, set()).update(range(edit.span.start, edit.span.end))
     return {block: frozenset(offsets) for block, offsets in found.items()}
 
 

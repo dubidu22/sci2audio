@@ -67,7 +67,15 @@ from sci2audio.layout import build_document
 from sci2audio.output import ReadAlong
 from sci2audio.output.readalong import ChapterTimes, ChunkTimes, to_json
 from sci2audio.testing.documents import make_document
-from sci2audio.textprep import BUILT_IN_STEPS, Category, Stage, StepContext, TextStep, unspoken
+from sci2audio.textprep import (
+    BUILT_IN_STEPS,
+    DEFAULT_SWITCHED_OFF,
+    Category,
+    Stage,
+    StepContext,
+    TextStep,
+    unspoken,
+)
 from sci2audio.voices import EngineError
 from sci2audio.web import audiobook, create_app, player
 from sci2audio.web.library import ABOUT, About, write_about
@@ -790,7 +798,10 @@ def test_a_word_the_hyphen_step_joined_shows_joined_and_a_kept_hyphen_as_printed
     view = build_view(document, record(chunks=2), data)
     pieces = [p.text for p in view.chapters[0].blocks[0].pieces]
     assert pieces == ["asking questions, and con", "tributing code during COVID-19."]
-    assert joined_hyphens(document, frozenset()) == {0: frozenset({text.index("-")})}
+    # what the step removed: the joined word's hyphen and line break, and the kept one's
+    # line break (#2129)
+    hyphen, kept = text.index("-"), text.rindex("\n")
+    assert joined_hyphens(document, frozenset()) == {0: frozenset({hyphen, hyphen + 1, kept})}
     # characters and hyphenation switched off: the voice read it as printed, and so it shows
     off = build_view(document, record(chunks=2, switched_off=frozenset({"characters"})), data)
     assert "".join(p.text for p in off.chapters[0].blocks[0].pieces) == (
@@ -808,6 +819,38 @@ def test_a_word_joined_at_the_cut_of_a_cut_sentence_shows_joined() -> None:
     view = build_view(document, record(chunks=2), data)
     pieces = [(p.text, p.element) for p in view.chapters[0].blocks[0].pieces]
     assert pieces == [("asking questions, and contributing code during COVID-19.", "s0")]
+
+
+@pytest.mark.parametrize(
+    ("text", "joined", "printed"),
+    [
+        ("The develop-¨\nment of it.", "The develop¨ment of it.", "The develop-¨ ment of it."),
+        ("During COVID-¨\n19 it rose.", "During COVID-¨19 it rose.", "During COVID-¨ 19 it rose."),
+        # the same cause without an accent: a kept U+2010 has no "-" before its line break
+        (
+            "During COVID\N{HYPHEN}\n19 it rose.",
+            "During COVID\N{HYPHEN}19 it rose.",
+            "During COVID\N{HYPHEN} 19 it rose.",
+        ),
+    ],
+)
+def test_a_line_end_join_past_a_dropped_accent_shows_as_the_voice_reads_it(
+    text: str, joined: str, printed: str
+) -> None:
+    """#2129: the line-end-hyphens step joins past an accent the Unicode step drops, in two
+    edits (#1948). The page leaves out what those edits removed, the hyphen of a joined word
+    and the line break, and keeps the accent as printed, as it shows one everywhere else;
+    with the characters category switched off the voice read it as printed, and so it shows."""
+    document = make_document([("paragraph", text)])
+    data = readalong([(0, 0, len(text))])
+    for switched_off, wanted in (
+        (DEFAULT_SWITCHED_OFF, joined),
+        (frozenset({"characters"}), printed),
+    ):
+        off = frozenset(str(category) for category in switched_off)
+        view = build_view(document, record(chunks=1, switched_off=off), data)
+        assert "".join(p.text for p in view.chapters[0].blocks[0].pieces) == wanted
+        assert shown(text, joined=joined_hyphens(document, off).get(0, frozenset())) == wanted
 
 
 @pytest.mark.parametrize(
@@ -839,7 +882,7 @@ def test_a_join_inside_a_removed_reference_list_is_not_shown_as_joined() -> None
 
 @st.composite
 def blocks_and_spans(draw: st.DrawFn) -> tuple[Document, list[tuple[int, int, int]]]:
-    words = st.text(alphabet="ab -.\n", min_size=1, max_size=30).filter(
+    words = st.text(alphabet="ab -.\n¨", min_size=1, max_size=30).filter(
         lambda t: t.strip() and not t.startswith("\n")
     )
     texts = draw(st.lists(words, min_size=1, max_size=5))
@@ -1346,7 +1389,8 @@ def test_the_read_along_shows_a_slash_read_as_a_word() -> None:
 def test_joined_hyphens_takes_the_steps_it_is_given() -> None:
     text = "asking questions, and con-\ntributing code."
     document = make_document([("paragraph", text)])
-    assert joined_hyphens(document, frozenset()) == {0: frozenset({text.index("-")})}
+    hyphen = text.index("-")
+    assert joined_hyphens(document, frozenset()) == {0: frozenset({hyphen, hyphen + 1})}
     assert joined_hyphens(document, frozenset(), steps=()) == {}
 
 
