@@ -90,6 +90,8 @@ _PAGE_NUMBER = re.compile(
     r"(?:\s*(?:of|/)\s*\d{1,4})?$",
     re.IGNORECASE,
 )
+# The word "page" or a page count in a page-number line: what no footnote mark prints
+_NAMES_PAGE = re.compile(r"^page\b|(?:of|/)\s*\d{1,4}$", re.IGNORECASE)
 _CONTENTS_TITLE = {"contents", "tableofcontents", "inhalt", "inhaltsverzeichnis"}  # German: #456
 _LEADER = re.compile(r"(?:\.\s?){4,}\s*\d{1,4}$|(?:…\s?){2,}\s*\d{1,4}$")
 _MONTH = (
@@ -214,7 +216,11 @@ def _counted(pages: list[Page], size: float, bands: Edges) -> set[str]:
     """Numbers at the outer end of a top or bottom row that go up with the page, as page
     numbers do: one on each of at least `repeat_pages` pages, at the same end of the same
     band, each the page's number plus the same offset (a page number set beside a footer).
-    A number set smaller than the body text is a footnote mark, not a page number."""
+    The number is the label of any page-number shape, so eLife's "1 of 7" beside its
+    citation counts (#2099); a roman label does not go up as a count here.
+    A number set smaller than the body text is a footnote mark, not a page number, unless
+    the line names the page or the page count ("Page 3", "1 of 7"): no mark prints those,
+    and eLife sets its "1 of 7" smaller than its body (#2099)."""
     settings = bands.settings
     seen: dict[tuple[str, int, int], list[str]] = defaultdict(list)
     for page in pages:
@@ -222,9 +228,11 @@ def _counted(pages: list[Page], size: float, bands: Edges) -> set[str]:
         for row in rows(edge, settings.row_overlap):
             for side, line in ((0, row[0]), (1, row[-1])):
                 text = line.text.strip()
-                if re.fullmatch(r"\d{1,4}", text) and line_size(line) >= settings.small * size:
+                label = page_label(text) if _PAGE_NUMBER.match(text) else ""
+                named = bool(_NAMES_PAGE.search(text))
+                if label.isdecimal() and (named or line_size(line) >= settings.small * size):
                     band = bands.band(boxed(line), page)
-                    seen[band, side, int(text) - page.number].append(line.id)
+                    seen[band, side, int(label) - page.number].append(line.id)
     return {
         line_id for ids in seen.values() if len(ids) >= settings.repeat_pages for line_id in ids
     }
