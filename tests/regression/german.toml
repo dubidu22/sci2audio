@@ -8324,3 +8324,36 @@ expected = [
     "x kleiner als -3 y",
     "x <- .5 y",
 ]
+
+[[case]]
+id = "de-citations-in-vorb-stands-in-for-a-year"
+audit = 0
+issue = 2150
+goal = "'in Vorb.' stands in for a year as 'in Vorbereitung' and 'im Druck' do, and makes a bracket worth reading as a citation as 'in prep.' does in English (ruling of 8 Dec 2026): an aside goes whole, with or without a comma before it, after a year and before a page, a narrative citation keeps its names, and slash-joined names glued before the bracket stay as printed with it, as before '(im Druck)' (#1236). 'Vorb.' counts only where a year could stand, before the bracket's end, ';' or ',': '(in Vorb. 3)' and '(in Vorbemerkung 3)' stay. The spelled-out 'in Vorbereitung' still makes no bracket a citation alone, so '(Novelle in Vorbereitung)' and '(Lindqvist in Vorbereitung)' stay as printed. Both runs read the same (D-577)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es ist erschienen (Lindqvist in Vorb.), und mehr." },
+    { kind = "paragraph", text = "Es ist erschienen (Lindqvist, in Vorb.), und mehr." },
+    { kind = "paragraph", text = "Wie Müller (in Vorb.) zeigt, geht es." },
+    { kind = "paragraph", text = "Das gilt (Müller 2019, in Vorb.) sicher." },
+    { kind = "paragraph", text = "Das gilt (Müller 2019; Weber in Vorb.) sicher." },
+    { kind = "paragraph", text = "Das gilt (Müller in Vorb., S. 3) sicher." },
+    { kind = "paragraph", text = "Wie Heydorn/Koneffke (in Vorb.) zeigen." },
+    { kind = "paragraph", text = "Das Gesetz (Novelle in Vorbereitung) folgt." },
+    { kind = "paragraph", text = "Es ist erschienen (Lindqvist in Vorbereitung), und mehr." },
+    { kind = "paragraph", text = "Das steht (in Vorb. 3) hier." },
+    { kind = "paragraph", text = "Das steht (in Vorbemerkung 3) hier." },
+]
+expected = [
+    "Es ist erschienen, und mehr.",
+    "Es ist erschienen, und mehr.",
+    "Wie Müller zeigt, geht es.",
+    "Das gilt sicher.",
+    "Das gilt sicher.",
+    "Das gilt sicher.",
+    "Wie Heydorn/Koneffke (in Vorb.) zeigen.",
+    "Das Gesetz (Novelle in Vorbereitung) folgt.",
+    "Es ist erschienen (Lindqvist in Vorbereitung), und mehr.",
+    "Das steht (in Vorb. 3) hier.",
+    "Das steht (in Vorbemerkung 3) hier.",
+]

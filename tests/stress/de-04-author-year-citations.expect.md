@@ -29,7 +29,7 @@ An aside author-year bracket goes without a trace; a narrative citation keeps it
 | `Wie Schmidt u. a. (2018, 2020) zeigen` | "Wie Schmidt und andere zeigen" | handled: abbreviations |
 | `an Wirkung (vgl. auch Brandt 2015; Hagedorn 2016).` | "an Wirkung." | handled: citations |
 | `Angabe ((Müller 2019) Schmidt 2020) soll` | "Angabe soll" | handled: citations |
-| `erschienen sind (Lindqvist in Vorb.), und` | "erschienen sind, und": "in Vorb." is undated like "in Vorbereitung"; stays as printed today (its English twin "(in prep.)" is in #1284) | new |
+| `erschienen sind (Lindqvist in Vorb.), und` | "erschienen sind, und": "in Vorb." is undated like "in Vorbereitung", as its English twin "(in prep.)" is (#1284, #2150) | handled: citations |
 | `Texten ohne Jahr (Brandt o. J.).` | "Texten ohne Jahr." | handled: citations |
 | `Lehrkräfte (LuL; Okafor 2016) wurden` | "Lehrkräfte (LuL) wurden": the short form stays, the citation goes | handled: citations |
 | `bei Brandt (2019a) und Brandt (2019b) unterscheidet` | "bei Brandt 2019a und Brandt 2019b": reads "bei Brandt und Brandt" today, so the letter that tells the two apart is lost | new |
