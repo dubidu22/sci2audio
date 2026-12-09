@@ -317,6 +317,7 @@ WORDS: dict[str, CitationWords] = {
             "oder", "mit", "wie", "als", "durch", "auf", "über", "unter", "vgl.", "zu", "zur",
             "zum", "im", "beim", "seit", "gegenüber", "etwa", "bzw.", "sowie",
             "zwischen",  # (#1298)
+            "beziehungsweise", "bzw",  # the other forms of "bzw." (#2147)
             "z. b.", "z. b.,", "z.b.", "z.b.,", "bspw.", "bspw.,",  # as "e.g." (#1396)
         )),
         refs=frozenset(["ref.", "refs.", "lit."]),
@@ -394,7 +395,11 @@ WORDS: dict[str, CitationWords] = {
         and_word="und",
         or_word="oder",
         nest_words=("sowie",),
-        or_words=(("bzw.", "beziehungsweise"), ("beziehungsweise", "beziehungsweise")),
+        or_words=(
+            ("bzw.", "beziehungsweise"),
+            ("beziehungsweise", "beziehungsweise"),
+            ("bzw", "bzw"),  # as printed, as the abbreviations step leaves it (#2147)
+        ),
         run_words=("sowie",),
         frames=(("sowohl", "als auch"),),
         percent_said="Prozent",
