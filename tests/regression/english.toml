@@ -10343,3 +10343,27 @@ expected = [
     "x less than or equal to Table",
     "x greater than or equal to / y",
 ]
+
+[[case]]
+id = "utterances-a-bracketed-label-letter-ends-its-sentence-as-the-bare-one"
+audit = 0
+issue = 2161
+goal = "A label letter with a bracket or quote glued before its label word ('(Appendix C.') is no initial and ends its sentence as the bare one ('Appendix C.') does, on both runs, as in German (#1313). The words stay; only the pause moves (D-719, D-577, ruling of 8 Dec 2026)."
+blocks = [
+    { kind = "paragraph", text = "See Appendix C. Smith wrote it." },
+    { kind = "paragraph", text = "See (Appendix C. Smith wrote it)." },
+    { kind = "paragraph", text = "See “Appendix C. Smith wrote it”." },
+]
+expected = [
+    "See Appendix C. Smith wrote it.",
+    "See (Appendix C. Smith wrote it).",
+    "See “Appendix C. Smith wrote it”.",
+]
+utterances = [
+    "See Appendix C.",
+    "Smith wrote it.",
+    "See (Appendix C.",
+    "Smith wrote it).",
+    "See “Appendix C.",
+    "Smith wrote it”.",
+]
