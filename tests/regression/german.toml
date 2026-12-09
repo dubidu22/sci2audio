@@ -8833,3 +8833,44 @@ expected = [
     "Im Jahr 1687 Komma 5 Newton.",
     "Im Jahr 16 hundert 87 Newton.",
 ]
+
+[[case]]
+id = "de-units-a-caret-power-with-a-decimal-part-is-one-power"
+audit = 0
+issue = 2175
+goal = "A unit's caret power whose number has a decimal comma ('m^-1,5') is one power, never a whole power with digits after it (ruling of 8 Dec 2026, #2175): the units step reads the unit and 'hoch' as it reads a whole power (#2176), 'pro' first for a negative one, and the numbers step reads the number as any decimal, so '2 m^-1,5' is '2 pro Meter hoch 1 Komma 5' on both runs, where the first run read '2 m^-1 Komma 5' and the second '2 pro Meter Komma 5'; '2 m^2,5' is '2 Meter hoch 2 Komma 5', never 'Quadratmeter,5'. Unchanged: a whole power, a comma and a space after one ('2 m^-1, 5'), a sentence end right after one, and a decimal point, the other language's mark ('2 m^-1.5')."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es sind 2 m^-1,5 hier." },
+    { kind = "paragraph", text = "Es sind 2 m^-3,5 hier." },
+    { kind = "paragraph", text = "Es sind 2 m^-1,52 hier." },
+    { kind = "paragraph", text = "Es sind 2 m^1,5 hier." },
+    { kind = "paragraph", text = "Es sind 2 m^2,5 hier." },
+    { kind = "paragraph", text = "Es sind 2 m^−1,5 hier." },
+    { kind = "paragraph", text = "Es sind 2 J m^-1,5 hier." },
+    { kind = "paragraph", text = "Es kostet 3 Euro pro m^-1,5 hier." },
+    { kind = "paragraph", text = "Es kostet 3 Euro pro m^1,5 hier." },
+    { kind = "paragraph", text = "Es sind 2 m/s^1,5 und 2 m^0,5 hier." },
+    { kind = "paragraph", text = "Es sind 2 m^4 und 2 m^-4 hier." },
+    { kind = "paragraph", text = "Es sind 2 m^-1, 5 hier." },
+    { kind = "paragraph", text = "Es sind 2 m^-1." },
+    { kind = "paragraph", text = "Es sind 2 m^2. Dann geht es weiter." },
+    { kind = "paragraph", text = "Es sind 2 m^-1.5 hier." },
+]
+expected = [
+    "Es sind 2 pro Meter hoch 1 Komma 5 hier.",
+    "Es sind 2 pro Meter hoch 3 Komma 5 hier.",
+    "Es sind 2 pro Meter hoch 1 Komma 5 2 hier.",
+    "Es sind 2 Meter hoch 1 Komma 5 hier.",
+    "Es sind 2 Meter hoch 2 Komma 5 hier.",
+    "Es sind 2 pro Meter hoch 1 Komma 5 hier.",
+    "Es sind 2 Joule pro Meter hoch 1 Komma 5 hier.",
+    "Es kostet 3 Euro pro Meter hoch minus 1 Komma 5 hier.",
+    "Es kostet 3 Euro pro Meter hoch 1 Komma 5 hier.",
+    "Es sind 2 Meter pro Sekunde hoch 1 Komma 5 und 2 Meter hoch 0 Komma 5 hier.",
+    "Es sind 2 Meter hoch 4 und 2 pro Meter hoch 4 hier.",
+    "Es sind 2 pro Meter, 5 hier.",
+    "Es sind 2 pro Meter.",
+    "Es sind 2 Quadratmeter. Dann geht es weiter.",
+    "Es sind 2 pro Meter.5 hier.",
+]
