@@ -10585,3 +10585,32 @@ expected = [
     "In reference 12, page 3 5 times faster.",
     "See Smith 5 times here.",
 ]
+
+[[case]]
+id = "a-heading-made-of-a-bracket-of-lead-words-and-citations-is-read"
+audit = 0
+issue = 2152
+goal = "A heading made only of a round bracket of lead words around numeric citations names its section by them, as a heading made only of citations does (#1281): its citations are read as needed and its lead words go, wherever they stand in the bracket, as they go for an author-year bracket in a heading ('(see Smith, 2019)' reads 'Smith'). A heading with a word of its own keeps the aside rule ('Results (see [1])' reads 'Results'), a bracket with a word that is no lead word stays as printed, and a paragraph made only of such a bracket still goes as an aside."
+blocks = [
+    { kind = "heading", text = "(see [1])" },
+    { kind = "heading", text = "([1])" },
+    { kind = "heading", text = "(cf. [1], [2])" },
+    { kind = "heading", text = "(see also [48, 135])." },
+    { kind = "heading", text = "(see [1] and see [2])" },
+    { kind = "heading", text = "Results (see [1])" },
+    { kind = "heading", text = "(see Smith, 2019)" },
+    { kind = "heading", text = "(data from [1])" },
+    { kind = "paragraph", text = "(see [1])" },
+    { kind = "paragraph", text = "It holds." },
+]
+expected = [
+    "Reference 1",
+    "Reference 1",
+    "References 1 and 2",
+    "References 48 and 135.",
+    "Reference 1 and reference 2",
+    "Results",
+    "Smith",
+    "(data from reference 1)",
+    "It holds.",
+]

@@ -8901,3 +8901,25 @@ expected = [
     "Es wuchs 3 mal hier.",
     "Wie in Quelle 12, Seite 3 5 mal schneller.",
 ]
+
+[[case]]
+id = "de-a-heading-made-of-a-bracket-of-lead-words-and-citations-is-read"
+audit = 0
+issue = 2152
+goal = "Eine Überschrift, die nur aus einer runden Klammer mit Leitwörtern um nummerierte Quellenangaben besteht, benennt ihren Abschnitt durch sie, wie eine Überschrift nur aus Quellenangaben (#1281): ihre Quellenangaben werden gelesen, ihre Leitwörter entfallen, wie bei einer Autor-Jahr-Klammer in einer Überschrift ('(siehe Müller, 2019)' wird 'Müller'). Eine Überschrift mit eigenem Wort behält die Einschubregel ('Ergebnisse (siehe [1])' wird 'Ergebnisse'), ein Absatz nur aus einer solchen Klammer ebenso."
+language = "de"
+blocks = [
+    { kind = "heading", text = "(siehe [1])" },
+    { kind = "heading", text = "(vgl. [1], [2])" },
+    { kind = "heading", text = "Ergebnisse (siehe [1])" },
+    { kind = "heading", text = "(siehe Müller, 2019)" },
+    { kind = "paragraph", text = "(siehe [1])" },
+    { kind = "paragraph", text = "Es gilt." },
+]
+expected = [
+    "Quelle 1",
+    "Quellen 1 und 2",
+    "Ergebnisse",
+    "Müller",
+    "Es gilt.",
+]
