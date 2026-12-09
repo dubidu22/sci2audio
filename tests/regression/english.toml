@@ -10049,3 +10049,27 @@ expected = [
     "Smith, reference 12 showed that it holds.",
     "Smith, reference 12 showed that it holds.",
 ]
+
+[[case]]
+id = "units-a-negative-power-right-after-per-reads-as-printed"
+audit = 0
+issue = 2103
+goal = "A unit with a negative power right after a printed 'per' reads its unit word and then the power as printed, with the numbers step's words: '5 J per s⁻¹' is '5 joules per second to the power of minus 1', not 'per per second', on both runs (ruling of 8 Dec 2026, #2103, D-57). Without a printed 'per' the power still reads 'per' ('5 J s⁻¹' is '5 joules per second'), 'per m²' keeps 'per square metre' (#230), and a later negative-power term keeps its 'per'."
+blocks = [
+    { kind = "paragraph", text = "5 J per s⁻¹ here" },
+    { kind = "paragraph", text = "5 J per s^-1 here" },
+    { kind = "paragraph", text = "5 J per s^−1 here" },
+    { kind = "paragraph", text = "5 J per m⁻² here" },
+    { kind = "paragraph", text = "5 J s⁻¹ here" },
+    { kind = "paragraph", text = "It is 2 kg per m² here." },
+    { kind = "paragraph", text = "5 J per kg s⁻¹ here" },
+]
+expected = [
+    "5 joules per second to the power of minus 1 here",
+    "5 joules per second to the power of minus 1 here",
+    "5 joules per second to the power of minus 1 here",
+    "5 joules per metre to the power of minus 2 here",
+    "5 joules per second here",
+    "It is 2 kilograms per square metre here.",
+    "5 joules per kilogram per second here",
+]

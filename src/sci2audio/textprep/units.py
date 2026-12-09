@@ -1314,12 +1314,22 @@ def _capital(text: str, start: int, end: int) -> bool:
 
 def _reading(terms: list[_Term], plural: bool, table: _Table, after_per: bool = False) -> str:
     """The words of a unit expression; `after_per` when it follows a printed "pro" / "je",
-    so its first unit is said as one after "per" ("pro s²" is "pro Quadratsekunde")."""
+    so its first unit is said as one after "per" ("pro s²" is "pro Quadratsekunde") and a
+    negative power on it as printed ("pro s⁻¹" is "pro Sekunde hoch minus 1")."""
     words = table.words.words
+    joined = table.words.joined_powers
+    printed: list[str] = []
+    if after_per and terms[0].per:
+        # the printed per word is said, so the negative power right after it is read as
+        # printed, with the numbers step's words: "per s⁻¹" is "per second to the power of
+        # minus 1", never "per per second" (#2103, D-57)
+        signs = words_of("numbers", table.language).signs
+        power, minus, first = signs["^"], signs["\u2212"], terms[0]
+        printed = [f"{first.unit.singular} {power} {minus} {first.power}"]
+        terms, after_per = terms[1:], False
     above = [term for term in terms if not term.per]
     below = [term for term in terms if term.per]
-    joined = table.words.joined_powers
-    said = [
+    said = printed + [
         _said(
             term,
             plural and position == len(above) - 1,
