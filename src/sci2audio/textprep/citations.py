@@ -1734,13 +1734,15 @@ class _Rules:
         result = list(found)
         kept_end = 0  # end of the text kept before the next edit
         last, last_at, first_after = "", -1, 0  # the last mark heard, where, and the edit after
-        before_last = ""
+        before_last, before_at = "", -1  # what was heard before that mark, and where
         for index in range(len(result)):
             start, end, kind, replacement, _reason = result[index]
             mark_at = _last_mark_at(text, kept_end, start)
             if mark_at >= 0:
-                heard = text[max(kept_end, mark_at - _LOOK_BACK) : mark_at].rstrip()
-                before_last = heard[-1] if heard else last  # what was heard before that mark
+                heard_from = max(kept_end, mark_at - _LOOK_BACK)
+                heard = text[heard_from:mark_at].rstrip()
+                before_last = heard[-1] if heard else last
+                before_at = heard_from + len(heard) - 1 if heard else last_at
                 last, last_at, first_after = text[mark_at], mark_at, index
             after = text[end : end + 1]
             following = result[index + 1][0] if index + 1 < len(result) else len(text) + 1
@@ -1748,7 +1750,11 @@ class _Rules:
                 if last in ",;:" and after in ".!?" and last_at >= 0:
                     # "noise, [3]." reads "noise."
                     result[first_after] = _starting_at(result[first_after], last_at)
-                    if before_last == ".":  # "e.g., [3]." reads "e.g."
+                    # "e.g., [3]." reads "e.g."; "usw., [3]." reads "und so weiter." as the
+                    # full stop is read with "usw." and the sentence keeps its own (#2167)
+                    if before_last == "." and not (
+                        before_at >= 0 and self._reads_full_stop(text, before_at + 1)
+                    ):
                         result[index] = _ending_at(result[index], end + 1)
                 elif (
                     ((last in ".!?" and after in ".,;:") or (last in ",;" and after in ",;"))

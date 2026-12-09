@@ -10585,3 +10585,28 @@ expected = [
     "In reference 12, page 3 5 times faster.",
     "See Smith 5 times here.",
 ]
+
+[[case]]
+id = "citations-a-sentence-end-after-an-abbreviation-read-in-words-and-a-separator"
+audit = 0
+issue = 2167
+language = "en"
+goal = "A removed citation after an abbreviation the abbreviations step reads in words with its full stop ('i.e.' as 'that is', 'e.g.' as 'for example') and a comma or semicolon leaves the sentence its own full stop, as #227 does without the separator: 'i.e.; (Smith, 2019). ⇐B B' read 'that is ⇐B B', and a second run read the arrow with a left operand ('is implied by'); 'Fruit, e.g.; (Smith, 2019). Then B' read 'Fruit, for example Then B' and 'It works, e.g., (see also [48, 135]).' read 'It works, for example' (ruling of 8 Dec 2026, #2167). An abbreviation heard with its full stop ('etc.'), a separator after a plain word and a needed citation read as before."
+blocks = [
+    { kind = "paragraph", text = "i.e.; (Smith, 2019). ⇐B B" },
+    { kind = "paragraph", text = "apples, i.e., (Smith, 2019). ⇐B B" },
+    { kind = "paragraph", text = "Fruit, e.g.; (Smith, 2019). Then B" },
+    { kind = "paragraph", text = "It works, e.g., (see also [48, 135])." },
+    { kind = "paragraph", text = "apples, pears etc.; [1]. Then B" },
+    { kind = "paragraph", text = "Word; (Smith, 2019). ⇐B B" },
+    { kind = "paragraph", text = "Fruit, e.g., [3]. Then B" },
+]
+expected = [
+    "that is. ⇐B B",
+    "apples, that is. ⇐B B",
+    "Fruit, for example. Then B",
+    "It works, for example.",
+    "apples, pears etc. Then B",
+    "Word. ⇐B B",
+    "Fruit, for example, reference 3. Then B",
+]
