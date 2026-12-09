@@ -124,6 +124,14 @@ def _both_runs(text: str, language: str, kind: BlockKind = BlockKind.PARAGRAPH) 
         ("Kapitel IV. Dann folgt mehr.", "de", "Kapitel 4. Dann folgt mehr."),
         ("Kapitel I. Im Text", "de", "Kapitel 1. Im Text"),
         ("Kapitel I. und Teil II.", "de", "Kapitel 1. und Teil 2."),
+        # #2089: English reads such a list whole, its last full stop as printed
+        ("Chapters I. and II. follow.", "en", "Chapters 1 and 2. follow."),
+        ("Chapters I., II. and III. follow.", "en", "Chapters 1, 2 and 3. follow."),
+        ("Chapters I./II. follow.", "en", "Chapters 1 and 2. follow."),
+        # ... and a lone letter used as a symbol after a list word or a comma is a letter
+        ("Phase I and X = 3 holds.", "en", "Phase 1 and X equals 3 holds."),
+        ("Phase I, X = 3 holds.", "en", "Phase 1, X equals 3 holds."),
+        ("Phase I und X = 3 gilt.", "de", "Phase 1 und X gleich 3 gilt."),
         # #988: a bare "<" or ">" before "Nx" is the sign only where its words are on a second
         # run, after a one-letter variable or a closing bracket (D-646); prose elsewhere
         ("A > 3x", "en", "A greater than 3 times"),

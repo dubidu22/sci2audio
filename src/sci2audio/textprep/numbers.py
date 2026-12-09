@@ -374,15 +374,21 @@ _ABBREVIATED_KEYWORDS = {
     "exp": "experiment",
     "app": "appendix",
 }
+_LIST_JOINT = r"(?:" + RUN_SEP + r"|,\s*|\s+(?:and|or|&)\s+)"
+# a full stop between a numeral and a slash, a comma or a lower-case list word, where the next
+# numeral has a full stop too, as "Chapters I. and II." prints a list: it goes with the
+# numeral's reading, as before a dash (#2089). A numeral after the joint with no full stop of
+# its own is no such list: "In Chapter I., I argue" keeps its pronoun
+_STOP_LIST = r"\.(?=" + _LIST_JOINT + ROMAN + r"\.(?!\w))"
 _ROMAN_RUN = re.compile(
     r"\b(?P<keyword>[A-Za-z]+)(?P<dot>\.)?(?(dot)\s*|\s+)(?P<run>"
     + ROMAN
     + r"(?:(?:"
-    + RUN_SEP
-    + r"|"
     + STOP_DASH  # "Chapters I. — II.", read as "Chapters I — II" (#1300)
-    + RUN_SEP
-    + r"|,\s*|\s+(?:and|or|&)\s+)"
+    + r"|"
+    + _STOP_LIST
+    + r")?"
+    + _LIST_JOINT
     + ROMAN
     # a power after it is the powers rule's: "Phase II⁻⁴", "Phase I²" (later "I squared")
     + r")*)(?![\w⁺⁻]|\s+(?:squared|cubed|to the power of)\b)"

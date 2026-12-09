@@ -587,9 +587,9 @@ RUN_SEP = r"\s*[/\u2010-\u2015\u2212-]\s*"
 # with the numeral's reading, so the run reads as "Chapters I — II" does (#1300); only the
 # English run admits it, German leaves "Kapitel I. — II." as printed whole (#996)
 STOP_DASH = r"\.(?=\s*[\u2010-\u2015\u2212-])"
-ROMAN_PART = re.compile(
-    r"(?P<numeral>" + ROMAN + r")(?:" + STOP_DASH + r")?|(?P<sep>" + RUN_SEP + r")"
-)
+# a run never ends in a full stop, so one after a numeral inside it is a stop the English run
+# admits before a dash (`STOP_DASH`) or a list joint (#2089), read with the numeral
+ROMAN_PART = re.compile(r"(?P<numeral>" + ROMAN + r")\.?|(?P<sep>" + RUN_SEP + r")")
 _VALID_ROMAN = re.compile(r"\A(?P<tens>X{0,3})(?P<units>IX|IV|V?I{0,3})\Z")
 _UNITS = {"": 0, "I": 1, "II": 2, "III": 3, "IV": 4, "V": 5, "VI": 6, "VII": 7, "VIII": 8, "IX": 9}
 
