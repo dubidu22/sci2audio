@@ -366,7 +366,7 @@ def dependencies() -> dict[str, tuple[str, ...]]:
 # a book's blocks, each in the few forms the steps read it in: the runner runs one step over
 # every block before the next, and the later step's questions should still find the answers
 @lru_cache(maxsize=8192)
-def _read(step: str, text: str, language: str, editions: bool) -> tuple[Reading, ...]:
+def _read(step: str, text: str, language: str, editions: bool = False) -> tuple[Reading, ...]:
     if editions:
         return tuple(_finders()[step].read(text, language, editions=True))
     return tuple(_finders()[step].read(text, language))
