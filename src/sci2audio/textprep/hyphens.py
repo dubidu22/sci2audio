@@ -4,9 +4,9 @@ Layout keeps the printed lines, so "develop-" / "ment" arrives as "develop-\\nme
 line break is read as a space by the utterance cutter (D-98); a hyphen at a line end is this
 step's decision. One written rule, tested on every line-end hyphen of the corpus papers
 (`tests/regression/line-end-hyphens-en.toml`). For a hyphen (- or U+2010) followed by a
-line break, maybe past lone accents the Unicode step drops (#1948), with *before* the word
-ending in the hyphen and *after* the word starting the next line, the first rule that
-applies decides:
+line break, maybe past lone accents and clean-up characters the Unicode step removes (#1948,
+#2128), with *before* the word ending in the hyphen and *after* the word starting the next
+line, the first rule that applies decides:
 
 1. Not letters on both sides ("2019-/2020", "COVID-/19", "J.-/P."): keep the hyphen; if no
    letter or digit follows, or white space comes before, no edit. In German a sign the
@@ -59,7 +59,7 @@ from collections import Counter
 from dataclasses import dataclass
 
 from sci2audio.core import BlockKind, Document, Edit, EditKind, Metadata, Span
-from sci2audio.textprep.characters import ACCENTS
+from sci2audio.textprep.characters import ACCENTS, INVISIBLE
 from sci2audio.textprep.hyphenation import american
 from sci2audio.textprep.readings import BlockView, Unread, readings_of, second_run, unread_in
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
@@ -145,16 +145,21 @@ SKIPPED_KINDS = frozenset({BlockKind.FORMULA, BlockKind.TABLE, BlockKind.CODE})
 _ACCENT_CLASS = re.escape("".join(ACCENTS))
 _LETTERS = rf"(?:[^\W\d_]|[{_ACCENT_CLASS}])+"
 _CHAIN = rf"{_LETTERS}(?:[{HYPHENS}]{_LETTERS})*"  # letters, maybe joined by hyphens
-# a lone accent between the hyphen and the line break hides neither when the Unicode step
-# drops it: a second run finds the hyphen right before the line break (#1948)
-_LINE_END = re.compile(rf"[{HYPHENS}][{_ACCENT_CLASS}]*\n")
+# what stands between a hyphen and its line break hides neither when the Unicode step removes
+# it, a lone accent (#1948) or an invisible character (#2128): a second run finds the hyphen
+# right before the line break. That step's own result judges it (`_removed`); a letter, a
+# digit, white space or a hyphen it never removes
+_LINE_END = re.compile(rf"[{HYPHENS}](?:[{_ACCENT_CLASS}]|[^\w\s{re.escape(HYPHENS)}])*\n")
+# where a word split at a line end is no evidence, the same characters as they stand in
+# printed text; the soft hyphen before a line break goes with it, which no second run sees
+_BETWEEN = _ACCENT_CLASS + re.escape("".join(sorted(INVISIBLE)))
 _BEFORE = re.compile(rf"{_CHAIN}\Z")
 _AFTER = re.compile(_CHAIN)
 _WORD = re.compile(rf"(?<![^\W\d_])(?<![{_ACCENT_CLASS}]){_CHAIN}")
-_MASKED_LINE_END = re.compile(rf"[{HYPHENS}\u00ad][{_ACCENT_CLASS}]*\n")
+_MASKED_LINE_END = re.compile(rf"[{HYPHENS}\u00ad][{_BETWEEN}]*\n")
 # a word split at a line end with what is glued to it ("non-differen-\ntiable"): none of its
 # parts is evidence ("differen" would be a part of its own, #423)
-_SPLIT_TOKEN = re.compile(rf"\S*[{HYPHENS}\u00ad][{_ACCENT_CLASS}]*\n\S*")
+_SPLIT_TOKEN = re.compile(rf"\S*[{HYPHENS}\u00ad][{_BETWEEN}]*\n\S*")
 _TOKEN_BEFORE = re.compile(r"\S+\Z")
 _TOKEN_AFTER = re.compile(r"\S+")
 _LOOK_BACK = 200  # longest word looked at before a hyphen
@@ -209,14 +214,18 @@ class LineEndHyphenStep(TextStep):
                 spelling = printed_words(document)
                 parts = printed_parts(document) if words.split_by_spelling else None
             signs: frozenset[int] | None = None
-            dropped: frozenset[int] | None = None
+            removed: frozenset[int] | None = None
             for match in _LINE_END.finditer(block.text):
                 hyphen, line_break = match.start(), match.end() - 1
                 if line_break > hyphen + 1:
-                    if dropped is None:
-                        dropped = _dropped(block.text, context.language)
-                    if not dropped.issuperset(range(hyphen + 1, line_break)):
-                        continue  # an accent a second run still finds there
+                    if removed is None:
+                        removed = _removed(block.text, context.language)
+                    # a character a second run still finds there, or a line break that goes
+                    # with a soft hyphen before it, so a second run finds no line end
+                    if line_break in removed or not removed.issuperset(
+                        range(hyphen + 1, line_break)
+                    ):
+                        continue
                 sign_after = False
                 if language == "de" and _SIGN_AFTER.match(block.text, match.end()):
                     if signs is None:
@@ -265,7 +274,7 @@ class LineEndHyphenStep(TextStep):
         parts: Counter[str] | None = None,
     ) -> _Decision:
         """The edit for the hyphen at `hyphen` and the line break at `line_break` after it (only
-        accents the Unicode step drops between them), if any, and what the patterns say of a
+        characters the Unicode step removes between them), if any, and what the patterns say of a
         join. With `sign_after` a sign the German statistics step reads as words starts the
         next line; `parts` counts the parts of the printed words where rule 4 asks them
         (English)."""
@@ -349,8 +358,8 @@ class LineEndHyphenStep(TextStep):
         self, block: int, hyphen: int, line_break: int, word: str, why: str
     ) -> tuple[Edit, ...]:
         reason = f'word split at a line end joined: "{word}"' + (f" ({why})" if why else "")
-        # the accents between stay the Unicode step's, which runs first and would win an
-        # edit over them: the hyphen and the line break go apart (#1948)
+        # the characters between stay the Unicode step's, which runs first and would win an
+        # edit over them: the hyphen and the line break go apart (#1948, #2128)
         spans = (
             [Span(block, hyphen, line_break + 1)]
             if line_break == hyphen + 1
@@ -363,7 +372,7 @@ def kept_next_to_a_digit_or_mark(
     text: str, hyphen: int, line_break: int, sign_after: bool = False
 ) -> bool:
     """Rule 1: True if the hyphen at `hyphen`, with its line break at `line_break` (only
-    accents the Unicode step drops between them), is kept and read with what starts the next
+    characters the Unicode step removes between them), is kept and read with what starts the next
     line because letters do not stand on both sides: something other than white space before
     it, and a letter or a digit after the line break, or with `sign_after` a sign the German
     statistics step reads as words. The statistics step asks it too, so a "-" after a sign is
@@ -379,10 +388,17 @@ def kept_next_to_a_digit_or_mark(
     return bool(previous) and not previous.isspace() and (following.isalnum() or sign_after)
 
 
-def _dropped(text: str, language: str) -> frozenset[int]:
-    """Where the lone accents the Unicode step drops from `text` stand, judged as that step
-    judges them, in the job's whole language tag."""
-    return frozenset(start for start, _ in unread_in(Unread.DROPPED_ACCENTS, text, language))
+def _removed(text: str, language: str) -> frozenset[int]:
+    """Where the characters the Unicode step removes from `text` stand, judged as that step
+    judges them: the lone accents it drops, in the job's whole language tag, and its
+    clean-up characters (invisible characters, soft hyphens with the line break after them,
+    stray accents)."""
+    return frozenset(
+        at
+        for kind in (Unread.DROPPED_ACCENTS, Unread.CLEAN_UP)
+        for start, end in unread_in(kind, text, language)
+        for at in range(start, end)
+    )
 
 
 def _on_a_break(before: str, after: str, words: HyphenWords) -> bool | None:
