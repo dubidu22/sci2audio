@@ -331,6 +331,16 @@ def ending_at(found: Sequence[Reading], end: int) -> Reading | None:
     return reading if reading is not None and reading.end == end else None
 
 
+def read_in_full_to(text: str, position: int, language: str) -> Reading | None:
+    """The abbreviations step's reading of the abbreviation whose full stop stands right
+    before `position`, or None: "Max." in "Max.452" is "Maximal ", so a second run sees a
+    word and a space there, never a point that starts a number glued to it (#1339, #2172).
+    The one place the steps ask whether a point is such an abbreviation's end."""
+    if position < 1 or text[position - 1] != ".":
+        return None
+    return ending_at(readings_of("abbreviations", text, language), position)
+
+
 def last_before(found: Sequence[Reading], position: int) -> Reading | None:
     """The last of one step's readings that ends at `position` or before it, or None."""
     index = bisect.bisect_right(found, position, key=_end) - 1

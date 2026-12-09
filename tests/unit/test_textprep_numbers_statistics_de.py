@@ -684,19 +684,38 @@ def test_a_second_run_reads_nothing_new(printed: str, said: str) -> None:
 
 
 # #1339: a comma decimal or thousands number glued to the full stop of "max." or of a word the
-# abbreviations step leaves, with what may follow it; a unit or "x" after it is not among these
-# (the units step reads none after a number glued to a point), nor a whole number, whose point
-# a decimal rule of its own reads
-_GLUED_TO_A_FULL_STOP = st.tuples(
-    st.sampled_from(["Max.", "max.", "MAX.", "Box.", "(Max.", "zum Max."]),
-    st.from_regex(r"\A[0-9]{1,4}(?:[.,][0-9]{1,3}){1,3}\Z"),
-    st.sampled_from(["", " und 1,5", "-1.500", "–3", ". Mal", ")", ", 2,5"]),
+# abbreviations step leaves, with what may follow it. #2172: a whole number too, a unit or "x"
+# after it, a word ending in "x" ("Box.") and a label ("Abb."), but not in round brackets:
+# "(Max.1500)" is "(Maximal 1500)", which a second run takes for a citation, as it does
+# "(Max. 1500)" (#2224); and a second full stop after the abbreviation's, but for an ordinal
+# after it, which a second run reads after "Maximal." (#2220)
+_GLUED_NUMBER = st.from_regex(r"\A[0-9]{1,4}(?:[.,][0-9]{1,3}){0,3}\Z")
+_AFTER_GLUED = ["", " und 1,5", "-1.500", "–3", ")", ", 2,5", " m", "x", " %", "x so", " und"]
+_GLUED_TO_A_FULL_STOP = st.one_of(
+    st.tuples(
+        st.sampled_from(["Max.", "max.", "MAX.", "Box.", "(Max.", "zum Max."]),
+        st.from_regex(r"\A[0-9]{1,4}(?:[.,][0-9]{1,3}){1,3}\Z"),
+        st.sampled_from(["", " und 1,5", "-1.500", "–3", ". Mal", ")", ", 2,5"]),
+    ),
+    st.tuples(
+        st.sampled_from(["Max.", "max.", "MAX.", "Box.", "zum Max.", "Abb.", "Bot."]),
+        _GLUED_NUMBER,
+        st.sampled_from([*_AFTER_GLUED, ". Mal"]),
+    ),
+    st.tuples(
+        st.sampled_from(["Max..", "max..", "Abb.."]), _GLUED_NUMBER, st.sampled_from(_AFTER_GLUED)
+    ),
 ).map("".join)
 
 
 @given(_GLUED_TO_A_FULL_STOP)
 @example("Max.452,5")
 @example("Max.1.234")
+@example("Max.452,5 m")
+@example("max.12,5x")
+@example("Box.45–3")
+@example("Max..452,5")
+@example("max.1.234 und")
 def test_a_number_glued_to_a_full_stop_reads_the_same_on_a_second_run(text: str) -> None:
     first = read_all(text)
     assert read_all(first) == first

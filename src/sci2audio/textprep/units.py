@@ -99,6 +99,7 @@ from sci2audio.textprep.readings import (
     Words,
     first_from,
     holding,
+    read_in_full_to,
     readings_of,
     second_run,
     unread_in,
@@ -114,12 +115,19 @@ _SUPERSCRIPT = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
 _MINUS = "-\u2212"
 _DASHES = "-\u2013\u2014\u2012"
 _GAP = " \u00a0\u2009\u202f\u2007\n"  # what may stand between a number and its unit
+# a number glued to a full stop, which `_numbers` keeps only where the stop ends a German
+# abbreviation the abbreviations step reads in full: "Max.452,5 m" is "Maximal 452,5 m" to a
+# second run, which reads the unit, so the first run does too (#2172). Such a stop follows a
+# letter: after a digit's, "1.234.1.234" would start a number at every point (quadratic)
+_AFTER_STOP = r"|(?<=[^\W\d_]\.)(?=\d)(?P<stop>)"
 # a number as printed: digits with "," groups or a leading point, a decimal part, an exponent
 # not inside a power ("^-1", "^{2}", "^{-1}"), but after the x of "5x86mg" or "5 x86K"
 # (the x reads "times" either way, so a second run finds the same number, #160)
 _NUMBER_START = (
     r"(?:(?<![\w.,:/^\u2070-\u209f])(?<!\^[-\u2212{])(?<!\^\{[-\u2212])"
-    r"|(?<=[\d⁰¹²³⁴⁵⁶⁷⁸⁹][xX])|(?<=[\d⁰¹²³⁴⁵⁶⁷⁸⁹] [xX]))"  # after a power's x too (#253)
+    r"|(?<=[\d⁰¹²³⁴⁵⁶⁷⁸⁹][xX])|(?<=[\d⁰¹²³⁴⁵⁶⁷⁸⁹] [xX])"  # after a power's x too (#253)
+    + _AFTER_STOP
+    + ")"
 )
 _EXPONENT = (
     r"(?P<exponent>[\u207a\u207b\u2212]?[\u2070\u00b9\u00b2\u00b3\u2074-\u2079]+"
@@ -152,7 +160,9 @@ _POWERS = {
 _POWER = re.compile("|".join(sorted(map(re.escape, _POWERS), key=len, reverse=True)))
 _PLAIN_POWER = re.compile(r"[23]")  # "5 m2": a superscript the PDF gave as a plain digit
 _PLAIN_NEGATIVE = re.compile(rf"[{_MINUS}]([123])")  # "m s-1", after another unit only
-_WORD_BEFORE = re.compile(r"([^\W\d_][\w.]*)\s+\Z")  # the word right before a number
+# the word right before a number; an abbreviation's glued to it too, which only a number kept
+# after its full stop (`_numbers`) has: "Abb.452,5 m" is a label's, as "Abb. 452,5 m" (#2172)
+_WORD_BEFORE = re.compile(r"([^\W\d_][\w.]*)(?:\s+|(?<=\.))\Z")
 # a label word, then labels joined by ",", "and", "or", "&" or a dash, right before a number
 _ONE_LABEL = r"(?:\d+[A-Za-z]{0,2}|[A-Z]{1,2}|[ivxlIVXL]+)"
 _LABEL_JOIN = r"(?:\s*(?:,|&|[-\u2013\u2014])\s*|\s+(?:and|or)\s+|,\s*(?:and|or)\s+)"
@@ -179,7 +189,7 @@ _TILDE = re.compile(r"[~\u223c](?=[ \u00a0]{0,2}(?:[+\u2212]\n?|-\n?)?\.?\d)")
 # a number, then x; the number may follow another "x" of a chain ("5x86x86")
 # and may end in a power the numbers step reads ("10⁶ x1" is "10 hoch 6 x1" after it, #253)
 _X_NUMBER = (
-    r"(?:(?<![\w.,/-])|(?<=[\d⁰¹²³⁴⁵⁶⁷⁸⁹][xX])|(?<=[\d⁰¹²³⁴⁵⁶⁷⁸⁹] [xX]))"
+    r"(?:(?<![\w.,/-])|(?<=[\d⁰¹²³⁴⁵⁶⁷⁸⁹][xX])|(?<=[\d⁰¹²³⁴⁵⁶⁷⁸⁹] [xX])" + _AFTER_STOP + ")"
     r"(?P<number>\d+(?:[.,]\d+)*(?:[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)?)"
 )
 _LETTER_X = re.compile(_X_NUMBER + r"(?P<space> ?)(?P<x>[xX])")
@@ -503,7 +513,7 @@ def _spots(plain: str, readings: Sequence[Reading], table: _Table, language: str
         if reading.end - at != 1 or plain[at] not in letters or reading.words[:1] == " ":
             continue  # a glued letter is read after a power only, or as a magnitude
         if numbers is None:
-            numbers = {found.end(): found.start() for found in table.number.finditer(plain)}
+            numbers = {found.end(): found.start() for found in _numbers(table.number, plain, table)}
         start = _number_before(plain, at, numbers)
         if start is not None and _beside_operator(plain, start, at + 1):
             written = Reading(at, at + 1, italic(plain[at]), reading.category)
@@ -518,7 +528,7 @@ def _spots(plain: str, readings: Sequence[Reading], table: _Table, language: str
     if not slanted:
         return spots
     if numbers is None:
-        numbers = {found.end(): found.start() for found in table.number.finditer(plain)}
+        numbers = {found.end(): found.start() for found in _numbers(table.number, plain, table)}
     after_number = [
         (start, at, letter)
         for at, letter in slanted
@@ -625,12 +635,23 @@ def _as_read(text: str, table: _Table) -> str:
     return "".join(pieces) + plain[at:] if pieces else plain
 
 
+def _numbers(pattern: re.Pattern[str], text: str, table: _Table) -> Iterator[re.Match[str]]:
+    """The numbers `pattern` finds in `text`, a number glued to a full stop only where that
+    stop ends a German abbreviation the abbreviations step reads in full (`_AFTER_STOP`).
+    English keeps no number glued to a stop (#2172)."""
+    for match in pattern.finditer(text):
+        if match["stop"] is None or (
+            table.language == "de" and read_in_full_to(text, match.start(), table.language)
+        ):
+            yield match
+
+
 def _found(text: str, table: _Table) -> Iterator[Reading]:
     units_found: list[tuple[int, int]] = []
     kept = [found.span() for found in table.kept.finditer(text)]  # in order, apart
     k = 0
     dashes = sorted(c.start for c in english_ranges(text)) if table.language == "en" else []
-    numbers = list(table.number.finditer(text))
+    numbers = list(_numbers(table.number, text, table))
     removed = Removed(text, table.language)
     words = table.words.words
     english = table.language == "en"
@@ -687,7 +708,7 @@ def _letter_x(text: str, table: _Table, sizes: Collection[int]) -> dict[int, str
     order: "by" in a glued size, "times" where it stands for that (`_times_x`)."""
     times = table.words.words["times"]
     read: dict[int, str] = {}
-    for match in _LETTER_X.finditer(text):
+    for match in _numbers(_LETTER_X, text, table):
         if _numbers_a_source(text, match.start("number"), table):
             continue  # "Reference 1 x2" is a bracket's reading: "[1] x2", no "1 times 2" (#1884)
         if match.start("x") in sizes:
@@ -719,7 +740,7 @@ def _x_past_removed(text: str, table: _Table, removed: Removed) -> Iterator[tupl
     kept."""
     words = table.words.words
     english = table.language == "en"
-    for number in _NUMBER_BEFORE_REMOVED.finditer(text):
+    for number in _numbers(_NUMBER_BEFORE_REMOVED, text, table):
         past, kept = removed.left(number.end())
         # the text is copied only where something is removed: rare, so no time over a block
         seen = text if past == number.end() else text[: number.end()] + kept + text[past:]
