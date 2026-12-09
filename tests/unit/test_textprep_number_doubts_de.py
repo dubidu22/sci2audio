@@ -110,6 +110,8 @@ WORDED_POWER_BEFORE = [
     "Es gab 5 m^2 bzw. 1600 Proben.",
     "Es gab 5 m^2 \u2013 1600 Proben.",
     "Es gab x^2 und 1600 Proben.",
+    "Es gab 5 m^-2 und 1600 Proben.",  # a signed exponent (#2134)
+    "Es gab 5 m^\u22122 und 1600 Proben.",
 ]
 
 
@@ -165,6 +167,7 @@ def test_the_word_before_the_number_says_which_option_the_rule_takes(text: str, 
         "Es galt x^{1600} Proben.",  # a power's exponent, on both runs (#1897)
         "Es galt x hoch 1600 Proben.",
         "Es galt x hoch 12 und 1600 Proben.",  # an exponent printed as a number joins on
+        "Es gab 5 m^-12 und 1600 Proben.",  # a power no step reads into a word (#2134)
     ],
 )
 def test_other_numbers_raise_no_doubt(text: str) -> None:

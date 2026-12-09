@@ -8357,3 +8357,26 @@ expected = [
     "Das steht (in Vorb. 3) hier.",
     "Das steht (in Vorbemerkung 3) hier.",
 ]
+
+[[case]]
+id = "de-numbers-a-signed-caret-power-read-into-a-word-joins-no-number-on"
+audit = 0
+issue = 2134
+goal = "A caret power with a signed exponent, '^-N' or '^−N' (U+2212), whose unit the first run reads into a word ('m^-2' as 'pro Quadratmeter', 's^-1' as 'pro Sekunde') joins no number on after it, as 'm^2' does since #1970 (ruling of 8 Dec 2026, #2134): a second run sees 'pro Quadratmeter und 1600', so both runs read '16 hundert', as after 'm^{-2}' and 'm⁻²'. The same holds before a range, as for 'm^2' (#1082): '5 m^-2 bis 1998' reads the year after 'bis', and '5 m^-2–1998' keeps its dash as printed. A power the first run does not read into a word ('m^-12') still joins the number on, which stays as printed."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es gab 5 m^-2 und 1600 und mehr." },
+    { kind = "paragraph", text = "Es gab 5 m^−2 und 1600 und mehr." },
+    { kind = "paragraph", text = "Es gab 5 s^-1 und 1600 und mehr." },
+    { kind = "paragraph", text = "Es gab 5 m^-12 und 1600 und mehr." },
+    { kind = "paragraph", text = "5 m^-2\u20131998" },
+    { kind = "paragraph", text = "5 m^-2 bis 1998" },
+]
+expected = [
+    "Es gab 5 pro Quadratmeter und 16 hundert und mehr.",
+    "Es gab 5 pro Quadratmeter und 16 hundert und mehr.",
+    "Es gab 5 pro Sekunde und 16 hundert und mehr.",
+    "Es gab 5 m^-12 und 1600 und mehr.",
+    "5 pro Quadratmeter\u20131998",
+    "5 pro Quadratmeter bis 19 hundert 98",
+]
