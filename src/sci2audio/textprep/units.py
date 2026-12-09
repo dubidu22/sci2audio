@@ -156,6 +156,11 @@ _WORD_BEFORE = re.compile(r"([^\W\d_][\w.]*)\s+\Z")  # the word right before a n
 # a label word, then labels joined by ",", "and", "or", "&" or a dash, right before a number
 _ONE_LABEL = r"(?:\d+[A-Za-z]{0,2}|[A-Z]{1,2}|[ivxlIVXL]+)"
 _LABEL_JOIN = r"(?:\s*(?:,|&|[-\u2013\u2014])\s*|\s+(?:and|or)\s+|,\s*(?:and|or)\s+)"
+# with a decimal comma, a comma between two digits is a decimal's ("Kapitel 2,5\u20133,5 %"), which
+# the numbers step reads "2 Komma 5": past it a second run finds no list of labels (#2190)
+_LABEL_JOIN_DECIMAL_COMMA = (
+    r"(?:\s*(?:(?<!\d),|,(?!\d)|&|[-\u2013\u2014])\s*|\s+(?:and|or)\s+|,\s*(?:and|or)\s+)"
+)
 _LABEL_LIST = re.compile(
     rf"(?<![\w.])([^\W\d_][\w.]*)\s+{_ONE_LABEL}(?:{_LABEL_JOIN}{_ONE_LABEL})*{_LABEL_JOIN}\Z"
 )
@@ -163,12 +168,14 @@ _LABEL_LIST = re.compile(
 _LONE_LETTER = re.compile(r"[A-Za-z]\.?")
 
 
-def _label_list(joins: tuple[str, ...]) -> re.Pattern[str]:
-    """`_LABEL_LIST` with the language's own joining words too ("bzw.", "sowie")."""
-    if not joins:
+def _label_list(joins: tuple[str, ...], decimal_comma: bool = False) -> re.Pattern[str]:
+    """`_LABEL_LIST` with the language's own joining words too ("bzw.", "sowie"), and no
+    comma between two digits among the joins where the language writes a `decimal_comma`."""
+    if not joins and not decimal_comma:
         return _LABEL_LIST
-    words = "|".join(map(re.escape, sorted(joins, key=len, reverse=True)))
-    join = rf"(?:{_LABEL_JOIN}|\s+(?:{words})\s+|,\s*(?:{words})\s+)"
+    words = "|".join(map(re.escape, sorted(joins, key=len, reverse=True))) or r"(?!)"
+    base = _LABEL_JOIN_DECIMAL_COMMA if decimal_comma else _LABEL_JOIN
+    join = rf"(?:{base}|\s+(?:{words})\s+|,\s*(?:{words})\s+)"
     return re.compile(rf"(?<![\w.])([^\W\d_][\w.]*)\s+{_ONE_LABEL}(?:{join}{_ONE_LABEL})*{join}\Z")
 
 
@@ -820,7 +827,9 @@ def _compiled(language: str) -> _Table | None:
         pattern,
         magnitude,
         number,
-        _label_list((*listed.label_joins, *((RANGE_TO_EN,) if english else ()))),
+        _label_list(
+            (*listed.label_joins, *((RANGE_TO_EN,) if english else ())), listed.decimal == ","
+        ),
         _label_list((*listed.label_joins, wording.range_to)),
         frozenset((wording.reference.lower(), wording.references.lower())),
         re.compile(rf"\s{RANGE_TO_EN}\s") if english else re.compile(r"(?!)"),

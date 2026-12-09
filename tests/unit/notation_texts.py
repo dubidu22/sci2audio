@@ -148,6 +148,10 @@ def _german_expression(draw: st.DrawFn) -> str:
         f"{one('10', 'x', 'R', '5 m')}{one('⁶', '⁻⁴', '²', '³', '^2', '^{-3}')}",
         f"{a} × 10{one('−4', '-2')}",
         f"{one('', 'r = ', 'p < ', 'M = ', 'N = ')}{one('', '−', '-')}{a}",
+        # a range or list after a label, maybe from a decimal, before a unit (#2190)
+        f"{one('Kapitel', 'Seite', 'Tabelle', 'Abb.', 'Wert')} {one('2,5', '2', '2, 5')}"
+        f"{one('–', ' – ', '-', ' bis ', ' und ')}{one('3,5', '3')}"
+        f"{one('', ' %', '-%', ' m', ' A')}",
     ]
     return draw(st.sampled_from(shapes))
 
