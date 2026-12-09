@@ -120,6 +120,40 @@ def test_the_micro_sign_of_a_unit_after_per_gets_no_edit_of_its_own() -> None:
 
 
 @pytest.mark.parametrize(
+    ("language", "printed", "said"),
+    [
+        ("en", "5 J per s⁻¹ here", "5 joules per second to the power of minus 1 here"),
+        ("en", "5 J per s^-1 here", "5 joules per second to the power of minus 1 here"),
+        ("en", "5 J per s^\u22121 here", "5 joules per second to the power of minus 1 here"),
+        ("en", "5 J per s^{-1} here", "5 joules per second to the power of minus 1 here"),
+        ("en", "5 J per m⁻² here", "5 joules per metre to the power of minus 2 here"),
+        ("en", "5 J per kg⁻¹ here", "5 joules per kilogram to the power of minus 1 here"),
+        ("en", "5 per s⁻³ here", "5 per second to the power of minus 3 here"),
+        ("de", "5 J pro s⁻¹ hier", "5 Joule pro Sekunde hoch minus 1 hier"),
+        ("de", "5 J pro s^-1 hier", "5 Joule pro Sekunde hoch minus 1 hier"),
+        ("de", "5 J je m⁻² hier", "5 Joule je Meter hoch minus 2 hier"),
+        # the units after it keep their printed order, a later negative power its "per"
+        ("en", "per s⁻¹ m here", "per second to the power of minus 1 metre here"),
+        ("en", "per kg⁻¹ s⁻¹ here", "per kilogram to the power of minus 1 per second here"),
+        # unchanged: no printed per word, a positive power, a later negative-power term
+        ("en", "5 J s⁻¹ here", "5 joules per second here"),
+        ("en", "It is 2 kg per m² here", "It is 2 kilograms per square metre here"),
+        ("en", "It is 2 kg per s² here", "It is 2 kilograms per second squared here"),
+        ("en", "5 J per kg s⁻¹ here", "5 joules per kilogram per second here"),
+        ("de", "5 J s⁻¹ hier", "5 Joule pro Sekunde hier"),
+        ("de", "Es sind 2 kg pro m² hier", "Es sind 2 Kilogramm pro Quadratmeter hier"),
+    ],
+)
+def test_a_negative_power_right_after_per_reads_as_printed(
+    language: str, printed: str, said: str
+) -> None:
+    """The printed per word and the unit's negative power are both read, the power with the
+    numbers step's words, so "per s⁻¹" is not "per per second" (ruling of 8 Dec 2026, #2103,
+    D-57); a second run reads it the same (D-577)."""
+    assert first_and_second_run(printed, language) == (said, said)
+
+
+@pytest.mark.parametrize(
     ("printed", "said"),
     [
         ("2x °C^+5:3", "2 mal °C hoch 5 zu 3"),

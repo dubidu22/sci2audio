@@ -8434,3 +8434,22 @@ expected = [
     "Das steht in Müller, Quelle 12.",
     "Das steht in Müller, Quelle 12 hier.",
 ]
+
+[[case]]
+id = "de-units-a-negative-power-right-after-per-reads-as-printed"
+audit = 0
+issue = 2103
+language = "de"
+goal = "Eine Einheit mit negativer Potenz direkt nach einem gedruckten 'pro' oder 'je' liest ihr Einheitenwort und dann die Potenz wie gedruckt, mit den Wörtern des Zahlenschritts: '5 J pro s⁻¹' ist '5 Joule pro Sekunde hoch minus 1', nicht 'pro pro Sekunde', in beiden Läufen gleich (Entscheidung vom 8. Dez. 2026, #2103, D-57). Ohne gedrucktes 'pro' liest die Potenz weiter 'pro' ('5 J s⁻¹' ist '5 Joule pro Sekunde'), 'pro m²' bleibt 'pro Quadratmeter' (#230)."
+blocks = [
+    { kind = "paragraph", text = "5 J pro s⁻¹ hier" },
+    { kind = "paragraph", text = "5 J je m⁻² hier" },
+    { kind = "paragraph", text = "5 J s⁻¹ hier" },
+    { kind = "paragraph", text = "Es sind 2 kg pro m² hier." },
+]
+expected = [
+    "5 Joule pro Sekunde hoch minus 1 hier",
+    "5 Joule je Meter hoch minus 2 hier",
+    "5 Joule pro Sekunde hier",
+    "Es sind 2 Kilogramm pro Quadratmeter hier.",
+]
