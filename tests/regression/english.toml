@@ -3982,12 +3982,12 @@ expected = ["= Lab, <"]
 id = "statistic-beside-a-hidden-run-before-a-removed-citation"
 audit = 0
 issue = 567
-goal = "A comparison next to a hidden run before a citation reads as in the text without the run, 'less than' (the #572 fuzz shape, which on main had already come to read so before #567)."
+goal = "A comparison next to a hidden run before a citation reads as in the text without the run (the #572 fuzz shape, which on main had already come to read so before #567): 'less than' until #2183, and since then '<' as printed, as the citation that goes leaves no operand after the sign (ruling of 8 Dec 2026)."
 blocks = [
     { kind = "paragraph", runs = ["Abb. + ", { text = "N", tags = ["p", "span", "epub:pagebreak"] }, " + 10\n<", { text = "AI", tags = ["p", "span", "hidden"] }, " (Smith, 2019)"] },
     { kind = "heading", text = "Abstract" },
 ]
-expected = ["Abb. + + 10 less than", "Abstract"]
+expected = ["Abb. + + 10 <", "Abstract"]
 
 [[case]]
 id = "hidden-run-starting-with-a-dropped-accent-inside-a-power"
@@ -10312,4 +10312,34 @@ expected = [
     "per metre to the power of 4-x here.",
     "per A to the power of 4 here.",
     "per m⁵:3 here.",
+]
+
+[[case]]
+id = "statistics-a-comparison-sign-before-a-removed-citation-is-judged-past-it"
+audit = 0
+issue = 2183
+goal = "A citation the citations step removes right after a comparison sign is no operand: its bracket no longer makes the sign read as words. The sign is judged on what follows the removal, as a second run reads it, so 'x ≤ (Smith, 2019) / Table' reads 'x ≤ / Table' on both runs, as 'x ≤ / Table' does, where it read 'x less than or equal to / Table' and then 'x less than or equal to and Table'; the same for a run of removed citations and before the sentence's full stop ('x ≤ (Smith, 2019).' is 'x ≤.', as 'x ≤.' is). An operand after the removal still reads the sign ('p less than .05', 'x less than or equal to Table'), and so does a slash before a symbol, which the slashes step keeps after the sign's words ('x greater than or equal to / y'). A numeric bracket after a sign is no citation and stays, and the sign is read before it (D-577, #2183, ruling of 8 Dec 2026)."
+blocks = [
+    { kind = "paragraph", text = "x ≤ (Smith, 2019) / Table" },
+    { kind = "paragraph", text = "x = (Smith, 2019) / Table" },
+    { kind = "paragraph", text = "x < (Smith, 2019) / Table" },
+    { kind = "paragraph", text = "x ≤ (Smith, 2019) (Lee, 2018) / Table" },
+    { kind = "paragraph", text = "x ≤ (Smith, 2019)." },
+    { kind = "paragraph", text = "x = (Smith, 2019)." },
+    { kind = "paragraph", text = "x ≤ [1] / Table" },
+    { kind = "paragraph", text = "p < (Smith, 2019) .05" },
+    { kind = "paragraph", text = "x ≤ (Smith, 2019) Table" },
+    { kind = "paragraph", text = "x ≥ (Smith, 2019) / y" },
+]
+expected = [
+    "x ≤ / Table",
+    "x = / Table",
+    "x < / Table",
+    "x ≤ / Table",
+    "x ≤.",
+    "x =.",
+    "x less than or equal to [1] / Table",
+    "p less than .05",
+    "x less than or equal to Table",
+    "x greater than or equal to / y",
 ]
