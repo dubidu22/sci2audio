@@ -357,8 +357,11 @@ _UNREAD_UNIT = re.compile(r"\s{1,2}(?:t|a|kB)(?![^\W\d_])")
 _JOINED_THOUSANDS = re.compile(r"(\d{1,2})\.(\d{3})\Z")
 # "1234 bis 1" is the range "1234–1" a first run read
 _RANGE_READ_AFTER = re.compile(r"\s+bis(?=\s+[−-]?[.,]?\d)")
+# the number a dash range leads to, signed or not; a hyphen-minus that ends a line before a
+# digit signs it too, as the hyphens step joins that line and a second run sees "–-1" (#2193)
+_RANGE_NUMBER_AHEAD = r"(?=[\u2212-]?[.,]?\d|-\n\d)"
 # ... and a dash the ranges rule reads "bis" (`_DASH_RANGE`)
-_RANGE_DASH_AFTER = re.compile(r"(?:\s*[\u2013\u2012]\s*|\u2014)(?=[\u2212-]?[.,]?\d)")
+_RANGE_DASH_AFTER = re.compile(r"(?:\s*[\u2013\u2012]\s*|\u2014)" + _RANGE_NUMBER_AHEAD)
 
 
 @cache
@@ -1048,7 +1051,9 @@ _HYPHEN_YEAR = re.compile(r"-\n?(?P<year>1[1-9]\d\d)(?![\d_]|[⁺⁻^]|[.,:/]\d|
 _DASH_RANGE = re.compile(
     r"(?P<dash>(?:(?<=\d)|(?<=\bUhr)|"
     + AFTER_A_POWER
-    + r")(?:\s*[\u2013\u2012]\s*|\u2014)(?=[\u2212-]?[.,]?\d)|(?:"
+    + r")(?:\s*[\u2013\u2012]\s*|\u2014)"
+    + _RANGE_NUMBER_AHEAD
+    + r"|(?:"
     + AFTER_A_POWER_OF_TEN
     + r")[-\u2212]\n?(?=10[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]))"
 )

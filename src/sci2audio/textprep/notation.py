@@ -390,8 +390,10 @@ def range_reason(text: str, start: int, end: int, word: str) -> str:
 # second run sees "to" there (#617): one rule for both; a list after a label word runs on
 # over that "to", so its end is a label's number on both runs (#1366)
 RANGE_TO_EN = "to"
-# an en dash or figure dash, spaces allowed around it, or an em dash without spaces
-_DASH_RANGE = re.compile(r"(?<=\d)(?P<dash>\s*[–‒]\s*|—)(?=[−-]?\.?\d)")
+# an en dash or figure dash, spaces allowed around it, or an em dash without spaces; a
+# hyphen-minus that ends a line before a digit signs the second number too, as the hyphens
+# step joins that line and a second run sees "–-1" (#2193)
+_DASH_RANGE = re.compile(r"(?<=\d)(?P<dash>\s*[–‒]\s*|—)(?=[−-]?\.?\d|-\n\d)")
 # ... between a number's power and a power of ten: "10⁴–10⁶ K" is "10 to the power of 4 to
 # 10 to the power of 6 kelvin", as German reads it (#822); the power before it is read too
 # PDF text often prints that dash as a hyphen-minus, and LaTeX sets one typed in math mode as a
