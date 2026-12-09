@@ -802,7 +802,7 @@ paper = "elife2026-fine-theory"
 before = "cross-"
 after = "disciplinary"
 rule_gives = "join"
-why = "a compound the paper prints only here; the file names no TeX program, so TeX's American patterns do not decide (#2097), and they allow a break in 'crossdisciplinary' after 'cross' besides; the class of in-house and high-performance, left as misses by #1950's ruling"
+why = "a compound the paper prints only here; the file names no TeX program, so TeX's American patterns do not decide (#2097), and they allow a break in 'crossdisciplinary' after 'cross' besides; the class of the Jones paper's in-house and high-performance, a known miss, not a rule bug (#1950, closed as not planned)"
 
 # a lone accent the Unicode step drops between the hyphen and the line break hides no hyphen:
 # each reads as with no accent there, as a second run reads it (#1948)
