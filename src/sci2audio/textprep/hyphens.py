@@ -272,10 +272,7 @@ class LineEndHyphenStep(TextStep):
         previous = text[hyphen - 1 : hyphen]
         following = text[line_break + 1 : line_break + 2]
         if not (_is_letter(previous) and _is_letter(following)):
-            # a sign read as words is kept to the hyphen as a digit is: left with its line
-            # break, its words would be decided by the rules on a second run ("Abb.-\n≠" is
-            # "Abb.-\nungleich" then, #970)
-            if not previous or previous.isspace() or not (following.isalnum() or sign_after):
+            if not kept_next_to_a_digit_or_mark(text, hyphen, line_break, sign_after):
                 return _Decision(())  # a dash between words, or nothing to join to
             before = _TOKEN_BEFORE.search(text, max(0, hyphen - _LOOK_BACK), hyphen)
             after = _TOKEN_AFTER.match(text, line_break + 1)
@@ -360,6 +357,26 @@ class LineEndHyphenStep(TextStep):
             else [Span(block, hyphen, hyphen + 1), Span(block, line_break, line_break + 1)]
         )
         return tuple(Edit(span, EditKind.REMOVE, reason=reason, step=self.id) for span in spans)
+
+
+def kept_next_to_a_digit_or_mark(
+    text: str, hyphen: int, line_break: int, sign_after: bool = False
+) -> bool:
+    """Rule 1: True if the hyphen at `hyphen`, with its line break at `line_break` (only
+    accents the Unicode step drops between them), is kept and read with what starts the next
+    line because letters do not stand on both sides: something other than white space before
+    it, and a letter or a digit after the line break, or with `sign_after` a sign the German
+    statistics step reads as words. The statistics step asks it too, so a "-" after a sign is
+    a minus glued to its number just where a second run finds it glued ("<-\n3" is "<-3",
+    #2153)."""
+    previous = text[hyphen - 1 : hyphen]
+    following = text[line_break + 1 : line_break + 2]
+    if _is_letter(previous) and _is_letter(following):
+        return False
+    # a sign read as words is kept to the hyphen as a digit is: left with its line break, its
+    # words would be decided by the rules on a second run ("Abb.-\n≠" is "Abb.-\nungleich"
+    # then, #970)
+    return bool(previous) and not previous.isspace() and (following.isalnum() or sign_after)
 
 
 def _dropped(text: str, language: str) -> frozenset[int]:

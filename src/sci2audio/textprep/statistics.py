@@ -44,6 +44,11 @@ from sci2audio.core import Document, Edit
 from sci2audio.textprep.characters import ACCENTS, INVISIBLE, SOFT_HYPHEN
 from sci2audio.textprep.citations import WORDS as CITATION_WORDS
 from sci2audio.textprep.citations import author_year_bracket
+from sci2audio.textprep.hyphens import (
+    SKIPPED_KINDS,
+    LineEndHyphenStep,
+    kept_next_to_a_digit_or_mark,
+)
 from sci2audio.textprep.notation import (
     ARROW_JOINS,
     BEFORE_CI_THING,
@@ -266,6 +271,7 @@ class StatisticsStep(TextStep):
             derivation=names_derivation(run),
             links=Category.LINKS not in context.switched_off,
         )
+        hyphens_on = LineEndHyphenStep.category not in context.switched_off
         edits = []
         # an accent dropped after a unit or a power read as words ("5 m\u00b8 = 3" as "5
         # metres = 3") is gone on a second run, so it hides no sign on the first (#1333)
@@ -275,9 +281,13 @@ class StatisticsStep(TextStep):
             index = view.index
             said = _abbreviations_read(view, context.language)
             cis = _cis_after_a_percentage(view, context.language)
+            # the line-end hyphens step leaves a formula, a table or code as printed (#2153)
+            line_ends = hyphens_on and view.block.kind not in SKIPPED_KINDS
             for pieces in view.pieces(
-                lambda read, index=index, said=said, cis=cis: to_edits(
-                    index, find(read, abbreviations=said, after_percent=cis), self.id
+                lambda read, index=index, said=said, cis=cis, line_ends=line_ends: to_edits(
+                    index,
+                    find(read, abbreviations=said, after_percent=cis, line_ends=line_ends),
+                    self.id,
                 )
             ):
                 # the runner settles each piece alone: one set aside beside a link would
@@ -377,20 +387,24 @@ def _found(
     abbreviations: tuple[Reading, ...] | None = None,
     links: bool = True,
     after_percent: frozenset[int] | None = None,
+    line_ends: bool = True,
 ) -> list[Candidate]:
     """The step's edits for one block's text; with `derivation`, in a document that names a
     derivation (`names_derivation`), and with `abbreviations`, the abbreviations read in the
     text where they are not those found in it (`_abbreviations_read`); without `links`, in a
     job that keeps its links, no sign is judged past a link after its white space
     (`_seen_after_sign`); with `after_percent`, where a "CI" or "KI" stands after a
-    percentage once the citations go (`_cis_after_a_percentage`). Readings asked of the step
-    (`find_readings`) know no document, read every arrow as one of logic and judge "CI" in
-    the text as printed."""
+    percentage once the citations go (`_cis_after_a_percentage`); with `line_ends`, in a
+    block whose line-end hyphens that step reaches (`_number_past_line_end`). Readings asked
+    of the step (`find_readings`) know no document, read every arrow as one of logic, judge
+    "CI" in the text as printed and a line-end hyphen as in a paragraph."""
     if _is_german(language):
         return _german(
-            text, DERIVES_DE if derivation else None, abbreviations, links, after_percent
+            text, DERIVES_DE if derivation else None, abbreviations, links, after_percent, line_ends
         )
-    return _english(text, DERIVES if derivation else None, abbreviations, links, after_percent)
+    return _english(
+        text, DERIVES if derivation else None, abbreviations, links, after_percent, line_ends
+    )
 
 
 def _german(
@@ -399,6 +413,7 @@ def _german(
     abbreviations: tuple[Reading, ...] | None = None,
     links: bool = True,
     after_percent: frozenset[int] | None = None,
+    line_ends: bool = True,
 ) -> list[Candidate]:
     """The German statistics edits (statistics_de.py, #130) for one block's text."""
     plain = fold(text)
@@ -415,6 +430,7 @@ def _german(
                 derives=derives,
                 abbreviations=abbreviations,
                 links=links,
+                line_ends=line_ends,
             ),
         ]
     )
@@ -426,6 +442,7 @@ def _english(
     abbreviations: tuple[Reading, ...] | None = None,
     links: bool = True,
     after_percent: frozenset[int] | None = None,
+    line_ends: bool = True,
 ) -> list[Candidate]:
     """The statistics edits for one block's text, without overlap, in text order."""
     plain = fold(text)
@@ -435,7 +452,14 @@ def _english(
             *squared(text, plain, _SQUARED_NAMES, _PARTIAL),
             *_confidence_intervals(text, plain, after_percent),
             *odds_ratios(plain, _ODDS_RATIO_WORDS),
-            *_operators(text, plain, derives=derives, abbreviations=abbreviations, links=links),
+            *_operators(
+                text,
+                plain,
+                derives=derives,
+                abbreviations=abbreviations,
+                links=links,
+                line_ends=line_ends,
+            ),
         ]
     )
 
@@ -535,6 +559,7 @@ def _operators(
     derives: Mapping[str, str] | None = None,
     abbreviations: tuple[Reading, ...] | None = None,
     links: bool = True,
+    line_ends: bool = True,
 ) -> list[Candidate]:
     """The comparison signs and the arrows of logic (S6) read as words. With `word_stop`
     (German), "=" needs nothing on its left: after "Jh.=1" (#130), a footnote's "=1" (#212)
@@ -545,7 +570,8 @@ def _operators(
     between symbol strings read those words (#845). `abbreviations` are the abbreviations
     read in the text where they are not those found in it (`_abbreviations_read`). Without
     `links` no link after a sign's white space is looked past (`_seen_after_sign`), nor one
-    ending before an English "=" (`_before_link`)."""
+    ending before an English "=" (`_before_link`). With `line_ends` a "-" after a sign at a
+    line end is judged as the line-end hyphens step leaves it (`_number_past_line_end`)."""
     found = []
     tags = [m.span() for m in _TAG.finditer(plain)]  # in text order, never overlapping
     tag_starts = [a for a, _ in tags]
@@ -664,7 +690,7 @@ def _operators(
         if op in "<>=" and (
             (before in ARROW_JOINS and not LEFT_ARROW_TAIL.search(plain, max(0, start - 16), start))
             or (after and after in "<>=")
-            or (_arrow_after(seen, end) and not minus_read)
+            or (_arrow_after(seen, end, line_ends) and not minus_read)
         ):
             continue
         # German (`word_stop`) reads "=" whatever comes before it: what comes before can be
@@ -688,6 +714,7 @@ def _operators(
             after.isspace()
             or after in _SIGNS + _UNIT_SIGNS + _BRACKETS
             or _starts_number(seen, past)
+            or _number_past_line_end(seen, past, line_ends)
         ):
             continue  # "a<b" or "<i>": not a comparison anyone reads aloud
         if op in "<>" and _angle_pair(plain, start, op):
@@ -1234,11 +1261,23 @@ def _left_end(plain: str, start: int) -> int:
     return start
 
 
-def _arrow_after(plain: str, end: int) -> bool:
+def _arrow_after(plain: str, end: int, line_ends: bool) -> bool:
     """True if a "-" or "−" right after the sign makes an arrow, not a negative number."""
     if end >= len(plain) or plain[end] not in "-−":
         return False
-    return not _starts_number(plain, end + 1)
+    return not (_starts_number(plain, end + 1) or _number_past_line_end(plain, end, line_ends))
+
+
+def _number_past_line_end(plain: str, at: int, line_ends: bool) -> bool:
+    """With `line_ends`, True if the "-" at `at` ends a line and the line-end hyphens step
+    keeps it with the number starting the next, which a second run sees glued to it ("<-\n3"
+    is "<-3", #2153)."""
+    return (
+        line_ends
+        and plain[at : at + 2] == "-\n"
+        and kept_next_to_a_digit_or_mark(plain, at, at + 1)
+        and _starts_number(plain, at + 2)
+    )
 
 
 def _starts_number(plain: str, at: int) -> bool:

@@ -790,3 +790,25 @@ def test_a_reading_cut_by_a_hidden_run_with_no_link_beside_it_is_still_read() ->
     edits = STEP.find(document, EN)
     assert [(edit.span.start, edit.span.end) for edit in edits] == [(14, 16), (21, 22)]
     assert spoken_text(run_steps(document, EN).script()) == "It holds for x less than 5 only."
+
+
+@pytest.mark.parametrize(
+    ("kind", "off", "said"),
+    [
+        (BlockKind.PARAGRAPH, frozenset(), "x less than -3 y"),
+        # the line-end hyphens step leaves a table read as prose and a job with the
+        # characters switched off as printed: a second run finds the line break there too
+        (BlockKind.TABLE, frozenset({Category.TABLES_AND_FIGURES}), "x <- 3 y"),
+        (BlockKind.PARAGRAPH, frozenset({Category.CHARACTERS}), "x <- 3 y"),
+    ],
+)
+def test_a_minus_at_a_line_end_after_a_sign_is_judged_as_the_hyphens_step_leaves_it(
+    kind: BlockKind, off: frozenset[Category], said: str
+) -> None:
+    # the line-end hyphens step keeps "<-\n3" as "<-3", so "-" is a minus glued to its
+    # number, not an arrow's tail, where that step reaches the block (#2153)
+    document = make_document([(kind, "x <-\n3 y")])
+    first = spoken_text(run_steps(document, EN, switched_off=off, strict=True).script())
+    assert first == said
+    again = make_document([(kind, first)])
+    assert spoken_text(run_steps(again, EN, switched_off=off, strict=True).script()) == first
