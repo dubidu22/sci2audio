@@ -9867,3 +9867,63 @@ expected = [
     "It holds here.",
     "It holds here.",
 ]
+
+[[case]]
+id = "citations-a-bracket-that-keeps-text-leaves-no-join-word-of-an-aside-citation-bracket"
+audit = 0
+issue = 2141
+goal = "A join word between a bracket that keeps text and an aside citation bracket joins the aside to it, so it goes with the aside, as the same citations printed in one bracket read (ruling of 8 Dec 2026, #2141, after #2016). A short-form bracket whose citation comes first or in the middle heads a run of the citation brackets joined after it, and citation brackets joined before a short-form bracket run into it, by the run joins of #2016: 'It holds (Smith, 2019) and (RNNGs; Dyer et al., 2016) and (Lee, 2020) here.' reads 'It holds (RNNGs) here.' (read 'It holds and (RNNGs) here.' before). A bracket that stays whole or holds no citation takes no join word of an aside citation bracket on either side, joined by a word ('and', 'or', '&', 'and/or'): 'It holds (RNN) and (Lee, 2020) here.' reads 'It holds (RNN) here.' (read 'It holds (RNN) and here.' before); a comma or semicolon alone stays, as it may be the sentence's own. A run the sentence needs ('between') reads as #2016 reads one, the kept bracket as printed. Unchanged: two brackets that both keep text."
+blocks = [
+    { kind = "paragraph", text = "It holds (Smith, 2019) and (RNNGs; Dyer et al., 2016) and (Lee, 2020) here." },
+    { kind = "paragraph", text = "It holds (Smith, 2019) and (RNNGs; Dyer et al., 2016) here." },
+    { kind = "paragraph", text = "It holds (Smith, 2019), (RNNGs; Dyer et al., 2016) here." },
+    { kind = "paragraph", text = "It holds (Dyer et al., 2016; RNNGs) and (Lee, 2020) here." },
+    { kind = "paragraph", text = "It holds (Dyer et al., 2016; RNNGs) and (Lee, 2020) and (Kim, 2018) here." },
+    { kind = "paragraph", text = "It holds (RNNGs; Dyer et al., 2016; LSTMs) and (Lee, 2020) here." },
+    { kind = "paragraph", text = "It holds (RNNGs, see Dyer et al., 2016) and (Lee, 2020) here." },
+    { kind = "paragraph", text = "It holds (RNN) and (Lee, 2020) here." },
+    { kind = "paragraph", text = "It holds (RNN) or (Lee, 2020) here." },
+    { kind = "paragraph", text = "It holds (RNN) & (Lee, 2020) here." },
+    { kind = "paragraph", text = "It holds (RNN) and/or (Lee, 2020) here." },
+    { kind = "paragraph", text = "It holds (RNN), and (Lee, 2020) here." },
+    { kind = "paragraph", text = "It holds (Lee, 2020) and (RNN) here." },
+    { kind = "paragraph", text = "It holds (Smith, 2019), (Lee, 2020) and (RNN) here." },
+    { kind = "paragraph", text = "It holds (Smith, 2019) and (RNN) and (Lee, 2020) here." },
+    { kind = "paragraph", text = "It holds (RNN) and (Smith, 2019) and (Lee, 2020) here." },
+    { kind = "paragraph", text = "See (RNN) and (Lee, 2020)." },
+    { kind = "paragraph", text = "It lies between (RNN) and (Lee, 2020)." },
+    { kind = "paragraph", text = "It holds (Smith, 2019; RNNGs; Dyer et al., 2016; Lee, 2020) here." },
+    { kind = "paragraph", text = "It holds (RNN; Lee, 2020) here." },
+    { kind = "paragraph", text = "It holds (RNN), (Lee, 2020) here." },
+    { kind = "paragraph", text = "It holds (RNN); (Lee, 2020) here." },
+    { kind = "paragraph", text = "It holds (RNN) and (Lee, 2020) and (LSTM) here." },
+    { kind = "paragraph", text = "As (Smith, 2019) and (RNN) show, it holds." },
+    { kind = "paragraph", text = "It holds (RNN) and (RNNGs; Dyer et al., 2016) here." },
+]
+expected = [
+    "It holds (RNNGs) here.",
+    "It holds (RNNGs) here.",
+    "It holds (RNNGs) here.",
+    "It holds (RNNGs) here.",
+    "It holds (RNNGs) here.",
+    "It holds (RNNGs; LSTMs) here.",
+    "It holds (RNNGs, see Dyer et al., 2016) here.",
+    "It holds (RNN) here.",
+    "It holds (RNN) here.",
+    "It holds (RNN) here.",
+    "It holds (RNN) here.",
+    "It holds (RNN) here.",
+    "It holds (RNN) here.",
+    "It holds (RNN) here.",
+    "It holds (RNN) here.",
+    "It holds (RNN) here.",
+    "See (RNN).",
+    "It lies between (RNN) and Lee.",
+    "It holds (RNNGs) here.",
+    "It holds (RNN) here.",
+    "It holds (RNN), here.",
+    "It holds (RNN); here.",
+    "It holds (RNN) and (LSTM) here.",
+    "As Smith and (RNN) show, it holds.",
+    "It holds (RNN) and (RNNGs) here.",
+]

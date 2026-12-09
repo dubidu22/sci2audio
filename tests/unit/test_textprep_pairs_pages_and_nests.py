@@ -705,6 +705,8 @@ _PIECES = st.sampled_from(
         "oder", "bzw.", "beziehungsweise", "[1] bzw. [3]", "Tabelle [1] bzw. [2]",
         # #2016: a bracket whose short form stays, its citation an aside that heads a run
         "(RNNGs; Dyer et al., 2016)",
+        # #2141: one with its citation first, and a bracket that stays as printed
+        "(Dyer et al., 2016; RNNGs)", "(RNN)", "and/or",
     ]
 )  # fmt: skip
 

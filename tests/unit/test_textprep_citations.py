@@ -381,9 +381,10 @@ def test_et_al_stays_for_the_abbreviation_step() -> None:
             "Es gilt für beide [1] und (Müller, 2019).",
             "Es gilt für beide Quelle 1 und Müller.",
         ),
-        # no run: a word between them, or a bracket that is no citation, keeps each as today
+        # no run: a word between them keeps each as today
         ("en", "It holds [1] as in (Smith, 2019) here.", "It holds as in Smith here."),
-        ("en", "It holds [x] and (Smith, 2019) here.", "It holds [x] and here."),
+        # a bracket that is no citation stays, and the join word goes with the aside (#2141)
+        ("en", "It holds [x] and (Smith, 2019) here.", "It holds [x] here."),
     ],
 )
 def test_a_numeric_and_an_author_year_citation_are_one_run(
@@ -1037,7 +1038,46 @@ def without_joins_of_removed_citations(text: str, placed: list[str], found: list
     for start, end, goes in spans:
         if goes and join_after.match(text, end) and (match := join_before.search(text, 0, start)):
             text = text[: match.start(1)] + " " * len(match[1]) + text[match.end(1) :]
+    # a join word between a bracket whose edges stay and an author-year bracket that goes
+    # whole joins the aside to it, so it goes with the aside: "(RNN) and (Lee, 2020)" reads
+    # "(RNN)" (#2016, #2141)
+    word = r"(?:\s*,)?\s+(and|or)\s+|(?:\s*,)?\s*(&)\s*"
+    kept_before = re.compile(rf"([)\]])(?:{word})\Z")
+    kept_after = re.compile(rf"(?:{word})([(\[])")
+    for start, end, goes in spans:
+        if not goes or not re.fullmatch(r"\([^()\[\]]*\)", text[start:end]):
+            continue
+        before = kept_before.search(text, 0, start)
+        after = kept_after.match(text, end)
+        if before and before.start(1) not in gone and _opened(text, before.start(1), gone):
+            group = 2 if before[2] else 3
+            text = (
+                text[: before.start(group)] + " " * len(before[group]) + text[before.end(group) :]
+            )
+        elif after and after.start(3) not in gone and _closed(text, after.start(3), gone):
+            group = 1 if after[1] else 2
+            text = text[: after.start(group)] + " " * len(after[group]) + text[after.end(group) :]
     return text
+
+
+def _opened(text: str, close: int, gone: set[int]) -> bool:
+    """True if the bracket that closes at `close` opens where nothing removes it."""
+    depth = 0
+    for at in range(close, -1, -1):
+        depth += {")": 1, "]": 1, "(": -1, "[": -1}.get(text[at], 0)
+        if depth == 0:
+            return at not in gone
+    return False
+
+
+def _closed(text: str, opening: int, gone: set[int]) -> bool:
+    """True if the bracket that opens at `opening` closes where nothing removes it."""
+    depth = 0
+    for at in range(opening, len(text)):
+        depth += {"(": 1, "[": 1, ")": -1, "]": -1}.get(text[at], 0)
+        if depth == 0:
+            return at not in gone
+    return False
 
 
 def first_word_lost(text: str, placed: list[str], spoken: str, found: list[Edit]) -> str | None:
@@ -1098,6 +1138,19 @@ def first_word_lost(text: str, placed: list[str], spoken: str, found: list[Edit]
 @example(("noise and (see also [48, 135]) and [12].", ["(see also [48, 135])", "[12]"]))
 # #2074: the filler "Smith" joins the citation's name run, and the bracket goes whole
 @example(("[12]. ( Smith Smith (2019). ) [12].", ["[12]", "Smith (2019)", "[12]"]))
+# #2141: the "and" between a bracket that stays and an aside goes with the aside
+@example(
+    (
+        "( ) and (Smith et al., 2019; Jones & Lee, 2020).",
+        ["(Smith et al., 2019; Jones & Lee, 2020)"],
+    )
+)
+@example(
+    (
+        "(Wickham, 2016) and (RNNGs; Dyer et al., 2016).",
+        ["(Wickham, 2016)", "(RNNGs; Dyer et al., 2016)"],
+    )
+)
 def test_no_citation_is_left_and_no_word_is_lost(case: tuple[str, list[str]]) -> None:
     text, placed = case
     document = make_document([(BlockKind.PARAGRAPH, text)])
