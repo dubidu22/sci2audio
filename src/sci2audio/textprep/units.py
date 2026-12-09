@@ -23,8 +23,10 @@ expression, magnitude letter or symbol, with the words of `data/<language>/units
   "metres to the power of 4 per second", "m^-4" "per metre to the power of 4", #2176), while
   such a power in superscripts stays as printed ("m⁴", a raised digit may be a footnote
   mark), except on a unit letter right after "per" ("per m⁵" reads "per metre to the power
-  of 5", #2174); units joined by "·" or a space are one
-  compound when each is in the table ("N m" reads "newton metres"), except that a single
+  of 5", #2174); a caret power with a decimal part in the language's decimal mark ends the
+  compound before its number, which the numbers step reads ("m^-1.5" reads "per metre to
+  the power of 1.5", "m^1,5" "Meter hoch 1 Komma 5", #2175); units joined by "·" or a space
+  are one compound when each is in the table ("N m" reads "newton metres"), except that a single
   capital letter after a space is not joined unless it has an exponent ("5 m A" stays apart).
 - **Degrees:** "°" after a number reads "degree(s)", "°C" "degree(s) Celsius", a spaced "K"
   "kelvin".
@@ -178,6 +180,20 @@ _CARET_POWER = re.compile(
     r"(?![\w\u207a\u207b^]|[.,]\w|:\d)"
 )
 _CARET_END = re.compile(r"\^\{?[-\u2212]?\d+\}?\Z")
+# a caret power whose number has a decimal part in the language's decimal mark ("m^-1,5" in
+# German, "m^1.5" in English) is one power, never a whole power with digits after it: the
+# unit and its power's words are read here, the number after them by the numbers step, as
+# any decimal ("pro Meter hoch" and "1 Komma 5", #2175). Before what ends no number, as for
+# a whole power, nor before a hyphen and a digit ("m^1,5-3"), a difference or a range whose
+# first number no first run reads after a caret; the other language's mark ("m^-1.5" in
+# German) may be no decimal's
+_DECIMAL_POWER = {
+    mark: re.compile(
+        rf"\^[-\u2212]?(?P<number>(?:0|[1-9][0-9]*){re.escape(mark)}[0-9]+)"
+        r"(?![\w\u207a\u207b^]|[.,]\w|:\d|-\n?\d)"
+    )
+    for mark in ".,"
+}
 _PLAIN_POWER = re.compile(r"[23]")  # "5 m2": a superscript the PDF gave as a plain digit
 _PLAIN_NEGATIVE = re.compile(rf"[{_MINUS}]([123])")  # "m s-1", after another unit only
 # the word right before a number; an abbreviation's glued to it too, which only a number kept
@@ -285,7 +301,9 @@ class _Term:
     """One unit of an expression, with its power, and whether it stands after "per"."""
 
     unit: Unit
-    power: int  # a whole exponent above 0; a negative one makes the term a denominator
+    # a whole exponent above 0; a negative one makes the term a denominator; 0 for a decimal
+    # one, whose number follows the term and is read by the numbers step ("m^1,5", #2175)
+    power: int
     per: bool
 
 
@@ -1182,8 +1200,15 @@ def _unit_after_per(text: str, start: int, table: _Table) -> tuple[int, int, str
     # ... nor a single capital with a power that has no word of its own ("per A^4" is "per A
     # to the power of 4", the numbers step's, as before #2176): a second run would read
     # "per A^4 to 3" for "per A^4:3", whose power the first run leaves before the colon
+    # A decimal power counts as one with no word of its own, but a negative one reads as
+    # "^-1" to "^-3" do ("pro A^-1,5" is "pro Ampere hoch minus 1 Komma 5", as a second run
+    # reads "pro A^-1 Komma 5", #2175)
     letters = table.pattern.match(text, start)
-    capital = letters is not None and _capital(text, start, letters.end()) and terms[0].power > 3
+    capital = (
+        letters is not None
+        and _capital(text, start, letters.end())
+        and (terms[0].power > 3 or (terms[0].power == 0 and not terms[0].per))
+    )
     if _capital(text, start, stop) or hyphenated or capital:
         return None
     if text[stop - 1] == "." and (
@@ -1368,15 +1393,20 @@ def _exactly_one(text: str, number: re.Match[str]) -> bool:
 
 
 def _term(
-    text: str, position: int, table: _Table, *, first: bool, per: bool
+    text: str, position: int, table: _Table, *, first: bool, per: bool, below: bool = False
 ) -> tuple[_Term, int] | None:
-    """One unit and its power at `position`: (term, end), or None."""
+    """One unit and its power at `position`: (term, end), or None; `below` if a term after
+    "per" stands before it in its expression."""
     match = table.pattern.match(text, position)
     if match is None:
         return None
     unit = table.by_form[match.group()]
     end = match.end()
     power = 1
+    if (decimal := _decimal_power(text, end, table)) is not None:
+        under = not per if decimal.group()[1] in _MINUS else per
+        if under or not below:  # its words come last: no term after "per" before it
+            return _Term(unit, 0, per=under), decimal.start("number")
     caret = _CARET_POWER.match(text, end)
     exponent = int((caret["braced"] or caret["bare"]).replace("\u2212", "-")) if caret else 0
     if caret and exponent not in _POWERS.values():
@@ -1397,14 +1427,32 @@ def _term(
     return term, end
 
 
+def _decimal_power(text: str, end: int, table: _Table) -> re.Match[str] | None:
+    """The caret power with a decimal part right after a unit that ends at `end`, if it ends
+    the unit's expression: its number is read after the words of all of it, so no unit may
+    follow it ("m^1,5 s^-1" stays as printed)."""
+    found = _DECIMAL_POWER[table.words.decimal].match(text, end)
+    if found is None:
+        return None
+    after = found.end()
+    joint = text[after : after + 1]
+    if joint == "/" and text[after + 1 : after + 2] == "(":
+        return None
+    joined = joint and joint in "/\u00b7\u22c5 "
+    if joined and _term(text, after + 1, table, first=False, per=False) is not None:
+        return None
+    return found
+
+
 def _expression(text: str, start: int, table: _Table) -> tuple[list[_Term], int] | None:
-    """Units joined by "/", "·", a space or negative exponents, from `start`."""
+    """Units joined by "/", "·", a space or negative exponents, from `start`; a decimal power
+    ends it before its number."""
     found = _term(text, start, table, first=True, per=False)
     if found is None:
         return None
     term, end = found
     terms = [term]
-    while end < len(text):
+    while end < len(text) and terms[-1].power != 0:
         joint = text[end]
         if joint == "/" and text[end + 1 : end + 2] == "(":
             group = _group(text, end + 2, table)
@@ -1414,7 +1462,8 @@ def _expression(text: str, start: int, table: _Table) -> tuple[list[_Term], int]
             terms += more
             continue
         if joint in _GLUED_JOINT:  # "3.6eV\u02daA": eV times angstrom, printed glued
-            found = _term(text, end, table, first=False, per=False)
+            below = any(term.per for term in terms)
+            found = _term(text, end, table, first=False, per=False, below=below)
             if found is None:
                 break
             term, end = found
@@ -1422,7 +1471,8 @@ def _expression(text: str, start: int, table: _Table) -> tuple[list[_Term], int]
             continue
         if joint not in "/\u00b7\u22c5 ":
             break
-        found = _term(text, end + 1, table, first=False, per=joint == "/")
+        below = any(term.per for term in terms)
+        found = _term(text, end + 1, table, first=False, per=joint == "/", below=below)
         if found is None:
             break
         term, after = found
@@ -1462,13 +1512,17 @@ def _reading(terms: list[_Term], plural: bool, table: _Table, after_per: bool = 
     joined = table.words.joined_powers
     signs = words_of("numbers", table.language).signs
     raised = signs["^"]
+    # a decimal power's number follows the words, set apart from them (#2175)
+    apart = " " if any(term.power == 0 for term in terms) else ""
     printed: list[str] = []
     if after_per and terms[0].per:
         # the printed per word is said, so the negative power right after it is read as
         # printed, with the numbers step's words: "per s⁻¹" is "per second to the power of
         # minus 1", never "per per second" (#2103, D-57)
         power, minus, first = raised, signs["\u2212"], terms[0]
-        printed = [f"{first.unit.singular} {power} {minus} {first.power}"]
+        # a decimal power's number is the numbers step's, after these words (#2175)
+        number = f" {first.power}" if first.power else ""
+        printed = [f"{first.unit.singular} {power} {minus}{number}"]
         terms, after_per = terms[1:], False
     above = [term for term in terms if not term.per]
     below = [term for term in terms if term.per]
@@ -1484,7 +1538,7 @@ def _reading(terms: list[_Term], plural: bool, table: _Table, after_per: bool = 
         for position, term in enumerate(above)
     ]
     said += [f"{words['per']} {_said(term, False, words, raised, joined)}" for term in below]
-    return " ".join(said)
+    return " ".join(said) + apart
 
 
 def _said(
@@ -1500,6 +1554,8 @@ def _said(
     name = term.unit.plural if plural else term.unit.singular
     if term.power == 1:
         return name
+    if term.power == 0:  # a decimal one: its number follows, the numbers step's (#2175)
+        return f"{name} {raised}"
     if term.power not in (2, 3):
         return f"{name} {raised} {term.power}"
     if term.unit.length or (
