@@ -69,7 +69,12 @@ from dataclasses import dataclass, field
 from functools import cache
 
 from sci2audio.core import BlockKind, Document, Edit, EditKind, Span
-from sci2audio.textprep.characters import INVISIBLE, SOFT_HYPHEN, clear_of_soft_line_end
+from sci2audio.textprep.characters import (
+    INVISIBLE,
+    SOFT_HYPHEN,
+    clear_of_soft_line_end,
+    spaced_past_dropped,
+)
 from sci2audio.textprep.doubts import Doubt, Findings, Option, doubt_id
 from sci2audio.textprep.links import (
     only_links_after,
@@ -1020,12 +1025,14 @@ class CitationStep(TextStep):
             if not block.text.strip():
                 continue
             links = _moved(view.through("links").unread(Unread.LINKS), view.kept)
+            spaced = _spaced_past_accents(view, context.language)
 
             def made(
                 forced: Mapping[int, bool] | None = None,
                 *,
                 view: BlockView = view,
                 links: list[tuple[int, int]] = links,
+                spaced: frozenset[int] = spaced,
             ) -> list[Edit]:
                 return view.edits(
                     lambda read: [
@@ -1033,7 +1040,11 @@ class CitationStep(TextStep):
                         if kind is EditKind.REPLACE
                         else Edit(Span(view.index, start, end), kind, reason, self.id)
                         for start, end, kind, replacement, reason in rules.block(
-                            read, links, forced, heading=view.block.kind is BlockKind.HEADING
+                            read,
+                            links,
+                            forced,
+                            heading=view.block.kind is BlockKind.HEADING,
+                            spaced=spaced,
                         )
                     ]
                 )
@@ -1117,6 +1128,18 @@ class CitationStep(TextStep):
 
 
 _Found = tuple[int, int, EditKind, str, str]  # start, end, kind, replacement, reason
+
+
+def _spaced_past_accents(view: BlockView, language: str) -> frozenset[int]:
+    """The positions of the view's text a second run finds a space before: where lone
+    accents the Unicode step drops after a letter read as words and a space stood ("3x¸[2]"
+    is "3 times [2]" then, #2192). Only a gap in the view's text can hold them."""
+    printed, kept = view.printed, view.kept
+    return frozenset(
+        at
+        for at in range(1, len(view.read))
+        if kept[at] - kept[at - 1] > 1 and spaced_past_dropped(printed, kept[at], language)
+    )
 
 
 def _moved(spans: Sequence[tuple[int, int]], target: Sequence[int]) -> list[tuple[int, int]]:
@@ -1325,6 +1348,7 @@ class _Rules:
         self._whole_heading = False  # ... and holds only brackets, this look only
         self._look_text: str | None = None
         self._origin: Callable[[int], int | None] | None = None
+        self._spaced: Set[int] = frozenset()  # of the block last read (`block`)
 
     def block(
         self,
@@ -1333,12 +1357,14 @@ class _Rules:
         forced: Mapping[int, bool] | None = None,
         *,
         heading: bool = False,
+        spaced: Set[int] = frozenset(),
     ) -> list[_Found]:
         """The edits for one block's text; `links` are the spans the links step removes.
         `forced` says for brackets of `spots`, by where they open, whether each dates (True)
         or cites (False) in place of what the rule says (`_looked`); `heading` says that the
-        block is a heading."""
-        self._heading = heading
+        block is a heading; `spaced` are the positions a second run finds a space before,
+        where a lone accent dropped after a letter read as words stood (#2192)."""
+        self._heading, self._spaced = heading, spaced
         found = _clear_of_soft_line_ends(text, self._looked(text, links, forced))
         return self._kept_apart(text, found, links or [])
 
@@ -2535,6 +2561,10 @@ class _Rules:
         # or its closing bracket: "See (Smith, 2019)[12]" is one run of citations (#1392)
         if len(text[: node.open].rstrip()) in self._round_ends:
             glued = ""
+        # past a lone accent dropped after the "x" of "3x¸[2]" it stands after "times" and a
+        # space, as a second run reads it (#2192), not glued to "x" (#1360)
+        if glued.isalnum() and self._spaced_at(edge):
+            glued = " "
         if glued.isalnum() or self._after_label_or_sign(text, node.open):
             # no citation, and the later brackets of its run are of its kind, a label's
             # numbers or values, whatever they hold: "Table [1], [2] and [3]" and "It
@@ -3738,6 +3768,11 @@ class _Rules:
             return False
         relative = rest[:1] if not rest or rest[0] not in self.words.nouns else rest[1:2]
         return not (opener == "," and relative and relative[0] in self.words.relatives)
+
+    def _spaced_at(self, at: int) -> bool:
+        """True if a second run finds a space before `at` of this look's text (`spaced`)."""
+        origin = at if self._origin is None else self._origin(at)
+        return origin is not None and origin in self._spaced
 
     def _glued_page(self, text: str, end: int) -> int:
         """The end of a page bracket glued to a citation ("(2022)[p. 8]"), or `end`."""
