@@ -8903,6 +8903,31 @@ expected = [
 ]
 
 [[case]]
+id = "de-citations-a-sentence-end-after-an-abbreviation-read-in-words-and-a-separator"
+audit = 0
+issue = 2167
+language = "de"
+goal = "Eine entfernte Quellenangabe nach einer Abkürzung, die der Abkürzungsschritt mit ihrem Punkt in Worten liest ('usw.' als 'und so weiter', 'bzw.', 'z.B.'), und einem Komma oder Semikolon lässt dem Satz seinen eigenen Punkt, wie #227 ohne das Trennzeichen: 'Äpfel usw.; (Smith, 2019). ⇐B B' las sich 'Äpfel und so weiter ⇐B B', und ein zweiter Lauf las den Pfeil mit linkem Operanden ('folgt aus'); 'Äpfel usw.; (Smith, 2019). Dann B' verlor das Satzende (Entscheidung vom 8. Dez. 2026, #2167). Ohne Trennzeichen und nach einem Wort ohne Abkürzung liest es sich wie zuvor."
+blocks = [
+    { kind = "paragraph", text = "bzw.; (Müller 2019) (Smith, 2019). ⇐B B" },
+    { kind = "paragraph", text = "Äpfel usw.; (Smith, 2019). ⇐B B" },
+    { kind = "paragraph", text = "Obst usw., [3]. ⇐B B" },
+    { kind = "paragraph", text = "Äpfel usw.; (Smith, 2019). Dann B" },
+    { kind = "paragraph", text = "Obst z.B.; (Smith, 2019). Dann B" },
+    { kind = "paragraph", text = "Äpfel usw. (Smith, 2019). ⇐B B" },
+    { kind = "paragraph", text = "Wort; (Smith, 2019). ⇐B B" },
+]
+expected = [
+    "beziehungsweise. ⇐B B",
+    "Äpfel und so weiter. ⇐B B",
+    "Obst und so weiter. ⇐B B",
+    "Äpfel und so weiter. Dann B",
+    "Obst zum Beispiel. Dann B",
+    "Äpfel und so weiter. ⇐B B",
+    "Wort. ⇐B B",
+]
+
+[[case]]
 id = "de-a-heading-made-of-a-bracket-of-lead-words-and-citations-is-read"
 audit = 0
 issue = 2152

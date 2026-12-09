@@ -520,7 +520,10 @@ def test_the_step_reads_english_and_german_and_its_switch_reads_citations_as_pri
         ("Kocijan et al. (2022)[p. 8], “Solving", "Kocijan et al., “Solving"),
         ("Noise matters, [3]. Then more.", "Noise matters. Then more."),
         ("Noise matters, [1] [2].", "Noise matters."),
-        ("It works, e.g., (see also [48, 135]).", "It works, e.g."),
+        # the abbreviations step reads "e.g." with its full stop ("for example"), so the
+        # sentence keeps its own, as after "Kap." (#227): this step alone leaves "e.g..", the
+        # whole chain reads "It works, for example." (#2167; "It works, e.g." lost the end)
+        ("It works, e.g., (see also [48, 135]).", "It works, e.g.."),
         ("[12]. Noise [12]. [12], [12].", "Noise."),
         # S3: no capital after an abbreviation; a bracket after "Eq." is its number
         ("as shown before, cf. [4], and so", "as shown before, cf. reference 4, and so"),
@@ -3225,3 +3228,38 @@ def test_a_bracket_that_holds_a_list_in_an_or_run_keeps_the_or_where_it_is_print
     Dec 2026, #2086)."""
     document = make_document([(BlockKind.PARAGRAPH, printed)])
     assert _read_twice(document) == (said, said)
+
+
+# ---- a sentence end after an abbreviation read in words, a separator and a citation (#2167) ---
+
+
+@pytest.mark.parametrize(
+    ("language", "printed", "said"),
+    [
+        # read "beziehungsweise ⇐B B" before, and a second run read the arrow with a left
+        # operand ("folgt aus"): the removal took the sentence's full stop
+        ("de", "bzw.; (Müller 2019) (Smith, 2019). ⇐B B", "beziehungsweise. ⇐B B"),
+        ("de", "Äpfel usw.; (Smith, 2019). ⇐B B", "Äpfel und so weiter. ⇐B B"),
+        ("de", "Obst usw., [3]. ⇐B B", "Obst und so weiter. ⇐B B"),
+        ("de", "Äpfel usw.; (Smith, 2019). Dann B", "Äpfel und so weiter. Dann B"),
+        ("en", "i.e.; (Smith, 2019). ⇐B B", "that is. ⇐B B"),
+        # an abbreviation read in words without the arrow: "for example Then B" before
+        ("en", "Fruit, e.g.; (Smith, 2019). Then B", "Fruit, for example. Then B"),
+        ("de", "Obst z.B.; (Smith, 2019). Dann B", "Obst zum Beispiel. Dann B"),
+        ("de", "Obst usw.; (Smith, 2019)! Dann B", "Obst und so weiter! Dann B"),
+        ("en", "It works, e.g., (see also [48, 135]).", "It works, for example."),
+        # unchanged: no separator, no abbreviation, one heard with its full stop, a needed
+        # citation
+        ("de", "Äpfel usw. (Smith, 2019). ⇐B B", "Äpfel und so weiter. ⇐B B"),
+        ("de", "Wort; (Smith, 2019). ⇐B B", "Wort. ⇐B B"),
+        ("en", "apples, pears etc.; [1]. Then B", "apples, pears etc. Then B"),
+        ("en", "Fruit, e.g., [3]. Then B", "Fruit, for example, reference 3. Then B"),
+    ],
+)
+def test_a_citation_after_an_abbreviation_read_in_words_and_a_separator_keeps_the_sentence_end(
+    language: str, printed: str, said: str
+) -> None:
+    """Where the abbreviations step reads the full stop with its abbreviation, the removal
+    leaves the sentence its own full stop, as #227 does without the separator."""
+    document = make_document([(BlockKind.PARAGRAPH, printed)], language)
+    assert _read_twice(document, StepContext(language)) == (said, said)
