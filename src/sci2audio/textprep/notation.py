@@ -79,6 +79,9 @@ LEFT_ARROW_TAIL = re.compile("←\u2212+\\Z")
 # ASCII, but not as part of a longer ASCII run ("=>>"). The units step shares it: an "=" of
 # an arrow is no operator around "2x" (#843)
 DOUBLE_ARROW = r"⇐=*⇒|⇐=+|=+⇒|[⇒⇐⇔]|(?:<=>|=>)(?![<>=])"
+# every arrow a later step reads from pieces: the single (#593) and double ones (#590), and the
+# ASCII ones; a removal must not glue two signs into one of them (#2166)
+PIECED_ARROW = re.compile(f"{_TWO_GLYPH_ARROW.pattern}|{DOUBLE_ARROW}")
 # characters that make an ASCII "<", ">" or "=" part of an arrow or a doubled sign ("<<",
 # "=<", "->"); "⇐=" is a long double arrow the numbers step reads as "⇐" (#590). The
 # statistics step leaves such a sign as printed, and the units step must agree that it stays

@@ -10639,3 +10639,34 @@ expected = [
     "(data from reference 1)",
     "It holds.",
 ]
+
+# ---- #2166 a removed citation between two arrow pieces ---------------------------------------
+
+[[case]]
+id = "citations-a-removed-citation-between-arrow-pieces-pieces-no-arrow"
+audit = 0
+issue = 2166
+language = "en"
+goal = "A citation between two pieces of an arrow still goes, but the signs around it stay apart: one character of the white space before it stays, or one space is put in, so '⇐ [1] [2]⇒' reads '⇐ ⇒' on both runs, never '⇐⇒', which a second run read as a '⇔' the page never printed, and '⇐ [1]=' never pieces '⇐=' (ruling of 8 Dec 2026, #2166). Unchanged: a space after the citation, operands read as words, a bracket that stays after a sign, and a removal that pieces no arrow."
+blocks = [
+    { kind = "paragraph", text = "⇐ [1] [2]⇒" },
+    { kind = "paragraph", text = "⇐[Smith et al. 2019]⇒," },
+    { kind = "paragraph", text = "⇐ (Müller 2019)⇒" },
+    { kind = "paragraph", text = "⇐ [1]=" },
+    { kind = "paragraph", text = "− [1]→" },
+    { kind = "paragraph", text = "⇐ [1] ⇒" },
+    { kind = "paragraph", text = "x ⇐ [1]⇒ y" },
+    { kind = "paragraph", text = "<= [1]=>" },
+    { kind = "paragraph", text = "⇐ [1]." },
+]
+expected = [
+    "⇐ ⇒",
+    "⇐ ⇒,",
+    "⇐ ⇒",
+    "⇐ =",
+    "− →",
+    "⇐ ⇒",
+    "x is implied by implies y",
+    "<= [1]=>",
+    "⇐.",
+]
