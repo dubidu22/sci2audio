@@ -8833,3 +8833,28 @@ expected = [
     "Im Jahr 1687 Komma 5 Newton.",
     "Im Jahr 16 hundert 87 Newton.",
 ]
+
+[[case]]
+id = "de-units-no-x-after-the-page-number-of-a-source"
+audit = 0
+issue = 2162
+goal = "Eine Seitenzahl, die der Zitatschritt nach der Nummer einer Quelle liest ('Quelle 12, Seite 3', 'Seiten 3 bis 4'), gehört zur Nummer der Quelle, so dass ein 'x' an ihrer Klammer oder nach ihr in beiden Läufen wie gedruckt bleibt, wie nach 'Quelle 12' (#1884): es kommt kein Leerzeichen hinzu und nichts liest sich 'mal' (vorher 'Seite 3x', im zweiten Lauf 'Seite 3 mal'; Entscheidung vom 8. Dez. 2026, #2162). Ein gedrucktes 'Quelle 12, Seite 3x' liest sich ebenso. Eine Seite ohne Quelle davor und eine Zahl nach der Seitenzahl lesen sich wie zuvor."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Siehe [12, S. 3]x hier." },
+    { kind = "paragraph", text = "Siehe [12, S. 3–4]x hier." },
+    { kind = "paragraph", text = "Siehe Quelle 12, Seite 3x hier." },
+    { kind = "paragraph", text = "Siehe [12]x hier." },
+    { kind = "paragraph", text = "Siehe S. 3x hier." },
+    { kind = "paragraph", text = "Es wuchs 3x hier." },
+    { kind = "paragraph", text = "Wie in [12, S. 3] 5x schneller." },
+]
+expected = [
+    "Siehe Quelle 12, Seite 3x hier.",
+    "Siehe Quelle 12, Seiten 3 bis 4x hier.",
+    "Siehe Quelle 12, Seite 3x hier.",
+    "Siehe Quelle 12x hier.",
+    "Siehe Seite 3 mal hier.",
+    "Es wuchs 3 mal hier.",
+    "Wie in Quelle 12, Seite 3 5 mal schneller.",
+]

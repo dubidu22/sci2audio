@@ -77,6 +77,7 @@ from functools import cache
 from types import MappingProxyType
 
 from sci2audio.core import Document, Edit, EditKind, Span
+from sci2audio.textprep.citations import WORDS as CITATION_WORDS
 from sci2audio.textprep.doubts import Doubt, Findings, Option, doubt_id
 from sci2audio.textprep.footnotes import as_superscripts, raised_exponents, raised_numbers
 from sci2audio.textprep.hyphens import HYPHENS, LineEndHyphenStep
@@ -315,6 +316,9 @@ class _Table:
     per_word: re.Pattern[str] = re.compile(r"(?!)")
     # the units printed as one ASCII letter ("m", "s", "K"), which may be variables (#1655)
     letters: frozenset[str] = frozenset()
+    # a source's number and the page word the citations step reads after it, right before a
+    # page number: "12, page ", "12, pages 3 to " (#2162)
+    source_page: re.Pattern[str] = re.compile(r"(?!)")
 
 
 @dataclass(frozen=True)
@@ -897,7 +901,18 @@ def _compiled(language: str) -> _Table | None:
         per_word=per_word,
         compared=re.compile(r"(?!)") if german else _compared_en(by_form),
         letters=frozenset(f for f in by_form if len(f) == 1 and f.isascii() and f.isalpha()),
+        source_page=_source_page(language, wording.range_to),
     )
+
+
+def _source_page(language: str, range_to: str) -> re.Pattern[str]:
+    """`_Table.source_page` in the words the citations step reads a page with (#2162)."""
+    cited = CITATION_WORDS.get(language.split("-", 1)[0].lower())
+    if cited is None:
+        return re.compile(r"(?!)")
+    page, pages = map(re.escape, cited.page_words)
+    to = re.escape(range_to)
+    return re.compile(rf"(?<![\w.,])(?P<source>\d+),\s+(?i:{page}|{pages}(?:\s+\d+\s+{to})?)\s+\Z")
 
 
 @cache
@@ -1051,7 +1066,12 @@ def _numbers_a_source(text: str, start: int, table: _Table) -> bool:
     6". It numbers a source, so a letter after it is no unit of it ("[12] A." is more likely
     an initial or a sentence start than amperes), on a first run, where the bracket hides the
     number, and on a second; a printed "Reference 3 kg" stays as printed too (#405). Nor is
-    an "x" after it "times": "[1] x2" is "Reference 1 x2" on both runs (#1884)."""
+    an "x" after it "times": "[1] x2" is "Reference 1 x2" on both runs (#1884). The page the
+    citations step reads after a source's number is the source's too: "[12, p. 3]x" is
+    "reference 12, page 3x" on both runs (#2162)."""
+    page = table.source_page.search(text, max(0, start - _SOURCES_BACK), start)
+    if page is not None:
+        start = page.start("source")
     word = table.source_list.search(text, max(0, start - _SOURCES_BACK), start)
     if word is None:
         word = _WORD_BEFORE.search(text, max(0, start - 24), start)
