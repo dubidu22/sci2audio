@@ -9051,7 +9051,7 @@ expected = [
     "It holds [1]–[3], [5]2 here.",
     "It holds [1], [3]–[5]2 here.",
     "As shown in [1]–[3]–[5]2.",
-    "Between reference 1 and [3]2 it lies.",
+    "Between [1] and [3]2 it lies.",
     "As shown in references 1 to 3 to 5",
 ]
 
@@ -9059,14 +9059,14 @@ expected = [
 id = "citation-run-before-or-and-a-citation-that-cannot-join-it"
 audit = 0
 issue = 1900
-goal = "A run of numeric citations joined by 'or' to a citation that cannot join it (a paged source, a number glued after it) is read whole, as '[1, 2] or [3, p. 4]' is, and the bracket after 'or' as it reads alone: no reference dropped ('See reference 1, or reference 3, page 4' before #1900; the glued '[3]1' stays with #1232)."
+goal = "A run of numeric citations joined by 'or' to a citation that cannot join it (a paged source) is read whole, as '[1, 2] or [3, p. 4]' is, and the bracket after 'or' as it reads alone: no reference dropped ('See reference 1, or reference 3, page 4' before #1900). A bracket a number is glued after joins the run, which stays as printed whole, as '[2]2' does (#2085; 'references 1 and 2 or [3]1 kelvin' before)."
 blocks = [
     { kind = "paragraph", text = "See [1], [2] or [3, p. 4] for it." },
     { kind = "paragraph", text = "See [1], [2] or [3]1 K for it." },
 ]
 expected = [
     "See references 1 and 2 or reference 3, page 4 for it.",
-    "See references 1 and 2 or [3]1 kelvin for it.",
+    "See [1], [2] or [3]1 kelvin for it.",
 ]
 
 # ---- #1414 pages inside a citation of two editions (D-812) --------------------------------------
@@ -10420,4 +10420,38 @@ expected = [
     "It is y cubed,1 x 3 here.",
     "It is word,1 x 3 and 2¹,1 x 3 here.",
     "We saw y to the power of 1,1 x here.",
+]
+
+[[case]]
+id = "citations-a-run-of-single-brackets-with-a-number-glued-after-its-last-goes-or-stays-whole"
+audit = 0
+issue = 2085
+goal = "A run of numeric citation brackets joined by ',', 'and', 'or' or '&' whose last bracket a number is glued to goes, or stays as printed, as one whole, as a run that holds a dash range does (#1280) and as '[2]2' alone does: 'It holds [1], [5]2 here.' stays as printed (read 'It holds, [5]2 here.' before, its first bracket gone as an aside and its comma left), and so 'Between [1] and [3]2 it lies.', which read 'Between reference 1 and [3]2' (#1298), loses no object either (ruling of 8 Dec 2026, #2085). A run with a page and an 'or' is no exception ('It holds [1, p. 3] or [5]2 here.' read 'It holds or [5]2 here.'). After a reference word it reads as its spaced form does, with its own join words (#1283); ';' joins no run."
+blocks = [
+    { kind = "paragraph", text = "It holds [1], [5]2 here." },
+    { kind = "paragraph", text = "It holds [1], [5], [7]2 here." },
+    { kind = "paragraph", text = "It holds [1] and [5]2 here." },
+    { kind = "paragraph", text = "It holds [1] or [5]2 here." },
+    { kind = "paragraph", text = "It holds [1] & [5]2 here." },
+    { kind = "paragraph", text = "It holds [1, 2], [5]2 here." },
+    { kind = "paragraph", text = "As shown in [1], [5]2." },
+    { kind = "paragraph", text = "Between [1] and [3]2 it lies." },
+    { kind = "paragraph", text = "See refs. [1], [5]2 here." },
+    { kind = "paragraph", text = "It holds [1, p. 3] or [5]2 here." },
+    { kind = "paragraph", text = "See refs. [1, p. 3] or [5]2 here." },
+    { kind = "paragraph", text = "It holds [1], [5] here." },
+]
+expected = [
+    "It holds [1], [5]2 here.",
+    "It holds [1], [5], [7]2 here.",
+    "It holds [1] and [5]2 here.",
+    "It holds [1] or [5]2 here.",
+    "It holds [1] & [5]2 here.",
+    "It holds [1, 2], [5]2 here.",
+    "As shown in [1], [5]2.",
+    "Between [1] and [3]2 it lies.",
+    "See references 1 and 5 2 here.",
+    "It holds [1, p. 3] or [5]2 here.",
+    "See reference 1, page 3 or reference 5 2 here.",
+    "It holds here.",
 ]

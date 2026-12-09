@@ -8587,3 +8587,28 @@ expected = [
     "Die = %-KI",
     "Es gilt. =.",
 ]
+
+[[case]]
+id = "de-citations-a-run-of-single-brackets-with-a-number-glued-after-its-last-goes-or-stays-whole"
+audit = 0
+issue = 2085
+language = "de"
+goal = "Eine Reihe von Quellenklammern, durch ',', 'und' oder 'oder' verbunden, an deren letzter Klammer eine Zahl hängt, geht oder bleibt wie gedruckt als Ganzes, wie eine Reihe mit Bindestrich-Bereich (#1280) und wie '[2]2' allein: 'Es gilt [1], [5]2 hier.' bleibt wie gedruckt (vorher 'Es gilt, [5]2 hier.', die erste Klammer als Einschub entfernt und ihr Komma übrig), und 'Zwischen [1] und [3]2 liegt es.' verliert kein Objekt (Entscheid vom 8. Dez. 2026, #2085). Liest der Einheitenschritt die Zahl als Wort, geht die ganze Reihe, wie '[1]–[3]1 K' (#1280, #1032), auch eine mit Seite und 'oder' (vorher 'Es misst oder ein Kelvin hier.'); nach einem Quellenwort liest sie sich wie ihre Form mit Leerzeichen, mit ihren eigenen Bindewörtern (#1283)."
+blocks = [
+    { kind = "paragraph", text = "Es gilt [1], [5]2 hier." },
+    { kind = "paragraph", text = "Es gilt [1] und [5]2 hier." },
+    { kind = "paragraph", text = "Es gilt [1] oder [5]2 hier." },
+    { kind = "paragraph", text = "Zwischen [1] und [3]2 liegt es." },
+    { kind = "paragraph", text = "Es misst [1], [5]1 K hier." },
+    { kind = "paragraph", text = "Es misst [1, S. 3] oder [5]1 K hier." },
+    { kind = "paragraph", text = "Siehe Ref. [1, S. 3] oder [5]2 hier." },
+]
+expected = [
+    "Es gilt [1], [5]2 hier.",
+    "Es gilt [1] und [5]2 hier.",
+    "Es gilt [1] oder [5]2 hier.",
+    "Zwischen [1] und [3]2 liegt es.",
+    "Es misst ein Kelvin hier.",
+    "Es misst ein Kelvin hier.",
+    "Siehe Quelle 1, Seite 3 oder Quelle 5 2 hier.",
+]
