@@ -511,10 +511,18 @@ def _read_as_spaced_words(text: str, k: int, language: str) -> bool:
 def _read_by_another(text: str, i: int, j: int, language: str) -> bool:
     """True if another step's reading holds the letter at `j` but not the accent at `i`, so
     its edit wins over this step's joining the two and leaves the accent printed. One that
-    holds both reads the accent too ("˚A" as "ångström")."""
+    holds both reads the accent too ("˚A" as "ångström").
+
+    Asked in the text without the accents this step drops, as those steps and a second run
+    read it: a dropped accent glued after "z.B." does not stop the abbreviation (#2194)."""
+    read, kept = _without_dropped(text)
+    if i in kept and j in kept:
+        at_i, at_j = kept.index(i), kept.index(j)
+    else:
+        read, at_i, at_j = text, i, j
     for step in _READING_STEPS:
-        found = holding(readings_of(step, text, language), j)
-        if found is not None and found.start > i:
+        found = holding(readings_of(step, read, language), at_j)
+        if found is not None and found.start > at_i:
             return True
     return False
 
