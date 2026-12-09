@@ -10455,3 +10455,30 @@ expected = [
     "See reference 1, page 3 or reference 5 2 here.",
     "It holds here.",
 ]
+
+# ---- #2080 a one-letter unit after a number that starts a dotted chain -------------------------
+
+[[case]]
+id = "units-a-unit-letter-that-starts-a-dotted-chain-after-a-number-stays"
+audit = 0
+issue = 2080
+language = "en"
+goal = "A unit letter after a number followed by a full stop, one letter and a full stop ('s.e.g.', 's.a.o.') is no unit: the chain stays as printed on both runs, whether or not the abbreviations step knows it, and no expansion is made up (before: 'seconds.e.g.', and 'seconds.for example' on the second run); a unit before a sentence's full stop reads as before (ruling of 8 Dec 2026, #2080)."
+blocks = [
+    { kind = "paragraph", text = "It took 5 s.e.g. here." },
+    { kind = "paragraph", text = "It took 5 h.e.g. here." },
+    { kind = "paragraph", text = "It was 5 m.i.e. long." },
+    { kind = "paragraph", text = "It took 5 s.a.o. here." },
+    { kind = "paragraph", text = "It took 5 s. Then it stopped." },
+    { kind = "paragraph", text = "It took 5 s.And then." },
+    { kind = "paragraph", text = "It took 5 s." },
+]
+expected = [
+    "It took 5 s.e.g. here.",
+    "It took 5 h.e.g. here.",
+    "It was 5 m.i.e. long.",
+    "It took 5 s.a.o. here.",
+    "It took 5 seconds. Then it stopped.",
+    "It took 5 seconds.And then.",
+    "It took 5 seconds.",
+]

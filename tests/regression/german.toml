@@ -7283,6 +7283,43 @@ expected = [
     "Das ist s.u.a. hier.",
 ]
 
+# ---- #2080 a one-letter unit after a number that starts a dotted chain -------------------------
+
+[[case]]
+id = "de-units-a-unit-letter-that-starts-a-dotted-chain-after-a-number-stays"
+audit = 0
+issue = 2080
+language = "de"
+goal = "Ein Einheitenbuchstabe nach einer Zahl, auf den ein Punkt, ein Buchstabe und ein Punkt folgen ('s.u.a.', 'm.w.N.'), ist keine Einheit: die Kette bleibt auf beiden Läufen wie gedruckt, auch wo der Abkürzungsschritt sie nicht kennt, und keine Langform wird erfunden (vorher 'Sekunden.u.a.' und auf dem zweiten Lauf 'Sekunden.unter anderem'); 's.u.', 's.o.', 'm.E.' und 's.Und' nach einer Zahl lesen sich wie zuvor (Entscheidung vom 8. Dez. 2026, #2080, #1993, #1370)."
+blocks = [
+    { kind = "paragraph", text = "Es waren 5 s.u.a. hier." },
+    { kind = "paragraph", text = "Es dauert 5 h.u.a. lang." },
+    { kind = "paragraph", text = "Es waren 5 m.u.a. hier." },
+    { kind = "paragraph", text = "Es waren 5 g.u.a. hier." },
+    { kind = "paragraph", text = "Siehe Rn. 5 m.w.N. dazu." },
+    { kind = "paragraph", text = "Es waren 0,05 s.u. hier." },
+    { kind = "paragraph", text = "Es waren 5 s.o. hier." },
+    { kind = "paragraph", text = "Es ist S. 5 m.E. richtig." },
+    { kind = "paragraph", text = "Es waren 0,05 s.Und dann." },
+    { kind = "paragraph", text = "Es waren 5 s. Und dann." },
+    { kind = "paragraph", text = "Es waren 5 s. hier." },
+    { kind = "paragraph", text = "Es dauerte 5 s." },
+]
+expected = [
+    "Es waren 5 s.u.a. hier.",
+    "Es dauert 5 h.u.a. lang.",
+    "Es waren 5 m.u.a. hier.",
+    "Es waren 5 g.u.a. hier.",
+    "Siehe Randnummer 5 m.w.N. dazu.",
+    "Es waren 0 Komma 0 5 siehe unten hier.",
+    "Es waren 5 siehe oben hier.",
+    "Es ist Seite 5 meines Erachtens richtig.",
+    "Es waren 0 Komma 0 5 Sekunden.Und dann.",
+    "Es waren 5 Sekunden. Und dann.",
+    "Es waren 5 Sekunden. hier.",
+    "Es dauerte 5 Sekunden.",
+]
+
 [[case]]
 id = "de-citations-a-dash-range-of-brackets-that-hold-lists-or-a-chain"
 audit = 0
