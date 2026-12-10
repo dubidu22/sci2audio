@@ -79,7 +79,7 @@ from sci2audio.textprep.furniture import HiddenRunStep, removed_span
 from sci2audio.textprep.references import numbered_entries
 from sci2audio.textprep.steps import ANY_LANGUAGE, Category, Stage, StepContext, TextStep
 from sci2audio.textprep.utterances import sentence_end
-from sci2audio.textprep.wording import Wording, wording_for
+from sci2audio.textprep.wording import Wording, with_footnote_hint, wording_for
 from sci2audio.textprep.wordlists import units
 
 # a run this much smaller than the block's main size is set small (layout's size_change)
@@ -647,7 +647,8 @@ class FootnoteStep(TextStep):
     ) -> tuple[list[Edit], list[tuple[Edit, int]]]:
         """The step's edits, and each mark it removes with the note block it marks (for the
         footnote-places step, #213)."""
-        wording = wording_for(context.language)
+        # the job's own hint, if it has one: its braces are escaped there, never formatted raw
+        wording = with_footnote_hint(wording_for(context.language), context.footnote_hint)
         items = document.content.items()  # once: it is built anew on every call
         notes = {
             part.item: index
@@ -1567,9 +1568,41 @@ def _raised(run: TextRun, neighbours: Iterable[TextRun | None], main: float) -> 
     )
 
 
+def hint_spans(document: Document, context: StepContext) -> dict[int, list[tuple[int, int]]]:
+    """Where a note already starts with its footnote hint (`_introduced`): (start, end) in
+    its text, the hint's last full stop left out. A second run sees there the hint a first
+    run spoke, as words the job chose, and the runner keeps every other step's edits out of
+    them (#2332): "Anm. 1." is not read "Anmerkung 1." then, nor "Note 1 m" "Note 1 metre".
+    None while the Footnotes category is off or the language has no hint: no hint is spoken.
+    """
+    if Category.FOOTNOTES in context.switched_off or not FootnoteStep().handles(context.language):
+        return {}
+    pattern = _introduced(with_footnote_hint(wording_for(context.language), context.footnote_hint))
+    found = {}
+    for index, block in enumerate(document.blocks):
+        if block.kind is BlockKind.FOOTNOTE:
+            text = block.text
+            hint = pattern.match(text, len(text) - len(text.lstrip()))
+            if hint is not None and hint.end() > hint.start():
+                found[index] = [hint.span()]
+    return found
+
+
 def _introduced(wording: Wording) -> re.Pattern[str]:
-    """A note that already starts with the introduction's word ("Footnote", "Fußnote")."""
-    return re.compile(re.escape(wording.footnote_unnamed.removesuffix(".")) + r"\b")
+    """A note that already starts with its introduction: the hint without a mark
+    ("Footnote", "Fußnote", "Note:") or with one that can be read ("Note1.", "1. Note", the
+    job's own hint of #2332), each without its last full stop. A word at the end must end
+    there: "Footnotes" starts no introduction."""
+    # the form with a mark first: a match is then the whole hint, as `hint_spans` needs it
+    forms = [wording.footnote.split("{}", 1), [wording.footnote_unnamed]]
+    patterns = []
+    for parts in forms:  # the words around where a mark stands, if one does
+        parts[-1] = parts[-1].removesuffix(".")
+        if not "".join(parts).strip():
+            continue
+        pattern = _SPOKEN_MARK.pattern.join(re.escape(part) for part in parts)
+        patterns.append(pattern + (r"\b" if parts[-1][-1:].isalnum() else ""))
+    return re.compile("|".join(f"(?:{pattern})" for pattern in patterns))
 
 
 def _same(mark: str) -> str:

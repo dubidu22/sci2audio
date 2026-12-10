@@ -26,6 +26,10 @@ not code (#913). Block edits (a code block's notice, furniture) and moves claim 
 blocks and are not touched. A dropped edit is no outcome: the report lists what a rule
 changes, and inside code none does.
 
+A note that already starts with its footnote hint (`footnotes.hint_spans`), as a second run
+sees the hint a first run spoke, keeps it the same way: the hint is in the job's own words
+(#2332), so no inline edit touches it ("Anm. 1." stays, not "Anmerkung 1.").
+
 A step may report doubts beside its edits (`Doubt`, #1645): spots where its rule decided
 without being sure. They change no outcome; the run lists each with the option taken (the
 rule's own, or the one `StepContext.choices` names) and whether it is live. A doubt is not
@@ -58,6 +62,7 @@ from sci2audio.core import (
     check_edits,
 )
 from sci2audio.textprep.doubts import Doubt, Findings, check_doubts
+from sci2audio.textprep.footnotes import hint_spans
 from sci2audio.textprep.furniture import HIDDEN_TAGS, PAGE_BREAK_TAGS
 from sci2audio.textprep.hyphens import HYPHENS, LineEndHyphenStep
 from sci2audio.textprep.links import find_links
@@ -177,6 +182,7 @@ def run_steps(
     context = replace(context, switched_off=frozenset(switched_off))
     accepted = _Accepted()
     code = inline_code(document)
+    hints = hint_spans(document, context)
     outcomes: list[Outcome] = []
     doubts: list[DoubtOutcome] = []
     problems: list[StepProblem] = []
@@ -209,6 +215,8 @@ def run_steps(
                 for edit in edits
                 if not _in_code(code, edit.span) or _layout_join(step, edit, document)
             ]
+        if step.stage is Stage.INLINE and hints:
+            edits = [edit for edit in edits if not _in_code(hints, edit.span)]
         # before the step's own edits are accepted: only an earlier step's edit can stand
         # in the way of what a choice changes, the step's own edits are what it changes
         doubts += [
@@ -217,7 +225,8 @@ def run_steps(
                 step.category,
                 live=step.category not in switched_off
                 and accepted.holding(doubt.span) is None
-                and not _in_code(code, doubt.span),
+                and not _in_code(code, doubt.span)
+                and not _in_code(hints, doubt.span),
                 chosen=choice
                 if (choice := context.chosen(doubt.id)) is not None and doubt.offers(choice)
                 else doubt.rule,

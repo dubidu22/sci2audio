@@ -1,10 +1,12 @@
 """Footnotes (TP-05, #64, Q2, D-142 to D-144): marks left out, notes introduced, and the
 "Footnote texts" switch that leaves every note out."""
 
+import copy
 from dataclasses import replace
 
 import pytest
-from hypothesis import given
+from hypothesis import assume, given
+from hypothesis import strategies as st
 from textprep_documents import Line, body, note, rule_documents, sized_document
 
 from sci2audio.core import (
@@ -22,24 +24,29 @@ from sci2audio.core import (
     TextLine,
     TextRun,
 )
-from sci2audio.testing import check_text_step, make_document
+from sci2audio.testing import check_text_step, make_document, rebuilt_from_script
 from sci2audio.textprep import (
     Category,
     FootnoteStep,
     FootnoteTextStep,
     Status,
     StepContext,
+    footnote_hint_problem,
     run_steps,
     spoken_text,
+    with_footnote_hint,
+    wording_for,
 )
+from sci2audio.textprep.footnotes import hint_spans
 
 EN = StepContext("en")
 STAR = "\u2217"  # the asterisk operator, as papers print a note mark
 
 
-def read(document: Document, **switches: object) -> list[str]:
+def read(document: Document, hint: str | None = None, **switches: object) -> list[str]:
     """Each block's spoken text after all built-in steps (empty for a block not read)."""
-    run = run_steps(document, StepContext(document.language), strict=True, **switches)
+    context = StepContext(document.language, footnote_hint=hint)
+    run = run_steps(document, context, strict=True, **switches)
     return [
         spoken_text(p for p in run.script() if p.span.block == index)
         for index in range(len(document.blocks))
@@ -272,6 +279,214 @@ def test_a_german_mark_after_a_closing_quote_is_left_out() -> None:
 def test_an_english_note_still_reads_footnote_after_the_german_row() -> None:
     document = make_document([Block(BlockKind.FOOTNOTE, "Fußnote 1 Text.", label="")])
     assert read(document) == ["Footnote. Fußnote 1 Text."]  # English checks its own word
+
+
+# ---- the job's own hint (#2332, spec decision 18) ---------------------------------------------
+
+
+NOTEREF = ("sup", "a", "role:doc-noteref", "link:b1l0")  # a mark linked to block 1
+
+
+def hinted(text: str, label: str, language: str, linked: str = "") -> Document:
+    """A paragraph and its note; with `linked`, a mark in the paragraph links to the note."""
+    before = f"The effect.{linked} It held."
+    at = before.index(linked) if linked else 0
+    return make_document(
+        [(BlockKind.PARAGRAPH, before), Block(BlockKind.FOOTNOTE, text, label=label)],
+        language,
+        tags={0: [(at, at + len(linked), NOTEREF)]} if linked else None,
+    )
+
+
+@pytest.mark.parametrize(
+    ("language", "hint", "text", "label", "linked", "spoken"),
+    [
+        ("en", "Note {number}.", "1 Measured twice.", "1", "", "Note 1. Measured twice."),
+        ("en", "Note {number}.", "a Measured twice.", "a", "", "Note a. Measured twice."),
+        ("en", "Note {number}.", f"{STAR}Measured twice.", STAR, "", "Note. Measured twice."),
+        ("en", "Note {number}.", "Measured twice.", "", "[2]", "Note 2. Measured twice."),
+        ("en", "Note {number}.", "Measured twice.", "", "*", "Note. Measured twice."),
+        ("en", "Note {number}.", "A note without a mark.", "", "", "Note. A note without a mark."),
+        ("en", "Note {number}:", "1 Measured twice.", "1", "", "Note 1: Measured twice."),
+        ("en", "Note {number}:", "† Measured twice.", "†", "", "Note: Measured twice."),
+        ("en", "{number}. Note", "1 Measured twice.", "1", "", "1. Note Measured twice."),
+        ("en", "{number}. Note", "† Measured twice.", "†", "", "Note Measured twice."),
+        ("en", "Aside", "1 Measured twice.", "1", "", "Aside Measured twice."),  # no number
+        ("de", "Anmerkung {number}.", "1 Gemessen.", "1", "", "Anmerkung 1. Gemessen."),
+        ("de", "Anmerkung {number}.", "b Gemessen.", "b", "", "Anmerkung b. Gemessen."),
+        ("de", "Anmerkung {number}.", f"{STAR}Gemessen.", STAR, "", "Anmerkung. Gemessen."),
+        ("de", "Anmerkung {number}.", "Gemessen.", "", "(3)", "Anmerkung 3. Gemessen."),
+        ("de", "Anmerkung {number}.", "Gemessen.", "", "†", "Anmerkung. Gemessen."),
+    ],
+)
+def test_a_note_is_introduced_by_the_jobs_own_hint(
+    language: str, hint: str, text: str, label: str, linked: str, spoken: str
+) -> None:
+    assert read(hinted(text, label, language, linked), hint)[1] == spoken
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_no_hint_or_the_default_hint_reads_as_today(language: str) -> None:
+    default = wording_for(language).footnote.replace("{}", "{number}")
+    for text, label in [("1 Measured.", "1"), (f"{STAR}Measured.", STAR), ("Measured.", "")]:
+        document = hinted(text, label, language)
+        assert read(document, default) == read(document, None) == read(document)
+
+
+@pytest.mark.parametrize(
+    ("hint", "named", "unnamed"),
+    [
+        ("Note {number}.", "Note 1.", "Note."),
+        ("Note {number}:", "Note 1:", "Note:"),  # the placeholder goes with the space before it
+        ("Note  {number} here.", "Note  1 here.", "Note here."),
+        ("{number}. Note", "1. Note", "Note"),  # an opening one with what follows it
+        ("{number}: Anmerkung.", "1: Anmerkung.", "Anmerkung."),
+        ("Note{number}.", "Note1.", "Note."),
+        ("Aside.", "Aside.", "Aside."),  # no number: both alike
+        ("  Note {number}.  ", "Note 1.", "Note."),  # white space at the ends is no word
+        ("Note {number} {{x}}", "Note 1 {{x}}", "Note {{x}}"),  # unchecked: still no format
+    ],
+)
+def test_the_hint_is_spoken_with_and_without_the_number(
+    hint: str, named: str, unnamed: str
+) -> None:
+    wording = with_footnote_hint(wording_for("en"), hint)
+    assert (wording.footnote.format("1"), wording.footnote_unnamed) == (named, unnamed)
+
+
+def test_no_hint_keeps_the_languages_wording() -> None:
+    for language in ("en", "de"):
+        assert with_footnote_hint(wording_for(language), None) == wording_for(language)
+
+
+@pytest.mark.parametrize(
+    ("hint", "problem"),
+    [
+        ("Note {number}.", None),
+        ("Fußnote {number}.", None),
+        ("Aside.", None),  # the number need not be said
+        ("", None),  # empty: no hint at all (#2333)
+        ("N" * 80, None),
+        ("N" * 81, "The footnote hint is 81 characters long; at most 80 fit."),
+        (r"Note\n{number}", None),  # a backslash and an n are no line break
+        ("Note\n{number}", "The footnote hint must be one line."),
+        ("Note {number}\u2028", "The footnote hint must be one line."),
+        ("Note {number} of {number}", "The footnote hint may hold {number} once only."),
+        ("Note {num}", "The footnote hint may hold no braces but those of {number}."),
+        ("Note {number}}", "The footnote hint may hold no braces but those of {number}."),
+        ("Note { number }", "The footnote hint may hold no braces but those of {number}."),
+        ("{number}.", "The footnote hint needs a word besides {number}, such as Note."),
+        ("   ", "The footnote hint needs a word besides {number}, such as Note."),
+    ],
+)
+def test_the_hint_check_says_what_is_wrong(hint: str, problem: str | None) -> None:
+    assert footnote_hint_problem(hint) == problem
+
+
+def test_a_context_refuses_a_hint_the_check_refuses() -> None:
+    with pytest.raises(ValueError, match="once only"):
+        StepContext("en", footnote_hint="Note {number} of {number}")
+
+
+def test_a_context_with_a_hint_copies_for_plugins() -> None:
+    context = StepContext("de", footnote_hint="Anmerkung {number}.")
+    assert copy.deepcopy(context) == context  # each plugin gets a copy (`plugins._run`)
+    assert StepContext("en").footnote_hint is None
+
+
+@pytest.mark.parametrize(
+    ("text", "spoken"),
+    [
+        ("1 °C reicht.", "Anmerkung 1. Grad Celsius reicht."),
+        ("1 Grad Celsius reicht.", "Anmerkung 1. Grad Celsius reicht."),
+        ("1 Teil der Daten.", "Anmerkung 1. Teil der Daten."),
+    ],
+)
+def test_a_german_hint_keeps_its_number_before_a_noun_on_the_second_run(
+    text: str, spoken: str
+) -> None:
+    document = hinted(text, "1", "de", "")
+    assert both_runs(document, "Anmerkung {number}.") == (spoken, spoken)
+
+
+def test_no_step_reads_the_hint_a_note_starts_with_again() -> None:
+    """A second run sees the hint as printed text: "Anm." is not read "Anmerkung" there, nor
+    "1 m" "1 Meter", as the first run spoke neither (`hint_spans`, D-577)."""
+    document = hinted("1 Grad Celsius.", "1", "de")
+    assert both_runs(document, "Anm. {number}.") == ("Anm. 1. Grad Celsius.",) * 2
+    assert both_runs(document, "Siehe {number} m:") == ("Siehe 1 m: Grad Celsius.",) * 2
+
+
+def test_the_hint_is_kept_only_where_a_note_starts_with_it() -> None:
+    text = "Note 1. Measured 5 km away."
+    document = make_document([(BlockKind.PARAGRAPH, text), (BlockKind.FOOTNOTE, " " + text)], "en")
+    context = StepContext("en", footnote_hint="Note {number}.")
+    assert hint_spans(document, context) == {1: [(1, 7)]}  # "Note 1", in the note only
+    off = replace(context, switched_off=frozenset({Category.FOOTNOTES}))
+    assert hint_spans(document, off) == {}  # no hint is spoken, none is kept
+    assert hint_spans(replace(document, language="fr"), StepContext("fr")) == {}
+
+
+def both_runs(document: Document, hint: str) -> tuple[str, str]:
+    """The note's spoken text on a first run and on a second run over its script (D-577)."""
+    context = StepContext(document.language, footnote_hint=hint)
+    first = run_steps(document, context, strict=True)
+    second = run_steps(rebuilt_from_script(document, first.script()), context, strict=True)
+    return tuple(  # type: ignore[return-value]
+        spoken_text(p for p in run.script() if p.span.block == 1) for run in (first, second)
+    )
+
+
+_HINT_WORDS = st.sampled_from(
+    ["Note", "Anmerkung", "Fußnote", "Aside", "See", "the", "note", "Anm.", "No.", "Nr.",
+     "a", "s", "m", "Teil", "Grad", "number", "Endnote", "Remark", "z. B.", "p.", "Fig."]
+)  # fmt: skip
+_HINT_MARKS = st.sampled_from(["", ".", ":", ",", ";", " -", " \u2013"])
+# what other steps read in printed text: signs, digits, units, ligatures, soft hyphens, quotes
+_HINT_CHARACTERS = st.sampled_from(
+    list("abcxyzABNäßé .,:;-\u2013()[]/%°&§0123456789'\"\u2019\ufb01\u00ad\u00a0")
+)
+
+
+@st.composite
+def hints(draw: st.DrawFn) -> str:
+    """A valid, non-empty hint: words, or any characters other steps read, maybe with the
+    number."""
+    if draw(st.booleans()):
+        words = draw(st.lists(_HINT_WORDS, min_size=1, max_size=4))
+        at = draw(st.integers(0, len(words)))
+        parts = [*words[:at], *(["{number}"] if draw(st.booleans()) else []), *words[at:]]
+        hint = " ".join(parts) + draw(_HINT_MARKS)
+    else:
+        hint = draw(st.text(_HINT_CHARACTERS, min_size=1, max_size=20))
+        if draw(st.booleans()):
+            at = draw(st.integers(0, len(hint)))
+            hint = hint[:at] + "{number}" + hint[at:]
+    assume(footnote_hint_problem(hint) is None)
+    return hint
+
+
+@given(
+    hints(),
+    st.sampled_from(["en", "de"]),
+    st.sampled_from(
+        [
+            ("1 Measured twice.", "1"),
+            ("a Grad Celsius.", "a"),
+            (f"{STAR}teil der Daten.", STAR),
+            ("12 m reicht.", "12"),
+            ("Measured twice.", ""),
+            ("2 s later.", "2"),
+        ]
+    ),
+)
+def test_any_valid_hint_reads_the_same_on_the_second_run(
+    hint: str, language: str, note: tuple[str, str]
+) -> None:
+    """D-577: the hint is spoken as the job words it on both runs; on the second run the
+    note starts with it, and no step reads it again (`footnotes.hint_spans`)."""
+    first, second = both_runs(hinted(*note, language), hint)
+    assert first == second
 
 
 # ---- superior figures and the printed asterisk (#212, D-519) ---------------------------------
