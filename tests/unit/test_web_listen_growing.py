@@ -99,7 +99,14 @@ def playable(client: Any, job: str) -> list[int]:
     return list(progress.get("playable") or [])
 
 
-def start_growing(tmp_path: Path, ready: int = 2, gate_text: str = GATE_TEXT) -> Growing:
+def start_growing(
+    tmp_path: Path,
+    ready: int = 2,
+    gate_text: str = GATE_TEXT,
+    data: bytes | None = None,
+    name: str = "paper.pdf",
+) -> Growing:
+    """`data` is the file the job reads, named `name` (else the three-chapter PDF)."""
     gate = threading.Event()
 
     def at_gate(text: str) -> None:
@@ -107,7 +114,7 @@ def start_growing(tmp_path: Path, ready: int = 2, gate_text: str = GATE_TEXT) ->
             gate.wait(60)
 
     client, config = server(tmp_path, FakeVoice(on_speak=at_gate))
-    doc = upload(client, three_chapters())["id"]
+    doc = upload(client, data or three_chapters(), name)["id"]
     body = {"kind": "audio", "document": doc, "settings": {}}
     job = client.post("/api/v1/jobs", json=body).json()["id"]
     deadline = time.monotonic() + 60
@@ -212,6 +219,37 @@ def test_the_chapter_fragment_continues_the_chunk_numbers(growing: Growing) -> N
     assert last["first"] == len(data["chunks"])
     assert last["chapter"]["start"] == pytest.approx(data["chunks"][-1][1], abs=0.5)
     assert "growing" not in last
+
+
+FIGURED = (
+    b"# Introduction\n\nThings happen.\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n"
+    b"# Methods\n\nWe measured it.\n\n```\nprint(1)\n```\n\n"
+    b"# Results\n\n" + GATE_TEXT.encode() + b"\n\n$$\nE = mc^2\n$$\n"
+)
+
+
+def test_the_chapter_fragment_holds_its_own_show_events(tmp_path: Path) -> None:
+    """#2295: each chapter's fragment holds the show events of its own items, as the
+    page's data block holds them, and a chapter that arrives brings its own."""
+    book = start_growing(tmp_path, data=FIGURED, name="paper.md")
+    try:
+        data = book.data()
+        shows = data["shows"]
+        assert len(shows) == 2  # the table and the code block; the formula's chapter waits
+        for n, chapter in enumerate(data["chapters"]):
+            end = data["chapters"][n + 1]["first"] if n + 1 < len(data["chapters"]) else None
+            part = fragment(book, n).json()
+            own = [s for s in shows if chapter["first"] <= s[1] < (end or len(data["chunks"]))]
+            assert part["shows"] == own
+            assert len(own) == 1
+        book.finish()
+        last = fragment(book, 2).json()
+        (formula,) = last["shows"]
+        assert formula[1] >= last["first"]
+        assert formula[3] == "placed"
+    finally:
+        book.gate.set()
+        wait(book.client, book.job)
 
 
 def test_a_chapter_not_ready_has_no_fragment(growing: Growing) -> None:

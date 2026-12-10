@@ -164,6 +164,7 @@ def test_every_placeholder_is_an_item_even_one_no_chunk_reads() -> None:
     data = readalong([(0, 0, 5), (1, 0, 5), (3, 0, 17), (5, 0, 8)])
     view = build_view(document, record(chunks=4), data)
     assert sorted(items(view)) == [2, 4, 5]
+    assert sorted(items(view)) == sorted(event.block for event in view.shows)
     assert {n: item.kind for n, item in items(view).items()} == {
         2: "table",
         4: "formula",
