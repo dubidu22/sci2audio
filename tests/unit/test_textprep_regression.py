@@ -33,6 +33,11 @@ _REMOVED_END = (
     "'Fig.'), which ends it on a first run (D-719); on a second run the removed text is gone, "
     "so the abbreviation ends no sentence there"
 )
+_PRINTED_HINT = (
+    "a note read at its mark (#213) comes back where it is printed, and its hint comes back as "
+    "printed text: the cutter ends a hint's sentence by its span on a first run (#2305), never "
+    "by its words, so a second run cuts it only where a full stop before an upper-case word does"
+)
 SECOND_RUN_CUT_EXCEPTIONS: dict[str, str] = {
     "citations-after-a-read-abbreviation-keep-the-sentence-end": _REMOVED_END,
     "links-no-two-full-stops-after-an-abbreviation": _REMOVED_END,
@@ -41,6 +46,9 @@ SECOND_RUN_CUT_EXCEPTIONS: dict[str, str] = {
         "a note read at its mark (#213) comes back as a block of its own where it is printed, "
         "so a second run reads it there, after the paragraph that holds its mark"
     ),
+    "back-link-in-brackets-is-no-citation": _PRINTED_HINT,
+    "footnote-hint-before-a-lower-case-word": _PRINTED_HINT,
+    "footnote-hint-of-a-letter-label-before-a-name": _PRINTED_HINT,
 }
 
 

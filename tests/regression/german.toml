@@ -976,6 +976,32 @@ blocks = [
 expected = ["Der Effekt war klein.", "Fußnote 1. Gemessen mit der Kurzform.", "Er hielt in beiden Gruppen."]
 
 [[case]]
+id = "de-footnote-hint-before-a-lower-case-word"
+audit = 0
+issue = 2305
+goal = "A note whose text starts in lower case is cut after its hint: 'Fußnote 1.' is an utterance of its own, the note's text the next (#2305)."
+language = "de"
+blocks = [
+    { kind = "paragraph", runs = ["Die Gruppen unterschieden sich.", { sup = "1" }, " Wir berichten beide."] },
+    { kind = "footnote", text = "1 alle Werte wurden gerundet.", label = "1" },
+]
+expected = ["Die Gruppen unterschieden sich.", "Fußnote 1. alle Werte wurden gerundet.", "Wir berichten beide."]
+utterances = ["Die Gruppen unterschieden sich.", "Fußnote 1.", "alle Werte wurden gerundet.", "Wir berichten beide."]
+
+[[case]]
+id = "de-footnote-hint-of-a-letter-label-before-a-name"
+audit = 0
+issue = 2305
+goal = "A note marked by a letter whose text starts with a name is cut after its hint: 'Fußnote a.' is no initial before 'Müller' (#2305)."
+language = "de"
+blocks = [
+    { kind = "paragraph", runs = ["Die Daten wurden geteilt.", { sup = "a" }, " Wir danken dafür."] },
+    { kind = "footnote", text = "a Müller schickte die Rohdaten.", label = "a" },
+]
+expected = ["Die Daten wurden geteilt.", "Fußnote a. Müller schickte die Rohdaten.", "Wir danken dafür."]
+utterances = ["Die Daten wurden geteilt.", "Fußnote a.", "Müller schickte die Rohdaten.", "Wir danken dafür."]
+
+[[case]]
 id = "de-footnote-mark-between-ki-and-its-interval"
 audit = 0
 issue = 341
