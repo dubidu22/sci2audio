@@ -33,9 +33,16 @@ _REMOVED_END = (
     "'Fig.'), which ends it on a first run (D-719); on a second run the removed text is gone, "
     "so the abbreviation ends no sentence there"
 )
+_PRINTED_HINT = (
+    "a note read at its mark (#213) comes back where it is printed, and its hint comes back as "
+    "printed text: the cutter ends a hint's sentence by its span on a first run (#2305), never "
+    "by its words, so a second run cuts it only where a full stop before an upper-case word does"
+)
 SECOND_RUN_CUT_EXCEPTIONS: dict[str, str] = {
     "de-links-no-two-full-stops-after-an-abbreviation": _REMOVED_END,
     "de-et-al-whose-citation-ended-the-sentence-still-ends-it": _REMOVED_END,
+    "de-footnote-hint-before-a-lower-case-word": _PRINTED_HINT,
+    "de-footnote-hint-of-a-letter-label-before-a-name": _PRINTED_HINT,
 }
 
 

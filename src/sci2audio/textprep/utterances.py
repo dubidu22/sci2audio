@@ -31,6 +31,14 @@ highlight the original words (OU-02). The voice only ever gets the text, never a
   its notice reads as before.
 - A section number alone ("1.", "2.1.") starts the sentence of its title ("1. Introduction");
   its full stop ends nothing (D-719).
+- A footnote's hint always ends its sentence (#2305): the note's first spoken piece, when it
+  is a replacement put before the note (an empty span) or read over its printed label
+  ("Footnote 1." for "1"), is a sentence of its own, whatever follows it (a lower-case word,
+  a name after a letter label) and whether or not it ends in a full stop. The player tells
+  the hint from the note's text by this cut (#2307). The rule goes by the block's kind and
+  the piece's place and span, never by the hint's words, so a note whose first piece is
+  another replacement (a citation read in words, with the Footnotes category off) cuts as
+  any block does. On a second run the hint is printed text, so only the rules above cut it.
 - When a step removed printed text that ended the sentence, the sentence ends there even after
   an abbreviation ("Smith et al. (2019). We": the year is not read, its full stop still counts,
   D-719). On a second run the removed text is gone, so the cut stays only where the rules
@@ -229,6 +237,8 @@ class _Run:
     kept: tuple[bool, ...]  # per piece: the original text, not a replacement
     # offsets in the text where a piece starts after removed printed text that ended a sentence
     ended: frozenset[int] = frozenset()
+    # where the sentence after a footnote's hint starts (#2305); 0 if the run opens with none
+    hint: int = 0
     offsets: tuple[int, ...] = field(init=False)
 
     def __post_init__(self) -> None:
@@ -340,6 +350,7 @@ def _leading(text: str, sentences: list[tuple[int, int]]) -> list[tuple[int, int
 def _runs(document: Document, pieces: Iterable[ScriptPiece]) -> list[_Run | ScriptPiece]:
     out: list[_Run | ScriptPiece] = []
     current: list[ScriptPiece] = []
+    spoken: set[int] = set()  # the blocks whose first spoken piece a run already holds
 
     def flush() -> None:
         if current:
@@ -359,7 +370,13 @@ def _runs(document: Document, pieces: Iterable[ScriptPiece]) -> list[_Run | Scri
                     ).rstrip()
                 )
             )
-            out.append(_Run(current[0].span.block, text, tuple(entries), kept, ended))
+            block = current[0].span.block
+            hint = 0
+            if block not in spoken:
+                hint = _hint_end(document, text, entries, kept)
+            if any(piece.text.strip() for piece in current):
+                spoken.add(block)
+            out.append(_Run(block, text, tuple(entries), kept, ended, hint))
             current.clear()
 
     for piece in pieces:
@@ -373,6 +390,36 @@ def _runs(document: Document, pieces: Iterable[ScriptPiece]) -> list[_Run | Scri
             current.append(piece)
     flush()
     return out
+
+
+def _hint_end(
+    document: Document,
+    text: str,
+    entries: Sequence[tuple[int, ScriptPiece]],
+    kept: Sequence[bool],
+) -> int:
+    """Where the sentence after a footnote's hint starts in a run's text, past the white space
+    after the hint (#2305); 0 if the run is no note's first spoken stretch opened by a hint.
+
+    The hint is the note's first spoken piece when it is a replacement put before the note
+    (an empty span) or read over the note's printed label (`FootnoteStep`'s introduction):
+    the block's kind and the piece's place and span tell it, never its words.
+    """
+    block = document.blocks[entries[0][1].span.block]
+    if block.kind is not BlockKind.FOOTNOTE:
+        return 0
+    for (offset, piece), original in zip(entries, kept, strict=True):
+        if not piece.text.strip():
+            continue
+        span = piece.span
+        if original or not (
+            span.start == span.end
+            or (block.label and document.text_of(span).startswith(block.label))
+        ):
+            return 0
+        end = offset + len(piece.text)
+        return end + len(text[end:]) - len(text[end:].lstrip())
+    return 0
 
 
 def sentence_end(
@@ -482,8 +529,11 @@ def _sentences(
     closing = _CLOSING_DE if german else _CLOSING
     opening = _OPENING_DE if german else _OPENING
     glued = _GLUED_BEFORE_DE if german else _GLUED_BEFORE
-    cuts = [0]
+    # a footnote's hint ends its sentence (#2305): no cut inside it or at its end is made again
+    cuts = [0, run.hint] if 0 < run.hint < len(text) else [0]
     for match in (_SENTENCE_END_DE if german else _SENTENCE_END).finditer(text):
+        if match.start(1) <= cuts[-1]:
+            continue
         following = match.group(1)[0]
         if not (
             following.isupper()

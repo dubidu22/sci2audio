@@ -14,7 +14,16 @@ from hypothesis import example, given
 from hypothesis import strategies as st
 from linear_time import assert_linear
 
-from sci2audio.core import BlockKind, Document, Edit, EditKind, ScriptPiece, Span, apply_edits
+from sci2audio.core import (
+    Block,
+    BlockKind,
+    Document,
+    Edit,
+    EditKind,
+    ScriptPiece,
+    Span,
+    apply_edits,
+)
 from sci2audio.extraction import extract_pdf
 from sci2audio.layout import build_document
 from sci2audio.testing import make_document
@@ -669,6 +678,93 @@ def test_a_replacement_longer_than_the_limit_gives_later_parts_an_empty_span() -
     assert all(span == Span(0, 3, 3) for span in spans[2:-1])
     assert spans[-1].end == 5
     assert all(len(u.text) <= 12 for u in utterances)
+
+
+# ---- a footnote's hint ends its sentence (#2305, spec decisions 10, 11 and 18 of #2294) -----
+
+
+def _note(text: str, label: str = "") -> Document:
+    return make_document([Block(BlockKind.FOOTNOTE, text, label=label)])
+
+
+def test_a_hint_without_a_full_stop_ends_its_sentence() -> None:
+    # a user's own wording may end without one (#2332): the hint is still its own sentence
+    document = _note("1 p values were corrected.", "1")
+    hint = Edit(Span(0, 0, 1), EditKind.REPLACE, "footnote 1", "footnotes", replacement="Note 1")
+    assert cut_utterances(document, apply_edits(document, [hint])) == (
+        Utterance("Note 1", Span(0, 0, 1)),
+        Utterance("p values were corrected.", Span(0, 2, 26)),
+    )
+
+
+def test_a_hint_with_no_printed_mark_ends_its_sentence() -> None:
+    document = _note("p values were corrected.")
+    hint = Edit(
+        Span(0, 0, 0), EditKind.REPLACE, "a footnote", "footnotes", replacement="Footnote. "
+    )
+    assert cut_utterances(document, apply_edits(document, [hint])) == (
+        Utterance("Footnote.", Span(0, 0, 0)),
+        Utterance("p values were corrected.", Span(0, 0, 24)),
+    )
+
+
+def test_a_hint_after_a_removed_back_link_ends_its_sentence() -> None:
+    document = _note("[1] p values were corrected.")
+    edits = [
+        Edit(Span(0, 0, 0), EditKind.REPLACE, "footnote", "footnotes", replacement="Footnote 1. "),
+        Edit(Span(0, 0, 3), EditKind.REMOVE, "the back-link", "footnotes"),
+    ]
+    assert cut_utterances(document, apply_edits(document, edits)) == (
+        Utterance("Footnote 1.", Span(0, 0, 0)),
+        Utterance("p values were corrected.", Span(0, 4, 28)),
+    )
+
+
+def test_the_hint_cut_keeps_every_spoken_word() -> None:
+    document = _note("3 alle Werte wurden gerundet. Siehe oben.", "3")
+    hint = Edit(Span(0, 0, 1), EditKind.REPLACE, "Fußnote 3", "footnotes", replacement="Fußnote 3.")
+    script = apply_edits(document, [hint])
+    utterances = cut_utterances(document, script, "de")
+    assert [u.text for u in utterances] == [
+        "Fußnote 3.",
+        "alle Werte wurden gerundet.",
+        "Siehe oben.",
+    ]
+    assert " ".join(u.text for u in utterances) == spoken_text(script)
+
+
+def test_a_replacement_that_is_no_hint_opens_a_note_as_any_replacement() -> None:
+    # with the Footnotes category off a note has no hint: a citation read in words at its
+    # start, over no label, goes on into its sentence as anywhere else
+    document = _note("(Smith, 2020) shows it. more")
+    citation = Edit(Span(0, 0, 13), EditKind.REPLACE, "citation", "citations", replacement="Smith")
+    assert [u.text for u in cut_utterances(document, apply_edits(document, [citation]))] == [
+        "Smith shows it. more"
+    ]
+
+
+def test_only_a_note_has_a_hint() -> None:
+    document = make_document([(BlockKind.PARAGRAPH, "1 p values were corrected.")])
+    edit = Edit(Span(0, 0, 1), EditKind.REPLACE, "r", "x", replacement="Footnote 1.")
+    assert [u.text for u in cut_utterances(document, apply_edits(document, [edit]))] == [
+        "Footnote 1. p values were corrected."
+    ]
+
+
+def test_only_the_note_s_first_spoken_piece_is_its_hint() -> None:
+    # after a pause inside the note, a replacement over the label printed again is no hint
+    document = _note("1 a. 1 b", "1")
+    edits = [
+        Edit(Span(0, 0, 1), EditKind.REPLACE, "footnote 1", "footnotes", replacement="Footnote 1."),
+        Edit(Span(0, 4, 4), EditKind.PAUSE, "pause", "x"),
+        Edit(Span(0, 5, 6), EditKind.REPLACE, "r", "x", replacement="one."),
+    ]
+    assert [u.text for u in cut_utterances(document, apply_edits(document, edits))] == [
+        "Footnote 1.",
+        "a.",
+        "",
+        "one. b",
+    ]
 
 
 # ---- German sentence ends (#227, #229; D-530) ----------------------------------------------
