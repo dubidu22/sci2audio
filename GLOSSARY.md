@@ -84,6 +84,10 @@ _Avoid_: prediction, interpretation
 A span of printed text a built-in text step removes, so a second run no longer sees it.
 _Avoid_: removal, gap, cut
 
+**Footnote hint**:
+The words spoken before a note's text ("Footnote 1.", "Fußnote 1."): the replacement that opens the note's block, told from the note's text by its span, never by its words, and always a sentence of its own (#2305).
+_Avoid_: footnote notice, footnote label (the printed mark)
+
 **Second run**:
 The text steps run again over the listening script as if it were printed; a reading is stable when the second run speaks the same words.
 _Avoid_: idempotency run, re-run
