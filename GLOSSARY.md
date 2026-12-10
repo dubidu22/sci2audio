@@ -203,3 +203,9 @@ _Avoid_: location, capture state
 **Capturing off**:
 Why a document takes no captures, with the file named: v1.3 markers waiting, the carry-over unsaved, or a captures file that can't be read.
 _Avoid_: captures broken, read-only captures
+
+### Listening
+
+**Show event**:
+An instruction to the Listen page's figures pane: show this figure, table, formula or code block from this time on the book's timeline, with the chunk a click plays from and a reason: `placed` where the voice reaches the item in the reading order (#2295), `referenced` where the text refers to it (kept for #2338).
+_Avoid_: figure cue, pane event, figure timestamp

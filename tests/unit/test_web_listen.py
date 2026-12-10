@@ -16,7 +16,7 @@ from typing import Any
 
 import pytest
 from long_book import CHAPTERS, PAGES, PARAGRAPHS, long_book
-from test_web_player import _Mover, make, readalong, record, server, work_of
+from test_web_player import _Mover, make, player_data, readalong, record, server, work_of
 from web_helpers import (
     events,
     offline,  # noqa: F401 - fixture
@@ -682,3 +682,33 @@ def test_a_second_load_of_the_page_reuses_the_run_until_the_document_changes(
         path.write_text(json.dumps(json.loads(path.read_text("utf-8")), indent=1), "utf-8")
         assert text_of(page_of(client, doc)) == text_of(first)
         assert len(made) == 2
+
+
+SHOWING = (
+    b"# Paper\n\nHere $x = y$ holds in the sentence.\n\n$$\nE = mc^2\n$$\n\n"
+    b"| a | b |\n|---|---|\n| 1 | 2 |\n\n```\nprint(1)\n```\n\nThe end.\n"
+)
+
+
+def test_the_page_data_holds_a_show_event_for_every_placeholder(tmp_path: Path) -> None:
+    """#2295: a real job's data block holds one `placed` event per formula, table and code
+    block, at its first chunk, sorted by time; the maths inside a sentence shows none."""
+    client, config = server(tmp_path)
+    with client:
+        made = make(client, SHOWING, "paper.md")
+        assert made["job"]["state"] == "done", made["job"]
+        doc = made["doc"]["id"]
+        data = player_data(page_of(client, doc))
+        document = player.load_document(work_of(config, doc))
+        placeholders = [n for n, block in enumerate(document.blocks) if block.is_placeholder]
+        assert {str(document.blocks[n].kind) for n in placeholders} == {
+            "formula",
+            "table",
+            "code",
+        }
+        shows = data["shows"]
+        assert [block for _, _, block, _ in shows] == placeholders
+        assert [at for at, _, _, _ in shows] == sorted(at for at, _, _, _ in shows)
+        for at, chunk, _block, reason in shows:
+            assert reason == "placed"
+            assert at == data["chunks"][chunk][0]
