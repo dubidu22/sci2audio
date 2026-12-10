@@ -64,6 +64,7 @@ from sci2audio.core import (
     Edit,
     EditKind,
     Section,
+    Span,
     SpanError,
     TextLine,
 )
@@ -73,6 +74,8 @@ from sci2audio.textprep import (
     BUILT_IN_STEPS,
     Category,
     CodeNoticeStep,
+    FootnoteStep,
+    FootnoteTextStep,
     FormulaNoticeStep,
     Glossary,
     LineEndHyphenStep,
@@ -458,6 +461,24 @@ class ShowEvent:
     reason: str = "placed"
 
 
+@dataclass(frozen=True)
+class NoteView:
+    """A footnote as the audiobook reads it (#2306): its block, its printed mark (its label,
+    "" for none), the show event of the sentence holding its mark (`ShowEvent`, spec #2294
+    decision 13), its hint chunk ("Footnote 1.", found by its span, decision 18), whether
+    that chunk also reads the note's first sentence (`shared`), the first and last chunk of
+    its text, and whether it was left out on the Prepare page (decision 14)."""
+
+    block: int
+    mark: str
+    show: ShowEvent
+    hint: int | None = None
+    shared: bool = False
+    first: int | None = None
+    last: int | None = None
+    left_out: bool = False
+
+
 @dataclass
 class PlayerView:
     language: str
@@ -474,6 +495,7 @@ class PlayerView:
     planned: list[Planned] = field(default_factory=list)
     glossary: list[TermRow] = field(default_factory=list)  # the terms the paper defines (#1706)
     shows: list[ShowEvent] = field(default_factory=list)  # sorted by time (#2295)
+    notes: list[NoteView] = field(default_factory=list)  # sorted by time (#2306)
 
     @property
     def growing(self) -> bool:
@@ -487,7 +509,18 @@ class PlayerView:
         from `at` seconds on the book's timeline the figures pane shows the item of block
         `block` (its index in the document), which plays from chunk `chunk`; `reason` is
         "placed" or, later, "referenced" (#2338). They are sorted by time, ties in reading
-        order."""
+        order.
+
+        `notes` are the footnotes the audiobook reads or left out (`NoteView`, #2306), each
+        `{"block", "mark", "hint", "shared", "first", "last", "left_out", "show"}`: the note's
+        block, its printed mark ("" for none), its hint chunk or None, whether that chunk
+        also reads the note's first sentence, the first and last chunk of its text or None,
+        whether the Prepare page left it out, and its show event, `[at, chunk, block,
+        "placed"]`, at the first chunk of the sentence holding its mark. A note whose mark
+        was not found, or that an audiobook made before #213 reads where printed, shows at
+        its own first chunk; a left-out note, which no chunk reads, at the sentence its
+        set-aside move names. They are sorted by time, several notes of one sentence in
+        reading order."""
         return {
             "document": document_id,
             "mode": self.mode,
@@ -505,11 +538,25 @@ class PlayerView:
             # each chunk's sentence, by its first piece: next, previous and M step by it (#480)
             "sentences": self.sentences or list(range(len(self.chunks))),
             "shows": [_show(event) for event in self.shows],
+            "notes": [_note(note) for note in self.notes],
         }
 
 
 def _show(event: ShowEvent) -> list[Any]:
     return [event.at, event.chunk, event.block, event.reason]
+
+
+def _note(note: NoteView) -> dict[str, Any]:
+    return {
+        "block": note.block,
+        "mark": note.mark,
+        "hint": note.hint,
+        "shared": note.shared,
+        "first": note.first,
+        "last": note.last,
+        "left_out": note.left_out,
+        "show": _show(note.show),
+    }
 
 
 def load_document(work: Path) -> Document:
@@ -688,6 +735,7 @@ def build_view(
         changes=_changes(document, run, record.switched_off, heard_blocks, marked, notices, moved),
         glossary=rows,
         shows=show_events(views, chunks, by_block),
+        notes=note_views(document, run, readalong, chunks, by_block, firsts, moved),
     )
 
 
@@ -734,6 +782,107 @@ def show_events(
             item[1] = max(chapter.first_chunk, end - 1)
     found.sort(key=lambda item: item[0])  # stable: ties stay in reading order
     return [ShowEvent(at, chunk, block) for at, chunk, block in found]
+
+
+def note_views(
+    document: Document,
+    run: StepRun,
+    readalong: ReadAlong,
+    chunks: Sequence[tuple[float, float, int, str]],
+    by_block: Mapping[int, Sequence[int]],
+    firsts: Sequence[int],
+    heard: Mapping[int, int],
+) -> list[NoteView]:
+    """Every footnote the audiobook reads, and every one the Prepare page left out whose
+    mark's sentence it reads (#2306), sorted by time, notes of one sentence in block order,
+    which is the order moves to one place are read in. `chunks` are the view's, `by_block`
+    each block's chunks in order, `firsts` each chunk's sentence and `heard` the moves the
+    audio was read with (`_heard_moves`).
+
+    A note read after its mark's sentence shows from that sentence's first chunk: the
+    sentence of the last chunk of the move's target block that starts before the move's
+    place. Any other note a chunk reads shows at its own first chunk (its mark was not
+    found, the audio is older than #213, or the move goes to a block's start, with no
+    sentence before it). A left-out note shows at the sentence its set-aside move names;
+    one whose mark was not found is left to #2313."""
+    spans = [chunk.span for chunk in readalong.chunks]
+    accepted: dict[int, Span] = {}  # note -> where its accepted move reads it
+    aside: dict[int, Span] = {}  # note -> where its move set aside would have read it
+    introduced: dict[int, Span] = {}  # note -> the span its hint is read over
+    left_out: set[int] = set()
+    for outcome in run.outcomes:
+        edit, status = outcome.edit, outcome.status
+        block = edit.span.block
+        if document.blocks[block].kind is not BlockKind.FOOTNOTE:
+            continue
+        if edit.kind is EditKind.MOVE and edit.to is not None:
+            if status is Status.ACCEPTED:
+                accepted[block] = edit.to
+            elif status is Status.SET_ASIDE:
+                aside.setdefault(block, edit.to)
+        elif status is Status.ACCEPTED:
+            if edit.step == FootnoteTextStep.id and edit.kind is EditKind.REMOVE:
+                left_out.add(block)
+            elif edit.step == FootnoteStep.id and edit.kind is EditKind.REPLACE:
+                introduced[block] = edit.span
+
+    def sentence_before(place: Span) -> int | None:
+        before = [n for n in by_block.get(place.block, ()) if spans[n].start < place.start]
+        return firsts[before[-1]] if before else None
+
+    found: list[NoteView] = []
+    for number, block in enumerate(document.blocks):
+        if block.kind is not BlockKind.FOOTNOTE:
+            continue
+        own = by_block.get(number, ())
+        if own:
+            moved = number in heard and number in accepted
+            at = sentence_before(accepted[number]) if moved else None
+            hint, shared, text = _hint(own, spans, introduced.get(number))
+            note = NoteView(
+                number,
+                block.label.strip(),
+                _placed(chunks, own[0] if at is None else at, number),
+                hint,
+                shared,
+                text[0] if text else None,
+                text[-1] if text else None,
+                number in left_out,
+            )
+        elif number in left_out:
+            place = accepted.get(number, aside.get(number))
+            at = None if place is None else sentence_before(place)
+            if at is None:
+                continue
+            note = NoteView(number, block.label.strip(), _placed(chunks, at, number), left_out=True)
+        else:
+            continue
+        found.append(note)
+    found.sort(key=lambda note: (note.show.at, note.block))
+    return found
+
+
+def _placed(chunks: Sequence[tuple[float, float, int, str]], chunk: int, block: int) -> ShowEvent:
+    return ShowEvent(chunks[chunk][0], chunk, block)
+
+
+def _hint(
+    own: Sequence[int], spans: Sequence[Span], introduced: Span | None
+) -> tuple[int | None, bool, list[int]]:
+    """A note's hint chunk, whether it is shared with the note's first sentence, and the
+    chunks of its text, from the note's chunks (`own`, in order) and the span its
+    introduction is read over (spec #2294 decision 18): the hint is the chunk inside that
+    span, whatever its words; a chunk that holds the span and more of the note reads both,
+    so it is the hint and the text's first chunk."""
+    if introduced is None:
+        return None, False, list(own)
+    for n in own:
+        if introduced.start <= spans[n].start and spans[n].end <= introduced.end:
+            return n, False, [m for m in own if m > n]
+    for n in own:
+        if spans[n].start <= introduced.start and introduced.end <= spans[n].end:
+            return n, True, [m for m in own if m >= n]
+    return None, False, list(own)
 
 
 def _glossary(
@@ -1426,8 +1575,8 @@ def _piece(
 
 def chapter_data(view: PlayerView, n: int) -> dict[str, Any]:
     """Chapter `n` of the view as the page's script holds it (`PlayerView.data`): the
-    chapter, its chunks with their numbers in the book, their sentences and its show events
-    (#2295)."""
+    chapter, its chunks with their numbers in the book, their sentences, its show events
+    (#2295) and the notes whose events are its own (#2306)."""
     chapter = view.chapters[n]
     first = chapter.first_chunk
     end = view.chapters[n + 1].first_chunk if n + 1 < len(view.chapters) else len(view.chunks)
@@ -1444,6 +1593,7 @@ def chapter_data(view: PlayerView, n: int) -> dict[str, Any]:
         "chunks": [list(chunk) for chunk in view.chunks[first:end]],
         "sentences": sentences[first:end],
         "shows": [_show(event) for event in view.shows if first <= event.chunk < end],
+        "notes": [_note(note) for note in view.notes if first <= note.show.chunk < end],
     }
 
 
