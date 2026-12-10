@@ -213,3 +213,7 @@ _Avoid_: captures broken, read-only captures
 **Show event**:
 An instruction to the Listen page's figures pane: show this figure, table, formula or code block from this time on the book's timeline, with the chunk a click plays from and a reason: `placed` where the voice reaches the item in the reading order (#2295), `referenced` where the text refers to it (kept for #2338).
 _Avoid_: figure cue, pane event, figure timestamp
+
+**Pane item**:
+A figure, table, formula or code block as the figures pane shows it, keyed by its block index as the show events name it: its name (its caption's label as printed, else a formula's number, else its kind's word), its caption, and what its notice box shows (its images, its printed text or its code), whether it was read as its notice or as printed (#2296).
+_Avoid_: pane entry, figure card

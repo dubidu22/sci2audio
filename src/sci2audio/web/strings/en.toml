@@ -463,6 +463,12 @@ folder_unreadable_allow = "Allow sci2audio to read it, or make the audiobook aga
 mismatch = "The read-along file does not fit this document. Make the audiobook again."
 broken = "The record of this audiobook can't be read. Make the audiobook again."
 notice = "Spoken notice:"  # a table, figure, formula or code block the voice skips with a notice
+# a figures pane item no caption names (#2296): its kind's word, or a formula's printed number
+pane_figure = "Figure"
+pane_table = "Table"
+pane_formula = "Formula"
+pane_code = "Code block"
+pane_formula_numbered = "Formula {label}"
 said_as = "Read as “{said}”"  # text the voice read differently, as a tooltip (#392)
 said_as_hidden = "(read as “{said}”)"  # the same, for screen readers
 cut_hidden = "(not read)"  # a cut, for screen readers: <s> is not announced (#444)
