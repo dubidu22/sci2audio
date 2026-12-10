@@ -43,10 +43,12 @@ from functools import cached_property
 from pathlib import Path, PurePath
 from typing import Any, Protocol
 
+from sci2audio import __version__
 from sci2audio.app.config import load_settings
 from sci2audio.app.playable import ChapterRecord, RecordedFile, read_record, settings_key
 from sci2audio.app.sentences import SentenceMap, sentence_map
 from sci2audio.app.settings import JobSettings
+from sci2audio.app.versions import version_of
 from sci2audio.core import Document
 from sci2audio.core.export import from_data
 from sci2audio.output import ReadAlong, ReadAlongError
@@ -211,6 +213,31 @@ class AudioRecord:
     @property
     def names(self) -> frozenset[str]:
         return frozenset(n for n in (self.m4b, *self.mp3s, self.readalong) if n is not None)
+
+
+class MadeBy(StrEnum):
+    """Which sci2audio made an audiobook, against the one running (#2346)."""
+
+    SAME = "same"
+    OLDER = "older"
+    NEWER = "newer"
+
+
+def made_by(made_with: str, running: str = __version__) -> MadeBy:
+    """Which version made the audiobook whose record names `made_with`, against `running`.
+    The same is the same text, as the Listen page draws the marks only for (D-704b). A
+    record naming none was made before v1.0, so older; so is a lower X.Y.Z, and the same
+    X.Y.Z with more after it (`1.5.0.dev3` under `1.5.0`). A text with no X.Y.Z can't be
+    placed, so it counts as newer: a newer version's book is never made again over (#2344
+    decision 2), as making it again overwrites its files."""
+    if made_with == running:
+        return MadeBy.SAME
+    if not made_with:
+        return MadeBy.OLDER
+    made, now = version_of(made_with), version_of(running)
+    if made is None or now is None or made > now:
+        return MadeBy.NEWER
+    return MadeBy.OLDER
 
 
 def bare_name(name: object) -> bool:

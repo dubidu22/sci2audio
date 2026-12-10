@@ -36,8 +36,10 @@ from sci2audio.app.audiobook import (
     ChaptersTold,
     Heard,
     Listed,
+    MadeBy,
     PlayerError,
     Position,
+    made_by,
 )
 from sci2audio.app.choices import CHOICES_FILE, ChoiceFile
 from sci2audio.app.claude import HOST as CLAUDE_HOST
@@ -340,6 +342,7 @@ class _Now:
     book: AudiobookState
     got: Heard | None
     left: tuple[int, int] | None = None
+    made_with: str | None = None  # the version of what plays (`_made_with`)
 
 
 def _now(books: Audiobooks, key: str, *, left: bool = True) -> _Now:
@@ -356,7 +359,31 @@ def _now(books: Audiobooks, key: str, *, left: bool = True) -> _Now:
         if shown.bounds is not None:  # by its chapter, as the Listen page places it (D-909)
             kept = placed_position(kept, shown.bounds, book.place)
         got = shown.heard(kept)
-    return _Now(book.state, got, book.left if left else None)
+    return _Now(book.state, got, book.left if left else None, _made_with(book))
+
+
+def _made_with(book: Audiobook) -> str | None:
+    """The version that made what plays, as its record names it ("" for none); None while
+    nothing plays, and for a book still growing whose records name no version: a
+    command-line run keeps none, so "earlier" could be false for a run of this version
+    (#2346). Asked of what `playing` already found, so no file is read for it."""
+    current = book.plays
+    if book.playing is None or current is None:
+        return None
+    if current.growing is not None and not current.record.made_with:
+        return None
+    return current.record.made_with
+
+
+def _version_mark(s: Strings, made_with: str | None) -> str | None:
+    """What a row or the document page says of the version that made the audiobook, where
+    it is not the running one, older or newer (#2344 decisions 1 to 3); None for the same
+    one and for nothing to say."""
+    if made_with is None or made_by(made_with) is MadeBy.SAME:
+        return None
+    if not made_with:
+        return s("listen.made_earlier")
+    return s("listen.made_with", version=made_with)
 
 
 def _percent(part: float | None) -> int | None:
@@ -439,7 +466,13 @@ def _shelf_partly(s: Strings, key: str, got: Heard | None) -> dict[str, Any] | N
     return {"chip": CHIPS[key], "said": _state_text(s, key, got), "length": _length(s, got)}
 
 
-def _meta(s: Strings, authors: tuple[str, ...], pages: int | None, got: Heard | None) -> str:
+def _meta(
+    s: Strings,
+    authors: tuple[str, ...],
+    pages: int | None,
+    got: Heard | None,
+    mark: str | None = None,
+) -> str:
     parts = []
     if authors:
         parts.append(", ".join(authors))
@@ -447,6 +480,8 @@ def _meta(s: Strings, authors: tuple[str, ...], pages: int | None, got: Heard | 
         parts.append(s("library.pages", n=pages))
     if length := _length(s, got):
         parts.append(length)
+    if mark:
+        parts.append(mark)
     return " · ".join(parts)
 
 
@@ -502,7 +537,13 @@ def _library_row(
         "find": search_text(
             about.title if about else document.name, about.authors if about else (), document.name
         ),
-        "meta": _meta(s, about.authors if about else (), about.pages if about else None, got),
+        "meta": _meta(
+            s,
+            about.authors if about else (),
+            about.pages if about else None,
+            got,
+            _version_mark(s, now.made_with),
+        ),
         "kind": document.source.suffix.removeprefix(".").lower(),
         "href": f"/documents/{document.id}/listen" if got else f"/documents/{document.id}",
         "state": key,
@@ -533,7 +574,14 @@ def _outside_row(s: Strings, job: Any, counted: CaptureCounts, now: _Now) -> dic
         "title": job.name,
         "file": job.name,
         "find": search_text(job.name, (), job.name),
-        "meta": s("library.outside_meta", folder=str(job.folder)),
+        "meta": " · ".join(
+            part
+            for part in (
+                s("library.outside_meta", folder=str(job.folder)),
+                _version_mark(s, now.made_with),
+            )
+            if part
+        ),
         "kind": PurePath(job.name).suffix.removeprefix(".").lower(),
         "href": None if gone else f"/documents/{job.id}/listen",
         "why": f"/documents/{job.id}/listen" if gone else None,
@@ -979,10 +1027,12 @@ def paper_head(
     got: Heard | Listed | None,
     has_audio: bool,
     prepare: bool,
+    mark: str | None = None,
 ) -> dict[str, Any]:
     """The header of a document's pages (#391, DESIGN.md "Paper header"): its title, a
-    meta line (authors, pages, the text's language, the audiobook's length) and the tabs
-    Prepare and Listen; Listen is a link only when there is an audiobook."""
+    meta line (authors, pages, the text's language, the audiobook's length, and `mark`, the
+    version that made it where that is another, #2346) and the tabs Prepare and Listen;
+    Listen is a link only when there is an audiobook."""
     meta = []
     if about is not None and about.authors:
         meta.append(", ".join(about.authors))
@@ -994,6 +1044,8 @@ def paper_head(
     if got is not None and got.duration > 0:
         length = length_text(got.duration, s("library.hours"), s("library.minutes"))
         meta.append(s("paper.audio", length=length))
+    if mark:
+        meta.append(mark)
     return {
         "id": key,
         "title": about.title if about is not None else name,
@@ -1466,6 +1518,8 @@ def _prepare(
             or bool(made and made["missing"])
             or bool(card and card["playable"] and card["state"] == "running"),
             prepare=True,
+            # Listen says it in its marks note, so only this page passes it (#2346)
+            mark=_version_mark(s, _made_with(book)),
         ),
         side=_side(s, found, about, report),
         card=card,
@@ -2019,12 +2073,28 @@ def listen(request: Request, state: State, books: Books, document_id: str) -> HT
         problem=None,
         announce=announce_of(request),  # each sentence to screen readers, if switched on (#392)
         changes=_listen_changes(view, s),
+        marks_note=_marks_note(s, view),
         outline=_outline(view),
         rows=rows,
         made=made,
         total=clock(view.duration),
         books=books,
     )
+
+
+def _marks_note(s: Strings, view: PlayerView) -> str | None:
+    """Why the audiobook's changes are not drawn on the text (D-704b), naming the version
+    that made it, which is the book's version mark on this page (#2346); None while they
+    are drawn. A record naming none was made by an earlier version; a book still growing
+    whose records name none (the command line's) is not called earlier, as its run may be
+    this version's."""
+    if view.marked:
+        return None
+    if view.made_with:
+        return s("listen.unmarked", version=view.made_with)
+    if view.growing:
+        return s("listen.unmarked_unnamed")
+    return s("listen.unmarked_earlier")
 
 
 def _made_rows(stored: StoredDocument, made: dict[str, Any]) -> list[dict[str, Any]]:

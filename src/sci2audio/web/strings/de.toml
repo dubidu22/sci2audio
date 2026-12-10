@@ -479,6 +479,12 @@ said_as_hidden = "(gelesen als „{said}“)"  # dasselbe für Screenreader
 cut_hidden = "(nicht gelesen)"  # eine Streichung, für Screenreader: <s> wird nicht angesagt
 unmarked = "Erstellt mit sci2audio {version}: Die Änderungen sind hier nicht im Text markiert, weil diese Version von sci2audio sie anders vornehmen kann."  # D-704b
 unmarked_link = "Erstellen Sie das Hörbuch neu, um sie zu sehen."
+# die Version, die ein Hörbuch erstellt hat, wenn es nicht die laufende ist (#2346): am Ende der Angaben einer Bibliothekszeile und der Dokumentseite
+made_with = "Erstellt mit sci2audio {version}"
+made_earlier = "Erstellt mit einer früheren Version von sci2audio"  # seine Angaben nennen keine
+unmarked_earlier = "Erstellt mit einer früheren Version von sci2audio: Die Änderungen sind hier nicht im Text markiert, weil diese Version von sci2audio sie anders vornehmen kann."  # D-704b, #2346
+# ein Hörbuch der Kommandozeile, das noch wächst: seine Angaben nennen keine Version, also wird keine genannt und keine frühere behauptet (#2346)
+unmarked_unnamed = "Die Änderungen sind hier nicht im Text markiert, weil die Angaben zu diesem Hörbuch nicht nennen, welche Version von sci2audio es erstellt."
 timeline = "Position im Hörbuch"
 ai_label = "KI-Stimme"
 panel = "Seitenleiste"

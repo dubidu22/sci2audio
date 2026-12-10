@@ -35,6 +35,7 @@ from web_helpers import offline as offline
 
 import sci2audio.app.audiobook as app_module
 import sci2audio.web.audiobook as module
+from sci2audio import __version__
 from sci2audio.app.audiobook import (
     PLAYS,
     AudiobookState,
@@ -48,6 +49,7 @@ from sci2audio.app.audiobook import (
     Listed,
     Lost,
     Made,
+    MadeBy,
     Position,
     Seen,
     SeenFile,
@@ -55,6 +57,7 @@ from sci2audio.app.audiobook import (
     folder_seen,
     judge,
     legacy_book_key,
+    made_by,
 )
 from sci2audio.app.playable import ChapterRecord, PlayableChapter, RecordedFile, read_record
 from sci2audio.core import PageStart, Span
@@ -1022,3 +1025,36 @@ def test_a_file_that_is_not_utf8_is_read_as_broken(bench: Bench, key: str, file:
         else Cause("listen.changed", str(built.folder))
     )
     assert book.cause == expected
+
+
+# ---- which version made the book (#2346) ----------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("made_with", "running", "expected"),
+    [
+        ("1.5.0", "1.5.0", MadeBy.SAME),
+        ("1.5.0.dev3", "1.5.0.dev3", MadeBy.SAME),  # "same" is the text, as for the marks
+        ("", "1.5.0", MadeBy.OLDER),  # the record names none: made before v1.0
+        ("1.4.1", "1.5.0", MadeBy.OLDER),
+        ("0.9.0", "1.5.0", MadeBy.OLDER),
+        ("1.5.0.dev3", "1.5.0", MadeBy.OLDER),  # an equal X.Y.Z with more after it
+        ("1.5.0", "1.5.1", MadeBy.OLDER),
+        ("1.5.1", "1.5.0", MadeBy.NEWER),
+        ("1.10.0", "1.9.0", MadeBy.NEWER),  # by number, not as text
+        ("9.0.0", "1.5.0", MadeBy.NEWER),
+        ("1.5", "1.5.0", MadeBy.NEWER),  # no X.Y.Z: it can't be placed
+        ("unknown", "1.5.0", MadeBy.NEWER),
+        ("v1.4.0", "1.5.0", MadeBy.NEWER),
+    ],
+)
+def test_the_version_that_made_a_book_is_the_running_one_an_older_or_a_newer(
+    made_with: str, running: str, expected: MadeBy
+) -> None:
+    assert made_by(made_with, running) is expected
+
+
+def test_the_version_that_made_a_book_is_compared_with_the_running_one() -> None:
+    assert made_by(__version__) is MadeBy.SAME
+    assert made_by("") is MadeBy.OLDER
+    assert made_by("999.0.0") is MadeBy.NEWER

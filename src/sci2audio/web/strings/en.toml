@@ -474,6 +474,12 @@ said_as_hidden = "(read as “{said}”)"  # the same, for screen readers
 cut_hidden = "(not read)"  # a cut, for screen readers: <s> is not announced (#444)
 unmarked = "Made with sci2audio {version}: the changes are not marked on the text here, because this version of sci2audio may make them differently."  # D-704b
 unmarked_link = "Make the audiobook again to see them."
+# the version that made an audiobook, where it is not the running one (#2346): the end of a library row's meta line and of the document page's
+made_with = "Made with sci2audio {version}"
+made_earlier = "Made with an earlier version of sci2audio"  # its record names none
+unmarked_earlier = "Made with an earlier version of sci2audio: the changes are not marked on the text here, because this version of sci2audio may make them differently."  # D-704b, #2346
+# a command-line book still growing: its records keep no version, so none is named or called earlier (#2346)
+unmarked_unnamed = "The changes are not marked on the text here, because the record of this audiobook does not say which version of sci2audio is making it."
 timeline = "Position in the audiobook"
 ai_label = "AI voice"
 panel = "Side panel"

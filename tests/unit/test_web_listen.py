@@ -9,12 +9,14 @@ real audio job with the fake voice (as `test_web_player` does).
 
 from __future__ import annotations
 
+import html
 import json
 import re
 from pathlib import Path
 from typing import Any
 
 import pytest
+from audiobook_builder import TITLES, Bench, command_line
 from long_book import CHAPTERS, PAGES, PARAGRAPHS, long_book
 from test_web_player import _Mover, make, player_data, readalong, record, server, work_of
 from web_helpers import (
@@ -552,6 +554,56 @@ def test_another_versions_audiobook_says_why_it_is_not_marked(tmp_path: Path) ->
         german = page_of(client, doc, language="de")
         assert "Erstellt mit sci2audio 0.9.0: Die Änderungen sind hier nicht" in german
         assert "Erstellen Sie das Hörbuch neu, um sie zu sehen." in german
+
+
+def marks_note(page: str) -> str:
+    note = re.search(r'<p class="marks-note" id="marks-note">(.*?)</p>', page, re.S)
+    assert note is not None
+    return html.unescape(note[1])
+
+
+def test_an_audiobook_whose_record_names_no_version_says_an_earlier_one_made_it(
+    tmp_path: Path,
+) -> None:
+    """#2346: the mark and the D-704b note are one line; a record naming no version was
+    made by an earlier sci2audio (#2344 decisions 2, 3), and the page has no "?"."""
+    client, config = server(tmp_path)
+    with client:
+        doc = make(client)["doc"]["id"]
+        path = work_of(config, doc) / "audio.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        del data["sci2audio"]
+        path.write_text(json.dumps(data), encoding="utf-8")
+        page = page_of(client, doc)
+        assert page.count('id="marks-note"') == 1
+        note = marks_note(page)
+        assert note.startswith(
+            "Made with an earlier version of sci2audio: the changes are not marked on the text"
+        ), note
+        assert "?" not in note
+        assert f'<a href="/documents/{doc}">Make the audiobook again to see them.</a>' in note
+        german = marks_note(page_of(client, doc, language="de"))
+        assert german.startswith(
+            "Erstellt mit einer früheren Version von sci2audio: Die Änderungen sind hier nicht"
+        ), german
+        assert "?" not in german
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_a_command_line_book_still_growing_names_no_version_in_its_marks_note(
+    tmp_path: Path, language: str
+) -> None:
+    """#2346: a stopped conversion's records keep no version, so its marks note names none
+    and claims no earlier one: "earlier" could be false for a run of this version."""
+    job, _source, _cli = command_line(tmp_path, stop_in=TITLES[1])
+    bench = Bench(tmp_path / "server", outside=(job,))
+    bench.client.cookies.set("sci2audio-language", language)
+    page = bench.client.get(f"/documents/{job.id}/listen").text
+    assert "growing" in player_data(page)
+    note = marks_note(page)
+    assert note
+    for claim in ("?", "earlier", "früher", "Made with", "Erstellt mit"):
+        assert claim not in note, note
 
 
 def test_the_panel_the_dock_and_the_outline(tmp_path: Path) -> None:
