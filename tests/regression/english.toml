@@ -628,6 +628,39 @@ expected = [
     "Footnote 1. p values were corrected for multiple tests.",
     "We report both.",
 ]
+utterances = [
+    "The groups differed.",
+    "Footnote 1.",
+    "p values were corrected for multiple tests.",
+    "We report both.",
+]
+
+# A footnote's hint is a sentence of its own, whatever follows it (#2305, spec decision 11 of
+# #2294): the player can then skip the note's text and keep the hint. Texts written for
+# sci2audio.
+[[case]]
+id = "footnote-hint-before-a-lower-case-word"
+audit = 0
+issue = 2305
+goal = "A note whose text starts in lower case is cut after its hint: 'Footnote 1.' is an utterance of its own, the note's text the next (#2305)."
+blocks = [
+    { kind = "paragraph", runs = ["The groups differed.", { sup = "1" }, " We report both."] },
+    { kind = "footnote", text = "1 p values were corrected.", label = "1" },
+]
+expected = ["The groups differed.", "Footnote 1. p values were corrected.", "We report both."]
+utterances = ["The groups differed.", "Footnote 1.", "p values were corrected.", "We report both."]
+
+[[case]]
+id = "footnote-hint-of-a-letter-label-before-a-name"
+audit = 0
+issue = 2305
+goal = "A note marked by a capital letter whose text starts with an initialled name is cut after its hint: 'Footnote A.' is no initial before 'J. Smith' (#2305)."
+blocks = [
+    { kind = "paragraph", runs = ["The data were shared.", { sup = "A" }, " We thank them."] },
+    { kind = "footnote", text = "A J. Smith kindly sent the raw files.", label = "A" },
+]
+expected = ["The data were shared.", "Footnote A. J. Smith kindly sent the raw files.", "We thank them."]
+utterances = ["The data were shared.", "Footnote A.", "J. Smith kindly sent the raw files.", "We thank them."]
 
 [[case]]
 id = "noteref-to-a-paragraph-is-kept"

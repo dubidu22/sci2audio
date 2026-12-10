@@ -84,6 +84,10 @@ _Avoid_: prediction, interpretation
 A span of printed text a built-in text step removes, so a second run no longer sees it.
 _Avoid_: removal, gap, cut
 
+**Footnote hint**:
+The words spoken before a note's text ("Footnote 1.", "Fußnote 1."): the replacement that opens the note's block, told from the note's text by its span, never by its words, and always a sentence of its own (#2305).
+_Avoid_: footnote notice, footnote label (the printed mark)
+
 **Second run**:
 The text steps run again over the listening script as if it were printed; a reading is stable when the second run speaks the same words.
 _Avoid_: idempotency run, re-run
@@ -209,3 +213,7 @@ _Avoid_: captures broken, read-only captures
 **Show event**:
 An instruction to the Listen page's figures pane: show this figure, table, formula or code block from this time on the book's timeline, with the chunk a click plays from and a reason: `placed` where the voice reaches the item in the reading order (#2295), `referenced` where the text refers to it (kept for #2338).
 _Avoid_: figure cue, pane event, figure timestamp
+
+**Pane item**:
+A figure, table, formula or code block as the figures pane shows it, keyed by its block index as the show events name it: its name (its caption's label as printed, else a formula's number, else its kind's word), its caption, and what its notice box shows (its images, its printed text or its code), whether it was read as its notice or as printed (#2296).
+_Avoid_: pane entry, figure card

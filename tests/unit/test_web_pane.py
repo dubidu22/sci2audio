@@ -1,0 +1,254 @@
+"""The figures pane's items (#2296, spec #2294 decisions 2, 6 and 8).
+
+Each figure, table, formula and code block of a played chapter is one pane item, keyed by
+its block index: what its notice box shows today, its name and its caption, also when it is
+read as printed. The view also says whether the document holds anything for the pane.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+from test_web_figures import _outside, figure_epub, figure_pdf, kinds
+from test_web_player import make, readalong, record, server
+from web_helpers import offline  # noqa: F401 - fixture
+
+from sci2audio.app.audiobook import Current, Located
+from sci2audio.app.playable import ChapterRecord
+from sci2audio.core import Block, BlockKind, Document, Section
+from sci2audio.extraction import read_epub, read_markdown, read_pdf
+from sci2audio.layout import build_document
+from sci2audio.testing.documents import make_document
+from sci2audio.web.i18n import strings
+from sci2audio.web.player import PaneItem, PlayerView, build_view, player_of
+
+pytestmark = [pytest.mark.timeout(120), pytest.mark.usefixtures("offline")]
+
+EN, DE = strings("en"), strings("de")
+PRINTED = frozenset({"footnote-texts", "formulas", "tables-and-figures", "code"})
+
+
+def spoken(document: Document) -> list[tuple[int, int, int]]:
+    """One chunk for each block's whole text, furniture left out."""
+    return [
+        (n, 0, len(block.text))
+        for n, block in enumerate(document.blocks)
+        if block.kind is not BlockKind.FURNITURE
+    ]
+
+
+def view_of(document: Document, switched_off: frozenset[str] | None = None, **kw: Any) -> Any:
+    spans = spoken(document)
+    changes: dict[str, Any] = {"chunks": len(spans)}
+    if switched_off is not None:
+        changes["switched_off"] = switched_off
+    return build_view(document, record(**changes), readalong(spans), **kw)
+
+
+def items(view: PlayerView) -> dict[int, PaneItem]:
+    found: dict[int, PaneItem] = {}
+    for chapter in view.chapters:
+        found.update(chapter.items)
+    return found
+
+
+def placeholders(document: Document) -> list[int]:
+    return [n for n, block in enumerate(document.blocks) if block.is_placeholder]
+
+
+# ---- what each item holds ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("switched_off", [None, PRINTED])
+def test_a_pdf_figure_holds_its_crop_its_printed_name_and_its_caption(
+    switched_off: frozenset[str] | None,
+) -> None:
+    """Read as its notice or as printed, the item is the same (spec decisions 2, 4, 6)."""
+    document = build_document(read_pdf(figure_pdf(), "paper.pdf"))
+    (figure,) = kinds(document)[BlockKind.FIGURE]
+    found = items(view_of(document, switched_off))
+    assert list(found) == [figure]
+    item = found[figure]
+    assert (item.block, item.kind) == (figure, "figure")
+    assert item.name(EN) == item.name(DE) == "Figure 1"  # as printed, in either interface
+    assert item.caption == "Figure 1: A chart of things."
+    (image,) = item.images
+    assert image.region is not None
+    assert (image.block, image.n, image.region.page) == (figure, 0, 1)
+    assert image.alt == "Figure 1: A chart of things."
+    assert item.code == ""
+
+
+def test_the_notice_box_shows_the_items_own_images() -> None:
+    """One crop, the same in the notice box and the item: the text still shows it today."""
+    document = build_document(read_pdf(figure_pdf(), "paper.pdf"))
+    (figure,) = kinds(document)[BlockKind.FIGURE]
+    view = view_of(document)
+    (box,) = [b for b in view.chapters[0].blocks if b.index == figure]
+    assert box.notice
+    assert box.figures == items(view)[figure].images
+
+
+def test_an_epub_picture_and_table_and_an_unnamed_figure() -> None:
+    document = build_document(read_epub(figure_epub(), "book.epub"))
+    found = kinds(document)
+    named, unnamed = found[BlockKind.FIGURE]
+    (table,) = found[BlockKind.TABLE]
+    pane = items(view_of(document))
+    assert list(pane) == [named, table, unnamed]
+    (picture,) = pane[named].images
+    assert (picture.ref, picture.region) == ("OEBPS/images/fig.png", None)
+    assert pane[named].name(EN) == "Figure 1"
+    assert pane[named].caption == "Figure 1: Things."
+    # a table keeps its text view: its printed text, no image
+    assert pane[table].images == ()
+    assert pane[table].printed == "a b"
+    assert (pane[table].name(EN), pane[table].name(DE)) == ("Table", "Tabelle")
+    assert pane[table].caption == ""
+    # no caption names it: the kind's own word, never the notice sentence
+    assert (pane[unnamed].name(EN), pane[unnamed].name(DE)) == ("Figure", "Abbildung")
+    assert len(pane[unnamed].images) == 1
+
+
+MARKDOWN = b"# One\n\nText here.\n\n$$\nE = mc^2\n$$\n\n```\ndef f():\n    return 1\n```\n\nEnd.\n"
+
+
+def test_a_markdown_formula_holds_its_tex_and_code_its_indent() -> None:
+    document = build_document(read_markdown(MARKDOWN, "notes.md"))
+    formula, code = placeholders(document)
+    pane = items(view_of(document))
+    assert pane[formula].printed == "E = mc^2"
+    assert pane[formula].images == ()
+    assert (pane[formula].name(EN), pane[formula].name(DE)) == ("Formula", "Formel")
+    assert pane[code].code == "def f():\n    return 1"
+    assert pane[code].printed == ""
+    assert (pane[code].name(EN), pane[code].name(DE)) == ("Code block", "Codeblock")
+    printed = items(view_of(document, PRINTED))
+    assert printed == pane
+
+
+def test_a_name_is_the_first_captions_label_as_printed_else_the_formulas_number() -> None:
+    document = make_document(
+        [
+            ("paragraph", "See Fig. 3 and the formula."),
+            ("figure", ""),
+            Block(BlockKind.CAPTION, "Fig. 3: A chart.", describes=1, label="Fig. 3"),
+            Block(BlockKind.CAPTION, "Fig. 4: The same.", describes=1, label="Fig. 4"),
+            Block(BlockKind.FORMULA, "x = y (16a)", label="16a"),
+            Block(BlockKind.FORMULA, "a = b (2)", label="2"),
+            Block(BlockKind.CAPTION, "Equation 2: Balance.", describes=5, label="Equation 2"),
+        ]
+    )
+    pane = items(view_of(document))
+    assert pane[1].name(EN) == pane[1].name(DE) == "Fig. 3"  # never read as "Figure 3"
+    assert pane[1].caption == "Fig. 3: A chart."
+    assert (pane[4].name(EN), pane[4].name(DE)) == ("Formula 16a", "Formel 16a")
+    assert pane[5].name(EN) == "Equation 2"  # the caption names it first
+    assert pane[4].printed == "x = y (16a)"
+
+
+def test_every_placeholder_is_an_item_even_one_no_chunk_reads() -> None:
+    """Keyed by the block index the show events name (spec decision 9)."""
+    document = make_document(
+        [
+            ("heading", "1 One"),
+            ("paragraph", "Text."),
+            ("table", "a b\n1 2"),
+            ("paragraph", "Here x = y holds."),
+            ("formula", "x = y"),
+            ("code", "print(1)"),
+        ]
+    )
+    data = readalong([(0, 0, 5), (1, 0, 5), (3, 0, 17), (5, 0, 8)])
+    view = build_view(document, record(chunks=4), data)
+    assert sorted(items(view)) == [2, 4, 5]
+    assert sorted(items(view)) == sorted(event.block for event in view.shows)
+    assert {n: item.kind for n, item in items(view).items()} == {
+        2: "table",
+        4: "formula",
+        5: "code",
+    }
+
+
+def test_without_figures_an_item_has_no_images() -> None:
+    """A command-line job whose file is gone or changed shows no figure (#580)."""
+    document = build_document(read_pdf(figure_pdf(), "paper.pdf"))
+    (figure,) = kinds(document)[BlockKind.FIGURE]
+    item = items(view_of(document, figures=False))[figure]
+    assert item.images == ()
+    assert (item.name(EN), item.caption) == ("Figure 1", "Figure 1: A chart of things.")
+
+
+def test_a_command_line_job_without_its_file_has_items_without_images(tmp_path: Path) -> None:
+    """#580: the real page of `sci2audio listen` with the file gone."""
+    job, client, _source = _outside(tmp_path, figure_pdf(), with_source=False)
+    page = client.get(f"/documents/{job.id}/listen")
+    assert page.status_code == 200
+    view = page.context["view"]
+    (item,) = items(view).values()
+    assert item.images == ()
+    assert item.name(EN) == "Figure 1"
+    assert page.context["pane"] is True
+
+
+# ---- whether the document holds anything for the pane (spec decision 8) ---------------------
+
+
+def two_chapters(figure_in_second: bool = True) -> Document:
+    return make_document(
+        [
+            ("heading", "One"),
+            ("paragraph", "Text."),
+            ("heading", "Two"),
+            ("figure", "") if figure_in_second else ("paragraph", "More."),
+            ("paragraph", "End."),
+        ],
+        sections=(Section("One", 1, 0, 2), Section("Two", 1, 2, 5)),
+    )
+
+
+def played(document: Document, planned: tuple[int, ...] | None) -> PlayerView:
+    """The first chapter played; with `planned`, a book still growing that the job was asked
+    to make those chapters of."""
+    data = readalong([(0, 0, 3), (1, 0, 5)])
+    growing = None if planned is None else ChapterRecord(False, "", planned)
+    current = Current(record(chunks=2), Located(Path("/book"), data), growing)
+    view, _sentences = player_of(current, document, "digest", "doc", None)
+    return view
+
+
+def test_the_flag_is_false_without_a_placeholder() -> None:
+    assert played(two_chapters(figure_in_second=False), (0, 1)).pane is False
+    document = make_document([("heading", "One"), ("paragraph", "Text.")])
+    assert view_of(document).pane is False
+
+
+def test_the_flag_is_true_for_a_placeholder_in_a_chapter_still_planned() -> None:
+    view = played(two_chapters(), (0, 1))
+    assert [c.title for c in view.chapters] == ["One"]
+    assert items(view) == {}
+    assert view.pane is True
+
+
+def test_the_flag_is_false_for_a_placeholder_only_in_a_chapter_not_asked_for() -> None:
+    assert played(two_chapters(), (0,)).pane is False
+    assert played(two_chapters(), None).pane is False  # a finished book of chapter one
+
+
+def test_the_flag_is_true_for_a_placeholder_in_a_chapter_played() -> None:
+    document = build_document(read_pdf(figure_pdf(), "paper.pdf"))
+    assert view_of(document).pane is True
+
+
+def test_the_listen_page_is_given_the_flag(tmp_path: Path) -> None:
+    client, _config = server(tmp_path)
+    with client:
+        with_code = make(client, MARKDOWN, "notes.md")
+        plain = make(client, b"# One\n\nJust text here.\n", "plain.md")
+        for made, wanted in ((with_code, True), (plain, False)):
+            assert made["job"]["state"] == "done", made["job"]
+            page = client.get(f"/documents/{made['doc']['id']}/listen")
+            assert page.status_code == 200
+            assert page.context["pane"] is wanted

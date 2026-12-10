@@ -425,6 +425,40 @@ class BlockView:
         return self.element is not None or any(p.element for p in self.pieces)
 
 
+@dataclass(frozen=True)
+class PaneItem:
+    """A figure, table, formula or code block as the figures pane shows it (#2296, spec
+    #2294 decisions 2 and 6), whether it was read as its notice or as printed: what its
+    notice box shows (its `images`, else its `printed` text; a code block's `code` with its
+    indent), its name and its caption (`Catalog.captions`), which the voice still reads in
+    its printed place."""
+
+    block: int  # its index in the document, as the show events name it
+    kind: str
+    label: str = ""  # the first describing caption's label, as printed ("Fig. 3")
+    number: str = ""  # a formula's own printed number
+    caption: str = ""
+    images: tuple[Shown, ...] = ()
+    printed: str = ""
+    code: str = ""
+
+    def name(self, t: Callable[..., str]) -> str:
+        """Its name in the interface's strings `t`: as the caption prints it, else by the
+        formula's number, else its kind's word; never the notice the voice reads, which
+        says it is skipped."""
+        if self.label:
+            return self.label
+        if self.number:
+            return t("listen.pane_formula_numbered", label=self.number)
+        words = {
+            "figure": t("listen.pane_figure"),
+            "table": t("listen.pane_table"),
+            "formula": t("listen.pane_formula"),
+            "code": t("listen.pane_code"),
+        }
+        return words[self.kind]
+
+
 @dataclass
 class ChapterView:
     index: int  # in the read-along file
@@ -435,6 +469,8 @@ class ChapterView:
     source: str  # the audio file's name
     offset: float  # where that file's time 0 lies on the book's timeline, in seconds
     start: float  # where the chapter starts on the book's timeline, in seconds
+    # its figures, tables, formulas and code blocks, by block index, in reading order (#2296)
+    items: dict[int, PaneItem] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -496,6 +532,9 @@ class PlayerView:
     glossary: list[TermRow] = field(default_factory=list)  # the terms the paper defines (#1706)
     shows: list[ShowEvent] = field(default_factory=list)  # sorted by time (#2295)
     notes: list[NoteView] = field(default_factory=list)  # sorted by time (#2306)
+    # a figure, table, formula or code block lies in a chapter that plays or that a growing
+    # book still plans: the figures pane has something to show (#2296, spec decision 8)
+    pane: bool = False
 
     @property
     def growing(self) -> bool:
@@ -597,7 +636,8 @@ def build_view(
     read its notes where printed, and shows them there. `steps` are the steps the audiobook
     was made with: the server's runner's, plugins included (#666; tests pass others). With
     `figures`, a figure, table or formula read as its notice shows itself in its notice box
-    (#293); a Markdown file's pictures only from `pictures`, the working folder of a
+    (#293), and each one shows itself in its figures pane item, read as printed too (#2296);
+    a Markdown file's pictures only from `pictures`, the working folder of a
     command-line job, where the command line kept them (#579), and the pictures it holds
     itself from `embedded`, the working folder of either kind of job (#1121). `settled` is
     the settled run of `steps` with the record's categories, when the caller kept one
@@ -652,7 +692,11 @@ def build_view(
     levels = _heading_levels(document)
     boxed = {n for n in notices if document.blocks[n].is_placeholder and by_block.get(n)}
     pages, inside = _printed_pages(document, moved.keys(), boxed)
-    catalog = Catalog(document, pictures, embedded) if figures else None
+    catalog = Catalog(document, pictures, embedded)
+    labels: dict[int, str] = {}  # each placeholder's first describing caption's label
+    for caption in document.blocks:
+        if caption.describes is not None and caption.label:
+            labels.setdefault(caption.describes, caption.label)
     code_lines = _code_lines(document)
     code_pages = _code_pages(document, code_lines)
 
@@ -671,6 +715,7 @@ def build_view(
         chapter = _chapter_of(chapters, moved.get(first, first))  # where it is read
         used.add(chapter.index)
         blocks: list[BlockView] = []
+        items: dict[int, PaneItem] = {}
         for number in range(chapter.start, chapter.end):
             if number in moved:
                 continue  # shown after the block it is read in
@@ -694,10 +739,26 @@ def build_view(
                 )
                 view.heading = levels.get(shown_here, 0) if shown_here == number else 0
                 view.page = pages.get(shown_here, "")
-                if view.code:
-                    view.code = indented(document.blocks[shown_here], code_lines, code_pages)
-                if catalog is not None and view.notice and not view.code:
-                    view.figures = tuple(catalog.images(shown_here, view.notice))
+                if block.is_placeholder:
+                    item = PaneItem(
+                        shown_here,
+                        str(block.kind),
+                        labels.get(shown_here, ""),
+                        block.label if block.kind is BlockKind.FORMULA else "",
+                        catalog.captions.get(shown_here, ""),
+                        tuple(catalog.images(shown_here, notices.get(shown_here, "")))
+                        if figures
+                        else (),
+                    )
+                    if block.kind is BlockKind.CODE:
+                        item = replace(item, code=indented(block, code_lines, code_pages))
+                    else:
+                        item = replace(item, printed=shown(block.text).strip())
+                    items[shown_here] = item
+                    if view.code:
+                        view.code = item.code
+                    elif view.notice:
+                        view.figures = item.images
                 blocks.append(view)
         title_block = None
         if blocks and blocks[0].heading and blocks[0].index == chapter.start:
@@ -717,6 +778,7 @@ def build_view(
                 source,
                 offset,
                 times.start,
+                items,
             )
         )
     _place_silent(readalong, element_of, silent)
@@ -736,6 +798,7 @@ def build_view(
         glossary=rows,
         shows=show_events(views, chunks, by_block),
         notes=note_views(document, run, readalong, chunks, by_block, firsts, moved),
+        pane=any(chapter.items for chapter in views),
     )
 
 
@@ -1648,7 +1711,20 @@ def player_of(
     )
     if current.growing is not None:
         view.planned = planned_chapters(current.growing, document)
+        planned = {chapter.index for chapter in view.planned}
+        view.pane = view.pane or holds(document, planned, lambda block: block.is_placeholder)
     return view, sentences
+
+
+def holds(document: Document, chapters: Collection[int], wanted: Callable[[Block], bool]) -> bool:
+    """Whether a block `wanted` picks lies in one of the document's `chapters` (by their
+    index): what a growing book's areas start with (spec #2294 decisions 8 and 16)."""
+    return any(
+        wanted(document.blocks[n])
+        for chapter in find_chapters(document)
+        if chapter.index in chapters
+        for n in range(chapter.start, chapter.end)
+    )
 
 
 def audiobook_file_of(

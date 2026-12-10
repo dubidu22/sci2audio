@@ -206,8 +206,9 @@ def used_keys() -> set[str]:
     found |= {f"library.{kind}s" for kind in pages.CAPTURE_KINDS}  # a flag strip's words (#418)
     found |= {f"ai.stopped_{why}" for why in pages.AI_STOPS}  # why the chooser stopped (#1660)
     found |= {f"job.cover_{why}" for why in pages.COVER_DROPPED}  # a cover left out (#1397)
-    # api: where the AI chooser's key is, in words, for Settings and its script (#1689)
-    for module in (pages, i18n, window, exports, api):
+    # api: where the AI chooser's key is, in words, for Settings and its script (#1689);
+    # player: the name of a figures pane item no caption names (#2296)
+    for module in (pages, i18n, window, exports, api, player):
         path = Path(str(module.__file__))
         source = path.read_text(encoding="utf-8")
         found |= set(re.findall(r"""\b(?:t|s|self\.t)\(\s*f?["']([a-z_.-]+[a-z])["']""", source))
