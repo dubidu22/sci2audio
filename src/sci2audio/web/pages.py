@@ -1995,6 +1995,7 @@ def listen(request: Request, state: State, books: Books, document_id: str) -> HT
         document=found,
         head=head(book.listed),
         view=view,
+        pane=view.pane,  # anything for the figures pane, else it starts minimised (#2296)
         voice=_voice_name(view.voice),
         speeds=_speeds(s),
         speed=_speed_field(

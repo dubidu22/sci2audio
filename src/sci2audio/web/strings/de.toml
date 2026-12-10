@@ -468,6 +468,12 @@ folder_unreadable_allow = "Erlauben Sie sci2audio, ihn zu lesen, oder erstellen 
 mismatch = "Die Mitlesedatei passt nicht zu diesem Dokument. Erstellen Sie das Hörbuch neu."
 broken = "Die Angaben zu diesem Hörbuch lassen sich nicht lesen. Erstellen Sie das Hörbuch neu."
 notice = "Gesprochener Hinweis:"  # eine Tabelle, Abbildung, Formel oder ein Codeblock, den die Stimme mit einem Hinweis überspringt
+# ein Element des Abbildungsbereichs, das keine Beschriftung benennt (#2296): das Wort seiner Art oder die gedruckte Nummer einer Formel
+pane_figure = "Abbildung"
+pane_table = "Tabelle"
+pane_formula = "Formel"
+pane_code = "Codeblock"
+pane_formula_numbered = "Formel {label}"
 said_as = "Gelesen als „{said}“"  # Text, den die Stimme anders gelesen hat, als Tooltip (#392)
 said_as_hidden = "(gelesen als „{said}“)"  # dasselbe für Screenreader
 cut_hidden = "(nicht gelesen)"  # eine Streichung, für Screenreader: <s> wird nicht angesagt
