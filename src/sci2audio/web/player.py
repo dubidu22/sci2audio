@@ -30,7 +30,7 @@ import statistics
 import threading
 import unicodedata
 from collections import OrderedDict
-from collections.abc import Callable, Collection, Hashable, Iterable, Sequence
+from collections.abc import Callable, Collection, Hashable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
@@ -67,6 +67,7 @@ from sci2audio.core import (
     SpanError,
     TextLine,
 )
+from sci2audio.core.document import PLACEHOLDER_KINDS
 from sci2audio.output import ReadAlong
 from sci2audio.textprep import (
     BUILT_IN_STEPS,
@@ -444,6 +445,19 @@ class ChangeView:
     count: int | None
 
 
+@dataclass(frozen=True)
+class ShowEvent:
+    """Show the item of block `block` (a figure, table, formula or code block) in the
+    figures pane from `at` seconds on the book's timeline on; a click on it plays from chunk
+    `chunk` (spec #2294 decision 9). `reason` is "placed", where the voice reaches the item
+    in the reading order (#2295); "referenced", where the text refers to it, is #2338's."""
+
+    at: float
+    chunk: int
+    block: int
+    reason: str = "placed"
+
+
 @dataclass
 class PlayerView:
     language: str
@@ -459,6 +473,7 @@ class PlayerView:
     # a book still growing (#724): every chapter the job was asked for; empty once done
     planned: list[Planned] = field(default_factory=list)
     glossary: list[TermRow] = field(default_factory=list)  # the terms the paper defines (#1706)
+    shows: list[ShowEvent] = field(default_factory=list)  # sorted by time (#2295)
 
     @property
     def growing(self) -> bool:
@@ -466,7 +481,13 @@ class PlayerView:
 
     def data(self, document_id: str) -> dict[str, Any]:
         """What the script needs. It builds each file's address itself from the document
-        id and the bare file name, so no address from the page is used as it stands."""
+        id and the bare file name, so no address from the page is used as it stands.
+
+        `shows` are the show events (`ShowEvent`, #2295), each `[at, chunk, block, reason]`:
+        from `at` seconds on the book's timeline the figures pane shows the item of block
+        `block` (its index in the document), which plays from chunk `chunk`; `reason` is
+        "placed" or, later, "referenced" (#2338). They are sorted by time, ties in reading
+        order."""
         return {
             "document": document_id,
             "mode": self.mode,
@@ -483,7 +504,12 @@ class PlayerView:
             "chunks": [list(chunk) for chunk in self.chunks],
             # each chunk's sentence, by its first piece: next, previous and M step by it (#480)
             "sentences": self.sentences or list(range(len(self.chunks))),
+            "shows": [_show(event) for event in self.shows],
         }
+
+
+def _show(event: ShowEvent) -> list[Any]:
+    return [event.at, event.chunk, event.block, event.reason]
 
 
 def load_document(work: Path) -> Document:
@@ -661,7 +687,53 @@ def build_view(
         made_with=record.made_with,
         changes=_changes(document, run, record.switched_off, heard_blocks, marked, notices, moved),
         glossary=rows,
+        shows=show_events(views, chunks, by_block),
     )
+
+
+_SHOWN_KINDS = frozenset(str(kind) for kind in PLACEHOLDER_KINDS)
+
+
+def show_events(
+    chapters: Sequence[ChapterView],
+    chunks: Sequence[tuple[float, float, int, str]],
+    by_block: Mapping[int, Sequence[int]],
+) -> list[ShowEvent]:
+    """A "placed" show event for every figure, table, formula and code block of the
+    `chapters` (#2295), sorted by time, ties in reading order; `by_block` holds each
+    block's chunks in order. The blocks are taken as the page draws them, so a note read at
+    its mark (#213) counts where it is heard and no second reading order is made up.
+
+    An item a chunk reads shows at the start of its first chunk, read as its notice or as
+    printed. One no chunk reads (cut by a step, skipped silently) still shows where the
+    voice passes it: at the end of the last chunk heard before it in its chapter (else the
+    chapter's start), playing from the first chunk heard after it (else the chapter's
+    last)."""
+    found: list[list[Any]] = []  # [at, chunk, block], in reading order
+    for n, chapter in enumerate(chapters):
+        end = chapters[n + 1].first_chunk if n + 1 < len(chapters) else len(chunks)
+        heard: int | None = None  # the last chunk heard so far in the chapter
+        waiting: list[list[Any]] = []  # items no chunk reads, until a chunk is heard
+        drawn = [chapter.title_block] if chapter.title_block is not None else []
+        for block in (*drawn, *chapter.blocks):
+            numbers = by_block.get(block.index, ())
+            if numbers:
+                for item in waiting:
+                    item[1] = numbers[0]
+                waiting = []
+            if block.kind in _SHOWN_KINDS:
+                if numbers:
+                    found.append([chunks[numbers[0]][0], numbers[0], block.index])
+                else:
+                    at = chapter.start if heard is None else chunks[heard][1]
+                    waiting.append([at, None, block.index])
+                    found.append(waiting[-1])
+            if numbers:
+                heard = numbers[-1] if heard is None else max(heard, numbers[-1])
+        for item in waiting:
+            item[1] = max(chapter.first_chunk, end - 1)
+    found.sort(key=lambda item: item[0])  # stable: ties stay in reading order
+    return [ShowEvent(at, chunk, block) for at, chunk, block in found]
 
 
 def _glossary(
@@ -1354,7 +1426,8 @@ def _piece(
 
 def chapter_data(view: PlayerView, n: int) -> dict[str, Any]:
     """Chapter `n` of the view as the page's script holds it (`PlayerView.data`): the
-    chapter, its chunks with their numbers in the book, and their sentences."""
+    chapter, its chunks with their numbers in the book, their sentences and its show events
+    (#2295)."""
     chapter = view.chapters[n]
     first = chapter.first_chunk
     end = view.chapters[n + 1].first_chunk if n + 1 < len(view.chapters) else len(view.chunks)
@@ -1370,6 +1443,7 @@ def chapter_data(view: PlayerView, n: int) -> dict[str, Any]:
         "first": first,
         "chunks": [list(chunk) for chunk in view.chunks[first:end]],
         "sentences": sentences[first:end],
+        "shows": [_show(event) for event in view.shows if first <= event.chunk < end],
     }
 
 

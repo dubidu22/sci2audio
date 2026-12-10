@@ -996,6 +996,173 @@ def test_bare_names() -> None:
         assert not bare_name(bad)
 
 
+# ---- show events (#2295, spec #2294 decision 9) ------------------------------------------
+
+PLACEHOLDERS = [
+    ("figure", "A chart"),
+    ("table", "a b\n1 2"),
+    ("formula", "x = y"),
+    ("code", "print(1)"),
+]
+
+
+def shows(view: player.PlayerView) -> list[list[Any]]:
+    return view.data("doc")["shows"]
+
+
+def test_every_placeholder_read_shows_once_at_the_start_of_its_first_chunk() -> None:
+    """A figure, table, formula and code block each show when the voice reaches them,
+    read as their notice or as printed (spec decisions 1 and 4); maths in a sentence and a
+    caption show nothing of their own."""
+    document = make_document(
+        [
+            ("heading", "1 One"),
+            ("paragraph", "Here x = y holds."),
+            *PLACEHOLDERS,
+            ("paragraph", "The end."),
+        ]
+    )
+    # the code block is read in two chunks: it shows once, at the first
+    spans = [(0, 0, 5), (1, 0, 17), (2, 0, 7), (3, 0, 7), (4, 0, 5), (5, 0, 5), (5, 5, 8)]
+    data = readalong([*spans, (6, 0, 8)])
+    wanted = [
+        [2.0, 2, 2, "placed"],
+        [3.0, 3, 3, "placed"],
+        [4.0, 4, 4, "placed"],
+        [5.0, 5, 5, "placed"],
+    ]
+    assert shows(build_view(document, record(chunks=8), data)) == wanted
+    printed = frozenset({"formulas", "tables-and-figures", "code"})
+    assert shows(build_view(document, record(chunks=8, switched_off=printed), data)) == wanted
+
+
+def test_a_figure_printed_before_a_note_read_at_its_mark_shows_after_the_note() -> None:
+    """The events follow the blocks as the page draws them, so a note read at its mark
+    (#213) comes before the figure printed between the mark and the note."""
+    document = make_document(
+        [
+            ("heading", "1 One"),
+            ("paragraph", "It works. It holds.1"),
+            ("figure", "A chart"),
+            Block(BlockKind.FOOTNOTE, "1 A note.", label="1"),
+            ("paragraph", "More."),
+        ]
+    )
+    steps = [*BUILT_IN_STEPS, _Together([3], Span(1, 20, 20))]
+    read = readalong([(0, 0, 5), (1, 0, 9), (1, 10, 20), (3, 0, 9), (2, 0, 7), (4, 0, 5)])
+    view = build_view(document, record(chunks=6), read, steps)
+    assert [b.index for b in view.chapters[0].blocks] == [1, 3, 2, 4]
+    assert shows(view) == [[4.0, 4, 2, "placed"]]
+    # no chunk reads the figure: it shows when the note ends, before "More." plays
+    unread = readalong([(0, 0, 5), (1, 0, 9), (1, 10, 20), (3, 0, 9), (4, 0, 5)])
+    assert shows(build_view(document, record(chunks=5), unread, steps)) == [[3.5, 4, 2, "placed"]]
+
+
+def test_an_item_no_chunk_reads_shows_where_the_voice_passes_it() -> None:
+    """At the end of the last chunk heard before it in its chapter (else the chapter's
+    start), with the first chunk heard after it (else the chapter's last); several in a row
+    keep their reading order. A chapter that does not play shows nothing."""
+    document = make_document(
+        [
+            ("heading", "1 One"),
+            ("paragraph", "Text."),
+            ("table", "a b\n1 2"),
+            ("code", "print(1)"),
+            ("figure", "A chart"),
+            ("paragraph", "More."),
+            ("formula", "x = y"),
+            ("heading", "3 Three"),
+            ("figure", "A chart"),
+        ],
+        sections=(
+            Section("1 One", 1, 0, 4),
+            Section("2 Two", 1, 4, 7),
+            Section("3 Three", 1, 7, 9),
+        ),
+    )
+    data = readalong([(0, 0, 5), (1, 0, 5), (5, 0, 5)], (("One", 0), ("Two", 2)), [0, 0, 1])
+    two = dataclasses.replace(data.chapters[1], start=1.75)
+    data = dataclasses.replace(data, chapters=(data.chapters[0], two))
+    view = build_view(document, record(chunks=3), data)
+    assert shows(view) == [
+        [1.5, 1, 2, "placed"],  # one: after "Text.", the chapter's last chunk
+        [1.5, 1, 3, "placed"],
+        [1.75, 2, 4, "placed"],  # two: at its start, with "More."
+        [2.5, 2, 6, "placed"],
+    ]
+
+
+def test_an_older_audiobook_gives_the_same_events() -> None:
+    """Spec decision 3: a read-along without joins or pages and a record without made-with
+    or plugins show the same items at the same times."""
+    document = make_document(
+        [("heading", "1 One"), ("paragraph", "First. Second."), *PLACEHOLDERS[:2]]
+    )
+    spans = [(0, 0, 5), (1, 0, 6), (1, 7, 14), (2, 0, 7)]
+    new = build_view(
+        document,
+        record(chunks=4, made_with=__version__, plugins=frozenset({"x"})),
+        readalong(spans, joins=[2]),
+    )
+    old = build_view(document, record(chunks=4), readalong(spans))
+    assert shows(new) == shows(old) == [[3.0, 3, 2, "placed"], [3.5, 3, 3, "placed"]]
+
+
+def test_each_chapter_carries_its_own_events() -> None:
+    document = make_document(
+        [("heading", "1 One"), ("figure", "A chart"), ("heading", "2 Two"), ("code", "x()")],
+        sections=(Section("1 One", 1, 0, 2), Section("2 Two", 1, 2, 4)),
+    )
+    spans = [(0, 0, 5), (1, 0, 7), (2, 0, 5), (3, 0, 3)]
+    view = build_view(
+        document, record(chunks=4), readalong(spans, (("One", 0), ("Two", 2)), [0, 0, 1, 1])
+    )
+    assert shows(view) == [[1.0, 1, 1, "placed"], [3.0, 3, 3, "placed"]]
+    assert [player.chapter_data(view, n)["shows"] for n in (0, 1)] == [
+        [[1.0, 1, 1, "placed"]],
+        [[3.0, 3, 3, "placed"]],
+    ]
+
+
+_SHOWN_TEXTS = {"paragraph": "Some words.", **dict(PLACEHOLDERS)}
+
+
+@given(
+    st.lists(
+        st.tuples(st.sampled_from(sorted(_SHOWN_TEXTS)), st.integers(0, 2)),
+        min_size=1,
+        max_size=8,
+    )
+)
+def test_every_placeholder_shows_once_in_time_order(blocks: list[tuple[str, int]]) -> None:
+    """One `placed` event per placeholder of a played chapter, sorted by time, ties in
+    reading order; one a chunk reads at its first chunk, any other where the voice passes."""
+    if not any(count for _, count in blocks):
+        blocks[0] = (blocks[0][0], 1)
+    document = make_document([(kind, _SHOWN_TEXTS[kind]) for kind, _ in blocks])
+    spans: list[tuple[int, int, int]] = []
+    chunks_of: list[list[int]] = []
+    for number, (kind, count) in enumerate(blocks):
+        size = len(_SHOWN_TEXTS[kind])
+        cuts = [0, size] if count == 1 else [0, size // 2, size] if count else []
+        chunks_of.append(list(range(len(spans), len(spans) + max(0, len(cuts) - 1))))
+        spans += [(number, a, b) for a, b in itertools.pairwise(cuts)]
+    view = build_view(document, record(chunks=len(spans)), readalong(spans))
+    found = shows(view)
+    placeholders = [n for n, (kind, _) in enumerate(blocks) if kind != "paragraph"]
+    assert [event[2] for event in found] == placeholders  # one each, here in reading order
+    assert [event[0] for event in found] == sorted(event[0] for event in found)
+    for at, chunk, block, reason in found:
+        assert reason == "placed"
+        before = [n for numbers in chunks_of[:block] for n in numbers]
+        after = [n for numbers in chunks_of[block:] for n in numbers]
+        if chunks_of[block]:
+            assert (at, chunk) == (view.chunks[chunks_of[block][0]][0], chunks_of[block][0])
+        else:
+            assert at == (view.chunks[before[-1]][1] if before else 0.0)
+            assert chunk == (after[0] if after else len(spans) - 1)
+
+
 # ---- the routes, after a real audio job --------------------------------------------------
 
 pytestmark = pytest.mark.usefixtures("offline")
