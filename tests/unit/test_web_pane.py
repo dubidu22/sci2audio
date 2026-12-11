@@ -14,8 +14,9 @@ from typing import Any
 
 import pytest
 from test_web_figures import _outside, figure_epub, figure_pdf, kinds
+from test_web_listen_growing import GATE_TEXT, start_growing
 from test_web_player import make, player_data, readalong, record, server
-from web_helpers import offline  # noqa: F401 - fixture
+from web_helpers import offline, wait  # noqa: F401 - fixture
 
 from sci2audio.app.audiobook import Current, Located
 from sci2audio.app.playable import ChapterRecord
@@ -261,7 +262,9 @@ def test_the_listen_page_is_given_the_flag(tmp_path: Path) -> None:
 
 def pane_of(page: str) -> str:
     """The figures pane's HTML, which stands after the text and before the side panel."""
-    found = re.search(r'<section class="figures-pane" id="figures".*?</section>', page, re.S)
+    found = re.search(
+        r'<section class="figures-pane(?: minimised)?" id="figures".*?</section>', page, re.S
+    )
     assert found is not None, "no figures pane"
     return found[0]
 
@@ -344,15 +347,101 @@ def test_a_pdf_figures_item_shows_its_crop_its_name_and_its_caption(tmp_path: Pa
         assert '<p class="pane-caption" lang="en">Figure 1: A chart of things.</p>' in pane
 
 
-def test_a_document_with_nothing_for_the_pane_draws_none(tmp_path: Path) -> None:
-    """Until #2299 minimises it, a pane with nothing to show takes no room."""
+# ---- minimised to a bar and brought back (#2299, spec decisions 8 and 19) ------------------
+
+
+def area_head(pane: str) -> str:
+    """The pane's head: its name and the buttons that fold it to a bar and bring it back."""
+    found = re.search(r'<div class="area-head">.*?</div>', pane, re.S)
+    assert found is not None, "no head"
+    return found[0]
+
+
+def test_a_document_with_nothing_for_the_pane_draws_it_minimised(tmp_path: Path) -> None:
+    """Spec decision 8: a thin bar labelled Figures, whose button brings the pane back."""
     client, _config = server(tmp_path)
     with client:
         made = make(client, b"# One\n\nJust text here.\n", "plain.md")
         assert made["job"]["state"] == "done", made["job"]
-        page = client.get(f"/documents/{made['doc']['id']}/listen").text
-        assert 'id="figures"' not in page
-        assert 'class="listen"' in page
+        doc = made["doc"]["id"]
+        page = client.get(f"/documents/{doc}/listen").text
+        assert 'class="listen has-figures"' in page
+        pane = pane_of(page)
+        assert pane.startswith(
+            '<section class="figures-pane minimised" id="figures"'
+            ' aria-labelledby="figures-heading">'
+        )
+        assert '<h2 id="figures-heading">Figures</h2>' in area_head(pane)
+        assert "pane-item" not in pane
+        assert page.index('id="text"') < page.index('id="figures"') < page.index('id="context"')
+        client.cookies.set("sci2audio-language", "de")
+        german = pane_of(client.get(f"/documents/{doc}/listen").text)
+        assert german.startswith('<section class="figures-pane minimised" id="figures"')
+        assert '<h2 id="figures-heading">Abbildungen</h2>' in german
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_the_pane_has_both_buttons_drawn_disabled_and_the_first_figures_line(
+    tmp_path: Path, language: str
+) -> None:
+    """Minimise and its bar's button, drawn disabled until player.js wires them (#350), each
+    named, as icon buttons are; and before the first item one quiet line, never a live
+    region (spec decisions 8 and 25)."""
+    words = {
+        "en": (
+            "Minimise the figures pane",
+            "Show the figures pane",
+            "The first figure appears here",
+        ),
+        "de": (
+            "Abbildungsbereich minimieren",
+            "Abbildungsbereich zeigen",
+            "Die erste Abbildung erscheint hier",
+        ),
+    }[language]
+    minimise, restore, first = words
+    client, _config = server(tmp_path)
+    with client:
+        client.cookies.set("sci2audio-language", language)
+        made = make(client, MARKDOWN, "notes.md")
+        assert made["job"]["state"] == "done", made["job"]
+        pane = pane_of(client.get(f"/documents/{made['doc']['id']}/listen").text)
+        head = area_head(pane)
+        buttons = re.findall(r"<button[^>]*>", head)
+        assert buttons == [
+            f'<button type="button" class="icon-btn area-minimise" aria-label="{minimise}"'
+            f' title="{minimise}" disabled>',
+            f'<button type="button" class="icon-btn area-restore" aria-label="{restore}"'
+            f' title="{restore}" disabled>',
+        ]
+        assert f'<p class="pane-first" id="figures-first">{first}</p>' in pane
+        assert pane.index('id="figures-first"') < pane.index('id="figures-list"')
+        assert "aria-live" not in pane
+
+
+def test_a_growing_book_whose_only_figure_waits_in_a_later_chapter_draws_the_pane(
+    tmp_path: Path,
+) -> None:
+    """Spec decision 8: the formula lies in the third chapter, still being made; the pane is
+    shown, with no item yet and its first figure's line."""
+    data = (
+        b"# Introduction\n\nThings happen.\n\n# Methods\n\nWe measured it.\n\n# Results\n\n"
+        + GATE_TEXT.encode()
+        + b"\n\n$$\nE = mc^2\n$$\n"
+    )
+    book = start_growing(tmp_path, data=data, name="paper.md")
+    try:
+        page = book.page()
+        assert len(player_data(page)["chapters"]) == 2
+        pane = pane_of(page)
+        assert pane.startswith(
+            '<section class="figures-pane" id="figures" aria-labelledby="figures-heading">'
+        )
+        assert "pane-item" not in pane
+        assert 'id="figures-first"' in pane
+    finally:
+        book.gate.set()
+        wait(book.client, book.job)
 
 
 def test_an_older_audiobook_draws_the_pane(tmp_path: Path) -> None:

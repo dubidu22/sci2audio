@@ -114,7 +114,10 @@ def test_the_pane_is_a_quiet_region_between_the_text_and_the_side_panel(
     assert page.evaluate(
         "() => document.getElementById('context').contains(document.activeElement)"
     )
+    # its head's Minimise button comes first in it (#2299), then the list
     page.locator("#figures-list").focus()
+    page.keyboard.press(f"Shift+{tab_key(page)}")
+    expect(page.locator("#figures .area-minimise")).to_be_focused()
     page.keyboard.press(f"Shift+{tab_key(page)}")
     assert page.evaluate(
         """() => document.querySelector('.desk').contains(document.activeElement)
@@ -621,3 +624,218 @@ def test_an_item_no_chunk_reads_plays_from_the_first_chunk_heard_after_it(
         wait_shown(page, [code, formula])
         pause(page)
     assert not live.outside
+
+
+# ---- minimised to a bar and brought back (#2299, spec decisions 7, 8, 19 and 25) -----------
+
+PLAIN = b"# One\n\nJust text here, and nothing for the pane.\n\nA second sentence ends it.\n"
+
+
+def minimised(page: Page) -> bool:
+    found: bool = page.evaluate(
+        "() => document.getElementById('figures').classList.contains('minimised')"
+    )
+    return found
+
+
+def column(page: Page, selector: str) -> dict[str, float]:
+    found: dict[str, float] = page.evaluate(
+        """(selector) => { const r = document.querySelector(selector).getBoundingClientRect();
+            return {left: r.left, right: r.right, width: r.width, height: r.height}; }""",
+        selector,
+    )
+    return found
+
+
+def test_minimise_folds_the_pane_to_a_bar_and_its_button_brings_it_back(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """Spec decision 19: a thin bar labelled Figures with a button that restores the pane;
+    the text takes its room, and the figure shows in the text as today (decision 7). The
+    state lasts for the page: a move on the timeline keeps it, and the pane comes back
+    with what the voice reached meanwhile."""
+    page = signed_in
+    open_book(page, live, tmp_path, "chart.pdf", figure_pdf())
+    (event,) = shows(page)
+    pane = page.locator("#figures")
+    minimise = pane.get_by_role("button", name="Minimise the figures pane")
+    restore = pane.get_by_role("button", name="Show the figures pane")
+    expect(minimise).to_be_visible()
+    expect(minimise).to_be_enabled()
+    expect(restore).to_be_hidden()
+    wide = column(page, "#figures")
+    desk = column(page, ".desk")
+    minimise.click()
+    assert minimised(page)
+    expect(restore).to_be_visible()
+    expect(restore).to_be_focused()  # the button that took the pressed one's place
+    expect(minimise).to_be_hidden()
+    # a thin bar, still the region labelled Figures, its name on it
+    region = page.get_by_role("region", name="Figures")
+    expect(region).to_be_visible()
+    expect(page.locator("#figures-heading")).to_be_visible()
+    expect(page.locator("#figures-list")).to_be_hidden()
+    expect(page.locator("#figures-first")).to_be_hidden()
+    frames(page)
+    bar = column(page, "#figures")
+    assert bar["width"] <= 56, bar
+    assert bar["height"] > 100, bar
+    # the text takes its room
+    assert column(page, ".desk")["width"] >= desk["width"] + wide["width"] - bar["width"] - 2
+    figure = page.locator("#text img.figure")
+    expect(figure).to_be_visible()
+    # the state lasts for the page: the voice moves on, the bar stays
+    move_to(page, event[0] + 0.2)
+    wait_shown(page, [event[2]])
+    frames(page)
+    assert minimised(page)
+    expect(page.locator("#figures-list")).to_be_hidden()
+    restore.click()
+    assert not minimised(page)
+    expect(minimise).to_be_focused()
+    expect(restore).to_be_hidden()
+    expect(page.locator(f"#figures-list > li[data-block='{event[2]}']")).to_be_visible()
+    frames(page)
+    assert abs(column(page, "#figures")["width"] - wide["width"]) < 2
+    assert not live.outside
+
+
+def test_the_keys_fold_and_restore_the_pane_and_the_focus_is_never_lost(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    page = signed_in
+    open_book(page, live, tmp_path, "two.md", TWO_CHAPTERS)
+    minimise = page.locator("#figures .area-minimise")
+    restore = page.locator("#figures .area-restore")
+    minimise.focus()
+    page.keyboard.press("Enter")
+    expect(restore).to_be_focused()
+    assert minimised(page)
+    page.keyboard.press(" ")
+    expect(minimise).to_be_focused()
+    assert not minimised(page)
+    page.keyboard.press("Enter")
+    expect(restore).to_be_focused()
+    # minimised, the bar's button sits between the text and the side panel in Tab order
+    page.keyboard.press(tab_key(page))
+    assert page.evaluate(
+        "() => document.getElementById('context').contains(document.activeElement)"
+    )
+    page.keyboard.press(f"Shift+{tab_key(page)}")
+    expect(restore).to_be_focused()
+    assert not live.outside
+
+
+def test_the_pane_says_where_the_first_figure_will_appear_until_it_does(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """Spec decision 8: one quiet line before the first item, gone when it shows, back on a
+    rewind before it; never a live region (decision 25)."""
+    page = signed_in
+    open_book(page, live, tmp_path, "two.md", TWO_CHAPTERS)
+    events = shows(page)
+    first = page.locator("#figures-first")
+    expect(first).to_be_visible()
+    expect(first).to_have_text("The first figure appears here")
+    assert page.evaluate(
+        """() => !document.getElementById('figures-first').closest('[aria-live], [role=status],'
+            + ' [role=log], [role=alert]')"""
+    )
+    move_to(page, events[0][0] + 0.2)
+    wait_shown(page, [events[0][2]])
+    expect(first).to_be_hidden()
+    move_to(page, events[1][0] + 0.2)
+    wait_shown(page, [events[1][2], events[0][2]])
+    expect(first).to_be_hidden()
+    move_to(page, max(events[0][0] - 0.5, 0))  # a rewind before the first
+    wait_shown(page, [])
+    expect(first).to_be_visible()
+    assert not live.outside
+
+
+def test_a_document_with_nothing_for_the_pane_starts_minimised_and_can_be_restored(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """Spec decision 8; the automatic start state is restored like any other."""
+    page = signed_in
+    open_book(page, live, tmp_path, "plain.md", PLAIN)
+    assert shows(page) == []
+    assert minimised(page)
+    restore = page.get_by_role("button", name="Show the figures pane")
+    expect(restore).to_be_visible()
+    expect(restore).to_be_enabled()
+    expect(page.locator("#figures-list")).to_be_hidden()
+    assert column(page, "#figures")["width"] <= 56
+    restore.click()
+    assert not minimised(page)
+    expect(page.locator("#figures .area-minimise")).to_be_focused()
+    expect(page.locator("#figures-first")).to_be_visible()
+    # the page drew it so: a reload starts minimised again (#2317 will remember it)
+    page.reload()
+    at_rest(page)
+    expect(page.locator("#timeline")).to_be_enabled()
+    assert minimised(page)
+    assert not live.outside
+
+
+def test_the_buttons_wait_for_the_script(signed_in: Page, live: Live, tmp_path: Path) -> None:
+    """Drawn disabled until player.js wires them (#350): a press before is never lost."""
+    page = signed_in
+    open_book(page, live, tmp_path, "two.md", TWO_CHAPTERS)
+    held: list[Route] = []
+    page.route("**/static/player.js", lambda route: held.append(route))
+    page.reload(wait_until="commit")
+    page.wait_for_function("() => document.getElementById('figures') !== null")
+    page.wait_for_function("() => document.readyState !== 'loading'")
+    states = page.evaluate(
+        "() => [...document.querySelectorAll('#figures .area-head button')].map(e => e.disabled)"
+    )
+    assert states == [True, True]
+    assert held, "player.js was not requested"
+    held[0].continue_()
+    page.wait_for_function(
+        "() => [...document.querySelectorAll('#figures .area-head button')].every(e => !e.disabled)"
+    )
+    page.unroute("**/static/player.js")
+    assert not live.outside
+
+
+def test_axe_passes_with_the_pane_shown_and_minimised(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """In light, dark and German, at 1024, 1280 and 1440 px, the side panel closed where it
+    would stand beside the pane, so the pane or its bar shows from 1100 px."""
+    page = signed_in
+    open_book(page, live, tmp_path, "two.md", TWO_CHAPTERS)
+    for language in ("en", "de"):
+        if language == "de":
+            page.set_extra_http_headers({"Accept-Language": "de"})
+            page.reload()
+            at_rest(page)
+            expect(page.locator("#figures-first")).to_have_text(
+                "Die erste Abbildung erscheint hier"
+            )
+        for width in (1024, 1280, 1440):
+            page.set_viewport_size({"width": width, "height": 900})
+            frames(page)
+            if width >= 1280 and (
+                page.locator("#panel-toggle").get_attribute("aria-expanded") == "true"
+            ):
+                page.locator("#panel-toggle").click()
+            for folded in (False, True):
+                if minimised(page) != folded:
+                    page.evaluate(
+                        """(folded) => document.querySelector(folded
+                            ? '#figures .area-minimise' : '#figures .area-restore').click()""",
+                        folded,
+                    )
+                frames(page)
+                assert minimised(page) is folded
+                if width >= 1280:
+                    expect(page.locator("#figures")).to_be_visible()
+                    button = ".area-restore" if folded else ".area-minimise"
+                    expect(page.locator(f"#figures {button}")).to_be_visible()
+                state = "minimised" if folded else "shown"
+                check_axe(page, f"listen, the figures pane {state}, {language}, {width} px")
+    page.set_extra_http_headers({})
+    page.set_viewport_size({"width": 1280, "height": 720})
