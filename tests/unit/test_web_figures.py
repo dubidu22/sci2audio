@@ -603,7 +603,17 @@ def test_the_listen_page_shows_the_figure_in_its_notice_box(tmp_path: Path) -> N
         ' alt="Figure 1: A chart of things." width="411" height="277"'
         ' loading="lazy" decoding="async">'
     ) in box[0]
-    assert page.count('<img class="figure"') == 1
+    text, pane = _text_and_pane(page)
+    assert text.count('<img class="figure"') == 1
+    # and once in its figures pane item, until #2300 takes it out of the text (#2297)
+    assert pane.count('<img class="figure"') == 1
+
+
+def _text_and_pane(page: str) -> tuple[str, str]:
+    """The Listen page's text and its figures pane (#2297), which follows the text."""
+    text = page.split('id="text"', 1)[1].split('id="figures"', 1)[0]
+    pane = page.split('id="figures"', 1)[1].split('id="context"', 1)[0]
+    return text, pane
 
 
 def test_an_epub_picture_has_no_size_on_the_page(tmp_path: Path) -> None:
@@ -617,13 +627,16 @@ def test_an_epub_picture_has_no_size_on_the_page(tmp_path: Path) -> None:
 
 
 def test_a_switched_off_category_shows_no_figure(tmp_path: Path) -> None:
-    """A figure read as printed text (its category off) has no notice box, so no image."""
+    """A figure read as printed text (its category off) has no notice box, so no image in
+    the text; its figures pane item still shows it (#2297, spec #2294 decision 4)."""
     client, _config, doc = _made(tmp_path, figure_pdf())
-    assert '<img class="figure"' in client.get(f"/documents/{doc}/listen").text
+    assert '<img class="figure"' in _text_and_pane(client.get(f"/documents/{doc}/listen").text)[0]
     client2, _config2, doc2 = _made(
         tmp_path / "off", figure_pdf(), switched_off=["tables-and-figures"]
     )
-    assert '<img class="figure"' not in client2.get(f"/documents/{doc2}/listen").text
+    text, pane = _text_and_pane(client2.get(f"/documents/{doc2}/listen").text)
+    assert '<img class="figure"' not in text
+    assert pane.count('<img class="figure"') == 1
 
 
 def _outside(

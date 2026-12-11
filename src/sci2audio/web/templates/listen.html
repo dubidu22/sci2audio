@@ -8,7 +8,7 @@
 {#- the document's title, as on Prepare, so the tab keeps its name between the two (#1613) #}
 {% block title %}{{ t('listen.title', name=head.title) }} · {{ t('common.app') }}{% endblock %}
 {% block scripts %}{% if view %}<script src="/static/player.js" defer></script>{% endif %}{% endblock %}
-{% from "_listen_chapter.html" import sheet_chapter with context %}
+{% from "_listen_chapter.html" import sheet_chapter, pane_item with context %}
 {% block view_class %} wide listen-view{% endblock %}
 {% block main %}
 {#- a chapter that does not play, as a row with its state; one not generated has Generate
@@ -42,7 +42,7 @@
 {#- The Listen page (#392, #393; DESIGN.md "Listen"): the desk with the sheet and one context
     panel beside it, and the dock. Every button player.js wires is drawn disabled, so a press
     before the script ran is never lost silently (#350, #427). -#}
-<div class="listen" id="listen"{% if announce %} data-announce="on"{% endif %}{% if sounds %} data-sounds="on"{% endif %}>
+<div class="listen{% if pane %} has-figures{% endif %}" id="listen"{% if announce %} data-announce="on"{% endif %}{% if sounds %} data-sounds="on"{% endif %}>
 <div class="desk">
 {#- The dock (DESIGN.md "Player dock", D-664). It comes first, so the keyboard reaches the
     player before the text; player.js pins it to the window's foot while it fits there. -#}
@@ -136,6 +136,22 @@
   {% if keys %}<p class="focus-foot"><span>{{ key('space') }} {{ t('keys.play') }}</span><span>{{ key('left') }} {{ key('right') }} {{ t('keys.prevnext') }}</span><span>{{ key('N') }} {{ t('capture.note') }}</span><span>{{ key('Q') }} {{ t('capture.quote') }}</span><span>{{ key('C') }} {{ t('capture.card') }}</span><span>{{ key('M') }} {{ t('capture.mark') }}</span><span>{{ key('?') }} {{ t('nav.shortcuts') }}</span></p>{% endif %}
 </section>
 </div>
+{#- The figures pane (#2297, spec #2294 decisions 5 and 25): each figure, table, formula and
+    code block, drawn hidden, which player.js shows from the moment the voice reaches it,
+    newest first. A labelled region after the text and before the side panel, quiet for
+    screen readers, since the voice already says what it reaches. Its list scrolls apart
+    from the text and takes the focus, so the keys scroll it too. A document with nothing
+    for it draws none (#2299 will draw it minimised). -#}
+{% if pane %}
+<section class="figures-pane" id="figures" aria-labelledby="figures-heading">
+  <h2 id="figures-heading">{{ t('listen.figures') }}</h2>
+  <ol class="pane-list" id="figures-list" aria-labelledby="figures-heading" tabindex="0">
+  {% for chapter in view.chapters %}{% for item in chapter.items.values() %}
+  {{ pane_item(item, view.language) }}
+  {% endfor %}{% endfor %}
+  </ol>
+</section>
+{% endif %}
 {#- One context panel (#393): Changes, read-only, Chapters and Captures (#397). From 1280 px
     it stands beside the desk; below, it opens over it. -#}
 <aside class="context" id="context" aria-label="{{ t('listen.panel') }}">
