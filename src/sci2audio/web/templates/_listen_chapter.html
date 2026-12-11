@@ -26,11 +26,19 @@
 {%- else -%}{{ parts(piece) }}{%- endif -%}
 {%- endfor -%}
 {%- endmacro %}
-{% macro show(block) -%}
+{#- A block of the text. `beside` holds the items the figures pane draws, by block: a notice
+    box of one of them also shows it only while the pane is minimised or not beside the
+    text, the stylesheet keyed on the pane's state; while the pane is visible its spoken
+    words stay, followed by a "Shown beside" button that brings the item to the front of
+    the pane, outside the `p > span` Focus listening copies (#2300, spec #2294 decision 7).
+    The button's name is its own words and the item's name in the pane. -#}
+{% macro show(block, beside={}) -%}
 {% if block.page %}<p class="page-mark"><span>{{ t('listen.page', page=block.page) }}</span></p>{% endif %}
 {% if block.notice %}
-<div class="block notice s" id="{{ block.element }}" data-chunk="{{ block.chunk }}">
+{% set shown = block.index in beside %}
+<div class="block notice s{% if shown %} beside{% endif %}" id="{{ block.element }}" data-chunk="{{ block.chunk }}">
   <p>{{ icon('skip') }}<span><b>{{ t('listen.notice') }}</b> {{ block.notice }}</span></p>
+  {% if shown %}<button type="button" class="sm shown-beside" id="beside-{{ block.index }}" data-block="{{ block.index }}" aria-labelledby="beside-{{ block.index }} pane-name-{{ block.index }}" disabled>{{ t('listen.shown_beside') }}</button>{% endif %}
   {% for figure in block.figures %}<img class="figure" src="/api/v1/documents/{{ document.id }}/figures/{{ figure.block }}/{{ figure.n }}" alt="{{ figure.alt }}"{% if figure.width %} width="{{ figure.width }}" height="{{ figure.height }}"{% endif %} loading="lazy" decoding="async">{% endfor %}
   {% if block.printed %}<details><summary>{{ t('listen.found') }}</summary><p class="printed">{{ block.printed }}</p></details>{% endif %}
   {% if block.code %}<pre class="code" translate="no"><code>{{ block.code }}</code></pre>{% endif %}
@@ -60,7 +68,9 @@
   {% if item.caption %}<p class="pane-caption" lang="{{ language }}">{{ item.caption }}</p>{% endif %}
 </li>
 {%- endmacro %}
-{% macro sheet_chapter(chapter, n) -%}
+{#- A chapter of the text; `beside` when the figures pane draws its items too (the Listen
+    page does; a chapter that arrives in a growing book does not, until #2304). -#}
+{% macro sheet_chapter(chapter, n, beside=false) -%}
 <section class="sheet-chapter" id="chapter-{{ n }}">
 {% if chapter.title_block %}
 {{ show(chapter.title_block) }}
@@ -68,7 +78,7 @@
 <h2 class="block heading">{{ chapter.title }}</h2>
 {% endif %}
 {% for block in chapter.blocks %}
-{{ show(block) }}
+{{ show(block, chapter.items if beside else {}) }}
 {% endfor %}
 </section>
 {%- endmacro %}

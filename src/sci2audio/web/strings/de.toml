@@ -478,6 +478,7 @@ figures = "Abbildungen"  # der Abbildungsbereich neben dem Text: seine Abbildung
 figures_minimise = "Abbildungsbereich minimieren"  # der Knopf in seinem Kopf: er faltet ihn zu einer schmalen Leiste "Abbildungen" (#2299)
 figures_restore = "Abbildungsbereich zeigen"  # der Knopf der Leiste, der den Bereich zurückholt (#2299)
 figures_first = "Die erste Abbildung erscheint hier"  # die eine Zeile des Bereichs vor seinem ersten Eintrag (#2299)
+shown_beside = "Daneben gezeigt"  # der Knopf eines Hinweises, solange der Abbildungsbereich seinen Eintrag zeigt: er holt den Eintrag im Bereich nach oben (#2300)
 said_as = "Gelesen als „{said}“"  # Text, den die Stimme anders gelesen hat, als Tooltip (#392)
 said_as_hidden = "(gelesen als „{said}“)"  # dasselbe für Screenreader
 cut_hidden = "(nicht gelesen)"  # eine Streichung, für Screenreader: <s> wird nicht angesagt

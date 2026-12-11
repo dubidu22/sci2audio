@@ -1,10 +1,15 @@
 """The figure, table or formula itself in the player (#293, D-771): its crop shows inside its
 notice box with its alt text; the text view stays the one view the keys use (no new Tab
 stop, a click plays from the notice); an image that can't be shown leaves only the notice;
-axe passes in light, dark and German."""
+axe passes in light, dark and German.
+
+The figure shows in the text while the figures pane is minimised: while the pane is
+visible, it leaves the text for the pane (#2300, spec #2294 decision 7), so each check here
+minimises the pane first."""
 
 from __future__ import annotations
 
+import re
 import struct
 from pathlib import Path
 
@@ -45,9 +50,22 @@ def late_figure_pdf() -> bytes:
     return make_pdf(*text, figure)
 
 
+def minimise_pane(page: Page) -> None:
+    """Folds the figures pane to its bar, where it stands beside the text or not, so the
+    figure shows in its notice box (spec #2294 decision 7)."""
+    expect(page.locator("#figures .area-minimise")).to_be_enabled()
+    page.evaluate(
+        """() => { const pane = document.getElementById('figures');
+            if (!pane.classList.contains('minimised'))
+                pane.querySelector('.area-minimise').click(); }"""
+    )
+    expect(page.locator("#figures")).to_have_class(re.compile(r"\bminimised\b"))
+
+
 def open_figure(page: Page, live: Live, tmp_path: Path) -> None:
     listen_to(page, live, tmp_path / "chart.pdf", figure_pdf())
     at_rest(page)
+    minimise_pane(page)
 
 
 def tab_stops(page: Page, count: int = 60) -> list[str]:
@@ -118,6 +136,7 @@ def test_an_image_that_cannot_be_shown_leaves_only_the_notice(
     page.route("**/figures/**", gone)
     page.reload()
     at_rest(page)
+    minimise_pane(page)
     page.locator("#text .notice").scroll_into_view_if_needed()
     expect(page.locator(FIGURE)).to_be_hidden()
     expect(page.locator("#text .notice > p")).to_contain_text("Figure 1")
@@ -133,6 +152,7 @@ def test_the_page_with_a_figure_passes_axe_in_light_dark_and_german(
     page.set_extra_http_headers({"Accept-Language": "de"})
     page.reload()
     at_rest(page)
+    minimise_pane(page)
     expect(page.locator(FIGURE)).to_have_attribute("alt", "Figure 1: A chart of things.")
     check_axe(page, "listen with a figure, German")
     page.set_extra_http_headers({})
@@ -146,6 +166,7 @@ def test_a_figure_below_the_first_screen_loads_when_scrolled_to(
     page = signed_in
     listen_to(page, live, tmp_path / "late.pdf", late_figure_pdf())
     at_rest(page)
+    minimise_pane(page)
     figure = page.locator(FIGURE)
     expect(figure).to_have_count(1)
     below = page.evaluate(
@@ -191,6 +212,7 @@ def test_an_image_that_failed_before_the_script_ran_is_hidden_too(
     assert held, "player.js was not requested"
     held[0].continue_()
     at_rest(page)
+    minimise_pane(page)
     expect(page.locator(FIGURE)).to_be_hidden()
     expect(page.locator("#text .notice > p")).to_contain_text("Figure 1")
     page.unroute("**/static/player.js")
@@ -241,6 +263,7 @@ def test_a_gif_and_a_webp_picture_of_an_epub_show_in_their_notice_boxes(
     page = signed_in
     listen_to(page, live, tmp_path / "pictures.epub", gif_and_webp_epub())
     at_rest(page)
+    minimise_pane(page)
     figures = page.locator(FIGURE)
     expect(figures).to_have_count(2)
     shown = []
@@ -276,6 +299,7 @@ def test_an_uploaded_markdown_files_data_picture_shows_in_its_notice_box(
     page = signed_in
     listen_to(page, live, tmp_path / "paper.md", text.encode())
     at_rest(page)
+    minimise_pane(page)
     figure = page.locator(FIGURE)
     expect(figure).to_have_count(1)
     figure.scroll_into_view_if_needed()
