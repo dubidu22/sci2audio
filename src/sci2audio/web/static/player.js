@@ -477,6 +477,28 @@ function readAlong() {
     if (sentence) playFrom(Number(sentence.dataset.chunk), true);
   });
 
+  // the chunk a click on a pane item plays from: its placed event's (#2298, spec #2294
+  // decision 5). An item no chunk reads after its chapter's last chunk shows only once that
+  // chunk ends, so it plays from the first chunk heard after it, in the next chapter, where
+  // the pane still shows it; at the book's end, from its event's chunk
+  function itemChunk(block) {
+    const event =
+      shows.find((show) => show[2] === block && show[3] === "placed") ||
+      shows.find((show) => show[2] === block);
+    if (!event) return -1;
+    const [at, chunk] = event;
+    if (!chunks[chunk] || chunks[chunk][0] >= at - 0.0005) return chunk;
+    const next = chunkAt(at - 0.001) + 1;
+    return next < chunks.length ? firstOf[next] : chunk;
+  }
+
+  // a click or Enter on a pane item plays from its place, as on a sentence (#2298)
+  paneList?.addEventListener("click", (event) => {
+    const button = event.target.closest(".pane-play");
+    const item = button?.closest(".pane-item");
+    if (item) playFrom(itemChunk(Number(item.dataset.block)), true);
+  });
+
   // ---- speed (#152, #651) ---------------------------------------------------------------
   // a new file resets `playbackRate` to `defaultPlaybackRate`, so both are set: the speed
   // stays across the chapters' files, jumps and the M4B; the voice keeps its pitch. The dock
@@ -1467,6 +1489,7 @@ function readAlong() {
     focusOn,
     focusOff,
     ...chapterButtons,
+    ...(paneList ? paneList.querySelectorAll(".pane-play") : []),
   ]) {
     control.disabled = false;
   }

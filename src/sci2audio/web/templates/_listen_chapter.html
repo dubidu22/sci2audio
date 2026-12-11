@@ -45,11 +45,15 @@
     notice box shows (the crop or picture, else its printed text; a code block's code) and its
     caption, which the voice still reads at its printed place. Drawn hidden: player.js shows it
     once the voice reaches it. The name, caption and text are the document's own words in its
-    `language`, except a name of the interface's (a kind's word, "Formula 16a"). -#}
+    `language`, except a name of the interface's (a kind's word, "Formula 16a").
+    Its name and pictures are one button, named by the name alone, which plays from the
+    item's place (#2298); drawn disabled until player.js runs (#350). The code, printed text
+    and caption stay outside it, to be read and selected, and a second control (#2303's
+    Enlarge) can stand beside it. -#}
 {% macro pane_item(item, language) -%}
 <li class="pane-item" data-block="{{ item.block }}" hidden>
-  <h3 class="pane-name"{% if item.label %} lang="{{ language }}"{% endif %}>{{ item.name(t) }}</h3>
-  {% for figure in item.images %}<img class="figure" src="/api/v1/documents/{{ document.id }}/figures/{{ figure.block }}/{{ figure.n }}" alt="{{ figure.alt }}"{% if figure.width %} width="{{ figure.width }}" height="{{ figure.height }}"{% endif %} loading="lazy" decoding="async">{% endfor %}
+  <h3 class="pane-name"{% if item.label %} lang="{{ language }}"{% endif %}><button type="button" class="pane-play" aria-labelledby="pane-name-{{ item.block }}" disabled><span id="pane-name-{{ item.block }}">{{ item.name(t) }}</span>
+  {%- for figure in item.images %}<img class="figure" src="/api/v1/documents/{{ document.id }}/figures/{{ figure.block }}/{{ figure.n }}" alt="{{ figure.alt }}"{% if figure.width %} width="{{ figure.width }}" height="{{ figure.height }}"{% endif %} loading="lazy" decoding="async">{% endfor %}</button></h3>
   {% if item.code %}<pre class="code" translate="no" lang="{{ language }}"><code>{{ item.code }}</code></pre>
   {% elif item.printed and item.images %}<details><summary>{{ t('listen.found') }}</summary><p class="printed" lang="{{ language }}">{{ item.printed }}</p></details>
   {% elif item.printed %}<p class="printed" lang="{{ language }}">{{ item.printed }}</p>{% endif %}
