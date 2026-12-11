@@ -953,7 +953,8 @@ table.changes { width: 100%; font-size: 14px; }
 /* the footnote strip (#2309, spec #2294 decisions 13 and 25): at the foot of the text
    column, as wide as the sheet, it sticks above the dock while the text scrolls; its list
    scrolls apart. Its height stays fixed until #2312. The note being read is marked by a bar
-   beside it, as the sentence is, not by colour alone. */
+   beside it and a desk tint, not by colour alone; the reading yellow stays the sentence's
+   alone (D-720), and the sentence in the text keeps it. */
 .footnote-strip {
   position: sticky; bottom: var(--dock-h, 0px); z-index: 5; width: 100%; max-width: calc(66ch + 128px); font-size: 20px;
   height: 9.5rem; display: flex; flex-direction: column; background: var(--paper);
@@ -968,7 +969,7 @@ table.changes { width: 100%; font-size: 14px; }
   font: 400 15px/1.55 var(--read); color: var(--ink);
 }
 .strip-item[hidden] { display: none; }
-.view .strip-list li.strip-item.reading { border-left-color: var(--now-bar); background-color: var(--now); color: var(--on-now); }
+.view .strip-list li.strip-item.reading { border-left-color: var(--ink-2); background-color: var(--desk); }
 @media (forced-colors: active) { .view .strip-list li.strip-item.reading { border-left-color: Highlight; } }
 .view .strip-item p { max-width: none; margin: 0; }
 /* below 1280 px the panel opens over the page from the right, and the column keeps its
