@@ -22,7 +22,7 @@ Import everything from `sci2audio.textprep.api`. Its `__all__` is the contract:
 | Name | What it is |
 |---|---|
 | `TextStep` | The base class. Set `id`, `languages`, `category`, `stage` and `api_version`, and implement `find(document, context) -> list[Edit]`. |
-| `StepContext` | What the step may know about the job: `language` (BCP 47, such as `"en"` or `"en-GB"`), `switched_off` (the categories this run will not apply) and `choices` (see "Doubts" below). |
+| `StepContext` | What the step may know about the job: `language` (BCP 47, such as `"en"` or `"en-GB"`), `switched_off` (the categories this run will not apply), `choices` (see "Doubts" below) and `footnote_hint` (the job's own words spoken before a note's text, with `{number}` for its mark, such as `"Note {number}."`; `None` for the language's own, "Footnote 1."). A note that already starts with its hint keeps it: the run drops every inline edit that touches it, as it does in inline code. |
 | `Category` | The fixed list of categories that the report and the switches name. Your step belongs to exactly one. |
 | `Stage` | `BLOCK` (every edit covers a whole block), `INLINE` (edits inside a block) or `MOVE` (moves a whole block to a place in another block). |
 | `ANY_LANGUAGE` | `"*"` in `languages`: the step works for every language. |

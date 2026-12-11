@@ -16,6 +16,8 @@ A case file is TOML with one `[[case]]` table per case:
                                   # script knows none, as in the app (#1772)
     producer = "pdfTeX-1.40.25"   # optional: the program the file names as its Producer,
                                   # such as a TeX program that set its lines (#2097)
+    footnote_hint = "Note {number}."  # optional: the job's own footnote hint, on both runs
+                                  # (#2332); absent, the language's own
     expected = ["..."]            # the script today, one line per block that is read (a
                                   # block read inside another splits its line, #213)
     utterances = ["...", "..."]   # optional: how the cutter cuts the script, where it matters
@@ -72,7 +74,7 @@ from sci2audio.textprep import (
 _CASE_ID = re.compile(r"\A[a-z0-9]+(?:-[a-z0-9]+)*\Z")
 _CASE_KEYS = {
     "id", "audit", "issue", "goal", "language", "blocks", "sections", "expected", "utterances",
-    "switched_off", "choices", "producer",
+    "switched_off", "choices", "producer", "footnote_hint",
 }  # fmt: skip
 _BLOCK_KEYS = {"kind", "text", "runs", "role", "label", "describes", "page", "pictures"}
 _SECTION_KEYS = {"title", "level", "start", "end"}
@@ -93,6 +95,8 @@ class Case:
     switched_off: frozenset[Category] = DEFAULT_SWITCHED_OFF
     # the stored answers of the first run, (doubt id, option id), sorted (#1772)
     choices: tuple[tuple[str, str], ...] = ()
+    # the job's own footnote hint, which a second run of the same job uses too (#2332)
+    footnote_hint: str | None = None
 
 
 def load_cases(path: Path) -> list[Case]:
@@ -176,6 +180,9 @@ def _case(raw: dict) -> Case:
     producer = raw.get("producer", "")
     if not isinstance(producer, str):
         raise TypeError("producer must be a string")
+    hint = raw.get("footnote_hint")
+    if hint is not None and not isinstance(hint, str):
+        raise TypeError("footnote_hint must be a string")
     return Case(
         id=raw["id"],
         audit=int(raw["audit"]),
@@ -195,6 +202,7 @@ def _case(raw: dict) -> Case:
         utterances=None if utterances is None else tuple(utterances),
         switched_off=DEFAULT_SWITCHED_OFF | {Category(name) for name in off},
         choices=tuple(sorted((doubt, option) for doubt, option in choices)),
+        footnote_hint=hint,
     )
 
 
@@ -249,17 +257,23 @@ def said(run: StepRun) -> list[str]:
 
 
 def run_case(case: Case) -> StepRun:
-    """The built-in steps on the case's document, strict, with the case's switches and
-    stored answers."""
-    context = StepContext(case.document.language, choices=case.choices)
+    """The built-in steps on the case's document, strict, with the case's switches, stored
+    answers and footnote hint."""
+    context = StepContext(
+        case.document.language, choices=case.choices, footnote_hint=case.footnote_hint
+    )
     return run_steps(case.document, context, switched_off=case.switched_off, strict=True)
 
 
 def second_run(case: Case, first: StepRun) -> StepRun:
     """The built-in steps on the first run's script (`rebuilt_from_script`), with the case's
-    switches and no stored answer, as a second run reads it (D-577): an answer's doubt id
-    names the printed text of the first run (#1772)."""
-    context = StepContext(case.document.language, switched_off=case.switched_off)
+    switches and footnote hint and no stored answer, as a second run reads it (D-577): an
+    answer's doubt id names the printed text of the first run (#1772)."""
+    context = StepContext(
+        case.document.language,
+        switched_off=case.switched_off,
+        footnote_hint=case.footnote_hint,
+    )
     # a placeholder whose notice is off is read as printed, so it comes back as read (#463)
     read = [
         index

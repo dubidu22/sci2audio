@@ -1160,6 +1160,35 @@ blocks = [
 ]
 expected = ["Es wurde warm.", "Fußnote 1. Grad Celsius reicht.", "Siehe Fußnote 2. Grad steht dort, der erste Grad auch.", "Es wurde gemessen.", "Fußnote 2. Teil der Daten."]
 
+[[case]]
+id = "de-footnote-hint-in-the-jobs-own-words-before-a-unit"
+audit = 0
+issue = 2332
+goal = "With the hint 'Anmerkung {number}.' a note that starts with a unit reads 'Anmerkung 1. Grad Celsius' on the first and the second run: the number after the hint's word is the note's, no ordinal ('erster Grad'), printed or spoken, as after 'Fußnote' (#566, D-577, spec decision 18)."
+language = "de"
+footnote_hint = "Anmerkung {number}."
+blocks = [
+    { kind = "paragraph", runs = ["Es wurde warm.", { sup = "1" }, " Siehe Anmerkung 2. Grad steht dort, der 1. Grad auch."] },
+    { kind = "footnote", text = "1 °C reicht.", label = "1" },
+    { kind = "paragraph", runs = ["Es wurde gemessen.", { sup = "2" }] },
+    { kind = "footnote", text = "2 Teil der Daten.", label = "2" },
+]
+expected = ["Es wurde warm.", "Anmerkung 1. Grad Celsius reicht.", "Siehe Anmerkung 2. Grad steht dort, der erste Grad auch.", "Es wurde gemessen.", "Anmerkung 2. Teil der Daten."]
+
+[[case]]
+id = "de-footnote-hint-in-the-jobs-own-words-without-a-number"
+audit = 0
+issue = 2332
+goal = "With the hint 'Anmerkung {number}:' a note marked by a symbol is introduced 'Anmerkung:', the placeholder gone with the space before it (spec decision 18)."
+language = "de"
+footnote_hint = "Anmerkung {number}:"
+blocks = [
+    { kind = "paragraph", runs = ["Die Arbeit ist neu.", { sup = "\u2217" }, " Sie dauerte ein Jahr."] },
+    { kind = "footnote", text = "\u2217Die Arbeit entstand am Institut.", label = "\u2217" },
+]
+expected = ["Die Arbeit ist neu.", "Anmerkung: Die Arbeit entstand am Institut.", "Sie dauerte ein Jahr."]
+utterances = ["Die Arbeit ist neu.", "Anmerkung:", "Die Arbeit entstand am Institut.", "Sie dauerte ein Jahr."]
+
 # ---- #101 links and citations (TP-07, TP-03) ------------------------------------------------
 
 [[case]]
