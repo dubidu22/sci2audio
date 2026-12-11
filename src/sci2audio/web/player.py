@@ -225,12 +225,15 @@ class PositionSaves:
         document_id: str,
         stamp: str,
         change: Callable[[Position], Position | None],
+        *,
+        legacy: tuple[str, ...] = (),
     ) -> None:
-        """Read the position recorded for this audiobook and write what `change` makes of
-        it, in one turn; nothing is written for no record or a `change` that gives None.
-        Raises OSError."""
+        """Read the position recorded for this audiobook, kept with its stamp `stamp` or one
+        of its earlier stamps (`legacy`, `Audiobook.stamps`), and write what `change` makes
+        of it with `stamp`, in one turn; nothing is written for no record or a `change` that
+        gives None. Raises OSError."""
         with self.lock:
-            position = recorded_position(work, document_id, stamp)
+            position = recorded_position(work, document_id, stamp, legacy)
             if position is None:
                 return
             changed = change(position)
@@ -238,11 +241,14 @@ class PositionSaves:
                 write_position(work, document_id, stamp, changed)
 
     def forget_unless(self, work: Path, document_id: str, stamp: str) -> None:
-        """Remove the position unless it is recorded for the audiobook `stamp` (none for
-        "") - the read and the removal in one turn (#839), so a save that lands between
-        them is written after the removal, not removed with it. Raises OSError."""
+        """Remove the position unless it is recorded with the audiobook's own stamp `stamp`
+        (none for ""), never one of its earlier stamps: a book made again by another version
+        keeps today's settings-only key among them, and the old time is another sentence in
+        it (#2348); the job's start has moved a position of the same book to its own stamp
+        (`change`). The read and the removal take one turn (#839), so a save that lands
+        between them is written after the removal, not removed with it. Raises OSError."""
         with self.lock:
-            if not stamp or recorded_position(work, document_id, stamp) is None:
+            if not stamp or kept_position(work, document_id, (stamp,)) is None:
                 remove_position(work)
 
 
@@ -285,13 +291,16 @@ def placed_position(
     return replace(position, chapter=at, time=bounds.starts[at] + position.within)
 
 
-def recorded_position(work: Path, document_id: str, stamp: str) -> Position | None:
-    """The position the record keeps for this audiobook (`stamp`) of this document, read
-    without the read-along file: None for no record, a record of something else, or one
-    that is not ours. A record kept before #726 with the book's stamp of then
-    (`legacy_book_key`) is this book's too (D-909). The job's turns of the position
-    (`PositionSaves`) read it so, with the stamp of the audiobook they keep it for."""
-    return kept_position(work, document_id, _stamps(work, stamp))
+def recorded_position(
+    work: Path, document_id: str, stamp: str, legacy: tuple[str, ...] = ()
+) -> Position | None:
+    """The position the record keeps for this audiobook (`stamp`, and its earlier stamps
+    `legacy`) of this document, read without the read-along file: None for no record, a
+    record of something else, or one that is not ours. A record kept before #726 with the
+    book's stamp of then (`legacy_book_key`) is this book's too (D-909). The job's turns of
+    the position (`PositionSaves`) read it so, with the stamps of the audiobook they keep
+    it for."""
+    return kept_position(work, document_id, (*_stamps(work, stamp), *legacy))
 
 
 def kept_position(work: Path, document_id: str, stamps: tuple[str, ...]) -> Position | None:

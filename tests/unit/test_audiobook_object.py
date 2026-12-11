@@ -35,6 +35,7 @@ from web_helpers import offline as offline
 
 import sci2audio.app.audiobook as app_module
 import sci2audio.web.audiobook as module
+from sci2audio import __version__
 from sci2audio.app.audiobook import (
     PLAYS,
     AudiobookState,
@@ -340,7 +341,65 @@ def test_a_growing_book_is_listed_with_its_chapters_and_kept_under_its_key() -> 
     assert judged.listed.chapters == (1, 3)
     record = chapter_record(1, complete=False)
     assert judged.stamps == judged.listed.stamps
-    assert judged.stamps[1] == legacy_book_key(record)
+    # the key holds the version the web's note names (#2348); today's key comes next
+    assert judged.stamps[1:] == (book_key(record), legacy_book_key(record))
+
+
+def _stamps_made_by(version: str, *, gone: tuple[int, ...] = ()) -> tuple[str, ...]:
+    """The stamps of the finished book of three chapters whose `audio.json` names `version`
+    as the one that made it ("": names none), with the MP3s `gone`; the library's are the
+    same."""
+    judged = judge(_gone(*gone, record=replace(RECORD, made_with=version)))
+    assert judged.plays is not None
+    assert judged.listed is not None
+    assert judged.listed.stamps == judged.stamps
+    return judged.stamps
+
+
+def test_two_books_with_the_same_settings_made_by_two_versions_have_two_stamps() -> None:
+    """#2348: the book's key holds the version that made it, so a book made again by
+    another version is another audiobook to a position or a capture; today's key and the
+    key before #726 come after it as legacy stamps (#2344 decision 8)."""
+    record = chapter_record()
+    legacy = (book_key(record), legacy_book_key(record))
+    old, new = _stamps_made_by("1.4.0"), _stamps_made_by(__version__)
+    assert old[0] != new[0]
+    assert old == (book_key(record, "1.4.0"), *legacy)
+    assert new == (book_key(record, __version__), *legacy)
+    assert book_key(record, "1.4.0") not in legacy
+    # a book some of whose chapters' files are gone keeps the stamps of the whole (#1296)
+    assert _stamps_made_by("1.4.0", gone=(1,)) == old
+
+
+def test_a_book_with_no_recorded_version_keeps_the_settings_only_key() -> None:
+    """#2348: an `audio.json` without `"sci2audio"` keeps today's key."""
+    record = chapter_record()
+    assert _stamps_made_by("") == (book_key(record), legacy_book_key(record))
+    assert book_key(record, "") == book_key(record)
+
+
+def test_a_growing_command_line_book_is_kept_under_the_running_version() -> None:
+    """#2348: a command-line run keeps no version (`made_by_run`), and the `audio.json` it
+    writes once done names the running one: its growing book is kept under that, so the
+    book has one stamp while it grows and once it is done, as on the web (#724)."""
+    unversioned = replace(GROWN, made=replace(MADE, version=""))
+    grown = chapter_record(1, complete=False)
+    assert judge(unversioned).stamps == (
+        book_key(grown, __version__),
+        book_key(grown),
+        legacy_book_key(grown),
+    )
+
+
+def test_a_growing_book_is_kept_under_the_version_its_note_names() -> None:
+    """#2348: a growing web book's key holds the version the web's note names, the one its
+    `audio.json` will name once it is done (#724)."""
+    record = chapter_record(1, complete=False)
+    assert judge(GROWN).stamps == (
+        book_key(record, MADE.version),
+        book_key(record),
+        legacy_book_key(record),
+    )
 
 
 def test_a_book_without_a_chapter_record_is_kept_under_its_files_hash() -> None:
@@ -790,9 +849,14 @@ def test_the_stamps_are_the_books_key_then_its_earlier_key(bench: Bench, key: st
     assert book is not None
     record = read_record(book.work)
     assert record is not None
-    # the chapter record vouches for the read-along file, so the stamp is the book's key
-    assert book.stamps == (book_key(record), legacy_book_key(record))
-    assert stamp_of(book) == book_key(record)
+    # the chapter record vouches for the read-along file, so the stamp is the book's key,
+    # which holds the version that made it (#2348), then its keys before #2348 and #726
+    assert book.stamps == (
+        book_key(record, __version__),
+        book_key(record),
+        legacy_book_key(record),
+    )
+    assert stamp_of(book) == book_key(record, __version__)
 
 
 def test_the_laid_out_document_is_the_one_the_job_read(bench: Bench, key: str) -> None:

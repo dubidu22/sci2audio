@@ -43,6 +43,7 @@ from functools import cached_property
 from pathlib import Path, PurePath
 from typing import Any, Protocol
 
+from sci2audio import __version__
 from sci2audio.app.config import load_settings
 from sci2audio.app.playable import ChapterRecord, RecordedFile, read_record, settings_key
 from sci2audio.app.sentences import SentenceMap, sentence_map
@@ -324,12 +325,25 @@ def readalong_agrees(record: AudioRecord, data: ReadAlong) -> bool:
 READALONG_SUFFIX = ".readalong.json"
 
 
-def book_key(record: ChapterRecord) -> str:
-    """The stamp of the book the chapter record describes: its settings. The same while the
-    book grows, once it is done and when chapters are added later (#726, the settings key
-    holds no chapter choice); another for any other settings."""
-    data = json.dumps([record.settings], separators=(",", ":"))
+def book_key(record: ChapterRecord, version: str = "") -> str:
+    """The stamp of the book the chapter record describes: its settings and the sci2audio
+    `version` that made it (`audio.json`, or the web's note while it grows; the running one
+    while a command-line run, which keeps none, grows it). The same while
+    the book grows, once it is done and when chapters are added later by that version (#726,
+    the settings key holds no chapter choice); another for any other settings, and for the
+    book made again by another version, where the same time is another sentence (#2348).
+    With no version (an `audio.json` without one) it is the settings-only key every book
+    had before #2348, which stays a legacy stamp of a versioned book."""
+    parts = [record.settings, version] if version else [record.settings]
+    data = json.dumps(parts, separators=(",", ":"))
     return hashlib.sha256(data.encode()).hexdigest()[:16]
+
+
+def book_stamps(record: ChapterRecord, own: str) -> tuple[str, ...]:
+    """The stamps a position in the book of `record` whose key is `own` is read with: its
+    own key, then the keys it had before #2348 and before #726 (D-909)."""
+    earlier = (book_key(record), legacy_book_key(record))
+    return earlier if own == earlier[0] else (own, *earlier)
 
 
 def legacy_book_key(record: ChapterRecord) -> str:
@@ -638,14 +652,17 @@ class Judgement:
 
     @cached_property
     def stamps(self) -> tuple[str, ...]:
-        """The stamps a listening position in what plays is kept with: the book's key, then
-        the key it had before #726 (D-909); the read-along file's hash for a book without a
-        chapter record naming it. Empty while nothing plays or the file can't be read."""
+        """The stamps a listening position in what plays is kept with: the book's key, of
+        its settings and the version that made it (#2348), then its keys before #2348 and
+        #726 (D-909); the read-along file's hash for a book without a chapter record naming
+        it. Empty while nothing plays or the file can't be read."""
         if self.plays is None:
             return ()
         located = self.plays.located
-        stamp = located.key or self._hash16(located.folder, located.name)
-        return () if stamp is None else self._stamps_of(stamp)
+        if located.key:
+            return self._stamps_of(located.key)
+        stamp = self._hash16(located.folder, located.name)
+        return () if stamp is None else (stamp,)
 
     @cached_property
     def folder(self) -> Path | None:
@@ -758,12 +775,12 @@ class Judgement:
             seen = self.look.file(folder, record.readalong)
             if seen is None:
                 continue
-            stamp = self._key_for(folder, record.readalong) or self._hash16(
-                folder, record.readalong
-            )
+            key = self._key_for(folder, record)
+            stamp = key or self._hash16(folder, record.readalong)
             if stamp is None or seen.readalong is None:
                 continue
-            return Listed(record.duration, self._stamps_of(stamp), Bounds.of(seen.readalong))
+            stamps = self._stamps_of(key) if key else (stamp,)
+            return Listed(record.duration, stamps, Bounds.of(seen.readalong))
         return Listed(record.duration)
 
     @cached_property
@@ -879,7 +896,7 @@ class Judgement:
                 continue
             if any(self.look.file(folder, name) is None for name in record.names):
                 continue
-            key = self._key_for(folder, record.readalong)
+            key = self._key_for(folder, record)
             return Current(record, Located(folder, data, record.readalong, key))
         if not changed and first is not None:
             partial = self._partial_in(record, first)
@@ -908,7 +925,7 @@ class Judgement:
         data = None if seen is None else seen.readalong
         if data is None or not readalong_agrees(record, data):
             return None
-        key = self._key_for(folder, record.readalong)
+        key = self._key_for(folder, record)
         if not key or len(data.chapters) != len(chapters.chapters):
             return None
         for times, chapter in zip(data.chapters, chapters.chapters, strict=True):
@@ -972,7 +989,11 @@ class Judgement:
                 ai=made.ai,
                 ai_model=made.ai_model,
             )
-            return Current(audio, Located(folder, data, entry.name, book_key(record)), record)
+            # a command-line run keeps no version (`made_by_run`): its book is kept under the
+            # running one's, which its `audio.json` will name once the run is done, so the
+            # stamp stays when it is (#2348)
+            key = book_key(record, made.version or __version__)
+            return Current(audio, Located(folder, data, entry.name, key), record)
         return None
 
     def _growing_readalong(
@@ -1035,24 +1056,24 @@ class Judgement:
                     return folder
         return None
 
-    def _key_for(self, folder: Path, readalong: str) -> str:
-        """The book's key if the chapter record vouches for this very read-along file."""
+    def _key_for(self, folder: Path, audio: AudioRecord) -> str:
+        """The key of the book `audio` describes, made by the version it names, if the
+        chapter record vouches for its very read-along file."""
         record = self.look.chapters
         if record is None:
             return ""
         for entry in record.book:
-            if entry.name == readalong and self.vouched(
+            if entry.name == audio.readalong and self.vouched(
                 folder, entry.name, entry.bytes, entry.sha256
             ):
-                return book_key(record)
+                return book_key(record, audio.made_with)
         return ""
 
-    def _stamps_of(self, stamp: str) -> tuple[str, ...]:
-        """`stamp`, and the book's stamp before #726 when `stamp` is its book's key."""
+    def _stamps_of(self, key: str) -> tuple[str, ...]:
+        """The stamps of the book whose key is `key`: it, then its earlier keys
+        (`book_stamps`)."""
         record = self.look.chapters
-        if record is not None and stamp and book_key(record) == stamp:
-            return (stamp, legacy_book_key(record))
-        return (stamp,)
+        return (key,) if record is None or not key else book_stamps(record, key)
 
     def _hash16(self, folder: Path, name: str) -> str | None:
         seen = self.look.file(folder, name)
