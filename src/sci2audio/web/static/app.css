@@ -906,12 +906,27 @@ table.changes { width: 100%; font-size: 14px; }
    #2302 it stands there from 1100 px, unless the panel stands beside the desk below 1700 px,
    where the text would drop under 40ch; there, and below 1100 px, the page stays as it was.
    The newest item is large, earlier ones smaller, their code clipped to a few lines. */
-.listen { --pane: clamp(240px, 22vw, 440px); }
+.listen { --pane: clamp(240px, 22vw, 440px); --pane-bar: 56px; }
 .figures-pane {
   display: none; flex-direction: column; min-width: 0; background: var(--desk);
   position: sticky; top: 0; max-height: calc(100vh - var(--dock-h, 0px)); border-left: 1px solid var(--rule); margin-left: 24px;
 }
-.figures-pane h2 { font-size: 15px; margin: 0; padding: 14px 18px 10px; border-bottom: 1px solid var(--rule); }
+/* an area's head (#2299; the footnote strip's too, #2310): its name and Minimise, or, while
+   it is minimised, the bar's button that brings it back */
+.area-head { display: flex; align-items: center; gap: 8px; padding: 9px 10px 7px 18px; border-bottom: 1px solid var(--rule); }
+.area-head h2 { font-size: 15px; margin: 0 auto 0 0; }
+.area-head .area-restore { display: none; }
+/* minimised (#2299, spec decision 19): a thin bar along the text's edge, the area's name
+   written down it and the button that brings the area back; the text takes the room */
+.minimised .area-head { flex-direction: column; gap: 10px; padding: 12px 0; border-bottom: 0; }
+.minimised .area-head h2 { writing-mode: vertical-rl; margin: 0; }
+.minimised .area-head .area-minimise { display: none; }
+.minimised .area-head .area-restore { display: inline-flex; }
+.listen:has(> .figures-pane.minimised) { --pane: var(--pane-bar); }
+.figures-pane.minimised { margin-left: 12px; height: calc(100vh - var(--dock-h, 0px)); }
+.figures-pane.minimised > :not(.area-head) { display: none; }
+/* before the first item: one quiet line, never a live region (spec decisions 8 and 25) */
+.view .figures-pane .pane-first { max-width: none; margin: 14px 18px 0; font: 400 13.5px/1.45 var(--ui); color: var(--ink-2); }
 /* the script keeps the listener's place when an item comes on top, in every browser */
 .pane-list { list-style: none; margin: 0; padding: 14px 18px 16px; overflow: auto; overflow-anchor: none; flex: 1 1 auto; min-height: 0; }
 .view .pane-list li.pane-item { max-width: none; margin: 0 0 16px; padding: 0 0 14px; border-bottom: 1px solid var(--rule); font: 400 13px/1.45 var(--ui); color: var(--ink-2); }

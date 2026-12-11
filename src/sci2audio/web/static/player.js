@@ -115,7 +115,9 @@ function readAlong() {
   // its latest event at or before the time: the newest first and large, earlier ones smaller
   // below. A rewind or a jump takes away what lies after it, and moving past brings it back;
   // an event's reason changes nothing here.
-  const paneList = document.getElementById("figures-list"); // none: nothing for the pane
+  const paneList = document.getElementById("figures-list");
+  // before the first item one quiet line says where it will appear (#2299, spec decision 8)
+  const paneFirst = document.getElementById("figures-first");
   const shows = data.shows || [];
   const paneItems = new Map(
     paneList ? [...paneList.children].map((item) => [Number(item.dataset.block), item]) : [],
@@ -175,6 +177,7 @@ function readAlong() {
       item.hidden = true;
       item.classList.remove("newest");
     }
+    if (paneFirst) paneFirst.hidden = wanted.length > 0;
     const kept = focused && !focused.closest("[hidden]");
     if (kept && document.activeElement !== focused) focused.focus({ preventScroll: true });
     if (anchor) {
@@ -182,6 +185,9 @@ function readAlong() {
       paneList.scrollTop += anchor.item.getBoundingClientRect().top - top - anchor.at;
     }
   }
+
+  // the pane folds to a bar and back; the text's column changes, so its flags move (#2299)
+  foldable(document.getElementById("figures"), () => placeBars());
 
   // ---- the footnote strip (#2309, spec #2294 decisions 10 and 13) -----------------------
   // The page draws every note hidden, and the notes' records say from when each one shows:
@@ -1811,6 +1817,33 @@ function readAlong() {
       play.focus();
     }
   }
+}
+
+// ---- an area that folds to a bar (#2299; the footnote strip's too, #2310) -------------------
+// Its head's Minimise button folds the area into a thin bar of its name, whose button brings
+// it back (spec #2294 decision 19). The focus goes to the button that took the pressed one's
+// place, so it is never lost to the page. The state lasts for the page; the page may draw an
+// area minimised (decisions 8 and 16), which restores like any other. After each change it
+// calls `changed(minimised)`.
+function foldable(area, changed) {
+  const minimise = area?.querySelector(".area-minimise");
+  const restore = area?.querySelector(".area-restore");
+  if (!minimise || !restore) return null;
+  function set(minimised) {
+    area.classList.toggle("minimised", minimised);
+    changed?.(minimised);
+  }
+  minimise.addEventListener("click", () => {
+    set(true);
+    restore.focus();
+  });
+  restore.addEventListener("click", () => {
+    set(false);
+    minimise.focus();
+  });
+  minimise.disabled = false; // drawn disabled until now (#350)
+  restore.disabled = false;
+  return { set, minimised: () => area.classList.contains("minimised") };
 }
 
 // ---- the context panel (#393): Changes, Chapters and Captures (#397) --------------------------
