@@ -215,7 +215,7 @@ _Avoid_: captures broken, read-only captures
 ### Listening
 
 **Figures pane**:
-The area right of the text on the Listen page that fills while listening: each pane item the voice has reached, once, ordered by its latest show event at or before now, the newest first and large, earlier ones smaller below. It follows the audio on a rewind or a jump, scrolls apart from the text, and is a labelled region that never speaks by itself (#2297, spec #2294). Its Minimise button folds it to a thin bar labelled Figures, whose button brings it back; a document with nothing for it starts so (#2299). While it is visible, an item it draws leaves the text: its notice box keeps the spoken words and a Shown beside button, which brings the item to the top of the pane (#2300).
+The area right of the text on the Listen page that fills while listening: each pane item the voice has reached, once, ordered by its latest show event at or before now, the newest first and large, earlier ones smaller below. It follows the audio on a rewind or a jump, scrolls apart from the text, and is a labelled region that never speaks by itself (#2297, spec #2294). Its Minimise button folds it to a thin bar labelled Figures, whose button brings it back; a document with nothing for it starts so (#2299). While it is visible, an item it draws leaves the text: its notice box keeps the spoken words and a Shown beside button, which brings the item to the top of the pane (#2300). A handle between it and the text sizes it, by a drag or the arrow keys, between 240 px and 60% of the window while the text keeps about 40ch (#2301).
 _Avoid_: figure panel, sidebar, gallery
 
 **Show event**:
