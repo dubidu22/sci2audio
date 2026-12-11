@@ -127,7 +127,7 @@
   {% if announce %}<p id="reading" class="visually-hidden" aria-live="polite"></p>{% endif %}
   <div id="text" class="read-along" role="region" aria-label="{{ t('listen.text') }}" lang="{{ view.language }}">
   {% for chapter in view.chapters %}
-  {{ sheet_chapter(chapter, loop.index0) }}
+  {{ sheet_chapter(chapter, loop.index0, true) }}
   {% endfor %}
   </div>
 </article>

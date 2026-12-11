@@ -439,7 +439,9 @@ def test_a_skipped_figure_shows_and_lights_up_its_notice(
     )
     listen_to(page, live, tmp_path / "figure.pdf", pdf)
     notice = page.locator(".notice")
-    expect(notice).to_have_text("Spoken notice: Figure 1 is skipped.")
+    # its button for the figures pane follows the words, drawn while the pane shows its
+    # figure (#2300, spec #2294 decision 7)
+    expect(notice).to_have_text("Spoken notice: Figure 1 is skipped. Shown beside")
     check_axe(page, "player with a notice")
     notice.click()  # the notice is a sentence like any other
     page.wait_for_function("() => !document.getElementById('audio').paused")
