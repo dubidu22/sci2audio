@@ -1,0 +1,412 @@
+"""The footnote strip on the Listen page (#2309, spec #2294 decisions 3, 10, 13, 24 and 25).
+
+Below the text a strip shows the footnote of the sentence being read: a note appears when the
+sentence holding its mark starts and stays until the next note's sentence starts; the notes
+of one sentence appear together, in reading order; a note whose mark was not found appears
+when the voice reaches it. The item is highlighted while its hint or its text is read. Before
+the first note one quiet line stands there. It is a labelled region at the foot of the text
+column, in view while the text scrolls, reachable by Tab and never a live region; Focus
+listening shows none.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import threading
+from pathlib import Path
+from typing import Any
+
+import pdf_maker
+from pdf_maker import Rect, Text, make_pdf
+from playwright.sync_api import Page, expect
+from test_figures_pane import frames, move_to
+from test_player import listen_to
+
+from conftest import Live, at_rest, check_axe, settled, tab_key
+
+WIDE = {"width": 1440, "height": 900}
+
+LONG = b"".join(
+    f"Then the text goes on, paragraph {k}, in plain words.\n\n".encode() for k in range(30)
+)
+# three notes: one after "It works.", two after "It holds."
+NOTED = (
+    b"# Paper\n\nIt works.[^a] It holds.[^b][^c] Done.\n\n" + LONG + b"[^a]: A short note.\n\n"
+    b"[^b]: Second note. With two sentences.\n\n[^c]: Third.\n"
+)
+TEXTS = ["A short note.", "Second note. With two sentences.", "Third."]
+
+
+def open_notes(
+    page: Page, live: Live, tmp_path: Path, name: str = "notes.md", data: bytes = NOTED
+) -> None:
+    page.set_viewport_size(WIDE)
+    listen_to(page, live, tmp_path / name, data)
+    at_rest(page)
+    expect(page.locator("#timeline")).to_be_enabled()
+
+
+def notes_of(page: Page) -> list[dict[str, Any]]:
+    found: list[dict[str, Any]] = page.evaluate(
+        "() => JSON.parse(document.getElementById('player-data').textContent).notes"
+    )
+    return found
+
+
+def chunks_of(page: Page) -> list[list[Any]]:
+    found: list[list[Any]] = page.evaluate(
+        "() => JSON.parse(document.getElementById('player-data').textContent).chunks"
+    )
+    return found
+
+
+SHOWN = """() => [...document.querySelectorAll('#footnotes-list > li')]
+    .filter((item) => !item.hidden).map((item) => Number(item.dataset.block))"""
+READING = """() => [...document.querySelectorAll('#footnotes-list > li.reading')]
+    .map((item) => Number(item.dataset.block))"""
+
+
+def wait_shown(page: Page, blocks: list[int]) -> None:
+    page.wait_for_function(
+        f"(wanted) => JSON.stringify(({SHOWN})()) === JSON.stringify(wanted)", arg=blocks
+    )
+    assert page.evaluate(SHOWN) == blocks
+    quiet = page.locator("#footnotes-first")
+    if blocks:
+        expect(quiet).to_be_hidden()
+    else:
+        expect(quiet).to_be_visible()
+
+
+def wait_reading(page: Page, blocks: list[int], timeout: float = 5_000) -> None:
+    page.wait_for_function(
+        f"(wanted) => JSON.stringify(({READING})()) === JSON.stringify(wanted)",
+        arg=blocks,
+        timeout=timeout,
+    )
+
+
+def box(page: Page, selector: str) -> dict[str, float]:
+    found = page.locator(selector).bounding_box()
+    assert found is not None, selector
+    return found
+
+
+def test_the_strip_is_a_quiet_labelled_region_at_the_foot_of_the_text_column(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """Spec decision 25: reachable by Tab and readable, never a live region; it stays in
+    view while the text scrolls, and the sentence being read never hides under it."""
+    page = signed_in
+    open_notes(page, live, tmp_path)
+    region = page.get_by_role("region", name="Footnotes")
+    expect(region).to_be_visible()
+    expect(region).to_have_attribute("id", "footnotes")
+    first = page.locator("#footnotes-first")
+    expect(first).to_have_text("Footnotes appear here as they are read.")
+    wait_shown(page, [])
+    assert page.evaluate(
+        """() => !document.getElementById('footnotes').closest('[aria-live], [role=status],'
+            + ' [role=log], [role=alert]') && !document.querySelector('#footnotes [aria-live]')"""
+    )
+    # in Tab order after the text, and the keys go on past it
+    listing = page.locator("#footnotes-list")
+    listing.focus()
+    expect(listing).to_be_focused()
+    page.keyboard.press(tab_key(page))
+    assert page.evaluate(
+        "() => !document.getElementById('footnotes').contains(document.activeElement)"
+        " && document.activeElement !== document.body"
+    )
+    listing.focus()
+    page.keyboard.press(f"Shift+{tab_key(page)}")
+    assert page.evaluate(
+        """() => document.querySelector('.desk').contains(document.activeElement)
+            && !document.getElementById('footnotes').contains(document.activeElement)"""
+    )
+    # at the foot of the text column: as wide as the sheet, above the dock
+    strip, sheet = box(page, "#footnotes"), box(page, ".sheet")
+    assert abs(strip["x"] - sheet["x"]) < 1
+    assert abs(strip["width"] - sheet["width"]) < 1
+    # in view while the text scrolls, above the pinned dock
+    for scroll in (0, 900, 2000):
+        page.evaluate("(y) => window.scrollTo(0, y)", scroll)
+        frames(page)
+        strip, dock = box(page, "#footnotes"), box(page, "#dock")
+        assert strip["y"] >= 0, scroll
+        assert strip["y"] + strip["height"] <= dock["y"] + 1, (scroll, strip, dock)
+    # the sentence being read is brought above the strip, not under it
+    page.evaluate("() => window.scrollTo(0, 0)")
+    sentence = page.locator("#text .s", has_text="paragraph 12,")
+    chunk = int(sentence.get_attribute("data-chunk") or -1)
+    move_to(page, chunks_of(page)[chunk][0] + 0.001)
+    expect(sentence).to_have_class(re.compile(r"\bnow\b"))
+    page.wait_for_function(
+        """(id) => {
+            const s = document.getElementById(id).getBoundingClientRect();
+            const strip = document.getElementById('footnotes').getBoundingClientRect();
+            return s.top >= 0 && s.bottom <= strip.top;
+        }""",
+        arg=sentence.get_attribute("id"),
+    )
+    assert not live.outside
+
+
+def test_a_note_shows_from_its_mark_sentence_until_the_next_note_s_sentence(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """Spec decision 13; a rewind or a jump shows the group of the new place, and the quiet
+    line before the first note."""
+    page = signed_in
+    open_notes(page, live, tmp_path)
+    a, b, c = notes_of(page)
+    assert [n["left_out"] for n in (a, b, c)] == [False] * 3
+    assert b["show"][:2] == c["show"][:2]  # the two notes of "It holds."
+    items = page.locator("#footnotes-list > li")
+    expect(items).to_have_text(TEXTS)
+    wait_shown(page, [])
+    move_to(page, a["show"][0] + 0.001)
+    wait_shown(page, [a["block"]])
+    move_to(page, b["show"][0] - 0.01)  # its note read, the next note's sentence not yet
+    wait_shown(page, [a["block"]])
+    move_to(page, b["show"][0] + 0.001)
+    wait_shown(page, [b["block"], c["block"]])  # together, in reading order
+    expect(page.locator("#footnotes-list > li:not([hidden])")).to_have_text(TEXTS[1:])
+    move_to(page, chunks_of(page)[-1][0] + 0.001)  # the book's end: the last group stays
+    wait_shown(page, [b["block"], c["block"]])
+    move_to(page, a["show"][0] + 0.2)  # a rewind
+    wait_shown(page, [a["block"]])
+    move_to(page, 0)
+    wait_shown(page, [])
+    # a jump: a click on "It holds." plays from it
+    page.locator("#text .s", has_text="It holds.").click()
+    wait_shown(page, [b["block"], c["block"]])
+    page.locator("#play").click()
+    expect(page.locator("#play")).to_have_attribute("aria-label", "Play")
+    # a chapter jump back to the start: before the first note
+    page.locator(".chapter-button[data-chapter='0']").click()
+    wait_shown(page, [])
+    assert not live.outside
+
+
+def test_the_item_is_highlighted_while_its_hint_or_its_text_is_read(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    page = signed_in
+    open_notes(page, live, tmp_path)
+    a, b, c = notes_of(page)
+    chunks = chunks_of(page)
+    move_to(page, a["show"][0] + 0.001)  # the sentence holding its mark: shown, not read
+    wait_shown(page, [a["block"]])
+    wait_reading(page, [])
+    move_to(page, chunks[a["hint"]][0] + 0.001)
+    wait_reading(page, [a["block"]])
+    move_to(page, chunks[a["first"]][0] + 0.001)
+    wait_reading(page, [a["block"]])
+    move_to(page, chunks[b["last"]][0] + 0.001)  # "With two sentences."
+    wait_reading(page, [b["block"]])
+    move_to(page, chunks[c["hint"]][0] + 0.001)
+    wait_shown(page, [b["block"], c["block"]])
+    wait_reading(page, [c["block"]])
+    move_to(page, chunks[c["last"] + 1][0] + 0.001)  # "Done.": the group stays, read no more
+    wait_reading(page, [])
+    wait_shown(page, [b["block"], c["block"]])
+    # the mark is drawn plainly: a bar, not colour alone
+    reading = page.locator("#footnotes-list > li").nth(0)
+    move_to(page, chunks[a["hint"]][0] + 0.001)
+    wait_reading(page, [a["block"]])
+    width = reading.evaluate("(item) => parseFloat(getComputedStyle(item).borderLeftWidth)")
+    assert width >= 3
+    # and as the voice goes on
+    move_to(page, 0)
+    page.locator("#text .s", has_text="It works.").click()
+    wait_reading(page, [a["block"]], timeout=30_000)
+    wait_reading(page, [b["block"]], timeout=30_000)
+    page.locator("#play").click()
+    assert not live.outside
+
+
+def unfound_note() -> bytes:
+    """A note whose mark is set in the body size: it is no superscript, so its mark is not
+    found and the note is read where it is printed."""
+    return make_pdf(
+        [
+            Text("Introduction", 72, 80, size=14),
+            Text("It works on every page we tried 1. It holds for the rest.", 72, 100, size=11),
+            *[
+                Text(f"Then the text goes on, line {k}, in the body size.", 72, 114 + 14 * k)
+                for k in range(25)
+            ],
+            Rect(72, 700, 140, 700.5),
+            Text("1", 72, 712, size=6),
+            Text(" A note on the pages we tried.", 72 + pdf_maker.width("1", size=6), 714, size=8),
+        ]
+    )
+
+
+def test_a_note_whose_mark_was_not_found_appears_when_the_voice_reaches_it(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    page = signed_in
+    open_notes(page, live, tmp_path, "unfound.pdf", unfound_note())
+    (only,) = notes_of(page)
+    assert only["show"][1] == only["hint"]  # at its own first chunk
+    chunks = chunks_of(page)
+    move_to(page, chunks[only["hint"] - 1][0] + 0.001)  # the last line before it
+    wait_shown(page, [])
+    move_to(page, only["show"][0] + 0.001)
+    wait_shown(page, [only["block"]])
+    wait_reading(page, [only["block"]])
+    expect(page.locator("#footnotes-list > li:not([hidden])")).to_have_text(
+        "1 (read as “Footnote 1.”) A note on the pages we tried."
+    )
+    assert not live.outside
+
+
+def test_an_audiobook_made_earlier_shows_its_notes_from_their_sentences(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """Spec decision 3: an audiobook made by an earlier version, whose notes are read after
+    their sentence, has the same strip."""
+    page = signed_in
+    open_notes(page, live, tmp_path)
+    before = notes_of(page)
+    doc = re.search(r"/documents/([0-9a-f]{16})/listen", page.url)
+    assert doc is not None
+    path = live.config.work_root / doc[1] / "audio.json"
+    stored = json.loads(path.read_text(encoding="utf-8"))
+    stored["sci2audio"] = "0.9.0"
+    path.write_text(json.dumps(stored), encoding="utf-8")
+    page.reload()
+    at_rest(page)
+    expect(page.locator("#marks-note")).to_be_visible()
+    expect(page.locator("#timeline")).to_be_enabled()
+    a, b, c = notes_of(page)
+    assert [n["show"] for n in (a, b, c)] == [n["show"] for n in before]
+    move_to(page, a["show"][0] + 0.001)
+    wait_shown(page, [a["block"]])
+    move_to(page, b["show"][0] + 0.001)
+    wait_shown(page, [b["block"], c["block"]])
+    assert not live.outside
+
+
+# ---- a growing book (#724) ---------------------------------------------------------------
+
+GROWING = (
+    b"# Introduction\n\nThings happen.[^a]\n\n[^a]: Note one.\n\n"
+    b"# Methods\n\nWe measured it.[^b]\n\n[^b]: Note two.\n\n"
+    b"# Results\n\nIt worked well.[^c]\n\n[^c]: Note three.\n"
+)
+
+
+class HoldAt:
+    """The fake voice's `fail_on`: holds the sentence holding `words` until `gate` opens."""
+
+    def __init__(self, words: str) -> None:
+        self.words = words
+        self.reached = threading.Event()
+        self.gate = threading.Event()
+
+    def __call__(self, text: str) -> bool:
+        if self.words in text:
+            self.reached.set()
+            self.gate.wait(120)
+        return False
+
+
+def test_a_chapter_added_to_a_growing_book_brings_its_notes(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    page = signed_in
+    page.set_viewport_size(WIDE)
+    live.install_voice()
+    live.voice.samples_per_character = 600
+    hold = HoldAt("Results")
+    live.voice.fail_on = hold
+    try:
+        path = tmp_path / "growing.md"
+        path.write_bytes(GROWING)
+        page.set_input_files("#file", files=[path])
+        page.get_by_role("button", name="Open and analyse").click()
+        page.wait_for_url(re.compile(r"/documents/[0-9a-f]{16}"))
+        expect(page.locator("#summary")).to_be_visible()
+        settled(page)
+        at_rest(page)
+        page.get_by_role("button", name="Make the audiobook").click()
+        page.wait_for_url(re.compile(r"/jobs/[0-9a-f]{16}-audio-\d+"))
+        assert hold.reached.wait(60)
+        expect(page.locator("#start-listening")).to_be_visible(timeout=30_000)
+        page.get_by_role("link", name="Start listening").click()
+        page.wait_for_url(re.compile(r"/documents/[0-9a-f]{16}/listen$"))
+        at_rest(page)
+        expect(page.locator("#play")).to_be_enabled()
+        expect(page.locator("#footnotes-list > li")).to_have_text(["Note one.", "Note two."])
+        page.evaluate("() => { window.sameLoad = true; }")
+        hold.gate.set()
+        expect(page.locator(".chapter-button")).to_have_count(3, timeout=60_000)
+        expect(page.locator("#footnotes-list > li")).to_have_text(
+            ["Note one.", "Note two.", "Note three."]
+        )
+        assert page.evaluate("() => window.sameLoad === true")
+        third = page.evaluate(
+            "() => { const n = document.getElementById('footnotes-list').lastElementChild;"
+            " return Number(n.dataset.block); }"
+        )
+        # the added chapter's note shows when its sentence starts
+        page.locator("#chapter-2 .s", has_text="It worked well.").click()
+        wait_shown(page, [third])
+        page.locator("#play").click()
+        ids = page.evaluate("() => [...document.querySelectorAll('[id]')].map((e) => e.id)")
+        assert len(ids) == len(set(ids))
+    finally:
+        hold.gate.set()
+    assert not live.outside
+
+
+def test_focus_listening_shows_no_strip(signed_in: Page, live: Live, tmp_path: Path) -> None:
+    """Spec decision 24."""
+    page = signed_in
+    open_notes(page, live, tmp_path)
+    (a, *_rest) = notes_of(page)
+    move_to(page, a["show"][0] + 0.001)
+    wait_shown(page, [a["block"]])
+    page.locator("#focus-on").click()
+    expect(page.locator("#focus-view")).to_be_visible()
+    expect(page.locator("#footnotes")).to_be_hidden()
+    page.locator("#focus-off").click()
+    expect(page.locator("#footnotes")).to_be_visible()
+    assert not live.outside
+
+
+def test_the_strip_passes_axe_in_light_dark_and_german_at_1024_and_1440(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    page = signed_in
+    open_notes(page, live, tmp_path)
+    _a, b, c = notes_of(page)
+    chunks = chunks_of(page)
+    for language in ("en", "de"):
+        if language == "de":
+            page.set_extra_http_headers({"Accept-Language": "de"})
+            page.reload()
+            at_rest(page)
+            expect(page.locator("#footnotes-heading")).to_have_text("Fußnoten")
+            expect(page.locator("#footnotes-first")).to_have_text(
+                "Fußnoten erscheinen hier, sobald sie gelesen werden."
+            )
+        for width in (1024, 1440):
+            page.set_viewport_size({"width": width, "height": 800})
+            frames(page)
+            move_to(page, 0)
+            wait_shown(page, [])
+            check_axe(page, f"listen with the strip's quiet line, {language}, {width} px")
+            move_to(page, chunks[b["hint"]][0] + 0.001)
+            wait_shown(page, [b["block"], c["block"]])
+            wait_reading(page, [b["block"]])
+            assert not page.evaluate("() => document.documentElement.scrollWidth > innerWidth")
+            strip, dock = box(page, "#footnotes"), box(page, "#dock")
+            assert strip["y"] + strip["height"] <= dock["y"] + 1, (width, strip, dock)
+            check_axe(page, f"listen with a note in the strip, {language}, {width} px")
+    page.set_extra_http_headers({})
+    assert not live.outside

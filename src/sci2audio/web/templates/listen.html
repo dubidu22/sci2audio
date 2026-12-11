@@ -8,7 +8,7 @@
 {#- the document's title, as on Prepare, so the tab keeps its name between the two (#1613) #}
 {% block title %}{{ t('listen.title', name=head.title) }} · {{ t('common.app') }}{% endblock %}
 {% block scripts %}{% if view %}<script src="/static/player.js" defer></script>{% endif %}{% endblock %}
-{% from "_listen_chapter.html" import sheet_chapter, pane_item with context %}
+{% from "_listen_chapter.html" import sheet_chapter, pane_item, strip_item with context %}
 {% block view_class %} wide listen-view{% endblock %}
 {% block main %}
 {#- a chapter that does not play, as a row with its state; one not generated has Generate
@@ -120,6 +120,21 @@
   {% endfor %}
   </div>
 </article>
+{#- The footnote strip (#2309, spec #2294 decisions 10, 13, 24 and 25): at the foot of the
+    text column, in view while the text scrolls. Every note is drawn hidden; player.js shows
+    the note of the sentence being read, the notes of one sentence together, and before the
+    first one the quiet line. A labelled region after the text, quiet for screen readers,
+    since the voice reads the note itself; its list takes the focus, so the keys scroll it.
+    Until #2310 it stands there for every document. -#}
+<section class="footnote-strip" id="footnotes" aria-labelledby="footnotes-heading">
+  <h2 id="footnotes-heading">{{ t('listen.footnotes') }}</h2>
+  <p class="strip-first" id="footnotes-first">{{ t('listen.footnotes_first') }}</p>
+  <ol class="strip-list" id="footnotes-list" aria-labelledby="footnotes-heading" tabindex="0">
+  {% for chapter in view.chapters %}{% for item in chapter.strip %}
+  {{ strip_item(item, view.language) }}
+  {% endfor %}{% endfor %}
+  </ol>
+</section>
 {#- Focus listening (#394, DESIGN.md "Focus"): a mode of this page, with no address of its
     own. player.js shows it in place of the rail, the sheet and the panel, and fills the
     stage with the sentence being read and its neighbours, copied from the sheet. -#}

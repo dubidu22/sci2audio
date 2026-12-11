@@ -480,6 +480,8 @@ class ChapterView:
     start: float  # where the chapter starts on the book's timeline, in seconds
     # its figures, tables, formulas and code blocks, by block index, in reading order (#2296)
     items: dict[int, PaneItem] = field(default_factory=dict)
+    # the footnote strip's items whose event lies in it, sorted by time (#2309)
+    strip: list[StripItem] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -522,6 +524,16 @@ class NoteView:
     first: int | None = None
     last: int | None = None
     left_out: bool = False
+
+
+@dataclass(frozen=True)
+class StripItem:
+    """A footnote as the footnote strip shows it (#2309, spec #2294 decision 13): its record
+    (`NoteView`) and its block as the text draws it, whose sentences the strip marks by the
+    ids of the text's own, so it never draws an id twice."""
+
+    note: NoteView
+    block: BlockView
 
 
 @dataclass
@@ -806,9 +818,31 @@ def build_view(
         changes=_changes(document, run, record.switched_off, heard_blocks, marked, notices, moved),
         glossary=rows,
         shows=show_events(views, chunks, by_block),
-        notes=note_views(document, run, readalong, chunks, by_block, firsts, moved),
+        notes=_strip(views, note_views(document, run, readalong, chunks, by_block, firsts, moved)),
         pane=any(chapter.items for chapter in views),
     )
+
+
+def _strip(chapters: Sequence[ChapterView], notes: list[NoteView]) -> list[NoteView]:
+    """Hand each chapter the footnote strip's items of the `notes` whose event lies in it
+    (#2309), as `chapter_data` hands out their records, so a chapter that arrives in a
+    growing book brings its own; returns `notes`. A note left out on the Prepare page has
+    no item until #2313 shows it."""
+    drawn: dict[int, BlockView] = {}
+    for chapter in chapters:
+        heading = [chapter.title_block] if chapter.title_block is not None else []
+        drawn.update((block.index, block) for block in (*heading, *chapter.blocks))
+    for n, chapter in enumerate(chapters):
+        end = chapters[n + 1].first_chunk if n + 1 < len(chapters) else None
+        chapter.strip = [
+            StripItem(note, drawn[note.block])
+            for note in notes
+            if not note.left_out
+            and note.block in drawn
+            and chapter.first_chunk <= note.show.chunk
+            and (end is None or note.show.chunk < end)
+        ]
+    return notes
 
 
 _SHOWN_KINDS = frozenset(str(kind) for kind in PLACEHOLDER_KINDS)

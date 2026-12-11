@@ -218,6 +218,10 @@ _Avoid_: captures broken, read-only captures
 The area right of the text on the Listen page that fills while listening: each pane item the voice has reached, once, ordered by its latest show event at or before now, the newest first and large, earlier ones smaller below. It follows the audio on a rewind or a jump, scrolls apart from the text, and is a labelled region that never speaks by itself (#2297, spec #2294).
 _Avoid_: figure panel, sidebar, gallery
 
+**Footnote strip**:
+The area at the foot of the text column on the Listen page that shows the footnote of the sentence being read: the notes whose mark is in the last such sentence the voice has reached, together and in reading order, until the next note's sentence starts; a note whose mark was not found shows when the voice reaches it. The note is marked while its hint or its text is read; before the first note one quiet line stands there. It stays in view while the text scrolls, follows the audio on a rewind or a jump, and is a labelled region that never speaks by itself (#2309, spec #2294).
+_Avoid_: footnote panel, footnote bar, notes pane
+
 **Show event**:
 An instruction to the Listen page's figures pane: show this figure, table, formula or code block from this time on the book's timeline, with the chunk a click plays from and a reason: `placed` where the voice reaches the item in the reading order (#2295), `referenced` where the text refers to it (kept for #2338).
 _Avoid_: figure cue, pane event, figure timestamp
