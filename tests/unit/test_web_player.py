@@ -1163,6 +1163,213 @@ def test_every_placeholder_shows_once_in_time_order(blocks: list[tuple[str, int]
             assert chunk == (after[0] if after else len(spans) - 1)
 
 
+# ---- footnotes (#2306, spec #2294 decisions 13, 14, 18) -----------------------------------
+#
+# The documents go through the real footnote steps: "It works.1" holds a superscript mark,
+# the note "1 A note." is introduced by "Footnote 1." read over its printed "1" and read
+# after the sentence that holds the mark (#213). The read-alongs are cut as the cutter cuts
+# them: the hint, then the note's text.
+
+
+def note(
+    block: int,
+    show: tuple[float, int],
+    hint: int | None = None,
+    text: tuple[int, int] | None = None,
+    *,
+    mark: str = "1",
+    shared: bool = False,
+    left_out: bool = False,
+) -> dict[str, Any]:
+    first, last = text if text is not None else (None, None)
+    return {
+        "block": block,
+        "mark": mark,
+        "hint": hint,
+        "shared": shared,
+        "first": first,
+        "last": last,
+        "left_out": left_out,
+        "show": [show[0], show[1], block, "placed"],
+    }
+
+
+def notes(view: player.PlayerView) -> list[dict[str, Any]]:
+    return view.data("doc")["notes"]
+
+
+def two_notes(language: str = "en") -> Document:
+    return make_document(
+        [
+            ("paragraph", "It works.1 It holds.2 Done."),
+            Block(BlockKind.FOOTNOTE, "1 A note.", label="1"),
+            Block(BlockKind.FOOTNOTE, "2 Another.", label="2"),
+        ],
+        language,
+        tags={0: [(9, 10, "sup"), (20, 21, "sup")]},
+    )
+
+
+def test_a_note_read_at_its_mark_shows_from_the_start_of_the_mark_s_sentence() -> None:
+    """Spec decision 13: each note's event is at the first piece of the sentence holding its
+    mark (here "It works." is cut in two), its hint is the chunk read over its printed mark
+    and its text the chunks after it."""
+    spans = [(0, 0, 3), (0, 3, 9), (1, 0, 1), (1, 2, 9), (0, 11, 20), (2, 0, 1), (2, 2, 10)]
+    data = readalong([*spans, (0, 22, 27)], joins=[1])
+    view = build_view(two_notes(), record(chunks=8), data)
+    assert notes(view) == [
+        note(1, (0.0, 0), hint=2, text=(3, 3)),
+        note(2, (4.0, 4), hint=5, text=(6, 6), mark="2"),
+    ]
+
+
+def test_several_notes_of_one_sentence_share_its_time_in_reading_order() -> None:
+    document = make_document(
+        [
+            ("paragraph", "It works1 and holds.2 Done."),
+            Block(BlockKind.FOOTNOTE, "1 A note.", label="1"),
+            Block(BlockKind.FOOTNOTE, "2 Another one.", label="2"),
+        ],
+        tags={0: [(8, 9, "sup"), (20, 21, "sup")]},
+    )
+    spans = [(0, 0, 19), (1, 0, 1), (1, 2, 9), (2, 0, 1), (2, 2, 9), (2, 10, 14), (0, 22, 27)]
+    view = build_view(document, record(chunks=7), readalong(spans))
+    assert notes(view) == [
+        note(1, (0.0, 0), hint=1, text=(2, 2)),
+        note(2, (0.0, 0), hint=3, text=(4, 5), mark="2"),
+    ]
+
+
+def test_a_note_whose_mark_was_not_found_shows_at_its_own_first_chunk() -> None:
+    """Spec decision 13: "1" in the running text is no superscript, so the note is read
+    where it is printed and shows when the voice reaches it."""
+    document = make_document(
+        [
+            ("paragraph", "It works. 1 It holds."),
+            Block(BlockKind.FOOTNOTE, "1 A note.", label="1"),
+        ]
+    )
+    spans = [(0, 0, 9), (0, 10, 21), (1, 0, 1), (1, 2, 9)]
+    view = build_view(document, record(chunks=4), readalong(spans))
+    assert notes(view) == [note(1, (2.0, 2), hint=2, text=(3, 3))]
+
+
+def test_every_note_of_an_audiobook_read_before_213_shows_at_its_own_first_chunk() -> None:
+    """Spec decision 3: today's steps would read the notes at their marks, but the audio
+    read them where printed, after "More.", so each shows where it is heard."""
+    document = make_document(
+        [
+            ("paragraph", "It works.1 It holds.2 Done."),
+            ("paragraph", "More."),
+            Block(BlockKind.FOOTNOTE, "1 A note.", label="1"),
+            Block(BlockKind.FOOTNOTE, "2 Another.", label="2"),
+        ],
+        tags={0: [(9, 10, "sup"), (20, 21, "sup")]},
+    )
+    spans = [(0, 0, 9), (0, 11, 20), (0, 22, 27), (1, 0, 5)]
+    spans += [(2, 0, 1), (2, 2, 9), (3, 0, 1), (3, 2, 10)]
+    view = build_view(document, record(chunks=8), readalong(spans))
+    assert notes(view) == [
+        note(2, (4.0, 4), hint=4, text=(5, 5)),
+        note(3, (6.0, 6), hint=6, text=(7, 7), mark="2"),
+    ]
+
+
+def test_a_note_left_out_on_prepare_shows_at_its_set_aside_move_s_mark_sentence() -> None:
+    """Spec decision 14: with "Footnote texts" on, no chunk reads a note, and each shows at
+    the sentence its mark is in, as its set-aside move names it."""
+    spans = [(0, 0, 9), (0, 11, 20), (0, 22, 27)]
+    view = build_view(two_notes(), record(chunks=3, switched_off=frozenset()), readalong(spans))
+    assert notes(view) == [
+        note(1, (0.0, 0), left_out=True),
+        note(2, (1.0, 1), mark="2", left_out=True),
+    ]
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_the_hint_is_found_by_its_span_and_a_chunk_holding_more_is_shared(language: str) -> None:
+    """Spec decision 18: the hint is the chunk inside the introduction's span, whatever it
+    says ("Fußnote 1." in German); a chunk that reads the hint and the note's first sentence
+    together is the hint and the text's first chunk, flagged as shared."""
+    alone = readalong([(0, 0, 9), (1, 0, 1), (1, 2, 9), (0, 11, 20), (2, 0, 1), (2, 2, 10)])
+    view = build_view(two_notes(language), record(chunks=6), alone)
+    assert [(n["hint"], n["shared"], n["first"]) for n in notes(view)] == [
+        (1, False, 2),
+        (4, False, 5),
+    ]
+    together = readalong([(0, 0, 9), (1, 0, 9), (0, 11, 20), (2, 0, 10)])
+    view = build_view(two_notes(language), record(chunks=4), together)
+    assert notes(view) == [
+        note(1, (0.0, 0), hint=1, text=(1, 1), shared=True),
+        note(2, (2.0, 2), hint=3, text=(3, 3), mark="2", shared=True),
+    ]
+
+
+def test_a_note_with_no_printed_mark_has_its_hint_put_before_it() -> None:
+    """A note without a label gets "Footnote." at its block's start: an empty span, which
+    is the hint all the same; its mark is ""."""
+    document = make_document(
+        [("paragraph", "It works."), Block(BlockKind.FOOTNOTE, "A note.", label="")]
+    )
+    spans = [(0, 0, 9), (1, 0, 0), (1, 0, 7)]
+    view = build_view(document, record(chunks=3), readalong(spans))
+    assert notes(view) == [note(1, (1.0, 1), hint=1, text=(2, 2), mark="")]
+
+
+def test_a_note_at_a_chapter_s_end_belongs_to_that_chapter() -> None:
+    document = make_document(
+        [
+            ("heading", "1 One"),
+            ("paragraph", "It works. It holds.1"),
+            ("heading", "2 Two"),
+            Block(BlockKind.FOOTNOTE, "1 A note.", label="1"),
+            ("paragraph", "More."),
+        ],
+        sections=[Section("1 One", 1, 0, 2), Section("2 Two", 1, 2, 5)],
+        tags={1: [(19, 20, "sup")]},
+    )
+    spans = [(0, 0, 5), (1, 0, 9), (1, 10, 19), (3, 0, 1), (3, 2, 9), (2, 0, 5), (4, 0, 5)]
+    data = readalong(spans, (("One", 0), ("Two", 5)), [0, 0, 0, 0, 0, 1, 1])
+    view = build_view(document, record(chunks=7), data)
+    wanted = note(3, (2.0, 2), hint=3, text=(4, 4))
+    assert notes(view) == [wanted]
+    assert [player.chapter_data(view, n)["notes"] for n in (0, 1)] == [[wanted], []]
+
+
+def test_a_note_moved_to_a_chapter_s_start_shows_at_its_own_first_chunk() -> None:
+    """A move to a block's start has no sentence before it: the note shows where the
+    voice reaches it, in the chapter it is read in."""
+    document = make_document(
+        [
+            ("heading", "1 One"),
+            Block(BlockKind.FOOTNOTE, "1 A note.", label="1"),
+            ("heading", "2 Two"),
+            ("paragraph", "More."),
+        ],
+        sections=[Section("1 One", 1, 0, 2), Section("2 Two", 1, 2, 4)],
+    )
+    spans = [(0, 0, 5), (1, 0, 1), (1, 2, 9), (2, 0, 5), (3, 0, 5)]
+    data = readalong(spans, (("One", 0), ("Two", 1)), [0, 1, 1, 1, 1])
+    view = build_view(document, record(chunks=5), data, [*BUILT_IN_STEPS, _ToTheStart()])
+    wanted = note(1, (1.0, 1), hint=1, text=(2, 2))
+    assert notes(view) == [wanted]
+    assert [player.chapter_data(view, n)["notes"] for n in (0, 1)] == [[], [wanted]]
+
+
+def test_a_note_in_a_chapter_that_does_not_play_is_not_listed() -> None:
+    document = make_document(
+        [
+            ("heading", "1 One"),
+            ("paragraph", "It works."),
+            ("heading", "2 Two"),
+            Block(BlockKind.FOOTNOTE, "1 A note.", label="1"),
+        ],
+        sections=[Section("1 One", 1, 0, 2), Section("2 Two", 1, 2, 4)],
+    )
+    view = build_view(document, record(chunks=2), readalong([(0, 0, 5), (1, 0, 9)]))
+    assert notes(view) == []
+
+
 # ---- the routes, after a real audio job --------------------------------------------------
 
 pytestmark = pytest.mark.usefixtures("offline")
