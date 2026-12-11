@@ -17,6 +17,7 @@ from enum import StrEnum
 
 from sci2audio.core import Document, Edit
 from sci2audio.textprep.doubts import Findings
+from sci2audio.textprep.wording import footnote_hint_problem
 
 TEXT_STEP_API = 1  # raised when the interface changes in a way old steps would break
 ANY_LANGUAGE = "*"  # in `TextStep.languages`: the step works for every language
@@ -111,15 +112,24 @@ class StepContext:
     id and option id: a step that reports a doubt reads its choice with `chosen` and emits
     the edits of that option in place of its rule's own. Pairs and not a mapping, so the
     context stays hashable.
+
+    `footnote_hint` is the job's own wording of the words spoken before a note's text, with
+    `{number}` for its mark ("Note {number}."), checked by `footnote_hint_problem`; None
+    keeps the language's own ("Footnote 1.", #2332).
     """
 
     language: str  # the job's language, BCP 47 ("en", "en-GB")
     switched_off: frozenset[Category] = frozenset()  # categories this run will not apply
     choices: tuple[tuple[str, str], ...] = ()  # (doubt id, option id), sorted
+    footnote_hint: str | None = None  # the job's own footnote hint; None: the language's
 
     def __post_init__(self) -> None:
         if not self.language:
             raise ValueError("a step context needs the job's language, e.g. 'en'")
+        if self.footnote_hint is not None and (
+            problem := footnote_hint_problem(self.footnote_hint)
+        ):
+            raise ValueError(problem)
 
     def chosen(self, doubt_id: str) -> str | None:
         """The id of the option chosen for this doubt, or None: then the rule decides."""

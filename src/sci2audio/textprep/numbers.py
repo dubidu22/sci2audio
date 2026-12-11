@@ -109,6 +109,7 @@ from sci2audio.textprep.readings import (
     words_of,
 )
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
+from sci2audio.textprep.wording import footnote_word
 from sci2audio.textprep.wordlists import region_of, sentence_openers
 
 # --- N1 minus sign ---------------------------------------------------------------------------
@@ -423,6 +424,7 @@ class NumbersStep(TextStep):
             return edition_readings(read, language, signal)
 
         raised = raised_exponents(document)
+        note = footnote_word(context.footnote_hint, context.language)  # "Anmerkung 1. Grad"
         edits = []
         doubts: list[Doubt] = []
         for view in second_run(self.id, document, context).blocks():
@@ -448,7 +450,9 @@ class NumbersStep(TextStep):
             ) -> list[Candidate]:
                 def base(read: str) -> list[Candidate]:  # German rules: numbers_de.py
                     if german:
-                        return find_numbers_de(read, forced=forced, spots=spots, editions=signal)
+                        return find_numbers_de(
+                            read, forced=forced, spots=spots, editions=signal, footnote=note
+                        )
                     return find_numbers(
                         read, context.language, forced=forced, spots=spots, editions=signal
                     )

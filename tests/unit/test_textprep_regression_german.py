@@ -43,6 +43,7 @@ SECOND_RUN_CUT_EXCEPTIONS: dict[str, str] = {
     "de-et-al-whose-citation-ended-the-sentence-still-ends-it": _REMOVED_END,
     "de-footnote-hint-before-a-lower-case-word": _PRINTED_HINT,
     "de-footnote-hint-of-a-letter-label-before-a-name": _PRINTED_HINT,
+    "de-footnote-hint-in-the-jobs-own-words-without-a-number": _PRINTED_HINT,
 }
 
 

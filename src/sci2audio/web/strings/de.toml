@@ -474,6 +474,7 @@ pane_table = "Tabelle"
 pane_formula = "Formel"
 pane_code = "Codeblock"
 pane_formula_numbered = "Formel {label}"
+figures = "Abbildungen"  # der Abbildungsbereich neben dem Text: seine Abbildungen, Tabellen, Formeln und Codeblöcke (#2297)
 said_as = "Gelesen als „{said}“"  # Text, den die Stimme anders gelesen hat, als Tooltip (#392)
 said_as_hidden = "(gelesen als „{said}“)"  # dasselbe für Screenreader
 cut_hidden = "(nicht gelesen)"  # eine Streichung, für Screenreader: <s> wird nicht angesagt

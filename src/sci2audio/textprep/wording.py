@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from sci2audio.core import BlockKind
 
@@ -123,3 +123,66 @@ WORDING: Mapping[str, Wording] = {"en": ENGLISH, "de": GERMAN}  # by primary lan
 def wording_for(language: str) -> Wording:
     """The wording for a job's language ("en-GB" uses "en"); English where none exists."""
     return WORDING.get(language.split("-", 1)[0].lower(), ENGLISH)
+
+
+# The job's own footnote hint (#2332, spec decision 18): one line of the user's words with at
+# most one placeholder for the note's mark. It is checked here once, for the app, the API and
+# the settings file alike, and never handed to `str.format` as typed.
+FOOTNOTE_NUMBER = "{number}"
+FOOTNOTE_HINT_MAX = 80  # characters: a hint is a few words before every note
+# what may follow an opening placeholder and goes with it when the note has no number
+_AFTER_OPENING = re.compile(r"\A[.:,;)\]]*\s*")
+
+
+def footnote_hint_problem(hint: str) -> str | None:
+    """What is wrong with a footnote hint, in words a person can act on; None if nothing.
+
+    An empty hint is no problem: it speaks no hint (#2333)."""
+    if not hint:
+        return None
+    if "".join(hint.splitlines()) != hint:
+        return "The footnote hint must be one line."
+    if len(hint) > FOOTNOTE_HINT_MAX:
+        return f"The footnote hint is {len(hint)} characters long; at most {FOOTNOTE_HINT_MAX} fit."
+    if hint.count(FOOTNOTE_NUMBER) > 1:
+        return f"The footnote hint may hold {FOOTNOTE_NUMBER} once only."
+    rest = hint.replace(FOOTNOTE_NUMBER, "")
+    if "{" in rest or "}" in rest:
+        return f"The footnote hint may hold no braces but those of {FOOTNOTE_NUMBER}."
+    if not any(character.isalpha() for character in rest):
+        # a number alone reads as the note's own text, and a symbol mark would say nothing
+        return f"The footnote hint needs a word besides {FOOTNOTE_NUMBER}, such as Note."
+    return None
+
+
+def with_footnote_hint(wording: Wording, hint: str | None) -> Wording:
+    """The wording with a note introduced in the hint's words; unchanged for None or "".
+
+    `footnote` is the hint as a format string for the mark, the user's own braces escaped;
+    `footnote_unnamed`, for a note whose mark no voice reads, drops the placeholder with the
+    white space before it ("Note {number}:" gives "Note:"), or, where the hint opens with
+    it, with the punctuation and white space after it ("{number}. Note" gives "Note")."""
+    if not hint or not hint.strip():
+        return wording  # an empty hint is #2333's
+    hint = hint.strip()
+    escaped = hint.replace("{", "{{").replace("}", "}}")
+    named = escaped.replace(FOOTNOTE_NUMBER.replace("{", "{{").replace("}", "}}"), "{}")
+    before, number, after = hint.partition(FOOTNOTE_NUMBER)
+    if not number:
+        unnamed = hint
+    elif before.strip():
+        unnamed = before.rstrip() + after
+    else:
+        unnamed = after[_AFTER_OPENING.match(after).end() :]  # type: ignore[union-attr]
+    return replace(wording, footnote=named, footnote_unnamed=unnamed)
+
+
+def footnote_word(hint: str | None, language: str) -> str | None:
+    """The word a note's number follows in its hint ("Fußnote" in "Fußnote 1."), or None
+    where the hint sets no word right before it."""
+    pattern = with_footnote_hint(wording_for(language), hint).footnote
+    word = _WORD_BEFORE_NUMBER.search(pattern.partition("{}")[0])
+    return word["word"] if word and "{}" in pattern else None
+
+
+_WORD_BEFORE_NUMBER = re.compile(r"(?P<word>[^\W\d_]+)\s+\Z")

@@ -85,7 +85,7 @@ A span of printed text a built-in text step removes, so a second run no longer s
 _Avoid_: removal, gap, cut
 
 **Footnote hint**:
-The words spoken before a note's text ("Footnote 1.", "Fußnote 1."): the replacement that opens the note's block, told from the note's text by its span, never by its words, and always a sentence of its own (#2305).
+The words spoken before a note's text ("Footnote 1.", "Fußnote 1."): the replacement that opens the note's block, told from the note's text by its span, never by its words, and always a sentence of its own (#2305). A job may word it itself, with `{number}` for the note's mark ("Note {number}." reads "Note 1.", and "Note." for a mark no voice reads); `StepContext.footnote_hint` carries it, `footnote_hint_problem` checks it, and no step reads it again where a note already starts with it (#2332).
 _Avoid_: footnote notice, footnote label (the printed mark)
 
 **Second run**:
@@ -209,6 +209,10 @@ Why a document takes no captures, with the file named: v1.3 markers waiting, the
 _Avoid_: captures broken, read-only captures
 
 ### Listening
+
+**Figures pane**:
+The area right of the text on the Listen page that fills while listening: each pane item the voice has reached, once, ordered by its latest show event at or before now, the newest first and large, earlier ones smaller below. It follows the audio on a rewind or a jump, scrolls apart from the text, and is a labelled region that never speaks by itself (#2297, spec #2294).
+_Avoid_: figure panel, sidebar, gallery
 
 **Show event**:
 An instruction to the Listen page's figures pane: show this figure, table, formula or code block from this time on the book's timeline, with the chunk a click plays from and a reason: `placed` where the voice reaches the item in the reading order (#2295), `referenced` where the text refers to it (kept for #2338).

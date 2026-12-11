@@ -25,7 +25,7 @@ from web_helpers import (
 )
 
 from sci2audio import __version__
-from sci2audio.core import Document, Edit, EditKind, Section, Span
+from sci2audio.core import BlockKind, Document, Edit, EditKind, Section, Span
 from sci2audio.testing.documents import make_document
 from sci2audio.textprep import (
     BUILT_IN_STEPS,
@@ -764,3 +764,32 @@ def test_the_page_data_holds_a_show_event_for_every_placeholder(tmp_path: Path) 
         for at, chunk, _block, reason in shows:
             assert reason == "placed"
             assert at == data["chunks"][chunk][0]
+
+
+NOTED = b"# Paper\n\nIt works.[^a] It holds.\n\n[^a]: A short note.\n"
+
+
+def test_the_page_data_names_each_note_s_mark_sentence_hint_and_text(tmp_path: Path) -> None:
+    """#2306: in a real job the note is read after "It works.": its event is at that
+    sentence, its hint ("Footnote 1.", put before the note) is a chunk of its own and its
+    text the chunk after it."""
+    client, config = server(tmp_path)
+    with client:
+        made = make(client, NOTED, "paper.md")
+        assert made["job"]["state"] == "done", made["job"]
+        doc = made["doc"]["id"]
+        data = player_data(page_of(client, doc))
+        document = player.load_document(work_of(config, doc))
+        (block,) = [n for n, b in enumerate(document.blocks) if b.kind is BlockKind.FOOTNOTE]
+        (note,) = data["notes"]
+        assert {k: note[k] for k in ("block", "mark", "shared", "left_out")} == {
+            "block": block,
+            "mark": document.blocks[block].label,
+            "shared": False,
+            "left_out": False,
+        }
+        hint = note["hint"]
+        assert (note["first"], note["last"]) == (hint + 1, hint + 1)
+        at, chunk, shown_block, reason = note["show"]
+        assert (chunk, shown_block, reason) == (hint - 1, block, "placed")
+        assert at == data["chunks"][chunk][0]

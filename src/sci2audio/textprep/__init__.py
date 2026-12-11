@@ -89,7 +89,15 @@ from sci2audio.textprep.utterances import (
     Utterance,
     cut_utterances,
 )
-from sci2audio.textprep.wording import WORDING, Wording, wording_for
+from sci2audio.textprep.wording import (
+    FOOTNOTE_HINT_MAX,
+    FOOTNOTE_NUMBER,
+    WORDING,
+    Wording,
+    footnote_hint_problem,
+    with_footnote_hint,
+    wording_for,
+)
 
 __all__ = [
     "ABBREVIATIONS",
@@ -99,6 +107,8 @@ __all__ = [
     "BUILT_IN_STEPS",
     "DEFAULT_MAX_CHARS",
     "DEFAULT_SWITCHED_OFF",
+    "FOOTNOTE_HINT_MAX",
+    "FOOTNOTE_NUMBER",
     "GERMAN_REFERENCE_TITLES",
     "GLOSSARY_FORMAT",
     "GLOSSARY_VERSION",
@@ -157,6 +167,7 @@ __all__ = [
     "check_registry",
     "choose_expansions",
     "cut_utterances",
+    "footnote_hint_problem",
     "glossary_data",
     "glossary_from_data",
     "installed_steps",
@@ -170,5 +181,6 @@ __all__ = [
     "step_problems",
     "unspoken",
     "whole_block",
+    "with_footnote_hint",
     "wording_for",
 ]
