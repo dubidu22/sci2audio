@@ -9,6 +9,13 @@ that an accepted block-stage edit covers takes no further edit at all, not even 
 its start or end. `ask`
 edits are accepted like any other; `apply_edits` reads the original for them (D-61 (3)).
 
+A category skipped silently (#2327, spec decision 17 of #2294) is on, but nothing is heard
+where its block-stage edits stand: such an edit, once it would be accepted, is skipped
+silently instead. It claims its block as an accepted block-stage edit does, so the run is
+otherwise the same, and the script reads nothing of that block, not even a notice or a
+pause. Inline edits of the category are accepted as usual: a caption reads at its printed
+place with its pause (spec decision 6). Plugins' block-stage edits are silenced alike.
+
 Moves (#213) come from move steps, which run last. A move claims no text: it is set aside
 when its block or its target block is claimed by a block-stage edit, when its target lies
 strictly inside an accepted edit or at an accepted insertion or pause, or when its block is
@@ -86,6 +93,8 @@ class Status(StrEnum):
     SWITCHED_OFF = "switched-off"  # its category is switched off
     # a term said in full often enough before: read as printed (`choose_expansions`, #1703)
     KEPT_SHORT = "kept-short"
+    # a block-stage edit of a category skipped silently: claims its block, which reads nothing
+    SKIPPED_SILENTLY = "skipped-silently"
 
 
 @dataclass(frozen=True)
@@ -143,8 +152,19 @@ class StepRun:
         return self.edits(Status.ACCEPTED)
 
     def script(self) -> tuple[ScriptPiece, ...]:
-        """The listening script: the original with the accepted edits applied."""
-        return apply_edits(self.document, self.accepted)
+        """The listening script: the original with the accepted edits applied, and nothing
+        of a block skipped silently (#2327)."""
+        silent = self.edits(Status.SKIPPED_SILENTLY)
+        if not silent:
+            return apply_edits(self.document, self.accepted)
+        # applied with the rest, so no printed text of the block is kept, then left out: a
+        # picture-only figure's empty span takes no removal (`core.Edit`)
+        quiet = {edit.span.block for edit in silent}
+        return tuple(
+            piece
+            for piece in apply_edits(self.document, (*self.accepted, *silent))
+            if piece.span.block not in quiet
+        )
 
     @cached_property
     def moved(self) -> Mapping[int, int]:
@@ -168,16 +188,23 @@ def run_steps(
     switched_off: Collection[Category] = DEFAULT_SWITCHED_OFF,
     *,
     strict: bool = False,
+    skipped_silently: Collection[Category] = (),
 ) -> StepRun:
     """Run the steps on the document and settle their edits.
 
     `switched_off` defaults to the categories that are off unless the user turns them on
     (`DEFAULT_SWITCHED_OFF`: "Footnote texts"); pass an empty set to use every category.
+    `skipped_silently` names the categories whose block-stage edits are heard as nothing
+    (#2327); none by default.
 
-    Raise ValueError if the steps are not in a valid order (`check_registry`); in a strict
-    run also StepError for a step that fails or breaks the rules.
+    Raise ValueError if the steps are not in a valid order (`check_registry`) or a category
+    is both switched off and skipped silently; in a strict run also StepError for a step
+    that fails or breaks the rules.
     """
     check_registry(steps)
+    if both := set(switched_off) & set(skipped_silently):
+        names = ", ".join(sorted(both))
+        raise ValueError(f"a category is either switched off or skipped silently: {names}")
     # each step may know which categories this run will not apply (D-595)
     context = replace(context, switched_off=frozenset(switched_off))
     accepted = _Accepted()
@@ -240,7 +267,9 @@ def run_steps(
                 outcomes.append(Outcome(edit, step.category, Status.SET_ASIDE, winner))
             else:
                 accepted.add(edit, step.stage)
-                outcomes.append(Outcome(edit, step.category, Status.ACCEPTED))
+                silent = step.stage is Stage.BLOCK and step.category in skipped_silently
+                status = Status.SKIPPED_SILENTLY if silent else Status.ACCEPTED
+                outcomes.append(Outcome(edit, step.category, status))
     return StepRun(
         document, tuple(outcomes), tuple(problems), tuple(not_run), plugins, tuple(doubts)
     )

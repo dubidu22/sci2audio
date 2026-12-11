@@ -10745,3 +10745,78 @@ expected = [
     "<= [1]=>",
     "⇐.",
 ]
+
+# ---- #2327 a notice kind skipped silently (spec decisions 6 and 17 of #2294) --------------
+# Skip silently is the third choice beside "say it is skipped" and "read as printed": the
+# item is heard as nothing, not even a pause; its caption still reads at its printed place.
+
+[[case]]
+id = "table-skipped-silently-keeps-its-caption"
+audit = 0
+issue = 2327
+goal = "A table skipped silently reads nothing, no notice and no pause; its caption reads at its printed place with its caption pause (spec decisions 6 and 17)."
+skipped_silently = ["tables-and-figures"]
+blocks = [
+    { kind = "paragraph", text = "The scores follow." },
+    { kind = "caption", text = "TABLE I\nMean scores by group", label = "TABLE I", describes = 2 },
+    { kind = "table", text = "Group n Mean\nA 12 3.4\nB 15 2.9" },
+    { kind = "paragraph", text = "The groups differ." },
+]
+expected = ["The scores follow.", "TABLE 1: Mean scores by group", "The groups differ."]
+utterances = ["The scores follow.", "TABLE 1: Mean scores by group", "The groups differ."]
+
+[[case]]
+id = "formula-skipped-silently"
+audit = 0
+issue = 2327
+goal = "A numbered display formula skipped silently reads nothing, no notice and no pause (spec decision 17)."
+skipped_silently = ["formulas"]
+blocks = [
+    { kind = "paragraph", text = "The energy is" },
+    { kind = "formula", text = "E = mc2 (4)", label = "4" },
+    { kind = "paragraph", text = "where c is the speed of light." },
+]
+expected = ["The energy is", "where c is the speed of light."]
+utterances = ["The energy is", "where c is the speed of light."]
+
+[[case]]
+id = "code-block-skipped-silently"
+audit = 0
+issue = 2327
+goal = "A code block skipped silently reads nothing, no notice and no pause (spec decision 17)."
+skipped_silently = ["code"]
+blocks = [
+    { kind = "paragraph", text = "The following example creates a figure." },
+    { kind = "code", text = "import seaborn as sns\ng = sns.relplot(data=fmri, kind=\"line\")" },
+    { kind = "paragraph", text = "Users call these functions directly." },
+]
+expected = ["The following example creates a figure.", "Users call these functions directly."]
+utterances = ["The following example creates a figure.", "Users call these functions directly."]
+
+[[case]]
+id = "picture-only-figure-skipped-silently-keeps-its-caption"
+audit = 0
+issue = 2327
+goal = "A figure that is only a picture (its text empty) skipped silently reads nothing; its caption reads at its printed place (spec decisions 6 and 17)."
+skipped_silently = ["tables-and-figures"]
+blocks = [
+    { kind = "paragraph", text = "The minutes rose." },
+    { kind = "figure", text = "", pictures = [""] },
+    { kind = "caption", text = "Fig. 3\nMinutes per group.", label = "Fig. 3", describes = 1 },
+]
+expected = ["The minutes rose.", "Figure 3: Minutes per group."]
+utterances = ["The minutes rose.", "Figure 3: Minutes per group."]
+
+[[case]]
+id = "unnamed-figure-with-alt-text-skipped-silently"
+audit = 0
+issue = 2327
+goal = "An unnamed figure with alt text skipped silently reads neither its notice nor its alt text, and no pause (spec decision 17)."
+skipped_silently = ["tables-and-figures"]
+blocks = [
+    { kind = "paragraph", text = "The minutes rose." },
+    { kind = "figure", text = "", pictures = ["A bar chart of minutes per group"] },
+    { kind = "paragraph", text = "The mean is high." },
+]
+expected = ["The minutes rose.", "The mean is high."]
+utterances = ["The minutes rose.", "The mean is high."]
