@@ -7,12 +7,14 @@ read as printed. The view also says whether the document holds anything for the 
 
 from __future__ import annotations
 
+import json
+import re
 from pathlib import Path
 from typing import Any
 
 import pytest
 from test_web_figures import _outside, figure_epub, figure_pdf, kinds
-from test_web_player import make, readalong, record, server
+from test_web_player import make, player_data, readalong, record, server
 from web_helpers import offline  # noqa: F401 - fixture
 
 from sci2audio.app.audiobook import Current, Located
@@ -252,3 +254,105 @@ def test_the_listen_page_is_given_the_flag(tmp_path: Path) -> None:
             page = client.get(f"/documents/{made['doc']['id']}/listen")
             assert page.status_code == 200
             assert page.context["pane"] is wanted
+
+
+# ---- the pane on the Listen page (#2297, spec decisions 5, 6, 24 and 25) ---------------------
+
+
+def pane_of(page: str) -> str:
+    """The figures pane's HTML, which stands after the text and before the side panel."""
+    found = re.search(r'<section class="figures-pane" id="figures".*?</section>', page, re.S)
+    assert found is not None, "no figures pane"
+    return found[0]
+
+
+def test_the_listen_page_draws_the_pane_with_every_item_hidden_until_reached(
+    tmp_path: Path,
+) -> None:
+    client, _config = server(tmp_path)
+    with client:
+        made = make(client, MARKDOWN, "notes.md")
+        assert made["job"]["state"] == "done", made["job"]
+        page = client.get(f"/documents/{made['doc']['id']}/listen").text
+        pane = pane_of(page)
+        # a landmark labelled Figures, after the text and before the side panel, and quiet
+        # for screen readers: the voice already announces (spec decision 25)
+        assert pane.startswith(
+            '<section class="figures-pane" id="figures" aria-labelledby="figures-heading">'
+        )
+        assert '<h2 id="figures-heading">Figures</h2>' in pane
+        assert page.index('id="text"') < page.index('id="figures"') < page.index('id="context"')
+        assert "aria-live" not in pane
+        assert 'role="status"' not in pane
+        assert 'role="alert"' not in pane
+        # its list scrolls apart from the text and takes the focus to be scrolled by keys
+        assert re.search(
+            r'<ol class="pane-list" id="figures-list" aria-labelledby="figures-heading"'
+            r' tabindex="0">',
+            pane,
+        )
+        # every item drawn hidden, keyed by the block index the show events name; player.js
+        # shows each as the voice reaches it
+        data = player_data(page)
+        blocks = [int(n) for n in re.findall(r'<li class="pane-item" data-block="(\d+)"', pane)]
+        assert blocks == [block for _, _, block, _ in data["shows"]]
+        assert len(blocks) == 2
+        assert len(re.findall(r'<li class="pane-item" data-block="\d+" hidden>', pane)) == 2
+        # its name and what it shows: a formula's TeX as printed, code with its indent
+        assert '<h3 class="pane-name">Formula</h3>' in pane
+        assert '<h3 class="pane-name">Code block</h3>' in pane
+        assert '<p class="printed" lang="en">E = mc^2</p>' in pane
+        assert (
+            '<pre class="code" translate="no" lang="en"><code>def f():\n    return 1</code></pre>'
+            in pane
+        )
+        client.cookies.set("sci2audio-language", "de")
+        german = pane_of(client.get(f"/documents/{made['doc']['id']}/listen").text)
+        assert '<h2 id="figures-heading">Abbildungen</h2>' in german
+        assert '<h3 class="pane-name">Formel</h3>' in german
+
+
+def test_a_pdf_figures_item_shows_its_crop_its_name_and_its_caption(tmp_path: Path) -> None:
+    client, _config = server(tmp_path)
+    with client:
+        made = make(client, figure_pdf(), "paper.pdf")
+        assert made["job"]["state"] == "done", made["job"]
+        doc = made["doc"]["id"]
+        pane = pane_of(client.get(f"/documents/{doc}/listen").text)
+        (block,) = re.findall(r'<li class="pane-item" data-block="(\d+)" hidden>', pane)
+        assert '<h3 class="pane-name" lang="en">Figure 1</h3>' in pane
+        # the figure route, alt text and lazy loading of the notice box (#293, #582)
+        image = re.search(r'<img class="figure"[^>]*>', pane)
+        assert image is not None
+        assert f'src="/api/v1/documents/{doc}/figures/{block}/0"' in image[0]
+        assert 'alt="Figure 1: A chart of things."' in image[0]
+        assert 'loading="lazy"' in image[0]
+        assert '<p class="pane-caption" lang="en">Figure 1: A chart of things.</p>' in pane
+
+
+def test_a_document_with_nothing_for_the_pane_draws_none(tmp_path: Path) -> None:
+    """Until #2299 minimises it, a pane with nothing to show takes no room."""
+    client, _config = server(tmp_path)
+    with client:
+        made = make(client, b"# One\n\nJust text here.\n", "plain.md")
+        assert made["job"]["state"] == "done", made["job"]
+        page = client.get(f"/documents/{made['doc']['id']}/listen").text
+        assert 'id="figures"' not in page
+        assert 'class="listen"' in page
+
+
+def test_an_older_audiobook_draws_the_pane(tmp_path: Path) -> None:
+    """Spec decision 3: an audiobook made before the pane, by a version with no marks."""
+    client, config = server(tmp_path)
+    with client:
+        made = make(client, MARKDOWN, "notes.md")
+        doc = made["doc"]["id"]
+        path = config.work_root / doc / "audio.json"
+        record = json.loads(path.read_text(encoding="utf-8"))
+        record["sci2audio"] = "0.9.0"
+        path.write_text(json.dumps(record), encoding="utf-8")
+        page = client.get(f"/documents/{doc}/listen").text
+        assert 'id="marks-note"' in page
+        pane = pane_of(page)
+        assert len(re.findall(r'<li class="pane-item" data-block="\d+" hidden>', pane)) == 2
+        assert len(player_data(page)["shows"]) == 2

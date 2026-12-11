@@ -1,0 +1,442 @@
+"""The figures pane on the Listen page (#2297, spec #2294 decisions 3 to 6, 9, 24 and 25).
+
+Right of the text a pane fills while listening: each figure, table, formula and code block
+the voice has reached, once, newest first and large, earlier ones smaller below. It follows
+the audio on a rewind, a move on the timeline, a chapter jump and a resume. It is a labelled
+region between the text and the side panel, never a live region; its list scrolls apart from
+the text, by the keys too, and a new item leaves the listener's place among the earlier ones.
+Until #2302 it stands beside the text from 1100 px, unless the side panel stands beside it
+below 1700 px.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+from typing import Any
+
+from playwright.sync_api import Page, Route, expect
+from test_captures import at_sentence, flags_at
+from test_player import listen_to
+from test_player_figures import figure_pdf
+
+from conftest import Live, at_rest, check_axe, tab_key
+
+WIDE = {"width": 1800, "height": 1000}  # the pane beside the text and the panel beside it
+
+TWO_CHAPTERS = (
+    b"# One\n\nThe first chapter starts with this sentence.\n\n$$\na = b\n$$\n\n"
+    b"The middle of the first chapter follows the formula.\n\n```\nprint(1)\nprint(2)\n```\n\n"
+    b"The first chapter ends after the code.\n\n# Two\n\nThe second chapter starts here.\n\n"
+    b"| a | b |\n|---|---|\n| 1 | 2 |\n\nThe book ends after the table.\n"
+)
+
+
+def many_codes(count: int = 8) -> bytes:
+    """`count` code blocks of ten lines each, a short sentence before each."""
+    parts = ["# Code\n"]
+    for n in range(1, count + 1):
+        lines = "\n".join(f"line_{k} = {n}" for k in range(1, 11))
+        parts.append(f"Listing {n} comes now.\n\n```\n{lines}\n```\n")
+    parts.append("That was all.\n")
+    return "\n".join(parts).encode()
+
+
+def open_book(page: Page, live: Live, tmp_path: Path, name: str, data: bytes) -> None:
+    page.set_viewport_size(WIDE)
+    listen_to(page, live, tmp_path / name, data)
+    at_rest(page)
+    expect(page.locator("#timeline")).to_be_enabled()
+
+
+def shows(page: Page) -> list[list[Any]]:
+    """The page's show events: [at, chunk, block, reason], sorted by time."""
+    found: list[list[Any]] = page.evaluate(
+        "() => JSON.parse(document.getElementById('player-data').textContent).shows"
+    )
+    return found
+
+
+def move_to(page: Page, time: float) -> None:
+    """A move on the timeline, as the pointer makes one (#393)."""
+    page.evaluate(
+        """(time) => {
+            const line = document.getElementById('timeline');
+            line.value = String(time);
+            line.dispatchEvent(new Event('change'));
+        }""",
+        time,
+    )
+
+
+def shown(page: Page) -> list[int]:
+    """The blocks of the items the pane shows, top to bottom."""
+    found: list[int] = page.evaluate(
+        """() => [...document.querySelectorAll('#figures-list > li')]
+            .filter((item) => !item.hidden)
+            .map((item) => Number(item.dataset.block))"""
+    )
+    return found
+
+
+def wait_shown(page: Page, blocks: list[int]) -> None:
+    page.wait_for_function(
+        """(wanted) => JSON.stringify([...document.querySelectorAll('#figures-list > li')]
+            .filter((item) => !item.hidden).map((item) => Number(item.dataset.block)))
+            === JSON.stringify(wanted)""",
+        arg=blocks,
+    )
+    assert shown(page) == blocks
+
+
+def frames(page: Page) -> None:
+    page.evaluate("() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))")
+
+
+def test_the_pane_is_a_quiet_region_between_the_text_and_the_side_panel(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    page = signed_in
+    open_book(page, live, tmp_path, "two.md", TWO_CHAPTERS)
+    region = page.get_by_role("region", name="Figures")
+    expect(region).to_be_visible()
+    expect(region).to_have_attribute("id", "figures")
+    # not a live region, nor inside one: the voice already says what it reaches
+    assert page.evaluate(
+        """() => !document.getElementById('figures').closest('[aria-live], [role=status],'
+            + ' [role=log], [role=alert]') && !document.querySelector('#figures [aria-live]')"""
+    )
+    # in Tab order after the text and before the side panel
+    page.locator("#figures-list").focus()
+    page.keyboard.press(tab_key(page))
+    assert page.evaluate(
+        "() => document.getElementById('context').contains(document.activeElement)"
+    )
+    page.locator("#figures-list").focus()
+    page.keyboard.press(f"Shift+{tab_key(page)}")
+    assert page.evaluate(
+        """() => document.querySelector('.desk').contains(document.activeElement)
+            && !document.getElementById('figures').contains(document.activeElement)"""
+    )
+    assert not live.outside
+
+
+def test_each_item_shows_once_as_the_voice_reaches_it_and_follows_every_move(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """Spec decision 5: newest first and large, earlier ones below; a rewind, a move on the
+    timeline, a chapter jump or a resume to before an item's event removes it, and moving
+    past brings it back."""
+    page = signed_in
+    open_book(page, live, tmp_path, "two.md", TWO_CHAPTERS)
+    events = shows(page)
+    assert [reason for *_, reason in events] == ["placed"] * 3
+    formula, code, table = (block for _, _, block, _ in events)
+    wait_shown(page, [])  # nothing reached yet
+    move_to(page, events[1][0] + 0.2)
+    wait_shown(page, [code, formula])
+    newest = page.locator("#figures-list > li:not([hidden])")
+    expect(newest.first).to_have_class(re.compile(r"\bnewest\b"))
+    expect(newest.nth(1)).not_to_have_class(re.compile(r"\bnewest\b"))
+    # an earlier item is drawn smaller than the newest
+    sizes = page.evaluate(
+        """() => [...document.querySelectorAll('#figures-list > li:not([hidden]) .pane-name')]
+            .map((name) => parseFloat(getComputedStyle(name).fontSize))"""
+    )
+    assert sizes[0] > sizes[1]
+    move_to(page, (events[0][0] + events[1][0]) / 2)  # back between the two
+    wait_shown(page, [formula])
+    move_to(page, 0)  # back before the first
+    wait_shown(page, [])
+    move_to(page, events[2][0] + 0.2)  # past them all
+    wait_shown(page, [table, code, formula])
+    # a chapter jump back to the first chapter's start: nothing reached there yet
+    page.locator(".chapter-button[data-chapter='0']").click()
+    wait_shown(page, [])
+    page.locator("#play").click()  # pause what the jump started
+    page.locator(".chapter-button[data-chapter='1']").click()
+    wait_shown(page, [code, formula])
+    page.locator("#play").click()
+    expect(page.locator("#play")).to_have_attribute("aria-label", "Play")
+    # a resume to the place kept: between the formula and the code block
+    with page.expect_response(lambda answer: answer.url.endswith("/position")):
+        move_to(page, (events[0][0] + events[1][0]) / 2)
+    wait_shown(page, [formula])
+    page.reload()
+    at_rest(page)
+    wait_shown(page, [])
+    page.locator("#resume-continue").click()
+    wait_shown(page, [formula])
+    assert not live.outside
+
+
+LISTEN = re.compile(r".*/listen$")
+
+
+def with_reference(route: Route) -> None:
+    """The Listen page with a hand-made `referenced` event for its first item, after the
+    last item's own event (#2338 will write such events)."""
+    answer = route.fetch()
+    page = answer.text()
+    found = re.search(r'(<script id="player-data" type="application/json">)(.*?)(</script>)', page)
+    assert found is not None
+    data = json.loads(found[2])
+    first = data["shows"][0]
+    last = data["shows"][-1]
+    data["shows"].append([last[0] + 1.0, first[1], first[2], "referenced"])
+    block = json.dumps(data).replace("</", "<\\/")
+    route.fulfill(response=answer, body=page[: found.start(2)] + block + page[found.end(2) :])
+
+
+def test_a_referenced_event_moves_its_item_to_the_top_and_changes_nothing_else(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """Spec decision 9: the pane is driven by its events alone, whatever their reason."""
+    page = signed_in
+    open_book(page, live, tmp_path, "two.md", TWO_CHAPTERS)
+    page.route(LISTEN, with_reference)
+    page.reload()
+    at_rest(page)
+    expect(page.locator("#timeline")).to_be_enabled()
+    events = shows(page)
+    assert events[-1][3] == "referenced"
+    formula, code, table = (block for _, _, block, _ in events[:3])
+    move_to(page, events[2][0] + 0.2)
+    wait_shown(page, [table, code, formula])
+    move_to(page, events[3][0] + 0.2)
+    wait_shown(page, [formula, table, code])  # moved to the top, shown once
+    expect(page.locator("#figures-list > li:not([hidden])").first).to_have_class(
+        re.compile(r"\bnewest\b")
+    )
+    move_to(page, events[2][0] + 0.2)  # back before the reference
+    wait_shown(page, [table, code, formula])
+    page.unroute(LISTEN)
+
+
+def test_the_pane_scrolls_apart_from_the_text_and_keeps_the_listeners_place(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """User story 2: every item reached stays, with no limit; the list scrolls by itself and
+    by the keys; a new item does not move the place the listener scrolled to. Code is full
+    in the newest item and clipped to a few lines in earlier ones."""
+    page = signed_in
+    open_book(page, live, tmp_path, "codes.md", many_codes())
+    page.set_viewport_size({"width": 1800, "height": 700})
+    events = shows(page)
+    assert len(events) == 8
+    blocks = [block for _, _, block, _ in events]
+    move_to(page, events[6][0] + 0.2)  # all but the last
+    wait_shown(page, blocks[6::-1])
+    frames(page)
+    clipped = page.evaluate(
+        """() => [...document.querySelectorAll('#figures-list > li:not([hidden]) pre')]
+            .map((code) => code.scrollHeight > code.clientHeight + 1)"""
+    )
+    assert clipped == [False] + [True] * 6  # full in the newest, clipped in the others
+    listing = page.locator("#figures-list")
+    room = listing.evaluate("(list) => [list.scrollHeight, list.clientHeight]")
+    assert room[0] > room[1]  # it scrolls
+    # by the keys: the list takes the focus
+    listing.focus()
+    page.keyboard.press("PageDown")
+    page.wait_for_function("() => document.getElementById('figures-list').scrollTop > 0")
+    # apart from the text: the page scrolls, the pane stays in view
+    before = page.locator("#figures").bounding_box()
+    page.mouse.move(200, 300)
+    page.mouse.wheel(0, 1500)
+    page.wait_for_function("() => window.scrollY > 0")
+    frames(page)
+    after = page.locator("#figures").bounding_box()
+    assert before is not None
+    assert after is not None
+    assert after["y"] <= max(before["y"], 1)
+    assert after["y"] + after["height"] > 0
+    # the listener scrolls to an earlier item; a new one comes on top and the place stays
+    anchor = blocks[4]
+    listing.evaluate(
+        "(list, block) => { const item = list.querySelector(`[data-block='${block}']`);"
+        " list.scrollTop += item.getBoundingClientRect().top - list.getBoundingClientRect().top; }",
+        anchor,
+    )
+    place = "(block) => { const list = document.getElementById('figures-list');" + (
+        " return list.querySelector(`[data-block='${block}']`).getBoundingClientRect().top"
+        " - list.getBoundingClientRect().top; }"
+    )
+    at = page.evaluate(place, anchor)
+    assert listing.evaluate("(list) => list.scrollTop") > 0
+    move_to(page, events[7][0] + 0.2)
+    wait_shown(page, blocks[::-1])
+    frames(page)
+    assert abs(page.evaluate(place, anchor) - at) < 2
+    assert listing.evaluate("(list) => list.scrollTop") > 0
+    assert not live.outside
+
+
+def test_an_item_shows_its_crop_name_and_caption_and_a_failed_image_leaves_them(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """Spec decisions 2 and 6: the crop with its alt text, the name and the caption, which
+    the voice still reads at its printed place."""
+    page = signed_in
+    open_book(page, live, tmp_path, "chart.pdf", figure_pdf())
+    (event,) = shows(page)
+    move_to(page, event[0] + 0.2)
+    wait_shown(page, [event[2]])
+    item = page.locator("#figures-list > li:not([hidden])")
+    expect(item.locator(".pane-name")).to_have_text("Figure 1")
+    expect(item.locator(".pane-caption")).to_have_text("Figure 1: A chart of things.")
+    image = item.locator("img.figure")
+    expect(image).to_have_attribute("alt", "Figure 1: A chart of things.")
+    page.wait_for_function(
+        """() => { const i = document.querySelector('#figures-list img.figure');
+            return i.complete && i.naturalWidth > 0; }"""
+    )
+    expect(image).to_be_visible()
+    box = image.bounding_box()
+    pane = page.locator("#figures").bounding_box()
+    assert box is not None
+    assert pane is not None
+    assert box["x"] + box["width"] <= pane["x"] + pane["width"]
+    # the caption stays in the text, where the voice reads it
+    expect(page.locator("#text .s", has_text="A chart of things")).to_have_count(1)
+
+    def gone(route: Route) -> None:
+        route.fulfill(status=404, body="")
+
+    page.route("**/figures/**", gone)
+    page.reload()
+    at_rest(page)
+    expect(page.locator("#timeline")).to_be_enabled()
+    move_to(page, event[0] + 0.2)
+    wait_shown(page, [event[2]])
+    page.wait_for_function(
+        "() => document.querySelector('#figures-list img.figure').hidden === true"
+    )
+    expect(item.locator(".pane-name")).to_be_visible()
+    expect(item.locator(".pane-caption")).to_be_visible()
+    page.unroute("**/figures/**")
+    assert not live.outside
+
+
+def test_focus_listening_shows_no_pane_and_the_flags_end_before_it(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """Spec decision 24; the capture flags, like before the side panel, end before the
+    pane (#1691)."""
+    page = signed_in
+    open_book(page, live, tmp_path, "two.md", TWO_CHAPTERS)
+    page.locator("#focus-on").click()
+    expect(page.locator("#focus-view")).to_be_visible()
+    expect(page.locator("#figures")).to_be_hidden()
+    page.locator("#focus-off").click()
+    expect(page.locator("#figures")).to_be_visible()
+    for width in (1800, 1440):
+        page.set_viewport_size({"width": width, "height": 900})
+        if width == 1440:
+            page.locator("#panel-toggle").click()  # the pane stands where the panel stood
+            expect(page.locator("#context")).to_be_hidden()
+        expect(page.locator("#figures")).to_be_visible()
+        frames(page)
+        sentence = at_sentence(page, 1)
+        for key in "qm":
+            page.keyboard.press(key)
+        flags = flags_at(page, sentence)
+        assert [flag["kind"] for flag in flags] == ["quote", "mark"]
+        pane = page.locator("#figures").bounding_box()
+        assert pane is not None
+        for flag in flags:
+            assert flag["x"] + flag["width"] <= pane["x"], (width, flag, pane)
+        for key in "qm":  # take them back for the next width
+            page.keyboard.press(key)
+    assert not live.outside
+
+
+def layout(page: Page) -> dict[str, Any]:
+    found: dict[str, Any] = page.evaluate(
+        """() => {
+            const box = (id) => {
+                const e = document.getElementById(id);
+                const r = e.getBoundingClientRect();
+                return getComputedStyle(e).display === 'none' || !r.width ? null
+                    : {left: r.left, right: r.right, width: r.width};
+            };
+            const text = document.getElementById('text');
+            const zero = document.createElement('span');
+            zero.textContent = '0';
+            text.append(zero);
+            const ch = zero.getBoundingClientRect().width;
+            zero.remove();
+            return {pane: box('figures'), text: box('text'), ch,
+                    sideways: document.documentElement.scrollWidth > innerWidth};
+        }"""
+    )
+    return found
+
+
+def test_the_pane_stands_beside_the_text_only_where_the_text_keeps_its_measure(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """Until #2302: beside the text from 1100 px, unless the side panel stands beside it
+    below 1700 px; there, and under 1100 px, the page stays as it was."""
+    page = signed_in
+    open_book(page, live, tmp_path, "two.md", TWO_CHAPTERS)
+    for width, panel_open, beside in (
+        (1800, True, True),
+        (1440, True, False),
+        (1280, True, False),
+        (1150, False, True),
+        (1024, False, False),
+    ):
+        page.set_viewport_size({"width": width, "height": 900})
+        frames(page)
+        if width >= 1280:
+            open_now = page.locator("#panel-toggle").get_attribute("aria-expanded") == "true"
+            if open_now != panel_open:
+                page.locator("#panel-toggle").click()
+        frames(page)
+        found = layout(page)
+        assert not found["sideways"], width
+        assert (found["pane"] is not None) is beside, (width, found)
+        if beside:
+            assert found["pane"]["left"] >= found["text"]["right"], (width, found)
+            assert found["text"]["width"] >= 40 * found["ch"], (width, found)
+    # with the side panel closed, the pane takes its place below 1700 px
+    for width in (1440, 1280):
+        page.set_viewport_size({"width": width, "height": 900})
+        frames(page)
+        if page.locator("#panel-toggle").get_attribute("aria-expanded") == "true":
+            page.locator("#panel-toggle").click()
+        frames(page)
+        found = layout(page)
+        assert found["pane"] is not None, width
+        assert found["text"]["width"] >= 40 * found["ch"], (width, found)
+    assert not live.outside
+
+
+def test_the_pane_passes_axe_in_light_dark_and_german_at_three_widths(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    page = signed_in
+    open_book(page, live, tmp_path, "two.md", TWO_CHAPTERS)
+    events = shows(page)
+    for language in ("en", "de"):
+        if language == "de":
+            page.set_extra_http_headers({"Accept-Language": "de"})
+            page.reload()
+            at_rest(page)
+            expect(page.locator("#figures-heading")).to_have_text("Abbildungen")
+        for width in (1024, 1280, 1440):
+            page.set_viewport_size({"width": width, "height": 900})
+            frames(page)
+            if width >= 1280 and (
+                page.locator("#panel-toggle").get_attribute("aria-expanded") == "true"
+            ):
+                page.locator("#panel-toggle").click()  # the pane beside the text
+            move_to(page, events[-1][0] + 0.2)
+            frames(page)
+            if width >= 1280:
+                expect(page.locator("#figures")).to_be_visible()
+            check_axe(page, f"listen with the figures pane, {language}, {width} px")
+    page.set_extra_http_headers({})
+    page.set_viewport_size({"width": 1280, "height": 720})

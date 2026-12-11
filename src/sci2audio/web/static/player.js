@@ -101,6 +101,80 @@ function readAlong() {
     return found;
   }
 
+  // ---- the figures pane (#2297, spec #2294 decisions 5 and 9) ---------------------------
+  // The page draws every item hidden, and the show events say from when each one shows:
+  // [at, chunk, block, reason], sorted by time. An item reached shows once, at the place of
+  // its latest event at or before the time: the newest first and large, earlier ones smaller
+  // below. A rewind or a jump takes away what lies after it, and moving past brings it back;
+  // an event's reason changes nothing here.
+  const paneList = document.getElementById("figures-list"); // none: nothing for the pane
+  const shows = data.shows || [];
+  const paneItems = new Map(
+    paneList ? [...paneList.children].map((item) => [Number(item.dataset.block), item]) : [],
+  );
+  let showsBefore = 0; // how many events the pane shows: those at or before its time
+
+  // how many show events lie at or before `time`, with chunkAt's tolerance
+  function showsAt(time) {
+    let low = 0;
+    let high = shows.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (shows[middle][0] <= time + 0.0005) low = middle + 1;
+      else high = middle;
+    }
+    return low;
+  }
+
+  // the items shown after the first `count` events, newest first: each one once, where its
+  // latest event puts it
+  function itemsAfter(count) {
+    const seen = new Set();
+    for (let n = count - 1; n >= 0; n--) seen.add(shows[n][2]);
+    return [...seen].map((block) => paneItems.get(block)).filter(Boolean);
+  }
+
+  // the first item in view that stays, and where it stands: the listener scrolled down to
+  // it, so what comes on top must leave it there. At the top, the newest comes into view.
+  function paneAnchor(staying) {
+    if (paneList.scrollTop <= 0) return null;
+    const top = paneList.getBoundingClientRect().top;
+    for (const item of paneList.children) {
+      if (item.hidden || !staying.has(item)) continue;
+      const box = item.getBoundingClientRect();
+      if (box.bottom > top) return { item, at: box.top - top };
+    }
+    return null;
+  }
+
+  function showItems(time) {
+    if (!paneList) return;
+    const count = showsAt(time);
+    if (count === showsBefore) return;
+    showsBefore = count;
+    const wanted = itemsAfter(count);
+    const staying = new Set(wanted);
+    const anchor = paneAnchor(staying);
+    const focused = paneList.contains(document.activeElement) ? document.activeElement : null;
+    // only an item whose place changed is moved, so the focus inside one mostly stays
+    wanted.forEach((item, n) => {
+      if (paneList.children[n] !== item) paneList.insertBefore(item, paneList.children[n] || null);
+      item.hidden = false;
+      item.classList.toggle("newest", n === 0);
+    });
+    for (const item of paneItems.values()) {
+      if (staying.has(item)) continue;
+      item.hidden = true;
+      item.classList.remove("newest");
+    }
+    const kept = focused && !focused.closest("[hidden]");
+    if (kept && document.activeElement !== focused) focused.focus({ preventScroll: true });
+    if (anchor) {
+      const top = paneList.getBoundingClientRect().top;
+      paneList.scrollTop += anchor.item.getBoundingClientRect().top - top - anchor.at;
+    }
+  }
+
   // ---- what is shown -------------------------------------------------------------------
 
   function showChapter(c) {
@@ -149,7 +223,10 @@ function readAlong() {
     if (reading && element && !audio.paused) reading.textContent = element.textContent.trim();
   }
 
-  function highlight(index) {
+  // `time` is the book's time the voice stands at, by default the chunk's start: the figures
+  // pane shows what was reached by then, also an item no chunk reads, after the last chunk
+  function highlight(index, time = index < 0 ? -Infinity : chunks[index][0]) {
+    showItems(time);
     if (index === current) return;
     const element = index < 0 ? null : document.getElementById(chunks[index][3]);
     current = index;
@@ -175,8 +252,9 @@ function readAlong() {
     // while a file loads, its time is still 0, and while a jump waits for the seek before
     // it, the time is that seek's: the jump's own highlight stands
     if (loaded < 0 || pending) return;
-    highlight(chunkAt(bookTime()));
-    showTime(bookTime());
+    const time = bookTime();
+    highlight(chunkAt(time), time);
+    showTime(time);
   }
 
   // ---- the dock's clock and timeline (#393) ----------------------------------------------
@@ -359,7 +437,7 @@ function readAlong() {
     const c = chapterAt(time);
     following = true;
     back.hidden = true;
-    highlight(chunkAt(time));
+    highlight(chunkAt(time), time);
     seek(c, time, !audio.paused);
     reveal(marked);
     keep(c, time);
@@ -388,6 +466,7 @@ function readAlong() {
     }
   }
   figuresIn(text);
+  if (paneList) figuresIn(paneList);
 
   // a click (or a screen reader's Enter) on a sentence plays from it (D-298)
   text.addEventListener("click", (event) => {
@@ -878,13 +957,18 @@ function readAlong() {
     return found;
   }
 
-  // where the flags must end: the left edge of the panel while it stands beside the desk;
-  // over the page (below 1280 px) or hidden it takes no room from them
+  // where the flags must end: the left edge of the figures pane (#2297) or the panel, the
+  // first that stands beside the desk; over the page (the panel below 1280 px) or hidden
+  // neither takes room from them
   function flagRoom() {
-    const panel = document.getElementById("context");
-    if (!panel || getComputedStyle(panel).position !== "sticky") return Infinity;
-    const at = panel.getBoundingClientRect();
-    return at.width ? at.left : Infinity;
+    let room = Infinity;
+    for (const id of ["figures", "context"]) {
+      const area = document.getElementById(id);
+      if (!area || getComputedStyle(area).position !== "sticky") continue;
+      const at = area.getBoundingClientRect();
+      if (at.width) room = Math.min(room, at.left);
+    }
+    return room;
   }
 
   function placeFlags() {
@@ -1577,7 +1661,7 @@ function readAlong() {
       if (!(c >= 0 && c < chapters.length) || !Number.isFinite(time)) return;
       following = true;
       back.hidden = true;
-      highlight(chunkAt(time));
+      highlight(chunkAt(time), time);
       seek(c, time, false);
       reveal(marked);
       const title = chapters[c].title;
