@@ -2141,8 +2141,9 @@ def listen_chapter(
 ) -> JSONResponse:
     """Chapter `n` of the audiobook (its place in the read-along file), for a Listen page
     that is open while the book grows (#724): its text drawn as the page draws it, its
-    chunks and sentences, where it lies on the timeline, the book's length now, and the
-    captures placed in the book as it is now. 404 while the chapter is not playable."""
+    chunks and sentences, where it lies on the timeline, the book's length now, the
+    footnote strip's items of its notes (#2309), and the captures placed in the book as it
+    is now. 404 while the chapter is not playable."""
     s = strings_of(request)
     book = books(document_id)
     if book is None:
@@ -2160,6 +2161,9 @@ def listen_chapter(
     html = templates.env.from_string(_CHAPTER).render(
         t=s, document=found, chapter=view.chapters[n], n=n
     )
+    strip = templates.env.from_string(_STRIP).render(
+        t=s, document=found, chapter=view.chapters[n], language=view.language
+    )
     outline = _outline(view)
     index = book.index_at(n)
     part = chapter_data(view, n)
@@ -2170,6 +2174,7 @@ def listen_chapter(
             **part,
             "index": index,  # its row in the page's chapter list
             "html": html,
+            "strip": strip,  # the footnote strip's items of its notes (#2309)
             "audiobook": stamp,
             "duration": view.duration,
             "clock": outline[n]["clock"],
@@ -2184,6 +2189,10 @@ def listen_chapter(
 _CHAPTER = (
     '{% from "_listen_chapter.html" import sheet_chapter with context %}'
     "{{ sheet_chapter(chapter, n) }}"
+)
+_STRIP = (
+    '{% from "_listen_chapter.html" import strip_item with context %}'
+    "{% for item in chapter.strip %}{{ strip_item(item, language) }}{% endfor %}"
 )
 
 

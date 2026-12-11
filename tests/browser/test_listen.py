@@ -345,9 +345,11 @@ def test_below_1280_px_the_focus_never_goes_under_the_panel(signed_in: Page, liv
     assert uncovered(page)
     toggle.click()
     expect(page.locator("#tab-outline")).to_be_focused()
-    page.keyboard.press(f"Shift+{tab_key(page)}")  # before its first: the toggle it covered
+    # before its first: the stop before it, the footnote strip's list at the foot of the
+    # text it covered (#2309)
+    page.keyboard.press(f"Shift+{tab_key(page)}")
     expect(panel).to_be_hidden()
-    expect(toggle).to_be_focused()
+    expect(page.locator("#footnotes-list")).to_be_focused()
     expect(toggle).to_have_attribute("aria-expanded", "false")
     assert uncovered(page)
     page.set_viewport_size({"width": 1280, "height": 720})

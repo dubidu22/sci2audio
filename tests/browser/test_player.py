@@ -249,7 +249,8 @@ def test_the_player_by_keyboard_only(signed_in: Page, live: Live) -> None:
         outline = page.evaluate("() => getComputedStyle(document.activeElement).outlineStyle")
         assert outline != "none", f"no focus ring on {order[-1]} after {order}"
     # the paper header's tabs first (#391), then the dock in the order it shows (#393), the
-    # Focus button (#394), the panel's button, and the panel: its selected tab, the
+    # Focus button (#394), the panel's button, the footnote strip's list at the foot of
+    # the text (#2309), and the panel: its selected tab, the
     # chapters, Generate for the chapter not generated and for all of them (#726), the
     # whole-book download (#725) and the follow switch; the hidden button, the status line
     # and the panel's other tab are skipped
@@ -263,6 +264,7 @@ def test_the_player_by_keyboard_only(signed_in: Page, live: Live) -> None:
         "speed",
         "focus-on",
         "panel-toggle",
+        "footnotes-list",
         "tab-outline",
         "panel-close",
         "BUTTON",
@@ -823,8 +825,18 @@ def test_the_dock_never_hides_the_page(signed_in: Page, live: Live) -> None:
             assert bar["fixed"], f"{where}: a wide window keeps the dock in view: {bar}"
             # Firefox lays out in sub-pixels: 799.99998 is the foot of an 800 px window (#501)
             assert abs(bar["bottom"] - height) < 0.5, f"{where}: the dock stands at the foot: {bar}"
+        # the footnote strip is pinned above the dock by the same rule (#2309)
+        strip = page.evaluate(
+            """() => {
+                const strip = document.getElementById('footnotes');
+                return {pinned: getComputedStyle(strip).position === 'sticky',
+                        height: strip.getBoundingClientRect().height};
+            }"""
+        )
+        assert strip["pinned"] == (strip["height"] <= height / 4), f"{where}: {strip}"
         padding = page.evaluate("() => document.documentElement.style.scrollPaddingBottom")
-        assert (padding != "") == bar["fixed"], f"{where}: scroll padding {padding!r}"
+        pinned = bar["fixed"] or strip["pinned"]
+        assert (padding != "") == pinned, f"{where}: scroll padding {padding!r}"
         # the end of the page can be scrolled out from under the dock
         page.evaluate("() => window.scrollTo(0, document.documentElement.scrollHeight)")
         last = page.evaluate(
