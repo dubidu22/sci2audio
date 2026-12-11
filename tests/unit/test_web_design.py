@@ -444,7 +444,7 @@ def test_the_fonts_are_served_as_fonts_behind_the_token(tmp_path: Path) -> None:
 def test_every_icon_used_is_in_the_sprite() -> None:
     sprite = (WEB / "templates" / "_icons.html").read_text(encoding="utf-8")
     symbols = set(re.findall(r'<symbol id="i-([a-z]+)"', sprite))
-    assert len(symbols) == 33
+    assert len(symbols) == 35  # Minimise and Restore of the figures pane's bar (#2299)
     templates = "".join(p.read_text(encoding="utf-8") for p in (WEB / "templates").glob("*.html"))
     used = set(re.findall(r"""\bicon\(\s*'([a-z]+)'""", templates))
     assert used
