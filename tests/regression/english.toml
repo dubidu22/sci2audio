@@ -662,6 +662,48 @@ blocks = [
 expected = ["The data were shared.", "Footnote A. J. Smith kindly sent the raw files.", "We thank them."]
 utterances = ["The data were shared.", "Footnote A.", "J. Smith kindly sent the raw files.", "We thank them."]
 
+# The job's own footnote hint (#2332, spec decision 18): "{number}" is the note's mark, and a
+# note with no mark that can be read drops it with the white space before it.
+
+[[case]]
+id = "footnote-hint-in-the-jobs-own-words"
+audit = 0
+issue = 2332
+goal = "With the hint 'Note {number}.' a note printed '1 Measured twice.' is introduced 'Note 1.' in place of 'Footnote 1.', a sentence of its own (spec decision 18)."
+footnote_hint = "Note {number}."
+blocks = [
+    { kind = "paragraph", runs = ["The effect was small.", { sup = "1" }, " It held in both groups."] },
+    { kind = "footnote", text = "1 Measured twice.", label = "1" },
+]
+expected = ["The effect was small.", "Note 1. Measured twice.", "It held in both groups."]
+utterances = ["The effect was small.", "Note 1.", "Measured twice.", "It held in both groups."]
+
+[[case]]
+id = "footnote-hint-in-the-jobs-own-words-from-a-linked-mark"
+audit = 0
+issue = 2332
+goal = "With the hint 'Note {number}.' a note introduced by the linked mark '[2]' reads 'Note 2.' (spec decision 18, D-422)."
+footnote_hint = "Note {number}."
+blocks = [
+    { kind = "paragraph", runs = ["Listeners kept up.", { text = "[2]", tags = ["sup", "a", "role:doc-noteref", "link:b1l0"] }] },
+    { kind = "footnote", text = "Measured twice." },
+]
+expected = ["Listeners kept up.", "Note 2. Measured twice."]
+utterances = ["Listeners kept up.", "Note 2.", "Measured twice."]
+
+[[case]]
+id = "footnote-hint-in-the-jobs-own-words-without-a-number"
+audit = 0
+issue = 2332
+goal = "With the hint 'Note {number}.' a note marked by a symbol, which no voice reads, is introduced 'Note.' (spec decision 18, D-144)."
+footnote_hint = "Note {number}."
+blocks = [
+    { kind = "paragraph", runs = ["The work was done at home.", { sup = "\u2217" }, " It took a year."] },
+    { kind = "footnote", text = "\u2217 Supported by a grant.", label = "\u2217" },
+]
+expected = ["The work was done at home.", "Note. Supported by a grant.", "It took a year."]
+utterances = ["The work was done at home.", "Note.", "Supported by a grant.", "It took a year."]
+
 [[case]]
 id = "noteref-to-a-paragraph-is-kept"
 audit = 0

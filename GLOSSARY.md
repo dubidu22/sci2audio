@@ -85,7 +85,7 @@ A span of printed text a built-in text step removes, so a second run no longer s
 _Avoid_: removal, gap, cut
 
 **Footnote hint**:
-The words spoken before a note's text ("Footnote 1.", "Fußnote 1."): the replacement that opens the note's block, told from the note's text by its span, never by its words, and always a sentence of its own (#2305).
+The words spoken before a note's text ("Footnote 1.", "Fußnote 1."): the replacement that opens the note's block, told from the note's text by its span, never by its words, and always a sentence of its own (#2305). A job may word it itself, with `{number}` for the note's mark ("Note {number}." reads "Note 1.", and "Note." for a mark no voice reads); `StepContext.footnote_hint` carries it, `footnote_hint_problem` checks it, and no step reads it again where a note already starts with it (#2332).
 _Avoid_: footnote notice, footnote label (the printed mark)
 
 **Second run**:

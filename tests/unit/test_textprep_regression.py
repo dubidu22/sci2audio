@@ -49,6 +49,8 @@ SECOND_RUN_CUT_EXCEPTIONS: dict[str, str] = {
     "back-link-in-brackets-is-no-citation": _PRINTED_HINT,
     "footnote-hint-before-a-lower-case-word": _PRINTED_HINT,
     "footnote-hint-of-a-letter-label-before-a-name": _PRINTED_HINT,
+    "footnote-hint-in-the-jobs-own-words": _PRINTED_HINT,
+    "footnote-hint-in-the-jobs-own-words-without-a-number": _PRINTED_HINT,
 }
 
 

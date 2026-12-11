@@ -1656,7 +1656,8 @@ _AFTER_PUNKT = re.compile(r"\d Punkt \Z")
 # Studie" after the first run; the words are the German wording's, #212)
 _AFTER_SOURCE = re.compile(r"\bQuellen? (?:\d+(?:, | und | bis ))*\Z")
 # ... nor a note's number: the footnote step introduces a note "Fußnote 1." before its text,
-# which may start with a unit ("Fußnote 1. Grad Celsius", #566); printed alike
+# which may start with a unit ("Fußnote 1. Grad Celsius", #566); printed alike. A job's own
+# hint adds its word ("Anmerkung 1. Grad", #2332); "Fußnote" printed in the text stays one.
 _FOOTNOTE_WORD = wording_for("de").footnote.split()[0]
 
 
@@ -1698,7 +1699,12 @@ def _window_ahead(text: str, at: int, size: int) -> int:
     return at
 
 
-def _ordinals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
+def _ordinals(
+    text: str, after: _AfterNumber | None = None, footnote: str | None = None
+) -> list[Candidate]:
+    """The ordinals read in words; `footnote` is the word of the job's own footnote hint,
+    after which a number is a note's, as after "Fußnote"."""
+    notes = {_FOOTNOTE_WORD, footnote or _FOOTNOTE_WORD}
     found = []
     after = after or _AfterNumber(text)
     # from the last one back: "am 3. 3. Mai" is "am 3. dritter Mai" after the first run, whose
@@ -1753,7 +1759,7 @@ def _ordinals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
         if _AFTER_SOURCE.search(text, max(0, match.start() - WINDOW), match.start()):
             continue  # "Quelle 12. Studie": a source's number ends the sentence
         previous = _PREVIOUS_WORD.search(text_before(text, match.start()))
-        if previous is not None and previous["word"] == _FOOTNOTE_WORD and not previous["dot"]:
+        if previous is not None and previous["word"] in notes and not previous["dot"]:
             continue  # "Fußnote 1. Grad": the note's number, not "erster Grad" (#566)
         if previous is not None and previous["word"] in _MONTH_FORMS:
             continue  # "März 2019. Auflage": a date's year (read from "12.03.2019. Auflage")
@@ -2432,12 +2438,14 @@ def find_numbers_de(
     forced: Mapping[tuple[int, int], bool] | None = None,
     spots: dict[tuple[int, int], bool] | None = None,
     editions: bool = False,
+    footnote: str | None = None,
 ) -> list[Candidate]:
     """The German number edits for one block's text, without overlap, in text order.
 
     `forced` and `spots` are the step's own, for its doubts (`_years`); the readings other
     steps ask for pass neither, so no choice ever reaches them (#1676). Nor do they pass
-    `editions`, the document's edition signal, which the step knows (#2094).
+    `editions`, the document's edition signal, which the step knows (#2094), or `footnote`,
+    the word of the job's own footnote hint (`footnote_word`, #2332).
 
     Rules come most specific first: a date is not also read as ordinals or a range, a label's
     "2.5" not as a decimal.
@@ -2461,7 +2469,7 @@ def find_numbers_de(
         [
             *found_arrows,
             *dates,
-            *_ordinals(text, after),
+            *_ordinals(text, after, footnote),
             *_roman_numerals(plain),
             *labelled,
             *powers,
