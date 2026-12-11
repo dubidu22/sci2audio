@@ -322,7 +322,8 @@ def forget_other_position(
     work: Path, document_id: str, folder: Path, positions: PositionSaves
 ) -> None:
     """Once an audio job is done: remove the listening position unless it is in the
-    audiobook now in `folder` (#153; one kept while it grew is in it, #724), in one turn
+    audiobook now in `folder`, kept with that book's own stamp (#153, #2348; one kept while
+    it grew is in it, #724, as is one the job's start moved to it), in one turn
     with the player's saves (#839). The audiobook is looked at afresh, after the job's
     writes. Raises OSError, also when the read-along file can't be read for its stamp."""
     book = audiobook_of(work, document_id, [folder])

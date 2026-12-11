@@ -569,3 +569,29 @@ def test_restore_needs_the_token_and_the_origin(listening: dict[str, Any]) -> No
     assert foreign.status_code == 403
     assert browser(app, config).put(url, json=record).status_code == 403  # a cookie alone
     assert (listening["work"] / CAPTURES).read_bytes() == without
+
+
+def test_a_capture_from_a_page_left_open_across_a_remake_by_another_version_is_refused(
+    tmp_path: Path,
+) -> None:
+    """#2348: a book made by 1.4.0, a Listen page drawn for it, the book made again with
+    the same settings by the running version: a capture from that page is one for another
+    audiobook, refused, and `captures.json` keeps its bytes (#2344 decisions 7, 8)."""
+    from test_web_position import OLD_VERSION, made_by, remade
+
+    from sci2audio import __version__
+
+    voice = FakeVoice()
+    config = make_config(tmp_path)
+    client = program(create_app(config, voice=lambda models_dir: voice.source()), config)
+    doc = made_by(client, OLD_VERSION)["doc"]["id"]
+    data = page_data(client, doc)  # the page left open
+    first, second = sentences(data)[1:3]
+    capture(client, doc, "mark", first, data["audiobook"])
+    work = work_of(config, doc)
+    before = (work / CAPTURES).read_bytes()
+    remade(client, doc, __version__)
+    assert page_data(client, doc)["audiobook"] != data["audiobook"]
+    late = capture(client, doc, "quote", second, data["audiobook"], status=409)
+    assert late["error"] == "other-audiobook"
+    assert (work / CAPTURES).read_bytes() == before

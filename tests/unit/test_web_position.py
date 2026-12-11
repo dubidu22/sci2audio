@@ -23,6 +23,7 @@ from test_web_player import asked, make, readalong, server, work_of
 from web_helpers import ORIGIN, browser, make_config, program
 from web_helpers import offline as offline
 
+from sci2audio import __version__
 from sci2audio.app import files
 from sci2audio.app.audiobook import OVERRUN, Bounds, FileMemory, Position
 from sci2audio.output import read_readalong
@@ -502,3 +503,117 @@ def test_a_record_of_another_audiobook_is_not_offered(tmp_path: Path) -> None:
     stored["audiobook"] = "ffffffffffffffff"
     record.write_text(json.dumps(stored), encoding="utf-8")
     assert 'id="resume"' not in client.get(f"/documents/{doc}/listen").text
+
+
+# ---- a book made again by another version gets a new stamp (#2348) ------------------------
+
+OLD_VERSION = "1.4.0"
+
+
+def made_by(client: Any, version: str, **body: Any) -> dict[str, Any]:
+    """`make`, or with `body` (a document, `overwrite`) another audio job of it, run while
+    the job reads `version` as the sci2audio version that makes the book."""
+    from sci2audio.app import audio
+    from sci2audio.web import tasks
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(audio, "__version__", version)
+        patch.setattr(tasks, "__version__", version)
+        if not body:
+            return make(client)
+        job = client.post("/api/v1/jobs", json={"kind": "audio", "settings": {}, **body})
+        assert job.status_code in (201, 202), job.text
+        from web_helpers import events
+
+        final = json.loads(events(client, job.json()["id"])[-1][1])
+        assert final["state"] == "done", final
+        return {"job": final}
+
+
+def heard(client: Any, doc: str) -> Position:
+    """A place a second into the book's second chapter: one Listen offers to continue."""
+    second = chapters_of(client.get(f"/documents/{doc}/listen").text)[1]
+    return Position(1, second["start"] + 1.0)
+
+
+def remade(client: Any, doc: str, version: str) -> None:
+    """The book made again with the same settings by `version`, in its place (Replace)."""
+    made_by(client, version, document=doc, overwrite=True)
+
+
+def test_a_page_left_open_across_a_remake_by_another_version_saves_nothing(
+    tmp_path: Path,
+) -> None:
+    """#2348: a book made by 1.4.0, a Listen page drawn for it, the book made again with
+    the same settings by the running version: the page's save is refused, as one for
+    another audiobook, and nothing is kept (#2344 decisions 7, 8)."""
+    from sci2audio.app.playable import read_record
+
+    client, config = server(tmp_path)
+    doc = made_by(client, OLD_VERSION)["doc"]["id"]
+    work = work_of(config, doc)
+    old = stamp_of(client, doc)  # the page left open was drawn with it
+    settings = read_record(work)
+    remade(client, doc, __version__)
+    record = read_record(work)
+    assert settings is not None
+    assert record is not None
+    assert record.settings == settings.settings  # the same settings: only the version differs
+    assert stamp_of(client, doc) != old
+    url = f"/api/v1/documents/{doc}/position"
+    late = client.post(url, json={"chapter": 0, "time": 1.5, "audiobook": old})
+    assert (late.status_code, late.json()["error"]) == (409, "other-audiobook")
+    assert not (work / player.POSITION).exists()
+
+
+@pytest.mark.parametrize("kept_with", ["versioned", "today", "before-726"])
+def test_a_make_by_another_version_drops_the_position_whatever_its_stamp(
+    tmp_path: Path, kept_with: str
+) -> None:
+    """#2348: an ordinary web Make with the same settings by another version starts the new
+    book at its start (#153, #2344 decision 7): a position kept with the old book's own
+    stamp, with today's key or with the key before #726 is removed."""
+    from sci2audio.app.audiobook import book_key, legacy_book_key
+    from sci2audio.app.playable import read_record
+
+    client, config = server(tmp_path)
+    doc = made_by(client, OLD_VERSION)["doc"]["id"]
+    work = work_of(config, doc)
+    record = read_record(work)
+    assert record is not None
+    stamp = {
+        "versioned": book_key(record, OLD_VERSION),
+        "today": book_key(record),
+        "before-726": legacy_book_key(record),
+    }[kept_with]
+    write_position(work, doc, stamp, heard(client, doc))
+    assert 'id="resume"' in client.get(f"/documents/{doc}/listen").text  # the old book's
+    remade(client, doc, __version__)
+    assert not (work / player.POSITION).exists()
+    assert 'id="resume"' not in client.get(f"/documents/{doc}/listen").text
+
+
+@pytest.mark.parametrize("kept_with", ["today", "before-726"])
+def test_a_position_kept_before_the_upgrade_is_still_offered(
+    tmp_path: Path, kept_with: str
+) -> None:
+    """#2348: a position kept with today's key, or with the key before #726, on a book that
+    was not made again is the book's (#2344 decision 8): Listen offers to continue, the
+    library row says how far it was heard and the shelf offers it."""
+    from test_web_library import rail_of, row_of
+
+    from sci2audio.app.audiobook import book_key, legacy_book_key
+    from sci2audio.app.playable import read_record
+
+    client, config = server(tmp_path)
+    doc = make(client)["doc"]["id"]
+    work = work_of(config, doc)
+    record = read_record(work)
+    assert record is not None
+    assert stamp_of(client, doc) == book_key(record, __version__)
+    stamp = book_key(record) if kept_with == "today" else legacy_book_key(record)
+    write_position(work, doc, stamp, heard(client, doc))
+    assert 'id="resume"' in client.get(f"/documents/{doc}/listen").text
+    library = client.get("/").text
+    assert "% listened" in row_of(library, doc)
+    assert 'id="shelf-continue"' in rail_of(library)

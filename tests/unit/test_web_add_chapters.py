@@ -29,6 +29,7 @@ from web_helpers import (
     wait,
 )
 
+from sci2audio import __version__
 from sci2audio.app.audiobook import Judgement, book_key, legacy_book_key
 from sci2audio.app.playable import read_record
 from sci2audio.web.player import POSITION
@@ -565,7 +566,7 @@ def test_the_stamp_stays_when_a_chapter_is_added(tmp_path: Path) -> None:
     stamp = player_data(client.get(f"/documents/{doc}/listen").text)["audiobook"]
     record = read_record(work_of(config, doc))
     assert record is not None
-    assert stamp == book_key(record)
+    assert stamp == book_key(record, __version__)  # the version that made it (#2348)
     assert audio(client, doc, [2], keep_settings=True)["state"] == "done"
     assert player_data(client.get(f"/documents/{doc}/listen").text)["audiobook"] == stamp
     # Replace is another audiobook: another stamp

@@ -34,6 +34,7 @@ from web_helpers import (
     wait,
 )
 
+from sci2audio import __version__
 from sci2audio.app import AudioProgress, JobSettings, Phase
 from sci2audio.app import audio as audio_job
 from sci2audio.app import audiobook as app_book
@@ -416,7 +417,7 @@ def test_the_stamp_stays_while_the_book_grows_and_when_it_is_done(growing: Growi
     assert during != hashlib.sha256(readalong.read_bytes()).hexdigest()[:16]
     record = read_record(growing.work)
     assert record is not None
-    assert during == book_key(record)
+    assert during == book_key(record, __version__)  # the version that makes it (#2348)
     growing.finish()
     assert growing.data()["audiobook"] == during
 
