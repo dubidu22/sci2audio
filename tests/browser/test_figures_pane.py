@@ -240,7 +240,23 @@ def test_the_pane_scrolls_apart_from_the_text_and_keeps_the_listeners_place(
     # by the keys: the list takes the focus
     listing.focus()
     page.keyboard.press("PageDown")
-    page.wait_for_function("() => document.getElementById('figures-list').scrollTop > 0")
+    # the keys scroll smoothly: until that scroll ends, it would move the list again after
+    # the listener's own scroll below, away from the place measured there (#2360)
+    page.evaluate(
+        """() => new Promise((done) => {
+            const list = document.getElementById('figures-list');
+            let last = -1;
+            let still = 0;
+            const look = () => {
+                const top = list.scrollTop;
+                still = top > 0 && top === last ? still + 1 : 0;
+                last = top;
+                if (still >= 5) done();
+                else requestAnimationFrame(look);
+            };
+            requestAnimationFrame(look);
+        })"""
+    )
     # apart from the text: the page scrolls, the pane stays in view
     before = page.locator("#figures").bounding_box()
     page.mouse.move(200, 300)
