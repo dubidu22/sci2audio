@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 from test_web_figures import _outside, figure_epub, figure_pdf, kinds
-from test_web_listen_growing import GATE_TEXT, start_growing
+from test_web_listen_growing import FIGURED, GATE_TEXT, fragment, start_growing
 from test_web_player import make, player_data, readalong, record, server
 from web_helpers import offline, wait  # noqa: F401 - fixture
 
@@ -500,3 +500,79 @@ def test_each_item_is_one_button_named_by_its_name_and_drawn_disabled(tmp_path: 
             if name == "paper.pdf":
                 (html,) = found.values()
                 assert '<img class="figure"' in html.split("</button>")[0]
+
+
+# ---- while the pane shows, an item leaves the text (#2300, spec decision 7) ----------------
+
+
+def notice_boxes(html: str) -> dict[int, str]:
+    """Each notice box in the text, by its first chunk: its whole HTML."""
+    box = r'(<div class="block notice s[^"]*"[^>]*data-chunk="(\d+)">.*?</div>)'
+    found = re.findall(box, html, re.S)
+    return {int(chunk): box for box, chunk in found}
+
+
+@pytest.mark.parametrize(("language", "said"), [("en", "Shown beside"), ("de", "Daneben gezeigt")])
+def test_a_notice_box_with_a_pane_item_has_a_shown_beside_button_after_its_words(
+    tmp_path: Path, language: str, said: str
+) -> None:
+    """The button follows the words, outside the `p > span` Focus listening copies, named
+    after the item by its own words and the item's name in the pane; drawn disabled until
+    player.js runs (#350). The box keeps all it shows, for the pane minimised."""
+    client, _config = server(tmp_path)
+    with client:
+        client.cookies.set("sci2audio-language", language)
+        made = make(client, MARKDOWN, "notes.md")
+        assert made["job"]["state"] == "done", made["job"]
+        page = client.get(f"/documents/{made['doc']['id']}/listen").text
+        text = page.split('id="text"', 1)[1].split('id="figures"', 1)[0]
+        boxes = list(notice_boxes(text).values())
+        blocks = [block for _, _, block, _ in player_data(page)["shows"]]
+        assert len(boxes) == len(blocks) == 2
+        for box, block in zip(boxes, blocks, strict=True):
+            assert box.startswith('<div class="block notice s beside"'), box
+            button = (
+                f'<button type="button" class="sm shown-beside" id="beside-{block}"'
+                f' data-block="{block}" aria-labelledby="beside-{block} pane-name-{block}"'
+                f" disabled>{said}</button>"
+            )
+            assert button in box, box
+            assert box.index("</p>") < box.index(button)  # after the words, outside the <p>
+        formula, code = boxes
+        assert "<details><summary>" in formula  # the TeX as printed, for the pane minimised
+        assert '<pre class="code" translate="no">' in code
+        # the name is the pane item's own, which the button's name takes
+        assert f'<span id="pane-name-{blocks[0]}">' in pane_of(page)
+
+
+def test_a_block_read_as_printed_stays_in_the_text_with_no_button(tmp_path: Path) -> None:
+    client, _config = server(tmp_path)
+    with client:
+        made = make(client, MARKDOWN, "notes.md", switched_off=["formulas", "code"])
+        assert made["job"]["state"] == "done", made["job"]
+        page = client.get(f"/documents/{made['doc']['id']}/listen").text
+        assert "shown-beside" not in page
+        assert 'class="block notice' not in page
+        assert len(items_of(pane_of(page))) == 2  # the pane still shows both (decision 4)
+
+
+def test_a_chapter_that_arrives_keeps_its_items_in_the_text(tmp_path: Path) -> None:
+    """Spec decision 7: an item whose pane entry is not drawn (a chapter that arrives in a
+    growing book, until #2304) keeps what it shows in the text, with no button."""
+    book = start_growing(tmp_path, data=FIGURED, name="paper.md")
+    try:
+        page = book.page()
+        on_page = notice_boxes(page)
+        assert len(on_page) == 2
+        assert all("shown-beside" in box for box in on_page.values())
+        for n in range(2):
+            html = fragment(book, n).json()["html"]
+            boxes = notice_boxes(html)
+            assert len(boxes) == 1
+            (box,) = boxes.values()
+            assert box.startswith('<div class="block notice s"'), box
+            assert "shown-beside" not in box
+            assert "<details>" in box or '<pre class="code"' in box
+    finally:
+        book.gate.set()
+        wait(book.client, book.job)

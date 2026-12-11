@@ -19,7 +19,7 @@ from typing import Any
 
 from playwright.sync_api import Page, Route, expect
 from test_captures import at_sentence, flags_at
-from test_player import highlighted, listen_to, paused
+from test_player import highlighted, listen_to, paused, wait_for_seek
 from test_player_figures import figure_pdf
 
 from conftest import Live, at_rest, check_axe, tab_key
@@ -835,7 +835,204 @@ def test_axe_passes_with_the_pane_shown_and_minimised(
                     expect(page.locator("#figures")).to_be_visible()
                     button = ".area-restore" if folded else ".area-minimise"
                     expect(page.locator(f"#figures {button}")).to_be_visible()
+                # a notice's Shown beside button while the pane is visible (#2300)
+                beside_shown = width >= 1280 and not folded
+                assert shown_in_text(page) == [not beside_shown] * 3
+                for each in page.locator("#text .shown-beside").all():
+                    if beside_shown:
+                        expect(each).to_be_visible()
+                    else:
+                        expect(each).to_be_hidden()
                 state = "minimised" if folded else "shown"
                 check_axe(page, f"listen, the figures pane {state}, {language}, {width} px")
     page.set_extra_http_headers({})
     page.set_viewport_size({"width": 1280, "height": 720})
+
+
+# ---- while the pane shows, an item leaves the text (#2300, spec decision 7) -----------------
+
+# what a notice box shows besides its words: the crop or picture, the text found in the file
+# and the code
+SHOWN_IN_TEXT = "#text .notice img.figure, #text .notice details, #text .notice pre.code"
+
+
+def beside(page: Page, block: int) -> Any:
+    """The notice box of item `block` in the text."""
+    return page.locator(f"#text .notice:has(> .shown-beside[data-block='{block}'])")
+
+
+def shown_in_text(page: Page) -> list[bool]:
+    """Whether each crop, picture, printed text and code block in the text is drawn."""
+    found: list[bool] = page.evaluate(
+        """(selector) => [...document.querySelectorAll(selector)]
+            .map((e) => e.getClientRects().length > 0)""",
+        SHOWN_IN_TEXT,
+    )
+    return found
+
+
+def test_while_the_pane_shows_a_figure_leaves_the_text_and_its_notice_stays(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """Spec decision 7: an item is shown in one place. While the pane is visible the notice
+    box keeps its spoken words, still the sentence element, and a Shown beside button
+    named after the item follows them; minimised, or where the pane does not stand beside
+    the text, the crop shows in the text as today."""
+    page = signed_in
+    open_book(page, live, tmp_path, "chart.pdf", figure_pdf())
+    ((_, _, block, _),) = shows(page)
+    notice = beside(page, block)
+    expect(notice).to_have_count(1)
+    expect(notice).to_have_class(re.compile(r"\bs\b"))  # still the sentence element
+    expect(notice.locator("> p > span")).to_have_text("Spoken notice: Figure 1 is skipped.")
+    expect(notice.locator("> p")).to_be_visible()
+    figure = page.locator("#text .notice img.figure")
+    expect(figure).to_be_hidden()
+    button = notice.get_by_role("button", name="Shown beside Figure 1", exact=True)
+    expect(button).to_be_visible()
+    expect(button).to_be_enabled()
+    expect(button).to_have_text("Shown beside")
+    # it follows the words, outside the `p > span` Focus listening copies
+    assert notice.evaluate(
+        """(box) => { const b = box.querySelector('.shown-beside');
+            return b.parentElement === box && b.previousElementSibling === box.querySelector('p')
+                && !box.querySelector('p').contains(b); }"""
+    )
+    # one line: the words and the button side by side
+    words = notice.locator("> p").bounding_box()
+    shown = button.bounding_box()
+    assert words is not None
+    assert shown is not None
+    assert shown["x"] >= words["x"] + words["width"] - 1
+    assert abs((shown["y"] + shown["height"] / 2) - (words["y"] + words["height"] / 2)) < 12
+    # minimised: the crop shows in the text as today, and the button goes
+    page.locator("#figures .area-minimise").click()
+    expect(figure).to_be_visible()
+    expect(button).to_be_hidden()
+    page.locator("#figures .area-restore").click()
+    expect(figure).to_be_hidden()
+    expect(button).to_be_visible()
+    # where the pane does not stand beside the text (the side panel beside it at 1280 px,
+    # and below 1100 px), the crop stays in the text
+    for size in ({"width": 1280, "height": 900}, {"width": 1024, "height": 900}):
+        page.set_viewport_size(size)
+        if page.locator("#panel-toggle").get_attribute("aria-expanded") != "true":
+            page.locator("#panel-toggle").click()
+        frames(page)
+        expect(page.locator("#figures-list")).to_be_hidden()
+        notice.scroll_into_view_if_needed()
+        expect(figure).to_be_visible()
+        expect(button).to_be_hidden()
+    assert not live.outside
+
+
+def test_while_the_pane_shows_printed_text_and_code_leave_the_text(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    page = signed_in
+    open_book(page, live, tmp_path, "two.md", TWO_CHAPTERS)
+    formula, code, table = (block for _, _, block, _ in shows(page))
+    assert len(shown_in_text(page)) == 3  # the formula's TeX, the code, the table's text
+    assert shown_in_text(page) == [False, False, False]
+    for block, name in ((formula, "Formula"), (code, "Code block"), (table, "Table")):
+        button = beside(page, block).get_by_role("button", name=f"Shown beside {name}")
+        expect(button).to_be_visible()
+    page.locator("#figures .area-minimise").click()
+    assert shown_in_text(page) == [True, True, True]
+    expect(page.locator("#text .shown-beside").first).to_be_hidden()
+    page.locator("#figures .area-restore").click()
+    assert shown_in_text(page) == [False, False, False]
+    assert not live.outside
+
+
+def audio_at(page: Page) -> tuple[bool, float]:
+    found: list[Any] = page.evaluate(
+        "() => { const a = document.getElementById('audio'); return [a.paused, a.currentTime]; }"
+    )
+    return bool(found[0]), float(found[1])
+
+
+def test_shown_beside_brings_its_item_to_the_top_of_the_pane_and_leaves_the_audio(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """Spec decision 7: a click brings the item to the front of the pane, even before the
+    voice reaches it; it stays there until the next show event or a jump re-sorts the
+    list. The click neither plays nor moves the audio."""
+    page = signed_in
+    open_book(page, live, tmp_path, "two.md", TWO_CHAPTERS)
+    events = shows(page)
+    formula, code, table = (block for _, _, block, _ in events)
+    move_to(page, events[0][0] + 0.2)  # the formula reached, not the others
+    wait_shown(page, [formula])
+    wait_for_seek(page)
+    before = audio_at(page)
+    marked = highlighted(page)
+    assert before[0], "the audio is paused"
+    beside(page, table).locator(".shown-beside").click()
+    wait_shown(page, [table, formula])  # not reached yet, and on top
+    expect(page.locator(f"#figures-list > li[data-block='{table}']")).to_have_class(
+        re.compile(r"\bnewest\b")
+    )
+    expect(page.locator(f"#figures-list > li[data-block='{formula}']")).not_to_have_class(
+        re.compile(r"\bnewest\b")
+    )
+    expect(page.locator(f"#figures-list > li[data-block='{table}']")).to_be_in_viewport()
+    expect(page.locator("#figures-first")).to_be_hidden()
+    frames(page)
+    assert audio_at(page) == before  # neither played nor moved
+    assert highlighted(page) == marked
+    # an item already shown comes to the top too
+    beside(page, formula).locator(".shown-beside").click()
+    wait_shown(page, [formula, table])
+    frames(page)
+    assert audio_at(page) == before
+    # a jump re-sorts the list, also one to a place with the same items reached
+    move_to(page, events[0][0] + 0.3)
+    wait_shown(page, [formula])
+    # so does the next show event, as the voice goes on
+    beside(page, table).locator(".shown-beside").click()
+    wait_shown(page, [table, formula])
+    page.locator("#play").click()
+    wait_shown(page, [code, formula])
+    page.locator("#play").click()
+    assert not live.outside
+
+
+def test_focus_listening_copies_only_a_notices_spoken_words(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """`copy()` in player.js: the stage shows the notice's words, never the button."""
+    page = signed_in
+    open_book(page, live, tmp_path, "chart.pdf", figure_pdf())
+    ((_, _, block, _),) = shows(page)
+    notice = beside(page, block)
+    notice.locator("> p").click()
+    page.get_by_role("button", name="Pause").click()
+    expect(notice).to_have_attribute("aria-current", "true")
+    page.locator("#focus-on").click()
+    expect(page.locator("#focus-now")).to_have_text("Spoken notice: Figure 1 is skipped.")
+    assert not live.outside
+
+
+def test_the_shown_beside_buttons_wait_for_the_script(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """Drawn disabled until player.js wires them (#350)."""
+    page = signed_in
+    open_book(page, live, tmp_path, "two.md", TWO_CHAPTERS)
+    held: list[Route] = []
+    page.route("**/static/player.js", lambda route: held.append(route))
+    page.reload(wait_until="commit")
+    page.wait_for_function("() => document.getElementById('figures') !== null")
+    page.wait_for_function("() => document.readyState !== 'loading'")
+    states = page.evaluate(
+        "() => [...document.querySelectorAll('#text .shown-beside')].map((e) => e.disabled)"
+    )
+    assert states == [True, True, True]
+    assert held, "player.js was not requested"
+    held[0].continue_()
+    page.wait_for_function(
+        "() => [...document.querySelectorAll('#text .shown-beside')].every((e) => !e.disabled)"
+    )
+    page.unroute("**/static/player.js")
+    assert not live.outside

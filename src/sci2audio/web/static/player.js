@@ -127,6 +127,7 @@ function readAlong() {
     paneList ? [...paneList.children].map((item) => [Number(item.dataset.block), item]) : [],
   );
   let showsBefore = 0; // how many events the pane shows: those at or before its time
+  let fronted = false; // a "Shown beside" button put its item on top, until a re-sort
 
   // how many show events lie at or before `time`, with chunkAt's tolerance
   function showsAt(time) {
@@ -166,6 +167,7 @@ function readAlong() {
     const count = showsAt(time);
     if (count === showsBefore) return;
     showsBefore = count;
+    fronted = false;
     const wanted = itemsAfter(count);
     const staying = new Set(wanted);
     const anchor = paneAnchor(staying);
@@ -188,6 +190,27 @@ function readAlong() {
       const top = paneList.getBoundingClientRect().top;
       paneList.scrollTop += anchor.item.getBoundingClientRect().top - top - anchor.at;
     }
+  }
+
+  // A notice box's "Shown beside" button brings its item to the top of the pane, large,
+  // also one the voice has not reached yet; nothing plays and the audio stays (#2300, spec
+  // #2294 decision 7). It stays there until the next show event, or a jump, sorts the list
+  // again.
+  function front(block) {
+    const item = paneItems.get(block);
+    if (!item) return;
+    for (const other of paneItems.values()) other.classList.remove("newest");
+    paneList.prepend(item);
+    item.hidden = false;
+    item.classList.add("newest");
+    if (paneFirst) paneFirst.hidden = true;
+    paneList.scrollTop = 0;
+    fronted = true;
+  }
+
+  // a jump sorts the pane again, also to a place with the same items reached
+  function jumped() {
+    if (fronted) showsBefore = -1;
   }
 
   // the pane folds to a bar and back; the text's column changes, so its flags move (#2299)
@@ -314,7 +337,16 @@ function readAlong() {
   // the sentence being read is told to screen readers only if the person switched that on
   // in Settings (#388); otherwise the highlight never speaks (D-300)
   function announce(element) {
-    if (reading && element && !audio.paused) reading.textContent = element.textContent.trim();
+    if (reading && element && !audio.paused) reading.textContent = spoken(element);
+  }
+
+  // an element's text without a notice box's "Shown beside" button (#2300)
+  function spoken(element) {
+    const button = element.querySelector(".shown-beside");
+    if (!button) return element.textContent.trim();
+    const copy = element.cloneNode(true);
+    copy.querySelector(".shown-beside").remove();
+    return copy.textContent.trim();
   }
 
   // `time` is the book's time the voice stands at, by default the chunk's start: the figures
@@ -422,6 +454,7 @@ function readAlong() {
 
   function playFrom(index, start) {
     if (index < 0 || index >= chunks.length) return;
+    jumped();
     following = true;
     back.hidden = true;
     const [time, , c] = chunks[index];
@@ -533,6 +566,7 @@ function readAlong() {
     const c = chapterAt(time);
     following = true;
     back.hidden = true;
+    jumped();
     highlight(chunkAt(time), time);
     seek(c, time, !audio.paused);
     reveal(marked);
@@ -567,6 +601,11 @@ function readAlong() {
   // a click (or a screen reader's Enter) on a sentence plays from it (D-298)
   text.addEventListener("click", (event) => {
     if (event.target.closest("summary, details")) return;
+    const shown = event.target.closest(".shown-beside");
+    if (shown) {
+      front(Number(shown.dataset.block)); // brings its item to the pane, and plays nothing
+      return;
+    }
     const selection = window.getSelection();
     if (selection && !selection.isCollapsed) return; // the person is selecting text
     const sentence = event.target.closest(".s[data-chunk]");
@@ -1040,10 +1079,12 @@ function readAlong() {
   }
 
   // the sentence as printed, which a card's front is (D-57): without the words the sheet
-  // adds for screen readers, such as "(not read)" after a cut, or its "Not read:" tag
+  // adds for screen readers, such as "(not read)" after a cut, its "Not read:" tag, or a
+  // notice box's "Shown beside" button (#2300)
   function printedOf(element) {
     const copy = element.cloneNode(true);
-    copy.querySelectorAll(".visually-hidden, .unread-tag").forEach((added) => added.remove());
+    const added = ".visually-hidden, .unread-tag, .shown-beside";
+    copy.querySelectorAll(added).forEach((each) => each.remove());
     return copy.textContent.trim();
   }
 
@@ -1586,6 +1627,7 @@ function readAlong() {
     focusOff,
     ...chapterButtons,
     ...(paneList ? paneList.querySelectorAll(".pane-play") : []),
+    ...text.querySelectorAll(".shown-beside"),
   ]) {
     control.disabled = false;
   }
@@ -1785,6 +1827,7 @@ function readAlong() {
       if (!(c >= 0 && c < chapters.length) || !Number.isFinite(time)) return;
       following = true;
       back.hidden = true;
+      jumped();
       highlight(chunkAt(time), time);
       seek(c, time, false);
       reveal(marked);
@@ -1792,6 +1835,7 @@ function readAlong() {
       done(`${tr("player.chapter", { n: c + 1, total: chapters.length })} ${title}`);
     });
     document.getElementById("resume-start").addEventListener("click", () => {
+      jumped();
       highlight(-1);
       seek(0, chapters[0].start, false);
       done(`${tr("player.chapter", { n: 1, total: chapters.length })} ${chapters[0].title}`);
