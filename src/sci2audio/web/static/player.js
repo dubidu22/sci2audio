@@ -202,7 +202,56 @@ function readAlong() {
   }
 
   // the pane folds to a bar and back; the text's column changes, so its flags move (#2299)
-  foldable(document.getElementById("figures"), () => placeBars());
+  const figures = document.getElementById("figures");
+  const figuresFold = foldable(figures, () => {
+    placeBars();
+    figuresSize?.update();
+  });
+
+  // its handle sizes it (#2301, spec #2294 decision 19): at least 240 px, at most 60% of the
+  // window, and never so wide that the text's column drops under 40ch, unless the minimum
+  // leaves it less; 320 px by default, 360 px from 1440 px. Where the pane does not stand
+  // beside the text it has no limits, and its width waits.
+  const desk = document.querySelector(".desk");
+  const wideWindow = window.matchMedia("(min-width: 1440px)");
+  function paneLimits() {
+    const sheet = document.querySelector(".sheet");
+    if (!figures || !desk || !sheet || getComputedStyle(figures).display === "none") return null;
+    const column = figures.getBoundingClientRect().width + parseFloat(getComputedStyle(figures).marginLeft);
+    const padding = parseFloat(getComputedStyle(sheet).paddingLeft) + parseFloat(getComputedStyle(sheet).paddingRight);
+    // 40 of the text's zeros, as wide as 40ch, rounded up: the column lays out in fractions
+    // of a pixel, and the text never ends a fraction short
+    const probe = document.createElement("span");
+    probe.setAttribute("aria-hidden", "true");
+    probe.style.cssText = "position: absolute; visibility: hidden; white-space: pre";
+    probe.textContent = "0";
+    text.append(probe);
+    const measure = Math.ceil(40 * probe.getBoundingClientRect().width);
+    probe.remove();
+    // the desk and the pane share the room the window leaves them: the sheet takes the
+    // desk's width up to its own measure, the text its width less the sheet's padding
+    const room = column + desk.getBoundingClientRect().width - padding - measure;
+    const max = Math.min(0.6 * document.documentElement.clientWidth, room);
+    return { min: 240, max, initial: wideWindow.matches ? 360 : 320 };
+  }
+  const listen = document.getElementById("listen");
+  const figuresSize = resizable(document.getElementById("figures-handle"), figuresFold, {
+    limits: paneLimits,
+    draw: (px) => listen.style.setProperty("--pane-size", `${px}px`),
+  });
+  if (figuresSize && desk) {
+    // a window of another size, the side panel shown or hidden, Focus left: the room changes
+    let sizing = 0;
+    const again = () => {
+      if (!sizing) sizing = requestAnimationFrame(() => {
+        sizing = 0;
+        figuresSize.update();
+      });
+    };
+    if (window.ResizeObserver) new ResizeObserver(again).observe(desk);
+    window.addEventListener("resize", again);
+    document.fonts?.ready.then(again);
+  }
 
   // ---- what is shown -------------------------------------------------------------------
 
@@ -1797,6 +1846,107 @@ function foldable(area, changed) {
   minimise.disabled = false; // drawn disabled until now (#350)
   restore.disabled = false;
   return { set, minimised: () => area.classList.contains("minimised") };
+}
+
+// ---- an area's handle (#2301; the footnote strip's too, #2312) -----------------------------
+// The handle on an area's edge toward the text sizes the area (spec #2294 decision 19): a
+// pointer drag, or the arrow keys while it has the focus, 16 px a press and 64 px with
+// Shift; Home and End give the smallest and the largest size, a double-click the default,
+// and Enter folds the area or brings it back, the focus staying on the handle. The arrows of
+// the other axis move nothing, neither the sentence nor the page, so the page keeps
+// following the voice. The text lies before the handle (left of the pane, above the strip):
+// the area grows as the handle moves toward it.
+// The size is held as the area's share of the window in percent, the listener's proportion
+// in a window of another size, which #2317 remembers; it is drawn between the limits that
+// `limits()` gives for the window as it is now, {min, max, initial} in px, or null while
+// the area does not stand beside the text. `draw(px)` sizes the area. The handle's values
+// are the shares of the window in percent; while the area is folded it says so.
+function resizable(handle, fold, { limits, draw }) {
+  if (!handle) return null;
+  const vertical = handle.getAttribute("aria-orientation") === "vertical";
+  const [toward, away] = vertical ? ["ArrowLeft", "ArrowRight"] : ["ArrowUp", "ArrowDown"];
+  const across = vertical ? ["ArrowUp", "ArrowDown"] : ["ArrowLeft", "ArrowRight"];
+  const whole = () => (vertical ? document.documentElement.clientWidth : document.documentElement.clientHeight);
+  const percent = (px) => String(Math.round((px / whole()) * 100));
+  let share = null; // the listener's share of the window; null: the default size
+  let size = 0; // the size drawn, in px
+  let drawn = "";
+
+  function within(px, limit) {
+    return Math.min(Math.max(px, limit.min), Math.max(limit.min, limit.max));
+  }
+  function update() {
+    const limit = limits();
+    if (limit) {
+      size = within(share === null ? limit.initial : (share / 100) * whole(), limit);
+      if (`${size}` !== drawn) draw(size);
+      drawn = `${size}`;
+      handle.setAttribute("aria-valuemin", percent(limit.min));
+      handle.setAttribute("aria-valuemax", percent(Math.max(limit.min, limit.max)));
+      handle.setAttribute("aria-valuenow", percent(size));
+    }
+    if (fold?.minimised()) handle.setAttribute("aria-valuetext", handle.dataset.minimised);
+    else handle.removeAttribute("aria-valuetext");
+  }
+  // a move brings a folded area back first
+  function to(px) {
+    if (fold?.minimised()) fold.set(false);
+    const limit = limits();
+    if (!limit) return;
+    share = (within(px, limit) / whole()) * 100;
+    update();
+  }
+
+  handle.addEventListener("keydown", (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const key = event.key;
+    const step = event.shiftKey ? 64 : 16;
+    if (key === toward) to(size + step);
+    else if (key === away) to(size - step);
+    else if (key === "Home") to(0);
+    else if (key === "End") to(Infinity);
+    else if (key === "Enter") {
+      if (!event.repeat && fold) fold.set(!fold.minimised());
+    } else if (!across.includes(key)) return;
+    event.preventDefault();
+  });
+
+  // a drag: the pointer is the handle's until it lets go, and no text is selected meanwhile
+  let start = null;
+  handle.addEventListener("mousedown", (event) => event.preventDefault()); // no selection starts
+  handle.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    handle.focus();
+    handle.setPointerCapture(event.pointerId);
+    start = { at: vertical ? event.clientX : event.clientY, size };
+    handle.classList.add("dragged");
+    document.documentElement.classList.add(vertical ? "resizing-x" : "resizing-y");
+  });
+  handle.addEventListener("pointermove", (event) => {
+    if (start) to(start.size + start.at - (vertical ? event.clientX : event.clientY));
+  });
+  function letGo() {
+    start = null;
+    handle.classList.remove("dragged");
+    document.documentElement.classList.remove("resizing-x", "resizing-y");
+  }
+  handle.addEventListener("pointerup", letGo);
+  handle.addEventListener("pointercancel", letGo);
+  handle.addEventListener("lostpointercapture", letGo);
+  handle.addEventListener("dblclick", () => {
+    if (fold?.minimised()) fold.set(false);
+    share = null;
+    update();
+  });
+
+  handle.tabIndex = 0; // drawn disabled until now (#350)
+  handle.removeAttribute("aria-disabled");
+  update();
+  return {
+    update,
+    // the listener's share of the window in percent, null for the default (#2317)
+    share: () => share,
+  };
 }
 
 // ---- the context panel (#393): Changes, Chapters and Captures (#397) --------------------------

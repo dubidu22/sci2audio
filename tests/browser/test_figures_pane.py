@@ -114,10 +114,13 @@ def test_the_pane_is_a_quiet_region_between_the_text_and_the_side_panel(
     assert page.evaluate(
         "() => document.getElementById('context').contains(document.activeElement)"
     )
-    # its head's Minimise button comes first in it (#2299), then the list
+    # its handle comes first in it (#2301), then its head's Minimise button (#2299), then
+    # the list
     page.locator("#figures-list").focus()
     page.keyboard.press(f"Shift+{tab_key(page)}")
     expect(page.locator("#figures .area-minimise")).to_be_focused()
+    page.keyboard.press(f"Shift+{tab_key(page)}")
+    expect(page.locator("#figures-handle")).to_be_focused()
     page.keyboard.press(f"Shift+{tab_key(page)}")
     assert page.evaluate(
         """() => document.querySelector('.desk').contains(document.activeElement)

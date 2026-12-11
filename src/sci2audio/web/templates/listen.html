@@ -31,6 +31,13 @@
     <button type="button" class="icon-btn area-restore" aria-label="{{ restore }}" title="{{ restore }}" disabled>{{ icon('restore', 's') }}</button>
   </div>
 {%- endmacro %}
+{#- The handle at an area's edge toward the text (#2301; the footnote strip's too, #2312):
+    drag it, or focus it and move it with the arrow keys; Enter folds the area. Drawn
+    disabled, with no focus and no values, until player.js's resizable() gives it them
+    (#350). -#}
+{% macro area_handle(id, orientation, name) -%}
+<div class="area-handle" id="{{ id }}-handle" role="separator" aria-orientation="{{ orientation }}" aria-controls="{{ id }}" aria-label="{{ name }}" data-minimised="{{ t('listen.area_minimised') }}" aria-disabled="true"></div>
+{%- endmacro %}
 {{ paper_head(head, 'listen', 'listen-title', '') }}
 {% if not view %}
 <p class="note" id="listen-problem">{% if folder_lost %}{{ folder_lost_text(folder_lost) }}{% else %}{{ problem }}{% endif %}</p>
@@ -155,6 +162,7 @@
     line says where it will appear; a document with nothing for it draws it minimised
     (#2299, spec decision 8). -#}
 <section class="figures-pane{% if not pane %} minimised{% endif %}" id="figures" aria-labelledby="figures-heading">
+  {{ area_handle('figures', 'vertical', t('listen.figures_resize')) }}
   {{ area_head('figures', t('listen.figures'), t('listen.figures_minimise'), t('listen.figures_restore')) }}
   <p class="pane-first" id="figures-first">{{ t('listen.figures_first') }}</p>
   <ol class="pane-list" id="figures-list" aria-labelledby="figures-heading" tabindex="0">

@@ -906,7 +906,11 @@ table.changes { width: 100%; font-size: 14px; }
    #2302 it stands there from 1100 px, unless the panel stands beside the desk below 1700 px,
    where the text would drop under 40ch; there, and below 1100 px, the page stays as it was.
    The newest item is large, earlier ones smaller, their code clipped to a few lines. */
-.listen { --pane: clamp(240px, 22vw, 440px); --pane-bar: 56px; }
+/* the pane's width is its column, the gutter its handle stands in included: 320 px, 360 px
+   from 1440 px, until player.js holds it between its limits and the listener's share of
+   the window (#2301, spec decision 19) */
+.listen { --pane: var(--pane-size, 320px); --pane-bar: 56px; }
+@media (min-width: 1440px) { .listen { --pane: var(--pane-size, 360px); } }
 .figures-pane {
   display: none; flex-direction: column; min-width: 0; background: var(--desk);
   position: sticky; top: 0; max-height: calc(100vh - var(--dock-h, 0px)); border-left: 1px solid var(--rule); margin-left: 24px;
@@ -924,7 +928,24 @@ table.changes { width: 100%; font-size: 14px; }
 .minimised .area-head .area-restore { display: inline-flex; }
 .listen:has(> .figures-pane.minimised) { --pane: var(--pane-bar); }
 .figures-pane.minimised { margin-left: 12px; height: calc(100vh - var(--dock-h, 0px)); }
-.figures-pane.minimised > :not(.area-head) { display: none; }
+.figures-pane.minimised > :not(.area-head, .area-handle) { display: none; }
+/* an area's handle (#2301; the footnote strip's too, #2312): a strip across the area's edge
+   toward the text, with a grip in its middle; a line along the edge while it is pointed at,
+   focused or dragged. Drawn disabled until player.js runs (#350). */
+.area-handle { position: absolute; z-index: 2; touch-action: none; }
+.area-handle[aria-orientation="vertical"] { top: 0; bottom: 0; left: -9px; width: 16px; cursor: col-resize; }
+.area-handle::after {
+  content: ""; position: absolute; top: 50%; left: 50%; width: 4px; height: 32px; transform: translate(-50%, -50%);
+  border-radius: 2px; background: var(--rule-strong);
+}
+.area-handle:hover::after, .area-handle:focus-visible::after, .area-handle.dragged::after {
+  top: 0; height: 100%; width: 2px; transform: translateX(-50%); border-radius: 0; background: var(--focus);
+}
+.area-handle:focus-visible { outline-offset: -2px; }
+.area-handle[aria-disabled="true"] { cursor: default; }
+.area-handle[aria-disabled="true"]::after { display: none; }
+/* while a handle is dragged the pointer keeps its shape and selects no text */
+html.resizing-x, html.resizing-x * { cursor: col-resize !important; user-select: none !important; -webkit-user-select: none !important; }
 /* before the first item: one quiet line, never a live region (spec decisions 8 and 25) */
 .view .figures-pane .pane-first { max-width: none; margin: 14px 18px 0; font: 400 13.5px/1.45 var(--ui); color: var(--ink-2); }
 /* the script keeps the listener's place when an item comes on top, in every browser */

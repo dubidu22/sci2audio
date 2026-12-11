@@ -419,6 +419,32 @@ def test_the_pane_has_both_buttons_drawn_disabled_and_the_first_figures_line(
         assert "aria-live" not in pane
 
 
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_the_pane_has_its_handle_drawn_disabled_before_its_head(
+    tmp_path: Path, language: str
+) -> None:
+    """#2301, spec decision 19: a vertical separator between the text and the pane, named
+    and pointing at the pane, drawn disabled with no focus until player.js gives it its
+    values (#350)."""
+    name, folded = {
+        "en": ("Resize the figures pane", "Minimised"),
+        "de": ("Breite des Abbildungsbereichs ändern", "Minimiert"),
+    }[language]
+    client, _config = server(tmp_path)
+    with client:
+        client.cookies.set("sci2audio-language", language)
+        made = make(client, MARKDOWN, "notes.md")
+        assert made["job"]["state"] == "done", made["job"]
+        pane = pane_of(client.get(f"/documents/{made['doc']['id']}/listen").text)
+        (handle,) = re.findall(r'<div [^>]*role="separator"[^>]*>', pane)
+        assert handle == (
+            f'<div class="area-handle" id="figures-handle" role="separator"'
+            f' aria-orientation="vertical" aria-controls="figures" aria-label="{name}"'
+            f' data-minimised="{folded}" aria-disabled="true">'
+        )
+        assert pane.index('id="figures-handle"') < pane.index('class="area-head"')
+
+
 def test_a_growing_book_whose_only_figure_waits_in_a_later_chapter_draws_the_pane(
     tmp_path: Path,
 ) -> None:
