@@ -88,6 +88,10 @@ _Avoid_: removal, gap, cut
 The words spoken before a note's text ("Footnote 1.", "Fußnote 1."): the replacement that opens the note's block, told from the note's text by its span, never by its words, and always a sentence of its own (#2305). A job may word it itself, with `{number}` for the note's mark ("Note {number}." reads "Note 1.", and "Note." for a mark no voice reads); `StepContext.footnote_hint` carries it, `footnote_hint_problem` checks it, and no step reads it again where a note already starts with it (#2332).
 _Avoid_: footnote notice, footnote label (the printed mark)
 
+**Skip silently**:
+The third choice for a notice kind (formulas, tables and figures, code blocks) beside saying it is skipped and reading it as printed: its category stays on, its block-stage edits claim their blocks with the status skipped-silently, and the script reads nothing of those blocks, neither notice nor pause; a caption still reads at its printed place (#2327).
+_Avoid_: mute, hide, switched off (which reads the item as printed)
+
 **Second run**:
 The text steps run again over the listening script as if it were printed; a reading is stable when the second run speaks the same words.
 _Avoid_: idempotency run, re-run

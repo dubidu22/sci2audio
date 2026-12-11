@@ -111,6 +111,35 @@ def test_a_case_may_switch_categories_off_besides_the_defaults(tmp_path: Path) -
             load_cases(good)
 
 
+def test_a_case_may_skip_categories_silently(tmp_path: Path) -> None:
+    """#2327: a case names the categories whose items it skips silently, on both runs."""
+    good = tmp_path / "good.toml"
+    good.write_text(
+        '[[case]]\nid = "one"\naudit = 0\nissue = 2327\ngoal = "g"\n'
+        'skipped_silently = ["tables-and-figures"]\n'
+        'blocks = [{ kind = "table", text = "A 1" }, { kind = "paragraph", text = "B" }]\n'
+        "expected = []\n"
+    )
+    (case,) = load_cases(good)
+    assert case.skipped_silently == {Category.TABLES_AND_FIGURES}
+    assert case.switched_off == DEFAULT_SWITCHED_OFF
+    assert render(run_case(case)) == ["B"]
+    assert read_twice(case) == (["", "B"], ["", "B"])
+    good.write_text('[[case]]\nid = "one"\naudit = 0\nissue = 1\ngoal = "g"\n'
+                    'blocks = [{ kind = "table", text = "A 1" }]\nexpected = []\n')  # fmt: skip
+    (case,) = load_cases(good)
+    assert case.skipped_silently == frozenset()
+    for value, message in (
+        ('["tables"]', "is not a valid Category"),
+        ('"code"', "must be a list"),
+        ('["footnote-texts"]', "switched off or skipped silently"),
+    ):
+        good.write_text('[[case]]\nid = "one"\naudit = 0\nissue = 1\ngoal = "g"\n'
+                        f'skipped_silently = {value}\nblocks = []\nexpected = []\n')  # fmt: skip
+        with pytest.raises(ValueError, match=message):
+            load_cases(good)
+
+
 def test_a_case_may_answer_doubts_on_its_first_run_only(tmp_path: Path) -> None:
     """#1772: a stored answer is the first run's; a second run over its script, as the app
     makes it, knows no choice, so a case shows what the answer leaves for it to read."""

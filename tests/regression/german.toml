@@ -9022,3 +9022,83 @@ expected = [
     "⇐ ⇒",
     "⇐ ⇒",
 ]
+
+# ---- #2327 eine Art von Hinweis still übersprungen (Spec-Entscheidungen 6 und 17 von #2294) -
+# Still überspringen ist die dritte Wahl neben dem Hinweis und dem Lesen wie gedruckt: vom
+# Element ist nichts zu hören, auch keine Pause; seine Beschriftung liest an ihrer Stelle.
+
+[[case]]
+id = "de-table-skipped-silently-keeps-its-caption"
+audit = 0
+issue = 2327
+goal = "A table skipped silently reads nothing, no notice and no pause; its caption reads at its printed place with its caption pause (spec decisions 6 and 17)."
+language = "de"
+skipped_silently = ["tables-and-figures"]
+blocks = [
+    { kind = "paragraph", text = "Die Werte folgen." },
+    { kind = "caption", text = "Tabelle 2\nMittelwerte je Gruppe", label = "Tabelle 2", describes = 2 },
+    { kind = "table", text = "Gruppe n Mittel\nA 12 3,4\nB 15 2,9" },
+    { kind = "paragraph", text = "Die Gruppen unterscheiden sich." },
+]
+expected = ["Die Werte folgen.", "Tabelle 2: Mittelwerte je Gruppe", "Die Gruppen unterscheiden sich."]
+utterances = ["Die Werte folgen.", "Tabelle 2: Mittelwerte je Gruppe", "Die Gruppen unterscheiden sich."]
+
+[[case]]
+id = "de-formula-skipped-silently"
+audit = 0
+issue = 2327
+goal = "A numbered display formula skipped silently reads nothing, no notice and no pause (spec decision 17)."
+language = "de"
+skipped_silently = ["formulas"]
+blocks = [
+    { kind = "paragraph", text = "Die Energie ist" },
+    { kind = "formula", text = "E = mc2 (4)", label = "4" },
+    { kind = "paragraph", text = "wobei c die Lichtgeschwindigkeit ist." },
+]
+expected = ["Die Energie ist", "wobei c die Lichtgeschwindigkeit ist."]
+utterances = ["Die Energie ist", "wobei c die Lichtgeschwindigkeit ist."]
+
+[[case]]
+id = "de-code-block-skipped-silently"
+audit = 0
+issue = 2327
+goal = "A code block skipped silently reads nothing, no notice and no pause (spec decision 17)."
+language = "de"
+skipped_silently = ["code"]
+blocks = [
+    { kind = "paragraph", text = "Das folgende Beispiel rechnet." },
+    { kind = "code", text = "x = berechne(3, 5)\nprint(x)" },
+    { kind = "paragraph", text = "Die Funktion gibt acht zurück." },
+]
+expected = ["Das folgende Beispiel rechnet.", "Die Funktion gibt acht zurück."]
+utterances = ["Das folgende Beispiel rechnet.", "Die Funktion gibt acht zurück."]
+
+[[case]]
+id = "de-picture-only-figure-skipped-silently-keeps-its-caption"
+audit = 0
+issue = 2327
+goal = "A figure that is only a picture (its text empty) skipped silently reads nothing; its caption reads at its printed place (spec decisions 6 and 17)."
+language = "de"
+skipped_silently = ["tables-and-figures"]
+blocks = [
+    { kind = "paragraph", text = "Die Minuten stiegen." },
+    { kind = "figure", text = "", pictures = [""] },
+    { kind = "caption", text = "Abb. 3: Minuten je Gruppe.", label = "Abb. 3", describes = 1 },
+]
+expected = ["Die Minuten stiegen.", "Abbildung 3: Minuten je Gruppe."]
+utterances = ["Die Minuten stiegen.", "Abbildung 3: Minuten je Gruppe."]
+
+[[case]]
+id = "de-unnamed-figure-with-alt-text-skipped-silently"
+audit = 0
+issue = 2327
+goal = "An unnamed figure with alt text skipped silently reads neither its notice nor its alt text, and no pause (spec decision 17)."
+language = "de"
+skipped_silently = ["tables-and-figures"]
+blocks = [
+    { kind = "paragraph", text = "Die Minuten stiegen." },
+    { kind = "figure", text = "", pictures = ["Ein Balkendiagramm der Minuten pro Gruppe"] },
+    { kind = "paragraph", text = "Das Mittel ist hoch." },
+]
+expected = ["Die Minuten stiegen.", "Das Mittel ist hoch."]
+utterances = ["Die Minuten stiegen.", "Das Mittel ist hoch."]
