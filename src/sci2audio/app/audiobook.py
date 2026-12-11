@@ -651,9 +651,10 @@ class Judgement:
 
     @cached_property
     def stamps(self) -> tuple[str, ...]:
-        """The stamps a listening position in what plays is kept with: the book's key, then
-        the key it had before #726 (D-909); the read-along file's hash for a book without a
-        chapter record naming it. Empty while nothing plays or the file can't be read."""
+        """The stamps a listening position in what plays is kept with: the book's key, of
+        its settings and the version that made it (#2348), then its keys before #2348 and
+        #726 (D-909); the read-along file's hash for a book without a chapter record naming
+        it. Empty while nothing plays or the file can't be read."""
         if self.plays is None:
             return ()
         located = self.plays.located

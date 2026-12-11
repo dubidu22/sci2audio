@@ -257,6 +257,11 @@ def test_a_page_left_open_across_a_remake_by_another_version_saves_nothing(
         page.wait_for_function("() => !document.getElementById('audio').paused")
         page.get_by_role("button", name="Pause").click()
     assert saved.value.status == 409
-    assert saved.value.json()["error"] == "other-audiobook"
+    # the page saves with `keepalive`, whose answer's body Playwright can't read: the same
+    # save sent again names the refusal
+    again = page.request.post(
+        url, data=saved.value.request.post_data_json, headers={"Origin": live.url}
+    )
+    assert (again.status, again.json()["error"]) == (409, "other-audiobook")
     assert not (work / POSITION).exists()
     expect(page.get_by_role("button", name="Play")).to_be_visible()  # the page plays on
