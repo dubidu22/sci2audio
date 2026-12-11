@@ -6,7 +6,8 @@ the audio on a rewind, a move on the timeline, a chapter jump and a resume. It i
 region between the text and the side panel, never a live region; its list scrolls apart from
 the text, by the keys too, and a new item leaves the listener's place among the earlier ones.
 Until #2302 it stands beside the text from 1100 px, unless the side panel stands beside it
-below 1700 px.
+below 1700 px. A click on an item, or Enter on it, plays from its place, as a click on a
+sentence does (#2298).
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ from typing import Any
 
 from playwright.sync_api import Page, Route, expect
 from test_captures import at_sentence, flags_at
-from test_player import listen_to
+from test_player import highlighted, listen_to, paused
 from test_player_figures import figure_pdf
 
 from conftest import Live, at_rest, check_axe, tab_key
@@ -456,3 +457,167 @@ def test_the_pane_passes_axe_in_light_dark_and_german_at_three_widths(
             check_axe(page, f"listen with the figures pane, {language}, {width} px")
     page.set_extra_http_headers({})
     page.set_viewport_size({"width": 1280, "height": 720})
+
+
+# ---- a click on an item plays from its place (#2298, spec decision 5) ----------------------
+
+
+def player_data(page: Page) -> dict[str, Any]:
+    found: dict[str, Any] = page.evaluate(
+        "() => JSON.parse(document.getElementById('player-data').textContent)"
+    )
+    return found
+
+
+def item_button(page: Page, block: int) -> Any:
+    return page.locator(f"#figures-list > li[data-block='{block}'] button.pane-play")
+
+
+def plays_from(page: Page, chunk: int) -> None:
+    """The voice plays from chunk `chunk`, which is marked and scrolled into view, as after a
+    click on its sentence."""
+    data = player_data(page)
+    page.wait_for_function("() => !document.getElementById('audio').paused")
+    start, _end, chapter, element = data["chunks"][chunk]
+    assert highlighted(page) == element
+    offset = data["chapters"][chapter]["offset"]
+    state = page.evaluate(
+        "() => ({src: document.getElementById('audio').getAttribute('src'),"
+        " time: document.getElementById('audio').currentTime})"
+    )
+    name = page.evaluate("name => encodeURIComponent(name)", data["chapters"][chapter]["file"])
+    assert state["src"] == f"/api/v1/documents/{data['document']}/audiobook/{name}"
+    assert start - offset - 0.05 <= state["time"] <= start - offset + 1.5
+    page.wait_for_function(
+        """(id) => { const box = document.getElementById(id).getBoundingClientRect();
+            return box.bottom > 0 && box.top < innerHeight; }""",
+        arg=element,
+    )
+
+
+def pause(page: Page) -> None:
+    page.locator("#play").click()
+    page.wait_for_function("() => document.getElementById('audio').paused")
+
+
+def test_a_click_or_enter_on_an_item_plays_from_its_place_and_the_pane_follows(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """Spec decision 5: a click on an item plays from the chunk of its placed event, as a
+    click on a sentence does; the highlight and the scroll move there, and the pane shows
+    what the voice has reached by then, as after any jump. Each item is one button, the
+    keyboard's one stop in it, named by the item's name."""
+    page = signed_in
+    open_book(page, live, tmp_path, "two.md", TWO_CHAPTERS)
+    events = shows(page)
+    (formula, formula_chunk), (code, code_chunk), (table, _) = (
+        (block, chunk) for _, chunk, block, _ in events
+    )
+    move_to(page, events[2][0] + 0.2)
+    wait_shown(page, [table, code, formula])
+    pane = page.locator("#figures")
+    expect(pane.get_by_role("button", name="Code block", exact=True)).to_have_count(1)
+    expect(item_button(page, formula)).to_have_accessible_name("Formula")
+    expect(item_button(page, code)).to_be_enabled()
+    # by pointer
+    item_button(page, code).click()
+    plays_from(page, code_chunk)
+    wait_shown(page, [code, formula])  # the table lies after the code's place
+    pause(page)
+    assert paused(page)
+    # by keyboard: one stop per item, the newest first, then Enter
+    page.locator("#figures-list").focus()
+    page.keyboard.press(tab_key(page))
+    expect(item_button(page, code)).to_be_focused()
+    page.keyboard.press(tab_key(page))
+    expect(item_button(page, formula)).to_be_focused()
+    page.keyboard.press("Enter")
+    plays_from(page, formula_chunk)
+    wait_shown(page, [formula])
+    expect(item_button(page, formula)).to_be_focused()  # the focus stays on the item
+    page.keyboard.press(tab_key(page))
+    assert page.evaluate(
+        "() => document.getElementById('context').contains(document.activeElement)"
+    )
+    pause(page)
+    assert not live.outside
+
+
+def test_a_click_on_the_picture_plays_from_the_figures_place(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """The picture is part of the item's one button, which the item's name alone names."""
+    page = signed_in
+    open_book(page, live, tmp_path, "chart.pdf", figure_pdf())
+    ((at, chunk, block, _),) = shows(page)
+    move_to(page, at + 0.2)
+    wait_shown(page, [block])
+    page.wait_for_function(
+        """() => { const i = document.querySelector('#figures-list img.figure');
+            return i.complete && i.naturalWidth > 0; }"""
+    )
+    expect(item_button(page, block)).to_have_accessible_name("Figure 1")
+    page.locator("#figures-list img.figure").click()
+    plays_from(page, chunk)
+    wait_shown(page, [block])
+    assert not live.outside
+
+
+def with_unread_code(where: str) -> Any:
+    """The Listen page of TWO_CHAPTERS with its code block made an item no chunk reads, as
+    a step's cut or Skip silently makes one: shown where the voice passes it, and played
+    from the first chunk heard after it (#2295). `where` is "between", the code between
+    sentences as it stands, or "last", as if it were the first chapter's last block: shown
+    once that chapter's last chunk ends, with that chunk to play from."""
+
+    def handler(route: Route) -> None:
+        answer = route.fetch()
+        page = answer.text()
+        found = re.search(
+            r'(<script id="player-data" type="application/json">)(.*?)(</script>)', page
+        )
+        assert found is not None
+        data = json.loads(found[2])
+        event = data["shows"][1]  # the code block's
+        chunks = data["chunks"]
+        if where == "between":
+            event[0] = chunks[event[1] - 1][1]
+            event[1] += 1
+        else:
+            last = data["chapters"][1]["first"] - 1
+            event[0] = chunks[last][1]
+            event[1] = last
+        block = json.dumps(data).replace("</", "<\\/")
+        route.fulfill(response=answer, body=page[: found.start(2)] + block + page[found.end(2) :])
+
+    return handler
+
+
+def test_an_item_no_chunk_reads_plays_from_the_first_chunk_heard_after_it(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """Spec decision 5 and #2295: such an item plays from the first chunk heard after it.
+    One after its chapter's last chunk plays from the next chapter's first, where the pane
+    still shows it, rather than from the sentence before it, where it would leave."""
+    page = signed_in
+    open_book(page, live, tmp_path, "two.md", TWO_CHAPTERS)
+    for where in ("between", "last"):
+        page.route(LISTEN, with_unread_code(where))
+        page.reload()
+        at_rest(page)
+        expect(page.locator("#timeline")).to_be_enabled()
+        page.unroute(LISTEN)
+        events = shows(page)
+        formula, code, _table = (block for _, _, block, _ in events)
+        data = player_data(page)
+        move_to(page, events[2][0] + 0.2)
+        wait_shown(page, [events[2][2], code, formula])
+        item_button(page, code).click()
+        if where == "between":
+            plays_from(page, events[1][1])
+            assert data["chunks"][events[1][1]][0] >= events[1][0] - 0.0005
+        else:
+            plays_from(page, data["chapters"][1]["first"])
+        wait_shown(page, [code, formula])
+        pause(page)
+    assert not live.outside

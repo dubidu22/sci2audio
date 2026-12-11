@@ -266,6 +266,18 @@ def pane_of(page: str) -> str:
     return found[0]
 
 
+def played_name(pane: str, block: int) -> tuple[str, str]:
+    """The `lang` attribute of item `block`'s heading and the name on its button (#2298)."""
+    found = re.search(
+        rf'<h3 class="pane-name"( lang="[^"]+")?><button type="button" class="pane-play"'
+        rf' aria-labelledby="pane-name-{block}" disabled><span id="pane-name-{block}">'
+        r"([^<]*)</span>",
+        pane,
+    )
+    assert found is not None, f"no button for item {block}"
+    return found[1] or "", found[2]
+
+
 def test_the_listen_page_draws_the_pane_with_every_item_hidden_until_reached(
     tmp_path: Path,
 ) -> None:
@@ -298,9 +310,11 @@ def test_the_listen_page_draws_the_pane_with_every_item_hidden_until_reached(
         assert blocks == [block for _, _, block, _ in data["shows"]]
         assert len(blocks) == 2
         assert len(re.findall(r'<li class="pane-item" data-block="\d+" hidden>', pane)) == 2
-        # its name and what it shows: a formula's TeX as printed, code with its indent
-        assert '<h3 class="pane-name">Formula</h3>' in pane
-        assert '<h3 class="pane-name">Code block</h3>' in pane
+        # its name and what it shows: a formula's TeX as printed, code with its indent; the
+        # name is the item's one button (#2298)
+        formula, code = blocks
+        assert played_name(pane, formula) == ("", "Formula")
+        assert played_name(pane, code) == ("", "Code block")
         assert '<p class="printed" lang="en">E = mc^2</p>' in pane
         assert (
             '<pre class="code" translate="no" lang="en"><code>def f():\n    return 1</code></pre>'
@@ -309,7 +323,7 @@ def test_the_listen_page_draws_the_pane_with_every_item_hidden_until_reached(
         client.cookies.set("sci2audio-language", "de")
         german = pane_of(client.get(f"/documents/{made['doc']['id']}/listen").text)
         assert '<h2 id="figures-heading">Abbildungen</h2>' in german
-        assert '<h3 class="pane-name">Formel</h3>' in german
+        assert played_name(german, formula) == ("", "Formel")
 
 
 def test_a_pdf_figures_item_shows_its_crop_its_name_and_its_caption(tmp_path: Path) -> None:
@@ -320,7 +334,7 @@ def test_a_pdf_figures_item_shows_its_crop_its_name_and_its_caption(tmp_path: Pa
         doc = made["doc"]["id"]
         pane = pane_of(client.get(f"/documents/{doc}/listen").text)
         (block,) = re.findall(r'<li class="pane-item" data-block="(\d+)" hidden>', pane)
-        assert '<h3 class="pane-name" lang="en">Figure 1</h3>' in pane
+        assert played_name(pane, int(block)) == (' lang="en"', "Figure 1")
         # the figure route, alt text and lazy loading of the notice box (#293, #582)
         image = re.search(r'<img class="figure"[^>]*>', pane)
         assert image is not None
@@ -356,3 +370,44 @@ def test_an_older_audiobook_draws_the_pane(tmp_path: Path) -> None:
         pane = pane_of(page)
         assert len(re.findall(r'<li class="pane-item" data-block="\d+" hidden>', pane)) == 2
         assert len(player_data(page)["shows"]) == 2
+
+
+# ---- a click on an item plays from its place (#2298, spec decision 5) ----------------------
+
+
+def items_of(pane: str) -> dict[int, str]:
+    """Each item's HTML, by its block."""
+    found = re.findall(r'<li class="pane-item" data-block="(\d+)" hidden>(.*?)</li>', pane, re.S)
+    return {int(block): html for block, html in found}
+
+
+def test_each_item_is_one_button_named_by_its_name_and_drawn_disabled(tmp_path: Path) -> None:
+    """The item's name and picture are one button, the keyboard's one stop in it, named by
+    the name alone; drawn disabled, so a press before player.js ran is never lost (#350)."""
+    client, _config = server(tmp_path)
+    with client:
+        for data, name, count in ((MARKDOWN, "notes.md", 2), (figure_pdf(), "paper.pdf", 1)):
+            made = make(client, data, name)
+            assert made["job"]["state"] == "done", made["job"]
+            pane = pane_of(client.get(f"/documents/{made['doc']['id']}/listen").text)
+            found = items_of(pane)
+            assert len(found) == count
+            for block, html in found.items():
+                buttons = re.findall(r"<button[^>]*>", html)
+                assert buttons == [
+                    f'<button type="button" class="pane-play" aria-labelledby="pane-name-{block}"'
+                    " disabled>"
+                ], html
+                assert "tabindex" not in html
+                inside = html.split("<button", 1)[1].split("</button>", 1)[0]
+                # the picture is part of the button; the code, the printed text and the
+                # caption stay outside it, to be read and selected
+                assert len(re.findall(r'<img class="figure"', inside)) == len(
+                    re.findall(r'<img class="figure"', html)
+                )
+                assert "<pre" not in inside
+                assert 'class="printed"' not in inside
+                assert 'class="pane-caption"' not in inside
+            if name == "paper.pdf":
+                (html,) = found.values()
+                assert '<img class="figure"' in html.split("</button>")[0]
