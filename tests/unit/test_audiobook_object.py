@@ -372,14 +372,23 @@ def test_two_books_with_the_same_settings_made_by_two_versions_have_two_stamps()
 
 
 def test_a_book_with_no_recorded_version_keeps_the_settings_only_key() -> None:
-    """#2348: an `audio.json` without `"sci2audio"`, and a growing book whose note names no
-    version (a command-line run, `made_by_run`), keep today's key."""
+    """#2348: an `audio.json` without `"sci2audio"` keeps today's key."""
     record = chapter_record()
     assert _stamps_made_by("") == (book_key(record), legacy_book_key(record))
     assert book_key(record, "") == book_key(record)
+
+
+def test_a_growing_command_line_book_is_kept_under_the_running_version() -> None:
+    """#2348: a command-line run keeps no version (`made_by_run`), and the `audio.json` it
+    writes once done names the running one: its growing book is kept under that, so the
+    book has one stamp while it grows and once it is done, as on the web (#724)."""
     unversioned = replace(GROWN, made=replace(MADE, version=""))
     grown = chapter_record(1, complete=False)
-    assert judge(unversioned).stamps == (book_key(grown), legacy_book_key(grown))
+    assert judge(unversioned).stamps == (
+        book_key(grown, __version__),
+        book_key(grown),
+        legacy_book_key(grown),
+    )
 
 
 def test_a_growing_book_is_kept_under_the_version_its_note_names() -> None:
