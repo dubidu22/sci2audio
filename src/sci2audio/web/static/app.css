@@ -966,15 +966,17 @@ table.changes { width: 100%; font-size: 14px; }
   .listen.has-figures .figures-pane { display: flex; }
 }
 /* the footnote strip (#2309, spec #2294 decisions 13 and 25): at the foot of the text
-   column, as wide as the sheet, it sticks above the dock while the text scrolls; its list
-   scrolls apart. Its height stays fixed until #2312. The note being read is marked by a bar
+   column, as wide as the sheet; player.js pins it above the dock while the text scrolls by
+   the dock's own rule, while it takes at most a quarter of the window (WCAG 1.4.10), else it
+   follows the text. Its list scrolls apart. Its height stays fixed until #2312. The note being read is marked by a bar
    beside it and a desk tint, not by colour alone; the reading yellow stays the sentence's
    alone (D-720), and the sentence in the text keeps it. */
 .footnote-strip {
-  position: sticky; bottom: var(--dock-h, 0px); z-index: 5; width: 100%; max-width: calc(66ch + 128px); font-size: 20px;
+  position: relative; z-index: 5; width: 100%; max-width: calc(66ch + 128px); font-size: 20px;
   height: 9.5rem; display: flex; flex-direction: column; background: var(--paper);
   border-top: 1px solid var(--rule-strong); box-shadow: var(--sheet-shadow);
 }
+.footnote-strip.pinned { position: sticky; bottom: var(--dock-h, 0px); }
 .footnote-strip h2 { font: 700 13px/1.3 var(--ui); margin: 0; padding: 10px 64px 4px; color: var(--ink-2); }
 .view .strip-first { max-width: none; margin: 0; padding: 2px 64px; font: 400 14px/1.5 var(--ui); color: var(--pencil); }
 .strip-first[hidden] { display: none; }

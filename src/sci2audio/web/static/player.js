@@ -58,13 +58,17 @@ function readAlong() {
 
   // the dock is pinned to the window's foot only while it takes at most a quarter of the
   // window, and then nothing focused or scrolled to may hide under it (WCAG 1.4.10, 2.4.11):
-  // the page gets room below and scroll padding, which the footnote strip above it adds to.
-  // Pinning does not change the dock's height, so the observer below does not loop.
+  // the page gets room below and scroll padding. The footnote strip stays above it by the
+  // same rule, and adds its height. Pinning changes neither height, so the observer below
+  // does not loop.
   function pad() {
     const root = document.documentElement;
     const height = bar.offsetHeight;
     const fits = height <= window.innerHeight / 4;
-    const below = (fits ? height : 0) + (stripArea ? stripArea.offsetHeight : 0);
+    const strip = stripArea ? stripArea.offsetHeight : 0; // 0 while hidden (Focus listening)
+    const stripFits = strip > 0 && strip <= window.innerHeight / 4;
+    const below = (fits ? height : 0) + (stripFits ? strip : 0);
+    stripArea?.classList.toggle("pinned", stripFits);
     bar.classList.toggle("pinned", fits);
     root.classList.toggle("dock-pinned", fits);
     root.style.setProperty("--dock-h", fits ? `${height}px` : "0px");
@@ -276,12 +280,12 @@ function readAlong() {
   }
 
   // where the window's free height ends: at the pinned dock's top, else at its foot, or
-  // higher, at the footnote strip's top while it is shown (#2309)
+  // higher, at the footnote strip's top while it is pinned above it (#2309)
   function dockTop() {
     const foot = bar.classList.contains("pinned")
       ? bar.getBoundingClientRect().top
       : window.innerHeight;
-    if (!stripArea?.offsetHeight) return foot;
+    if (!stripArea?.classList.contains("pinned")) return foot;
     return Math.min(foot, stripArea.getBoundingClientRect().top);
   }
 
