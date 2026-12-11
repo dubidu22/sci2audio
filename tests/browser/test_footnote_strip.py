@@ -19,7 +19,7 @@ from typing import Any
 
 import pdf_maker
 from pdf_maker import Rect, Text, make_pdf
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page, Route, expect
 from test_figures_pane import frames, move_to
 from test_player import listen_to
 
@@ -288,6 +288,52 @@ def test_an_audiobook_made_earlier_shows_its_notes_from_their_sentences(
     wait_shown(page, [a["block"]])
     move_to(page, b["show"][0] + 0.001)
     wait_shown(page, [b["block"], c["block"]])
+    assert not live.outside
+
+
+LISTEN = re.compile(r".*/listen$")
+
+
+def later_marks(route: Route) -> None:
+    """The Listen page with the second and third notes' event put just after the first
+    one's, before the first note is read: so an audiobook made before notes were read at
+    their sentence reads a note after the next note's sentence (#2306's `_heard_moves`
+    counts a note read after its mark's paragraph as read at its mark)."""
+    answer = route.fetch()
+    page = answer.text()
+    found = re.search(r'(<script id="player-data" type="application/json">)(.*?)(</script>)', page)
+    assert found is not None
+    data = json.loads(found[2])
+    first, *rest = data["notes"]
+    for note in rest:
+        note["show"] = [first["show"][0] + 0.01, 0, note["block"], "placed"]
+    block = json.dumps(data).replace("</", "<\\/")
+    route.fulfill(response=answer, body=page[: found.start(2)] + block + page[found.end(2) :])
+
+
+def test_a_note_read_after_a_later_note_s_sentence_shows_while_it_is_read(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """Spec decisions 3 and 13: a note read aloud is always shown and marked, with the notes
+    of its own sentence; then the latest sentence's group comes back."""
+    page = signed_in
+    open_notes(page, live, tmp_path)
+    page.route(LISTEN, later_marks)
+    page.reload()
+    at_rest(page)
+    expect(page.locator("#timeline")).to_be_enabled()
+    a, b, c = notes_of(page)
+    assert b["show"][1] == c["show"][1] == 0
+    chunks = chunks_of(page)
+    move_to(page, b["show"][0] + 0.001)
+    wait_shown(page, [b["block"], c["block"]])
+    move_to(page, chunks[a["hint"]][0] + 0.001)  # the first note is read now
+    wait_shown(page, [a["block"]])
+    wait_reading(page, [a["block"]])
+    move_to(page, chunks[a["last"] + 1][0] + 0.001)  # "It holds."
+    wait_shown(page, [b["block"], c["block"]])
+    wait_reading(page, [])
+    page.unroute(LISTEN)
     assert not live.outside
 
 

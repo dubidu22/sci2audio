@@ -186,15 +186,17 @@ function readAlong() {
   // ---- the footnote strip (#2309, spec #2294 decisions 10 and 13) -----------------------
   // The page draws every note hidden, and the notes' records say from when each one shows:
   // `show` is [at, chunk, block, reason] at the start of the sentence holding its mark. The
-  // strip shows one group, the notes of the latest such sentence at or before the time, in
-  // reading order, until the next note's sentence starts; before the first, the quiet line.
-  // A note is marked while its hint or its text is read. Notes no item is drawn for (left
-  // out on Prepare, #2313) take no part.
+  // strip shows one group, the notes whose event names the latest such sentence at or before
+  // the time, in reading order, until the next note's sentence starts; before the first, the
+  // quiet line. A note is marked while its hint or its text is read, and its group shows
+  // then, also where an older audiobook reads it after a later note's sentence. Notes no
+  // item is drawn for (left out on Prepare, #2313) take no part.
   const stripList = document.getElementById("footnotes-list");
   const stripFirst = document.getElementById("footnotes-first");
   const stripItems = new Map();
   const notes = []; // the records of the drawn notes, sorted by time
-  let notesBefore = -1; // how many notes the strip's group is taken from
+  let notesSeen = null; // [how many notes reached, the chunk] the strip was drawn for
+  let groupAt; // the chunk the shown group's events name, null for the quiet line
   let readNote = null; // the item marked as being read
 
   // the strip's items, from the page or a chapter just added, and their records
@@ -202,6 +204,8 @@ function readAlong() {
     if (!stripList) return;
     for (const item of stripList.children) stripItems.set(Number(item.dataset.block), item);
     for (const note of records || []) if (stripItems.has(note.block)) notes.push(note);
+    notesSeen = null;
+    groupAt = undefined;
   }
   takeNotes(data.notes);
 
@@ -217,28 +221,33 @@ function readAlong() {
     return low;
   }
 
+  // the note whose hint or text chunk `index` is, if any
+  function noteRead(index) {
+    if (index < 0) return null;
+    return (
+      notes.find((note) => {
+        const from = note.hint ?? note.first;
+        return from !== null && from <= index && index <= (note.last ?? from);
+      }) || null
+    );
+  }
+
   function showNotes(time, index) {
     if (!stripList) return;
     const count = notesAt(time);
-    if (count !== notesBefore) {
-      notesBefore = count;
-      // the group: the notes of the last sentence reached, which share its chunk
+    if (notesSeen && notesSeen[0] === count && notesSeen[1] === index) return;
+    notesSeen = [count, index];
+    const read = noteRead(index);
+    const at = read ? read.show[1] : count ? notes[count - 1].show[1] : null;
+    if (at !== groupAt) {
+      groupAt = at;
       const group = new Set();
-      for (let n = count - 1; n >= 0 && notes[n].show[1] === notes[count - 1].show[1]; n--) {
-        group.add(stripItems.get(notes[n].block));
-      }
+      for (const note of notes) if (note.show[1] === at) group.add(stripItems.get(note.block));
       for (const item of stripItems.values()) item.hidden = !group.has(item);
       stripFirst.hidden = group.size > 0;
       stripList.scrollTop = 0;
     }
-    let reading = null;
-    for (let n = count - 1; n >= 0 && notes[n].show[1] === notes[count - 1].show[1]; n--) {
-      const note = notes[n];
-      const from = note.hint ?? note.first;
-      if (from !== null && index >= from && index <= (note.last ?? from)) {
-        reading = stripItems.get(note.block);
-      }
-    }
+    const reading = read ? stripItems.get(read.block) : null;
     if (reading === readNote) return;
     readNote?.classList.remove("reading");
     readNote = reading;
@@ -1643,7 +1652,6 @@ function readAlong() {
         holder.innerHTML = part.strip; // the strip's items of its notes (#2309)
         stripList.append(holder.content);
         takeNotes(part.notes);
-        notesBefore = -1; // the group is taken again at the next highlight
       }
       chapters.push(part.chapter);
       chunks.push(...part.chunks);
