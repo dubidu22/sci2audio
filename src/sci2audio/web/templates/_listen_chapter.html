@@ -6,17 +6,31 @@
 {#- A piece of a block: a sentence the voice reads (`.s`) or text between sentences. Its parts
     show what the audiobook's own edits did (#392, D-665 conflict 2, D-704b): text left out is
     struck in pencil, text read differently is underlined with its reading. -#}
+{% macro seen(part) -%}
+{%- if part.mark == 'cut' -%}<s class="cut">{{ part.text }}</s>
+{#- a printed short form of a term the paper defines carries the term's number (#1706): its
+    tooltip takes the place of the title of what was said, which would show beside it -#}
+{%- elif part.mark == 'said' and part.term is not none -%}<span class="term" data-term="{{ part.term }}"><span class="said">{{ part.text }}</span></span>
+{%- elif part.mark == 'said' -%}<span class="said" title="{{ t('listen.said_as', said=part.said) }}">{{ part.text }}</span>
+{%- elif part.term is not none -%}<span class="term" data-term="{{ part.term }}">{{ part.text }}</span>
+{%- else -%}{{ part.text }}{%- endif -%}
+{%- endmacro %}
+{% macro heard(part) -%}
+{%- if part.mark == 'cut' -%}<span class="visually-hidden"> {{ t('listen.cut_hidden') }}</span>
+{%- elif part.mark == 'said' -%}<span class="visually-hidden"> {{ t('listen.said_as_hidden', said=part.said) }}</span>
+{%- endif -%}
+{%- endmacro %}
+{#- A footnote's printed mark names its note (#2311, spec #2294 decision 15): while the strip
+    is shown, the stylesheet draws it as the note's small number, and a click on it shows the
+    note in the strip. A pointer's way only, as a term's (D-298): no tab stop, no button; the
+    keyboard reaches the note in the strip. What a screen reader hears of an edit stays
+    outside it. -#}
 {% macro parts(piece) -%}
 {%- if piece.parts -%}
 {%- for part in piece.parts -%}
-{%- if part.mark == 'cut' -%}<s class="cut">{{ part.text }}</s><span class="visually-hidden"> {{ t('listen.cut_hidden') }}</span>
-{%- elif part.mark == 'page' -%}<span class="page-at" data-page="{{ t('listen.page', page=part.said) }}"></span>
-{#- a printed short form of a term the paper defines carries the term's number (#1706): its
-    tooltip takes the place of the title of what was said, which would show beside it -#}
-{%- elif part.mark == 'said' and part.term is not none -%}<span class="term" data-term="{{ part.term }}"><span class="said">{{ part.text }}</span></span><span class="visually-hidden"> {{ t('listen.said_as_hidden', said=part.said) }}</span>
-{%- elif part.mark == 'said' -%}<span class="said" title="{{ t('listen.said_as', said=part.said) }}">{{ part.text }}</span><span class="visually-hidden"> {{ t('listen.said_as_hidden', said=part.said) }}</span>
-{%- elif part.term is not none -%}<span class="term" data-term="{{ part.term }}">{{ part.text }}</span>
-{%- else -%}{{ part.text }}{%- endif -%}
+{%- if part.mark == 'page' -%}<span class="page-at" data-page="{{ t('listen.page', page=part.said) }}"></span>
+{%- elif part.note is not none -%}<span class="note-mark" data-note="{{ part.note }}">{{ seen(part) }}</span>{{ heard(part) }}
+{%- else -%}{{ seen(part) }}{{ heard(part) }}{%- endif -%}
 {%- endfor -%}
 {%- else -%}{{ piece.text }}{%- endif -%}
 {%- endmacro %}
@@ -46,7 +60,7 @@
 {% elif block.heading %}
 <h{{ block.heading }} class="block heading{% if block.element %} s{% endif %}"{% if block.element %} id="{{ block.element }}" data-chunk="{{ block.chunk }}"{% endif %}>{% if not block.read %}<span class="unread-tag">{{ t('listen.not_read') }}</span> {% endif %}{{ pieces(block) }}</h{{ block.heading }}>
 {% else %}
-<p class="block {{ block.kind }}{% if not block.read %} unread{% endif %}{% if block.element %} s{% endif %}"{% if block.element %} id="{{ block.element }}" data-chunk="{{ block.chunk }}"{% endif %}>{% if not block.read %}<span class="unread-tag">{{ t('listen.not_read') }}</span> {% endif %}{{ pieces(block) }}</p>
+<p class="block {{ block.kind }}{% if block.strip %} in-strip{% endif %}{% if not block.read %} unread{% endif %}{% if block.element %} s{% endif %}"{% if block.element %} id="{{ block.element }}" data-chunk="{{ block.chunk }}"{% endif %}>{% if not block.read %}<span class="unread-tag">{{ t('listen.not_read') }}</span> {% endif %}{{ pieces(block) }}</p>
 {% endif %}
 {%- endmacro %}
 {#- An item of the figures pane (#2297, spec #2294 decisions 2, 5 and 6): its name, what its

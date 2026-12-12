@@ -76,8 +76,12 @@ function readAlong() {
   }
   pad();
   // the strip folds to a bar and back (#2310, spec #2294 decision 19), and the page pins it
-  // again; its state lasts for the page, kept nowhere until #2318
-  foldable(stripArea, pad);
+  // again; its state lasts for the page, kept nowhere until #2318. Its notes leave the text
+  // or come back (#2311), so the bar and the flags beside the text move.
+  foldable(stripArea, () => {
+    pad();
+    placeBars();
+  });
   if (window.ResizeObserver) {
     const observer = new ResizeObserver(pad);
     observer.observe(bar);
@@ -211,9 +215,14 @@ function readAlong() {
     fronted = true;
   }
 
-  // a jump sorts the pane again, also to a place with the same items reached
+  // a jump sorts the pane again, also to a place with the same items reached, and shows the
+  // strip's group of the place in place of a note a number put there (#2311)
   function jumped() {
     if (fronted) showsBefore = -1;
+    if (numberShown) {
+      numberShown = false;
+      notesSeen = null;
+    }
   }
 
   // the pane folds to a bar and back; the text's column changes, so its flags move (#2299).
@@ -310,6 +319,10 @@ function readAlong() {
   let notesSeen = null; // [how many notes reached, the chunk] the strip was drawn for
   let groupAt; // the chunk the shown group's events name, null for the quiet line
   let readNote = null; // the item marked as being read
+  // a number in the text put its note in the strip (#2311), while the strip's group stays
+  // the one it showed then, `numberAt`
+  let numberShown = false;
+  let numberAt;
 
   // the strip's items, from the page or a chapter just added, and their records
   function takeNotes(records) {
@@ -351,7 +364,8 @@ function readAlong() {
     notesSeen = [count, index];
     const read = noteRead(index);
     const at = read ? read.show[1] : count ? notes[count - 1].show[1] : null;
-    if (at !== groupAt) {
+    if (numberShown && at !== numberAt) numberShown = false;
+    if (at !== groupAt && !numberShown) {
       groupAt = at;
       const group = new Set();
       for (const note of notes) if (note.show[1] === at) group.add(stripItems.get(note.block));
@@ -364,6 +378,20 @@ function readAlong() {
     readNote?.classList.remove("reading");
     readNote = reading;
     readNote?.classList.add("reading");
+  }
+
+  // A footnote's number in the text shows its note in the strip, alone, also one the voice
+  // has not reached yet; nothing plays and the audio stays (#2311, spec #2294 decision 15).
+  // It stays until the strip would show another group, or a jump.
+  function showNote(block) {
+    const item = stripItems.get(block);
+    if (!item) return;
+    numberShown = true;
+    numberAt = groupAt;
+    groupAt = item; // no group's chunk: the next group to show is drawn
+    for (const other of stripItems.values()) other.hidden = other !== item;
+    stripFirst.hidden = true;
+    stripList.scrollTop = 0;
   }
 
   // ---- Skip footnotes (#2307, spec #2294 decisions 11 and 13) ----------------------------
@@ -795,6 +823,13 @@ function readAlong() {
     const shown = event.target.closest(".shown-beside");
     if (shown) {
       front(Number(shown.dataset.block)); // brings its item to the pane, and plays nothing
+      return;
+    }
+    // a footnote's number while the strip is shown brings its note there and plays nothing;
+    // while it is minimised the number is text of its sentence, as before (#2311)
+    const number = event.target.closest(".note-mark");
+    if (number && stripArea && !stripArea.classList.contains("minimised")) {
+      showNote(Number(number.dataset.note));
       return;
     }
     const selection = window.getSelection();

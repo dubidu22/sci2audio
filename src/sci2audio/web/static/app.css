@@ -1027,6 +1027,11 @@ html.resizing-x, html.resizing-x * { cursor: col-resize !important; user-select:
 .view .strip-list li.strip-item.reading { border-left-color: var(--ink-2); background-color: var(--desk); }
 @media (forced-colors: active) { .view .strip-list li.strip-item.reading { border-left-color: Highlight; } }
 .view .strip-item p { max-width: none; margin: 0; }
+/* while the strip is shown (#2311, spec #2294 decision 15), a note it draws leaves the text
+   and only its number stays at each of its marks, small and raised as printed; a click on it
+   shows the note in the strip. Minimised, the note shows in the text as before. */
+.desk:has(> .footnote-strip:not(.minimised)) .read-along .block.footnote.in-strip { display: none; }
+.desk:has(> .footnote-strip:not(.minimised)) .read-along .note-mark { font-size: 0.7em; line-height: 0; vertical-align: super; cursor: pointer; }
 /* while the pane is visible (the widths above, not minimised), an item it draws leaves the
    text: its notice box keeps the spoken words on one line with a small "Shown beside"
    button, which brings the item to the front of the pane (#2300, spec #2294 decision 7);
