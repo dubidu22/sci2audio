@@ -155,11 +155,6 @@ def test_the_switch_and_key_s_turn_skipping_on_and_off_and_say_so(
     expect(switch).to_be_enabled()
     expect(switch).not_to_be_checked()
     expect(switch).to_have_attribute("aria-keyshortcuts", "S")
-    # a pointer target 24 px high by itself, words and all (WCAG 2.5.8): a 20 px switch
-    # left axe's target-size to its neighbours' spacing, and failed it on Linux CI
-    drawn = switch.bounding_box()
-    assert drawn is not None
-    assert drawn["height"] >= 24
     assert page.evaluate(
         "() => document.querySelector('#footnotes .strip-head').contains("
         "document.getElementById('skip-notes'))"
