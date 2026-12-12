@@ -75,6 +75,9 @@ function readAlong() {
     root.style.scrollPaddingBottom = below ? `${below + 8}px` : "";
   }
   pad();
+  // the strip folds to a bar and back (#2310, spec #2294 decision 19), and the page pins it
+  // again; its state lasts for the page, kept nowhere until #2318
+  foldable(stripArea, pad);
   if (window.ResizeObserver) {
     const observer = new ResizeObserver(pad);
     observer.observe(bar);

@@ -556,6 +556,9 @@ class PlayerView:
     # a figure, table, formula or code block lies in a chapter that plays or that a growing
     # book still plans: the figures pane has something to show (#2296, spec decision 8)
     pane: bool = False
+    # a footnote the audiobook reads or left out, or one in a chapter that plays or that a
+    # growing book still plans: the footnote strip opens shown (#2310, spec decision 16)
+    strip: bool = False
 
     @property
     def growing(self) -> bool:
@@ -805,6 +808,7 @@ def build_view(
     _place_silent(readalong, element_of, silent)
     chunks = [(c.start, c.end, c.chapter, element_of[n]) for n, c in enumerate(readalong.chunks)]
     heard_blocks = {n for c in chapters if c.index in used for n in range(c.start, c.end)}
+    notes = _strip(views, note_views(document, run, readalong, chunks, by_block, firsts, moved))
     return PlayerView(
         language=document.language,
         voice=record.voice,
@@ -818,8 +822,11 @@ def build_view(
         changes=_changes(document, run, record.switched_off, heard_blocks, marked, notices, moved),
         glossary=rows,
         shows=show_events(views, chunks, by_block),
-        notes=_strip(views, note_views(document, run, readalong, chunks, by_block, firsts, moved)),
+        notes=notes,
         pane=any(chapter.items for chapter in views),
+        # a note read away from its chapter, or one whose block lies in a chapter that plays
+        strip=bool(notes)
+        or any(document.blocks[n].kind is BlockKind.FOOTNOTE for n in heard_blocks),
     )
 
 
@@ -1756,6 +1763,9 @@ def player_of(
         view.planned = planned_chapters(current.growing, document)
         planned = {chapter.index for chapter in view.planned}
         view.pane = view.pane or holds(document, planned, lambda block: block.is_placeholder)
+        view.strip = view.strip or holds(
+            document, planned, lambda block: block.kind is BlockKind.FOOTNOTE
+        )
     return view, sentences
 
 

@@ -23,10 +23,14 @@
 {#- The head of an area beside the text, the figures pane (#2299) and the footnote strip
     (#2310): its name, a Minimise button that folds the area to a thin bar of that name, and
     the bar's button that brings it back, one shown at a time (spec decision 19). player.js's
-    foldable() wires them, drawn disabled (#350). -#}
-{% macro area_head(id, name, minimise, restore) -%}
-<div class="area-head">
+    foldable() wires them, drawn disabled (#350). What a call holds stands between the name
+    and the buttons, in the bar too: the strip's Skip footnotes switch (#2307). -#}
+{% macro area_head(id, name, minimise, restore, kind='') -%}
+<div class="area-head{% if kind %} {{ kind }}{% endif %}">
     <h2 id="{{ id }}-heading">{{ name }}</h2>
+    {%- if caller is defined %}
+    {{ caller() }}
+    {%- endif %}
     <button type="button" class="icon-btn area-minimise" aria-label="{{ minimise }}" title="{{ minimise }}" disabled>{{ icon('minimise', 's') }}</button>
     <button type="button" class="icon-btn area-restore" aria-label="{{ restore }}" title="{{ restore }}" disabled>{{ icon('restore', 's') }}</button>
   </div>
@@ -143,14 +147,15 @@
     the note of the sentence being read, the notes of one sentence together, and before the
     first one the quiet line. A labelled region after the text, quiet for screen readers,
     since the voice reads the note itself; its list takes the focus, so the keys scroll it.
-    Until #2310 it stands there for every document. Its head holds the Skip footnotes switch
-    (#2307, spec decision 11), off on every page until #2308 remembers it, and drawn
-    disabled until player.js wires it. -#}
-<section class="footnote-strip" id="footnotes" aria-labelledby="footnotes-heading">
-  <div class="strip-head">
-    <h2 id="footnotes-heading">{{ t('listen.footnotes') }}</h2>
+    Its head holds the Skip footnotes switch (#2307, spec decision 11), off on every page
+    until #2308 remembers it, and drawn disabled until player.js wires it. Its Minimise
+    button folds it to a thin bar, the head alone, which keeps the switch in view; an
+    audiobook with no note, read or left out, in any chapter it plays or still plans, draws
+    it so (#2310, spec decisions 16 and 19). -#}
+<section class="footnote-strip{% if not strip %} minimised{% endif %}" id="footnotes" aria-labelledby="footnotes-heading">
+  {% call area_head('footnotes', t('listen.footnotes'), t('listen.footnotes_minimise'), t('listen.footnotes_restore'), 'strip-head') -%}
     <p class="strip-skip"><input type="checkbox" role="switch" class="switch" id="skip-notes"{% if keys %} aria-keyshortcuts="S"{% endif %} disabled> <label for="skip-notes">{{ t('listen.skip_notes') }}</label></p>
-  </div>
+  {%- endcall %}
   <p class="strip-first" id="footnotes-first">{{ t('listen.footnotes_first') }}</p>
   <ol class="strip-list" id="footnotes-list" aria-labelledby="footnotes-heading" tabindex="0">
   {% for chapter in view.chapters %}{% for item in chapter.strip %}

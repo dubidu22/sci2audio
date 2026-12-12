@@ -1997,6 +1997,7 @@ def listen(request: Request, state: State, books: Books, document_id: str) -> HT
         head=head(book.listed),
         view=view,
         pane=view.pane,  # anything for the figures pane, else it starts minimised (#2296)
+        strip=view.strip,  # any footnote for the strip, else it starts minimised (#2310)
         kept=figures_pane_of(request),  # how the listener left the pane, if they did (#2317)
         voice=_voice_name(view.voice),
         speeds=_speeds(s),

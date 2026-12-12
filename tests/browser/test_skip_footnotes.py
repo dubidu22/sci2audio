@@ -17,7 +17,14 @@ from typing import Any
 
 from playwright.sync_api import Page, Route, expect
 from test_focus import nobody_focused
-from test_footnote_strip import NOTED, chunks_of, notes_of, open_notes, unfound_note
+from test_footnote_strip import (
+    NOTED,
+    chunks_of,
+    notes_of,
+    open_notes,
+    strip_minimised,
+    unfound_note,
+)
 from test_player import paused
 
 from conftest import Live, check_axe
@@ -466,4 +473,43 @@ def test_s_follows_the_single_keys_guards_and_is_listed(
         expect(page.locator("#settings-keys-hint")).to_contain_text(hint)
         expect(page.locator("#keys dt", has_text=said)).to_have_count(1)
     page.set_extra_http_headers({})
+    assert not live.outside
+
+
+def test_the_minimised_strip_s_bar_carries_the_switch_and_skipping_works_the_same(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """#2310, spec decision 11: the bar keeps the strip's one switch in view, so it is in
+    step with the head's whatever the switch or S changed, and the skip goes on while the
+    strip is minimised."""
+    page = signed_in
+    open_notes(page, live, tmp_path)
+    a, b, c = notes_of(page)
+    page.locator("#footnotes .area-minimise").click()
+    assert strip_minimised(page)
+    switch = skip_switch(page)
+    expect(switch).to_have_count(1)
+    expect(switch).to_be_visible()
+    expect(switch).to_be_enabled()
+    switch.click()
+    expect(switch).to_be_checked()
+    expect(page.locator("#message")).to_have_text(
+        "Skip footnotes is on: each note's hint is read, not its text."
+    )
+    nobody_focused(page)
+    page.keyboard.press("s")
+    expect(switch).not_to_be_checked()
+    page.keyboard.press("s")
+    expect(switch).to_be_checked()
+    page.locator("#footnotes .area-restore").click()
+    expect(switch).to_be_checked()  # the head's, the same switch
+    page.locator("#footnotes .area-minimise").click()
+    watch(page)
+    page.locator("#text .s", has_text="It works.").click()
+    done = mark_of(page, "Done.")
+    wait_marked(page, done)
+    page.locator("#play").click()
+    assert strip_minimised(page)
+    for note in (a, b, c):
+        assert_skipped(page, note)
     assert not live.outside
