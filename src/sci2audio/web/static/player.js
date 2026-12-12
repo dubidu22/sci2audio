@@ -363,6 +363,88 @@ function readAlong() {
     readNote?.classList.add("reading");
   }
 
+  // ---- Skip footnotes (#2307, spec #2294 decisions 11 and 13) ----------------------------
+  // With the switch on, the voice says a note's hint ("Footnote 1.") and the player goes on
+  // after the note: while the time lies between the hint chunk's end and the end of the
+  // note's last text chunk, it moves to that end, so the pause after the note stays. The
+  // hint is told from the text by its chunk (#2306's records), never by its words; a chunk
+  // that reads the hint and the first sentence together is played. It is checked on every
+  // frame and on every `timeupdate`, which a hidden window still fires; a move past a
+  // chapter's last chunk plays out its file, and `ended` goes on. The files are never
+  // changed: an exported MP3 or M4B reads every note in full.
+  const skipSwitch = document.getElementById("skip-notes");
+  let skippingNotes = false;
+  const skippable = []; // {hint, from, last}: the note's chunks `from` to `last` are skipped
+  let chosenNote = null; // the note a jump went into on purpose: it plays in full
+  let skippedNote = null; // the note last moved past, until the voice leaves it
+
+  function takeSkips(records) {
+    for (const note of records || []) {
+      if (note.first === null || note.last === null) continue; // left out: nothing is read
+      const from = note.shared ? note.first + 1 : note.first;
+      if (from <= note.last) skippable.push({ hint: note.hint, from, last: note.last });
+    }
+  }
+  takeSkips(data.notes);
+
+  // the skipped note whose chunks hold chunk `index`
+  function skippedHolding(index) {
+    if (!skippingNotes || index < 0) return null;
+    const holds = (note) => note !== chosenNote && note.from <= index && index <= note.last;
+    return skippable.find(holds) || null;
+  }
+
+  // the chunk the page marks for chunk `index`: never a skipped note's text, whose time the
+  // voice only passes on a move, but the hint before it (a note read without one: the chunk
+  // before the note)
+  function heard(index) {
+    const note = skippedHolding(index);
+    return note ? (note.hint ?? note.from - 1) : index;
+  }
+
+  // moves past the note being skipped at the voice's time; true if it moved
+  function skipNote() {
+    if (loaded < 0 || pending) return false;
+    const time = bookTime();
+    const index = chunkAt(time);
+    for (const held of [chosenNote, skippedNote]) {
+      if (held && (index < (held.hint ?? held.from) || index > held.last)) {
+        if (held === chosenNote) chosenNote = null;
+        else skippedNote = null;
+      }
+    }
+    if (!skippingNotes || index < 0) return false;
+    const note = skippable.find((each) => {
+      if (each === chosenNote || index < (each.hint ?? each.from) || index > each.last) return false;
+      const from = each.hint === null ? chunks[each.from][0] : chunks[each.hint][1];
+      return time >= from && time < chunks[each.last][1] - 0.001;
+    });
+    // once only: a file shorter than its last chunk's end would take the move back
+    if (!note || note === skippedNote) return false;
+    skippedNote = note;
+    const [, end, c] = chunks[note.last];
+    seek(c, end, !audio.paused);
+    return true;
+  }
+
+  // a jump; `chosen` when the person clicked a sentence of a note, its hint's too: that note
+  // plays in full, and the skip goes on with the next one
+  function jumpedTo(index, chosen = false) {
+    const holds = (note) => (note.hint ?? note.from) <= index && index <= note.last;
+    chosenNote = chosen ? skippable.find(holds) || null : null;
+    skippedNote = null;
+  }
+
+  function setSkipping(on) {
+    skippingNotes = on;
+    if (skipSwitch) skipSwitch.checked = on;
+    chosenNote = null;
+    skippedNote = null;
+    say(on ? tr("player.skip_on") : tr("player.skip_off"));
+    update(); // on during a note's text: it is passed at once
+  }
+  skipSwitch?.addEventListener("change", () => setSkipping(skipSwitch.checked));
+
   // ---- what is shown -------------------------------------------------------------------
 
   function showChapter(c) {
@@ -456,8 +538,9 @@ function readAlong() {
     // while a file loads, its time is still 0, and while a jump waits for the seek before
     // it, the time is that seek's: the jump's own highlight stands
     if (loaded < 0 || pending) return;
+    if (skipNote()) return; // the move draws its own place
     const time = bookTime();
-    highlight(chunkAt(time), time);
+    highlight(heard(chunkAt(time)), time);
     showTime(time);
   }
 
@@ -528,13 +611,15 @@ function readAlong() {
     if (event === "loadedmetadata") audio.src = src;
   }
 
-  function playFrom(index, start) {
+  // `chosen`: a click on that sentence, which plays a skipped note's text it is in (#2307)
+  function playFrom(index, start, chosen = false) {
     if (index < 0 || index >= chunks.length) return;
     jumped();
     following = true;
     back.hidden = true;
     const [time, , c] = chunks[index];
-    highlight(index);
+    jumpedTo(index, chosen);
+    highlight(heard(index));
     seek(c, time, start);
     reveal(marked);
     keep(c, time);
@@ -643,7 +728,8 @@ function readAlong() {
     following = true;
     back.hidden = true;
     jumped();
-    highlight(chunkAt(time), time);
+    jumpedTo(-1);
+    highlight(heard(chunkAt(time)), time);
     seek(c, time, !audio.paused);
     reveal(marked);
     keep(c, time);
@@ -685,7 +771,7 @@ function readAlong() {
     const selection = window.getSelection();
     if (selection && !selection.isCollapsed) return; // the person is selecting text
     const sentence = event.target.closest(".s[data-chunk]");
-    if (sentence) playFrom(Number(sentence.dataset.chunk), true);
+    if (sentence) playFrom(Number(sentence.dataset.chunk), true, true);
   });
 
   // the chunk a click on a pane item plays from: its placed event's (#2298, spec #2294
@@ -1595,6 +1681,8 @@ function readAlong() {
     else if (key === "+" || key === "=") stepSpeed(1);
     else if (key === "f" || key === "F") {
       if (once) setFocus(!focusing);
+    } else if (key === "s" || key === "S") {
+      if (once) setSkipping(!skippingNotes); // also in Focus, which has no strip (#2307)
     } else if ((key === "p" || key === "P") && !focusing) {
       if (once) panelByKey?.(); // the focus stays where it is (#461)
     } else if (key === "m" || key === "M") {
@@ -1657,6 +1745,7 @@ function readAlong() {
   audio.addEventListener("seeked", update);
   audio.addEventListener("timeupdate", () => {
     if (audio.paused) update();
+    else skipNote(); // also while the window is hidden and draws no frames (#2307)
   });
   audio.addEventListener("ended", () => {
     // the next chapter's file follows by itself (D-296); the M4B is one file
@@ -1719,6 +1808,7 @@ function readAlong() {
     document.getElementById("next-sentence"),
     focusOn,
     focusOff,
+    ...(skipSwitch ? [skipSwitch] : []),
     ...chapterButtons,
     ...(paneList ? paneList.querySelectorAll(".pane-play") : []),
     ...text.querySelectorAll(".shown-beside"),
@@ -1799,6 +1889,7 @@ function readAlong() {
         stripList.append(holder.content);
         takeNotes(part.notes);
       }
+      takeSkips(part.notes); // its notes are skipped too (#2307)
       chapters.push(part.chapter);
       chunks.push(...part.chunks);
       part.sentences.forEach((first) => firstOf.push(first));
@@ -1922,7 +2013,8 @@ function readAlong() {
       following = true;
       back.hidden = true;
       jumped();
-      highlight(chunkAt(time), time);
+      jumpedTo(-1);
+      highlight(heard(chunkAt(time)), time);
       seek(c, time, false);
       reveal(marked);
       const title = chapters[c].title;

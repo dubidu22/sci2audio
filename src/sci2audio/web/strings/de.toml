@@ -483,6 +483,7 @@ area_minimised = "Minimiert"  # was der Griff eines Bereichs sagt, solange der B
 shown_beside = "Daneben gezeigt"  # der Knopf eines Hinweises, solange der Abbildungsbereich seinen Eintrag zeigt: er holt den Eintrag im Bereich nach oben (#2300)
 footnotes = "Fußnoten"  # der Fußnotenstreifen unter dem Text: die Fußnote des Satzes, der gerade gelesen wird (#2309)
 footnotes_first = "Fußnoten erscheinen hier, sobald sie gelesen werden."  # der Streifen vor der ersten Fußnote (#2309)
+skip_notes = "Fußnoten überspringen"  # der Schalter im Kopf des Streifens: die Stimme sagt den Hinweis einer Fußnote und macht nach ihrem Text weiter (#2307)
 said_as = "Gelesen als „{said}“"  # Text, den die Stimme anders gelesen hat, als Tooltip (#392)
 said_as_hidden = "(gelesen als „{said}“)"  # dasselbe für Screenreader
 cut_hidden = "(nicht gelesen)"  # eine Streichung, für Screenreader: <s> wird nicht angesagt
@@ -641,6 +642,9 @@ cannot_play = "Dieser Browser kann die M4B-Datei des Hörbuchs nicht abspielen. 
 load_failed = "Das Audio ließ sich nicht laden. Läuft sci2audio noch?"
 time_of = "{time} von {total}"  # die Uhr der Wiedergabeleiste und die Zeitleiste (#393)
 speed_now = "Tempo {speed}"  # gesagt, wenn eine Taste das Tempo geändert hat (#394)
+# der Schalter „Fußnoten überspringen“ oder die Taste S hat ihn umgestellt (#2307, Spezifikation #2294 Entscheidung 11)
+skip_on = "Fußnoten überspringen ist an: von jeder Fußnote wird der Hinweis gelesen, nicht ihr Text."
+skip_off = "Fußnoten überspringen ist aus: Fußnoten werden ganz gelesen."
 # ein Hörbuch, das noch entsteht (#724): der Zustand jedes Kapitels in der Kapitelliste und
 # was gesagt wird, wenn ein Kapitel hinzukommt
 generating = "wird erstellt"
@@ -863,6 +867,7 @@ play = "Abspielen oder Pause"
 prevnext = "Vorheriger / nächster Satz"
 chap = "Vorheriges / nächstes Kapitel"
 speed = "Langsamer / schneller"
+skip_notes = "Fußnoten überspringen an oder aus"  # S (#2307)
 focus = "Fokus-Hören"
 panel = "Seitenleiste zeigen oder ausblenden"
 capture = "Festhalten"
@@ -914,7 +919,7 @@ sounds = "Kurzen Ton spielen, wenn etwas festgehalten wird"
 sounds_hint = "Ein eigener kurzer Ton für Notiz, Zitat und Marke. Er erklingt nur auf diesem Computer."
 sounds_save = "Speichern"
 keys = "Tastenkürzel"
-keys_hint = "Einzelne Tasten wie Leertaste, F, P, N, Q, C und M wirken beim Hören. Schalten Sie sie aus, wenn sie Ihrem Screenreader oder anderen Tasten in die Quere kommen; Esc und die Liste der Tastenkürzel wirken immer."
+keys_hint = "Einzelne Tasten wie Leertaste, F, P, S, N, Q, C und M wirken beim Hören. Schalten Sie sie aus, wenn sie Ihrem Screenreader oder anderen Tasten in die Quere kommen; Esc und die Liste der Tastenkürzel wirken immer."
 updates = "Neue Versionen"
 updates_switch = "Nach neuen Versionen suchen"
 updates_hint = "Einmal am Tag fragt sci2audio bei GitHub nach der Nummer seiner neuesten Version und zeigt einen Link, wenn es eine gibt. Es sendet sonst nichts und lädt nie etwas herunter oder installiert es."

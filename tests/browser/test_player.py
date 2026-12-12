@@ -259,12 +259,12 @@ def test_the_player_by_keyboard_only(signed_in: Page, live: Live) -> None:
                 return
 
     tab_until("panel-toggle", 25)
-    tab_until("BUTTON", 3)
+    tab_until("BUTTON", 4)
     # the paper header's tabs first (#391), then the dock in the order it shows (#393), the
-    # Focus button (#394), the panel's button, the footnote strip's list at the foot of the
-    # text (#2309), and the figures pane's handle (#2301) and bar button (#2299; the pane is
-    # minimised, the paper has no figure); the side panel is closed (#2302), the hidden
-    # button and the status line are skipped
+    # Focus button (#394), the panel's button, the footnote strip's Skip footnotes switch
+    # (#2307) and list at the foot of the text (#2309), and the figures pane's handle (#2301)
+    # and bar button (#2299; the pane is minimised, the paper has no figure); the side panel
+    # is closed (#2302), the hidden button and the status line are skipped
     assert order == [
         "tab-prepare",
         "tab-listen",
@@ -275,6 +275,7 @@ def test_the_player_by_keyboard_only(signed_in: Page, live: Live) -> None:
         "speed",
         "focus-on",
         "panel-toggle",
+        "skip-notes",
         "footnotes-list",
         "figures-handle",
         "BUTTON",

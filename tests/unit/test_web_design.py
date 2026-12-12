@@ -504,6 +504,7 @@ def test_every_page_has_the_shortcuts_sheet(tmp_path: Path, path: str) -> None:
         "Previous / next sentence",
         "Previous / next chapter",
         "Slower / faster",
+        "Skip footnotes on or off",  # S (#2307)
         "Note (pauses)",
         "Quote (keeps playing)",
         "Card (pauses)",
@@ -521,7 +522,7 @@ def test_every_page_has_the_shortcuts_sheet(tmp_path: Path, path: str) -> None:
     left = '<span aria-hidden="true">←</span><span class="visually-hidden">Left arrow</span>'
     assert left in sheet
     assert '<span class="visually-hidden">Shift</span>' in sheet
-    for capture in ("<kbd>N</kbd>", "<kbd>Q</kbd>", "<kbd>C</kbd>", "<kbd>M</kbd>"):
+    for capture in ("<kbd>S</kbd>", "<kbd>N</kbd>", "<kbd>Q</kbd>", "<kbd>C</kbd>", "<kbd>M</kbd>"):
         assert capture in sheet
     for review in ("<kbd>Enter</kbd>", "<kbd>1</kbd>", "<kbd>2</kbd>"):
         assert review in sheet

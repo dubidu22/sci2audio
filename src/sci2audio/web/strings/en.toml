@@ -478,6 +478,7 @@ area_minimised = "Minimised"  # what an area's handle says while the area is fol
 shown_beside = "Shown beside"  # a notice box's button while the figures pane shows its item: it brings the item to the front of the pane (#2300)
 footnotes = "Footnotes"  # the footnote strip below the text: the note of the sentence being read (#2309)
 footnotes_first = "Footnotes appear here as they are read."  # the strip before the first note (#2309)
+skip_notes = "Skip footnotes"  # the switch in the strip's head: the voice says a note's hint and goes on after its text (#2307)
 said_as = "Read as “{said}”"  # text the voice read differently, as a tooltip (#392)
 said_as_hidden = "(read as “{said}”)"  # the same, for screen readers
 cut_hidden = "(not read)"  # a cut, for screen readers: <s> is not announced (#444)
@@ -636,6 +637,9 @@ cannot_play = "This browser can't play the audiobook's M4B file. Save it from th
 load_failed = "The audio could not be loaded. Is sci2audio still running?"
 time_of = "{time} of {total}"  # the dock's clock and the timeline (#393)
 speed_now = "Speed {speed}"  # said when a key changed the speed (#394)
+# the Skip footnotes switch or the key S changed it (#2307, spec #2294 decision 11)
+skip_on = "Skip footnotes is on: each note's hint is read, not its text."
+skip_off = "Skip footnotes is off: notes are read in full."
 # a book still being made (#724): each chapter's state in the chapter list, and the lines
 # said as the book grows
 generating = "being generated"
@@ -858,6 +862,7 @@ play = "Play or pause"
 prevnext = "Previous / next sentence"
 chap = "Previous / next chapter"
 speed = "Slower / faster"
+skip_notes = "Skip footnotes on or off"  # S (#2307)
 focus = "Focus listening"
 panel = "Show or hide the side panel"
 capture = "Capturing"
@@ -909,7 +914,7 @@ sounds = "Play a short sound when something is captured"
 sounds_hint = "A different short tone for a note, a quote and a mark. It plays on this computer only."
 sounds_save = "Save"
 keys = "Keyboard shortcuts"
-keys_hint = "Single keys such as Space, F, P, N, Q, C and M work while you listen. Switch them off if they get in the way of your screen reader or other keys; Esc and the list of shortcuts work either way."
+keys_hint = "Single keys such as Space, F, P, S, N, Q, C and M work while you listen. Switch them off if they get in the way of your screen reader or other keys; Esc and the list of shortcuts work either way."
 updates = "New versions"
 updates_switch = "Look for new versions"
 updates_hint = "Once a day, sci2audio asks GitHub for the number of its newest version and shows a link when there is one. It sends nothing else and never downloads or installs anything."
