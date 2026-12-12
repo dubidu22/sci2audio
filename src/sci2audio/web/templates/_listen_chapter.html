@@ -70,12 +70,14 @@
     `language`, except a name of the interface's (a kind's word, "Formula 16a").
     Its name and pictures are one button, named by the name alone, which plays from the
     item's place (#2298); drawn disabled until player.js runs (#350). The code, printed text
-    and caption stay outside it, to be read and selected, and a second control (#2303's
-    Enlarge) can stand beside it. -#}
+    and caption stay outside it, to be read and selected. Beside it, after the heading so no
+    heading holds two names, its Enlarge button, named after the item, opens it over the
+    window (#2303); drawn disabled too. -#}
 {% macro pane_item(item, language) -%}
 <li class="pane-item" data-block="{{ item.block }}" hidden>
   <h3 class="pane-name"{% if item.label %} lang="{{ language }}"{% endif %}><button type="button" class="pane-play" aria-labelledby="pane-name-{{ item.block }}" disabled><span id="pane-name-{{ item.block }}">{{ item.name(t) }}</span>
   {%- for figure in item.images %}<img class="figure" src="/api/v1/documents/{{ document.id }}/figures/{{ figure.block }}/{{ figure.n }}" alt="{{ figure.alt }}"{% if figure.width %} width="{{ figure.width }}" height="{{ figure.height }}"{% endif %} loading="lazy" decoding="async">{% endfor %}</button></h3>
+  <button type="button" class="icon-btn pane-enlarge" data-block="{{ item.block }}" aria-label="{{ t('listen.enlarge_item', name=item.name(t)) }}" title="{{ t('listen.enlarge') }}" disabled>{{ icon('enlarge', 's') }}</button>
   {% if item.code %}<pre class="code" translate="no" lang="{{ language }}"><code>{{ item.code }}</code></pre>
   {% elif item.printed and item.images %}<details><summary>{{ t('listen.found') }}</summary><p class="printed" lang="{{ language }}">{{ item.printed }}</p></details>
   {% elif item.printed %}<p class="printed" lang="{{ language }}">{{ item.printed }}</p>{% endif %}

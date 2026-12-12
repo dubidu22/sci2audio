@@ -508,11 +508,14 @@ def test_each_item_is_one_button_named_by_its_name_and_drawn_disabled(tmp_path: 
             found = items_of(pane)
             assert len(found) == count
             for block, html in found.items():
+                # the item's own button, then its Enlarge button beside it (#2303)
                 buttons = re.findall(r"<button[^>]*>", html)
-                assert buttons == [
+                assert len(buttons) == 2, html
+                assert buttons[0] == (
                     f'<button type="button" class="pane-play" aria-labelledby="pane-name-{block}"'
                     " disabled>"
-                ], html
+                ), html
+                assert 'class="icon-btn pane-enlarge"' in buttons[1], html
                 assert "tabindex" not in html
                 inside = html.split("<button", 1)[1].split("</button>", 1)[0]
                 # the picture is part of the button; the code, the printed text and the
@@ -526,6 +529,67 @@ def test_each_item_is_one_button_named_by_its_name_and_drawn_disabled(tmp_path: 
             if name == "paper.pdf":
                 (html,) = found.values()
                 assert '<img class="figure"' in html.split("</button>")[0]
+
+
+# ---- an item can be enlarged over the window (#2303, spec decision 5) ---------------------
+
+
+@pytest.mark.parametrize(
+    ("language", "named"),
+    [
+        ("en", ("Enlarge Formula", "Enlarge Code block", "Enlarge")),
+        ("de", ("Formel vergrößern", "Codeblock vergrößern", "Vergrößern")),
+    ],
+)
+def test_each_item_has_an_enlarge_button_beside_its_own_named_after_it(
+    tmp_path: Path, language: str, named: tuple[str, str, str]
+) -> None:
+    """After the item's heading, never inside its button; an icon button named after the
+    item, drawn disabled until player.js runs (#350)."""
+    client, _config = server(tmp_path)
+    with client:
+        client.cookies.set("sci2audio-language", language)
+        made = make(client, MARKDOWN, "notes.md")
+        assert made["job"]["state"] == "done", made["job"]
+        found = items_of(pane_of(client.get(f"/documents/{made['doc']['id']}/listen").text))
+        assert len(found) == 2
+        for (block, html), name in zip(found.items(), named[:2], strict=True):
+            heading, after = html.split("</h3>", 1)
+            assert "pane-enlarge" not in heading
+            assert after.lstrip().startswith(
+                f'<button type="button" class="icon-btn pane-enlarge" data-block="{block}"'
+                f' aria-label="{name}" title="{named[2]}" disabled>'
+                '<svg class="i s" aria-hidden="true" focusable="false">'
+                '<use href="#i-enlarge"></use></svg></button>'
+            ), after
+
+
+def test_the_listen_page_draws_one_empty_dialog_for_an_enlarged_item(tmp_path: Path) -> None:
+    """One modal dialog, named by its heading, which player.js fills with the item enlarged;
+    its Close button drawn disabled until player.js runs (#350). Its body takes the focus, so
+    the keys scroll it."""
+    client, _config = server(tmp_path)
+    with client:
+        made = make(client, MARKDOWN, "notes.md")
+        page = client.get(f"/documents/{made['doc']['id']}/listen").text
+        assert page.count("<dialog") == 2  # the keyboard shortcuts sheet's and this
+        found = re.search(r'<dialog id="enlarged".*?</dialog>', page, re.S)
+        assert found is not None
+        sheet = found[0]
+        assert sheet.startswith(
+            '<dialog id="enlarged" class="enlarged-sheet" aria-labelledby="enlarged-title">'
+        )
+        assert '<h2 id="enlarged-title"></h2>' in sheet
+        assert re.search(
+            r'<button type="button" class="icon-btn" id="enlarged-close" aria-label="Close"'
+            r' title="Close" disabled>',
+            sheet,
+        )
+        assert (
+            '<div class="enlarged-body" id="enlarged-body" tabindex="0" autofocus></div>' in sheet
+        )
+        # the page keeps it outside the view's grid, after the side panel
+        assert page.index('id="context"') < page.index('id="enlarged"')
 
 
 # ---- while the pane shows, an item leaves the text (#2300, spec decision 7) ----------------
