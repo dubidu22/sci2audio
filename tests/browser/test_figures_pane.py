@@ -523,10 +523,13 @@ def test_a_click_or_enter_on_an_item_plays_from_its_place_and_the_pane_follows(
     wait_shown(page, [code, formula])  # the table lies after the code's place
     pause(page)
     assert paused(page)
-    # by keyboard: one stop per item, the newest first, then Enter
+    # by keyboard: one stop per item, the newest first, then Enter; each item's Enlarge
+    # button follows its own (#2303)
     page.locator("#figures-list").focus()
     page.keyboard.press(tab_key(page))
     expect(item_button(page, code)).to_be_focused()
+    page.keyboard.press(tab_key(page))
+    expect(page.locator(f"#figures-list > li[data-block='{code}'] .pane-enlarge")).to_be_focused()
     page.keyboard.press(tab_key(page))
     expect(item_button(page, formula)).to_be_focused()
     page.keyboard.press("Enter")
@@ -535,6 +538,7 @@ def test_a_click_or_enter_on_an_item_plays_from_its_place_and_the_pane_follows(
     expect(item_button(page, formula)).to_be_focused()  # the focus stays on the item
     open_side_panel(page)  # beside the pane at this width (#2302)
     item_button(page, formula).focus()
+    page.keyboard.press(tab_key(page))  # its Enlarge button (#2303)
     page.keyboard.press(tab_key(page))
     assert page.evaluate(
         "() => document.getElementById('context').contains(document.activeElement)"
