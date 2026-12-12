@@ -2525,6 +2525,10 @@ function viewMenu(act) {
   function show(now, focus = null) {
     menu.hidden = !now;
     button.setAttribute("aria-expanded", String(now));
+    // a narrow window may wrap the button to the row's start: the menu moves right to stay in
+    menu.style.right = "";
+    const left = now ? menu.getBoundingClientRect().left : 8;
+    if (left < 8) menu.style.right = `${left - 8}px`;
     focus?.focus();
   }
   function close() {
