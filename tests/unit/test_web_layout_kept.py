@@ -1,8 +1,10 @@
-"""The figures pane's layout kept for every document (#2317, spec #2294 decision 22): the
-cookie's reading, the route that sets it, and the Listen page that starts from it.
+"""The figures pane's and the footnote strip's layout kept for every document (#2317,
+#2318, spec #2294 decision 22): the cookies' reading, the route that sets them, and the
+Listen page that starts from them.
 
-The cookie holds the pane's state, `shown` or `minimised`, and once the listener sized it,
-its width as a whole percent of the window: `minimised:35`. Anything else is no choice.
+Each area has its cookie. It holds the area's state, `shown` or `minimised`, and once the
+listener sized it, its size as a whole percent of the window: the pane's width, at most
+60, `minimised:35`; the strip's height, at most 40. Anything else is no choice.
 """
 
 from __future__ import annotations
@@ -21,7 +23,9 @@ from web_helpers import ORIGIN, anonymous, app_and_config, browser, program
 
 from sci2audio.web.i18n import (
     FIGURES_PANE_COOKIE,
+    FOOTNOTE_STRIP_COOKIE,
     PANE_MAX_SHARE,
+    STRIP_MAX_SHARE,
     AreaChoice,
     area_text,
     known_area,
@@ -68,13 +72,41 @@ def test_the_cookie_takes_only_known_states_and_whole_percents(
     assert known_area(text, PANE_MAX_SHARE) == choice
 
 
-@given(st.text(max_size=24))
-def test_any_cookie_is_a_choice_that_reads_back_or_none(text: str) -> None:
-    choice = known_area(text, PANE_MAX_SHARE)
+@pytest.mark.parametrize(
+    ("text", "choice"),
+    [
+        ("shown", AreaChoice(minimised=False, size=None)),
+        ("minimised", AreaChoice(minimised=True, size=None)),
+        ("shown:25", AreaChoice(minimised=False, size=25)),
+        ("minimised:12", AreaChoice(minimised=True, size=12)),
+        ("shown:1", AreaChoice(minimised=False, size=1)),
+        ("shown:40", AreaChoice(minimised=False, size=40)),
+        ("shown:41", None),  # taller than the strip may be (spec decision 19)
+        ("shown:60", None),  # the pane's most is no height
+        ("shown:0", None),
+        ("shown:025", None),
+        ("minimised:", None),
+        ("hidden", None),
+        (None, None),
+    ],
+)
+def test_the_strip_s_cookie_takes_only_known_states_and_whole_percents_up_to_40(
+    text: str | None, choice: AreaChoice | None
+) -> None:
+    assert STRIP_MAX_SHARE == 40
+    assert known_area(text, STRIP_MAX_SHARE) == choice
+
+
+@given(st.text(max_size=24), st.sampled_from([PANE_MAX_SHARE, STRIP_MAX_SHARE]))
+def test_any_cookie_is_a_choice_that_reads_back_or_none(text: str, most: int) -> None:
+    choice = known_area(text, most)
     if choice is not None:
-        assert choice.size is None or 1 <= choice.size <= PANE_MAX_SHARE
+        assert choice.size is None or 1 <= choice.size <= most
         assert area_text(choice) == text  # nothing else reads as a choice
-        assert known_area(area_text(choice), PANE_MAX_SHARE) == choice
+        assert known_area(area_text(choice), most) == choice
+
+
+COOKIES = {"figures": FIGURES_PANE_COOKIE, "footnotes": FOOTNOTE_STRIP_COOKIE}
 
 
 @pytest.mark.parametrize(
@@ -85,6 +117,12 @@ def test_any_cookie_is_a_choice_that_reads_back_or_none(text: str) -> None:
         ({"area": "figures", "state": "shown", "size": 1}, "shown:1"),
         ({"area": "figures", "state": "shown", "size": None}, "shown"),
         ({"area": "figures", "state": "minimised"}, "minimised"),
+        # the strip, its height at most 40% of the window (#2318)
+        ({"area": "footnotes", "state": "minimised", "size": 25}, "minimised:25"),
+        ({"area": "footnotes", "state": "shown", "size": 40}, "shown:40"),
+        ({"area": "footnotes", "state": "shown", "size": 1}, "shown:1"),
+        ({"area": "footnotes", "state": "shown", "size": None}, "shown"),
+        ({"area": "footnotes", "state": "minimised"}, "minimised"),
     ],
 )
 def test_the_route_keeps_the_choice_in_an_httponly_strict_cookie(
@@ -94,8 +132,10 @@ def test_the_route_keeps_the_choice_in_an_httponly_strict_cookie(
     response = browser(app, config).put(ROUTE, json=body, headers={"Origin": ORIGIN})
     assert response.status_code == 200
     assert response.json() == {"size": None, **body}
+    # the area's own cookie, and only it: the other area's choice stands
+    assert len(response.headers.get_list("set-cookie")) == 1
     cookie = response.headers["set-cookie"]
-    assert cookie.startswith(f"{FIGURES_PANE_COOKIE}={kept};")
+    assert cookie.startswith(f"{COOKIES[body['area']]}={kept};")
     attributes = {part.strip().lower() for part in cookie.split(";")[1:]}
     assert "httponly" in attributes
     assert "samesite=strict" in attributes
@@ -106,7 +146,16 @@ def test_the_route_keeps_the_choice_in_an_httponly_strict_cookie(
 @pytest.mark.parametrize(
     "body",
     [
-        {"area": "footnotes", "state": "shown"},  # not yet (#2318)
+        {"area": "strip", "state": "shown"},
+        {"area": "Footnotes", "state": "shown"},
+        {"area": None, "state": "shown"},
+        {"area": "footnotes", "state": "open"},
+        {"area": "footnotes", "state": "shown", "size": 41},  # taller than the strip may be
+        {"area": "footnotes", "state": "minimised", "size": 60},
+        {"area": "footnotes", "state": "shown", "size": 0},
+        {"area": "footnotes", "state": "shown", "size": 12.5},
+        {"area": "footnotes", "state": "shown", "size": "12"},
+        {"area": "footnotes", "state": "shown", "more": 1},
         {"area": "figures", "state": "open"},
         {"area": "figures", "state": "Shown"},
         {"area": "figures", "state": None},
@@ -131,9 +180,10 @@ def test_an_unknown_value_is_refused_and_nothing_is_kept(tmp_path: Path, body: A
     assert "set-cookie" not in response.headers
 
 
-def test_the_route_needs_the_token(tmp_path: Path) -> None:
+@pytest.mark.parametrize("area", ["figures", "footnotes"])
+def test_the_route_needs_the_token(tmp_path: Path, area: str) -> None:
     app, _config = app_and_config(tmp_path)
-    response = anonymous(app).put(ROUTE, json={"area": "figures", "state": "minimised"})
+    response = anonymous(app).put(ROUTE, json={"area": area, "state": "minimised"})
     assert response.status_code == 401
     assert "set-cookie" not in response.headers
 
@@ -233,3 +283,113 @@ def test_the_stylesheet_draws_every_kept_width_between_the_minimum_and_60_percen
     assert shares == {n: n for n in range(1, PANE_MAX_SHARE + 1)}
     clamped = "clamp(240px, var(--pane-share), 60vw)"
     assert f".listen[data-pane-size] {{ --pane: var(--pane-size, {clamped}); }}" in css
+
+
+# ---- the footnote strip drawn as the listener left it (#2318) -------------------------------
+
+NOTED = b"# Paper\n\nIt works.[^a] Done.\n\n[^a]: A short note.\n"
+
+
+def strip_tag(page: str) -> str:
+    """The footnote strip's opening tag."""
+    found = re.search(r'<section class="footnote-strip[^"]*" id="footnotes"[^>]*>', page)
+    assert found is not None
+    return found[0]
+
+
+def test_without_a_strip_cookie_the_strip_is_drawn_as_before(tmp_path: Path) -> None:
+    client, _config = server(tmp_path)
+    with client:
+        noted = make(client, NOTED, "notes.md")["doc"]["id"]
+        plain = make(client, PLAIN, "plain.md")["doc"]["id"]
+        assert strip_tag(page_of(client, noted)) == (
+            '<section class="footnote-strip" id="footnotes" aria-labelledby="footnotes-heading">'
+        )
+        assert strip_tag(page_of(client, plain)) == (
+            '<section class="footnote-strip minimised" id="footnotes"'
+            ' aria-labelledby="footnotes-heading">'
+        )
+        # a cookie that is no choice is none, a height past 40% included
+        for broken in ("open", "shown:41", "shown:60", "<b>", "shown:25.5"):
+            page = page_of(client, noted, **{"footnote-strip": broken})
+            assert strip_tag(page) == (
+                '<section class="footnote-strip" id="footnotes"'
+                ' aria-labelledby="footnotes-heading">'
+            ), broken
+
+
+def test_the_strip_opens_in_its_kept_state_with_its_kept_height(tmp_path: Path) -> None:
+    """The state is the strip's class and the height a data attribute the stylesheet draws,
+    so the page opens as it was left before player.js runs."""
+    client, _config = server(tmp_path)
+    with client:
+        doc = make(client, NOTED, "notes.md")["doc"]["id"]
+        page = page_of(client, doc, **{"footnote-strip": "minimised:30"})
+        assert strip_tag(page) == (
+            '<section class="footnote-strip minimised" id="footnotes" data-strip-size="30"'
+            ' aria-labelledby="footnotes-heading">'
+        )
+        page = page_of(client, doc, **{"footnote-strip": "shown"})
+        assert strip_tag(page) == (
+            '<section class="footnote-strip" id="footnotes" aria-labelledby="footnotes-heading">'
+        )
+        page = page_of(client, doc, **{"footnote-strip": "minimised"})
+        assert strip_tag(page).startswith('<section class="footnote-strip minimised" id=')
+        german = page_of(client, doc, **{"footnote-strip": "shown:40", "language": "de"})
+        assert strip_tag(german) == (
+            '<section class="footnote-strip" id="footnotes" data-strip-size="40"'
+            ' aria-labelledby="footnotes-heading">'
+        )
+
+
+def test_a_document_without_notes_opens_the_strip_minimised_whatever_is_kept(
+    tmp_path: Path,
+) -> None:
+    """Spec decisions 16 and 23: the start state of a document with no footnote holds; the
+    kept height waits for the strip to be brought back."""
+    client, _config = server(tmp_path)
+    with client:
+        doc = make(client, PLAIN, "plain.md")["doc"]["id"]
+        page = page_of(client, doc, **{"footnote-strip": "shown:30"})
+        assert strip_tag(page) == (
+            '<section class="footnote-strip minimised" id="footnotes" data-strip-size="30"'
+            ' aria-labelledby="footnotes-heading">'
+        )
+
+
+def test_each_area_opens_from_its_own_cookie_alone(tmp_path: Path) -> None:
+    """The pane's kept choice never moves the strip, and the strip's never moves the pane."""
+    client, _config = server(tmp_path)
+    with client:
+        both = make(client, MARKDOWN.replace(b"End.", b"End.[^a]\n\n[^a]: A note."), "both.md")
+        doc = both["doc"]["id"]
+        page = page_of(client, doc, **{"figures-pane": "minimised:35"})
+        assert 'class="figures-pane minimised"' in head_of(page)
+        assert strip_tag(page) == (
+            '<section class="footnote-strip" id="footnotes" aria-labelledby="footnotes-heading">'
+        )
+        client.cookies.clear()
+        page = page_of(client, doc, **{"footnote-strip": "minimised:30"})
+        assert head_of(page) == (
+            '<section class="figures-pane" id="figures" aria-labelledby="figures-heading">'
+        )
+        assert listen_tag(page) == '<div class="listen has-figures" id="listen"'
+        assert strip_tag(page).startswith(
+            '<section class="footnote-strip minimised" id="footnotes" data-strip-size="30"'
+        )
+
+
+def test_the_stylesheet_draws_every_kept_height_between_two_lines_and_40_percent() -> None:
+    """Spec decision 19: each whole percent the strip's cookie may hold has its rule, and the
+    height it gives is clamped between the strip's two lines and 40% of the window."""
+    css = (
+        Path(__file__).parents[2] / "src" / "sci2audio" / "web" / "static" / "app.css"
+    ).read_text(encoding="utf-8")
+    shares = {
+        int(n): int(v)
+        for n, v in re.findall(
+            r'\.footnote-strip\[data-strip-size="(\d+)"\] \{ --strip-share: (\d+)vh; \}', css
+        )
+    }
+    assert shares == {n: n for n in range(1, STRIP_MAX_SHARE + 1)}
+    assert "height: var(--strip-size, clamp(6rem, var(--strip-share, 20vh), 40vh));" in css

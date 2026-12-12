@@ -54,6 +54,10 @@ PLAYER_MAX_SPEED = 3.0
 FIGURES_PANE_COOKIE = "sci2audio-figures-pane"
 AREA_STATES = ("shown", "minimised")
 PANE_MAX_SHARE = 60
+# and the footnote strip the same way, its height as a whole percent of the window's height,
+# at most the strip's 40% (#2318): a cookie of its own, so neither area's choice moves the other
+FOOTNOTE_STRIP_COOKIE = "sci2audio-footnote-strip"
+STRIP_MAX_SHARE = 40
 # whether Skip footnotes is on on the Listen page, for every document (#2308, spec #2294
 # decision 11): off unless the listener switched it on
 SKIP_NOTES_COOKIE = "sci2audio-skip-footnotes"
@@ -309,6 +313,11 @@ def skip_notes_of(request: Request) -> bool:
 def figures_pane_of(request: Request) -> AreaChoice | None:
     """How the listener last left the figures pane (#2317), or None before any choice."""
     return known_area(request.cookies.get(FIGURES_PANE_COOKIE), PANE_MAX_SHARE)
+
+
+def footnote_strip_of(request: Request) -> AreaChoice | None:
+    """How the listener last left the footnote strip (#2318), or None before any choice."""
+    return known_area(request.cookies.get(FOOTNOTE_STRIP_COOKIE), STRIP_MAX_SHARE)
 
 
 def strings(language: str) -> Strings:

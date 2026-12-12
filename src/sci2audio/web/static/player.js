@@ -84,14 +84,18 @@ function readAlong() {
   }
   pad();
   // the strip folds to a bar and back (#2310, spec #2294 decision 19), and the page pins it
-  // again; its state lasts for the page, kept nowhere until #2318
-  const stripFold = foldable(stripArea, pad);
+  // again. Every change the listener makes, by its buttons or its handle, is kept for every
+  // document (#2318); a start state, a document with no note, is none.
+  const stripFold = foldable(stripArea, (minimised, chosen) => {
+    pad();
+    if (chosen) keepStrip(true);
+  });
 
   // its handle sizes it (#2312, spec decision 19): at least its head and two lines of note
   // text, at most 40% of the window, and never so tall that the text above it keeps less
   // than 200 px beside the pinned dock, unless the minimum leaves it less; a fifth of the
   // window by default. While it is hidden (Focus listening) it has no limits, and its height
-  // waits. The height lasts for the page, kept nowhere until #2318.
+  // waits. The height is kept for every document with its state (#2318).
   function stripLimits() {
     const head = stripArea.querySelector(".area-head");
     if (!head || !stripArea.getClientRects().length) return null;
@@ -119,9 +123,12 @@ function readAlong() {
       initial: 0.2 * whole,
     };
   }
+  const keepStrip = keeper("footnotes", 40, stripFold, () => stripSize);
   stripSize = resizable(document.getElementById("footnotes-handle"), stripFold, {
     limits: stripLimits,
     draw: (px) => stripArea.style.setProperty("--strip-size", `${px}px`),
+    share: Number(stripArea?.dataset.stripSize) || null, // the height the page was drawn at
+    chosen: keepStrip,
   });
   pad();
   if (window.ResizeObserver) {
@@ -271,6 +278,8 @@ function readAlong() {
     figuresSize?.update();
     if (chosen) keepPane(true);
   });
+  // how the listener left it is kept for every document (#2317): its width at most 60%
+  const keepPane = keeper("figures", 60, figuresFold, () => figuresSize);
 
   // its handle sizes it (#2301, spec #2294 decision 19): at least 240 px, at most 60% of the
   // window, and never so wide that the text's column drops under 40ch, unless the minimum
@@ -306,27 +315,6 @@ function readAlong() {
     chosen: keepPane,
   });
 
-  // How the listener left the pane is kept in a cookie for every document and the next
-  // start (#2317, spec #2294 decision 22; PUT /api/v1/player/layout): its state at once, a
-  // width once a drag ends or the keys rest. One request after the other, so the last
-  // choice is the one kept; one not kept is only not offered next time, nothing to tell.
-  let keepingPane = 0;
-  let paneSent = Promise.resolve();
-  function keepPane(now) {
-    clearTimeout(keepingPane);
-    if (!now) {
-      keepingPane = setTimeout(() => keepPane(true), 400);
-      return;
-    }
-    // the width as the cookie keeps it: a whole percent of the window, at most the pane's 60%
-    const share = figuresSize?.kept() ?? null;
-    const body = {
-      area: "figures",
-      state: figuresFold.minimised() ? "minimised" : "shown",
-      size: share === null ? null : Math.min(Math.max(Math.round(share), 1), 60),
-    };
-    paneSent = paneSent.then(() => send("/api/v1/player/layout", json("PUT", body)).catch(() => {}));
-  }
   if (figuresSize && desk) {
     // a window of another size, the side panel shown or hidden, Focus left: the room changes
     let sizing = 0;
@@ -2157,6 +2145,35 @@ function foldable(area, changed) {
   minimise.disabled = false; // drawn disabled until now (#350)
   restore.disabled = false;
   return { set, minimised: () => area.classList.contains("minimised"), chosen: () => made };
+}
+
+// How the listener left an area beside the text, the figures pane or the footnote strip, is
+// kept in a cookie of its own for every document and the next start (#2317, #2318, spec
+// #2294 decision 22; PUT /api/v1/player/layout), one route for both. Every change to the
+// area, by its buttons, its handle's keys and pointer, goes through `keep`: its state at
+// once (`keep(true)`), a size once a drag ends or the keys rest for 0.4 s (`keep(false)`).
+// `area` names it to the route, `most` is the largest whole percent of the window it may
+// keep, `fold` is its foldable() and `size()` gives its resizable(). One request after the
+// other, so the last choice is the one kept; one not kept is only not offered next time,
+// nothing to tell.
+function keeper(area, most, fold, size) {
+  let waiting = 0;
+  let sent = Promise.resolve();
+  return function keep(now) {
+    clearTimeout(waiting);
+    if (!now) {
+      waiting = setTimeout(() => keep(true), 400);
+      return;
+    }
+    // the size as the cookie keeps it: a whole percent of the window, at most the area's own
+    const share = size()?.kept() ?? null;
+    const body = {
+      area,
+      state: fold?.minimised() ? "minimised" : "shown",
+      size: share === null ? null : Math.min(Math.max(Math.round(share), 1), most),
+    };
+    sent = sent.then(() => send("/api/v1/player/layout", json("PUT", body)).catch(() => {}));
+  };
 }
 
 // ---- an area's handle (#2301; the footnote strip's too, #2312) -----------------------------

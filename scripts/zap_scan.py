@@ -897,6 +897,8 @@ def _every_api_route(context: Any, origin: str, ids: Ids) -> None:
     call("PUT", f"{api}/player/speed", 200, data={"speed": 1.25}, headers=same)  # (#651)
     pane = {"area": "figures", "state": "minimised", "size": 30}
     call("PUT", f"{api}/player/layout", 200, data=pane, headers=same)  # (#2317)
+    strip = {"area": "footnotes", "state": "shown", "size": 25}
+    call("PUT", f"{api}/player/layout", 200, data=strip, headers=same)  # (#2318)
     skip = {"skip": True}
     call("PUT", f"{api}/player/skip-footnotes", 200, data=skip, headers=same)  # (#2308)
     call("GET", f"{api}/updates", 200)

@@ -5,17 +5,25 @@ by the pointer, or focused and moved by the Up and Down keys. Enter folds the st
 brings it back, a double-click returns it to its default height of 20% of the window. The
 strip stays between its head with two lines of note text and 40% of the window, and the
 text above it keeps at least 200 px; the handle stops at whichever comes first. The height
-lasts for the page, held as the strip's share of the window (#2318 remembers it).
+is held as the strip's share of the window, which #2318 keeps for every document.
 """
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
 from playwright.sync_api import Page, Route, expect
 from test_figures_pane import frames, move_to
-from test_footnote_strip import layout_requests, notes_of, open_notes, strip_minimised, wait_shown
+from test_footnote_strip import (
+    layout_requests,
+    notes_of,
+    open_notes,
+    strip_minimised,
+    wait_shown,
+    wait_strip_kept,
+)
 from test_player import highlighted
 
 from conftest import Live, at_rest, check_axe, tab_key
@@ -246,7 +254,9 @@ def test_enter_folds_the_strip_and_brings_it_back_at_its_height(
     page.locator("#footnotes .area-restore").click()
     frames(page)
     assert abs(sizes(page)["strip"] - moved["strip"]) < 1
-    assert sent == []  # kept for every document from #2318 on
+    # every change is kept for every document (#2318), the last one last
+    wait_strip_kept(page, f"shown:{sizes(page)['now']}")
+    assert {json.loads(body)["area"] for body in sent} == {"footnotes"}
     assert not live.outside
 
 
