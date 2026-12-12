@@ -395,12 +395,16 @@ class Part:
     """A stretch of a piece as the voice treated it (#392, D-665 conflict 2): `mark` is ""
     for text read as printed, "cut" for text the voice left out and "said" for text it read
     differently, `said` being what it read. `term` is the number of the glossary's term
-    whose short form the stretch holds, where it holds one (#1706), else None."""
+    whose short form the stretch holds, where it holds one (#1706), else None. `note` is the
+    block of the footnote whose printed mark the stretch is (#2311), where the footnote strip
+    draws that note, else None: its small number stays at the mark while the strip is shown.
+    """
 
     text: str
     mark: str = ""
     said: str = ""
     term: int | None = None
+    note: int | None = None
 
 
 @dataclass(frozen=True)
@@ -428,6 +432,8 @@ class BlockView:
     element: str | None = None  # a notice box: its element id
     chunk: int | None = None  # a notice box: its first chunk
     figures: tuple[Shown, ...] = ()  # a notice box: the figure, table or formula itself (#293)
+    # a footnote the strip draws: it leaves the text while the strip is shown (#2311)
+    strip: bool = False
 
     @property
     def read(self) -> bool:
@@ -760,6 +766,7 @@ def build_view(
                     leaders,
                     inside.get(shown_here, ()),
                     terms.get(shown_here, ()),
+                    settled.notes.get(shown_here, ()),
                 )
                 view.heading = levels.get(shown_here, 0) if shown_here == number else 0
                 view.page = pages.get(shown_here, "")
@@ -809,6 +816,7 @@ def build_view(
     chunks = [(c.start, c.end, c.chapter, element_of[n]) for n, c in enumerate(readalong.chunks)]
     heard_blocks = {n for c in chapters if c.index in used for n in range(c.start, c.end)}
     notes = _strip(views, note_views(document, run, readalong, chunks, by_block, firsts, moved))
+    _drawn_notes(views)
     return PlayerView(
         language=document.language,
         voice=record.voice,
@@ -850,6 +858,25 @@ def _strip(chapters: Sequence[ChapterView], notes: list[NoteView]) -> list[NoteV
             and (end is None or note.show.chunk < end)
         ]
     return notes
+
+
+def _drawn_notes(chapters: Sequence[ChapterView]) -> None:
+    """Mark each note the footnote strip draws to leave the text while the strip is shown,
+    and keep the note's number only at the marks of those notes (#2311, spec #2294 decision
+    15): another note (left out on the Prepare page, until #2313) stays in the text, its
+    marks as they were."""
+    drawn = {item.note.block for chapter in chapters for item in chapter.strip}
+    for chapter in chapters:
+        heading = [chapter.title_block] if chapter.title_block is not None else []
+        for block in (*heading, *chapter.blocks):
+            block.strip = block.kind == str(BlockKind.FOOTNOTE) and block.index in drawn
+            for n, piece in enumerate(block.pieces):
+                if any(part.note is not None and part.note not in drawn for part in piece.parts):
+                    parts = tuple(
+                        part if part.note in drawn else replace(part, note=None)
+                        for part in piece.parts
+                    )
+                    block.pieces[n] = replace(piece, parts=parts)
 
 
 _SHOWN_KINDS = frozenset(str(kind) for kind in PLACEHOLDER_KINDS)
@@ -1114,14 +1141,17 @@ def _parts(
     marks: Sequence[tuple[int, int, str, str]],
     pages: Sequence[tuple[int, str]] = (),
     terms: Sequence[tuple[int, int, int]] = (),
+    notes: Sequence[tuple[int, int, int]] = (),
 ) -> tuple[Part, ...]:
     """Characters `start` to `end` of a block's text split at the marks they overlap, the
-    `terms` (start, end, number) printed whole in text read as printed, and the `pages`
+    `terms` (start, end, number) printed whole in text read as printed, the footnote marks
+    `notes` (start, end, the note's block, #2311) printed whole in them, and the `pages`
     (character, label) that start in them, each a part of its own with no text ("page", its
-    label as `said`); () when they hold none of them. A term inside a stretch read
-    differently gives that stretch its number (#1706). The parts' texts join up to
-    `shown(text, start, end, joined)`. A page that starts inside a marked stretch or a term
-    is put before it, so the stretch stays one."""
+    label as `said`); () when they hold none of them. A term or a footnote mark inside a
+    marked stretch gives that stretch its number, a term only to one read differently
+    (#1706). The parts' texts join up to `shown(text, start, end, joined)`. A page that
+    starts inside a marked stretch, a term or a footnote mark is put before it, so the
+    stretch stays one."""
     stretches: list[tuple[int, int, str, str]] = []
     position = start
     for low, high, mark, said in marks:
@@ -1134,45 +1164,57 @@ def _parts(
         position = high
     if stretches and position < end:
         stretches.append((position, end, "", ""))
-    named = _named(stretches or [(start, end, "", "")], terms)
+    named = _named(stretches or [(start, end, "", "")], terms, notes)
     here = [(at, label) for at, label in pages if start <= at < end]
-    if not here and all(not mark and term is None for _, _, mark, _, term in named):
+    plain = all(not mark and term is None and note is None for _, _, mark, _, term, note in named)
+    if not here and plain:
         return ()
     parts: list[Part] = []
-    for low, high, mark, said, term in named:
+    for low, high, mark, said, term, note in named:
         cut = low
         for at, label in here:
             if not low <= at < high:
                 continue
-            if not mark and term is None and at > cut:
+            if not mark and term is None and note is None and at > cut:
                 parts.append(Part(shown(text, cut, at, joined)))
                 cut = at
             parts.append(Part("", "page", label))
-        parts.append(Part(shown(text, cut, high, joined), mark, said, term))
+        parts.append(Part(shown(text, cut, high, joined), mark, said, term, note))
     return tuple(p for p in parts if p.text or p.mark == "page")
 
 
 def _named(
-    stretches: Sequence[tuple[int, int, str, str]], terms: Sequence[tuple[int, int, int]]
-) -> list[tuple[int, int, str, str, int | None]]:
-    """The stretches with the terms printed in them (#1706): a stretch read as printed is
-    split around each term printed whole inside it; one read differently takes the number
-    of the first term inside it; a cut holds none, since nothing of it is heard."""
-    named: list[tuple[int, int, str, str, int | None]] = []
+    stretches: Sequence[tuple[int, int, str, str]],
+    terms: Sequence[tuple[int, int, int]],
+    notes: Sequence[tuple[int, int, int]] = (),
+) -> list[tuple[int, int, str, str, int | None, int | None]]:
+    """The stretches with the terms (#1706) and footnote marks (#2311) printed in them: a
+    stretch read as printed is split around each term and mark printed whole inside it, the
+    first of two that overlap kept; a marked stretch takes the note of the first mark inside
+    it, and, read differently, the number of the first term inside it; a cut holds no term,
+    since nothing of it is heard."""
+    named: list[tuple[int, int, str, str, int | None, int | None]] = []
     for low, high, mark, said in stretches:
-        inside = [(a, b, n) for a, b, n in terms if low <= a and b <= high]
+        terms_in = [(a, b, n) for a, b, n in terms if low <= a and b <= high]
+        notes_in = [(a, b, n) for a, b, n in notes if low <= a and b <= high]
         if mark:
-            term = inside[0][2] if inside and mark == "said" else None
-            named.append((low, high, mark, said, term))
+            term = terms_in[0][2] if terms_in and mark == "said" else None
+            named.append((low, high, mark, said, term, notes_in[0][2] if notes_in else None))
             continue
+        inside = sorted(
+            [(a, b, n, None) for a, b, n in terms_in] + [(a, b, None, n) for a, b, n in notes_in],
+            key=lambda found: found[:2],
+        )
         cut = low
-        for a, b, n in inside:
+        for a, b, term, note in inside:
+            if a < cut:
+                continue  # overlaps the one before
             if a > cut:
-                named.append((cut, a, "", "", None))
-            named.append((a, b, "", "", n))
+                named.append((cut, a, "", "", None, None))
+            named.append((a, b, "", "", term, note))
             cut = b
         if cut < high:
-            named.append((cut, high, "", "", None))
+            named.append((cut, high, "", "", None, None))
     return named
 
 
@@ -1370,6 +1412,9 @@ class Settled:
 
     run: StepRun
     context: StepContext
+    # each footnote mark the footnote step finds, by block: (start, end, the note's block),
+    # in order; found whether or not the audiobook drew its edits (#2311)
+    notes: Mapping[int, Sequence[tuple[int, int, int]]] = field(default_factory=dict)
 
 
 def _settled(
@@ -1384,13 +1429,24 @@ def _settled(
     off = frozenset(Category(value) for value in switched_off if value in _CATEGORIES)
     context = StepContext(document.language, switched_off=off)
     run = run_steps(document, context, steps, off)
-    if answers is None:
-        return Settled(run, context)
-    choices = stored_choices(questions_of(run, answers.model), answers.store)
-    if not choices:
-        return Settled(run, context)
-    context = replace(context, choices=choices)
-    return Settled(run_steps(document, context, steps, off), context)
+    if answers is not None:
+        choices = stored_choices(questions_of(run, answers.model), answers.store)
+        if choices:
+            context = replace(context, choices=choices)
+            run = run_steps(document, context, steps, off)
+    return Settled(run, context, _note_marks(document, context))
+
+
+def _note_marks(document: Document, context: StepContext) -> dict[int, list[tuple[int, int, int]]]:
+    """Each footnote mark `FootnoteStep` finds, with its note (#2311): by block, (start, end,
+    the note's block), in order. A note marked twice (D-421) has both."""
+    found: dict[int, list[tuple[int, int, int]]] = {}
+    for edit, note in FootnoteStep().marked(document, context)[1]:
+        span = edit.span
+        found.setdefault(span.block, []).append((span.start, span.end, note))
+    for marks in found.values():
+        marks.sort()
+    return found
 
 
 # a run holds its document, so a few books' worth: enough to go back and forth between
@@ -1578,6 +1634,7 @@ def _block_view(
     leaders: frozenset[int] = frozenset(),
     pages: Sequence[tuple[int, str]] = (),  # the printed pages that start inside it
     terms: Sequence[tuple[int, int, int]] = (),  # the glossary's uses printed in it (#1706)
+    notes: Sequence[tuple[int, int, int]] = (),  # its footnote marks, with their notes (#2311)
 ) -> BlockView:
     block = document.blocks[number]
     view = BlockView(number, str(block.kind))
@@ -1622,13 +1679,17 @@ def _block_view(
             del view.pieces[index:]
             element_of[n] = last_element
             view.pieces.append(
-                _piece(text, start, span.end, joined, marks, last_element, first, pages, terms)
+                _piece(
+                    text, start, span.end, joined, marks, last_element, first, pages, terms, notes
+                )
             )
             position = span.end
             continue
         if span.start > position:
             view.pieces.append(
-                _piece(text, position, span.start, joined, marks, pages=pages, terms=terms)
+                _piece(
+                    text, position, span.start, joined, marks, pages=pages, terms=terms, notes=notes
+                )
             )
         last_element = f"s{n}"
         element_of[n] = last_element
@@ -1637,12 +1698,12 @@ def _block_view(
         waiting, quiet, leading = [], [], []
         sentence = (n, span.start, len(view.pieces))
         view.pieces.append(
-            _piece(text, span.start, span.end, joined, marks, last_element, n, pages, terms)
+            _piece(text, span.start, span.end, joined, marks, last_element, n, pages, terms, notes)
         )
         position = span.end
     if position < len(text):
         view.pieces.append(
-            _piece(text, position, len(text), joined, marks, pages=pages, terms=terms)
+            _piece(text, position, len(text), joined, marks, pages=pages, terms=terms, notes=notes)
         )
     for early in waiting:  # the block has no sentence: the block is what they read
         element_of[early] = f"b{number}"
@@ -1680,9 +1741,10 @@ def _piece(
     chunk: int | None = None,
     pages: Sequence[tuple[int, str]] = (),
     terms: Sequence[tuple[int, int, int]] = (),
+    notes: Sequence[tuple[int, int, int]] = (),
 ) -> Piece:
-    found = marks or pages or terms
-    parts = _parts(text, start, end, joined, marks, pages, terms) if found else ()
+    found = marks or pages or terms or notes
+    parts = _parts(text, start, end, joined, marks, pages, terms, notes) if found else ()
     return Piece(shown(text, start, end, joined), element, chunk, parts)
 
 

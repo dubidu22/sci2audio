@@ -300,8 +300,11 @@ def test_switching_on_during_a_note_jumps_at_once_and_off_lets_the_next_play_in_
     for note in (b, c):
         assert_played(page, note)
     assert text_elements(page, b) <= set(marks(page))
-    # on, and a click on the first note's own sentence plays it; the next ones are skipped
+    # on, and a click on the first note's own sentence plays it; the next ones are skipped.
+    # The text shows the note's sentence while the strip is minimised (#2311, spec #2294
+    # decision 15)
     page.keyboard.press("s")
+    page.locator("#footnotes .area-minimise").click()
     watch(page)
     page.locator(f"#{chunks[a['first']][3]}").click()
     wait_marked(page, mark_of(page, "Done."))

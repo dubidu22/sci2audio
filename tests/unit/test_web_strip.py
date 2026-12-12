@@ -26,11 +26,14 @@ from test_web_player import (
 )
 from web_helpers import offline, wait  # noqa: F401 - fixture
 
+from sci2audio import __version__
 from sci2audio.app.audiobook import Current, Located
 from sci2audio.app.playable import ChapterRecord
 from sci2audio.core import Block, BlockKind, Document, Section
+from sci2audio.extraction import read_markdown
+from sci2audio.layout import build_document
 from sci2audio.testing.documents import make_document
-from sci2audio.web.player import PlayerView, build_view, player_of
+from sci2audio.web.player import Part, PlayerView, _parts, build_view, player_of
 
 pytestmark = [pytest.mark.timeout(120), pytest.mark.usefixtures("offline")]
 
@@ -432,3 +435,133 @@ def test_a_growing_book_whose_only_note_waits_in_a_later_chapter_draws_the_strip
     finally:
         book.gate.set()
         wait(book.client, book.job)
+
+
+# ---- the number at each mark (#2311, spec decisions 3 and 15) ------------------------------
+# While the strip is shown a note's block leaves the text and its small number stays at each
+# of its marks; a click on it shows the note in the strip. The server draws the number as a
+# part of its own that names the note.
+
+
+def test_a_mark_is_a_part_of_its_own_that_names_its_note() -> None:
+    text = "It works.1 It holds."
+    assert _parts(text, 0, len(text), frozenset(), (), notes=[(9, 10, 1)]) == (
+        Part("It works."),
+        Part("1", note=1),
+        Part(" It holds."),
+    )
+
+
+def test_a_mark_the_voice_left_out_names_its_note_and_stays_cut() -> None:
+    text = "It works.1 It holds."
+    marks = [(9, 10, "cut", "")]
+    assert _parts(text, 0, len(text), frozenset(), marks, notes=[(9, 10, 1)]) == (
+        Part("It works."),
+        Part("1", "cut", note=1),
+        Part(" It holds."),
+    )
+
+
+def test_two_marks_of_one_note_both_name_it() -> None:
+    """D-421: a note marked twice; each mark shows its number."""
+    text = "It works.1 It holds.1"
+    assert _parts(text, 0, len(text), frozenset(), (), notes=[(9, 10, 3), (20, 21, 3)]) == (
+        Part("It works."),
+        Part("1", note=3),
+        Part(" It holds."),
+        Part("1", note=3),
+    )
+
+
+def test_a_mark_beside_a_term_and_a_page_keeps_each_its_own() -> None:
+    text = "An MLP1 works."
+    assert _parts(text, 0, len(text), frozenset(), (), [(6, "4")], [(3, 6, 0)], [(6, 7, 2)]) == (
+        Part("An "),
+        Part("MLP", term=0),
+        Part("", "page", "4"),
+        Part("1", note=2),
+        Part(" works."),
+    )
+
+
+def note_parts(view: PlayerView) -> list[tuple[int, str, str, int]]:
+    """Every part that names a note: its block, its text, its mark and its note."""
+    return [
+        (block.index, part.text, part.mark, part.note)
+        for chapter in view.chapters
+        for block in chapter.blocks
+        for piece in block.pieces
+        for part in piece.parts
+        if part.note is not None
+    ]
+
+
+SPANS = [(0, 0, 3), (0, 3, 9), (1, 0, 1), (1, 2, 9), (0, 11, 20), (2, 0, 1), (2, 2, 10)]
+
+
+def test_the_view_names_the_note_at_each_mark_the_audiobook_cut() -> None:
+    made = record(chunks=8, made_with=__version__)
+    view = build_view(two_notes(), made, readalong([*SPANS, (0, 22, 27)], joins=[1]))
+    assert view.marked
+    assert note_parts(view) == [(0, "1", "cut", 1), (0, "2", "cut", 2)]
+
+
+def test_an_older_audiobook_names_the_note_at_each_printed_mark() -> None:
+    """Spec decision 3: an audiobook made by an earlier version draws no edits, and still
+    shows the numbers."""
+    view = build_view(two_notes(), record(chunks=8), readalong([*SPANS, (0, 22, 27)], joins=[1]))
+    assert not view.marked
+    assert note_parts(view) == [(0, "1", "", 1), (0, "2", "", 2)]
+
+
+def test_each_mark_of_a_note_marked_twice_names_it() -> None:
+    """D-421: a linked mark used twice is removed each time; each shows the number."""
+    data = b"# Paper\n\nIt works.[^a] It holds.[^a] Done.\n\n[^a]: A short note.\n"
+    document = build_document(read_markdown(data, "twice.md"))
+    blocks = [n for n, block in enumerate(document.blocks) if block.text.strip()]
+    spans = [(n, 0, len(document.blocks[n].text)) for n in blocks]
+    view = build_view(document, record(chunks=len(spans)), readalong(spans))
+    (note,) = [n for n in blocks if document.blocks[n].kind is BlockKind.FOOTNOTE]
+    assert strip_blocks(view) == [[note]]
+    found = note_parts(view)
+    assert [(text, number) for _, text, _, number in found] == [("1", note), ("1", note)]
+    assert len({block for block, *_ in found}) == 1
+
+
+def test_a_note_the_strip_does_not_draw_names_no_mark_and_stays_in_the_text() -> None:
+    """A note left out on the Prepare page has no item until #2313: its marks stay as they
+    are and its block is not one the strip takes out of the text."""
+    spans = [(0, 0, 9), (0, 11, 20), (0, 22, 27)]
+    view = build_view(two_notes(), record(chunks=3, switched_off=frozenset()), readalong(spans))
+    assert note_parts(view) == []
+    assert [block.strip for block in view.chapters[0].blocks] == [False, False, False]
+
+
+def test_a_note_the_strip_draws_is_marked_to_leave_the_text() -> None:
+    view = build_view(two_notes(), record(chunks=8), readalong([*SPANS, (0, 22, 27)], joins=[1]))
+    assert [(block.index, block.strip) for block in view.chapters[0].blocks] == [
+        (0, False),
+        (1, True),
+        (2, True),
+    ]
+
+
+def test_the_listen_page_draws_each_number_and_marks_each_note_the_strip_draws(
+    tmp_path: Path,
+) -> None:
+    """The number is a span that names its note, no tab stop and no button (D-298); the
+    note's block carries the class the stylesheet hides while the strip is shown."""
+    client, _config = server(tmp_path)
+    with client:
+        made = make(client, NOTED, "notes.md")
+        page = client.get(f"/documents/{made['doc']['id']}/listen").text
+        text = page.split('id="footnotes"')[0]
+        data = player_data(page)
+        blocks = [note["block"] for note in data["notes"]]
+        numbers = re.findall(r'<span class="note-mark" data-note="(\d+)">(.*?)</span>', text)
+        assert [int(block) for block, _ in numbers] == blocks
+        assert [words(html) for _, html in numbers] == ["1", "2", "3"]
+        # the voice left each mark out: it stays struck, what a screen reader hears outside
+        assert all(html.startswith('<s class="cut">') for _, html in numbers)
+        assert "tabindex" not in "".join(html for _, html in numbers)
+        assert len(re.findall(r'<p class="block footnote in-strip"', text)) == len(blocks)

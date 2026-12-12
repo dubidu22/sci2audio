@@ -505,7 +505,8 @@ def test_a_footnote_lights_up_after_the_sentence_with_its_mark(
 ) -> None:
     """#213 (plan Q8): the note is read after the sentence that holds its mark, and the page
     shows it after that paragraph, so the highlight goes from the sentence to the note and
-    back to the paragraph's next sentence."""
+    back to the paragraph's next sentence. The note shows in the text while the footnote
+    strip is minimised; shown, the strip holds it instead (#2311, spec #2294 decision 15)."""
     page = signed_in
     words = "It works on every page we tried"
     after = 72 + pdf_maker.width(words, size=11)
@@ -527,6 +528,7 @@ def test_a_footnote_lights_up_after_the_sentence_with_its_mark(
         ]
     )
     listen_to(page, live, tmp_path / "note.pdf", pdf)
+    page.locator("#footnotes .area-minimise").click()
     sentence = chunk_id(page, words)
     note = chunk_id(page, "A note on the pages we tried.")
     rest = chunk_id(page, "It holds for the rest.")
@@ -537,6 +539,7 @@ def test_a_footnote_lights_up_after_the_sentence_with_its_mark(
         [sentence, rest, note],
     )
     assert order == [True, True, True]
+    expect(page.locator(f"#{note}")).to_be_visible()
     page.locator(f"#{sentence}").click()
     for heard in (sentence, note, rest):
         page.wait_for_function(

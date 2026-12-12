@@ -262,12 +262,15 @@ def test_a_note_chosen_by_a_click_is_stepped_through_and_the_next_is_skipped(
     signed_in: Page, live: Live, tmp_path: Path
 ) -> None:
     """A click on a note's sentence plays that note in full (#2307's decision): the
-    sentence keys step through it while the player is in it, and skip the next note."""
+    sentence keys step through it while the player is in it, and skip the next note. The
+    text shows the note's sentence while the footnote strip is minimised (#2311, spec #2294
+    decision 15)."""
     page = signed_in
     open_notes(page, live, tmp_path)
     _a, b, c = notes_of(page)
     assert b["first"] < b["last"]  # "Second note. With two sentences."
     skip_switch(page).click()
+    page.locator("#footnotes .area-minimise").click()
     assert start_paused(page, "Second note.") == b["first"]
     nobody_focused(page)
     page.keyboard.press("ArrowRight")

@@ -294,6 +294,14 @@ def test_an_audiobook_made_earlier_shows_its_notes_from_their_sentences(
     expect(page.locator("#timeline")).to_be_enabled()
     a, b, c = notes_of(page)
     assert [n["show"] for n in (a, b, c)] == [n["show"] for n in before]
+    # the notes leave the text, and their numbers stay at the printed marks (#2311)
+    numbers = page.locator("#text .note-mark")
+    expect(numbers).to_have_text(["1", "2", "3"])
+    for n in range(3):
+        expect(numbers.nth(n)).to_be_visible()
+    assert numbers_of(page) == [note["block"] for note in (a, b, c)]
+    for sentence in note_sentences(page):
+        expect(page.locator(f"#{sentence}")).to_be_hidden()
     move_to(page, a["show"][0] + 0.001)
     wait_shown(page, [a["block"]])
     move_to(page, b["show"][0] + 0.001)
@@ -725,4 +733,170 @@ def test_axe_passes_with_the_strip_shown_and_minimised(
                 check_axe(page, f"listen, the footnote strip {state}, {language}, {width} px")
     page.set_extra_http_headers({})
     page.set_viewport_size(WIDE)
+    assert not live.outside
+
+
+# ---- a note leaves the text, its number stays (#2311, spec decisions 3, 15 and 24) ----------
+
+
+def note_sentences(page: Page) -> list[str]:
+    """The id of each note's first sentence in the text, in the order of the notes."""
+    chunks = chunks_of(page)
+    return [str(chunks[note["first"]][3]) for note in notes_of(page)]
+
+
+def numbers_of(page: Page) -> list[int]:
+    found: list[int] = page.evaluate(
+        "() => [...document.querySelectorAll('#text .note-mark')]"
+        ".map((mark) => Number(mark.dataset.note))"
+    )
+    return found
+
+
+def number_style(page: Page, n: int) -> dict[str, Any]:
+    found: dict[str, Any] = (
+        page.locator("#text .note-mark")
+        .nth(n)
+        .evaluate(
+            """(mark) => ({
+            size: parseFloat(getComputedStyle(mark).fontSize),
+            around: parseFloat(getComputedStyle(mark.parentElement).fontSize),
+            align: getComputedStyle(mark).verticalAlign,
+            cursor: getComputedStyle(mark).cursor,
+        })"""
+        )
+    )
+    return found
+
+
+def test_while_the_strip_is_shown_a_note_leaves_the_text_and_its_number_stays(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """Spec decision 15: while the strip is shown only the note's small number stays at its
+    mark; minimised, the note shows in the text as today. A note is never in both at once."""
+    page = signed_in
+    open_notes(page, live, tmp_path)
+    notes = notes_of(page)
+    chunks = chunks_of(page)
+    sentences = note_sentences(page)
+    numbers = page.locator("#text .note-mark")
+    expect(numbers).to_have_text(["1", "2", "3"])
+    assert numbers_of(page) == [note["block"] for note in notes]
+    for sentence in sentences:
+        expect(page.locator(f"#{sentence}")).to_be_hidden()
+    for n in range(3):
+        expect(numbers.nth(n)).to_be_visible()
+    style = number_style(page, 0)
+    assert style["size"] < style["around"], style  # small
+    assert style["align"] == "super", style  # raised, as printed
+    assert style["cursor"] == "pointer", style
+    # no tab stop and no control (D-298): the keyboard reads the note in the strip
+    assert numbers.evaluate_all(
+        "(all) => all.every((m) => m.tabIndex < 0 && !m.hasAttribute('tabindex')"
+        " && !m.closest('a, button'))"
+    )
+    # never in the text and the strip at once
+    for note, sentence in zip(notes, sentences, strict=True):
+        move_to(page, chunks[note["first"]][0] + 0.001)
+        wait_reading(page, [note["block"]])
+        item = page.locator(f"#footnotes-list > li[data-block='{note['block']}']")
+        expect(item).to_be_visible()
+        expect(page.locator(f"#{sentence}")).to_be_hidden()
+    # minimised: the notes in the text as today, the numbers as printed there
+    page.locator("#footnotes .area-minimise").click()
+    expect(page.locator("#footnotes-list")).to_be_hidden()
+    for sentence in sentences:
+        expect(page.locator(f"#{sentence}")).to_be_visible()
+    style = number_style(page, 0)
+    assert style["size"] == style["around"], style
+    assert style["align"] == "baseline", style
+    page.locator("#footnotes .area-restore").click()
+    for sentence in sentences:
+        expect(page.locator(f"#{sentence}")).to_be_hidden()
+    assert not live.outside
+
+
+def audio_state(page: Page) -> list[Any]:
+    found: list[Any] = page.evaluate(
+        """() => {
+            const audio = document.getElementById('audio');
+            const now = document.querySelector('#text .now');
+            return [audio.paused, audio.currentTime, now ? now.id : null];
+        }"""
+    )
+    return found
+
+
+def test_a_click_on_a_number_shows_its_note_in_the_strip_and_leaves_the_audio(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """Spec decision 15: the note shows in the strip; nothing plays and the voice stays where
+    it was. It stays until the strip's next group, or a jump, shows another."""
+    page = signed_in
+    open_notes(page, live, tmp_path)
+    a, b, c = notes_of(page)
+    wait_shown(page, [])
+    before = audio_state(page)
+    page.locator(f"#text .note-mark[data-note='{c['block']}']").click()
+    wait_shown(page, [c["block"]])
+    wait_reading(page, [])
+    assert audio_state(page) == before
+    assert page.evaluate("() => !document.activeElement?.closest('.note-mark')")
+    # at the first note's sentence, its group; a click on another number shows that one
+    move_to(page, a["show"][0] + 0.001)
+    wait_shown(page, [a["block"]])
+    before = audio_state(page)
+    page.locator(f"#text .note-mark[data-note='{b['block']}']").click()
+    wait_shown(page, [b["block"]])
+    assert audio_state(page) == before
+    # a jump shows the group of the place it went to
+    move_to(page, a["show"][0] + 0.002)
+    wait_shown(page, [a["block"]])
+    page.locator(f"#text .note-mark[data-note='{b['block']}']").click()
+    wait_shown(page, [b["block"]])
+    move_to(page, b["show"][0] + 0.001)  # the next group
+    wait_shown(page, [b["block"], c["block"]])
+    # minimised, the number is text as today: here it stands between two sentences, so a
+    # click on it plays nothing, and the strip stays as it is
+    page.locator("#footnotes .area-minimise").click()
+    before = audio_state(page)
+    page.locator(f"#text .note-mark[data-note='{a['block']}']").click()
+    frames(page)
+    assert audio_state(page) == before
+    assert strip_minimised(page)
+    assert not live.outside
+
+
+def test_the_now_bar_the_flags_and_focus_listening_work_while_a_note_is_hidden(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """Spec decision 24: the bar beside the sentence being read and a capture's flag stand
+    beside a note's sentence only where the text shows it; Focus listening reads as today."""
+    page = signed_in
+    open_notes(page, live, tmp_path)
+    (a, *_rest) = notes_of(page)
+    chunks = chunks_of(page)
+    sentence = str(chunks[a["first"]][3])
+    move_to(page, chunks[a["first"]][0] + 0.001)
+    wait_reading(page, [a["block"]])
+    expect(page.locator(f"#{sentence}")).to_have_class(re.compile(r"\bnow\b"))
+    bar = page.locator("#now-bar")
+    expect(bar).to_be_hidden()  # nothing the text shows is being read
+    page.evaluate("() => { document.activeElement?.blur(); }")
+    page.keyboard.press("m")  # a mark on the note's sentence, saved at once
+    flag = page.locator(f'#capture-flags [data-for="{sentence}"]')
+    expect(flag).to_have_count(1)
+    expect(flag).to_be_hidden()
+    page.locator("#footnotes .area-minimise").click()
+    expect(bar).to_be_visible()
+    expect(flag).to_be_visible()
+    page.locator("#footnotes .area-restore").click()
+    expect(bar).to_be_hidden()
+    expect(flag).to_be_hidden()
+    # Focus listening shows the note's sentence being read, as before
+    page.locator("#focus-on").click()
+    expect(page.locator("#focus-now")).to_have_text("A short note.")
+    expect(page.locator("#focus-bar")).to_be_visible()
+    page.locator("#focus-off").click()
+    expect(page.locator(f"#{sentence}")).to_be_hidden()
     assert not live.outside
