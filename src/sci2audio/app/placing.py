@@ -18,6 +18,10 @@ A sentence holds one capture of each type (ADR-008 2.2 B). That is judged when a
 written, in the audiobook at hand (`holder`, `clashes`), or in the document when there is
 none (#934): it is no rule of the file, whose anchors are never rewritten, so a new
 audiobook that cuts the sentences otherwise may show two of a type on one sentence.
+
+A listening position is carried into another audiobook of the document the same way
+(#2347): as the anchor of its sentence (`sentence_at`), found again with the capture finder
+(`start_of`).
 """
 
 from __future__ import annotations
@@ -26,8 +30,9 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
+from sci2audio.app.audiobook import Bounds, Position
 from sci2audio.app.sentences import SentenceMap
-from sci2audio.core import Anchor, Capture, CaptureType, Document, Span
+from sci2audio.core import Anchor, Capture, CaptureType, Document, Span, SpanError
 
 NEAR_BLOCKS = 20  # how far from its block a sentence cut differently is looked for
 
@@ -277,3 +282,56 @@ def clashes(
     if placed.chunk is None:
         return False
     return holder(captures, within, placed.chunk, capture.type) is not None
+
+
+# ---- a listening position in another audiobook (#2347) ---------------------------------
+# A Regenerate replaces the book a position was saved in (#2344): the position is kept as
+# its sentence's anchor in the old book and found again by it in the new one, so the
+# listener lands on the sentence they were in, not on whatever the new book reads at the
+# old time. None from either sends the caller to the chapter and time (decision 6).
+
+
+def sentence_at(position: Position, old: SentenceMap) -> Anchor | None:
+    """The anchor of the sentence `position` is in, in the audiobook of `old` (its chapter
+    and time alone count): the sentence of the last chunk of its chapter that reads text
+    and starts at or before its time, so a pause, a gap or the end of a chapter belongs to
+    the sentence read before it. None if the position does not fit this audiobook, comes
+    before its chapter's first text, or its sentence has no anchor of its own: one the
+    document does not hold (SpanError), or one whose pieces lie in more than one block,
+    whose span `SentenceMap.sentence` builds from the first block and the last piece's end
+    (a silent piece joined to the sentence before it, `sentence_starts`), so it is not that
+    sentence's text."""
+    data = old.readalong
+    if not Bounds.of(data).fits(position):
+        return None
+    here = None
+    for number, chunk in enumerate(data.chunks):
+        span = chunk.span
+        if (
+            chunk.chapter == position.chapter
+            and span.start < span.end
+            and chunk.start <= position.time
+        ):
+            here = number
+    if here is None:
+        return None
+    pieces = data.chunks[old.first(here) : old.lasts[here] + 1]
+    if len({piece.span.block for piece in pieces}) > 1:
+        return None
+    try:
+        return old.anchor(here)
+    except SpanError:
+        return None
+
+
+def start_of(anchor: Anchor, new: SentenceMap) -> Position | None:
+    """Where the sentence of `anchor` starts in the audiobook of `new`: the read-along
+    chapter and start time of its first piece. It is found as a capture with that anchor
+    is (`locate`), so a sentence the layout moved, cut or printed twice lands where the
+    Captures page shows it. None if the document no longer holds its text (`not-found`)
+    or this audiobook does not read it (`not-read`)."""
+    ((_, chunk, _),) = locate([anchor], lambda a: a, new.document, new.spans)
+    if chunk is None:
+        return None
+    first = new.readalong.chunks[new.first(chunk)]
+    return Position(first.chapter, first.start)
