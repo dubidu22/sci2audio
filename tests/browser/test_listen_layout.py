@@ -38,6 +38,27 @@ def at_width(page: Page, width: int, height: int = 900) -> None:
     frames(page)
 
 
+def still(page: Page) -> None:
+    """Wait until the page has not scrolled for five frames. A move or a focus scrolls it
+    smoothly, and axe run mid-scroll saw the text passing under the footnote strip as
+    covering the strip's Skip footnotes switch, or the switch as covering a button of the
+    text (#2307, on Linux CI): what is checked is the layout at rest."""
+    page.evaluate(
+        """() => new Promise((done) => {
+            let last = null;
+            let same = 0;
+            const step = () => {
+                const now = document.scrollingElement.scrollTop;
+                same = now === last ? same + 1 : 0;
+                last = now;
+                if (same >= 5) done();
+                else requestAnimationFrame(step);
+            };
+            requestAnimationFrame(step);
+        })"""
+    )
+
+
 def boxes(page: Page) -> dict[str, Any]:
     """Where the text, the pane and the panel stand, and how the panel stands."""
     found: dict[str, Any] = page.evaluate(
@@ -312,9 +333,11 @@ def test_axe_passes_at_each_width_in_light_dark_and_german(
             move_to(page, events[-1][0] + 0.2)
             frames(page)
             expect(page.locator("#figures")).to_be_visible()
+            still(page)
             check_axe(page, f"listen, the panel closed, {language}, {width} px")
             toggle.click()
             expect(page.locator("#context")).to_be_visible()
+            still(page)
             check_axe(page, f"listen, the panel open, {language}, {width} px")
             page.keyboard.press("Escape")
             if toggle.get_attribute("aria-expanded") == "true":
