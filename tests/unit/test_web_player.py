@@ -1305,6 +1305,19 @@ def test_the_hint_is_found_by_its_span_and_a_chunk_holding_more_is_shared(langua
     ]
 
 
+def test_a_note_read_with_an_empty_hint_has_no_hint_chunk() -> None:
+    """Spec decision 18 (#2333): an audiobook made with an empty hint reads each note from
+    its text, its printed mark left out, as the cutter cut it. No chunk lies inside the span
+    the introduction is read over, so no chunk is taken for the hint: the player tells a
+    hint by its span, never by its words."""
+    spans = [(0, 0, 9), (1, 2, 9), (0, 11, 20), (2, 2, 10), (0, 22, 27)]
+    view = build_view(two_notes(), record(chunks=5), readalong(spans))
+    assert notes(view) == [
+        note(1, (0.0, 0), text=(1, 1)),
+        note(2, (2.0, 2), text=(3, 3), mark="2"),
+    ]
+
+
 def test_a_note_with_no_printed_mark_has_its_hint_put_before_it() -> None:
     """A note without a label gets "Footnote." at its block's start: an empty span, which
     is the hint all the same; its mark is ""."""

@@ -704,6 +704,58 @@ blocks = [
 expected = ["The work was done at home.", "Note. Supported by a grant.", "It took a year."]
 utterances = ["The work was done at home.", "Note.", "Supported by a grant.", "It took a year."]
 
+# An empty footnote hint (#2333, spec decision 18): no hint is spoken, the printed mark is left
+# out, and the note is still read after the sentence that holds its mark.
+
+[[case]]
+id = "footnote-hint-empty"
+audit = 0
+issue = 2333
+goal = "With an empty hint a note printed '1 Measured twice.' reads 'Measured twice.': no 'Footnote 1.', and its printed number is left out (spec decision 18)."
+footnote_hint = ""
+blocks = [
+    { kind = "paragraph", runs = ["The effect was small.", { sup = "1" }, " It held in both groups."] },
+    { kind = "footnote", text = "1 Measured twice.", label = "1" },
+]
+expected = ["The effect was small.", "Measured twice.", "It held in both groups."]
+
+[[case]]
+id = "footnote-hint-empty-from-a-linked-mark"
+audit = 0
+issue = 2333
+goal = "With an empty hint a note introduced today only by the linked mark '[2]' reads as printed, nothing put before it (spec decision 18, D-422)."
+footnote_hint = ""
+blocks = [
+    { kind = "paragraph", runs = ["Listeners kept up.", { text = "[2]", tags = ["sup", "a", "role:doc-noteref", "link:b1l0"] }] },
+    { kind = "footnote", text = "Measured twice." },
+]
+expected = ["Listeners kept up.", "Measured twice."]
+utterances = ["Listeners kept up.", "Measured twice."]
+
+[[case]]
+id = "footnote-hint-empty-before-a-year"
+audit = 0
+issue = 2333
+goal = "With an empty hint a note printed '1 1998 was a dry year.' reads '1998 was a dry year.' on both runs: on the second, the mark '1' does not take the year's first digit (D-577, spec decision 18)."
+footnote_hint = ""
+blocks = [
+    { kind = "paragraph", runs = ["It rained little.", { sup = "1" }, " The crops failed."] },
+    { kind = "footnote", text = "1 1998 was a dry year.", label = "1" },
+]
+expected = ["It rained little.", "1998 was a dry year.", "The crops failed."]
+
+[[case]]
+id = "footnote-hint-empty-before-a-word-of-its-letter"
+audit = 0
+issue = 2333
+goal = "With an empty hint a note labelled 'a' printed 'a and b were equal.' reads 'and b were equal.' on both runs: on the second, the mark 'a' does not take the first letter of 'and' (D-577, spec decision 18)."
+footnote_hint = ""
+blocks = [
+    { kind = "paragraph", runs = ["Both were measured.", { sup = "a" }, " They agreed."] },
+    { kind = "footnote", text = "a and b were equal.", label = "a" },
+]
+expected = ["Both were measured.", "and b were equal.", "They agreed."]
+
 [[case]]
 id = "noteref-to-a-paragraph-is-kept"
 audit = 0
