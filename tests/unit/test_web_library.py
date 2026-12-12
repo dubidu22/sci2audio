@@ -24,12 +24,14 @@ from typing import Any
 
 import pytest
 from audiobook_builder import (
+    TITLES,
     Bench,
     book_text,
     break_record,
     command_line,
     finished,
     growing,
+    remove_every_file,
     remove_one_mp3,
 )
 from fastapi import FastAPI
@@ -51,6 +53,7 @@ from test_audiobook_told import (
 from test_audiobook_told import (
     shelf_item as told_shelf_item,
 )
+from test_web_player import player_data
 from web_helpers import (
     ORIGIN,
     Marker,
@@ -65,6 +68,7 @@ from web_helpers import (
 )
 from web_helpers import offline as offline
 
+from sci2audio import __version__
 from sci2audio.app import files
 from sci2audio.app.audiobook import (
     RACY_NS,
@@ -1586,3 +1590,120 @@ def test_a_page_that_finds_nothing_draws_its_shelf_with_the_requests_one_lookup(
         1,
         dict.fromkeys(RECORDS, 1),
     )
+
+
+# ---- which version made the audiobook (#2346) ------------------------------------------------
+
+
+def made_with(work: Path, version: str | None) -> None:
+    """Rewrite the audio job's record as `version` made it (None: a record naming none, as
+    before v1.0)."""
+    path = work / "audio.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data.pop("sci2audio", None)
+    if version is not None:
+        data["sci2audio"] = version
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+
+def meta_line(page: str, key: str) -> list[str]:
+    """The parts of a library row's meta line."""
+    row = page.split(f'<tr id="row-{key}"')[1].split("</tr>")[0]
+    found = re.search(r'<span class="meta">(.*?)</span>', row, re.S)
+    return [] if found is None else html.unescape(found[1]).split(" · ")
+
+
+# the version a record names, and the mark the row ends with in English and in German
+MARKS = {
+    "0.9.0": ("Made with sci2audio 0.9.0", "Erstellt mit sci2audio 0.9.0"),
+    "9.0.0": ("Made with sci2audio 9.0.0", "Erstellt mit sci2audio 9.0.0"),
+    None: (
+        "Made with an earlier version of sci2audio",
+        "Erstellt mit einer früheren Version von sci2audio",
+    ),
+}
+
+
+def test_a_library_row_says_which_other_version_made_its_audiobook(tmp_path: Path) -> None:
+    """A stored document's row and a command-line book's row alike end their meta line with
+    the version that made the book, older or newer, in both languages; a book of the running
+    version says nothing (#2344 decisions 1 to 3)."""
+    job, _source, _cli = command_line(tmp_path)
+    bench = Bench(tmp_path / "server", outside=(job,))
+    key = bench.open()
+    built = finished(bench, key)
+    for version, marks in [*MARKS.items(), (__version__, (None, None))]:
+        for work in (built.work, job.work):
+            made_with(work, version)
+        for language, mark in zip(("en", "de"), marks, strict=True):
+            bench.client.cookies.set("sci2audio-language", language)
+            page = bench.client.get("/").text
+            for row in (key, job.id):
+                meta = meta_line(page, row)
+                assert meta, (version, language, row)
+                if mark is None:
+                    assert not any("sci2audio" in part for part in meta), meta
+                else:
+                    assert meta[-1] == mark, (version, language, row, meta)
+                    assert sum("sci2audio" in part for part in meta) == 1, meta
+
+
+def test_a_library_row_marks_no_version_where_nothing_plays_or_the_book_still_grows(
+    tmp_path: Path,
+) -> None:
+    """No mark for a book whose files are gone or whose record can't be read, nor for one
+    still growing: the web's under this version, and the command line's, whose records keep
+    no version, so "earlier" could be false."""
+    job, _source, _cli = command_line(tmp_path, stop_in=TITLES[1])
+    bench = Bench(tmp_path / "server", outside=(job,))
+    grows = bench.open(book_text(extra="It grows."), name="grows.md")
+    growing(bench, grows, 1)
+    gone = bench.open(book_text(extra="It is gone."), name="gone.md")
+    built = finished(bench, gone)
+    made_with(built.work, "0.9.0")
+    remove_every_file(built)
+    broken = bench.open(book_text(extra="It is broken."), name="broken.md")
+    break_record(finished(bench, broken))
+    page = bench.client.get("/").text
+    # both growing books play: the command line's row leads to Listen, the web's has a length
+    assert (library_row(page, job.id).link, library_row(page, grows).link) == ("listen", "listen")
+    assert library_row(page, grows).length
+    for row in (job.id, grows, gone, broken):
+        assert not any("sci2audio" in part for part in meta_line(page, row)), row
+
+
+def test_the_pages_that_mark_the_version_write_no_record_but_the_opened_one(
+    tmp_path: Path,
+) -> None:
+    """Loading the library, the document page and Listen with a book of another version
+    leaves the captures, the position and the audio job's record as they were."""
+    job, _source, _cli = command_line(tmp_path)
+    bench = Bench(tmp_path / "server", outside=(job,))
+    key = bench.open()
+    built = finished(bench, key)
+    data = player_data(bench.client.get(f"/documents/{key}/listen").text)
+    start, _end, chapter, _element = data["chunks"][1]
+    position = {"chapter": chapter, "time": start + 0.01, "audiobook": data["audiobook"]}
+    saved = bench.client.post(f"/api/v1/documents/{key}/position", json=position)
+    assert saved.is_success, saved.text
+    body = {"type": "mark", "chunk": 1, "audiobook": data["audiobook"], "text": ""}
+    captured = bench.client.post(f"/api/v1/documents/{key}/captures", json=body)
+    assert captured.status_code == 201, captured.text
+    for work in (built.work, job.work):
+        made_with(work, "0.9.0")
+    folders = (bench.config.work_root, bench.config.output_folder, job.work, job.folder)
+
+    def files() -> dict[Path, bytes]:
+        return {
+            path: path.read_bytes()
+            for folder in folders
+            for path in folder.rglob("*")
+            if path.is_file() and path.name != OPENED
+        }
+
+    before = files()
+    assert {CAPTURES, POSITION, "audio.json"} <= {path.name for path in before}
+    for address in ("/", f"/documents/{key}", f"/documents/{key}/listen"):
+        assert "sci2audio 0.9.0" in bench.client.get(address).text, address
+    assert bench.client.get(f"/documents/{job.id}/listen").status_code == 200
+    assert files() == before

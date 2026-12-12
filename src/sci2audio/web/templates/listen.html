@@ -118,7 +118,7 @@
     <button type="button" class="sm" id="focus-on"{% if keys %} aria-keyshortcuts="F"{% endif %} disabled>{{ icon('focus', 's') }}<span>{{ t('listen.focus') }}</span></button>
     <button type="button" class="icon-btn" id="panel-toggle" aria-controls="context" aria-expanded="false"{% if keys %} aria-keyshortcuts="P"{% endif %} aria-label="{{ t('listen.panel_show') }}" title="{{ t('listen.panel_show') }}" data-show="{{ t('listen.panel_show') }}" data-hide="{{ t('listen.panel_hide') }}" disabled>{{ icon('panel') }}</button>
   </div>
-  {% if not view.marked %}<p class="marks-note" id="marks-note">{{ t('listen.unmarked', version=view.made_with or '?') }}{% if not document.outside %} <a href="/documents/{{ document.id }}">{{ t('listen.unmarked_link') }}</a>{% endif %}</p>{% endif %}
+  {% if marks_note %}<p class="marks-note" id="marks-note">{{ marks_note }}{% if not document.outside %} <a href="/documents/{{ document.id }}">{{ t('listen.unmarked_link') }}</a>{% endif %}</p>{% endif %}
   {% if resume %}
   <section id="resume" class="resume" aria-labelledby="resume-text">
     <p id="resume-text">{{ t('listen.resume', n=resume.number, time=resume.clock) }} <span lang="{{ view.language }}">{{ resume.title }}</span></p>
