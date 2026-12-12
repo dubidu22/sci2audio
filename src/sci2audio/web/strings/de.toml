@@ -648,6 +648,11 @@ speed_now = "Tempo {speed}"  # gesagt, wenn eine Taste das Tempo geändert hat (
 # der Schalter „Fußnoten überspringen“ oder die Taste S hat ihn umgestellt (#2307, Spezifikation #2294 Entscheidung 11)
 skip_on = "Fußnoten überspringen ist an: von jeder Fußnote wird der Hinweis gelesen, nicht ihr Text."
 skip_off = "Fußnoten überspringen ist aus: Fußnoten werden ganz gelesen."
+# G oder B im Fokus-Hören, das keinen der beiden Bereiche zeigt: die Seite zeigt ihn danach so (#2319)
+figures_minimised_after = "Der Abbildungsbereich wird nach dem Fokus-Hören minimiert."
+figures_shown_after = "Der Abbildungsbereich wird nach dem Fokus-Hören gezeigt."
+footnotes_minimised_after = "Der Fußnotenstreifen wird nach dem Fokus-Hören minimiert."
+footnotes_shown_after = "Der Fußnotenstreifen wird nach dem Fokus-Hören gezeigt."
 # ein Hörbuch, das noch entsteht (#724): der Zustand jedes Kapitels in der Kapitelliste und
 # was gesagt wird, wenn ein Kapitel hinzukommt
 generating = "wird erstellt"
@@ -873,6 +878,8 @@ speed = "Langsamer / schneller"
 skip_notes = "Fußnoten überspringen an oder aus"  # S (#2307)
 focus = "Fokus-Hören"
 panel = "Seitenleiste zeigen oder ausblenden"
+figures = "Abbildungsbereich zeigen oder ausblenden"  # G (#2319)
+footnotes = "Fußnotenstreifen zeigen oder ausblenden"  # B (#2319)
 capture = "Festhalten"
 note_key = "Notiz (pausiert)"
 quote_key = "Zitat (läuft weiter)"

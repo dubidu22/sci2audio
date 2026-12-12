@@ -85,7 +85,7 @@
 </div>
 {#- The keyboard shortcuts sheet (#394): ? opens it on every page, as does the rail's item.
     N, Q, C and M join it with the study layer (#397), the card review's keys with #703, S
-    (Skip footnotes) with #2307. -#}
+    (Skip footnotes) with #2307, G and B (the figures pane, the footnote strip) with #2319. -#}
 <dialog id="keys" class="keys-sheet" aria-labelledby="keys-title">
   <header>
     <h2 id="keys-title">{{ t('keys.title') }}</h2>
@@ -118,6 +118,8 @@
     <dl>
       <div><dt>{{ t('keys.focus') }}</dt><dd>{{ key('F') }}</dd></div>
       <div><dt>{{ t('keys.panel') }}</dt><dd>{{ key('P') }}</dd></div>
+      <div><dt>{{ t('keys.figures') }}</dt><dd>{{ key('G') }}</dd></div>
+      <div><dt>{{ t('keys.footnotes') }}</dt><dd>{{ key('B') }}</dd></div>
       <div><dt>{{ t('keys.help') }}</dt><dd>{{ key('?') }}</dd></div>
       <div><dt>{{ t('keys.esc') }}</dt><dd>{{ key('Esc') }}</dd></div>
     </dl>

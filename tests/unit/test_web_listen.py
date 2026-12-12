@@ -611,6 +611,30 @@ def test_focus_listening_is_drawn_hidden_with_its_buttons_disabled(tmp_path: Pat
         assert page.index('id="message"') < page.index('id="focus-view"')
 
 
+def test_the_pane_and_the_strip_offer_g_and_b_only_while_the_keys_are_on(tmp_path: Path) -> None:
+    """#2319, spec #2294 decision 20: G folds the figures pane and brings it back, B the
+    footnote strip; both buttons of each, its Minimise and its bar's, offer the key, and
+    neither does with the keys switched off."""
+    client, _config = server(tmp_path)
+    with client:
+        doc = make(client)["doc"]["id"]
+
+        def buttons(page: str, area: str) -> list[str]:
+            section = page.split(f'id="{area}"')[1].split("</section>")[0]
+            found = re.findall(r'<button type="button" class="icon-btn area-[a-z]+"[^>]*>', section)
+            assert len(found) == 2, found
+            return found
+
+        page = page_of(client, doc)
+        for area, letter in (("figures", "G"), ("footnotes", "B")):
+            for button in buttons(page, area):
+                assert f'aria-keyshortcuts="{letter}"' in button, button
+        off = page_of(client, doc, keys="off")
+        for area in ("figures", "footnotes"):
+            for button in buttons(off, area):
+                assert "aria-keyshortcuts" not in button, button
+
+
 def test_the_side_panel_is_drawn_closed(tmp_path: Path) -> None:
     """#2302, spec #2294 decision 23: the side panel stays closed until P, at every width,
     so its button is drawn as one that shows it."""

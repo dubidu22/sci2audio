@@ -410,10 +410,10 @@ def test_the_pane_has_both_buttons_drawn_disabled_and_the_first_figures_line(
         buttons = re.findall(r"<button[^>]*>", head)
         assert buttons == [
             f'<button type="button" class="icon-btn area-minimise" aria-label="{minimise}"'
-            f' title="{minimise}" disabled>',
+            f' title="{minimise}" aria-keyshortcuts="G" disabled>',
             f'<button type="button" class="icon-btn area-restore" aria-label="{restore}"'
-            f' title="{restore}" disabled>',
-        ]
+            f' title="{restore}" aria-keyshortcuts="G" disabled>',
+        ]  # the key G does what either does (#2319)
         assert f'<p class="pane-first" id="figures-first">{first}</p>' in pane
         assert pane.index('id="figures-first"') < pane.index('id="figures-list"')
         assert "aria-live" not in pane
