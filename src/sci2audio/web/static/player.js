@@ -376,7 +376,10 @@ function readAlong() {
   // chapter's last chunk plays out its file, and `ended` goes on. The files are never
   // changed: an exported MP3 or M4B reads every note in full.
   const skipSwitch = document.getElementById("skip-notes");
-  let skippingNotes = false;
+  // as the listener last left it, on any document (#2308): the server draws the switch so,
+  // and its drawn state is the one taken, never one the browser restored
+  let skippingNotes = skipSwitch?.defaultChecked ?? false;
+  if (skipSwitch) skipSwitch.checked = skippingNotes;
   const skippable = []; // {hint, from, last}: the note's chunks `from` to `last` are skipped
   let chosenNote = null; // the note a jump went into on purpose: it plays in full
   let skippedNote = null; // the note last moved past, until the voice leaves it
@@ -438,6 +441,17 @@ function readAlong() {
     skippedNote = null;
   }
 
+  // whether a step of the sentence keys to chunk `index` stays in the note chosen by a
+  // click, its hint included: then it plays in full on (#2308)
+  function inChosen(index) {
+    const note = chosenNote;
+    return note !== null && (note.hint ?? note.from) <= index && index <= note.last;
+  }
+
+  // Kept in a cookie for every document and the next start (#2308, spec #2294 decision 11;
+  // PUT /api/v1/player/skip-footnotes). One request after the other, so the last change is
+  // the one kept; one not kept is only not offered next time, nothing to tell.
+  let skipSent = Promise.resolve();
   function setSkipping(on) {
     skippingNotes = on;
     if (skipSwitch) skipSwitch.checked = on;
@@ -445,6 +459,8 @@ function readAlong() {
     skippedNote = null;
     say(on ? tr("player.skip_on") : tr("player.skip_off"));
     update(); // on during a note's text: it is passed at once
+    const body = json("PUT", { skip: on });
+    skipSent = skipSent.then(() => send("/api/v1/player/skip-footnotes", body).catch(() => {}));
   }
   skipSwitch?.addEventListener("change", () => setSkipping(skipSwitch.checked));
 
@@ -699,17 +715,27 @@ function readAlong() {
     else if (audio.paused) audio.play().catch(() => {});
     else audio.pause();
   });
-  // next and previous step by sentence, never into the middle of a cut one (#480)
+  // next and previous step by sentence, never into the middle of a cut one (#480), and with
+  // Skip footnotes on never into a skipped note's text: Next from its hint goes to the first
+  // sentence after the note, Previous from there to the hint (#2308, spec #2294 decision 12)
   document.getElementById("next-sentence").addEventListener("click", () => {
     let next = current + 1;
-    while (next < chunks.length && firstOf[next] !== next) next++;
-    playFrom(next < chunks.length ? next : firstOf[chunks.length - 1], !audio.paused);
+    while (next < chunks.length && (firstOf[next] !== next || skippedHolding(next))) next++;
+    if (next >= chunks.length) {
+      // the last sentence; a note ending the book is passed back to the one before it
+      next = chunks.length - 1;
+      while (next > 0 && skippedHolding(next)) next--;
+      next = firstOf[next];
+    }
+    playFrom(next, !audio.paused, inChosen(next));
   });
   document.getElementById("previous-sentence").addEventListener("click", () => {
     const start = current >= 0 ? firstOf[current] : -1;
     const into = start >= 0 ? bookTime() - chunks[start][0] : 0;
-    const target = !audio.paused && into > RESTART_AFTER ? start : start - 1;
-    playFrom(target >= 0 ? firstOf[target] : 0, !audio.paused);
+    let target = !audio.paused && into > RESTART_AFTER ? start : start - 1;
+    while (target > 0 && skippedHolding(target)) target--;
+    target = target >= 0 ? firstOf[target] : 0;
+    playFrom(target, !audio.paused, inChosen(target));
   });
   function chapterButton(button) {
     button.addEventListener("click", () => toChapter(Number(button.dataset.chapter), true));

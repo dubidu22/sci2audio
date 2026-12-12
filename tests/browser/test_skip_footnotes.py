@@ -184,16 +184,16 @@ def test_the_switch_and_key_s_turn_skipping_on_and_off_and_say_so(
     page.reload()
     expect(page.locator("#timeline")).to_be_enabled()
     german = page.get_by_role("switch", name="Fußnoten überspringen")
-    expect(german).not_to_be_checked()  # remembered only from #2308 on
+    expect(german).to_be_checked()  # kept from the English page (#2308)
     nobody_focused(page)
+    page.keyboard.press("s")
+    expect(german).not_to_be_checked()
+    expect(message).to_have_text("Fußnoten überspringen ist aus: Fußnoten werden ganz gelesen.")
     page.keyboard.press("s")
     expect(german).to_be_checked()
     expect(message).to_have_text(
         "Fußnoten überspringen ist an: von jeder Fußnote wird der Hinweis gelesen, nicht ihr Text."
     )
-    page.keyboard.press("s")
-    expect(message).to_have_text("Fußnoten überspringen ist aus: Fußnoten werden ganz gelesen.")
-    page.keyboard.press("s")
     for width in (1024, 1440):
         page.set_viewport_size({"width": width, "height": 800})
         check_axe(page, f"listen with Fußnoten überspringen on, {width} px")

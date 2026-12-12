@@ -147,14 +147,15 @@
     the note of the sentence being read, the notes of one sentence together, and before the
     first one the quiet line. A labelled region after the text, quiet for screen readers,
     since the voice reads the note itself; its list takes the focus, so the keys scroll it.
-    Its head holds the Skip footnotes switch (#2307, spec decision 11), off on every page
-    until #2308 remembers it, and drawn disabled until player.js wires it. Its Minimise
+    Its head holds the Skip footnotes switch (#2307, spec decision 11), drawn in the state
+    the listener last left it on any document (#2308), with the browser's own form restore
+    off so nothing flips it after load, and disabled until player.js wires it. Its Minimise
     button folds it to a thin bar, the head alone, which keeps the switch in view; an
     audiobook with no note, read or left out, in any chapter it plays or still plans, draws
     it so (#2310, spec decisions 16 and 19). -#}
 <section class="footnote-strip{% if not strip %} minimised{% endif %}" id="footnotes" aria-labelledby="footnotes-heading">
   {% call area_head('footnotes', t('listen.footnotes'), t('listen.footnotes_minimise'), t('listen.footnotes_restore'), 'strip-head') -%}
-    <p class="strip-skip"><input type="checkbox" role="switch" class="switch" id="skip-notes"{% if keys %} aria-keyshortcuts="S"{% endif %} disabled> <label for="skip-notes">{{ t('listen.skip_notes') }}</label></p>
+    <p class="strip-skip"><input type="checkbox" role="switch" class="switch" id="skip-notes" autocomplete="off"{% if skip_notes %} checked{% endif %}{% if keys %} aria-keyshortcuts="S"{% endif %} disabled> <label for="skip-notes">{{ t('listen.skip_notes') }}</label></p>
   {%- endcall %}
   <p class="strip-first" id="footnotes-first">{{ t('listen.footnotes_first') }}</p>
   <ol class="strip-list" id="footnotes-list" aria-labelledby="footnotes-heading" tabindex="0">

@@ -853,10 +853,18 @@ def test_what_the_privacy_page_says_is_what_the_code_does(tmp_path: Path) -> Non
         "sci2audio-figures-pane",
         ("shown", "minimised"),
     )
-    assert "at most seven cookies" in EN["privacy.cookies"]
-    assert "höchstens sieben Cookies" in DE["privacy.cookies"]
+    # and whether Skip footnotes is on, for every document (#2308)
+    assert (i18n.SKIP_NOTES_COOKIE, i18n.SKIP_NOTES) == ("sci2audio-skip-footnotes", ("off", "on"))
+    assert "at most eight cookies" in EN["privacy.cookies"]
+    assert "höchstens acht Cookies" in DE["privacy.cookies"]
     assert "“shown” or “minimised”" in EN["privacy.cookies"]
     assert "„shown“ oder „minimised“" in DE["privacy.cookies"]
+    assert "Skip footnotes" in EN["privacy.cookies"]
+    assert "Fußnoten überspringen" in DE["privacy.cookies"]
+    for table, values in ((EN, "(“on” or “off”)"), (DE, "(„on“ oder „off“)")):
+        skip = table["privacy.cookies"].split(table["listen.skip_notes"])[1]
+        assert values in skip
+        assert ("one year" if table is EN else "ein Jahr") in skip
     # 7: the working folder's small records for the library and the rail (#389): when each
     # document was last opened, what its file says about itself, where listening stopped;
     # each written into the document's own working folder and nowhere else

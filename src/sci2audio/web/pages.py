@@ -100,6 +100,7 @@ from sci2audio.web.i18n import (
     known_theme,
     local_path,
     player_speed_of,
+    skip_notes_of,
     sounds_of,
     strings_of,
     theme_of,
@@ -1999,6 +2000,7 @@ def listen(request: Request, state: State, books: Books, document_id: str) -> HT
         pane=view.pane,  # anything for the figures pane, else it starts minimised (#2296)
         strip=view.strip,  # any footnote for the strip, else it starts minimised (#2310)
         kept=figures_pane_of(request),  # how the listener left the pane, if they did (#2317)
+        skip_notes=skip_notes_of(request),  # Skip footnotes as last switched (#2308)
         voice=_voice_name(view.voice),
         speeds=_speeds(s),
         speed=_speed_field(

@@ -351,6 +351,7 @@ From `governance/kb/decision-log.md` unless noted.
   | GET, PUT | `/updates` | The update check |
   | PUT | `/player/speed` | Keep the player speed for the next Listen page |
   | PUT | `/player/layout` | Keep how the figures pane was left, for every document |
+  | PUT | `/player/skip-footnotes` | Keep the Skip footnotes switch, for every document |
   | POST | `/jobs` | Start a script or audio job (202) |
   | GET | `/jobs` | List jobs |
   | GET | `/jobs/{id}` | One job |
