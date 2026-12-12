@@ -259,7 +259,7 @@ def test_the_player_by_keyboard_only(signed_in: Page, live: Live) -> None:
                 return
 
     tab_until("panel-toggle", 25)
-    tab_until("BUTTON", 2)
+    tab_until("BUTTON", 3)
     # the paper header's tabs first (#391), then the dock in the order it shows (#393), the
     # Focus button (#394), the panel's button, the footnote strip's list at the foot of the
     # text (#2309), and the figures pane's handle (#2301) and bar button (#2299; the pane is
