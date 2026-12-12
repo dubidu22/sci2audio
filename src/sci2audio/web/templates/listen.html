@@ -144,12 +144,13 @@
     first one the quiet line. A labelled region after the text, quiet for screen readers,
     since the voice reads the note itself; its list takes the focus, so the keys scroll it.
     Until #2310 it stands there for every document. Its head holds the Skip footnotes switch
-    (#2307, spec decision 11), off on every page until #2308 remembers it, and drawn
+    (#2307, spec decision 11), drawn in the state the listener last left it on any document
+    (#2308), with the browser's own form restore off so nothing flips it after load, and
     disabled until player.js wires it. -#}
 <section class="footnote-strip" id="footnotes" aria-labelledby="footnotes-heading">
   <div class="strip-head">
     <h2 id="footnotes-heading">{{ t('listen.footnotes') }}</h2>
-    <p class="strip-skip"><input type="checkbox" role="switch" class="switch" id="skip-notes"{% if keys %} aria-keyshortcuts="S"{% endif %} disabled> <label for="skip-notes">{{ t('listen.skip_notes') }}</label></p>
+    <p class="strip-skip"><input type="checkbox" role="switch" class="switch" id="skip-notes" autocomplete="off"{% if skip_notes %} checked{% endif %}{% if keys %} aria-keyshortcuts="S"{% endif %} disabled> <label for="skip-notes">{{ t('listen.skip_notes') }}</label></p>
   </div>
   <p class="strip-first" id="footnotes-first">{{ t('listen.footnotes_first') }}</p>
   <ol class="strip-list" id="footnotes-list" aria-labelledby="footnotes-heading" tabindex="0">

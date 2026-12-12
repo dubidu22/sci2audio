@@ -54,6 +54,10 @@ PLAYER_MAX_SPEED = 3.0
 FIGURES_PANE_COOKIE = "sci2audio-figures-pane"
 AREA_STATES = ("shown", "minimised")
 PANE_MAX_SHARE = 60
+# whether Skip footnotes is on on the Listen page, for every document (#2308, spec #2294
+# decision 11): off unless the listener switched it on
+SKIP_NOTES_COOKIE = "sci2audio-skip-footnotes"
+SKIP_NOTES = ("off", "on")
 
 PLURAL_FORMS = ("one", "other")  # the CLDR forms English and German share (D-290)
 
@@ -214,6 +218,11 @@ def known_sounds(text: str | None) -> str | None:
     return _SOUNDS.get(text) if text else None
 
 
+def known_skip_notes(text: str | None) -> bool:
+    """Whether `text` switches Skip footnotes on: `on` itself, nothing else (#2308)."""
+    return text == SKIP_NOTES[1]
+
+
 def known_player_speed(text: str | None) -> float | None:
     """The player speed `text` holds, rounded to 0.01 and kept within the player's range,
     or None for text that is not a finite number (#651)."""
@@ -289,6 +298,12 @@ def sounds_of(request: Request) -> bool:
 def player_speed_of(request: Request) -> float:
     """The speed the Listen page starts at (#651): the one last chosen, else 1."""
     return known_player_speed(request.cookies.get(PLAYER_SPEED_COOKIE)) or 1.0
+
+
+def skip_notes_of(request: Request) -> bool:
+    """Whether the Listen page opens with Skip footnotes on (#2308): off unless the listener
+    switched it on, on any document."""
+    return known_skip_notes(request.cookies.get(SKIP_NOTES_COOKIE))
 
 
 def figures_pane_of(request: Request) -> AreaChoice | None:

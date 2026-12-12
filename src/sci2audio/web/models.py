@@ -172,6 +172,13 @@ class PlayerSpeed(Strict):
     )
 
 
+class SkipFootnotes(Strict):
+    """Whether the Listen page's Skip footnotes switch is on, kept for every document (#2308,
+    spec #2294 decision 11)."""
+
+    skip: bool = Field(strict=True, description="true: each note's hint is read, not its text")
+
+
 class AreaLayout(Strict):
     """How the listener left an area beside the text on the Listen page, kept for every
     document (#2317, spec #2294 decision 22): the figures pane for now."""

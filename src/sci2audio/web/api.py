@@ -102,6 +102,8 @@ from sci2audio.web.i18n import (
     COOKIE_AGE,
     FIGURES_PANE_COOKIE,
     PLAYER_SPEED_COOKIE,
+    SKIP_NOTES,
+    SKIP_NOTES_COOKIE,
     AreaChoice,
     Strings,
     area_text,
@@ -1470,6 +1472,28 @@ def put_player_speed(body: models.PlayerSpeed, response: Response) -> models.Pla
         httponly=True,
     )
     return models.PlayerSpeed(speed=speed)
+
+
+@router.put(
+    "/player/skip-footnotes",
+    response_model=models.SkipFootnotes,
+    responses=_errors(*BODY),
+    summary="Keep the Listen page's Skip footnotes switch, for every document",
+)
+def put_player_skip_footnotes(
+    body: models.SkipFootnotes, response: Response
+) -> models.SkipFootnotes:
+    """Kept in a cookie like the player's speed (#2308, spec #2294 decision 11 and How it is
+    built): it changes what the page plays, never the audio, so never `settings.json`."""
+    response.set_cookie(
+        SKIP_NOTES_COOKIE,
+        SKIP_NOTES[body.skip],
+        max_age=COOKIE_AGE,
+        path="/",
+        samesite="strict",
+        httponly=True,
+    )
+    return body
 
 
 @router.put(
