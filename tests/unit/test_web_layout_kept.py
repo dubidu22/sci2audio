@@ -1,0 +1,235 @@
+"""The figures pane's layout kept for every document (#2317, spec #2294 decision 22): the
+cookie's reading, the route that sets it, and the Listen page that starts from it.
+
+The cookie holds the pane's state, `shown` or `minimised`, and once the listener sized it,
+its width as a whole percent of the window: `minimised:35`. Anything else is no choice.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Any
+
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+from test_web_listen import page_of
+from test_web_pane import MARKDOWN, pane_of
+from test_web_player import make, server
+from web_helpers import ORIGIN, anonymous, app_and_config, browser, program
+
+from sci2audio.web.i18n import (
+    FIGURES_PANE_COOKIE,
+    PANE_MAX_SHARE,
+    AreaChoice,
+    area_text,
+    known_area,
+)
+
+ROUTE = "/api/v1/player/layout"
+PLAIN = b"# One\n\nJust text here.\n"
+
+
+@pytest.mark.parametrize(
+    ("text", "choice"),
+    [
+        ("shown", AreaChoice(minimised=False, size=None)),
+        ("minimised", AreaChoice(minimised=True, size=None)),
+        ("shown:35", AreaChoice(minimised=False, size=35)),
+        ("minimised:9", AreaChoice(minimised=True, size=9)),
+        ("shown:1", AreaChoice(minimised=False, size=1)),
+        ("shown:60", AreaChoice(minimised=False, size=60)),
+        (None, None),
+        ("", None),
+        ("open", None),
+        ("Shown", None),
+        (" shown", None),
+        ("shown ", None),
+        ("shown:", None),
+        (":35", None),
+        ("shown:0", None),
+        ("shown:61", None),  # wider than the pane may be
+        ("shown:100", None),
+        ("shown:035", None),  # a whole percent is written as one
+        ("shown:+35", None),
+        ("shown:-5", None),
+        ("shown:35.5", None),
+        ("shown:3e1", None),
+        ("shown:35:1", None),
+        ("shown:٣٥", None),  # Arabic-Indic digits are no percent here
+        ("minimised,shown", None),
+        ("shown" * 20, None),
+    ],
+)
+def test_the_cookie_takes_only_known_states_and_whole_percents(
+    text: str | None, choice: AreaChoice | None
+) -> None:
+    assert known_area(text, PANE_MAX_SHARE) == choice
+
+
+@given(st.text(max_size=24))
+def test_any_cookie_is_a_choice_that_reads_back_or_none(text: str) -> None:
+    choice = known_area(text, PANE_MAX_SHARE)
+    if choice is not None:
+        assert choice.size is None or 1 <= choice.size <= PANE_MAX_SHARE
+        assert area_text(choice) == text  # nothing else reads as a choice
+        assert known_area(area_text(choice), PANE_MAX_SHARE) == choice
+
+
+@pytest.mark.parametrize(
+    ("body", "kept"),
+    [
+        ({"area": "figures", "state": "minimised", "size": 35}, "minimised:35"),
+        ({"area": "figures", "state": "shown", "size": 60}, "shown:60"),
+        ({"area": "figures", "state": "shown", "size": 1}, "shown:1"),
+        ({"area": "figures", "state": "shown", "size": None}, "shown"),
+        ({"area": "figures", "state": "minimised"}, "minimised"),
+    ],
+)
+def test_the_route_keeps_the_choice_in_an_httponly_strict_cookie(
+    tmp_path: Path, body: dict[str, Any], kept: str
+) -> None:
+    app, config = app_and_config(tmp_path)
+    response = browser(app, config).put(ROUTE, json=body, headers={"Origin": ORIGIN})
+    assert response.status_code == 200
+    assert response.json() == {"size": None, **body}
+    cookie = response.headers["set-cookie"]
+    assert cookie.startswith(f"{FIGURES_PANE_COOKIE}={kept};")
+    attributes = {part.strip().lower() for part in cookie.split(";")[1:]}
+    assert "httponly" in attributes
+    assert "samesite=strict" in attributes
+    assert "path=/" in attributes
+    assert "max-age=31536000" in attributes  # one year, like the Settings page's
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"area": "footnotes", "state": "shown"},  # not yet (#2318)
+        {"area": "figures", "state": "open"},
+        {"area": "figures", "state": "Shown"},
+        {"area": "figures", "state": None},
+        {"area": "figures"},
+        {"state": "shown"},
+        {"area": "figures", "state": "shown", "size": 0},
+        {"area": "figures", "state": "shown", "size": 61},
+        {"area": "figures", "state": "shown", "size": -3},
+        {"area": "figures", "state": "shown", "size": 35.5},
+        {"area": "figures", "state": "shown", "size": "35"},
+        {"area": "figures", "state": "shown", "size": True},  # strict: true is no width
+        {"area": "figures", "state": "shown", "more": 1},
+        ["figures", "shown"],
+        {},
+    ],
+)
+def test_an_unknown_value_is_refused_and_nothing_is_kept(tmp_path: Path, body: Any) -> None:
+    app, config = app_and_config(tmp_path)
+    response = program(app, config).put(ROUTE, json=body)
+    assert response.status_code == 422
+    assert response.json()["error"] == "invalid"
+    assert "set-cookie" not in response.headers
+
+
+def test_the_route_needs_the_token(tmp_path: Path) -> None:
+    app, _config = app_and_config(tmp_path)
+    response = anonymous(app).put(ROUTE, json={"area": "figures", "state": "minimised"})
+    assert response.status_code == 401
+    assert "set-cookie" not in response.headers
+
+
+# ---- the Listen page drawn as the listener left it ------------------------------------------
+
+
+def head_of(page: str) -> str:
+    """The figures pane's opening tag."""
+    found = re.search(r'<section class="figures-pane[^"]*" id="figures"[^>]*>', pane_of(page))
+    assert found is not None
+    return found[0]
+
+
+def listen_tag(page: str) -> str:
+    """The Listen page's opening tag, up to its other switches (#392, #397)."""
+    found = re.search(
+        r'<div class="listen[^"]*" id="listen"[^>]*?(?= data-announce| data-sounds|>)', page
+    )
+    assert found is not None
+    return found[0]
+
+
+def test_without_a_cookie_the_page_is_drawn_as_before(tmp_path: Path) -> None:
+    client, _config = server(tmp_path)
+    with client:
+        figured = make(client, MARKDOWN, "notes.md")["doc"]["id"]
+        plain = make(client, PLAIN, "plain.md")["doc"]["id"]
+        assert head_of(page_of(client, figured)) == (
+            '<section class="figures-pane" id="figures" aria-labelledby="figures-heading">'
+        )
+        assert head_of(page_of(client, plain)) == (
+            '<section class="figures-pane minimised" id="figures"'
+            ' aria-labelledby="figures-heading">'
+        )
+        assert listen_tag(page_of(client, figured)) == '<div class="listen has-figures" id="listen"'
+        # a cookie that is no choice is none
+        for broken in ("open", "shown:61", "<b>", "shown:35.5"):
+            page = page_of(client, figured, **{"figures-pane": broken})
+            assert "data-kept" not in head_of(page), broken
+            assert "data-pane-size" not in listen_tag(page), broken
+
+
+def test_the_page_opens_in_the_kept_state_with_the_kept_width(tmp_path: Path) -> None:
+    """The state is the pane's class and the width a data attribute the stylesheet draws, so
+    the page opens as it was left before player.js runs (no visible jump)."""
+    client, _config = server(tmp_path)
+    with client:
+        doc = make(client, MARKDOWN, "notes.md")["doc"]["id"]
+        page = page_of(client, doc, **{"figures-pane": "minimised:35"})
+        assert head_of(page) == (
+            '<section class="figures-pane minimised" id="figures" data-kept="minimised"'
+            ' aria-labelledby="figures-heading">'
+        )
+        assert listen_tag(page) == (
+            '<div class="listen has-figures" id="listen" data-pane-size="35"'
+        )
+        page = page_of(client, doc, **{"figures-pane": "shown"})
+        assert head_of(page) == (
+            '<section class="figures-pane" id="figures" data-kept="shown"'
+            ' aria-labelledby="figures-heading">'
+        )
+        assert "data-pane-size" not in listen_tag(page)
+        german = page_of(client, doc, **{"figures-pane": "shown:42", "language": "de"})
+        assert 'data-kept="shown"' in head_of(german)
+        assert 'data-pane-size="42"' in listen_tag(german)
+
+
+def test_a_document_with_nothing_for_the_pane_opens_minimised_whatever_is_kept(
+    tmp_path: Path,
+) -> None:
+    """Spec decision 23: the start state of a document with nothing for the pane holds; the
+    kept width waits for the pane to be brought back."""
+    client, _config = server(tmp_path)
+    with client:
+        doc = make(client, PLAIN, "plain.md")["doc"]["id"]
+        page = page_of(client, doc, **{"figures-pane": "shown:35"})
+        assert head_of(page) == (
+            '<section class="figures-pane minimised" id="figures" data-kept="shown"'
+            ' aria-labelledby="figures-heading">'
+        )
+        assert 'data-pane-size="35"' in listen_tag(page)
+
+
+def test_the_stylesheet_draws_every_kept_width_between_the_minimum_and_60_percent() -> None:
+    """Spec decision 19: each whole percent the cookie may hold has its rule, and the width
+    it gives is clamped between the pane's readable minimum and 60% of the window."""
+    css = (
+        Path(__file__).parents[2] / "src" / "sci2audio" / "web" / "static" / "app.css"
+    ).read_text(encoding="utf-8")
+    shares = {
+        int(n): int(v)
+        for n, v in re.findall(
+            r'\.listen\[data-pane-size="(\d+)"\] \{ --pane-share: (\d+)vw; \}', css
+        )
+    }
+    assert shares == {n: n for n in range(1, PANE_MAX_SHARE + 1)}
+    clamped = "clamp(240px, var(--pane-share), 60vw)"
+    assert f".listen[data-pane-size] {{ --pane: var(--pane-size, {clamped}); }}" in css

@@ -213,11 +213,14 @@ function readAlong() {
     if (fronted) showsBefore = -1;
   }
 
-  // the pane folds to a bar and back; the text's column changes, so its flags move (#2299)
+  // the pane folds to a bar and back; the text's column changes, so its flags move (#2299).
+  // Every change the listener makes, by its buttons or its handle, is kept for every
+  // document (#2317); a start state is none.
   const figures = document.getElementById("figures");
-  const figuresFold = foldable(figures, () => {
+  const figuresFold = foldable(figures, (minimised, chosen) => {
     placeBars();
     figuresSize?.update();
+    if (chosen) keepPane(true);
   });
 
   // its handle sizes it (#2301, spec #2294 decision 19): at least 240 px, at most 60% of the
@@ -250,7 +253,31 @@ function readAlong() {
   const figuresSize = resizable(document.getElementById("figures-handle"), figuresFold, {
     limits: paneLimits,
     draw: (px) => listen.style.setProperty("--pane-size", `${px}px`),
+    share: Number(listen.dataset.paneSize) || null, // the width the page was drawn at (#2317)
+    chosen: keepPane,
   });
+
+  // How the listener left the pane is kept in a cookie for every document and the next
+  // start (#2317, spec #2294 decision 22; PUT /api/v1/player/layout): its state at once, a
+  // width once a drag ends or the keys rest. One request after the other, so the last
+  // choice is the one kept; one not kept is only not offered next time, nothing to tell.
+  let keepingPane = 0;
+  let paneSent = Promise.resolve();
+  function keepPane(now) {
+    clearTimeout(keepingPane);
+    if (!now) {
+      keepingPane = setTimeout(() => keepPane(true), 400);
+      return;
+    }
+    // the width as the cookie keeps it: a whole percent of the window, at most the pane's 60%
+    const share = figuresSize?.kept() ?? null;
+    const body = {
+      area: "figures",
+      state: figuresFold.minimised() ? "minimised" : "shown",
+      size: share === null ? null : Math.min(Math.max(Math.round(share), 1), 60),
+    };
+    paneSent = paneSent.then(() => send("/api/v1/player/layout", json("PUT", body)).catch(() => {}));
+  }
   if (figuresSize && desk) {
     // a window of another size, the side panel shown or hidden, Focus left: the room changes
     let sizing = 0;
@@ -1664,7 +1691,8 @@ function readAlong() {
   // window across that width until the listener folds or restores it: from then on their
   // choice stands (#2302, spec #2294 decision 23). A document with nothing for the pane was
   // drawn minimised and stays so until a choice (decision 8). The start state is no choice,
-  // so #2317 never remembers it.
+  // so it is never kept; a choice kept from another page wins over it, and the page was
+  // drawn in that state already (#2317).
   const roomy = window.matchMedia("(min-width: 1100px)");
   const drawnMinimised = figuresFold?.minimised();
   function startState() {
@@ -1673,8 +1701,10 @@ function readAlong() {
       figuresFold.set(minimised, false);
     }
   }
-  startState();
-  roomy.addEventListener?.("change", startState);
+  if (!figures?.dataset.kept) {
+    startState();
+    roomy.addEventListener?.("change", startState);
+  }
   const panel = contextPanel();
   termTips();
   panelByKey = panel?.byKey;
@@ -1936,8 +1966,9 @@ function readAlong() {
 // it back (spec #2294 decision 19). The focus goes to the button that took the pressed one's
 // place, so it is never lost to the page. The state lasts for the page; the page may draw an
 // area minimised (decisions 8 and 16), which restores like any other. After each change it
-// calls `changed(minimised)`. A change the page makes by itself, a start state, passes
-// `chosen` false; every other is the listener's choice, which `chosen()` then tells (#2302).
+// calls `changed(minimised, chosen)`. A change the page makes by itself, a start state,
+// passes `chosen` false; every other is the listener's choice, which `chosen()` then tells
+// (#2302) and the page keeps (#2317).
 function foldable(area, changed) {
   const minimise = area?.querySelector(".area-minimise");
   const restore = area?.querySelector(".area-restore");
@@ -1946,7 +1977,7 @@ function foldable(area, changed) {
   function set(minimised, chosen = true) {
     if (chosen) made = true;
     area.classList.toggle("minimised", minimised);
-    changed?.(minimised);
+    changed?.(minimised, chosen);
   }
   minimise.addEventListener("click", () => {
     set(true);
@@ -1970,18 +2001,21 @@ function foldable(area, changed) {
 // following the voice. The text lies before the handle (left of the pane, above the strip):
 // the area grows as the handle moves toward it.
 // The size is held as the area's share of the window in percent, the listener's proportion
-// in a window of another size, which #2317 remembers; it is drawn between the limits that
-// `limits()` gives for the window as it is now, {min, max, initial} in px, or null while
-// the area does not stand beside the text. `draw(px)` sizes the area. The handle's values
-// are the shares of the window in percent; while the area is folded it says so.
-function resizable(handle, fold, { limits, draw }) {
+// in a window of another size, which #2317 remembers: `share` is the one the page starts
+// from, null for the default, and `chosen(settled)` hears of each size the listener gives,
+// `settled` once a drag ends or a double-click resets it, not on each press of a key. It
+// is drawn between the limits that `limits()` gives for the window as it is now,
+// {min, max, initial} in px, or null while the area does not stand beside the text.
+// `draw(px)` sizes the area. The handle's values are the shares of the window in percent;
+// while the area is folded it says so.
+function resizable(handle, fold, { limits, draw, share: kept = null, chosen }) {
   if (!handle) return null;
   const vertical = handle.getAttribute("aria-orientation") === "vertical";
   const [toward, away] = vertical ? ["ArrowLeft", "ArrowRight"] : ["ArrowUp", "ArrowDown"];
   const across = vertical ? ["ArrowUp", "ArrowDown"] : ["ArrowLeft", "ArrowRight"];
   const whole = () => (vertical ? document.documentElement.clientWidth : document.documentElement.clientHeight);
   const percent = (px) => String(Math.round((px / whole()) * 100));
-  let share = null; // the listener's share of the window; null: the default size
+  let share = kept; // the listener's share of the window; null: the default size
   let size = 0; // the size drawn, in px
   let drawn = "";
 
@@ -2014,11 +2048,11 @@ function resizable(handle, fold, { limits, draw }) {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const key = event.key;
     const step = event.shiftKey ? 64 : 16;
-    if (key === toward) to(size + step);
-    else if (key === away) to(size - step);
-    else if (key === "Home") to(0);
-    else if (key === "End") to(Infinity);
-    else if (key === "Enter") {
+    const target = { [toward]: size + step, [away]: size - step, Home: 0, End: Infinity }[key];
+    if (target !== undefined) {
+      to(target);
+      chosen?.(false);
+    } else if (key === "Enter") {
       if (!event.repeat && fold) fold.set(!fold.minimised());
     } else if (!across.includes(key)) return;
     event.preventDefault();
@@ -2036,9 +2070,13 @@ function resizable(handle, fold, { limits, draw }) {
     document.documentElement.classList.add(vertical ? "resizing-x" : "resizing-y");
   });
   handle.addEventListener("pointermove", (event) => {
-    if (start) to(start.size + start.at - (vertical ? event.clientX : event.clientY));
+    if (!start) return;
+    const at = vertical ? event.clientX : event.clientY;
+    if (at !== start.at) start.moved = true;
+    to(start.size + start.at - at);
   });
   function letGo() {
+    if (start?.moved) chosen?.(true);
     start = null;
     handle.classList.remove("dragged");
     document.documentElement.classList.remove("resizing-x", "resizing-y");
@@ -2050,6 +2088,7 @@ function resizable(handle, fold, { limits, draw }) {
     if (fold?.minimised()) fold.set(false);
     share = null;
     update();
+    chosen?.(true);
   });
 
   handle.tabIndex = 0; // drawn disabled until now (#350)
@@ -2058,7 +2097,7 @@ function resizable(handle, fold, { limits, draw }) {
   return {
     update,
     // the listener's share of the window in percent, null for the default (#2317)
-    share: () => share,
+    kept: () => share,
   };
 }
 

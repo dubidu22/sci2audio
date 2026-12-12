@@ -848,8 +848,15 @@ def test_what_the_privacy_page_says_is_what_the_code_does(tmp_path: Path) -> Non
     # the call sites are counted in the source as written, never in mutmut's copy (#1185)
     if plain(pages_source):
         assert pages_source.count("response.set_cookie(") == 2  # the language's; Settings' loop
-    assert "at most six cookies" in EN["privacy.cookies"]
-    assert "höchstens sechs Cookies" in DE["privacy.cookies"]
+    # and the Listen page's own: how the figures pane was left, its state and width (#2317)
+    assert (i18n.FIGURES_PANE_COOKIE, i18n.AREA_STATES) == (
+        "sci2audio-figures-pane",
+        ("shown", "minimised"),
+    )
+    assert "at most seven cookies" in EN["privacy.cookies"]
+    assert "höchstens sieben Cookies" in DE["privacy.cookies"]
+    assert "“shown” or “minimised”" in EN["privacy.cookies"]
+    assert "„shown“ oder „minimised“" in DE["privacy.cookies"]
     # 7: the working folder's small records for the library and the rail (#389): when each
     # document was last opened, what its file says about itself, where listening stopped;
     # each written into the document's own working folder and nowhere else

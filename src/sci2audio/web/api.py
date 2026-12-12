@@ -100,8 +100,11 @@ from sci2audio.web.config import OUTSIDE_PREFIX
 from sci2audio.web.documents import DocumentBusyError, RemoveError, StoredDocument, StoreError
 from sci2audio.web.i18n import (
     COOKIE_AGE,
+    FIGURES_PANE_COOKIE,
     PLAYER_SPEED_COOKIE,
+    AreaChoice,
     Strings,
+    area_text,
     known_player_speed,
     player_speed_text,
     strings_of,
@@ -1467,6 +1470,27 @@ def put_player_speed(body: models.PlayerSpeed, response: Response) -> models.Pla
         httponly=True,
     )
     return models.PlayerSpeed(speed=speed)
+
+
+@router.put(
+    "/player/layout",
+    response_model=models.AreaLayout,
+    responses=_errors(*BODY),
+    summary="Keep how the Listen page's figures pane was left, for every document",
+)
+def put_player_layout(body: models.AreaLayout, response: Response) -> models.AreaLayout:
+    """The page keeps its layout in a cookie like the player's speed (#2317, spec #2294,
+    How it is built): an interface choice that changes no audio, so never `settings.json`."""
+    choice = AreaChoice(minimised=body.state == "minimised", size=body.size)
+    response.set_cookie(
+        FIGURES_PANE_COOKIE,
+        area_text(choice),
+        max_age=COOKIE_AGE,
+        path="/",
+        samesite="strict",
+        httponly=True,
+    )
+    return body
 
 
 # --- jobs ------------------------------------------------------------------------------

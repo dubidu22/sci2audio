@@ -172,6 +172,21 @@ class PlayerSpeed(Strict):
     )
 
 
+class AreaLayout(Strict):
+    """How the listener left an area beside the text on the Listen page, kept for every
+    document (#2317, spec #2294 decision 22): the figures pane for now."""
+
+    area: Literal["figures"]
+    state: Literal["shown", "minimised"]
+    size: int | None = Field(
+        default=None,
+        ge=1,
+        le=60,
+        strict=True,
+        description="the area's width in whole percent of the window; null for its default",
+    )
+
+
 class CategoryOut(BaseModel):
     id: str
     label: str
