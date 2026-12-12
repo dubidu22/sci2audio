@@ -992,6 +992,34 @@ html.resizing-y, html.resizing-y * { cursor: row-resize !important; user-select:
 }
 .pane-item.newest .code { max-height: none; font-size: 13px; -webkit-mask-image: none; mask-image: none; }
 .pane-item details { margin: 6px 0 0; }
+/* its Enlarge button (#2303) on the name's line, at the item's right edge: the name leaves it
+   room, the pictures start below it */
+.view .pane-list li.pane-item { position: relative; }
+.pane-item .pane-play > span { display: block; padding-right: 34px; }
+.pane-item .pane-enlarge { position: absolute; top: -5px; right: -4px; min-height: 28px; width: 28px; color: var(--ink-2); }
+.pane-item .pane-enlarge:hover { color: var(--ink); }
+/* an item enlarged over the window (#2303), drawn as the shortcuts sheet: its pictures as
+   wide as the dialog, as high as the window leaves room for its title and caption; code
+   and printed text uncut, the body scrolling */
+dialog.enlarged-sheet {
+  border: 1px solid var(--rule-strong); border-radius: 6px; background: var(--paper); color: var(--ink); padding: 0;
+  box-shadow: var(--pop-shadow); width: calc(100vw - 96px); max-width: 1600px; max-height: calc(100vh - 48px);
+}
+dialog.enlarged-sheet[open] { display: flex; flex-direction: column; }
+dialog.enlarged-sheet::backdrop { background: rgba(17, 19, 23, .45); }
+.enlarged-sheet header { display: flex; align-items: center; gap: 12px; padding: 12px 16px 12px 22px; border-bottom: 1px solid var(--rule); }
+.enlarged-sheet h2 { margin: 0; font-size: 17px; }
+.enlarged-sheet header button { margin-left: auto; flex: none; min-height: 36px; width: 36px; }
+.enlarged-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 18px 22px 22px; font: 400 15px/1.5 var(--ui); color: var(--ink-2); }
+.enlarged-body img.figure {
+  display: block; margin: 0 auto 12px; max-width: 100%; height: auto; width: min(100%, calc((100vh - 220px) * var(--ratio, 1)));
+  background: #fff; border: 1px solid var(--rule); border-radius: 2px;
+}
+.enlarged-body .printed, .enlarged-body .code { white-space: pre-wrap; overflow-wrap: anywhere; margin: 12px 0 0; }
+.enlarged-body .code { font-size: 14px; line-height: 1.5; }
+.enlarged-body .printed { color: var(--ink); }
+.enlarged-body details { margin: 12px 0 0; }
+.enlarged-body .pane-caption { margin: 12px 0 0; color: var(--ink); }
 @media (min-width: 1024px) {
   .listen.has-figures { grid-template-columns: minmax(0, 1fr) var(--pane); }
   .listen.has-figures .figures-pane { display: flex; }

@@ -885,12 +885,80 @@ function readAlong() {
     return next < chunks.length ? firstOf[next] : chunk;
   }
 
-  // a click or Enter on a pane item plays from its place, as on a sentence (#2298)
+  // a click or Enter on a pane item plays from its place, as on a sentence (#2298); its
+  // Enlarge button shows it over the window (#2303)
   paneList?.addEventListener("click", (event) => {
+    const large = event.target.closest(".pane-enlarge");
+    if (large) {
+      enlarge(large);
+      return;
+    }
     const button = event.target.closest(".pane-play");
     const item = button?.closest(".pane-item");
     if (item) playFrom(itemChunk(Number(item.dataset.block)), true);
   });
+
+  // ---- an item enlarged over the window (#2303, spec #2294 decision 5) -------------------
+  // A modal dialog, as the shortcuts sheet (app.js), filled with a copy of the item: its
+  // name as the title, its pictures as large as the window lets them be, its code and
+  // printed text uncut (the pane's clamp is the pane's own) and its caption. A copy, so the
+  // pane keeps its item and no id is drawn twice. The voice goes on; the keys stand still
+  // while a dialog is open (below); Esc or Close shuts it and the focus goes back.
+  const enlarged = document.getElementById("enlarged");
+  const enlargedTitle = document.getElementById("enlarged-title");
+  const enlargedBody = document.getElementById("enlarged-body");
+  const enlargedClose = document.getElementById("enlarged-close");
+  const canEnlarge = Boolean(enlarged && typeof enlarged.showModal === "function");
+  let enlargedFrom = null; // the Enlarge button the dialog goes back to
+  // a picture fills the width up to the height the window leaves (app.css): it needs its
+  // shape, from the drawn size of a PDF crop, or once loaded for a picture of unknown size
+  function shaped(image) {
+    const ratio = () => {
+      const width = image.naturalWidth || Number(image.getAttribute("width"));
+      const height = image.naturalHeight || Number(image.getAttribute("height"));
+      if (width > 0 && height > 0) image.style.setProperty("--ratio", String(width / height));
+    };
+    ratio();
+    image.addEventListener("load", ratio);
+    return image;
+  }
+  function enlarge(button) {
+    const item = button.closest(".pane-item");
+    if (!canEnlarge || !item || enlarged.open) return;
+    const heading = item.querySelector(".pane-name");
+    enlargedTitle.textContent = item.querySelector(".pane-play > span")?.textContent ?? "";
+    if (heading?.lang) enlargedTitle.lang = heading.lang;
+    else enlargedTitle.removeAttribute("lang");
+    const parts = [];
+    for (const image of item.querySelectorAll(".pane-play img.figure")) {
+      if (image.hidden) continue; // could not be shown in the pane either (#293)
+      const copy = image.cloneNode(false);
+      copy.removeAttribute("loading");
+      parts.push(shaped(copy));
+    }
+    for (const part of item.children) {
+      if (part === heading || part === button) continue;
+      parts.push(part.cloneNode(true));
+    }
+    for (const part of parts) {
+      part.removeAttribute("id");
+      for (const named of part.querySelectorAll("[id]")) named.removeAttribute("id");
+    }
+    enlargedBody.replaceChildren(...parts);
+    enlargedBody.scrollTop = 0;
+    enlargedFrom = button;
+    enlarged.showModal();
+  }
+  if (canEnlarge) {
+    enlargedClose.addEventListener("click", () => enlarged.close());
+    enlarged.addEventListener("close", () => {
+      const from = enlargedFrom;
+      enlargedFrom = null;
+      enlargedBody.replaceChildren();
+      if (from?.isConnected && !from.closest("[hidden]")) from.focus();
+      else paneList?.focus(); // its item went while it was open
+    });
+  }
 
   // ---- speed (#152, #651) ---------------------------------------------------------------
   // a new file resets `playbackRate` to `defaultPlaybackRate`, so both are set: the speed
@@ -1797,6 +1865,7 @@ function readAlong() {
 
   function scrolledByHand() {
     if (focusing || !following || !follow.checked) return;
+    if (document.querySelector("dialog[open]")) return; // what scrolls is the dialog (#2303)
     following = false;
     back.hidden = false;
   }
@@ -1907,6 +1976,8 @@ function readAlong() {
     ...(skipSwitch ? [skipSwitch] : []),
     ...chapterButtons,
     ...(paneList ? paneList.querySelectorAll(".pane-play") : []),
+    ...(paneList && canEnlarge ? paneList.querySelectorAll(".pane-enlarge") : []),
+    ...(canEnlarge ? [enlargedClose] : []),
     ...text.querySelectorAll(".shown-beside"),
   ]) {
     control.disabled = false;

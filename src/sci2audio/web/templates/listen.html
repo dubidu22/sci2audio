@@ -290,6 +290,17 @@
   </div>
 </aside>
 </div>
+{#- An item of the figures pane enlarged over the window (#2303, spec #2294 decision 5): a
+    modal dialog, as the shortcuts sheet is, which player.js fills with a copy of the item
+    its Enlarge button names. The voice goes on; Esc or Close shuts it. Its body takes the
+    focus on opening, so the keys scroll a large item at once. -#}
+<dialog id="enlarged" class="enlarged-sheet" aria-labelledby="enlarged-title">
+  <header>
+    <h2 id="enlarged-title"></h2>
+    <button type="button" class="icon-btn" id="enlarged-close" aria-label="{{ t('common.close') }}" title="{{ t('common.close') }}" disabled>{{ icon('x') }}</button>
+  </header>
+  <div class="enlarged-body" id="enlarged-body" tabindex="0" autofocus></div>
+</dialog>
 {% if document.outside %}<p><a href="/">{{ t('common.back_home') }}</a></p>{% endif %}
 {% endif %}
 {% endblock %}
