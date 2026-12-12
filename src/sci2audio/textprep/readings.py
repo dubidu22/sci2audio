@@ -463,6 +463,8 @@ class Unread(StrEnum):
     LINKS = "links"
     CITATION_GUESS = "citation guess"  # where citations go, without units' readings (#1510)
     BACK_LINKS = "back-links"  # a note's links back to its mark (#1568)
+    # a note's printed label, which its hint stands for, or the hint it starts with (#2353)
+    NOTE_LABELS = "note labels"
 
 
 class Placement(Enum):
@@ -585,6 +587,7 @@ _KINDS: dict[str, Kind] = {
         asks=("links", "clean-up characters", "statistics", BEFORE_CITATIONS),
     ),
     Unread.BACK_LINKS: Kind("footnotes", Category.FOOTNOTES, Placement.CUT, whole_document=True),
+    Unread.NOTE_LABELS: Kind("footnotes", Category.FOOTNOTES, Placement.CUT, whole_document=True),
 }
 
 
@@ -594,14 +597,20 @@ def kinds() -> Mapping[str, Kind]:
 
 
 # a note is read without its back-links, as a second run reads it: an abbreviation before a
-# "↩" ends the note's sentence, and a "[1]" back to the mark is no citation (#1568)
+# "↩" ends the note's sentence, and a "[1]" back to the mark is no citation (#1568); and
+# without its label, the printed one or the hint a second run sees in its place: "1 J.
+# Smith" is no "1 joule" (#2353)
 _MARKS = (
     Read(Unread.FOOTNOTE_MARKS),
     Read(Unread.HIDDEN_RUNS),
     Read(Unread.AFFILIATION_MARKS),
     Read(Unread.SUPERSCRIPT_CITATIONS),
     Read(Unread.BACK_LINKS),
+    Read(Unread.NOTE_LABELS),
 )
+# the links step judges a note's label itself: a note of nothing but links goes whole, its
+# label with it, so no lone "Footnote 4." is read (#2045)
+_MARKS_BUT_LABELS = tuple(read for read in _MARKS if read.kind is not Unread.NOTE_LABELS)
 _CLEAN_UP = Read(Unread.CLEAN_UP, regardless=True)
 # a mark inside a hidden run or on a dropped accent goes with it (#341)
 _CITATIONS_READ = (
@@ -613,6 +622,7 @@ _CITATIONS_READ = (
     Read(Unread.AFFILIATION_MARKS),
     Read(Unread.SUPERSCRIPT_CITATIONS),
     Read(Unread.BACK_LINKS),
+    Read(Unread.NOTE_LABELS),
 )
 
 # Each step's row reproduces the set it reads through before #1515 (#1516): where two rows
@@ -685,7 +695,7 @@ _ROWS: dict[str, Row] = {
         rules=(Read(Unread.LINKS, regardless=True), _CLEAN_UP),
     ),
     # a mark never changes what counts as a sentence of nothing but links (#434, #1492)
-    "links": Row(reads=_MARKS),
+    "links": Row(reads=_MARKS_BUT_LABELS),
     # its rules read the printed text; only where the German statistics step reads a sign
     # after a word split at a line end is asked through the clean-up characters, and a hyphen
     # is found at a line end past the accents and the clean-up characters the Unicode step
@@ -1415,6 +1425,7 @@ def _whole_document(
         Unread.AFFILIATION_MARKS,
         Unread.SUPERSCRIPT_CITATIONS,
         Unread.BACK_LINKS,
+        Unread.NOTE_LABELS,
     )
     return {
         name: {index: tuple(spans) for index, spans in by_block.items()}
