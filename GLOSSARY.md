@@ -218,6 +218,10 @@ _Avoid_: captures broken, read-only captures
 The area right of the text on the Listen page that fills while listening: each pane item the voice has reached, once, ordered by its latest show event at or before now, the newest first and large, earlier ones smaller below. It follows the audio on a rewind or a jump, scrolls apart from the text, and is a labelled region that never speaks by itself (#2297, spec #2294). Its Minimise button folds it to a thin bar labelled Figures, whose button brings it back; a document with nothing for it starts so (#2299). While it is visible, an item it draws leaves the text: its notice box keeps the spoken words and a Shown beside button, which brings the item to the top of the pane (#2300). A handle between it and the text sizes it, by a drag or the arrow keys, between 240 px and 60% of the window while the text keeps about 40ch (#2301). The Listen page opens with it beside the text at every desktop width, minimised under 1100 px until the listener chooses; the side panel stays closed until P and opens over it, from 1700 px beside it (#2302).
 _Avoid_: figure panel, sidebar, gallery
 
+**Footnote strip**:
+The area at the foot of the text column on the Listen page that shows the footnote of the sentence being read: the notes whose mark is in the last such sentence the voice has reached, together and in reading order, until the next note's sentence starts; a note whose mark was not found shows when the voice reaches it. The note is marked while its hint or its text is read; before the first note one quiet line stands there. It stays in view while the text scrolls, follows the audio on a rewind or a jump, and is a labelled region that never speaks by itself (#2309, spec #2294).
+_Avoid_: footnote panel, footnote bar, notes pane
+
 **Show event**:
 An instruction to the Listen page's figures pane: show this figure, table, formula or code block from this time on the book's timeline, with the chunk a click plays from and a reason: `placed` where the voice reaches the item in the reading order (#2295), `referenced` where the text refers to it (kept for #2338).
 _Avoid_: figure cue, pane event, figure timestamp

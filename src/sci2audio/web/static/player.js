@@ -53,21 +53,33 @@ function readAlong() {
   let panelByKey = null; // P: shows or hides the panel, leaving the focus where it is (#461)
   let growing = null; // a book still being made (#724), see grow()
 
+  // the footnote strip (#2309) stays at the foot of the text column, above the dock
+  const stripArea = document.getElementById("footnotes");
+
   // the dock is pinned to the window's foot only while it takes at most a quarter of the
   // window, and then nothing focused or scrolled to may hide under it (WCAG 1.4.10, 2.4.11):
-  // the page gets room below and scroll padding. Pinning does not change the dock's height,
-  // so the observer below does not loop.
+  // the page gets room below and scroll padding. The footnote strip stays above it by the
+  // same rule, and adds its height. Pinning changes neither height, so the observer below
+  // does not loop.
   function pad() {
     const root = document.documentElement;
     const height = bar.offsetHeight;
     const fits = height <= window.innerHeight / 4;
+    const strip = stripArea ? stripArea.offsetHeight : 0; // 0 while hidden (Focus listening)
+    const stripFits = strip > 0 && strip <= window.innerHeight / 4;
+    const below = (fits ? height : 0) + (stripFits ? strip : 0);
+    stripArea?.classList.toggle("pinned", stripFits);
     bar.classList.toggle("pinned", fits);
     root.classList.toggle("dock-pinned", fits);
     root.style.setProperty("--dock-h", fits ? `${height}px` : "0px");
-    root.style.scrollPaddingBottom = fits ? `${height + 8}px` : "";
+    root.style.scrollPaddingBottom = below ? `${below + 8}px` : "";
   }
   pad();
-  if (window.ResizeObserver) new ResizeObserver(pad).observe(bar);
+  if (window.ResizeObserver) {
+    const observer = new ResizeObserver(pad);
+    observer.observe(bar);
+    if (stripArea) observer.observe(stripArea);
+  }
   window.addEventListener("resize", pad);
 
   if (data.mode === "m4b" && !audio.canPlayType('audio/mp4; codecs="mp4a.40.2"')) {
@@ -253,6 +265,77 @@ function readAlong() {
     document.fonts?.ready.then(again);
   }
 
+  // ---- the footnote strip (#2309, spec #2294 decisions 10 and 13) -----------------------
+  // The page draws every note hidden, and the notes' records say from when each one shows:
+  // `show` is [at, chunk, block, reason] at the start of the sentence holding its mark. The
+  // strip shows one group, the notes whose event names the latest such sentence at or before
+  // the time, in reading order, until the next note's sentence starts; before the first, the
+  // quiet line. A note is marked while its hint or its text is read, and its group shows
+  // then, also where an older audiobook reads it after a later note's sentence. Notes no
+  // item is drawn for (left out on Prepare, #2313) take no part.
+  const stripList = document.getElementById("footnotes-list");
+  const stripFirst = document.getElementById("footnotes-first");
+  const stripItems = new Map();
+  const notes = []; // the records of the drawn notes, sorted by time
+  let notesSeen = null; // [how many notes reached, the chunk] the strip was drawn for
+  let groupAt; // the chunk the shown group's events name, null for the quiet line
+  let readNote = null; // the item marked as being read
+
+  // the strip's items, from the page or a chapter just added, and their records
+  function takeNotes(records) {
+    if (!stripList) return;
+    for (const item of stripList.children) stripItems.set(Number(item.dataset.block), item);
+    for (const note of records || []) if (stripItems.has(note.block)) notes.push(note);
+    notesSeen = null;
+    groupAt = undefined;
+  }
+  takeNotes(data.notes);
+
+  // how many notes show from a time at or before `time`, with chunkAt's tolerance
+  function notesAt(time) {
+    let low = 0;
+    let high = notes.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (notes[middle].show[0] <= time + 0.0005) low = middle + 1;
+      else high = middle;
+    }
+    return low;
+  }
+
+  // the note whose hint or text chunk `index` is, if any
+  function noteRead(index) {
+    if (index < 0) return null;
+    return (
+      notes.find((note) => {
+        const from = note.hint ?? note.first;
+        return from !== null && from <= index && index <= (note.last ?? from);
+      }) || null
+    );
+  }
+
+  function showNotes(time, index) {
+    if (!stripList) return;
+    const count = notesAt(time);
+    if (notesSeen && notesSeen[0] === count && notesSeen[1] === index) return;
+    notesSeen = [count, index];
+    const read = noteRead(index);
+    const at = read ? read.show[1] : count ? notes[count - 1].show[1] : null;
+    if (at !== groupAt) {
+      groupAt = at;
+      const group = new Set();
+      for (const note of notes) if (note.show[1] === at) group.add(stripItems.get(note.block));
+      for (const item of stripItems.values()) item.hidden = !group.has(item);
+      stripFirst.hidden = group.size > 0;
+      stripList.scrollTop = 0;
+    }
+    const reading = read ? stripItems.get(read.block) : null;
+    if (reading === readNote) return;
+    readNote?.classList.remove("reading");
+    readNote = reading;
+    readNote?.classList.add("reading");
+  }
+
   // ---- what is shown -------------------------------------------------------------------
 
   function showChapter(c) {
@@ -268,9 +351,14 @@ function readAlong() {
     }
   }
 
-  // where the window's free height ends: at the pinned dock's top, else at its foot
+  // where the window's free height ends: at the pinned dock's top, else at its foot, or
+  // higher, at the footnote strip's top while it is pinned above it (#2309)
   function dockTop() {
-    return bar.classList.contains("pinned") ? bar.getBoundingClientRect().top : window.innerHeight;
+    const foot = bar.classList.contains("pinned")
+      ? bar.getBoundingClientRect().top
+      : window.innerHeight;
+    if (!stripArea?.classList.contains("pinned")) return foot;
+    return Math.min(foot, stripArea.getBoundingClientRect().top);
   }
 
   function visible(element) {
@@ -311,9 +399,11 @@ function readAlong() {
   }
 
   // `time` is the book's time the voice stands at, by default the chunk's start: the figures
-  // pane shows what was reached by then, also an item no chunk reads, after the last chunk
+  // pane shows what was reached by then, also an item no chunk reads, after the last chunk,
+  // and the footnote strip the notes of the last sentence with a mark reached by then
   function highlight(index, time = index < 0 ? -Infinity : chunks[index][0]) {
     showItems(time);
+    showNotes(time, index);
     if (index === current) return;
     const element = index < 0 ? null : document.getElementById(chunks[index][3]);
     current = index;
@@ -1674,6 +1764,11 @@ function readAlong() {
       text.append(section);
       laidOut(section);
       figuresIn(section);
+      if (stripList && part.strip) {
+        holder.innerHTML = part.strip; // the strip's items of its notes (#2309)
+        stripList.append(holder.content);
+        takeNotes(part.notes);
+      }
       chapters.push(part.chapter);
       chunks.push(...part.chunks);
       part.sentences.forEach((first) => firstOf.push(first));

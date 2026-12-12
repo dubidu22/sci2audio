@@ -68,6 +68,19 @@
   {% if item.caption %}<p class="pane-caption" lang="{{ language }}">{{ item.caption }}</p>{% endif %}
 </li>
 {%- endmacro %}
+{#- An item of the footnote strip (#2309, spec #2294 decisions 10 and 13): the note as the
+    text draws it, with the same `parts`, in the document's `language`. Its sentences carry
+    the ids of the text's own as `data-element`, so no id is drawn twice and player.js finds
+    the sentence being read in it. Drawn hidden: player.js shows the note of the sentence
+    being read. -#}
+{% macro strip_item(item, language) -%}
+<li class="strip-item" data-block="{{ item.note.block }}" hidden><p class="strip-note" lang="{{ language }}">
+{%- for piece in item.block.pieces -%}
+{%- if piece.element -%}<span class="strip-s" data-element="{{ piece.element }}">{{ parts(piece) }}</span>
+{%- else -%}{{ parts(piece) }}{%- endif -%}
+{%- endfor -%}
+</p></li>
+{%- endmacro %}
 {#- A chapter of the text; `beside` when the figures pane draws its items too (the Listen
     page does; a chapter that arrives in a growing book does not, until #2304). -#}
 {% macro sheet_chapter(chapter, n, beside=false) -%}
