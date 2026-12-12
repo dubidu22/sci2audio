@@ -515,6 +515,8 @@ def test_every_page_has_the_shortcuts_sheet(tmp_path: Path, path: str) -> None:
         "Done for now",
         "Focus listening",
         "Show or hide the side panel",
+        "Show or hide the figures pane",  # G (#2319)
+        "Show or hide the footnote strip",  # B (#2319)
         "This list",
         "Close, cancel or leave focus",
     ]
@@ -524,6 +526,8 @@ def test_every_page_has_the_shortcuts_sheet(tmp_path: Path, path: str) -> None:
     assert '<span class="visually-hidden">Shift</span>' in sheet
     for capture in ("<kbd>S</kbd>", "<kbd>N</kbd>", "<kbd>Q</kbd>", "<kbd>C</kbd>", "<kbd>M</kbd>"):
         assert capture in sheet
+    assert "<dd><kbd>G</kbd></dd>" in sheet
+    assert "<dd><kbd>B</kbd></dd>" in sheet
     for review in ("<kbd>Enter</kbd>", "<kbd>1</kbd>", "<kbd>2</kbd>"):
         assert review in sheet
     german_client = client_of(server(tmp_path))
