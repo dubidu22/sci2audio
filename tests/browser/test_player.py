@@ -259,14 +259,14 @@ def test_the_player_by_keyboard_only(signed_in: Page, live: Live) -> None:
                 return
 
     tab_until("panel-toggle", 25)
-    tab_until("figures-handle", 4)
+    tab_until("figures-handle", 5)
     tab_until("BUTTON", 1)
     # the paper header's tabs first (#391), then the dock in the order it shows (#393), the
-    # Focus button (#394), the panel's button, the footnote strip's Skip footnotes switch
-    # (#2307) and its bar button at the foot of the text (#2310; the strip is minimised, the
-    # paper has no footnote), and the figures pane's handle (#2301) and bar button (#2299;
-    # the pane is minimised, the paper has no figure); the side panel is closed (#2302), the
-    # hidden button and the status line are skipped
+    # Focus button (#394), the panel's button, the footnote strip's handle (#2312), its Skip
+    # footnotes switch (#2307) and its bar button at the foot of the text (#2310; the strip
+    # is minimised, the paper has no footnote), and the figures pane's handle (#2301) and
+    # bar button (#2299; the pane is minimised, the paper has no figure); the side panel is
+    # closed (#2302), the hidden button and the status line are skipped
     assert order == [
         "tab-prepare",
         "tab-listen",
@@ -277,6 +277,7 @@ def test_the_player_by_keyboard_only(signed_in: Page, live: Live) -> None:
         "speed",
         "focus-on",
         "panel-toggle",
+        "footnotes-handle",
         "skip-notes",
         "BUTTON",
         "figures-handle",
@@ -860,7 +861,8 @@ def test_the_dock_never_hides_the_page(signed_in: Page, live: Live) -> None:
             assert bar["fixed"], f"{where}: a wide window keeps the dock in view: {bar}"
             # Firefox lays out in sub-pixels: 799.99998 is the foot of an 800 px window (#501)
             assert abs(bar["bottom"] - height) < 0.5, f"{where}: the dock stands at the foot: {bar}"
-        # the footnote strip is pinned above the dock by the same rule (#2309)
+        # the footnote strip is pinned above the dock (#2309) while it takes at most 40% of
+        # the window and leaves the text 200 px, the limits of its handle (#2312)
         strip = page.evaluate(
             """() => {
                 const strip = document.getElementById('footnotes');
@@ -868,7 +870,9 @@ def test_the_dock_never_hides_the_page(signed_in: Page, live: Live) -> None:
                         height: strip.getBoundingClientRect().height};
             }"""
         )
-        assert strip["pinned"] == (strip["height"] <= height / 4), f"{where}: {strip}"
+        room = height - (bar["height"] if bar["fixed"] else 0) - strip["height"]
+        fits = strip["height"] <= 0.4 * height + 1 and room >= 200 - 1
+        assert strip["pinned"] == fits, f"{where}: {strip}, {room} px left to the text"
         padding = page.evaluate("() => document.documentElement.style.scrollPaddingBottom")
         pinned = bar["fixed"] or strip["pinned"]
         assert (padding != "") == pinned, f"{where}: scroll padding {padding!r}"

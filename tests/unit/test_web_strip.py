@@ -277,6 +277,33 @@ def test_the_strip_has_both_buttons_drawn_disabled_after_its_switch(
         assert head.index('id="skip-notes"') < head.index("area-minimise")
 
 
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_the_strip_has_its_handle_drawn_disabled_before_its_head(
+    tmp_path: Path, language: str
+) -> None:
+    """#2312, spec decision 19: a horizontal separator between the text and the strip,
+    named and pointing at the strip, drawn disabled with no focus until player.js gives it
+    its values (#350); minimised, the strip keeps it beside its bar."""
+    name, folded = {
+        "en": ("Resize the footnote strip", "Minimised"),
+        "de": ("Höhe des Fußnotenstreifens ändern", "Minimiert"),
+    }[language]
+    client, _config = server(tmp_path)
+    with client:
+        client.cookies.set("sci2audio-language", language)
+        for data, name_ in ((NOTED, "notes.md"), (b"# One\n\nJust text here.\n", "plain.md")):
+            made = make(client, data, name_)
+            assert made["job"]["state"] == "done", made["job"]
+            strip = strip_of(client.get(f"/documents/{made['doc']['id']}/listen").text)
+            (handle,) = re.findall(r'<div [^>]*role="separator"[^>]*>', strip)
+            assert handle == (
+                f'<div class="area-handle" id="footnotes-handle" role="separator"'
+                f' aria-orientation="horizontal" aria-controls="footnotes" aria-label="{name}"'
+                f' data-minimised="{folded}" aria-disabled="true">'
+            )
+            assert strip.index('id="footnotes-handle"') < strip.index('class="area-head')
+
+
 def test_an_older_audiobook_draws_the_strip(tmp_path: Path) -> None:
     """Spec decision 3: an audiobook made before the strip, by a version with no marks."""
     client, config = server(tmp_path)

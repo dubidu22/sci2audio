@@ -948,18 +948,23 @@ table.changes { width: 100%; font-size: 14px; }
    focused or dragged. Drawn disabled until player.js runs (#350). */
 .area-handle { position: absolute; z-index: 2; touch-action: none; }
 .area-handle[aria-orientation="vertical"] { top: 0; bottom: 0; left: -9px; width: 16px; cursor: col-resize; }
+.area-handle[aria-orientation="horizontal"] { left: 0; right: 0; top: -9px; height: 16px; cursor: row-resize; }
 .area-handle::after {
   content: ""; position: absolute; top: 50%; left: 50%; width: 4px; height: 32px; transform: translate(-50%, -50%);
   border-radius: 2px; background: var(--rule-strong);
 }
+.area-handle[aria-orientation="horizontal"]::after { width: 32px; height: 4px; }
 .area-handle:hover::after, .area-handle:focus-visible::after, .area-handle.dragged::after {
   top: 0; height: 100%; width: 2px; transform: translateX(-50%); border-radius: 0; background: var(--focus);
 }
+.area-handle[aria-orientation="horizontal"]:hover::after, .area-handle[aria-orientation="horizontal"]:focus-visible::after,
+.area-handle[aria-orientation="horizontal"].dragged::after { top: 50%; left: 0; width: 100%; height: 2px; transform: translateY(-50%); }
 .area-handle:focus-visible { outline-offset: -2px; }
 .area-handle[aria-disabled="true"] { cursor: default; }
 .area-handle[aria-disabled="true"]::after { display: none; }
 /* while a handle is dragged the pointer keeps its shape and selects no text */
 html.resizing-x, html.resizing-x * { cursor: col-resize !important; user-select: none !important; -webkit-user-select: none !important; }
+html.resizing-y, html.resizing-y * { cursor: row-resize !important; user-select: none !important; -webkit-user-select: none !important; }
 /* before the first item: one quiet line, never a live region (spec decisions 8 and 25) */
 .view .figures-pane .pane-first { max-width: none; margin: 14px 18px 0; font: 400 13.5px/1.45 var(--ui); color: var(--ink-2); }
 /* the script keeps the listener's place when an item comes on top, in every browser */
@@ -992,14 +997,16 @@ html.resizing-x, html.resizing-x * { cursor: col-resize !important; user-select:
   .listen.has-figures .figures-pane { display: flex; }
 }
 /* the footnote strip (#2309, spec #2294 decisions 13 and 25): at the foot of the text
-   column, as wide as the sheet; player.js pins it above the dock while the text scrolls by
-   the dock's own rule, while it takes at most a quarter of the window (WCAG 1.4.10), else it
-   follows the text. Its list scrolls apart; its height stays fixed until #2312. The note
-   being read is marked by a bar beside it and a desk tint, not by colour alone; the reading
-   yellow stays the sentence's alone (D-720), and the sentence in the text keeps it. */
+   column, as wide as the sheet; player.js pins it above the dock while the text scrolls, as
+   long as it takes at most 40% of the window and leaves the text 200 px (#2312; WCAG
+   1.4.10), else it follows the text. Its list scrolls apart. The note being read is marked by a bar beside it
+   and a desk tint, not by colour alone; the reading yellow stays the sentence's alone
+   (D-720), and the sentence in the text keeps it. Its height is a fifth of the window, at
+   most 40%, until player.js holds it between its head with two lines of note text and the
+   limits its handle keeps (#2312, spec decision 19). */
 .footnote-strip {
   position: relative; z-index: 5; width: 100%; max-width: calc(66ch + 128px); font-size: 20px;
-  height: 9.5rem; display: flex; flex-direction: column; background: var(--paper);
+  height: var(--strip-size, clamp(6rem, 20vh, 40vh)); display: flex; flex-direction: column; background: var(--paper);
   border-top: 1px solid var(--rule-strong); box-shadow: var(--sheet-shadow);
 }
 .footnote-strip.pinned { position: sticky; bottom: var(--dock-h, 0px); }
@@ -1014,7 +1021,7 @@ html.resizing-x, html.resizing-x * { cursor: col-resize !important; user-select:
 }
 .footnote-strip.minimised { height: auto; }
 .footnote-strip.minimised .strip-head { padding-bottom: 6px; }
-.footnote-strip.minimised > :not(.area-head) { display: none; }
+.footnote-strip.minimised > :not(.area-head, .area-handle) { display: none; }
 .view .strip-skip input.switch { margin: 0; }
 .view .strip-first { max-width: none; margin: 0; padding: 2px 64px; font: 400 14px/1.5 var(--ui); color: var(--pencil); }
 .strip-first[hidden] { display: none; }
