@@ -2583,7 +2583,8 @@ function viewMenu(act) {
     if (pressedInside) return;
     if (event.relatedTarget && !wrap.contains(event.relatedTarget)) show(false);
   });
-  button.disabled = false; // drawn disabled until now (#350)
+  // drawn disabled until now (#350); the Settings link works without the script
+  for (const control of [button, ...menu.querySelectorAll("button")]) control.disabled = false;
 }
 
 // ---- the paper's own terms (#1706) ---------------------------------------------------------

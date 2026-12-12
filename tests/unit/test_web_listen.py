@@ -677,6 +677,7 @@ def test_the_view_button_is_drawn_disabled_with_its_menu_closed(tmp_path: Path) 
             assert f'role="{role}"' in item, item
             assert f'data-view="{view}"' in item, item
             assert 'tabindex="-1"' in item, item
+            assert " disabled>" in item, item  # until player.js wires it (#350)
             if checked is None:
                 assert "aria-checked" not in item, item
             else:
