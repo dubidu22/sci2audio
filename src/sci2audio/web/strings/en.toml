@@ -480,6 +480,7 @@ footnotes = "Footnotes"  # the footnote strip below the text: the note of the se
 footnotes_first = "Footnotes appear here as they are read."  # the strip before the first note (#2309)
 footnotes_minimise = "Minimise the footnote strip"  # its head's button: it folds to a thin bar labelled Footnotes (#2310)
 footnotes_restore = "Show the footnote strip"  # the bar's button that brings the strip back (#2310)
+footnotes_resize = "Resize the footnote strip"  # the handle between the text and the strip: drag it, or move it with the Up and Down keys; Enter folds the strip (#2312)
 skip_notes = "Skip footnotes"  # the switch in the strip's head: the voice says a note's hint and goes on after its text (#2307)
 said_as = "Read as “{said}”"  # text the voice read differently, as a tooltip (#392)
 said_as_hidden = "(read as “{said}”)"  # the same, for screen readers

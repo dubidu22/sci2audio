@@ -58,16 +58,24 @@ function readAlong() {
 
   // the dock is pinned to the window's foot only while it takes at most a quarter of the
   // window, and then nothing focused or scrolled to may hide under it (WCAG 1.4.10, 2.4.11):
-  // the page gets room below and scroll padding. The footnote strip stays above it by the
-  // same rule, and adds its height. Pinning changes neither height, so the observer below
-  // does not loop.
+  // the page gets room below and scroll padding. The footnote strip stays above it while it
+  // keeps within its handle's limits, at most 40% of the window with 200 px left to the
+  // text above it (#2312), and adds its height. Pinning changes neither height, so the
+  // observer below does not loop.
+  const TEXT_ROOM = 200; // the least the text keeps above the strip (#2312)
+  const docked = () => (bar.offsetHeight <= window.innerHeight / 4 ? bar.offsetHeight : 0);
+  let stripSize = null; // the strip's handle, below
   function pad() {
+    stripSize?.update(); // the window, or the dock's room, may hold the strip to other limits
     const root = document.documentElement;
     const height = bar.offsetHeight;
-    const fits = height <= window.innerHeight / 4;
+    const dock = docked();
+    const fits = dock > 0;
     const strip = stripArea ? stripArea.offsetHeight : 0; // 0 while hidden (Focus listening)
-    const stripFits = strip > 0 && strip <= window.innerHeight / 4;
-    const below = (fits ? height : 0) + (stripFits ? strip : 0);
+    // a pixel's grace: the strip's height is drawn in fractions of one
+    const stripFits =
+      strip > 0 && strip <= 0.4 * window.innerHeight + 1 && window.innerHeight - dock - strip >= TEXT_ROOM - 1;
+    const below = dock + (stripFits ? strip : 0);
     stripArea?.classList.toggle("pinned", stripFits);
     bar.classList.toggle("pinned", fits);
     root.classList.toggle("dock-pinned", fits);
@@ -77,7 +85,45 @@ function readAlong() {
   pad();
   // the strip folds to a bar and back (#2310, spec #2294 decision 19), and the page pins it
   // again; its state lasts for the page, kept nowhere until #2318
-  foldable(stripArea, pad);
+  const stripFold = foldable(stripArea, pad);
+
+  // its handle sizes it (#2312, spec decision 19): at least its head and two lines of note
+  // text, at most 40% of the window, and never so tall that the text above it keeps less
+  // than 200 px beside the pinned dock, unless the minimum leaves it less; a fifth of the
+  // window by default. While it is hidden (Focus listening) it has no limits, and its height
+  // waits. The height lasts for the page, kept nowhere until #2318.
+  function stripLimits() {
+    const head = stripArea.querySelector(".area-head");
+    if (!head || !stripArea.getClientRects().length) return null;
+    // two lines of a note as the list draws them, its own padding with them; measured in
+    // the head, which the bar keeps, so the minimised strip knows them too
+    const probe = document.createElement("ol");
+    probe.className = "strip-list";
+    probe.setAttribute("aria-hidden", "true");
+    probe.style.cssText = "position: absolute; left: 0; right: 0; visibility: hidden";
+    const item = document.createElement("li");
+    item.className = "strip-item";
+    item.append("0", document.createElement("br"), "0");
+    probe.append(item);
+    head.append(probe);
+    const lines = probe.getBoundingClientRect().height;
+    probe.remove();
+    // the head's own line: the bar adds padding below it, the shown strip none
+    const style = getComputedStyle(head);
+    const line = head.getBoundingClientRect().height - parseFloat(style.paddingBottom);
+    const border = parseFloat(getComputedStyle(stripArea).borderTopWidth);
+    const whole = document.documentElement.clientHeight;
+    return {
+      min: Math.ceil(border + line + lines),
+      max: Math.min(0.4 * whole, whole - docked() - TEXT_ROOM),
+      initial: 0.2 * whole,
+    };
+  }
+  stripSize = resizable(document.getElementById("footnotes-handle"), stripFold, {
+    limits: stripLimits,
+    draw: (px) => stripArea.style.setProperty("--strip-size", `${px}px`),
+  });
+  pad();
   if (window.ResizeObserver) {
     const observer = new ResizeObserver(pad);
     observer.observe(bar);
