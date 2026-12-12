@@ -485,6 +485,7 @@ footnotes = "Fußnoten"  # der Fußnotenstreifen unter dem Text: die Fußnote de
 footnotes_first = "Fußnoten erscheinen hier, sobald sie gelesen werden."  # der Streifen vor der ersten Fußnote (#2309)
 footnotes_minimise = "Fußnotenstreifen minimieren"  # der Knopf in seinem Kopf: er faltet ihn zu einer schmalen Leiste "Fußnoten" (#2310)
 footnotes_restore = "Fußnotenstreifen zeigen"  # der Knopf der Leiste, der den Streifen zurückholt (#2310)
+footnotes_resize = "Höhe des Fußnotenstreifens ändern"  # der Griff zwischen Text und Streifen: ziehen oder mit den Pfeiltasten nach oben und unten bewegen; Eingabe faltet den Streifen (#2312)
 skip_notes = "Fußnoten überspringen"  # der Schalter im Kopf des Streifens: die Stimme sagt den Hinweis einer Fußnote und macht nach ihrem Text weiter (#2307)
 said_as = "Gelesen als „{said}“"  # Text, den die Stimme anders gelesen hat, als Tooltip (#392)
 said_as_hidden = "(gelesen als „{said}“)"  # dasselbe für Screenreader
