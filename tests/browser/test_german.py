@@ -17,7 +17,7 @@ from playwright.sync_api import Page, expect
 from test_flow import PDF, gated, until
 from test_keyboard import press_on, tab_to
 
-from conftest import Hold, Live, check_axe, saving, settled
+from conftest import Hold, Live, check_axe, open_side_panel, saving, settled
 from sci2audio.voices import PREVIEW_TEXT, EngineError
 from sci2audio.web.i18n import COOKIE
 from sci2audio.web.jobs import JobKind
@@ -139,6 +139,7 @@ def test_the_main_flow_in_german(signed_in: Page, live: Live) -> None:
     expect(page.locator(".chapter-button").first).to_have_attribute("lang", language)
     expect(page.locator("#now span")).to_have_attribute("lang", language)
     check_axe(page, "de: listen page")
+    open_side_panel(page)  # closed until P or its button (#2302)
     page.locator(".chapter-button").nth(1).click()
     expect(page.locator("#now")).to_have_text(re.compile(r"^Kapitel 2 von 2: \S"))
     expect(page.locator("#now span")).to_have_attribute("lang", language)

@@ -23,7 +23,7 @@ from playwright.sync_api import Page, Route, expect
 from test_figures_pane import frames, move_to
 from test_player import listen_to
 
-from conftest import Live, at_rest, check_axe, settled, tab_key
+from conftest import Live, at_rest, check_axe, open_side_panel, settled, tab_key
 
 WIDE = {"width": 1440, "height": 900}
 
@@ -185,6 +185,7 @@ def test_a_note_shows_from_its_mark_sentence_until_the_next_note_s_sentence(
     page.locator("#play").click()
     expect(page.locator("#play")).to_have_attribute("aria-label", "Play")
     # a chapter jump back to the start: before the first note
+    open_side_panel(page)  # the chapters are in it, closed until P or its button (#2302)
     page.locator(".chapter-button[data-chapter='0']").click()
     wait_shown(page, [])
     assert not live.outside

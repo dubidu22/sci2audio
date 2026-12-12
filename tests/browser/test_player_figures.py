@@ -201,6 +201,9 @@ def test_an_image_that_failed_before_the_script_ran_is_hidden_too(
 
     page.route("**/static/player.js", lambda route: held.append(route))
     page.route("**/figures/**", gone)
+    # under 1024 px the pane stands nowhere, so the page draws the figure in the text, where
+    # it loads before any script could fold the pane (#2302)
+    page.set_viewport_size({"width": 900, "height": 720})
     page.reload(wait_until="commit")
     page.wait_for_function("(s) => document.querySelector(s) !== null", arg=FIGURE)
     page.wait_for_function(

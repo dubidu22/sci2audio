@@ -17,7 +17,7 @@ from contextlib import contextmanager
 from playwright.sync_api import Page, expect
 from test_web_listen_growing import three_chapters
 
-from conftest import Hold, Live, at_rest, check_axe, settled, tab_key
+from conftest import Hold, Live, at_rest, check_axe, open_side_panel, settled, tab_key
 
 PDF = {"name": "paper.pdf", "mimeType": "application/pdf", "buffer": three_chapters()}
 PER_CHARACTER = 600  # samples at 24 kHz: 25 ms a character, a sentence lasts about half a second
@@ -95,6 +95,7 @@ def test_a_chapter_that_becomes_ready_appears_without_a_reload(signed_in: Page, 
         # the timeline holds the whole book now
         data = page.evaluate("() => Number(document.getElementById('timeline').max)")
         assert data > 0
+        open_side_panel(page)  # closed until P or its button (#2302)
         page.locator('.chapter-button[data-chapter="2"]').click()
         expect(page.locator("#now")).to_contain_text("Results")
         expect(page.locator("#chapter-2 .s.now")).to_have_count(1)
@@ -142,7 +143,10 @@ def test_chapter_ready_is_announced_and_reachable_by_keyboard(signed_in: Page, l
         expect(page.locator("#growing-status")).to_have_text(
             re.compile(r"^Chapter 2 is ready\. Methods$"), timeout=60_000
         )
-        # the new chapter's button takes the focus by the keys and plays it by Enter
+        # the new chapter's button takes the focus by the keys and plays it by Enter, in the
+        # side panel P opens (#2302)
+        page.keyboard.press("p")
+        expect(page.locator("#context")).to_be_visible()
         for _ in range(80):
             if page.evaluate("() => document.activeElement?.dataset?.chapter") == "1":
                 break

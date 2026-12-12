@@ -1165,9 +1165,9 @@ function readAlong() {
     return found;
   }
 
-  // where the flags must end: the left edge of the figures pane (#2297) or the panel, the
-  // first that stands beside the desk; over the page (the panel below 1280 px) or hidden
-  // neither takes room from them
+  // where the flags must end: the left edge of the figures pane (#2297) or the panel,
+  // whichever beside the desk is nearer; over the page (the panel below 1700 px, #2302) or
+  // hidden neither takes room from them
   function flagRoom() {
     let room = Infinity;
     for (const id of ["figures", "context"]) {
@@ -1660,6 +1660,21 @@ function readAlong() {
   }
   growing = data.growing ? grow() : null;
   seek(0, chapters[0].start, false);
+  // under 1100 px the pane starts minimised, the text needing the room, and it follows the
+  // window across that width until the listener folds or restores it: from then on their
+  // choice stands (#2302, spec #2294 decision 23). A document with nothing for the pane was
+  // drawn minimised and stays so until a choice (decision 8). The start state is no choice,
+  // so #2317 never remembers it.
+  const roomy = window.matchMedia("(min-width: 1100px)");
+  const drawnMinimised = figuresFold?.minimised();
+  function startState() {
+    const minimised = drawnMinimised || !roomy.matches;
+    if (figuresFold && !figuresFold.chosen() && figuresFold.minimised() !== minimised) {
+      figuresFold.set(minimised, false);
+    }
+  }
+  startState();
+  roomy.addEventListener?.("change", startState);
   const panel = contextPanel();
   termTips();
   panelByKey = panel?.byKey;
@@ -1921,12 +1936,15 @@ function readAlong() {
 // it back (spec #2294 decision 19). The focus goes to the button that took the pressed one's
 // place, so it is never lost to the page. The state lasts for the page; the page may draw an
 // area minimised (decisions 8 and 16), which restores like any other. After each change it
-// calls `changed(minimised)`.
+// calls `changed(minimised)`. A change the page makes by itself, a start state, passes
+// `chosen` false; every other is the listener's choice, which `chosen()` then tells (#2302).
 function foldable(area, changed) {
   const minimise = area?.querySelector(".area-minimise");
   const restore = area?.querySelector(".area-restore");
   if (!minimise || !restore) return null;
-  function set(minimised) {
+  let made = false; // the listener folded or restored the area on this page
+  function set(minimised, chosen = true) {
+    if (chosen) made = true;
     area.classList.toggle("minimised", minimised);
     changed?.(minimised);
   }
@@ -1940,7 +1958,7 @@ function foldable(area, changed) {
   });
   minimise.disabled = false; // drawn disabled until now (#350)
   restore.disabled = false;
-  return { set, minimised: () => area.classList.contains("minimised") };
+  return { set, minimised: () => area.classList.contains("minimised"), chosen: () => made };
 }
 
 // ---- an area's handle (#2301; the footnote strip's too, #2312) -----------------------------
@@ -2045,24 +2063,22 @@ function resizable(handle, fold, { limits, draw }) {
 }
 
 // ---- the context panel (#393): Changes, Chapters and Captures (#397) --------------------------
-// Beside the desk from 1280 px, where its button hides and shows it; below, it opens over
-// the page, takes the focus, and Esc or its button closes it and gives the focus back. The
-// focus never reaches what it covers: when the focus leaves it, it closes (#444).
+// Closed until P or its button at every width, and never remembered (#2302, spec #2294
+// decision 23). From 1700 px it opens beside the figures pane; below, it opens over the pane,
+// takes the focus, and Esc or its button closes it and gives the focus back. The focus never
+// reaches what it covers: when the focus leaves it, it closes (#444).
 function contextPanel() {
   const listen = document.getElementById("listen");
   const panel = document.getElementById("context");
   const toggle = document.getElementById("panel-toggle");
   const close = document.getElementById("panel-close");
   if (!listen || !panel || !toggle || !close) return;
-  const wide = window.matchMedia("(min-width: 1280px)");
+  const wide = window.matchMedia("(min-width: 1700px)");
   const tabs = [...panel.querySelectorAll('[role="tab"]')];
-  let wideOpen = true;
-  let narrowOpen = false;
+  let open = false;
 
   function show() {
-    listen.classList.toggle("no-panel", !wideOpen);
-    listen.classList.toggle("panel-open", narrowOpen);
-    const open = wide.matches ? wideOpen : narrowOpen;
+    listen.classList.toggle("panel-open", open);
     toggle.setAttribute("aria-expanded", String(open));
     const name = open ? toggle.dataset.hide : toggle.dataset.show;
     toggle.setAttribute("aria-label", name);
@@ -2077,20 +2093,19 @@ function contextPanel() {
   // where it is, so Space and the arrows go on acting on the player (#461). If the focus is
   // in the panel when P closes it, it goes back where it was when P opened the panel, or to
   // the page if that was nowhere, never to the toggle, where Space would open the panel
-  // again (#489); with no such place (the wide panel open from the start) it goes
-  // to the toggle.
+  // again (#489); with no such place (the panel opened by its button) it goes to the
+  // toggle.
   let before = null; // the element focused when P opened the panel, or null
-  function set(open, keep = false) {
+  function set(now, keep = false) {
     const active = document.activeElement;
     const inside = panel.contains(active);
     const back = before;
-    if (!keep || !open) before = null;
+    if (!keep || !now) before = null;
     else if (!inside) before = active;
-    if (wide.matches) wideOpen = open;
-    else narrowOpen = open;
+    open = now;
     show();
-    if (open && !wide.matches) selected().focus();
-    if (open || !inside) return;
+    if (now && !wide.matches) selected().focus();
+    if (now || !inside) return;
     if (!keep || back === null) toggle.focus();
     else if (back.isConnected && back !== document.body && !panel.contains(back)) back.focus();
     else active.blur();
@@ -2121,22 +2136,23 @@ function contextPanel() {
   }
   window.addEventListener("keydown", released, true);
   function left(to) {
-    if (wide.matches || !narrowOpen || pressing || panel.contains(to)) return;
-    narrowOpen = false;
+    if (wide.matches || !open || pressing || panel.contains(to)) return;
+    open = false;
     show();
   }
   // to nowhere (Tab past its last control reaches the browser's own bar) or to the page
   panel.addEventListener("focusout", (event) => left(event.relatedTarget));
   document.addEventListener("focusin", (event) => left(event.target));
   panel.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !wide.matches && narrowOpen) {
+    if (event.key === "Escape" && !wide.matches && open) {
       event.preventDefault();
       set(false);
     }
   });
+  // a window narrowed under 1700 px would put the open panel over the pane, maybe over the
+  // focus: it closes, as Esc does; widened, it stays open beside the pane
   wide.addEventListener?.("change", () => {
-    narrowOpen = false;
-    show();
+    if (!wide.matches && open) set(false);
   });
 
   // the tabs: one tab stop; the arrow keys, Home and End move between them (APG tabs)
