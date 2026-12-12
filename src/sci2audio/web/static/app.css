@@ -1003,12 +1003,23 @@ html.resizing-y, html.resizing-y * { cursor: row-resize !important; user-select:
    and a desk tint, not by colour alone; the reading yellow stays the sentence's alone
    (D-720), and the sentence in the text keeps it. Its height is a fifth of the window, at
    most 40%, until player.js holds it between its head with two lines of note text and the
-   limits its handle keeps (#2312, spec decision 19). */
+   limits its handle keeps (#2312, spec decision 19). The height the listener left it at, on
+   any document, is the page's whole percent of the window, drawn from the first paint
+   between two lines and 40% of the window, so the strip does not jump when player.js takes
+   over (#2318; the page's policy refuses inline styles). */
 .footnote-strip {
   position: relative; z-index: 5; width: 100%; max-width: calc(66ch + 128px); font-size: 20px;
-  height: var(--strip-size, clamp(6rem, 20vh, 40vh)); display: flex; flex-direction: column; background: var(--paper);
+  height: var(--strip-size, clamp(6rem, var(--strip-share, 20vh), 40vh)); display: flex; flex-direction: column; background: var(--paper);
   border-top: 1px solid var(--rule-strong); box-shadow: var(--sheet-shadow);
 }
+.footnote-strip[data-strip-size="1"] { --strip-share: 1vh; } .footnote-strip[data-strip-size="2"] { --strip-share: 2vh; } .footnote-strip[data-strip-size="3"] { --strip-share: 3vh; } .footnote-strip[data-strip-size="4"] { --strip-share: 4vh; } .footnote-strip[data-strip-size="5"] { --strip-share: 5vh; }
+.footnote-strip[data-strip-size="6"] { --strip-share: 6vh; } .footnote-strip[data-strip-size="7"] { --strip-share: 7vh; } .footnote-strip[data-strip-size="8"] { --strip-share: 8vh; } .footnote-strip[data-strip-size="9"] { --strip-share: 9vh; } .footnote-strip[data-strip-size="10"] { --strip-share: 10vh; }
+.footnote-strip[data-strip-size="11"] { --strip-share: 11vh; } .footnote-strip[data-strip-size="12"] { --strip-share: 12vh; } .footnote-strip[data-strip-size="13"] { --strip-share: 13vh; } .footnote-strip[data-strip-size="14"] { --strip-share: 14vh; } .footnote-strip[data-strip-size="15"] { --strip-share: 15vh; }
+.footnote-strip[data-strip-size="16"] { --strip-share: 16vh; } .footnote-strip[data-strip-size="17"] { --strip-share: 17vh; } .footnote-strip[data-strip-size="18"] { --strip-share: 18vh; } .footnote-strip[data-strip-size="19"] { --strip-share: 19vh; } .footnote-strip[data-strip-size="20"] { --strip-share: 20vh; }
+.footnote-strip[data-strip-size="21"] { --strip-share: 21vh; } .footnote-strip[data-strip-size="22"] { --strip-share: 22vh; } .footnote-strip[data-strip-size="23"] { --strip-share: 23vh; } .footnote-strip[data-strip-size="24"] { --strip-share: 24vh; } .footnote-strip[data-strip-size="25"] { --strip-share: 25vh; }
+.footnote-strip[data-strip-size="26"] { --strip-share: 26vh; } .footnote-strip[data-strip-size="27"] { --strip-share: 27vh; } .footnote-strip[data-strip-size="28"] { --strip-share: 28vh; } .footnote-strip[data-strip-size="29"] { --strip-share: 29vh; } .footnote-strip[data-strip-size="30"] { --strip-share: 30vh; }
+.footnote-strip[data-strip-size="31"] { --strip-share: 31vh; } .footnote-strip[data-strip-size="32"] { --strip-share: 32vh; } .footnote-strip[data-strip-size="33"] { --strip-share: 33vh; } .footnote-strip[data-strip-size="34"] { --strip-share: 34vh; } .footnote-strip[data-strip-size="35"] { --strip-share: 35vh; }
+.footnote-strip[data-strip-size="36"] { --strip-share: 36vh; } .footnote-strip[data-strip-size="37"] { --strip-share: 37vh; } .footnote-strip[data-strip-size="38"] { --strip-share: 38vh; } .footnote-strip[data-strip-size="39"] { --strip-share: 39vh; } .footnote-strip[data-strip-size="40"] { --strip-share: 40vh; }
 .footnote-strip.pinned { position: sticky; bottom: var(--dock-h, 0px); }
 /* its head: the name, the Skip footnotes switch (#2307) and Minimise at its end; minimised
    (#2310, spec decision 19), the head alone is the bar, one line across the text column,

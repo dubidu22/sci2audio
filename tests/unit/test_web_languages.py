@@ -855,8 +855,17 @@ def test_what_the_privacy_page_says_is_what_the_code_does(tmp_path: Path) -> Non
     )
     # and whether Skip footnotes is on, for every document (#2308)
     assert (i18n.SKIP_NOTES_COOKIE, i18n.SKIP_NOTES) == ("sci2audio-skip-footnotes", ("off", "on"))
-    assert "at most eight cookies" in EN["privacy.cookies"]
-    assert "höchstens acht Cookies" in DE["privacy.cookies"]
+    # and how the footnote strip was left, its state and height, a cookie of its own (#2318)
+    assert (i18n.FOOTNOTE_STRIP_COOKIE, i18n.STRIP_MAX_SHARE) == ("sci2audio-footnote-strip", 40)
+    assert "at most nine cookies" in EN["privacy.cookies"]
+    assert "höchstens neun Cookies" in DE["privacy.cookies"]
+    for table, name, values in (
+        (EN, "footnote strip", "(as in “shown:25”)"),
+        (DE, "Fußnotenstreifen", "(etwa „shown:25“)"),
+    ):
+        strip = table["privacy.cookies"].split(name)[1]
+        assert values in strip
+        assert ("one year" if table is EN else "ein Jahr") in strip
     assert "“shown” or “minimised”" in EN["privacy.cookies"]
     assert "„shown“ oder „minimised“" in DE["privacy.cookies"]
     assert "Skip footnotes" in EN["privacy.cookies"]

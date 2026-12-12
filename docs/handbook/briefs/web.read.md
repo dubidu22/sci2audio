@@ -241,7 +241,7 @@ From `governance/kb/decision-log.md` unless noted.
   | GET, PUT | `/settings` | Read or save settings |
   | GET, PUT | `/updates` | The update check |
   | PUT | `/player/speed` | Store the player speed in a cookie |
-  | PUT | `/player/layout` | Store the figures pane's state and width in a cookie |
+  | PUT | `/player/layout` | Store the figures pane's state and width, or the footnote strip's state and height, in a cookie |
   | PUT | `/player/skip-footnotes` | Store the Skip footnotes switch in a cookie |
   | POST | `/jobs` | Start a job |
   | GET | `/jobs` | List jobs |
