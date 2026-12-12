@@ -27,6 +27,7 @@ from test_figures_pane import (
 from test_listen import uncovered
 
 from conftest import Live, at_rest, check_axe, tab_key
+from sci2audio.web.i18n import FIGURES_PANE_COOKIE
 
 WIDTHS = (1024, 1280, 1440, 1700)
 
@@ -228,8 +229,15 @@ def test_under_1100_px_the_pane_starts_minimised_and_a_choice_wins(
     for width in (1024, 1440, 1800):
         at_width(page, width)
         assert minimised(page), width
-    # opened from 1100 px: shown, and a narrower window folds it while nobody chose
+    # the choice is kept for the next page (#2317): opened again, it is still folded
     at_width(page, 1150)
+    page.reload()
+    at_rest(page)
+    expect(page.locator("#timeline")).to_be_enabled()
+    assert minimised(page)
+    # opened from 1100 px with no choice kept: shown, and a narrower window folds it while
+    # nobody chose
+    page.context.clear_cookies(name=FIGURES_PANE_COOKIE)
     page.reload()
     at_rest(page)
     expect(page.locator("#timeline")).to_be_enabled()

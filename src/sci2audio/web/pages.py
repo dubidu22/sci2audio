@@ -91,6 +91,7 @@ from sci2audio.web.i18n import (
     Strings,
     announce_of,
     data_block,
+    figures_pane_of,
     keys_of,
     known_announce,
     known_keys,
@@ -1996,6 +1997,7 @@ def listen(request: Request, state: State, books: Books, document_id: str) -> HT
         head=head(book.listed),
         view=view,
         pane=view.pane,  # anything for the figures pane, else it starts minimised (#2296)
+        kept=figures_pane_of(request),  # how the listener left the pane, if they did (#2317)
         voice=_voice_name(view.voice),
         speeds=_speeds(s),
         speed=_speed_field(

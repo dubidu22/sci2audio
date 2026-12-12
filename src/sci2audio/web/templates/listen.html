@@ -60,7 +60,7 @@
 {#- The Listen page (#392, #393; DESIGN.md "Listen"): the desk with the sheet and one context
     panel beside it, and the dock. Every button player.js wires is drawn disabled, so a press
     before the script ran is never lost silently (#350, #427). -#}
-<div class="listen has-figures" id="listen"{% if announce %} data-announce="on"{% endif %}{% if sounds %} data-sounds="on"{% endif %}>
+<div class="listen has-figures" id="listen"{% if kept and kept.size %} data-pane-size="{{ kept.size }}"{% endif %}{% if announce %} data-announce="on"{% endif %}{% if sounds %} data-sounds="on"{% endif %}>
 <div class="desk">
 {#- The dock (DESIGN.md "Player dock", D-664). It comes first, so the keyboard reaches the
     player before the text; player.js pins it to the window's foot while it fits there. -#}
@@ -175,8 +175,11 @@
     screen readers, since the voice already says what it reaches. Its list scrolls apart
     from the text and takes the focus, so the keys scroll it too. Before its first item one
     line says where it will appear; a document with nothing for it draws it minimised
-    (#2299, spec decision 8). -#}
-<section class="figures-pane{% if not pane %} minimised{% endif %}" id="figures" aria-labelledby="figures-heading">
+    (#2299, spec decision 8). It is drawn as the listener left it on any document, `kept`
+    (#2317, spec decision 22): its state as its class, which player.js then holds over the
+    narrow window's start state; its width on the page above, which the stylesheet draws
+    until player.js sizes it, so neither jumps. -#}
+<section class="figures-pane{% if not pane or (kept and kept.minimised) %} minimised{% endif %}" id="figures"{% if kept %} data-kept="{{ 'minimised' if kept.minimised else 'shown' }}"{% endif %} aria-labelledby="figures-heading">
   {{ area_handle('figures', 'vertical', t('listen.figures_resize')) }}
   {{ area_head('figures', t('listen.figures'), t('listen.figures_minimise'), t('listen.figures_restore')) }}
   <p class="pane-first" id="figures-first">{{ t('listen.figures_first') }}</p>
