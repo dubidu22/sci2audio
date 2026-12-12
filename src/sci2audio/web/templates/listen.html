@@ -121,6 +121,29 @@
   <div class="term-tip" id="term-tip" role="tooltip" hidden></div>
   <div class="sheet-top">
     <p class="ai-notice">{{ t('listen.ai_notice', voice=voice) }}</p>
+    {#- The View button (#2320, spec #2294 decision 21): every view switch of the page in one
+        menu, so a browser, which has no window menu, offers them too. Drawn always, in the
+        window as well, so there is one path to test. The three areas are switches drawn in
+        the state the page is drawn in, which player.js's viewMenu() keeps in step with every
+        change, by key, button or handle; Focus listening is an action, as this menu is hidden
+        while Focus is on. Each offers its key only while the keys are on; its name stays the
+        label alone. Drawn disabled until player.js wires it (#350). -#}
+    {%- set pane_shown = true if pane and not (kept and kept.minimised) else false %}
+    {%- set strip_shown = true if strip and not (strip_kept and strip_kept.minimised) else false %}
+    <div class="view-menu">
+      <button type="button" class="sm" id="view-button" aria-haspopup="menu" aria-expanded="false" aria-controls="view-menu" disabled><span>{{ t('listen.view') }}</span>{{ icon('chev', 's') }}</button>
+      <ul class="view-list" id="view-menu" role="menu" aria-labelledby="view-button" hidden>
+        {%- for view, role, checked, letter, label in (
+              ('figures', 'menuitemcheckbox', pane_shown, 'G', t('listen.view_figures')),
+              ('footnotes', 'menuitemcheckbox', strip_shown, 'B', t('listen.view_footnotes')),
+              ('panel', 'menuitemcheckbox', false, 'P', t('listen.panel')),
+              ('focus', 'menuitem', none, 'F', t('listen.focus'))) %}
+        <li role="none"><button type="button" role="{{ role }}" data-view="{{ view }}" tabindex="-1"{% if checked is not none %} aria-checked="{{ 'true' if checked else 'false' }}"{% endif %}{% if keys %} aria-keyshortcuts="{{ letter }}"{% endif %}><span class="view-check" aria-hidden="true">{% if checked is not none %}{{ icon('check', 's') }}{% endif %}</span><span class="view-label">{{ label }}</span>{% if keys %}<span class="view-key" aria-hidden="true">{{ key(letter) }}</span>{% endif %}</button></li>
+        {%- endfor %}
+        <li role="separator"></li>
+        <li role="none"><a role="menuitem" href="/settings" tabindex="-1"><span class="view-check" aria-hidden="true"></span><span class="view-label">{{ t('listen.view_settings') }}</span></a></li>
+      </ul>
+    </div>
     <button type="button" class="sm" id="focus-on"{% if keys %} aria-keyshortcuts="F"{% endif %} disabled>{{ icon('focus', 's') }}<span>{{ t('listen.focus') }}</span></button>
     <button type="button" class="icon-btn" id="panel-toggle" aria-controls="context" aria-expanded="false"{% if keys %} aria-keyshortcuts="P"{% endif %} aria-label="{{ t('listen.panel_show') }}" title="{{ t('listen.panel_show') }}" data-show="{{ t('listen.panel_show') }}" data-hide="{{ t('listen.panel_hide') }}" disabled>{{ icon('panel') }}</button>
   </div>

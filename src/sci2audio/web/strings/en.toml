@@ -500,6 +500,12 @@ change_off = "Off"
 change_count.one = "1 change"
 change_count.other = "{n} changes"
 focus = "Focus listening"  # the mode with the sentence alone, in large type (#394)
+# the View button in the sheet's top row and its menu, every view switch of the page (#2320,
+# spec #2294 decision 21); the side panel and Focus listening keep their own names above
+view = "View"
+view_figures = "Figures pane"
+view_footnotes = "Footnote strip"
+view_settings = "Settings…"  # a link: it opens Settings
 glossary = "Glossary"  # the terms the paper defines (#1706)
 glossary_hint = "The abbreviations this text defines, as it defines them. Point at one in the text to see its long form there."
 glossary_none = "This text defines no abbreviations."

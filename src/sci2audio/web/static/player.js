@@ -1914,6 +1914,13 @@ function readAlong() {
   termTips();
   panelByKey = panel?.byKey;
   showCaptures = panel?.show;
+  // the View button's menu (#2320): each item runs the code of its key, G, B, P or F
+  viewMenu({
+    figures: () => foldByKey(figuresFold, "figures"),
+    footnotes: () => foldByKey(stripFold, "footnotes"),
+    panel: () => panel?.byKey(),
+    focus: () => setFocus(true),
+  });
   drawCaptures();
 
   // drawn disabled: a press before this script ran would be lost (#350, #427)
@@ -2477,6 +2484,106 @@ function contextPanel() {
       if (toggle.getAttribute("aria-expanded") !== "true") set(true, true);
     },
   };
+}
+
+// ---- the View button (#2320, spec #2294 decision 21) ---------------------------------------
+// Its menu holds every view switch of the page, so a browser, which has no window menu, has
+// them too. `act[view]` runs what the item's key runs. A switch's check is read from its
+// area itself (the pane's and the strip's state class, the panel toggle's aria-expanded), so
+// it follows every change, whatever made it: a key, a button, a handle, a start state or this
+// menu (decision 19). The APG menu button: Enter, Space and ArrowDown open the menu on its
+// first item, ArrowUp on its last; the arrows wrap, Home and End go to the ends; Esc closes
+// it and gives the focus back to the button; Tab closes it and the browser moves on from the
+// button. A chosen item gives the focus to the button and closes the menu before it acts, so
+// an item that takes the focus itself (the side panel over the pane, Focus listening) keeps
+// it.
+function viewMenu(act) {
+  const button = document.getElementById("view-button");
+  const menu = document.getElementById("view-menu");
+  if (!button || !menu) return;
+  const wrap = button.parentElement;
+  const items = [...menu.querySelectorAll('[role="menuitem"], [role="menuitemcheckbox"]')];
+  const unfolded = (area) => !area.classList.contains("minimised");
+  const switches = [
+    ["figures", document.getElementById("figures"), "class", unfolded],
+    ["footnotes", document.getElementById("footnotes"), "class", unfolded],
+    ["panel", document.getElementById("panel-toggle"), "aria-expanded", (toggle) => toggle.getAttribute("aria-expanded") === "true"],
+  ];
+  function sync() {
+    for (const [view, node, , on] of switches) {
+      const item = menu.querySelector(`[data-view="${view}"]`);
+      if (item && node) item.setAttribute("aria-checked", String(on(node)));
+    }
+  }
+  const watch = new MutationObserver(sync);
+  for (const [, node, attribute] of switches) {
+    if (node) watch.observe(node, { attributes: true, attributeFilter: [attribute] });
+  }
+  sync();
+
+  const open = () => !menu.hidden;
+  function show(now, focus = null) {
+    menu.hidden = !now;
+    button.setAttribute("aria-expanded", String(now));
+    focus?.focus();
+  }
+  function close() {
+    button.focus();
+    show(false);
+  }
+  button.addEventListener("click", () => (open() ? show(false) : show(true, items[0])));
+  button.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    show(true, event.key === "ArrowDown" ? items[0] : items[items.length - 1]);
+  });
+  menu.addEventListener("keydown", (event) => {
+    const at = items.indexOf(document.activeElement);
+    const last = items.length - 1;
+    const to = { ArrowDown: at < last ? at + 1 : 0, ArrowUp: at > 0 ? at - 1 : last, Home: 0, End: last }[event.key];
+    if (to !== undefined) {
+      event.preventDefault();
+      items[to].focus();
+    } else if (event.key === "Escape") {
+      event.preventDefault(); // Esc closes the menu only
+      close();
+    } else if (event.key === "Tab") {
+      close(); // not prevented: the browser moves on from the button, either way
+    } else if (event.key === " " && event.target instanceof HTMLAnchorElement) {
+      event.preventDefault(); // Space chooses the Settings link as Enter does
+      event.target.click();
+    }
+  });
+  for (const item of items) {
+    const view = item.dataset.view;
+    if (!view) continue; // the Settings link goes where it points
+    item.addEventListener("click", () => {
+      close();
+      act[view]?.();
+    });
+  }
+  // Esc with the focus outside the open menu, as in Safari after a click on the button,
+  // which gives it no focus (#699)
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || event.defaultPrevented || !open()) return;
+    event.preventDefault();
+    close();
+  });
+  // a press outside closes it; a press inside keeps it open, though Safari moves the focus
+  // out to the page on a press there (#699)
+  let pressedInside = false;
+  document.addEventListener("pointerdown", (event) => {
+    pressedInside = wrap.contains(event.target);
+    if (open() && !pressedInside) show(false);
+  });
+  document.addEventListener("pointerup", () => {
+    pressedInside = false;
+  });
+  wrap.addEventListener("focusout", (event) => {
+    if (pressedInside) return;
+    if (event.relatedTarget && !wrap.contains(event.relatedTarget)) show(false);
+  });
+  button.disabled = false; // drawn disabled until now (#350)
 }
 
 // ---- the paper's own terms (#1706) ---------------------------------------------------------
