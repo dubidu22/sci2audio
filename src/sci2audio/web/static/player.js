@@ -410,13 +410,13 @@ function readAlong() {
 
   function setSkipping(on) {
     skippingNotes = on;
-    if (skipSwitch) skipSwitch.checked = on;
+    skipSwitch?.setAttribute("aria-checked", String(on));
     chosenNote = null;
     skippedNote = null;
     say(on ? tr("player.skip_on") : tr("player.skip_off"));
     update(); // on during a note's text: it is passed at once
   }
-  skipSwitch?.addEventListener("change", () => setSkipping(skipSwitch.checked));
+  skipSwitch?.addEventListener("click", () => setSkipping(!skippingNotes));
 
   // ---- what is shown -------------------------------------------------------------------
 

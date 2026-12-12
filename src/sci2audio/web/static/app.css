@@ -990,11 +990,29 @@ html.resizing-x, html.resizing-x * { cursor: col-resize !important; user-select:
 /* its head: the name, and the Skip footnotes switch at its end (#2307) */
 .strip-head { display: flex; flex-wrap: wrap; align-items: center; }
 .strip-head h2 { flex: 1 1 auto; }
-.view .strip-skip {
-  display: flex; gap: 8px; align-items: center; max-width: none; margin: 6px 0 0; padding: 0 64px;
-  font: 400 13px/1.3 var(--ui); color: var(--ink-2);
+/* the switch is a button holding the words, drawn as the other switches (36 x 20, cobalt
+   when on) and 24 px high: text scrolling under the strip leaves it no spacing (WCAG 2.5.8) */
+button.strip-skip {
+  justify-content: flex-start; gap: 8px; min-height: 24px; margin: 6px 64px 4px; padding: 2px 0;
+  border: 0; background: none; font: 400 13px/1.3 var(--ui); color: var(--ink-2);
 }
-.view .strip-skip input.switch { margin: 0; }
+button.strip-skip:hover { background: none; }
+.strip-skip .pill {
+  position: relative; flex: none; width: 36px; height: 20px; border-radius: 999px;
+  background: var(--rule-strong); transition: background .2s var(--ease);
+}
+.strip-skip .pill::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--paper); transition: transform .2s var(--ease);
+}
+.strip-skip[aria-checked="true"] .pill { background: var(--switch-on); }
+.strip-skip[aria-checked="true"] .pill::after { transform: translateX(16px); }
+@media (forced-colors: active) {
+  .strip-skip .pill { border: 1px solid ButtonText; }
+  .strip-skip .pill::after { top: 1px; left: 1px; background: ButtonText; }
+  .strip-skip[aria-checked="true"] .pill { background: Highlight; }
+  .strip-skip[aria-checked="true"] .pill::after { background: HighlightText; }
+}
 .view .strip-first { max-width: none; margin: 0; padding: 2px 64px; font: 400 14px/1.5 var(--ui); color: var(--pencil); }
 .strip-first[hidden] { display: none; }
 .strip-list { list-style: none; margin: 0; padding: 2px 64px 10px; overflow: auto; flex: 1 1 auto; min-height: 0; }
@@ -1101,7 +1119,7 @@ dialog.keys-sheet::backdrop { background: rgba(17, 19, 23, .45); }
   :root { --rail: 232px; --panel: 320px; }
   .sheet { padding: 24px 48px 48px; }
   .footnote-strip h2, .view .strip-first, .strip-list { padding-left: 48px; padding-right: 48px; }
-  .view .strip-skip { padding-left: 48px; padding-right: 48px; }
+  button.strip-skip { margin-left: 48px; margin-right: 48px; }
   /* the capture keys keep their key caps, the words stay for screen readers only */
   .capkey .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .sheet .capture-flags .flag { width: 14px; }
