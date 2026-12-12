@@ -32,6 +32,7 @@ from sci2audio.textprep import (
     FootnoteTextStep,
     Status,
     StepContext,
+    cut_utterances,
     footnote_hint_problem,
     run_steps,
     spoken_text,
@@ -398,7 +399,7 @@ def test_a_context_with_a_hint_copies_for_plugins() -> None:
 @pytest.mark.parametrize(
     ("text", "spoken"),
     [
-        ("1 °C reicht.", "Anmerkung 1. Grad Celsius reicht."),
+        ("1 °C reicht.", "Anmerkung 1. °C reicht."),  # the label is no number of "°C" (#2353)
         ("1 Grad Celsius reicht.", "Anmerkung 1. Grad Celsius reicht."),
         ("1 Teil der Daten.", "Anmerkung 1. Teil der Daten."),
     ],
@@ -576,9 +577,9 @@ def test_the_default_hint_reads_a_mark_running_on_into_a_digit_as_today() -> Non
         ("en", "a and b were equal.", "a", "and b were equal."),
         ("en", "1. Measured twice.", "1", "Measured twice."),
         ("en", "Footnote 2 is already said.", "2", "Footnote 2 is already said."),
-        ("en", "12 m reicht.", "12", "metres reicht."),
-        ("en", "2 s later.", "2", "seconds later."),
-        ("de", "1 °C reicht.", "1", "Grad Celsius reicht."),
+        ("en", "12 m reicht.", "12", "m reicht."),  # the label is no number (#2353)
+        ("en", "2 s later.", "2", "s later."),
+        ("de", "1 °C reicht.", "1", "°C reicht."),
         ("de", "1 Teil der Daten.", "1", "Teil der Daten."),
         ("de", "a Grad Celsius.", "a", "Grad Celsius."),
         ("de", "1 3. Teil der Daten.", "1", "dritter Teil der Daten."),
@@ -613,6 +614,60 @@ def test_an_empty_hint_leaves_the_marks_out_and_moves_the_notes_as_the_default_d
 def test_an_empty_hint_keeps_no_hint_where_a_note_starts_with_the_default_words() -> None:
     document = hinted("Footnote 1. Measured 5 km away.", "1", "en")
     assert hint_spans(document, StepContext("en", footnote_hint="")) == {}
+
+
+# ---- the note's printed label is read with no word after it (#2353) -------------------------
+
+
+@pytest.mark.parametrize(
+    ("language", "text", "said"),
+    [
+        ("en", "1 J. Smith sent it.", ["Footnote 1.", "J. Smith sent it."]),
+        ("de", "1 J. Müller schickte sie.", ["Fußnote 1.", "J. Müller schickte sie."]),
+    ],
+)
+def test_a_notes_label_before_an_initial_is_no_number_of_a_unit(
+    language: str, text: str, said: list[str]
+) -> None:
+    document = make_document([Block(BlockKind.FOOTNOTE, text, label="1")], language)
+    run = run_steps(document, StepContext(language), strict=True)
+    assert [utterance.text for utterance in cut_utterances(document, run.script())] == said
+
+
+@pytest.mark.parametrize(
+    ("language", "text", "label", "hint", "spoken"),
+    [
+        ("en", "1 J. Smith sent it.", "1", "Footnote {number}.", "Footnote 1. J. Smith sent it."),
+        ("en", "1 J. Smith sent it.", "1", "", "J. Smith sent it."),
+        ("en", "1. m was the slope.", "1", "Note {number}.", "Note 1. m was the slope."),
+        ("en", "12 m was the slope.", "12", "", "m was the slope."),
+        ("en", "2 s later.", "2", "", "s later."),
+        ("en", "1 5 m apart.", "1", "Footnote {number}.", "Footnote 1. 5 metres apart."),
+        ("de", "1 J. Müller schickte sie.", "1", "Fußnote {number}.",
+         "Fußnote 1. J. Müller schickte sie."),
+        ("de", "1 J. Müller schickte sie.", "1", "", "J. Müller schickte sie."),
+        ("de", "1 m war die Steigung.", "1", "Anmerkung {number}:",
+         "Anmerkung 1: m war die Steigung."),
+    ],
+)  # fmt: skip
+def test_a_notes_label_is_read_with_no_word_after_it_on_both_runs(
+    language: str, text: str, label: str, hint: str, spoken: str
+) -> None:
+    """The note's printed label is no number of its text: the hint or nothing stands for it,
+    and no step reads it together with the word after it, on a first or a second run."""
+    assert both_runs(hinted(text, label, language), hint) == (spoken, spoken)
+
+
+@pytest.mark.parametrize(
+    ("language", "text"),
+    [("en", "4 https://example.org/a"), ("de", "4 https://example.org/a"),
+     ("en", "4 Contact: a@b.org")],
+)  # fmt: skip
+def test_a_note_of_nothing_but_links_still_goes_whole_with_its_label(
+    language: str, text: str
+) -> None:
+    """The links step judges the label itself: no lone "Footnote 4." is read (#2045)."""
+    assert read(hinted(text, "4", language))[1] == ""
 
 
 # ---- superior figures and the printed asterisk (#212, D-519) ---------------------------------
