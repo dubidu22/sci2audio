@@ -10,7 +10,7 @@ import json
 from playwright.sync_api import Page, expect
 from test_player import built_m4b, choose_speed, chunk_id, highlighted, make_audiobook
 
-from conftest import Live, check_axe, click_focuses, tab_key
+from conftest import Live, check_axe, click_focuses, open_side_panel, tab_key
 from sci2audio.web.i18n import PLAYER_SPEED_COOKIE
 
 
@@ -66,7 +66,9 @@ def test_the_speed_stays_across_chapters_and_jumps(signed_in: Page, live: Live) 
     make_audiobook(page, live)
     choose_speed(page, "1.5\u00d7")
     first_file = rate(page)["src"]
-    # a jump into the next chapter's file, from the list of chapters (#393)
+    # a jump into the next chapter's file, from the list of chapters (#393), in the side
+    # panel, closed until P or its button (#2302)
+    open_side_panel(page)
     page.locator(".chapter-button").nth(1).click()
     page.wait_for_function("() => document.getElementById('audio').readyState >= 1")
     state = rate(page)
@@ -358,6 +360,7 @@ def test_the_speed_stays_on_the_m4b(signed_in: Page, live: Live) -> None:
     player = page.evaluate("() => JSON.parse(document.getElementById('player-data').textContent)")
     assert player["mode"] == "m4b"
     choose_speed(page, "0.75\u00d7")
+    open_side_panel(page)  # never remembered (#2302)
     page.locator(".chapter-button").nth(1).click()
     page.get_by_role("button", name="Next sentence").click()
     state = rate(page)

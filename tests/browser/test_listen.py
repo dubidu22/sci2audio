@@ -1,9 +1,9 @@
 """The Listen page of the Working Reader in Chromium (#392, #393): the sentence being read
 is marked plainly, without motion (D-709, #452), with a pale fill and a bar beside it
 (D-724), and a heard one keeps no tint (D-720); a sentence
-is told to screen readers only when the person switched that on; the context panel beside
-the desk and over it, the timeline, the buttons drawn disabled until the script wires them,
-and a book of 1,000 pages.
+is told to screen readers only when the person switched that on; the context panel over the
+figures pane and beside it (#2302), the timeline, the buttons drawn disabled until the script
+wires them, and a book of 1,000 pages.
 
 The fake voice speaks 0.1 s per character (`test_player.PER_CHARACTER`), so the sentences
 last long enough to be seen.
@@ -250,18 +250,26 @@ def test_each_sentence_is_announced_only_when_switched_on(signed_in: Page, live:
     assert len(page.evaluate("() => window.read")) == count
 
 
-def test_the_panel_beside_the_desk_and_over_it(signed_in: Page, live: Live) -> None:
+def test_the_panel_beside_the_pane_and_over_it(signed_in: Page, live: Live) -> None:
+    """Spec #2294 decision 23 (#2302): closed until its button or P at every width; from
+    1700 px it opens beside the figures pane, below over it."""
     page = signed_in
     make_audiobook(page, live)
     panel = page.locator("#context")
     toggle = page.locator("#panel-toggle")
-    # from 1280 px: beside the desk, hidden and shown by its button
-    expect(panel).to_be_visible()
-    expect(toggle).to_have_attribute("aria-expanded", "true")
-    toggle.click()
+    # from 1700 px: closed, then beside the pane, hidden and shown by its button
+    page.set_viewport_size({"width": 1800, "height": 900})
     expect(panel).to_be_hidden()
     expect(toggle).to_have_attribute("aria-expanded", "false")
     expect(toggle).to_have_accessible_name("Show the side panel")
+    toggle.click()
+    expect(panel).to_be_visible()
+    expect(toggle).to_have_attribute("aria-expanded", "true")
+    expect(toggle).to_have_accessible_name("Hide the side panel")
+    assert panel.evaluate("e => getComputedStyle(e).position") == "sticky"
+    toggle.click()
+    expect(panel).to_be_hidden()
+    expect(toggle).to_have_attribute("aria-expanded", "false")
     toggle.click()
     expect(panel).to_be_visible()
     # the tabs: one tab stop, the arrow keys move between them
@@ -281,8 +289,8 @@ def test_the_panel_beside_the_desk_and_over_it(signed_in: Page, live: Live) -> N
     page.keyboard.press("ArrowLeft")
     expect(page.locator("#tab-outline")).to_be_focused()
     expect(page.locator("#panel-outline")).to_be_visible()
-    check_axe(page, "listen, panel beside the desk")
-    # below 1280 px: closed, then over the page; Esc closes it and gives the focus back
+    check_axe(page, "listen, panel beside the pane")
+    # below 1700 px: closed, then over the pane; Esc closes it and gives the focus back
     page.set_viewport_size({"width": 1024, "height": 768})
     expect(panel).to_be_hidden()
     expect(toggle).to_have_attribute("aria-expanded", "false")
@@ -292,7 +300,7 @@ def test_the_panel_beside_the_desk_and_over_it(signed_in: Page, live: Live) -> N
     expect(page.locator("#tab-outline")).to_be_focused()
     assert page.locator(".sheet").evaluate("e => e.getBoundingClientRect().width") == width
     assert panel.evaluate("e => getComputedStyle(e).position") == "fixed"
-    check_axe(page, "listen, panel over the page")
+    check_axe(page, "listen, panel over the pane")
     page.keyboard.press("Escape")
     expect(panel).to_be_hidden()
     expect(toggle).to_be_focused()
@@ -326,7 +334,7 @@ def uncovered(page: Page) -> bool:
     )
 
 
-def test_below_1280_px_the_focus_never_goes_under_the_panel(signed_in: Page, live: Live) -> None:
+def test_below_1700_px_the_focus_never_goes_under_the_panel(signed_in: Page, live: Live) -> None:
     """#444 (WCAG 2.4.11): the open panel closes when the focus leaves it, by Tab
     past its last control or Shift+Tab before its first, and the focus stays where it went."""
     page = signed_in
@@ -345,17 +353,16 @@ def test_below_1280_px_the_focus_never_goes_under_the_panel(signed_in: Page, liv
     assert uncovered(page)
     toggle.click()
     expect(page.locator("#tab-outline")).to_be_focused()
-    # before its first: the stop before it, the footnote strip's list at the foot of the
-    # text it covered (#2309)
+    # before its first: the figures pane's bar it covered (#2302; the paper has no figure)
     page.keyboard.press(f"Shift+{tab_key(page)}")
     expect(panel).to_be_hidden()
-    expect(page.locator("#footnotes-list")).to_be_focused()
+    expect(page.locator("#figures .area-restore")).to_be_focused()
     expect(toggle).to_have_attribute("aria-expanded", "false")
     assert uncovered(page)
     page.set_viewport_size({"width": 1280, "height": 720})
 
 
-def test_below_1280_px_a_click_on_text_inside_the_panel_leaves_it_open(
+def test_below_1700_px_a_click_on_text_inside_the_panel_leaves_it_open(
     signed_in: Page, live: Live
 ) -> None:
     """#447: a click on text inside the open panel sends the focus nowhere (no related
@@ -397,7 +404,7 @@ def test_below_1280_px_a_click_on_text_inside_the_panel_leaves_it_open(
     page.set_viewport_size({"width": 1280, "height": 720})
 
 
-def test_below_1280_px_a_press_that_never_ends_does_not_hold_the_panel_open(
+def test_below_1700_px_a_press_that_never_ends_does_not_hold_the_panel_open(
     signed_in: Page, live: Live
 ) -> None:
     """#451: a press inside the panel whose release never comes (a drag out of the
