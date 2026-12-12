@@ -101,6 +101,7 @@ from sci2audio.web.documents import DocumentBusyError, RemoveError, StoredDocume
 from sci2audio.web.i18n import (
     COOKIE_AGE,
     FIGURES_PANE_COOKIE,
+    FOOTNOTE_STRIP_COOKIE,
     PLAYER_SPEED_COOKIE,
     SKIP_NOTES,
     SKIP_NOTES_COOKIE,
@@ -1500,14 +1501,15 @@ def put_player_skip_footnotes(
     "/player/layout",
     response_model=models.AreaLayout,
     responses=_errors(*BODY),
-    summary="Keep how the Listen page's figures pane was left, for every document",
+    summary="Keep how the Listen page's figures pane or footnote strip was left",
 )
 def put_player_layout(body: models.AreaLayout, response: Response) -> models.AreaLayout:
     """The page keeps its layout in a cookie like the player's speed (#2317, spec #2294,
-    How it is built): an interface choice that changes no audio, so never `settings.json`."""
+    How it is built): an interface choice that changes no audio, so never `settings.json`.
+    Each area has a cookie of its own, so a change to one never moves the other (#2318)."""
     choice = AreaChoice(minimised=body.state == "minimised", size=body.size)
     response.set_cookie(
-        FIGURES_PANE_COOKIE,
+        FIGURES_PANE_COOKIE if body.area == "figures" else FOOTNOTE_STRIP_COOKIE,
         area_text(choice),
         max_age=COOKIE_AGE,
         path="/",

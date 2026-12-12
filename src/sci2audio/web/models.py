@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr
 
@@ -179,9 +179,9 @@ class SkipFootnotes(Strict):
     skip: bool = Field(strict=True, description="true: each note's hint is read, not its text")
 
 
-class AreaLayout(Strict):
-    """How the listener left an area beside the text on the Listen page, kept for every
-    document (#2317, spec #2294 decision 22): the figures pane for now."""
+class FiguresLayout(Strict):
+    """How the listener left the figures pane on the Listen page, kept for every document
+    (#2317, spec #2294 decision 22)."""
 
     area: Literal["figures"]
     state: Literal["shown", "minimised"]
@@ -190,8 +190,28 @@ class AreaLayout(Strict):
         ge=1,
         le=60,
         strict=True,
-        description="the area's width in whole percent of the window; null for its default",
+        description="the pane's width in whole percent of the window; null for its default",
     )
+
+
+class StripLayout(Strict):
+    """How the listener left the footnote strip on the Listen page, kept for every document
+    (#2318, spec #2294 decision 22)."""
+
+    area: Literal["footnotes"]
+    state: Literal["shown", "minimised"]
+    size: int | None = Field(
+        default=None,
+        ge=1,
+        le=40,
+        strict=True,
+        description="the strip's height in whole percent of the window; null for its default",
+    )
+
+
+# one route for both areas beside the text, told apart by `area`, each with its own limit
+# (spec #2294 decision 19), so Settings' Layout section (#2321) writes one place
+AreaLayout = Annotated[FiguresLayout | StripLayout, Field(discriminator="area")]
 
 
 class CategoryOut(BaseModel):

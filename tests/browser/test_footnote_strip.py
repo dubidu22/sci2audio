@@ -24,6 +24,7 @@ from test_figures_pane import frames, move_to
 from test_player import listen_to
 
 from conftest import Live, at_rest, check_axe, open_side_panel, settled, tab_key
+from sci2audio.web.i18n import FOOTNOTE_STRIP_COOKIE as STRIP_COOKIE
 
 WIDE = {"width": 1440, "height": 900}
 
@@ -482,7 +483,8 @@ def strip_minimised(page: Page) -> bool:
 
 
 def layout_requests(page: Page) -> list[str]:
-    """Every request to the layout route from now on: the strip keeps nothing until #2318."""
+    """Every request to the layout route from now on, as its body: the strip's state and
+    height are kept for every document (#2318)."""
     sent: list[str] = []
     page.on(
         "request",
@@ -491,6 +493,29 @@ def layout_requests(page: Page) -> list[str]:
         ),
     )
     return sent
+
+
+def strip_bodies(page: Page, sent: list[str], count: int) -> list[dict[str, Any]]:
+    """The first `count` layouts sent, once that many went: one request after the other."""
+    for _ in range(200):
+        if len(sent) >= count:
+            break
+        page.wait_for_timeout(50)
+    return [json.loads(body) for body in sent[:count]]
+
+
+def wait_strip_kept(page: Page, value: str) -> None:
+    """Until the strip's cookie holds `value` (#2318): the last choice is the one kept."""
+
+    def now() -> str | None:
+        found = [c["value"] for c in page.context.cookies() if c["name"] == STRIP_COOKIE]
+        return found[0] if found else None
+
+    for _ in range(200):
+        if now() == value:
+            break
+        page.wait_for_timeout(50)
+    assert now() == value
 
 
 def test_minimise_folds_the_strip_to_a_bar_and_its_button_brings_it_back(
@@ -552,7 +577,11 @@ def test_minimise_folds_the_strip_to_a_bar_and_its_button_brings_it_back(
     expect(page.locator("#footnotes-list > li:not([hidden])")).to_have_text(TEXTS[1:])
     frames(page)
     assert abs(box(page, "#footnotes")["height"] - shown["height"]) < 1
-    assert sent == []  # kept for every document from #2318 on
+    # each choice is kept for every document (#2318): the fold, then the restore
+    assert strip_bodies(page, sent, 2) == [
+        {"area": "footnotes", "state": "minimised", "size": None},
+        {"area": "footnotes", "state": "shown", "size": None},
+    ]
     assert not live.outside
 
 
@@ -590,19 +619,22 @@ def test_a_document_without_notes_starts_minimised_and_can_be_restored(
     signed_in: Page, live: Live, tmp_path: Path
 ) -> None:
     """Spec decision 16; the automatic start state is restored like any other, and is never
-    kept as the listener's choice (decision 23): a reload draws it again."""
+    kept as the listener's choice (decision 23): a reload draws it again. The listener's
+    own choices are kept (#2318)."""
     page = signed_in
     sent = layout_requests(page)
     open_notes(page, live, tmp_path, "plain.md", PLAIN)
     assert notes_of(page) == []
     assert strip_minimised(page)
+    assert sent == []  # the start state is no choice
     restore = page.get_by_role("button", name="Show the footnote strip")
     expect(restore).to_be_visible()
     expect(restore).to_be_enabled()
     expect(page.get_by_role("switch", name="Skip footnotes")).to_be_visible()
     expect(page.locator("#footnotes-list")).to_be_hidden()
     assert box(page, "#footnotes")["height"] <= 48
-    restore.click()
+    with page.expect_response(lambda response: "/player/layout" in response.url):
+        restore.click()
     assert not strip_minimised(page)
     expect(page.locator("#footnotes .area-minimise")).to_be_focused()
     expect(page.locator("#footnotes-first")).to_be_visible()
@@ -610,16 +642,22 @@ def test_a_document_without_notes_starts_minimised_and_can_be_restored(
     at_rest(page)
     expect(page.locator("#timeline")).to_be_enabled()
     assert strip_minimised(page)
-    # and one with notes opens shown again after the listener minimised it on its page
+    # one with notes opens as the listener last left the strip, shown, and a fold there is
+    # kept for the next page (#2318)
     page.goto(live.url + "/")
     open_notes(page, live, tmp_path)
     assert not strip_minimised(page)
-    page.locator("#footnotes .area-minimise").click()
+    with page.expect_response(lambda response: "/player/layout" in response.url):
+        page.locator("#footnotes .area-minimise").click()
+    assert strip_bodies(page, sent, 2) == [
+        {"area": "footnotes", "state": "shown", "size": None},
+        {"area": "footnotes", "state": "minimised", "size": None},
+    ]
     page.reload()
     at_rest(page)
     expect(page.locator("#timeline")).to_be_enabled()
-    assert not strip_minimised(page)
-    assert sent == []
+    assert strip_minimised(page)
+    assert len(sent) == 2  # opening the page keeps nothing
     assert not live.outside
 
 
@@ -658,9 +696,11 @@ def test_axe_passes_with_the_strip_shown_and_minimised(
     for language in ("en", "de"):
         if language == "de":
             page.set_extra_http_headers({"Accept-Language": "de"})
+            wait_strip_kept(page, "minimised")
             page.reload()
             at_rest(page)
-            expect(page.get_by_role("button", name="Fußnotenstreifen minimieren")).to_be_visible()
+            # the strip opens as it was last left, minimised (#2318)
+            expect(page.get_by_role("button", name="Fußnotenstreifen zeigen")).to_be_visible()
         move_to(page, a["show"][0] + 0.001)
         wait_shown(page, [a["block"]])
         for width in (1024, 1440):
