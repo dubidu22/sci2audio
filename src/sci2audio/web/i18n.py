@@ -48,6 +48,12 @@ SOUNDS = ("on", "off")
 PLAYER_SPEED_COOKIE = "sci2audio-player-speed"
 PLAYER_MIN_SPEED = 0.5
 PLAYER_MAX_SPEED = 3.0
+# how the listener left the figures pane on the Listen page, for every document (#2317, spec
+# #2294 decision 22): its state, and once they sized it its width as a whole percent of the
+# window, at most the pane's 60%: "minimised" or "shown:35". Anything else is no choice.
+FIGURES_PANE_COOKIE = "sci2audio-figures-pane"
+AREA_STATES = ("shown", "minimised")
+PANE_MAX_SHARE = 60
 
 PLURAL_FORMS = ("one", "other")  # the CLDR forms English and German share (D-290)
 
@@ -222,6 +228,36 @@ def known_player_speed(text: str | None) -> float | None:
     return round(min(max(value, PLAYER_MIN_SPEED), PLAYER_MAX_SPEED), 2)
 
 
+@dataclass(frozen=True)
+class AreaChoice:
+    """How the listener left an area beside the text (#2317): folded to its bar or not, and
+    its size in whole percent of the window, None for its default size."""
+
+    minimised: bool
+    size: int | None = None
+
+
+_AREA = re.compile(r"(shown|minimised)(?::([1-9][0-9]?))?")
+
+
+def known_area(text: str | None, most: int) -> AreaChoice | None:
+    """The choice `text` holds, written as `area_text` writes it with a size of at most
+    `most`, or None for anything else, a size out of range included (#2317)."""
+    found = _AREA.fullmatch(text) if text else None
+    if found is None:
+        return None
+    size = None if found[2] is None else int(found[2])
+    if size is not None and size > most:
+        return None
+    return AreaChoice(minimised=found[1] == "minimised", size=size)
+
+
+def area_text(choice: AreaChoice) -> str:
+    """An area's choice as its cookie keeps it: the state, then a colon and the size."""
+    state = AREA_STATES[choice.minimised]
+    return state if choice.size is None else f"{state}:{choice.size}"
+
+
 def player_speed_text(value: float) -> str:
     """A player speed as the cookie keeps it: two decimals, a dot."""
     return f"{value:.2f}"
@@ -253,6 +289,11 @@ def sounds_of(request: Request) -> bool:
 def player_speed_of(request: Request) -> float:
     """The speed the Listen page starts at (#651): the one last chosen, else 1."""
     return known_player_speed(request.cookies.get(PLAYER_SPEED_COOKIE)) or 1.0
+
+
+def figures_pane_of(request: Request) -> AreaChoice | None:
+    """How the listener last left the figures pane (#2317), or None before any choice."""
+    return known_area(request.cookies.get(FIGURES_PANE_COOKIE), PANE_MAX_SHARE)
 
 
 def strings(language: str) -> Strings:

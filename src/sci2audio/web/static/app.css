@@ -908,6 +908,23 @@ table.changes { width: 100%; font-size: 14px; }
    the window (#2301, spec decision 19) */
 .listen { --pane: var(--pane-size, 320px); --pane-bar: 56px; }
 @media (min-width: 1440px) { .listen { --pane: var(--pane-size, 360px); } }
+/* the width the listener left it at, on any document (#2317, spec decision 22): the page
+   gives its whole percent of the window, which the stylesheet draws from the first paint,
+   between the pane's minimum and 60% of the window, so the pane does not jump when
+   player.js takes over (the page's policy refuses inline styles) */
+.listen[data-pane-size] { --pane: var(--pane-size, clamp(240px, var(--pane-share), 60vw)); }
+.listen[data-pane-size="1"] { --pane-share: 1vw; } .listen[data-pane-size="2"] { --pane-share: 2vw; } .listen[data-pane-size="3"] { --pane-share: 3vw; } .listen[data-pane-size="4"] { --pane-share: 4vw; } .listen[data-pane-size="5"] { --pane-share: 5vw; }
+.listen[data-pane-size="6"] { --pane-share: 6vw; } .listen[data-pane-size="7"] { --pane-share: 7vw; } .listen[data-pane-size="8"] { --pane-share: 8vw; } .listen[data-pane-size="9"] { --pane-share: 9vw; } .listen[data-pane-size="10"] { --pane-share: 10vw; }
+.listen[data-pane-size="11"] { --pane-share: 11vw; } .listen[data-pane-size="12"] { --pane-share: 12vw; } .listen[data-pane-size="13"] { --pane-share: 13vw; } .listen[data-pane-size="14"] { --pane-share: 14vw; } .listen[data-pane-size="15"] { --pane-share: 15vw; }
+.listen[data-pane-size="16"] { --pane-share: 16vw; } .listen[data-pane-size="17"] { --pane-share: 17vw; } .listen[data-pane-size="18"] { --pane-share: 18vw; } .listen[data-pane-size="19"] { --pane-share: 19vw; } .listen[data-pane-size="20"] { --pane-share: 20vw; }
+.listen[data-pane-size="21"] { --pane-share: 21vw; } .listen[data-pane-size="22"] { --pane-share: 22vw; } .listen[data-pane-size="23"] { --pane-share: 23vw; } .listen[data-pane-size="24"] { --pane-share: 24vw; } .listen[data-pane-size="25"] { --pane-share: 25vw; }
+.listen[data-pane-size="26"] { --pane-share: 26vw; } .listen[data-pane-size="27"] { --pane-share: 27vw; } .listen[data-pane-size="28"] { --pane-share: 28vw; } .listen[data-pane-size="29"] { --pane-share: 29vw; } .listen[data-pane-size="30"] { --pane-share: 30vw; }
+.listen[data-pane-size="31"] { --pane-share: 31vw; } .listen[data-pane-size="32"] { --pane-share: 32vw; } .listen[data-pane-size="33"] { --pane-share: 33vw; } .listen[data-pane-size="34"] { --pane-share: 34vw; } .listen[data-pane-size="35"] { --pane-share: 35vw; }
+.listen[data-pane-size="36"] { --pane-share: 36vw; } .listen[data-pane-size="37"] { --pane-share: 37vw; } .listen[data-pane-size="38"] { --pane-share: 38vw; } .listen[data-pane-size="39"] { --pane-share: 39vw; } .listen[data-pane-size="40"] { --pane-share: 40vw; }
+.listen[data-pane-size="41"] { --pane-share: 41vw; } .listen[data-pane-size="42"] { --pane-share: 42vw; } .listen[data-pane-size="43"] { --pane-share: 43vw; } .listen[data-pane-size="44"] { --pane-share: 44vw; } .listen[data-pane-size="45"] { --pane-share: 45vw; }
+.listen[data-pane-size="46"] { --pane-share: 46vw; } .listen[data-pane-size="47"] { --pane-share: 47vw; } .listen[data-pane-size="48"] { --pane-share: 48vw; } .listen[data-pane-size="49"] { --pane-share: 49vw; } .listen[data-pane-size="50"] { --pane-share: 50vw; }
+.listen[data-pane-size="51"] { --pane-share: 51vw; } .listen[data-pane-size="52"] { --pane-share: 52vw; } .listen[data-pane-size="53"] { --pane-share: 53vw; } .listen[data-pane-size="54"] { --pane-share: 54vw; } .listen[data-pane-size="55"] { --pane-share: 55vw; }
+.listen[data-pane-size="56"] { --pane-share: 56vw; } .listen[data-pane-size="57"] { --pane-share: 57vw; } .listen[data-pane-size="58"] { --pane-share: 58vw; } .listen[data-pane-size="59"] { --pane-share: 59vw; } .listen[data-pane-size="60"] { --pane-share: 60vw; }
 .figures-pane {
   display: none; flex-direction: column; min-width: 0; background: var(--desk);
   position: sticky; top: 0; max-height: calc(100vh - var(--dock-h, 0px)); border-left: 1px solid var(--rule); margin-left: 24px;
