@@ -24,15 +24,17 @@
     (#2310): its name, a Minimise button that folds the area to a thin bar of that name, and
     the bar's button that brings it back, one shown at a time (spec decision 19). player.js's
     foldable() wires them, drawn disabled (#350). What a call holds stands between the name
-    and the buttons, in the bar too: the strip's Skip footnotes switch (#2307). -#}
-{% macro area_head(id, name, minimise, restore, kind='') -%}
+    and the buttons, in the bar too: the strip's Skip footnotes switch (#2307). Both buttons
+    offer the area's key, G or B, which does what either does, while the keys are on
+    (#2319). -#}
+{% macro area_head(id, name, minimise, restore, kind='', letter='') -%}
 <div class="area-head{% if kind %} {{ kind }}{% endif %}">
     <h2 id="{{ id }}-heading">{{ name }}</h2>
     {%- if caller is defined %}
     {{ caller() }}
     {%- endif %}
-    <button type="button" class="icon-btn area-minimise" aria-label="{{ minimise }}" title="{{ minimise }}" disabled>{{ icon('minimise', 's') }}</button>
-    <button type="button" class="icon-btn area-restore" aria-label="{{ restore }}" title="{{ restore }}" disabled>{{ icon('restore', 's') }}</button>
+    <button type="button" class="icon-btn area-minimise" aria-label="{{ minimise }}" title="{{ minimise }}"{% if letter %} aria-keyshortcuts="{{ letter }}"{% endif %} disabled>{{ icon('minimise', 's') }}</button>
+    <button type="button" class="icon-btn area-restore" aria-label="{{ restore }}" title="{{ restore }}"{% if letter %} aria-keyshortcuts="{{ letter }}"{% endif %} disabled>{{ icon('restore', 's') }}</button>
   </div>
 {%- endmacro %}
 {#- The handle at an area's edge toward the text (#2301; the footnote strip's too, #2312):
@@ -159,7 +161,7 @@
     player.js sizes it, so neither jumps. -#}
 <section class="footnote-strip{% if not strip or (strip_kept and strip_kept.minimised) %} minimised{% endif %}" id="footnotes"{% if strip_kept and strip_kept.size %} data-strip-size="{{ strip_kept.size }}"{% endif %} aria-labelledby="footnotes-heading">
   {{ area_handle('footnotes', 'horizontal', t('listen.footnotes_resize')) }}
-  {% call area_head('footnotes', t('listen.footnotes'), t('listen.footnotes_minimise'), t('listen.footnotes_restore'), 'strip-head') -%}
+  {% call area_head('footnotes', t('listen.footnotes'), t('listen.footnotes_minimise'), t('listen.footnotes_restore'), 'strip-head', 'B' if keys else '') -%}
     <p class="strip-skip"><input type="checkbox" role="switch" class="switch" id="skip-notes" autocomplete="off"{% if skip_notes %} checked{% endif %}{% if keys %} aria-keyshortcuts="S"{% endif %} disabled> <label for="skip-notes">{{ t('listen.skip_notes') }}</label></p>
   {%- endcall %}
   <p class="strip-first" id="footnotes-first">{{ t('listen.footnotes_first') }}</p>
@@ -197,7 +199,7 @@
     until player.js sizes it, so neither jumps. -#}
 <section class="figures-pane{% if not pane or (kept and kept.minimised) %} minimised{% endif %}" id="figures"{% if kept %} data-kept="{{ 'minimised' if kept.minimised else 'shown' }}"{% endif %} aria-labelledby="figures-heading">
   {{ area_handle('figures', 'vertical', t('listen.figures_resize')) }}
-  {{ area_head('figures', t('listen.figures'), t('listen.figures_minimise'), t('listen.figures_restore')) }}
+  {{ area_head('figures', t('listen.figures'), t('listen.figures_minimise'), t('listen.figures_restore'), letter='G' if keys else '') }}
   <p class="pane-first" id="figures-first">{{ t('listen.figures_first') }}</p>
   <ol class="pane-list" id="figures-list" aria-labelledby="figures-heading" tabindex="0">
   {% for chapter in view.chapters %}{% for item in chapter.items.values() %}

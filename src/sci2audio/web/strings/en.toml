@@ -643,6 +643,11 @@ speed_now = "Speed {speed}"  # said when a key changed the speed (#394)
 # the Skip footnotes switch or the key S changed it (#2307, spec #2294 decision 11)
 skip_on = "Skip footnotes is on: each note's hint is read, not its text."
 skip_off = "Skip footnotes is off: notes are read in full."
+# G or B in Focus listening, which shows neither area: the page shows it so after Focus (#2319)
+figures_minimised_after = "The figures pane will be minimised after Focus listening."
+figures_shown_after = "The figures pane will be shown after Focus listening."
+footnotes_minimised_after = "The footnote strip will be minimised after Focus listening."
+footnotes_shown_after = "The footnote strip will be shown after Focus listening."
 # a book still being made (#724): each chapter's state in the chapter list, and the lines
 # said as the book grows
 generating = "being generated"
@@ -868,6 +873,8 @@ speed = "Slower / faster"
 skip_notes = "Skip footnotes on or off"  # S (#2307)
 focus = "Focus listening"
 panel = "Show or hide the side panel"
+figures = "Show or hide the figures pane"  # G (#2319)
+footnotes = "Show or hide the footnote strip"  # B (#2319)
 capture = "Capturing"
 note_key = "Note (pauses)"
 quote_key = "Quote (keeps playing)"

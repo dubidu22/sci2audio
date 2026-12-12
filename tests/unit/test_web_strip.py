@@ -268,10 +268,10 @@ def test_the_strip_has_both_buttons_drawn_disabled_after_its_switch(
         buttons = re.findall(r"<button[^>]*>", head)
         assert buttons == [
             f'<button type="button" class="icon-btn area-minimise" aria-label="{minimise}"'
-            f' title="{minimise}" disabled>',
+            f' title="{minimise}" aria-keyshortcuts="B" disabled>',
             f'<button type="button" class="icon-btn area-restore" aria-label="{restore}"'
-            f' title="{restore}" disabled>',
-        ]
+            f' title="{restore}" aria-keyshortcuts="B" disabled>',
+        ]  # the key B does what either does (#2319)
         assert f'<label for="skip-notes">{skip}</label>' in head
         assert head.index('id="footnotes-heading"') < head.index('id="skip-notes"')
         assert head.index('id="skip-notes"') < head.index("area-minimise")

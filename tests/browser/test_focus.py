@@ -267,6 +267,15 @@ def test_every_key_on_the_listen_page(signed_in: Page, live: Live) -> None:
     page.set_viewport_size({"width": 1280, "height": 720})
 
 
+def areas_folded(page: Page) -> list[bool]:
+    """Whether the figures pane and the footnote strip are folded to their bars (#2319)."""
+    found: list[bool] = page.evaluate(
+        "() => ['figures', 'footnotes'].map("
+        "(id) => document.getElementById(id).classList.contains('minimised'))"
+    )
+    return found
+
+
 def test_the_keys_stay_out_of_the_way(signed_in: Page, live: Live) -> None:
     """No key acts while the person types, with ⌘, Ctrl or Alt held, or while the sheet is
     open; Space and the arrows on a control do what the control does."""
@@ -278,11 +287,13 @@ def test_the_keys_stay_out_of_the_way(signed_in: Page, live: Live) -> None:
     page.keyboard.press("Enter")  # by keyboard, the panel opens with the focus in the field
     speed = page.locator("#speed-exact")
     expect(speed).to_be_focused()
-    for key in ("f", "p", "-", "+", "?"):
+    folded = areas_folded(page)
+    for key in ("f", "p", "g", "b", "-", "+", "?"):
         page.keyboard.press(key)
     assert not focusing(page)
     expect(toggle).to_have_attribute("aria-expanded", "false")  # closed at first (#2302)
-    expect(speed).to_have_value("fp-+?")
+    assert areas_folded(page) == folded  # G and B neither (#2319)
+    expect(speed).to_have_value("fpgb-+?")
     expect(speed).to_have_attribute("aria-invalid", "true")
     assert page.locator("#audio").evaluate("a => a.playbackRate") == 1
     page.keyboard.press("Escape")  # closes the panel; the last good speed comes back

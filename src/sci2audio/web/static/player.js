@@ -1752,6 +1752,22 @@ function readAlong() {
     say(tr("player.speed_now", { speed: speedSaid(playerSpeed.value) }));
   }
 
+  // G folds the figures pane or brings it back, B the footnote strip, as their buttons do
+  // and kept as theirs (#2319, spec #2294 decision 20). Focus listening shows neither
+  // (decision 24): there the key changes what the page shows after it, and the status line
+  // says so, as nothing on the screen does.
+  function foldByKey(fold, area) {
+    if (!fold) return;
+    fold.toggle();
+    if (!focusing) return;
+    const minimised = fold.minimised();
+    if (area === "figures") {
+      say(minimised ? tr("player.figures_minimised_after") : tr("player.figures_shown_after"));
+    } else {
+      say(minimised ? tr("player.footnotes_minimised_after") : tr("player.footnotes_shown_after"));
+    }
+  }
+
   document.addEventListener("keydown", (event) => {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
     if (document.querySelector("dialog[open]")) return;
@@ -1781,6 +1797,10 @@ function readAlong() {
       if (once) setSkipping(!skippingNotes); // also in Focus, which has no strip (#2307)
     } else if ((key === "p" || key === "P") && !focusing) {
       if (once) panelByKey?.(); // the focus stays where it is (#461)
+    } else if (key === "g" || key === "G") {
+      if (once) foldByKey(figuresFold, "figures");
+    } else if (key === "b" || key === "B") {
+      if (once) foldByKey(stripFold, "footnotes");
     } else if (key === "m" || key === "M") {
       if (once) toggleCapture("mark"); // also in Focus (#474, #397)
     } else if (key === "q" || key === "Q") {
@@ -2156,7 +2176,9 @@ function readAlong() {
 // area minimised (decisions 8 and 16), which restores like any other. After each change it
 // calls `changed(minimised, chosen)`. A change the page makes by itself, a start state,
 // passes `chosen` false; every other is the listener's choice, which `chosen()` then tells
-// (#2302) and the page keeps (#2317).
+// (#2302) and the page keeps (#2317). `toggle()` is its key's, G or B (#2319): the focus
+// stays where it is, unless what held it folded away; then it goes where a press of the
+// button that folded it away would have put it, so it is never lost to the page.
 function foldable(area, changed) {
   const minimise = area?.querySelector(".area-minimise");
   const restore = area?.querySelector(".area-restore");
@@ -2175,9 +2197,17 @@ function foldable(area, changed) {
     set(false);
     minimise.focus();
   });
+  function toggle() {
+    const held = document.activeElement;
+    const minimised = !area.classList.contains("minimised");
+    set(minimised);
+    if (held && area.contains(held) && !held.getClientRects().length) {
+      (minimised ? restore : minimise).focus();
+    }
+  }
   minimise.disabled = false; // drawn disabled until now (#350)
   restore.disabled = false;
-  return { set, minimised: () => area.classList.contains("minimised"), chosen: () => made };
+  return { set, toggle, minimised: () => area.classList.contains("minimised"), chosen: () => made };
 }
 
 // How the listener left an area beside the text, the figures pane or the footnote strip, is
