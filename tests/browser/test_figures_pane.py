@@ -5,9 +5,8 @@ the voice has reached, once, newest first and large, earlier ones smaller below.
 the audio on a rewind, a move on the timeline, a chapter jump and a resume. It is a labelled
 region between the text and the side panel, never a live region; its list scrolls apart from
 the text, by the keys too, and a new item leaves the listener's place among the earlier ones.
-Until #2302 it stands beside the text from 1100 px, unless the side panel stands beside it
-below 1700 px. A click on an item, or Enter on it, plays from its place, as a click on a
-sentence does (#2298).
+It stands beside the text at every desktop width, whatever the side panel does (#2302). A
+click on an item, or Enter on it, plays from its place, as a click on a sentence does (#2298).
 """
 
 from __future__ import annotations
@@ -22,7 +21,7 @@ from test_captures import at_sentence, flags_at
 from test_player import highlighted, listen_to, paused, wait_for_seek
 from test_player_figures import figure_pdf
 
-from conftest import Live, at_rest, check_axe, tab_key
+from conftest import Live, at_rest, check_axe, open_side_panel, tab_key
 
 WIDE = {"width": 1800, "height": 1000}  # the pane beside the text and the panel beside it
 
@@ -108,7 +107,8 @@ def test_the_pane_is_a_quiet_region_between_the_text_and_the_side_panel(
         """() => !document.getElementById('figures').closest('[aria-live], [role=status],'
             + ' [role=log], [role=alert]') && !document.querySelector('#figures [aria-live]')"""
     )
-    # in Tab order after the text and before the side panel
+    # in Tab order after the text and before the side panel, opened beside it (#2302)
+    open_side_panel(page)
     page.locator("#figures-list").focus()
     page.keyboard.press(tab_key(page))
     assert page.evaluate(
@@ -159,6 +159,7 @@ def test_each_item_shows_once_as_the_voice_reaches_it_and_follows_every_move(
     move_to(page, events[2][0] + 0.2)  # past them all
     wait_shown(page, [table, code, formula])
     # a chapter jump back to the first chapter's start: nothing reached there yet
+    open_side_panel(page)  # beside the pane at this width (#2302)
     page.locator(".chapter-button[data-chapter='0']").click()
     wait_shown(page, [])
     page.locator("#play").click()  # pause what the jump started
@@ -356,9 +357,7 @@ def test_focus_listening_shows_no_pane_and_the_flags_end_before_it(
     expect(page.locator("#figures")).to_be_visible()
     for width in (1800, 1440):
         page.set_viewport_size({"width": width, "height": 900})
-        if width == 1440:
-            page.locator("#panel-toggle").click()  # the pane stands where the panel stood
-            expect(page.locator("#context")).to_be_hidden()
+        expect(page.locator("#context")).to_be_hidden()  # closed until P (#2302)
         expect(page.locator("#figures")).to_be_visible()
         frames(page)
         sentence = at_sentence(page, 1)
@@ -397,43 +396,40 @@ def layout(page: Page) -> dict[str, Any]:
     return found
 
 
-def test_the_pane_stands_beside_the_text_only_where_the_text_keeps_its_measure(
+def test_the_pane_stands_beside_the_text_at_every_desktop_width(
     signed_in: Page, live: Live, tmp_path: Path
 ) -> None:
-    """Until #2302: beside the text from 1100 px, unless the side panel stands beside it
-    below 1700 px; there, and under 1100 px, the page stays as it was."""
+    """#2302 (spec decision 23) ended #2297's interim rule: from 1024 px the pane stands
+    beside the text whatever the side panel does, a bar under 1100 px (its start state), the
+    text at 40ch beside it; under 1024 px, no desktop width, the page stays as it was."""
     page = signed_in
     open_book(page, live, tmp_path, "two.md", TWO_CHAPTERS)
-    for width, panel_open, beside in (
-        (1800, True, True),
+    toggle = page.locator("#panel-toggle")
+    for width, panel_open, bar in (
+        (1800, True, False),
         (1440, True, False),
         (1280, True, False),
-        (1150, False, True),
-        (1024, False, False),
+        (1150, False, False),
+        (1024, False, True),
+        (900, False, None),
     ):
         page.set_viewport_size({"width": width, "height": 900})
         frames(page)
-        if width >= 1280:
-            open_now = page.locator("#panel-toggle").get_attribute("aria-expanded") == "true"
-            if open_now != panel_open:
-                page.locator("#panel-toggle").click()
+        if (toggle.get_attribute("aria-expanded") == "true") != panel_open:
+            toggle.click()
         frames(page)
         found = layout(page)
         assert not found["sideways"], width
-        assert (found["pane"] is not None) is beside, (width, found)
-        if beside:
-            assert found["pane"]["left"] >= found["text"]["right"], (width, found)
-            assert found["text"]["width"] >= 40 * found["ch"], (width, found)
-    # with the side panel closed, the pane takes its place below 1700 px
-    for width in (1440, 1280):
-        page.set_viewport_size({"width": width, "height": 900})
-        frames(page)
-        if page.locator("#panel-toggle").get_attribute("aria-expanded") == "true":
-            page.locator("#panel-toggle").click()
-        frames(page)
-        found = layout(page)
-        assert found["pane"] is not None, width
+        assert (found["pane"] is not None) is (bar is not None), (width, found)
+        if bar is None:
+            continue
+        assert minimised(page) is bar, width
+        assert found["pane"]["left"] >= found["text"]["right"], (width, found)
         assert found["text"]["width"] >= 40 * found["ch"], (width, found)
+        if panel_open:
+            page.keyboard.press("Escape")  # over the pane below 1700 px; Esc closes it
+            if toggle.get_attribute("aria-expanded") == "true":
+                toggle.click()
     assert not live.outside
 
 
@@ -452,14 +448,10 @@ def test_the_pane_passes_axe_in_light_dark_and_german_at_three_widths(
         for width in (1024, 1280, 1440):
             page.set_viewport_size({"width": width, "height": 900})
             frames(page)
-            if width >= 1280 and (
-                page.locator("#panel-toggle").get_attribute("aria-expanded") == "true"
-            ):
-                page.locator("#panel-toggle").click()  # the pane beside the text
             move_to(page, events[-1][0] + 0.2)
             frames(page)
-            if width >= 1280:
-                expect(page.locator("#figures")).to_be_visible()
+            # beside the text, the side panel closed (#2302); a bar under 1100 px
+            expect(page.locator("#figures")).to_be_visible()
             check_axe(page, f"listen with the figures pane, {language}, {width} px")
     page.set_extra_http_headers({})
     page.set_viewport_size({"width": 1280, "height": 720})
@@ -541,6 +533,8 @@ def test_a_click_or_enter_on_an_item_plays_from_its_place_and_the_pane_follows(
     plays_from(page, formula_chunk)
     wait_shown(page, [formula])
     expect(item_button(page, formula)).to_be_focused()  # the focus stays on the item
+    open_side_panel(page)  # beside the pane at this width (#2302)
+    item_button(page, formula).focus()
     page.keyboard.press(tab_key(page))
     assert page.evaluate(
         "() => document.getElementById('context').contains(document.activeElement)"
@@ -719,7 +713,10 @@ def test_the_keys_fold_and_restore_the_pane_and_the_focus_is_never_lost(
     assert not minimised(page)
     page.keyboard.press("Enter")
     expect(restore).to_be_focused()
-    # minimised, the bar's button sits between the text and the side panel in Tab order
+    # minimised, the bar's button sits between the text and the side panel in Tab order,
+    # the panel opened beside it (#2302)
+    page.locator("#panel-toggle").click()
+    restore.focus()
     page.keyboard.press(tab_key(page))
     assert page.evaluate(
         "() => document.getElementById('context').contains(document.activeElement)"
@@ -806,8 +803,8 @@ def test_the_buttons_wait_for_the_script(signed_in: Page, live: Live, tmp_path: 
 def test_axe_passes_with_the_pane_shown_and_minimised(
     signed_in: Page, live: Live, tmp_path: Path
 ) -> None:
-    """In light, dark and German, at 1024, 1280 and 1440 px, the side panel closed where it
-    would stand beside the pane, so the pane or its bar shows from 1100 px."""
+    """In light, dark and German, at 1024, 1280 and 1440 px: the pane or its bar beside the
+    text at each, the side panel closed (#2302)."""
     page = signed_in
     open_book(page, live, tmp_path, "two.md", TWO_CHAPTERS)
     for language in ("en", "de"):
@@ -821,10 +818,6 @@ def test_axe_passes_with_the_pane_shown_and_minimised(
         for width in (1024, 1280, 1440):
             page.set_viewport_size({"width": width, "height": 900})
             frames(page)
-            if width >= 1280 and (
-                page.locator("#panel-toggle").get_attribute("aria-expanded") == "true"
-            ):
-                page.locator("#panel-toggle").click()
             for folded in (False, True):
                 if minimised(page) != folded:
                     page.evaluate(
@@ -834,12 +827,11 @@ def test_axe_passes_with_the_pane_shown_and_minimised(
                     )
                 frames(page)
                 assert minimised(page) is folded
-                if width >= 1280:
-                    expect(page.locator("#figures")).to_be_visible()
-                    button = ".area-restore" if folded else ".area-minimise"
-                    expect(page.locator(f"#figures {button}")).to_be_visible()
+                expect(page.locator("#figures")).to_be_visible()
+                button = ".area-restore" if folded else ".area-minimise"
+                expect(page.locator(f"#figures {button}")).to_be_visible()
                 # a notice's Shown beside button while the pane is visible (#2300)
-                beside_shown = width >= 1280 and not folded
+                beside_shown = not folded
                 assert shown_in_text(page) == [not beside_shown] * 3
                 for each in page.locator("#text .shown-beside").all():
                     if beside_shown:
@@ -915,17 +907,21 @@ def test_while_the_pane_shows_a_figure_leaves_the_text_and_its_notice_stays(
     page.locator("#figures .area-restore").click()
     expect(figure).to_be_hidden()
     expect(button).to_be_visible()
-    # where the pane does not stand beside the text (the side panel beside it at 1280 px,
-    # and below 1100 px), the crop stays in the text
-    for size in ({"width": 1280, "height": 900}, {"width": 1024, "height": 900}):
-        page.set_viewport_size(size)
-        if page.locator("#panel-toggle").get_attribute("aria-expanded") != "true":
-            page.locator("#panel-toggle").click()
-        frames(page)
-        expect(page.locator("#figures-list")).to_be_hidden()
-        notice.scroll_into_view_if_needed()
-        expect(figure).to_be_visible()
-        expect(button).to_be_hidden()
+    # the side panel open over the pane leaves it where it is: the crop stays out of the
+    # text (#2302)
+    page.set_viewport_size({"width": 1280, "height": 900})
+    page.locator("#panel-toggle").click()
+    frames(page)
+    expect(page.locator("#context")).to_be_visible()
+    expect(figure).to_be_hidden()
+    page.keyboard.press("Escape")
+    # under 1024 px, where the pane does not stand beside the text, the crop stays there
+    page.set_viewport_size({"width": 900, "height": 900})
+    frames(page)
+    expect(page.locator("#figures-list")).to_be_hidden()
+    notice.scroll_into_view_if_needed()
+    expect(figure).to_be_visible()
+    expect(button).to_be_hidden()
     assert not live.outside
 
 

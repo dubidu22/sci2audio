@@ -18,7 +18,7 @@ from playwright.sync_api import Page, expect
 from test_focus import nobody_focused
 from test_player import chunk_id, highlighted, listen_to, paused, wait_for_seek
 
-from conftest import Live, check_axe
+from conftest import Live, check_axe, open_side_panel
 from sci2audio.core import Span
 from sci2audio.output import read_readalong
 from sci2audio.output.readalong import to_json
@@ -248,6 +248,7 @@ def test_m_early_in_a_later_piece_marks_the_cut_sentence_and_its_tick_is_at_its_
     assert x is not None
     assert abs(float(x.removesuffix("%")) - chunks[first][0] / length * 100) < 0.01, x
     # the Captures list says that time and its Play from here goes there
+    open_side_panel(page)  # closed until P or its button (#2302)
     page.locator("#tab-captures").click()
     (row,) = page.locator("#capture-list > li").all()
     seconds = int(chunks[first][0])

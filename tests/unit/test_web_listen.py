@@ -611,6 +611,19 @@ def test_focus_listening_is_drawn_hidden_with_its_buttons_disabled(tmp_path: Pat
         assert page.index('id="message"') < page.index('id="focus-view"')
 
 
+def test_the_side_panel_is_drawn_closed(tmp_path: Path) -> None:
+    """#2302, spec #2294 decision 23: the side panel stays closed until P, at every width,
+    so its button is drawn as one that shows it."""
+    client, _config = server(tmp_path)
+    with client:
+        doc = make(client)["doc"]["id"]
+        page = page_of(client, doc)
+        toggle = page.split('id="panel-toggle"')[1].split(">")[0]
+        assert 'aria-expanded="false"' in toggle
+        assert 'aria-label="Show the side panel"' in toggle
+        assert 'title="Show the side panel"' in toggle
+
+
 def test_the_sentence_is_announced_only_when_switched_on(tmp_path: Path) -> None:
     client, _config = server(tmp_path)
     with client:
