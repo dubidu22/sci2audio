@@ -936,8 +936,8 @@ table.changes { width: 100%; font-size: 14px; }
 .area-head .area-restore { display: none; }
 /* minimised (#2299, spec decision 19): a thin bar along the text's edge, the area's name
    written down it and the button that brings the area back; the text takes the room */
-.minimised .area-head { flex-direction: column; gap: 10px; padding: 12px 0; border-bottom: 0; }
-.minimised .area-head h2 { writing-mode: vertical-rl; margin: 0; }
+.figures-pane.minimised .area-head { flex-direction: column; gap: 10px; padding: 12px 0; border-bottom: 0; }
+.figures-pane.minimised .area-head h2 { writing-mode: vertical-rl; margin: 0; }
 .minimised .area-head .area-minimise { display: none; }
 .minimised .area-head .area-restore { display: inline-flex; }
 .listen:has(> .figures-pane.minimised) { --pane: var(--pane-bar); }
@@ -1003,14 +1003,18 @@ html.resizing-x, html.resizing-x * { cursor: col-resize !important; user-select:
   border-top: 1px solid var(--rule-strong); box-shadow: var(--sheet-shadow);
 }
 .footnote-strip.pinned { position: sticky; bottom: var(--dock-h, 0px); }
-.footnote-strip h2 { font: 700 13px/1.3 var(--ui); margin: 0; padding: 10px 64px 4px; color: var(--ink-2); }
-/* its head: the name, and the Skip footnotes switch at its end (#2307) */
-.strip-head { display: flex; flex-wrap: wrap; align-items: center; }
-.strip-head h2 { flex: 1 1 auto; }
+/* its head: the name, the Skip footnotes switch (#2307) and Minimise at its end; minimised
+   (#2310, spec decision 19), the head alone is the bar, one line across the text column,
+   its button bringing the strip back, and the switch stays in view (decision 11) */
+.footnote-strip .strip-head { flex-wrap: wrap; gap: 4px 16px; padding: 6px 12px 0 64px; border-bottom: 0; }
+.footnote-strip .strip-head h2 { flex: 1 1 auto; font: 700 13px/1.3 var(--ui); margin: 0; padding: 0; color: var(--ink-2); }
 .view .strip-skip {
-  display: flex; gap: 8px; align-items: center; max-width: none; margin: 6px 0 0; padding: 0 64px;
+  display: flex; gap: 8px; align-items: center; max-width: none; margin: 0; padding: 0;
   font: 400 13px/1.3 var(--ui); color: var(--ink-2);
 }
+.footnote-strip.minimised { height: auto; }
+.footnote-strip.minimised .strip-head { padding-bottom: 6px; }
+.footnote-strip.minimised > :not(.area-head) { display: none; }
 .view .strip-skip input.switch { margin: 0; }
 .view .strip-first { max-width: none; margin: 0; padding: 2px 64px; font: 400 14px/1.5 var(--ui); color: var(--pencil); }
 .strip-first[hidden] { display: none; }
@@ -1117,8 +1121,8 @@ dialog.keys-sheet::backdrop { background: rgba(17, 19, 23, .45); }
 @media (max-width: 1399px) {
   :root { --rail: 232px; --panel: 320px; }
   .sheet { padding: 24px 48px 48px; }
-  .footnote-strip h2, .view .strip-first, .strip-list { padding-left: 48px; padding-right: 48px; }
-  .view .strip-skip { padding-left: 48px; padding-right: 48px; }
+  .view .strip-first, .strip-list { padding-left: 48px; padding-right: 48px; }
+  .footnote-strip .strip-head { padding-left: 48px; }
   /* the capture keys keep their key caps, the words stay for screen readers only */
   .capkey .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .sheet .capture-flags .flag { width: 14px; }

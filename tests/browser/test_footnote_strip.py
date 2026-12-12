@@ -120,7 +120,10 @@ def test_the_strip_is_a_quiet_labelled_region_at_the_foot_of_the_text_column(
         " && document.activeElement !== document.body"
     )
     listing.focus()
-    # before the list, its head's Skip footnotes switch (#2307), and before that the text
+    # before the list, its head's Minimise button (#2310), its Skip footnotes switch (#2307),
+    # and before that the text
+    page.keyboard.press(f"Shift+{tab_key(page)}")
+    expect(page.locator("#footnotes .area-minimise")).to_be_focused()
     page.keyboard.press(f"Shift+{tab_key(page)}")
     expect(page.locator("#skip-notes")).to_be_focused()
     page.keyboard.press(f"Shift+{tab_key(page)}")
@@ -392,12 +395,14 @@ def test_a_chapter_added_to_a_growing_book_brings_its_notes(
         at_rest(page)
         expect(page.locator("#play")).to_be_enabled()
         expect(page.locator("#footnotes-list > li")).to_have_text(["Note one.", "Note two."])
+        assert not strip_minimised(page)
         page.evaluate("() => { window.sameLoad = true; }")
         hold.gate.set()
         expect(page.locator(".chapter-button")).to_have_count(3, timeout=60_000)
         expect(page.locator("#footnotes-list > li")).to_have_text(
             ["Note one.", "Note two.", "Note three."]
         )
+        assert not strip_minimised(page)  # a chapter's arrival never flips it (#2310)
         assert page.evaluate("() => window.sameLoad === true")
         third = page.evaluate(
             "() => { const n = document.getElementById('footnotes-list').lastElementChild;"
@@ -459,4 +464,223 @@ def test_the_strip_passes_axe_in_light_dark_and_german_at_1024_and_1440(
             assert strip["y"] + strip["height"] <= dock["y"] + 1, (width, strip, dock)
             check_axe(page, f"listen with a note in the strip, {language}, {width} px")
     page.set_extra_http_headers({})
+    assert not live.outside
+
+
+# ---- minimised to a bar and brought back (#2310, spec decisions 11, 15, 16, 19 and 23) -----
+
+PLAIN = b"# One\n\nJust text here, and no note at all.\n\nA second sentence ends it.\n"
+
+
+def strip_minimised(page: Page) -> bool:
+    found: bool = page.evaluate(
+        "() => document.getElementById('footnotes').classList.contains('minimised')"
+    )
+    return found
+
+
+def layout_requests(page: Page) -> list[str]:
+    """Every request to the layout route from now on: the strip keeps nothing until #2318."""
+    sent: list[str] = []
+    page.on(
+        "request",
+        lambda request: (
+            sent.append(request.post_data or "") if "/player/layout" in request.url else None
+        ),
+    )
+    return sent
+
+
+def test_minimise_folds_the_strip_to_a_bar_and_its_button_brings_it_back(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """Spec decision 19: a thin bar labelled Footnotes with a button that restores the strip;
+    while minimised the note shows in the text as today (decision 15). The state lasts for
+    the page: a move on the timeline keeps it, and the strip comes back with the group of
+    the place the voice reached meanwhile."""
+    page = signed_in
+    open_notes(page, live, tmp_path)
+    sent = layout_requests(page)
+    a, b, c = notes_of(page)
+    strip = page.locator("#footnotes")
+    minimise = strip.get_by_role("button", name="Minimise the footnote strip")
+    restore = strip.get_by_role("button", name="Show the footnote strip")
+    expect(minimise).to_be_visible()
+    expect(minimise).to_be_enabled()
+    expect(restore).to_be_hidden()
+    move_to(page, a["show"][0] + 0.001)
+    wait_shown(page, [a["block"]])
+    shown = box(page, "#footnotes")
+    minimise.click()
+    assert strip_minimised(page)
+    expect(restore).to_be_visible()
+    expect(restore).to_be_focused()  # the button that took the pressed one's place
+    expect(minimise).to_be_hidden()
+    # a thin bar, still the region labelled Footnotes, its name and the switch on it
+    expect(page.get_by_role("region", name="Footnotes")).to_be_visible()
+    expect(page.locator("#footnotes-heading")).to_be_visible()
+    expect(page.get_by_role("switch", name="Skip footnotes")).to_be_visible()
+    expect(page.locator("#footnotes-list")).to_be_hidden()
+    expect(page.locator("#footnotes-first")).to_be_hidden()
+    frames(page)
+    bar = box(page, "#footnotes")
+    assert bar["height"] <= 48, bar
+    assert bar["height"] < shown["height"]
+    assert abs(bar["width"] - shown["width"]) < 1  # as wide as the sheet, as before
+    # at the foot of the window's free height, above the dock, while the text scrolls
+    for scroll in (0, 900):
+        page.evaluate("(y) => window.scrollTo(0, y)", scroll)
+        frames(page)
+        bar, dock = box(page, "#footnotes"), box(page, "#dock")
+        assert bar["y"] + bar["height"] <= dock["y"] + 1, (scroll, bar, dock)
+        assert dock["y"] - (bar["y"] + bar["height"]) < 2, (scroll, bar, dock)
+    page.evaluate("() => window.scrollTo(0, 0)")
+    # the note shows in the text as today
+    expect(page.locator("#text .s", has_text="A short note.")).to_be_visible()
+    # the state lasts for the page: the voice moves on, the bar stays
+    move_to(page, b["show"][0] + 0.001)
+    wait_shown(page, [b["block"], c["block"]])
+    frames(page)
+    assert strip_minimised(page)
+    expect(page.locator("#footnotes-list")).to_be_hidden()
+    restore.click()
+    assert not strip_minimised(page)
+    expect(minimise).to_be_focused()
+    expect(restore).to_be_hidden()
+    expect(page.locator("#footnotes-list > li:not([hidden])")).to_have_text(TEXTS[1:])
+    frames(page)
+    assert abs(box(page, "#footnotes")["height"] - shown["height"]) < 1
+    assert sent == []  # kept for every document from #2318 on
+    assert not live.outside
+
+
+def test_the_keys_fold_and_restore_the_strip_and_the_focus_is_never_lost(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    page = signed_in
+    open_notes(page, live, tmp_path)
+    minimise = page.locator("#footnotes .area-minimise")
+    restore = page.locator("#footnotes .area-restore")
+    switch = page.locator("#skip-notes")
+    minimise.focus()
+    page.keyboard.press("Enter")
+    expect(restore).to_be_focused()
+    assert strip_minimised(page)
+    page.keyboard.press(" ")
+    expect(minimise).to_be_focused()
+    assert not strip_minimised(page)
+    page.keyboard.press("Enter")
+    expect(restore).to_be_focused()
+    # minimised, the bar holds the switch and then its button, and the keys go on past it
+    page.keyboard.press(f"Shift+{tab_key(page)}")
+    expect(switch).to_be_focused()
+    page.keyboard.press(tab_key(page))
+    expect(restore).to_be_focused()
+    page.keyboard.press(tab_key(page))
+    assert page.evaluate(
+        "() => !document.getElementById('footnotes').contains(document.activeElement)"
+        " && document.activeElement !== document.body"
+    )
+    assert not live.outside
+
+
+def test_a_document_without_notes_starts_minimised_and_can_be_restored(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """Spec decision 16; the automatic start state is restored like any other, and is never
+    kept as the listener's choice (decision 23): a reload draws it again."""
+    page = signed_in
+    sent = layout_requests(page)
+    open_notes(page, live, tmp_path, "plain.md", PLAIN)
+    assert notes_of(page) == []
+    assert strip_minimised(page)
+    restore = page.get_by_role("button", name="Show the footnote strip")
+    expect(restore).to_be_visible()
+    expect(restore).to_be_enabled()
+    expect(page.get_by_role("switch", name="Skip footnotes")).to_be_visible()
+    expect(page.locator("#footnotes-list")).to_be_hidden()
+    assert box(page, "#footnotes")["height"] <= 48
+    restore.click()
+    assert not strip_minimised(page)
+    expect(page.locator("#footnotes .area-minimise")).to_be_focused()
+    expect(page.locator("#footnotes-first")).to_be_visible()
+    page.reload()
+    at_rest(page)
+    expect(page.locator("#timeline")).to_be_enabled()
+    assert strip_minimised(page)
+    # and one with notes opens shown again after the listener minimised it on its page
+    page.goto(live.url + "/")
+    open_notes(page, live, tmp_path)
+    assert not strip_minimised(page)
+    page.locator("#footnotes .area-minimise").click()
+    page.reload()
+    at_rest(page)
+    expect(page.locator("#timeline")).to_be_enabled()
+    assert not strip_minimised(page)
+    assert sent == []
+    assert not live.outside
+
+
+def test_the_strip_s_buttons_wait_for_the_script(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """Drawn disabled until player.js wires them (#350): a press before is never lost."""
+    page = signed_in
+    open_notes(page, live, tmp_path)
+    held: list[Route] = []
+    page.route("**/static/player.js", lambda route: held.append(route))
+    page.reload(wait_until="commit")
+    page.wait_for_function("() => document.getElementById('footnotes') !== null")
+    page.wait_for_function("() => document.readyState !== 'loading'")
+    states = page.evaluate(
+        "() => [...document.querySelectorAll('#footnotes .area-head button')].map(e => e.disabled)"
+    )
+    assert states == [True, True]
+    assert held, "player.js was not requested"
+    held[0].continue_()
+    page.wait_for_function(
+        "() => [...document.querySelectorAll('#footnotes .area-head button')]"
+        ".every(e => !e.disabled)"
+    )
+    page.unroute("**/static/player.js")
+    assert not live.outside
+
+
+def test_axe_passes_with_the_strip_shown_and_minimised(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """In light, dark and German, at 1024 and 1440 px."""
+    page = signed_in
+    open_notes(page, live, tmp_path)
+    (a, *_rest) = notes_of(page)
+    for language in ("en", "de"):
+        if language == "de":
+            page.set_extra_http_headers({"Accept-Language": "de"})
+            page.reload()
+            at_rest(page)
+            expect(page.get_by_role("button", name="Fußnotenstreifen minimieren")).to_be_visible()
+        move_to(page, a["show"][0] + 0.001)
+        wait_shown(page, [a["block"]])
+        for width in (1024, 1440):
+            page.set_viewport_size({"width": width, "height": 800})
+            frames(page)
+            for folded in (False, True):
+                if strip_minimised(page) != folded:
+                    page.evaluate(
+                        """(folded) => document.querySelector(folded
+                            ? '#footnotes .area-minimise' : '#footnotes .area-restore').click()""",
+                        folded,
+                    )
+                frames(page)
+                assert strip_minimised(page) is folded
+                button = ".area-restore" if folded else ".area-minimise"
+                expect(page.locator(f"#footnotes {button}")).to_be_visible()
+                expect(page.locator("#skip-notes")).to_be_visible()
+                assert not page.evaluate("() => document.documentElement.scrollWidth > innerWidth")
+                bar, dock = box(page, "#footnotes"), box(page, "#dock")
+                assert bar["y"] + bar["height"] <= dock["y"] + 1, (width, folded, bar, dock)
+                state = "minimised" if folded else "shown"
+                check_axe(page, f"listen, the footnote strip {state}, {language}, {width} px")
+    page.set_extra_http_headers({})
+    page.set_viewport_size(WIDE)
     assert not live.outside

@@ -26,9 +26,11 @@ from test_web_player import (
 )
 from web_helpers import offline, wait  # noqa: F401 - fixture
 
-from sci2audio.core import Block, BlockKind, Section
+from sci2audio.app.audiobook import Current, Located
+from sci2audio.app.playable import ChapterRecord
+from sci2audio.core import Block, BlockKind, Document, Section
 from sci2audio.testing.documents import make_document
-from sci2audio.web.player import PlayerView, build_view
+from sci2audio.web.player import PlayerView, build_view, player_of
 
 pytestmark = [pytest.mark.timeout(120), pytest.mark.usefixtures("offline")]
 
@@ -117,8 +119,11 @@ def test_an_audiobook_read_before_213_has_an_item_for_each_note_where_it_is_hear
 
 
 def strip_of(page: str) -> str:
-    """The footnote strip's HTML, which stands after the text, at the foot of its column."""
-    found = re.search(r'<section class="footnote-strip" id="footnotes".*?</section>', page, re.S)
+    """The footnote strip's HTML, which stands after the text, at the foot of its column,
+    minimised or not (#2310)."""
+    found = re.search(
+        r'<section class="footnote-strip(?: minimised)?" id="footnotes".*?</section>', page, re.S
+    )
     assert found is not None, "no footnote strip"
     return found[0]
 
@@ -200,17 +205,73 @@ def test_each_item_draws_its_note_as_the_text_does_with_no_ids(tmp_path: Path) -
                 assert f'id="{element}"' in page.split('id="footnotes"')[0]
 
 
-def test_a_document_without_notes_draws_the_strip_with_its_quiet_line_only(
-    tmp_path: Path,
-) -> None:
-    """Until #2310 minimises it, the strip is always there."""
+def test_a_document_without_notes_draws_the_strip_minimised(tmp_path: Path) -> None:
+    """Spec decision 16 (#2310): a thin bar labelled Footnotes, whose button brings the strip
+    back with its quiet line; it replaces #2309's "always there"."""
     client, _config = server(tmp_path)
     with client:
         made = make(client, b"# One\n\nJust text here.\n", "plain.md")
         assert made["job"]["state"] == "done", made["job"]
-        strip = strip_of(client.get(f"/documents/{made['doc']['id']}/listen").text)
+        doc = made["doc"]["id"]
+        response = client.get(f"/documents/{doc}/listen")
+        assert response.context["strip"] is False
+        strip = strip_of(response.text)
+        assert strip.startswith(
+            '<section class="footnote-strip minimised" id="footnotes"'
+            ' aria-labelledby="footnotes-heading">'
+        )
+        assert '<h2 id="footnotes-heading">Footnotes</h2>' in strip_head(strip)
         assert 'id="footnotes-first"' in strip
         assert items_of(strip) == {}
+        client.cookies.set("sci2audio-language", "de")
+        german = strip_of(client.get(f"/documents/{doc}/listen").text)
+        assert german.startswith('<section class="footnote-strip minimised" id="footnotes"')
+        assert '<h2 id="footnotes-heading">Fußnoten</h2>' in german
+
+
+def test_a_document_with_notes_draws_the_strip_shown(tmp_path: Path) -> None:
+    client, _config = server(tmp_path)
+    with client:
+        made = make(client, NOTED, "notes.md")
+        response = client.get(f"/documents/{made['doc']['id']}/listen")
+        assert response.context["strip"] is True
+        assert strip_of(response.text).startswith('<section class="footnote-strip" id="footnotes"')
+
+
+def strip_head(strip: str) -> str:
+    """The strip's head: its name, the Skip footnotes switch, and the buttons that fold the
+    strip to a bar and bring it back."""
+    found = re.search(r'<div class="area-head strip-head">.*?</div>', strip, re.S)
+    assert found is not None, "no head"
+    return found[0]
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_the_strip_has_both_buttons_drawn_disabled_after_its_switch(
+    tmp_path: Path, language: str
+) -> None:
+    """Spec decision 19 (#2310): Minimise and its bar's button, named, as icon buttons are,
+    and drawn disabled until player.js wires them (#350). They stand in the strip's head
+    after the Skip footnotes switch, which the bar keeps (spec decision 11)."""
+    minimise, restore, skip = {
+        "en": ("Minimise the footnote strip", "Show the footnote strip", "Skip footnotes"),
+        "de": ("Fußnotenstreifen minimieren", "Fußnotenstreifen zeigen", "Fußnoten überspringen"),
+    }[language]
+    client, _config = server(tmp_path)
+    with client:
+        client.cookies.set("sci2audio-language", language)
+        made = make(client, NOTED, "notes.md")
+        head = strip_head(strip_of(client.get(f"/documents/{made['doc']['id']}/listen").text))
+        buttons = re.findall(r"<button[^>]*>", head)
+        assert buttons == [
+            f'<button type="button" class="icon-btn area-minimise" aria-label="{minimise}"'
+            f' title="{minimise}" disabled>',
+            f'<button type="button" class="icon-btn area-restore" aria-label="{restore}"'
+            f' title="{restore}" disabled>',
+        ]
+        assert f'<label for="skip-notes">{skip}</label>' in head
+        assert head.index('id="footnotes-heading"') < head.index('id="skip-notes"')
+        assert head.index('id="skip-notes"') < head.index("area-minimise")
 
 
 def test_an_older_audiobook_draws_the_strip(tmp_path: Path) -> None:
@@ -257,6 +318,90 @@ def test_each_chapter_fragment_brings_the_strip_items_of_its_own_notes(tmp_path:
         last = fragment(book, 2).json()
         (third,) = last["notes"]
         assert words(items_of(last["strip"])[third["block"]]) == "Note three."
+    finally:
+        book.gate.set()
+        wait(book.client, book.job)
+
+
+# ---- whether the audiobook holds any note (spec decision 16, #2310) --------------------------
+
+
+def test_the_flag_is_true_for_notes_read_and_for_notes_left_out_only() -> None:
+    spans = [(0, 0, 3), (0, 3, 9), (1, 0, 1), (1, 2, 9), (0, 11, 20), (2, 0, 1), (2, 2, 10)]
+    read = build_view(two_notes(), record(chunks=8), readalong([*spans, (0, 22, 27)], joins=[1]))
+    assert read.strip is True
+    # left out on Prepare: no chunk reads them, and the strip has no item of them yet (#2313)
+    left = [(0, 0, 9), (0, 11, 20), (0, 22, 27)]
+    out = build_view(two_notes(), record(chunks=3, switched_off=frozenset()), readalong(left))
+    assert strip_blocks(out) == [[]]
+    assert out.strip is True
+
+
+def test_the_flag_is_false_without_a_note() -> None:
+    document = make_document([("heading", "One"), ("paragraph", "Text.")])
+    assert build_view(document, record(chunks=2), readalong([(0, 0, 3), (1, 0, 5)])).strip is False
+
+
+def two_chapters(note_in_second: bool = True) -> Document:
+    return make_document(
+        [
+            ("heading", "One"),
+            ("paragraph", "Text."),
+            ("heading", "Two"),
+            ("paragraph", "More.1" if note_in_second else "More."),
+            Block(BlockKind.FOOTNOTE, "1 A note.", label="1")
+            if note_in_second
+            else ("paragraph", "End."),
+        ],
+        sections=(Section("One", 1, 0, 2), Section("Two", 1, 2, 5)),
+        tags={3: [(5, 6, "sup")]} if note_in_second else None,
+    )
+
+
+def played(document: Document, planned: tuple[int, ...] | None) -> PlayerView:
+    """The first chapter played; with `planned`, a book still growing that the job was asked
+    to make those chapters of."""
+    data = readalong([(0, 0, 3), (1, 0, 5)])
+    growing = None if planned is None else ChapterRecord(False, "", planned)
+    current = Current(record(chunks=2), Located(Path("/book"), data), growing)
+    view, _sentences = player_of(current, document, "digest", "doc", None)
+    return view
+
+
+def test_the_flag_is_true_for_a_note_in_a_chapter_still_planned() -> None:
+    """A growing book does not flip when the chapter arrives: it opens shown (#2310)."""
+    view = played(two_chapters(), (0, 1))
+    assert [c.title for c in view.chapters] == ["One"]
+    assert view.notes == []
+    assert view.strip is True
+
+
+def test_the_flag_is_false_for_a_note_only_in_a_chapter_not_asked_for() -> None:
+    assert played(two_chapters(), (0,)).strip is False
+    assert played(two_chapters(), None).strip is False  # a finished book of chapter one
+    assert played(two_chapters(note_in_second=False), (0, 1)).strip is False
+
+
+GROWING_LATE = (
+    b"# Introduction\n\nThings happen.\n\n# Methods\n\nWe measured it.\n\n# Results\n\n"
+    + GATE_TEXT.encode()
+    + b"[^c]\n\n[^c]: Note three.\n"
+)
+
+
+def test_a_growing_book_whose_only_note_waits_in_a_later_chapter_draws_the_strip(
+    tmp_path: Path,
+) -> None:
+    """Spec decision 16: the note lies in the third chapter, still being made; the strip is
+    shown, with no item yet and its quiet line, so the chapter's arrival changes nothing."""
+    book = start_growing(tmp_path, data=GROWING_LATE, name="paper.md")
+    try:
+        page = book.page()
+        assert len(player_data(page)["chapters"]) == 2
+        strip = strip_of(page)
+        assert strip.startswith('<section class="footnote-strip" id="footnotes"')
+        assert items_of(strip) == {}
+        assert 'id="footnotes-first"' in strip
     finally:
         book.gate.set()
         wait(book.client, book.job)
