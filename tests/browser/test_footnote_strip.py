@@ -120,6 +120,9 @@ def test_the_strip_is_a_quiet_labelled_region_at_the_foot_of_the_text_column(
         " && document.activeElement !== document.body"
     )
     listing.focus()
+    # before the list, its head's Skip footnotes switch (#2307), and before that the text
+    page.keyboard.press(f"Shift+{tab_key(page)}")
+    expect(page.locator("#skip-notes")).to_be_focused()
     page.keyboard.press(f"Shift+{tab_key(page)}")
     assert page.evaluate(
         """() => document.querySelector('.desk').contains(document.activeElement)

@@ -143,9 +143,14 @@
     the note of the sentence being read, the notes of one sentence together, and before the
     first one the quiet line. A labelled region after the text, quiet for screen readers,
     since the voice reads the note itself; its list takes the focus, so the keys scroll it.
-    Until #2310 it stands there for every document. -#}
+    Until #2310 it stands there for every document. Its head holds the Skip footnotes switch
+    (#2307, spec decision 11), off on every page until #2308 remembers it, and drawn
+    disabled until player.js wires it. -#}
 <section class="footnote-strip" id="footnotes" aria-labelledby="footnotes-heading">
-  <h2 id="footnotes-heading">{{ t('listen.footnotes') }}</h2>
+  <div class="strip-head">
+    <h2 id="footnotes-heading">{{ t('listen.footnotes') }}</h2>
+    <p class="strip-skip"><input type="checkbox" role="switch" class="switch" id="skip-notes"{% if keys %} aria-keyshortcuts="S"{% endif %} disabled> <label for="skip-notes">{{ t('listen.skip_notes') }}</label></p>
+  </div>
   <p class="strip-first" id="footnotes-first">{{ t('listen.footnotes_first') }}</p>
   <ol class="strip-list" id="footnotes-list" aria-labelledby="footnotes-heading" tabindex="0">
   {% for chapter in view.chapters %}{% for item in chapter.strip %}
@@ -166,7 +171,7 @@
     <p class="cur"><span class="now-bar" id="focus-bar" aria-hidden="true" hidden></span><span id="focus-now"></span><span class="focus-flags" id="focus-flags" aria-hidden="true" hidden></span></p>
     <p class="next" id="focus-next"></p>
   </div>
-  {% if keys %}<p class="focus-foot"><span>{{ key('space') }} {{ t('keys.play') }}</span><span>{{ key('left') }} {{ key('right') }} {{ t('keys.prevnext') }}</span><span>{{ key('N') }} {{ t('capture.note') }}</span><span>{{ key('Q') }} {{ t('capture.quote') }}</span><span>{{ key('C') }} {{ t('capture.card') }}</span><span>{{ key('M') }} {{ t('capture.mark') }}</span><span>{{ key('?') }} {{ t('nav.shortcuts') }}</span></p>{% endif %}
+  {% if keys %}<p class="focus-foot"><span>{{ key('space') }} {{ t('keys.play') }}</span><span>{{ key('left') }} {{ key('right') }} {{ t('keys.prevnext') }}</span><span>{{ key('N') }} {{ t('capture.note') }}</span><span>{{ key('Q') }} {{ t('capture.quote') }}</span><span>{{ key('C') }} {{ t('capture.card') }}</span><span>{{ key('M') }} {{ t('capture.mark') }}</span><span>{{ key('S') }} {{ t('listen.skip_notes') }}</span><span>{{ key('?') }} {{ t('nav.shortcuts') }}</span></p>{% endif %}
 </section>
 </div>
 {#- The figures pane (#2297, spec #2294 decisions 5 and 25): each figure, table, formula and

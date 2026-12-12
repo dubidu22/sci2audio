@@ -249,8 +249,8 @@ def test_the_player_by_keyboard_only(signed_in: Page, live: Live) -> None:
         outline = page.evaluate("() => getComputedStyle(document.activeElement).outlineStyle")
         assert outline != "none", f"no focus ring on {order[-1]} after {order}"
     # the paper header's tabs first (#391), then the dock in the order it shows (#393), the
-    # Focus button (#394), the panel's button, the footnote strip's list at the foot of
-    # the text (#2309), and the panel: its selected tab, the
+    # Focus button (#394), the panel's button, the footnote strip's Skip footnotes switch
+    # (#2307) and list at the foot of the text (#2309), and the panel: its selected tab, the
     # chapters, Generate for the chapter not generated and for all of them (#726), the
     # whole-book download (#725) and the follow switch; the hidden button, the status line
     # and the panel's other tab are skipped
@@ -264,6 +264,7 @@ def test_the_player_by_keyboard_only(signed_in: Page, live: Live) -> None:
         "speed",
         "focus-on",
         "panel-toggle",
+        "skip-notes",
         "footnotes-list",
         "tab-outline",
         "panel-close",

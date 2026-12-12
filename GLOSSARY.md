@@ -222,6 +222,10 @@ _Avoid_: figure panel, sidebar, gallery
 The area at the foot of the text column on the Listen page that shows the footnote of the sentence being read: the notes whose mark is in the last such sentence the voice has reached, together and in reading order, until the next note's sentence starts; a note whose mark was not found shows when the voice reaches it. The note is marked while its hint or its text is read; before the first note one quiet line stands there. It stays in view while the text scrolls, follows the audio on a rewind or a jump, and is a labelled region that never speaks by itself (#2309, spec #2294).
 _Avoid_: footnote panel, footnote bar, notes pane
 
+**Skip footnotes**:
+A switch on the Listen page, in the footnote strip's head, and its key S, also in Focus listening: off by default, with it on the player lets the voice say each note's hint and goes on after the note's text, moving from the hint's end to the end of the note's last chunk, so the pause after the note stays and no sentence of the note's text is marked; a chunk that reads the hint and the note's first sentence together is played. A click on a sentence of a note plays that note in full. It changes only what the page plays: the audiobook's files, and an exported MP3 or M4B, read every note in full (#2307, spec #2294 decision 11).
+_Avoid_: hide footnotes, mute notes, footnote text off (the Prepare page's switch, which leaves the notes out of the audio)
+
 **Show event**:
 An instruction to the Listen page's figures pane: show this figure, table, formula or code block from this time on the book's timeline, with the chunk a click plays from and a reason: `placed` where the voice reaches the item in the reading order (#2295), `referenced` where the text refers to it (kept for #2338).
 _Avoid_: figure cue, pane event, figure timestamp
