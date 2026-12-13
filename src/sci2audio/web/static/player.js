@@ -266,6 +266,36 @@ function readAlong() {
     fronted = true;
   }
 
+  // A chapter added to a growing book brings its items, drawn as the page draws its own, and
+  // their show events (#2304). The book grows only at its end, so its events follow the
+  // page's by time, ties after them in reading order, and the events the pane shows stay
+  // its first ones; a sort, should one ever come earlier, has the pane sorted afresh. Its
+  // items wait hidden for their events, and the pane's state stays (spec decision 8).
+  function takeItems(html, events) {
+    if (paneList && html) {
+      const holder = document.createElement("template");
+      holder.innerHTML = html;
+      const added = [...holder.content.children];
+      paneList.append(holder.content);
+      for (const item of added) {
+        paneItems.set(Number(item.dataset.block), item);
+        figuresIn(item); // in the page: a picture in the template never loads
+        // drawn disabled until wired, as the page's own (#350)
+        for (const button of item.querySelectorAll(".pane-play")) button.disabled = false;
+        if (canEnlarge) {
+          for (const button of item.querySelectorAll(".pane-enlarge")) button.disabled = false;
+        }
+      }
+    }
+    if (!events?.length) return;
+    const last = shows.length ? shows[shows.length - 1][0] : -Infinity;
+    shows.push(...events);
+    if (events[0][0] < last) {
+      shows.sort((a, b) => a[0] - b[0]); // stable: ties stay in reading order
+      showsBefore = -1;
+    }
+  }
+
   // a jump sorts the pane again, also to a place with the same items reached, and shows the
   // strip's group of the place in place of a note a number put there (#2311)
   function jumped() {
@@ -2078,6 +2108,8 @@ function readAlong() {
       text.append(section);
       laidOut(section);
       figuresIn(section);
+      for (const button of section.querySelectorAll(".shown-beside")) button.disabled = false;
+      takeItems(part.pane, part.shows); // its figures and tables for the pane (#2304)
       if (stripList && part.strip) {
         holder.innerHTML = part.strip; // the strip's items of its notes (#2309)
         stripList.append(holder.content);

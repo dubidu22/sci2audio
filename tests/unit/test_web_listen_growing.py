@@ -253,6 +253,41 @@ def test_the_chapter_fragment_holds_its_own_show_events(tmp_path: Path) -> None:
         wait(book.client, book.job)
 
 
+def pane_items(html: str) -> dict[int, str]:
+    """Each figures pane item's HTML, by its block."""
+    found = re.findall(r'<li class="pane-item" data-block="(\d+)" hidden>(.*?)</li>', html, re.S)
+    return {int(block): item for block, item in found}
+
+
+def test_the_chapter_fragment_brings_its_pane_items_and_their_notices_beside(
+    tmp_path: Path,
+) -> None:
+    """#2304: each chapter's fragment brings the figures pane's items of its show events,
+    drawn as the page draws them, and its text draws their notices as the page does while
+    the pane is beside it (#2300); a chapter that arrives brings its own."""
+    book = start_growing(tmp_path, data=FIGURED, name="paper.md")
+    try:
+        page = book.page()
+        drawn = pane_items(page)
+        assert len(drawn) == 2  # the table and the code block; the formula's chapter waits
+        for n in range(len(book.data()["chapters"])):
+            part: dict[str, Any] = fragment(book, n).json()
+            own = [show[2] for show in part["shows"]]
+            assert pane_items(part["pane"]) == {block: drawn[block] for block in own}
+            for block in own:
+                assert f'id="beside-{block}"' in part["html"]
+                assert f'id="beside-{block}"' in page
+        book.finish()
+        last = fragment(book, 2).json()
+        ((_, _, formula, _),) = last["shows"]
+        assert list(pane_items(last["pane"])) == [formula]
+        assert "E = mc^2" in pane_items(last["pane"])[formula]
+        assert f'aria-labelledby="beside-{formula} pane-name-{formula}"' in last["html"]
+    finally:
+        book.gate.set()
+        wait(book.client, book.job)
+
+
 def test_a_chapter_not_ready_has_no_fragment(growing: Growing) -> None:
     assert fragment(growing, 2).status_code == 404
     assert fragment(growing, -1).status_code == 404
