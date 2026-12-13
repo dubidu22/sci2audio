@@ -18,7 +18,7 @@ from playwright.sync_api import Page, expect
 from test_flow import update
 from test_player import chunk_id, listen_to
 
-from conftest import Live, check_axe, settled, tab_key
+from conftest import Live, check_axe, open_side_panel, settled, tab_key
 
 PAPER = (
     "# Learning\n\n"
@@ -92,9 +92,10 @@ def test_the_glossary_by_keyboard_and_the_tooltip_over_a_short_form(
 ) -> None:
     page = signed_in
     listen_to(page, live, tmp_path / "paper.md", PAPER.encode("utf-8"))
-    # in the Changes tab: the arrow keys reach it (APG tabs), then Tab the list itself
+    # in the Changes tab: Enter on the panel's button opens it with the focus on its tabs
+    # (#2302), the arrow keys reach it (APG tabs), then Tab the list itself
     page.locator("#panel-toggle").focus()
-    page.keyboard.press(tab_key(page))
+    page.keyboard.press("Enter")
     expect(page.locator("#tab-outline")).to_be_focused()
     page.keyboard.press("Home")
     expect(page.locator("#tab-changes")).to_be_focused()
@@ -110,6 +111,8 @@ def test_the_glossary_by_keyboard_and_the_tooltip_over_a_short_form(
         re.compile(r"MLP\s*Multi-Layer Perceptron\s*Defined on page 1 · Learning")
     )
     check_axe(page, "listen with the glossary")
+    page.keyboard.press("Escape")  # the panel over the pane closes, the text uncovered (#2302)
+    expect(page.locator("#context")).to_be_hidden()
 
     # every printed MLP carries its term; the tooltip shows the panel's row
     terms = page.locator("#text .term")
@@ -162,6 +165,7 @@ def test_a_paper_with_no_definition_has_no_review_line_and_an_empty_glossary(
 ) -> None:
     page = signed_in
     listen_to(page, live, tmp_path / "plain.md", NO_DEFINITION.encode("utf-8"))
+    open_side_panel(page)  # closed until P or its button (#2302)
     page.get_by_role("tab", name="Changes").click()
     expect(page.locator("#glossary-empty")).to_have_text("This text defines no abbreviations.")
     expect(page.locator("#text .term")).to_have_count(0)

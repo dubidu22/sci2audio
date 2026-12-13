@@ -53,21 +53,91 @@ function readAlong() {
   let panelByKey = null; // P: shows or hides the panel, leaving the focus where it is (#461)
   let growing = null; // a book still being made (#724), see grow()
 
+  // the footnote strip (#2309) stays at the foot of the text column, above the dock
+  const stripArea = document.getElementById("footnotes");
+
   // the dock is pinned to the window's foot only while it takes at most a quarter of the
   // window, and then nothing focused or scrolled to may hide under it (WCAG 1.4.10, 2.4.11):
-  // the page gets room below and scroll padding. Pinning does not change the dock's height,
-  // so the observer below does not loop.
+  // the page gets room below and scroll padding. The footnote strip stays above it while it
+  // keeps within its handle's limits, at most 40% of the window with 200 px left to the
+  // text above it (#2312), and adds its height. Pinning changes neither height, so the
+  // observer below does not loop.
+  const TEXT_ROOM = 200; // the least the text keeps above the strip (#2312)
+  const docked = () => (bar.offsetHeight <= window.innerHeight / 4 ? bar.offsetHeight : 0);
+  let stripSize = null; // the strip's handle, below
   function pad() {
+    stripSize?.update(); // the window, or the dock's room, may hold the strip to other limits
     const root = document.documentElement;
     const height = bar.offsetHeight;
-    const fits = height <= window.innerHeight / 4;
+    const dock = docked();
+    const fits = dock > 0;
+    const strip = stripArea ? stripArea.offsetHeight : 0; // 0 while hidden (Focus listening)
+    // a pixel's grace: the strip's height is drawn in fractions of one
+    const stripFits =
+      strip > 0 && strip <= 0.4 * window.innerHeight + 1 && window.innerHeight - dock - strip >= TEXT_ROOM - 1;
+    const below = dock + (stripFits ? strip : 0);
+    stripArea?.classList.toggle("pinned", stripFits);
     bar.classList.toggle("pinned", fits);
     root.classList.toggle("dock-pinned", fits);
     root.style.setProperty("--dock-h", fits ? `${height}px` : "0px");
-    root.style.scrollPaddingBottom = fits ? `${height + 8}px` : "";
+    root.style.scrollPaddingBottom = below ? `${below + 8}px` : "";
   }
   pad();
-  if (window.ResizeObserver) new ResizeObserver(pad).observe(bar);
+  // the strip folds to a bar and back (#2310, spec #2294 decision 19), and the page pins it
+  // again. Every change the listener makes, by its buttons or its handle, is kept for every
+  // document (#2318); a start state, a document with no note, is none. Its notes leave the
+  // text or come back (#2311), so the bar and the flags beside the text move.
+  const stripFold = foldable(stripArea, (minimised, chosen) => {
+    pad();
+    placeBars();
+    if (chosen) keepStrip(true);
+  });
+
+  // its handle sizes it (#2312, spec decision 19): at least its head and two lines of note
+  // text, at most 40% of the window, and never so tall that the text above it keeps less
+  // than 200 px beside the pinned dock, unless the minimum leaves it less; a fifth of the
+  // window by default. While it is hidden (Focus listening) it has no limits, and its height
+  // waits. The height is kept for every document with its state (#2318).
+  function stripLimits() {
+    const head = stripArea.querySelector(".area-head");
+    if (!head || !stripArea.getClientRects().length) return null;
+    // two lines of a note as the list draws them, its own padding with them; measured in
+    // the head, which the bar keeps, so the minimised strip knows them too
+    const probe = document.createElement("ol");
+    probe.className = "strip-list";
+    probe.setAttribute("aria-hidden", "true");
+    probe.style.cssText = "position: absolute; left: 0; right: 0; visibility: hidden";
+    const item = document.createElement("li");
+    item.className = "strip-item";
+    item.append("0", document.createElement("br"), "0");
+    probe.append(item);
+    head.append(probe);
+    const lines = probe.getBoundingClientRect().height;
+    probe.remove();
+    // the head's own line: the bar adds padding below it, the shown strip none
+    const style = getComputedStyle(head);
+    const line = head.getBoundingClientRect().height - parseFloat(style.paddingBottom);
+    const border = parseFloat(getComputedStyle(stripArea).borderTopWidth);
+    const whole = document.documentElement.clientHeight;
+    return {
+      min: Math.ceil(border + line + lines),
+      max: Math.min(0.4 * whole, whole - docked() - TEXT_ROOM),
+      initial: 0.2 * whole,
+    };
+  }
+  const keepStrip = keeper("footnotes", 40, stripFold, () => stripSize);
+  stripSize = resizable(document.getElementById("footnotes-handle"), stripFold, {
+    limits: stripLimits,
+    draw: (px) => stripArea.style.setProperty("--strip-size", `${px}px`),
+    share: Number(stripArea?.dataset.stripSize) || null, // the height the page was drawn at
+    chosen: keepStrip,
+  });
+  pad();
+  if (window.ResizeObserver) {
+    const observer = new ResizeObserver(pad);
+    observer.observe(bar);
+    if (stripArea) observer.observe(stripArea);
+  }
   window.addEventListener("resize", pad);
 
   if (data.mode === "m4b" && !audio.canPlayType('audio/mp4; codecs="mp4a.40.2"')) {
@@ -107,12 +177,15 @@ function readAlong() {
   // its latest event at or before the time: the newest first and large, earlier ones smaller
   // below. A rewind or a jump takes away what lies after it, and moving past brings it back;
   // an event's reason changes nothing here.
-  const paneList = document.getElementById("figures-list"); // none: nothing for the pane
+  const paneList = document.getElementById("figures-list");
+  // before the first item one quiet line says where it will appear (#2299, spec decision 8)
+  const paneFirst = document.getElementById("figures-first");
   const shows = data.shows || [];
   const paneItems = new Map(
     paneList ? [...paneList.children].map((item) => [Number(item.dataset.block), item]) : [],
   );
   let showsBefore = 0; // how many events the pane shows: those at or before its time
+  let fronted = false; // a "Shown beside" button put its item on top, until a re-sort
 
   // how many show events lie at or before `time`, with chunkAt's tolerance
   function showsAt(time) {
@@ -152,6 +225,7 @@ function readAlong() {
     const count = showsAt(time);
     if (count === showsBefore) return;
     showsBefore = count;
+    fronted = false;
     const wanted = itemsAfter(count);
     const staying = new Set(wanted);
     const anchor = paneAnchor(staying);
@@ -167,6 +241,7 @@ function readAlong() {
       item.hidden = true;
       item.classList.remove("newest");
     }
+    if (paneFirst) paneFirst.hidden = wanted.length > 0;
     const kept = focused && !focused.closest("[hidden]");
     if (kept && document.activeElement !== focused) focused.focus({ preventScroll: true });
     if (anchor) {
@@ -174,6 +249,280 @@ function readAlong() {
       paneList.scrollTop += anchor.item.getBoundingClientRect().top - top - anchor.at;
     }
   }
+
+  // A notice box's "Shown beside" button brings its item to the top of the pane, large,
+  // also one the voice has not reached yet; nothing plays and the audio stays (#2300, spec
+  // #2294 decision 7). It stays there until the next show event, or a jump, sorts the list
+  // again.
+  function front(block) {
+    const item = paneItems.get(block);
+    if (!item) return;
+    for (const other of paneItems.values()) other.classList.remove("newest");
+    paneList.prepend(item);
+    item.hidden = false;
+    item.classList.add("newest");
+    if (paneFirst) paneFirst.hidden = true;
+    paneList.scrollTop = 0;
+    fronted = true;
+  }
+
+  // a jump sorts the pane again, also to a place with the same items reached, and shows the
+  // strip's group of the place in place of a note a number put there (#2311)
+  function jumped() {
+    if (fronted) showsBefore = -1;
+    if (numberShown) {
+      numberShown = false;
+      notesSeen = null;
+    }
+  }
+
+  // the pane folds to a bar and back; the text's column changes, so its flags move (#2299).
+  // Every change the listener makes, by its buttons or its handle, is kept for every
+  // document (#2317); a start state is none.
+  const figures = document.getElementById("figures");
+  const figuresFold = foldable(figures, (minimised, chosen) => {
+    placeBars();
+    figuresSize?.update();
+    if (chosen) keepPane(true);
+  });
+  // how the listener left it is kept for every document (#2317): its width at most 60%
+  const keepPane = keeper("figures", 60, figuresFold, () => figuresSize);
+
+  // its handle sizes it (#2301, spec #2294 decision 19): at least 240 px, at most 60% of the
+  // window, and never so wide that the text's column drops under 40ch, unless the minimum
+  // leaves it less; 320 px by default, 360 px from 1440 px. Where the pane does not stand
+  // beside the text it has no limits, and its width waits.
+  const desk = document.querySelector(".desk");
+  const wideWindow = window.matchMedia("(min-width: 1440px)");
+  function paneLimits() {
+    const sheet = document.querySelector(".sheet");
+    if (!figures || !desk || !sheet || getComputedStyle(figures).display === "none") return null;
+    const column = figures.getBoundingClientRect().width + parseFloat(getComputedStyle(figures).marginLeft);
+    const padding = parseFloat(getComputedStyle(sheet).paddingLeft) + parseFloat(getComputedStyle(sheet).paddingRight);
+    // 40 of the text's zeros, as wide as 40ch, rounded up: the column lays out in fractions
+    // of a pixel, and the text never ends a fraction short
+    const probe = document.createElement("span");
+    probe.setAttribute("aria-hidden", "true");
+    probe.style.cssText = "position: absolute; visibility: hidden; white-space: pre";
+    probe.textContent = "0";
+    text.append(probe);
+    const measure = Math.ceil(40 * probe.getBoundingClientRect().width);
+    probe.remove();
+    // the desk and the pane share the room the window leaves them: the sheet takes the
+    // desk's width up to its own measure, the text its width less the sheet's padding
+    const room = column + desk.getBoundingClientRect().width - padding - measure;
+    const max = Math.min(0.6 * document.documentElement.clientWidth, room);
+    return { min: 240, max, initial: wideWindow.matches ? 360 : 320 };
+  }
+  const listen = document.getElementById("listen");
+  const figuresSize = resizable(document.getElementById("figures-handle"), figuresFold, {
+    limits: paneLimits,
+    draw: (px) => listen.style.setProperty("--pane-size", `${px}px`),
+    share: Number(listen.dataset.paneSize) || null, // the width the page was drawn at (#2317)
+    chosen: keepPane,
+  });
+
+  if (figuresSize && desk) {
+    // a window of another size, the side panel shown or hidden, Focus left: the room changes
+    let sizing = 0;
+    const again = () => {
+      if (!sizing) sizing = requestAnimationFrame(() => {
+        sizing = 0;
+        figuresSize.update();
+      });
+    };
+    if (window.ResizeObserver) new ResizeObserver(again).observe(desk);
+    window.addEventListener("resize", again);
+    document.fonts?.ready.then(again);
+  }
+
+  // ---- the footnote strip (#2309, spec #2294 decisions 10 and 13) -----------------------
+  // The page draws every note hidden, and the notes' records say from when each one shows:
+  // `show` is [at, chunk, block, reason] at the start of the sentence holding its mark. The
+  // strip shows one group, the notes whose event names the latest such sentence at or before
+  // the time, in reading order, until the next note's sentence starts; before the first, the
+  // quiet line. A note is marked while its hint or its text is read, and its group shows
+  // then, also where an older audiobook reads it after a later note's sentence. Notes no
+  // item is drawn for (left out on Prepare, #2313) take no part.
+  const stripList = document.getElementById("footnotes-list");
+  const stripFirst = document.getElementById("footnotes-first");
+  const stripItems = new Map();
+  const notes = []; // the records of the drawn notes, sorted by time
+  let notesSeen = null; // [how many notes reached, the chunk] the strip was drawn for
+  let groupAt; // the chunk the shown group's events name, null for the quiet line
+  let readNote = null; // the item marked as being read
+  // a number in the text put its note in the strip (#2311), while the strip's group stays
+  // the one it showed then, `numberAt`
+  let numberShown = false;
+  let numberAt;
+
+  // the strip's items, from the page or a chapter just added, and their records
+  function takeNotes(records) {
+    if (!stripList) return;
+    for (const item of stripList.children) stripItems.set(Number(item.dataset.block), item);
+    for (const note of records || []) if (stripItems.has(note.block)) notes.push(note);
+    notesSeen = null;
+    groupAt = undefined;
+  }
+  takeNotes(data.notes);
+
+  // how many notes show from a time at or before `time`, with chunkAt's tolerance
+  function notesAt(time) {
+    let low = 0;
+    let high = notes.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (notes[middle].show[0] <= time + 0.0005) low = middle + 1;
+      else high = middle;
+    }
+    return low;
+  }
+
+  // the note whose hint or text chunk `index` is, if any
+  function noteRead(index) {
+    if (index < 0) return null;
+    return (
+      notes.find((note) => {
+        const from = note.hint ?? note.first;
+        return from !== null && from <= index && index <= (note.last ?? from);
+      }) || null
+    );
+  }
+
+  function showNotes(time, index) {
+    if (!stripList) return;
+    const count = notesAt(time);
+    if (notesSeen && notesSeen[0] === count && notesSeen[1] === index) return;
+    notesSeen = [count, index];
+    const read = noteRead(index);
+    const at = read ? read.show[1] : count ? notes[count - 1].show[1] : null;
+    if (numberShown && at !== numberAt) numberShown = false;
+    if (at !== groupAt && !numberShown) {
+      groupAt = at;
+      const group = new Set();
+      for (const note of notes) if (note.show[1] === at) group.add(stripItems.get(note.block));
+      for (const item of stripItems.values()) item.hidden = !group.has(item);
+      stripFirst.hidden = group.size > 0;
+      stripList.scrollTop = 0;
+    }
+    const reading = read ? stripItems.get(read.block) : null;
+    if (reading === readNote) return;
+    readNote?.classList.remove("reading");
+    readNote = reading;
+    readNote?.classList.add("reading");
+  }
+
+  // A footnote's number in the text shows its note in the strip, alone, also one the voice
+  // has not reached yet; nothing plays and the audio stays (#2311, spec #2294 decision 15).
+  // It stays until the strip would show another group, or a jump.
+  function showNote(block) {
+    const item = stripItems.get(block);
+    if (!item) return;
+    numberShown = true;
+    numberAt = groupAt;
+    groupAt = item; // no group's chunk: the next group to show is drawn
+    for (const other of stripItems.values()) other.hidden = other !== item;
+    stripFirst.hidden = true;
+    stripList.scrollTop = 0;
+  }
+
+  // ---- Skip footnotes (#2307, spec #2294 decisions 11 and 13) ----------------------------
+  // With the switch on, the voice says a note's hint ("Footnote 1.") and the player goes on
+  // after the note: while the time lies between the hint chunk's end and the end of the
+  // note's last text chunk, it moves to that end, so the pause after the note stays. The
+  // hint is told from the text by its chunk (#2306's records), never by its words; a chunk
+  // that reads the hint and the first sentence together is played. It is checked on every
+  // frame and on every `timeupdate`, which a hidden window still fires; a move past a
+  // chapter's last chunk plays out its file, and `ended` goes on. The files are never
+  // changed: an exported MP3 or M4B reads every note in full.
+  const skipSwitch = document.getElementById("skip-notes");
+  // as the listener last left it, on any document (#2308): the server draws the switch so,
+  // and its drawn state is the one taken, never one the browser restored
+  let skippingNotes = skipSwitch?.defaultChecked ?? false;
+  if (skipSwitch) skipSwitch.checked = skippingNotes;
+  const skippable = []; // {hint, from, last}: the note's chunks `from` to `last` are skipped
+  let chosenNote = null; // the note a jump went into on purpose: it plays in full
+  let skippedNote = null; // the note last moved past, until the voice leaves it
+
+  function takeSkips(records) {
+    for (const note of records || []) {
+      if (note.first === null || note.last === null) continue; // left out: nothing is read
+      const from = note.shared ? note.first + 1 : note.first;
+      if (from <= note.last) skippable.push({ hint: note.hint, from, last: note.last });
+    }
+  }
+  takeSkips(data.notes);
+
+  // the skipped note whose chunks hold chunk `index`
+  function skippedHolding(index) {
+    if (!skippingNotes || index < 0) return null;
+    const holds = (note) => note !== chosenNote && note.from <= index && index <= note.last;
+    return skippable.find(holds) || null;
+  }
+
+  // the chunk the page marks for chunk `index`: never a skipped note's text, whose time the
+  // voice only passes on a move, but the hint before it (a note read without one: the chunk
+  // before the note)
+  function heard(index) {
+    const note = skippedHolding(index);
+    return note ? (note.hint ?? note.from - 1) : index;
+  }
+
+  // moves past the note being skipped at the voice's time; true if it moved
+  function skipNote() {
+    if (loaded < 0 || pending) return false;
+    const time = bookTime();
+    const index = chunkAt(time);
+    for (const held of [chosenNote, skippedNote]) {
+      if (held && (index < (held.hint ?? held.from) || index > held.last)) {
+        if (held === chosenNote) chosenNote = null;
+        else skippedNote = null;
+      }
+    }
+    if (!skippingNotes || index < 0) return false;
+    const note = skippable.find((each) => {
+      if (each === chosenNote || index < (each.hint ?? each.from) || index > each.last) return false;
+      const from = each.hint === null ? chunks[each.from][0] : chunks[each.hint][1];
+      return time >= from && time < chunks[each.last][1] - 0.001;
+    });
+    // once only: a file shorter than its last chunk's end would take the move back
+    if (!note || note === skippedNote) return false;
+    skippedNote = note;
+    const [, end, c] = chunks[note.last];
+    seek(c, end, !audio.paused);
+    return true;
+  }
+
+  // a jump; `chosen` when the person clicked a sentence of a note, its hint's too: that note
+  // plays in full, and the skip goes on with the next one
+  function jumpedTo(index, chosen = false) {
+    const holds = (note) => (note.hint ?? note.from) <= index && index <= note.last;
+    chosenNote = chosen ? skippable.find(holds) || null : null;
+    skippedNote = null;
+  }
+
+  // whether a step of the sentence keys to chunk `index` stays in the note chosen by a
+  // click, its hint included: then it plays in full on (#2308)
+  function inChosen(index) {
+    const note = chosenNote;
+    return note !== null && (note.hint ?? note.from) <= index && index <= note.last;
+  }
+
+  // Kept in a cookie for every document and the next start (#2308, spec #2294 decision 11;
+  // PUT /api/v1/player/skip-footnotes). One request after the other, so the last change is
+  // the one kept; one not kept is only not offered next time, nothing to tell.
+  let skipSent = Promise.resolve();
+  function setSkipping(on) {
+    skippingNotes = on;
+    if (skipSwitch) skipSwitch.checked = on;
+    chosenNote = null;
+    skippedNote = null;
+    say(on ? tr("player.skip_on") : tr("player.skip_off"));
+    update(); // on during a note's text: it is passed at once
+    const body = json("PUT", { skip: on });
+    skipSent = skipSent.then(() => send("/api/v1/player/skip-footnotes", body).catch(() => {}));
+  }
+  skipSwitch?.addEventListener("change", () => setSkipping(skipSwitch.checked));
 
   // ---- what is shown -------------------------------------------------------------------
 
@@ -190,9 +539,14 @@ function readAlong() {
     }
   }
 
-  // where the window's free height ends: at the pinned dock's top, else at its foot
+  // where the window's free height ends: at the pinned dock's top, else at its foot, or
+  // higher, at the footnote strip's top while it is pinned above it (#2309)
   function dockTop() {
-    return bar.classList.contains("pinned") ? bar.getBoundingClientRect().top : window.innerHeight;
+    const foot = bar.classList.contains("pinned")
+      ? bar.getBoundingClientRect().top
+      : window.innerHeight;
+    if (!stripArea?.classList.contains("pinned")) return foot;
+    return Math.min(foot, stripArea.getBoundingClientRect().top);
   }
 
   function visible(element) {
@@ -220,13 +574,24 @@ function readAlong() {
   // the sentence being read is told to screen readers only if the person switched that on
   // in Settings (#388); otherwise the highlight never speaks (D-300)
   function announce(element) {
-    if (reading && element && !audio.paused) reading.textContent = element.textContent.trim();
+    if (reading && element && !audio.paused) reading.textContent = spoken(element);
+  }
+
+  // an element's text without a notice box's "Shown beside" button (#2300)
+  function spoken(element) {
+    const button = element.querySelector(".shown-beside");
+    if (!button) return element.textContent.trim();
+    const copy = element.cloneNode(true);
+    copy.querySelector(".shown-beside").remove();
+    return copy.textContent.trim();
   }
 
   // `time` is the book's time the voice stands at, by default the chunk's start: the figures
-  // pane shows what was reached by then, also an item no chunk reads, after the last chunk
+  // pane shows what was reached by then, also an item no chunk reads, after the last chunk,
+  // and the footnote strip the notes of the last sentence with a mark reached by then
   function highlight(index, time = index < 0 ? -Infinity : chunks[index][0]) {
     showItems(time);
+    showNotes(time, index);
     if (index === current) return;
     const element = index < 0 ? null : document.getElementById(chunks[index][3]);
     current = index;
@@ -252,8 +617,9 @@ function readAlong() {
     // while a file loads, its time is still 0, and while a jump waits for the seek before
     // it, the time is that seek's: the jump's own highlight stands
     if (loaded < 0 || pending) return;
+    if (skipNote()) return; // the move draws its own place
     const time = bookTime();
-    highlight(chunkAt(time), time);
+    highlight(heard(chunkAt(time)), time);
     showTime(time);
   }
 
@@ -324,12 +690,15 @@ function readAlong() {
     if (event === "loadedmetadata") audio.src = src;
   }
 
-  function playFrom(index, start) {
+  // `chosen`: a click on that sentence, which plays a skipped note's text it is in (#2307)
+  function playFrom(index, start, chosen = false) {
     if (index < 0 || index >= chunks.length) return;
+    jumped();
     following = true;
     back.hidden = true;
     const [time, , c] = chunks[index];
-    highlight(index);
+    jumpedTo(index, chosen);
+    highlight(heard(index));
     seek(c, time, start);
     reveal(marked);
     keep(c, time);
@@ -406,17 +775,27 @@ function readAlong() {
     else if (audio.paused) audio.play().catch(() => {});
     else audio.pause();
   });
-  // next and previous step by sentence, never into the middle of a cut one (#480)
+  // next and previous step by sentence, never into the middle of a cut one (#480), and with
+  // Skip footnotes on never into a skipped note's text: Next from its hint goes to the first
+  // sentence after the note, Previous from there to the hint (#2308, spec #2294 decision 12)
   document.getElementById("next-sentence").addEventListener("click", () => {
     let next = current + 1;
-    while (next < chunks.length && firstOf[next] !== next) next++;
-    playFrom(next < chunks.length ? next : firstOf[chunks.length - 1], !audio.paused);
+    while (next < chunks.length && (firstOf[next] !== next || skippedHolding(next))) next++;
+    if (next >= chunks.length) {
+      // the last sentence; a note ending the book is passed back to the one before it
+      next = chunks.length - 1;
+      while (next > 0 && skippedHolding(next)) next--;
+      next = firstOf[next];
+    }
+    playFrom(next, !audio.paused, inChosen(next));
   });
   document.getElementById("previous-sentence").addEventListener("click", () => {
     const start = current >= 0 ? firstOf[current] : -1;
     const into = start >= 0 ? bookTime() - chunks[start][0] : 0;
-    const target = !audio.paused && into > RESTART_AFTER ? start : start - 1;
-    playFrom(target >= 0 ? firstOf[target] : 0, !audio.paused);
+    let target = !audio.paused && into > RESTART_AFTER ? start : start - 1;
+    while (target > 0 && skippedHolding(target)) target--;
+    target = target >= 0 ? firstOf[target] : 0;
+    playFrom(target, !audio.paused, inChosen(target));
   });
   function chapterButton(button) {
     button.addEventListener("click", () => toChapter(Number(button.dataset.chapter), true));
@@ -437,7 +816,9 @@ function readAlong() {
     const c = chapterAt(time);
     following = true;
     back.hidden = true;
-    highlight(chunkAt(time), time);
+    jumped();
+    jumpedTo(-1);
+    highlight(heard(chunkAt(time)), time);
     seek(c, time, !audio.paused);
     reveal(marked);
     keep(c, time);
@@ -471,11 +852,113 @@ function readAlong() {
   // a click (or a screen reader's Enter) on a sentence plays from it (D-298)
   text.addEventListener("click", (event) => {
     if (event.target.closest("summary, details")) return;
+    const shown = event.target.closest(".shown-beside");
+    if (shown) {
+      front(Number(shown.dataset.block)); // brings its item to the pane, and plays nothing
+      return;
+    }
+    // a footnote's number while the strip is shown brings its note there and plays nothing;
+    // while it is minimised the number is text of its sentence, as before (#2311)
+    const number = event.target.closest(".note-mark");
+    if (number && stripArea && !stripArea.classList.contains("minimised")) {
+      showNote(Number(number.dataset.note));
+      return;
+    }
     const selection = window.getSelection();
     if (selection && !selection.isCollapsed) return; // the person is selecting text
     const sentence = event.target.closest(".s[data-chunk]");
-    if (sentence) playFrom(Number(sentence.dataset.chunk), true);
+    if (sentence) playFrom(Number(sentence.dataset.chunk), true, true);
   });
+
+  // the chunk a click on a pane item plays from: its placed event's (#2298, spec #2294
+  // decision 5). An item no chunk reads after its chapter's last chunk shows only once that
+  // chunk ends, so it plays from the first chunk heard after it, in the next chapter, where
+  // the pane still shows it; at the book's end, from its event's chunk
+  function itemChunk(block) {
+    const event =
+      shows.find((show) => show[2] === block && show[3] === "placed") ||
+      shows.find((show) => show[2] === block);
+    if (!event) return -1;
+    const [at, chunk] = event;
+    if (!chunks[chunk] || chunks[chunk][0] >= at - 0.0005) return chunk;
+    const next = chunkAt(at - 0.001) + 1;
+    return next < chunks.length ? firstOf[next] : chunk;
+  }
+
+  // a click or Enter on a pane item plays from its place, as on a sentence (#2298); its
+  // Enlarge button shows it over the window (#2303)
+  paneList?.addEventListener("click", (event) => {
+    const large = event.target.closest(".pane-enlarge");
+    if (large) {
+      enlarge(large);
+      return;
+    }
+    const button = event.target.closest(".pane-play");
+    const item = button?.closest(".pane-item");
+    if (item) playFrom(itemChunk(Number(item.dataset.block)), true);
+  });
+
+  // ---- an item enlarged over the window (#2303, spec #2294 decision 5) -------------------
+  // A modal dialog, as the shortcuts sheet (app.js), filled with a copy of the item: its
+  // name as the title, its pictures as large as the window lets them be, its code and
+  // printed text uncut (the pane's clamp is the pane's own) and its caption. A copy, so the
+  // pane keeps its item and no id is drawn twice. The voice goes on; the keys stand still
+  // while a dialog is open (below); Esc or Close shuts it and the focus goes back.
+  const enlarged = document.getElementById("enlarged");
+  const enlargedTitle = document.getElementById("enlarged-title");
+  const enlargedBody = document.getElementById("enlarged-body");
+  const enlargedClose = document.getElementById("enlarged-close");
+  const canEnlarge = Boolean(enlarged && typeof enlarged.showModal === "function");
+  let enlargedFrom = null; // the Enlarge button the dialog goes back to
+  // a picture fills the width up to the height the window leaves (app.css): it needs its
+  // shape, from the drawn size of a PDF crop, or once loaded for a picture of unknown size
+  function shaped(image) {
+    const ratio = () => {
+      const width = image.naturalWidth || Number(image.getAttribute("width"));
+      const height = image.naturalHeight || Number(image.getAttribute("height"));
+      if (width > 0 && height > 0) image.style.setProperty("--ratio", String(width / height));
+    };
+    ratio();
+    image.addEventListener("load", ratio);
+    return image;
+  }
+  function enlarge(button) {
+    const item = button.closest(".pane-item");
+    if (!canEnlarge || !item || enlarged.open) return;
+    const heading = item.querySelector(".pane-name");
+    enlargedTitle.textContent = item.querySelector(".pane-play > span")?.textContent ?? "";
+    if (heading?.lang) enlargedTitle.lang = heading.lang;
+    else enlargedTitle.removeAttribute("lang");
+    const parts = [];
+    for (const image of item.querySelectorAll(".pane-play img.figure")) {
+      if (image.hidden) continue; // could not be shown in the pane either (#293)
+      const copy = image.cloneNode(false);
+      copy.removeAttribute("loading");
+      parts.push(shaped(copy));
+    }
+    for (const part of item.children) {
+      if (part === heading || part === button) continue;
+      parts.push(part.cloneNode(true));
+    }
+    for (const part of parts) {
+      part.removeAttribute("id");
+      for (const named of part.querySelectorAll("[id]")) named.removeAttribute("id");
+    }
+    enlargedBody.replaceChildren(...parts);
+    enlargedBody.scrollTop = 0;
+    enlargedFrom = button;
+    enlarged.showModal();
+  }
+  if (canEnlarge) {
+    enlargedClose.addEventListener("click", () => enlarged.close());
+    enlarged.addEventListener("close", () => {
+      const from = enlargedFrom;
+      enlargedFrom = null;
+      enlargedBody.replaceChildren();
+      if (from?.isConnected && !from.closest("[hidden]")) from.focus();
+      else paneList?.focus(); // its item went while it was open
+    });
+  }
 
   // ---- speed (#152, #651) ---------------------------------------------------------------
   // a new file resets `playbackRate` to `defaultPlaybackRate`, so both are set: the speed
@@ -922,10 +1405,12 @@ function readAlong() {
   }
 
   // the sentence as printed, which a card's front is (D-57): without the words the sheet
-  // adds for screen readers, such as "(not read)" after a cut, or its "Not read:" tag
+  // adds for screen readers, such as "(not read)" after a cut, its "Not read:" tag, or a
+  // notice box's "Shown beside" button (#2300)
   function printedOf(element) {
     const copy = element.cloneNode(true);
-    copy.querySelectorAll(".visually-hidden, .unread-tag").forEach((added) => added.remove());
+    const added = ".visually-hidden, .unread-tag, .shown-beside";
+    copy.querySelectorAll(added).forEach((each) => each.remove());
     return copy.textContent.trim();
   }
 
@@ -957,9 +1442,9 @@ function readAlong() {
     return found;
   }
 
-  // where the flags must end: the left edge of the figures pane (#2297) or the panel, the
-  // first that stands beside the desk; over the page (the panel below 1280 px) or hidden
-  // neither takes room from them
+  // where the flags must end: the left edge of the figures pane (#2297) or the panel,
+  // whichever beside the desk is nearer; over the page (the panel below 1700 px, #2302) or
+  // hidden neither takes room from them
   function flagRoom() {
     let room = Infinity;
     for (const id of ["figures", "context"]) {
@@ -1335,6 +1820,22 @@ function readAlong() {
     say(tr("player.speed_now", { speed: speedSaid(playerSpeed.value) }));
   }
 
+  // G folds the figures pane or brings it back, B the footnote strip, as their buttons do
+  // and kept as theirs (#2319, spec #2294 decision 20). Focus listening shows neither
+  // (decision 24): there the key changes what the page shows after it, and the status line
+  // says so, as nothing on the screen does.
+  function foldByKey(fold, area) {
+    if (!fold) return;
+    fold.toggle();
+    if (!focusing) return;
+    const minimised = fold.minimised();
+    if (area === "figures") {
+      say(minimised ? tr("player.figures_minimised_after") : tr("player.figures_shown_after"));
+    } else {
+      say(minimised ? tr("player.footnotes_minimised_after") : tr("player.footnotes_shown_after"));
+    }
+  }
+
   document.addEventListener("keydown", (event) => {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
     if (document.querySelector("dialog[open]")) return;
@@ -1360,8 +1861,14 @@ function readAlong() {
     else if (key === "+" || key === "=") stepSpeed(1);
     else if (key === "f" || key === "F") {
       if (once) setFocus(!focusing);
+    } else if (key === "s" || key === "S") {
+      if (once) setSkipping(!skippingNotes); // also in Focus, which has no strip (#2307)
     } else if ((key === "p" || key === "P") && !focusing) {
       if (once) panelByKey?.(); // the focus stays where it is (#461)
+    } else if (key === "g" || key === "G") {
+      if (once) foldByKey(figuresFold, "figures");
+    } else if (key === "b" || key === "B") {
+      if (once) foldByKey(stripFold, "footnotes");
     } else if (key === "m" || key === "M") {
       if (once) toggleCapture("mark"); // also in Focus (#474, #397)
     } else if (key === "q" || key === "Q") {
@@ -1378,6 +1885,7 @@ function readAlong() {
 
   function scrolledByHand() {
     if (focusing || !following || !follow.checked) return;
+    if (document.querySelector("dialog[open]")) return; // what scrolls is the dialog (#2303)
     following = false;
     back.hidden = false;
   }
@@ -1422,6 +1930,7 @@ function readAlong() {
   audio.addEventListener("seeked", update);
   audio.addEventListener("timeupdate", () => {
     if (audio.paused) update();
+    else skipNote(); // also while the window is hidden and draws no frames (#2307)
   });
   audio.addEventListener("ended", () => {
     // the next chapter's file follows by itself (D-296); the M4B is one file
@@ -1452,10 +1961,35 @@ function readAlong() {
   }
   growing = data.growing ? grow() : null;
   seek(0, chapters[0].start, false);
+  // under 1100 px the pane starts minimised, the text needing the room, and it follows the
+  // window across that width until the listener folds or restores it: from then on their
+  // choice stands (#2302, spec #2294 decision 23). A document with nothing for the pane was
+  // drawn minimised and stays so until a choice (decision 8). The start state is no choice,
+  // so it is never kept; a choice kept from another page wins over it, and the page was
+  // drawn in that state already (#2317).
+  const roomy = window.matchMedia("(min-width: 1100px)");
+  const drawnMinimised = figuresFold?.minimised();
+  function startState() {
+    const minimised = drawnMinimised || !roomy.matches;
+    if (figuresFold && !figuresFold.chosen() && figuresFold.minimised() !== minimised) {
+      figuresFold.set(minimised, false);
+    }
+  }
+  if (!figures?.dataset.kept) {
+    startState();
+    roomy.addEventListener?.("change", startState);
+  }
   const panel = contextPanel();
   termTips();
   panelByKey = panel?.byKey;
   showCaptures = panel?.show;
+  // the View button's menu (#2320): each item runs the code of its key, G, B, P or F
+  viewMenu({
+    figures: () => foldByKey(figuresFold, "figures"),
+    footnotes: () => foldByKey(stripFold, "footnotes"),
+    panel: () => panel?.byKey(),
+    focus: () => setFocus(true),
+  });
   drawCaptures();
 
   // drawn disabled: a press before this script ran would be lost (#350, #427)
@@ -1466,7 +2000,12 @@ function readAlong() {
     document.getElementById("next-sentence"),
     focusOn,
     focusOff,
+    ...(skipSwitch ? [skipSwitch] : []),
     ...chapterButtons,
+    ...(paneList ? paneList.querySelectorAll(".pane-play") : []),
+    ...(paneList && canEnlarge ? paneList.querySelectorAll(".pane-enlarge") : []),
+    ...(canEnlarge ? [enlargedClose] : []),
+    ...text.querySelectorAll(".shown-beside"),
   ]) {
     control.disabled = false;
   }
@@ -1539,6 +2078,12 @@ function readAlong() {
       text.append(section);
       laidOut(section);
       figuresIn(section);
+      if (stripList && part.strip) {
+        holder.innerHTML = part.strip; // the strip's items of its notes (#2309)
+        stripList.append(holder.content);
+        takeNotes(part.notes);
+      }
+      takeSkips(part.notes); // its notes are skipped too (#2307)
       chapters.push(part.chapter);
       chunks.push(...part.chunks);
       part.sentences.forEach((first) => firstOf.push(first));
@@ -1661,13 +2206,16 @@ function readAlong() {
       if (!(c >= 0 && c < chapters.length) || !Number.isFinite(time)) return;
       following = true;
       back.hidden = true;
-      highlight(chunkAt(time), time);
+      jumped();
+      jumpedTo(-1);
+      highlight(heard(chunkAt(time)), time);
       seek(c, time, false);
       reveal(marked);
       const title = chapters[c].title;
       done(`${tr("player.chapter", { n: c + 1, total: chapters.length })} ${title}`);
     });
     document.getElementById("resume-start").addEventListener("click", () => {
+      jumped();
       highlight(-1);
       seek(0, chapters[0].start, false);
       done(`${tr("player.chapter", { n: 1, total: chapters.length })} ${chapters[0].title}`);
@@ -1699,25 +2247,202 @@ function readAlong() {
   }
 }
 
+// ---- an area that folds to a bar (#2299; the footnote strip's too, #2310) -------------------
+// Its head's Minimise button folds the area into a thin bar of its name, whose button brings
+// it back (spec #2294 decision 19). The focus goes to the button that took the pressed one's
+// place, so it is never lost to the page. The state lasts for the page; the page may draw an
+// area minimised (decisions 8 and 16), which restores like any other. After each change it
+// calls `changed(minimised, chosen)`. A change the page makes by itself, a start state,
+// passes `chosen` false; every other is the listener's choice, which `chosen()` then tells
+// (#2302) and the page keeps (#2317). `toggle()` is its key's, G or B (#2319): the focus
+// stays where it is, unless what held it folded away; then it goes where a press of the
+// button that folded it away would have put it, so it is never lost to the page.
+function foldable(area, changed) {
+  const minimise = area?.querySelector(".area-minimise");
+  const restore = area?.querySelector(".area-restore");
+  if (!minimise || !restore) return null;
+  let made = false; // the listener folded or restored the area on this page
+  function set(minimised, chosen = true) {
+    if (chosen) made = true;
+    area.classList.toggle("minimised", minimised);
+    changed?.(minimised, chosen);
+  }
+  minimise.addEventListener("click", () => {
+    set(true);
+    restore.focus();
+  });
+  restore.addEventListener("click", () => {
+    set(false);
+    minimise.focus();
+  });
+  function toggle() {
+    const held = document.activeElement;
+    const minimised = !area.classList.contains("minimised");
+    set(minimised);
+    if (held && area.contains(held) && !held.getClientRects().length) {
+      (minimised ? restore : minimise).focus();
+    }
+  }
+  minimise.disabled = false; // drawn disabled until now (#350)
+  restore.disabled = false;
+  return { set, toggle, minimised: () => area.classList.contains("minimised"), chosen: () => made };
+}
+
+// How the listener left an area beside the text, the figures pane or the footnote strip, is
+// kept in a cookie of its own for every document and the next start (#2317, #2318, spec
+// #2294 decision 22; PUT /api/v1/player/layout), one route for both. Every change to the
+// area, by its buttons, its handle's keys and pointer, goes through `keep`: its state at
+// once (`keep(true)`), a size once a drag ends or the keys rest for 0.4 s (`keep(false)`).
+// `area` names it to the route, `most` is the largest whole percent of the window it may
+// keep, `fold` is its foldable() and `size()` gives its resizable(). One request after the
+// other, so the last choice is the one kept; one not kept is only not offered next time,
+// nothing to tell.
+function keeper(area, most, fold, size) {
+  let waiting = 0;
+  let sent = Promise.resolve();
+  return function keep(now) {
+    clearTimeout(waiting);
+    if (!now) {
+      waiting = setTimeout(() => keep(true), 400);
+      return;
+    }
+    // the size as the cookie keeps it: a whole percent of the window, at most the area's own
+    const share = size()?.kept() ?? null;
+    const body = {
+      area,
+      state: fold?.minimised() ? "minimised" : "shown",
+      size: share === null ? null : Math.min(Math.max(Math.round(share), 1), most),
+    };
+    sent = sent.then(() => send("/api/v1/player/layout", json("PUT", body)).catch(() => {}));
+  };
+}
+
+// ---- an area's handle (#2301; the footnote strip's too, #2312) -----------------------------
+// The handle on an area's edge toward the text sizes the area (spec #2294 decision 19): a
+// pointer drag, or the arrow keys while it has the focus, 16 px a press and 64 px with
+// Shift; Home and End give the smallest and the largest size, a double-click the default,
+// and Enter folds the area or brings it back, the focus staying on the handle. The arrows of
+// the other axis move nothing, neither the sentence nor the page, so the page keeps
+// following the voice. The text lies before the handle (left of the pane, above the strip):
+// the area grows as the handle moves toward it.
+// The size is held as the area's share of the window in percent, the listener's proportion
+// in a window of another size, which #2317 remembers: `share` is the one the page starts
+// from, null for the default, and `chosen(settled)` hears of each size the listener gives,
+// `settled` once a drag ends or a double-click resets it, not on each press of a key. It
+// is drawn between the limits that `limits()` gives for the window as it is now,
+// {min, max, initial} in px, or null while the area does not stand beside the text.
+// `draw(px)` sizes the area. The handle's values are the shares of the window in percent;
+// while the area is folded it says so.
+function resizable(handle, fold, { limits, draw, share: kept = null, chosen }) {
+  if (!handle) return null;
+  const vertical = handle.getAttribute("aria-orientation") === "vertical";
+  const [toward, away] = vertical ? ["ArrowLeft", "ArrowRight"] : ["ArrowUp", "ArrowDown"];
+  const across = vertical ? ["ArrowUp", "ArrowDown"] : ["ArrowLeft", "ArrowRight"];
+  const whole = () => (vertical ? document.documentElement.clientWidth : document.documentElement.clientHeight);
+  const percent = (px) => String(Math.round((px / whole()) * 100));
+  let share = kept; // the listener's share of the window; null: the default size
+  let size = 0; // the size drawn, in px
+  let drawn = "";
+
+  function within(px, limit) {
+    return Math.min(Math.max(px, limit.min), Math.max(limit.min, limit.max));
+  }
+  function update() {
+    const limit = limits();
+    if (limit) {
+      size = within(share === null ? limit.initial : (share / 100) * whole(), limit);
+      if (`${size}` !== drawn) draw(size);
+      drawn = `${size}`;
+      handle.setAttribute("aria-valuemin", percent(limit.min));
+      handle.setAttribute("aria-valuemax", percent(Math.max(limit.min, limit.max)));
+      handle.setAttribute("aria-valuenow", percent(size));
+    }
+    if (fold?.minimised()) handle.setAttribute("aria-valuetext", handle.dataset.minimised);
+    else handle.removeAttribute("aria-valuetext");
+  }
+  // a move brings a folded area back first
+  function to(px) {
+    if (fold?.minimised()) fold.set(false);
+    const limit = limits();
+    if (!limit) return;
+    share = (within(px, limit) / whole()) * 100;
+    update();
+  }
+
+  handle.addEventListener("keydown", (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const key = event.key;
+    const step = event.shiftKey ? 64 : 16;
+    const target = { [toward]: size + step, [away]: size - step, Home: 0, End: Infinity }[key];
+    if (target !== undefined) {
+      to(target);
+      chosen?.(false);
+    } else if (key === "Enter") {
+      if (!event.repeat && fold) fold.set(!fold.minimised());
+    } else if (!across.includes(key)) return;
+    event.preventDefault();
+  });
+
+  // a drag: the pointer is the handle's until it lets go, and no text is selected meanwhile
+  let start = null;
+  handle.addEventListener("mousedown", (event) => event.preventDefault()); // no selection starts
+  handle.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    handle.focus();
+    handle.setPointerCapture(event.pointerId);
+    start = { at: vertical ? event.clientX : event.clientY, size };
+    handle.classList.add("dragged");
+    document.documentElement.classList.add(vertical ? "resizing-x" : "resizing-y");
+  });
+  handle.addEventListener("pointermove", (event) => {
+    if (!start) return;
+    const at = vertical ? event.clientX : event.clientY;
+    if (at !== start.at) start.moved = true;
+    to(start.size + start.at - at);
+  });
+  function letGo() {
+    if (start?.moved) chosen?.(true);
+    start = null;
+    handle.classList.remove("dragged");
+    document.documentElement.classList.remove("resizing-x", "resizing-y");
+  }
+  handle.addEventListener("pointerup", letGo);
+  handle.addEventListener("pointercancel", letGo);
+  handle.addEventListener("lostpointercapture", letGo);
+  handle.addEventListener("dblclick", () => {
+    if (fold?.minimised()) fold.set(false);
+    share = null;
+    update();
+    chosen?.(true);
+  });
+
+  handle.tabIndex = 0; // drawn disabled until now (#350)
+  handle.removeAttribute("aria-disabled");
+  update();
+  return {
+    update,
+    // the listener's share of the window in percent, null for the default (#2317)
+    kept: () => share,
+  };
+}
+
 // ---- the context panel (#393): Changes, Chapters and Captures (#397) --------------------------
-// Beside the desk from 1280 px, where its button hides and shows it; below, it opens over
-// the page, takes the focus, and Esc or its button closes it and gives the focus back. The
-// focus never reaches what it covers: when the focus leaves it, it closes (#444).
+// Closed until P or its button at every width, and never remembered (#2302, spec #2294
+// decision 23). From 1700 px it opens beside the figures pane; below, it opens over the pane,
+// takes the focus, and Esc or its button closes it and gives the focus back. The focus never
+// reaches what it covers: when the focus leaves it, it closes (#444).
 function contextPanel() {
   const listen = document.getElementById("listen");
   const panel = document.getElementById("context");
   const toggle = document.getElementById("panel-toggle");
   const close = document.getElementById("panel-close");
   if (!listen || !panel || !toggle || !close) return;
-  const wide = window.matchMedia("(min-width: 1280px)");
+  const wide = window.matchMedia("(min-width: 1700px)");
   const tabs = [...panel.querySelectorAll('[role="tab"]')];
-  let wideOpen = true;
-  let narrowOpen = false;
+  let open = false;
 
   function show() {
-    listen.classList.toggle("no-panel", !wideOpen);
-    listen.classList.toggle("panel-open", narrowOpen);
-    const open = wide.matches ? wideOpen : narrowOpen;
+    listen.classList.toggle("panel-open", open);
     toggle.setAttribute("aria-expanded", String(open));
     const name = open ? toggle.dataset.hide : toggle.dataset.show;
     toggle.setAttribute("aria-label", name);
@@ -1732,20 +2457,19 @@ function contextPanel() {
   // where it is, so Space and the arrows go on acting on the player (#461). If the focus is
   // in the panel when P closes it, it goes back where it was when P opened the panel, or to
   // the page if that was nowhere, never to the toggle, where Space would open the panel
-  // again (#489); with no such place (the wide panel open from the start) it goes
-  // to the toggle.
+  // again (#489); with no such place (the panel opened by its button) it goes to the
+  // toggle.
   let before = null; // the element focused when P opened the panel, or null
-  function set(open, keep = false) {
+  function set(now, keep = false) {
     const active = document.activeElement;
     const inside = panel.contains(active);
     const back = before;
-    if (!keep || !open) before = null;
+    if (!keep || !now) before = null;
     else if (!inside) before = active;
-    if (wide.matches) wideOpen = open;
-    else narrowOpen = open;
+    open = now;
     show();
-    if (open && !wide.matches) selected().focus();
-    if (open || !inside) return;
+    if (now && !wide.matches) selected().focus();
+    if (now || !inside) return;
     if (!keep || back === null) toggle.focus();
     else if (back.isConnected && back !== document.body && !panel.contains(back)) back.focus();
     else active.blur();
@@ -1776,22 +2500,23 @@ function contextPanel() {
   }
   window.addEventListener("keydown", released, true);
   function left(to) {
-    if (wide.matches || !narrowOpen || pressing || panel.contains(to)) return;
-    narrowOpen = false;
+    if (wide.matches || !open || pressing || panel.contains(to)) return;
+    open = false;
     show();
   }
   // to nowhere (Tab past its last control reaches the browser's own bar) or to the page
   panel.addEventListener("focusout", (event) => left(event.relatedTarget));
   document.addEventListener("focusin", (event) => left(event.target));
   panel.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !wide.matches && narrowOpen) {
+    if (event.key === "Escape" && !wide.matches && open) {
       event.preventDefault();
       set(false);
     }
   });
+  // a window narrowed under 1700 px would put the open panel over the pane, maybe over the
+  // focus: it closes, as Esc does; widened, it stays open beside the pane
   wide.addEventListener?.("change", () => {
-    narrowOpen = false;
-    show();
+    if (!wide.matches && open) set(false);
   });
 
   // the tabs: one tab stop; the arrow keys, Home and End move between them (APG tabs)
@@ -1830,6 +2555,111 @@ function contextPanel() {
       if (toggle.getAttribute("aria-expanded") !== "true") set(true, true);
     },
   };
+}
+
+// ---- the View button (#2320, spec #2294 decision 21) ---------------------------------------
+// Its menu holds every view switch of the page, so a browser, which has no window menu, has
+// them too. `act[view]` runs what the item's key runs. A switch's check is read from its
+// area itself (the pane's and the strip's state class, the panel toggle's aria-expanded), so
+// it follows every change, whatever made it: a key, a button, a handle, a start state or this
+// menu (decision 19). The APG menu button: Enter, Space and ArrowDown open the menu on its
+// first item, ArrowUp on its last; the arrows wrap, Home and End go to the ends; Esc closes
+// it and gives the focus back to the button; Tab closes it and the browser moves on from the
+// button. A chosen item gives the focus to the button and closes the menu before it acts, so
+// an item that takes the focus itself (the side panel over the pane, Focus listening) keeps
+// it.
+function viewMenu(act) {
+  const button = document.getElementById("view-button");
+  const menu = document.getElementById("view-menu");
+  if (!button || !menu) return;
+  const wrap = button.parentElement;
+  const items = [...menu.querySelectorAll('[role="menuitem"], [role="menuitemcheckbox"]')];
+  const unfolded = (area) => !area.classList.contains("minimised");
+  const switches = [
+    ["figures", document.getElementById("figures"), "class", unfolded],
+    ["footnotes", document.getElementById("footnotes"), "class", unfolded],
+    ["panel", document.getElementById("panel-toggle"), "aria-expanded", (toggle) => toggle.getAttribute("aria-expanded") === "true"],
+  ];
+  function sync() {
+    for (const [view, node, , on] of switches) {
+      const item = menu.querySelector(`[data-view="${view}"]`);
+      if (item && node) item.setAttribute("aria-checked", String(on(node)));
+    }
+  }
+  const watch = new MutationObserver(sync);
+  for (const [, node, attribute] of switches) {
+    if (node) watch.observe(node, { attributes: true, attributeFilter: [attribute] });
+  }
+  sync();
+
+  const open = () => !menu.hidden;
+  function show(now, focus = null) {
+    menu.hidden = !now;
+    button.setAttribute("aria-expanded", String(now));
+    // a narrow window may wrap the button to the row's start: the menu moves right to stay in
+    menu.style.right = "";
+    const left = now ? menu.getBoundingClientRect().left : 8;
+    if (left < 8) menu.style.right = `${left - 8}px`;
+    focus?.focus();
+  }
+  function close() {
+    button.focus();
+    show(false);
+  }
+  button.addEventListener("click", () => (open() ? show(false) : show(true, items[0])));
+  button.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    show(true, event.key === "ArrowDown" ? items[0] : items[items.length - 1]);
+  });
+  menu.addEventListener("keydown", (event) => {
+    const at = items.indexOf(document.activeElement);
+    const last = items.length - 1;
+    const to = { ArrowDown: at < last ? at + 1 : 0, ArrowUp: at > 0 ? at - 1 : last, Home: 0, End: last }[event.key];
+    if (to !== undefined) {
+      event.preventDefault();
+      items[to].focus();
+    } else if (event.key === "Escape") {
+      event.preventDefault(); // Esc closes the menu only
+      close();
+    } else if (event.key === "Tab") {
+      close(); // not prevented: the browser moves on from the button, either way
+    } else if (event.key === " " && event.target instanceof HTMLAnchorElement) {
+      event.preventDefault(); // Space chooses the Settings link as Enter does
+      event.target.click();
+    }
+  });
+  for (const item of items) {
+    const view = item.dataset.view;
+    if (!view) continue; // the Settings link goes where it points
+    item.addEventListener("click", () => {
+      close();
+      act[view]?.();
+    });
+  }
+  // Esc with the focus outside the open menu, as in Safari after a click on the button,
+  // which gives it no focus (#699)
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || event.defaultPrevented || !open()) return;
+    event.preventDefault();
+    close();
+  });
+  // a press outside closes it; a press inside keeps it open, though Safari moves the focus
+  // out to the page on a press there (#699)
+  let pressedInside = false;
+  document.addEventListener("pointerdown", (event) => {
+    pressedInside = wrap.contains(event.target);
+    if (open() && !pressedInside) show(false);
+  });
+  document.addEventListener("pointerup", () => {
+    pressedInside = false;
+  });
+  wrap.addEventListener("focusout", (event) => {
+    if (pressedInside) return;
+    if (event.relatedTarget && !wrap.contains(event.relatedTarget)) show(false);
+  });
+  // drawn disabled until now (#350); the Settings link works without the script
+  for (const control of [button, ...menu.querySelectorAll("button")]) control.disabled = false;
 }
 
 // ---- the paper's own terms (#1706) ---------------------------------------------------------

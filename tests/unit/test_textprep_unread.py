@@ -18,6 +18,7 @@ from sci2audio.core import Block, BlockKind, Document, Edit, EditKind, Section, 
 from sci2audio.testing import make_document
 from sci2audio.textprep import BUILT_IN_STEPS, StepContext, readings, run_steps
 from sci2audio.textprep.characters import ACCENTS, INVISIBLE, SOFT_HYPHEN
+from sci2audio.textprep.footnotes import hint_spans
 from sci2audio.textprep.readings import (
     Read,
     ReadingsError,
@@ -74,6 +75,7 @@ MARKS = [
     "affiliation marks",
     "superscript citations",
     "back-links",
+    "note labels",
 ]
 CLEAN_UP = "clean-up characters (regardless of the switches)"
 CITATIONS_READ = [
@@ -85,6 +87,7 @@ CITATIONS_READ = [
     "affiliation marks",
     "superscript citations",
     "back-links",
+    "note labels",
 ]
 ANYWAY = "regardless of the switches"
 
@@ -93,10 +96,11 @@ ANYWAY = "regardless of the switches"
 # step's what the links step removes (#540), and the numbers step's rules both, as the units
 # step's (#1735); the statistics step finds the abbreviations in the abbreviations step's
 # own view, with the accents dropped after them (#1742). Every step that read the marks, and the
-# citations step, reads a note without its back-links (#1568). No step asks for links in the
-# job's whole tag: a tag with a region reads them as its language (#1567). The links step
-# reads past the marks, as the steps after it do, so the citations step finds its links in
-# its own reading, with the marks left out (#1492).
+# citations step, reads a note without its back-links (#1568), and all but the links step
+# without its label (#2353). No step asks for links in the job's whole tag: a tag with a
+# region reads them as its language (#1567). The links step reads past the marks, as the
+# steps after it do, so the citations step finds its links in its own reading, with the
+# marks left out (#1492).
 READ_THROUGH_TODAY = {
     "abbreviations": {
         "reads": [*MARKS, CLEAN_UP],
@@ -130,7 +134,8 @@ READ_THROUGH_TODAY = {
         "set links": [*CITATIONS_READ, f"links ({ANYWAY}, left in)"],
         "rules": [f"links ({ANYWAY})", CLEAN_UP],
     },
-    "links": {"reads": MARKS},
+    # a note of nothing but links goes whole with its label, read by the step itself (#2045)
+    "links": {"reads": MARKS[:-1]},
     # its rules find a hyphen at a line end past the accents and the clean-up characters the
     # Unicode step removes (#1948, #2128)
     "line-end-hyphens": {
@@ -738,8 +743,21 @@ def _owned(
     the Unicode step's edits the accents it drops, the accents it joins and the invisible
     characters and soft hyphens it leaves out; of the footnotes step's remove edits, those of
     back-link runs are the back-links and the others the marks; of the citations step's, its
-    superscript citations."""
+    superscript citations; of its introductions, those that take a printed label out, and the
+    hints the notes already start with, which a second run sees in a label's place, are the
+    note labels."""
     edits = _removed(document, kinds()[kind].owner, off)
+    if kind is Unread.NOTE_LABELS:
+        hints = hint_spans(document, StepContext(document.language, switched_off=off))
+        return _by_block(
+            [
+                (e.span.block, e.span.start, e.span.end)
+                for e in edits
+                if e.span.end > e.span.start
+                and e.reason.endswith(("is introduced by its mark", "no footnote hint is set"))
+            ]
+            + [(index, start, end) for index, spans in hints.items() for start, end in spans]
+        )
     if kind in (Unread.FOOTNOTE_MARKS, Unread.BACK_LINKS):
         back = _back_link_characters(document)
         edits = [

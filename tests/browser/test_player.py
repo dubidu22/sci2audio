@@ -23,7 +23,7 @@ from playwright.sync_api import Page, expect
 from test_epub_page_markers_golden import BACK, CHAPTER, FRONT
 from test_flow import open_paper
 
-from conftest import Live, at_rest, check_axe, settled, tab_key
+from conftest import Live, at_rest, check_axe, open_side_panel, settled, tab_key
 from sci2audio.app import JobSettings, build_book, save_settings
 from sci2audio.output import BookKind
 from sci2audio.web.audiobook import audiobook_of
@@ -136,7 +136,9 @@ def test_the_highlight_follows_the_voice_into_the_next_chapter(signed_in: Page, 
     expect(page.locator("#text")).not_to_contain_text("A book about things")  # not chosen
     # the Chapters panel plays the chosen chapters; every other chapter of the book is listed
     # as not generated, with Generate (#726 asks for every chapter with its state, which
-    # replaces #472's list of the chosen ones only)
+    # replaces #472's list of the chosen ones only); the panel is closed until P or its
+    # button (#2302)
+    open_side_panel(page)
     expect(page.locator(".outline li .ot")).to_have_text(["Introduction", "Methods", "References"])
     expect(page.locator(".outline .chapter-button .ot")).to_have_text(["Introduction", "Methods"])
     later = page.locator(".outline .chapter-later")
@@ -201,6 +203,7 @@ def test_the_buttons_move_by_sentence_and_the_chapter_list_by_chapter(
     page = signed_in
     make_audiobook(page, live)
     watch_status(page)
+    open_side_panel(page)  # closed until P or its button (#2302)
     chapters = page.get_by_role("navigation", name="Chapters").get_by_role("button")
     expect(chapters.first).to_have_attribute("aria-current", "true")
     page.get_by_role("button", name="Next sentence").click()
@@ -210,6 +213,7 @@ def test_the_buttons_move_by_sentence_and_the_chapter_list_by_chapter(
     assert paused(page)  # moving while paused does not start the voice
     page.get_by_role("button", name="Previous sentence").click()
     assert highlighted(page) == chunk_id(page, "Introduction")
+    open_side_panel(page)  # over the pane, it closed when the dock took the focus
     chapters.filter(has_text="Methods").click()
     page.wait_for_function("() => !document.getElementById('audio').paused")
     assert highlighted(page) == chunk_id(page, "Methods")
@@ -231,6 +235,7 @@ def test_scrolling_away_stops_following_until_asked(signed_in: Page, live: Live)
     back.click()
     expect(back).to_be_hidden()
     expect(page.get_by_role("button", name="Play")).to_be_focused()
+    open_side_panel(page)  # the switch is in it, closed until P or its button (#2302)
     page.get_by_role("switch", name="Scroll with the reading").uncheck()
     page.mouse.wheel(0, 300)
     expect(back).to_be_hidden()  # following is off: nothing to come back to
@@ -241,18 +246,27 @@ def test_the_player_by_keyboard_only(signed_in: Page, live: Live) -> None:
     make_audiobook(page, live)
     page.locator("#listen-title").focus()
     order: list[str] = []
-    while "follow" not in order and len(order) < 25:
-        page.keyboard.press(tab_key(page))
-        order.append(
-            page.evaluate("() => document.activeElement.id || document.activeElement.tagName")
-        )
-        outline = page.evaluate("() => getComputedStyle(document.activeElement).outlineStyle")
-        assert outline != "none", f"no focus ring on {order[-1]} after {order}"
+
+    def tab_until(last: str, stops: int) -> None:
+        for _ in range(stops):
+            page.keyboard.press(tab_key(page))
+            order.append(
+                page.evaluate("() => document.activeElement.id || document.activeElement.tagName")
+            )
+            outline = page.evaluate("() => getComputedStyle(document.activeElement).outlineStyle")
+            assert outline != "none", f"no focus ring on {order[-1]} after {order}"
+            if order[-1] == last:
+                return
+
+    tab_until("panel-toggle", 25)
+    tab_until("figures-handle", 5)
+    tab_until("BUTTON", 1)
     # the paper header's tabs first (#391), then the dock in the order it shows (#393), the
-    # Focus button (#394), the panel's button, and the panel: its selected tab, the
-    # chapters, Generate for the chapter not generated and for all of them (#726), the
-    # whole-book download (#725) and the follow switch; the hidden button, the status line
-    # and the panel's other tab are skipped
+    # View button (#2320), the Focus button (#394), the panel's button, the footnote strip's
+    # handle (#2312), its Skip footnotes switch (#2307) and its bar button at the foot of the
+    # text (#2310; the strip is minimised, the paper has no footnote), and the figures pane's
+    # handle (#2301) and bar button (#2299; the pane is minimised, the paper has no figure);
+    # the side panel is closed (#2302), the hidden button and the status line are skipped
     assert order == [
         "tab-prepare",
         "tab-listen",
@@ -261,9 +275,24 @@ def test_the_player_by_keyboard_only(signed_in: Page, live: Live) -> None:
         "next-sentence",
         "timeline",
         "speed",
+        "view-button",
         "focus-on",
         "panel-toggle",
-        "tab-outline",
+        "footnotes-handle",
+        "skip-notes",
+        "BUTTON",
+        "figures-handle",
+        "BUTTON",
+    ], order
+    # Enter on the panel's button opens the panel with the focus on its selected tab, then
+    # the chapters, Generate for the chapter not generated and for all of them (#726), the
+    # whole-book download (#725) and the follow switch; the panel's other tabs are skipped
+    page.locator("#panel-toggle").focus()
+    page.keyboard.press("Enter")
+    expect(page.locator("#tab-outline")).to_be_focused()
+    order.clear()
+    tab_until("follow", 12)
+    assert order == [
         "panel-close",
         "BUTTON",
         "BUTTON",
@@ -439,9 +468,13 @@ def test_a_skipped_figure_shows_and_lights_up_its_notice(
     )
     listen_to(page, live, tmp_path / "figure.pdf", pdf)
     notice = page.locator(".notice")
-    expect(notice).to_have_text("Spoken notice: Figure 1 is skipped.")
+    # its button for the figures pane follows the words, drawn while the pane shows its
+    # figure (#2300, spec #2294 decision 7)
+    expect(notice).to_have_text("Spoken notice: Figure 1 is skipped. Shown beside")
     check_axe(page, "player with a notice")
-    notice.click()  # the notice is a sentence like any other
+    # the notice is a sentence like any other; its words, since the pane beside the text at
+    # every desktop width (#2302) leaves the box one line, its button beside them
+    notice.locator("> p").click()
     page.wait_for_function("() => !document.getElementById('audio').paused")
     expect(notice).to_have_attribute("aria-current", "true")
     page.wait_for_function(
@@ -473,7 +506,8 @@ def test_a_footnote_lights_up_after_the_sentence_with_its_mark(
 ) -> None:
     """#213 (plan Q8): the note is read after the sentence that holds its mark, and the page
     shows it after that paragraph, so the highlight goes from the sentence to the note and
-    back to the paragraph's next sentence."""
+    back to the paragraph's next sentence. The note shows in the text while the footnote
+    strip is minimised; shown, the strip holds it instead (#2311, spec #2294 decision 15)."""
     page = signed_in
     words = "It works on every page we tried"
     after = 72 + pdf_maker.width(words, size=11)
@@ -495,6 +529,7 @@ def test_a_footnote_lights_up_after_the_sentence_with_its_mark(
         ]
     )
     listen_to(page, live, tmp_path / "note.pdf", pdf)
+    page.locator("#footnotes .area-minimise").click()
     sentence = chunk_id(page, words)
     note = chunk_id(page, "A note on the pages we tried.")
     rest = chunk_id(page, "It holds for the rest.")
@@ -505,6 +540,7 @@ def test_a_footnote_lights_up_after_the_sentence_with_its_mark(
         [sentence, rest, note],
     )
     assert order == [True, True, True]
+    expect(page.locator(f"#{note}")).to_be_visible()
     page.locator(f"#{sentence}").click()
     for heard in (sentence, note, rest):
         page.wait_for_function(
@@ -541,6 +577,9 @@ def test_a_skipped_code_block_shows_its_notice_and_its_code(
     notice = page.locator(".notice")
     expect(notice.locator("p")).to_have_text("Spoken notice: A code block is skipped.")
     expect(notice.locator("pre.code")).to_have_text("\n".join(code))
+    # in the text while the figures pane is minimised (#2300); it stands beside the text at
+    # every desktop width (#2302)
+    page.locator("#figures .area-minimise").click()
     expect(notice.locator("pre.code")).to_be_visible()
     check_axe(page, "player with a code block")
 
@@ -625,6 +664,8 @@ def test_a_listing_taller_than_the_window_keeps_its_spoken_notice_in_view(
         PROSE_PAGE,
     )
     listen_to(page, live, tmp_path / "long-code.pdf", pdf)
+    # the code in the text, the figures pane minimised (#2300, #2302)
+    page.locator("#figures .area-minimise").click()
     notice = page.locator(".notice")
     assert notice.bounding_box()["height"] > 720  # type: ignore[index]
     page.locator(".s", has_text="The following example").first.click()
@@ -821,8 +862,21 @@ def test_the_dock_never_hides_the_page(signed_in: Page, live: Live) -> None:
             assert bar["fixed"], f"{where}: a wide window keeps the dock in view: {bar}"
             # Firefox lays out in sub-pixels: 799.99998 is the foot of an 800 px window (#501)
             assert abs(bar["bottom"] - height) < 0.5, f"{where}: the dock stands at the foot: {bar}"
+        # the footnote strip is pinned above the dock (#2309) while it takes at most 40% of
+        # the window and leaves the text 200 px, the limits of its handle (#2312)
+        strip = page.evaluate(
+            """() => {
+                const strip = document.getElementById('footnotes');
+                return {pinned: getComputedStyle(strip).position === 'sticky',
+                        height: strip.getBoundingClientRect().height};
+            }"""
+        )
+        room = height - (bar["height"] if bar["fixed"] else 0) - strip["height"]
+        fits = strip["height"] <= 0.4 * height + 1 and room >= 200 - 1
+        assert strip["pinned"] == fits, f"{where}: {strip}, {room} px left to the text"
         padding = page.evaluate("() => document.documentElement.style.scrollPaddingBottom")
-        assert (padding != "") == bar["fixed"], f"{where}: scroll padding {padding!r}"
+        pinned = bar["fixed"] or strip["pinned"]
+        assert (padding != "") == pinned, f"{where}: scroll padding {padding!r}"
         # the end of the page can be scrolled out from under the dock
         page.evaluate("() => window.scrollTo(0, document.documentElement.scrollHeight)")
         last = page.evaluate(
@@ -928,6 +982,7 @@ def test_every_checkbox_and_switch_is_a_target_24_px_high(signed_in: Page, live:
             assert target["drawn"] == drawn, f"{path}: {target}"
         return found
 
+    open_side_panel(page)  # closed until P or its button (#2302)
     measured("listen", 1)  # "Scroll with the reading"
     page.goto(f"{live.url}/documents/{document}")
     found = measured("prepare", 4)  # the chapters, the kinds of change, the subtitles

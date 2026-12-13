@@ -848,8 +848,32 @@ def test_what_the_privacy_page_says_is_what_the_code_does(tmp_path: Path) -> Non
     # the call sites are counted in the source as written, never in mutmut's copy (#1185)
     if plain(pages_source):
         assert pages_source.count("response.set_cookie(") == 2  # the language's; Settings' loop
-    assert "at most six cookies" in EN["privacy.cookies"]
-    assert "höchstens sechs Cookies" in DE["privacy.cookies"]
+    # and the Listen page's own: how the figures pane was left, its state and width (#2317)
+    assert (i18n.FIGURES_PANE_COOKIE, i18n.AREA_STATES) == (
+        "sci2audio-figures-pane",
+        ("shown", "minimised"),
+    )
+    # and whether Skip footnotes is on, for every document (#2308)
+    assert (i18n.SKIP_NOTES_COOKIE, i18n.SKIP_NOTES) == ("sci2audio-skip-footnotes", ("off", "on"))
+    # and how the footnote strip was left, its state and height, a cookie of its own (#2318)
+    assert (i18n.FOOTNOTE_STRIP_COOKIE, i18n.STRIP_MAX_SHARE) == ("sci2audio-footnote-strip", 40)
+    assert "at most nine cookies" in EN["privacy.cookies"]
+    assert "höchstens neun Cookies" in DE["privacy.cookies"]
+    for table, name, values in (
+        (EN, "footnote strip", "(as in “shown:25”)"),
+        (DE, "Fußnotenstreifen", "(etwa „shown:25“)"),
+    ):
+        strip = table["privacy.cookies"].split(name)[1]
+        assert values in strip
+        assert ("one year" if table is EN else "ein Jahr") in strip
+    assert "“shown” or “minimised”" in EN["privacy.cookies"]
+    assert "„shown“ oder „minimised“" in DE["privacy.cookies"]
+    assert "Skip footnotes" in EN["privacy.cookies"]
+    assert "Fußnoten überspringen" in DE["privacy.cookies"]
+    for table, values in ((EN, "(“on” or “off”)"), (DE, "(„on“ oder „off“)")):
+        skip = table["privacy.cookies"].split(table["listen.skip_notes"])[1]
+        assert values in skip
+        assert ("one year" if table is EN else "ein Jahr") in skip
     # 7: the working folder's small records for the library and the rail (#389): when each
     # document was last opened, what its file says about itself, where listening stopped;
     # each written into the document's own working folder and nowhere else

@@ -16,7 +16,7 @@ from playwright.sync_api import Page, Route, expect
 from test_focus import colours, nobody_focused, order
 from test_player import listen_to, make_audiobook, paused
 
-from conftest import Live, axe_problems, check_axe, tab_key
+from conftest import Live, axe_problems, check_axe, open_side_panel, tab_key
 
 # counts the tones the page plays (#397): the page makes them itself, nothing is fetched
 COUNT_TONES = """
@@ -95,6 +95,30 @@ def rows(page: Page) -> Any:
 
 def tab(page: Page) -> Any:
     return page.locator("#tab-captures")
+
+
+def panel_beside(page: Page) -> None:
+    """The side panel open beside the figures pane, where it stays open while the focus moves
+    between the text, the dock and the panel: from 1700 px since #2302 (spec #2294 decision
+    23), as from 1280 px before; below, it opens over the pane and closes when the focus
+    leaves it."""
+    page.set_viewport_size({"width": 1800, "height": 900})
+    open_side_panel(page)
+
+
+def gutter_end(page: Page) -> float:
+    """Where the capture flags must end: the left edge of the figures pane (or its bar) or of
+    the side panel, whichever stands beside the text and is nearer; the panel over the pane
+    takes no room (#2302)."""
+    found: float = page.evaluate(
+        """() => Math.min(...['figures', 'context'].map((id) => {
+            const area = document.getElementById(id);
+            const box = area.getBoundingClientRect();
+            return getComputedStyle(area).position === 'sticky' && box.width
+                ? box.left : Infinity;
+        }))"""
+    )
+    return found
 
 
 def test_m_and_q_capture_at_once_with_a_flag_a_tick_and_undo(signed_in: Page, live: Live) -> None:
@@ -232,6 +256,7 @@ def test_n_pauses_opens_the_box_and_saves_with_ctrl_enter(signed_in: Page, live:
     page.locator("#capture-undo").click()
     expect(rows(page).first.locator(".cp-note")).to_have_text("n q m and space are letters here")
     page.reload()
+    open_side_panel(page)  # closed until P or its button (#2302)
     page.locator("#tab-captures").click()
     expect(rows(page).first.locator(".cp-note")).to_have_text("n q m and space are letters here")
 
@@ -367,6 +392,7 @@ def test_c_pauses_opens_the_card_box_with_its_front_and_saves_with_ctrl_enter(
     page.locator("#capture-undo").click()
     expect(card.locator(".cp-note")).to_have_text("Who wrote it?")
     page.reload()
+    open_side_panel(page)  # closed until P or its button (#2302)
     page.locator("#tab-captures").click()
     expect(card.locator(".cp-note")).to_have_text("Who wrote it?")
 
@@ -411,6 +437,8 @@ def test_a_new_note_cancelled_or_left_empty_keeps_nothing(signed_in: Page, live:
     page.keyboard.press("Enter")  # the focused Note button opens the box again
     page.get_by_role("button", name="Save and continue").click()  # nothing written
     expect(tab(page)).to_have_text("Captures (0)")
+    # the focus went back to the Note key, so the panel over the pane closed (#2302)
+    open_side_panel(page)
     expect(page.locator("#captures-empty")).to_be_visible()
 
 
@@ -419,6 +447,7 @@ def test_an_open_draft_is_never_thrown_away(signed_in: Page, live: Live) -> None
     go back to the open box, with its text."""
     page = signed_in
     make_audiobook(page, live)
+    panel_beside(page)
     at_sentence(page)
     page.keyboard.press("n")
     page.get_by_role("textbox", name="Your note on this sentence").fill("First.")
@@ -594,6 +623,7 @@ def test_text_typed_while_an_undo_removes_the_note_is_never_dropped_unsaid(
             route.continue_()
 
     page.route("**/api/v1/documents/*/captures/*", hold)
+    panel_beside(page)
     at_sentence(page)
     for words, answer in (("First.", "refused"), ("Second.", "removed")):
         page.keyboard.press("n")
@@ -647,6 +677,7 @@ def test_every_capture_state_has_an_icon_and_a_word_and_passes_axe(
     page = signed_in
     document = make_audiobook(page, live)
     work = Path(live.config.work_root) / document
+    panel_beside(page)
     at_sentence(page)
     page.keyboard.press("q")
     told(page, "Quote captured: page 1.")
@@ -669,6 +700,7 @@ def test_every_capture_state_has_an_icon_and_a_word_and_passes_axe(
         data["captures"].append(other)
     path.write_text(json.dumps(data), encoding="utf-8")
     page.reload()
+    open_side_panel(page)  # never remembered (#2302)
     page.locator("#tab-captures").click()
     expect(rows(page)).to_have_count(4)
     (work / "audio.json").unlink()
@@ -700,6 +732,7 @@ def test_a_capture_put_back_with_no_audiobook_is_labelled_so_and_listed_last(
     put back says so with its own word and icon, after the ones placed (#934)."""
     page = signed_in
     document = make_audiobook(page, live)
+    panel_beside(page)
     at_sentence(page)
     page.keyboard.press("q")
     told(page, "Quote captured: page 1.")
@@ -744,6 +777,7 @@ def test_play_from_here_and_a_capture_not_found_is_listed_without_it(
     data["captures"].insert(0, lost)
     path.write_text(json.dumps(data), encoding="utf-8")
     page.reload()
+    open_side_panel(page)  # closed until P or its button (#2302)
     page.locator("#tab-captures").click()
     expect(rows(page)).to_have_count(2)
     found, missing = rows(page).nth(0), rows(page).nth(1)
@@ -956,11 +990,11 @@ def test_at_1440_and_1280_px_the_keys_and_flags_fit_and_below_the_panel_overlays
         flags = [f["kind"] for f in flags_at(page, sentence)]
         assert flags == ["note", "quote", "card", "mark"]
         assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth")
-        panel = page.locator("#context").bounding_box()
+        end = gutter_end(page)
         for flag in page.locator(f'#capture-flags [data-for="{sentence}"]').all():
             box = flag.bounding_box()
             assert box is not None
-            assert panel is None or box["x"] + box["width"] <= panel["x"], (width, box, panel)
+            assert box["x"] + box["width"] <= end, (width, box, end)
         # at 1399 px and below the words drop and the key caps stay (DESIGN.md)
         label = page.locator("#capture-note .lbl").bounding_box()
         assert label is not None
@@ -1052,11 +1086,11 @@ def test_at_1440_and_1280_px_the_capture_ui_fits_in_dark_and_german_with_axe(
         kinds = [f["kind"] for f in flags_at(page, sentence)]
         assert kinds == ["note", "quote", "card", "mark"], where
         assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth"), where
-        panel = page.locator("#context").bounding_box()
+        end = gutter_end(page)
         for flag in page.locator(f'#capture-flags [data-for="{sentence}"]').all():
             flag_box = flag.bounding_box()
             assert flag_box is not None
-            assert panel is None or flag_box["x"] + flag_box["width"] <= panel["x"], where
+            assert flag_box["x"] + flag_box["width"] <= end, where
         for kind in ("note", "quote", "card", "mark"):
             tick = page.locator(f"#capture-ticks rect.f-{kind}")
             expect(tick).to_have_count(1)
@@ -1125,6 +1159,7 @@ def test_the_captures_tab_passes_axe_in_light_dark_and_german(signed_in: Page, l
     page.emulate_media(color_scheme="light")
     page.set_extra_http_headers({"Accept-Language": "de"})
     page.reload()
+    open_side_panel(page)  # never remembered (#2302)
     page.locator("#tab-captures").click()
     expect(tab(page)).to_have_text("Fundstücke (4)")
     expect(rows(page).first.get_by_role("button", name="Notiz bearbeiten")).to_be_visible()
@@ -1143,6 +1178,7 @@ def test_a_broken_captures_file_is_named_and_left_alone(signed_in: Page, live: L
     path = Path(live.config.work_root) / document / "captures.json"
     path.write_text("{broken", encoding="utf-8")
     page.reload()
+    open_side_panel(page)  # closed until P or its button (#2302)
     page.locator("#tab-captures").click()
     expect(page.locator("#captures-broken")).to_contain_text(str(path))
     at_sentence(page)
@@ -1178,6 +1214,7 @@ def test_the_v13_markers_show_on_the_listen_page_as_captures_after_the_carry_ove
     path.unlink()  # as v1.3 left the folder: markers.json, no captures.json
     (work / "markers.json").write_bytes(raw)
     page.reload()
+    open_side_panel(page)  # closed until P or its button (#2302)
     page.locator("#tab-captures").click()
     expect(tab(page)).to_have_text("Captures (2)")
     expect(page.locator("#captures-broken")).to_have_count(0)
@@ -1220,6 +1257,7 @@ def test_markers_whose_carry_over_cannot_be_written_say_so_on_n_q_and_m(
     (work / "markers.json").write_bytes(raw)
     monkeypatch.setattr(files, "_write_partial", full)
     page.reload()
+    open_side_panel(page)  # closed until P or its button (#2302)
     page.locator("#tab-captures").click()
     note = page.locator("#captures-broken")
     expect(note).to_contain_text("could not be saved as captures")
@@ -1338,6 +1376,7 @@ def test_the_panels_tabs_stay_on_one_line_in_german_and_english(
     for language, third in (("de", "Fundstücke (3)"), ("en", "Captures (3)")):
         page.set_extra_http_headers({"Accept-Language": language})
         page.reload()
+        open_side_panel(page)  # over the pane at both widths (#2302), as wide as before
         expect(tab(page)).to_have_text(third)
         for width in (1280, 1440):
             page.set_viewport_size({"width": width, "height": 900})
@@ -1348,6 +1387,7 @@ def test_the_panels_tabs_stay_on_one_line_in_german_and_english(
     page.set_extra_http_headers({"Accept-Language": "de"})
     page.reload()
     page.set_viewport_size({"width": 1280, "height": 900})
+    open_side_panel(page)
     page.evaluate("(words) => { document.getElementById('tab-captures').textContent = words; }",
                   "Fundstücke (32)")  # fmt: skip
     expect(tab(page)).to_have_text("Fundstücke (32)")
@@ -1370,6 +1410,7 @@ def test_the_panels_tabs_stay_on_one_line_with_a_three_digit_count(
     for language, name in (("de", "Fundstücke (999)"), ("en", "Captures (999)")):
         page.set_extra_http_headers({"Accept-Language": language})
         page.reload()
+        open_side_panel(page)  # over the pane at both widths (#2302), as wide as before
         # the tab in the page's own words for 999 captures (player.js, drawList), without
         # making 999 of them
         page.evaluate(

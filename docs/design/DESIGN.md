@@ -249,11 +249,11 @@ Dark mode re-tones every token (paper `#1C1F25` on desk `#111317`, ink `#E9EAED`
 
 ## Layout
 
-A three-part desk: cobalt rail (264px), a centre that scrolls, and a full-width player dock (88px) under the centre. On the listen screen the centre splits into the desk with the sheet and one context panel (340px) on desk ground, separated by a hairline. The sheet is centred, max 66ch of reading plus 64px side padding; flags hang 24px off its right edge.
+A three-part desk: cobalt rail (264px), a centre that scrolls, and a full-width player dock (88px) under the centre. On the listen screen the centre splits into the desk with the sheet and the figures pane on desk ground, separated by a hairline; the one context panel (340px) stays closed until P and opens over the pane, from 1700px beside it (#2302). The sheet is centred, max 66ch of reading plus 64px side padding; flags hang 24px off its right edge.
 
 App views sit in a centred column up to 1160px with 32px/40px padding; the paper header and prepare view widen to 1240px with a 340px sticky side column. Spacing runs on a 4px base, chiefly 4 / 8 / 12 / 16 / 24 / 32 / 40.
 
-Breakpoints: at 1399px and below the rail narrows to 232px, the panel to 320px, sheet padding to 48px, and capture keys drop their labels (keeping key caps). At 1279px and below the context panel leaves the grid and becomes a fixed overlay from the right; side columns stack below the main column. Focus listening collapses the rail to zero width.
+Breakpoints: at 1399px and below the rail narrows to 232px, the panel to 320px, sheet padding to 48px, and capture keys drop their labels (keeping key caps). At 1699px and below the listen screen's context panel opens as a fixed overlay from the right, over the figures pane; at 1279px and below side columns stack below the main column. At 1099px and below the figures pane starts minimised to its bar, and at 1023px and below it leaves the page. Focus listening collapses the rail to zero width.
 
 **The Column Wins Rule.** The reading column never collapses. Panels collapse first, then labels, then the rail narrows.
 

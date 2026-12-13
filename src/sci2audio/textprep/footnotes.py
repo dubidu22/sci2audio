@@ -213,27 +213,39 @@ def found_marks(document: Document, context: StepContext) -> dict[int, list[tupl
     the text without them, as a second run does ("bzw.¹", "z. B.¹", "Abschnitt 2.¹"; #316,
     D-577). Each step finds them again; no cache is shared between steps (D6). None while
     the "Footnotes" category is switched off: the marks then stay and are read (D-595)."""
-    step = FootnoteStep()
-    if not step.handles(context.language) or step.category in context.switched_off:
-        return {}
-    marks: dict[int, list[tuple[int, int]]] = {}
-    for edit, _ in step.marked(document, context)[1]:
-        marks.setdefault(edit.span.block, []).append((edit.span.start, edit.span.end))
-    return marks
+    return _found(document, context)[0]
 
 
 ByBlock = dict[int, list[tuple[int, int]]]
 
 
+def _found(document: Document, context: StepContext) -> tuple[ByBlock, ByBlock]:
+    """The footnote marks the footnotes step removes (`found_marks`) and the notes' labels,
+    each by block, from one run of the step. A note's label is the printed one the step
+    replaces by its hint or leaves out, or the hint a note already starts with, which a
+    second run sees in its place (`hint_spans`): the steps read a note without it, so "1 J.
+    Smith" is no "1 joule" (#2353), and "Note 12 m" no "12 metres" on either run. None while
+    the "Footnotes" category is off: the labels are then read as printed (D-595)."""
+    step = FootnoteStep()
+    if not step.handles(context.language) or step.category in context.switched_off:
+        return {}, {}
+    _, pairs, printed = step._marked(document, context)
+    labels = _by_block(printed)
+    for index, spans in hint_spans(document, context).items():
+        labels.setdefault(index, []).extend(spans)
+    return _by_block(edit for edit, _ in pairs), labels
+
+
 def marks_by_kind(
     document: Document, context: StepContext
-) -> tuple[ByBlock, ByBlock, ByBlock, ByBlock, ByBlock]:
+) -> tuple[ByBlock, ByBlock, ByBlock, ByBlock, ByBlock, ByBlock]:
     """What the inline steps read a block without, as a second run reads it (D-577), each
     kind by block and found once: the footnote marks (`found_marks`), the hidden runs (#193),
-    the affiliation marks (#93), the superscript citations (`superscript_citations`, #100)
-    and the notes' back-links (#1568), each following its own step's switch. The second-run
-    view (`readings.second_run`) reads them kind by kind; no other step asks for them here."""
-    marks = found_marks(document, context)
+    the affiliation marks (#93), the superscript citations (`superscript_citations`, #100),
+    the notes' back-links (#1568) and the notes' labels (#2353), each following its own
+    step's switch. The second-run view (`readings.second_run`) reads them kind by kind; no
+    other step asks for them here."""
+    marks, labels = _found(document, context)
     back_links = _found_back_links(document, context)
     hidden_on = HiddenRunStep.category not in context.switched_off
     affiliations_on = AffiliationMarkStep.category not in context.switched_off
@@ -250,7 +262,7 @@ def marks_by_kind(
             for index, kind in spans.items():
                 taken.setdefault(index, []).extend(kind)
     citations = superscript_citations(document, context, taken)
-    return marks, hidden, affiliations, citations, back_links
+    return marks, hidden, affiliations, citations, back_links, labels
 
 
 def _found_back_links(document: Document, context: StepContext) -> ByBlock:
@@ -647,8 +659,16 @@ class FootnoteStep(TextStep):
     ) -> tuple[list[Edit], list[tuple[Edit, int]]]:
         """The step's edits, and each mark it removes with the note block it marks (for the
         footnote-places step, #213)."""
-        # the job's own hint, if it has one: its braces are escaped there, never formatted raw
-        wording = with_footnote_hint(wording_for(context.language), context.footnote_hint)
+        edits, pairs, _ = self._marked(document, context)
+        return edits, pairs
+
+    def _marked(
+        self, document: Document, context: StepContext
+    ) -> tuple[list[Edit], list[tuple[Edit, int]], list[Edit]]:
+        """`marked`, and the edits that take a note's printed label out (#2353)."""
+        # the job's own hint, if it has one: its braces are escaped there, never formatted raw;
+        # an empty one speaks none (#2333)
+        wording = _hint_wording(context)
         items = document.content.items()  # once: it is built anew on every call
         notes = {
             part.item: index
@@ -671,6 +691,7 @@ class FootnoteStep(TextStep):
                         if label := document.blocks[note].label:
                             found.add((page, _same(label)))
         edits = []
+        printed: list[Edit] = []  # the introductions that take a printed label out
         labels: dict[tuple[int, str], int] = {}  # (page, label) of a note -> its first block
         for index, block in enumerate(document.blocks):
             if block.kind is BlockKind.FOOTNOTE:
@@ -680,6 +701,8 @@ class FootnoteStep(TextStep):
                 removed = [e.span for e in (*backlinks, *marks.get(index, ()))]
                 if edit := self._introduction(index, block, wording, linked.get(index), removed):
                     edits.append(edit)
+                    if edit.span.end > edit.span.start:
+                        printed.append(edit)
                 if block.label and block.parts:
                     key = (items[block.parts[0].item][0].number, _same(block.label))
                     labels.setdefault(key, index)
@@ -690,7 +713,7 @@ class FootnoteStep(TextStep):
                 for edit, key in self._marks(items, index, block, labels.keys(), found):
                     edits.append(edit)
                     pairs.append((edit, labels[key]))
-        return edits, pairs
+        return edits, pairs, printed
 
     def _linked_marks(
         self,
@@ -776,7 +799,7 @@ class FootnoteStep(TextStep):
         self,
         index: int,
         block: Block,
-        wording: Wording,
+        wording: Wording | None,
         linked: str | None = None,
         removed: Iterable[Span] = (),
     ) -> Edit | None:
@@ -787,10 +810,28 @@ class FootnoteStep(TextStep):
         and a printed mark that overlaps one is not read as the note's mark. An introduction
         with no printed mark to replace goes at the block's own start, before any white
         space: a later step's removal of a link with the white space before it would
-        otherwise cover it, and the note would lose it on one run only (#1828)."""
+        otherwise cover it, and the note would lose it on one run only (#1828).
+
+        With no `wording` (the job's hint is empty, #2333) no hint is spoken: the printed
+        mark is only left out, and a note without one is left as it is. A REMOVE, since a
+        REPLACE needs a replacement."""
         text = block.text
         lead = _lead(text, removed)
-        if lead == len(text) or _introduced(wording).match(_without(text, removed, lead)):
+        if lead == len(text):
+            return None
+        if wording is None:
+            # a second run sees the note without its mark but still holding its label, so a
+            # mark is only taken where it ends its word ("1 1998" read "1998" twice, D-577)
+            end = _printed_end(text, block.label, lead, removed, bounded=True)
+            if end is None:
+                return None
+            return Edit(
+                Span(index, lead, end),
+                EditKind.REMOVE,
+                reason=f"footnote mark {block.label} is not read: no footnote hint is set",
+                step=self.id,
+            )
+        if _introduced(wording).match(_without(text, removed, lead)):
             return None
         label = block.label
         end = _printed_end(text, label, lead, removed)
@@ -1465,17 +1506,39 @@ def _noteref_link(run: TextRun) -> str | None:
     return next((tag[len(_LINK) :] for tag in run.tags if tag.startswith(_LINK)), None)
 
 
-def _printed_end(text: str, label: str, lead: int, removed: Iterable[Span]) -> int | None:
+def _printed_end(
+    text: str, label: str, lead: int, removed: Iterable[Span], *, bounded: bool = False
+) -> int | None:
     """Where a note's printed mark ends, a "." or ")" after it included ("1. Text"); None
-    if the note does not start with its label, or a removed span lies in it."""
+    if the note does not start with its label, or a removed span lies in it. A `bounded`
+    mark also ends its word: a digit mark is not followed by a digit or a decimal, a letter
+    mark not by a letter ("1998" and "1.5" do not start with the mark "1", #2333)."""
     if not label or not text.startswith(label, lead):
         return None
     end = lead + len(label)
+    if bounded and _runs_on(label[-1], text[end : end + 2]):
+        return None
     if text[end : end + 1] in (".", ")") and not text[end + 1 : end + 2].strip():
         end += 1  # a note printed "1. Text" or "1) Text": the "." or ")" goes too
     if any(span.start < end and lead < span.end for span in removed):
         return None
     return end
+
+
+def _runs_on(last: str, after: str) -> bool:
+    """A mark's last character goes on in the text `after` it: a digit into a digit or a
+    decimal ("1.5", "1,5"), a letter into a letter."""
+    if last.isdigit():
+        return after[:1].isdigit() or (after[:1] in (".", ",") and after[1:2].isdigit())
+    return last.isalpha() and after[:1].isalpha()
+
+
+def _hint_wording(context: StepContext) -> Wording | None:
+    """The wording a note is introduced in: the language's, or the job's own hint; None for
+    an empty hint, which speaks none (#2333, spec decision 18)."""
+    if context.footnote_hint == "":
+        return None
+    return with_footnote_hint(wording_for(context.language), context.footnote_hint)
 
 
 def _without(text: str, removed: Iterable[Span], start: int) -> str:
@@ -1573,11 +1636,15 @@ def hint_spans(document: Document, context: StepContext) -> dict[int, list[tuple
     its text, the hint's last full stop left out. A second run sees there the hint a first
     run spoke, as words the job chose, and the runner keeps every other step's edits out of
     them (#2332): "Anm. 1." is not read "Anmerkung 1." then, nor "Note 1 m" "Note 1 metre".
-    None while the Footnotes category is off or the language has no hint: no hint is spoken.
+    None while the Footnotes category is off, the language has no hint or the job's hint is
+    empty (#2333): no hint is spoken.
     """
     if Category.FOOTNOTES in context.switched_off or not FootnoteStep().handles(context.language):
         return {}
-    pattern = _introduced(with_footnote_hint(wording_for(context.language), context.footnote_hint))
+    wording = _hint_wording(context)
+    if wording is None:
+        return {}
+    pattern = _introduced(wording)
     found = {}
     for index, block in enumerate(document.blocks):
         if block.kind is BlockKind.FOOTNOTE:

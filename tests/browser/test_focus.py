@@ -14,7 +14,7 @@ from test_flow import reload_holding_back_app_js
 from test_listen import assert_beside, look, marked_plainly, uncovered
 from test_player import chunk_id, highlighted, listen_to, make_audiobook, paused
 
-from conftest import Live, check_axe, click_focuses
+from conftest import Live, check_axe, click_focuses, open_side_panel
 
 FOCUSING = re.compile(r"\bfocus-listening\b")
 
@@ -232,14 +232,20 @@ def test_every_key_on_the_listen_page(signed_in: Page, live: Live) -> None:
     page.keyboard.press("-")
     expect(speed).to_have_value("0.95")
     assert page.locator("#audio").evaluate("a => a.playbackRate") == 0.95
-    # P hides and shows the side panel
+    # P shows and hides the side panel, closed at first (#2302, spec #2294 decision 23)
     toggle = page.locator("#panel-toggle")
+    expect(toggle).to_have_attribute("aria-expanded", "false")
     page.keyboard.press("p")
+    expect(toggle).to_have_attribute("aria-expanded", "true")
+    expect(page.locator("#context")).to_be_visible()
+    page.keyboard.press("P")
     expect(toggle).to_have_attribute("aria-expanded", "false")
     expect(page.locator("#context")).to_be_hidden()
-    page.keyboard.press("P")
+    # in Focus too, and F again leaves it: the panel open beside the pane (from 1700 px)
+    # is there again after Focus
+    page.set_viewport_size({"width": 1800, "height": 900})
+    page.keyboard.press("p")
     expect(toggle).to_have_attribute("aria-expanded", "true")
-    # in Focus too, and F again leaves it
     page.keyboard.press("F")
     expect(page.locator("#focus-view")).to_be_focused()
     page.keyboard.press("ArrowRight")
@@ -258,6 +264,16 @@ def test_every_key_on_the_listen_page(signed_in: Page, live: Live) -> None:
     page.keyboard.press("M")
     expect(marker).to_have_attribute("aria-pressed", "false")
     expect(page.locator("#message")).to_have_text("Mark removed.")
+    page.set_viewport_size({"width": 1280, "height": 720})
+
+
+def areas_folded(page: Page) -> list[bool]:
+    """Whether the figures pane and the footnote strip are folded to their bars (#2319)."""
+    found: list[bool] = page.evaluate(
+        "() => ['figures', 'footnotes'].map("
+        "(id) => document.getElementById(id).classList.contains('minimised'))"
+    )
+    return found
 
 
 def test_the_keys_stay_out_of_the_way(signed_in: Page, live: Live) -> None:
@@ -271,11 +287,13 @@ def test_the_keys_stay_out_of_the_way(signed_in: Page, live: Live) -> None:
     page.keyboard.press("Enter")  # by keyboard, the panel opens with the focus in the field
     speed = page.locator("#speed-exact")
     expect(speed).to_be_focused()
-    for key in ("f", "p", "-", "+", "?"):
+    folded = areas_folded(page)
+    for key in ("f", "p", "g", "b", "-", "+", "?"):
         page.keyboard.press(key)
     assert not focusing(page)
-    expect(toggle).to_have_attribute("aria-expanded", "true")
-    expect(speed).to_have_value("fp-+?")
+    expect(toggle).to_have_attribute("aria-expanded", "false")  # closed at first (#2302)
+    assert areas_folded(page) == folded  # G and B neither (#2319)
+    expect(speed).to_have_value("fpgb-+?")
     expect(speed).to_have_attribute("aria-invalid", "true")
     assert page.locator("#audio").evaluate("a => a.playbackRate") == 1
     page.keyboard.press("Escape")  # closes the panel; the last good speed comes back
@@ -294,10 +312,11 @@ def test_the_keys_stay_out_of_the_way(signed_in: Page, live: Live) -> None:
         page.keyboard.press(key)
         expect(page, f"{key} left the Listen page").to_have_url(listen)
     assert not focusing(page)
-    expect(toggle).to_have_attribute("aria-expanded", "true")
+    expect(toggle).to_have_attribute("aria-expanded", "false")  # closed at first (#2302)
     assert highlighted(page) == before
     assert paused(page)
     # Space on a control does what the control does: the switch switches, nothing plays
+    open_side_panel(page)  # the switch is in it, closed until P or its button (#2302)
     follow = page.locator("#follow")
     follow.focus()
     page.keyboard.press(" ")
@@ -324,6 +343,7 @@ def test_the_keys_stay_out_of_the_way(signed_in: Page, live: Live) -> None:
     page.wait_for_function("() => document.getElementById('audio').readyState >= 1")
     expect(page.locator("#text .s.now")).to_have_id(chunk_at(page, 5))
     # the panel's tabs keep their arrows
+    open_side_panel(page)  # it closed when the focus left it over the pane (#2302)
     page.locator("#tab-outline").focus()
     page.keyboard.press("ArrowLeft")
     expect(page.locator("#tab-changes")).to_be_focused()
@@ -415,8 +435,8 @@ def test_the_sheet_and_focus_buttons_wait_for_their_scripts(signed_in: Page, liv
 
 
 def test_focus_closes_the_panel_over_the_page_first(signed_in: Page, live: Live) -> None:
-    """Below 1280 px the open panel covers the page: Focus closes it, so that the focus,
-    back on the Focus button, is under nothing."""
+    """Below 1700 px the open panel covers the pane (#2302): Focus closes it, so that the
+    focus, back on the Focus button, is under nothing."""
     page = signed_in
     make_audiobook(page, live)
     page.set_viewport_size({"width": 1024, "height": 768})
@@ -505,6 +525,8 @@ def test_a_held_key_acts_once(signed_in: Page, live: Live) -> None:
     for _ in range(4):  # held: one press and three repeats
         page.keyboard.down("p")
     page.keyboard.up("p")
+    expect(toggle).to_have_attribute("aria-expanded", "true")  # closed at first (#2302)
+    page.keyboard.press("p")
     expect(toggle).to_have_attribute("aria-expanded", "false")
     nobody_focused(page)
     for _ in range(4):  # held: one press and three repeats
@@ -546,7 +568,7 @@ def test_with_the_keys_switched_off_only_esc_and_the_rail_item_are_left(
         page.keyboard.press(key)
     page.wait_for_timeout(200)
     assert not focusing(page)
-    expect(toggle).to_have_attribute("aria-expanded", "true")
+    expect(toggle).to_have_attribute("aria-expanded", "false")  # closed at first (#2302)
     expect(page.locator("#keys")).to_be_hidden()
     expect(speed).to_have_value("1.00")
     assert paused(page)
@@ -600,7 +622,8 @@ def test_the_stage_reads_a_spoken_notice_only(signed_in: Page, live: Live, tmp_p
     )
     listen_to(page, live, tmp_path / "figure.pdf", pdf)
     notice = page.locator(".notice")
-    notice.click()
+    # the words: with the pane beside the text (#2302) its button stands beside them
+    notice.locator("> p").click()
     page.get_by_role("button", name="Pause").click()
     expect(notice).to_have_attribute("aria-current", "true")
     nobody_focused(page)
@@ -655,12 +678,17 @@ def test_after_p_closes_the_panel_space_and_the_arrows_act_on_the_player(
     signed_in: Page, live: Live
 ) -> None:
     """#461: P leaves the focus where it was, so Space plays and the arrows move by sentence
-    after it, as before it; the panel's own buttons still give the focus to the toggle."""
+    after it, as before it; the panel's own buttons still give the focus to the toggle. From
+    1700 px, where the panel opens beside the figures pane (#2302)."""
     page = signed_in
     make_audiobook(page, live)
+    page.set_viewport_size({"width": 1800, "height": 900})
     sentences = order(page)
     toggle = page.locator("#panel-toggle")
     nobody_focused(page)
+    page.keyboard.press("p")  # opens it beside the pane, the focus where it was
+    expect(toggle).to_have_attribute("aria-expanded", "true")
+    expect(toggle).not_to_be_focused()
     page.keyboard.press("p")
     expect(toggle).to_have_attribute("aria-expanded", "false")
     expect(toggle).not_to_be_focused()
@@ -688,6 +716,7 @@ def test_after_p_closes_the_panel_space_and_the_arrows_act_on_the_player(
     toggle.click()
     page.locator("#panel-close").click()
     expect(toggle).to_be_focused()  # the Close button gives it, in every browser (#498)
+    page.set_viewport_size({"width": 1280, "height": 720})
 
 
 def narrow(page: Page) -> None:
@@ -697,7 +726,7 @@ def narrow(page: Page) -> None:
 
 
 def test_p_over_the_page_gives_the_focus_back_where_it_was(signed_in: Page, live: Live) -> None:
-    """#461, #489: below 1280 px the panel opens over the page and takes the focus;
+    """#461, #489: below 1700 px the panel opens over the pane and takes the focus;
     P closing it gives the focus back to the page, not to the toggle, so Space then plays
     instead of opening the panel again, and the arrows move by sentence."""
     page = signed_in

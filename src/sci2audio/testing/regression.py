@@ -11,6 +11,7 @@ A case file is TOML with one `[[case]]` table per case:
     blocks = [{ kind = "paragraph", text = "..." }]  # optional: role, label, describes
     sections = [{ title = "References", level = 1, start = 2, end = 5 }]  # optional
     switched_off = ["tables-and-figures"]  # optional: categories off besides the defaults
+    skipped_silently = ["code"]   # optional: categories whose items read nothing (#2327)
     choices = [["units:unit-or-variable:0:9-12", "b"]]  # optional: stored answers (doubt id,
                                   # option id) for the first run only; a second run over its
                                   # script knows none, as in the app (#1772)
@@ -74,7 +75,7 @@ from sci2audio.textprep import (
 _CASE_ID = re.compile(r"\A[a-z0-9]+(?:-[a-z0-9]+)*\Z")
 _CASE_KEYS = {
     "id", "audit", "issue", "goal", "language", "blocks", "sections", "expected", "utterances",
-    "switched_off", "choices", "producer", "footnote_hint",
+    "switched_off", "choices", "producer", "footnote_hint", "skipped_silently",
 }  # fmt: skip
 _BLOCK_KEYS = {"kind", "text", "runs", "role", "label", "describes", "page", "pictures"}
 _SECTION_KEYS = {"title", "level", "start", "end"}
@@ -97,6 +98,8 @@ class Case:
     choices: tuple[tuple[str, str], ...] = ()
     # the job's own footnote hint, which a second run of the same job uses too (#2332)
     footnote_hint: str | None = None
+    # the categories whose block-stage edits the case's runs skip silently (#2327)
+    skipped_silently: frozenset[Category] = frozenset()
 
 
 def load_cases(path: Path) -> list[Case]:
@@ -177,6 +180,14 @@ def _case(raw: dict) -> Case:
         for pair in choices
     ):
         raise TypeError('choices must be a list of ["doubt id", "option id"] pairs')
+    silent = raw.get("skipped_silently", [])
+    if not isinstance(silent, list) or not all(isinstance(name, str) for name in silent):
+        raise TypeError("skipped_silently must be a list of category names")
+    switched_off = DEFAULT_SWITCHED_OFF | {Category(name) for name in off}
+    skipped_silently = frozenset(Category(name) for name in silent)
+    if both := switched_off & skipped_silently:
+        names = ", ".join(sorted(both))
+        raise ValueError(f"a category is either switched off or skipped silently: {names}")
     producer = raw.get("producer", "")
     if not isinstance(producer, str):
         raise TypeError("producer must be a string")
@@ -200,9 +211,10 @@ def _case(raw: dict) -> Case:
         ),
         expected=tuple(expected),
         utterances=None if utterances is None else tuple(utterances),
-        switched_off=DEFAULT_SWITCHED_OFF | {Category(name) for name in off},
+        switched_off=switched_off,
         choices=tuple(sorted((doubt, option) for doubt, option in choices)),
         footnote_hint=hint,
+        skipped_silently=skipped_silently,
     )
 
 
@@ -262,7 +274,13 @@ def run_case(case: Case) -> StepRun:
     context = StepContext(
         case.document.language, choices=case.choices, footnote_hint=case.footnote_hint
     )
-    return run_steps(case.document, context, switched_off=case.switched_off, strict=True)
+    return run_steps(
+        case.document,
+        context,
+        switched_off=case.switched_off,
+        strict=True,
+        skipped_silently=case.skipped_silently,
+    )
 
 
 def second_run(case: Case, first: StepRun) -> StepRun:
@@ -285,6 +303,7 @@ def second_run(case: Case, first: StepRun) -> StepRun:
         context,
         switched_off=case.switched_off,
         strict=True,
+        skipped_silently=case.skipped_silently,
     )
 
 

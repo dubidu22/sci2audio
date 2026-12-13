@@ -444,7 +444,8 @@ def test_the_fonts_are_served_as_fonts_behind_the_token(tmp_path: Path) -> None:
 def test_every_icon_used_is_in_the_sprite() -> None:
     sprite = (WEB / "templates" / "_icons.html").read_text(encoding="utf-8")
     symbols = set(re.findall(r'<symbol id="i-([a-z]+)"', sprite))
-    assert len(symbols) == 33
+    # Minimise and Restore of the figures pane's bar (#2299), an item's Enlarge (#2303)
+    assert len(symbols) == 36
     templates = "".join(p.read_text(encoding="utf-8") for p in (WEB / "templates").glob("*.html"))
     used = set(re.findall(r"""\bicon\(\s*'([a-z]+)'""", templates))
     assert used
@@ -504,6 +505,7 @@ def test_every_page_has_the_shortcuts_sheet(tmp_path: Path, path: str) -> None:
         "Previous / next sentence",
         "Previous / next chapter",
         "Slower / faster",
+        "Skip footnotes on or off",  # S (#2307)
         "Note (pauses)",
         "Quote (keeps playing)",
         "Card (pauses)",
@@ -514,6 +516,8 @@ def test_every_page_has_the_shortcuts_sheet(tmp_path: Path, path: str) -> None:
         "Done for now",
         "Focus listening",
         "Show or hide the side panel",
+        "Show or hide the figures pane",  # G (#2319)
+        "Show or hide the footnote strip",  # B (#2319)
         "This list",
         "Close, cancel or leave focus",
     ]
@@ -521,8 +525,10 @@ def test_every_page_has_the_shortcuts_sheet(tmp_path: Path, path: str) -> None:
     left = '<span aria-hidden="true">←</span><span class="visually-hidden">Left arrow</span>'
     assert left in sheet
     assert '<span class="visually-hidden">Shift</span>' in sheet
-    for capture in ("<kbd>N</kbd>", "<kbd>Q</kbd>", "<kbd>C</kbd>", "<kbd>M</kbd>"):
+    for capture in ("<kbd>S</kbd>", "<kbd>N</kbd>", "<kbd>Q</kbd>", "<kbd>C</kbd>", "<kbd>M</kbd>"):
         assert capture in sheet
+    assert "<dd><kbd>G</kbd></dd>" in sheet
+    assert "<dd><kbd>B</kbd></dd>" in sheet
     for review in ("<kbd>Enter</kbd>", "<kbd>1</kbd>", "<kbd>2</kbd>"):
         assert review in sheet
     german_client = client_of(server(tmp_path))

@@ -85,8 +85,12 @@ A span of printed text a built-in text step removes, so a second run no longer s
 _Avoid_: removal, gap, cut
 
 **Footnote hint**:
-The words spoken before a note's text ("Footnote 1.", "Fußnote 1."): the replacement that opens the note's block, told from the note's text by its span, never by its words, and always a sentence of its own (#2305). A job may word it itself, with `{number}` for the note's mark ("Note {number}." reads "Note 1.", and "Note." for a mark no voice reads); `StepContext.footnote_hint` carries it, `footnote_hint_problem` checks it, and no step reads it again where a note already starts with it (#2332).
+The words spoken before a note's text ("Footnote 1.", "Fußnote 1."): the replacement that opens the note's block, told from the note's text by its span, never by its words, and always a sentence of its own (#2305). A job may word it itself, with `{number}` for the note's mark ("Note {number}." reads "Note 1.", and "Note." for a mark no voice reads); `StepContext.footnote_hint` carries it, `footnote_hint_problem` checks it, and no step reads it again where a note already starts with it (#2332). An empty hint speaks none: the note's printed mark is only left out, and the note is still read after its mark's sentence (#2333).
 _Avoid_: footnote notice, footnote label (the printed mark)
+
+**Skip silently**:
+The third choice for a notice kind (formulas, tables and figures, code blocks) beside saying it is skipped and reading it as printed: its category stays on, its block-stage edits claim their blocks with the status skipped-silently, and the script reads nothing of those blocks, neither notice nor pause; a caption still reads at its printed place (#2327).
+_Avoid_: mute, hide, switched off (which reads the item as printed)
 
 **Second run**:
 The text steps run again over the listening script as if it were printed; a reading is stable when the second run speaks the same words.
@@ -175,7 +179,7 @@ The folder an audiobook was made in, while nothing of the book plays because tha
 _Avoid_: missing folder, moved folder, gone folder
 
 **Audiobook stamp**:
-The identity a listening position or capture is kept with: the book's key from its chapter record (then the key it had before chapters could be added), or the read-along file's hash for a book without one.
+The identity a listening position or capture is kept with: the book's key from its chapter record and the sci2audio version that made it (#2348; the running one while a command-line run grows the book), or the read-along file's hash for a book without a chapter record. A book made again by another version gets a new key. Legacy stamps, under which a kept position is still the book's: today's key of the settings alone (a book with no recorded version keeps it as its own key), then the key it had before chapters could be added.
 _Avoid_: audiobook id, book hash, version
 
 ### Captures
@@ -211,13 +215,21 @@ _Avoid_: captures broken, read-only captures
 ### Listening
 
 **Figures pane**:
-The area right of the text on the Listen page that fills while listening: each pane item the voice has reached, once, ordered by its latest show event at or before now, the newest first and large, earlier ones smaller below. It follows the audio on a rewind or a jump, scrolls apart from the text, and is a labelled region that never speaks by itself (#2297, spec #2294).
+The area right of the text on the Listen page that fills while listening: each pane item the voice has reached, once, ordered by its latest show event at or before now, the newest first and large, earlier ones smaller below. It follows the audio on a rewind or a jump, scrolls apart from the text, and is a labelled region that never speaks by itself (#2297, spec #2294). Its Minimise button folds it to a thin bar labelled Figures, whose button brings it back; a document with nothing for it starts so (#2299). While it is visible, an item it draws leaves the text: its notice box keeps the spoken words and a Shown beside button, which brings the item to the top of the pane (#2300). A handle between it and the text sizes it, by a drag or the arrow keys, between 240 px and 60% of the window while the text keeps about 40ch (#2301). The Listen page opens with it beside the text at every desktop width, minimised under 1100 px until the listener chooses; the side panel stays closed until P and opens over it, from 1700 px beside it (#2302). How the listener left it, minimised or not and its width, is kept in a cookie for every document and the next start, and wins over the start under 1100 px; a document with nothing for it still opens minimised (#2317).
 _Avoid_: figure panel, sidebar, gallery
+
+**Footnote strip**:
+The area at the foot of the text column on the Listen page that shows the footnote of the sentence being read: the notes whose mark is in the last such sentence the voice has reached, together and in reading order, until the next note's sentence starts; a note whose mark was not found shows when the voice reaches it. The note is marked while its hint or its text is read; before the first note one quiet line stands there. It stays in view while the text scrolls, follows the audio on a rewind or a jump, and is a labelled region that never speaks by itself (#2309, spec #2294). Its Minimise button folds it to a thin bar labelled Footnotes, which keeps the Skip footnotes switch and whose button brings it back; an audiobook with no note, read or left out, starts so (#2310). A handle between it and the text sizes it, by a drag or the Up and Down keys, between its head with two lines of note text and 40% of the window while the text above keeps 200 px; a fifth of the window by default (#2312). How the listener left it, minimised or not and its height, is kept in a cookie of its own for every document and the next start; an audiobook with no note still opens minimised (#2318). While it is shown, a note it draws leaves the text and only the note's small number stays at each of its marks, also in an audiobook made by an older version; a click on the number shows that note alone in the strip, playing nothing, until the strip's next group or a jump; minimised, the note shows in the text as before (#2311).
+_Avoid_: footnote panel, footnote bar, notes pane
+
+**Skip footnotes**:
+A switch on the Listen page, in the footnote strip's head, and its key S, also in Focus listening: off by default, with it on the player lets the voice say each note's hint and goes on after the note's text, moving from the hint's end to the end of the note's last chunk, so the pause after the note stays and no sentence of the note's text is marked; a chunk that reads the hint and the note's first sentence together is played. A click on a sentence of a note plays that note in full. It changes only what the page plays: the audiobook's files, and an exported MP3 or M4B, read every note in full (#2307, spec #2294 decision 11). Its state is kept in a cookie for every document and the next start, and with it on the sentence keys and the dock's previous and next buttons step over a note's text: from the hint to the first sentence after the note, and back (#2308, decision 12).
+_Avoid_: hide footnotes, mute notes, footnote text off (the Prepare page's switch, which leaves the notes out of the audio)
 
 **Show event**:
 An instruction to the Listen page's figures pane: show this figure, table, formula or code block from this time on the book's timeline, with the chunk a click plays from and a reason: `placed` where the voice reaches the item in the reading order (#2295), `referenced` where the text refers to it (kept for #2338).
 _Avoid_: figure cue, pane event, figure timestamp
 
 **Pane item**:
-A figure, table, formula or code block as the figures pane shows it, keyed by its block index as the show events name it: its name (its caption's label as printed, else a formula's number, else its kind's word), its caption, and what its notice box shows (its images, its printed text or its code), whether it was read as its notice or as printed (#2296).
+A figure, table, formula or code block as the figures pane shows it, keyed by its block index as the show events name it: its name (its caption's label as printed, else a formula's number, else its kind's word), its caption, and what its notice box shows (its images, its printed text or its code), whether it was read as its notice or as printed (#2296). Its name and pictures are one button that plays from its place, as a click on a sentence does (#2298). Its Enlarge button beside it shows the item large over the window while the voice goes on (#2303).
 _Avoid_: pane entry, figure card

@@ -8,6 +8,7 @@ import json
 import re
 from pathlib import Path
 
+import pytest
 from playwright.sync_api import Page, Route, expect
 from test_player import (
     chunk_id,
@@ -19,8 +20,11 @@ from test_player import (
 )
 
 from conftest import Live, SlowFetch, check_axe, inside, serve, tab_key
+from sci2audio.app import audio as audio_job
 from sci2audio.app.audiobook import TIME_TOLERANCE
+from sci2audio.app.playable import read_record
 from sci2audio.output import read_readalong
+from sci2audio.web import tasks
 from sci2audio.web.audiobook import audiobook_of
 from sci2audio.web.player import POSITION
 
@@ -216,3 +220,48 @@ def test_the_end_of_the_audio_sends_one_save(signed_in: Page, live: Live) -> Non
     assert answers == [204] * len(saves), (answers, saves)
     kept = json.loads((work / POSITION).read_text(encoding="utf-8"))
     assert (kept["chapter"], kept["time"]) == (1, end), (kept, saves)
+
+
+def test_a_page_left_open_across_a_remake_by_another_version_saves_nothing(
+    signed_in: Page, live: Live, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#2348: the Listen page of a book made by 1.4.0 stays open while the running version
+    makes the book again with the same settings; its save is refused (409
+    `other-audiobook`), the page plays on, and no position is kept in the new book."""
+    page = signed_in
+    with monkeypatch.context() as old:
+        for module in (audio_job, tasks):
+            old.setattr(module, "__version__", "1.4.0")
+        document = make_audiobook(page, live)
+    work = live.state.store.get(document).folder
+    before = read_record(work)
+    body = {"kind": "audio", "document": document, "overwrite": True, "settings": {}}
+    answer = page.request.post(f"{live.url}/api/v1/jobs", data=body, headers={"Origin": live.url})
+    assert answer.status in (201, 202), answer.text()
+    job = answer.json()["id"]
+    for _ in range(1200):
+        state = page.request.get(f"{live.url}/api/v1/jobs/{job}").json()["state"]
+        if state != "running":
+            break
+        page.wait_for_timeout(50)
+    assert state == "done", state
+    after = read_record(work)
+    assert before is not None
+    assert after is not None
+    assert after.settings == before.settings  # the same settings: only the version differs
+    url = f"{live.url}/api/v1/documents/{document}/position"
+    with page.expect_response(
+        lambda response: response.request.method == "POST" and response.url == url
+    ) as saved:
+        page.locator(f"#{chunk_id(page, 'We measured it twice.')}").click()
+        page.wait_for_function("() => !document.getElementById('audio').paused")
+        page.get_by_role("button", name="Pause").click()
+    assert saved.value.status == 409
+    # the page saves with `keepalive`, whose answer's body Playwright can't read: the same
+    # save sent again names the refusal
+    again = page.request.post(
+        url, data=saved.value.request.post_data_json, headers={"Origin": live.url}
+    )
+    assert (again.status, again.json()["error"]) == (409, "other-audiobook")
+    assert not (work / POSITION).exists()
+    expect(page.get_by_role("button", name="Play")).to_be_visible()  # the page plays on

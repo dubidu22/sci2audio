@@ -15,10 +15,10 @@ from pathlib import Path
 import uvicorn
 from playwright.sync_api import Browser, Page, Route, expect
 from test_player import chunk_id, highlighted, listen_to, make_audiobook
-from test_player_figures import FIGURE, figure_pdf
+from test_player_figures import FIGURE, figure_pdf, minimise_pane
 from web_helpers import make_config
 
-from conftest import Live, at_rest, check_axe, inside, tab_key
+from conftest import Live, at_rest, check_axe, inside, open_side_panel, tab_key
 from sci2audio.web import OutsideJob, create_app
 from sci2audio.web.audiobook import audiobook_of
 from sci2audio.web.launch import bind, uvicorn_config
@@ -87,6 +87,7 @@ def test_an_audiobook_from_the_command_line_plays_with_its_text(
         expect(page.locator("#previous-sentence")).to_be_focused()
         page.keyboard.press(tab_key(page))
         expect(page.locator("#play")).to_be_focused()
+        open_side_panel(page)  # the chapters are in it, closed until P or its button (#2302)
         page.locator(".chapter-button").nth(1).focus()
         page.keyboard.press("Enter")
         assert highlighted(page) == chunk_id(page, "Methods")
@@ -194,6 +195,7 @@ def test_a_command_line_audiobooks_figure_shows_from_its_file_and_passes_axe(
         page.goto(start)
         page.goto(f"{origin}/documents/{job.id}/listen")
         at_rest(page)
+        minimise_pane(page)  # the figure in the text: the pane stands beside it (#2302)
         figure = page.locator(FIGURE)
         expect(figure).to_have_count(1)
         expect(figure).to_have_attribute("alt", "Figure 1: A chart of things.")
@@ -253,6 +255,7 @@ def test_a_command_line_markdown_files_picture_shows_with_its_alt_text_and_passe
         page.goto(start)
         page.goto(f"{origin}/documents/{job.id}/listen")
         at_rest(page)
+        minimise_pane(page)  # the figure in the text: the pane stands beside it (#2302)
         figure = page.locator(FIGURE)
         expect(figure).to_have_count(1)
         expect(figure).to_have_attribute("alt", "A chart of things")

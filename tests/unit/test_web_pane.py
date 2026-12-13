@@ -14,8 +14,9 @@ from typing import Any
 
 import pytest
 from test_web_figures import _outside, figure_epub, figure_pdf, kinds
+from test_web_listen_growing import FIGURED, GATE_TEXT, fragment, start_growing
 from test_web_player import make, player_data, readalong, record, server
-from web_helpers import offline  # noqa: F401 - fixture
+from web_helpers import offline, wait  # noqa: F401 - fixture
 
 from sci2audio.app.audiobook import Current, Located
 from sci2audio.app.playable import ChapterRecord
@@ -261,9 +262,23 @@ def test_the_listen_page_is_given_the_flag(tmp_path: Path) -> None:
 
 def pane_of(page: str) -> str:
     """The figures pane's HTML, which stands after the text and before the side panel."""
-    found = re.search(r'<section class="figures-pane" id="figures".*?</section>', page, re.S)
+    found = re.search(
+        r'<section class="figures-pane(?: minimised)?" id="figures".*?</section>', page, re.S
+    )
     assert found is not None, "no figures pane"
     return found[0]
+
+
+def played_name(pane: str, block: int) -> tuple[str, str]:
+    """The `lang` attribute of item `block`'s heading and the name on its button (#2298)."""
+    found = re.search(
+        rf'<h3 class="pane-name"( lang="[^"]+")?><button type="button" class="pane-play"'
+        rf' aria-labelledby="pane-name-{block}" disabled><span id="pane-name-{block}">'
+        r"([^<]*)</span>",
+        pane,
+    )
+    assert found is not None, f"no button for item {block}"
+    return found[1] or "", found[2]
 
 
 def test_the_listen_page_draws_the_pane_with_every_item_hidden_until_reached(
@@ -298,9 +313,11 @@ def test_the_listen_page_draws_the_pane_with_every_item_hidden_until_reached(
         assert blocks == [block for _, _, block, _ in data["shows"]]
         assert len(blocks) == 2
         assert len(re.findall(r'<li class="pane-item" data-block="\d+" hidden>', pane)) == 2
-        # its name and what it shows: a formula's TeX as printed, code with its indent
-        assert '<h3 class="pane-name">Formula</h3>' in pane
-        assert '<h3 class="pane-name">Code block</h3>' in pane
+        # its name and what it shows: a formula's TeX as printed, code with its indent; the
+        # name is the item's one button (#2298)
+        formula, code = blocks
+        assert played_name(pane, formula) == ("", "Formula")
+        assert played_name(pane, code) == ("", "Code block")
         assert '<p class="printed" lang="en">E = mc^2</p>' in pane
         assert (
             '<pre class="code" translate="no" lang="en"><code>def f():\n    return 1</code></pre>'
@@ -309,7 +326,7 @@ def test_the_listen_page_draws_the_pane_with_every_item_hidden_until_reached(
         client.cookies.set("sci2audio-language", "de")
         german = pane_of(client.get(f"/documents/{made['doc']['id']}/listen").text)
         assert '<h2 id="figures-heading">Abbildungen</h2>' in german
-        assert '<h3 class="pane-name">Formel</h3>' in german
+        assert played_name(german, formula) == ("", "Formel")
 
 
 def test_a_pdf_figures_item_shows_its_crop_its_name_and_its_caption(tmp_path: Path) -> None:
@@ -320,7 +337,7 @@ def test_a_pdf_figures_item_shows_its_crop_its_name_and_its_caption(tmp_path: Pa
         doc = made["doc"]["id"]
         pane = pane_of(client.get(f"/documents/{doc}/listen").text)
         (block,) = re.findall(r'<li class="pane-item" data-block="(\d+)" hidden>', pane)
-        assert '<h3 class="pane-name" lang="en">Figure 1</h3>' in pane
+        assert played_name(pane, int(block)) == (' lang="en"', "Figure 1")
         # the figure route, alt text and lazy loading of the notice box (#293, #582)
         image = re.search(r'<img class="figure"[^>]*>', pane)
         assert image is not None
@@ -330,15 +347,127 @@ def test_a_pdf_figures_item_shows_its_crop_its_name_and_its_caption(tmp_path: Pa
         assert '<p class="pane-caption" lang="en">Figure 1: A chart of things.</p>' in pane
 
 
-def test_a_document_with_nothing_for_the_pane_draws_none(tmp_path: Path) -> None:
-    """Until #2299 minimises it, a pane with nothing to show takes no room."""
+# ---- minimised to a bar and brought back (#2299, spec decisions 8 and 19) ------------------
+
+
+def area_head(pane: str) -> str:
+    """The pane's head: its name and the buttons that fold it to a bar and bring it back."""
+    found = re.search(r'<div class="area-head">.*?</div>', pane, re.S)
+    assert found is not None, "no head"
+    return found[0]
+
+
+def test_a_document_with_nothing_for_the_pane_draws_it_minimised(tmp_path: Path) -> None:
+    """Spec decision 8: a thin bar labelled Figures, whose button brings the pane back."""
     client, _config = server(tmp_path)
     with client:
         made = make(client, b"# One\n\nJust text here.\n", "plain.md")
         assert made["job"]["state"] == "done", made["job"]
-        page = client.get(f"/documents/{made['doc']['id']}/listen").text
-        assert 'id="figures"' not in page
-        assert 'class="listen"' in page
+        doc = made["doc"]["id"]
+        page = client.get(f"/documents/{doc}/listen").text
+        assert 'class="listen has-figures"' in page
+        pane = pane_of(page)
+        assert pane.startswith(
+            '<section class="figures-pane minimised" id="figures"'
+            ' aria-labelledby="figures-heading">'
+        )
+        assert '<h2 id="figures-heading">Figures</h2>' in area_head(pane)
+        assert "pane-item" not in pane
+        assert page.index('id="text"') < page.index('id="figures"') < page.index('id="context"')
+        client.cookies.set("sci2audio-language", "de")
+        german = pane_of(client.get(f"/documents/{doc}/listen").text)
+        assert german.startswith('<section class="figures-pane minimised" id="figures"')
+        assert '<h2 id="figures-heading">Abbildungen</h2>' in german
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_the_pane_has_both_buttons_drawn_disabled_and_the_first_figures_line(
+    tmp_path: Path, language: str
+) -> None:
+    """Minimise and its bar's button, drawn disabled until player.js wires them (#350), each
+    named, as icon buttons are; and before the first item one quiet line, never a live
+    region (spec decisions 8 and 25)."""
+    words = {
+        "en": (
+            "Minimise the figures pane",
+            "Show the figures pane",
+            "The first figure appears here",
+        ),
+        "de": (
+            "Abbildungsbereich minimieren",
+            "Abbildungsbereich zeigen",
+            "Die erste Abbildung erscheint hier",
+        ),
+    }[language]
+    minimise, restore, first = words
+    client, _config = server(tmp_path)
+    with client:
+        client.cookies.set("sci2audio-language", language)
+        made = make(client, MARKDOWN, "notes.md")
+        assert made["job"]["state"] == "done", made["job"]
+        pane = pane_of(client.get(f"/documents/{made['doc']['id']}/listen").text)
+        head = area_head(pane)
+        buttons = re.findall(r"<button[^>]*>", head)
+        assert buttons == [
+            f'<button type="button" class="icon-btn area-minimise" aria-label="{minimise}"'
+            f' title="{minimise}" aria-keyshortcuts="G" disabled>',
+            f'<button type="button" class="icon-btn area-restore" aria-label="{restore}"'
+            f' title="{restore}" aria-keyshortcuts="G" disabled>',
+        ]  # the key G does what either does (#2319)
+        assert f'<p class="pane-first" id="figures-first">{first}</p>' in pane
+        assert pane.index('id="figures-first"') < pane.index('id="figures-list"')
+        assert "aria-live" not in pane
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_the_pane_has_its_handle_drawn_disabled_before_its_head(
+    tmp_path: Path, language: str
+) -> None:
+    """#2301, spec decision 19: a vertical separator between the text and the pane, named
+    and pointing at the pane, drawn disabled with no focus until player.js gives it its
+    values (#350)."""
+    name, folded = {
+        "en": ("Resize the figures pane", "Minimised"),
+        "de": ("Breite des Abbildungsbereichs ändern", "Minimiert"),
+    }[language]
+    client, _config = server(tmp_path)
+    with client:
+        client.cookies.set("sci2audio-language", language)
+        made = make(client, MARKDOWN, "notes.md")
+        assert made["job"]["state"] == "done", made["job"]
+        pane = pane_of(client.get(f"/documents/{made['doc']['id']}/listen").text)
+        (handle,) = re.findall(r'<div [^>]*role="separator"[^>]*>', pane)
+        assert handle == (
+            f'<div class="area-handle" id="figures-handle" role="separator"'
+            f' aria-orientation="vertical" aria-controls="figures" aria-label="{name}"'
+            f' data-minimised="{folded}" aria-disabled="true">'
+        )
+        assert pane.index('id="figures-handle"') < pane.index('class="area-head"')
+
+
+def test_a_growing_book_whose_only_figure_waits_in_a_later_chapter_draws_the_pane(
+    tmp_path: Path,
+) -> None:
+    """Spec decision 8: the formula lies in the third chapter, still being made; the pane is
+    shown, with no item yet and its first figure's line."""
+    data = (
+        b"# Introduction\n\nThings happen.\n\n# Methods\n\nWe measured it.\n\n# Results\n\n"
+        + GATE_TEXT.encode()
+        + b"\n\n$$\nE = mc^2\n$$\n"
+    )
+    book = start_growing(tmp_path, data=data, name="paper.md")
+    try:
+        page = book.page()
+        assert len(player_data(page)["chapters"]) == 2
+        pane = pane_of(page)
+        assert pane.startswith(
+            '<section class="figures-pane" id="figures" aria-labelledby="figures-heading">'
+        )
+        assert "pane-item" not in pane
+        assert 'id="figures-first"' in pane
+    finally:
+        book.gate.set()
+        wait(book.client, book.job)
 
 
 def test_an_older_audiobook_draws_the_pane(tmp_path: Path) -> None:
@@ -356,3 +485,184 @@ def test_an_older_audiobook_draws_the_pane(tmp_path: Path) -> None:
         pane = pane_of(page)
         assert len(re.findall(r'<li class="pane-item" data-block="\d+" hidden>', pane)) == 2
         assert len(player_data(page)["shows"]) == 2
+
+
+# ---- a click on an item plays from its place (#2298, spec decision 5) ----------------------
+
+
+def items_of(pane: str) -> dict[int, str]:
+    """Each item's HTML, by its block."""
+    found = re.findall(r'<li class="pane-item" data-block="(\d+)" hidden>(.*?)</li>', pane, re.S)
+    return {int(block): html for block, html in found}
+
+
+def test_each_item_is_one_button_named_by_its_name_and_drawn_disabled(tmp_path: Path) -> None:
+    """The item's name and picture are one button, the keyboard's one stop in it, named by
+    the name alone; drawn disabled, so a press before player.js ran is never lost (#350)."""
+    client, _config = server(tmp_path)
+    with client:
+        for data, name, count in ((MARKDOWN, "notes.md", 2), (figure_pdf(), "paper.pdf", 1)):
+            made = make(client, data, name)
+            assert made["job"]["state"] == "done", made["job"]
+            pane = pane_of(client.get(f"/documents/{made['doc']['id']}/listen").text)
+            found = items_of(pane)
+            assert len(found) == count
+            for block, html in found.items():
+                # the item's own button, then its Enlarge button beside it (#2303)
+                buttons = re.findall(r"<button[^>]*>", html)
+                assert len(buttons) == 2, html
+                assert buttons[0] == (
+                    f'<button type="button" class="pane-play" aria-labelledby="pane-name-{block}"'
+                    " disabled>"
+                ), html
+                assert 'class="icon-btn pane-enlarge"' in buttons[1], html
+                assert "tabindex" not in html
+                inside = html.split("<button", 1)[1].split("</button>", 1)[0]
+                # the picture is part of the button; the code, the printed text and the
+                # caption stay outside it, to be read and selected
+                assert len(re.findall(r'<img class="figure"', inside)) == len(
+                    re.findall(r'<img class="figure"', html)
+                )
+                assert "<pre" not in inside
+                assert 'class="printed"' not in inside
+                assert 'class="pane-caption"' not in inside
+            if name == "paper.pdf":
+                (html,) = found.values()
+                assert '<img class="figure"' in html.split("</button>")[0]
+
+
+# ---- an item can be enlarged over the window (#2303, spec decision 5) ---------------------
+
+
+@pytest.mark.parametrize(
+    ("language", "named"),
+    [
+        ("en", ("Enlarge Formula", "Enlarge Code block", "Enlarge")),
+        ("de", ("Formel vergrößern", "Codeblock vergrößern", "Vergrößern")),
+    ],
+)
+def test_each_item_has_an_enlarge_button_beside_its_own_named_after_it(
+    tmp_path: Path, language: str, named: tuple[str, str, str]
+) -> None:
+    """After the item's heading, never inside its button; an icon button named after the
+    item, drawn disabled until player.js runs (#350)."""
+    client, _config = server(tmp_path)
+    with client:
+        client.cookies.set("sci2audio-language", language)
+        made = make(client, MARKDOWN, "notes.md")
+        assert made["job"]["state"] == "done", made["job"]
+        found = items_of(pane_of(client.get(f"/documents/{made['doc']['id']}/listen").text))
+        assert len(found) == 2
+        for (block, html), name in zip(found.items(), named[:2], strict=True):
+            heading, after = html.split("</h3>", 1)
+            assert "pane-enlarge" not in heading
+            assert after.lstrip().startswith(
+                f'<button type="button" class="icon-btn pane-enlarge" data-block="{block}"'
+                f' aria-label="{name}" title="{named[2]}" disabled>'
+                '<svg class="i s" aria-hidden="true" focusable="false">'
+                '<use href="#i-enlarge"></use></svg></button>'
+            ), after
+
+
+def test_the_listen_page_draws_one_empty_dialog_for_an_enlarged_item(tmp_path: Path) -> None:
+    """One modal dialog, named by its heading, which player.js fills with the item enlarged;
+    its Close button drawn disabled until player.js runs (#350). Its body takes the focus, so
+    the keys scroll it."""
+    client, _config = server(tmp_path)
+    with client:
+        made = make(client, MARKDOWN, "notes.md")
+        page = client.get(f"/documents/{made['doc']['id']}/listen").text
+        assert page.count("<dialog") == 2  # the keyboard shortcuts sheet's and this
+        found = re.search(r'<dialog id="enlarged".*?</dialog>', page, re.S)
+        assert found is not None
+        sheet = found[0]
+        assert sheet.startswith(
+            '<dialog id="enlarged" class="enlarged-sheet" aria-labelledby="enlarged-title">'
+        )
+        assert '<h2 id="enlarged-title"></h2>' in sheet
+        assert re.search(
+            r'<button type="button" class="icon-btn" id="enlarged-close" aria-label="Close"'
+            r' title="Close" disabled>',
+            sheet,
+        )
+        assert (
+            '<div class="enlarged-body" id="enlarged-body" tabindex="0" autofocus></div>' in sheet
+        )
+        # the page keeps it outside the view's grid, after the side panel
+        assert page.index('id="context"') < page.index('id="enlarged"')
+
+
+# ---- while the pane shows, an item leaves the text (#2300, spec decision 7) ----------------
+
+
+def notice_boxes(html: str) -> dict[int, str]:
+    """Each notice box in the text, by its first chunk: its whole HTML."""
+    box = r'(<div class="block notice s[^"]*"[^>]*data-chunk="(\d+)">.*?</div>)'
+    found = re.findall(box, html, re.S)
+    return {int(chunk): box for box, chunk in found}
+
+
+@pytest.mark.parametrize(("language", "said"), [("en", "Shown beside"), ("de", "Daneben gezeigt")])
+def test_a_notice_box_with_a_pane_item_has_a_shown_beside_button_after_its_words(
+    tmp_path: Path, language: str, said: str
+) -> None:
+    """The button follows the words, outside the `p > span` Focus listening copies, named
+    after the item by its own words and the item's name in the pane; drawn disabled until
+    player.js runs (#350). The box keeps all it shows, for the pane minimised."""
+    client, _config = server(tmp_path)
+    with client:
+        client.cookies.set("sci2audio-language", language)
+        made = make(client, MARKDOWN, "notes.md")
+        assert made["job"]["state"] == "done", made["job"]
+        page = client.get(f"/documents/{made['doc']['id']}/listen").text
+        text = page.split('id="text"', 1)[1].split('id="figures"', 1)[0]
+        boxes = list(notice_boxes(text).values())
+        blocks = [block for _, _, block, _ in player_data(page)["shows"]]
+        assert len(boxes) == len(blocks) == 2
+        for box, block in zip(boxes, blocks, strict=True):
+            assert box.startswith('<div class="block notice s beside"'), box
+            button = (
+                f'<button type="button" class="sm shown-beside" id="beside-{block}"'
+                f' data-block="{block}" aria-labelledby="beside-{block} pane-name-{block}"'
+                f" disabled>{said}</button>"
+            )
+            assert button in box, box
+            assert box.index("</p>") < box.index(button)  # after the words, outside the <p>
+        formula, code = boxes
+        assert "<details><summary>" in formula  # the TeX as printed, for the pane minimised
+        assert '<pre class="code" translate="no">' in code
+        # the name is the pane item's own, which the button's name takes
+        assert f'<span id="pane-name-{blocks[0]}">' in pane_of(page)
+
+
+def test_a_block_read_as_printed_stays_in_the_text_with_no_button(tmp_path: Path) -> None:
+    client, _config = server(tmp_path)
+    with client:
+        made = make(client, MARKDOWN, "notes.md", switched_off=["formulas", "code"])
+        assert made["job"]["state"] == "done", made["job"]
+        page = client.get(f"/documents/{made['doc']['id']}/listen").text
+        assert "shown-beside" not in page
+        assert 'class="block notice' not in page
+        assert len(items_of(pane_of(page))) == 2  # the pane still shows both (decision 4)
+
+
+def test_a_chapter_that_arrives_keeps_its_items_in_the_text(tmp_path: Path) -> None:
+    """Spec decision 7: an item whose pane entry is not drawn (a chapter that arrives in a
+    growing book, until #2304) keeps what it shows in the text, with no button."""
+    book = start_growing(tmp_path, data=FIGURED, name="paper.md")
+    try:
+        page = book.page()
+        on_page = notice_boxes(page)
+        assert len(on_page) == 2
+        assert all("shown-beside" in box for box in on_page.values())
+        for n in range(2):
+            html = fragment(book, n).json()["html"]
+            boxes = notice_boxes(html)
+            assert len(boxes) == 1
+            (box,) = boxes.values()
+            assert box.startswith('<div class="block notice s"'), box
+            assert "shown-beside" not in box
+            assert "<details>" in box or '<pre class="code"' in box
+    finally:
+        book.gate.set()
+        wait(book.client, book.job)

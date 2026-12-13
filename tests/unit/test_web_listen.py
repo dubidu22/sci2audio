@@ -663,6 +663,113 @@ def test_focus_listening_is_drawn_hidden_with_its_buttons_disabled(tmp_path: Pat
         assert page.index('id="message"') < page.index('id="focus-view"')
 
 
+def test_the_pane_and_the_strip_offer_g_and_b_only_while_the_keys_are_on(tmp_path: Path) -> None:
+    """#2319, spec #2294 decision 20: G folds the figures pane and brings it back, B the
+    footnote strip; both buttons of each, its Minimise and its bar's, offer the key, and
+    neither does with the keys switched off."""
+    client, _config = server(tmp_path)
+    with client:
+        doc = make(client)["doc"]["id"]
+
+        def buttons(page: str, area: str) -> list[str]:
+            section = page.split(f'id="{area}"')[1].split("</section>")[0]
+            found = re.findall(r'<button type="button" class="icon-btn area-[a-z]+"[^>]*>', section)
+            assert len(found) == 2, found
+            return found
+
+        page = page_of(client, doc)
+        for area, letter in (("figures", "G"), ("footnotes", "B")):
+            for button in buttons(page, area):
+                assert f'aria-keyshortcuts="{letter}"' in button, button
+        off = page_of(client, doc, keys="off")
+        for area in ("figures", "footnotes"):
+            for button in buttons(off, area):
+                assert "aria-keyshortcuts" not in button, button
+
+
+def test_the_view_button_is_drawn_disabled_with_its_menu_closed(tmp_path: Path) -> None:
+    """#2320, spec #2294 decision 21: the sheet's top row holds a View button beside Focus
+    and the side panel's toggle, drawn disabled (#350) with its menu closed. The menu holds
+    the figures pane, the footnote strip and the side panel as switches drawn in the state
+    the page is drawn in, Focus listening, and a link to Settings; each offers its key only
+    while the keys are on, in English and German."""
+    client, _config = server(tmp_path)
+    with client:
+        doc = make(client)["doc"]["id"]
+
+        def parts(page: str) -> tuple[str, str, list[str]]:
+            top = page.split('<div class="sheet-top">')[1].split('id="panel-toggle"')[0]
+            assert top.index('id="view-button"') < top.index('id="focus-on"')
+            button = re.findall(r'<button[^>]*id="view-button"[^>]*>', top)
+            assert len(button) == 1, top
+            menu = top.split('id="view-menu"')[1].split("</ul>")[0]
+            item = r'<(?:button|a) [^>]*role="menuitem[a-z]*"[^>]*>.*?</(?:button|a)>'
+            items = re.findall(item, menu)
+            return button[0], menu, items
+
+        def shown(page: str, area: str) -> str:
+            section = page.split(f'id="{area}"')[0].rsplit("<section", 1)[1]
+            return "false" if "minimised" in section else "true"
+
+        page = page_of(client, doc)
+        button, menu, items = parts(page)
+        assert button == (
+            '<button type="button" class="sm" id="view-button" aria-haspopup="menu"'
+            ' aria-expanded="false" aria-controls="view-menu" disabled>'
+        )
+        assert ' role="menu" aria-labelledby="view-button" hidden>' in menu
+        assert len(items) == 5, items
+        expected = (
+            ("figures", "menuitemcheckbox", shown(page, "figures"), "G", "Figures pane"),
+            ("footnotes", "menuitemcheckbox", shown(page, "footnotes"), "B", "Footnote strip"),
+            ("panel", "menuitemcheckbox", "false", "P", "Side panel"),
+            ("focus", "menuitem", None, "F", "Focus listening"),
+        )
+        for item, (view, role, checked, letter, label) in zip(items, expected, strict=False):
+            assert f'role="{role}"' in item, item
+            assert f'data-view="{view}"' in item, item
+            assert 'tabindex="-1"' in item, item
+            assert " disabled>" in item, item  # until player.js wires it (#350)
+            if checked is None:
+                assert "aria-checked" not in item, item
+            else:
+                assert f'aria-checked="{checked}"' in item, item
+            assert f'aria-keyshortcuts="{letter}"' in item, item
+            assert f'<span class="view-label">{label}</span>' in item, item
+            assert f'<span class="view-key" aria-hidden="true"><kbd>{letter}</kbd></span>' in item
+        settings = items[4]
+        assert settings.startswith('<a role="menuitem" href="/settings" tabindex="-1"'), settings
+        assert "Settings…" in settings
+        assert "View" in page.split('id="view-button"')[1].split("</button>")[0]
+
+        off = page_of(client, doc, keys="off")
+        _button, menu, items = parts(off)
+        assert len(items) == 5
+        assert "aria-keyshortcuts" not in menu
+        assert "<kbd>" not in menu
+
+        client.cookies.set("sci2audio-language", "de")
+        german = page_of(client, doc, keys="on")
+        _button, _menu, items = parts(german)
+        labels = ("Abbildungsbereich", "Fußnotenstreifen", "Seitenleiste", "Fokus-Hören")
+        for item, label in zip(items, (*labels, "Einstellungen …"), strict=True):
+            assert label in item, item
+        assert "Ansicht" in german.split('id="view-button"')[1].split("</button>")[0]
+
+
+def test_the_side_panel_is_drawn_closed(tmp_path: Path) -> None:
+    """#2302, spec #2294 decision 23: the side panel stays closed until P, at every width,
+    so its button is drawn as one that shows it."""
+    client, _config = server(tmp_path)
+    with client:
+        doc = make(client)["doc"]["id"]
+        page = page_of(client, doc)
+        toggle = page.split('id="panel-toggle"')[1].split(">")[0]
+        assert 'aria-expanded="false"' in toggle
+        assert 'aria-label="Show the side panel"' in toggle
+        assert 'title="Show the side panel"' in toggle
+
+
 def test_the_sentence_is_announced_only_when_switched_on(tmp_path: Path) -> None:
     client, _config = server(tmp_path)
     with client:

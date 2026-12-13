@@ -15,7 +15,7 @@ from test_flow import until
 from test_listen_growing import FIRST_READY, making
 from test_player import make_audiobook
 
-from conftest import Live, at_rest, check_axe
+from conftest import Live, at_rest, check_axe, open_side_panel
 from sci2audio.output import Ffmpeg, find_ffmpeg
 from sci2audio.web.audiobook import Audiobooks
 
@@ -103,6 +103,7 @@ def test_download_from_the_listen_page_with_missing_chapters_names_them(
     at_rest(page)
     page.goto(f"{live.url}/documents/{document}/listen")
     at_rest(page)
+    open_side_panel(page)  # the book's box is in it, closed until P or its button (#2302)
     box = page.locator(".listen-book details.book")
     box.locator("summary").click()
     box.get_by_role("radio", name="MP3").check()
@@ -147,6 +148,7 @@ def test_the_build_shows_progress_and_cancels(signed_in: Page, live: Live) -> No
     _Held.gate.clear()
     live.state.book_ffmpeg = _Held(find_ffmpeg())
     try:
+        open_side_panel(page)  # the book's box is in it, closed until P or its button (#2302)
         box = page.locator(".listen-book details.book")
         box.locator("summary").click()
         box.get_by_role("button", name="Download", exact=True).click()

@@ -100,8 +100,14 @@ from sci2audio.web.config import OUTSIDE_PREFIX
 from sci2audio.web.documents import DocumentBusyError, RemoveError, StoredDocument, StoreError
 from sci2audio.web.i18n import (
     COOKIE_AGE,
+    FIGURES_PANE_COOKIE,
+    FOOTNOTE_STRIP_COOKIE,
     PLAYER_SPEED_COOKIE,
+    SKIP_NOTES,
+    SKIP_NOTES_COOKIE,
+    AreaChoice,
     Strings,
+    area_text,
     known_player_speed,
     player_speed_text,
     strings_of,
@@ -1467,6 +1473,50 @@ def put_player_speed(body: models.PlayerSpeed, response: Response) -> models.Pla
         httponly=True,
     )
     return models.PlayerSpeed(speed=speed)
+
+
+@router.put(
+    "/player/skip-footnotes",
+    response_model=models.SkipFootnotes,
+    responses=_errors(*BODY),
+    summary="Keep the Listen page's Skip footnotes switch, for every document",
+)
+def put_player_skip_footnotes(
+    body: models.SkipFootnotes, response: Response
+) -> models.SkipFootnotes:
+    """Kept in a cookie like the player's speed (#2308, spec #2294 decision 11 and How it is
+    built): it changes what the page plays, never the audio, so never `settings.json`."""
+    response.set_cookie(
+        SKIP_NOTES_COOKIE,
+        SKIP_NOTES[body.skip],
+        max_age=COOKIE_AGE,
+        path="/",
+        samesite="strict",
+        httponly=True,
+    )
+    return body
+
+
+@router.put(
+    "/player/layout",
+    response_model=models.AreaLayout,
+    responses=_errors(*BODY),
+    summary="Keep how the Listen page's figures pane or footnote strip was left",
+)
+def put_player_layout(body: models.AreaLayout, response: Response) -> models.AreaLayout:
+    """The page keeps its layout in a cookie like the player's speed (#2317, spec #2294,
+    How it is built): an interface choice that changes no audio, so never `settings.json`.
+    Each area has a cookie of its own, so a change to one never moves the other (#2318)."""
+    choice = AreaChoice(minimised=body.state == "minimised", size=body.size)
+    response.set_cookie(
+        FIGURES_PANE_COOKIE if body.area == "figures" else FOOTNOTE_STRIP_COOKIE,
+        area_text(choice),
+        max_age=COOKIE_AGE,
+        path="/",
+        samesite="strict",
+        httponly=True,
+    )
+    return body
 
 
 # --- jobs ------------------------------------------------------------------------------

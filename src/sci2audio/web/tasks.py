@@ -415,7 +415,9 @@ def _keep_position_by_chapter(
     current = book.plays
     if current is None:
         return
-    stamp = stamp_of(book)
+    # read with every stamp of the book and written with its own: a position kept before
+    # #2348 or #726 moves to it, so the job's end keeps it (`forget_other_position`)
+    stamps = book.stamps or (stamp_of(book),)
     starts = Bounds.of(current.located.readalong).starts
 
     def by_chapter(position: Position) -> Position | None:
@@ -425,7 +427,7 @@ def _keep_position_by_chapter(
         within = max(0.0, position.time - starts[position.chapter])
         return Position(position.chapter, position.time, index, within)
 
-    positions.change(document.folder, document.id, stamp, by_chapter)
+    positions.change(document.folder, document.id, stamps[0], by_chapter, legacy=stamps[1:])
 
 
 def voices_work(models_dir: Path, fetch: Fetch | None) -> Callable[[JobRecord], Sequence[Path]]:

@@ -596,7 +596,8 @@ def test_the_listen_page_shows_the_figure_in_its_notice_box(tmp_path: Path) -> N
     client, config, doc = _made(tmp_path, figure_pdf())
     block = _figure_of(config, doc)
     page = client.get(f"/documents/{doc}/listen").text
-    box = re.search(rf'<div class="block notice s" id="b{block}".*?</div>', page, re.S)
+    # its notice box: `beside` while the figures pane draws the item too (#2300)
+    box = re.search(rf'<div class="block notice s beside" id="b{block}".*?</div>', page, re.S)
     assert box is not None
     assert (
         f'<img class="figure" src="/api/v1/documents/{doc}/figures/{block}/0"'
@@ -677,7 +678,7 @@ def test_a_command_line_jobs_pdf_figure_is_shown_in_its_notice_box(tmp_path: Pat
     block = _outside_figure(job)
     page = client.get(f"/documents/{job.id}/listen")
     assert page.status_code == 200
-    box = re.search(rf'<div class="block notice s" id="b{block}".*?</div>', page.text, re.S)
+    box = re.search(rf'<div class="block notice s beside" id="b{block}".*?</div>', page.text, re.S)
     assert box is not None
     assert (
         f'<img class="figure" src="/api/v1/documents/{job.id}/figures/{block}/0"'
@@ -746,7 +747,7 @@ def test_a_command_line_job_without_its_file_shows_no_figure(tmp_path: Path) -> 
     block = _outside_figure(job)
     page = client.get(f"/documents/{job.id}/listen")
     assert page.status_code == 200
-    assert 'class="block notice s"' in page.text
+    assert 'class="block notice s beside"' in page.text  # #2300: the pane draws it too
     assert '<img class="figure"' not in page.text
     assert client.get(f"/api/v1/documents/{job.id}/figures/{block}/0").status_code == 404
 

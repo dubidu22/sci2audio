@@ -286,19 +286,43 @@ th, td { border-bottom: 1px solid var(--rule); padding: 6px 10px; text-align: le
 th { font-size: 13.5px; font-weight: 700; color: var(--ink-2); }
 td.text { white-space: pre-wrap; overflow-wrap: anywhere; }
 /* ---------- Listen (#392, #393; DESIGN.md "Listen", "Reading sweep", "Player dock"): the desk
-   with the sheet, one context panel beside it from 1280 px (an overlay below), the dock ---------- */
+   with the sheet, the figures pane beside it, one context panel opened beside the pane from
+   1700 px (an overlay below, #2302), the dock ---------- */
 .listen { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
 .desk { min-width: 0; display: flex; flex-direction: column; align-items: center; }
 .sheet {
   position: relative; width: 100%; max-width: calc(66ch + 128px); font-size: 20px;
   background: var(--paper); box-shadow: var(--sheet-shadow); border-radius: 2px; padding: 28px 64px 56px;
 }
-.sheet-top { display: flex; align-items: center; gap: 12px; margin: 0 0 20px; font-size: 14px; }
+/* the row wraps where the notice would drop under 12rem beside its buttons, which wrap as
+   one group at the row's end, so a narrow window never scrolls sideways (WCAG 1.4.10; the
+   View button, #2320, widened the row) */
+.sheet-top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0 0 20px; font-size: 14px; }
 .view .sheet-top p { margin: 0; max-width: none; }
 .ai-notice { color: var(--pencil); font-size: 14px; }
-.view .sheet-top .ai-notice { margin-right: auto; }
+.view .sheet-top .ai-notice { flex: 1 1 12rem; margin-right: auto; }
 .sheet-top #focus-on { flex: none; white-space: nowrap; }
+.sheet-tools { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 12px; margin-left: auto; }
 .sheet-top .icon-btn { min-height: 40px; width: 40px; }
+/* the View button and its menu (#2320, spec #2294 decision 21): a popover below the button,
+   its right edge on the button's, so it opens toward the text and stays in the window. Each
+   item a row: a check while its area shows, its name, its key cap */
+.view-menu { position: relative; flex: none; }
+#view-button { white-space: nowrap; }
+#view-button svg.i { transform: rotate(90deg); }
+#view-button[aria-expanded="true"] svg.i { transform: rotate(-90deg); }
+.view .view-list { position: absolute; top: calc(100% + 6px); right: 0; z-index: 25; width: max-content; min-width: 14rem; max-width: min(24rem, calc(100vw - 32px)); margin: 0; padding: 6px; list-style: none; background: var(--paper); border: 1px solid var(--rule-strong); border-radius: var(--r); box-shadow: var(--pop-shadow); }
+.view-list[hidden] { display: none; }
+.view .view-list li { margin: 0; max-width: none; }
+.view-list li[role="separator"] { border-top: 1px solid var(--rule); margin: 6px 0; }
+.view-list button, .view-list a { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; min-height: 36px; padding: 6px 10px; border: 0; border-radius: var(--r); background: transparent; color: var(--ink); font: 400 14.5px/1.3 var(--ui); text-align: left; text-decoration: none; cursor: pointer; }
+.view-list button:hover, .view-list a:hover, .view-list :focus-visible { background: var(--desk-2); }
+.view-list :focus-visible { outline-offset: -2px; }
+.view-check { display: inline-flex; width: 16px; flex: none; }
+.view-check svg.i { visibility: hidden; }
+.view-list [aria-checked="true"] .view-check svg.i { visibility: visible; }
+.view-label { flex: 1; }
+.view-key { flex: none; margin-left: 16px; }
 .view .marks-note { font-size: 13.5px; color: var(--pencil); border-left: 1px solid var(--rule-strong); padding: 2px 0 2px 12px; }
 .resume { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: 15px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); padding: 12px 0; margin: 0 0 26px; }
 .view .resume p { margin: 0; }
@@ -896,28 +920,90 @@ table.changes { width: 100%; font-size: 14px; }
   .export { position: sticky; top: 24px; }
   .prepare { grid-template-columns: minmax(0, 1240px) var(--panel); }
   .side { position: sticky; top: 24px; }
-  .listen { grid-template-columns: minmax(0, 1fr) var(--panel); }
-  .context { display: flex; position: sticky; top: 0; max-height: calc(100vh - var(--dock-h, 0px)); border-left: 1px solid var(--rule); margin-left: 24px; }
-  .listen.no-panel { grid-template-columns: minmax(0, 1fr); }
-  .listen.no-panel .context { display: none; }
 }
 /* the figures pane (#2297, spec #2294 decisions 5 and 25): right of the text, before the
-   side panel; it stays in view while the text scrolls, and its list scrolls apart. Until
-   #2302 it stands there from 1100 px, unless the panel stands beside the desk below 1700 px,
-   where the text would drop under 40ch; there, and below 1100 px, the page stays as it was.
-   The newest item is large, earlier ones smaller, their code clipped to a few lines. */
-.listen { --pane: clamp(240px, 22vw, 440px); }
+   side panel; it stays in view while the text scrolls, and its list scrolls apart. It stands
+   there at every desktop width, from 1024 px, whatever the side panel does (#2302, spec
+   decision 23); under 1100 px player.js starts it minimised. Narrower, the page stays as it
+   was. The newest item is large, earlier ones smaller, their code clipped to a few lines. */
+/* the pane's width is its column, the gutter its handle stands in included: 320 px, 360 px
+   from 1440 px, until player.js holds it between its limits and the listener's share of
+   the window (#2301, spec decision 19) */
+.listen { --pane: var(--pane-size, 320px); --pane-bar: 56px; }
+@media (min-width: 1440px) { .listen { --pane: var(--pane-size, 360px); } }
+/* the width the listener left it at, on any document (#2317, spec decision 22): the page
+   gives its whole percent of the window, which the stylesheet draws from the first paint,
+   between the pane's minimum and 60% of the window, so the pane does not jump when
+   player.js takes over (the page's policy refuses inline styles) */
+.listen[data-pane-size] { --pane: var(--pane-size, clamp(240px, var(--pane-share), 60vw)); }
+.listen[data-pane-size="1"] { --pane-share: 1vw; } .listen[data-pane-size="2"] { --pane-share: 2vw; } .listen[data-pane-size="3"] { --pane-share: 3vw; } .listen[data-pane-size="4"] { --pane-share: 4vw; } .listen[data-pane-size="5"] { --pane-share: 5vw; }
+.listen[data-pane-size="6"] { --pane-share: 6vw; } .listen[data-pane-size="7"] { --pane-share: 7vw; } .listen[data-pane-size="8"] { --pane-share: 8vw; } .listen[data-pane-size="9"] { --pane-share: 9vw; } .listen[data-pane-size="10"] { --pane-share: 10vw; }
+.listen[data-pane-size="11"] { --pane-share: 11vw; } .listen[data-pane-size="12"] { --pane-share: 12vw; } .listen[data-pane-size="13"] { --pane-share: 13vw; } .listen[data-pane-size="14"] { --pane-share: 14vw; } .listen[data-pane-size="15"] { --pane-share: 15vw; }
+.listen[data-pane-size="16"] { --pane-share: 16vw; } .listen[data-pane-size="17"] { --pane-share: 17vw; } .listen[data-pane-size="18"] { --pane-share: 18vw; } .listen[data-pane-size="19"] { --pane-share: 19vw; } .listen[data-pane-size="20"] { --pane-share: 20vw; }
+.listen[data-pane-size="21"] { --pane-share: 21vw; } .listen[data-pane-size="22"] { --pane-share: 22vw; } .listen[data-pane-size="23"] { --pane-share: 23vw; } .listen[data-pane-size="24"] { --pane-share: 24vw; } .listen[data-pane-size="25"] { --pane-share: 25vw; }
+.listen[data-pane-size="26"] { --pane-share: 26vw; } .listen[data-pane-size="27"] { --pane-share: 27vw; } .listen[data-pane-size="28"] { --pane-share: 28vw; } .listen[data-pane-size="29"] { --pane-share: 29vw; } .listen[data-pane-size="30"] { --pane-share: 30vw; }
+.listen[data-pane-size="31"] { --pane-share: 31vw; } .listen[data-pane-size="32"] { --pane-share: 32vw; } .listen[data-pane-size="33"] { --pane-share: 33vw; } .listen[data-pane-size="34"] { --pane-share: 34vw; } .listen[data-pane-size="35"] { --pane-share: 35vw; }
+.listen[data-pane-size="36"] { --pane-share: 36vw; } .listen[data-pane-size="37"] { --pane-share: 37vw; } .listen[data-pane-size="38"] { --pane-share: 38vw; } .listen[data-pane-size="39"] { --pane-share: 39vw; } .listen[data-pane-size="40"] { --pane-share: 40vw; }
+.listen[data-pane-size="41"] { --pane-share: 41vw; } .listen[data-pane-size="42"] { --pane-share: 42vw; } .listen[data-pane-size="43"] { --pane-share: 43vw; } .listen[data-pane-size="44"] { --pane-share: 44vw; } .listen[data-pane-size="45"] { --pane-share: 45vw; }
+.listen[data-pane-size="46"] { --pane-share: 46vw; } .listen[data-pane-size="47"] { --pane-share: 47vw; } .listen[data-pane-size="48"] { --pane-share: 48vw; } .listen[data-pane-size="49"] { --pane-share: 49vw; } .listen[data-pane-size="50"] { --pane-share: 50vw; }
+.listen[data-pane-size="51"] { --pane-share: 51vw; } .listen[data-pane-size="52"] { --pane-share: 52vw; } .listen[data-pane-size="53"] { --pane-share: 53vw; } .listen[data-pane-size="54"] { --pane-share: 54vw; } .listen[data-pane-size="55"] { --pane-share: 55vw; }
+.listen[data-pane-size="56"] { --pane-share: 56vw; } .listen[data-pane-size="57"] { --pane-share: 57vw; } .listen[data-pane-size="58"] { --pane-share: 58vw; } .listen[data-pane-size="59"] { --pane-share: 59vw; } .listen[data-pane-size="60"] { --pane-share: 60vw; }
 .figures-pane {
   display: none; flex-direction: column; min-width: 0; background: var(--desk);
   position: sticky; top: 0; max-height: calc(100vh - var(--dock-h, 0px)); border-left: 1px solid var(--rule); margin-left: 24px;
 }
-.figures-pane h2 { font-size: 15px; margin: 0; padding: 14px 18px 10px; border-bottom: 1px solid var(--rule); }
+/* an area's head (#2299; the footnote strip's too, #2310): its name and Minimise, or, while
+   it is minimised, the bar's button that brings it back */
+.area-head { display: flex; align-items: center; gap: 8px; padding: 9px 10px 7px 18px; border-bottom: 1px solid var(--rule); }
+.area-head h2 { font-size: 15px; margin: 0 auto 0 0; }
+.area-head .area-restore { display: none; }
+/* minimised (#2299, spec decision 19): a thin bar along the text's edge, the area's name
+   written down it and the button that brings the area back; the text takes the room */
+.figures-pane.minimised .area-head { flex-direction: column; gap: 10px; padding: 12px 0; border-bottom: 0; }
+.figures-pane.minimised .area-head h2 { writing-mode: vertical-rl; margin: 0; }
+.minimised .area-head .area-minimise { display: none; }
+.minimised .area-head .area-restore { display: inline-flex; }
+.listen:has(> .figures-pane.minimised) { --pane: var(--pane-bar); }
+.figures-pane.minimised { margin-left: 12px; height: calc(100vh - var(--dock-h, 0px)); }
+.figures-pane.minimised > :not(.area-head, .area-handle) { display: none; }
+/* an area's handle (#2301; the footnote strip's too, #2312): a strip across the area's edge
+   toward the text, with a grip in its middle; a line along the edge while it is pointed at,
+   focused or dragged. Drawn disabled until player.js runs (#350). */
+.area-handle { position: absolute; z-index: 2; touch-action: none; }
+.area-handle[aria-orientation="vertical"] { top: 0; bottom: 0; left: -9px; width: 16px; cursor: col-resize; }
+.area-handle[aria-orientation="horizontal"] { left: 0; right: 0; top: -9px; height: 16px; cursor: row-resize; }
+.area-handle::after {
+  content: ""; position: absolute; top: 50%; left: 50%; width: 4px; height: 32px; transform: translate(-50%, -50%);
+  border-radius: 2px; background: var(--rule-strong);
+}
+.area-handle[aria-orientation="horizontal"]::after { width: 32px; height: 4px; }
+.area-handle:hover::after, .area-handle:focus-visible::after, .area-handle.dragged::after {
+  top: 0; height: 100%; width: 2px; transform: translateX(-50%); border-radius: 0; background: var(--focus);
+}
+.area-handle[aria-orientation="horizontal"]:hover::after, .area-handle[aria-orientation="horizontal"]:focus-visible::after,
+.area-handle[aria-orientation="horizontal"].dragged::after { top: 50%; left: 0; width: 100%; height: 2px; transform: translateY(-50%); }
+.area-handle:focus-visible { outline-offset: -2px; }
+.area-handle[aria-disabled="true"] { cursor: default; }
+.area-handle[aria-disabled="true"]::after { display: none; }
+/* while a handle is dragged the pointer keeps its shape and selects no text */
+html.resizing-x, html.resizing-x * { cursor: col-resize !important; user-select: none !important; -webkit-user-select: none !important; }
+html.resizing-y, html.resizing-y * { cursor: row-resize !important; user-select: none !important; -webkit-user-select: none !important; }
+/* before the first item: one quiet line, never a live region (spec decisions 8 and 25) */
+.view .figures-pane .pane-first { max-width: none; margin: 14px 18px 0; font: 400 13.5px/1.45 var(--ui); color: var(--ink-2); }
 /* the script keeps the listener's place when an item comes on top, in every browser */
 .pane-list { list-style: none; margin: 0; padding: 14px 18px 16px; overflow: auto; overflow-anchor: none; flex: 1 1 auto; min-height: 0; }
 .view .pane-list li.pane-item { max-width: none; margin: 0 0 16px; padding: 0 0 14px; border-bottom: 1px solid var(--rule); font: 400 13px/1.45 var(--ui); color: var(--ink-2); }
 .pane-item[hidden] { display: none; }
 .pane-item .pane-name { font: 700 13.5px/1.3 var(--ui); color: var(--ink); margin: 0 0 6px; }
 .pane-item.newest .pane-name { font-size: 16px; }
+/* the name and pictures are one button that plays from the item's place (#2298): drawn as
+   the heading and the pictures it holds, with a 24 px target at least (WCAG 2.5.8) */
+.pane-item .pane-play {
+  display: block; width: 100%; min-height: 24px; padding: 0; border: 0; border-radius: 2px;
+  background: none; color: inherit; font: inherit; text-align: left;
+}
+.pane-item .pane-play:hover { background: none; }
+.pane-item .pane-play:hover span { text-decoration: underline; }
 .pane-item img.figure { display: block; height: auto; max-width: 55%; margin: 6px 0; background: #fff; border: 1px solid var(--rule); border-radius: 2px; }
 .pane-item.newest img.figure { max-width: 100%; }
 .view .pane-item p { max-width: none; margin: 6px 0 0; }
@@ -929,22 +1015,111 @@ table.changes { width: 100%; font-size: 14px; }
 }
 .pane-item.newest .code { max-height: none; font-size: 13px; -webkit-mask-image: none; mask-image: none; }
 .pane-item details { margin: 6px 0 0; }
-@media (min-width: 1100px) and (max-width: 1279px) {
+/* its Enlarge button (#2303) on the name's line, at the item's right edge: the name leaves it
+   room, the pictures start below it */
+.view .pane-list li.pane-item { position: relative; }
+.pane-item .pane-play > span { display: block; padding-right: 34px; }
+.pane-item .pane-enlarge { position: absolute; top: -5px; right: -4px; min-height: 28px; width: 28px; color: var(--ink-2); }
+.pane-item .pane-enlarge:hover { color: var(--ink); }
+/* an item enlarged over the window (#2303), drawn as the shortcuts sheet: its pictures as
+   wide as the dialog, as high as the window leaves room for its title and caption; code
+   and printed text uncut, the body scrolling */
+dialog.enlarged-sheet {
+  border: 1px solid var(--rule-strong); border-radius: 6px; background: var(--paper); color: var(--ink); padding: 0;
+  box-shadow: var(--pop-shadow); width: calc(100vw - 96px); max-width: 1600px; max-height: calc(100vh - 48px);
+}
+dialog.enlarged-sheet[open] { display: flex; flex-direction: column; }
+dialog.enlarged-sheet::backdrop { background: rgba(17, 19, 23, .45); }
+.enlarged-sheet header { display: flex; align-items: center; gap: 12px; padding: 12px 16px 12px 22px; border-bottom: 1px solid var(--rule); }
+.enlarged-sheet h2 { margin: 0; font-size: 17px; }
+.enlarged-sheet header button { margin-left: auto; flex: none; min-height: 36px; width: 36px; }
+.enlarged-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 18px 22px 22px; font: 400 15px/1.5 var(--ui); color: var(--ink-2); }
+.enlarged-body img.figure {
+  display: block; margin: 0 auto 12px; max-width: 100%; height: auto; width: min(100%, calc((100vh - 220px) * var(--ratio, 1)));
+  background: #fff; border: 1px solid var(--rule); border-radius: 2px;
+}
+.enlarged-body .printed, .enlarged-body .code { white-space: pre-wrap; overflow-wrap: anywhere; margin: 12px 0 0; }
+.enlarged-body .code { font-size: 14px; line-height: 1.5; }
+.enlarged-body .printed { color: var(--ink); }
+.enlarged-body details { margin: 12px 0 0; }
+.enlarged-body .pane-caption { margin: 12px 0 0; color: var(--ink); }
+@media (min-width: 1024px) {
   .listen.has-figures { grid-template-columns: minmax(0, 1fr) var(--pane); }
   .listen.has-figures .figures-pane { display: flex; }
 }
-@media (min-width: 1280px) and (max-width: 1699px) {
-  .listen.has-figures.no-panel { grid-template-columns: minmax(0, 1fr) var(--pane); }
-  .listen.has-figures.no-panel .figures-pane { display: flex; }
+/* the footnote strip (#2309, spec #2294 decisions 13 and 25): at the foot of the text
+   column, as wide as the sheet; player.js pins it above the dock while the text scrolls, as
+   long as it takes at most 40% of the window and leaves the text 200 px (#2312; WCAG
+   1.4.10), else it follows the text. Its list scrolls apart. The note being read is marked by a bar beside it
+   and a desk tint, not by colour alone; the reading yellow stays the sentence's alone
+   (D-720), and the sentence in the text keeps it. Its height is a fifth of the window, at
+   most 40%, until player.js holds it between its head with two lines of note text and the
+   limits its handle keeps (#2312, spec decision 19). The height the listener left it at, on
+   any document, is the page's whole percent of the window, drawn from the first paint
+   between two lines and 40% of the window, so the strip does not jump when player.js takes
+   over (#2318; the page's policy refuses inline styles). */
+.footnote-strip {
+  position: relative; z-index: 5; width: 100%; max-width: calc(66ch + 128px); font-size: 20px;
+  height: var(--strip-size, clamp(6rem, var(--strip-share, 20vh), 40vh)); display: flex; flex-direction: column; background: var(--paper);
+  border-top: 1px solid var(--rule-strong); box-shadow: var(--sheet-shadow);
 }
+.footnote-strip[data-strip-size="1"] { --strip-share: 1vh; } .footnote-strip[data-strip-size="2"] { --strip-share: 2vh; } .footnote-strip[data-strip-size="3"] { --strip-share: 3vh; } .footnote-strip[data-strip-size="4"] { --strip-share: 4vh; } .footnote-strip[data-strip-size="5"] { --strip-share: 5vh; }
+.footnote-strip[data-strip-size="6"] { --strip-share: 6vh; } .footnote-strip[data-strip-size="7"] { --strip-share: 7vh; } .footnote-strip[data-strip-size="8"] { --strip-share: 8vh; } .footnote-strip[data-strip-size="9"] { --strip-share: 9vh; } .footnote-strip[data-strip-size="10"] { --strip-share: 10vh; }
+.footnote-strip[data-strip-size="11"] { --strip-share: 11vh; } .footnote-strip[data-strip-size="12"] { --strip-share: 12vh; } .footnote-strip[data-strip-size="13"] { --strip-share: 13vh; } .footnote-strip[data-strip-size="14"] { --strip-share: 14vh; } .footnote-strip[data-strip-size="15"] { --strip-share: 15vh; }
+.footnote-strip[data-strip-size="16"] { --strip-share: 16vh; } .footnote-strip[data-strip-size="17"] { --strip-share: 17vh; } .footnote-strip[data-strip-size="18"] { --strip-share: 18vh; } .footnote-strip[data-strip-size="19"] { --strip-share: 19vh; } .footnote-strip[data-strip-size="20"] { --strip-share: 20vh; }
+.footnote-strip[data-strip-size="21"] { --strip-share: 21vh; } .footnote-strip[data-strip-size="22"] { --strip-share: 22vh; } .footnote-strip[data-strip-size="23"] { --strip-share: 23vh; } .footnote-strip[data-strip-size="24"] { --strip-share: 24vh; } .footnote-strip[data-strip-size="25"] { --strip-share: 25vh; }
+.footnote-strip[data-strip-size="26"] { --strip-share: 26vh; } .footnote-strip[data-strip-size="27"] { --strip-share: 27vh; } .footnote-strip[data-strip-size="28"] { --strip-share: 28vh; } .footnote-strip[data-strip-size="29"] { --strip-share: 29vh; } .footnote-strip[data-strip-size="30"] { --strip-share: 30vh; }
+.footnote-strip[data-strip-size="31"] { --strip-share: 31vh; } .footnote-strip[data-strip-size="32"] { --strip-share: 32vh; } .footnote-strip[data-strip-size="33"] { --strip-share: 33vh; } .footnote-strip[data-strip-size="34"] { --strip-share: 34vh; } .footnote-strip[data-strip-size="35"] { --strip-share: 35vh; }
+.footnote-strip[data-strip-size="36"] { --strip-share: 36vh; } .footnote-strip[data-strip-size="37"] { --strip-share: 37vh; } .footnote-strip[data-strip-size="38"] { --strip-share: 38vh; } .footnote-strip[data-strip-size="39"] { --strip-share: 39vh; } .footnote-strip[data-strip-size="40"] { --strip-share: 40vh; }
+.footnote-strip.pinned { position: sticky; bottom: var(--dock-h, 0px); }
+/* its head: the name, the Skip footnotes switch (#2307) and Minimise at its end; minimised
+   (#2310, spec decision 19), the head alone is the bar, one line across the text column,
+   its button bringing the strip back, and the switch stays in view (decision 11) */
+.footnote-strip .strip-head { flex-wrap: wrap; gap: 4px 16px; padding: 6px 12px 0 64px; border-bottom: 0; }
+.footnote-strip .strip-head h2 { flex: 1 1 auto; font: 700 13px/1.3 var(--ui); margin: 0; padding: 0; color: var(--ink-2); }
+.view .strip-skip {
+  display: flex; gap: 8px; align-items: center; max-width: none; margin: 0; padding: 0;
+  font: 400 13px/1.3 var(--ui); color: var(--ink-2);
+}
+.footnote-strip.minimised { height: auto; }
+.footnote-strip.minimised .strip-head { padding-bottom: 6px; }
+.footnote-strip.minimised > :not(.area-head, .area-handle) { display: none; }
+.view .strip-skip input.switch { margin: 0; }
+.view .strip-first { max-width: none; margin: 0; padding: 2px 64px; font: 400 14px/1.5 var(--ui); color: var(--pencil); }
+.strip-first[hidden] { display: none; }
+.strip-list { list-style: none; margin: 0; padding: 2px 64px 10px; overflow: auto; flex: 1 1 auto; min-height: 0; }
+.view .strip-list li.strip-item {
+  max-width: 66ch; margin: 0 0 6px -13px; padding: 2px 0 2px 10px; border-left: 3px solid transparent;
+  font: 400 15px/1.55 var(--read); color: var(--ink);
+}
+.strip-item[hidden] { display: none; }
+.view .strip-list li.strip-item.reading { border-left-color: var(--ink-2); background-color: var(--desk); }
+@media (forced-colors: active) { .view .strip-list li.strip-item.reading { border-left-color: Highlight; } }
+.view .strip-item p { max-width: none; margin: 0; }
+/* while the strip is shown (#2311, spec #2294 decision 15), a note it draws leaves the text
+   and only its number stays at each of its marks, small and raised as printed; a click on it
+   shows the note in the strip. Minimised, the note shows in the text as before. */
+.desk:has(> .footnote-strip:not(.minimised)) .read-along .block.footnote.in-strip { display: none; }
+.desk:has(> .footnote-strip:not(.minimised)) .read-along .note-mark { font-size: 0.7em; line-height: 0; vertical-align: super; cursor: pointer; }
+/* while the pane is visible (the widths above, not minimised), an item it draws leaves the
+   text: its notice box keeps the spoken words on one line with a small "Shown beside"
+   button, which brings the item to the front of the pane (#2300, spec #2294 decision 7);
+   minimised, or where the pane does not stand beside the text, the box shows it as before */
+.notice .shown-beside { display: none; }
+@media (min-width: 1024px) {
+  .listen:has(> .figures-pane:not(.minimised)) .notice.beside { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+  .listen:has(> .figures-pane:not(.minimised)) .notice.beside > :not(p, .shown-beside) { display: none; }
+  .listen:has(> .figures-pane:not(.minimised)) .notice.beside > .shown-beside { display: inline-flex; flex: none; min-height: 28px; padding: 2px 10px; font-size: 13px; }
+}
+/* the side panel, closed until P or its button (#2302, spec decision 23): from 1700 px it
+   opens beside the figures pane, where the text keeps 40ch beside both; below, it opens over
+   the pane from the right, and the column keeps its measure (the Column Wins rule) */
 @media (min-width: 1700px) {
-  .listen.has-figures { grid-template-columns: minmax(0, 1fr) var(--pane) var(--panel); }
-  .listen.has-figures.no-panel { grid-template-columns: minmax(0, 1fr) var(--pane); }
-  .listen.has-figures .figures-pane { display: flex; }
+  .listen.panel-open { grid-template-columns: minmax(0, 1fr) var(--panel); }
+  .listen.has-figures.panel-open { grid-template-columns: minmax(0, 1fr) var(--pane) var(--panel); }
+  .listen.panel-open .context { display: flex; position: sticky; top: 0; max-height: calc(100vh - var(--dock-h, 0px)); border-left: 1px solid var(--rule); margin-left: 24px; }
 }
-/* below 1280 px the panel opens over the page from the right, and the column keeps its
-   measure (the Column Wins rule) */
-@media (max-width: 1279px) {
+@media (max-width: 1699px) {
   .listen.panel-open .context {
     display: flex; position: fixed; right: 0; top: 0; bottom: var(--dock-h, 0px); z-index: 20;
     width: min(var(--panel), 100%); box-shadow: var(--pop-shadow); border-left: 1px solid var(--rule);
@@ -961,8 +1136,8 @@ html.focus-listening .sheet { display: contents; }
 html.focus-listening .sheet > :not(#message, #reading) { display: none; }
 html.focus-listening .view { max-width: none; padding: 0; }
 html.focus-listening .listen, html.focus-listening .listen.has-figures,
-html.focus-listening .listen.has-figures.no-panel { grid-template-columns: minmax(0, 1fr); }
-html.focus-listening #figures { display: none; }
+html.focus-listening .listen.has-figures.panel-open { grid-template-columns: minmax(0, 1fr); }
+html.focus-listening #figures, html.focus-listening #footnotes { display: none; }
 html.focus-listening .dock { margin: 0; }
 html.focus-listening .dock.pinned { left: 0; }
 html.focus-listening #message:not(:empty) { margin: 16px 48px 0; }
@@ -1020,6 +1195,8 @@ dialog.keys-sheet::backdrop { background: rgba(17, 19, 23, .45); }
 @media (max-width: 1399px) {
   :root { --rail: 232px; --panel: 320px; }
   .sheet { padding: 24px 48px 48px; }
+  .view .strip-first, .strip-list { padding-left: 48px; padding-right: 48px; }
+  .footnote-strip .strip-head { padding-left: 48px; }
   /* the capture keys keep their key caps, the words stay for screen readers only */
   .capkey .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .sheet .capture-flags .flag { width: 14px; }

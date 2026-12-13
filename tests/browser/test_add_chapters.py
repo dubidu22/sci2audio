@@ -13,7 +13,7 @@ from playwright.sync_api import Page, expect
 from test_flow import update
 from test_listen_growing import PDF, PER_CHARACTER
 
-from conftest import Hold, Live, at_rest, check_axe, settled, tab_key
+from conftest import Hold, Live, at_rest, check_axe, open_side_panel, settled, tab_key
 
 JOB_PAGE = re.compile(r"/jobs/[0-9a-f]{16}-audio-\d+$")
 
@@ -72,6 +72,7 @@ def test_generate_a_chapter_from_the_project_page_and_listen_while_it_is_made(
         expect(later).to_contain_text("Results")
         expect(later).to_contain_text("being generated")
         expect(page.locator("button.generate")).to_have_count(0)  # one job at a time
+        open_side_panel(page)
         page.locator('.chapter-button[data-chapter="1"]').click()
         expect(page.locator("#now")).to_contain_text("Methods")
         check_axe(page, "listen page while the remaining chapters are made")
@@ -111,6 +112,7 @@ def test_the_chapters_around_an_added_one_play_while_it_is_made(
         page.wait_for_url(f"{live.url}/documents/{document}/listen")
         at_rest(page)
         expect(page.locator(".chapter-button .ot")).to_have_text(["Introduction", "Results"])
+        open_side_panel(page)
         page.locator('.chapter-button[data-chapter="1"]').click()
         expect(page.locator("#now")).to_contain_text("Results")
         expect(page.locator("#chapter-1 .s.now")).to_have_count(1)
@@ -134,6 +136,7 @@ def test_generate_one_chapter_from_the_listen_page(signed_in: Page, live: Live) 
     rows = page.locator("li.chapter-later")
     expect(rows).to_have_count(2)
     expect(rows.nth(0)).to_contain_text("not generated")
+    open_side_panel(page)
     check_axe(page, "listen page with chapters not generated")
     page.get_by_role("button", name="Generate: Results").click()
     page.wait_for_url(JOB_PAGE)
@@ -168,6 +171,7 @@ def test_a_chapter_whose_file_was_deleted_is_generated_again_from_the_listen_pag
     expect(rows.locator(".ot")).to_have_text(["Methods"])
     expect(rows.locator(".chapter-state")).to_have_text(["not generated"])
     expect(page.locator("button.generate")).to_have_count(1)
+    open_side_panel(page)
     page.locator('.chapter-button[data-chapter="1"]').click()
     expect(page.locator("#now")).to_contain_text("Results")
     expect(page.locator("#chapter-1 .s.now")).to_have_count(1)

@@ -6,9 +6,12 @@ store that gives the captures file, nothing, or why capturing is off with the fi
 
 from __future__ import annotations
 
+import builtins
 import errno
+import io
 import itertools
 import os
+import socket
 import sys
 from pathlib import Path
 from typing import Any
@@ -20,11 +23,21 @@ from test_web_player import readalong
 from web_helpers import markers_text
 
 from sci2audio.app import files
+from sci2audio.app.audiobook import Bounds, Position
 from sci2audio.app.captures import CAPTURES, MARKERS, write_captures
-from sci2audio.app.placing import Placed, clashes, holder, locate, place
+from sci2audio.app.placing import (
+    Placed,
+    clashes,
+    holder,
+    locate,
+    place,
+    sentence_at,
+    start_of,
+)
 from sci2audio.app.sentences import sentence_map, sentence_starts
-from sci2audio.core import Anchor, Capture, CaptureFile, CaptureType, Document
+from sci2audio.core import Anchor, Capture, CaptureFile, CaptureType, Document, Span
 from sci2audio.output import ReadAlong
+from sci2audio.output.readalong import ChapterTimes, ChunkTimes
 from sci2audio.testing.documents import make_document
 from sci2audio.web.captures import CaptureBook, CapturingOff, captures_or_off
 
@@ -247,6 +260,239 @@ def test_placing_is_todays_locating_plus_grouping(
     now = place(captures, sentence_map(document, data))
     assert [(p.capture, p.chunk, p.placement) for p in now] == today
     assert sorted(p.capture.id for p in now) == sorted(c.id for c in captures)
+
+
+# ---- a listening position found again by its sentence (#2347) -----------------------------
+# A Regenerate keeps the sentence the listener was in (#2344 decision 6): its anchor in the
+# old book (`sentence_at`), then where that sentence starts in the new one (`start_of`).
+
+
+def test_a_position_inside_a_later_piece_is_the_anchor_of_its_whole_sentence() -> None:
+    old = sentence_map(document(), book())
+    assert sentence_at(Position(0, 2.2), old) == Anchor(0, 11, 65, CUT[11:65])
+    assert sentence_at(Position(0, 2.2), old) == old.anchor(2)
+
+
+def new_document() -> Document:
+    """The document laid out again: a heading now stands before the cut sentence's block."""
+    return make_document([("heading", "A new start."), ("paragraph", CUT), ("paragraph", OTHER)])
+
+
+def new_book() -> ReadAlong:
+    """The new book reads the heading as a chapter of its own and cuts the sentence in two
+    pieces, not three, at other times than `book` (whose chunks are 1 s apart)."""
+    chunks = (
+        ChunkTimes(0, 0.0, 1.4, Span(0, 0, 12)),
+        ChunkTimes(1, 2.0, 3.1, Span(1, 0, 10)),
+        ChunkTimes(1, 3.6, 5.2, Span(1, 11, 45)),
+        ChunkTimes(1, 5.5, 7.0, Span(1, 46, 65), joins=True),
+        ChunkTimes(1, 7.3, 8.0, Span(1, 66, 75)),
+    )
+    chapters = (ChapterTimes("Start", None, 0.0, 1.8, 0), ChapterTimes("Body", None, 1.8, 8.4, 1))
+    return ReadAlong(24000, 8.4, None, chapters, chunks)
+
+
+@pytest.mark.parametrize("time", [1.0, 2.2, 3.4], ids=["first", "middle", "last"])
+def test_a_position_lands_at_its_sentences_first_piece_in_a_new_book(time: float) -> None:
+    """Cut, timed and laid out otherwise (#2344 decision 6), from any piece of the old cut."""
+    anchor = sentence_at(Position(0, time), sentence_map(document(), book()))
+    assert anchor is not None
+    data = new_book()
+    found = start_of(anchor, sentence_map(new_document(), data))
+    assert found == Position(1, 3.6)
+    assert found is not None
+    assert found.index is None
+    assert found.within is None
+    assert Bounds.of(data).fits(found)
+
+
+def test_a_time_between_chunks_is_the_sentence_before_the_pause() -> None:
+    """A gap between two chunks, a chunk that reads no text, and the time after its
+    chapter's last chunk each count as the sentence last read before them."""
+    spans = [(0, 0, 10), (0, 11, 27), (0, 28, 45), (0, 46, 65), (0, 65, 65), (0, 66, 75)]
+    old = sentence_map(
+        document(),
+        readalong(spans, chapters=(("One", 0), ("Two", 5)), chapter_of=[0] * 5 + [1], joins=(2, 3)),
+    )
+    whole = Anchor(0, 11, 65, CUT[11:65])
+    assert sentence_at(Position(0, 0.7), old) == Anchor(0, 0, 10, CUT[:10])
+    assert sentence_at(Position(0, 1.7), old) == whole  # between two of its pieces
+    assert sentence_at(Position(0, 3.7), old) == whole  # between chunks 3 and 4
+    assert sentence_at(Position(0, 4.2), old) == whole  # in chunk 4, a pause
+    assert sentence_at(Position(0, 4.9), old) == whole  # after chapter One's last chunk
+    assert sentence_at(Position(1, 5.9), old) == Anchor(0, 66, 75, CUT[66:])  # the book's end
+
+
+@pytest.mark.parametrize(
+    "position",
+    [
+        Position(1, 1.0),
+        Position(-1, 1.0),
+        Position(0, -0.5),
+        Position(0, 9.0),
+        Position(0, float("nan")),
+        Position(0, float("inf")),
+    ],
+)
+def test_a_position_that_does_not_fit_the_old_book_has_no_sentence(position: Position) -> None:
+    assert sentence_at(position, sentence_map(document(), book())) is None
+
+
+def test_a_time_before_its_chapters_first_text_has_no_sentence() -> None:
+    spans = [(0, 0, 0), (0, 0, 10), (0, 11, 27), (0, 66, 75)]
+    old = sentence_map(
+        document(), readalong(spans, chapters=(("One", 0), ("Two", 3)), chapter_of=[0, 0, 0, 1])
+    )
+    assert sentence_at(Position(0, 0.0), old) is None
+    assert sentence_at(Position(0, 0.9), old) is None  # in the pause before chunk 1
+    assert sentence_at(Position(0, 1.0), old) == Anchor(0, 0, 10, CUT[:10])
+    assert sentence_at(Position(1, 3.0), old) == Anchor(0, 66, 75, CUT[66:])
+
+
+def test_a_sentence_the_old_document_does_not_hold_has_no_anchor() -> None:
+    """Its span runs past its block's text: `SentenceMap.anchor` raises SpanError."""
+    old = sentence_map(document(), readalong([(0, 0, 10), (0, 11, 200)]))
+    assert sentence_at(Position(0, 0.2), old) == Anchor(0, 0, 10, CUT[:10])
+    assert sentence_at(Position(0, 1.2), old) is None
+
+
+def test_a_sentence_whose_pieces_lie_in_two_blocks_has_no_anchor() -> None:
+    """A silent chunk alone in the next block is a piece of the sentence before it
+    (`sentence_starts`); the span the map builds of the two is not that sentence's text."""
+    two = make_document([("paragraph", "First sentence here."), ("paragraph", "\u2013")])
+    old = sentence_map(two, readalong([(0, 0, 20), (1, 0, 1)]))
+    assert old.first(1) == 0
+    assert sentence_at(Position(0, 0.2), old) is None
+    assert sentence_at(Position(0, 1.2), old) is None
+
+
+@pytest.mark.parametrize(
+    "anchor",
+    [Anchor(0, 0, 5, "Gone from the text."), Anchor(1, 0, 14, OTHER[:14])],
+    ids=["not-found", "not-read"],
+)
+def test_a_sentence_the_new_book_does_not_have_has_no_start(anchor: Anchor) -> None:
+    assert start_of(anchor, sentence_map(new_document(), new_book())) is None
+
+
+def test_a_sentence_printed_twice_lands_on_the_copy_a_capture_is_found_at() -> None:
+    """The copy nearest its old block and offset, as `locate` finds a capture's anchor."""
+    sentence = CUT[11:65]
+    old = sentence_map(
+        make_document([("paragraph", "A first."), ("paragraph", "A second."), ("paragraph", CUT)]),
+        readalong(
+            [(0, 0, 8), (1, 0, 9), (2, 0, 10), (2, 11, 27), (2, 28, 45), (2, 46, 65)],
+            joins=(4, 5),
+        ),
+    )
+    anchor = sentence_at(Position(0, 4.2), old)
+    assert anchor == Anchor(2, 11, 65, sentence)
+    assert anchor is not None
+    texts = [f"Copy: {sentence}", "Changed.", "Here.", f"And: {sentence}"]
+    data = readalong([(0, 0, 60), (1, 0, 8), (2, 0, 5), (3, 0, 4), (3, 5, 59)], joins=(4,))
+    new = sentence_map(make_document([("paragraph", text) for text in texts]), data)
+    assert start_of(anchor, new) == Position(0, 3.0)  # block 3, one from block 2; not block 0
+    (found,) = place([Capture("0" * 16, CaptureType.MARK, "t", "", anchor, "")], new)
+    assert found.chunk == 3
+
+
+def test_finding_a_position_again_touches_no_file_and_no_network(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Both work on values alone: no file is opened, so `captures.json` and `position.json`
+    are never read or written and no stamp changes, and no connection is made."""
+    old, new = sentence_map(document(), book()), sentence_map(new_document(), new_book())
+
+    def refused(*args: object, **kwargs: object) -> None:
+        raise AssertionError("a file or the network was used")
+
+    for owner, name in [
+        (builtins, "open"),
+        (io, "open"),
+        (os, "open"),
+        (socket, "create_connection"),
+        (socket.socket, "connect"),
+    ]:
+        monkeypatch.setattr(owner, name, refused)
+    anchor = sentence_at(Position(0, 2.2), old)
+    assert anchor is not None
+    assert start_of(anchor, new) == Position(1, 3.6)
+
+
+@st.composite
+def books_and_positions(draw: st.DrawFn) -> tuple[Document, ReadAlong, list[Position]]:
+    """A document, a read-along of it in chapters with pieces that join and pauses, and
+    positions that fit it. It draws no chunk of only white space, whose sentence reads as
+    nothing to the finder (`_normal` gives ""), and no join on a chapter's first chunk,
+    which would put one sentence in two chapters: either would make `start_of` give None or
+    another chapter for a sentence the old book reads, which the property rules out."""
+    words = st.text(alphabet="ab -.\n", min_size=1, max_size=24).filter(
+        lambda t: t.strip() and not t.startswith("\n")
+    )
+    texts = draw(st.lists(words, min_size=1, max_size=4))
+    spans: list[tuple[int, int, int]] = []
+    for number, text in enumerate(texts):
+        if draw(st.integers(0, 4)) == 0:
+            continue  # a block this audiobook does not read
+        cuts = sorted(draw(st.sets(st.integers(0, len(text)), max_size=6)))
+        for start, end in itertools.pairwise(cuts):
+            if draw(st.integers(0, 5)) == 0:
+                spans.append((number, start, start))  # a pause
+            if text[start:end].strip():
+                spans.append((number, start, end))
+    spans = spans or [(0, 0, 0)]
+    firsts = sorted({0} | draw(st.sets(st.integers(0, len(spans) - 1), max_size=3)))
+    chapter_of = [sum(1 for first in firsts if first <= n) - 1 for n in range(len(spans))]
+    joins = sorted(draw(st.sets(st.integers(0, len(spans) - 1))) - set(firsts))
+    data = readalong(
+        spans,
+        chapters=[(f"C{n}", first) for n, first in enumerate(firsts)],
+        chapter_of=chapter_of,
+        joins=joins,
+    )
+    bounds = Bounds.of(data)
+    positions = []
+    for _ in range(draw(st.integers(1, 6))):
+        chapter = draw(st.integers(0, len(firsts) - 1))
+        start = bounds.starts[chapter]
+        end = bounds.starts[chapter + 1] if chapter + 1 < len(firsts) else bounds.duration
+        times = [c.start for c in data.chunks if c.chapter == chapter] + [
+            c.end for c in data.chunks if c.chapter == chapter
+        ]
+        time = draw(st.sampled_from([start, end, *times]) | st.floats(start, end))
+        if bounds.fits(Position(chapter, time)):
+            positions.append(Position(chapter, time))
+    return make_document([("paragraph", text) for text in texts]), data, positions
+
+
+@given(books_and_positions())
+def test_a_position_found_again_in_its_own_book_is_its_sentences_start(
+    case: tuple[Document, ReadAlong, list[Position]],
+) -> None:
+    document, data, positions = case
+    own = sentence_map(document, data)
+    chunks = data.chunks
+    for position in positions:
+        anchor = sentence_at(position, own)
+        found = None if anchor is None else start_of(anchor, own)
+        if found is not None:
+            assert found.chapter == position.chapter
+            assert found.time <= position.time
+            assert found.index is None
+            assert found.within is None
+        read = [
+            n
+            for n, c in enumerate(chunks)
+            if c.chapter == position.chapter and c.span.start < c.span.end
+        ]
+        if not read or position.time < chunks[read[0]].start:
+            assert anchor is None
+            continue
+        here = max(n for n in read if chunks[n].start <= position.time)
+        pieces = chunks[own.first(here) : own.lasts[here] + 1]
+        if len({piece.span.block for piece in pieces}) == 1:
+            first = chunks[own.first(here)]
+            assert found == Position(first.chapter, first.start)
 
 
 # ---- capturing off: one reading of the store ----------------------------------------------

@@ -248,6 +248,115 @@ def test_footnote_texts_are_off_unless_switched_on() -> None:
     assert render_blocks(note, everything.script()) == [""]
 
 
+# ---- skipped silently (#2327, spec decisions 6 and 17) ----------------------------------
+
+SILENT_DOC = make_document(
+    [
+        (BlockKind.PARAGRAPH, "The scores follow."),
+        (BlockKind.TABLE, "Group n Mean\nA 12 3.4"),
+        Block(BlockKind.CAPTION, "TABLE I\nMean scores", describes=1, label="TABLE I"),
+        Block(BlockKind.FORMULA, "E = mc2 (4)", label="4"),
+        (BlockKind.CODE, "print(1)"),
+        (BlockKind.FIGURE, ""),  # a picture-only figure: its text is empty
+        Block(BlockKind.CAPTION, "Figure 2: Minutes per group.", describes=5, label="Figure 2"),
+        (BlockKind.FIGURE, ""),  # an unnamed figure with alt text
+        (BlockKind.PARAGRAPH, "It held."),
+    ],
+    pictures={5: [""], 7: ["A bar chart of minutes per group"]},
+)
+NOTICE_KINDS = frozenset({Category.FORMULAS, Category.TABLES_AND_FIGURES, Category.CODE})
+DOC_TABLE = make_document([(BlockKind.PARAGRAPH, "The scores follow."),
+                           (BlockKind.TABLE, "Group n Mean")])  # fmt: skip
+
+
+def test_a_silent_block_edit_claims_its_block_and_is_skipped_silently() -> None:
+    block = Fixed("notices", [say(1, 0, 12, "A notice.")], stage=Stage.BLOCK,
+                  category=Category.TABLES_AND_FIGURES)  # fmt: skip
+    inline = Fixed("inline", [remove(0, 0, 4), pause(1, 0), say(1, 0, 5, "Groups"), pause(1, 12)])
+    run = run_steps(DOC_TABLE, EN, [block, inline], strict=True,
+                    skipped_silently={Category.TABLES_AND_FIGURES})  # fmt: skip
+    assert [o.status for o in run.outcomes] == [
+        Status.SKIPPED_SILENTLY,
+        Status.ACCEPTED,  # block 0 is not claimed
+        Status.SET_ASIDE,  # even the marks at the claimed block's two ends
+        Status.SET_ASIDE,
+        Status.SET_ASIDE,
+    ]
+    assert all(o.won_by == block.edits[0] for o in run.outcomes[2:])
+    assert run.edits(Status.SKIPPED_SILENTLY) == tuple(block.edits)
+    assert run.accepted == (inline.edits[0],)
+    assert render_blocks(DOC_TABLE, run.script()) == ["scores follow.", ""]
+    assert Status.SKIPPED_SILENTLY == "skipped-silently"
+
+
+def test_skipped_silently_is_empty_by_default() -> None:
+    run = run_steps(SILENT_DOC, EN, strict=True)
+    assert run == run_steps(SILENT_DOC, EN, strict=True, skipped_silently=())
+    assert run.edits(Status.SKIPPED_SILENTLY) == ()
+    assert render_blocks(SILENT_DOC, run.script())[1] == "TABLE 1 is skipped."
+
+
+@pytest.mark.parametrize(
+    ("category", "blocks"),
+    [
+        # a table, a picture-only figure and an unnamed figure with alt text
+        (Category.TABLES_AND_FIGURES, {1, 5, 7}),
+        (Category.FORMULAS, {3}),
+        (Category.CODE, {4}),
+    ],
+)
+def test_a_silently_skipped_block_reads_nothing(category: Category, blocks: set[int]) -> None:
+    today = run_steps(SILENT_DOC, EN, strict=True)
+    silent = run_steps(SILENT_DOC, EN, strict=True, skipped_silently={category})
+    # no piece at all where the item was: no notice, no alt text, no pause
+    assert [p for p in silent.script() if p.span.block in blocks] == []
+    assert {o.edit.span.block for o in silent.outcomes if o.status is Status.SKIPPED_SILENTLY} == (
+        blocks
+    )
+    # every other block reads as today
+    assert [p for p in silent.script() if p.span.block not in blocks] == [
+        p for p in today.script() if p.span.block not in blocks
+    ]
+
+
+def test_every_notice_kind_skipped_silently_leaves_the_captions_and_the_prose() -> None:
+    run = run_steps(SILENT_DOC, EN, strict=True, skipped_silently=NOTICE_KINDS)
+    assert render_blocks(SILENT_DOC, run.script()) == [
+        "The scores follow.",
+        "",
+        # a caption is read at its printed place, with its caption pause (decision 6)
+        "TABLE 1: Mean scores",
+        "",
+        "",
+        "",
+        "Figure 2: Minutes per group.",
+        "",
+        "It held.",
+    ]
+    assert not any(piece.pause for piece in run.script())
+    assert [o.status for o in run.outcomes if o.edit.step == "caption-pauses"] == [Status.ACCEPTED]
+
+
+def test_a_category_both_switched_off_and_skipped_silently_is_refused() -> None:
+    with pytest.raises(ValueError, match="tables-and-figures"):
+        run_steps(SILENT_DOC, EN, switched_off={Category.TABLES_AND_FIGURES},
+                  skipped_silently={Category.TABLES_AND_FIGURES})  # fmt: skip
+    # the default switched-off categories count too
+    with pytest.raises(ValueError, match="footnote-texts"):
+        run_steps(SILENT_DOC, EN, skipped_silently={Category.FOOTNOTE_TEXTS})
+
+
+def test_a_plugin_block_edit_in_a_silent_category_is_silenced_too() -> None:
+    plugin = Fixed("plugin-diagrams", [say(1, 0, 12, "A diagram.")], stage=Stage.BLOCK,
+                   category=Category.CODE)  # fmt: skip
+    inline = Fixed("plugin-inline", [say(0, 0, 3, "These")], category=Category.CODE)
+    run = run_steps(DOC_TABLE, EN, [plugin, inline], strict=True,
+                    skipped_silently={Category.CODE})  # fmt: skip
+    # only the block-stage edit is silenced: an inline edit of a silent category reads
+    assert [o.status for o in run.outcomes] == [Status.SKIPPED_SILENTLY, Status.ACCEPTED]
+    assert render_blocks(DOC_TABLE, run.script()) == ["These scores follow.", ""]
+
+
 # ---- properties -------------------------------------------------------------------------
 
 
@@ -360,6 +469,32 @@ def test_switching_a_category_off_is_like_leaving_its_steps_out(
     assert switched.script() == without.script()
     # the other steps' outcomes, statuses and winners included, are those of the run without
     assert [o for o in switched.outcomes if o.category is not category] == list(without.outcomes)
+
+
+@given(runs(), st.sets(st.sampled_from(Category)), st.sets(st.sampled_from(Category)))
+def test_skipping_silently_only_silences_the_accepted_block_edits_of_its_categories(
+    case: tuple[Document, list[Fixed]], switched_off: set[Category], silent: set[Category]
+) -> None:
+    document, steps = case
+    context = StepContext(document.language)
+    silent -= switched_off
+    today = run_steps(document, context, steps, switched_off, strict=True)
+    # with nothing skipped silently every run is today's (spec decision 17)
+    assert run_steps(document, context, steps, switched_off, strict=True,
+                     skipped_silently=()) == today  # fmt: skip
+    run = run_steps(document, context, steps, switched_off, strict=True,
+                    skipped_silently=silent)  # fmt: skip
+    stages = {step.id: step.stage for step in steps}
+    assert list(run.outcomes) == [
+        replace(o, status=Status.SKIPPED_SILENTLY)
+        if o.status is Status.ACCEPTED
+        and o.category in silent
+        and stages[o.edit.step] is Stage.BLOCK
+        else o
+        for o in today.outcomes
+    ]
+    quiet = {edit.span.block for edit in run.edits(Status.SKIPPED_SILENTLY)}
+    assert run.script() == tuple(p for p in today.script() if p.span.block not in quiet)
 
 
 @given(documents())

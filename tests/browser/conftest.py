@@ -276,6 +276,16 @@ def tab_key(page: Page) -> str:
     return TAB.get(page.context.browser.browser_type.name, "Tab")  # type: ignore[union-attr]
 
 
+def open_side_panel(page: Page) -> None:
+    """Open the Listen page's side panel by its button, unless it is open: it is closed until
+    P or the button (#2302, spec #2294 decision 23). Below 1700 px it opens over the figures
+    pane and closes when the focus leaves it; from 1700 px it stands beside the pane."""
+    toggle = page.locator("#panel-toggle")
+    if toggle.get_attribute("aria-expanded") != "true":
+        toggle.click()
+    expect(page.locator("#context")).to_be_visible()
+
+
 def click_focuses(page: Page) -> bool:
     """False in WebKit on macOS, which follows Safari's rule that a click gives a button no
     focus (#498): there a test checks a focus that a click would give only by the keys."""

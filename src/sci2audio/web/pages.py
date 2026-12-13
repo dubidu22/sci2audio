@@ -93,6 +93,8 @@ from sci2audio.web.i18n import (
     Strings,
     announce_of,
     data_block,
+    figures_pane_of,
+    footnote_strip_of,
     keys_of,
     known_announce,
     known_keys,
@@ -101,6 +103,7 @@ from sci2audio.web.i18n import (
     known_theme,
     local_path,
     player_speed_of,
+    skip_notes_of,
     sounds_of,
     strings_of,
     theme_of,
@@ -2050,6 +2053,10 @@ def listen(request: Request, state: State, books: Books, document_id: str) -> HT
         head=head(book.listed),
         view=view,
         pane=view.pane,  # anything for the figures pane, else it starts minimised (#2296)
+        strip=view.strip,  # any footnote for the strip, else it starts minimised (#2310)
+        kept=figures_pane_of(request),  # how the listener left the pane, if they did (#2317)
+        strip_kept=footnote_strip_of(request),  # and the strip (#2318)
+        skip_notes=skip_notes_of(request),  # Skip footnotes as last switched (#2308)
         voice=_voice_name(view.voice),
         speeds=_speeds(s),
         speed=_speed_field(
@@ -2211,8 +2218,9 @@ def listen_chapter(
 ) -> JSONResponse:
     """Chapter `n` of the audiobook (its place in the read-along file), for a Listen page
     that is open while the book grows (#724): its text drawn as the page draws it, its
-    chunks and sentences, where it lies on the timeline, the book's length now, and the
-    captures placed in the book as it is now. 404 while the chapter is not playable."""
+    chunks and sentences, where it lies on the timeline, the book's length now, the
+    footnote strip's items of its notes (#2309), and the captures placed in the book as it
+    is now. 404 while the chapter is not playable."""
     s = strings_of(request)
     book = books(document_id)
     if book is None:
@@ -2230,6 +2238,9 @@ def listen_chapter(
     html = templates.env.from_string(_CHAPTER).render(
         t=s, document=found, chapter=view.chapters[n], n=n
     )
+    strip = templates.env.from_string(_STRIP).render(
+        t=s, document=found, chapter=view.chapters[n], language=view.language
+    )
     outline = _outline(view)
     index = book.index_at(n)
     part = chapter_data(view, n)
@@ -2240,6 +2251,7 @@ def listen_chapter(
             **part,
             "index": index,  # its row in the page's chapter list
             "html": html,
+            "strip": strip,  # the footnote strip's items of its notes (#2309)
             "audiobook": stamp,
             "duration": view.duration,
             "clock": outline[n]["clock"],
@@ -2254,6 +2266,10 @@ def listen_chapter(
 _CHAPTER = (
     '{% from "_listen_chapter.html" import sheet_chapter with context %}'
     "{{ sheet_chapter(chapter, n) }}"
+)
+_STRIP = (
+    '{% from "_listen_chapter.html" import strip_item with context %}'
+    "{% for item in chapter.strip %}{{ strip_item(item, language) }}{% endfor %}"
 )
 
 

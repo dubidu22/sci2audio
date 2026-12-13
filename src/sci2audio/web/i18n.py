@@ -48,6 +48,20 @@ SOUNDS = ("on", "off")
 PLAYER_SPEED_COOKIE = "sci2audio-player-speed"
 PLAYER_MIN_SPEED = 0.5
 PLAYER_MAX_SPEED = 3.0
+# how the listener left the figures pane on the Listen page, for every document (#2317, spec
+# #2294 decision 22): its state, and once they sized it its width as a whole percent of the
+# window, at most the pane's 60%: "minimised" or "shown:35". Anything else is no choice.
+FIGURES_PANE_COOKIE = "sci2audio-figures-pane"
+AREA_STATES = ("shown", "minimised")
+PANE_MAX_SHARE = 60
+# and the footnote strip the same way, its height as a whole percent of the window's height,
+# at most the strip's 40% (#2318): a cookie of its own, so neither area's choice moves the other
+FOOTNOTE_STRIP_COOKIE = "sci2audio-footnote-strip"
+STRIP_MAX_SHARE = 40
+# whether Skip footnotes is on on the Listen page, for every document (#2308, spec #2294
+# decision 11): off unless the listener switched it on
+SKIP_NOTES_COOKIE = "sci2audio-skip-footnotes"
+SKIP_NOTES = ("off", "on")
 
 PLURAL_FORMS = ("one", "other")  # the CLDR forms English and German share (D-290)
 
@@ -208,6 +222,11 @@ def known_sounds(text: str | None) -> str | None:
     return _SOUNDS.get(text) if text else None
 
 
+def known_skip_notes(text: str | None) -> bool:
+    """Whether `text` switches Skip footnotes on: `on` itself, nothing else (#2308)."""
+    return text == SKIP_NOTES[1]
+
+
 def known_player_speed(text: str | None) -> float | None:
     """The player speed `text` holds, rounded to 0.01 and kept within the player's range,
     or None for text that is not a finite number (#651)."""
@@ -220,6 +239,36 @@ def known_player_speed(text: str | None) -> float | None:
     if not math.isfinite(value):
         return None
     return round(min(max(value, PLAYER_MIN_SPEED), PLAYER_MAX_SPEED), 2)
+
+
+@dataclass(frozen=True)
+class AreaChoice:
+    """How the listener left an area beside the text (#2317): folded to its bar or not, and
+    its size in whole percent of the window, None for its default size."""
+
+    minimised: bool
+    size: int | None = None
+
+
+_AREA = re.compile(r"(shown|minimised)(?::([1-9][0-9]?))?")
+
+
+def known_area(text: str | None, most: int) -> AreaChoice | None:
+    """The choice `text` holds, written as `area_text` writes it with a size of at most
+    `most`, or None for anything else, a size out of range included (#2317)."""
+    found = _AREA.fullmatch(text) if text else None
+    if found is None:
+        return None
+    size = None if found[2] is None else int(found[2])
+    if size is not None and size > most:
+        return None
+    return AreaChoice(minimised=found[1] == "minimised", size=size)
+
+
+def area_text(choice: AreaChoice) -> str:
+    """An area's choice as its cookie keeps it: the state, then a colon and the size."""
+    state = AREA_STATES[choice.minimised]
+    return state if choice.size is None else f"{state}:{choice.size}"
 
 
 def player_speed_text(value: float) -> str:
@@ -253,6 +302,22 @@ def sounds_of(request: Request) -> bool:
 def player_speed_of(request: Request) -> float:
     """The speed the Listen page starts at (#651): the one last chosen, else 1."""
     return known_player_speed(request.cookies.get(PLAYER_SPEED_COOKIE)) or 1.0
+
+
+def skip_notes_of(request: Request) -> bool:
+    """Whether the Listen page opens with Skip footnotes on (#2308): off unless the listener
+    switched it on, on any document."""
+    return known_skip_notes(request.cookies.get(SKIP_NOTES_COOKIE))
+
+
+def figures_pane_of(request: Request) -> AreaChoice | None:
+    """How the listener last left the figures pane (#2317), or None before any choice."""
+    return known_area(request.cookies.get(FIGURES_PANE_COOKIE), PANE_MAX_SHARE)
+
+
+def footnote_strip_of(request: Request) -> AreaChoice | None:
+    """How the listener last left the footnote strip (#2318), or None before any choice."""
+    return known_area(request.cookies.get(FOOTNOTE_STRIP_COOKIE), STRIP_MAX_SHARE)
 
 
 def strings(language: str) -> Strings:
