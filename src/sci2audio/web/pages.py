@@ -2150,7 +2150,9 @@ def listen_chapter(
     that is open while the book grows (#724): its text drawn as the page draws it, its
     chunks and sentences, where it lies on the timeline, the book's length now, the
     footnote strip's items of its notes (#2309), and the captures placed in the book as it
-    is now. 404 while the chapter is not playable."""
+    is now. Its figures and tables come as the page draws them: the figures pane's items
+    of its show events (#2304), and their notice boxes in its text as beside the pane. 404
+    while the chapter is not playable."""
     s = strings_of(request)
     book = books(document_id)
     if book is None:
@@ -2168,6 +2170,9 @@ def listen_chapter(
     html = templates.env.from_string(_CHAPTER).render(
         t=s, document=found, chapter=view.chapters[n], n=n
     )
+    pane = templates.env.from_string(_PANE).render(
+        t=s, document=found, chapter=view.chapters[n], language=view.language
+    )
     strip = templates.env.from_string(_STRIP).render(
         t=s, document=found, chapter=view.chapters[n], language=view.language
     )
@@ -2181,6 +2186,7 @@ def listen_chapter(
             **part,
             "index": index,  # its row in the page's chapter list
             "html": html,
+            "pane": pane,  # the figures pane's items of its show events (#2304)
             "strip": strip,  # the footnote strip's items of its notes (#2309)
             "audiobook": stamp,
             "duration": view.duration,
@@ -2196,6 +2202,10 @@ def listen_chapter(
 _CHAPTER = (
     '{% from "_listen_chapter.html" import sheet_chapter with context %}'
     "{{ sheet_chapter(chapter, n) }}"
+)
+_PANE = (
+    '{% from "_listen_chapter.html" import pane_item with context %}'
+    "{% for item in chapter.items.values() %}{{ pane_item(item, language) }}{% endfor %}"
 )
 _STRIP = (
     '{% from "_listen_chapter.html" import strip_item with context %}'

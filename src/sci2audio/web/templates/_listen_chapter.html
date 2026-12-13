@@ -97,9 +97,9 @@
 {%- endfor -%}
 </p></li>
 {%- endmacro %}
-{#- A chapter of the text; `beside` when the figures pane draws its items too (the Listen
-    page does; a chapter that arrives in a growing book does not, until #2304). -#}
-{% macro sheet_chapter(chapter, n, beside=false) -%}
+{#- A chapter of the text. The figures pane draws its items, also those of a chapter that
+    arrives in a growing book (#2304), so their notice boxes are drawn as beside it. -#}
+{% macro sheet_chapter(chapter, n) -%}
 <section class="sheet-chapter" id="chapter-{{ n }}">
 {% if chapter.title_block %}
 {{ show(chapter.title_block) }}
@@ -107,7 +107,7 @@
 <h2 class="block heading">{{ chapter.title }}</h2>
 {% endif %}
 {% for block in chapter.blocks %}
-{{ show(block, chapter.items if beside else {}) }}
+{{ show(block, chapter.items) }}
 {% endfor %}
 </section>
 {%- endmacro %}

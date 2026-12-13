@@ -646,9 +646,10 @@ def test_a_block_read_as_printed_stays_in_the_text_with_no_button(tmp_path: Path
         assert len(items_of(pane_of(page))) == 2  # the pane still shows both (decision 4)
 
 
-def test_a_chapter_that_arrives_keeps_its_items_in_the_text(tmp_path: Path) -> None:
-    """Spec decision 7: an item whose pane entry is not drawn (a chapter that arrives in a
-    growing book, until #2304) keeps what it shows in the text, with no button."""
+def test_a_chapter_that_arrives_draws_its_notices_as_the_page_does(tmp_path: Path) -> None:
+    """Spec decision 7: a chapter that arrives in a growing book brings its pane items
+    (#2304), so its notice boxes are drawn as the page draws its own: what they show leaves
+    the text while the pane is visible, and a Shown beside button follows the words."""
     book = start_growing(tmp_path, data=FIGURED, name="paper.md")
     try:
         page = book.page()
@@ -659,9 +660,9 @@ def test_a_chapter_that_arrives_keeps_its_items_in_the_text(tmp_path: Path) -> N
             html = fragment(book, n).json()["html"]
             boxes = notice_boxes(html)
             assert len(boxes) == 1
-            (box,) = boxes.values()
-            assert box.startswith('<div class="block notice s"'), box
-            assert "shown-beside" not in box
+            ((chunk, box),) = boxes.items()
+            assert box == on_page[chunk]
+            assert box.startswith('<div class="block notice s beside"'), box
             assert "<details>" in box or '<pre class="code"' in box
     finally:
         book.gate.set()
