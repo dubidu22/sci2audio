@@ -294,12 +294,35 @@ td.text { white-space: pre-wrap; overflow-wrap: anywhere; }
   position: relative; width: 100%; max-width: calc(66ch + 128px); font-size: 20px;
   background: var(--paper); box-shadow: var(--sheet-shadow); border-radius: 2px; padding: 28px 64px 56px;
 }
-.sheet-top { display: flex; align-items: center; gap: 12px; margin: 0 0 20px; font-size: 14px; }
+/* the row wraps where the notice would drop under 12rem beside its buttons, which wrap as
+   one group at the row's end, so a narrow window never scrolls sideways (WCAG 1.4.10; the
+   View button, #2320, widened the row) */
+.sheet-top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0 0 20px; font-size: 14px; }
 .view .sheet-top p { margin: 0; max-width: none; }
 .ai-notice { color: var(--pencil); font-size: 14px; }
-.view .sheet-top .ai-notice { margin-right: auto; }
+.view .sheet-top .ai-notice { flex: 1 1 12rem; margin-right: auto; }
 .sheet-top #focus-on { flex: none; white-space: nowrap; }
+.sheet-tools { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 12px; margin-left: auto; }
 .sheet-top .icon-btn { min-height: 40px; width: 40px; }
+/* the View button and its menu (#2320, spec #2294 decision 21): a popover below the button,
+   its right edge on the button's, so it opens toward the text and stays in the window. Each
+   item a row: a check while its area shows, its name, its key cap */
+.view-menu { position: relative; flex: none; }
+#view-button { white-space: nowrap; }
+#view-button svg.i { transform: rotate(90deg); }
+#view-button[aria-expanded="true"] svg.i { transform: rotate(-90deg); }
+.view .view-list { position: absolute; top: calc(100% + 6px); right: 0; z-index: 25; width: max-content; min-width: 14rem; max-width: min(24rem, calc(100vw - 32px)); margin: 0; padding: 6px; list-style: none; background: var(--paper); border: 1px solid var(--rule-strong); border-radius: var(--r); box-shadow: var(--pop-shadow); }
+.view-list[hidden] { display: none; }
+.view .view-list li { margin: 0; max-width: none; }
+.view-list li[role="separator"] { border-top: 1px solid var(--rule); margin: 6px 0; }
+.view-list button, .view-list a { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; min-height: 36px; padding: 6px 10px; border: 0; border-radius: var(--r); background: transparent; color: var(--ink); font: 400 14.5px/1.3 var(--ui); text-align: left; text-decoration: none; cursor: pointer; }
+.view-list button:hover, .view-list a:hover, .view-list :focus-visible { background: var(--desk-2); }
+.view-list :focus-visible { outline-offset: -2px; }
+.view-check { display: inline-flex; width: 16px; flex: none; }
+.view-check svg.i { visibility: hidden; }
+.view-list [aria-checked="true"] .view-check svg.i { visibility: visible; }
+.view-label { flex: 1; }
+.view-key { flex: none; margin-left: 16px; }
 .view .marks-note { font-size: 13.5px; color: var(--pencil); border-left: 1px solid var(--rule-strong); padding: 2px 0 2px 12px; }
 .resume { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: 15px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); padding: 12px 0; margin: 0 0 26px; }
 .view .resume p { margin: 0; }

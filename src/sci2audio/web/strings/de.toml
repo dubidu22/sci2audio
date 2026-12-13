@@ -507,6 +507,12 @@ change_off = "Aus"
 change_count.one = "1 Änderung"
 change_count.other = "{n} Änderungen"
 focus = "Fokus-Hören"  # der Modus mit dem Satz allein, groß gesetzt (#394)
+# der Ansicht-Knopf in der oberen Zeile des Blatts und sein Menü, jeder Ansichtsschalter der
+# Seite (#2320, Spezifikation #2294 Entscheidung 21); Seitenleiste und Fokus-Hören behalten ihre Namen oben
+view = "Ansicht"
+view_figures = "Abbildungsbereich"
+view_footnotes = "Fußnotenstreifen"
+view_settings = "Einstellungen …"  # ein Link: er öffnet die Einstellungen
 glossary = "Glossar"  # die Begriffe, die der Text definiert (#1706)
 glossary_hint = "Die Abkürzungen, die dieser Text definiert, so wie er sie definiert. Zeigen Sie im Text auf eine, um ihre Langform zu sehen."
 glossary_none = "Dieser Text definiert keine Abkürzungen."
