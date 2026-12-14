@@ -297,11 +297,12 @@ function readAlong() {
   }
 
   // a jump sorts the pane again, also to a place with the same items reached, and shows the
-  // strip's group of the place in place of a note a number put there (#2311)
+  // strip's group of the place instead of the notes the listener looked at (#2311, #2314)
   function jumped() {
     if (fronted) showsBefore = -1;
-    if (numberShown) {
-      numberShown = false;
+    if (browsing) {
+      browsing = false;
+      placeGroup = undefined;
       notesSeen = null;
     }
   }
@@ -380,12 +381,16 @@ function readAlong() {
   const stripItems = new Map();
   const notes = []; // the records of the drawn notes, sorted by time
   let notesSeen = null; // [how many notes reached, the chunk] the strip was drawn for
-  let groupAt; // the chunk the shown group's events name, null for the quiet line
+  // a group is named by the chunk its notes' events name, null before the first: that of the
+  // voice's place, and that of what the strip shows
+  let placeGroup;
+  let shownGroup = null;
+  // the listener put other notes in the strip, by a number in the text (#2311) or an arrow
+  // (#2314), until the voice's place has another group, or a jump
+  let browsing = false;
   let readNote = null; // the item marked as being read
-  // a number in the text put its note in the strip (#2311), while the strip's group stays
-  // the one it showed then, `numberAt`
-  let numberShown = false;
-  let numberAt;
+  const stripBack = document.getElementById("footnotes-back");
+  const stripForward = document.getElementById("footnotes-forward");
 
   // the strip's items, from the page or a chapter just added, and their records
   function takeNotes(records) {
@@ -393,7 +398,7 @@ function readAlong() {
     for (const item of stripList.children) stripItems.set(Number(item.dataset.block), item);
     for (const note of records || []) if (stripItems.has(note.block)) notes.push(note);
     notesSeen = null;
-    groupAt = undefined;
+    if (!browsing) placeGroup = undefined;
   }
   takeNotes(data.notes);
 
@@ -427,14 +432,10 @@ function readAlong() {
     notesSeen = [count, index];
     const read = noteRead(index);
     const at = read ? read.show[1] : count ? notes[count - 1].show[1] : null;
-    if (numberShown && at !== numberAt) numberShown = false;
-    if (at !== groupAt && !numberShown) {
-      groupAt = at;
-      const group = new Set();
-      for (const note of notes) if (note.show[1] === at) group.add(stripItems.get(note.block));
-      for (const item of stripItems.values()) item.hidden = !group.has(item);
-      stripFirst.hidden = group.size > 0;
-      stripList.scrollTop = 0;
+    if (at !== placeGroup) {
+      placeGroup = at;
+      browsing = false;
+      showGroup(at);
     }
     const reading = read ? stripItems.get(read.block) : null;
     if (reading === readNote) return;
@@ -443,19 +444,62 @@ function readAlong() {
     readNote?.classList.add("reading");
   }
 
+  // the notes of one group, in reading order
+  function showGroup(group) {
+    const items = notes.filter((note) => note.show[1] === group);
+    showInStrip(items.map((note) => stripItems.get(note.block)), group);
+  }
+
+  function showInStrip(items, group) {
+    for (const item of stripItems.values()) item.hidden = !items.includes(item);
+    stripFirst.hidden = items.length > 0;
+    stripList.scrollTop = 0;
+    shownGroup = group;
+    drawArrows();
+  }
+
   // A footnote's number in the text shows its note in the strip, alone, also one the voice
   // has not reached yet; nothing plays and the audio stays (#2311, spec #2294 decision 15).
   // It stays until the strip would show another group, or a jump.
   function showNote(block) {
     const item = stripItems.get(block);
     if (!item) return;
-    numberShown = true;
-    numberAt = groupAt;
-    groupAt = item; // no group's chunk: the next group to show is drawn
-    for (const other of stripItems.values()) other.hidden = other !== item;
-    stripFirst.hidden = true;
-    stripList.scrollTop = 0;
+    browsing = true;
+    showInStrip([item], notes.find((note) => note.block === block)?.show[1] ?? placeGroup);
   }
+
+  // ---- the strip's arrows (#2314, spec #2294 decision 13) --------------------------------
+  // Back and Forward show the group before or after the one shown, never one past the
+  // voice's place, and the audio stays. The strip follows the voice again when the next
+  // note's sentence starts, and on a jump.
+
+  // the group an arrow goes to from here, if any; from a note a number showed ahead of the
+  // voice, Back goes to the group of the voice's place
+  function groupBeside(step) {
+    const groups = [...new Set(notes.map((note) => note.show[1]))];
+    const place = groups.indexOf(placeGroup);
+    const to = Math.min(groups.indexOf(shownGroup), step < 0 ? place + 1 : place) + step;
+    return to >= 0 && to <= place ? groups[to] : undefined;
+  }
+
+  // at an end an arrow is aria-disabled, not disabled, so it keeps the focus
+  function drawArrows() {
+    for (const [arrow, step] of [[stripBack, -1], [stripForward, 1]]) {
+      arrow?.setAttribute("aria-disabled", String(groupBeside(step) === undefined));
+    }
+  }
+
+  function stepNotes(step) {
+    const group = groupBeside(step);
+    if (group === undefined) return;
+    browsing = group !== placeGroup;
+    showGroup(group);
+  }
+  stripBack?.addEventListener("click", () => stepNotes(-1));
+  stripForward?.addEventListener("click", () => stepNotes(1));
+  drawArrows();
+  for (const arrow of [stripBack, stripForward]) if (arrow) arrow.disabled = false; // (#350)
+
 
   // ---- Skip footnotes (#2307, spec #2294 decisions 11 and 13) ----------------------------
   // With the switch on, the voice says a note's hint ("Footnote 1.") and the player goes on

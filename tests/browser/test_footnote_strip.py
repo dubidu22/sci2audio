@@ -122,11 +122,15 @@ def test_the_strip_is_a_quiet_labelled_region_at_the_foot_of_the_text_column(
     )
     listing.focus()
     # before the list, its head's Minimise button (#2310), its Skip footnotes switch (#2307),
-    # its handle (#2312), and before that the text
+    # its two arrows (#2314), its handle (#2312), and before that the text
     page.keyboard.press(f"Shift+{tab_key(page)}")
     expect(page.locator("#footnotes .area-minimise")).to_be_focused()
     page.keyboard.press(f"Shift+{tab_key(page)}")
     expect(page.locator("#skip-notes")).to_be_focused()
+    page.keyboard.press(f"Shift+{tab_key(page)}")
+    expect(page.locator("#footnotes-forward")).to_be_focused()
+    page.keyboard.press(f"Shift+{tab_key(page)}")
+    expect(page.locator("#footnotes-back")).to_be_focused()
     page.keyboard.press(f"Shift+{tab_key(page)}")
     expect(page.locator("#footnotes-handle")).to_be_focused()
     page.keyboard.press(f"Shift+{tab_key(page)}")
@@ -407,6 +411,12 @@ def test_a_chapter_added_to_a_growing_book_brings_its_notes(
         expect(page.locator("#play")).to_be_enabled()
         expect(page.locator("#footnotes-list > li")).to_have_text(["Note one.", "Note two."])
         assert not strip_minimised(page)
+        # the listener looks at the earlier note (#2314) while the next chapter is made
+        one, two = (note["block"] for note in notes_of(page))
+        move_to(page, notes_of(page)[1]["show"][0] + 0.001)
+        wait_shown(page, [two])
+        page.locator("#footnotes-back").click()
+        wait_shown(page, [one])
         page.evaluate("() => { window.sameLoad = true; }")
         hold.gate.set()
         expect(page.locator(".chapter-button")).to_have_count(3, timeout=60_000)
@@ -415,6 +425,8 @@ def test_a_chapter_added_to_a_growing_book_brings_its_notes(
         )
         assert not strip_minimised(page)  # a chapter's arrival never flips it (#2310)
         assert page.evaluate("() => window.sameLoad === true")
+        wait_shown(page, [one])  # its arrival leaves the note the listener looks at
+        expect(page.locator("#footnotes-forward")).to_be_enabled()
         third = page.evaluate(
             "() => { const n = document.getElementById('footnotes-list').lastElementChild;"
             " return Number(n.dataset.block); }"
@@ -683,7 +695,7 @@ def test_the_strip_s_buttons_wait_for_the_script(
     states = page.evaluate(
         "() => [...document.querySelectorAll('#footnotes .area-head button')].map(e => e.disabled)"
     )
-    assert states == [True, True]
+    assert states == [True] * 4  # the arrows (#2314), Minimise and the bar's button
     assert held, "player.js was not requested"
     held[0].continue_()
     page.wait_for_function(

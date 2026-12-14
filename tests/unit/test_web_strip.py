@@ -319,15 +319,20 @@ def strip_head(strip: str) -> str:
 
 
 @pytest.mark.parametrize("language", ["en", "de"])
-def test_the_strip_has_both_buttons_drawn_disabled_after_its_switch(
+def test_the_strip_has_its_buttons_drawn_disabled_around_its_switch(
     tmp_path: Path, language: str
 ) -> None:
     """Spec decision 19 (#2310): Minimise and its bar's button, named, as icon buttons are,
     and drawn disabled until player.js wires them (#350). They stand in the strip's head
-    after the Skip footnotes switch, which the bar keeps (spec decision 11)."""
+    after the Skip footnotes switch, which the bar keeps (spec decision 11); before it the
+    arrows to an earlier and a later note (#2314, spec decision 13)."""
     minimise, restore, skip = {
         "en": ("Minimise the footnote strip", "Show the footnote strip", "Skip footnotes"),
         "de": ("Fußnotenstreifen minimieren", "Fußnotenstreifen zeigen", "Fußnoten überspringen"),
+    }[language]
+    earlier, later = {
+        "en": ("Earlier footnote", "Later footnote"),
+        "de": ("Frühere Fußnote", "Spätere Fußnote"),
     }[language]
     client, _config = server(tmp_path)
     with client:
@@ -336,13 +341,18 @@ def test_the_strip_has_both_buttons_drawn_disabled_after_its_switch(
         head = strip_head(strip_of(client.get(f"/documents/{made['doc']['id']}/listen").text))
         buttons = re.findall(r"<button[^>]*>", head)
         assert buttons == [
+            f'<button type="button" class="icon-btn" id="footnotes-back" aria-label="{earlier}"'
+            f' title="{earlier}" aria-controls="footnotes-list" disabled>',
+            f'<button type="button" class="icon-btn" id="footnotes-forward" aria-label="{later}"'
+            f' title="{later}" aria-controls="footnotes-list" disabled>',
             f'<button type="button" class="icon-btn area-minimise" aria-label="{minimise}"'
             f' title="{minimise}" aria-keyshortcuts="B" disabled>',
             f'<button type="button" class="icon-btn area-restore" aria-label="{restore}"'
             f' title="{restore}" aria-keyshortcuts="B" disabled>',
         ]  # the key B does what either does (#2319)
         assert f'<label for="skip-notes">{skip}</label>' in head
-        assert head.index('id="footnotes-heading"') < head.index('id="skip-notes"')
+        assert head.index('id="footnotes-heading"') < head.index('id="footnotes-back"')
+        assert head.index('id="footnotes-forward"') < head.index('id="skip-notes"')
         assert head.index('id="skip-notes"') < head.index("area-minimise")
 
 
