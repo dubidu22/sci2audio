@@ -304,14 +304,22 @@ def at_rest(page: Page) -> None:
     (#1416); the bundled fonts never fail, and `test_the_bundled_fonts_load` says so."""
     expect(page.locator(".skip")).to_have_css("position", "absolute")  # app.css applies
     # a layout starts the fonts the page shows
-    page.wait_for_function(
-        """() => {
-            document.body.getBoundingClientRect();
-            const faces = [...document.fonts];
-            return faces.some((f) => f.status === "loaded")
-                && faces.every((f) => f.status === "loaded" || f.status === "unloaded");
-        }"""
-    )
+    fonts_in = """() => {
+        document.body.getBoundingClientRect();
+        const faces = [...document.fonts];
+        return faces.some((f) => f.status === "loaded")
+            && faces.every((f) => f.status === "loaded" || f.status === "unloaded");
+    }"""
+    if not page.evaluate("() => matchMedia('(scripting: none)').matches"):
+        page.wait_for_function(fonts_in)
+        return
+    # `wait_for_function` polls by the page's own frames, which never come with scripts off:
+    # it looked once, then hung (#2414). It stays for every other page, because it goes on
+    # waiting when the page reloads itself.
+    deadline = time.monotonic() + 30
+    while not page.evaluate(fonts_in):
+        assert time.monotonic() < deadline, "the web fonts did not arrive within 30 s"
+        page.wait_for_timeout(50)
 
 
 def still(page: Page) -> None:

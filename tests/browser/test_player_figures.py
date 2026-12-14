@@ -493,6 +493,9 @@ def test_the_page_with_silent_items_passes_axe_in_light_dark_and_german(
     """At 1024, 1280 and 1440 px, the pane visible and minimised, the Changes tab open."""
     page = signed_in
     blocks = open_silent(page, live, tmp_path)
+    # a choice made once: without one a width under 1100 px folds the pane by itself, and that
+    # can come after `fold_pane` has looked (#2416)
+    fold_pane(page, True)
     for language, state in (("en", "Skipped silently"), ("de", "Still übersprungen")):
         if language == "de":
             page.set_extra_http_headers({"Accept-Language": "de"})
