@@ -90,6 +90,7 @@ from sci2audio.web.i18n import (
     PANE_MAX_SHARE,
     PLAYER_MAX_SPEED,
     PLAYER_MIN_SPEED,
+    SILENT_CUE_COOKIE,
     SOUNDS_COOKIE,
     STRIP_MAX_SHARE,
     THEME_COOKIE,
@@ -105,10 +106,12 @@ from sci2audio.web.i18n import (
     known_announce,
     known_keys,
     known_language,
+    known_silent_cue,
     known_sounds,
     known_theme,
     local_path,
     player_speed_of,
+    silent_cue_of,
     skip_notes_of,
     sounds_of,
     strings_of,
@@ -2089,6 +2092,7 @@ def listen(request: Request, state: State, books: Books, document_id: str) -> HT
         captures_off=capturing["captures_off"],
         captures_file=capturing["captures_file"],
         sounds=sounds_of(request),  # a short sound on each capture (#397)
+        silent_cue=silent_cue_of(request),  # when an item skipped silently is passed (#2340)
         problem=None,
         announce=announce_of(request),  # each sentence to screen readers, if switched on (#392)
         changes=_listen_changes(view, s),
@@ -2691,6 +2695,7 @@ def settings_page(request: Request, state: State) -> HTMLResponse:
         themes=THEMES,
         announce=announce_of(request),
         sounds=sounds_of(request),
+        silent_cue=silent_cue_of(request),
         pane=figures_pane_of(request),
         strip=footnote_strip_of(request),
         pane_most=PANE_MAX_SHARE,
@@ -2757,13 +2762,14 @@ def choose_appearance(
     announce: str = "",
     keys: str = "",
     sounds: str = "",
+    silent_cue: str = "",
     back: str = "",
 ) -> RedirectResponse:
     """Remembers the appearance (`system`, `light`, `dark`), the sentence announcements,
-    the keyboard shortcuts or the capture sounds (`on`, `off`) in their own cookies and goes
-    back to the page the form was on, like the language switch (D-288, D-321, D-671): a GET
-    form guarded like every page, setting nothing but these choices, sending the browser
-    only to a path on this server."""
+    the keyboard shortcuts or the capture sounds (`on`, `off`), or the cue for an item skipped
+    silently (`flash`, `none`) in their own cookies and goes back to the page the form was on,
+    like the language switch (D-288, D-321, D-671): a GET form guarded like every page,
+    setting nothing but these choices, sending the browser only to a path on this server."""
     return _kept(
         back,
         {
@@ -2771,6 +2777,7 @@ def choose_appearance(
             ANNOUNCE_COOKIE: known_announce(announce),  # one of ANNOUNCE
             KEYS_COOKIE: known_keys(keys),  # one of KEYS
             SOUNDS_COOKIE: known_sounds(sounds),  # one of SOUNDS (#397)
+            SILENT_CUE_COOKIE: known_silent_cue(silent_cue),  # one of SILENT_CUES (#2340)
         },
     )
 

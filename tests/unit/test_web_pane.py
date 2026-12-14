@@ -698,6 +698,7 @@ def test_a_growing_book_draws_its_silent_items_on_the_page_and_in_a_chapter_that
         for n, (_, _, block, _) in enumerate(shows):
             found = fragment(book, n).json()
             assert found["shows"] == [shows[n]]
+            assert found["silent"] == [block]  # its cue comes with it (#2340)
             start = f'<div class="block notice silent beside" data-block="{block}">'
             (box,) = re.findall(re.escape(start) + ".*?</div>", found["html"], re.S)
             assert box in page

@@ -613,6 +613,11 @@ button.speed { min-height: 34px; padding: 4px 10px; font-weight: 700; font-varia
 .setting-switch + .setting-switch { margin-top: 18px; }
 .setting-switch label { font-size: 15px; }
 .setting-switch .hint { display: block; margin: 2px 0 0; }
+/* a choice between a few values (#2340), as wide as the switches above it, its name in line
+   with theirs */
+.setting-choice { margin: 18px 0 0 48px; }
+.panel .setting-choice .setting-name { margin: 0; font-size: 15px; font-weight: 700; }
+.setting-choice .hint { display: block; margin: 2px 0 10px; }
 .setting-switch .setting-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 12px 0 0; }
 .ai-key > p:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 12px 0 0; }
 input#settings-ai-key { width: 24rem; }
@@ -972,6 +977,16 @@ table.changes { width: 100%; font-size: 14px; }
 .listen:has(> .figures-pane.minimised) { --pane: var(--pane-bar); }
 .figures-pane.minimised { margin-left: 12px; height: calc(100vh - var(--dock-h, 0px)); }
 .figures-pane.minimised > :not(.area-head, .area-handle) { display: none; }
+/* the cue for an item skipped silently (#2340, spec decisions 17 and 25): the whole pane
+   lights up once, in the colour that marks the focus, so it shows on the light desk and the
+   dark one, and fades. With less motion it stands still for that time and goes: the last rule
+   of this sheet stops every animation */
+.figures-pane.cued:not(.minimised)::after {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: color-mix(in srgb, var(--focus) 18%, transparent); box-shadow: inset 0 0 0 3px var(--focus);
+  animation: cue-fade .7s ease-in both;
+}
+@keyframes cue-fade { to { opacity: 0; } }
 /* an area's handle (#2301; the footnote strip's too, #2312): a strip across the area's edge
    toward the text, with a grip in its middle; a line along the edge while it is pointed at,
    focused or dragged. Drawn disabled until player.js runs (#350). */

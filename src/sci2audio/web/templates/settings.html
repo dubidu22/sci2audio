@@ -6,7 +6,8 @@
 {#- Settings (#388, prototype/app/screens/settings.png). Appearance, language, the
     announcements, the keyboard shortcuts (#394) and the Listen page's layout (#2321) are GET forms that set their own cookie and come back here (D-288, D-321,
     D-671): they work without the script. The defaults are the settings file's, saved by the
-    script through the API. The capture sounds (#397) are a cookie like the announcements. #}
+    script through the API. The capture sounds (#397) and the cue for an item skipped
+    silently (#2340) are cookies like the announcements. #}
 {% if warnings %}<p class="note" id="settings-warning">{{ t('settings.file_warning') }}</p>{% endif %}
 
 <section class="panel" aria-labelledby="appearance-head">
@@ -80,6 +81,17 @@
       <label for="settings-sounds">{{ t('settings.sounds') }}</label>
       <span class="hint" id="settings-sounds-hint">{{ t('settings.sounds_hint') }}</span>
       <p class="buttons" id="sounds-save-line"><button type="submit" class="sm">{{ t('settings.sounds_save') }}</button></p>
+    </div>
+  </form>
+  {#- the cue for an item skipped silently (#2340, spec #2294 decision 17): each button saves
+      its choice, as the appearance's do, and the browser comes back to this place -#}
+  <form method="get" action="/appearance" id="silent-cue" class="setting-choice">
+    <input type="hidden" name="back" value="/settings#silent-cue">
+    <p class="setting-name" id="silent-cue-name">{{ t('settings.silent_cue') }}</p>
+    <span class="hint" id="silent-cue-hint">{{ t('settings.silent_cue_hint') }}</span>
+    <div class="seg" role="group" aria-labelledby="silent-cue-name" aria-describedby="silent-cue-hint">
+      <button type="submit" name="silent_cue" value="flash" aria-pressed="{{ 'true' if silent_cue == 'flash' else 'false' }}">{{ t('settings.silent_cue_flash') }}</button>
+      <button type="submit" name="silent_cue" value="none" aria-pressed="{{ 'true' if silent_cue == 'none' else 'false' }}">{{ t('settings.silent_cue_none') }}</button>
     </div>
   </form>
 </section>

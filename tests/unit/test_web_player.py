@@ -1210,6 +1210,35 @@ def test_a_silent_item_shows_in_the_pane_where_the_voice_passes_it() -> None:
     ]
 
 
+def test_the_pages_data_names_exactly_the_items_skipped_silently() -> None:
+    """#2340: what the cue asks for, by block; the show events keep their shape."""
+    document, data = silent_paper()
+    view = build_view(document, record(chunks=4, skipped_silently=NOTICE_KINDS), data)
+    assert view.data("doc")["silent"] == [2, 4, 5, 6]  # never the caption, which is read
+    # an item read with its notice or as printed is none
+    document = make_document(
+        [("heading", "1 One"), ("table", "a b\n1 2"), ("code", "x()"), ("formula", "x = y")]
+    )
+    played = record(
+        chunks=3, switched_off=frozenset({"formulas"}), skipped_silently=frozenset({"code"})
+    )
+    view = build_view(document, played, readalong([(0, 0, 5), (1, 0, 7), (3, 0, 5)]))
+    assert view.data("doc")["silent"] == [2]
+    assert [event[2] for event in shows(view)] == [1, 2, 3]
+    assert all(len(event) == 4 and event[3] == "placed" for event in shows(view))
+
+
+def test_each_chapter_names_its_own_items_skipped_silently() -> None:
+    document = make_document(
+        [("heading", "1 One"), ("figure", "A chart"), ("heading", "2 Two"), ("code", "x()")],
+        sections=(Section("1 One", 1, 0, 2), Section("2 Two", 1, 2, 4)),
+    )
+    data = readalong([(0, 0, 5), (2, 0, 5)], (("One", 0), ("Two", 1)), [0, 1])
+    view = build_view(document, record(chunks=2, skipped_silently=NOTICE_KINDS), data)
+    assert view.data("doc")["silent"] == [1, 3]
+    assert [player.chapter_data(view, n)["silent"] for n in (0, 1)] == [[1], [3]]
+
+
 def test_a_printed_page_that_starts_inside_a_silent_item_is_marked_after_it() -> None:
     """As for a notice box (#1718): the box is no reading text to mark a page in."""
     made = make_document(
@@ -1232,6 +1261,10 @@ def test_a_record_without_the_key_reads_and_draws_as_before() -> None:
     assert all(block.silent is None for block in view.chapters[0].blocks)
     assert view == build_view(document, record(chunks=8, skipped_silently=frozenset()), data)
     assert [b.index for b in view.chapters[0].blocks if b.notice] == [2, 4, 5, 6]
+    # and it names none to give a cue for (#2340), whichever version made it
+    for version in ("1.0.0", "", __version__):
+        made = build_view(document, record(chunks=8, made_with=version), data)
+        assert made.data("doc")["silent"] == []
 
 
 _SHOWN_TEXTS = {"paragraph": "Some words.", **dict(PLACEHOLDERS)}

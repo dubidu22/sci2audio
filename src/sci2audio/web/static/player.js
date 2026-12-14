@@ -267,12 +267,42 @@ function readAlong() {
     fronted = true;
   }
 
+  // ---- the cue for an item skipped silently (#2340, spec #2294 decisions 5, 17 and 24) -----
+  // The voice says nothing at such an item, so the listener's cue (Settings) is given when
+  // the playback reaches its placed event. `passed` is how many events it has reached or a
+  // move has landed beyond: it only grows while the voice goes on, over a skipped footnote
+  // and into the next chapter's file too, so each event cues once, and every move by the
+  // listener sets it to the place it lands on, which cues nothing.
+  const silentItems = new Set(data.silent || []);
+  const FLASH = 700; // ms; as long as app.css's fade
+  let passed = 0;
+  let ownSeek = false; // this page just asked for a seek; any other is the system's
+
+  function passItems(time) {
+    if (loaded < 0 || pending || audio.seeking) return;
+    const count = showsAt(time);
+    if (count <= passed) return;
+    const reached = shows.slice(passed, count);
+    passed = count;
+    if (reached.some((event) => silentItems.has(event[2]) && event[3] === "placed")) cue();
+  }
+
+  // one flash at a time: items close together never flicker. The minimised pane and Focus
+  // listening, which shows no pane, give none, also not later.
+  function cue() {
+    if (listen.dataset.silentCue !== "flash" || focusing || figuresFold?.minimised()) return;
+    if (figures.classList.contains("cued")) return;
+    figures.classList.add("cued");
+    setTimeout(() => figures.classList.remove("cued"), FLASH);
+  }
+
   // A chapter added to a growing book brings its items, drawn as the page draws its own, and
   // their show events (#2304). The book grows only at its end, so its events follow the
   // page's by time, ties after them in reading order, and the events the pane shows stay
   // its first ones; a sort, should one ever come earlier, has the pane sorted afresh. Its
   // items wait hidden for their events, and the pane's state stays (spec decision 8).
-  function takeItems(html, events) {
+  function takeItems(html, events, silent) {
+    for (const block of silent || []) silentItems.add(block);
     if (paneList && html) {
       const holder = document.createElement("template");
       holder.innerHTML = html;
@@ -575,7 +605,8 @@ function readAlong() {
     skippedNote = note;
     announceNote(note.note);
     const [, end, c] = chunks[note.last];
-    seek(c, end, !audio.paused);
+    const playing = !audio.paused;
+    seek(c, end, playing, playing);
     return true;
   }
 
@@ -787,6 +818,7 @@ function readAlong() {
     if (returnFromNote() || skipNote()) return; // the move draws its own place
     const time = bookTime();
     highlight(heard(chunkAt(time)), time);
+    passItems(time);
     showTime(time);
   }
 
@@ -824,11 +856,14 @@ function readAlong() {
 
   // ---- moving ----------------------------------------------------------------------------
 
-  // put the audio at `time` on the book's timeline, in chapter `c`; start it if `start`
-  function seek(c, time, start) {
+  // put the audio at `time` on the book's timeline, in chapter `c`; start it if `start`.
+  // `onward`: the voice goes on there by itself, so what it reaches still gives its cue
+  function seek(c, time, start, onward = false) {
+    if (!onward) passed = showsAt(time);
     const target = chapters[c];
     const at = Math.max(0, time - target.offset);
     const go = () => {
+      ownSeek = true;
       audio.currentTime = at;
       if (start) audio.play().catch(() => {});
       update();
@@ -2119,16 +2154,22 @@ function readAlong() {
     update();
     keepIfTouched();
   });
+  // a seek from the system's media controls, or the replay of a file that ended, is a move too
+  audio.addEventListener("seeking", () => {
+    if (!ownSeek && loaded >= 0) passed = showsAt(bookTime());
+    ownSeek = false;
+  });
   audio.addEventListener("seeked", update);
   audio.addEventListener("timeupdate", () => {
     if (audio.paused) update();
-    else if (!returnFromNote()) skipNote(); // a hidden window draws no frames (#2307)
+    // a hidden window draws no frames (#2307)
+    else if (!returnFromNote() && !skipNote()) passItems(bookTime());
   });
   audio.addEventListener("ended", () => {
     if (returnFromNote()) return; // the file ended with the note played on its own (#2315)
     // the next chapter's file follows by itself (D-296); the M4B is one file
     if (data.mode === "mp3" && loaded >= 0 && loaded < chapters.length - 1) {
-      seek(loaded + 1, chapters[loaded + 1].start, true);
+      seek(loaded + 1, chapters[loaded + 1].start, true, true);
     } else if (growing?.coming()) {
       growing.wait(); // the next chapter is still being made (#724)
       keepIfTouched();
@@ -2272,7 +2313,7 @@ function readAlong() {
       laidOut(section);
       figuresIn(section);
       for (const button of section.querySelectorAll(".shown-beside")) button.disabled = false;
-      takeItems(part.pane, part.shows); // its figures and tables for the pane (#2304)
+      takeItems(part.pane, part.shows, part.silent); // its figures and tables for the pane (#2304)
       if (stripList && part.strip) {
         holder.innerHTML = part.strip; // the strip's items of its notes (#2309)
         stripList.append(holder.content);
@@ -2313,7 +2354,7 @@ function readAlong() {
       // waiting at the end of the chapter before it: go on into it
       if (held && audio.ended && loaded === n - 1) {
         showWaiting(false);
-        seek(n, chapters[n].start, true);
+        seek(n, chapters[n].start, true, true);
       }
     }
 
