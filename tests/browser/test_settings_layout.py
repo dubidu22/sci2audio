@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from typing import Any
 
 import pytest
 from playwright.sync_api import Browser, Locator, Page, expect
@@ -182,8 +183,10 @@ def test_a_change_on_the_listen_page_shows_in_the_section(
     expect(strip_switch(page)).not_to_be_checked()
 
 
-def test_without_the_script_the_forms_save_and_come_back(browser: Browser, live: Live) -> None:
-    context = browser.new_context(java_script_enabled=False)
+def test_without_the_script_the_forms_save_and_come_back(
+    browser: Browser, live: Live, browser_context_args: dict[str, Any]
+) -> None:
+    context = browser.new_context(**browser_context_args, java_script_enabled=False)
     try:
         page = context.new_page()
         page.goto(live.start_url)
