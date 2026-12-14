@@ -2399,6 +2399,9 @@ function aiSwitch() {
   model.disabled = false;
 }
 
+const LAYOUT_ROUTE = "/api/v1/player/layout";
+const dropLayout = () => send(LAYOUT_ROUTE, { method: "DELETE", keepalive: true });
+
 // The Listen page's layout (#2321, spec #2294 decision 22): each area's switch and size save
 // themselves through the route the Listen page itself uses, without loading the page again, so
 // the arrow keys can step through the sizes. One request after the other, so the last choice
@@ -2407,7 +2410,6 @@ function aiSwitch() {
 // before it, and shows both areas' defaults at once.
 function areaLayouts() {
   let sent = Promise.resolve();
-  const layout = "/api/v1/player/layout";
   for (const form of document.querySelectorAll(".area-layout")) {
     const { area, size } = form.elements;
     const shown = form.querySelector('[role="switch"]');
@@ -2420,7 +2422,7 @@ function areaLayouts() {
         size: size.value === "" ? null : Number(size.value),
       };
       sent = sent
-        .then(() => send(layout, { ...json("PUT", body), keepalive: true }))
+        .then(() => send(LAYOUT_ROUTE, { ...json("PUT", body), keepalive: true }))
         .catch((error) => say(explain(error), true));
     });
     form.querySelector(".save-line").hidden = true;
@@ -2432,10 +2434,33 @@ function areaLayouts() {
       form.elements.size.value = "";
     }
     sent = sent
-      .then(() => send(layout, { method: "DELETE", keepalive: true }))
+      .then(dropLayout)
       .then(() => say(tr("js.layout_reset")))
       .catch((error) => say(explain(error), true));
   });
+}
+
+// ---- the window's own View menu (#2324, spec #2294 decision 21) -----------------------------
+// The app's window runs `windowView("figures")`, or another of its items' names, in the page it
+// shows (`view_script` in window.py): that way round, so no page can call the app. Every page
+// has the receiver. The Listen page adds its areas (player.js); elsewhere only Reset layout
+// acts: on Settings as its own button does, which shows the default layout and keeps what is
+// typed and not yet saved, as loading the page again would not.
+const windowViews = {
+  reset: () => {
+    const form = document.getElementById("layout-reset");
+    if (form) form.requestSubmit();
+    else {
+      dropLayout().then(
+        () => say(tr("js.layout_reset")),
+        (error) => say(explain(error), true),
+      );
+    }
+  },
+};
+
+function windowView(view) {
+  windowViews[view]?.();
 }
 
 function settingsPage() {

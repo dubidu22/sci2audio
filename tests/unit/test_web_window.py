@@ -13,9 +13,12 @@ import os
 import sys
 import threading
 import time
+import types
 import urllib.error
 import urllib.request
+import weakref
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -24,7 +27,7 @@ from fastapi.testclient import TestClient
 from web_helpers import ORIGIN, browser, make_config, program
 
 from sci2audio import __version__
-from sci2audio.web import bind, create_app, launch, startpage, window
+from sci2audio.web import bind, create_app, launch, startpage, view_menu, window
 from sci2audio.web.i18n import strings
 from sci2audio.web.jobs import JobKind
 
@@ -263,7 +266,11 @@ def test_the_self_test_reads_the_interface_writes_its_report_and_closes(
     port = win.url.split(":")[2].split("/")[0]
     # on Windows the report names WebView2's reputation checks: unknown here, as the fake
     # window has no WebView2 control (#644; the tests below give it one)
-    engine = {"engine": {"reputation_checks": None}} if sys.platform == "win32" else {}
+    engine: dict[str, Any] = {}
+    if sys.platform == "win32":
+        engine = {"engine": {"reputation_checks": None}}
+    elif sys.platform == "darwin":
+        engine = {"menu": []}  # the fake window has no menu bar (#2324)
     assert found == {
         "version": __version__,
         "launched_as": "window",
@@ -639,8 +646,6 @@ def test_the_window_engine_is_loaded_before_the_server_can_be_asked(
 def test_appkit_is_loaded_only_on_macos_and_only_from_the_window_engine(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import types
-
     cocoa = types.SimpleNamespace(AppKit="AppKit")
     platforms = types.SimpleNamespace(cocoa=cocoa)
     monkeypatch.setitem(sys.modules, "webview", types.SimpleNamespace(platforms=platforms))
@@ -652,6 +657,403 @@ def test_appkit_is_loaded_only_on_macos_and_only_from_the_window_engine(
     del platforms.cocoa
     monkeypatch.setitem(sys.modules, "webview.platforms.cocoa", None)  # no Cocoa engine
     assert window.load_appkit("darwin") is None
+
+
+# ---- the window's View menu on macOS (#2324, spec #2294 decision 21) ------------------------
+
+
+class MainThread:
+    """Cocoa's main thread: what is posted to it runs when the test lets it (`run`), and the
+    fake AppKit below fails when it is touched from anywhere else."""
+
+    def __init__(self) -> None:
+        self.posted: list[tuple[Callable[..., Any], tuple[Any, ...]]] = []
+        self.here = False
+
+    def call(self, call: Callable[..., Any], *args: Any) -> None:
+        self.posted.append((call, args))
+
+    def run(self) -> None:
+        posted, self.posted = self.posted, []
+        self.here = True
+        try:
+            for call, args in posted:
+                call(*args)
+        finally:
+            self.here = False
+
+
+class FakeItem:
+    """NSMenuItem. Its target is held weakly, as AppKit holds it: a target nobody else keeps
+    is gone, and the item then does nothing."""
+
+    main: MainThread
+
+    @classmethod
+    def alloc(cls) -> FakeItem:
+        assert cls.main.here, "AppKit off the main thread"
+        return cls()
+
+    @classmethod
+    def separatorItem(cls) -> FakeItem:
+        item = cls.alloc()
+        item.separator = True
+        return item
+
+    def __init__(self) -> None:
+        self.separator = False
+        self._title = self._key = ""
+        self._action: str | None = None
+        self._target: Any = lambda: None
+        self.modifiers: int | None = None
+        self.submenu: Any = lambda: None
+
+    def initWithTitle_action_keyEquivalent_(self, title: str, action: str, key: str) -> FakeItem:
+        self._title, self._action, self._key = title, action, key
+        return self
+
+    def setTarget_(self, target: Any) -> None:
+        self._target = weakref.ref(target)
+
+    def setRepresentedObject_(self, what: str) -> None:
+        self._represents = what
+
+    def representedObject(self) -> str:
+        return self._represents
+
+    def setKeyEquivalent_(self, key: str) -> None:
+        assert self.main.here, "AppKit off the main thread"
+        self._key = key
+
+    def setKeyEquivalentModifierMask_(self, mask: int) -> None:
+        self.modifiers = mask
+
+    def setState_(self, state: int) -> None:
+        pytest.fail("an item carries no check mark: the page does not tell the menu its state")
+
+    def title(self) -> str:
+        return self._title
+
+    def action(self) -> str | None:
+        return self._action
+
+    def keyEquivalent(self) -> str:
+        return self._key
+
+    def enabled(self) -> bool:
+        """Auto-enabling, as an NSMenu does it when it opens and before a key acts."""
+        target = self._target()
+        return target is not None and bool(target.validateMenuItem_(self))
+
+
+class FakeMenu:
+    """NSMenu with its items; `choose` is a click."""
+
+    def __init__(self, main: MainThread, items: list[FakeItem]) -> None:
+        self.main = main
+        self.items = items
+
+    def itemArray(self) -> list[FakeItem]:
+        return list(self.items)
+
+    def addItem_(self, item: FakeItem) -> None:
+        assert self.main.here, "AppKit off the main thread"
+        self.items.append(item)
+
+    def setAutoenablesItems_(self, on: bool) -> None:
+        pytest.fail("pywebview's full-screen item would no longer follow the window's state")
+
+    def named(self, title: str) -> FakeItem:
+        (item,) = [item for item in self.items if item.title() == title]
+        return item
+
+
+class FakeEventNow:
+    """NSEvent: a press of a key, or a click (any other type)."""
+
+    def __init__(self, kind: int, characters: str = "") -> None:
+        self.kind, self.characters = kind, characters
+
+    def type(self) -> int:
+        return self.kind
+
+    def charactersIgnoringModifiers(self) -> str:
+        if self.kind != MenuAppKit.NSEventTypeKeyDown:
+            raise RuntimeError("only a key event has characters")  # as AppKit raises
+        return self.characters
+
+
+class ObjCObject:
+    """NSObject as far as the menu's target uses it."""
+
+    @classmethod
+    def alloc(cls) -> Any:
+        return cls()
+
+    def init(self) -> Any:
+        return self
+
+
+class MenuAppKit(FakeAppKit):
+    """AppKit with the menu bar as pywebview makes it on a window without a `menu=`: the app
+    menu, Edit and View, whose one item is the full-screen one."""
+
+    NSObject = ObjCObject
+    NSEventTypeKeyDown = 10
+    NSEventTypeLeftMouseUp = 2
+
+    def __init__(self, main: MainThread) -> None:
+        super().__init__()
+        self.main = main
+        self.NSMenuItem = type("NSMenuItem", (FakeItem,), {"main": main})
+        self.event: FakeEventNow | None = None
+        main.here = True
+        edit = [self._item("Copy", "copy:", "c"), self._item("Paste", "paste:", "v")]
+        self.edit = FakeMenu(main, edit)
+        self.view = FakeMenu(main, [self._item("Enter Fullscreen", "toggleFullScreen:", "f")])
+        main.here = False
+        self.bar = [self._holding(FakeMenu(main, [])), self._holding(self.edit)]
+        self.bar.append(self._holding(self.view))
+        self.NSApp = types.SimpleNamespace(
+            mainMenu=lambda: types.SimpleNamespace(itemArray=lambda: list(self.bar)),
+            currentEvent=lambda: self.event,
+        )
+
+    def _item(self, title: str, action: str, key: str) -> FakeItem:
+        item: FakeItem = self.NSMenuItem.alloc()
+        return item.initWithTitle_action_keyEquivalent_(title, action, key)
+
+    def _holding(self, menu: FakeMenu) -> FakeItem:
+        item = FakeItem()
+        item.submenu = lambda: menu
+        return item
+
+    def choose(self, title: str, event: FakeEventNow | None = None) -> None:
+        """Choose an item of the View menu: a click, or `event`."""
+        item = self.view.named(title)
+        assert item.enabled()
+        self.event = event or FakeEventNow(self.NSEventTypeLeftMouseUp)
+        target = item._target()
+        self.main.here = True
+        getattr(target, str(item.action()).replace(":", "_"))(item)
+        self.main.here = False
+        self.event = None
+
+
+VIEW_TITLES = [
+    "Figures pane",
+    "Footnote strip",
+    "Side panel",
+    "Focus listening",
+    "Reset layout",
+    "Settings…",
+]
+AREAS = VIEW_TITLES[:4]
+
+
+class MenuWindow(FakeWindow):
+    """A window whose page says what it has (`state`) and keeps every other script run."""
+
+    def __init__(self, *args: Any, **options: Any) -> None:
+        super().__init__(*args, **options)
+        self.state: Any = {"areas": False, "keys": True}
+        self.scripts: list[tuple[str, str]] = []
+        self.loads: list[str] = []
+        self.fails: Exception | None = None
+
+    def run_js(self, script: str) -> str:
+        if script == window.SELF_CHECK:
+            return super().run_js(script)
+        if script == view_menu.PAGE_STATE:
+            if isinstance(self.state, Exception):
+                raise self.state
+            return json.dumps(self.state)
+        self.scripts.append((script, threading.current_thread().name))
+        if self.fails:
+            raise self.fails
+        return ""
+
+    def load_url(self, url: str) -> None:
+        self.loads.append(url)
+
+    def restore(self) -> None: ...
+
+    def show(self) -> None: ...
+
+
+@dataclass
+class OnAMac:
+    """The app's window on a Mac, its menu filled."""
+
+    app: window.AppWindow
+    win: MenuWindow
+    appkit: MenuAppKit
+    main: MainThread
+
+    def load(self, **state: bool) -> None:
+        """A page has loaded: its state, then what the window does with it."""
+        self.win.state = {"areas": False, "keys": True, **state}
+        self.app.loaded()
+        self.main.run()
+
+    def settle(self) -> None:
+        """Until the window's own thread has done what was asked of it so far."""
+        self.app._opening.submit(lambda: None).result(10)
+
+
+@pytest.fixture
+def a_mac(folders: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[OnAMac]:
+    main = MainThread()
+    appkit = MenuAppKit(main)
+    monkeypatch.setattr(window, "load_appkit", lambda: appkit)
+    monkeypatch.setattr(window, "on_main_thread", main.call)
+    monkeypatch.setattr(window, "system_language", lambda: "en")
+    app, plain = make_window(folders)
+    app.platform = "darwin"
+    win = MenuWindow(plain.title, plain.url, **plain.options)
+    app.window = win
+    app.before_show()
+    main.run()
+    yield OnAMac(app, win, appkit, main)
+    app._opening.shutdown()
+
+
+def test_on_a_mac_the_view_menu_gets_the_six_items_in_order(a_mac: OnAMac) -> None:
+    view = a_mac.appkit.view
+    titles = [item.title() for item in view.items if not item.separator]
+    assert titles == ["Enter Fullscreen", *VIEW_TITLES]  # pywebview's own item stays first
+    assert len(a_mac.appkit.bar) == 3  # one View menu, and the Edit menu as it was
+    assert [item.keyEquivalent() for item in a_mac.appkit.edit.items] == ["c", "v"]
+
+
+def test_the_window_is_made_without_a_menu_of_its_own_on_every_system(folders: Path) -> None:
+    """With a `menu=` pywebview would leave out its own View and Edit menus (macOS)."""
+    app_window, _ = make_window(folders)
+    app_window.open()
+    (win,) = app_window.webview.windows
+    assert "menu" not in win.options
+
+
+@pytest.mark.parametrize(
+    ("title", "script"),
+    [
+        ("Figures pane", 'globalThis.windowView?.("figures")'),
+        ("Footnote strip", 'globalThis.windowView?.("footnotes")'),
+        ("Side panel", 'globalThis.windowView?.("panel")'),
+        ("Focus listening", 'globalThis.windowView?.("focus")'),
+        ("Reset layout", 'globalThis.windowView?.("reset")'),
+    ],
+)
+def test_an_item_runs_one_fixed_expression_on_the_windows_own_thread(
+    a_mac: OnAMac, title: str, script: str
+) -> None:
+    a_mac.load(areas=True)
+    a_mac.appkit.choose(title)
+    a_mac.settle()
+    ((ran, thread),) = a_mac.win.scripts
+    assert ran == script
+    assert thread.startswith("sci2audio-open")
+    assert a_mac.win.loads == []
+
+
+def test_settings_goes_to_the_settings_page(a_mac: OnAMac, app_lines: list[str]) -> None:
+    """By its own address: the start link would lead to the library instead (`NEXT_PAGE`)."""
+    a_mac.load()
+    a_mac.appkit.choose("Settings…")
+    a_mac.settle()
+    assert a_mac.win.scripts == []
+    assert a_mac.win.loads == [f"{a_mac.app.config.origin}/settings"]
+    assert app_lines == []  # the log never says what the person does in the app
+
+
+def test_the_area_items_are_enabled_on_the_listen_page_only(a_mac: OnAMac) -> None:
+    def enabled() -> list[str]:
+        return [title for title in VIEW_TITLES if a_mac.appkit.view.named(title).enabled()]
+
+    rest = ["Reset layout", "Settings…"]
+    assert enabled() == rest  # before the first page
+    a_mac.load()
+    assert enabled() == rest
+    a_mac.load(areas=True)
+    assert enabled() == VIEW_TITLES
+    a_mac.load()
+    assert enabled() == rest
+
+
+def test_the_items_show_the_pages_keys_while_they_act_there(a_mac: OnAMac) -> None:
+    """G, B, P and F as the Listen page has them (spec decision 20); none where the page has
+    no such area or the person switched the keys off."""
+
+    def keys() -> dict[str, str]:
+        items = a_mac.appkit.view.items[1:]
+        assert all(item.modifiers == 0 for item in items if item.keyEquivalent())
+        return {item.title(): item.keyEquivalent() for item in items if item.keyEquivalent()}
+
+    assert keys() == {}
+    a_mac.load(areas=True)
+    assert keys() == dict(zip(AREAS, "gbpf", strict=True))
+    a_mac.load(areas=True, keys=False)
+    assert keys() == {}
+    a_mac.load()
+    assert keys() == {}
+
+
+def test_a_key_shown_in_the_menu_never_acts_through_it(a_mac: OnAMac) -> None:
+    """The page handles its keys; macOS hands the menu a key the page left alone, as in a
+    list or a number field, and the item must do nothing then. Return chooses an item."""
+    a_mac.load(areas=True)
+    key = MenuAppKit.NSEventTypeKeyDown
+    for typed in ("g", "G"):
+        a_mac.appkit.choose("Figures pane", FakeEventNow(key, typed))
+    a_mac.settle()
+    assert a_mac.win.scripts == []
+    a_mac.appkit.choose("Figures pane", FakeEventNow(key, "\r"))
+    a_mac.settle()
+    assert len(a_mac.win.scripts) == 1
+
+
+def test_a_menu_that_cannot_be_filled_is_logged_and_the_window_opens_as_before(
+    a_mac: OnAMac, folders: Path, app_lines: list[str]
+) -> None:
+    a_mac.appkit.bar.pop()  # an engine without a View menu
+    app, win = a_mac.app, a_mac.win
+    app.view_menu = None
+    app.before_show()
+    a_mac.main.run()
+    assert app_lines == ["the View menu could not be filled: LookupError: no View menu"]
+    win.state = AssertionError("nothing to ask the page for")
+    app.loaded()
+    assert len(app_lines) == 1
+
+
+def test_an_engine_without_its_main_thread_helper_is_logged(
+    a_mac: OnAMac, monkeypatch: pytest.MonkeyPatch, app_lines: list[str]
+) -> None:
+    def no_helper(call: Any, *args: Any) -> None:
+        raise RuntimeError("no AppHelper")
+
+    monkeypatch.setattr(window, "on_main_thread", no_helper)
+    a_mac.app.before_show()
+    assert app_lines == ["the View menu could not be filled: RuntimeError: no AppHelper"]
+
+
+def test_a_page_that_cannot_be_asked_or_run_is_logged(a_mac: OnAMac, app_lines: list[str]) -> None:
+    a_mac.load(areas=True)
+    a_mac.win.state = RuntimeError("the page is gone")
+    a_mac.app.loaded()
+    assert app_lines == ["the View menu could not follow the page: RuntimeError: the page is gone"]
+    a_mac.win.fails = RuntimeError("the page is gone")
+    a_mac.appkit.choose("Reset layout")
+    a_mac.settle()
+    assert app_lines[1:] == ["the View menu could not act: RuntimeError: the page is gone"]
+
+
+def test_the_self_test_report_names_the_menus_items(a_mac: OnAMac, folders: Path) -> None:
+    report = folders / "report.json"
+    a_mac.app.selftest = report
+    a_mac.win.pages = [{"title": "Library", "host": "127.0.0.1:1", "path": "/"}]
+    a_mac.load()
+    assert json.loads(report.read_text(encoding="utf-8"))["menu"] == VIEW_TITLES
 
 
 # ---- the engine, the language, the log ----------------------------------------------------

@@ -2254,6 +2254,20 @@ function readAlong() {
       reset: resetLayout,
     }),
   );
+  // the window's own View menu (#2324) is there in Focus listening and over a dialog too: an
+  // item does what its key does there, so P nothing in Focus, and no key acts behind a dialog
+  const unlessDialog = (act) => () => {
+    if (!document.querySelector("dialog[open]")) act();
+  };
+  Object.assign(windowViews, {
+    figures: unlessDialog(() => foldByKey(figuresFold, "figures")),
+    footnotes: unlessDialog(() => foldByKey(stripFold, "footnotes")),
+    panel: unlessDialog(() => {
+      if (!focusing) panel?.byKey();
+    }),
+    focus: unlessDialog(() => setFocus(!focusing)),
+    reset: resetLayout,
+  });
   drawCaptures();
 
   // drawn disabled: a press before this script ran would be lost (#350, #427)
