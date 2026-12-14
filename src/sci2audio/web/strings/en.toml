@@ -881,6 +881,18 @@ close_cancel = "Keep it open"
 failed_title = "sci2audio could not start"
 failed = "sci2audio could not start. The reason is in its start-up log: {path}. Please attach that file to a report."
 open_failed_title = "sci2audio could not open a file"  # a file handed to the app (#640)
+# the Mac's menu bar, in macOS's own words (#2326); its View menu is listen.view
+menu_about = "About sci2audio"
+menu_services = "Services"
+menu_hide = "Hide sci2audio"
+menu_hide_others = "Hide Others"
+menu_show_all = "Show All"
+menu_edit = "Edit"
+menu_cut = "Cut"
+menu_copy = "Copy"
+menu_paste = "Paste"
+menu_select_all = "Select All"
+menu_full_screen = "Enter Full Screen"
 
 [quit]  # the app without a window (#215, D-797)
 title = "Quit sci2audio"
