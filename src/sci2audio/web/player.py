@@ -799,6 +799,9 @@ class PlayerView:
         "placed" or, later, "referenced" (#2338). They are sorted by time, ties in reading
         order.
 
+        `silent` names, by their blocks, the items skipped silently, in reading order: the page
+        gives the listener's cue when the voice passes one (#2340, spec decision 17).
+
         `notes` are the footnotes the audiobook reads or left out (`NoteView`, #2306), each
         `{"block", "mark", "number", "hint", "shared", "first", "last", "left_out", "show"}`:
         the note's block, its printed mark ("" for none), the number it is named by, also
@@ -828,12 +831,17 @@ class PlayerView:
             # each chunk's sentence, by its first piece: next, previous and M step by it (#480)
             "sentences": self.sentences or list(range(len(self.chunks))),
             "shows": [_show(event) for event in self.shows],
+            "silent": [block for c in self.chapters for block in _silent(c)],
             "notes": [_note(note) for note in self.notes],
         }
 
 
 def _show(event: ShowEvent) -> list[Any]:
     return [event.at, event.chunk, event.block, event.reason]
+
+
+def _silent(chapter: ChapterView) -> list[int]:
+    return [block.index for block in chapter.blocks if block.silent]
 
 
 def _note(note: NoteView) -> dict[str, Any]:
@@ -2029,7 +2037,8 @@ def _piece(
 def chapter_data(view: PlayerView, n: int) -> dict[str, Any]:
     """Chapter `n` of the view as the page's script holds it (`PlayerView.data`): the
     chapter, its chunks with their numbers in the book, their sentences, its show events
-    (#2295) and the notes whose events are its own (#2306)."""
+    (#2295), its items skipped silently (#2340) and the notes whose events are its own
+    (#2306)."""
     chapter = view.chapters[n]
     first = chapter.first_chunk
     end = view.chapters[n + 1].first_chunk if n + 1 < len(view.chapters) else len(view.chunks)
@@ -2046,6 +2055,7 @@ def chapter_data(view: PlayerView, n: int) -> dict[str, Any]:
         "chunks": [list(chunk) for chunk in view.chunks[first:end]],
         "sentences": sentences[first:end],
         "shows": [_show(event) for event in view.shows if first <= event.chunk < end],
+        "silent": _silent(chapter),
         "notes": [_note(note) for note in view.notes if first <= note.show.chunk < end],
     }
 
