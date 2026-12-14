@@ -460,6 +460,7 @@ def _note_made(
             version=__version__,
             ai=settings.ai,
             ai_model=settings.ai_model if settings.ai else "",
+            skipped_silently=frozenset(str(c) for c in settings.skipped_silently),
         )
         note_made(document.folder, document.id, folder, made)
     except (OSError, PlayerError) as error:

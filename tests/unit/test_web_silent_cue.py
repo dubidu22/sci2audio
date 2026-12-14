@@ -9,13 +9,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from silent_books import make_silent
 from starlette.requests import Request
 from test_web_listen import SHOWING, page_of
 from test_web_player import make, player_data, server
 from web_helpers import anonymous, app_and_config, browser
 
-from sci2audio.textprep import Category
 from sci2audio.web.i18n import SILENT_CUE_COOKIE, SILENT_CUES, known_silent_cue, silent_cue_of
 
 FORM = re.compile(r'<form [^>]*id="silent-cue"[^>]*>.*?</form>', re.S)
@@ -126,15 +124,13 @@ def cue_of(page: str) -> str | None:
     return cue[1] if cue else None
 
 
-def test_the_listen_page_is_told_the_cue_and_the_items(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_the_listen_page_is_told_the_cue_and_the_items(tmp_path: Path) -> None:
     """A real job that skipped tables and code silently, and says its formula: the page names
     the silent items, and the cue as it was last chosen on any document."""
-    make_silent(monkeypatch, Category.TABLES_AND_FIGURES, Category.CODE)
+    silent = ["code", "tables-and-figures"]
     client, _config = server(tmp_path)
     with client:
-        doc = make(client, SHOWING, "paper.md")["doc"]["id"]
+        doc = make(client, SHOWING, "paper.md", skipped_silently=silent)["doc"]["id"]
         page = page_of(client, doc)
         data: dict[str, Any] = player_data(page)
         blocks = [block for _, _, block, _ in data["shows"]]

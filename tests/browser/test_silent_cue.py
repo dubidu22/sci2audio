@@ -1,7 +1,7 @@
 """The cue for an item skipped silently (#2340, spec #2294 decisions 5, 17, 24 and 25): the
 figures pane lights up once when the voice, playing on, passes the item, and never on a move,
 while the pane is minimised, in Focus listening or with the cue None. The books are real ones
-whose tables were skipped silently (`silent_books`) and whose code block has its notice; they
+whose tables were skipped silently and whose code block has its notice; they
 are played for real, at three times the speed.
 """
 
@@ -11,15 +11,14 @@ import re
 from pathlib import Path
 from typing import Any
 
-import pytest
 from playwright.sync_api import Page, expect
-from silent_books import make_silent
 from test_figures_pane import frames, move_to, player_data, shown, wait_shown
 from test_listen_growing import making
 from test_player import listen_to
 from test_settings import cookie
 
 from conftest import Live, at_rest, check_axe, saving
+from sci2audio.app import JobSettings, save_settings
 from sci2audio.textprep import Category
 from sci2audio.web.i18n import SILENT_CUE_COOKIE
 
@@ -58,12 +57,18 @@ HOLD = """() => {
 TIME = "document.getElementById('audio').currentTime"
 
 
+def skip_tables(live: Live) -> None:
+    """Every audiobook made from here on skips tables and figures silently (#2329)."""
+    settings = JobSettings(skipped_silently=frozenset({Category.TABLES_AND_FIGURES}))
+    save_settings(settings, live.config.config_file)
+
+
 def open_book(
-    page: Page, live: Live, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, data: bytes = BOOK
+    page: Page, live: Live, tmp_path: Path, data: bytes = BOOK
 ) -> list[tuple[float, int]]:
     """Opens the audiobook of `data` with its tables skipped silently, watched, at three times
     the speed, and gives each silent item's time and block."""
-    make_silent(monkeypatch, Category.TABLES_AND_FIGURES)
+    skip_tables(live)
     page.set_viewport_size({"width": 1280, "height": 900})
     listen_to(page, live, tmp_path / "book.md", data)
     ready(page)
@@ -112,10 +117,10 @@ def choose(page: Page, cue: str) -> None:
 
 
 def test_the_pane_flashes_once_when_the_voice_passes_a_silent_item_and_not_with_none(
-    signed_in: Page, live: Live, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    signed_in: Page, live: Live, tmp_path: Path
 ) -> None:
     page = signed_in
-    ((at, table),) = open_book(page, live, tmp_path, monkeypatch)
+    ((at, table),) = open_book(page, live, tmp_path)
     events = player_data(page)["shows"]
     code = next(event for event in events if event[2] != table)
     assert code[0] > at
@@ -153,12 +158,12 @@ def test_the_pane_flashes_once_when_the_voice_passes_a_silent_item_and_not_with_
 
 
 def test_no_move_past_a_silent_item_gives_a_cue(
-    signed_in: Page, live: Live, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    signed_in: Page, live: Live, tmp_path: Path
 ) -> None:
     """The timeline, a sentence, the sentence keys, a chapter, the system's media controls and
     the offer to continue, each made while the voice plays on before the item."""
     page = signed_in
-    ((at, table),) = open_book(page, live, tmp_path, monkeypatch)
+    ((at, table),) = open_book(page, live, tmp_path)
     after = page.locator("#text .s", has_text="This follows the table.")
 
     def moved(move: Any) -> None:
@@ -199,11 +204,11 @@ def test_no_move_past_a_silent_item_gives_a_cue(
 
 
 def test_no_flash_while_the_pane_is_minimised_or_in_focus_listening_and_none_later(
-    signed_in: Page, live: Live, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    signed_in: Page, live: Live, tmp_path: Path
 ) -> None:
     """Spec decision 24."""
     page = signed_in
-    ((at, table),) = open_book(page, live, tmp_path, monkeypatch)
+    ((at, table),) = open_book(page, live, tmp_path)
 
     def past() -> None:
         move_to(page, at - 0.6)
@@ -228,11 +233,11 @@ def test_no_flash_while_the_pane_is_minimised_or_in_focus_listening_and_none_lat
 
 
 def test_with_less_motion_the_flash_stands_still_and_goes(
-    signed_in: Page, live: Live, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    signed_in: Page, live: Live, tmp_path: Path
 ) -> None:
     page = signed_in
     page.emulate_media(reduced_motion="reduce")
-    ((at, _),) = open_book(page, live, tmp_path, monkeypatch)
+    ((at, _),) = open_book(page, live, tmp_path)
     move_to(page, at - 0.6)
     play(page)
     page.wait_for_function("() => window.flashes.length === 1")
@@ -245,7 +250,7 @@ def test_with_less_motion_the_flash_stands_still_and_goes(
 
 
 def test_the_cue_comes_where_the_player_goes_on_by_itself(
-    signed_in: Page, live: Live, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    signed_in: Page, live: Live, tmp_path: Path
 ) -> None:
     """Into the next chapter's file, whose item is its first or the last of the one before, and
     over a note Skip footnotes passes: no move of the listener's, so each item gives its cue."""
@@ -255,7 +260,7 @@ def test_the_cue_comes_where_the_player_goes_on_by_itself(
         b"The text goes on and on between the two.\n\n"
         b"| c | d |\n|---|---|\n| 3 | 4 |\n\n# Two\n\nThe end is here.\n\n[^a]: A short note.\n"
     )
-    items = open_book(page, live, tmp_path, monkeypatch, data)
+    items = open_book(page, live, tmp_path, data)
     assert len(items) == 2
     page.locator("#skip-notes").check()
     move_to(page, 0.0)
@@ -272,11 +277,11 @@ def test_the_cue_comes_where_the_player_goes_on_by_itself(
 
 
 def test_an_item_of_a_chapter_added_while_listening_gives_its_cue(
-    signed_in: Page, live: Live, monkeypatch: pytest.MonkeyPatch
+    signed_in: Page, live: Live
 ) -> None:
     """#2304: the player waits at the end of the first chapter and goes on into the next."""
     page = signed_in
-    make_silent(monkeypatch, Category.TABLES_AND_FIGURES)
+    skip_tables(live)
     book = {
         "name": "book.md",
         "mimeType": "text/markdown",
@@ -319,11 +324,11 @@ def test_the_cue_is_chosen_in_settings_by_keyboard(signed_in: Page, live: Live) 
 
 
 def test_settings_and_the_flash_pass_axe_in_light_dark_and_german(
-    signed_in: Page, live: Live, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    signed_in: Page, live: Live, tmp_path: Path
 ) -> None:
     """At 1024, 1280 and 1440 px. The flash is held at its strongest, the item in the pane."""
     page = signed_in
-    ((at, table),) = open_book(page, live, tmp_path, monkeypatch)
+    ((at, table),) = open_book(page, live, tmp_path)
     listen = page.url
     for language in ("en", "de"):
         page.context.add_cookies([{"name": "sci2audio-language", "value": language,

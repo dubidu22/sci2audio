@@ -20,6 +20,9 @@ MAX_SPEED = 2.0
 # The paces of letters the voice spells out ("NLP"), as factors of the speed (#295, D-554):
 # measured English letters a second at speed 1.0: 5.8 to 7.0, 4.2 to 4.8, 2.9 to 3.5.
 LETTER_PACES: dict[str, float] = {"normal": 1.0, "slower": 0.7, "slowest": 0.5}
+# The kinds a job may skip silently: those whose items are read as a notice (spec #2294,
+# decision 17).
+SILENT_KINDS = frozenset({Category.FORMULAS, Category.TABLES_AND_FIGURES, Category.CODE})
 CONFIG_VERSION = 1  # of the settings file's form
 # The longest text a kept setting may hold, in characters: the settings file's reader and
 # the API's models take the same limits, so every value the file gives can be shown (#1619).
@@ -58,7 +61,9 @@ class JobSettings:
     the audio job (#71), `letter_pace` too: how fast the voice says letters it spells out,
     one of LETTER_PACES (#295). A term the paper defines is said in full the first
     `acronym_full_uses` times (1 to 5) it is heard in each `acronym_scope`, "chapter" or
-    "audiobook", and read as printed after that (#1703). `subtitles` adds SRT and WebVTT
+    "audiobook", and read as printed after that (#1703). An item of a kind in
+    `skipped_silently` (some of SILENT_KINDS, none of them switched off) is left out with no
+    notice spoken (#2329). `subtitles` adds SRT and WebVTT
     files to the audiobook (#214, D-606). `plugins` false runs the built-in text steps
     only, without the installed text-step plugins (#667); like the chapters it belongs to
     one job and is not kept in the settings file. Without an `output_folder`, files go next
@@ -73,6 +78,7 @@ class JobSettings:
     language: str = ""
     # UC-02 switches; "Footnote texts" starts off (D-142), so notes are read by default
     switched_off: frozenset[Category] = DEFAULT_SWITCHED_OFF
+    skipped_silently: frozenset[Category] = frozenset()  # left out with no notice (#2329)
     chapters: tuple[int, ...] | EveryChapter | None = None
     voice: str = ""  # "" = the default voice (#71)
     speed: float = 1.0  # MIN_SPEED to MAX_SPEED (#71)
@@ -93,6 +99,20 @@ class JobSettings:
         if not all(isinstance(category, Category) for category in switched_off):
             raise ValueError(f"switched_off must hold categories, got {sorted(switched_off)}")
         object.__setattr__(self, "switched_off", switched_off)
+        silent = frozenset(self.skipped_silently)
+        # a plain "code" equals its category, and is none
+        if others := {
+            kind for kind in silent if not isinstance(kind, Category) or kind not in SILENT_KINDS
+        }:
+            raise ValueError(
+                f"skipped_silently must hold only {', '.join(sorted(SILENT_KINDS))}, "
+                f"got {', '.join(sorted(map(str, others)))}"
+            )
+        if both := silent & switched_off:
+            raise ValueError(
+                f"a category is either switched off or skipped silently: {', '.join(sorted(both))}"
+            )
+        object.__setattr__(self, "skipped_silently", silent)
         if self.chapters is not None and not isinstance(self.chapters, EveryChapter):
             given = self.chapters
             if not all(isinstance(n, int) and not isinstance(n, bool) and n >= 0 for n in given):
@@ -163,7 +183,7 @@ NOT_RECORDED = ("subtitles", "output_folder", "ai_limit")
 _AI = ("ai", "ai_model", "ai_limit")
 # Written only when not their default, so every file made before them reads as before, the
 # made-with hash included (#1703).
-_ONLY_CHANGED = ("acronym_full_uses", "acronym_scope")
+_ONLY_CHANGED = ("skipped_silently", "acronym_full_uses", "acronym_scope")
 SETTING_NAMES = tuple(field.name for field in fields(JobSettings))
 SAVED_SETTINGS = tuple(name for name in SETTING_NAMES if name not in ONE_JOB)
 _DEFAULTS = JobSettings()
@@ -174,10 +194,18 @@ def job_settings(saved: JobSettings, choices: Mapping[str, Any]) -> JobSettings:
     D-213). A setting not in `choices` keeps its saved value; one in it is set, None and ""
     included. The chapters, the plugin switch and the spending limit (ONE_JOB) are never
     taken from `saved`:
-    left out, they are the defaults. Raises ValueError for a wrong value, as JobSettings
-    does, and TypeError for a name that is not a setting."""
-    unsaved = {name: getattr(_DEFAULTS, name) for name in ONE_JOB}
-    return replace(saved, **{**unsaved, **choices})  # checks every value again
+    left out, they are the defaults. A kind the job switches off is not skipped silently
+    because it is saved so, nor the other way round: the job's choice wins. Raises
+    ValueError for a wrong value, as JobSettings does, a kind in both choices included, and
+    TypeError for a name that is not a setting."""
+    under: dict[str, Any] = {name: getattr(_DEFAULTS, name) for name in ONE_JOB}
+    for chosen, other in (
+        ("switched_off", "skipped_silently"),
+        ("skipped_silently", "switched_off"),
+    ):
+        if chosen in choices:
+            under[other] = getattr(saved, other) - frozenset(choices[chosen])
+    return replace(saved, **{**under, **choices})  # checks every value again
 
 
 def saved_form(settings: JobSettings) -> dict[str, Any]:
@@ -194,17 +222,25 @@ def record_form(settings: JobSettings) -> dict[str, Any]:
 
 def board_form(settings: JobSettings) -> dict[str, Any]:
     """The settings as the job board shows them: every one. Resume and Make it again send
-    them back, so a job made again keeps its plugin switch (#688)."""
-    return _form(settings, SETTING_NAMES)
+    them back, so a job made again keeps its plugin switch (#688). The kinds skipped
+    silently are named also when there are none: left out, the job made again would take
+    those saved since (#2329)."""
+    return _form(settings, SETTING_NAMES, always=("skipped_silently",))
 
 
-def _form(settings: JobSettings, names: tuple[str, ...], saved: bool = False) -> dict[str, Any]:
+def _form(
+    settings: JobSettings,
+    names: tuple[str, ...],
+    saved: bool = False,
+    always: tuple[str, ...] = (),
+) -> dict[str, Any]:
     """The values of `names` as JSON keeps them, in the order of JobSettings' fields. The
     plugin switch comes after them and only when off, so every record made with the plugins
     reads as before (#667). The AI switch comes last and only when on, so every file made
     without it reads as before, the made-with hash included (#1650): the model with the
-    switch, the limit with the switch once it is set. The acronym settings are written only
-    when not their default (#1703). The settings file (`saved`) keeps a
+    switch, the limit with the switch once it is set. The acronym settings (#1703) and
+    the kinds skipped silently (#2329) are written only when not their default, but for
+    those in `always`. The settings file (`saved`) keeps a
     model chosen while the switch is off: there the model is written when it is not the
     default."""
     data = {
@@ -212,7 +248,11 @@ def _form(settings: JobSettings, names: tuple[str, ...], saved: bool = False) ->
         for name in names
         if name != "plugins"
         and name not in _AI
-        and (name not in _ONLY_CHANGED or getattr(settings, name) != getattr(_DEFAULTS, name))
+        and (
+            name not in _ONLY_CHANGED
+            or name in always
+            or getattr(settings, name) != getattr(_DEFAULTS, name)
+        )
     }
     if "plugins" in names and not settings.plugins:
         data["plugins"] = False
@@ -226,7 +266,7 @@ def _form(settings: JobSettings, names: tuple[str, ...], saved: bool = False) ->
 
 
 def _plain(value: object) -> object:
-    if isinstance(value, frozenset):  # the switched-off categories
+    if isinstance(value, frozenset):  # categories
         return sorted(str(item) for item in value)
     if isinstance(value, tuple | EveryChapter):
         return chapters_data(value)

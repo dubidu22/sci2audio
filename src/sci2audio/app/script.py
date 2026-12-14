@@ -114,7 +114,8 @@ def prepare_script(
     The uses of a defined term past the job's `acronym_full_uses` are then kept short.
     """
     context = StepContext(language=document.language, switched_off=settings.switched_off)
-    run = run_steps(document, context, steps, switched_off=settings.switched_off)
+    switched_off, silent = settings.switched_off, settings.skipped_silently
+    run = run_steps(document, context, steps, switched_off, skipped_silently=silent)
     chapters = find_chapters(document)
     chosen, ignored = selected(chapters, settings.chapters)
     choosing = None
@@ -128,7 +129,7 @@ def prepare_script(
         )
         if choices:
             context = replace(context, choices=choices)
-            run = run_steps(document, context, steps, switched_off=settings.switched_off)
+            run = run_steps(document, context, steps, switched_off, skipped_silently=silent)
     run = choose_expansions(
         run,
         [range(chapters[index].start, chapters[index].end) for index in chosen],

@@ -26,6 +26,10 @@ ACRONYM_FULL_USES_HELP = (
     "as printed after that (#1703)"
 )
 ACRONYM_SCOPE_HELP = "where those times are counted: in each chapter or over the audiobook"
+SKIPPED_SILENTLY_HELP = (
+    "the kinds left out with no notice spoken: formulas, tables-and-figures or code, none "
+    "of them also in `switched_off` (#2329)"
+)
 AI_HELP = "let a model decide the readings the rules are unsure of (#1645); off by default"
 AI_MODEL_HELP = "the model that decides them: one the app has a price for"
 
@@ -130,6 +134,9 @@ class SettingsModel(Strict):
     language: str = Field(default="", max_length=NAME_LIMIT)
     switched_off: list[Category] = Field(
         default_factory=lambda: sorted(DEFAULT_SWITCHED_OFF), max_length=64
+    )
+    skipped_silently: list[Category] = Field(
+        default_factory=list, max_length=64, description=SKIPPED_SILENTLY_HELP
     )
     voice: str = Field(default="", max_length=NAME_LIMIT)
     speed: float = Field(default=1.0, strict=True)  # true is no speed (#295 found it)
@@ -293,6 +300,9 @@ class JobSettingsIn(Strict):
 
     language: str | None = Field(default=None, max_length=NAME_LIMIT)
     switched_off: list[Category] | None = Field(default=None, max_length=64)
+    skipped_silently: list[Category] | None = Field(
+        default=None, max_length=64, description=SKIPPED_SILENTLY_HELP
+    )
     chapters: list[int] | None = Field(
         default=None, max_length=10_000, description="chapter indices; null = the default"
     )

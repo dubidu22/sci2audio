@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from silent_books import make_silent
 from test_web_figures import _outside, figure_epub, figure_pdf, kinds
 from test_web_listen_growing import FIGURED, GATE_TEXT, fragment, start_growing
 from test_web_player import make, player_data, readalong, record, server
@@ -25,7 +24,6 @@ from sci2audio.core import Block, BlockKind, Document, Section
 from sci2audio.extraction import read_epub, read_markdown, read_pdf
 from sci2audio.layout import build_document
 from sci2audio.testing.documents import make_document
-from sci2audio.textprep import Category
 from sci2audio.web.i18n import strings
 from sci2audio.web.player import PaneItem, PlayerView, build_view, player_of
 
@@ -684,12 +682,12 @@ def test_a_chapter_that_arrives_draws_its_notices_as_the_page_does(tmp_path: Pat
 
 
 def test_a_growing_book_draws_its_silent_items_on_the_page_and_in_a_chapter_that_arrives(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     """#2328: while the audiobook is made, the page reads the kinds skipped silently off the
     web's note (#724); a chapter that arrives draws its items as the page does (#2304)."""
-    make_silent(monkeypatch, Category.TABLES_AND_FIGURES, Category.CODE)
-    book = start_growing(tmp_path, data=FIGURED, name="paper.md")
+    silent = ["tables-and-figures", "code"]
+    book = start_growing(tmp_path, data=FIGURED, name="paper.md", skipped_silently=silent)
     try:
         page = book.page()
         shows = player_data(page)["shows"]

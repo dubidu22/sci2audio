@@ -41,6 +41,7 @@ class _Kept(TypedDict, total=False):
 
     language: str
     switched_off: frozenset[Category]
+    skipped_silently: frozenset[Category]
     voice: str
     speed: float
     letter_pace: str
@@ -145,6 +146,13 @@ def settings_from_data(data: object) -> tuple[JobSettings, list[str]]:
             warnings.append(f"setting {key!r} ignored: {error}")
         else:
             values.update(one)
+    # each is right on its own; together a kind in both keeps its switch, so nothing that
+    # was read as printed goes missing without a word (#2329)
+    silent = values.get("skipped_silently", frozenset())
+    if both := silent & values.get("switched_off", frozenset()):
+        names = ", ".join(sorted(both))
+        warnings.append(f"setting 'skipped_silently' ignored for {names}: also switched off")
+        values["skipped_silently"] = silent - both
     return JobSettings(**values), warnings
 
 
@@ -173,9 +181,9 @@ def save_settings(settings: JobSettings, file: Path) -> None:
 
 def _convert(key: str, value: object) -> _Kept:
     if key == "switched_off":
-        if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
-            raise ValueError(f"expected a list of category names, got {value!r}")
-        return {"switched_off": frozenset(Category(name) for name in value)}
+        return {"switched_off": _categories(value)}
+    if key == "skipped_silently":
+        return {"skipped_silently": _categories(value)}
     if key == "output_folder":
         if value is None:
             return {"output_folder": None}
@@ -219,6 +227,12 @@ def _convert(key: str, value: object) -> _Kept:
     if key == "ai_model":
         return {"ai_model": _within(value, NAME_LIMIT)}
     raise ValueError(f"{key!r} is not a kept setting")
+
+
+def _categories(value: object) -> frozenset[Category]:
+    if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+        raise ValueError(f"expected a list of category names, got {value!r}")
+    return frozenset(Category(name) for name in value)
 
 
 def _within(text: str, limit: int) -> str:

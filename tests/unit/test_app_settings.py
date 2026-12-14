@@ -512,3 +512,94 @@ def test_a_file_and_a_record_from_before_the_acronym_settings_read_the_defaults(
         assert (data["acronym_full_uses"], data["acronym_scope"]) == (3, "audiobook")
     save_settings(changed, file)
     assert load_settings(file) == (changed, [])
+
+
+# ---- kinds skipped silently (#2329, spec #2294 decision 17) ---------------------------------
+
+SILENT = frozenset({Category.FORMULAS, Category.TABLES_AND_FIGURES, Category.CODE})
+
+
+def test_the_three_notice_kinds_can_be_skipped_silently_and_nothing_is_by_default() -> None:
+    assert JobSettings().skipped_silently == frozenset()
+    assert JobSettings(skipped_silently=SILENT).skipped_silently == SILENT
+    given = JobSettings(skipped_silently={Category.CODE})  # type: ignore[arg-type]
+    assert given.skipped_silently == frozenset({Category.CODE})
+    assert hash(given)  # kept as a frozenset, so the settings stay hashable
+
+
+@pytest.mark.parametrize("category", sorted(set(Category) - SILENT))
+def test_any_other_kind_skipped_silently_is_refused(category: Category) -> None:
+    with pytest.raises(ValueError, match=r"skipped_silently .*code, formulas, tables-and-figures"):
+        JobSettings(switched_off=frozenset(), skipped_silently=frozenset({category}))
+
+
+def test_a_name_that_is_no_category_is_not_skipped_silently() -> None:
+    with pytest.raises(ValueError, match="skipped_silently"):
+        JobSettings(skipped_silently=frozenset({"code"}))  # type: ignore[arg-type]
+
+
+def test_a_kind_both_switched_off_and_skipped_silently_is_refused() -> None:
+    both = frozenset({Category.CODE, Category.FORMULAS})
+    with pytest.raises(ValueError, match="either switched off or skipped silently: code"):
+        JobSettings(switched_off=frozenset({Category.CODE}), skipped_silently=both)
+
+
+def test_the_kinds_skipped_silently_are_written_only_when_there_are_some(tmp_path: Path) -> None:
+    """Every settings file, report and record made before reads as before."""
+    for form in (saved_form, record_form):
+        assert "skipped_silently" not in form(JobSettings())
+    silent = JobSettings(skipped_silently=SILENT)
+    for form in (saved_form, record_form, board_form):
+        assert form(silent)["skipped_silently"] == ["code", "formulas", "tables-and-figures"]
+    file = tmp_path / "settings.json"
+    save_settings(silent, file)
+    assert load_settings(file) == (silent, [])
+    # a job started again from the board is as it was, whatever has been saved since
+    assert board_form(JobSettings())["skipped_silently"] == []
+
+
+@pytest.mark.parametrize("silent_first", [True, False])
+def test_a_settings_file_naming_a_kind_both_ways_keeps_the_switch(
+    tmp_path: Path, silent_first: bool
+) -> None:
+    both = [("skipped_silently", ["code", "formulas"]), ("switched_off", ["code", "links"])]
+    data = {"version": 1, **dict(both if silent_first else reversed(both)), "speed": 1.5}
+    file = tmp_path / "settings.json"
+    file.write_text(json.dumps(data), encoding="utf-8")
+    settings, warnings = load_settings(file)
+    assert settings == JobSettings(
+        switched_off=frozenset({Category.CODE, Category.LINKS}),
+        skipped_silently=frozenset({Category.FORMULAS}),
+        speed=1.5,
+    )
+    assert len(warnings) == 1
+    assert "'skipped_silently'" in warnings[0]
+    assert "code" in warnings[0]
+    assert "formulas" not in warnings[0]
+
+
+@pytest.mark.parametrize("value", ["code", ["links"], ["no-such"], [1], {"code": True}, None])
+def test_a_wrong_skipped_silently_in_the_settings_file_is_left_out(
+    tmp_path: Path, value: object
+) -> None:
+    file = tmp_path / "settings.json"
+    file.write_text(json.dumps({"version": 1, "skipped_silently": value}), encoding="utf-8")
+    settings, warnings = load_settings(file)
+    assert settings == JobSettings()
+    assert len(warnings) == 1
+    assert "'skipped_silently' ignored" in warnings[0]
+
+
+def test_a_jobs_choice_of_one_list_takes_its_kinds_out_of_the_saved_other_one() -> None:
+    """The job's own choice wins over the saved one, as for every setting; only a job that
+    names a kind in both lists itself is refused."""
+    code, formulas = frozenset({Category.CODE}), frozenset({Category.FORMULAS})
+    silent = JobSettings(skipped_silently=code | formulas)
+    off = job_settings(silent, {"switched_off": code})
+    assert (off.switched_off, off.skipped_silently) == (code, formulas)
+    read = JobSettings(switched_off=code | formulas)
+    quiet = job_settings(read, {"skipped_silently": code})
+    assert (quiet.switched_off, quiet.skipped_silently) == (formulas, code)
+    assert job_settings(silent, {}) == silent
+    with pytest.raises(ValueError, match="either switched off or skipped silently"):
+        job_settings(JobSettings(), {"switched_off": code, "skipped_silently": code})

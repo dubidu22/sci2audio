@@ -360,7 +360,7 @@ SAVED = JobSettings(
     ai_model=CHEAPER_MODEL,
 )
 ALWAYS_WRITTEN = frozenset({"language", "switched_off", "voice", "speed", "letter_pace"})
-SINCE_150 = frozenset({"acronym_full_uses", "acronym_scope", "ai", "ai_model"})
+SINCE_150 = frozenset({"skipped_silently", "acronym_full_uses", "acronym_scope", "ai", "ai_model"})
 
 
 @pytest.mark.parametrize(
@@ -386,6 +386,7 @@ def test_every_setting_a_record_leaves_out_at_its_default_names_its_last_release
     recorded = set(record_form(JobSettings(ai=True))) | set(record_form(JobSettings()))
     recorded |= set(record_form(JobSettings(plugins=False, acronym_full_uses=2)))
     recorded |= set(record_form(JobSettings(acronym_scope="audiobook")))
+    recorded |= set(record_form(JobSettings(skipped_silently=frozenset({Category.CODE}))))
     assert recorded - {"chapters"} == ALWAYS_WRITTEN | set(LAST_WITHOUT)
     assert {name for name in SETTING_NAMES if name not in NOT_RECORDED} == recorded
 
@@ -427,6 +428,59 @@ def test_settings_of_another_shape_are_not_read_as_all_missing(part: Any) -> Non
     with pytest.raises(OutputExistsError) as raised:
         MadeWith(raw).kept_settings(SAVED, saved=saved_where_missing("1.4.1", "1.5.0"))
     assert str(raised.value) == UNREADABLE_SETTINGS
+
+
+# ---- the kinds skipped silently (#2329) ------------------------------------------------
+
+CODE, FORMULAS = frozenset({Category.CODE}), frozenset({Category.FORMULAS})
+
+
+def test_a_record_keeps_the_kinds_its_chapters_skipped_silently() -> None:
+    raw = made(lambda data: data["settings"].update(skipped_silently=["code"]))
+    asked = replace(ASKED, skipped_silently=FORMULAS)
+    assert MadeWith(raw).kept_settings(asked)[0].skipped_silently == CODE
+    assert MadeWith(raw).kept_or_own(asked).skipped_silently == CODE
+    # a record without the key was made with none
+    assert MadeWith(made()).kept_settings(asked)[0].skipped_silently == frozenset()
+    assert MadeWith(made()).kept_or_own(asked).skipped_silently == frozenset()
+
+
+def test_the_kinds_kept_replace_the_jobs_own_switches_too() -> None:
+    """The job reads code as printed and the chapters skip it silently: no pair of the two."""
+    raw = made(lambda data: data["settings"].update(skipped_silently=["code"], switched_off=[]))
+    asked = replace(ASKED, switched_off=CODE)
+    loose = MadeWith(raw).kept_or_own(asked)
+    assert (loose.switched_off, loose.skipped_silently) == (frozenset(), CODE)
+
+
+def test_a_book_made_before_the_setting_is_made_again_with_the_saved_kinds() -> None:
+    """A kind the record switched off stays read as printed, also when it is saved as
+    skipped silently since: what the record names wins (#2349)."""
+    raw = made(lambda data: data["settings"].update(switched_off=["code"]))
+    asked = replace(ASKED, skipped_silently=CODE | FORMULAS)
+    missing = saved_where_missing("1.5.0", "1.6.0")
+    kept, _ = MadeWith(raw).kept_settings(asked, saved=missing)
+    assert (kept.switched_off, kept.skipped_silently) == (CODE, FORMULAS)
+
+
+@pytest.mark.parametrize("broken", ["code", ["links"], ["no-such"], ["footnote-texts"], [["code"]]])
+def test_a_record_naming_kinds_no_job_skips_silently_is_not_read(broken: Any) -> None:
+    raw = made(lambda data: data["settings"].update(skipped_silently=broken))
+    with pytest.raises(OutputExistsError) as raised:
+        MadeWith(raw).kept_settings(ASKED)
+    assert str(raised.value) == UNREADABLE_SETTINGS
+    assert MadeWith(raw).kept_or_own(ASKED) is ASKED
+
+
+def test_the_made_with_hash_moves_only_with_a_kind_skipped_silently() -> None:
+    def key(settings: JobSettings) -> str:
+        output = OutputSettings(m4b=False)
+        return MadeWith.for_run(
+            settings, FakeVoice().source(), "af_heart", output, BookInfo("book", (), "en")
+        ).key
+
+    assert key(JobSettings()) == MADE_SHA256
+    assert key(JobSettings(skipped_silently=CODE)) != MADE_SHA256
 
 
 # ---- the kept settings, never refusing --------------------------------------------------
