@@ -263,10 +263,10 @@ def record_form(settings: JobSettings) -> dict[str, Any]:
 
 def board_form(settings: JobSettings) -> dict[str, Any]:
     """The settings as the job board shows them: every one. Resume and Make it again send
-    them back, so a job made again keeps its plugin switch (#688). The kinds skipped
-    silently and the footnote hints are named also when there are none: left out, the job
-    made again would take those saved since (#2329, #2334)."""
-    return _form(settings, SETTING_NAMES, always=("skipped_silently", "footnote_hints"))
+    them back, so a job made again keeps its plugin switch (#688). Those the other forms
+    name only when not their default and the AI switch are named here always: left out, the
+    job made again would take the ones saved since (#2329, #2334, #2410)."""
+    return _form(settings, SETTING_NAMES, always=(*_ONLY_CHANGED, "ai"))
 
 
 def _form(
@@ -279,11 +279,11 @@ def _form(
     plugin switch comes after them and only when off, so every record made with the plugins
     reads as before (#667). The AI switch comes last and only when on, so every file made
     without it reads as before, the made-with hash included (#1650): the model with the
-    switch, the limit with the switch once it is set. The acronym settings (#1703), the
+    switch on, the limit with it once it is set. The acronym settings (#1703), the
     kinds skipped silently (#2329) and the footnote hints (#2334) are written only when not
-    their default, but for those in `always`. The settings file (`saved`) keeps a
-    model chosen while the switch is off: there the model is written when it is not the
-    default."""
+    their default. Those in `always` are written whatever they are. The settings file
+    (`saved`) keeps a model chosen while the switch is off: there the model is written when
+    it is not the default."""
     data = {
         name: dict(settings.footnote_hints)
         if name == "footnote_hints"
@@ -299,8 +299,8 @@ def _form(
     }
     if "plugins" in names and not settings.plugins:
         data["plugins"] = False
-    if settings.ai:
-        data["ai"] = True
+    if settings.ai or "ai" in always:
+        data["ai"] = settings.ai
     if settings.ai_model != DEFAULT_MODEL if saved else settings.ai:
         data["ai_model"] = settings.ai_model
     if "ai_limit" in names and settings.ai and settings.ai_limit is not None:

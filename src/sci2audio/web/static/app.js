@@ -1613,8 +1613,9 @@ function documentPage() {
   if (choices) {
     choices.addEventListener("submit", (event) => {
       event.preventDefault();
-      // none skipped silently is said too: left out, the saved kinds would count (#2331)
-      analyse({ skipped_silently: [], ...controls(shown) });
+      // none skipped silently is said too, and the acronyms' defaults: left out, the saved
+      // ones would count (#2331, #2429)
+      analyse({ skipped_silently: [], ...ACRONYM_DEFAULTS, ...controls(shown) });
     });
     const update = document.getElementById("update");
     if (update) update.disabled = false;
@@ -2048,10 +2049,13 @@ function makingCard() {
   // otherwise stop at the audiobook it was already allowed to replace (D-733)
   // Keep the settings adds the chapters with the settings the others were made with (#726)
   // A paused Regenerate goes on as one: the server then reads the settings from the book (#2349)
+  // Settings that don't name the AI switch leave it off: left out, the saved one would count,
+  // and the person never turned it on for this job (#2410, ADR 0002)
   async function restart(overwrite, keepSettings = false, regenerate = false) {
     try {
       const body = {
-        kind: "audio", document: doc, settings, overwrite, keep_settings: keepSettings, regenerate,
+        kind: "audio", document: doc, settings: { ai: false, ...settings },
+        overwrite, keep_settings: keepSettings, regenerate,
       };
       const job = await send("/api/v1/jobs", json("POST", body));
       location.assign(`/jobs/${job.id}`);

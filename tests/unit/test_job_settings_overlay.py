@@ -460,9 +460,12 @@ SAVED_BOARD = {
     "voice": "bm_george",
     "speed": 1.5,
     "letter_pace": "slowest",
+    "acronym_full_uses": 1,
+    "acronym_scope": "chapter",
     "footnote_hints": {},
     "subtitles": True,
     "output_folder": str(BOOKS),
+    "ai": False,
 }
 
 API_CHOICES = [
@@ -477,6 +480,8 @@ API_CHOICES = [
             "voice": None,
             "speed": None,
             "letter_pace": None,
+            "acronym_full_uses": None,
+            "acronym_scope": None,
             "footnote_hints": None,
             "subtitles": None,
             "output_folder": None,
@@ -541,14 +546,16 @@ def board_of(settings: JobSettings) -> dict[str, Any]:
         "voice": settings.voice,
         "speed": settings.speed,
         "letter_pace": settings.letter_pace,
+        "acronym_full_uses": settings.acronym_full_uses,
+        "acronym_scope": settings.acronym_scope,
         "footnote_hints": dict(settings.footnote_hints),
         "subtitles": settings.subtitles,
         "output_folder": None if settings.output_folder is None else str(settings.output_folder),
     }
     if not settings.plugins:
         board["plugins"] = False
+    board["ai"] = settings.ai
     if settings.ai:
-        board["ai"] = True
         board["ai_model"] = settings.ai_model
         if settings.ai_limit is not None:
             board["ai_limit"] = settings.ai_limit
@@ -602,6 +609,26 @@ def test_a_job_started_again_from_the_board_keeps_its_own_footnote_hints(tmp_pat
     assert [given.footnote_hints for given in seen] == [(("de", "Anm."),)]
     _, seen = started(tmp_path / "again", dict(SAVED_BOARD), saved=saved)
     assert [given.footnote_hints for given in seen] == [()]
+
+
+def test_a_job_started_again_from_the_board_keeps_its_own_acronym_settings_and_ai_switch(
+    tmp_path: Path,
+) -> None:
+    """#2410: as its kinds skipped silently, so a job made with the defaults never takes a
+    choice saved since, and never turns the AI chooser on by itself (ADR 0002)."""
+    since = {"acronym_full_uses": 3, "acronym_scope": "audiobook", "ai": True}
+    saved = json.dumps({**json.loads(SAVED_FILE), **since})
+
+    def named(given: JobSettings) -> dict[str, Any]:
+        return {name: getattr(given, name) for name in since}
+
+    _, seen = started(tmp_path, {}, saved=saved)
+    assert [named(given) for given in seen] == [since]
+    response, seen = started(tmp_path / "again", dict(SAVED_BOARD), saved=saved)
+    assert [named(given) for given in seen] == [
+        {"acronym_full_uses": 1, "acronym_scope": "chapter", "ai": False}
+    ]
+    assert list(response.json()["settings"].items()) == list(SAVED_BOARD.items())
 
 
 def test_a_job_of_the_api_takes_no_chapters_or_plugin_switch_from_the_settings_file(

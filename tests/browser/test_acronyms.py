@@ -19,6 +19,7 @@ from test_flow import update
 from test_player import chunk_id, listen_to
 
 from conftest import Live, check_axe, open_side_panel, settled, tab_key
+from sci2audio.app import JobSettings, load_settings, save_settings
 
 PAPER = (
     "# Learning\n\n"
@@ -85,6 +86,32 @@ def test_the_settings_reach_the_analysis_and_the_terms_open_from_one_line(
     settings = report_settings(live, document)
     assert "acronyms" in settings["switched_off"]  # type: ignore[operator]
     assert "acronym_full_uses" not in settings  # the defaults are not named
+
+
+def test_the_defaults_are_chosen_back_while_other_settings_are_saved(
+    signed_in: Page, live: Live
+) -> None:
+    """#2429: the defaults shown are what the analysis runs with, whatever is saved."""
+    page = signed_in
+    saved = JobSettings(acronym_full_uses=3, acronym_scope="audiobook")
+    save_settings(saved, live.config.config_file)
+    document = open_text(page, PAPER)
+    uses, in_each_chapter = page.locator("#acronym-full-uses"), page.get_by_label("in each chapter")
+    expect(uses).to_have_value("3")
+    expect(page.get_by_label("in the audiobook")).to_be_checked()
+    uses.select_option("1")
+    update(page)  # one of the two at its default: each is the one shown
+    settings = report_settings(live, document)
+    assert (settings.get("acronym_full_uses", 1), settings["acronym_scope"]) == (1, "audiobook")
+    expect(uses).to_have_value("1")
+    in_each_chapter.check()
+    update(page)
+    settings = report_settings(live, document)
+    assert not {"acronym_full_uses", "acronym_scope"} & set(settings)  # the defaults
+    expect(uses).to_have_value("1")
+    expect(in_each_chapter).to_be_checked()
+    expect(page.locator("#acronyms-explained")).to_have_text(EXPLAINED)
+    assert load_settings(live.config.config_file)[0] == saved  # an analysis saves nothing
 
 
 def test_the_glossary_by_keyboard_and_the_tooltip_over_a_short_form(

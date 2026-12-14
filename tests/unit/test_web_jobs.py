@@ -155,9 +155,12 @@ def test_job_settings_come_from_the_saved_ones_with_the_jobs_choices_on_top(
         "voice": "bf_emma",
         "speed": 0.8,
         "letter_pace": "slower",
+        "acronym_full_uses": 1,  # named also at their defaults, as above (#2410)
+        "acronym_scope": "chapter",
         "footnote_hints": {},  # named also when empty, as above (#2334)
         "subtitles": True,  # saved, not chosen for the job
         "output_folder": None,
+        "ai": False,  # named also when off (#2410)
     }
     report = client.get(f"/api/v1/documents/{doc['id']}/report").json()
     assert report["settings"]["chapters"] == [0]
