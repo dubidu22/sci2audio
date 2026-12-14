@@ -8,6 +8,7 @@ Hypothesis profiles (select with the HYPOTHESIS_PROFILE environment variable):
 
 import copy
 import hashlib
+import logging
 import os
 import re
 import sys
@@ -252,6 +253,21 @@ def _no_real_keychain(monkeypatch: pytest.MonkeyPatch) -> None:
         pytest.fail(f"a test reached the system keychain ({module}.{name}): use MemoryKeys")
 
     monkeypatch.setattr(keystore, "_load", refused)
+
+
+# --- the root logger (#2390) -----------------------------------------------------------------
+# Each program's `main` decides what its process prints of Python's logging by a handler on
+# the root logger, which stays. Tests run `main` in this process, so each one takes the
+# handlers back to what it found: else a later test on the same worker prints log lines that
+# it, run alone, does not.
+
+
+@pytest.fixture(autouse=True)
+def _root_log_handlers_put_back() -> Iterator[None]:
+    root = logging.getLogger()
+    before = root.handlers[:]
+    yield
+    root.handlers[:] = before
 
 
 # --- the text steps' caches under mutmut (#1164) ------------------------------------------

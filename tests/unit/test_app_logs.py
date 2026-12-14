@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import inspect
 import logging
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -14,14 +13,6 @@ import pytest
 from sci2audio import cli
 from sci2audio.app import own_warnings_only
 from sci2audio.web import window
-
-
-@pytest.fixture(autouse=True)
-def root_handlers() -> Iterator[None]:
-    root = logging.getLogger()
-    before = root.handlers[:]
-    yield
-    root.handlers[:] = before
 
 
 def test_a_librarys_warning_is_dropped_and_sci2audios_own_is_printed_as_before(
