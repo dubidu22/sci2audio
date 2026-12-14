@@ -111,9 +111,14 @@ def prepare_script(
     first (#1645): stored answers are taken, the chooser's decider is asked about the rest
     of the chosen chapters within its limit, and the steps run a second time with the
     choices. A doubt that only shows in that second run keeps its rule: there is no third.
-    The uses of a defined term past the job's `acronym_full_uses` are then kept short.
+    The uses of a defined term past the job's `acronym_full_uses` are then kept short. The
+    steps are handed the user's own footnote hint for the document's language (#2334).
     """
-    context = StepContext(language=document.language, switched_off=settings.switched_off)
+    context = StepContext(
+        language=document.language,
+        switched_off=settings.switched_off,
+        footnote_hint=settings.footnote_hint(document.language),
+    )
     switched_off, silent = settings.switched_off, settings.skipped_silently
     run = run_steps(document, context, steps, switched_off, skipped_silently=silent)
     chapters = find_chapters(document)

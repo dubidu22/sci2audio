@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr
 from sci2audio.app.cost import DEFAULT_MODEL
 from sci2audio.app.settings import FOLDER_LIMIT, NAME_LIMIT
 from sci2audio.core.captures import TEXT_LIMIT
-from sci2audio.textprep import DEFAULT_SWITCHED_OFF, Category
+from sci2audio.textprep import DEFAULT_SWITCHED_OFF, FOOTNOTE_HINT_MAX, Category
 from sci2audio.voices import PREVIEW_TEXT
 
 # characters of a voice preview text: a short sample, a limit of its own (not the cutter's, #534)
@@ -29,6 +29,15 @@ ACRONYM_SCOPE_HELP = "where those times are counted: in each chapter or over the
 SKIPPED_SILENTLY_HELP = (
     "the kinds left out with no notice spoken: formulas, tables-and-figures or code, none "
     "of them also in `switched_off` (#2329)"
+)
+# the user's own words before a footnote's text (#2334), one text per language with words of
+# its own, as textprep's WORDING; the rest of the hint check is app's JobSettings'
+FootnoteHints = dict[Literal["en", "de"], Annotated[str, Field(max_length=FOOTNOTE_HINT_MAX)]]
+FOOTNOTE_HINTS_HELP = (
+    "the words spoken before a footnote's text, by the document's language: one line of at "
+    "most 80 characters, with `{number}` at most once for the note's number; empty speaks "
+    "none, and a language left out has its default, `Footnote {number}.` or `Fußnote "
+    "{number}.` (#2334)"
 )
 AI_HELP = "let a model decide the readings the rules are unsure of (#1645); off by default"
 AI_MODEL_HELP = "the model that decides them: one the app has a price for"
@@ -145,6 +154,7 @@ class SettingsModel(Strict):
         default=1, ge=1, le=5, strict=True, description=ACRONYM_FULL_USES_HELP
     )
     acronym_scope: AcronymScope = Field(default="chapter", description=ACRONYM_SCOPE_HELP)
+    footnote_hints: FootnoteHints = Field(default_factory=dict, description=FOOTNOTE_HINTS_HELP)
     subtitles: StrictBool = Field(default=False, description=SUBTITLES_HELP)
     output_folder: str | None = Field(default=None, max_length=FOLDER_LIMIT)
     ai: StrictBool = Field(default=False, description=AI_HELP)
@@ -313,6 +323,7 @@ class JobSettingsIn(Strict):
         default=None, ge=1, le=5, strict=True, description=ACRONYM_FULL_USES_HELP
     )
     acronym_scope: AcronymScope | None = Field(default=None, description=ACRONYM_SCOPE_HELP)
+    footnote_hints: FootnoteHints | None = Field(default=None, description=FOOTNOTE_HINTS_HELP)
     subtitles: StrictBool | None = Field(default=None, description=SUBTITLES_HELP)
     output_folder: str | None = Field(default=None, max_length=FOLDER_LIMIT)
     plugins: StrictBool | None = Field(

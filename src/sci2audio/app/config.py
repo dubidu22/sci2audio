@@ -47,6 +47,7 @@ class _Kept(TypedDict, total=False):
     letter_pace: str
     acronym_full_uses: int
     acronym_scope: str
+    footnote_hints: tuple[tuple[str, str], ...]
     subtitles: bool
     output_folder: Path | None
     ai: bool
@@ -139,6 +140,10 @@ def settings_from_data(data: object) -> tuple[JobSettings, list[str]]:
         if key not in KEPT:
             warnings.append(f"unknown setting {key!r} ignored")
             continue
+        if key == "footnote_hints":
+            values["footnote_hints"], wrong = _footnote_hints(value)
+            warnings += wrong
+            continue
         try:
             one = _convert(key, value)
             JobSettings(**one)  # check it on its own
@@ -227,6 +232,25 @@ def _convert(key: str, value: object) -> _Kept:
     if key == "ai_model":
         return {"ai_model": _within(value, NAME_LIMIT)}
     raise ValueError(f"{key!r} is not a kept setting")
+
+
+def _footnote_hints(value: object) -> tuple[tuple[tuple[str, str], ...], list[str]]:
+    """The file's footnote hints, and a warning for each left out: one language's wrong hint
+    takes no other's with it (#2334)."""
+    kept: tuple[tuple[str, str], ...] = ()
+    warnings = []
+    # what is no mapping is refused whole, in the settings' own words
+    entries = (
+        [{language: hint} for language, hint in value.items()]
+        if isinstance(value, dict)
+        else [value]
+    )
+    for entry in entries:
+        try:
+            kept += JobSettings(footnote_hints=entry).footnote_hints  # type: ignore[arg-type]
+        except ValueError as error:
+            warnings.append(f"setting 'footnote_hints' ignored: {error}")
+    return kept, warnings
 
 
 def _categories(value: object) -> frozenset[Category]:

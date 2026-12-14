@@ -1,6 +1,7 @@
 """Job settings and the settings file (#70, playbook 3.4)."""
 
 import json
+import re
 from dataclasses import fields, replace
 from pathlib import Path
 
@@ -603,3 +604,115 @@ def test_a_jobs_choice_of_one_list_takes_its_kinds_out_of_the_saved_other_one() 
     assert job_settings(silent, {}) == silent
     with pytest.raises(ValueError, match="either switched off or skipped silently"):
         job_settings(JobSettings(), {"switched_off": code, "skipped_silently": code})
+
+
+# ---- the user's own footnote hints (#2334, spec #2294 decision 18) --------------------------
+
+
+def test_the_footnote_hints_are_kept_per_language_and_hashable() -> None:
+    assert JobSettings().footnote_hints == ()
+    given = {"en": "Note {number}.", "de": ""}
+    settings = JobSettings(footnote_hints=given)  # type: ignore[arg-type]
+    assert settings.footnote_hints == (("de", ""), ("en", "Note {number}."))
+    assert settings == JobSettings(footnote_hints=settings.footnote_hints)
+    assert hash(settings) != hash(JobSettings())
+
+
+def test_a_documents_language_takes_its_primary_languages_hint() -> None:
+    hints = {"en": "Note {number}.", "de": ""}
+    settings = JobSettings(footnote_hints=hints)  # type: ignore[arg-type]
+    for language in ("en", "en-GB", "EN-us"):
+        assert settings.footnote_hint(language) == "Note {number}."
+    assert settings.footnote_hint("de-AT") == ""
+    assert settings.footnote_hint("fr") is None
+    assert JobSettings().footnote_hint("en") is None
+
+
+def test_a_hint_heard_as_the_languages_own_is_no_entry() -> None:
+    own = {"en": "Footnote {number}.", "de": "Fu\u00dfnote {number}."}
+    assert JobSettings(footnote_hints=own) == JobSettings()  # type: ignore[arg-type]
+    # white space at the ends is never spoken
+    spaced = {"en": " Footnote {number}. ", "de": " Anmerkung {number}. "}
+    kept = JobSettings(footnote_hints=spaced).footnote_hints  # type: ignore[arg-type]
+    assert kept == (("de", "Anmerkung {number}."),)
+    # another language's own words are a hint like any other
+    swapped = {"de": "Footnote {number}."}
+    assert JobSettings(footnote_hints=swapped).footnote_hints  # type: ignore[arg-type]
+
+
+WRONG_HINTS = [
+    ({"en": "Note {num}"}, "footnote_hints en: The footnote hint may hold no braces"),
+    ({"en": "N" * 81}, "footnote_hints en: The footnote hint is 81 characters long"),
+    ({"de": "Note\n{number}"}, "footnote_hints de: The footnote hint must be one line"),
+    ({"de": "{number}."}, "footnote_hints de: The footnote hint needs a word"),
+    ({"en": "Note\x00 {number}."}, "footnote_hints en: The footnote hint may hold no control"),
+    ({"en": None}, "footnote_hints en: expected text, got None"),
+    ({"en-GB": "Note {number}."}, "footnote_hints takes a text for en, de, got 'en-GB'"),
+    ({"fr": "Note {number}."}, "footnote_hints takes a text for en, de, got 'fr'"),
+]
+
+
+@pytest.mark.parametrize(("hints", "message"), WRONG_HINTS)
+def test_a_hint_that_fails_the_check_is_refused(hints: object, message: str) -> None:
+    with pytest.raises(ValueError, match="^" + re.escape(message)):
+        JobSettings(footnote_hints=hints)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("hints", [["en"], "en", None, 3])
+def test_hints_of_another_shape_are_refused(hints: object) -> None:
+    with pytest.raises(ValueError, match="footnote_hints must name a text for each language"):
+        JobSettings(footnote_hints=hints)  # type: ignore[arg-type]
+
+
+def test_the_hints_are_written_only_when_there_are_some(tmp_path: Path) -> None:
+    """Every settings file, report and record made before reads as before."""
+    own = JobSettings(footnote_hints=(("en", "Footnote {number}."),))
+    for form in (saved_form, record_form):
+        assert "footnote_hints" not in form(JobSettings())
+        assert "footnote_hints" not in form(own)
+    changed = JobSettings(footnote_hints=(("de", ""), ("en", "Note {number}.")))
+    for form in (saved_form, record_form, board_form):
+        # every changed language's, whichever the job reads
+        assert form(changed)["footnote_hints"] == {"de": "", "en": "Note {number}."}
+    file = tmp_path / "settings.json"
+    save_settings(changed, file)
+    assert load_settings(file) == (changed, [])
+    # a job started again from the board is as it was, whatever has been saved since
+    assert board_form(JobSettings())["footnote_hints"] == {}
+
+
+@pytest.mark.parametrize(("hints", "message"), WRONG_HINTS)
+def test_a_hint_that_fails_the_check_is_left_out_of_the_file_read_and_stays_in_it(
+    tmp_path: Path, hints: dict[str, object], message: str
+) -> None:
+    """The other language's hint is right and is kept."""
+    other = "de" if "en" in hints else "en"
+    data = {"version": 1, "footnote_hints": {**hints, other: "Aside {number}."}, "speed": 1.5}
+    file = tmp_path / "settings.json"
+    file.write_text(json.dumps(data), encoding="utf-8")
+    before = file.read_bytes()
+    settings, warnings = load_settings(file)
+    assert settings == JobSettings(speed=1.5, footnote_hints=((other, "Aside {number}."),))
+    assert len(warnings) == 1
+    assert warnings[0].startswith(f"setting 'footnote_hints' ignored: {message}")
+    assert file.read_bytes() == before
+
+
+@pytest.mark.parametrize("value", [["en", "Note"], "Note {number}.", None, 1])
+def test_hints_of_another_shape_in_the_settings_file_are_left_out(
+    tmp_path: Path, value: object
+) -> None:
+    file = tmp_path / "settings.json"
+    file.write_text(json.dumps({"version": 1, "footnote_hints": value}), encoding="utf-8")
+    settings, warnings = load_settings(file)
+    assert settings == JobSettings()
+    assert len(warnings) == 1
+    assert "'footnote_hints' ignored" in warnings[0]
+
+
+def test_a_jobs_own_hints_replace_the_saved_ones() -> None:
+    saved = JobSettings(footnote_hints=(("en", "Note {number}."),))
+    assert job_settings(saved, {}) == saved
+    assert job_settings(saved, {"footnote_hints": {}}) == JobSettings()
+    german = job_settings(saved, {"footnote_hints": {"de": ""}})
+    assert german.footnote_hints == (("de", ""),)

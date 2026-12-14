@@ -142,11 +142,30 @@ def settings_changes(old: dict[str, Any], new: dict[str, Any], where: str = "") 
     for name in sorted({*old, *new}):
         label = f"{where}{name}"
         before, after = old.get(name), new.get(name)
-        if isinstance(before, dict) and isinstance(after, dict):
+        hints = old.get(name, {}), new.get(name, {})
+        if name == "footnote_hints" and all(isinstance(each, dict) for each in hints):
+            out.extend(_hint_changes(*hints, label))
+        elif isinstance(before, dict) and isinstance(after, dict):
             out.extend(settings_changes(before, after, f"{label} "))
         elif before != after:
             out.append(f"{label}: {_shown(before)}, now {_shown(after)}")
     return out
+
+
+def _hint_changes(old: dict[str, str], new: dict[str, str], label: str) -> list[str]:
+    """The footnote hints that differ, by language (#2334): a language with no entry has the
+    default, and an empty hint, which speaks none, is called empty and never the default."""
+
+    def shown(hint: str | None) -> str:
+        if hint is None:
+            return "default"
+        return f'"{hint}"' if hint else "empty"
+
+    return [
+        f"{label} {language}: {shown(old.get(language))}, now {shown(new.get(language))}"
+        for language in sorted({*old, *new})
+        if old.get(language) != new.get(language)
+    ]
 
 
 def _shown(value: Any) -> str:

@@ -163,6 +163,34 @@ def test_another_speed_voice_or_text_speaks_again_and_only_what_changed(
     assert job.reused == 1
 
 
+NOTES = (
+    "The first part has a note[^1]. It goes on here.\n\n[^1]: The note says more.\n\n"
+    "The second part has another[^2]. It ends here.\n\n[^2]: The other note.\n"
+)
+
+
+def test_another_footnote_hint_speaks_again_only_the_hints(tmp_path: Path) -> None:
+    """#2334: the chunk's key is its text, so every other chunk is taken from the cache."""
+    source = tmp_path / "note.md"
+    source.write_text(NOTES, encoding="utf-8")
+    first = FakeVoice()
+    run(source, tmp_path, first)
+    assert {"Footnote 1.", "Footnote 2."} < set(first.texts)
+    own = FakeVoice()
+    hints = JobSettings(footnote_hints=(("de", "Anm. {number}."), ("en", "Note {number}.")))
+    job = run(source, tmp_path, own, overwrite=True, settings=hints)
+    assert own.texts == ["Note 1.", "Note 2."]
+    assert job.reused == len(first.texts) - 2
+    # the record keeps every changed language's hint, not only the one this job read
+    record = json.loads(job.record.read_text(encoding="utf-8"))
+    assert record["settings"]["footnote_hints"] == {"de": "Anm. {number}.", "en": "Note {number}."}
+    none = FakeVoice()  # no hint at all: nothing is left to speak
+    hints = JobSettings(footnote_hints=(("en", ""),))
+    job = run(source, tmp_path, none, overwrite=True, settings=hints)
+    assert none.texts == []
+    assert job.reused == len(first.texts) - 2
+
+
 def test_the_same_text_twice_is_spoken_once(tmp_path: Path) -> None:
     source = small_pdf(tmp_path, "Once more.", "", "Once more.")
     voice = FakeVoice()

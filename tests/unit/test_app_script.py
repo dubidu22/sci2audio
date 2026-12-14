@@ -3,6 +3,7 @@ when utterances are cut, edits in chapters not chosen marked as not spoken."""
 
 from dataclasses import replace
 
+import pytest
 from app_helpers import document_with
 from core_strategies import documents
 from hypothesis import given
@@ -359,3 +360,23 @@ def test_any_order_reads_the_same_utterances_chapter_by_chapter(
     by_chapter = {c.chapter.index: c.utterances for c in printed.chapters}
     assert [c.utterances for c in ordered.chapters if c.selected] == [by_chapter[i] for i in chosen]
     assert [c.chapter.index for c in ordered.chapters if c.selected] == list(chosen)
+
+
+# ---- the user's own footnote hint (#2334, spec #2294 decision 18) ---------------------------
+
+
+@pytest.mark.parametrize(
+    ("language", "hint"),
+    [("en", "Note {number}."), ("en-GB", "Note {number}."), ("de", ""), ("de-AT", "")],
+)
+def test_the_steps_get_the_hint_of_the_documents_primary_language(language: str, hint: str) -> None:
+    settings = JobSettings(footnote_hints=(("de", ""), ("en", "Note {number}.")))
+    document = document_with([(P, "A sentence.")], language=language)
+    assert prepare_script(document, settings).context.footnote_hint == hint
+    assert prepare_script(document, JobSettings()).context.footnote_hint is None
+
+
+def test_a_language_with_no_hint_of_its_own_takes_the_default() -> None:
+    settings = JobSettings(footnote_hints=(("en", "Note {number}."),))
+    document = document_with([(P, "Ein Satz.")], language="de")
+    assert prepare_script(document, settings).context.footnote_hint is None

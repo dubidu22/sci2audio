@@ -89,6 +89,7 @@ LAST_WITHOUT = {
     "skipped_silently": "1.5.0",
     "acronym_full_uses": "1.5.0",
     "acronym_scope": "1.5.0",
+    "footnote_hints": "1.5.0",
     "ai": "1.5.0",
     "ai_model": "1.5.0",
 }
@@ -198,6 +199,7 @@ class MadeWith:
                 letter_pace=data["letter_pace"],
                 acronym_full_uses=data.get("acronym_full_uses", 1),
                 acronym_scope=data.get("acronym_scope", "chapter"),
+                footnote_hints=data.get("footnote_hints", ()),
                 subtitles=output["subtitles"],
                 plugins=data.get("plugins", True),
                 output_folder=settings.output_folder,

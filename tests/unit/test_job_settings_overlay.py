@@ -262,6 +262,20 @@ def test_off_reads_as_printed_a_kind_saved_as_skipped_silently(
 
 
 @pytest.mark.parametrize("command", ["script", "convert"])
+def test_a_command_uses_the_saved_footnote_hints_and_ignore_settings_none(
+    tmp_path: Path, command: str
+) -> None:
+    """#2334: there is no flag, only the saved settings."""
+    hints = '  "footnote_hints": {"de": "", "en": "Note {number}."},\n  "voice": '
+    saved = SAVED_FILE.replace('  "voice": ', hints)
+    seen, _, err = given_on_the_command_line(tmp_path, command, [], saved=saved)
+    assert seen == [replace(SAVED, footnote_hints=(("de", ""), ("en", "Note {number}.")))], err
+    flags = ["--ignore-settings"]
+    seen, _, err = given_on_the_command_line(tmp_path / "again", command, flags, saved=saved)
+    assert seen == [DEFAULTS], err
+
+
+@pytest.mark.parametrize("command", ["script", "convert"])
 def test_ignore_settings_lays_the_flags_over_the_defaults(tmp_path: Path, command: str) -> None:
     seen, _, _ = given_on_the_command_line(tmp_path, command, ["--ignore-settings"])
     assert seen == [DEFAULTS]
@@ -446,6 +460,7 @@ SAVED_BOARD = {
     "voice": "bm_george",
     "speed": 1.5,
     "letter_pace": "slowest",
+    "footnote_hints": {},
     "subtitles": True,
     "output_folder": str(BOOKS),
 }
@@ -462,6 +477,7 @@ API_CHOICES = [
             "voice": None,
             "speed": None,
             "letter_pace": None,
+            "footnote_hints": None,
             "subtitles": None,
             "output_folder": None,
             "plugins": None,
@@ -490,6 +506,12 @@ API_CHOICES = [
     ({"speed": 1}, {"speed": 1.0}),
     ({"speed": 0.75}, {"speed": 0.75}),
     ({"letter_pace": "normal"}, {"letter_pace": "normal"}),
+    (
+        {"footnote_hints": {"en": "Note {number}.", "de": ""}},
+        {"footnote_hints": (("de", ""), ("en", "Note {number}."))},
+    ),
+    ({"footnote_hints": {"en": "Footnote {number}."}}, {}),
+    ({"footnote_hints": {}}, {}),
     ({"subtitles": False}, {"subtitles": False}),
     ({"output_folder": str(ELSEWHERE)}, {"output_folder": ELSEWHERE}),
     # an empty output folder is a choice too: the default one, not the saved one
@@ -519,6 +541,7 @@ def board_of(settings: JobSettings) -> dict[str, Any]:
         "voice": settings.voice,
         "speed": settings.speed,
         "letter_pace": settings.letter_pace,
+        "footnote_hints": dict(settings.footnote_hints),
         "subtitles": settings.subtitles,
         "output_folder": None if settings.output_folder is None else str(settings.output_folder),
     }
@@ -572,6 +595,15 @@ def test_a_job_started_again_from_the_board_keeps_its_own_kinds_skipped_silently
     assert [given.skipped_silently for given in seen] == [frozenset()]
 
 
+def test_a_job_started_again_from_the_board_keeps_its_own_footnote_hints(tmp_path: Path) -> None:
+    """#2334: as its kinds skipped silently, whatever hint was saved since."""
+    saved = SAVED_FILE.replace('  "voice": ', '  "footnote_hints": {"de": "Anm."},\n  "voice": ')
+    _, seen = started(tmp_path, {}, saved=saved)
+    assert [given.footnote_hints for given in seen] == [(("de", "Anm."),)]
+    _, seen = started(tmp_path / "again", dict(SAVED_BOARD), saved=saved)
+    assert [given.footnote_hints for given in seen] == [()]
+
+
 def test_a_job_of_the_api_takes_no_chapters_or_plugin_switch_from_the_settings_file(
     tmp_path: Path,
 ) -> None:
@@ -617,8 +649,29 @@ SILENT_REFUSED: list[tuple[dict[str, Any], dict[str, str]]] = [
     ),
 ]
 
+# a footnote hint says what is wrong with it, or with its language (#2334)
+HINTS_REFUSED: list[tuple[dict[str, Any], dict[str, str]]] = [
+    (
+        {"footnote_hints": {"en": "Note {number} of {number}"}},
+        refused("footnote_hints en: The footnote hint may hold {number} once only."),
+    ),
+    (
+        {"footnote_hints": {"de": "Note\n{number}"}},
+        refused("footnote_hints de: The footnote hint must be one line."),
+    ),
+]
+
 API_REFUSED = [
     *SILENT_REFUSED,
+    *HINTS_REFUSED,
+    (
+        {"footnote_hints": {"en": "N" * 81}},
+        refused("settings.footnote_hints.en: String should have at most 80 characters"),
+    ),
+    (
+        {"footnote_hints": {"fr": "Note {number}."}},
+        refused("settings.footnote_hints.fr.[key]: Input should be 'en' or 'de'"),
+    ),
     (
         {"language": "x y"},
         refused("language must be a tag like 'en' or 'en-GB', got 'x y'"),
@@ -692,6 +745,7 @@ SAVED_ANSWER = {
     "letter_pace": "slowest",
     "acronym_full_uses": 1,
     "acronym_scope": "chapter",
+    "footnote_hints": {},
     "subtitles": True,
     "output_folder": str(BOOKS),
     "ai": False,
@@ -706,6 +760,7 @@ DEFAULTS_ANSWER = {
     "letter_pace": "normal",
     "acronym_full_uses": 1,
     "acronym_scope": "chapter",
+    "footnote_hints": {},
     "subtitles": False,
     "output_folder": None,
     "ai": False,
@@ -751,6 +806,15 @@ def test_an_empty_output_folder_is_saved_as_none(tmp_path: Path, empty: str | No
 
 PUT_REFUSED = [
     *SILENT_REFUSED,
+    *HINTS_REFUSED,
+    (
+        {"footnote_hints": {"en": "N" * 81}},
+        refused("footnote_hints.en: String should have at most 80 characters"),
+    ),
+    (
+        {"footnote_hints": {"fr": "Note {number}."}},
+        refused("footnote_hints.fr.[key]: Input should be 'en' or 'de'"),
+    ),
     (
         {"language": "x y"},
         refused("language must be a tag like 'en' or 'en-GB', got 'x y'"),
