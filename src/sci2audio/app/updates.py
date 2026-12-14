@@ -28,6 +28,7 @@ import requests
 
 from sci2audio import __version__
 from sci2audio.app.files import write_text_atomically
+from sci2audio.app.versions import VERSION, Version, version_of
 
 RELEASES_URL = "https://api.github.com/repos/dubidu22/sci2audio/releases/latest"
 RELEASE_PAGE = "https://github.com/dubidu22/sci2audio/releases/tag/v{version}"
@@ -40,11 +41,9 @@ STATE_NAME = "update-check.json"
 STATE_VERSION = 1
 # ASCII digits only (other scripts' digits make no version); six digits bound the numbers
 _TAG = re.compile(r"v([0-9]{1,6})\.([0-9]{1,6})\.([0-9]{1,6})")
-_VERSION = re.compile(r"([0-9]{1,6})\.([0-9]{1,6})\.([0-9]{1,6})")
 
 logger = logging.getLogger(__name__)
 
-Version = tuple[int, int, int]
 Fetch = Callable[[], bytes]
 
 
@@ -77,14 +76,6 @@ class UpdateState:
 
 def release_page(version: str) -> str:
     return RELEASE_PAGE.format(version=version)
-
-
-def _version(text: str) -> Version | None:
-    found = _VERSION.match(text)
-    if found is None:
-        return None
-    major, minor, patch = (int(part) for part in found.groups())
-    return (major, minor, patch)
 
 
 def latest_version(body: bytes) -> Version:
@@ -152,7 +143,7 @@ def load_update_state(file: Path) -> UpdateState:
         enabled=data.get("enabled") is True,
         checked_at=checked_at,
         outcome=Outcome(outcome) if outcome in {str(o) for o in Outcome} else None,
-        latest=latest if isinstance(latest, str) and _VERSION.fullmatch(latest) else None,
+        latest=latest if isinstance(latest, str) and VERSION.fullmatch(latest) else None,
     )
 
 
@@ -192,7 +183,7 @@ class UpdateCheck:
         self.available = available
         self._fetch = fetch
         self._now = now
-        self._current = _version(current) or (0, 0, 0)
+        self._current = version_of(current) or (0, 0, 0)
         self._lock = threading.Lock()  # every read-modify-write of the state
         self._unsaved: UpdateState | None = None  # a result the disk would not take
         # turned off in this run: holds even when the disk would not take the choice, since
@@ -278,7 +269,7 @@ class UpdateCheck:
         state = self.state()
         if not self.available or not state.enabled or state.latest is None:
             return None
-        latest = _version(state.latest)
+        latest = version_of(state.latest)
         return state.latest if latest is not None and latest > self._current else None
 
     def release_url(self) -> str | None:

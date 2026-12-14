@@ -424,6 +424,47 @@ def test_the_listen_page_header_of_a_book_whose_chapter_files_are_gone_gives_no_
     assert not re.search(r"<span>[^<]* of audio</span>", meta()), meta()
 
 
+@pytest.mark.parametrize(
+    ("version", "english", "german"),
+    [
+        ("0.9.0", "Made with sci2audio 0.9.0", "Erstellt mit sci2audio 0.9.0"),
+        ("9.0.0", "Made with sci2audio 9.0.0", "Erstellt mit sci2audio 9.0.0"),
+        (
+            None,
+            "Made with an earlier version of sci2audio",
+            "Erstellt mit einer früheren Version von sci2audio",
+        ),
+    ],
+)
+def test_the_document_page_says_which_other_version_made_the_audiobook(
+    tmp_path: Path, version: str | None, english: str, german: str
+) -> None:
+    """#2346: the header's meta line names the version after the audiobook's length; the
+    Listen page's header names none, as its marks note says it (#2344 decision 3)."""
+    app, client = server(tmp_path, FakeVoice())
+    doc = upload(client, paper_bytes())["id"]
+    assert wait(client, start(client, doc))["state"] == "done"
+    path = app.state.sci2audio.config.work_root / doc / "audio.json"
+
+    def meta(address: str) -> list[str]:
+        page = client.get(address).text
+        line = page.split('<header class="paper-head">')[1].split("<nav")[0]
+        return [html.unescape(part) for part in re.findall(r"<span>(.*?)</span>", line)]
+
+    assert not any("sci2audio" in part for part in meta(f"/documents/{doc}"))  # this version
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data.pop("sci2audio")
+    if version is not None:
+        data["sci2audio"] = version
+    path.write_text(json.dumps(data), encoding="utf-8")
+    for language, mark in (("en", english), ("de", german)):
+        client.cookies.set("sci2audio-language", language)
+        parts = meta(f"/documents/{doc}")
+        assert parts[-1] == mark, parts
+        assert re.fullmatch(r".* (?:of audio|Audio)", parts[-2]), parts  # after the length
+        assert not any("sci2audio" in part for part in meta(f"/documents/{doc}/listen"))
+
+
 # --- the card -----------------------------------------------------------------------------
 
 

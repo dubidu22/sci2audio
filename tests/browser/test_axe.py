@@ -4,6 +4,7 @@ finds a real problem, and the throttled progress announcements (D-253)."""
 from __future__ import annotations
 
 import asyncio
+import json
 import re
 import threading
 import time
@@ -13,9 +14,11 @@ import pytest
 from fastapi.staticfiles import StaticFiles
 from playwright.sync_api import Page, expect
 from test_flow import open_paper
+from test_player import make_audiobook
 
 from conftest import Live, axe_problems, check_axe
 from sci2audio.voices import EngineError
+from sci2audio.web.i18n import COOKIE
 from sci2audio.web.jobs import JobKind
 
 
@@ -108,6 +111,30 @@ def test_progress_is_announced_at_most_every_30_seconds(signed_in: Page, live: L
     finally:
         gate.set()
         job.join(10)
+
+
+@pytest.mark.parametrize(
+    ("language", "mark"),
+    [("en", "Made with sci2audio 0.9.0"), ("de", "Erstellt mit sci2audio 0.9.0")],
+)
+def test_a_book_another_version_made_says_so_in_the_library_and_on_its_page(
+    signed_in: Page, live: Live, language: str, mark: str
+) -> None:
+    """#2346: the version mark on a library row and in the document page's header, at the
+    smallest desktop width."""
+    page = signed_in
+    page.set_viewport_size({"width": 1024, "height": 768})
+    document = make_audiobook(page, live)
+    record = live.config.work_root / document / "audio.json"
+    data = json.loads(record.read_text(encoding="utf-8"))
+    record.write_text(json.dumps({**data, "sci2audio": "0.9.0"}), encoding="utf-8")
+    page.context.add_cookies([{"name": COOKIE, "value": language, "url": live.url}])
+    page.goto(live.url + "/")
+    expect(page.locator(f"#row-{document} .meta")).to_contain_text(mark)
+    check_axe(page, f"library, a book of another version ({language})")
+    page.goto(f"{live.url}/documents/{document}")
+    expect(page.locator(".paper-head .meta")).to_contain_text(mark)
+    check_axe(page, f"document page, a book of another version ({language})")
 
 
 def test_a_job_that_failed(signed_in: Page, live: Live) -> None:
