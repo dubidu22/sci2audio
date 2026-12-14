@@ -230,6 +230,7 @@ class ServerState:
             positions=self.positions,
             output_settings=again.output,
             into=again.folder,
+            again=again.found,
             on_failure=self.kept.dispose,
             decider=None,
         )
