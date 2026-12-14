@@ -83,6 +83,7 @@ from sci2audio.web.audiobook import (
     Audiobooks,
     audiobooks_of,
     capture_stamp_of,
+    pack_of,
     regeneration_of,
     stamp_of,
 )
@@ -1562,6 +1563,13 @@ _REFUSED = {
 }
 
 
+def _need_pack(state: ServerState, pack: str) -> None:
+    """409 while the voice pack is not installed: it is downloaded only where the person
+    agrees to that, never because a job needs it (VA-04)."""
+    if pack not in installed_languages(state.config.models_dir, missing_files):
+        raise ApiError(409, "voice-missing", "the voice is not installed yet; download it first")
+
+
 def _regeneration(state: ServerState, lookup: Audiobooks, document_id: str) -> Regeneration:
     """What the document's audiobook is made again with (#2349), or 409 with the reason's
     kind. A running job is the answer before the book is looked at: while it makes that very
@@ -1575,6 +1583,7 @@ def _regeneration(state: ServerState, lookup: Audiobooks, document_id: str) -> R
     found = regeneration_of(book, lookup.settings, state.kept.source())
     if isinstance(found, Refusal):
         raise ApiError(409, found.value, _REFUSED[found])
+    _need_pack(state, pack_of(found))
     return found
 
 
@@ -1819,9 +1828,7 @@ def preview_voice(state: State, body: models.PreviewIn) -> models.JobOut:
     # a preview sounds out its own choices, not the saved settings
     chosen = body.model_dump(exclude={"text"})
     settings = _job_settings(JobSettings(), chosen)
-    pack = voice_pack(settings.voice or DEFAULT_VOICE)
-    if pack not in installed_languages(state.config.models_dir, missing_files):
-        raise ApiError(409, "voice-missing", "the voice is not installed yet; download it first")
+    _need_pack(state, voice_pack(settings.voice or DEFAULT_VOICE))
     work = state.preview_work(text, settings.voice, settings.speed, settings.letter_speed)
     try:
         job = state.board.start(

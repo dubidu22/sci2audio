@@ -58,13 +58,15 @@ class Regeneration:
     """What a book is made again with: the folder it is in (`found`), where the audio job
     writes (`folder`, that folder, or None: it is not the project's own, so the book gets one
     of its own in `settings.output_folder`, D-749), the job's settings, the files and pauses
-    of the book, and the id of the voice that read it."""
+    of the book, the id of the voice that read it, and the version that made it ("": its
+    record names none)."""
 
     found: Path
     folder: Path | None
     settings: JobSettings
     output: OutputSettings
     voice: str
+    made_with: str
 
 
 def regeneration(
@@ -99,9 +101,9 @@ def regeneration(
     if spoken_by not in {settings.voice, voice.default_voice, *voice.defaults.values()}:
         settings = replace(settings, voice=spoken_by)
     if folder not in own:
-        return Regeneration(folder, None, settings, output, spoken_by)
+        return Regeneration(folder, None, settings, output, spoken_by, made_with)
     settings = replace(settings, output_folder=folder.parent)
-    return Regeneration(folder, folder, settings, output, spoken_by)
+    return Regeneration(folder, folder, settings, output, spoken_by, made_with)
 
 
 def _made_with(book: Judgement) -> str | None:

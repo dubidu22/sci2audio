@@ -22,6 +22,7 @@ from test_web_player import _Mover, make, player_data, readalong, record, server
 from web_helpers import (
     events,
     offline,  # noqa: F401 - fixture
+    voices_installed,  # noqa: F401 - fixture
 )
 
 from sci2audio import __version__
@@ -1105,6 +1106,7 @@ def test_the_page_data_names_each_note_s_mark_sentence_hint_and_text(tmp_path: P
         assert at == data["chunks"][chunk][0]
 
 
+@pytest.mark.usefixtures("voices_installed")
 def test_the_page_offers_no_place_of_the_book_a_regenerate_is_replacing(tmp_path: Path) -> None:
     """#2350: the position is kept with the settings-only key of before #2348, which the partly
     new book counts as its own too; at that time it reads another sentence. The old book

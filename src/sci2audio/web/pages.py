@@ -40,12 +40,15 @@ from sci2audio.app.audiobook import (
     PlayerError,
     Position,
     made_by,
+    readalong_agrees,
 )
 from sci2audio.app.choices import CHOICES_FILE, ChoiceFile
+from sci2audio.app.chunks import cache_size
 from sci2audio.app.claude import HOST as CLAUDE_HOST
 from sci2audio.app.claude import KEY_VARIABLE
 from sci2audio.app.cost import CHEAPER_MODEL, MODEL_NAMES, PRICES, PRICES_DATE
 from sci2audio.app.placing import place
+from sci2audio.app.regenerate import Regeneration
 from sci2audio.app.report import FALLBACK_LANGUAGE_WARNING, report_language
 from sci2audio.app.sentences import SentenceMap
 from sci2audio.app.settings import LETTER_PACES, MAX_SPEED, MIN_SPEED, SILENT_KINDS
@@ -76,7 +79,13 @@ from sci2audio.voices import (
     voice_pack,
 )
 from sci2audio.web.api import REDIRECTS, ai_key_view, plan_hosts
-from sci2audio.web.audiobook import Audiobook, Audiobooks, audiobooks_of
+from sci2audio.web.audiobook import (
+    Audiobook,
+    Audiobooks,
+    audiobooks_of,
+    pack_of,
+    regeneration_of,
+)
 from sci2audio.web.captures import CapturingOff, captures_or_off
 from sci2audio.web.config import UPLOAD_LIMIT, app_log_file
 from sci2audio.web.documents import StoredDocument, supported_suffixes
@@ -1627,10 +1636,68 @@ def _prepare(
         subtitles=saved.subtitles,
         removal=_removal(found, book),
         folder_lost=_folder_lost(s, book),
+        regenerate=_regenerate(state, s, book, books),
         busy=_busy_document(state) == found.id,
         books=books,
         **extra,
     )
+
+
+# --- making an audiobook again in place (#2351, #2344) --------------------------------------
+
+
+def _regenerate(
+    state: ServerState, s: Strings, book: Audiobook, books: Audiobooks
+) -> dict[str, Any] | None:
+    """What the Prepare and Listen pages offer for a book that can be made again in place,
+    with what its confirmation says: "Regenerate…" for one an older version made, "Finish
+    regenerating…" for one a stopped Regenerate left partly new, whichever version it names.
+    None while a job of the document runs, and for a book `regeneration_of` refuses, as the
+    request then would. Asking for it writes nothing."""
+    if _busy_document(state) == book.key:
+        return None
+    source = state.kept.source()
+    again = regeneration_of(book, books.settings, source)
+    if not isinstance(again, Regeneration):
+        return None
+    finish = book.half_replaced
+    if not finish and made_by(again.made_with) is not MadeBy.OLDER:
+        return None
+    mark = _version_mark(s, again.made_with)
+    output = again.settings.output_folder or state.config.output_folder
+    return {
+        "finish": finish,
+        "said": s("regenerate.stopped") if finish else f"{mark}.",
+        "estimate": s("regenerate.rest")
+        if finish
+        else _estimate(s, book, again, source.version_of(again.voice)),
+        "folder": shown_path(str(again.found)),
+        # the output folder a book gets a folder of its own in; None: it is made in place
+        "output": shown_path(str(output)) if again.folder is None else None,
+        "voice_installed": pack_of(again) in _installed(state),
+    }
+
+
+def _estimate(s: Strings, book: Audiobook, again: Regeneration, engine_version: str) -> str:
+    """How long the voice takes (#2344 decision 9): every sentence is spoken again when the
+    voice sounds otherwise now, when the book does not say how it sounded, and when no spoken
+    sentence is kept; then with the minutes, by the speed the book was made at, if it names
+    one. The read-along file is taken whole: chapters whose own files are gone (#1296) are
+    spoken too, though the player leaves them out."""
+    record = book.look.audio.record
+    same = record is not None and record.engine_version == engine_version
+    if same and cache_size(book.work):
+        return s("regenerate.from_cache")
+    speed = None if record is None else record.characters_per_second
+    seen = None if record is None else book.look.file(again.found, record.readalong)
+    readalong = None if seen is None else seen.readalong
+    if record is None or speed is None or readalong is None:
+        return s("regenerate.all_again")
+    if not readalong_agrees(record, readalong):  # another audiobook's file
+        return s("regenerate.all_again")
+    characters = sum(chunk.span.end - chunk.span.start for chunk in readalong.chunks)
+    minutes = max(1, math.ceil(characters / speed / 60))
+    return s("regenerate.all_again_time", n=minutes)
 
 
 _DEFAULTS = JobSettings()
@@ -2073,6 +2140,7 @@ def listen(request: Request, state: State, books: Books, document_id: str) -> HT
             folder_lost=_folder_lost(s, book),
             made=made,
             made_rows=None if made is None or stored is None else _made_rows(stored, made),
+            regenerate=_regenerate(state, s, book, books),
             text_language=report_language(report),
             books=books,
         )
@@ -2135,12 +2203,35 @@ def listen(request: Request, state: State, books: Books, document_id: str) -> HT
         announce=announce_of(request),  # each sentence to screen readers, if switched on (#392)
         changes=_listen_changes(view, s),
         marks_note=_marks_note(s, view),
+        regenerate=_regenerate(state, s, book, books),
+        landed=_landed(state, s, book),
         outline=_outline(view),
         rows=rows,
         made=made,
         total=clock(view.duration),
         books=books,
     )
+
+
+def _landed(state: ServerState, s: Strings, book: Audiobook) -> str | None:
+    """Where a Regenerate put the listening position when it did not find its sentence
+    (#2344 decision 6), said while the document's latest audio job of this server run is that
+    Regenerate and the position is still the one it left; nothing is kept for it, so the next
+    run of sci2audio says nothing. The chapter's start is named as such: the chapter can be
+    shorter now than the time in it was."""
+    job = _latest_audio(state, book.key)
+    progress = None if job is None or not job.regenerate else job.snapshot()["progress"]
+    if not progress or progress.get("phase") != "done" or "position" not in progress:
+        return None
+    moved = progress["position"]
+    now = kept_position(book.work, book.document, book.stamps)
+    if moved["placed"] == "start":
+        return s("regenerate.landed_start") if now is None else None
+    if moved["placed"] != "chapter" or now is None:
+        return None
+    if (now.index, now.within) != (moved["index"], moved["within"]):
+        return None
+    return s("regenerate.landed_time") if now.within else s("regenerate.landed_chapter")
 
 
 def _marks_note(s: Strings, view: PlayerView) -> str | None:

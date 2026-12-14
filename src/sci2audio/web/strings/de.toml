@@ -1053,6 +1053,28 @@ script = "Hörskript"
 stays_title = "Was wo bleibt"
 stays = "Die Datei, ihre Analyse und der Sprachzwischenspeicher bleiben auf diesem Computer; nur die KI-Auswahl sendet, wenn Sie sie einschalten, einzelne Sätze an Anthropic. Ihre Originaldatei wird nie verändert."
 
+[regenerate]  # ein Hörbuch an seiner Stelle neu erstellen, auf Vorbereiten und Anhören (#2351, #2344)
+open = "Neu erstellen…"  # für ein Hörbuch einer früheren Version: öffnet die Rückfrage
+finish = "Neuerstellung fertigstellen…"  # stattdessen, solange ein angehaltener Durchlauf das Hörbuch teilweise neu ließ; öffnet dieselbe
+stopped = "Die Neuerstellung dieses Hörbuchs wurde angehalten, es ist also erst teilweise neu."  # vor „Neuerstellung fertigstellen…“
+# die erste Zeile der Rückfrage: wie lange es dauert (#2344 decision 9)
+from_cache = "Unveränderte Sätze kommen aus dem Sprachzwischenspeicher; nur die anderen werden gesprochen."
+all_again = "Jeder Satz wird neu gesprochen."  # das Hörbuch nennt nicht, wie schnell es erstellt wurde
+all_again_time.one = "Jeder Satz wird neu gesprochen: etwa 1 Minute."
+all_again_time.other = "Jeder Satz wird neu gesprochen: etwa {n} Minuten."
+rest = "Die noch nicht erstellten Kapitel werden gesprochen."  # um einen angehaltenen fertigzustellen
+replaces = "Das neue Hörbuch ersetzt das in {folder}. Das alte lässt sich nicht zurückholen."
+# ein Hörbuch von vor 1.4.0 teilt seinen Ordner mit Dateien anderer Dokumente, deshalb bleibt es
+moves = "Das neue Hörbuch kommt in einen eigenen Ordner in {output}. Die alten Dateien in {folder} bleiben, wo sie sind."
+kept = "Es bekommt dieselbe Stimme, dasselbe Tempo und dieselben Kapitel. Ihre Fundstücke und Ihre Hörposition bleiben erhalten; die Seite „Fundstücke“ führt jedes Fundstück auf, dessen Satz es nicht mehr gibt."
+stop = "Wenn Sie es anhalten, bleibt das Hörbuch teilweise neu, und „Fortsetzen“ stellt es fertig."
+cancel = "Abbrechen"
+now = "Neu erstellen"
+# auf Anhören: wohin die Hörposition kam, wenn ihr Satz nicht gefunden wurde (#2344 decision 6)
+landed_time = "Der Satz, bei dem Sie aufgehört haben, wurde im neuen Hörbuch nicht gefunden. Ihre Hörposition steht jetzt im selben Kapitel bei derselben Zeit."
+landed_chapter = "Der Satz, bei dem Sie aufgehört haben, wurde im neuen Hörbuch nicht gefunden. Ihre Hörposition steht jetzt am Anfang desselben Kapitels."  # das Kapitel ist jetzt kürzer
+landed_start = "Die Stelle, an der Sie aufgehört haben, wurde im neuen Hörbuch nicht gefunden, es beginnt also von vorn."
+
 [making]  # der Auftrag des Hörbuchs auf Vorbereiten (#391); Pausieren bricht den Auftrag ab, Abbrechen leert auch den Sprachzwischenspeicher
 title = "Das Hörbuch wird erstellt"
 title_paused = "Das Hörbuch ist pausiert"  # #1513

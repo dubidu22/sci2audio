@@ -1315,6 +1315,59 @@ function generateButtons() {
   }
 }
 
+// ---- an audiobook made again in place (#2351, templates/_regenerate.html) ------------------
+
+// The job writes over the person's audiobook, so only the last button of the confirmation
+// sends the request, once. Opening the box puts the focus on Cancel: a key pressed twice, or
+// held, on the summary opens the box and closes it again.
+function regenerateBox() {
+  const box = document.getElementById("regenerate-box");
+  if (!box) return;
+  const summary = document.getElementById("regenerate-open");
+  const cancel = document.getElementById("regenerate-cancel");
+  const now = document.getElementById("regenerate-now");
+  const voice = document.getElementById("regenerate-voice"); // the note that it is missing
+  let sending = false;
+
+  function close() {
+    box.open = false;
+    summary.focus();
+  }
+  box.addEventListener("toggle", () => {
+    if (box.open) cancel.focus();
+  });
+  cancel.addEventListener("click", close);
+  box.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !box.open) return;
+    event.preventDefault(); // on Listen Escape has other uses: this press closes the box only
+    close();
+  });
+  now.addEventListener("click", async () => {
+    if (voice) {
+      say(voice.textContent, true);
+      return;
+    }
+    if (sending) return;
+    sending = true;
+    now.setAttribute("aria-disabled", "true");
+    say(tr("js.starting"));
+    try {
+      const job = await send("/api/v1/jobs", json("POST", {
+        kind: "audio",
+        document: now.dataset.document,
+        regenerate: true,
+      }));
+      location.assign(`/jobs/${job.id}`);
+    } catch (error) {
+      sending = false;
+      now.removeAttribute("aria-disabled");
+      say(explain(error), true);
+    }
+  });
+  cancel.disabled = false; // drawn disabled until these clicks are attached (#427)
+  now.disabled = false;
+}
+
 // ---- the whole audiobook as one file (#725) ---------------------------------------------
 
 // The box's buttons ask for the file: one built before is saved at once; else the job page
@@ -2665,6 +2718,7 @@ document.addEventListener("DOMContentLoaded", () => {
   removal();
   bookBoxes();
   generateButtons();
+  regenerateBox();
   documentPage();
   makingCard();
   jobPage();

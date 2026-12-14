@@ -1048,6 +1048,28 @@ script = "Listening script"
 stays_title = "What stays where"
 stays = "The file, its analysis and the speech cache stay on this computer; only the AI chooser, if you turn it on, sends single sentences to Anthropic. Your original file is never changed."
 
+[regenerate]  # making an audiobook again in place, on Prepare and Listen (#2351, #2344)
+open = "Regenerate…"  # for a book an older version made: it opens the confirmation
+finish = "Finish regenerating…"  # in its place while a stopped run left the book partly new; it opens the same one
+stopped = "Regenerating this audiobook was stopped, so it is partly new."  # before "Finish regenerating…"
+# the confirmation's first line: how long it takes (#2344 decision 9)
+from_cache = "Unchanged sentences come from the speech cache; only the others are spoken."
+all_again = "Every sentence is spoken again."  # the book does not say how fast it was made
+all_again_time.one = "Every sentence is spoken again: about 1 minute."
+all_again_time.other = "Every sentence is spoken again: about {n} minutes."
+rest = "The chapters not made yet are spoken."  # to finish a stopped one
+replaces = "The new audiobook replaces the one in {folder}. The old one can't be brought back."
+# a book made before 1.4.0 shares its folder with other documents' files, so it stays
+moves = "The new audiobook goes into a folder of its own in {output}. The old files in {folder} stay where they are."
+kept = "It is made with the same voice, speed and chapters. Your captures and your listening position are kept; the Captures page lists any capture whose sentence is gone."
+stop = "If you stop it, the audiobook is left partly new, and Resume finishes it."
+cancel = "Cancel"
+now = "Regenerate"
+# on Listen, where the position went when its sentence was not found (#2344 decision 6)
+landed_time = "The sentence you stopped at was not found in the new audiobook. Your listening position is at the same chapter and time."
+landed_chapter = "The sentence you stopped at was not found in the new audiobook. Your listening position is at the start of the same chapter."  # the chapter is shorter now
+landed_start = "The place you stopped at was not found in the new audiobook, so it starts from the beginning."
+
 [making]  # the audiobook job inline on Prepare (#391); Pause is the job's cancel, Cancel also frees the speech cache
 title = "Making the audiobook"
 title_paused = "The audiobook is paused"  # #1513: the card's heading says its state

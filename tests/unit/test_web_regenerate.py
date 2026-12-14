@@ -31,6 +31,7 @@ from web_helpers import (
     offline,  # noqa: F401 - fixture
     program,
     upload,
+    voices_installed,  # noqa: F401 - fixture
     wait,
 )
 
@@ -48,7 +49,7 @@ from sci2audio.web.jobs import JobRecord
 from sci2audio.web.player import POSITION, REGENERATE, write_position, write_record
 from sci2audio.web.project import PROJECT, audiobook_folder
 
-pytestmark = pytest.mark.usefixtures("offline")
+pytestmark = pytest.mark.usefixtures("offline", "voices_installed")
 
 OLDER = "1.4.9"
 FIRST = "Introduction"  # what is read first: nothing is written while the voice is at it

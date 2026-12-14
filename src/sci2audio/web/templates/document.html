@@ -3,6 +3,7 @@
 {% from "_remove.html" import remove_box with context %}
 {% from "_paper.html" import paper_head, folder_lost_text with context %}
 {% from "_making.html" import making, renamed_notice with context %}
+{% from "_regenerate.html" import regenerate_box with context %}
 {% from "_icons.html" import icon %}
 {% from "_glossary.html" import glossary_list with context %}
 {% block title %}{{ card.heading if card else t('paper.prepare') }}: {{ head.title }} · {{ t('common.app') }}{% endblock %}
@@ -280,6 +281,7 @@
 <section class="step" aria-labelledby="step-make">
 <header><h2 id="step-make"><span class="n">3</span> {{ t('document.step_make') }}</h2></header>
 <div class="body">
+  {{ regenerate_box(regenerate, document, regenerate.said if regenerate else '') }}
   <div class="field">
     <label for="output-folder">{{ t('make.folder') }}</label>
     <p class="hint" id="folder-hint">{{ t('make.folder_hint') }}</p>

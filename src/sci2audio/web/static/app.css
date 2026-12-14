@@ -936,6 +936,12 @@ table.changes { width: 100%; font-size: 14px; }
 .confirm[open] summary { background: var(--error-wash); }
 .confirm-box { margin: 8px 0 0; padding: 12px 14px; border: 1px solid var(--error); border-radius: var(--r); background: var(--paper); display: grid; gap: 6px; max-width: 60ch; }
 .confirm-box p { margin: 0; font-size: 14px; }
+/* Making an audiobook again in place (#2351): its line on Prepare's make step, after Listen's
+   marks note and on a Listen page that plays nothing. The folder named in it can be long. */
+.regenerate { margin: 0 0 18px; }
+.regenerate > p { margin: 0 0 8px; }
+.regenerate .confirm-box { overflow-wrap: anywhere; }
+.regenerate .confirm-box .buttons { margin-top: 4px; }
 .making .files { list-style: none; padding: 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
 .view .making .files li { margin: 0; padding: 9px 12px; border-top: 1px solid var(--rule); max-width: none; }
 .view .making .files li:first-child { border-top: 0; }

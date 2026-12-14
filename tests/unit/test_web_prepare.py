@@ -29,6 +29,7 @@ from web_helpers import (  # noqa: F401
     offline,
     paper_bytes,
     upload,
+    voices_installed,
     wait,
 )
 
@@ -794,6 +795,7 @@ def test_the_paused_card_carries_the_jobs_own_replace(tmp_path: Path) -> None:
     assert "Resume" in paused
 
 
+@pytest.mark.usefixtures("voices_installed")
 def test_the_paused_card_of_a_regenerate_says_so(tmp_path: Path) -> None:
     """Resume sends `regenerate` again (app.js, #2349), as it does "replace" (D-733)."""
     held = Held(after=1)

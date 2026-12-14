@@ -59,6 +59,7 @@ from sci2audio.app.files import real_folder
 from sci2audio.app.placing import sentence_at, start_of
 from sci2audio.app.playable import ChapterRecord, read_record
 from sci2audio.app.regenerate import Refusal, Regeneration, regeneration
+from sci2audio.voices import DEFAULT_VOICE, VOICES, voice_pack
 from sci2audio.web.config import OUTSIDE_PREFIX
 from sci2audio.web.jobs import JobKind
 from sci2audio.web.player import (
@@ -191,6 +192,14 @@ class Audiobook(app.Audiobook):
             and current.record.made_with == __version__
         )
 
+    @property
+    def half_replaced(self) -> bool:
+        """Whether a Regenerate was stopped after it began to replace the book (#2351):
+        `regenerate.json` waits for the run that finishes it, and the old book's record went
+        with its first file. Not where that file was never written: there the old book
+        stands, and it can be an unfinished one, without a record of its own (`old_stamps`)."""
+        return not self.record_file and bool(self.old_stamps)
+
     def offered(self, stamps: Iterable[str]) -> tuple[str, ...]:
         """The `stamps` a listening position is offered under: less those of the book a
         Regenerate replaces."""
@@ -217,6 +226,14 @@ def regeneration_of(
     in its place, is the project's own to write over (D-749)."""
     own = [folder for folder in book.own_folders if real_folder(folder)]
     return regeneration(book, saved, voice, outside=book.outside, own=own)
+
+
+def pack_of(again: Regeneration) -> str:
+    """The voice pack `again` needs: that of the voice the book was made with. A voice this
+    version does not have is in no pack, so setting one up would not help: the default's
+    stands for it, and the job refuses that voice by name before it writes anything."""
+    known = any(voice.id == again.voice for voice in VOICES)
+    return voice_pack(again.voice if known else DEFAULT_VOICE)
 
 
 def stamp_of(book: Audiobook) -> str:

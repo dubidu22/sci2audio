@@ -5,6 +5,7 @@
 {% from "_speed.html" import speed_field with context %}
 {% from "_download.html" import book_box with context %}
 {% from "_glossary.html" import glossary_list with context %}
+{% from "_regenerate.html" import regenerate_box with context %}
 {#- the document's title, as on Prepare, so the tab keeps its name between the two (#1613) #}
 {% block title %}{{ t('listen.title', name=head.title) }} · {{ t('common.app') }}{% endblock %}
 {% block scripts %}{% if view %}<script src="/static/player.js" defer></script>{% endif %}{% endblock %}
@@ -80,6 +81,9 @@
   {% if made.can and made.missing %}{{ generate_rest() }}{% endif %}
 </section>
 {% endif %}
+{#- no marks note here to name the version, so the offer does -#}
+{{ regenerate_box(regenerate, document, regenerate.said if regenerate else '') }}
+<p id="message" class="message" role="status" tabindex="-1"></p>
 {% if document.outside %}<p><a href="/">{{ t('common.back_home') }}</a></p>{% elif making %}<p><a href="/documents/{{ document.id }}#making">{{ t('listen.back_being_made') }}</a></p>{% else %}<p><a href="/documents/{{ document.id }}#step-make">{{ t('listen.back') }}</a></p>{% endif %}
 {% else %}
 <script id="player-data" type="application/json">{{ data | safe }}</script>
@@ -162,6 +166,10 @@
     </div>
   </div>
   {% if marks_note %}<p class="marks-note" id="marks-note">{{ marks_note }}{% if not document.outside %} <a href="/documents/{{ document.id }}">{{ t('listen.unmarked_link') }}</a>{% endif %}</p>{% endif %}
+  {#- outside the marks note: a partly new book of this version has none. The note names an
+      older book's version already -#}
+  {{ regenerate_box(regenerate, document, regenerate.said if regenerate and regenerate.finish else '') }}
+  {% if landed %}<p class="note" id="position-note">{{ landed }}</p>{% endif %}
   {% if resume %}
   <section id="resume" class="resume" aria-labelledby="resume-text">
     <p id="resume-text">{{ t('listen.resume', n=resume.number, time=resume.clock) }} <span lang="{{ view.language }}">{{ resume.title }}</span></p>
