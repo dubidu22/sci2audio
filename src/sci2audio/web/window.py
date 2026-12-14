@@ -259,7 +259,9 @@ def gui_delegate(call: Callable[[], None]) -> Any:
     lets go of Python's interpreter lock while it waits (#1749) and raises what it raised."""
     from webview.platforms import winforms  # pyright: ignore[reportMissingImports]
 
-    return winforms.Func[winforms.Type](call)
+    # .NET's own types, imported there and not exported
+    func, answer = winforms.Func, winforms.Type  # pyright: ignore[reportPrivateImportUsage]
+    return func[answer](call)
 
 
 def watch_quit(finish: Callable[[], None]) -> None:
