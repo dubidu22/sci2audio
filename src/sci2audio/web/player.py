@@ -31,7 +31,7 @@ import threading
 import unicodedata
 from collections import OrderedDict
 from collections.abc import Callable, Collection, Hashable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -58,6 +58,7 @@ from sci2audio.app.playable import ChapterRecord, read_record
 from sci2audio.app.report import Pages
 from sci2audio.app.sentences import SentenceMap, leading_chunks, sentence_map, silent_chunks
 from sci2audio.core import (
+    Anchor,
     Block,
     BlockKind,
     Document,
@@ -100,6 +101,10 @@ POSITION = "position.json"  # where the person stopped listening (#153)
 POSITION_FORMAT = "sci2audio-web-position"
 POSITION_VERSION = 1
 POSITION_LIMIT = 4096  # bytes: a record is about 150; a larger file is not ours
+REGENERATE = "regenerate.json"  # what a Regenerate keeps of the book it replaces (#2350)
+REGENERATE_FORMAT = "sci2audio-web-regenerate"
+REGENERATE_VERSION = 1
+REGENERATE_LIMIT = 1 << 20  # bytes: a record is a sentence and a few stamps
 
 
 # ---- the web's record (D-295) -----------------------------------------------------------
@@ -203,6 +208,36 @@ def write_position(work: Path, document_id: str, stamp: str, position: Position)
     write_texts({work / POSITION: json.dumps(data) + "\n"}, overwrite=True)
 
 
+@dataclass(frozen=True)
+class Regenerating:
+    """What an unfinished Regenerate keeps of the book it replaces (#2350), so the listening
+    position can be moved once the new book is whole: the old book's `stamps`
+    (`Audiobook.stamps`), and where the person was in it, as the sentence's `anchor` (None:
+    it has none of its own, `app.placing.sentence_at`), the chapter's `index` in the
+    document (None: not known) and the time `within` it. Without a kept position all three
+    are None."""
+
+    stamps: tuple[str, ...]
+    anchor: Anchor | None = None
+    index: int | None = None
+    within: float | None = None
+
+    @property
+    def kept(self) -> bool:
+        """Whether a position was kept for the old book: one always has a time within."""
+        return self.within is not None
+
+
+@dataclass(frozen=True)
+class Moved:
+    """Where a Regenerate moved the listening position to (#2344 decision 6): `placed` is
+    "sentence", "chapter" or "start", with the position written, or None at the start,
+    where none is kept."""
+
+    placed: str
+    position: Position | None
+
+
 @dataclass
 class PositionSaves:
     """The turns of one server run's writes of a listening position (#790): the player's
@@ -210,14 +245,25 @@ class PositionSaves:
     lock, so a save that lands while the job rewrites the record is not overwritten by the
     older place the job read. Each write has its own temporary name (#778), so the lock
     guards only the read-then-write, not a rename. A save is about 150 bytes: the wait is
-    short."""
+    short.
+
+    A Regenerate's turns (#2350) read and write `regenerate.json` with the position. Its
+    presence says that a Regenerate is unfinished; `_replacing` adds what no file can say:
+    the working folders whose old book a run of this server is about to replace, with that
+    book's stamps, from the run's first turn until its first file is written."""
 
     lock: threading.Lock = field(default_factory=threading.Lock)
+    _replacing: dict[Path, frozenset[str]] = field(default_factory=dict)
 
-    def save(self, work: Path, document_id: str, stamp: str, position: Position) -> None:
-        """`write_position` in turn. Raises OSError."""
+    def save(self, work: Path, document_id: str, stamp: str, position: Position) -> bool:
+        """`write_position` in turn. False, with nothing written, for a stamp of the book a
+        Regenerate is about to replace: it has read the position it will move, so a request
+        that looked at that book before is too late. Raises OSError."""
         with self.lock:
+            if stamp in self._replacing.get(work, frozenset()):
+                return False
             write_position(work, document_id, stamp, position)
+            return True
 
     def change(
         self,
@@ -250,6 +296,148 @@ class PositionSaves:
         with self.lock:
             if not stamp or kept_position(work, document_id, (stamp,)) is None:
                 remove_position(work)
+
+    def start_regenerate(
+        self,
+        work: Path,
+        document_id: str,
+        keep: Callable[[Regenerating | None], Regenerating | None],
+    ) -> bool:
+        """A Regenerate starts: `keep` is given what a Regenerate that did not finish left
+        in `regenerate.json` (None: nothing of ours), reads the position of the old book,
+        and answers what the file holds from now on. The very same answer leaves the file as
+        it is, as the run that finishes a stopped Regenerate does; another one is written,
+        and the old book's stamps are refused from then on (`save`). True if it was written.
+        Raises OSError.
+
+        The file, in the document's working folder beside `position.json`:
+        `format` "sci2audio-web-regenerate", `version` 1, `document` the document's id,
+        `stamps` the stamps of the book being replaced, and of the position kept in it
+        `anchor` (`block`, `start`, `end`, `text`, as a capture's, or null), `index` (the
+        chapter's index in the document, or null) and `within` (seconds into that chapter);
+        all three null when no position was kept."""
+        with self.lock:
+            left = regenerating(work, document_id)
+            found = keep(left)
+            if found is None or found is left:
+                return False
+            _write_regenerating(work, document_id, found)
+            self._replacing[work] = frozenset(found.stamps)
+            return True
+
+    def replacing(self, work: Path) -> bool:
+        """Whether a Regenerate of this server runs on the book in `work` and has written
+        no file of the new one yet."""
+        with self.lock:
+            return work in self._replacing
+
+    def first_file_written(self, work: Path) -> None:
+        """What is in `work` from now on is the new book, also under a stamp the old had."""
+        with self.lock:
+            self._replacing.pop(work, None)
+
+    def end_regenerate(self, work: Path, *, untouched: bool) -> None:
+        """A Regenerate ended before its book was whole. With the old book `untouched`
+        nothing is left to finish, so `regenerate.json` goes; else it stays for the run
+        that finishes it. Raises OSError."""
+        with self.lock:
+            self._replacing.pop(work, None)
+            if untouched:
+                (work / REGENERATE).unlink(missing_ok=True)
+
+    def move(
+        self,
+        work: Path,
+        document_id: str,
+        stamp: str,
+        landing: Callable[[Regenerating], Moved | None],
+    ) -> Moved | None:
+        """A Regenerate has made its book, whose own stamp is `stamp`: the position goes
+        where `landing` puts the one kept in the old book (None: nowhere, so it is removed
+        and the book starts at its start), and `regenerate.json` goes with it. One kept
+        under `stamp` is newer listening and stays as it is. None for that, and when none
+        was kept for the old book: then any other position is removed, as by an ordinary
+        Make (`forget_unless`). Raises OSError, with both files as they were unless the
+        position was written already."""
+        with self.lock:
+            self._replacing.pop(work, None)
+            left = regenerating(work, document_id)
+            moved = None
+            if kept_position(work, document_id, (stamp,)) is None:
+                if left is not None and left.kept:
+                    moved = landing(left) or Moved("start", None)
+                if moved is None or moved.position is None:
+                    remove_position(work)
+                else:
+                    write_position(work, document_id, stamp, moved.position)
+            (work / REGENERATE).unlink(missing_ok=True)
+            return moved
+
+    def drop_regenerate(self, work: Path, document_id: str, old: frozenset[str]) -> None:
+        """An ordinary audio job starts: an unfinished Regenerate is given up, and a
+        position under one of its `old` stamps goes with it, before the job could carry it
+        into its own book at the old time (`change`, which reads the settings-only key as
+        the new book's too; #2344 decision 7). Raises OSError."""
+        with self.lock:
+            if kept_position(work, document_id, tuple(old)) is not None:
+                remove_position(work)
+            (work / REGENERATE).unlink(missing_ok=True)
+
+
+def _write_regenerating(work: Path, document_id: str, found: Regenerating) -> None:
+    anchor = found.anchor
+    data = {
+        "format": REGENERATE_FORMAT,
+        "version": REGENERATE_VERSION,
+        "document": document_id,
+        "stamps": list(found.stamps),
+        "anchor": None if anchor is None else asdict(anchor),
+        "index": found.index,
+        "within": found.within,
+    }
+    write_texts({work / REGENERATE: json.dumps(data) + "\n"}, overwrite=True)
+
+
+def regenerating(work: Path, document_id: str) -> Regenerating | None:
+    """What a Regenerate of this document that has not finished keeps of the old book
+    (`PositionSaves.start_regenerate` says what the file holds); None for no file, or one
+    that is not ours."""
+    path = work / REGENERATE
+    try:
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > REGENERATE_LIMIT:
+            return None
+        data = json.loads(path.read_text(encoding="utf-8"), parse_constant=_no_constant)
+        if (data["format"], data["version"], data["document"]) != (
+            REGENERATE_FORMAT,
+            REGENERATE_VERSION,
+            document_id,
+        ):
+            return None
+        stamps, anchor = data["stamps"], data["anchor"]
+        index, within = data["index"], data["within"]
+        if not (isinstance(stamps, list) and stamps and all(isinstance(s, str) for s in stamps)):
+            return None
+        if anchor is not None:
+            block, start, end, text = (anchor[key] for key in ("block", "start", "end", "text"))
+            if not (all(map(_is_index, (block, start, end))) and isinstance(text, str)):
+                return None
+            anchor = Anchor(block, start, end, text)
+        if not ((index is None or _is_index(index)) and (within is None or _is_time(within))):
+            return None
+        within = None if within is None else float(within)
+    except (OSError, ValueError, KeyError, TypeError, OverflowError, RecursionError):
+        return None
+    return Regenerating(tuple(stamps), anchor, index, within)
+
+
+def _is_index(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+def _is_time(value: object) -> bool:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return False
+    return math.isfinite(value) and value >= 0
 
 
 def remove_position(work: Path) -> None:

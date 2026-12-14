@@ -1707,3 +1707,22 @@ def test_the_pages_that_mark_the_version_write_no_record_but_the_opened_one(
         assert "sci2audio 0.9.0" in bench.client.get(address).text, address
     assert bench.client.get(f"/documents/{job.id}/listen").status_code == 200
     assert files() == before
+
+
+def test_the_row_and_the_shelf_offer_no_place_of_a_book_being_replaced(tmp_path: Path) -> None:
+    """#2350: as the Listen page (`test_web_listen.py`), for a position kept with the
+    settings-only key."""
+    from test_web_regenerate import kept_with_todays_key
+
+    shelf = kept_with_todays_key(tmp_path)
+
+    def offered_now() -> tuple[bool, bool]:
+        page = shelf.client.get("/").text
+        listened = "% listened" in row_of(page, shelf.doc)
+        return listened, 'id="shelf-continue"' in rail_of(page)
+
+    assert offered_now() == (True, True)
+    shelf.stopped(regenerate=True)
+    assert offered_now() == (False, False)
+    shelf.regenerated()
+    assert offered_now() == (True, True)

@@ -900,3 +900,20 @@ def test_the_page_data_names_each_note_s_mark_sentence_hint_and_text(tmp_path: P
         at, chunk, shown_block, reason = note["show"]
         assert (chunk, shown_block, reason) == (hint - 1, block, "placed")
         assert at == data["chunks"][chunk][0]
+
+
+def test_the_page_offers_no_place_of_the_book_a_regenerate_is_replacing(tmp_path: Path) -> None:
+    """#2350: the position is kept with the settings-only key of before #2348, which the partly
+    new book counts as its own too; at that time it reads another sentence. The old book
+    offered it until the Regenerate started, the new one offers it moved."""
+    from test_web_regenerate import kept_with_todays_key
+
+    shelf = kept_with_todays_key(tmp_path)
+    assert 'id="resume"' in shelf.page()
+    before = shelf.position()
+    shelf.stopped(regenerate=True)
+    assert json.loads(before)["audiobook"] in shelf.book().stamps
+    assert 'id="resume"' not in shelf.page()
+    assert shelf.position() == before
+    shelf.regenerated()
+    assert 'id="resume"' in shelf.page()

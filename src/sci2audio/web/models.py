@@ -368,7 +368,11 @@ class JobOut(BaseModel):
         default=False,
         description="the job was started with `regenerate` (#2349); resuming it sends the same",
     )
-    progress: dict[str, Any] | None
+    progress: dict[str, Any] | None = Field(
+        description="what the job reported last; a done Regenerate that moved the listening "
+        "position adds `position`: `placed` (`sentence`, `chapter` or `start`) with the "
+        "chapter's `index` in the document and the seconds `within` it (#2350)"
+    )
     error: JobErrorOut | None
     files: list[FileOut]
 

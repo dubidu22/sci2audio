@@ -358,7 +358,7 @@ def _now(books: Audiobooks, key: str, *, left: bool = True) -> _Now:
     shown = book.playing
     got = None
     if shown is not None:
-        kept = kept_position(book.work, book.document, shown.stamps)
+        kept = kept_position(book.work, book.document, book.offered(shown.stamps))
         if shown.bounds is not None:  # by its chapter, as the Listen page places it (D-909)
             kept = placed_position(kept, shown.bounds, book.place)
         got = shown.heard(kept)
@@ -2031,7 +2031,9 @@ def listen(request: Request, state: State, books: Books, document_id: str) -> HT
     # audiobook was found with (#1536), so the chapter record is not read again
     stamp = book.stamps[0] if book.stamps else ""
     bounds = Bounds.of(sentences.readalong)
-    position = continued_position(book.work, book.document, book.stamps, bounds, book.place)
+    position = continued_position(
+        book.work, book.document, book.offered(book.stamps), bounds, book.place
+    )
     capturing = _captures_data(state, found.work, found.document, sentences)
     growing = _growing_data(state, found.id, view)
     made = made_chapters()
