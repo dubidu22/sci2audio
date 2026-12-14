@@ -89,8 +89,10 @@
     the ids of the text's own as `data-element`, so no id is drawn twice and player.js finds
     the sentence being read in it. A note left out on the Prepare page (#2313, spec decision
     14) is "Not read" here as in the text, and has no sentence to find; the tag is the
-    interface's word, so it names its own language in the note's. Drawn hidden: player.js
-    shows the note of the sentence being read. -#}
+    interface's word, so it names its own language in the note's. A note the audio reads has
+    "Play this footnote" beside its words (#2315, spec decision 12), which the stylesheet
+    shows only while Skip footnotes is on; drawn disabled until player.js runs (#350). Drawn
+    hidden: player.js shows the note of the sentence being read. -#}
 {% macro strip_item(item, language) -%}
 <li class="strip-item" data-block="{{ item.note.block }}" hidden><p class="strip-note{% if not item.block.read %} unread{% endif %}" lang="{{ language }}">
 {%- if not item.block.read %}<span class="unread-tag" lang="{{ t('common.language') }}">{{ t('listen.not_read') }}</span> {% endif -%}
@@ -98,7 +100,7 @@
 {%- if piece.element -%}<span class="strip-s" data-element="{{ piece.element }}">{{ parts(piece) }}</span>
 {%- else -%}{{ parts(piece) }}{%- endif -%}
 {%- endfor -%}
-</p></li>
+</p>{% if item.note.first is not none %}<button type="button" class="icon-btn strip-play" aria-label="{{ t('listen.play_note') }}" title="{{ t('listen.play_note') }}" disabled>{{ icon('play', 's') }}</button>{% endif %}</li>
 {%- endmacro %}
 {#- A chapter of the text. The figures pane draws its items, also those of a chapter that
     arrives in a growing book (#2304), so their notice boxes are drawn as beside it. -#}
