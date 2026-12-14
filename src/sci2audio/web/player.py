@@ -18,8 +18,10 @@ span lies inside its block: a wrong highlight is worse than none.
 The page itself (D-297): the blocks of the chapters in the audiobook, in reading order,
 without furniture, with a marker where a new printed page starts; every chunk with a
 non-empty span is one element around exactly its characters; a placeholder whose notice
-was read is a notice box (D-299). A chunk whose span holds nothing to speak (a lone "-" of
-an audiobook made before #652) is drawn as an empty span is: it gets no element of its own.
+was read is a notice box (D-299), and one skipped silently a box of its own that is no
+element, as no chunk reads it (#2328). A chunk whose span holds nothing to speak (a lone
+"-" of an audiobook made before #652) is drawn as an empty span is: it gets no element of
+its own.
 """
 
 from __future__ import annotations
@@ -49,6 +51,7 @@ from sci2audio.app.audiobook import (
     document_of,
     in_folder,
     legacy_book_key,
+    silent_kinds,
 )
 from sci2audio.app.chapters import Chapter
 from sci2audio.app.choices import CHOICES_FILE, ChoiceFile
@@ -129,6 +132,8 @@ def write_record(work: Path, document_id: str, folder: Path, made: Made | None =
         }
         if made.ai:  # only then, so a record made without the chooser is as it was (#1660)
             data["made"].update(ai=True, ai_model=made.ai_model)
+        if made.skipped_silently:  # only then too (#2328)
+            data["made"]["skipped_silently"] = sorted(made.skipped_silently)
     text = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
     write_texts({work / RECORD: text}, overwrite=True)
 
@@ -160,10 +165,17 @@ def _made_of(data: dict[str, Any]) -> Made | None:
         and all(isinstance(c, str) for c in (*switched_off, *plugins))
     ):
         return None
+    try:
+        silent = silent_kinds(made)
+    except ValueError:
+        return None
+    found = Made(
+        voice, frozenset(switched_off), frozenset(plugins), version, skipped_silently=silent
+    )
     ai, model = made.get("ai"), made.get("ai_model")
     if ai is True and isinstance(model, str) and model:
-        return Made(voice, frozenset(switched_off), frozenset(plugins), version, True, model)
-    return Made(voice, frozenset(switched_off), frozenset(plugins), version)
+        return replace(found, ai=True, ai_model=model)
+    return found
 
 
 def _folder_of(data: Any, document_id: str) -> Path | None:
@@ -623,6 +635,9 @@ class BlockView:
     figures: tuple[Shown, ...] = ()  # a notice box: the figure, table or formula itself (#293)
     # a footnote the strip draws: it leaves the text while the strip is shown (#2311)
     strip: bool = False
+    # skipped silently (#2328): the item itself, in a box of its own that is no sentence,
+    # as no chunk reads it
+    silent: PaneItem | None = None
 
     @property
     def read(self) -> bool:
@@ -683,11 +698,13 @@ class ChapterView:
 class ChangeView:
     """One category of changes in the Listen panel (#393, D-665 conflict 3): whether it was
     on when the audiobook was made, and how many of its edits the audiobook holds (None
-    when the marks are not drawn, D-704b)."""
+    when the marks are not drawn, D-704b). `silent`: it was on and its items were skipped
+    silently (#2328), which are no edits the page shows."""
 
     category: str
     on: bool
     count: int | None
+    silent: bool = False
 
 
 @dataclass(frozen=True)
@@ -865,10 +882,10 @@ def build_view(
     a Markdown file's pictures only from `pictures`, the working folder of a
     command-line job, where the command line kept them (#579), and the pictures it holds
     itself from `embedded`, the working folder of either kind of job (#1121). `settled` is
-    the settled run of `steps` with the record's categories, when the caller kept one
-    (`StepRuns`, #443); else it is made here, with the stored `answers` the audiobook's
-    script took, if any (#1660). Its context, with those answers' choices, names the
-    glossary's terms (#1754).
+    the settled run of `steps` with the record's categories, switched off and skipped
+    silently, when the caller kept one (`StepRuns`, #443); else it is made here, with the
+    stored `answers` the audiobook's script took, if any (#1660). Its context, with those
+    answers' choices, names the glossary's terms (#1754).
     `sentences` is the document's sentence map in this audiobook, when the caller places
     captures in it too (#1540); else it is made here. `glossary` is the paper's glossary
     (#1706): the panel lists its terms and the text marks each printed short form, whatever
@@ -884,10 +901,16 @@ def build_view(
     by_block: dict[int, list[int]] = {}
     for number, chunk in enumerate(readalong.chunks):
         by_block.setdefault(chunk.span.block, []).append(number)
-    notices = _notices(document, record.switched_off)
+    notices = _notices(document, record.switched_off | record.skipped_silently)
     if settled is None:
-        settled = _settled(document, record.switched_off, steps, answers)
+        settled = _settled(document, record.switched_off, steps, answers, record.skipped_silently)
     run = settled.run
+    # the items the run skipped silently; one a chunk reads all the same is drawn as read
+    silenced = {
+        edit.span.block
+        for edit in run.edits(Status.SKIPPED_SILENTLY)
+        if document.blocks[edit.span.block].is_placeholder and not by_block.get(edit.span.block)
+    }
     # a defined term is marked only where the audiobook said it in full (#1703): its uses
     # are counted as the job counted them, in the chapters in the order they were read
     read = [
@@ -916,7 +939,7 @@ def build_view(
         moved_into.setdefault(target, []).append(block)
     levels = _heading_levels(document)
     boxed = {n for n in notices if document.blocks[n].is_placeholder and by_block.get(n)}
-    pages, inside = _printed_pages(document, moved.keys(), boxed)
+    pages, inside = _printed_pages(document, moved.keys(), boxed | silenced)
     catalog = Catalog(document, pictures, embedded)
     labels: dict[int, str] = {}  # each placeholder's first describing caption's label
     for caption in document.blocks:
@@ -966,7 +989,12 @@ def build_view(
                 block = document.blocks[shown_here]
                 if block.kind is BlockKind.FURNITURE:
                     continue
-                view = draw(shown_here)
+                # a silent item's printed text is in its box, not in the reading's
+                view = (
+                    BlockView(shown_here, str(block.kind))
+                    if shown_here in silenced
+                    else draw(shown_here)
+                )
                 view.heading = levels.get(shown_here, 0) if shown_here == number else 0
                 view.page = pages.get(shown_here, "")
                 if block.is_placeholder:
@@ -985,7 +1013,9 @@ def build_view(
                     else:
                         item = replace(item, printed=shown(block.text).strip())
                     items[shown_here] = item
-                    if view.code:
+                    if shown_here in silenced:
+                        view.silent = item
+                    elif view.code:
                         view.code = item.code
                     elif view.notice:
                         view.figures = item.images
@@ -1029,7 +1059,7 @@ def build_view(
         duration=readalong.duration,
         marked=marked,
         made_with=record.made_with,
-        changes=_changes(document, run, record.switched_off, heard_blocks, marked, notices, moved),
+        changes=_changes(document, run, record, heard_blocks, marked, notices, moved),
         glossary=rows,
         shows=show_events(views, chunks, by_block),
         notes=notes,
@@ -1267,17 +1297,17 @@ def _glossary(
 def _changes(
     document: Document,
     run: StepRun,
-    switched_off: frozenset[str],
+    record: AudioRecord,
     heard: Collection[int],
     marked: bool,
     notices: Collection[int],
     moved: Collection[int],
 ) -> list[ChangeView]:
-    """Per category: on or off when the audiobook was made, and how many of its accepted
-    edits the page shows in the chapters the audiobook reads (an edit counts where its block
-    is read, #213), so the count never names changes the text does not show (#462). Page
-    furniture counts too, though the sheet never shows it: the sheet is the text without
-    it, as it is heard (see `_shown`)."""
+    """Per category: on, off or skipped silently (#2328) when the audiobook of `record` was
+    made, and how many of its accepted edits the page shows in the chapters the audiobook
+    reads (an edit counts where its block is read, #213), so the count never names changes
+    the text does not show (#462). Page furniture counts too, though the sheet never shows
+    it: the sheet is the text without it, as it is heard (see `_shown`)."""
     counts: dict[str, int] = {}
     for outcome in run.outcomes:
         if (
@@ -1288,7 +1318,12 @@ def _changes(
             key = str(outcome.category)
             counts[key] = counts.get(key, 0) + 1
     return [
-        ChangeView(str(c), str(c) not in switched_off, counts.get(str(c), 0) if marked else None)
+        ChangeView(
+            str(c),
+            str(c) not in record.switched_off,
+            counts.get(str(c), 0) if marked else None,
+            str(c) in record.skipped_silently,
+        )
         for c in Category
     ]
 
@@ -1479,14 +1514,15 @@ def _chapter_of(chapters: Sequence[Chapter], block: int) -> Chapter:
     raise PlayerError("listen.mismatch")
 
 
-def _notices(document: Document, switched_off: frozenset[str]) -> dict[int, str]:
-    """The notice each placeholder was read as, where its category was on (D-299)."""
+def _notices(document: Document, unsaid: frozenset[str]) -> dict[int, str]:
+    """The notice each placeholder was read as, where its category was on (D-299): none of
+    the categories `unsaid`, switched off or skipped silently (#2328)."""
     steps = []
-    if str(Category.FORMULAS) not in switched_off:
+    if str(Category.FORMULAS) not in unsaid:
         steps.append(FormulaNoticeStep())
-    if str(Category.TABLES_AND_FIGURES) not in switched_off:
+    if str(Category.TABLES_AND_FIGURES) not in unsaid:
         steps.append(TableFigureNoticeStep())
-    if str(Category.CODE) not in switched_off:
+    if str(Category.CODE) not in unsaid:
         steps.append(CodeNoticeStep())
     context = StepContext(document.language)
     found: dict[int, str] = {}
@@ -1647,18 +1683,21 @@ def _settled(
     switched_off: frozenset[str],
     steps: Sequence[TextStep],
     answers: Answers | None = None,
+    skipped_silently: frozenset[str] = frozenset(),
 ) -> Settled:
-    """The settled run of the steps with the job's categories, and with the stored
-    `answers` as the job's script took them (`prepare_script`): the steps run, then once
-    more with the choices when a stored answer differs from a rule."""
+    """The settled run of the steps with the job's categories, switched off and
+    `skipped_silently` (#2328), and with the stored `answers` as the job's script took them
+    (`prepare_script`): the steps run, then once more with the choices when a stored answer
+    differs from a rule."""
     off = frozenset(Category(value) for value in switched_off if value in _CATEGORIES)
+    silent = frozenset(Category(value) for value in skipped_silently if value in _CATEGORIES)
     context = StepContext(document.language, switched_off=off)
-    run = run_steps(document, context, steps, off)
+    run = run_steps(document, context, steps, off, skipped_silently=silent)
     if answers is not None:
         choices = stored_choices(questions_of(run, answers.model), answers.store)
         if choices:
             context = replace(context, choices=choices)
-            run = run_steps(document, context, steps, off)
+            run = run_steps(document, context, steps, off, skipped_silently=silent)
     return Settled(run, context, _note_marks(document, context))
 
 
@@ -1688,7 +1727,8 @@ class StepRuns:
     its `document.json` and the audiobook's stamp), the switched-off categories, the steps
     by id with each plugin's package and version, and the running sci2audio version; for an
     audiobook made with the AI chooser also its model and the stamp of the stored answers,
-    so changed answers make a new run (#1660)."""
+    so changed answers make a new run (#1660), and for one made with Skip silently the
+    categories it skips so (#2328)."""
 
     def __init__(self, size: int = STEP_RUNS) -> None:
         self._size = size
@@ -1705,6 +1745,7 @@ class StepRuns:
         switched_off: frozenset[str],
         steps: Sequence[TextStep],
         answers: Answers | None = None,
+        skipped_silently: frozenset[str] = frozenset(),
     ) -> Settled:
         """The settled run of `steps` over `document` and its context, the kept one if its
         key matches."""
@@ -1716,12 +1757,14 @@ class StepRuns:
         )
         if answers is not None:
             key = (*key, answers.model, answers.store.stamp())
+        if skipped_silently:
+            key = (*key, frozenset(skipped_silently))
         with self._lock:
             if key in self._runs:
                 self._runs.move_to_end(key)
                 return self._runs[key]
         # made outside the lock: a long book's run must not hold up another book's page
-        run = _settled(document, switched_off, steps, answers)
+        run = _settled(document, switched_off, steps, answers, skipped_silently)
         with self._lock:
             self._runs[key] = run
             self._runs.move_to_end(key)
@@ -2031,7 +2074,12 @@ def player_of(
     settled = None
     if runs is not None and stamp is not None:
         settled = runs.settled(
-            (document_id, digest, stamp), document, record.switched_off, steps, answers
+            (document_id, digest, stamp),
+            document,
+            record.switched_off,
+            steps,
+            answers,
+            record.skipped_silently,
         )
     sentences = sentence_map(document, located.readalong)
     view = build_view(

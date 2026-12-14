@@ -43,6 +43,7 @@ from sci2audio.app.audiobook import (
     AudioRecord,
     Disk,
     FileMemory,
+    Made,
     PlayerError,
     audio_record_of,
     bare_name,
@@ -56,6 +57,7 @@ from sci2audio.core import (
     Edit,
     EditKind,
     Page,
+    PageMarker,
     Part,
     Section,
     Span,
@@ -78,6 +80,7 @@ from sci2audio.textprep import (
 )
 from sci2audio.voices import EngineError
 from sci2audio.web import audiobook, create_app, player
+from sci2audio.web.i18n import strings
 from sci2audio.web.library import ABOUT, About, write_about
 from sci2audio.web.player import (
     MAX_INDENT,
@@ -1124,6 +1127,113 @@ def test_each_chapter_carries_its_own_events() -> None:
     ]
 
 
+# ---- items skipped silently (#2328, spec #2294 decisions 4, 7 and 17) ----------------------
+
+NOTICE_KINDS = frozenset({"formulas", "tables-and-figures", "code"})
+
+
+def silent_paper() -> tuple[Document, ReadAlong]:
+    """One of each placeholder between two sentences, and the read-along of a book that
+    skipped every kind silently: nothing of them is read, only the table's caption."""
+    document = make_document(
+        [
+            ("heading", "1 One"),
+            ("paragraph", "See them here."),
+            ("table", "a b\n1 2"),
+            Block(BlockKind.CAPTION, "Table 2: Results.", describes=2, label="Table 2"),
+            Block(BlockKind.FORMULA, "x = y (3)", label="3"),
+            ("code", "def f():\n    return 1"),
+            ("figure", "A chart"),
+            ("paragraph", "The end."),
+        ]
+    )
+    return document, readalong([(0, 0, 5), (1, 0, 14), (3, 0, 17), (7, 0, 8)])
+
+
+def test_an_item_skipped_silently_is_a_box_of_its_own_and_no_sentence() -> None:
+    document, data = silent_paper()
+    view = build_view(document, record(chunks=4, skipped_silently=NOTICE_KINDS), data)
+    _, table, caption, formula, code, figure, _ = view.chapters[0].blocks
+    for block in (table, formula, code, figure):
+        assert block.silent is view.chapters[0].items[block.index]
+        assert (block.element, block.chunk, block.notice, block.pieces) == (None, None, "", [])
+        assert not block.read
+    english, german = strings("en"), strings("de")
+    named = [block.silent for block in (table, formula, code, figure)]
+    assert [item.name(english) for item in named if item] == [
+        "Table 2",
+        "Formula 3",
+        "Code block",
+        "Figure",
+    ]
+    assert [item.name(german) for item in named if item] == [
+        "Table 2",
+        "Formel 3",
+        "Codeblock",
+        "Abbildung",
+    ]
+    assert table.silent is not None
+    assert code.silent is not None
+    assert table.silent.printed == "a b 1 2"
+    assert code.silent.code == "def f():\n    return 1"
+    # its caption is read where it is printed, and no chunk points at a silent box
+    assert caption.silent is None
+    assert caption.pieces[0].element == "s2"
+    assert [chunk[3] for chunk in view.chunks] == ["s0", "s1", "s2", "s3"]
+
+
+def test_only_the_kinds_skipped_silently_are_silent() -> None:
+    """The others keep their notice box, and one switched off its printed text."""
+    document = make_document(
+        [("heading", "1 One"), ("table", "a b\n1 2"), ("code", "x()"), ("formula", "x = y")]
+    )
+    data = readalong([(0, 0, 5), (1, 0, 7), (3, 0, 5)])
+    played = record(
+        chunks=3, switched_off=frozenset({"formulas"}), skipped_silently=frozenset({"code"})
+    )
+    table, code, formula = build_view(document, played, data).chapters[0].blocks
+    assert (table.notice, table.element, table.silent) == ("A table is skipped.", "b1", None)
+    assert code.silent is not None
+    assert (formula.silent, formula.pieces[0].element) == (None, "s2")
+
+
+def test_a_silent_item_shows_in_the_pane_where_the_voice_passes_it() -> None:
+    """Spec decisions 4 and 9: one placed event each, at the end of the last chunk heard
+    before it, playing from the first chunk heard after it (#2295)."""
+    document, data = silent_paper()
+    view = build_view(document, record(chunks=4, skipped_silently=NOTICE_KINDS), data)
+    assert shows(view) == [
+        [1.5, 2, 2, "placed"],  # after "See them here.", with the caption
+        [2.5, 3, 4, "placed"],  # after the caption, with "The end."
+        [2.5, 3, 5, "placed"],
+        [2.5, 3, 6, "placed"],
+    ]
+
+
+def test_a_printed_page_that_starts_inside_a_silent_item_is_marked_after_it() -> None:
+    """As for a notice box (#1718): the box is no reading text to mark a page in."""
+    made = make_document(
+        [("paragraph", "Before."), ("code", "one()\ntwo()"), ("paragraph", "After.")]
+    )
+    page = made.content.pages[0]
+    marked = dataclasses.replace(page, markers=(PageMarker("xii", page.lines[2].id),))
+    document = dataclasses.replace(made, content=dataclasses.replace(made.content, pages=(marked,)))
+    played = record(chunks=2, skipped_silently=frozenset({"code"}))
+    view = build_view(document, played, readalong([(0, 0, 7), (2, 0, 6)]))
+    assert [block.page for block in view.chapters[0].blocks] == ["", "", "xii"]
+
+
+def test_a_record_without_the_key_reads_and_draws_as_before() -> None:
+    """Spec decision 3: no kind was skipped silently in an older audiobook."""
+    document, _ = silent_paper()
+    data = readalong([(n, 0, len(block.text)) for n, block in enumerate(document.blocks)])
+    view = build_view(document, record(chunks=8), data)
+    assert record().skipped_silently == frozenset()
+    assert all(block.silent is None for block in view.chapters[0].blocks)
+    assert view == build_view(document, record(chunks=8, skipped_silently=frozenset()), data)
+    assert [b.index for b in view.chapters[0].blocks if b.notice] == [2, 4, 5, 6]
+
+
 _SHOWN_TEXTS = {"paragraph": "Some words.", **dict(PLACEHOLDERS)}
 
 
@@ -2046,3 +2156,45 @@ def test_the_audio_record_keeps_the_acronym_settings_and_reads_old_ones_as_the_d
         data["settings"].update({"acronym_full_uses": 1, "acronym_scope": "chapter", **broken})
         with pytest.raises(PlayerError):
             audio_record_of(json.dumps(data), doc)
+
+
+def test_the_audio_record_keeps_the_kinds_skipped_silently(tmp_path: Path) -> None:
+    """#2328: `audio.json` names them only when there are some (#2329); a value no job
+    would write, or a kind both switched off and skipped silently, makes it broken."""
+    client, config = server(tmp_path)
+    made = make(client)
+    doc = made["doc"]["id"]
+    data = json.loads((work_of(config, doc) / "audio.json").read_text(encoding="utf-8"))
+    assert "skipped_silently" not in data["settings"]
+    assert audio_record_of(json.dumps(data), doc).skipped_silently == frozenset()
+    data["settings"]["skipped_silently"] = ["code", "formulas"]
+    silent = audio_record_of(json.dumps(data), doc).skipped_silently
+    assert silent == frozenset({"code", "formulas"})
+    for broken in ("code", None, [1], {"code": True}, ["footnote-texts"]):  # the last is off
+        data["settings"]["skipped_silently"] = broken
+        with pytest.raises(PlayerError) as raised:
+            audio_record_of(json.dumps(data), doc)
+        assert raised.value.key == "listen.broken"
+
+
+def test_the_webs_note_names_the_kinds_skipped_silently_only_when_there_are_some(
+    tmp_path: Path,
+) -> None:
+    """#2328: what a growing book is drawn with (#724); a note that is not as written is
+    none, as for the categories switched off."""
+    doc = "0123456789abcdef"
+    plain = Made("af_heart", frozenset({"links"}), frozenset(), "1.0")
+    player.write_record(tmp_path, doc, tmp_path / "out", plain)
+    text = (tmp_path / player.RECORD).read_text(encoding="utf-8")
+    assert "skipped_silently" not in json.loads(text)["made"]
+    assert player.web_record_of(text, doc)[1] == plain
+    for ai in ({}, {"ai": True, "ai_model": "a-model"}):
+        silent = dataclasses.replace(plain, skipped_silently=frozenset({"code"}), **ai)
+        player.write_record(tmp_path, doc, tmp_path / "out", silent)
+        text = (tmp_path / player.RECORD).read_text(encoding="utf-8")
+        assert json.loads(text)["made"]["skipped_silently"] == ["code"]
+        assert player.web_record_of(text, doc)[1] == silent
+    for broken in ("code", [1], None, ["links"]):  # the last is switched off too
+        data = json.loads(text)
+        data["made"]["skipped_silently"] = broken
+        assert player.web_record_of(json.dumps(data), doc)[1] is None

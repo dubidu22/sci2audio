@@ -255,10 +255,10 @@
     <p class="hint">{{ t('listen.changes_hint') }}{% if not document.outside %} <a href="/documents/{{ document.id }}">{{ t('listen.changes_link') }}</a>{% endif %}</p>
     <ul class="chg-list">
     {% for change in changes %}
-      <li class="chg{% if not change.on %} off{% endif %}">
+      <li class="chg{% if change.state != 'on' %} {{ change.state }}{% endif %}">
         <span class="chg-name">{{ change.label }}</span>
-        <span class="chg-state">{% if change.on %}{{ icon('check', 's') }}{{ t('listen.change_on') }}{% else %}{{ icon('x', 's') }}{{ t('listen.change_off') }}{% endif %}</span>
-        {% if change.on and change.count is not none %}<span class="chg-count">{{ t('listen.change_count', n=change.count) }}</span>{% endif %}
+        <span class="chg-state">{% if change.state == 'on' %}{{ icon('check', 's') }}{{ t('listen.change_on') }}{% elif change.state == 'silent' %}{{ icon('skip', 's') }}{{ t('listen.change_silent') }}{% else %}{{ icon('x', 's') }}{{ t('listen.change_off') }}{% endif %}</span>
+        {% if change.state != 'off' and change.count is not none %}<span class="chg-count">{{ t('listen.change_count', n=change.count) }}</span>{% endif %}
       </li>
     {% endfor %}
     </ul>

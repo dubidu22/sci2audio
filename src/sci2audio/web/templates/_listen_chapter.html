@@ -40,20 +40,45 @@
 {%- else -%}{{ parts(piece) }}{%- endif -%}
 {%- endfor -%}
 {%- endmacro %}
+{#- One image of an item, its alt text its own words or its caption's (`Catalog.images`). -#}
+{% macro image(figure) -%}
+<img class="figure" src="/api/v1/documents/{{ document.id }}/figures/{{ figure.block }}/{{ figure.n }}" alt="{{ figure.alt }}"{% if figure.width %} width="{{ figure.width }}" height="{{ figure.height }}"{% endif %} loading="lazy" decoding="async">
+{%- endmacro %}
+{#- What an item holds besides its images: its code, or the text the file holds for it, folded
+    away under an image. `language` is the document's, where the text around is not in it. -#}
+{% macro words(item, language='') -%}
+{% if item.code %}<pre class="code" translate="no"{% if language %} lang="{{ language }}"{% endif %}><code>{{ item.code }}</code></pre>
+{% elif item.printed and item.images %}<details><summary>{{ t('listen.found') }}</summary><p class="printed"{% if language %} lang="{{ language }}"{% endif %}>{{ item.printed }}</p></details>
+{% elif item.printed %}<p class="printed"{% if language %} lang="{{ language }}"{% endif %}>{{ item.printed }}</p>{% endif %}
+{%- endmacro %}
+{% macro shown_beside(block) -%}
+<button type="button" class="sm shown-beside" id="beside-{{ block }}" data-block="{{ block }}" aria-labelledby="beside-{{ block }} pane-name-{{ block }}" disabled>{{ t('listen.shown_beside') }}</button>
+{%- endmacro %}
 {#- A block of the text. `beside` holds the items the figures pane draws, by block: a notice
     box of one of them also shows it only while the pane is minimised or not beside the
     text, the stylesheet keyed on the pane's state; while the pane is visible its spoken
     words stay, followed by a "Shown beside" button that brings the item to the front of
     the pane, outside the `p > span` Focus listening copies (#2300, spec #2294 decision 7).
-    The button's name is its own words and the item's name in the pane. -#}
+    The button's name is its own words and the item's name in the pane.
+    An item skipped silently (#2328, spec decision 17) has a box of the same look that is no
+    sentence: its name where a notice's words stand and, shown with the pane as theirs is,
+    the same button or what the pane would show. player.js plays a click on it from the item's
+    place, as the pane's item does. -#}
 {% macro show(block, beside={}) -%}
 {% if block.page %}<p class="page-mark"><span>{{ t('listen.page', page=block.page) }}</span></p>{% endif %}
-{% if block.notice %}
 {% set shown = block.index in beside %}
+{% if block.silent %}
+<div class="block notice silent{% if shown %} beside{% endif %}" data-block="{{ block.index }}">
+  <p>{{ icon('skip') }}<span{% if not block.silent.label %} lang="{{ t('common.language') }}"{% endif %}>{{ block.silent.name(t) }}</span></p>
+  {% if shown %}{{ shown_beside(block.index) }}{% endif %}
+  {% for figure in block.silent.images %}{{ image(figure) }}{% endfor %}
+  {{ words(block.silent) }}
+</div>
+{% elif block.notice %}
 <div class="block notice s{% if shown %} beside{% endif %}" id="{{ block.element }}" data-chunk="{{ block.chunk }}">
   <p>{{ icon('skip') }}<span><b>{{ t('listen.notice') }}</b> {{ block.notice }}</span></p>
-  {% if shown %}<button type="button" class="sm shown-beside" id="beside-{{ block.index }}" data-block="{{ block.index }}" aria-labelledby="beside-{{ block.index }} pane-name-{{ block.index }}" disabled>{{ t('listen.shown_beside') }}</button>{% endif %}
-  {% for figure in block.figures %}<img class="figure" src="/api/v1/documents/{{ document.id }}/figures/{{ figure.block }}/{{ figure.n }}" alt="{{ figure.alt }}"{% if figure.width %} width="{{ figure.width }}" height="{{ figure.height }}"{% endif %} loading="lazy" decoding="async">{% endfor %}
+  {% if shown %}{{ shown_beside(block.index) }}{% endif %}
+  {% for figure in block.figures %}{{ image(figure) }}{% endfor %}
   {% if block.printed %}<details><summary>{{ t('listen.found') }}</summary><p class="printed">{{ block.printed }}</p></details>{% endif %}
   {% if block.code %}<pre class="code" translate="no"><code>{{ block.code }}</code></pre>{% endif %}
 </div>
@@ -76,11 +101,9 @@
 {% macro pane_item(item, language) -%}
 <li class="pane-item" data-block="{{ item.block }}" hidden>
   <h3 class="pane-name"{% if item.label %} lang="{{ language }}"{% endif %}><button type="button" class="pane-play" aria-labelledby="pane-name-{{ item.block }}" disabled><span id="pane-name-{{ item.block }}">{{ item.name(t) }}</span>
-  {%- for figure in item.images %}<img class="figure" src="/api/v1/documents/{{ document.id }}/figures/{{ figure.block }}/{{ figure.n }}" alt="{{ figure.alt }}"{% if figure.width %} width="{{ figure.width }}" height="{{ figure.height }}"{% endif %} loading="lazy" decoding="async">{% endfor %}</button></h3>
+  {%- for figure in item.images %}{{ image(figure) }}{% endfor %}</button></h3>
   <button type="button" class="icon-btn pane-enlarge" data-block="{{ item.block }}" aria-label="{{ t('listen.enlarge_item', name=item.name(t)) }}" title="{{ t('listen.enlarge') }}" disabled>{{ icon('enlarge', 's') }}</button>
-  {% if item.code %}<pre class="code" translate="no" lang="{{ language }}"><code>{{ item.code }}</code></pre>
-  {% elif item.printed and item.images %}<details><summary>{{ t('listen.found') }}</summary><p class="printed" lang="{{ language }}">{{ item.printed }}</p></details>
-  {% elif item.printed %}<p class="printed" lang="{{ language }}">{{ item.printed }}</p>{% endif %}
+  {{ words(item, language) }}
   {% if item.caption %}<p class="pane-caption" lang="{{ language }}">{{ item.caption }}</p>{% endif %}
 </li>
 {%- endmacro %}

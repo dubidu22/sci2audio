@@ -89,7 +89,7 @@ The words spoken before a note's text ("Footnote 1.", "Fußnote 1."): the replac
 _Avoid_: footnote notice, footnote label (the printed mark)
 
 **Skip silently**:
-The third choice for a notice kind (formulas, tables and figures, code blocks) beside saying it is skipped and reading it as printed: its category stays on, its block-stage edits claim their blocks with the status skipped-silently, and the script reads nothing of those blocks, neither notice nor pause; a caption still reads at its printed place (#2327).
+The third choice for a notice kind (formulas, tables and figures, code blocks) beside saying it is skipped and reading it as printed: its category stays on, its block-stage edits claim their blocks with the status skipped-silently, and the script reads nothing of those blocks, neither notice nor pause; a caption still reads at its printed place (#2327). On the Listen page such an item stands in a box of its own that is no sentence: its name with the Shown beside button while the figures pane is visible, else what the pane would show; a click on it plays from the next sentence (#2328).
 _Avoid_: mute, hide, switched off (which reads the item as printed)
 
 **Second run**:

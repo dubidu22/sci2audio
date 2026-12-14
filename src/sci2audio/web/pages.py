@@ -123,6 +123,7 @@ from sci2audio.web.library import (
 from sci2audio.web.markers import count_captures
 from sci2audio.web.models import PREVIEW_LIMIT
 from sci2audio.web.player import (
+    ChangeView,
     PlayerView,
     chapter_data,
     continued_position,
@@ -2478,13 +2479,21 @@ def _capture_group(
 
 def _listen_changes(view: PlayerView, s: Strings) -> list[dict[str, Any]]:
     """The Listen panel's Changes (#393): each category the audiobook was made with, read-only
-    (D-665 conflict 3); its count only where the marks are drawn (D-704b)."""
+    (D-665 conflict 3); its count only where the marks are drawn (D-704b). A kind skipped
+    silently is named without the notice its category's name speaks of (#2328)."""
+
+    def label(change: ChangeView) -> str:
+        name = s.table.get(f"category.{change.category}", change.category)
+        return s.table.get(f"category_silent.{change.category}", name) if change.silent else name
+
     return [
         {
             "id": change.category,
-            "label": s.table.get(f"category.{change.category}", change.category),
-            "on": change.on,
-            "count": change.count,
+            "label": label(change),
+            "state": "silent" if change.silent else "on" if change.on else "off",
+            # an item skipped silently is no shown change (#2328): without any other of its
+            # category, no count is said
+            "count": None if change.silent and not change.count else change.count,
         }
         for change in view.changes
     ]

@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from silent_books import make_silent
 from test_web_figures import _outside, figure_epub, figure_pdf, kinds
 from test_web_listen_growing import FIGURED, GATE_TEXT, fragment, start_growing
 from test_web_player import make, player_data, readalong, record, server
@@ -24,6 +25,7 @@ from sci2audio.core import Block, BlockKind, Document, Section
 from sci2audio.extraction import read_epub, read_markdown, read_pdf
 from sci2audio.layout import build_document
 from sci2audio.testing.documents import make_document
+from sci2audio.textprep import Category
 from sci2audio.web.i18n import strings
 from sci2audio.web.player import PaneItem, PlayerView, build_view, player_of
 
@@ -113,6 +115,18 @@ def test_an_epub_picture_and_table_and_an_unnamed_figure() -> None:
     # no caption names it: the kind's own word, never the notice sentence
     assert (pane[unnamed].name(EN), pane[unnamed].name(DE)) == ("Figure", "Abbildung")
     assert len(pane[unnamed].images) == 1
+
+
+def test_an_unnamed_picture_skipped_silently_takes_no_notice_words_as_its_alt_text() -> None:
+    """#2328: in a notice box a picture without words of its own says the notice (#293);
+    skipped silently no word of the notice is on the page, and its name stands by it."""
+    document = build_document(read_epub(figure_epub(), "book.epub"))
+    _named, unnamed = kinds(document)[BlockKind.FIGURE]
+    spans = [span for span in spoken(document) if not document.blocks[span[0]].is_placeholder]
+    played = record(chunks=len(spans), skipped_silently=frozenset({"tables-and-figures"}))
+    view = build_view(document, played, readalong(spans))
+    assert [image.alt for image in items(view)[unnamed].images] == [""]
+    assert [image.alt for image in items(view_of(document))[unnamed].images] != [""]
 
 
 MARKDOWN = b"# One\n\nText here.\n\n$$\nE = mc^2\n$$\n\n```\ndef f():\n    return 1\n```\n\nEnd.\n"
@@ -664,6 +678,31 @@ def test_a_chapter_that_arrives_draws_its_notices_as_the_page_does(tmp_path: Pat
             assert box == on_page[chunk]
             assert box.startswith('<div class="block notice s beside"'), box
             assert "<details>" in box or '<pre class="code"' in box
+    finally:
+        book.gate.set()
+        wait(book.client, book.job)
+
+
+def test_a_growing_book_draws_its_silent_items_on_the_page_and_in_a_chapter_that_arrives(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#2328: while the audiobook is made, the page reads the kinds skipped silently off the
+    web's note (#724); a chapter that arrives draws its items as the page does (#2304)."""
+    make_silent(monkeypatch, Category.TABLES_AND_FIGURES, Category.CODE)
+    book = start_growing(tmp_path, data=FIGURED, name="paper.md")
+    try:
+        page = book.page()
+        shows = player_data(page)["shows"]
+        assert len(shows) == 2
+        assert notice_boxes(page) == {}
+        for n, (_, _, block, _) in enumerate(shows):
+            found = fragment(book, n).json()
+            assert found["shows"] == [shows[n]]
+            start = f'<div class="block notice silent beside" data-block="{block}">'
+            (box,) = re.findall(re.escape(start) + ".*?</div>", found["html"], re.S)
+            assert box in page
+            assert "shown-beside" in box
+            assert "Spoken notice" not in found["html"]
     finally:
         book.gate.set()
         wait(book.client, book.job)

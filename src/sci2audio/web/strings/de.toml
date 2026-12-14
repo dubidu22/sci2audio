@@ -229,6 +229,12 @@ abbreviations = "Abkürzungen: ausgeschrieben vorgelesen"
 acronyms = "Akronyme: ein Begriff, den der Text einführt, wird angekündigt und danach ausgeschrieben vorgelesen"
 numbers-and-units = "Zahlen, Symbole, Einheiten und Statistik: ausgesprochen"
 
+# der Name auf der Anhören-Seite für eine Art, die ohne Hinweis ausgelassen wurde; der Name oben nennt den Hinweis (#2328)
+[category_silent]
+formulas = "Formeln"
+tables-and-figures = "Tabellen und Abbildungen"
+code = "Codeblöcke"
+
 [voice]
 choose = "Stimme"
 accent_female = "{name}, {accent}, weiblich"
@@ -513,6 +519,7 @@ changes_hint = "Die Änderungen, mit denen dieses Hörbuch erstellt wurde. Was S
 changes_link = "Vorbereiten öffnen"
 change_on = "An"
 change_off = "Aus"
+change_silent = "Still übersprungen"  # eine Art von Eintrag, die das Hörbuch ohne Hinweis auslässt (#2328)
 change_count.one = "1 Änderung"
 change_count.other = "{n} Änderungen"
 focus = "Fokus-Hören"  # der Modus mit dem Satz allein, groß gesetzt (#394)
