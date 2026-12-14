@@ -503,8 +503,10 @@ def test_a_record_keeps_every_languages_hint_its_chapters_were_made_with() -> No
     raw = made(lambda data: data["settings"].update(footnote_hints={"en": "", "de": "Anm."}))
     asked = replace(ASKED, footnote_hints=NOTE)
     assert MadeWith(raw).kept_settings(asked)[0].footnote_hints == (("de", "Anm."), ("en", ""))
+    assert MadeWith(raw).kept_or_own(asked).footnote_hints == (("de", "Anm."), ("en", ""))
     # a record without the key was made with the languages' own words
     assert MadeWith(made()).kept_settings(asked)[0].footnote_hints == ()
+    assert MadeWith(made()).kept_or_own(asked).footnote_hints == ()
 
 
 def test_a_book_made_before_the_hints_is_made_again_with_the_saved_ones() -> None:
@@ -524,6 +526,7 @@ def test_a_record_holding_hints_no_job_writes_is_not_read(broken: Any) -> None:
     with pytest.raises(OutputExistsError) as raised:
         MadeWith(raw).kept_settings(ASKED)
     assert str(raised.value) == UNREADABLE_SETTINGS
+    assert MadeWith(raw).kept_or_own(ASKED) is ASKED
 
 
 def test_the_made_with_hash_moves_only_with_a_hint_of_the_users_own() -> None:

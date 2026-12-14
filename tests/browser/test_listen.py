@@ -92,29 +92,50 @@ def stretch_of(page: Page, element: str) -> tuple[float, float]:
 
 
 def bar_beside(page: Page, bar: str, element: str) -> dict[str, float]:
-    """The bar (D-724) against the element's lines: where its top and bottom are off from the
-    lines' (in px), and its left edge against the text column and the box it is in."""
+    """The bar (D-724) against the element's lines, once it is at rest: where its top and
+    bottom are off from the lines' (in px), and its left edge against the text column and the
+    box it is in. The page places the bar in the frame after the mark moved or the text
+    reflowed, and a busy computer draws that frame late (#2433), so this waits for frames
+    and not for a time: until five in a row show the same. It never waits for the right
+    place, so a bar that stays in a wrong one is told."""
     found: dict[str, float] = page.evaluate(
-        """([bar, element]) => {
-            const b = document.querySelector(bar);
-            const e = document.querySelector(element);
-            if (!b || !e || b.hidden) return {shown: 0};
-            const box = b.getBoundingClientRect();
-            const lines = [...e.getClientRects()].filter((r) => r.width && r.height);
-            const style = getComputedStyle(b);
-            return {
-                shown: 1,
-                top: box.top - Math.min(...lines.map((r) => r.top)),
-                bottom: box.bottom - Math.max(...lines.map((r) => r.bottom)),
-                left: box.left,
-                lines: Math.min(...lines.map((r) => r.left)),
-                width: parseFloat(style.borderLeftWidth),
-                colour: style.borderLeftColor,
-                animations: b.getAnimations().length,
-                transition: parseFloat(style.transitionDuration) || 0,
-                outer: b.offsetParent.getBoundingClientRect().left,
+        """([bar, element]) => new Promise((done) => {
+            // a scroll under way changes the last digits of a difference
+            const rounded = (px) => Math.round(px * 100) / 100;
+            const look = () => {
+                const b = document.querySelector(bar);
+                const e = document.querySelector(element);
+                if (!b || !e || !b.offsetParent) return {shown: 0};
+                const box = b.getBoundingClientRect();
+                const lines = [...e.getClientRects()].filter((r) => r.width && r.height);
+                const style = getComputedStyle(b);
+                return {
+                    shown: 1,
+                    top: rounded(box.top - Math.min(...lines.map((r) => r.top))),
+                    bottom: rounded(box.bottom - Math.max(...lines.map((r) => r.bottom))),
+                    left: box.left,
+                    lines: Math.min(...lines.map((r) => r.left)),
+                    width: parseFloat(style.borderLeftWidth),
+                    colour: style.borderLeftColor,
+                    animations: b.getAnimations().length,
+                    transition: parseFloat(style.transitionDuration) || 0,
+                    outer: b.offsetParent.getBoundingClientRect().left,
+                };
             };
-        }""",
+            let last = "";
+            let same = 0;
+            let frames = 0;
+            const step = () => {
+                const at = look();
+                const now = JSON.stringify(at);
+                same = now === last ? same + 1 : 1;
+                last = now;
+                frames += 1;
+                if (same === 5 || frames === 100) done({...at, rest: same === 5});
+                else requestAnimationFrame(step);
+            };
+            requestAnimationFrame(step);
+        })""",
         [bar, element],
     )
     return found
@@ -123,8 +144,8 @@ def bar_beside(page: Page, bar: str, element: str) -> dict[str, float]:
 def assert_beside(page: Page, bar: str, element: str) -> dict[str, float]:
     """The bar is shown, spans exactly the element's lines and stands left of them: on the
     sheet inside it, in its left padding; in Focus inside the window."""
-    page.wait_for_timeout(50)  # placed in the next frame
     at = bar_beside(page, bar, element)
+    assert at["rest"], f"the bar never came to rest: {at}"
     assert at["shown"], at
     assert abs(at["top"]) <= 1, at
     assert abs(at["bottom"]) <= 1, at
@@ -190,14 +211,67 @@ def test_the_bar_follows_the_sentence_when_the_text_reflows(signed_in: Page, liv
     page.wait_for_function("() => document.getElementById('audio').paused")
     wide = assert_beside(page, "#now-bar", NOW)
     page.set_viewport_size({"width": 700, "height": 720})
-    page.wait_for_timeout(200)
+    page.wait_for_function("() => window.innerWidth === 700")
     narrow = assert_beside(page, "#now-bar", NOW)
     assert narrow["left"] != wide["left"], (wide, narrow)
     page.set_viewport_size({"width": 1280, "height": 720})
+    page.wait_for_function("() => window.innerWidth === 1280")
     page.emulate_media(forced_colors="active")
     bar = assert_beside(page, "#now-bar", NOW)
     assert bar["colour"] not in ("rgba(0, 0, 0, 0)", "transparent"), bar
     page.emulate_media(forced_colors="none")
+
+
+def test_the_bar_is_looked_at_once_it_is_placed(signed_in: Page, live: Live) -> None:
+    """#2433: the page places the bar in its next frame, which a busy computer draws late.
+    Here every frame comes 0.3 s late: until then the bar stands beside the sentence before,
+    and in Focus there is none."""
+    page = signed_in
+    make_audiobook(page, live)
+    page.locator(f"#{chunk_id(page, 'We measured it twice.')}").click()
+    page.get_by_role("button", name="Pause").click()
+    page.wait_for_function("() => document.getElementById('audio').paused")
+    assert_beside(page, "#now-bar", NOW)
+    page.evaluate(
+        """() => {
+            const frame = window.requestAnimationFrame.bind(window);
+            window.requestAnimationFrame = (step) => setTimeout(() => frame(step), 300);
+        }"""
+    )
+    page.locator(f"#{chunk_id(page, 'Things happen')}").evaluate("e => e.click()")
+    assert_beside(page, "#now-bar", NOW)
+    page.get_by_role("button", name="Focus listening").click()
+    assert_beside(page, "#focus-bar", "#focus-now")
+
+
+def test_a_bar_in_the_wrong_place_is_caught(signed_in: Page, live: Live) -> None:
+    """The check itself (#2433): it waits for the bar, not until the bar is right."""
+    page = signed_in
+    make_audiobook(page, live)
+    page.locator(f"#{chunk_id(page, 'We measured it twice.')}").click()
+    page.get_by_role("button", name="Pause").click()
+    page.wait_for_function("() => document.getElementById('audio').paused")
+    bar = page.locator("#now-bar")
+    for name, value in (("margin-top", "6px"), ("margin-left", "60px"), ("display", "none")):
+        assert_beside(page, "#now-bar", NOW)
+        bar.evaluate("(b, [name, value]) => b.style.setProperty(name, value)", [name, value])
+        with pytest.raises(AssertionError):
+            assert_beside(page, "#now-bar", NOW)
+        bar.evaluate("(b, name) => b.style.removeProperty(name)", name)
+    with pytest.raises(AssertionError):  # beside another sentence
+        assert_beside(page, "#now-bar", f"#{chunk_id(page, 'Things happen')}")
+    bar.evaluate(
+        """(b) => {
+            let n = 0;
+            const move = () => {
+                b.style.marginTop = `${n++ % 2}px`;
+                requestAnimationFrame(move);
+            };
+            move();
+        }"""
+    )
+    with pytest.raises(AssertionError, match="never came to rest"):
+        assert_beside(page, "#now-bar", NOW)
 
 
 def test_under_reduced_motion_the_mark_is_the_same(signed_in: Page, live: Live) -> None:
