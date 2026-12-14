@@ -164,15 +164,18 @@ def test_esc_closes_the_open_menu_first_and_then_leaves_focus(
     page.keyboard.press("Escape")
     assert not focusing(page)
     expect(page.locator("#focus-on")).to_be_focused()
-    # F leaves Focus with the menu open, and opens Focus with the sheet's menu open
+    # F leaves Focus with the menu open, and opens Focus with the sheet's menu open, the
+    # focus out of the menu both times: no focus leaves it, which would close it by itself
     enter_focus(page)
     open_menu(page)
+    nobody_focused(page)
     page.keyboard.press("f")
     assert not focusing(page)
     closed(page)
     expect(page.locator("#focus-on")).to_be_focused()
     sheet_button(page).click()
     expect(sheet_menu(page)).to_be_visible()
+    nobody_focused(page)
     page.keyboard.press("f")
     expect(page.locator("#focus-view")).to_be_focused()
     closed(page)
