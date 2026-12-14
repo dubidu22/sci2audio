@@ -87,10 +87,13 @@
 {#- An item of the footnote strip (#2309, spec #2294 decisions 10 and 13): the note as the
     text draws it, with the same `parts`, in the document's `language`. Its sentences carry
     the ids of the text's own as `data-element`, so no id is drawn twice and player.js finds
-    the sentence being read in it. Drawn hidden: player.js shows the note of the sentence
-    being read. -#}
+    the sentence being read in it. A note left out on the Prepare page (#2313, spec decision
+    14) is "Not read" here as in the text, and has no sentence to find; the tag is the
+    interface's word, so it names its own language in the note's. Drawn hidden: player.js
+    shows the note of the sentence being read. -#}
 {% macro strip_item(item, language) -%}
-<li class="strip-item" data-block="{{ item.note.block }}" hidden><p class="strip-note" lang="{{ language }}">
+<li class="strip-item" data-block="{{ item.note.block }}" hidden><p class="strip-note{% if not item.block.read %} unread{% endif %}" lang="{{ language }}">
+{%- if not item.block.read %}<span class="unread-tag" lang="{{ t('common.language') }}">{{ t('listen.not_read') }}</span> {% endif -%}
 {%- for piece in item.block.pieces -%}
 {%- if piece.element -%}<span class="strip-s" data-element="{{ piece.element }}">{{ parts(piece) }}</span>
 {%- else -%}{{ parts(piece) }}{%- endif -%}

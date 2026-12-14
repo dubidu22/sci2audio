@@ -1096,6 +1096,8 @@ dialog.enlarged-sheet::backdrop { background: rgba(17, 19, 23, .45); }
 .view .strip-list li.strip-item.reading { border-left-color: var(--ink-2); background-color: var(--desk); }
 @media (forced-colors: active) { .view .strip-list li.strip-item.reading { border-left-color: Highlight; } }
 .view .strip-item p { max-width: none; margin: 0; }
+/* a note left out on the Prepare page (#2313) keeps the quieter ink its block has in the text */
+.view .strip-item p.unread { color: var(--ink-2); }
 /* while the strip is shown (#2311, spec #2294 decision 15), a note it draws leaves the text
    and only its number stays at each of its marks, small and raised as printed; a click on it
    shows the note in the strip. Minimised, the note shows in the text as before. */

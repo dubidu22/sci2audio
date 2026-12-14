@@ -1286,6 +1286,93 @@ def test_a_note_left_out_on_prepare_shows_at_its_set_aside_move_s_mark_sentence(
     ]
 
 
+def left_out_view(
+    document: Document,
+    spans: Sequence[tuple[int, int, int]],
+    chapters: Sequence[tuple[str, int]] = (("One", 0),),
+    chapter_of: Sequence[int] | None = None,
+) -> player.PlayerView:
+    """The view of an audiobook made with "Footnote texts" on: every note left out."""
+    made = record(chunks=len(spans), switched_off=frozenset())
+    return build_view(document, made, readalong(spans, chapters, chapter_of))
+
+
+def test_a_left_out_note_with_no_found_mark_shows_with_the_first_sentence_read_after_it() -> None:
+    """#2313: "1" and "2" in the running text are no superscripts, so nothing names the
+    sentence of the notes' marks; each shows with the sentence the voice reads first after
+    its printed place, both notes printed there together, at that sentence's first piece."""
+    document = make_document(
+        [
+            ("paragraph", "It works 1 and 2. It holds."),
+            Block(BlockKind.FOOTNOTE, "1 A note.", label="1"),
+            Block(BlockKind.FOOTNOTE, "2 Another.", label="2"),
+            ("paragraph", "More of it. The end."),
+        ]
+    )
+    spans = [(0, 0, 17), (0, 18, 27), (3, 0, 11), (3, 12, 20)]
+    assert notes(left_out_view(document, spans)) == [
+        note(1, (2.0, 2), left_out=True),
+        note(2, (2.0, 2), mark="2", left_out=True),
+    ]
+
+
+def test_a_left_out_note_with_nothing_read_after_it_shows_with_the_chapter_s_last_sentence() -> (
+    None
+):
+    """Printed at its chapter's end, the note still shows in its own chapter: with the last
+    sentence read there, never with the next chapter's first."""
+    document = make_document(
+        [
+            ("heading", "1 One"),
+            ("paragraph", "It works 1. It holds."),
+            Block(BlockKind.FOOTNOTE, "1 A note.", label="1"),
+            ("heading", "2 Two"),
+            ("paragraph", "More."),
+        ],
+        sections=[Section("1 One", 1, 0, 3), Section("2 Two", 1, 3, 5)],
+    )
+    spans = [(0, 0, 5), (1, 0, 11), (1, 12, 21), (3, 0, 5), (4, 0, 5)]
+    view = left_out_view(document, spans, (("One", 0), ("Two", 3)), [0, 0, 0, 1, 1])
+    wanted = note(2, (2.0, 2), left_out=True)
+    assert notes(view) == [wanted]
+    assert [player.chapter_data(view, n)["notes"] for n in (0, 1)] == [[wanted], []]
+
+
+def test_a_left_out_note_of_a_chapter_that_does_not_play_is_not_listed() -> None:
+    """Its mark not found, or found in a sentence of the chapter that does not play: the
+    second note's, though its own block stands in the chapter that plays."""
+    document = make_document(
+        [
+            ("heading", "1 One"),
+            ("paragraph", "It works."),
+            Block(BlockKind.FOOTNOTE, "2 Another.", label="2"),
+            ("heading", "2 Two"),
+            ("paragraph", "More 1. It holds.2"),
+            Block(BlockKind.FOOTNOTE, "1 A note.", label="1"),
+        ],
+        sections=[Section("1 One", 1, 0, 3), Section("2 Two", 1, 3, 6)],
+        tags={4: [(17, 18, "sup")]},
+    )
+    assert notes(left_out_view(document, [(0, 0, 5), (1, 0, 9)])) == []
+
+
+def test_a_left_out_note_whose_mark_stands_in_a_block_not_read_shows_after_that_block() -> None:
+    """The mark's own sentence is never read (its block is left out too), so the note shows
+    with the first sentence read after the mark, not after its printed place further on."""
+    document = make_document(
+        [
+            ("paragraph", "It works.1"),
+            ("paragraph", "More."),
+            ("paragraph", "Even more."),
+            Block(BlockKind.FOOTNOTE, "1 A note.", label="1"),
+            ("paragraph", "The end."),
+        ],
+        tags={0: [(9, 10, "sup")]},
+    )
+    view = left_out_view(document, [(1, 0, 5), (2, 0, 10), (4, 0, 8)])
+    assert notes(view) == [note(3, (0.0, 0), left_out=True)]
+
+
 @pytest.mark.parametrize("language", ["en", "de"])
 def test_the_hint_is_found_by_its_span_and_a_chunk_holding_more_is_shared(language: str) -> None:
     """Spec decision 18: the hint is the chunk inside the introduction's span, whatever it
