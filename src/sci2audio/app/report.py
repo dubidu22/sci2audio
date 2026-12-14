@@ -3,7 +3,8 @@
 The report lists every edit the text steps proposed: its category, step, reason, the
 original text and what is said instead, the page it is printed on, its chapter and what
 became of it (applied, set aside by the overlap rule with the edit that won, switched off,
-kept short: a defined term heard in full often enough before, #1703), and whether it is
+kept short: a defined term heard in full often enough before, #1703, skipped silently: an
+item left out with no notice, #2329), and whether it is
 spoken (not when its chapter is not chosen). It counts the edits per
 category and names the chapters, the steps that failed and the steps not run for the
 language. JSON format "sci2audio-report", version 1, owned by the app; a Markdown version
@@ -135,6 +136,7 @@ class CategoryCount:
     set_aside: int = 0
     switched_off: int = 0
     kept_short: int = 0  # a defined term read as printed: heard in full before (#1703)
+    skipped_silently: int = 0  # an item left out with no notice (#2329)
 
 
 @dataclass(frozen=True)
@@ -281,6 +283,7 @@ def build_report(
                 set_aside=sum(edit.status is Status.SET_ASIDE for edit in mine),
                 switched_off=sum(edit.status is Status.SWITCHED_OFF for edit in mine),
                 kept_short=sum(edit.status is Status.KEPT_SHORT for edit in mine),
+                skipped_silently=sum(edit.status is Status.SKIPPED_SILENTLY for edit in mine),
             )
         )
     chapters = tuple(
@@ -486,7 +489,8 @@ def report_data(report: Report) -> dict[str, Any]:
     a page's text can't be read, `picture_pages` (#186) only when a PDF page holds pictures
     and no text, and `recovered_pages` (#618) only when a page's letters were recognised
     from their shapes, so the reports of other documents are as before; so `chooser`, and
-    an edit's `decided`, only when the job had the AI chooser on (#1645)."""
+    an edit's `decided`, only when the job had the AI chooser on (#1645), and a category's
+    count `skipped_silently` only when an item of it is (#2329)."""
     data = {
         "format": FORMAT,
         "version": VERSION,
@@ -528,6 +532,7 @@ def report_data(report: Report) -> dict[str, Any]:
                 "set_aside": count.set_aside,
                 "switched_off": count.switched_off,
                 "kept_short": count.kept_short,
+                **({"skipped_silently": count.skipped_silently} if count.skipped_silently else {}),
             }
             for count in report.counts
         },
@@ -642,18 +647,20 @@ def report_markdown(report: Report) -> str:
             f"| {entry.chapter.index + 1} | {_md(entry.chapter.title)} | {page} | {read} "
             f"| {entry.utterances} |"
         )
+    silent = any(count.skipped_silently for count in report.counts)  # else no column (#2329)
     out += [
         "",
         "## Edits per category",
         "",
         "| Category | Applied | Not spoken (chapter not chosen) | Set aside | Switched off "
-        "| Kept short |",
-        "|---|---|---|---|---|---|",
+        "| Kept short |" + (" Skipped silently |" if silent else ""),
+        "|---|---|---|---|---|---|" + ("---|" if silent else ""),
     ]
     for count in report.counts:
         out.append(
             f"| {count.category.label} | {count.applied} | {count.not_spoken} "
             f"| {count.set_aside} | {count.switched_off} | {count.kept_short} |"
+            + (f" {count.skipped_silently} |" if silent else "")
         )
     for count in report.counts:
         mine = [edit for edit in report.edits if edit.category is count.category]
@@ -797,6 +804,10 @@ def _edit(
         # read as printed; the step's reason says why it would be said in full
         said, kept_short = original, scope
         reason = f"said as {_one_line(original)}: heard in full earlier in this {scope}"
+    elif outcome.status is Status.SKIPPED_SILENTLY:
+        # nothing is read; the step's reason names the notice it would be read as
+        said = ""
+        reason = f"no notice is read: Skip silently is chosen for {outcome.category.label.lower()}"
     return ReportEdit(
         category=outcome.category,
         step=edit.step,
@@ -852,13 +863,14 @@ def _edit_data(edit: ReportEdit) -> dict[str, Any]:
 
 def _edit_line(edit: ReportEdit) -> str:
     place = _page_text(edit.where)
+    silent = edit.status is Status.SKIPPED_SILENTLY
     said = {
         EditKind.REMOVE: "left out",
         EditKind.REPLACE: f"read as “{_md(_one_line(edit.said))}”",
         EditKind.PAUSE: "a pause",
         EditKind.ASK: "read as printed until you decide",
         EditKind.MOVE: f"read after its mark ({_page_text(edit.to)})" if edit.to else "",
-    }[edit.kind]
+    }[EditKind.REMOVE if silent else edit.kind]
     what = f"“{_md(shown_original(edit.original))}”" if edit.original else "(position)"
     if edit.status is Status.SET_ASIDE and edit.won_by is not None:
         step, kind, where = edit.won_by
@@ -867,6 +879,8 @@ def _edit_line(edit: ReportEdit) -> str:
         status = "switched off"
     elif edit.status is Status.KEPT_SHORT:
         status = "kept short"
+    elif silent:
+        status = "skipped silently"
     elif not edit.spoken:
         status = "not spoken (chapter not chosen)"
     else:

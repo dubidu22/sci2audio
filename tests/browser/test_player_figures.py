@@ -14,16 +14,15 @@ import struct
 from pathlib import Path
 from typing import Any
 
-import pytest
 from epub_maker import Item, make_epub
 from pdf_maker import Rect, Text, make_pdf
 from playwright.sync_api import Page, Route, expect
-from silent_books import make_silent
 from test_player import highlighted, listen_to, paused
 
 from conftest import Live, at_rest, check_axe, tab_key
+from sci2audio.app import JobSettings, save_settings
+from sci2audio.app.settings import SILENT_KINDS
 from sci2audio.extraction.cover import png
-from sci2audio.textprep import Category
 
 FIGURE = "#text .notice img.figure"
 
@@ -343,12 +342,11 @@ def silent_epub() -> bytes:
     )
 
 
-def open_silent(
-    page: Page, live: Live, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> list[int]:
-    """Opens the audiobook of `silent_epub` made with every kind skipped silently, with the
-    figures pane beside the text, and gives the blocks of its three items."""
-    make_silent(monkeypatch, Category.FORMULAS, Category.TABLES_AND_FIGURES, Category.CODE)
+def open_silent(page: Page, live: Live, tmp_path: Path) -> list[int]:
+    """Opens the audiobook of `silent_epub` made with every kind skipped silently, as saved
+    in the settings (#2329), with the figures pane beside the text, and gives the blocks of
+    its three items."""
+    save_settings(JobSettings(skipped_silently=SILENT_KINDS), live.config.config_file)
     page.set_viewport_size({"width": 1280, "height": 900})
     listen_to(page, live, tmp_path / "silent.epub", silent_epub())
     at_rest(page)
@@ -394,13 +392,13 @@ HELD = ("img", "printed", "pre")
 
 
 def test_a_silent_item_is_one_line_beside_the_pane_and_stands_whole_without_it(
-    signed_in: Page, live: Live, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    signed_in: Page, live: Live, tmp_path: Path
 ) -> None:
     """While the pane is visible its place in the text holds its name and the Shown beside
     button on one line; minimised, or where the pane does not stand beside the text, its
     picture, printed text or code and its name. No notice was spoken, so none is shown."""
     page = signed_in
-    blocks = open_silent(page, live, tmp_path, monkeypatch)
+    blocks = open_silent(page, live, tmp_path)
     expect(page.locator("#text")).not_to_contain_text("Spoken notice")
     expect(page.locator("#text")).not_to_contain_text("skipped")
     expect(page.locator("#text .unread-tag")).to_have_count(0)
@@ -437,12 +435,12 @@ def test_a_silent_item_is_one_line_beside_the_pane_and_stands_whole_without_it(
 
 
 def test_a_silent_item_is_no_sentence_and_a_click_on_it_plays_from_the_next_one(
-    signed_in: Page, live: Live, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    signed_in: Page, live: Live, tmp_path: Path
 ) -> None:
     """The highlight goes from the sentence before it to the one after it; its button brings
     the item to the front of the pane and plays nothing."""
     page = signed_in
-    figure, table, code = open_silent(page, live, tmp_path, monkeypatch)
+    figure, table, code = open_silent(page, live, tmp_path)
     data = player_data(page)
     events = {block: (at, chunk) for at, chunk, block, _ in data["shows"]}
     elements = [chunk[3] for chunk in data["chunks"]]
@@ -490,11 +488,11 @@ def test_a_silent_item_is_no_sentence_and_a_click_on_it_plays_from_the_next_one(
 
 
 def test_the_page_with_silent_items_passes_axe_in_light_dark_and_german(
-    signed_in: Page, live: Live, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    signed_in: Page, live: Live, tmp_path: Path
 ) -> None:
     """At 1024, 1280 and 1440 px, the pane visible and minimised, the Changes tab open."""
     page = signed_in
-    blocks = open_silent(page, live, tmp_path, monkeypatch)
+    blocks = open_silent(page, live, tmp_path)
     for language, state in (("en", "Skipped silently"), ("de", "Still übersprungen")):
         if language == "de":
             page.set_extra_http_headers({"Accept-Language": "de"})

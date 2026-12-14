@@ -1716,6 +1716,8 @@ function documentPage() {
       const remembered = {
         ...saved.settings,
         ...settings,
+        // a kind switched off here is no longer skipped silently: the settings refuse both (#2329)
+        skipped_silently: saved.settings.skipped_silently.filter((c) => !settings.switched_off.includes(c)),
         language: saved.settings.language,
         voice: rememberedVoice(saved.settings.voice),
       };

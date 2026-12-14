@@ -143,6 +143,10 @@ WHY_ACRONYMS_WHEN_CHANGED = (
     "named only when not its default, so every settings file, report and record made before "
     "#1703 reads as before, and the made-with hash of such an audiobook stays"
 )
+WHY_SILENT_WHEN_SOME = (
+    "named only when a kind is skipped silently, so every settings file, report and record "
+    "made before #2329 reads as before, and the made-with hash of such an audiobook stays"
+)
 # `convert --ai` without a limit takes the proposed one; the model and the limit are only
 # taken with --ai, which they therefore come with (#1658)
 PROPOSED = {"ai_limit": "proposed"}
@@ -165,6 +169,17 @@ SETTINGS: dict[str, Setting] = {
         board=ALWAYS,
         flags=("--off", "citations,links"),
         commands=SCRIPT_AND_CONVERT,
+    ),
+    "skipped_silently": Setting(
+        other=frozenset({Category.CODE, Category.TABLES_AND_FIGURES}),
+        written=["code", "tables-and-figures"],
+        saved=WHEN_CHANGED,
+        record=WHEN_CHANGED,
+        board=ALWAYS,
+        flags=(),
+        commands=(),
+        why={SAVED: WHY_SILENT_WHEN_SOME, RECORD: WHY_SILENT_WHEN_SOME},
+        why_no_flag="`--skip-silently` is #2330",
     ),
     "chapters": Setting(
         other=(1, 0),
@@ -321,6 +336,7 @@ SAVED_KEYS = [
     "version",
     "language",
     "switched_off",
+    "skipped_silently",
     "voice",
     "speed",
     "letter_pace",
@@ -344,6 +360,7 @@ SAVED_KEYS_OF_THE_DEFAULTS = [
 RECORD_KEYS = [
     "language",
     "switched_off",
+    "skipped_silently",
     "chapters",
     "voice",
     "speed",
@@ -365,6 +382,7 @@ RECORD_KEYS_OF_THE_DEFAULTS = [
 BOARD_KEYS = [
     "language",
     "switched_off",
+    "skipped_silently",
     "chapters",
     "voice",
     "speed",
@@ -381,6 +399,7 @@ BOARD_KEYS = [
 BOARD_KEYS_OF_THE_DEFAULTS = [
     "language",
     "switched_off",
+    "skipped_silently",
     "chapters",
     "voice",
     "speed",

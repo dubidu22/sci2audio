@@ -18,7 +18,6 @@ from typing import Any
 import pytest
 from audiobook_builder import TITLES, Bench, command_line
 from long_book import CHAPTERS, PAGES, PARAGRAPHS, long_book
-from silent_books import make_silent
 from test_web_player import _Mover, make, player_data, readalong, record, server, work_of
 from web_helpers import (
     events,
@@ -913,7 +912,7 @@ def test_the_page_data_holds_a_show_event_for_every_placeholder(tmp_path: Path) 
             assert at == data["chunks"][chunk][0]
 
 
-KINDS = (Category.FORMULAS, Category.TABLES_AND_FIGURES, Category.CODE)
+KINDS = ["code", "formulas", "tables-and-figures"]
 
 
 def silent_box(page: str, block: int) -> str:
@@ -944,7 +943,6 @@ def silent_box(page: str, block: int) -> str:
 )
 def test_an_audiobook_made_with_skip_silently_opens_with_its_items_beside(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
     language: str,
     names: list[str],
     kinds: list[str],
@@ -954,15 +952,16 @@ def test_an_audiobook_made_with_skip_silently_opens_with_its_items_beside(
     """#2328: a real job that skipped every kind silently. Its Listen page opens; each item
     is a box that is no sentence, with its name, what it holds and a Shown beside button,
     and one placed event; the Changes tab names the kinds and counts nothing of them."""
-    make_silent(monkeypatch, *KINDS)
     client, config = server(tmp_path)
     with client:
-        made = make(client, SHOWING, "paper.md")
+        made = make(client, SHOWING, "paper.md", skipped_silently=KINDS)
         assert made["job"]["state"] == "done", made["job"]
         doc = made["doc"]["id"]
         work = work_of(config, doc)
-        for name in ("audio.json", "chapters.json"):
-            assert "skipped_silently" in (work / name).read_text(encoding="utf-8")
+        audio = json.loads((work / "audio.json").read_text(encoding="utf-8"))
+        chapters = json.loads((work / "chapters.json").read_text(encoding="utf-8"))
+        assert audio["settings"]["skipped_silently"] == KINDS
+        assert chapters["made"]["settings"]["skipped_silently"] == KINDS
         page = page_of(client, doc, language=language)
         document = player.load_document(work)
         blocks = [n for n, block in enumerate(document.blocks) if block.is_placeholder]

@@ -106,8 +106,10 @@ def start_growing(
     gate_text: str = GATE_TEXT,
     data: bytes | None = None,
     name: str = "paper.pdf",
+    **settings: Any,
 ) -> Growing:
-    """`data` is the file the job reads, named `name` (else the three-chapter PDF)."""
+    """`data` is the file the job reads, named `name` (else the three-chapter PDF);
+    `settings` are the job's."""
     gate = threading.Event()
 
     def at_gate(text: str) -> None:
@@ -116,7 +118,7 @@ def start_growing(
 
     client, config = server(tmp_path, FakeVoice(on_speak=at_gate))
     doc = upload(client, data or three_chapters(), name)["id"]
-    body = {"kind": "audio", "document": doc, "settings": {}}
+    body = {"kind": "audio", "document": doc, "settings": settings}
     job = client.post("/api/v1/jobs", json=body).json()["id"]
     deadline = time.monotonic() + 60
     while len(playable(client, job)) < ready:

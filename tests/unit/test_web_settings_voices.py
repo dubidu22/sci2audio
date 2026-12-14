@@ -53,6 +53,7 @@ def test_settings_start_from_the_defaults_with_every_choice(server: tuple[FastAP
     assert data["settings"] == {
         "language": "",
         "switched_off": ["footnote-texts"],
+        "skipped_silently": [],
         "voice": "",
         "speed": 1.0,
         "letter_pace": "normal",
@@ -88,6 +89,7 @@ def test_settings_are_saved_to_the_settings_file(server: tuple[FastAPI, Any]) ->
     chosen = {
         "language": "en-GB",
         "switched_off": ["links", "citations"],
+        "skipped_silently": ["tables-and-figures", "code"],
         "voice": "bm_george",
         "speed": 1.25,
         "letter_pace": "slower",
@@ -100,7 +102,11 @@ def test_settings_are_saved_to_the_settings_file(server: tuple[FastAPI, Any]) ->
     }
     response = client.put("/api/v1/settings", json=chosen)
     assert response.status_code == 200
-    assert response.json() == {**chosen, "switched_off": ["citations", "links"]}
+    assert response.json() == {
+        **chosen,
+        "switched_off": ["citations", "links"],
+        "skipped_silently": ["code", "tables-and-figures"],
+    }
     saved = json.loads(config.config_file.read_text(encoding="utf-8"))
     assert saved["voice"] == "bm_george"
     assert saved["letter_pace"] == "slower"

@@ -3,19 +3,26 @@
 import json
 import re
 from dataclasses import replace
+from typing import Any
 
+from app_helpers import document_with
+from chooser_helpers import MODEL, Brackets, FakeDecider, MemoryStore
 from hypothesis import given
 from hypothesis import strategies as st
 
 from sci2audio.app import (
     JobSettings,
+    Report,
+    ScriptResult,
     build_report,
     prepare_script,
+    record_form,
     report_data,
     report_markdown,
     script_text,
     shown_original,
 )
+from sci2audio.app.chooser import Chooser
 from sci2audio.app.report import FORMAT, VERSION, document_language, report_language
 from sci2audio.core import (
     Block,
@@ -34,7 +41,7 @@ from sci2audio.core import (
     TextRun,
 )
 from sci2audio.testing import make_document
-from sci2audio.textprep import Category, Stage, StepContext, TextStep
+from sci2audio.textprep import Category, CodeNoticeStep, Stage, StepContext, TextStep
 from sci2audio.textprep.characters import UnicodeStep
 from sci2audio.textprep.hyphens import LineEndHyphenStep
 
@@ -309,3 +316,113 @@ def test_a_job_reads_its_documents_language_as_its_report_would_say_it() -> None
         assert document_language(document) == report_language({"language": tag})
     by_hand = replace(make_document([("paragraph", "Text.")]), language="not a tag")
     assert document_language(by_hand) == "en"
+
+
+# ---- items skipped silently (#2329, spec #2294 decision 17) ----------------------------------
+
+
+def with_items() -> Document:
+    """A table with its caption, a code block and a formula, prose between them; the second
+    chapter holds the formula."""
+    return document_with(
+        [
+            ("heading", "1 Intro"),
+            ("paragraph", "The scores follow."),
+            Block(BlockKind.CAPTION, "Table 1: Mean scores.", describes=3, label="Table 1"),
+            ("table", "Group Mean\nA 1.2"),
+            ("code", "print(1)"),
+            ("heading", "2 More"),
+            ("formula", "E = mc^2"),
+            ("paragraph", "It holds."),
+        ],
+        (Section("1 Intro", 1, 0, 5), Section("2 More", 1, 5, 8)),
+    )
+
+
+KINDS = frozenset({Category.FORMULAS, Category.TABLES_AND_FIGURES, Category.CODE})
+
+
+def silently(*kinds: Category, **more: Any) -> tuple[ScriptResult, Report]:
+    settings = JobSettings(skipped_silently=frozenset(kinds), **more)
+    result = prepare_script(with_items(), settings)
+    return result, build_report(result, record_form(settings))
+
+
+def test_a_job_skips_its_kinds_silently_and_reads_the_rest() -> None:
+    result, _ = silently(Category.TABLES_AND_FIGURES, Category.CODE)
+    assert [u.text for u in result.utterances if not u.pause] == [
+        "1 Intro",
+        "The scores follow.",
+        "Table 1: Mean scores.",
+        "2 More",
+        "A formula is skipped.",
+        "It holds.",
+    ]
+
+
+def test_the_second_run_with_a_models_choices_skips_silently_too() -> None:
+    words = "Wir trafen uns wieder (Sommer, 2019) am See."
+    document = document_with([("paragraph", words), ("code", "print(1)")], language="de")
+    settings = JobSettings(ai=True, skipped_silently=frozenset({Category.CODE}))
+    chooser = Chooser(MODEL, MemoryStore(), FakeDecider("b"), 1.0)
+    result = prepare_script(document, settings, [CodeNoticeStep(), Brackets()], chooser=chooser)
+    said = " ".join(u.text for u in result.utterances)
+    assert "(Sommer, 2019)" in said  # the choice was taken, so the steps ran twice
+    assert "Codeblock" not in said
+    assert "print" not in said
+
+
+def test_the_json_lists_each_silent_item_as_left_out() -> None:
+    _, report = silently(*KINDS)
+    data = report_data(report)
+    silent = [edit for edit in data["edits"] if edit["status"] == "skipped-silently"]
+    assert [(e["category"], e["original"], e["block"], e["chapter"]) for e in silent] == [
+        ("formulas", "E = mc^2", 6, 1),
+        ("tables-and-figures", "Group Mean\nA 1.2", 3, 0),
+        ("code", "print(1)", 4, 0),
+    ]
+    for edit in silent:
+        assert (edit["said"], edit["spoken"], edit["kind"]) == ("", False, "replace")
+        assert "Skip silently" in edit["reason"]
+        assert "is read instead" not in edit["reason"]  # the notice step's own reason
+    assert "is skipped" not in json.dumps(data["edits"])
+    assert data["settings"]["skipped_silently"] == ["code", "formulas", "tables-and-figures"]
+
+
+def test_the_counts_name_silent_items_only_where_there_are_some() -> None:
+    _, report = silently(Category.CODE)
+    counts = report_data(report)["counts"]
+    assert counts["code"] == {
+        "label": "Code blocks", "applied": 0, "not_spoken": 0, "set_aside": 0,
+        "switched_off": 0, "kept_short": 0, "skipped_silently": 1,
+    }  # fmt: skip
+    assert [kind for kind, count in counts.items() if "skipped_silently" in count] == ["code"]
+    _, plain = silently()
+    assert "skipped" not in json.dumps(report_data(plain)["counts"])
+
+
+def test_the_markdown_reads_a_silent_item_as_left_out() -> None:
+    _, report = silently(Category.CODE, chapters=(1,))
+    text = report_markdown(report)
+    assert (
+        "| Category | Applied | Not spoken (chapter not chosen) | Set aside | Switched off "
+        "| Kept short | Skipped silently |\n|---|---|---|---|---|---|---|\n" in text
+    )
+    assert "| Code blocks | 0 | 0 | 0 | 0 | 0 | 1 |" in text
+    assert "| Formulas | 1 | 0 | 0 | 0 | 0 | 0 |" in text
+    assert (
+        "- page 1, chapter 1, skipped silently: “print(1)” → left out. "
+        "Reason: no notice is read: Skip silently is chosen for code blocks. "
+        "Step: code-notices." in text
+    )
+
+
+def test_a_report_without_a_silent_item_has_no_column_for_them() -> None:
+    _, plain = silently()
+    chosen = JobSettings(skipped_silently=frozenset({Category.CODE}))
+    none = build_report(
+        prepare_script(two_pages(), chosen, [Fixed("cite", EDITS)]), record_form(chosen)
+    )
+    for report in (plain, none):
+        assert "Switched off | Kept short |\n" in report_markdown(report)
+        assert "ilently" not in report_markdown(report)
