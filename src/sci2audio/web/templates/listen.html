@@ -44,6 +44,26 @@
 {% macro area_handle(id, orientation, name) -%}
 <div class="area-handle" id="{{ id }}-handle" role="separator" aria-orientation="{{ orientation }}" aria-controls="{{ id }}" aria-label="{{ name }}" data-minimised="{{ t('listen.area_minimised') }}" aria-disabled="true"></div>
 {%- endmacro %}
+{#- A View button and its menu (#2320, spec #2294 decision 21): the sheet's, and the one in
+    Focus listening (#2323), each with ids of its own after `name`. An item is its
+    `data-view`, its role, whether it is checked (none: an action), its keys and its label;
+    the link to Settings ends every one. An item offers its letters only while the keys are
+    on, and Esc always, as it leaves Focus either way (#394); its name stays the label alone.
+    Drawn disabled, the button and its items, until player.js's viewMenu() wires them
+    (#350). -#}
+{% macro view_menu(name, items) -%}
+<div class="view-menu">
+        <button type="button" class="sm" id="{{ name }}-button" aria-haspopup="menu" aria-expanded="false" aria-controls="{{ name }}-menu" disabled><span>{{ t('listen.view') }}</span>{{ icon('chev', 's') }}</button>
+        <ul class="view-list" id="{{ name }}-menu" role="menu" aria-labelledby="{{ name }}-button" hidden>
+          {%- for view, role, checked, letters, label in items %}
+          {%- set offered = letters if keys else letters | select('equalto', 'Esc') | list %}
+          <li role="none"><button type="button" role="{{ role }}" data-view="{{ view }}" tabindex="-1"{% if checked is not none %} aria-checked="{{ 'true' if checked else 'false' }}"{% endif %}{% if offered %} aria-keyshortcuts="{{ offered | map('replace', 'Esc', 'Escape') | join(' ') }}"{% endif %} disabled><span class="view-check" aria-hidden="true">{% if checked is not none %}{{ icon('check', 's') }}{% endif %}</span><span class="view-label">{{ label }}</span>{% if offered %}<span class="view-key" aria-hidden="true">{% for letter in offered %}{{ key(letter) }}{% if not loop.last %} {% endif %}{% endfor %}</span>{% endif %}</button></li>
+          {%- endfor %}
+          <li role="separator"></li>
+          <li role="none"><a role="menuitem" href="/settings" tabindex="-1"><span class="view-check" aria-hidden="true"></span><span class="view-label">{{ t('listen.view_settings') }}</span></a></li>
+        </ul>
+      </div>
+{%- endmacro %}
 {{ paper_head(head, 'listen', 'listen-title', '') }}
 {% if not view %}
 <p class="note" id="listen-problem">{% if folder_lost %}{{ folder_lost_text(folder_lost) }}{% else %}{{ problem }}{% endif %}</p>
@@ -126,28 +146,17 @@
         window as well, so there is one path to test. The three areas are switches drawn in
         the state the page is drawn in, which player.js's viewMenu() keeps in step with every
         change, by key, button or handle; Focus listening is an action, as this menu is hidden
-        while Focus is on, and so is Reset layout (#2322), which has no key. Each other one
-        offers its key only while the keys are on; its name stays the label alone. Drawn disabled, the button and its items, until player.js wires them
-        (#350). The button, Focus and the panel's toggle wrap as one group (WCAG 1.4.10). -#}
+        while Focus is on, and so is Reset layout (#2322), which has no key. The button, Focus
+        and the panel's toggle wrap as one group (WCAG 1.4.10). -#}
     {%- set pane_shown = true if pane and not (kept and kept.minimised) else false %}
     {%- set strip_shown = true if strip and not (strip_kept and strip_kept.minimised) else false %}
     <div class="sheet-tools">
-      <div class="view-menu">
-        <button type="button" class="sm" id="view-button" aria-haspopup="menu" aria-expanded="false" aria-controls="view-menu" disabled><span>{{ t('listen.view') }}</span>{{ icon('chev', 's') }}</button>
-        <ul class="view-list" id="view-menu" role="menu" aria-labelledby="view-button" hidden>
-          {%- for view, role, checked, letter, label in (
-                ('figures', 'menuitemcheckbox', pane_shown, 'G', t('listen.view_figures')),
-                ('footnotes', 'menuitemcheckbox', strip_shown, 'B', t('listen.view_footnotes')),
-                ('panel', 'menuitemcheckbox', false, 'P', t('listen.panel')),
-                ('focus', 'menuitem', none, 'F', t('listen.focus')),
-                ('reset', 'menuitem', none, '', t('listen.view_reset'))) %}
-          {%- set offered = letter and keys %}
-          <li role="none"><button type="button" role="{{ role }}" data-view="{{ view }}" tabindex="-1"{% if checked is not none %} aria-checked="{{ 'true' if checked else 'false' }}"{% endif %}{% if offered %} aria-keyshortcuts="{{ letter }}"{% endif %} disabled><span class="view-check" aria-hidden="true">{% if checked is not none %}{{ icon('check', 's') }}{% endif %}</span><span class="view-label">{{ label }}</span>{% if offered %}<span class="view-key" aria-hidden="true">{{ key(letter) }}</span>{% endif %}</button></li>
-          {%- endfor %}
-          <li role="separator"></li>
-          <li role="none"><a role="menuitem" href="/settings" tabindex="-1"><span class="view-check" aria-hidden="true"></span><span class="view-label">{{ t('listen.view_settings') }}</span></a></li>
-        </ul>
-      </div>
+      {{ view_menu('view', (
+        ('figures', 'menuitemcheckbox', pane_shown, ('G',), t('listen.view_figures')),
+        ('footnotes', 'menuitemcheckbox', strip_shown, ('B',), t('listen.view_footnotes')),
+        ('panel', 'menuitemcheckbox', false, ('P',), t('listen.panel')),
+        ('focus', 'menuitem', none, ('F',), t('listen.focus')),
+        ('reset', 'menuitem', none, (), t('listen.view_reset')))) }}
       <button type="button" class="sm" id="focus-on"{% if keys %} aria-keyshortcuts="F"{% endif %} disabled>{{ icon('focus', 's') }}<span>{{ t('listen.focus') }}</span></button>
       <button type="button" class="icon-btn" id="panel-toggle" aria-controls="context" aria-expanded="false"{% if keys %} aria-keyshortcuts="P"{% endif %} aria-label="{{ t('listen.panel_show') }}" title="{{ t('listen.panel_show') }}" data-show="{{ t('listen.panel_show') }}" data-hide="{{ t('listen.panel_hide') }}" disabled>{{ icon('panel') }}</button>
     </div>
@@ -211,7 +220,17 @@
 <section class="focus-view" id="focus-view" aria-label="{{ t('listen.focus') }}" tabindex="-1" hidden>
   <div class="focus-top">
     <h2 id="focus-title" class="focus-title"><b{% if head.titled %} lang="{{ view.language }}"{% endif %}>{{ head.title }}</b> · <span id="focus-chapter" lang="{{ view.language }}">{{ view.chapters[0].title }}</span></h2>
-    <button type="button" class="sm" id="focus-off" aria-keyshortcuts="Escape" disabled>{{ icon('x', 's') }}<span>{{ t('common.close') }}</span><kbd aria-hidden="true">Esc</kbd></button>
+    {#- its own View button (#2323, spec #2294 decision 21), since the sheet's is hidden here:
+        not at the stage's foot, which is drawn only while the keys are on. The switches change
+        what the page shows after Focus, and the side panel is left out, as P does nothing
+        here -#}
+    <div class="focus-tools">
+      {{ view_menu('focus-view', (
+        ('figures', 'menuitemcheckbox', pane_shown, ('G',), t('listen.view_figures')),
+        ('footnotes', 'menuitemcheckbox', strip_shown, ('B',), t('listen.view_footnotes')),
+        ('leave', 'menuitem', none, ('F', 'Esc'), t('listen.view_leave')))) }}
+      <button type="button" class="sm" id="focus-off" aria-keyshortcuts="Escape" disabled>{{ icon('x', 's') }}<span>{{ t('common.close') }}</span><kbd aria-hidden="true">Esc</kbd></button>
+    </div>
   </div>
   <div class="focus-stage" lang="{{ view.language }}">
     <p class="prev" id="focus-prev"></p>

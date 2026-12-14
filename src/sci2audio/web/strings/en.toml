@@ -524,6 +524,7 @@ view = "View"
 view_figures = "Figures pane"
 view_footnotes = "Footnote strip"
 view_reset = "Reset layout"  # an action, in the Listen page's View menu and on Settings (#2322)
+view_leave = "Leave Focus listening"  # in the View menu of Focus listening itself (#2323)
 view_settings = "Settings…"  # a link: it opens Settings
 glossary = "Glossary"  # the terms the paper defines (#1706)
 glossary_hint = "The abbreviations this text defines, as it defines them. Point at one in the text to see its long form there."
@@ -672,7 +673,7 @@ skip_off = "Skip footnotes is off: notes are read in full."
 # note's text follows, in the text's language; the second for a note with no number ("*")
 skipped_note = "Footnote {n}:"
 skipped_note_unnumbered = "Footnote:"
-# G or B in Focus listening, which shows neither area: the page shows it so after Focus (#2319)
+# G or B, or the View menu (#2323), in Focus listening, which shows neither area: the page shows it so after Focus (#2319)
 figures_minimised_after = "The figures pane will be minimised after Focus listening."
 figures_shown_after = "The figures pane will be shown after Focus listening."
 footnotes_minimised_after = "The footnote strip will be minimised after Focus listening."
