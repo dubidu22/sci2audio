@@ -1979,9 +1979,12 @@ function makingCard() {
   // Resume keeps the paused job's own "replace" choice: a paused replace run would
   // otherwise stop at the audiobook it was already allowed to replace (D-733)
   // Keep the settings adds the chapters with the settings the others were made with (#726)
-  async function restart(overwrite, keepSettings = false) {
+  // A paused Regenerate goes on as one: the server then reads the settings from the book (#2349)
+  async function restart(overwrite, keepSettings = false, regenerate = false) {
     try {
-      const body = { kind: "audio", document: doc, settings, overwrite, keep_settings: keepSettings };
+      const body = {
+        kind: "audio", document: doc, settings, overwrite, keep_settings: keepSettings, regenerate,
+      };
       const job = await send("/api/v1/jobs", json("POST", body));
       location.assign(`/jobs/${job.id}`);
     } catch (error) {
@@ -1991,7 +1994,11 @@ function makingCard() {
   wire(document.getElementById("job-replace"), () => restart(true));
   wire(document.getElementById("job-keep-settings"), () => restart(false, true));
   wire(document.getElementById("job-again"), () =>
-    restart(card.dataset.overwrite === "true", card.dataset.keepSettings === "true"));
+    restart(
+      card.dataset.overwrite === "true",
+      card.dataset.keepSettings === "true",
+      card.dataset.regenerate === "true",
+    ));
 
   // the DELETE goes out only from inside the confirm box, which names what is lost (D-733)
   const free = document.getElementById("cache-free");

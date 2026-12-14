@@ -58,7 +58,7 @@ from sci2audio.app.chooser import DeciderSource
 from sci2audio.app.pictures import keep_pictures
 from sci2audio.app.report import document_language
 from sci2audio.core import Content
-from sci2audio.output import BookKind, Ffmpeg, book_subtitles
+from sci2audio.output import BookKind, Ffmpeg, OutputSettings, book_subtitles
 from sci2audio.voices import (
     DownloadError,
     DownloadPlan,
@@ -175,11 +175,15 @@ def audio_work(
     overwrite: bool,
     positions: PositionSaves,
     keep_settings: bool = False,
+    output_settings: OutputSettings | None = None,
+    into: Path | None = None,
     on_failure: Callable[[], None] = lambda: None,
     decider: DeciderSource | None = None,
 ) -> Callable[[JobRecord], Sequence[Path]]:
     """`settings.output_folder` must be set (the server fills in its default): the
-    audiobook goes into the project's own folder in it (D-749). With `keep_settings` the
+    audiobook goes into the project's own folder in it (D-749), or into `into`, the folder
+    of the project a Regenerate makes its audiobook again in, with the book's
+    `output_settings` (#2349). With `keep_settings` the
     chapters added are made with the settings the project's chapters were made with (#726).
     `positions` are the server's turns of listening-position writes (#790). `on_failure`
     runs when the job fails (the server drops its kept engine). `decider` is where the AI
@@ -190,7 +194,7 @@ def audio_work(
 
     def work(job: JobRecord) -> Sequence[Path]:
         try:
-            folder = audiobook_folder(document.folder, document.id, document.name, output)
+            folder = into or audiobook_folder(document.folder, document.id, document.name, output)
         except ProjectError as error:
             raise JobError(str(error)) from error
         noted = False
@@ -231,6 +235,7 @@ def audio_work(
                 replace(settings, output_folder=folder),
                 document.folder,
                 voice=voice,
+                output_settings=output_settings,
                 overwrite=overwrite,
                 keep_settings=keep_settings,
                 progress=progress,

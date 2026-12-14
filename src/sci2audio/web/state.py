@@ -26,6 +26,7 @@ from sci2audio.app.chooser import DeciderSource
 from sci2audio.app.files import real_folder
 from sci2audio.app.keystore import KeyStore
 from sci2audio.app.projects import Moved, mark_project_caches, migrate_all
+from sci2audio.app.regenerate import Regeneration
 from sci2audio.app.updates import STATE_NAME, UpdateCheck
 from sci2audio.output import BookKind, Ffmpeg
 from sci2audio.web.captures import CaptureBook
@@ -211,6 +212,26 @@ class ServerState:
             keep_settings=keep_settings,
             on_failure=self.kept.dispose,
             decider=self.decider,
+        )
+
+    def regenerate_work(self, document: StoredDocument, again: Regeneration) -> Work:
+        """An audio job that makes the document's audiobook again in place (#2349), as
+        `app.regenerate` decided it. It is given no decider, so the AI chooser takes its
+        stored answers only: nothing is sent and nothing spent for a book made once."""
+        settings = again.settings
+        if settings.output_folder is None:
+            settings = replace(settings, output_folder=self.config.output_folder)
+        return audio_work(
+            self.runner,
+            document,
+            settings,
+            self.kept.source(),
+            overwrite=True,
+            positions=self.positions,
+            output_settings=again.output,
+            into=again.folder,
+            on_failure=self.kept.dispose,
+            decider=None,
         )
 
     def book_work(

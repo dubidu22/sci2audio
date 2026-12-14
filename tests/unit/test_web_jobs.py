@@ -208,6 +208,43 @@ def test_overwrite_is_true_or_false_and_nothing_else(
     assert client.get("/api/v1/jobs").json() == []
 
 
+@pytest.mark.parametrize("loose", ["yes", "true", 1, None])
+def test_regenerate_is_true_or_false_and_nothing_else(
+    server: tuple[FastAPI, Any], loose: Any
+) -> None:
+    app, config = server
+    client = program(app, config)
+    doc = upload(client, pdf_bytes())
+    response = client.post(
+        "/api/v1/jobs", json={"kind": "audio", "document": doc["id"], "regenerate": loose}
+    )
+    assert response.status_code == 422
+    assert response.json()["error"] == "invalid"
+    assert client.get("/api/v1/jobs").json() == []
+
+
+def test_regenerate_counts_only_for_an_audio_job(server: tuple[FastAPI, Any]) -> None:
+    """As `overwrite` does: a pre-analysis needs no audiobook and never says it made one
+    again; any other job says it did not (#2349)."""
+    app, config = server
+    client = program(app, config)
+    doc = upload(client, pdf_bytes())
+    body = {"kind": "script", "document": doc["id"], "regenerate": True}
+    response = client.post("/api/v1/jobs", json=body)
+    assert response.status_code == 202, response.text
+    assert response.json()["regenerate"] is False
+    assert wait(client, response.json()["id"])["state"] == "done"
+
+
+def test_a_job_started_to_regenerate_says_so_in_its_snapshot() -> None:
+    board = JobBoard(classify)
+    plain = board.start(JobKind.AUDIO, "d", None, lambda job: [], cancellable=True)
+    plain.join(10)
+    again = board.start(JobKind.AUDIO, "d", None, lambda job: [], cancellable=True, regenerate=True)
+    again.join(10)
+    assert [j.snapshot()["regenerate"] for j in (plain, again)] == [False, True]
+
+
 def test_unknown_documents_and_kinds(server: tuple[FastAPI, Any]) -> None:
     app, config = server
     client = program(app, config)

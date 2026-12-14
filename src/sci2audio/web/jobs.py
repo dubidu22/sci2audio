@@ -88,6 +88,7 @@ class JobRecord:
         cancellable: bool,
         overwrite: bool = False,
         keep_settings: bool = False,
+        regenerate: bool = False,
     ) -> None:
         self.id = job_id
         self.kind = kind
@@ -100,6 +101,9 @@ class JobRecord:
         # an audio job that adds chapters with the settings the others were made with
         # (#726): Resume carries it on, as `overwrite`
         self.keep_settings = keep_settings
+        # an audio job that makes the audiobook again in place with its own settings (#2349):
+        # Resume carries it on, and the settings are read from the book again
+        self.regenerate = regenerate
         self.started = _now()
         self.cancel = threading.Event()
         self._lock = threading.Lock()
@@ -150,6 +154,7 @@ class JobRecord:
                 "settings": self.settings,
                 "overwrite": self.overwrite,
                 "keep_settings": self.keep_settings,
+                "regenerate": self.regenerate,
                 "progress": self._progress,
                 "error": None if self._failure is None else _failure_data(self._failure),
                 "files": [
@@ -218,6 +223,7 @@ class JobBoard:
         cancellable: bool,
         overwrite: bool = False,
         keep_settings: bool = False,
+        regenerate: bool = False,
     ) -> JobRecord:
         """Start `work` in a new thread as a job; BoardBusyError if one is running."""
         with self._lock:
@@ -228,7 +234,16 @@ class JobBoard:
             self._counter += 1
             n = self._counter
             job_id = f"{kind}-{n}" if document is None else f"{document}-{kind}-{n}"
-            job = JobRecord(job_id, kind, document, settings, cancellable, overwrite, keep_settings)
+            job = JobRecord(
+                job_id,
+                kind,
+                document,
+                settings,
+                cancellable,
+                overwrite,
+                keep_settings,
+                regenerate,
+            )
             self._jobs[job_id] = job
             self._current = job
             thread = threading.Thread(

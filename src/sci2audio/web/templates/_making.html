@@ -31,7 +31,7 @@
 {% set job = card.job %}
 <section class="step making" id="making" aria-labelledby="making-title" tabindex="-1"
          data-job="{{ job.id }}" data-state="{{ job.state }}" data-document="{{ document.id }}"
-         data-settings="{{ job.settings | tojson | forceescape }}" data-overwrite="{{ 'true' if job.overwrite else 'false' }}" data-keep-settings="{{ 'true' if job.keep_settings else 'false' }}"
+         data-settings="{{ job.settings | tojson | forceescape }}" data-overwrite="{{ 'true' if job.overwrite else 'false' }}" data-keep-settings="{{ 'true' if job.keep_settings else 'false' }}" data-regenerate="{{ 'true' if job.regenerate else 'false' }}"
          data-events="/api/v1/jobs/{{ job.id }}/events" data-playable="{{ (job.progress.playable or []) | join(',') if job.progress else '' }}" data-cancel="/api/v1/jobs/{{ job.id }}/cancel" data-stop-wait="{{ card.stop_wait }}">
 <header><h2 id="making-title">{% if card.state == 'done' %}<span id="result" tabindex="-1">{{ card.heading }}</span>{% else %}{{ card.heading }}{% endif %}</h2></header>
 <div class="body">

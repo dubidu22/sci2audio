@@ -14,8 +14,9 @@ The view answers, each as the code that read the raw data did:
 - is this the same book (title and authors), or unknown for a version 1 record, whose
   caller guesses by the file names;
 - the kept settings and output settings for a job that keeps them, refusing when they
-  cannot be brought back (`kept_settings`), and a form that never refuses and gives only
-  what the web's note of an audiobook needs (`kept_or_own`);
+  cannot be brought back (`kept_settings`; for a Regenerate, with the saved value of a
+  setting the book's version did not have, `saved_where_missing`, #2349), and a form that
+  never refuses and gives only what the web's note of an audiobook needs (`kept_or_own`);
 - the book's details and output settings for the book builder (`book_details`);
 - what differs from another made-with record (`changes`, `settings_changed`).
 
@@ -45,6 +46,7 @@ from dataclasses import dataclass, replace
 from enum import Enum
 from typing import TYPE_CHECKING, Any
 
+from sci2audio.app.audiobook import MadeBy, made_by
 from sci2audio.app.cost import DEFAULT_MODEL
 from sci2audio.app.job import (
     OutputExistsError,
@@ -54,6 +56,7 @@ from sci2audio.app.job import (
 )
 from sci2audio.app.playable import ChapterRecord, PlayableChapter, settings_key
 from sci2audio.app.settings import JobSettings
+from sci2audio.app.versions import version_of
 from sci2audio.output import BookInfo, OutputSettings
 from sci2audio.textprep import Category
 
@@ -75,6 +78,37 @@ PRINTED_ORDER_ONLY = (
     "chapters are added only to an audiobook read in printed order, and this one is read in "
     "the order chosen; choose to replace them"
 )
+
+
+# The settings a record names only when they are not their default (`settings._form`), each
+# with the last release that did not have it (#2349): a record of that release or an earlier
+# one could not name it, so the key missing says nothing of what was chosen. A setting added
+# later and written only so needs its line here (`test_app_reuse.py` compares the two).
+LAST_WITHOUT = {
+    "plugins": "1.4.1",
+    "acronym_full_uses": "1.5.0",
+    "acronym_scope": "1.5.0",
+    "ai": "1.5.0",
+    "ai_model": "1.5.0",
+}
+_ALWAYS_WRITTEN = ("language", "switched_off", "voice", "speed", "letter_pace")
+
+
+def saved_where_missing(made_with: str, running: str) -> frozenset[str]:
+    """The settings that take the saved value when the record of a book the sci2audio
+    version `made_with` made lacks them, for a Regenerate (#2344 decision 4): one every
+    record names, and one that version did not have yet. Any other was left at its default,
+    and so was every one of a book the running version made, even while that version still
+    bears the number of the last release without the setting."""
+    missing = set(_ALWAYS_WRITTEN)
+    if made_by(made_with, running) is not MadeBy.SAME:
+        made = version_of(made_with) or (0, 0, 0)  # no version named: made before v1.0
+        missing |= {
+            name
+            for name, release in LAST_WITHOUT.items()
+            if (last := version_of(release)) is not None and made <= last
+        }
+    return frozenset(missing)
 
 
 # a view, not a value: it holds the record's own mutable dictionary, so it is compared and
@@ -131,16 +165,24 @@ class MadeWith:
             raise OutputExistsError(UNREADABLE_SETTINGS) from error
         return recorded == [book.title, list(book.authors)]
 
-    def kept_settings(self, settings: JobSettings) -> tuple[JobSettings, OutputSettings]:
+    def kept_settings(
+        self, settings: JobSettings, *, saved: Collection[str] = ()
+    ) -> tuple[JobSettings, OutputSettings]:
         """The settings and output settings the chapters were made with, for a job that
         keeps them (#726): only `settings`' chapter choice, output folder and spending
-        limit are the job's. A record from before the AI switch was made with it off.
+        limit are the job's. A record from before the AI switch was made with it off. A
+        setting named in `saved` that the record lacks is `settings`' own, the saved one: a
+        Regenerate passes it (`saved_where_missing`, #2349), chapters added never do, as
+        they would then differ from the others.
         OutputExistsError when they cannot be brought back: made by an earlier version, or
         not read, whatever is wrong with them (#1572)."""
         if self.raw is None:  # a version 1 record holds only their hash
             raise OutputExistsError(EARLIER_VERSION)
         try:
             data, output = self.raw["settings"], self.raw["output"]
+            if not isinstance(data, dict):  # else every setting would read as missing
+                raise TypeError("the settings are not a mapping")
+            data = {name: getattr(settings, name) for name in saved} | data
             kept = JobSettings(
                 language=data["language"],
                 switched_off=frozenset(Category(c) for c in data["switched_off"]),

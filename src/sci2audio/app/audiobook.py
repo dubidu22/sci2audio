@@ -209,6 +209,9 @@ class AudioRecord:
     # the audiobook kept short unmarked; a record without them was made with the defaults
     acronym_full_uses: int = 1
     acronym_scope: str = "chapter"
+    # the job's settings as the record holds them, for a Regenerate of a book made before
+    # its chapter record kept them (#2349); None for a record not read from `audio.json`
+    settings: Mapping[str, Any] | None = field(default=None, compare=False, repr=False)
 
     @property
     def names(self) -> frozenset[str]:
@@ -281,6 +284,7 @@ def audio_record_of(text: str, document_id: str) -> AudioRecord:
             ai_model=settings["ai_model"] if ai else "",
             acronym_full_uses=acronyms.acronym_full_uses,
             acronym_scope=acronyms.acronym_scope,
+            settings=settings,
         )
     except PlayerError:
         raise

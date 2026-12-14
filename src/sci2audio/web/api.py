@@ -56,6 +56,7 @@ from sci2audio.app.claude import KEY_VARIABLE
 from sci2audio.app.cost import MODEL_NAMES, PRICES, PRICES_DATE
 from sci2audio.app.keystore import LONGEST, KeyStore, accepted_key
 from sci2audio.app.placing import clashes, finder, holder, place
+from sci2audio.app.regenerate import Refusal, Regeneration
 from sci2audio.app.sentences import SentenceMap
 from sci2audio.app.settings import MAX_SPEED, MIN_SPEED
 from sci2audio.core import (
@@ -82,6 +83,7 @@ from sci2audio.web.audiobook import (
     Audiobooks,
     audiobooks_of,
     capture_stamp_of,
+    regeneration_of,
     stamp_of,
 )
 from sci2audio.web.captures import (
@@ -1533,6 +1535,31 @@ def _job_out(job: JobRecord) -> models.JobOut:
     return models.JobOut.model_validate(job.snapshot())
 
 
+# why an audiobook is not made again in place, for programs; the page has its own words
+_REFUSED = {
+    Refusal.NEWER: "a newer version of sci2audio made this audiobook; make it again with that one",
+    Refusal.OUTSIDE: "the command line made this audiobook; make it again there",
+    Refusal.NO_FOLDER: "this document has no audiobook where its files are looked for",
+    Refusal.UNREADABLE: "the settings or the version this audiobook was made with can't be read",
+}
+
+
+def _regeneration(state: ServerState, lookup: Audiobooks, document_id: str) -> Regeneration:
+    """What the document's audiobook is made again with (#2349), or 409 with the reason's
+    kind. A running job is the answer before the book is looked at: while it makes that very
+    book, the book is not what it was or will be."""
+    running = state.board.current
+    if running is not None:
+        raise ApiError(409, "busy", f"job {running.id} is running; wait until it has finished")
+    book = lookup(document_id)
+    if book is None:
+        raise ApiError(404, "not-found", f"no document {document_id}; open the file again")
+    found = regeneration_of(book, lookup.settings, state.kept.source())
+    if isinstance(found, Refusal):
+        raise ApiError(409, found.value, _REFUSED[found])
+    return found
+
+
 @router.post(
     "/jobs",
     status_code=202,
@@ -1540,17 +1567,25 @@ def _job_out(job: JobRecord) -> models.JobOut:
     responses=_errors(404, 409, *BODY),
     summary="Start a job",
 )
-def start_job(state: State, body: models.JobIn) -> models.JobOut:
-    document = _document(state, body.document)
-    saved, _ = load_settings(state.config.config_file)
-    # a field left out or null is not chosen (D-200)
-    settings = _job_settings(saved, body.settings.model_dump(exclude_none=True))
-    if body.kind == "audio":
-        work = state.audio_work(document, settings, body.overwrite, body.keep_settings)
-        kind = JobKind.AUDIO
+def start_job(state: State, lookup: Lookup, body: models.JobIn) -> models.JobOut:
+    kind = JobKind.AUDIO if body.kind == "audio" else JobKind.SCRIPT
+    overwrite = kind is JobKind.AUDIO and body.overwrite
+    keep_settings = kind is JobKind.AUDIO and body.keep_settings
+    again = kind is JobKind.AUDIO and body.regenerate
+    if again:
+        found = _regeneration(state, lookup, body.document)
+        document = _document(state, body.document)
+        settings, overwrite, keep_settings = found.settings, True, False
+        work = state.regenerate_work(document, found)
     else:
-        work = script_work(state.runner, document, settings)
-        kind = JobKind.SCRIPT
+        document = _document(state, body.document)
+        saved, _ = load_settings(state.config.config_file)
+        # a field left out or null is not chosen (D-200)
+        settings = _job_settings(saved, body.settings.model_dump(exclude_none=True))
+        if kind is JobKind.AUDIO:
+            work = state.audio_work(document, settings, overwrite, keep_settings)
+        else:
+            work = script_work(state.runner, document, settings)
     # the check and the start are one step against a removal (D-356): either the job runs
     # before the removal looks for one (409 there), or the removal began and this is 404
     with state.store.unchanged(document.id) as still:
@@ -1563,8 +1598,9 @@ def start_job(state: State, body: models.JobIn) -> models.JobOut:
                 board_form(settings),
                 work,
                 cancellable=kind is JobKind.AUDIO,
-                overwrite=kind is JobKind.AUDIO and body.overwrite,
-                keep_settings=kind is JobKind.AUDIO and body.keep_settings,
+                overwrite=overwrite,
+                keep_settings=keep_settings,
+                regenerate=again,
             )
         except BoardBusyError as error:
             raise ApiError(409, "busy", str(error)) from error

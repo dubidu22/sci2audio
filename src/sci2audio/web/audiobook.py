@@ -36,9 +36,11 @@ from typing import TYPE_CHECKING
 
 from fastapi import Depends, Request
 
-from sci2audio.app import JobSettings
+from sci2audio.app import JobSettings, VoiceSource
 from sci2audio.app import audiobook as app
 from sci2audio.app.audiobook import Current, Disk, Located, Made, Records
+from sci2audio.app.files import real_folder
+from sci2audio.app.regenerate import Refusal, Regeneration, regeneration
 from sci2audio.web.config import OUTSIDE_PREFIX
 from sci2audio.web.jobs import JobKind
 from sci2audio.web.player import RECORD, PositionSaves, web_record_of, write_record
@@ -130,6 +132,22 @@ class Audiobook(app.Audiobook):
         """The folder the web's own record names (D-295), if the record is ours, for this
         document, and the folder an absolute path (`web_record_of`)."""
         return self._web.recorded_folder
+
+    @property
+    def own_folders(self) -> tuple[Path, ...]:
+        """The project's own audiobook folders as its record names them, newest first
+        (D-749)."""
+        return self._web.own_folders
+
+
+def regeneration_of(
+    book: Audiobook, saved: JobSettings, voice: VoiceSource
+) -> Regeneration | Refusal:
+    """What `book` is made again in place with, or why it is not (`app.regenerate`, #2349).
+    Only a folder the project's record names, and that is still that folder and no link put
+    in its place, is the project's own to write over (D-749)."""
+    own = [folder for folder in book.own_folders if real_folder(folder)]
+    return regeneration(book, saved, voice, outside=book.outside, own=own)
 
 
 def stamp_of(book: Audiobook) -> str:
