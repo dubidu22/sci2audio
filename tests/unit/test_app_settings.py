@@ -458,8 +458,12 @@ def test_a_file_from_before_the_ai_switch_reads_it_as_off(tmp_path: Path) -> Non
 
 def test_the_forms_name_the_switch_and_the_model_last_and_only_when_on() -> None:
     off, on = JobSettings(), JobSettings(ai=True)
-    for form in (saved_form, record_form, board_form):
+    for form in (saved_form, record_form):
         assert not {"ai", "ai_model", "ai_limit"} & set(form(off))
+    # the board names the switch also when off: a job started again from it never takes the
+    # one saved since (#2410)
+    assert list(board_form(off).items())[-1] == ("ai", False)
+    assert not {"ai_model", "ai_limit"} & set(board_form(off))
     assert list(record_form(on).items())[-2:] == [("ai", True), ("ai_model", "claude-opus-5-5")]
     assert list(record_form(replace(on, plugins=False)))[-3:] == ["plugins", "ai", "ai_model"]
     assert list(saved_form(on).items())[-1] == ("ai", True)
@@ -505,8 +509,11 @@ def test_a_file_and_a_record_from_before_the_acronym_settings_read_the_defaults(
     file.write_text('{"version": 1, "letter_pace": "slower"}', encoding="utf-8")
     settings, warnings = load_settings(file)
     assert (settings.acronym_full_uses, settings.acronym_scope, warnings) == (1, "chapter", [])
-    for form in (saved_form, record_form, board_form):
+    for form in (saved_form, record_form):
         assert not {"acronym_full_uses", "acronym_scope"} & set(form(JobSettings()))
+    # a job started again from the board is as it was, whatever has been saved since (#2410)
+    board = board_form(JobSettings())
+    assert (board["acronym_full_uses"], board["acronym_scope"]) == (1, "chapter")
     changed = JobSettings(acronym_full_uses=3, acronym_scope="audiobook")
     for form in (saved_form, record_form, board_form):
         data = form(changed)

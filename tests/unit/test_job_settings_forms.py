@@ -233,28 +233,20 @@ SETTINGS: dict[str, Setting] = {
         written=3,
         saved=WHEN_CHANGED,
         record=WHEN_CHANGED,
-        board=WHEN_CHANGED,
+        board=ALWAYS,
         flags=("--acronym-full-uses", "3"),
         commands=SCRIPT_AND_CONVERT,
-        why={
-            SAVED: WHY_ACRONYMS_WHEN_CHANGED,
-            RECORD: WHY_ACRONYMS_WHEN_CHANGED,
-            BOARD: WHY_ACRONYMS_WHEN_CHANGED,
-        },
+        why={SAVED: WHY_ACRONYMS_WHEN_CHANGED, RECORD: WHY_ACRONYMS_WHEN_CHANGED},
     ),
     "acronym_scope": Setting(
         other="audiobook",
         written="audiobook",
         saved=WHEN_CHANGED,
         record=WHEN_CHANGED,
-        board=WHEN_CHANGED,
+        board=ALWAYS,
         flags=("--acronym-scope", "audiobook"),
         commands=SCRIPT_AND_CONVERT,
-        why={
-            SAVED: WHY_ACRONYMS_WHEN_CHANGED,
-            RECORD: WHY_ACRONYMS_WHEN_CHANGED,
-            BOARD: WHY_ACRONYMS_WHEN_CHANGED,
-        },
+        why={SAVED: WHY_ACRONYMS_WHEN_CHANGED, RECORD: WHY_ACRONYMS_WHEN_CHANGED},
     ),
     "footnote_hints": Setting(
         other=(("de", "Anmerkung {number}."), ("en", "")),
@@ -306,10 +298,10 @@ SETTINGS: dict[str, Setting] = {
         written=True,
         saved=WHEN_ON,
         record=WHEN_ON,
-        board=WHEN_ON,
+        board=ALWAYS,
         flags=("--ai",),
         commands=SCRIPT_AND_CONVERT,
-        why={SAVED: WHY_AI_WHEN_ON, RECORD: WHY_AI_WHEN_ON, BOARD: WHY_AI_WHEN_ON},
+        why={SAVED: WHY_AI_WHEN_ON, RECORD: WHY_AI_WHEN_ON},
         also={"convert": PROPOSED},
     ),
     "ai_model": Setting(
@@ -428,9 +420,12 @@ BOARD_KEYS_OF_THE_DEFAULTS = [
     "voice",
     "speed",
     "letter_pace",
+    "acronym_full_uses",
+    "acronym_scope",
     "footnote_hints",
     "subtitles",
     "output_folder",
+    "ai",
 ]
 
 OTHER = JobSettings(**{name: setting.other for name, setting in SETTINGS.items()})
@@ -587,7 +582,7 @@ def test_the_default_model_is_named_in_a_record_only_with_the_switch(tmp_path: P
     assert on.ai_model == DEFAULT_MODEL == "claude-opus-5-5"
     assert list(record_form(on)) == [*RECORD_KEYS_OF_THE_DEFAULTS, "ai", "ai_model"]
     assert record_form(on)["ai_model"] == DEFAULT_MODEL
-    assert list(board_form(on)) == [*BOARD_KEYS_OF_THE_DEFAULTS, "ai", "ai_model"]
+    assert list(board_form(on)) == [*BOARD_KEYS_OF_THE_DEFAULTS, "ai_model"]
     # a model or a limit chosen while the switch is off is in no record and not on the board
     off = JobSettings(ai_model=CHEAPER_MODEL, ai_limit=0.5)
     assert record_form(off) == record_form(DEFAULTS)

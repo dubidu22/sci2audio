@@ -19,7 +19,7 @@ from playwright.sync_api import Locator, Page, Route, expect
 from web_helpers import paper_bytes
 
 from conftest import Hold, Live, at_rest, check_axe, inside, settled, small_plan
-from sci2audio.app import JobSettings, save_settings
+from sci2audio.app import JobSettings, load_settings, save_settings
 from sci2audio.textprep import Category
 from sci2audio.voices import PREVIEW_TEXT, PREVIEW_TEXTS
 from sci2audio.voices import download as download_module
@@ -374,6 +374,73 @@ def test_resume_of_a_paused_regenerate_goes_on_as_one(signed_in: Page, live: Liv
     again = live.voice.texts[first + len(before) :]
     assert again, "Resume spoke nothing"
     assert not set(again) & set(before), "Resume spoke a kept sentence again"
+
+
+SINCE = {"acronym_full_uses": 3, "acronym_scope": "audiobook", "ai": True}
+
+
+def paused_then_saved(page: Page, live: Live) -> JobRecord:
+    """An audiobook of the default settings, paused, with other ones saved since."""
+    live.install_voice()
+    hold = Hold(after=2)
+    live.voice.fail_on = hold
+    open_paper(page, live)
+    page.get_by_role("button", name="Make the audiobook").click()
+    page.wait_for_url(re.compile(r"/jobs/[0-9a-f]{16}-audio-\d+"))
+    try:
+        assert hold.reached.wait(30)
+        with page.expect_response(re.compile(r"/api/v1/jobs/[^/]+/cancel$")):
+            page.get_by_role("button", name="Pause").click()
+    finally:
+        hold.gate.set()
+    expect(page.locator("#result")).to_have_text(re.compile(r"^Paused in chapter [12]\.$"))
+    live.voice.fail_on = lambda text: False
+    saved, _ = load_settings(live.config.config_file)
+    save_settings(replace(saved, **SINCE), live.config.config_file)
+    job: JobRecord = live.state.board.get(page.url.rsplit("/", 1)[1].split("#")[0])
+    assert job.settings is not None
+    return job
+
+
+def resume(page: Page, live: Live) -> dict[str, Any]:
+    """Click Resume; the settings the new job is given."""
+    at_rest(page)
+    paused = live.state.board.all()[0]
+    with page.expect_response(re.compile(r"/api/v1/jobs$")) as started:
+        page.get_by_role("button", name="Resume").click()
+    assert started.value.status == 202
+    job = live.state.board.all()[0]
+    assert job is not paused
+    return dict(job.settings)
+
+
+def test_resume_keeps_the_defaults_a_job_was_made_with_whatever_is_saved_since(
+    signed_in: Page, live: Live
+) -> None:
+    """#2410: with other acronym settings and the AI chooser saved since, Resume goes on with
+    the job's own. Before, it was refused: the chapters were made with other settings."""
+    page = signed_in
+    job = paused_then_saved(page, live)
+    before = list(live.voice.texts)
+    assert resume(page, live) == job.settings
+    expect(page.locator("#result")).to_have_text("Your audiobook is ready")
+    assert not set(live.voice.texts[len(before) :]) & set(before)
+    assert live.ai.made == []  # no model was asked for
+    assert live.ai_calls == []
+
+
+def test_a_job_that_names_no_ai_switch_is_resumed_with_it_off(signed_in: Page, live: Live) -> None:
+    """#2410: a page from before the board named all three. What it leaves out is the saved
+    one, but the AI chooser stays off: the person did not turn it on for this job."""
+    page = signed_in
+    job = paused_then_saved(page, live)
+    assert job.settings is not None
+    for name in SINCE:
+        job.settings.pop(name, None)
+    page.reload()
+    settings = resume(page, live)
+    assert {name: settings[name] for name in SINCE} == {**SINCE, "ai": False}
+    assert live.ai.made == []
 
 
 def test_a_paused_first_build_resumes_without_replace(signed_in: Page, live: Live) -> None:

@@ -349,6 +349,22 @@ def test_a_book_of_the_running_version_keeps_what_it_left_at_its_default(tmp_pat
     assert not {"acronym_full_uses", "acronym_scope", "ai", "ai_model"} & set(settings)
 
 
+def test_a_stopped_regenerate_keeps_the_defaults_whatever_is_saved_since(tmp_path: Path) -> None:
+    """#2410 for a Regenerate: stopped and resumed with other settings saved each time, the
+    book's own are read from its record, and the board names them at their defaults too."""
+    shelf = Shelf(tmp_path)
+    shelf.made()
+    shelf.speaks_again()
+    shelf.saved(acronym_full_uses=3, acronym_scope="audiobook", ai=True)
+    paused = shelf.stopped(regenerate=True)
+    shelf.saved(acronym_full_uses=5)
+    done = resumed(shelf, paused)
+    own = {"acronym_full_uses": 1, "acronym_scope": "chapter", "ai": False}
+    for job in (paused, done):
+        assert {name: job["settings"][name] for name in own} == own
+    assert not {*own, "ai_model"} & set(shelf.record()["settings"])
+
+
 def test_a_book_made_before_a_setting_is_made_with_the_saved_one(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
