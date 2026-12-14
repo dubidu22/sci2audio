@@ -255,6 +255,13 @@ def axe_problems(page: Page, where: str) -> list[str]:
     page.wait_for_load_state("load")
     position = page.evaluate("() => getComputedStyle(document.querySelector('.skip')).position")
     assert position == "absolute", f"{where}: the page's stylesheet is not applied"
+    # Firefox before 163 crashes the page (a null pointer, Mozilla bug 2090055) when an
+    # element's `ariaLabelledByElements` is read in two JavaScript worlds: axe-core 4.14
+    # reads it in the page's, Playwright's look-up by name in its own (#2439). Without the
+    # property axe reads the attribute, the only way our pages set it. To go once
+    # Playwright's Firefox is 163 or newer.
+    if page.context.browser.browser_type.name == "firefox":  # type: ignore[union-attr]
+        page.evaluate("() => { delete Element.prototype.ariaLabelledByElements; }")
     found: list[str] = []
     wcag = AXE.run(page, options={"runOnly": {"type": "tag", "values": WCAG}})
     best = AXE.run(page, options={"runOnly": {"type": "tag", "values": ["best-practice"]}})
