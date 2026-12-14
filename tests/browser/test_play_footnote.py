@@ -342,19 +342,23 @@ def test_a_move_while_the_note_plays_cancels_the_return(
 def test_another_note_s_button_while_one_plays_still_returns_to_the_listener_s_place(
     signed_in: Page, live: Live, tmp_path: Path
 ) -> None:
-    """Asking for the next note is no move away: the place is the one before the first."""
+    """Asking for the next note is no move away: the place is the one before the first. A text
+    the listener scrolled away from the reading is left where it is."""
     page = signed_in
     _a, b, c = open_skipping(page, live, tmp_path)
     chunks = chunks_of(page)
     sentence = page.locator("#text .s", has_text="paragraph 12,")
     place = chunks[int(sentence.get_attribute("data-chunk") or -1)][0] + 0.5
     stand_at(page, place)
+    page.evaluate("() => window.dispatchEvent(new WheelEvent('wheel'))")
+    expect(page.locator("#back-to-reading")).to_be_visible()
     watch(page)
     play_button(page, b).click()
     wait_reading(page, [b["block"]])
     play_button(page, c).click()
     wait_reading(page, [c["block"]])
     wait_back(page, place)
+    expect(page.locator("#back-to-reading")).to_be_visible()
     pause(page)
     assert_played(page, c)
     assert any(abs(at - place) < 0.01 for at in book_seeks(page))
