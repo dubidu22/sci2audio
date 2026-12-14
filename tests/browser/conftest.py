@@ -38,7 +38,7 @@ from audio_fakes import FakeVoice
 from axe_playwright_python.sync_playwright import Axe
 from chooser_helpers import FakeDecider, MemoryKeys
 from cli_helpers import FakeSource
-from playwright.sync_api import Page, Route, expect
+from playwright.sync_api import Error, Page, Route, expect
 from web_helpers import make_config, offline  # noqa: F401 - fixture
 
 from sci2audio.voices import download as download_module
@@ -303,21 +303,26 @@ def at_rest(page: Page) -> None:
     (`font-display: swap`), so only "loaded" and "unloaded" (never asked for) are at rest
     (#1416); the bundled fonts never fail, and `test_the_bundled_fonts_load` says so."""
     expect(page.locator(".skip")).to_have_css("position", "absolute")  # app.css applies
-    # a layout starts the fonts the page shows
+    # `document.body` is null in the first moment of a page that reloads itself; a layout
+    # starts the fonts the page shows
     fonts_in = """() => {
-        document.body.getBoundingClientRect();
+        document.body?.getBoundingClientRect();
         const faces = [...document.fonts];
         return faces.some((f) => f.status === "loaded")
             && faces.every((f) => f.status === "loaded" || f.status === "unloaded");
     }"""
-    if not page.evaluate("() => matchMedia('(scripting: none)').matches"):
-        page.wait_for_function(fonts_in)
-        return
-    # `wait_for_function` polls by the page's own frames, which never come with scripts off:
-    # it looked once, then hung (#2414). It stays for every other page, because it goes on
-    # waiting when the page reloads itself.
+    # Asked from here again and again, not with `wait_for_function`: that polls by the page's
+    # own frames, which never come with scripts off, so it looked once, then hung (#2414).
+    # The answer of a page that reloads itself in that moment is lost (a document page at the
+    # end of its analysis, #2424): the reloaded page is asked again.
     deadline = time.monotonic() + 30
-    while not page.evaluate(fonts_in):
+    while True:
+        try:
+            if page.evaluate(fonts_in):
+                return
+        except Error as error:
+            if "Execution context was destroyed" not in error.message:
+                raise
         assert time.monotonic() < deadline, "the web fonts did not arrive within 30 s"
         page.wait_for_timeout(50)
 

@@ -178,6 +178,31 @@ def test_a_page_without_scripts_is_waited_for_until_its_fonts_are_in(
         context.close()
 
 
+def test_a_page_that_reloads_itself_while_it_is_asked_is_asked_again(
+    signed_in: Page, live: Live, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#2424: a document page reloads itself when its analysis ends. The first question
+    `at_rest` puts to the page is lost here to such a reload, before the page answers."""
+    page = signed_in
+    page.goto(live.url + "/settings")
+    page.evaluate("() => { window.before = true; }")
+    asked: list[str] = []
+    evaluate = Page.evaluate
+
+    def lost_the_first_time(self: Page, expression: str, arg: Any = None) -> Any:
+        asked.append(expression)
+        if len(asked) == 1:
+            return evaluate(self, "() => new Promise(() => location.reload())")
+        return evaluate(self, expression, arg)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(Page, "evaluate", lost_the_first_time)
+        at_rest(page)
+    assert len(asked) > 1
+    assert page.evaluate("() => window.before") is None  # the page did reload
+    assert page.evaluate(AT_REST)
+
+
 def test_no_highlighter_on_controls_navigation_or_chips(signed_in: Page, live: Live) -> None:
     page = signed_in
     for path in pages(page, live):

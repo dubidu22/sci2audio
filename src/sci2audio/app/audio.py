@@ -1070,8 +1070,8 @@ def kept_settings(work: Path, settings: JobSettings) -> JobSettings:
 
 
 def kept_settings_or_own(work: Path, settings: JobSettings) -> JobSettings:
-    """`settings` with the language, voice, categories switched off and plugins the
-    project's chapters were made with, as far as the working folder's record holds them;
+    """`settings` with the language, voice, categories switched off, plugins and footnote
+    hints the project's chapters were made with, as far as the working folder's record holds them;
     never refuses (`MadeWith.kept_or_own`). What the web notes an audiobook is made with
     before its job ends (#726); the job itself keeps the settings with `kept_settings`'
     refusals."""

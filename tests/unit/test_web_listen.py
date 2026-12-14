@@ -25,10 +25,11 @@ from web_helpers import (
 )
 
 from sci2audio import __version__
-from sci2audio.core import BlockKind, Document, Edit, EditKind, Section, Span
+from sci2audio.core import Block, BlockKind, Document, Edit, EditKind, Section, Span
 from sci2audio.testing.documents import make_document
 from sci2audio.textprep import (
     BUILT_IN_STEPS,
+    DEFAULT_SWITCHED_OFF,
     Category,
     PluginInfo,
     Stage,
@@ -479,6 +480,26 @@ def test_two_audiobooks_one_made_with_skip_silently_never_share_a_run() -> None:
     assert settled(skipped_silently=silent) is unsaid
     settled(skipped_silently=frozenset({"formulas"}))
     assert len(runs) == 3
+
+
+def test_two_audiobooks_made_with_different_footnote_hints_never_share_a_run() -> None:
+    """#2335: no hint of its own, an empty one and the user's words are three runs."""
+    document = make_document([Block(BlockKind.FOOTNOTE, "1 A note.", label="1")])
+    runs = StepRuns()
+
+    def settled(**hint: str | None) -> Any:
+        return runs.settled(SOURCE, document, DEFAULT_SWITCHED_OFF, BUILT_IN_STEPS, **hint)
+
+    def said(kept: Any) -> list[str]:
+        return [edit.replacement for edit in kept.run.accepted if edit.kind is EditKind.REPLACE]
+
+    plain, empty = settled(), settled(footnote_hint="")
+    own = settled(footnote_hint="Note {number}.")
+    assert len(runs) == 3
+    assert [said(kept) for kept in (plain, empty, own)] == [["Footnote 1."], [], ["Note 1."]]
+    assert settled(footnote_hint=None) is plain
+    assert settled(footnote_hint="") is empty
+    assert settled(footnote_hint="Note {number}.") is own
 
 
 def test_the_run_is_made_again_when_the_step_set_changes() -> None:

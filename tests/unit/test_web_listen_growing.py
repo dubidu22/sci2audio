@@ -24,7 +24,7 @@ import pytest
 from audio_fakes import FakeVoice
 from pdf_maker import Text, make_pdf
 from test_app_audio_chapters import damage, run, stopped_in
-from test_web_player import player_data, server, work_of
+from test_web_player import noted_pdf, player_data, server, work_of
 from web_helpers import (
     events,
     offline,  # noqa: F401 - fixture
@@ -182,6 +182,22 @@ def test_the_chapter_list_shows_every_planned_chapter_with_its_state(growing: Gr
     # the lines the page says as the book grows are there, in a live region
     assert 'id="growing-status" class="visually-hidden" aria-live="polite"' in text
     assert 'id="waiting"' in text
+
+
+def test_a_growing_book_shows_the_footnote_hint_its_job_speaks(tmp_path: Path) -> None:
+    """#2335: drawn with the web's note until the job's own record is written; a hint saved
+    meanwhile is for audiobooks made after it."""
+    data = noted_pdf([Text("Methods", 72, 72, size=16), Text(GATE_TEXT, 72, 100)])
+    book = start_growing(tmp_path, ready=1, data=data, footnote_hints={"en": "Note {number}."})
+    try:
+        assert "(read as “Note 1.”)" in book.page()
+        saved = book.client.put("/api/v1/settings", json={"footnote_hints": {"en": "Remark"}})
+        assert saved.status_code == 200, saved.text
+        assert "(read as “Note 1.”)" in book.page()
+    finally:
+        book.gate.set()
+        wait(book.client, book.job)
+    assert "(read as “Note 1.”)" in book.page()
 
 
 def test_chapters_not_ready_read_not_generated_once_the_job_stopped(tmp_path: Path) -> None:
