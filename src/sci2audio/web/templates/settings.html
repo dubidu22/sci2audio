@@ -43,6 +43,17 @@
       <p class="range"><input type="range" id="settings-speed" name="speed" min="{{ speed.min }}" max="{{ speed.max }}" step="{{ speed.step }}" value="{{ speed.value }}" aria-valuetext="{{ speed.text }}">
       {{ speed_field('settings-speed-exact', speed, t('speed.exact')) }}</p>
     </div>
+    {#- the words before a footnote's text (#2336, spec #2294 decision 18). The server checks
+        them: a length limit here would cut what is pasted without a word. #}
+    <div class="field" role="group" id="footnote-hint" aria-labelledby="footnote-hint-name" aria-describedby="footnote-hint-help" data-most="{{ footnote_hint_most }}">
+      <p id="footnote-hint-name">{{ t('settings.footnote_hint') }}</p>
+      <p class="hint" id="footnote-hint-help">{{ t('settings.footnote_hint_help') }}</p>
+      {%- for hint in footnote_hints %}
+      <p class="footnote-hint"><label for="settings-footnote-hint-{{ hint.language }}" id="footnote-hint-language-{{ hint.language }}" lang="{{ hint.language }}">{{ t('common.language_' + hint.language) }}</label>
+      <input id="settings-footnote-hint-{{ hint.language }}" name="footnote_hint_{{ hint.language }}" value="{{ hint.text }}" data-default="{{ hint.default }}" lang="{{ hint.language }}" aria-describedby="footnote-hint-help" autocomplete="off">
+      <button type="button" class="sm" id="footnote-hint-default-{{ hint.language }}" aria-describedby="footnote-hint-language-{{ hint.language }}" disabled>{{ t('settings.footnote_hint_default') }}</button></p>
+      {%- endfor %}
+    </div>
     {# drawn disabled; app.js enables it once its click is wired (#177, #350) #}
     <p><button type="submit" class="primary" id="settings-save" disabled>{{ t('settings.save') }}</button></p>
   </form>

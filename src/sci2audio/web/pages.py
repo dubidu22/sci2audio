@@ -60,8 +60,11 @@ from sci2audio.textprep import (
     ACRONYM_FULL_USES,
     ACRONYM_SCOPES,
     DEFAULT_SWITCHED_OFF,
+    FOOTNOTE_HINT_MAX,
     PAUSE_MARK,
+    WORDING,
     Category,
+    default_footnote_hint,
 )
 from sci2audio.voices import (
     DEFAULT_VOICE,
@@ -2828,10 +2831,26 @@ def settings_page(request: Request, state: State) -> HTMLResponse:
         strip_most=STRIP_MAX_SHARE,
         output_folder=str(saved.output_folder or state.config.output_folder),
         speed=_speed_field(s, saved.speed, MIN_SPEED, MAX_SPEED, "voice.speed_value"),
+        footnote_hints=_footnote_hints(saved),
+        footnote_hint_most=FOOTNOTE_HINT_MAX,
         warnings=warnings,
         updates=_update_status(state, s),
         ai=_ai_settings(state, s, saved),
     )
+
+
+def _footnote_hints(saved: JobSettings) -> list[dict[str, str]]:
+    """The words before a footnote's text in each language with words of its own, as saved or
+    else the language's default (#2336). A saved "" is a choice: no hint is spoken."""
+    return [
+        {
+            "language": language,
+            "default": default_footnote_hint(language),
+            "text": default_footnote_hint(language) if hint is None else hint,
+        }
+        for language in WORDING
+        for hint in (saved.footnote_hint(language),)
+    ]
 
 
 def _ai_settings(state: ServerState, s: Strings, saved: JobSettings) -> dict[str, Any]:

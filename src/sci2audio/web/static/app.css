@@ -609,6 +609,11 @@ button.speed { min-height: 34px; padding: 4px 10px; font-weight: 700; font-varia
 .panel form + h2 { margin-top: 20px; }
 .panel .field { display: grid; gap: 6px; margin: 0 0 16px; }
 .panel .field:last-child { margin-bottom: 0; }
+/* the footnote hint (#2336): each language's name, its text and its button in one line */
+.panel #footnote-hint-name { margin: 0; font-size: 14px; font-weight: 700; }
+.panel .footnote-hint { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) auto; align-items: center; gap: 6px 10px; margin: 0; }
+.footnote-hint label { font-weight: 400; }
+.footnote-hint input[aria-invalid="true"] { border-color: var(--error); box-shadow: 0 0 0 1px var(--error); }
 .setting-switch { display: flex; gap: 12px; align-items: flex-start; }
 .setting-switch + .setting-switch { margin-top: 18px; }
 .setting-switch label { font-size: 15px; }
