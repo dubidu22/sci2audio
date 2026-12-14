@@ -355,12 +355,22 @@ SAVED = JobSettings(
     letter_pace="slowest",
     acronym_full_uses=3,
     acronym_scope="audiobook",
+    footnote_hints=(("en", "Aside {number}."),),
     output_folder=Path("elsewhere"),
     ai=True,
     ai_model=CHEAPER_MODEL,
 )
 ALWAYS_WRITTEN = frozenset({"language", "switched_off", "voice", "speed", "letter_pace"})
-SINCE_150 = frozenset({"skipped_silently", "acronym_full_uses", "acronym_scope", "ai", "ai_model"})
+SINCE_150 = frozenset(
+    {
+        "skipped_silently",
+        "acronym_full_uses",
+        "acronym_scope",
+        "footnote_hints",
+        "ai",
+        "ai_model",
+    }
+)
 
 
 @pytest.mark.parametrize(
@@ -387,6 +397,7 @@ def test_every_setting_a_record_leaves_out_at_its_default_names_its_last_release
     recorded |= set(record_form(JobSettings(plugins=False, acronym_full_uses=2)))
     recorded |= set(record_form(JobSettings(acronym_scope="audiobook")))
     recorded |= set(record_form(JobSettings(skipped_silently=frozenset({Category.CODE}))))
+    recorded |= set(record_form(JobSettings(footnote_hints=(("en", ""),))))
     assert recorded - {"chapters"} == ALWAYS_WRITTEN | set(LAST_WITHOUT)
     assert {name for name in SETTING_NAMES if name not in NOT_RECORDED} == recorded
 
@@ -481,6 +492,82 @@ def test_the_made_with_hash_moves_only_with_a_kind_skipped_silently() -> None:
 
     assert key(JobSettings()) == MADE_SHA256
     assert key(JobSettings(skipped_silently=CODE)) != MADE_SHA256
+
+
+# ---- the footnote hints (#2334) ----------------------------------------------------------
+
+NOTE = (("en", "Note {number}."),)
+
+
+def test_a_record_keeps_every_languages_hint_its_chapters_were_made_with() -> None:
+    raw = made(lambda data: data["settings"].update(footnote_hints={"en": "", "de": "Anm."}))
+    asked = replace(ASKED, footnote_hints=NOTE)
+    assert MadeWith(raw).kept_settings(asked)[0].footnote_hints == (("de", "Anm."), ("en", ""))
+    # a record without the key was made with the languages' own words
+    assert MadeWith(made()).kept_settings(asked)[0].footnote_hints == ()
+
+
+def test_a_book_made_before_the_hints_is_made_again_with_the_saved_ones() -> None:
+    """A Regenerate (#2344 decision 4); a book of a version with the setting keeps its own."""
+    asked = replace(ASKED, footnote_hints=NOTE)
+    before = saved_where_missing("1.5.0", "1.6.0")
+    assert MadeWith(made()).kept_settings(asked, saved=before)[0].footnote_hints == NOTE
+    since = saved_where_missing("1.6.0", "1.7.0")
+    assert MadeWith(made()).kept_settings(asked, saved=since)[0].footnote_hints == ()
+
+
+@pytest.mark.parametrize(
+    "broken", [["en"], "Note", None, {"fr": "Note"}, {"en": 3}, {"en": "{number}"}]
+)
+def test_a_record_holding_hints_no_job_writes_is_not_read(broken: Any) -> None:
+    raw = made(lambda data: data["settings"].update(footnote_hints=broken))
+    with pytest.raises(OutputExistsError) as raised:
+        MadeWith(raw).kept_settings(ASKED)
+    assert str(raised.value) == UNREADABLE_SETTINGS
+
+
+def test_the_made_with_hash_moves_only_with_a_hint_of_the_users_own() -> None:
+    def key(hints: Any) -> str:
+        return MadeWith.for_run(
+            JobSettings(footnote_hints=hints),
+            FakeVoice().source(),
+            "af_heart",
+            OutputSettings(m4b=False),
+            BookInfo("book", (), "en"),
+        ).key
+
+    assert key({}) == key({"en": "Footnote {number}."}) == MADE_SHA256
+    assert len({key({}), key(NOTE), key({"en": ""}), key({"de": "Anm."})}) == 4
+
+
+@pytest.mark.parametrize(
+    ("before", "now", "changes"),
+    [
+        (None, {"en": "Note 1"}, ['settings footnote_hints en: default, now "Note 1"']),
+        ({"en": "Note 1"}, None, ['settings footnote_hints en: "Note 1", now default']),
+        ({"de": "Anm."}, {"de": ""}, ['settings footnote_hints de: "Anm.", now empty']),
+        (
+            {"de": "Anm.", "en": ""},
+            {"en": "Note"},
+            [
+                'settings footnote_hints de: "Anm.", now default',
+                'settings footnote_hints en: empty, now "Note"',
+            ],
+        ),
+        ({"de": "Anm."}, {"de": "Anm."}, []),
+        # a damaged record is still compared
+        (["en"], {"en": "Note"}, ["settings footnote_hints: en, now {'en': 'Note'}"]),
+    ],
+)
+def test_the_changes_name_each_languages_hint(before: Any, now: Any, changes: list[str]) -> None:
+    """An empty hint speaks none: it is never called the default."""
+
+    def having(hints: Any) -> MadeWith:
+        if hints is None:
+            return MadeWith(made())
+        return MadeWith(made(lambda data: data["settings"].update(footnote_hints=hints)))
+
+    assert having(before).changes(having(now)) == changes
 
 
 # ---- the kept settings, never refusing --------------------------------------------------

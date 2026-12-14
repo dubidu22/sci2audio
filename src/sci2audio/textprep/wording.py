@@ -10,6 +10,7 @@ Q10); from v1.1 on a job's notices are in its language, English or German (D-456
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
@@ -142,6 +143,9 @@ def footnote_hint_problem(hint: str) -> str | None:
         return None
     if "".join(hint.splitlines()) != hint:
         return "The footnote hint must be one line."
+    if any(unicodedata.category(character) in ("Cc", "Cs") for character in hint):
+        # no voice says one, and half a surrogate pair can't be written to a file (#2334)
+        return "The footnote hint may hold no control characters, such as a tab."
     if len(hint) > FOOTNOTE_HINT_MAX:
         return f"The footnote hint is {len(hint)} characters long; at most {FOOTNOTE_HINT_MAX} fit."
     if hint.count(FOOTNOTE_NUMBER) > 1:
@@ -175,6 +179,11 @@ def with_footnote_hint(wording: Wording, hint: str | None) -> Wording:
     else:
         unnamed = after[_AFTER_OPENING.match(after).end() :]  # type: ignore[union-attr]
     return replace(wording, footnote=named, footnote_unnamed=unnamed)
+
+
+def default_footnote_hint(language: str) -> str:
+    """The language's own footnote hint as a person would type it ("Footnote {number}.")."""
+    return wording_for(language).footnote.replace("{}", FOOTNOTE_NUMBER)
 
 
 def footnote_word(hint: str | None, language: str) -> str | None:

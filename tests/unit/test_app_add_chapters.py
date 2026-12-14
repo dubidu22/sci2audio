@@ -184,6 +184,33 @@ def test_keep_settings_reads_the_document_once_when_the_language_is_the_same(
     assert asked == ["de"]
 
 
+NOTED = "\n\n".join(
+    f"# {t}\n\nThe chapter {t} has a note[^{n}]. It ends with {t}.\n\n[^{n}]: A note on {t}."
+    for n, t in enumerate(TITLES, 1)
+)
+
+
+def test_chapters_made_with_another_footnote_hint_are_named_and_kept(tmp_path: Path) -> None:
+    """#2334: a changed hint applies to the audiobooks made after it (spec decision 18)."""
+    source(tmp_path).write_text(NOTED, encoding="utf-8", newline="\n")
+    made_with = {"footnote_hints": (("en", "Note {number}."),)}
+    run(tmp_path, FakeVoice(), (0,), settings=made_with)
+    voice = FakeVoice()
+    with pytest.raises(SettingsChangedError) as raised:
+        run(tmp_path, voice, (1,), settings={"footnote_hints": (("en", ""),)})
+    assert voice.made == 0
+    assert raised.value.changes == ['settings footnote_hints en: "Note {number}.", now empty']
+    with pytest.raises(SettingsChangedError) as raised:
+        run(tmp_path, voice, (1,))
+    assert raised.value.changes == ['settings footnote_hints en: "Note {number}.", now default']
+    run(tmp_path, voice, (1,), keep_settings=True)
+    assert "Note 2." in voice.texts
+    whole = tmp_path / "whole"
+    source(whole).write_text(NOTED, encoding="utf-8", newline="\n")
+    run(whole, FakeVoice(), (0, 1), settings=made_with)
+    assert files(tmp_path) == files(whole)
+
+
 def test_keep_settings_on_a_new_project_uses_the_settings_given(tmp_path: Path) -> None:
     voice = FakeVoice()
     run(tmp_path, voice, (0,), settings={"speed": 1.2}, keep_settings=True)

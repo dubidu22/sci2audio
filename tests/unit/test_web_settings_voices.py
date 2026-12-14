@@ -59,6 +59,7 @@ def test_settings_start_from_the_defaults_with_every_choice(server: tuple[FastAP
         "letter_pace": "normal",
         "acronym_full_uses": 1,
         "acronym_scope": "chapter",
+        "footnote_hints": {},
         "subtitles": False,
         "output_folder": None,
         "ai": False,
@@ -95,6 +96,7 @@ def test_settings_are_saved_to_the_settings_file(server: tuple[FastAPI, Any]) ->
         "letter_pace": "slower",
         "acronym_full_uses": 2,
         "acronym_scope": "audiobook",
+        "footnote_hints": {"en": "", "de": "Anmerkung {number}."},
         "subtitles": True,
         "output_folder": folder,
         "ai": True,
@@ -112,6 +114,7 @@ def test_settings_are_saved_to_the_settings_file(server: tuple[FastAPI, Any]) ->
     assert saved["letter_pace"] == "slower"
     assert saved["subtitles"] is True
     assert (saved["acronym_full_uses"], saved["acronym_scope"]) == (2, "audiobook")
+    assert saved["footnote_hints"] == chosen["footnote_hints"]
     assert saved["output_folder"] == folder
     assert (saved["ai"], saved["ai_model"]) == (True, "claude-haiku-5-5")
     assert client.get("/api/v1/settings").json()["settings"] == response.json()
@@ -212,6 +215,12 @@ JSON = st.recursive(
     ),
     max_leaves=12,
 )
+HINTS = st.dictionaries(
+    st.sampled_from(["en", "de", "en-GB", "fr"]),
+    st.sampled_from(["", "Note {number}.", "Footnote {number}.", " Aside ", "{number}", "Note {"])
+    | st.text(max_size=8)
+    | st.integers(78, 82).map("N".__mul__),
+)
 SETTINGS = st.fixed_dictionaries(
     {},
     optional={
@@ -226,6 +235,7 @@ SETTINGS = st.fixed_dictionaries(
         "output_folder": st.none()
         | st.sampled_from(["/books", "books", "", "/a\u0000b"])
         | st.text(max_size=8).map(lambda text: "/" + text),
+        "footnote_hints": HINTS | st.none(),
         "other": JSON,
     },
 )
@@ -259,6 +269,7 @@ SETTINGS_FILE = st.fixed_dictionaries(
         "letter_pace": st.sampled_from(["normal", "slower", "slowest", "fast"]),
         "acronym_full_uses": st.integers(0, 6),
         "acronym_scope": st.sampled_from(["chapter", "audiobook", "book"]),
+        "footnote_hints": HINTS | JSON,
         "subtitles": st.booleans() | st.just("on"),
         "output_folder": st.none()
         | st.sampled_from(["", "/books", "books"])

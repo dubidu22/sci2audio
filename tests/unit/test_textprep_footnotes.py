@@ -33,6 +33,7 @@ from sci2audio.textprep import (
     Status,
     StepContext,
     cut_utterances,
+    default_footnote_hint,
     footnote_hint_problem,
     run_steps,
     spoken_text,
@@ -372,6 +373,9 @@ def test_no_hint_keeps_the_languages_wording() -> None:
         ("N" * 81, "The footnote hint is 81 characters long; at most 80 fit."),
         (r"Note\n{number}", None),  # a backslash and an n are no line break
         ("Note\n{number}", "The footnote hint must be one line."),
+        ("Note\t{number}", "The footnote hint may hold no control characters, such as a tab."),
+        ("Note\x00", "The footnote hint may hold no control characters, such as a tab."),
+        ("Note\ud800", "The footnote hint may hold no control characters, such as a tab."),
         ("Note {number}\u2028", "The footnote hint must be one line."),
         ("Note {number} of {number}", "The footnote hint may hold {number} once only."),
         ("Note {num}", "The footnote hint may hold no braces but those of {number}."),
@@ -383,6 +387,15 @@ def test_no_hint_keeps_the_languages_wording() -> None:
 )
 def test_the_hint_check_says_what_is_wrong(hint: str, problem: str | None) -> None:
     assert footnote_hint_problem(hint) == problem
+
+
+@pytest.mark.parametrize("language", ["en", "de", "en-GB"])
+def test_the_languages_own_hint_is_one_a_person_could_type(language: str) -> None:
+    """#2334: typed in, it reads every note as without a hint of the job's own."""
+    hint = default_footnote_hint(language)
+    assert hint == ("Fu\u00dfnote {number}." if language == "de" else "Footnote {number}.")
+    assert footnote_hint_problem(hint) is None
+    assert with_footnote_hint(wording_for(language), hint) == wording_for(language)
 
 
 def test_a_context_refuses_a_hint_the_check_refuses() -> None:

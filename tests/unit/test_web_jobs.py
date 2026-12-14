@@ -155,6 +155,7 @@ def test_job_settings_come_from_the_saved_ones_with_the_jobs_choices_on_top(
         "voice": "bf_emma",
         "speed": 0.8,
         "letter_pace": "slower",
+        "footnote_hints": {},  # named also when empty, as above (#2334)
         "subtitles": True,  # saved, not chosen for the job
         "output_folder": None,
     }

@@ -46,7 +46,13 @@ from sci2audio.app import (
 from sci2audio.app.cost import CHEAPER_MODEL, DEFAULT_MODEL
 from sci2audio.app.settings import LETTER_PACES
 from sci2audio.cli import CliEnv, run
-from sci2audio.textprep import BUILT_IN_STEPS, DEFAULT_SWITCHED_OFF, Category
+from sci2audio.textprep import (
+    BUILT_IN_STEPS,
+    DEFAULT_SWITCHED_OFF,
+    FOOTNOTE_HINT_MAX,
+    WORDING,
+    Category,
+)
 from sci2audio.web import ServerConfig, create_app
 
 pytestmark = pytest.mark.usefixtures("offline")
@@ -147,6 +153,11 @@ WHY_SILENT_WHEN_SOME = (
     "named only when a kind is skipped silently, so every settings file, report and record "
     "made before #2329 reads as before, and the made-with hash of such an audiobook stays"
 )
+WHY_HINTS_WHEN_SOME = (
+    "named only when a language has a hint of the user's own, so every settings file, report "
+    "and record made before #2334 reads as before, and the made-with hash of such an "
+    "audiobook stays"
+)
 # `convert --ai` without a limit takes the proposed one; the model and the limit are only
 # taken with --ai, which they therefore come with (#1658)
 PROPOSED = {"ai_limit": "proposed"}
@@ -245,6 +256,17 @@ SETTINGS: dict[str, Setting] = {
             BOARD: WHY_ACRONYMS_WHEN_CHANGED,
         },
     ),
+    "footnote_hints": Setting(
+        other=(("de", "Anmerkung {number}."), ("en", "")),
+        written={"de": "Anmerkung {number}.", "en": ""},
+        saved=WHEN_CHANGED,
+        record=WHEN_CHANGED,
+        board=ALWAYS,
+        flags=(),
+        commands=(),
+        why={SAVED: WHY_HINTS_WHEN_SOME, RECORD: WHY_HINTS_WHEN_SOME},
+        why_no_flag="set once in Settings, one text per language (spec decision 18)",
+    ),
     "subtitles": Setting(
         other=True,
         written=True,
@@ -341,6 +363,7 @@ SAVED_KEYS = [
     "letter_pace",
     "acronym_full_uses",
     "acronym_scope",
+    "footnote_hints",
     "subtitles",
     "output_folder",
     "ai",
@@ -366,6 +389,7 @@ RECORD_KEYS = [
     "letter_pace",
     "acronym_full_uses",
     "acronym_scope",
+    "footnote_hints",
     "plugins",
     "ai",
     "ai_model",
@@ -388,6 +412,7 @@ BOARD_KEYS = [
     "letter_pace",
     "acronym_full_uses",
     "acronym_scope",
+    "footnote_hints",
     "subtitles",
     "output_folder",
     "plugins",
@@ -403,6 +428,7 @@ BOARD_KEYS_OF_THE_DEFAULTS = [
     "voice",
     "speed",
     "letter_pace",
+    "footnote_hints",
     "subtitles",
     "output_folder",
 ]
@@ -759,6 +785,18 @@ def test_the_letter_pace_choices_of_the_api_are_the_apps(tmp_path: Path) -> None
     }
     found = {where: choices(model["properties"]["letter_pace"]) for where, model in models.items()}
     assert found == {where: list(LETTER_PACES) for where in models}
+
+
+def test_the_footnote_hints_of_the_api_have_the_hint_checks_limits(tmp_path: Path) -> None:
+    """#2334: the languages with words of their own and the longest hint the check takes."""
+    found = {}
+    for where, model in api_models(openapi(tmp_path)).items():
+        hints = model["properties"]["footnote_hints"]
+        (schema,) = [s for s in hints.get("anyOf", [hints]) if s.get("type") == "object"]
+        limits = (schema["propertyNames"]["enum"], schema["additionalProperties"]["maxLength"])
+        found[where] = limits
+    assert found == {where: (list(WORDING), FOOTNOTE_HINT_MAX) for where in found}
+    assert len(found) == 4
 
 
 # ---- the command line -----------------------------------------------------------------------

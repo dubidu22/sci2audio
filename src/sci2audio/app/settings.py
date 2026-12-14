@@ -13,7 +13,15 @@ from pathlib import Path
 from typing import Any, Literal
 
 from sci2audio.app.cost import DEFAULT_MODEL, PRICES
-from sci2audio.textprep import ACRONYM_FULL_USES, ACRONYM_SCOPES, DEFAULT_SWITCHED_OFF, Category
+from sci2audio.textprep import (
+    ACRONYM_FULL_USES,
+    ACRONYM_SCOPES,
+    DEFAULT_SWITCHED_OFF,
+    WORDING,
+    Category,
+    default_footnote_hint,
+    footnote_hint_problem,
+)
 
 MIN_SPEED = 0.5
 MAX_SPEED = 2.0
@@ -63,8 +71,11 @@ class JobSettings:
     `acronym_full_uses` times (1 to 5) it is heard in each `acronym_scope`, "chapter" or
     "audiobook", and read as printed after that (#1703). An item of a kind in
     `skipped_silently` (some of SILENT_KINDS, none of them switched off) is left out with no
-    notice spoken (#2329). `subtitles` adds SRT and WebVTT
-    files to the audiobook (#214, D-606). `plugins` false runs the built-in text steps
+    notice spoken (#2329). `footnote_hints` holds the user's own words before a note's text,
+    one text per language (a key of WORDING), with `{number}` for its mark (#2334): given as
+    a mapping or as pairs and kept as sorted pairs, so the settings stay hashable, and only
+    where they differ from the language's own ("" speaks no hint). `subtitles` adds SRT and
+    WebVTT files to the audiobook (#214, D-606). `plugins` false runs the built-in text steps
     only, without the installed text-step plugins (#667); like the chapters it belongs to
     one job and is not kept in the settings file. Without an `output_folder`, files go next
     to the source file. `ai` lets a model decide the readings the rules are unsure of (ADR
@@ -85,6 +96,7 @@ class JobSettings:
     letter_pace: str = "normal"  # a key of LETTER_PACES (#295)
     acronym_full_uses: int = 1  # hearings of a defined term said in full per scope (#1703)
     acronym_scope: str = "chapter"  # one of ACRONYM_SCOPES (#1703)
+    footnote_hints: tuple[tuple[str, str], ...] = ()  # (language, hint), sorted (#2334)
     subtitles: bool = False  # .srt and .vtt next to the audio files (#214)
     plugins: bool = True  # the installed text-step plugins run too (#667)
     output_folder: Path | None = None
@@ -143,6 +155,7 @@ class JobSettings:
                 f"acronym_scope must be one of {', '.join(ACRONYM_SCOPES)}, "
                 f"got {self.acronym_scope!r}"
             )
+        object.__setattr__(self, "footnote_hints", _hints(self.footnote_hints))
         if not isinstance(self.subtitles, bool):
             raise ValueError(f"subtitles must be true or false, got {self.subtitles!r}")
         if not isinstance(self.plugins, bool):
@@ -171,6 +184,31 @@ class JobSettings:
         """The voice's `letter_speed` for the chosen `letter_pace` (#295)."""
         return LETTER_PACES[self.letter_pace]
 
+    def footnote_hint(self, language: str) -> str | None:
+        """The user's own footnote hint for a document in `language` ("en-GB" uses "en"),
+        "" to speak none; None for the language's own words (#2334)."""
+        return dict(self.footnote_hints).get(language.split("-", 1)[0].lower())
+
+
+def _hints(given: object) -> tuple[tuple[str, str], ...]:
+    """The footnote hints as the settings keep them, checked (#2334). White space at a
+    hint's ends is never spoken, so it goes: two hints heard alike are one setting."""
+    if not isinstance(given, Mapping | tuple):
+        raise ValueError(f"footnote_hints must name a text for each language, got {given!r}")
+    kept = {}
+    for language, hint in dict(given).items():
+        if language not in WORDING:
+            raise ValueError(
+                f"footnote_hints takes a text for {', '.join(WORDING)}, got {language!r}"
+            )
+        if not isinstance(hint, str):
+            raise ValueError(f"footnote_hints {language}: expected text, got {hint!r}")
+        if problem := footnote_hint_problem(hint):
+            raise ValueError(f"footnote_hints {language}: {problem}")
+        if hint.strip() != default_footnote_hint(language):
+            kept[language] = hint.strip()
+    return tuple(sorted(kept.items()))
+
 
 # One job's choices, never saved: the chosen chapters belong to one document (playbook 3.4),
 # the plugin switch to one job (#667, #688), the spending limit to one job's requests (#1650).
@@ -183,7 +221,7 @@ NOT_RECORDED = ("subtitles", "output_folder", "ai_limit")
 _AI = ("ai", "ai_model", "ai_limit")
 # Written only when not their default, so every file made before them reads as before, the
 # made-with hash included (#1703).
-_ONLY_CHANGED = ("skipped_silently", "acronym_full_uses", "acronym_scope")
+_ONLY_CHANGED = ("skipped_silently", "acronym_full_uses", "acronym_scope", "footnote_hints")
 SETTING_NAMES = tuple(field.name for field in fields(JobSettings))
 SAVED_SETTINGS = tuple(name for name in SETTING_NAMES if name not in ONE_JOB)
 _DEFAULTS = JobSettings()
@@ -223,9 +261,9 @@ def record_form(settings: JobSettings) -> dict[str, Any]:
 def board_form(settings: JobSettings) -> dict[str, Any]:
     """The settings as the job board shows them: every one. Resume and Make it again send
     them back, so a job made again keeps its plugin switch (#688). The kinds skipped
-    silently are named also when there are none: left out, the job made again would take
-    those saved since (#2329)."""
-    return _form(settings, SETTING_NAMES, always=("skipped_silently",))
+    silently and the footnote hints are named also when there are none: left out, the job
+    made again would take those saved since (#2329, #2334)."""
+    return _form(settings, SETTING_NAMES, always=("skipped_silently", "footnote_hints"))
 
 
 def _form(
@@ -238,13 +276,15 @@ def _form(
     plugin switch comes after them and only when off, so every record made with the plugins
     reads as before (#667). The AI switch comes last and only when on, so every file made
     without it reads as before, the made-with hash included (#1650): the model with the
-    switch, the limit with the switch once it is set. The acronym settings (#1703) and
-    the kinds skipped silently (#2329) are written only when not their default, but for
-    those in `always`. The settings file (`saved`) keeps a
+    switch, the limit with the switch once it is set. The acronym settings (#1703), the
+    kinds skipped silently (#2329) and the footnote hints (#2334) are written only when not
+    their default, but for those in `always`. The settings file (`saved`) keeps a
     model chosen while the switch is off: there the model is written when it is not the
     default."""
     data = {
-        name: _plain(getattr(settings, name))
+        name: dict(settings.footnote_hints)
+        if name == "footnote_hints"
+        else _plain(getattr(settings, name))
         for name in names
         if name != "plugins"
         and name not in _AI
