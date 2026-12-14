@@ -802,6 +802,68 @@ def test_the_view_button_is_drawn_disabled_with_its_menu_closed(tmp_path: Path) 
         assert "Ansicht" in german.split('id="view-button"')[1].split("</button>")[0]
 
 
+def test_focus_has_a_view_button_of_its_own_with_the_keys_on_or_off(tmp_path: Path) -> None:
+    """#2323, spec #2294 decisions 21 and 24: the Focus view's top row holds a View button
+    beside Close, drawn disabled (#350) with its menu closed: the figures pane and the
+    footnote strip as switches in the state the page is drawn in, Leave Focus listening and a
+    link to Settings. The side panel is not in it, as P does nothing in Focus. With the keys
+    off the button stays, and only Esc is offered, which leaves Focus either way (#394)."""
+    client, _config = server(tmp_path)
+    with client:
+        doc = make(client)["doc"]["id"]
+
+        def parts(page: str) -> tuple[str, list[str]]:
+            view = page.split('id="focus-view"')[1].split("</section>")[0]
+            top = view.split('<div class="focus-stage"')[0]
+            assert top.index('id="focus-view-button"') < top.index('id="focus-off"')
+            assert (
+                '<button type="button" class="sm" id="focus-view-button" aria-haspopup="menu"'
+                ' aria-expanded="false" aria-controls="focus-view-menu" disabled>'
+            ) in top
+            menu = top.split('id="focus-view-menu"')[1].split("</ul>")[0]
+            assert ' role="menu" aria-labelledby="focus-view-button" hidden>' in menu
+            item = r'<(?:button|a) [^>]*role="menuitem[a-z]*"[^>]*>.*?</(?:button|a)>'
+            return menu, re.findall(item, menu)
+
+        def shown(page: str, area: str) -> str:
+            section = page.split(f'id="{area}"')[0].rsplit("<section", 1)[1]
+            return "false" if "minimised" in section else "true"
+
+        page = page_of(client, doc)
+        _menu, items = parts(page)
+        assert len(items) == 4, items
+        for item, area, letter, label in (
+            (items[0], "figures", "G", "Figures pane"),
+            (items[1], "footnotes", "B", "Footnote strip"),
+        ):
+            assert (
+                f'role="menuitemcheckbox" data-view="{area}" tabindex="-1"'
+                f' aria-checked="{shown(page, area)}" aria-keyshortcuts="{letter}" disabled>'
+            ) in item, item
+            assert f'<span class="view-label">{label}</span>' in item, item
+        assert (
+            'role="menuitem" data-view="leave" tabindex="-1" aria-keyshortcuts="F Escape" disabled>'
+        ) in items[2], items[2]
+        assert "Leave Focus listening" in items[2]
+        assert "<kbd>F</kbd> <kbd>Esc</kbd>" in items[2]
+        assert items[3].startswith('<a role="menuitem" href="/settings" tabindex="-1"'), items[3]
+
+        menu, items = parts(page_of(client, doc, keys="off"))
+        assert len(items) == 4
+        assert re.findall(r'aria-keyshortcuts="([^"]*)"', menu) == ["Escape"]
+        assert re.findall(r"<kbd>([^<]*)</kbd>", menu) == ["Esc"]
+
+        client.cookies.set("sci2audio-language", "de")
+        menu, _items = parts(page_of(client, doc, keys="on"))
+        labels = re.findall(r'<span class="view-label">([^<]*)</span>', menu)
+        assert labels == [
+            "Abbildungsbereich",
+            "Fußnotenstreifen",
+            "Fokus-Hören verlassen",
+            "Einstellungen …",
+        ]
+
+
 def test_the_side_panel_is_drawn_closed(tmp_path: Path) -> None:
     """#2302, spec #2294 decision 23: the side panel stays closed until P, at every width,
     so its button is drawn as one that shows it."""

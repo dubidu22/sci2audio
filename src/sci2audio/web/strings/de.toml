@@ -529,6 +529,7 @@ view = "Ansicht"
 view_figures = "Abbildungsbereich"
 view_footnotes = "Fußnotenstreifen"
 view_reset = "Layout zurücksetzen"  # eine Aktion, im Menü „Ansicht“ und in den Einstellungen (#2322)
+view_leave = "Fokus-Hören verlassen"  # im Menü „Ansicht“ des Fokus-Hörens selbst (#2323)
 view_settings = "Einstellungen …"  # ein Link: er öffnet die Einstellungen
 glossary = "Glossar"  # die Begriffe, die der Text definiert (#1706)
 glossary_hint = "Die Abkürzungen, die dieser Text definiert, so wie er sie definiert. Zeigen Sie im Text auf eine, um ihre Langform zu sehen."
@@ -677,7 +678,7 @@ skip_off = "Fußnoten überspringen ist aus: Fußnoten werden ganz gelesen."
 # ihr Text folgt, in der Sprache des Texts; das zweite für eine Fußnote ohne Nummer („*“)
 skipped_note = "Fußnote {n}:"
 skipped_note_unnumbered = "Fußnote:"
-# G oder B im Fokus-Hören, das keinen der beiden Bereiche zeigt: die Seite zeigt ihn danach so (#2319)
+# G oder B oder das Menü „Ansicht“ (#2323) im Fokus-Hören, das keinen der beiden Bereiche zeigt: die Seite zeigt ihn danach so (#2319)
 figures_minimised_after = "Der Abbildungsbereich wird nach dem Fokus-Hören minimiert."
 figures_shown_after = "Der Abbildungsbereich wird nach dem Fokus-Hören gezeigt."
 footnotes_minimised_after = "Der Fußnotenstreifen wird nach dem Fokus-Hören minimiert."

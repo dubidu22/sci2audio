@@ -1979,9 +1979,14 @@ function readAlong() {
     shelfItem.append(flagstrip, " ", made("span", "visually-hidden", words));
   }
 
+  // the sheet's View menu and the one of Focus (#2320, #2323), each as what shuts it: the one
+  // whose button setFocus() hides, so it is not open when its button comes back
+  const viewMenus = [];
+
   function setFocus(on) {
     if (on === focusing) return;
     focusing = on;
+    for (const shut of viewMenus) shut();
     document.documentElement.classList.toggle("focus-listening", on);
     focusView.hidden = !on;
     stage();
@@ -2000,6 +2005,15 @@ function readAlong() {
   }
   focusOn.addEventListener("click", () => setFocus(true));
   focusOff.addEventListener("click", () => setFocus(false));
+  // Focus has a View button of its own (#2323, spec #2294 decision 21). Wired before the keys
+  // below, so that Esc reaches its open menu first and leaves Focus only when pressed again.
+  viewMenus.push(
+    viewMenu("focus-view", {
+      figures: () => foldByKey(figuresFold, "figures"),
+      footnotes: () => foldByKey(stripFold, "footnotes"),
+      leave: () => setFocus(false),
+    }),
+  );
 
   // ---- the keys (#394) ------------------------------------------------------------------
   // Space, the arrows and Shift with them on a focused control do what the control does; no
@@ -2188,15 +2202,17 @@ function readAlong() {
       (error) => say(explain(error), true),
     );
   }
-  // the View button's menu (#2320): each item runs the code of its key, G, B, P or F; Reset
+  // the sheet's View menu (#2320): each item runs the code of its key, G, B, P or F; Reset
   // layout has none
-  viewMenu({
-    figures: () => foldByKey(figuresFold, "figures"),
-    footnotes: () => foldByKey(stripFold, "footnotes"),
-    panel: () => panel?.byKey(),
-    focus: () => setFocus(true),
-    reset: resetLayout,
-  });
+  viewMenus.push(
+    viewMenu("view", {
+      figures: () => foldByKey(figuresFold, "figures"),
+      footnotes: () => foldByKey(stripFold, "footnotes"),
+      panel: () => panel?.byKey(),
+      focus: () => setFocus(true),
+      reset: resetLayout,
+    }),
+  );
   drawCaptures();
 
   // drawn disabled: a press before this script ran would be lost (#350, #427)
@@ -2795,21 +2811,22 @@ function contextPanel() {
   };
 }
 
-// ---- the View button (#2320, spec #2294 decision 21) ---------------------------------------
-// Its menu holds every view switch of the page, so a browser, which has no window menu, has
-// them too. `act[view]` runs what the item's key runs. A switch's check is read from its
+// ---- a View button (#2320, spec #2294 decision 21) -----------------------------------------
+// The sheet's menu holds every view switch of the page, so a browser, which has no window
+// menu, has them too; Focus listening has a button of its own (#2323). `name` is what their
+// ids start with. `act[view]` runs what the item's key runs. A switch's check is read from its
 // area itself (the pane's and the strip's state class, the panel toggle's aria-expanded), so
-// it follows every change, whatever made it: a key, a button, a handle, a start state or this
+// it follows every change, whatever made it: a key, a button, a handle, a start state or a
 // menu (decision 19). The APG menu button: Enter, Space and ArrowDown open the menu on its
 // first item, ArrowUp on its last; the arrows wrap, Home and End go to the ends; Esc closes
 // it and gives the focus back to the button; Tab closes it and the browser moves on from the
 // button. A chosen item gives the focus to the button and closes the menu before it acts, so
 // an item that takes the focus itself (the side panel over the pane, Focus listening) keeps
-// it.
-function viewMenu(act) {
-  const button = document.getElementById("view-button");
-  const menu = document.getElementById("view-menu");
-  if (!button || !menu) return;
+// it. The function returned shuts the menu and moves no focus.
+function viewMenu(name, act) {
+  const button = document.getElementById(`${name}-button`);
+  const menu = document.getElementById(`${name}-menu`);
+  if (!button || !menu) return () => {};
   const wrap = button.parentElement;
   const items = [...menu.querySelectorAll('[role="menuitem"], [role="menuitemcheckbox"]')];
   const unfolded = (area) => !area.classList.contains("minimised");
@@ -2898,6 +2915,7 @@ function viewMenu(act) {
   });
   // drawn disabled until now (#350); the Settings link works without the script
   for (const control of [button, ...menu.querySelectorAll("button")]) control.disabled = false;
+  return () => show(false);
 }
 
 // ---- the paper's own terms (#1706) ---------------------------------------------------------
