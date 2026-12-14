@@ -22,7 +22,7 @@ from pdf_maker import Text, make_pdf
 from sci2audio.app.captures import MARKERS
 from sci2audio.core import Anchor, Document, Span
 from sci2audio.testing import no_network
-from sci2audio.web import ServerConfig, create_app, new_token
+from sci2audio.web import ServerConfig, api, create_app, new_token, pages
 from sci2audio.web.project import folder_name
 
 PORT = 8123
@@ -74,6 +74,14 @@ def offline() -> Iterator[list[str]]:
     with no_network() as attempts, _socketpair_allowed():
         yield attempts
     assert attempts == []
+
+
+@pytest.fixture
+def voices_installed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every voice pack counts as installed, without the files: a Regenerate is refused
+    without its book's (#2351)."""
+    for module in (api, pages):
+        monkeypatch.setattr(module, "missing_files", lambda folder: [])
 
 
 def make_config(tmp_path: Path, **changes: Any) -> ServerConfig:

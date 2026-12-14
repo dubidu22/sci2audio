@@ -2228,7 +2228,7 @@ def _landed(state: ServerState, s: Strings, book: Audiobook) -> str | None:
         return None
     if (now.index, now.within) != (moved["index"], moved["within"]):
         return None
-    return s("regenerate.landed_time" if now.within else "regenerate.landed_chapter")
+    return s("regenerate.landed_time") if now.within else s("regenerate.landed_chapter")
 
 
 def _marks_note(s: Strings, view: PlayerView) -> str | None:

@@ -67,6 +67,7 @@ from web_helpers import (
     wait,
 )
 from web_helpers import offline as offline
+from web_helpers import voices_installed as voices_installed
 
 from sci2audio import __version__
 from sci2audio.app import files
@@ -1709,6 +1710,7 @@ def test_the_pages_that_mark_the_version_write_no_record_but_the_opened_one(
     assert files() == before
 
 
+@pytest.mark.usefixtures("voices_installed")
 def test_the_row_and_the_shelf_offer_no_place_of_a_book_being_replaced(tmp_path: Path) -> None:
     """#2350: as the Listen page (`test_web_listen.py`), for a position kept with the
     settings-only key."""

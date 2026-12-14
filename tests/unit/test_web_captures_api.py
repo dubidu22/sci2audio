@@ -24,6 +24,7 @@ from web_helpers import (
     markers_text,
     offline,  # noqa: F401 - fixture
     program,
+    voices_installed,  # noqa: F401 - fixture
     wait,
 )
 
@@ -598,6 +599,7 @@ def test_a_capture_from_a_page_left_open_across_a_remake_by_another_version_is_r
     assert (work / CAPTURES).read_bytes() == before
 
 
+@pytest.mark.usefixtures("voices_installed")
 def test_a_page_of_the_book_a_regenerate_replaces_captures_nothing(tmp_path: Path) -> None:
     """#2350: while a Regenerate is unfinished, a capture from a page drawn for the old book is
     refused, before the first file of the new one is written (the old book still plays) and

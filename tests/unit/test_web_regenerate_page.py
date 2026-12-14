@@ -37,6 +37,7 @@ from web_helpers import (
     paper_bytes,
     program,
     upload,
+    voices_installed,  # noqa: F401 - fixture
     wait,
 )
 
@@ -55,11 +56,6 @@ pytestmark = pytest.mark.usefixtures("offline", "voices_installed")
 ALL_AGAIN = "Every sentence is spoken again"
 FROM_CACHE = "Unchanged sentences come from the speech cache; only the others are spoken."
 THE_REST = "The chapters not made yet are spoken."
-
-
-@pytest.fixture
-def voices_installed(monkeypatch: pytest.MonkeyPatch) -> None:
-    installed(monkeypatch)
 
 
 def installed(monkeypatch: pytest.MonkeyPatch, *packs: str) -> None:

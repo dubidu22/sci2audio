@@ -31,6 +31,7 @@ from web_helpers import (
     offline,  # noqa: F401 - fixture
     program,
     upload,
+    voices_installed,  # noqa: F401 - fixture
     wait,
 )
 
@@ -41,8 +42,8 @@ from sci2audio.app.choices import CHOICES_FILE
 from sci2audio.app.chooser import DeciderSource
 from sci2audio.app.playable import read_record, settings_key
 from sci2audio.app.playable import write_record as write_chapters
-from sci2audio.web import api, create_app, player, tasks
 from sci2audio.web import audiobook as web_audiobook
+from sci2audio.web import create_app, player, tasks
 from sci2audio.web.audiobook import Audiobook, audiobook_of
 from sci2audio.web.jobs import JobRecord
 from sci2audio.web.player import POSITION, REGENERATE, write_position, write_record
@@ -63,12 +64,6 @@ CAPTURES = [
     ),
     entry("00000000000000a2", "mark", {"block": 0, "start": 0, "end": 11, "text": "Not in here"}),
 ]
-
-
-@pytest.fixture
-def voices_installed(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Every voice pack is there: a Regenerate is refused without the book's (#2351)."""
-    monkeypatch.setattr(api, "missing_files", lambda folder: [])
 
 
 @dataclass
