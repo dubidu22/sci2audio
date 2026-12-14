@@ -836,11 +836,8 @@ class FootnoteStep(TextStep):
         label = block.label
         end = _printed_end(text, label, lead, removed)
         if end is not None:
-            spoken = (
-                wording.footnote.format(label)
-                if _SPOKEN_MARK.fullmatch(label)
-                else wording.footnote_unnamed
-            )
+            number = note_number(label)
+            spoken = wording.footnote.format(number) if number else wording.footnote_unnamed
             if end < len(text) and not text[end].isspace():
                 spoken += " "
             return Edit(
@@ -851,13 +848,8 @@ class FootnoteStep(TextStep):
                 replacement=spoken,
             )
         if not label and linked is not None:
-            inner = _BRACKETED.fullmatch(linked)
-            mark = next(g for g in inner.groups() if g is not None) if inner else linked
-            spoken = (
-                wording.footnote.format(mark)
-                if _SPOKEN_MARK.fullmatch(mark)
-                else wording.footnote_unnamed
-            )
+            number = note_number(label, linked)
+            spoken = wording.footnote.format(number) if number else wording.footnote_unnamed
             return Edit(
                 Span(index, 0, 0),
                 EditKind.REPLACE,
@@ -1531,6 +1523,17 @@ def _runs_on(last: str, after: str) -> bool:
     if last.isdigit():
         return after[:1].isdigit() or (after[:1] in (".", ",") and after[1:2].isdigit())
     return last.isalpha() and after[:1].isalpha()
+
+
+def note_number(label: str, linked: str | None = None) -> str:
+    """The number or letters a note is named by: its printed label, or, for a note without
+    one, the first mark that links to it (D-425), the brackets around that left out
+    (D-422); "" for a symbol no voice reads ("*", D-144) and for a note with neither."""
+    mark = label
+    if not label and linked is not None:
+        inner = _BRACKETED.fullmatch(linked)
+        mark = next(g for g in inner.groups() if g is not None) if inner else linked
+    return mark if _SPOKEN_MARK.fullmatch(mark) else ""
 
 
 def _hint_wording(context: StepContext) -> Wording | None:

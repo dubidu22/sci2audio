@@ -16,7 +16,12 @@ from sci2audio.textprep.characters import UnicodeStep
 from sci2audio.textprep.citations import CitationStep
 from sci2audio.textprep.doubts import MAX_OPTIONS, Doubt, Findings, Option
 from sci2audio.textprep.expansions import ACRONYM_FULL_USES, ACRONYM_SCOPES, choose_expansions
-from sci2audio.textprep.footnotes import AffiliationMarkStep, FootnoteStep, FootnoteTextStep
+from sci2audio.textprep.footnotes import (
+    AffiliationMarkStep,
+    FootnoteStep,
+    FootnoteTextStep,
+    note_number,
+)
 from sci2audio.textprep.furniture import FurnitureStep, HiddenRunStep
 from sci2audio.textprep.glossary import (
     GLOSSARY_FORMAT,
@@ -173,6 +178,7 @@ __all__ = [
     "installed_steps",
     "is_reference_title",
     "load_plugin_steps",
+    "note_number",
     "notice_read",
     "overlap",
     "read_over",
