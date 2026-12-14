@@ -1409,6 +1409,16 @@ function acronymChoice(shown) {
   };
 }
 
+// formulas, tables and figures, and code blocks have three choices in place of the switch
+// (#2331): the kinds whose marked one is `choice`
+function notices() {
+  return Array.from(document.querySelectorAll(".cat-choice input"));
+}
+function noticesAs(choice) {
+  return notices().filter((c) => c.checked && c.value === choice)
+    .map((c) => c.closest(".cat-choice").dataset.category);
+}
+
 // the choices on the check form, in the order of the page's `shown` block; the text's
 // language is part of them: changing it needs a new analysis (#212)
 function controls(shown) {
@@ -1416,8 +1426,11 @@ function controls(shown) {
   // drawn only while a text-step plugin is loaded (#688)
   const noPlugins = document.getElementById("no-plugins");
   const acronyms = acronymChoice(shown);
+  const off = chosen("category").filter((c) => !c.checked).map((c) => c.value);
+  const silent = noticesAs("silent").sort();
   return {
-    switched_off: chosen("category").filter((c) => !c.checked).map((c) => c.value).sort(),
+    switched_off: [...off, ...noticesAs("printed")].sort(),
+    ...(silent.length ? { skipped_silently: silent } : {}),
     // in the list's order: the order they are read in (#119)
     chapters: chosen("chapter").filter((c) => c.checked).map((c) => Number(c.value)),
     language: language ? language.value : shown.language,
@@ -1503,7 +1516,7 @@ function documentPage() {
       makeNote.hidden = true;
     }
   }
-  for (const input of [...chosen("category"), ...chosen("chapter")]) {
+  for (const input of [...chosen("category"), ...notices(), ...chosen("chapter")]) {
     input.addEventListener("change", refresh);
   }
   const languageChoice = document.getElementById("language");
@@ -1547,7 +1560,8 @@ function documentPage() {
   if (choices) {
     choices.addEventListener("submit", (event) => {
       event.preventDefault();
-      analyse(controls(shown));
+      // none skipped silently is said too: left out, the saved kinds would count (#2331)
+      analyse({ skipped_silently: [], ...controls(shown) });
     });
     const update = document.getElementById("update");
     if (update) update.disabled = false;
@@ -1691,6 +1705,7 @@ function documentPage() {
       const settings = {
         language: shown.language,
         switched_off: shown.switched_off,
+        skipped_silently: shown.skipped_silently ?? [],
         // as the report on screen was made, like the switches (#1706)
         acronym_full_uses: shown.acronym_full_uses ?? ACRONYM_DEFAULTS.acronym_full_uses,
         acronym_scope: shown.acronym_scope ?? ACRONYM_DEFAULTS.acronym_scope,
@@ -1716,8 +1731,6 @@ function documentPage() {
       const remembered = {
         ...saved.settings,
         ...settings,
-        // a kind switched off here is no longer skipped silently: the settings refuse both (#2329)
-        skipped_silently: saved.settings.skipped_silently.filter((c) => !settings.switched_off.includes(c)),
         language: saved.settings.language,
         voice: rememberedVoice(saved.settings.voice),
       };
@@ -2399,6 +2412,9 @@ function aiSwitch() {
   model.disabled = false;
 }
 
+const LAYOUT_ROUTE = "/api/v1/player/layout";
+const dropLayout = () => send(LAYOUT_ROUTE, { method: "DELETE", keepalive: true });
+
 // The Listen page's layout (#2321, spec #2294 decision 22): each area's switch and size save
 // themselves through the route the Listen page itself uses, without loading the page again, so
 // the arrow keys can step through the sizes. One request after the other, so the last choice
@@ -2407,7 +2423,6 @@ function aiSwitch() {
 // before it, and shows both areas' defaults at once.
 function areaLayouts() {
   let sent = Promise.resolve();
-  const layout = "/api/v1/player/layout";
   for (const form of document.querySelectorAll(".area-layout")) {
     const { area, size } = form.elements;
     const shown = form.querySelector('[role="switch"]');
@@ -2420,7 +2435,7 @@ function areaLayouts() {
         size: size.value === "" ? null : Number(size.value),
       };
       sent = sent
-        .then(() => send(layout, { ...json("PUT", body), keepalive: true }))
+        .then(() => send(LAYOUT_ROUTE, { ...json("PUT", body), keepalive: true }))
         .catch((error) => say(explain(error), true));
     });
     form.querySelector(".save-line").hidden = true;
@@ -2432,10 +2447,33 @@ function areaLayouts() {
       form.elements.size.value = "";
     }
     sent = sent
-      .then(() => send(layout, { method: "DELETE", keepalive: true }))
+      .then(dropLayout)
       .then(() => say(tr("js.layout_reset")))
       .catch((error) => say(explain(error), true));
   });
+}
+
+// ---- the window's own View menu (#2324, spec #2294 decision 21) -----------------------------
+// The app's window runs `windowView("figures")`, or another of its items' names, in the page it
+// shows (`view_script` in window.py): that way round, so no page can call the app. Every page
+// has the receiver. The Listen page adds its areas (player.js); elsewhere only Reset layout
+// acts: on Settings as its own button does, which shows the default layout and keeps what is
+// typed and not yet saved, as loading the page again would not.
+const windowViews = {
+  reset: () => {
+    const form = document.getElementById("layout-reset");
+    if (form) form.requestSubmit();
+    else {
+      dropLayout().then(
+        () => say(tr("js.layout_reset")),
+        (error) => say(explain(error), true),
+      );
+    }
+  },
+};
+
+function windowView(view) {
+  windowViews[view]?.();
 }
 
 function settingsPage() {

@@ -8,7 +8,7 @@ import re
 
 import pytest
 from playwright.sync_api import Page, expect
-from test_flow import PDF, open_paper
+from test_flow import PDF, open_coded, open_paper
 from test_make_while_analysing import held_after_the_report
 
 from conftest import Hold, Live, settled, tab_key
@@ -50,6 +50,34 @@ def tab_to(page: Page, wanted: str, *, back: bool = False) -> None:
 def press_on(page: Page, wanted: str, key: str = "Enter", **kwargs: bool) -> None:
     tab_to(page, wanted, **kwargs)
     page.keyboard.press(key)
+
+
+def test_the_three_choices_of_a_notice_kind_by_keyboard(signed_in: Page, live: Live) -> None:
+    """#2331: one stop for the group, on the choice marked; the arrow keys choose, and Tab
+    leaves the group."""
+    page = signed_in
+    open_coded(page, live)
+    tab_to(page, "category-code-notice")
+    for key, choice in (
+        ("ArrowDown", "silent"),
+        ("ArrowRight", "printed"),
+        ("ArrowLeft", "silent"),
+    ):
+        page.keyboard.press(key)
+        expect(page.locator(f"#category-code-{choice}")).to_be_checked()
+        now = focused(page)
+        assert now["id"] == f"category-code-{choice}"
+        assert now["outline"] != "none", now  # a visible focus ring
+    expect(page.locator("#changed")).to_be_visible()
+    page.keyboard.press(tab_key(page))
+    assert not focused(page)["id"].startswith("category-code-")
+    page.keyboard.press(f"Shift+{tab_key(page)}")
+    assert focused(page)["id"] == "category-code-silent"  # back on the choice made
+    press_on(page, "Update the analysis")
+    expect(page.locator("#changed")).to_be_hidden()
+    expect(page.locator("#step-check")).to_be_focused()
+    settled(page)
+    expect(page.locator("#counts-code")).to_have_text("2 skipped silently")
 
 
 def test_the_main_flow_by_keyboard(signed_in: Page, live: Live) -> None:

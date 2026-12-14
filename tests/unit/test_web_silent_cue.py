@@ -1,6 +1,6 @@
-"""The cue for an item skipped silently (#2340, spec #2294 decision 17): its cookie, the choice
-on the Settings page, and what the Listen page is told. That it is given when the voice passes
-such an item, and only then, is in `tests/browser/test_silent_cue.py`."""
+"""The cue for an item skipped silently (#2340, #2341, spec #2294 decision 17): its cookie, the
+choice on the Settings page, and what the Listen page is told. That it is given when the voice
+passes such an item, and only then, is in `tests/browser/test_silent_cue.py`."""
 
 from __future__ import annotations
 
@@ -28,12 +28,14 @@ def asking(cookie: str | None) -> Request:
     ("cookie", "cue"),
     [
         ("flash", "flash"),
+        ("sound", "sound"),
         ("none", "none"),
         (None, "flash"),
         ("", "flash"),
         ("on", "flash"),
         ("None", "flash"),
         ("flash,none", "flash"),
+        ("sounds", "flash"),
     ],
 )
 def test_an_unknown_value_reads_as_the_default(cookie: str | None, cue: str) -> None:
@@ -57,19 +59,20 @@ def pressed(page: str) -> dict[str, str]:
 
 
 @pytest.mark.parametrize(
-    ("language", "name", "flash", "none"),
+    ("language", "name", "flash", "sound", "none"),
     [
-        ("en", "Cue for an item skipped silently", "Flash the figures pane", "None"),
+        ("en", "Cue for an item skipped silently", "Flash the figures pane", "Soft sound", "None"),
         (
             "de",
             "Zeichen für ein still übersprungenes Element",
             "Abbildungsbereich aufleuchten lassen",
+            "Leiser Ton",
             "Keines",
         ),
     ],
 )
 def test_settings_offers_the_cue_and_keeps_it(
-    tmp_path: Path, language: str, name: str, flash: str, none: str
+    tmp_path: Path, language: str, name: str, flash: str, sound: str, none: str
 ) -> None:
     app, config = app_and_config(tmp_path)
     client = browser(app, config)
@@ -77,8 +80,8 @@ def test_settings_offers_the_cue_and_keeps_it(
     page = client.get("/settings").text
     form = FORM.search(page)
     assert form is not None
-    assert pressed(page) == {"flash": "true", "none": "false"}
-    for words in (name, flash, none):
+    assert pressed(page) == {"flash": "true", "sound": "false", "none": "false"}
+    for words in (name, flash, sound, none):
         assert words in form[0]
     answer = client.get(
         "/appearance", params={"silent_cue": "none", "back": "/settings"}, follow_redirects=False
@@ -89,10 +92,50 @@ def test_settings_offers_the_cue_and_keeps_it(
     assert "HttpOnly" in cookie
     assert "samesite=strict" in cookie.lower()
     assert "Max-Age=31536000" in cookie
-    assert pressed(client.get("/settings").text) == {"flash": "false", "none": "true"}
+    none_chosen = {"flash": "false", "sound": "false", "none": "true"}
+    assert pressed(client.get("/settings").text) == none_chosen
     # anything else is not kept
     client.get("/appearance", params={"silent_cue": "loud", "back": "/settings"})
-    assert pressed(client.get("/settings").text) == {"flash": "false", "none": "true"}
+    assert pressed(client.get("/settings").text) == none_chosen
+
+
+def test_settings_shows_the_soft_sound_chosen(tmp_path: Path) -> None:
+    """#2341: the third choice is kept and drawn as the others."""
+    app, config = app_and_config(tmp_path)
+    client = browser(app, config)
+    answer = client.get(
+        "/appearance", params={"silent_cue": "sound", "back": "/settings"}, follow_redirects=False
+    )
+    (cookie,) = answer.headers.get_list("set-cookie")
+    assert cookie.startswith(f"{SILENT_CUE_COOKIE}=sound;")
+    page = client.get("/settings").text
+    assert pressed(page) == {"flash": "false", "sound": "true", "none": "false"}
+
+
+@pytest.mark.parametrize(
+    ("language", "sound", "switch", "file"),
+    [
+        ("en", "soft sound", "while the short sounds above are on", "never in the audiobook"),
+        ("de", "leise Ton", "wenn die kurzen Töne oben an sind", "nie im Hörbuch"),
+    ],
+)
+def test_the_hints_say_when_the_soft_sound_plays_and_where(
+    tmp_path: Path, language: str, sound: str, switch: str, file: str
+) -> None:
+    """#2341: it plays only while the Sounds switch above it is on, and in no file."""
+    app, config = app_and_config(tmp_path)
+    client = browser(app, config)
+    client.cookies.set("sci2audio-language", language)
+    page = client.get("/settings").text
+    cue = re.search(r'id="silent-cue-hint">([^<]*)<', page)
+    sounds = re.search(r'id="settings-sounds-hint">([^<]*)<', page)
+    assert cue is not None
+    assert sounds is not None
+    assert sound in cue[1]
+    assert switch in cue[1]
+    assert sound in sounds[1]
+    assert file in sounds[1]
+    assert page.index('id="settings-sounds"') < page.index('id="silent-cue"')
 
 
 def test_the_form_comes_back_to_its_own_place(tmp_path: Path) -> None:
@@ -138,6 +181,7 @@ def test_the_listen_page_is_told_the_cue_and_the_items(tmp_path: Path) -> None:
         assert data["silent"] == blocks[1:]
         assert cue_of(page) == "flash"
         assert cue_of(page_of(client, doc, **{"silent-cue": "none"})) == "none"
+        assert cue_of(page_of(client, doc, **{"silent-cue": "sound"})) == "sound"
         assert cue_of(page_of(client, doc, **{"silent-cue": "loud"})) == "flash"
 
 

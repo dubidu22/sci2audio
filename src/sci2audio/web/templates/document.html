@@ -136,14 +136,27 @@
           {%- endif %}
         </div>
     {% endmacro %}
-    {#- one kind of change: its switch, its counts and, when it has changes, their list #}
+    {#- one kind of change: its switch or, for the kinds read as a notice, its three choices
+        (#2331), its counts and, when it has changes, their list #}
     {% macro kind(category) %}
-      <li class="cat{% if not category.on %} off{% endif %}">
+      <li class="cat{% if not category.on and not category.choice %} off{% endif %}">
+        {% if category.choice %}
+        <fieldset class="cat-choice" id="category-{{ category.id }}" data-category="{{ category.id }}" aria-describedby="counts-{{ category.id }}">
+          <legend>{{ category.label }}</legend>
+          <span class="hint cn" id="counts-{{ category.id }}">{{ category.counts }}</span>
+          <div class="cat-options">
+          {%- for value, words in [('notice', t('check.choice_notice')), ('silent', t('check.choice_silent')), ('printed', t('check.choice_printed'))] %}
+            <span class="choice"><input type="radio" id="category-{{ category.id }}-{{ value }}" name="category-{{ category.id }}" value="{{ value }}"{% if category.choice == value %} checked{% endif %}><label for="category-{{ category.id }}-{{ value }}">{{ words }}</label></span>
+          {%- endfor %}
+          </div>
+        </fieldset>
+        {% else %}
         <div class="cat-row">
           <input type="checkbox" role="switch" class="switch" id="category-{{ category.id }}" name="category" value="{{ category.id }}"{% if category.on %} checked{% endif %} aria-describedby="counts-{{ category.id }}{% if category.id == 'acronyms' and acronyms %} acronyms-explained{% endif %}">
           <label for="category-{{ category.id }}">{{ category.label }}</label>
           <span class="hint cn" id="counts-{{ category.id }}">{{ category.counts }}</span>
         </div>
+        {% endif %}
         {% if category.id == 'acronyms' and acronyms %}{{ acronym_settings() }}{% endif %}
         {% if category.total %}
         <details class="examples">

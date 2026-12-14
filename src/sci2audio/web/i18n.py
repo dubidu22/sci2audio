@@ -41,13 +41,14 @@ ANNOUNCE = ("off", "on")
 # Keyboard shortcuts item work either way
 KEYS_COOKIE = "sci2audio-keys"
 KEYS = ("on", "off")
-# a short sound when something is captured (#397): on unless switched off, as the design
+# the short sounds: one when something is captured (#397), and the one for an item skipped
+# silently where that cue is chosen (#2341); on unless switched off, as the design
 SOUNDS_COOKIE = "sci2audio-sounds"
 SOUNDS = ("on", "off")
 # what the Listen page gives when the voice passes an item skipped silently (#2340, spec #2294
 # decision 17), the default first: such an item gives no other sign of itself
 SILENT_CUE_COOKIE = "sci2audio-silent-cue"
-SILENT_CUES = ("flash", "none")
+SILENT_CUES = ("flash", "sound", "none")
 # the player's playback speed (#651): a number with two decimals within the player's range;
 # anything else counts as 1, and a number outside the range as its nearest limit
 PLAYER_SPEED_COOKIE = "sci2audio-player-speed"
@@ -321,8 +322,8 @@ def keys_of(request: Request) -> bool:
 
 
 def sounds_of(request: Request) -> bool:
-    """Whether the Listen page plays a short sound on each capture (#397). On unless the
-    person switched it off."""
+    """Whether the Listen page plays its short sounds (#397): on each capture, and for an item
+    skipped silently where that cue is chosen (#2341). On unless the person switched it off."""
     return known_sounds(request.cookies.get(SOUNDS_COOKIE)) != "off"
 
 

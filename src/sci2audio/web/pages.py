@@ -48,7 +48,7 @@ from sci2audio.app.cost import CHEAPER_MODEL, MODEL_NAMES, PRICES, PRICES_DATE
 from sci2audio.app.placing import place
 from sci2audio.app.report import FALLBACK_LANGUAGE_WARNING, report_language
 from sci2audio.app.sentences import SentenceMap
-from sci2audio.app.settings import LETTER_PACES, MAX_SPEED, MIN_SPEED
+from sci2audio.app.settings import LETTER_PACES, MAX_SPEED, MIN_SPEED, SILENT_KINDS
 from sci2audio.app.updates import RELEASES_URL, Outcome, release_page
 from sci2audio.app.voice import primary_language
 from sci2audio.core import CaptureType, Document
@@ -767,12 +767,15 @@ class CategoryView:
     counts: str  # the counts that are not zero, in the page's words (#1513)
     rows: list[EditRow]
     total: int
+    # what becomes of a kind read as a notice, drawn as three choices in place of the switch
+    # (#2331): "notice", "silent" or "printed"; "" for every other kind
+    choice: str = ""
 
 
 def _said(edit: Mapping[str, Any], s: Strings) -> tuple[str, bool]:
     """What is read instead, and whether that is the document's text."""
     kind = edit.get("kind")
-    if kind == "remove":
+    if kind == "remove" or edit.get("status") == "skipped-silently":  # no notice (#2329)
         return s("check.said_removed"), False
     if kind == "pause" or edit.get("said") == PAUSE_MARK:
         return s("check.said_pause"), False
@@ -794,6 +797,8 @@ def _status(edit: Mapping[str, Any], s: Strings) -> str:
         if edit.get("kept_short") == "audiobook":
             return s("check.status_kept_short_audiobook")
         return s("check.status_kept_short_chapter")
+    if status == "skipped-silently":  # a notice kind left out with no notice (#2331)
+        return s("check.status_skipped_silently")
     return s("check.status_switched_off")
 
 
@@ -861,12 +866,20 @@ def _decided_as_printed(report: Mapping[str, Any] | None) -> list[dict[str, str]
 def _counts(count: Mapping[str, Any], s: Strings) -> str:
     """A kind's counts that are not zero: four zeros beside every kind hid the few numbers
     that say something (#1513)."""
-    applied, not_spoken, set_aside, switched_off, kept_short = (
+    applied, silent, not_spoken, set_aside, switched_off, kept_short = (
         int(count.get(key, 0))
-        for key in ("applied", "not_spoken", "set_aside", "switched_off", "kept_short")
+        for key in (
+            "applied",
+            "skipped_silently",
+            "not_spoken",
+            "set_aside",
+            "switched_off",
+            "kept_short",
+        )
     )
     parts = [
         s("check.count_applied", n=applied) if applied else "",
+        s("check.count_skipped_silently", n=silent) if silent else "",
         s("check.count_kept_short", n=kept_short) if kept_short else "",
         s("check.count_not_spoken", n=not_spoken) if not_spoken else "",
         s("check.count_set_aside", n=set_aside) if set_aside else "",
@@ -878,15 +891,19 @@ def _counts(count: Mapping[str, Any], s: Strings) -> str:
 
 def _fold_open(empty: Iterable[CategoryView]) -> bool:
     """Whether the fold of kinds without a change starts open: a kind the person switched
-    away from its default is never behind a closed line (#1513)."""
+    away from its default, or skips silently (#2331), is never behind a closed line
+    (#1513)."""
     usual_off = {str(category) for category in DEFAULT_SWITCHED_OFF}
-    return any(view.on == (view.id in usual_off) for view in empty)
+    return any(view.on == (view.id in usual_off) or view.choice == "silent" for view in empty)
 
 
 def _categories(
-    report: Mapping[str, Any] | None, switched_off: Iterable[str], s: Strings
+    report: Mapping[str, Any] | None,
+    switched_off: Iterable[str],
+    skipped_silently: Iterable[str],
+    s: Strings,
 ) -> list[CategoryView]:
-    off = set(switched_off)
+    off, silent = set(switched_off), set(skipped_silently)
     counts = (report or {}).get("counts", {})
     chapters = {c.get("index"): c.get("title", "") for c in (report or {}).get("chapters", [])}
     edits = (report or {}).get("edits", [])
@@ -895,14 +912,21 @@ def _categories(
         mine = [edit for edit in edits if edit.get("category") == str(category)]
         rows = [_row(edit, chapters, s) for edit in mine[:EDITS_SHOWN]]
         count = counts.get(str(category), {})
+        label = s.table.get(f"category.{category}", category.label)
+        choice = ""
+        if category in SILENT_KINDS:
+            # its name without "skipped with a short notice", which is one choice of three
+            label = s(f"category_silent.{category}")
+            choice = "printed" if category in off else "silent" if category in silent else "notice"
         views.append(
             CategoryView(
                 id=str(category),
-                label=s.table.get(f"category.{category}", category.label),
+                label=label,
                 on=str(category) not in off,
                 counts=_counts(count, s),
                 rows=rows,
                 total=len(mine),
+                choice=choice,
             )
         )
     return views
@@ -1456,6 +1480,12 @@ def _prepare(
     switched_off = report_settings.get(
         "switched_off", sorted(str(c) for c in saved.switched_off or DEFAULT_SWITCHED_OFF)
     )
+    # a report that names none skipped none, whatever is saved now (#2329, #2331)
+    skipped_silently = sorted(
+        (str(c) for c in saved.skipped_silently)
+        if report is None
+        else report_settings.get("skipped_silently", [])
+    )
     chapters = (report or {}).get("chapters", [])
     edits = (report or {}).get("edits", [])
     spoken = sum(1 for e in edits if e.get("status") == "accepted" and e.get("spoken"))
@@ -1487,7 +1517,7 @@ def _prepare(
         # some chapter's files of it are gone (#1296): the page reads as it does in the
         # next run of sci2audio, which has no card either
         card = None
-    kinds = _categories(report, switched_off, s)
+    kinds = _categories(report, switched_off, skipped_silently, s)
     # the switch shows only while a plugin is loaded (#688, ruled at triage); like the
     # language it starts from this document's report and is never saved (D-521). With no
     # plugin loaded the page and its jobs leave it out and read as before
@@ -1498,6 +1528,8 @@ def _prepare(
     full_uses, scope = _acronym_choice(report_settings if report else None, saved)
     shown: dict[str, Any] = {
         "switched_off": sorted(switched_off),
+        # named only when there are some, as the records name them (#2329)
+        **({"skipped_silently": skipped_silently} if skipped_silently else {}),
         "chapters": chosen,
         "language": language,
         # named only when not the defaults, as the records name them (#1703, #1706)
@@ -2094,7 +2126,7 @@ def listen(request: Request, state: State, books: Books, document_id: str) -> HT
         captures=capturing["captures"],
         captures_off=capturing["captures_off"],
         captures_file=capturing["captures_file"],
-        sounds=sounds_of(request),  # a short sound on each capture (#397)
+        sounds=sounds_of(request),  # the short sounds (#397, #2341)
         silent_cue=silent_cue_of(request),  # when an item skipped silently is passed (#2340)
         problem=None,
         announce=announce_of(request),  # each sentence to screen readers, if switched on (#392)
