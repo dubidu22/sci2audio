@@ -126,6 +126,7 @@ class JobRunner:
         max_chars: int = DEFAULT_MAX_CHARS,
         decider: DeciderSource | None = None,
         held: HeldFolder | None = None,
+        again: bool = False,
     ) -> AudioJob:
         """`run_audio_job` on this runner; JobBusyError if a job is running on it. A job
         that keeps the settings the project's chapters were made with (#726) is given every
@@ -146,6 +147,7 @@ class JobRunner:
                 max_chars=max_chars,
                 decider=decider,
                 held=held,
+                again=again,
             )
 
     def finished_audio(

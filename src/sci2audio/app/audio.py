@@ -50,6 +50,7 @@ from pathlib import Path
 from typing import Any
 
 from sci2audio import __version__
+from sci2audio.app.chapter_match import chapters_to_make
 from sci2audio.app.chapters import document_title, find_chapters, resolved, selected
 from sci2audio.app.choices import CHOICES_FILE, ChoiceFile, stored_only
 from sci2audio.app.chooser import Chooser, Decider, DeciderSource, Spending
@@ -659,6 +660,7 @@ def run_audio_job(
     clock: Callable[[], float] = time.perf_counter,
     decider: DeciderSource | None = None,
     held: HeldFolder | None = None,
+    again: bool = False,
 ) -> AudioJob:
     """Turn `source` into an audiobook in the output folder; see the module docstring.
 
@@ -681,6 +683,11 @@ def run_audio_job(
 
     With `held`, the caller holds the working folder's lock already, across this job and
     the next (`convert --with-script`, #1294).
+
+    With `again`, the job makes the working folder's audiobook again (a Regenerate, #2349):
+    the chapters in `settings` are the ones that book was made with, by the indices the
+    version that made it gave them. The job makes those chapters wherever this version finds
+    them, or raises ChaptersDifferError before it writes anything (`chapters_to_make`, #2396).
 
     Raises JobError (or a subclass) when the job cannot go on; JobCancelledError when
     `cancel` is set. Only whole chapters are left.
@@ -714,6 +721,9 @@ def run_audio_job(
             return document
 
         document = read(settings)
+        if again:
+            planned = chapters_to_make(work, record, settings.chapters, document)
+            settings = replace(settings, chapters=planned)
         # the working folder's record is this book's, or another book's whose files are
         # its own and whose settings are never this book's (#726); replacing asks neither,
         # so a record whose book cannot be read is replaced, as its refusal says (#1572)

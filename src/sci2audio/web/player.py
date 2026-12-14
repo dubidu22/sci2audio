@@ -105,7 +105,7 @@ POSITION_LIMIT = 4096  # bytes: a record is about 150; a larger file is not ours
 REGENERATE = "regenerate.json"  # what a Regenerate keeps of the book it replaces (#2350)
 REGENERATE_FORMAT = "sci2audio-web-regenerate"
 REGENERATE_VERSION = 1
-REGENERATE_LIMIT = 1 << 20  # bytes: a record is a sentence and a few stamps
+REGENERATE_LIMIT = 4 << 20  # bytes: a sentence, a few stamps and the chapters' titles
 
 
 # ---- the web's record (D-295) -----------------------------------------------------------
@@ -216,12 +216,15 @@ class Regenerating:
     (`Audiobook.stamps`), and where the person was in it, as the sentence's `anchor` (None:
     it has none of its own, `app.placing.sentence_at`), the chapter's `index` in the
     document (None: not known) and the time `within` it. Without a kept position all three
-    are None."""
+    are None. `chapters` are the titles of every chapter that version found in the document
+    (None: not known): the new book's version can find that chapter at another index, and
+    runs of yet others can lie between the two, so the index stays the old book's (#2396)."""
 
     stamps: tuple[str, ...]
     anchor: Anchor | None = None
     index: int | None = None
     within: float | None = None
+    chapters: tuple[str, ...] | None = None
 
     @property
     def kept(self) -> bool:
@@ -316,7 +319,8 @@ class PositionSaves:
         `stamps` the stamps of the book being replaced, and of the position kept in it
         `anchor` (`block`, `start`, `end`, `text`, as a capture's, or null), `index` (the
         chapter's index in the document, or null) and `within` (seconds into that chapter);
-        all three null when no position was kept."""
+        all three null when no position was kept; `chapters` the titles of all the chapters
+        the old book's version found in the document, or null."""
         with self.lock:
             left = regenerating(work, document_id)
             found = keep(left)
@@ -395,6 +399,7 @@ def _write_regenerating(work: Path, document_id: str, found: Regenerating) -> No
         "anchor": None if anchor is None else asdict(anchor),
         "index": found.index,
         "within": found.within,
+        "chapters": found.chapters,
     }
     write_texts({work / REGENERATE: json.dumps(data) + "\n"}, overwrite=True)
 
@@ -416,6 +421,7 @@ def regenerating(work: Path, document_id: str) -> Regenerating | None:
             return None
         stamps, anchor = data["stamps"], data["anchor"]
         index, within = data["index"], data["within"]
+        chapters = data.get("chapters")
         if not (isinstance(stamps, list) and stamps and all(isinstance(s, str) for s in stamps)):
             return None
         if anchor is not None:
@@ -426,9 +432,13 @@ def regenerating(work: Path, document_id: str) -> Regenerating | None:
         if not ((index is None or _is_index(index)) and (within is None or _is_time(within))):
             return None
         within = None if within is None else float(within)
+        if chapters is not None:
+            if not (isinstance(chapters, list) and all(isinstance(t, str) for t in chapters)):
+                return None
+            chapters = tuple(chapters)
     except (OSError, ValueError, KeyError, TypeError, OverflowError, RecursionError):
         return None
-    return Regenerating(tuple(stamps), anchor, index, within)
+    return Regenerating(tuple(stamps), anchor, index, within, chapters)
 
 
 def _is_index(value: object) -> bool:

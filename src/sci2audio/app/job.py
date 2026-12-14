@@ -157,6 +157,19 @@ def _shown(value: Any) -> str:
     return str(value)
 
 
+class ChaptersDifferError(JobError):
+    """An audiobook is made again in place (#2349), and the running version finds the
+    document's chapters otherwise than the one that made it: which of them the book was made
+    with is not certain (`app.chapter_match`, #2396). Raised before anything is replaced."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "this version finds the document's chapters differently from the version that made "
+            "the audiobook, so it can't make the same chapters again; nothing was replaced; "
+            "make the audiobook anew from Prepare"
+        )
+
+
 class JobBusyError(JobError):
     """The runner, or another process on the same working folder, is already running a job
     (one job at a time)."""

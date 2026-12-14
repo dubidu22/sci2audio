@@ -183,7 +183,7 @@ The identity a listening position or capture is kept with: the book's key from i
 _Avoid_: audiobook id, book hash, version
 
 **Regenerate**:
-Making an audiobook again in place with the running version and the settings it was made with, replacing its files (#2349) and keeping the listening position at its sentence (#2350). Changing settings is an ordinary Make, and Replace makes the book with the job's settings.
+Making an audiobook again in place with the running version and the settings it was made with, replacing its files (#2349) and keeping the listening position at its sentence (#2350). It makes the chapters the book was made with, wherever the running version finds them, or nothing (#2396). Changing settings is an ordinary Make, and Replace makes the book with the job's settings.
 _Avoid_: remake, rebuild, refresh, update
 
 ### Captures

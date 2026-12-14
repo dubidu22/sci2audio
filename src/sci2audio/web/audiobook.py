@@ -33,7 +33,7 @@ from __future__ import annotations
 import hashlib
 import math
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -54,6 +54,7 @@ from sci2audio.app.audiobook import (
     Position,
     Records,
 )
+from sci2audio.app.chapter_match import chapters_now, made_chapters
 from sci2audio.app.files import real_folder
 from sci2audio.app.placing import sentence_at, start_of
 from sci2audio.app.playable import ChapterRecord, read_record
@@ -470,8 +471,7 @@ def start_regenerate(
         unfinished = True
         now = _kept_in(book, book.stamps[:1])
         stamps = tuple(dict.fromkeys((*left.stamps, *book.stamps)))
-        kept = now if now.kept else left
-        return Regenerating(stamps, kept.anchor, kept.index, kept.within)
+        return replace(now if now.kept else left, stamps=stamps)
 
     written = positions.start_regenerate(work, document_id, keep)
     return Started(work, written and not unfinished, files, record)
@@ -492,12 +492,15 @@ def _kept_in(book: Audiobook, stamps: tuple[str, ...]) -> Regenerating:
     anchor = None
     if placed is not None and sentences is not None:
         anchor = sentence_at(placed, sentences)
+    listed = made_chapters(book.work, book.chapter_record)
+    chapters = None if listed is None else listed.titles
     if position.index is not None and position.within is not None:
-        return Regenerating(book.stamps, anchor, position.index, position.within)
+        return Regenerating(book.stamps, anchor, position.index, position.within, chapters)
     if not bounds.fits(position):
         return Regenerating(book.stamps)
     within = position.time - bounds.starts[position.chapter]
-    return Regenerating(book.stamps, anchor, _index_of(book, position.chapter), within)
+    index = _index_of(book, position.chapter)
+    return Regenerating(book.stamps, anchor, index, within, chapters)
 
 
 def _index_of(book: Audiobook, chapter: int) -> int | None:
@@ -540,13 +543,24 @@ def _landing(left: Regenerating, book: Audiobook) -> Moved | None:
         if index is not None:
             within = _within(start, found.time)
             return Moved("sentence", Position(found.chapter, start + within, index, within))
-    at = None if left.index is None else book.place(left.index)
+    index = _index_now(left, book)
+    at = None if index is None else book.place(index)
     if at is None or left.within is None or at >= len(bounds.starts):
         return None
     start = bounds.starts[at]
     if bounds.fits(Position(at, start + left.within)):
-        return Moved("chapter", Position(at, start + left.within, left.index, left.within))
-    return Moved("chapter", Position(at, start, left.index, 0.0))
+        return Moved("chapter", Position(at, start + left.within, index, left.within))
+    return Moved("chapter", Position(at, start, index, 0.0))
+
+
+def _index_now(left: Regenerating, book: Audiobook) -> int | None:
+    """The index in `book` of the chapter the person was in, which this version can have
+    found at another one (#2396); the old one where the titles of either book are not known."""
+    listed = None if left.chapters is None else made_chapters(book.work, book.chapter_record)
+    if left.index is None or left.chapters is None or listed is None:
+        return left.index
+    found = chapters_now((left.index,), left.chapters, listed.titles)
+    return None if found is None else found[0]
 
 
 def _within(start: float, time: float) -> float:

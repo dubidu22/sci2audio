@@ -42,6 +42,7 @@ from sci2audio.app.config import (
 )
 from sci2audio.app.job import (
     EXTRACTORS,
+    ChaptersDifferError,
     JobBusyError,
     JobCancelledError,
     JobError,
@@ -92,6 +93,7 @@ __all__ = [
     "BuiltBook",
     "Chapter",
     "ChapterScript",
+    "ChaptersDifferError",
     "JobBusyError",
     "JobCancelledError",
     "JobError",

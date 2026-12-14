@@ -9,7 +9,8 @@ from __future__ import annotations
 import json
 import shutil
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
@@ -18,6 +19,7 @@ import pytest
 from audio_fakes import FakeVoice
 from audiobook_builder import command_line
 from cli_helpers import Cli
+from pdf_maker import Text, make_pdf
 from test_captures_pinned import entry, write_captures
 from test_web_ai import BOOK, Server
 from test_web_listen_growing import three_chapters
@@ -70,6 +72,7 @@ class Shelf:
 
     root: Path
     doc: str = ""  # a new server on the folders of one that had this document
+    paper: bytes = field(default_factory=three_chapters)
     held: str = ""
     reached: threading.Event = field(default_factory=threading.Event)
     gate: threading.Event = field(default_factory=threading.Event)
@@ -80,7 +83,7 @@ class Shelf:
         self.client = program(
             create_app(self.config, voice=lambda models_dir: self.voice.source()), self.config
         )
-        self.doc = self.doc or str(upload(self.client, three_chapters())["id"])
+        self.doc = self.doc or str(upload(self.client, self.paper)["id"])
         self.work = work_of(self.config, self.doc)
 
     def _at_gate(self, text: str) -> None:
@@ -531,6 +534,166 @@ def test_a_regenerate_stopped_while_its_first_chapter_is_written_is_finished_too
     assert {p.name for p in shelf.folder.iterdir()} == names
 
 
+# ---- a version that finds the document's chapters differently (#2396) --------------------------
+
+CONCLUSION = "We are done with it."
+
+
+def four_chapters() -> bytes:
+    lines = [("Introduction", INTRODUCTION), ("Methods", METHODS)]
+    lines += [("Results", RESULTS), ("Conclusion", CONCLUSION)]
+    parts = []
+    for n, (title, sentence) in enumerate(lines):
+        parts.append(Text(title, 72, 80 + 60 * n, size=14))
+        parts.append(Text(sentence, 72, 100 + 60 * n, size=11))
+    return make_pdf(parts)
+
+
+@contextmanager
+def finding(**titles: str) -> Iterator[None]:
+    """A version that finds the headings named here under another title, "" not at all."""
+    read = audio.read_document
+
+    def reading(*args: Any, **kwargs: Any) -> Any:
+        document = read(*args, **kwargs)
+        named = [(titles.get(s.title, s.title), s) for s in document.sections]
+        return replace(document, sections=tuple(replace(s, title=t) for t, s in named if t))
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(audio, "read_document", reading)
+        yield
+
+
+def chapter_titles(shelf: Shelf) -> list[str]:
+    """The chapters the book reads, in its order."""
+    record = read_record(shelf.work)
+    assert record is not None
+    assert [c.index for c in record.chapters] == list(record.planned)
+    return [c.title for c in record.chapters]
+
+
+def test_a_heading_found_before_the_planned_chapters_moves_them_and_the_position(
+    tmp_path: Path,
+) -> None:
+    """The indices the record holds name other chapters now: "Methods" would be made, which
+    the person left out then as a part of the introduction, and "Conclusion" lost."""
+    for gone in (False, True):
+        shelf = Shelf(tmp_path / str(gone), paper=four_chapters())
+        with finding(Methods=""):
+            shelf.made(OLDER, chapters=[1, 2])
+        assert chapter_titles(shelf) == ["Results", "Conclusion"]
+        shelf.listened(CONCLUSION)
+        kept = shelf.kept()
+        assert kept is not None
+        assert kept["index"] == 2
+        if gone:
+            without_its_sentence(shelf, CONCLUSION)
+        shelf.sounds_otherwise()
+        spoken = len(shelf.voice.texts)
+        done = shelf.regenerated()
+        assert chapter_titles(shelf) == ["Results", "Conclusion"]
+        assert shelf.record()["settings"]["chapters"] == [2, 3]
+        assert not [text for text in shelf.voice.texts[spoken:] if METHODS in text]
+        told, now = done["progress"]["position"], shelf.kept()
+        assert (told["placed"], told["index"]) == ("chapter" if gone else "sentence", 3)
+        assert now is not None
+        assert (now["chapter"], now["index"]) == (1, 3)
+
+
+def test_a_position_keeps_its_chapter_over_a_stop_and_yet_another_version(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its index is the old book's until the new one is whole, whatever the runs between
+    called its chapter."""
+    shelf = Shelf(tmp_path, paper=four_chapters())
+    with finding(Introduction="Preface", Methods=""):
+        shelf.made(OLDER, chapters=[1, 2])
+    shelf.listened(CONCLUSION)
+    without_its_sentence(shelf, CONCLUSION)
+    shelf.sounds_otherwise()
+    running(monkeypatch, "1.6.0")
+    with finding(Introduction="Preface"):
+        shelf.stopped(CONCLUSION, regenerate=True)
+    record = read_record(shelf.work)
+    assert record is not None
+    assert record.planned == (2, 3)
+    assert shelf.waiting() is not None
+    running(monkeypatch, "1.7.0")
+    shelf.voice.version = "fake-3"
+    with finding(Methods=""):
+        assert shelf.regenerated()["progress"]["position"]["placed"] == "chapter"
+    assert chapter_titles(shelf) == ["Results", "Conclusion"]
+    now = shelf.kept()
+    assert now is not None
+    assert now["index"] == 2
+
+
+@pytest.mark.parametrize(
+    ("then", "now"),
+    [
+        ({}, {"Results": ""}),  # a planned heading gone
+        ({"Methods": ""}, {}),  # one found inside a planned chapter: its text would be lost
+        # as many of that title as then, but the first is another chapter now
+        (
+            {"Conclusion": "Results"},
+            {"Methods": "Results", "Results": "Methods", "Conclusion": "Results"},
+        ),
+    ],
+    ids=["gone", "found inside", "a title that occurs twice"],
+)
+@pytest.mark.parametrize("partly_new", [False, True])
+def test_chapters_found_otherwise_stop_the_job_before_anything_is_replaced(
+    tmp_path: Path, then: dict[str, str], now: dict[str, str], partly_new: bool
+) -> None:
+    shelf = Shelf(tmp_path, paper=four_chapters())
+    with finding(**then):
+        shelf.made(OLDER)
+        shelf.listened(INTRODUCTION)
+        shelf.sounds_otherwise()
+        if partly_new:
+            shelf.stopped(CONCLUSION, regenerate=True)
+    shelf.captured()
+    (shelf.folder / OWN).write_bytes(b"mine")
+    before, page = files(shelf.work, shelf.folder), shelf.page()
+    assert ('id="resume"' in page) is not partly_new
+    spoken = len(shelf.voice.texts)
+    with finding(**now):
+        ended = wait(shelf.client, shelf.start(regenerate=True))
+    assert ended["state"] == "failed"
+    assert ended["error"]["error"] == "chapters-differ"
+    assert "make the audiobook anew from Prepare" in ended["error"]["message"]
+    assert files(shelf.work, shelf.folder) == before
+    assert len(shelf.voice.texts) == spoken
+    assert player_data(shelf.page()) == player_data(page)
+    assert ('id="resume"' in shelf.page()) is not partly_new
+    # the same would happen again, so the card sends the person to a new Make below it
+    card = shelf.client.get(f"/jobs/{ended['id']}").text.split('id="making"')[1]
+    card = card.split("</section>")[0]
+    assert "finds the document\u2019s chapters differently" in card
+    assert "The audiobook is as it was" in card
+    assert 'id="job-again"' not in card
+    assert 'id="again-hint"' not in card
+    assert 'id="cache-free"' in card
+    with finding(**then):  # nothing is lost: the version that made it still makes it again
+        shelf.regenerated()
+
+
+def test_the_default_chapters_of_an_older_book_stay_those_it_read(tmp_path: Path) -> None:
+    """A book made before 1.5.0 with the default choice: a heading this version finds in
+    what was left out then is left out again, and so is one it no longer knows as the list
+    of references."""
+    shelf = Shelf(tmp_path, paper=four_chapters())
+    with finding(Results="References", Conclusion=""):
+        shelf.made("1.4.1")
+    assert shelf.record()["settings"]["chapters"] is None
+    (shelf.work / "chapters.json").unlink()
+    shutil.rmtree(shelf.work / "spoken")
+    with finding(Results="References"):
+        shelf.regenerated()
+    assert chapter_titles(shelf) == ["Introduction", "Methods"]
+    assert shelf.record()["settings"]["chapters"] == [0, 1]
+
+
 # ---- the voice and the AI chooser ----------------------------------------------------------------
 
 
@@ -675,13 +838,13 @@ def test_the_position_moves_to_the_start_of_its_sentence(
     assert shelf.captures() == captures
 
 
-def without_its_sentence(shelf: Shelf) -> None:
+def without_its_sentence(shelf: Shelf, sentence: str = METHODS) -> None:
     """The old book's laid-out document read another sentence where the paper, laid out
-    anew, has METHODS."""
+    anew, has `sentence`."""
     path = shelf.work / "document.json"
     text = path.read_text(encoding="utf-8")
-    assert METHODS in text
-    path.write_text(text.replace(METHODS, "We weighed it thrice."[: len(METHODS)]), "utf-8")
+    assert sentence in text
+    path.write_text(text.replace(sentence, "We weighed it thrice."[: len(sentence)]), "utf-8")
 
 
 def test_a_position_whose_sentence_is_gone_lands_at_its_chapter_and_time(tmp_path: Path) -> None:
