@@ -4,7 +4,7 @@
 {% block main %}
 <h1>{{ t('settings.title') }}</h1>
 {#- Settings (#388, prototype/app/screens/settings.png). Appearance, language, the
-    announcements and the keyboard shortcuts (#394) are GET forms that set their own cookie and come back here (D-288, D-321,
+    announcements, the keyboard shortcuts (#394) and the Listen page's layout (#2321) are GET forms that set their own cookie and come back here (D-288, D-321,
     D-671): they work without the script. The defaults are the settings file's, saved by the
     script through the API. The capture sounds (#397) are a cookie like the announcements. #}
 {% if warnings %}<p class="note" id="settings-warning">{{ t('settings.file_warning') }}</p>{% endif %}
@@ -83,6 +83,32 @@
     </div>
   </form>
 </section>
+
+{#- One area of the Listen page (#2321, spec #2294 decision 22): shown or minimised, and its
+    size in percent of the window, empty for the default. The cookies are the Listen page's
+    own, so a change there shows here. With the script a change saves itself. #}
+{% macro area_form(area, name, hint, kept, size_name, size_hint, most) %}
+  <form method="get" action="/layout" id="layout-{{ area }}" class="setting-switch area-layout" autocomplete="off">
+    <input type="hidden" name="back" value="/settings">
+    <input type="hidden" name="area" value="{{ area }}">
+    <input type="hidden" name="state" value="minimised">
+    <input type="checkbox" role="switch" class="switch" id="layout-{{ area }}-shown" name="state" value="shown" aria-describedby="layout-{{ area }}-hint"{% if not kept or not kept.minimised %} checked{% endif %}>
+    <div>
+      <label for="layout-{{ area }}-shown">{{ name }}</label>
+      <span class="hint" id="layout-{{ area }}-hint">{{ hint }}</span>
+      <p class="setting-row"><label for="layout-{{ area }}-size">{{ size_name }}</label>
+      <span><input type="number" id="layout-{{ area }}-size" name="size" min="1" max="{{ most }}" step="1" value="{{ kept.size if kept and kept.size else '' }}" aria-describedby="layout-{{ area }}-size-hint"> <span aria-hidden="true">%</span></span></p>
+      <span class="hint" id="layout-{{ area }}-size-hint">{{ size_hint }}</span>
+      <p class="buttons save-line"><button type="submit" class="sm">{{ t('settings.layout_save') }}</button></p>
+    </div>
+  </form>
+{%- endmacro %}
+<section class="panel" aria-labelledby="layout-head">
+  <h2 id="layout-head">{{ t('settings.layout') }}</h2>
+  <p class="hint">{{ t('settings.layout_intro') }}</p>
+  {{- area_form('figures', t('listen.view_figures'), t('settings.layout_figures_hint'), pane, t('settings.layout_width'), t('settings.layout_width_hint', most=pane_most), pane_most) }}
+  {{- area_form('footnotes', t('listen.view_footnotes'), t('settings.layout_footnotes_hint'), strip, t('settings.layout_height'), t('settings.layout_height_hint', most=strip_most), strip_most) }}
+</section>
 {%- if updates.available %}
 <section class="panel" aria-labelledby="updates-head">
   <h2 id="updates-head">{{ t('settings.updates') }}</h2>
@@ -110,7 +136,7 @@
     <div>
       <label for="settings-ai">{{ t('settings.ai_switch') }}</label>
       <span class="hint" id="settings-ai-hint">{{ t('settings.ai_hint') }} <a href="/privacy#ai">{{ t('settings.ai_privacy') }}</a></span>
-      <p class="ai-model"><label for="settings-ai-model">{{ t('settings.ai_model') }}</label>
+      <p class="setting-row"><label for="settings-ai-model">{{ t('settings.ai_model') }}</label>
       <select id="settings-ai-model" name="ai_model" aria-describedby="ai-prices" disabled>
         {%- for model in ai.models %}
         <option value="{{ model.id }}"{% if model.selected %} selected{% endif %}>{{ model.name }}</option>

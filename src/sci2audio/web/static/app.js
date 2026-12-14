@@ -2397,6 +2397,32 @@ function aiSwitch() {
   model.disabled = false;
 }
 
+// The Listen page's layout (#2321, spec #2294 decision 22): each area's switch and size save
+// themselves through the route the Listen page itself uses, without loading the page again, so
+// the arrow keys can step through the sizes. One request after the other, so the last choice
+// is the one kept, and each outlives the page: a size is saved as the person leaves its field,
+// often by a click on a link.
+function areaLayouts() {
+  let sent = Promise.resolve();
+  for (const form of document.querySelectorAll(".area-layout")) {
+    const { area, size } = form.elements;
+    const shown = form.querySelector('[role="switch"]');
+    form.addEventListener("change", () => form.requestSubmit());
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const body = {
+        area: area.value,
+        state: shown.checked ? "shown" : "minimised",
+        size: size.value === "" ? null : Number(size.value),
+      };
+      sent = sent
+        .then(() => send("/api/v1/player/layout", { ...json("PUT", body), keepalive: true }))
+        .catch((error) => say(explain(error), true));
+    });
+    form.querySelector(".save-line").hidden = true;
+  }
+}
+
 function settingsPage() {
   // the announcement and keyboard switches save themselves when the script runs; their
   // buttons are for pages without the script
@@ -2406,6 +2432,7 @@ function settingsPage() {
     box.addEventListener("change", () => box.form.requestSubmit());
     document.getElementById(`${name}-save-line`).hidden = true;
   }
+  areaLayouts();
   updatesSwitch();
   aiSwitch();
   const form = document.getElementById("defaults");
