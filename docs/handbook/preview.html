@@ -684,7 +684,7 @@ dialog.zoom img { display: block; max-width: 96vw; max-height: 94vh; border-radi
     </article>
     <article data-step="Start a job">
       <p><code>main</code> calls <code>multiprocessing.freeze_support()</code> so a packaged build can start its PDF reader processes, then <code>run</code>. <code>run</code> reads the arguments with a parser built from the <code>COMMANDS</code> table and calls the chosen command.</p>
-      <p>Your saved settings are loaded first and this run's options are laid over them. <code>--on</code>/<code>--off</code> change the saved switches rather than replace them; <code>--ignore-settings</code> starts from the built-in defaults.</p>
+      <p>Your saved settings are loaded first and this run's options are laid over them. <code>--on</code>, <code>--off</code> and <code>--skip-silently</code> change the saved choices rather than replace them; <code>--ignore-settings</code> starts from the built-in defaults.</p>
       <p class="where"><code>main</code>, <code>run</code>, <code>build_parser</code>, <code>_settings</code> in <code>cli.py</code>; <code>load_settings</code>, <code>job_settings</code></p>
     </article>
     <article data-step="Check before any work">
@@ -870,7 +870,7 @@ sci2audio listen paper.pdf           # play it in the browser with the text, sen
   <div class="scroll"><table class="grid">
     <thead><tr><th>Command</th><th>What it does</th><th>Options</th></tr></thead>
     <tbody>
-      <tr><td><code>script FILE</code></td><td>Writes the listening script and the report. No voice needed.</td><td><code>-o/--output FOLDER</code>, <code>--chapters LIST</code> (for example <code>1,3-5</code>, <code>3,1</code> or <code>all</code>), <code>--on/--off CATEGORY</code>, <code>--language TAG</code>, <code>--overwrite</code>, <code>--work-folder</code>, <code>--ignore-settings</code>, <code>--no-plugins</code>, <code>-q/--quiet</code></td></tr>
+      <tr><td><code>script FILE</code></td><td>Writes the listening script and the report. No voice needed.</td><td><code>-o/--output FOLDER</code>, <code>--chapters LIST</code> (for example <code>1,3-5</code>, <code>3,1</code> or <code>all</code>), <code>--on/--off CATEGORY</code>, <code>--skip-silently CATEGORY</code>, <code>--language TAG</code>, <code>--overwrite</code>, <code>--work-folder</code>, <code>--ignore-settings</code>, <code>--no-plugins</code>, <code>-q/--quiet</code></td></tr>
       <tr><td><code>convert FILE</code></td><td>Makes the audiobook; running it again continues.</td><td>Everything <code>script</code> takes, plus <code>--voice ID</code>, <code>--speed X</code> (0.5 to 2.0), <code>--letter-pace normal|slower|slowest</code>, <code>--format both|m4b|mp3</code> (default <code>both</code>), <code>--subtitles/--no-subtitles</code>, <code>--with-script</code>, <code>--keep-settings</code>, <code>--models-folder</code></td></tr>
       <tr><td><code>voices</code></td><td>Lists the voices and whether their files are installed.</td><td><code>--models-folder</code></td></tr>
       <tr><td><code>voices download</code></td><td>Shows what it fetches, then asks first.</td><td><code>-y/--yes</code>, <code>--language en|de</code> (can be repeated), <code>--models-folder</code></td></tr>
@@ -3453,8 +3453,11 @@ BodyText(typed, size)</code></pre>
     </article>
     <article data-step="Call the stage">
       <p>The app hands the document, its language, the steps and the job's switches to the runner.</p>
-      <pre class="code"><code>run_steps(document, StepContext(language=document.language), steps,
-          switched_off=settings.switched_off)</code></pre>
+      <pre class="code"><code>context = StepContext(language=document.language,
+                      switched_off=settings.switched_off,
+                      footnote_hint=settings.footnote_hint(document.language))
+run_steps(document, context, steps, settings.switched_off,
+          skipped_silently=settings.skipped_silently)</code></pre>
       <p class="where"><code>prepare_script</code> in <code>app/script.py</code></p>
     </article>
     <article data-step="Check the order">
@@ -3505,7 +3508,7 @@ BodyText(typed, size)</code></pre>
     <article class="card"><h4>Reason</h4><p>Free text a person reads in the report. Every edit must carry one that is not blank.</p><p class="where"><code>Edit.reason</code></p></article>
     <article class="card"><h4>Stage</h4><p>How much of a block a step's edits cover: the whole block, a part of it, or a move of the whole block elsewhere.</p><p class="where"><code>Stage</code> in <code>textprep/steps.py</code></p></article>
     <article class="card"><h4>Category</h4><p>The switch an edit belongs to. 12 fixed values, all on by default except "Footnote texts".</p><p class="where"><code>Category</code> in <code>textprep/steps.py</code></p></article>
-    <article class="card"><h4>Outcome</h4><p>What became of one edit: accepted, set aside (with the edit that won), or switched off.</p><p class="where"><code>Outcome</code>, <code>Status</code> in <code>textprep/runner.py</code></p></article>
+    <article class="card"><h4>Outcome</h4><p>What became of one edit: accepted, set aside (with the edit that won), switched off, or skipped silently.</p><p class="where"><code>Outcome</code>, <code>Status</code> in <code>textprep/runner.py</code></p></article>
     <article class="card"><h4>Script piece</h4><p>A bit of the listening script with the span it came from, or an empty pause.</p><p class="where"><code>ScriptPiece</code> in <code>core/edits.py</code></p></article>
     <article class="card"><h4>Utterance</h4><p>A sentence-sized piece of script that becomes one call to the voice.</p><p class="where"><code>Utterance</code> in <code>textprep/utterances.py</code></p></article>
   </div>
@@ -3726,15 +3729,15 @@ BodyText(typed, size)</code></pre>
     <p class="src">Children aged 0<span data-cat="Numbers, symbols, units and statistics" data-say=" to ">–</span>6 years were included, <span data-cat="Abbreviations" data-say="that is">i.e.</span>, preschoolers and toddlers, <span data-cat="Abbreviations" data-say="for example">e.g.</span>, in day-care (<span data-cat="Abbreviations" data-say="Figure">Fig.</span> 1). Dr. Smith compared them vs. controls (see Table 2). <span data-cat="Abbreviations" data-say="Approximately">Approx.</span> half were girls.</p>
     <figcaption>English regression case <code>abbreviations</code>. Switch a category off to hear the printed text in its place. "Dr." and "vs." stay, because the voice already says them well.</figcaption>
   </figure>
-  <p>Every step belongs to exactly one <b>category</b>, and each category is one switch in the job's settings. A switched-off step still runs: its edits are listed as switched off and block nothing. That way the report can show what a switch would change without running the job twice.</p>
+  <p>Every step belongs to exactly one <b>category</b>, and each category is one switch in the job's settings. Formulas, tables and figures, and code blocks have <a href="#text-steps-notices">three choices</a> in place of the switch: Say it is skipped, Skip silently and Read as printed. A switched-off step still runs: its edits are listed as switched off and block nothing. That way the report can show what a switch would change without running the job twice.</p>
   <div class="scroll"><table class="grid">
     <thead><tr><th>Category (as you see it)</th><th>Value</th><th>Steps</th><th>Default</th></tr></thead>
     <tbody>
       <tr><td>Page furniture</td><td><code>page-furniture</code></td><td><code>page-furniture</code>, <code>hidden-runs</code></td><td><span class="chip ok">on</span></td></tr>
       <tr><td>Reference list</td><td><code>references</code></td><td><code>reference-list</code></td><td><span class="chip ok">on</span></td></tr>
-      <tr><td>Formulas</td><td><code>formulas</code></td><td><code>formula-notices</code></td><td><span class="chip ok">on</span></td></tr>
-      <tr><td>Tables and figures</td><td><code>tables-and-figures</code></td><td><code>table-figure-notices</code></td><td><span class="chip ok">on</span></td></tr>
-      <tr><td>Code blocks</td><td><code>code</code></td><td><code>code-notices</code></td><td><span class="chip ok">on</span></td></tr>
+      <tr><td>Formulas</td><td><code>formulas</code></td><td><code>formula-notices</code></td><td><span class="chip ok">Say it is skipped</span> or Skip silently or Read as printed</td></tr>
+      <tr><td>Tables and figures</td><td><code>tables-and-figures</code></td><td><code>table-figure-notices</code></td><td><span class="chip ok">Say it is skipped</span> or Skip silently or Read as printed</td></tr>
+      <tr><td>Code blocks</td><td><code>code</code></td><td><code>code-notices</code></td><td><span class="chip ok">Say it is skipped</span> or Skip silently or Read as printed</td></tr>
       <tr><td>Footnote texts</td><td><code>footnote-texts</code></td><td><code>footnote-texts</code></td><td><span class="chip warn">off</span></td></tr>
       <tr><td>URLs, DOIs and e-mail addresses</td><td><code>links</code></td><td><code>links</code></td><td><span class="chip ok">on</span></td></tr>
       <tr><td>Citations</td><td><code>citations</code></td><td><code>citations</code></td><td><span class="chip ok">on</span></td></tr>
@@ -3761,14 +3764,30 @@ BodyText(typed, size)</code></pre>
   </table></div>
   <p class="where">From <code>tests/unit/test_textprep_placeholders.py</code>.</p>
   <p>A formula, table, figure or code block cannot be read aloud sensibly. So the notice steps replace the whole block with one short sentence, a <b>placeholder notice</b>. It is named by the labels of the captions that describe the block, or by a formula's own number. An unnamed figure with alt text adds "It shows: …" after the notice.</p>
+  <h3>Three choices for each kind</h3>
+  <p>On the Prepare page you choose for Formulas, for Tables and figures and for Code blocks what the voice does with them. The choice is made before the audio is, and whichever you take, the <a href="#interface-player">figures pane</a> shows the item when the voice reaches its place.</p>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Choice</th><th>What you hear at the block</th><th>What the report lists</th></tr></thead>
+    <tbody>
+      <tr><td>Say it is skipped <span class="chip ok">default</span></td><td>The notice: "Table 2 is skipped."</td><td>The notice, read in place of the block</td></tr>
+      <tr><td>Skip silently</td><td>Nothing, not even a pause; the caption is still read where it is printed</td><td>The item as left out, "skipped silently"</td></tr>
+      <tr><td>Read as printed</td><td>The block's own text</td><td>The notice as "switched off"</td></tr>
+    </tbody>
+  </table></div>
+  <p>On the command line the same choices are <code>--on</code>, <code>--skip-silently</code> and <code>--off</code> with the category's value, for example <code>--skip-silently code</code>. Settings offers a cue on Listen for an item skipped silently: "Flash the figures pane", "Soft sound" or "None".</p>
   <div class="tabs">
-    <article data-tab="Notice on">
+    <article data-tab="Say it is skipped">
       <p>The block is one whole-block <code>replace</code> edit. Its reason reads, in the code's own template:</p>
       <pre class="code"><code>{what} is not read; a short notice{shown} is read instead{why} (D-55)</code></pre>
       <p>Every word of every notice lives in <code>textprep/wording.py</code> (<code>Wording</code>, <code>wording_for</code>), with English and German rows.</p>
     </article>
-    <article data-tab="Notice switched off">
-      <p>When you switch a notice's category off, the block is read after all, but not all in the same way:</p>
+    <article data-tab="Skip silently">
+      <p>The step still proposes its notice, and the edit still claims its block. The runner gives it the status <code>skipped-silently</code> instead of <code>accepted</code>, and the script reads nothing of that block. No text step knows about the choice.</p>
+      <p>The report lists the item with the reason "no notice is read: Skip silently is chosen for code blocks", so nothing goes missing unseen.</p>
+      <p class="where"><code>run_steps(skipped_silently=…)</code> in <code>textprep/runner.py</code> <span class="chip">#2327</span> <span class="chip">#2329</span></p>
+    </article>
+    <article data-tab="Read as printed">
+      <p>This switches the kind's category off. The block is read after all, but not all in the same way:</p>
       <ul>
         <li>a table or figure is read like a paragraph;</li>
         <li>a formula or a code block is read exactly as printed.</li>
@@ -3776,7 +3795,20 @@ BodyText(typed, size)</code></pre>
       <p>A code block read as printed is cut into utterances per printed line. <span class="chip">#487</span> <span class="chip">D-726</span></p>
     </article>
   </div>
-  <aside class="callout why"><h4>Why it is built this way</h4><p>Notices tell you that something was there, so the listening never silently skips content. Code blocks joined the formulas, tables and figures later. <span class="chip">D-55</span> <span class="chip">D-145</span> <span class="chip">D-545</span></p></aside>
+  <aside class="callout why"><h4>Why it is built this way</h4><p>Notices tell you that something was there, so unless you choose Skip silently, the listening never passes over content without a word. Code blocks joined the formulas, tables and figures later. <span class="chip">D-55</span> <span class="chip">D-145</span> <span class="chip">D-545</span></p></aside>
+  <h3 id="text-steps-hint">The footnote hint</h3>
+  <p>A footnote is read after the sentence that holds its mark, and a short <b>footnote hint</b> comes first, so you hear where the note begins. Its words are yours: "Footnote hint" in Settings, under the defaults for new audiobooks, takes one text for English and one for German. The defaults are "Footnote {number}." and "Fußnote {number}.", and "Use the default" brings them back.</p>
+  <div class="scroll"><table class="grid pairs">
+    <thead><tr><th>Footnote hint</th><th>Before note 1</th><th>Before a note marked *</th></tr></thead>
+    <tbody>
+      <tr><td class="p">Footnote {number}.</td><td class="p">Footnote 1.</td><td class="p">Footnote.</td></tr>
+      <tr><td class="p">Note {number}:</td><td class="p">Note 1:</td><td class="p">Note:</td></tr>
+      <tr><td class="p">A note.</td><td class="p">A note.</td><td class="p">A note.</td></tr>
+      <tr><td>(empty)</td><td>No hint: the note's text follows at once</td><td>No hint</td></tr>
+    </tbody>
+  </table></div>
+  <p><code>{number}</code> stands for the note's number. A note without one, such as a note marked * or †, drops it. The hint is one line of at most 80 characters with at least one word in it, and <code>{number}</code> may stand in it once; an empty text speaks no hint at all. A change applies to audiobooks made after it: one made before keeps the hint it was made with.</p>
+  <p class="where"><code>footnote_hint_problem</code> in <code>textprep/wording.py</code>; <code>JobSettings.footnote_hints</code> <span class="chip">#2332</span> <span class="chip">#2333</span> <span class="chip">#2334</span></p>
 </section>
 
 <section class="sec" id="text-steps-utterances">
@@ -3864,7 +3896,9 @@ ampersand-and = "my_plugin:AmpersandStep"</code></pre>
      replacement: str = "", to: Span | None = None)
 Span(block: int, start: int, end: int)
 ScriptPiece(text: str, span: Span, pause: bool = False)
-StepContext(language: str, switched_off: frozenset[Category] = frozenset())
+StepContext(language: str, switched_off: frozenset[Category] = frozenset(),
+            choices: tuple[tuple[str, str], ...] = (),
+            footnote_hint: str | None = None)
 Outcome(edit, category, status: Status, won_by: Edit | None = None)
 StepRun(document, outcomes, problems=(), not_run=(), plugins=())
 Utterance(text, span, pause=False, continues=False)</code></pre>
@@ -3874,8 +3908,8 @@ Utterance(text, span, pause=False, continues=False)</code></pre>
       <tr><td><code>Edit</code></td><td><code>core/edits.py</code></td><td>Frozen; checks its own shape when made. <code>EditKind</code> is <code>remove</code>, <code>replace</code>, <code>pause</code>, <code>ask</code>, <code>move</code>.</td></tr>
       <tr><td><code>Span</code></td><td><code>core/document.py</code></td><td>Stays inside one block. An empty span is a position.</td></tr>
       <tr><td><code>ScriptPiece</code></td><td><code>core/edits.py</code></td><td>The listening script, mapped back to the page.</td></tr>
-      <tr><td><code>StepContext</code></td><td><code>textprep/steps.py</code></td><td>An empty language raises <code>ValueError</code>.</td></tr>
-      <tr><td><code>Outcome</code></td><td><code>textprep/runner.py</code></td><td><code>Status</code> is <code>accepted</code>, <code>set-aside</code> or <code>switched-off</code>; after the run, <code>choose_expansions</code> (<code>textprep/expansions.py</code>) makes a use of a defined term heard in full often enough before <code>kept-short</code>, read as printed (#1703).</td></tr>
+      <tr><td><code>StepContext</code></td><td><code>textprep/steps.py</code></td><td>An empty language raises <code>ValueError</code>, and so does a footnote hint that cannot be spoken. <code>footnote_hint</code> is the job's own wording for the document's language: <code>None</code> keeps the default words, an empty text speaks no hint.</td></tr>
+      <tr><td><code>Outcome</code></td><td><code>textprep/runner.py</code></td><td><code>Status</code> is <code>accepted</code>, <code>set-aside</code>, <code>switched-off</code> or <code>skipped-silently</code>; after the run, <code>choose_expansions</code> (<code>textprep/expansions.py</code>) makes a use of a defined term heard in full often enough before <code>kept-short</code>, read as printed (#1703).</td></tr>
       <tr><td><code>StepRun</code></td><td><code>textprep/runner.py</code></td><td>Also gives <code>accepted</code>, <code>script()</code>, <code>moved</code> and <code>read_at(block)</code>.</td></tr>
       <tr><td><code>StepProblem</code></td><td><code>textprep/runner.py</code></td><td><code>step</code> and <code>message</code>.</td></tr>
       <tr><td><code>Utterance</code></td><td><code>textprep/utterances.py</code></td><td>One voice call.</td></tr>
@@ -4002,6 +4036,10 @@ Utterance(text, span, pause=False, continues=False)</code></pre>
     <dd>Readings assume the default switches; a row marked <code>regardless</code> is the exception (<code>docs/decisions/2026-12-02-1516.md</code>).</dd>
     <dt><span class="chip">D-55</span> <span class="chip">D-145</span> <span class="chip">D-545</span> Notices for what cannot be read</dt>
     <dd>Formulas, tables, figures and code blocks; the wording only in <code>wording.py</code>.</dd>
+    <dt><span class="chip">#2327</span> Skip silently is decided in the runner</dt>
+    <dd>An accepted block edit of a silent kind keeps its claim and is not read, so no text step and no core object changed shape.</dd>
+    <dt><span class="chip">#2332</span> The footnote hint is the user's own</dt>
+    <dd><code>StepContext.footnote_hint</code> was added with a default, so <code>TEXT_STEP_API</code> stays 1. The words of the notices stay fixed.</dd>
     <dt><span class="chip">#487</span> <span class="chip">D-726</span> The fallback when a notice is off</dt>
     <dd>Tables and figures read as prose; formulas and code exactly as printed.</dd>
   </dl>
@@ -4035,7 +4073,7 @@ Utterance(text, span, pause=False, continues=False)</code></pre>
   <details class="check"><summary>What does the listener hear for an <code>ask</code> edit today?</summary><p>The original printed text. Nothing answers an ask yet, the pipeline never pauses, and the report says the text is read as printed until you decide.</p></details>
   <details class="check"><summary>Why do the characters and hyphen steps run last among the inline steps?</summary><p>A tiny early fix, such as a ligature, would otherwise win an overlap and set aside a bigger rule over the same text, such as a citation or a unit.</p></details>
   <details class="check"><summary>A long sentence is cut in two for the voice. Why does it not sound like two sentences?</summary><p>The second part is marked <code>continues=True</code>, and the app puts no pause before it.</p></details>
-  <details class="check"><summary>You switch "Formulas" off. What is read for a display formula?</summary><p>The formula exactly as printed. A table or figure would instead be read like a paragraph.</p></details>
+  <details class="check"><summary>You choose "Read as printed" for Formulas. What is read for a display formula?</summary><p>The formula exactly as printed. A table or figure would instead be read like a paragraph.</p></details>
 </section>
 
 <section class="sec" id="text-steps-words">
@@ -4047,12 +4085,14 @@ Utterance(text, span, pause=False, continues=False)</code></pre>
     <dt>Reason</dt><dd>The text on every edit that tells a person why it was made, shown in the report.</dd>
     <dt>Stage</dt><dd>Block, inline or move: how much of a block a step's edits cover, and when the step runs.</dd>
     <dt>Category</dt><dd>One of 12 kinds of change, each a switch; every edit belongs to its step's category.</dd>
-    <dt>Outcome</dt><dd>What became of an edit in a run: accepted, set aside or switched off.</dd>
+    <dt>Outcome</dt><dd>What became of an edit in a run: accepted, set aside, switched off or skipped silently.</dd>
     <dt>Set aside</dt><dd>The outcome of an edit that overlapped an earlier accepted edit or sat in a claimed block; it names the edit that won.</dd>
     <dt>Claim</dt><dd>An accepted block-stage edit's hold on its block: no later edit in that block is used.</dd>
     <dt>Script piece</dt><dd>A piece of the listening script with the span it came from, or a pause (<code>ScriptPiece</code>).</dd>
     <dt>Utterance</dt><dd>A sentence-sized piece of script sent to the voice in one call, mapped back to the page.</dd>
     <dt>Placeholder notice</dt><dd>The short sentence read instead of a formula, table, figure or code block, such as "Table 2 is skipped.".</dd>
+    <dt>Skip silently</dt><dd>The choice to leave out a formula, a table or figure, or a code block without a notice; the report still lists it.</dd>
+    <dt>Footnote hint</dt><dd>The words spoken before a footnote's text, "Footnote 1." unless you word it yourself in Settings.</dd>
     <dt>Second run</dt><dd>How a step learns what other steps would say or remove, since every step sees only the printed text (<code>readings.py</code>).</dd>
     <dt>Plugin</dt><dd>A text step from another package, loaded through the <code>sci2audio.text_steps</code> entry point and run behind a guard.</dd>
     <dt>Conformance suite</dt><dd>The checks every step must pass on the sample documents: valid edits, same output for same input, no network, idempotence.</dd>
@@ -5899,7 +5939,7 @@ lines.</code></pre>
 
   <h3>Settings and Privacy</h3>
   <figure class="screen"><img src="screens/settings.jpg" alt="Settings: appearance, language of the interface, defaults for new audiobooks, and switches for sentence announcements and capture sounds" loading="lazy" width="1100" height="688"><figcaption>Settings. From the design prototype, not the shipped interface.</figcaption></figure>
-  <p>Settings holds appearance, language, defaults, listening (announcements, keyboard shortcuts, sounds) and the update check. Privacy says what stays on this computer; its hosts and folders are shown live, and a test checks each point against the code <span class="chip">D-293</span>.</p>
+  <p>Settings holds appearance, language, defaults (with the <a href="#text-steps-hint">footnote hint</a>, one text per language), listening (announcements, keyboard shortcuts, sounds, the cue for an item skipped silently), the layout of the Listen page, the update check and the AI chooser. "Layout of the Listen page" shows or hides the figures pane and the footnote strip and sets their sizes, for every document; Reset layout drops those choices. Privacy says what stays on this computer; its hosts and folders are shown live, and a test checks each point against the code <span class="chip">D-293</span>.</p>
 
   <details class="more"><summary>Every page route</summary>
     <div class="scroll"><table class="grid">
@@ -5908,11 +5948,11 @@ lines.</code></pre>
         <tr><td><code>/</code></td><td>Library</td><td>Open a file or paste text, search, rows with progress and capture flags, a first-run voice notice</td></tr>
         <tr><td><code>/documents/{id}</code></td><td>Prepare</td><td>Steps 1 to 3, the inline making card, Remove</td></tr>
         <tr><td><code>/jobs/{id}</code></td><td>Job page</td><td>An audio job of a known document shows on Prepare instead; other jobs get <code>job.html</code></td></tr>
-        <tr><td><code>/documents/{id}/listen</code></td><td>Listen</td><td>Player dock, read-along text, a tabs panel (Changes with the glossary, Chapters, Captures), Focus view, resume prompt</td></tr>
+        <tr><td><code>/documents/{id}/listen</code></td><td>Listen</td><td>Player dock, read-along text, the figures pane beside it and the footnote strip below it, Skip footnotes, a View button that switches these areas, a side panel with tabs (Changes with the glossary, Chapters, Captures), Focus listening, resume prompt</td></tr>
         <tr><td><code>/documents/{id}/listen/chapters/{n}</code></td><td>(JSON)</td><td>Hands the page the next chapter while the book is still being made</td></tr>
         <tr><td><code>/captures</code></td><td>Captures</td><td>All captures, filtered; exports as Markdown, RIS and CSV</td></tr>
         <tr><td><code>/voice</code></td><td>Voices</td><td>Voice packs, sample cards, the download plan</td></tr>
-        <tr><td><code>/settings</code></td><td>Settings</td><td>Appearance, language, defaults, listening, update check</td></tr>
+        <tr><td><code>/settings</code></td><td>Settings</td><td>Appearance, language, defaults with the footnote hint, listening, layout of the Listen page, update check, AI chooser</td></tr>
         <tr><td><code>/privacy</code></td><td>Privacy</td><td>What stays on this computer</td></tr>
         <tr><td><code>/quit</code> (GET, POST)</td><td>Quit</td><td>Browser mode only: GET asks, POST stops the server</td></tr>
         <tr><td><code>/language</code>, <code>/appearance</code></td><td>(redirects)</td><td>Set a cookie and go back</td></tr>
@@ -6050,7 +6090,7 @@ data: {"phase": "speaking", ...}
 
 <section class="sec" id="interface-player"><h2>The player and the read-along</h2>
   <figure class="screen"><img src="screens/listen-1280.jpg" alt="Listen: the paper's Results chapter as a page of text, one sentence highlighted, a resume prompt, a side panel with captures, and the player dock at the bottom" loading="lazy" width="1100" height="688"><figcaption>Listen. From the design prototype, not the shipped interface: the prototype sweeps a yellow fill along the sentence, the shipped player marks it whole.</figcaption></figure>
-  <p>Listen shows the original text, laid out as a page, and plays the audiobook in a dock at the bottom. The sentence being spoken is marked as it plays, and the text scrolls to keep it in view. A side panel has tabs for Changes (with the glossary: the abbreviations the paper defines; pointing at one in the text shows its long form), Chapters and Captures, and a prompt offers to continue where you stopped.</p>
+  <p>Listen shows the original text, laid out as a page, and plays the audiobook in a dock at the bottom. The sentence being spoken is marked as it plays, and the text scrolls to keep it in view. Beside the text a figures pane shows the figures, tables, formulas and code blocks, and below it a footnote strip shows the note of the sentence being read. A side panel, closed until you press <kbd>P</kbd>, has tabs for Changes (with the glossary: the abbreviations the paper defines; pointing at one in the text shows its long form), Chapters and Captures, and a prompt offers to continue where you stopped.</p>
 
   <h3>How the page knows which sentence is spoken</h3>
   <figure class="diagram">
@@ -6093,7 +6133,7 @@ data: {"phase": "speaking", ...}
   <h3>From sweep to a plain mark</h3>
   <div class="cols">
     <div>
-      <figure class="screen"><img src="screens/focus.jpg" alt="Focus view: only the sentence before, the current sentence large and highlighted, and the sentence after, with key hints at the bottom" loading="lazy" width="1100" height="688"><figcaption>Focus view, opened with <kbd>F</kbd>. From the design prototype, not the shipped interface.</figcaption></figure>
+      <figure class="screen"><img src="screens/focus.jpg" alt="Focus listening: only the sentence before, the current sentence large and highlighted, and the sentence after, with key hints at the bottom" loading="lazy" width="1100" height="688"><figcaption>Focus listening, opened with <kbd>F</kbd>. From the design prototype, not the shipped interface.</figcaption></figure>
     </div>
     <div>
       <div class="cards two">
@@ -6104,7 +6144,31 @@ data: {"phase": "speaking", ...}
       </div>
     </div>
   </div>
-  <p>Focus view hides everything but the sentence before, the sentence now and the sentence after. The plain mark and the subtle tint come from Colin's feedback.</p>
+  <p>Focus listening hides everything but the sentence before, the sentence now and the sentence after. The plain mark and the subtle tint come from Colin's feedback.</p>
+
+  <h3>The figures pane</h3>
+  <p>The figures pane stands to the right of the text. It shows each figure, diagram, table, formula and code block when the voice reaches its place, whether the voice <a href="#text-steps-notices">says it is skipped, skips it silently or reads it as printed</a>. The newest item stands large at the top, the earlier ones smaller below it, and the pane follows the audio on a rewind or a jump. Maths inside a sentence stays in the text.</p>
+  <p>A click on an item plays from its place, and its Enlarge button shows it large over the window while the voice goes on. An item is shown in one place, not two: while the pane is visible, the text keeps one line with a "Shown beside" button, and while the pane is minimised, the picture stands in the text again. The caption is read aloud at its printed place either way.</p>
+
+  <h3>The footnote strip and Skip footnotes</h3>
+  <p>The footnote strip stands below the text and shows the footnote of the sentence being read. The note appears as soon as the sentence with its mark starts, is marked while it is read aloud, and stays until the next note's sentence starts. The arrows in the strip's head ("Earlier footnote", "Later footnote") step through the notes and leave the audio where it is. While the strip is visible, only the footnote number stays in the text; a click on it shows that note in the strip. A note you left out on Prepare shows there too, marked "Not read:".</p>
+  <p><b>Skip footnotes</b> is a switch in the strip's head, also on the key <kbd>S</kbd>. It is off by default, so the voice reads every note in full. With it on, the voice says only the note's hint ("Footnote 1.") and goes on after the note's text, which you can still read in the strip; "Play this footnote" plays that one note and then takes you back to where you were. You can switch it at any moment while you listen, and sci2audio remembers it for every document and the next start.</p>
+  <aside class="callout warn"><h4>Easy to get wrong</h4><p>Skip footnotes changes only what the Listen page plays, not the audio. The audiobook still holds every note, so an exported MP3 or M4B reads the notes in full in any other player. To leave the notes out of the files, switch on "Footnote texts" on Prepare before you make the audiobook.</p></aside>
+
+  <h3>The View button, the keys and the sizes</h3>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Key</th><th>What it switches</th><th>Also in</th></tr></thead>
+    <tbody>
+      <tr><td><kbd>G</kbd></td><td>Figures pane</td><td>The View button, Settings</td></tr>
+      <tr><td><kbd>B</kbd></td><td>Footnote strip</td><td>The View button, Settings</td></tr>
+      <tr><td><kbd>S</kbd></td><td>Skip footnotes</td><td>The strip's head, also while the strip is minimised</td></tr>
+      <tr><td><kbd>P</kbd></td><td>Side panel</td><td>The View button</td></tr>
+      <tr><td><kbd>F</kbd></td><td>Focus listening</td><td>The View button</td></tr>
+    </tbody>
+  </table></div>
+  <p>The View button at the top of the Listen page opens a menu with Figures pane, Footnote strip, Side panel and Focus listening, then Reset layout, which puts everything back to the default, and a link to Settings. Focus listening shows neither the pane nor the strip; it has a View button of its own, and <kbd>S</kbd> works there too.</p>
+  <p>A hidden area is not gone: it folds to a thin labelled bar with a button that brings it back. Drag the handle between the text and an area to size it, the pane up to 60% of the window's width and the strip up to 40% of its height; a double-click on the handle returns to the default size. Sizes and hidden areas are remembered for every document. A document with no figures or no footnotes opens with that area minimised, and in a window under 1100 px wide the pane starts minimised until you choose otherwise. The side panel opens over the pane; from 1700 px it stands beside it.</p>
+  <p class="where"><code>static/player.js</code>, <code>templates/listen.html</code>, <code>GLOSSARY.md</code> ("Listening") <span class="chip">#2294</span></p>
 
   <h3>Where you stopped, and a book that grows</h3>
   <p>While playing, the player saves your position at most every 5 s with <code>POST /position</code>. It lives on disk, not in the browser, because the port changes every run and the browser's storage would be empty each time. The position is stamped with the read-along file's hash, so a remade book does not inherit an old position.</p>
@@ -6132,6 +6196,9 @@ data: {"phase": "speaking", ...}
         <tr><td><code>chapters</code></td><td><code>[{title, file, offset, start, first}]</code>: one entry per chapter file</td></tr>
         <tr><td><code>chunks</code></td><td><code>[[start, end, chapter, element_id]]</code>: when each chunk plays and which element it marks</td></tr>
         <tr><td><code>sentences</code></td><td>The sentences</td></tr>
+        <tr><td><code>shows</code></td><td><code>[[at, chunk, block, reason]]</code>: the show events, from when on the figures pane shows which item</td></tr>
+        <tr><td><code>silent</code></td><td>The items skipped silently, by their blocks</td></tr>
+        <tr><td><code>notes</code></td><td>The footnotes: each note's mark, its hint's chunk, the first and last chunk of its text, and when the strip shows it</td></tr>
       </tbody>
     </table></div>
     <p>The Listen page adds the <code>audiobook</code> stamp, the captures data and the growing-book data. A notice box for a figure gets id <code>b{n}</code> (n is the block number) and can show up to 4 images, from at most 64 MiB of crops per project.</p>
@@ -6211,9 +6278,11 @@ data: {"phase": "speaking", ...}
   <div class="cards">
     <article class="card"><h4>Skip link and rail</h4><p>A skip link jumps past the rail; the current page carries <code>aria-current</code>.</p><p class="where"><code>base.html</code></p></article>
     <article class="card"><h4>Status areas</h4><p><code>role="status"</code> areas tell progress, at most every 30 s apart from phase changes <span class="chip">D-253</span>; a growing book uses <code>aria-live</code>.</p></article>
-    <article class="card"><h4>Silent while playing</h4><p>No announcements during playback unless sentence announcements are on in Settings <span class="chip">D-300</span>.</p></article>
+    <article class="card"><h4>Silent while playing</h4><p>No announcements during playback unless sentence announcements are on in Settings <span class="chip">D-300</span>. With them on, a note that Skip footnotes passes is told too, so a screen-reader user does not miss its text.</p></article>
     <article class="card"><h4>Focus and contrast</h4><p><code>:focus-visible</code> outlines, rules for forced colours, and <code>prefers-reduced-motion</code> (scrolling jumps instead of gliding).</p><p class="where"><code>app.css</code>, <code>player.js</code></p></article>
-    <article class="card"><h4>Keyboard</h4><p>Shortcuts that can be switched off, all listed in a dialog behind the rail's Shortcuts item.</p></article>
+    <article class="card"><h4>Keyboard</h4><p>Shortcuts that can be switched off, all listed in a dialog behind the rail's "Keyboard shortcuts" item. On Listen, <kbd>G</kbd> shows or hides the figures pane, <kbd>B</kbd> the footnote strip, and <kbd>S</kbd> switches Skip footnotes; the View button does the first two without a key.</p></article>
+    <article class="card"><h4>Two labelled regions</h4><p>The figures pane and the footnote strip are regions a screen reader can jump to ("Figures", "Footnotes"). Neither speaks by itself, because the voice already says what is there.</p><p class="where"><code>listen.html</code></p></article>
+    <article class="card"><h4>Sizing without a mouse</h4><p>Each area's handle takes the focus: the arrow keys size the area, and <kbd>Enter</kbd> minimises it or brings it back.</p></article>
     <article class="card"><h4>Readable type</h4><p>Atkinson Hyperlegible, a font made for legibility, and Literata, both bundled with their OFL licence text.</p><p class="where"><code>static/fonts/</code></p></article>
     <article class="card"><h4>Large targets</h4><p>A checkbox or switch and its label form a pointer target 24 px high <span class="chip">#1611</span>.</p></article>
     <article class="card"><h4>Checked in a browser</h4><p>axe-core (an automatic accessibility checker) runs over the pages in the browser tests.</p><p class="where"><code>tests/browser/test_axe.py</code></p></article>
@@ -6240,6 +6309,7 @@ data: {"phase": "speaking", ...}
   </table></div>
   <div class="cards two">
     <article class="card"><h4>A close question in your language</h4><p>pywebview's own close question is reworded on every page load, so it follows the interface's language.</p></article>
+    <article class="card"><h4>A View menu of its own</h4><p>The window's View menu on macOS and Windows holds the same entries as the Listen page's View button: Figures pane, Footnote strip, Side panel, Focus listening, Reset layout and Settings. The four switches work while a Listen page is open; Settings opens from every page. In a browser, and so on Linux, the View button does all of it.</p><p class="where"><code>web/view_menu.py</code></p></article>
     <article class="card"><h4>A native save dialog</h4><p>The Captures page's Save as asks the server, which opens the system's dialog through the window. The page gets no bridge to Python <span class="chip">#1049</span>.</p></article>
     <article class="card"><h4>SmartScreen off on Windows</h4><p>WebView2's reputation checks are switched off in the control, then the start link is opened a second time. That works because the token is not single-use <span class="chip">#644</span>.</p></article>
     <article class="card"><h4>A self-test for the installers</h4><p><code>--selftest REPORT</code> starts the app, checks the loaded page, writes JSON and quits. It uses <code>run_js</code>, because <code>evaluate_js</code> wraps code in <code>eval()</code>, which the CSP refuses.</p></article>
@@ -6347,7 +6417,7 @@ data: {"phase": "speaking", ...}
       <tr><td><code>web/markers.py</code></td><td class="num" data-bar="49">49</td><td>Counts captures for the shelf and the removal box</td></tr>
       <tr class="group"><th colspan="3">Browser side</th></tr>
       <tr><td><code>web/static/app.js</code></td><td class="num" data-bar="1971">1971</td><td>Every page: strings, SSE, upload, Prepare, job card, Captures, Settings, shortcuts</td></tr>
-      <tr><td><code>web/static/player.js</code></td><td class="num" data-bar="1761">1761</td><td>Listen only: highlight, dock, captures, Focus view, growing book</td></tr>
+      <tr><td><code>web/static/player.js</code></td><td class="num" data-bar="1761">1761</td><td>Listen only: highlight, dock, captures, the figures pane and the footnote strip, Focus listening, growing book</td></tr>
       <tr><td><code>web/static/app.css</code></td><td class="num" data-bar="936">936</td><td>All styles; dark mode, forced colours, reduced motion</td></tr>
       <tr><td><code>web/strings/en.toml</code></td><td class="num" data-bar="843">843</td><td>Every English string</td></tr>
       <tr><td><code>web/strings/de.toml</code></td><td class="num" data-bar="848">848</td><td>Every German string, same keys</td></tr>
@@ -6375,7 +6445,7 @@ data: {"phase": "speaking", ...}
         <tr><td><code>_paper.html</code></td><td class="num" data-bar="16">16</td><td>The header of Prepare and Listen: title, meta line, two tabs</td></tr>
         <tr><td><code>_speed.html</code></td><td class="num" data-bar="15">15</td><td>The speed field</td></tr>
         <tr><td><code>_icons.html</code></td><td class="num" data-bar="51">51</td><td>Icons</td></tr>
-        <tr><td><code>_keys.html</code></td><td class="num" data-bar="10">10</td><td>How a key is drawn in the shortcuts sheet and Focus view</td></tr>
+        <tr><td><code>_keys.html</code></td><td class="num" data-bar="10">10</td><td>How a key is drawn in the shortcuts sheet and Focus listening</td></tr>
       </tbody>
     </table></div>
     <p>The fonts are 12 <code>.woff2</code> files, 332 KB, in <code>static/fonts/</code>, next to <code>OFL-atkinson.txt</code> and <code>OFL-literata.txt</code>.</p>
@@ -6406,6 +6476,8 @@ data: {"phase": "speaking", ...}
     <dd>The switch is a GET, because a form post sends <code>Origin: null</code>, which the Origin check refuses.</dd>
     <dt><span class="chip">D-709</span> <span class="chip">D-720</span> A plain static highlight</dt>
     <dd>No sweep, no animation, a subtle mark and no tint on heard text, from Colin's feedback.</dd>
+    <dt><span class="chip">#2294</span> The figures pane and the footnote strip are worked out when Listen is drawn</dt>
+    <dd>From the document and the audiobook's own records, so audiobooks made before them have both areas too. <code>core</code> gained nothing and the read-along file format stays version 1. Skip footnotes jumps in the player; the audio keeps every note.</dd>
     <dt><span class="chip">D-751</span> <span class="chip">D-754</span> Removal deletes only what sci2audio recorded</dt>
     <dd><code>keep_audiobook</code> is a required API parameter; the audiobook is deleted by default and the "Keep" box starts unticked.</dd>
     <dt><span class="chip">D-797</span> <span class="chip">#215</span> The app window and browser mode</dt>
@@ -6452,7 +6524,10 @@ data: {"phase": "speaking", ...}
     <dt>PlayerView</dt><dd>The server's ready-made view of an audiobook for the Listen page: chapters, chunks and sentences.</dd>
     <dt>Audiobook state</dt><dd>One of six answers to "what plays": <code>none</code>, <code>growing</code>, <code>whole</code>, <code>files-gone</code>, <code>nothing-plays</code>, <code>unreadable</code> (<code>AudiobookState</code>).</dd>
     <dt>Capture</dt><dd>A mark, note or quote anchored to a sentence as printed, saved while listening.</dd>
-    <dt>Focus view</dt><dd>A Listen mode that shows only the sentence before, the current one and the next.</dd>
+    <dt>Focus listening</dt><dd>A Listen mode that shows only the sentence before, the current one and the next.</dd>
+    <dt>Figures pane</dt><dd>The area beside the text on Listen that shows each figure, diagram, table, formula and code block as the voice reaches it.</dd>
+    <dt>Footnote strip</dt><dd>The area below the text on Listen that shows the footnote of the sentence being read.</dd>
+    <dt>Skip footnotes</dt><dd>A switch on Listen, off by default: the voice says a note's hint and goes on after its text. The audiobook's files keep the note.</dd>
     <dt>Browser mode</dt><dd>How the app runs without a window engine: in the default browser, with a Quit item and an idle stop.</dd>
     <dt>Project record</dt><dd><code>project.json</code>: every audiobook file sci2audio wrote, with size and SHA-256, so removal touches only those.</dd>
   </dl>

@@ -60,8 +60,11 @@
     </article>
     <article data-step="Call the stage">
       <p>The app hands the document, its language, the steps and the job's switches to the runner.</p>
-      <pre class="code"><code>run_steps(document, StepContext(language=document.language), steps,
-          switched_off=settings.switched_off)</code></pre>
+      <pre class="code"><code>context = StepContext(language=document.language,
+                      switched_off=settings.switched_off,
+                      footnote_hint=settings.footnote_hint(document.language))
+run_steps(document, context, steps, settings.switched_off,
+          skipped_silently=settings.skipped_silently)</code></pre>
       <p class="where"><code>prepare_script</code> in <code>app/script.py</code></p>
     </article>
     <article data-step="Check the order">
@@ -112,7 +115,7 @@
     <article class="card"><h4>Reason</h4><p>Free text a person reads in the report. Every edit must carry one that is not blank.</p><p class="where"><code>Edit.reason</code></p></article>
     <article class="card"><h4>Stage</h4><p>How much of a block a step's edits cover: the whole block, a part of it, or a move of the whole block elsewhere.</p><p class="where"><code>Stage</code> in <code>textprep/steps.py</code></p></article>
     <article class="card"><h4>Category</h4><p>The switch an edit belongs to. 12 fixed values, all on by default except "Footnote texts".</p><p class="where"><code>Category</code> in <code>textprep/steps.py</code></p></article>
-    <article class="card"><h4>Outcome</h4><p>What became of one edit: accepted, set aside (with the edit that won), or switched off.</p><p class="where"><code>Outcome</code>, <code>Status</code> in <code>textprep/runner.py</code></p></article>
+    <article class="card"><h4>Outcome</h4><p>What became of one edit: accepted, set aside (with the edit that won), switched off, or skipped silently.</p><p class="where"><code>Outcome</code>, <code>Status</code> in <code>textprep/runner.py</code></p></article>
     <article class="card"><h4>Script piece</h4><p>A bit of the listening script with the span it came from, or an empty pause.</p><p class="where"><code>ScriptPiece</code> in <code>core/edits.py</code></p></article>
     <article class="card"><h4>Utterance</h4><p>A sentence-sized piece of script that becomes one call to the voice.</p><p class="where"><code>Utterance</code> in <code>textprep/utterances.py</code></p></article>
   </div>
@@ -333,15 +336,15 @@
     <p class="src">Children aged 0<span data-cat="Numbers, symbols, units and statistics" data-say=" to ">–</span>6 years were included, <span data-cat="Abbreviations" data-say="that is">i.e.</span>, preschoolers and toddlers, <span data-cat="Abbreviations" data-say="for example">e.g.</span>, in day-care (<span data-cat="Abbreviations" data-say="Figure">Fig.</span> 1). Dr. Smith compared them vs. controls (see Table 2). <span data-cat="Abbreviations" data-say="Approximately">Approx.</span> half were girls.</p>
     <figcaption>English regression case <code>abbreviations</code>. Switch a category off to hear the printed text in its place. "Dr." and "vs." stay, because the voice already says them well.</figcaption>
   </figure>
-  <p>Every step belongs to exactly one <b>category</b>, and each category is one switch in the job's settings. A switched-off step still runs: its edits are listed as switched off and block nothing. That way the report can show what a switch would change without running the job twice.</p>
+  <p>Every step belongs to exactly one <b>category</b>, and each category is one switch in the job's settings. Formulas, tables and figures, and code blocks have <a href="#text-steps-notices">three choices</a> in place of the switch: Say it is skipped, Skip silently and Read as printed. A switched-off step still runs: its edits are listed as switched off and block nothing. That way the report can show what a switch would change without running the job twice.</p>
   <div class="scroll"><table class="grid">
     <thead><tr><th>Category (as you see it)</th><th>Value</th><th>Steps</th><th>Default</th></tr></thead>
     <tbody>
       <tr><td>Page furniture</td><td><code>page-furniture</code></td><td><code>page-furniture</code>, <code>hidden-runs</code></td><td><span class="chip ok">on</span></td></tr>
       <tr><td>Reference list</td><td><code>references</code></td><td><code>reference-list</code></td><td><span class="chip ok">on</span></td></tr>
-      <tr><td>Formulas</td><td><code>formulas</code></td><td><code>formula-notices</code></td><td><span class="chip ok">on</span></td></tr>
-      <tr><td>Tables and figures</td><td><code>tables-and-figures</code></td><td><code>table-figure-notices</code></td><td><span class="chip ok">on</span></td></tr>
-      <tr><td>Code blocks</td><td><code>code</code></td><td><code>code-notices</code></td><td><span class="chip ok">on</span></td></tr>
+      <tr><td>Formulas</td><td><code>formulas</code></td><td><code>formula-notices</code></td><td><span class="chip ok">Say it is skipped</span> or Skip silently or Read as printed</td></tr>
+      <tr><td>Tables and figures</td><td><code>tables-and-figures</code></td><td><code>table-figure-notices</code></td><td><span class="chip ok">Say it is skipped</span> or Skip silently or Read as printed</td></tr>
+      <tr><td>Code blocks</td><td><code>code</code></td><td><code>code-notices</code></td><td><span class="chip ok">Say it is skipped</span> or Skip silently or Read as printed</td></tr>
       <tr><td>Footnote texts</td><td><code>footnote-texts</code></td><td><code>footnote-texts</code></td><td><span class="chip warn">off</span></td></tr>
       <tr><td>URLs, DOIs and e-mail addresses</td><td><code>links</code></td><td><code>links</code></td><td><span class="chip ok">on</span></td></tr>
       <tr><td>Citations</td><td><code>citations</code></td><td><code>citations</code></td><td><span class="chip ok">on</span></td></tr>
@@ -368,14 +371,30 @@
   </table></div>
   <p class="where">From <code>tests/unit/test_textprep_placeholders.py</code>.</p>
   <p>A formula, table, figure or code block cannot be read aloud sensibly. So the notice steps replace the whole block with one short sentence, a <b>placeholder notice</b>. It is named by the labels of the captions that describe the block, or by a formula's own number. An unnamed figure with alt text adds "It shows: …" after the notice.</p>
+  <h3>Three choices for each kind</h3>
+  <p>On the Prepare page you choose for Formulas, for Tables and figures and for Code blocks what the voice does with them. The choice is made before the audio is, and whichever you take, the <a href="#interface-player">figures pane</a> shows the item when the voice reaches its place.</p>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Choice</th><th>What you hear at the block</th><th>What the report lists</th></tr></thead>
+    <tbody>
+      <tr><td>Say it is skipped <span class="chip ok">default</span></td><td>The notice: "Table 2 is skipped."</td><td>The notice, read in place of the block</td></tr>
+      <tr><td>Skip silently</td><td>Nothing, not even a pause; the caption is still read where it is printed</td><td>The item as left out, "skipped silently"</td></tr>
+      <tr><td>Read as printed</td><td>The block's own text</td><td>The notice as "switched off"</td></tr>
+    </tbody>
+  </table></div>
+  <p>On the command line the same choices are <code>--on</code>, <code>--skip-silently</code> and <code>--off</code> with the category's value, for example <code>--skip-silently code</code>. Settings offers a cue on Listen for an item skipped silently: "Flash the figures pane", "Soft sound" or "None".</p>
   <div class="tabs">
-    <article data-tab="Notice on">
+    <article data-tab="Say it is skipped">
       <p>The block is one whole-block <code>replace</code> edit. Its reason reads, in the code's own template:</p>
       <pre class="code"><code>{what} is not read; a short notice{shown} is read instead{why} (D-55)</code></pre>
       <p>Every word of every notice lives in <code>textprep/wording.py</code> (<code>Wording</code>, <code>wording_for</code>), with English and German rows.</p>
     </article>
-    <article data-tab="Notice switched off">
-      <p>When you switch a notice's category off, the block is read after all, but not all in the same way:</p>
+    <article data-tab="Skip silently">
+      <p>The step still proposes its notice, and the edit still claims its block. The runner gives it the status <code>skipped-silently</code> instead of <code>accepted</code>, and the script reads nothing of that block. No text step knows about the choice.</p>
+      <p>The report lists the item with the reason "no notice is read: Skip silently is chosen for code blocks", so nothing goes missing unseen.</p>
+      <p class="where"><code>run_steps(skipped_silently=…)</code> in <code>textprep/runner.py</code> <span class="chip">#2327</span> <span class="chip">#2329</span></p>
+    </article>
+    <article data-tab="Read as printed">
+      <p>This switches the kind's category off. The block is read after all, but not all in the same way:</p>
       <ul>
         <li>a table or figure is read like a paragraph;</li>
         <li>a formula or a code block is read exactly as printed.</li>
@@ -383,7 +402,20 @@
       <p>A code block read as printed is cut into utterances per printed line. <span class="chip">#487</span> <span class="chip">D-726</span></p>
     </article>
   </div>
-  <aside class="callout why"><h4>Why it is built this way</h4><p>Notices tell you that something was there, so the listening never silently skips content. Code blocks joined the formulas, tables and figures later. <span class="chip">D-55</span> <span class="chip">D-145</span> <span class="chip">D-545</span></p></aside>
+  <aside class="callout why"><h4>Why it is built this way</h4><p>Notices tell you that something was there, so unless you choose Skip silently, the listening never passes over content without a word. Code blocks joined the formulas, tables and figures later. <span class="chip">D-55</span> <span class="chip">D-145</span> <span class="chip">D-545</span></p></aside>
+  <h3 id="text-steps-hint">The footnote hint</h3>
+  <p>A footnote is read after the sentence that holds its mark, and a short <b>footnote hint</b> comes first, so you hear where the note begins. Its words are yours: "Footnote hint" in Settings, under the defaults for new audiobooks, takes one text for English and one for German. The defaults are "Footnote {number}." and "Fußnote {number}.", and "Use the default" brings them back.</p>
+  <div class="scroll"><table class="grid pairs">
+    <thead><tr><th>Footnote hint</th><th>Before note 1</th><th>Before a note marked *</th></tr></thead>
+    <tbody>
+      <tr><td class="p">Footnote {number}.</td><td class="p">Footnote 1.</td><td class="p">Footnote.</td></tr>
+      <tr><td class="p">Note {number}:</td><td class="p">Note 1:</td><td class="p">Note:</td></tr>
+      <tr><td class="p">A note.</td><td class="p">A note.</td><td class="p">A note.</td></tr>
+      <tr><td>(empty)</td><td>No hint: the note's text follows at once</td><td>No hint</td></tr>
+    </tbody>
+  </table></div>
+  <p><code>{number}</code> stands for the note's number. A note without one, such as a note marked * or †, drops it. The hint is one line of at most 80 characters with at least one word in it, and <code>{number}</code> may stand in it once; an empty text speaks no hint at all. A change applies to audiobooks made after it: one made before keeps the hint it was made with.</p>
+  <p class="where"><code>footnote_hint_problem</code> in <code>textprep/wording.py</code>; <code>JobSettings.footnote_hints</code> <span class="chip">#2332</span> <span class="chip">#2333</span> <span class="chip">#2334</span></p>
 </section>
 
 <section class="sec" id="text-steps-utterances">
@@ -471,7 +503,9 @@ ampersand-and = "my_plugin:AmpersandStep"</code></pre>
      replacement: str = "", to: Span | None = None)
 Span(block: int, start: int, end: int)
 ScriptPiece(text: str, span: Span, pause: bool = False)
-StepContext(language: str, switched_off: frozenset[Category] = frozenset())
+StepContext(language: str, switched_off: frozenset[Category] = frozenset(),
+            choices: tuple[tuple[str, str], ...] = (),
+            footnote_hint: str | None = None)
 Outcome(edit, category, status: Status, won_by: Edit | None = None)
 StepRun(document, outcomes, problems=(), not_run=(), plugins=())
 Utterance(text, span, pause=False, continues=False)</code></pre>
@@ -481,8 +515,8 @@ Utterance(text, span, pause=False, continues=False)</code></pre>
       <tr><td><code>Edit</code></td><td><code>core/edits.py</code></td><td>Frozen; checks its own shape when made. <code>EditKind</code> is <code>remove</code>, <code>replace</code>, <code>pause</code>, <code>ask</code>, <code>move</code>.</td></tr>
       <tr><td><code>Span</code></td><td><code>core/document.py</code></td><td>Stays inside one block. An empty span is a position.</td></tr>
       <tr><td><code>ScriptPiece</code></td><td><code>core/edits.py</code></td><td>The listening script, mapped back to the page.</td></tr>
-      <tr><td><code>StepContext</code></td><td><code>textprep/steps.py</code></td><td>An empty language raises <code>ValueError</code>.</td></tr>
-      <tr><td><code>Outcome</code></td><td><code>textprep/runner.py</code></td><td><code>Status</code> is <code>accepted</code>, <code>set-aside</code> or <code>switched-off</code>; after the run, <code>choose_expansions</code> (<code>textprep/expansions.py</code>) makes a use of a defined term heard in full often enough before <code>kept-short</code>, read as printed (#1703).</td></tr>
+      <tr><td><code>StepContext</code></td><td><code>textprep/steps.py</code></td><td>An empty language raises <code>ValueError</code>, and so does a footnote hint that cannot be spoken. <code>footnote_hint</code> is the job's own wording for the document's language: <code>None</code> keeps the default words, an empty text speaks no hint.</td></tr>
+      <tr><td><code>Outcome</code></td><td><code>textprep/runner.py</code></td><td><code>Status</code> is <code>accepted</code>, <code>set-aside</code>, <code>switched-off</code> or <code>skipped-silently</code>; after the run, <code>choose_expansions</code> (<code>textprep/expansions.py</code>) makes a use of a defined term heard in full often enough before <code>kept-short</code>, read as printed (#1703).</td></tr>
       <tr><td><code>StepRun</code></td><td><code>textprep/runner.py</code></td><td>Also gives <code>accepted</code>, <code>script()</code>, <code>moved</code> and <code>read_at(block)</code>.</td></tr>
       <tr><td><code>StepProblem</code></td><td><code>textprep/runner.py</code></td><td><code>step</code> and <code>message</code>.</td></tr>
       <tr><td><code>Utterance</code></td><td><code>textprep/utterances.py</code></td><td>One voice call.</td></tr>
@@ -609,6 +643,10 @@ Utterance(text, span, pause=False, continues=False)</code></pre>
     <dd>Readings assume the default switches; a row marked <code>regardless</code> is the exception (<code>docs/decisions/2026-12-02-1516.md</code>).</dd>
     <dt><span class="chip">D-55</span> <span class="chip">D-145</span> <span class="chip">D-545</span> Notices for what cannot be read</dt>
     <dd>Formulas, tables, figures and code blocks; the wording only in <code>wording.py</code>.</dd>
+    <dt><span class="chip">#2327</span> Skip silently is decided in the runner</dt>
+    <dd>An accepted block edit of a silent kind keeps its claim and is not read, so no text step and no core object changed shape.</dd>
+    <dt><span class="chip">#2332</span> The footnote hint is the user's own</dt>
+    <dd><code>StepContext.footnote_hint</code> was added with a default, so <code>TEXT_STEP_API</code> stays 1. The words of the notices stay fixed.</dd>
     <dt><span class="chip">#487</span> <span class="chip">D-726</span> The fallback when a notice is off</dt>
     <dd>Tables and figures read as prose; formulas and code exactly as printed.</dd>
   </dl>
@@ -642,7 +680,7 @@ Utterance(text, span, pause=False, continues=False)</code></pre>
   <details class="check"><summary>What does the listener hear for an <code>ask</code> edit today?</summary><p>The original printed text. Nothing answers an ask yet, the pipeline never pauses, and the report says the text is read as printed until you decide.</p></details>
   <details class="check"><summary>Why do the characters and hyphen steps run last among the inline steps?</summary><p>A tiny early fix, such as a ligature, would otherwise win an overlap and set aside a bigger rule over the same text, such as a citation or a unit.</p></details>
   <details class="check"><summary>A long sentence is cut in two for the voice. Why does it not sound like two sentences?</summary><p>The second part is marked <code>continues=True</code>, and the app puts no pause before it.</p></details>
-  <details class="check"><summary>You switch "Formulas" off. What is read for a display formula?</summary><p>The formula exactly as printed. A table or figure would instead be read like a paragraph.</p></details>
+  <details class="check"><summary>You choose "Read as printed" for Formulas. What is read for a display formula?</summary><p>The formula exactly as printed. A table or figure would instead be read like a paragraph.</p></details>
 </section>
 
 <section class="sec" id="text-steps-words">
@@ -654,12 +692,14 @@ Utterance(text, span, pause=False, continues=False)</code></pre>
     <dt>Reason</dt><dd>The text on every edit that tells a person why it was made, shown in the report.</dd>
     <dt>Stage</dt><dd>Block, inline or move: how much of a block a step's edits cover, and when the step runs.</dd>
     <dt>Category</dt><dd>One of 12 kinds of change, each a switch; every edit belongs to its step's category.</dd>
-    <dt>Outcome</dt><dd>What became of an edit in a run: accepted, set aside or switched off.</dd>
+    <dt>Outcome</dt><dd>What became of an edit in a run: accepted, set aside, switched off or skipped silently.</dd>
     <dt>Set aside</dt><dd>The outcome of an edit that overlapped an earlier accepted edit or sat in a claimed block; it names the edit that won.</dd>
     <dt>Claim</dt><dd>An accepted block-stage edit's hold on its block: no later edit in that block is used.</dd>
     <dt>Script piece</dt><dd>A piece of the listening script with the span it came from, or a pause (<code>ScriptPiece</code>).</dd>
     <dt>Utterance</dt><dd>A sentence-sized piece of script sent to the voice in one call, mapped back to the page.</dd>
     <dt>Placeholder notice</dt><dd>The short sentence read instead of a formula, table, figure or code block, such as "Table 2 is skipped.".</dd>
+    <dt>Skip silently</dt><dd>The choice to leave out a formula, a table or figure, or a code block without a notice; the report still lists it.</dd>
+    <dt>Footnote hint</dt><dd>The words spoken before a footnote's text, "Footnote 1." unless you word it yourself in Settings.</dd>
     <dt>Second run</dt><dd>How a step learns what other steps would say or remove, since every step sees only the printed text (<code>readings.py</code>).</dd>
     <dt>Plugin</dt><dd>A text step from another package, loaded through the <code>sci2audio.text_steps</code> entry point and run behind a guard.</dd>
     <dt>Conformance suite</dt><dd>The checks every step must pass on the sample documents: valid edits, same output for same input, no network, idempotence.</dd>
