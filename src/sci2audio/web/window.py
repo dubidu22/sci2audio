@@ -72,6 +72,7 @@ from sci2audio.web.config import ServerConfig, app_log_file, server_config
 from sci2audio.web.i18n import DEFAULT_LANGUAGE, LANGUAGES, Strings, strings
 from sci2audio.web.instance import Problem, full_paths, open_files, release, take
 from sci2audio.web.launch import Background, bind, run_alone
+from sci2audio.web.view_menu import PAGE_STATE, SETTINGS, ViewMenu, view_script
 
 WINDOW_SYSTEMS = frozenset({"darwin", "win32"})  # where pywebview has a bundled engine
 TITLE = "sci2audio"
@@ -409,6 +410,8 @@ class AppWindow:
         self._opening = ThreadPoolExecutor(max_workers=1, thread_name_prefix="sci2audio-open")
         # set while a handed file is on its way: the self test then waits for its page
         self._awaiting_document = threading.Event()
+        self.view_menu: ViewMenu | None = None  # on macOS, once it is filled (#2324)
+        self._following = threading.Lock()
         self.finder: Any = None  # the Apple Event handler, kept while the window runs
         # what other threads ask of the window (#1749), held until it can take calls: its
         # first page loaded, or WebView2 is ready (#644); None from then on
@@ -458,12 +461,13 @@ class AppWindow:
         there (#1749). So it only queues the work for the window's own thread."""
         self._post(self.bring_forward)
 
-    def bring_forward(self) -> None:
+    def bring_forward(self, *, started: bool = True) -> None:
         """Bring the window forward, on the window's own thread (`show`). A minimised
         window is put back first. On macOS the app itself is then made the active one. On
         Windows a window that is maximised keeps its size, and the window is put on top
         for a moment, which raises it even where Windows would only flash its taskbar
-        button. Never raises: the log says what failed."""
+        button. Never raises: the log says what failed, and that another start asked
+        (`started`; what the person does in the app is never logged)."""
         try:
             if self.platform != "win32" or self._minimised():
                 self.window.restore()
@@ -477,13 +481,66 @@ class AppWindow:
         except Exception as error:  # the engine's own errors (COM, .NET, Cocoa)
             log.warning("the window could not be brought forward: %s", _reason(error))
         else:
-            log.info("another start asked: the window was brought forward")
+            if started:
+                log.info("another start asked: the window was brought forward")
 
     def open_page(self, page: str) -> None:
         """Go to one of the app's pages and come forward (`go_to`): a second start handed
         over a file, now opened (#640). Called from the server's request thread: queued for
         the window's own thread, as `show` is."""
         self._post(lambda: self.go_to(page))
+
+    def fill_view_menu(self) -> None:
+        """Put the app's items into the View menu pywebview makes on macOS (#2324), once
+        Cocoa's main thread runs: pywebview makes the menu bar just before it does. Never
+        raises: without the items the window is as it was, and the log says why."""
+        try:
+            appkit = load_appkit()
+            if appkit is None:
+                return
+            on_main_thread(self._fill_view_menu, ViewMenu(appkit, self.strings(), self.choose))
+        except Exception as error:
+            log.warning("the View menu could not be filled: %s", _reason(error))
+
+    def _fill_view_menu(self, menu: ViewMenu) -> None:
+        try:
+            menu.fill()
+        except Exception as error:  # an engine whose menus or classes are others
+            log.warning("the View menu could not be filled: %s", _reason(error))
+        else:
+            self.view_menu = menu
+
+    def follow_page(self) -> None:
+        """Enable the View menu's items for the page the window shows now (#2324). One load
+        at a time: each asks the page that is there, so the last one is right."""
+        menu = self.view_menu
+        if menu is None:
+            return
+        try:
+            with self._following:
+                page = json.loads(self.window.run_js(PAGE_STATE) or "{}")
+                on_main_thread(menu.follow, page.get("areas") is True, page.get("keys") is True)
+        except Exception as error:  # the engine's own errors
+            log.warning("the View menu could not follow the page: %s", _reason(error))
+
+    def choose(self, view: str) -> None:
+        """An item of the View menu was chosen (#2324): on Cocoa's main thread, so the page's
+        part is queued for the window's own thread, as `show` is."""
+        self._post(lambda: self._act(view))
+
+    def _act(self, view: str) -> None:
+        """Do what the item says, on the window's own thread: Settings in this window, which
+        a minimised one comes back for. Not through the start link (`go_to`), which leads to
+        documents only (`security.NEXT_PAGE`): a page has loaded, so the window has its
+        cookie."""
+        if view == SETTINGS:
+            if self._go(f"{self.config.origin}/settings"):
+                self.bring_forward(started=False)
+            return
+        try:
+            self.window.run_js(view_script(view))
+        except Exception as error:  # the engine's own errors
+            log.warning("the View menu could not act: %s", _reason(error))
 
     def go_to(self, page: str) -> None:
         """Go to `page` and come forward, on the window's own thread. Through the start
@@ -519,7 +576,7 @@ class AppWindow:
         try:
             self.window.load_url(url)
         except Exception as error:  # the engine's own errors
-            log.warning("the window could not show the opened file: %s", _reason(error))
+            log.warning("the window could not show the page it was sent to: %s", _reason(error))
             return False
         return True
 
@@ -560,10 +617,12 @@ class AppWindow:
             return True
 
     def before_show(self) -> None:
-        """On Windows, once pywebview made the window and its WebView2 control, which is not
-        ready yet: watch for it to be ready. pywebview runs this on the GUI thread, and the
-        control's ready event too, which WebView2's settings require (pywebview's `loaded`
-        handlers run on threads of their own)."""
+        """Once pywebview made the window. On macOS: fill its View menu (#2324). On Windows
+        its WebView2 control is not ready yet: watch for it to be ready. pywebview runs this
+        on the GUI thread, and the control's ready event too, which WebView2's settings
+        require (pywebview's `loaded` handlers run on threads of their own)."""
+        if self.platform == "darwin":
+            self.fill_view_menu()
         if self.platform != "win32":
             return
         try:
@@ -617,12 +676,13 @@ class AppWindow:
         return True
 
     def loaded(self) -> None:
-        """Each page load: the close question follows the page's language. In the self
-        test, once the interface (not the start link, nor a load that ended on no page)
-        has loaded: read it, write the report and close. The first load also lets the
-        window take the calls held for it (#1749)."""
+        """Each page load: the close question follows the page's language, and on macOS the
+        View menu follows the page (#2324). In the self test, once the interface (not the
+        start link, nor a load that ended on no page) has loaded: read it, write the report
+        and close. The first load also lets the window take the calls held for it (#1749)."""
         self.window_ready()
         self.localize()
+        self.follow_page()
         if self.selftest is None or self._checked.is_set():
             return
         try:
@@ -645,7 +705,10 @@ class AppWindow:
         engine = None
         if self.platform == "win32":
             engine = {"reputation_checks": self.reputation_checks}
-        write_report(self.selftest, self.config, "window", found, engine=engine)
+        menu = None
+        if self.platform == "darwin":
+            menu = self.view_menu.titles if self.view_menu else []
+        write_report(self.selftest, self.config, "window", found, engine=engine, menu=menu)
         self.window.destroy()
 
 
@@ -656,9 +719,11 @@ def write_report(
     page: dict[str, Any],
     *,
     engine: dict[str, Any] | None = None,
+    menu: list[str] | None = None,
 ) -> None:
     """The self test's findings: the version, how it was launched, the server's origin, what the
-    page showed and, on Windows, the engine's settings as read back (#644). Never the start-up
+    page showed and, on Windows, the engine's settings as read back (#644), on macOS the app's
+    items in the View menu, empty where it could not be filled (#2324). Never the start-up
     token."""
     report: dict[str, Any] = {
         "version": __version__,
@@ -668,6 +733,8 @@ def write_report(
     }
     if engine is not None:
         report["engine"] = engine
+    if menu is not None:
+        report["menu"] = menu
     path.write_text(json.dumps(report, indent=2), encoding="utf-8")
 
 
