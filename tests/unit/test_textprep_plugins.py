@@ -549,6 +549,22 @@ def test_the_guard_changes_no_edit(step, document) -> None:
         assert guarded(step).find(document, EN) == plain
 
 
+# None of the 100 documents Hypothesis draws under `ci` gives its step an edit, so there the
+# test above compares empty lists; these samples give every built-in step work (#2072).
+@pytest.mark.parametrize("step", BUILT_IN_STEPS, ids=lambda step: step.id)
+def test_the_guard_passes_on_every_edit_of_the_samples(step) -> None:
+    compared = 0
+    for document in GUARD_DOCUMENTS:
+        if document.content.source.name not in GUARD_SAMPLES or not step.handles(document.language):
+            continue
+        context = StepContext(document.language)
+        with heap_frozen():
+            plain = step.find(document, context)
+            assert guarded(step).find(document, context) == plain
+        compared += len(plain)
+    assert compared
+
+
 # ---- speed (docs/baseline.md) -----------------------------------------------------------
 
 PAPERS = sorted((Path(__file__).resolve().parents[1] / "corpus" / "papers").glob("*.pdf"))
