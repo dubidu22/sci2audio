@@ -83,15 +83,21 @@ from sci2audio.web.i18n import (
     ANNOUNCE_COOKIE,
     COOKIE,
     COOKIE_AGE,
+    FIGURES_PANE_COOKIE,
+    FOOTNOTE_STRIP_COOKIE,
     KEYS_COOKIE,
     LANGUAGES,
+    PANE_MAX_SHARE,
     PLAYER_MAX_SPEED,
     PLAYER_MIN_SPEED,
     SOUNDS_COOKIE,
+    STRIP_MAX_SHARE,
     THEME_COOKIE,
     THEMES,
     Strings,
     announce_of,
+    area_text,
+    chosen_area,
     data_block,
     figures_pane_of,
     footnote_strip_of,
@@ -2671,9 +2677,9 @@ def choose_language(request: Request, language: str = "", back: str = "") -> Red
 
 @router.get("/settings", response_class=HTMLResponse)
 def settings_page(request: Request, state: State) -> HTMLResponse:
-    """Appearance, language, announcements and the keyboard shortcuts switch (cookies,
-    D-671) and the defaults for new audiobooks (the settings file, saved by the script
-    through `PUT /api/v1/settings`).
+    """Appearance, language, the Listen page's layout, announcements and the keyboard
+    shortcuts switch (cookies, D-671) and the defaults for new audiobooks (the settings
+    file, saved by the script through `PUT /api/v1/settings`).
     Showing the page never writes anything."""
     s = strings_of(request)
     saved, warnings = load_settings(state.config.config_file)
@@ -2685,6 +2691,10 @@ def settings_page(request: Request, state: State) -> HTMLResponse:
         themes=THEMES,
         announce=announce_of(request),
         sounds=sounds_of(request),
+        pane=figures_pane_of(request),
+        strip=footnote_strip_of(request),
+        pane_most=PANE_MAX_SHARE,
+        strip_most=STRIP_MAX_SHARE,
         output_folder=str(saved.output_folder or state.config.output_folder),
         speed=_speed_field(s, saved.speed, MIN_SPEED, MAX_SPEED, "voice.speed_value"),
         warnings=warnings,
@@ -2754,13 +2764,42 @@ def choose_appearance(
     back to the page the form was on, like the language switch (D-288, D-321, D-671): a GET
     form guarded like every page, setting nothing but these choices, sending the browser
     only to a path on this server."""
+    return _kept(
+        back,
+        {
+            THEME_COOKIE: known_theme(theme),  # one of THEMES, never the request's text
+            ANNOUNCE_COOKIE: known_announce(announce),  # one of ANNOUNCE
+            KEYS_COOKIE: known_keys(keys),  # one of KEYS
+            SOUNDS_COOKIE: known_sounds(sounds),  # one of SOUNDS (#397)
+        },
+    )
+
+
+@router.get("/layout")
+def choose_layout(
+    area: str = "", state: str = "", size: str = "", back: str = ""
+) -> RedirectResponse:
+    """Remembers how one area of the Listen page opens, the figures pane or the footnote
+    strip: shown or minimised, and its size in whole percent of the window, empty for the
+    default (#2321, spec #2294 decision 22). The cookies are those `PUT
+    /api/v1/player/layout` sets, each area's alone, and the form is guarded like the
+    appearance's."""
+    areas = {
+        "figures": (FIGURES_PANE_COOKIE, PANE_MAX_SHARE),
+        "footnotes": (FOOTNOTE_STRIP_COOKIE, STRIP_MAX_SHARE),
+    }
+    if area not in areas:
+        return _kept(back, {})
+    cookie, most = areas[area]
+    choice = chosen_area(state, size, most)
+    return _kept(back, {cookie: area_text(choice) if choice else None})
+
+
+def _kept(back: str, choices: Mapping[str, str | None]) -> RedirectResponse:
+    """Back to the Settings page's form, with each choice made kept in its cookie for a
+    year; None is no known choice and sets nothing."""
     response = RedirectResponse(local_path(back), 303)
-    for cookie, chosen in (
-        (THEME_COOKIE, known_theme(theme)),  # one of THEMES, never the request's text
-        (ANNOUNCE_COOKIE, known_announce(announce)),  # one of ANNOUNCE
-        (KEYS_COOKIE, known_keys(keys)),  # one of KEYS
-        (SOUNDS_COOKIE, known_sounds(sounds)),  # one of SOUNDS (#397)
-    ):
+    for cookie, chosen in choices.items():
         if chosen is not None:
             response.set_cookie(
                 cookie, chosen, max_age=COOKIE_AGE, path="/", samesite="strict", httponly=True
