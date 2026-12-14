@@ -372,8 +372,9 @@ function readAlong() {
   // strip shows one group, the notes whose event names the latest such sentence at or before
   // the time, in reading order, until the next note's sentence starts; before the first, the
   // quiet line. A note is marked while its hint or its text is read, and its group shows
-  // then, also where an older audiobook reads it after a later note's sentence. Notes no
-  // item is drawn for (left out on Prepare, #2313) take no part.
+  // then, also where an older audiobook reads it after a later note's sentence. A note left
+  // out on Prepare is in its sentence's group as any other, but no chunk reads it, so it is
+  // never marked (#2313).
   const stripList = document.getElementById("footnotes-list");
   const stripFirst = document.getElementById("footnotes-first");
   const stripItems = new Map();

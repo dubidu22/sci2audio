@@ -588,8 +588,9 @@ class PlayerView:
         "placed"]`, at the first chunk of the sentence holding its mark. A note whose mark
         was not found, or that an audiobook made before #213 reads where printed, shows at
         its own first chunk; a left-out note, which no chunk reads, at the sentence its
-        set-aside move names. They are sorted by time, several notes of one sentence in
-        reading order."""
+        set-aside move names, or, its mark not found, at the first sentence read after its
+        printed place in its chapter (#2313). They are sorted by time, several notes of one
+        sentence in reading order."""
         return {
             "document": document_id,
             "mode": self.mode,
@@ -738,6 +739,24 @@ def build_view(
     leaders = leading_chunks(readalong, silent)
     views: list[ChapterView] = []
     used: set[int] = set()
+
+    def draw(number: int) -> BlockView:
+        return _block_view(
+            document,
+            number,
+            by_block.get(number, []),
+            readalong,
+            notices,
+            element_of,
+            joined.get(number, frozenset()),
+            marks.get(number, ()),
+            firsts,
+            leaders,
+            inside.get(number, ()),
+            terms.get(number, ()),
+            settled.notes.get(number, ()),
+        )
+
     for index, times in enumerate(readalong.chapters):
         if not 0 <= times.first_chunk < len(readalong.chunks):
             raise PlayerError("listen.mismatch")
@@ -753,21 +772,7 @@ def build_view(
                 block = document.blocks[shown_here]
                 if block.kind is BlockKind.FURNITURE:
                     continue
-                view = _block_view(
-                    document,
-                    shown_here,
-                    by_block.get(shown_here, []),
-                    readalong,
-                    notices,
-                    element_of,
-                    joined.get(shown_here, frozenset()),
-                    marks.get(shown_here, ()),
-                    firsts,
-                    leaders,
-                    inside.get(shown_here, ()),
-                    terms.get(shown_here, ()),
-                    settled.notes.get(shown_here, ()),
-                )
+                view = draw(shown_here)
                 view.heading = levels.get(shown_here, 0) if shown_here == number else 0
                 view.page = pages.get(shown_here, "")
                 if block.is_placeholder:
@@ -815,7 +820,8 @@ def build_view(
     _place_silent(readalong, element_of, silent)
     chunks = [(c.start, c.end, c.chapter, element_of[n]) for n, c in enumerate(readalong.chunks)]
     heard_blocks = {n for c in chapters if c.index in used for n in range(c.start, c.end)}
-    notes = _strip(views, note_views(document, run, readalong, chunks, by_block, firsts, moved))
+    notes = note_views(document, run, readalong, chunks, by_block, firsts, moved, chapters)
+    _strip(views, notes, draw)
     _drawn_notes(views)
     return PlayerView(
         language=document.language,
@@ -838,33 +844,31 @@ def build_view(
     )
 
 
-def _strip(chapters: Sequence[ChapterView], notes: list[NoteView]) -> list[NoteView]:
+def _strip(
+    chapters: Sequence[ChapterView], notes: Iterable[NoteView], draw: Callable[[int], BlockView]
+) -> None:
     """Hand each chapter the footnote strip's items of the `notes` whose event lies in it
     (#2309), as `chapter_data` hands out their records, so a chapter that arrives in a
-    growing book brings its own; returns `notes`. A note left out on the Prepare page has
-    no item until #2313 shows it."""
+    growing book brings its own. `draw` draws a left-out note's block where no chapter that
+    plays draws it: the book's notes may stand in a chapter of their own (#2313)."""
     drawn: dict[int, BlockView] = {}
     for chapter in chapters:
         heading = [chapter.title_block] if chapter.title_block is not None else []
         drawn.update((block.index, block) for block in (*heading, *chapter.blocks))
-    for n, chapter in enumerate(chapters):
-        end = chapters[n + 1].first_chunk if n + 1 < len(chapters) else None
-        chapter.strip = [
-            StripItem(note, drawn[note.block])
-            for note in notes
-            if not note.left_out
-            and note.block in drawn
-            and chapter.first_chunk <= note.show.chunk
-            and (end is None or note.show.chunk < end)
-        ]
-    return notes
+    for note in notes:
+        block = drawn.get(note.block)
+        if block is None and note.left_out:
+            block = draw(note.block)
+        own = [chapter for chapter in chapters if chapter.first_chunk <= note.show.chunk]
+        if block is not None and own:
+            own[-1].strip.append(StripItem(note, block))
 
 
 def _drawn_notes(chapters: Sequence[ChapterView]) -> None:
     """Mark each note the footnote strip draws to leave the text while the strip is shown,
     and keep the note's number only at the marks of those notes (#2311, spec #2294 decision
-    15): another note (left out on the Prepare page, until #2313) stays in the text, its
-    marks as they were."""
+    15): another note (left out on the Prepare page, marked in a chapter that does not
+    play) stays in the text, its marks as they were."""
     drawn = {item.note.block for chapter in chapters for item in chapter.strip}
     for chapter in chapters:
         heading = [chapter.title_block] if chapter.title_block is not None else []
@@ -932,19 +936,23 @@ def note_views(
     by_block: Mapping[int, Sequence[int]],
     firsts: Sequence[int],
     heard: Mapping[int, int],
+    chapters: Sequence[Chapter],
 ) -> list[NoteView]:
-    """Every footnote the audiobook reads, and every one the Prepare page left out whose
-    mark's sentence it reads (#2306), sorted by time, notes of one sentence in block order,
-    which is the order moves to one place are read in. `chunks` are the view's, `by_block`
-    each block's chunks in order, `firsts` each chunk's sentence and `heard` the moves the
-    audio was read with (`_heard_moves`).
+    """Every footnote the audiobook reads, and every one the Prepare page left out that has
+    its place in a chapter it reads (#2306), sorted by time, notes of one sentence in block
+    order, which is the order moves to one place are read in. `chunks` are the view's,
+    `by_block` each block's chunks in order, `firsts` each chunk's sentence, `heard` the
+    moves the audio was read with (`_heard_moves`) and `chapters` the document's.
 
     A note read after its mark's sentence shows from that sentence's first chunk: the
     sentence of the last chunk of the move's target block that starts before the move's
     place. Any other note a chunk reads shows at its own first chunk (its mark was not
     found, the audio is older than #213, or the move goes to a block's start, with no
     sentence before it). A left-out note shows at the sentence its set-aside move names;
-    one whose mark was not found is left to #2313."""
+    one whose mark was not found, at the first sentence read after its printed place in its
+    chapter (#2313), or, with nothing read after it there, at the last one before it. So
+    does one whose mark stands where nothing is read before it in its block, from the
+    mark's place. In a chapter that does not play it has no place, and is not listed."""
     spans = [chunk.span for chunk in readalong.chunks]
     accepted: dict[int, Span] = {}  # note -> where its accepted move reads it
     aside: dict[int, Span] = {}  # note -> where its move set aside would have read it
@@ -970,6 +978,16 @@ def note_views(
         before = [n for n in by_block.get(place.block, ()) if spans[n].start < place.start]
         return firsts[before[-1]] if before else None
 
+    def sentence_near(place: Span) -> int | None:
+        """The first sentence read after `place` in its chapter, else the last before it.
+        A block read elsewhere, at its mark, says nothing of where the voice passes it."""
+        chapter = _chapter_of(chapters, place.block)
+        read = [n for n in range(chapter.start, chapter.end) if by_block.get(n) and n not in heard]
+        after = next((n for n in read if n >= place.block), None)
+        if after is not None:
+            return firsts[by_block[after][0]]
+        return firsts[by_block[read[-1]][-1]] if read else None
+
     found: list[NoteView] = []
     for number, block in enumerate(document.blocks):
         if block.kind is not BlockKind.FOOTNOTE:
@@ -990,8 +1008,9 @@ def note_views(
                 number in left_out,
             )
         elif number in left_out:
-            place = accepted.get(number, aside.get(number))
-            at = None if place is None else sentence_before(place)
+            place = accepted.get(number, aside.get(number, Span(number, 0, 0)))
+            at = sentence_before(place)
+            at = sentence_near(place) if at is None else at
             if at is None:
                 continue
             note = NoteView(number, block.label.strip(), _placed(chunks, at, number), left_out=True)

@@ -88,13 +88,50 @@ def test_a_note_belongs_to_the_chapter_its_event_lies_in() -> None:
     assert strip_blocks(view) == [[3], [5]]
 
 
-def test_a_note_left_out_on_prepare_has_no_item_until_2313() -> None:
-    """Notes left out on the Prepare page show in the strip with #2313; until then the
-    strip draws only the notes the voice reads."""
+def test_a_note_left_out_on_prepare_is_an_item_drawn_as_the_text_draws_it() -> None:
+    """Spec decision 14 (#2313): no chunk reads it, so its item marks no sentence and is
+    "Not read", as its block in the text."""
     spans = [(0, 0, 9), (0, 11, 20), (0, 22, 27)]
     view = build_view(two_notes(), record(chunks=3, switched_off=frozenset()), readalong(spans))
     assert [n["left_out"] for n in view.data("doc")["notes"]] == [True, True]
-    assert strip_blocks(view) == [[]]
+    assert strip_blocks(view) == [[1, 2]]
+    for item in view.chapters[0].strip:
+        assert not item.block.read
+        assert [piece.element for piece in item.block.pieces] == [None]
+    assert [item.block for item in view.chapters[0].strip] == view.chapters[0].blocks[1:]
+
+
+def test_a_left_out_note_printed_in_a_chapter_that_does_not_play_has_its_item() -> None:
+    """#2313: the notes stand in a chapter of their own, which does not play (a book's end
+    notes); the sentence holding the first note's mark does, so the strip draws the note
+    though the text does not. The second note's mark is in no sentence that plays."""
+    document = make_document(
+        [
+            ("heading", "1 One"),
+            ("paragraph", "It works.1 Done."),
+            ("heading", "2 Two"),
+            ("paragraph", "It holds.2"),
+            ("heading", "Notes"),
+            Block(BlockKind.FOOTNOTE, "1 A note.", label="1"),
+            Block(BlockKind.FOOTNOTE, "2 Another.", label="2"),
+        ],
+        sections=[
+            Section("1 One", 1, 0, 2),
+            Section("2 Two", 1, 2, 4),
+            Section("Notes", 1, 4, 7),
+        ],
+        tags={1: [(9, 10, "sup")], 3: [(9, 10, "sup")]},
+    )
+    data = readalong([(0, 0, 5), (1, 0, 9), (1, 11, 16)])
+    view = build_view(document, record(chunks=3, switched_off=frozenset()), data)
+    assert strip_blocks(view) == [[5]]
+    (item,) = view.chapters[0].strip
+    assert item.note.show.chunk == 1
+    assert not item.block.read
+    assert "".join(piece.text for piece in item.block.pieces) == "1 A note."
+    # the text draws the chapter that plays, and no note of another
+    assert [block.index for block in view.chapters[0].blocks] == [1]
+    assert note_parts(view) == [(1, "1", "", 5)]
 
 
 def test_an_audiobook_read_before_213_has_an_item_for_each_note_where_it_is_heard() -> None:
@@ -206,6 +243,38 @@ def test_each_item_draws_its_note_as_the_text_does_with_no_ids(tmp_path: Path) -
             assert elements == list(dict.fromkeys(data["chunks"][n][3] for n in chunks))
             for element in elements:
                 assert f'id="{element}"' in page.split('id="footnotes"')[0]
+
+
+def test_a_left_out_note_s_item_is_drawn_not_read_as_in_the_text(tmp_path: Path) -> None:
+    """Spec decision 14 (#2313), after a real job with "Footnote texts" on: the item carries
+    the text's "Not read" tag in the interface's language and marks no sentence to
+    highlight; no hint and no note is in the audio."""
+    client, _config = server(tmp_path)
+    with client:
+        made = make(client, NOTED, "notes.md", switched_off=[])
+        assert made["job"]["state"] == "done", made["job"]
+        page = client.get(f"/documents/{made['doc']['id']}/listen").text
+        data = player_data(page)
+        assert [n["left_out"] for n in data["notes"]] == [True] * 3
+        assert [(n["hint"], n["first"], n["last"]) for n in data["notes"]] == [(None,) * 3] * 3
+        assert not {chunk[3] for chunk in data["chunks"]} & {
+            f"b{n['block']}" for n in data["notes"]
+        }
+        found = items_of(strip_of(page))
+        assert list(found) == [n["block"] for n in data["notes"]]
+        assert [words(html) for html in found.values()] == [
+            "Not read: A short note.",
+            "Not read: Second note. With two sentences.",
+            "Not read: Third.",
+        ]
+        tag = '<span class="unread-tag" lang="en">Not read:</span>'
+        for html in found.values():
+            assert tag in html
+            assert re.search(r'<p class="strip-note unread" lang="en">', html)
+            assert "data-element" not in html
+        client.cookies.set("sci2audio-language", "de")
+        german = strip_of(client.get(f"/documents/{made['doc']['id']}/listen").text)
+        assert german.count('<span class="unread-tag" lang="de">Nicht vorgelesen:</span>') == 3
 
 
 def test_a_document_without_notes_draws_the_strip_minimised(tmp_path: Path) -> None:
@@ -360,10 +429,10 @@ def test_the_flag_is_true_for_notes_read_and_for_notes_left_out_only() -> None:
     spans = [(0, 0, 3), (0, 3, 9), (1, 0, 1), (1, 2, 9), (0, 11, 20), (2, 0, 1), (2, 2, 10)]
     read = build_view(two_notes(), record(chunks=8), readalong([*spans, (0, 22, 27)], joins=[1]))
     assert read.strip is True
-    # left out on Prepare: no chunk reads them, and the strip has no item of them yet (#2313)
+    # left out on Prepare: no chunk reads them, and the strip shows them all the same
     left = [(0, 0, 9), (0, 11, 20), (0, 22, 27)]
     out = build_view(two_notes(), record(chunks=3, switched_off=frozenset()), readalong(left))
-    assert strip_blocks(out) == [[]]
+    assert strip_blocks(out) == [[1, 2]]
     assert out.strip is True
 
 
@@ -529,12 +598,39 @@ def test_each_mark_of_a_note_marked_twice_names_it() -> None:
 
 
 def test_a_note_the_strip_does_not_draw_names_no_mark_and_stays_in_the_text() -> None:
-    """A note left out on the Prepare page has no item until #2313: its marks stay as they
-    are and its block is not one the strip takes out of the text."""
+    """A note left out on the Prepare page that stands in the chapter that plays, marked only
+    in a chapter that does not, shows at no time: its block stays in the text, and the mark
+    of it inside the other note stays as it is."""
+    document = make_document(
+        [
+            ("heading", "1 One"),
+            ("paragraph", "It works.1"),
+            Block(BlockKind.FOOTNOTE, "1 A note.2", label="1"),
+            Block(BlockKind.FOOTNOTE, "2 Another.", label="2"),
+            ("heading", "2 Two"),
+            ("paragraph", "It holds.2"),
+        ],
+        sections=[Section("1 One", 1, 0, 4), Section("2 Two", 1, 4, 6)],
+        tags={1: [(9, 10, "sup")], 2: [(9, 10, "sup")], 5: [(9, 10, "sup")]},
+    )
+    data = readalong([(0, 0, 5), (1, 0, 9)])
+    view = build_view(document, record(chunks=2, switched_off=frozenset()), data)
+    assert strip_blocks(view) == [[2]]
+    assert [number for *_, number in note_parts(view)] == [2]
+    assert [(b.index, b.strip) for b in view.chapters[0].blocks] == [
+        (1, False),
+        (2, True),
+        (3, False),
+    ]
+
+
+def test_a_left_out_note_leaves_the_text_for_its_number_as_a_read_one_does() -> None:
+    """#2313, by #2311's rule: the strip draws it, so its block leaves the text while the
+    strip is shown and its number stays at its mark."""
     spans = [(0, 0, 9), (0, 11, 20), (0, 22, 27)]
     view = build_view(two_notes(), record(chunks=3, switched_off=frozenset()), readalong(spans))
-    assert note_parts(view) == []
-    assert [block.strip for block in view.chapters[0].blocks] == [False, False, False]
+    assert note_parts(view) == [(0, "1", "", 1), (0, "2", "", 2)]
+    assert [block.strip for block in view.chapters[0].blocks] == [False, True, True]
 
 
 def test_a_note_the_strip_draws_is_marked_to_leave_the_text() -> None:
