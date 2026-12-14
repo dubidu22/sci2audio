@@ -79,6 +79,7 @@ TITLE = "sci2audio"
 SIZE = (1280, 860)
 MIN_SIZE = (480, 560)
 LOG_BYTES = 1_000_000
+CLOSE_WAIT = 2.0  # seconds the app waits, its window closed, for what the menu asked of a page
 
 # WebView2 reads extra engine switches from this variable (Microsoft's documented way); the
 # app adds one that switches off SmartScreen, which would otherwise send addresses the
@@ -424,6 +425,7 @@ class AppWindow:
         # once it is filled, on macOS (#2324) and Windows
         self.view_menu: ViewMenu | StripViewMenu | None = None
         self._following = threading.Lock()
+        self._gone = threading.Event()  # the window has closed
         self.finder: Any = None  # the Apple Event handler, kept while the window runs
         # what other threads ask of the window (#1749), held until it can take calls: its
         # first page loaded, or WebView2 is ready (#644); None from then on
@@ -455,6 +457,7 @@ class AppWindow:
         self.window.events.closing += self.closing
         self.window.events.loaded += self.loaded
         self.window.events.before_show += self.before_show
+        self.window.events.closed += self.closed
         self.server.state.save_dialog = NativeSaveDialog(self.webview, self.window)
         self.server.state.show = self.show
         self.server.state.open_page = self.open_page
@@ -464,7 +467,16 @@ class AppWindow:
         try:
             self.webview.start(private_mode=False, storage_path=str(storage))
         finally:
+            self.closed()
+            if self.platform == "win32" and self._following.acquire(timeout=CLOSE_WAIT):
+                # pywebview's threads end with the process, and one that is inside .NET then
+                # crashed it (#2325): a page's question under way ends first
+                self._following.release()
             self._opening.shutdown(wait=False, cancel_futures=True)
+
+    def closed(self) -> None:
+        """The window is gone: nothing is asked of its page any more."""
+        self._gone.set()
 
     def show(self) -> None:
         """Bring the window forward (`bring_forward`): a second start of the app asked
@@ -540,19 +552,20 @@ class AppWindow:
     def follow_page(self) -> None:
         """Enable the View menu's items for the page the window shows now (#2324). One load
         at a time: each asks the page that is there, so the last one is right."""
-        menu = self.view_menu
-        if menu is None:
-            return
-        try:
-            with self._following:
+        with self._following:
+            menu = self.view_menu
+            if menu is None or self._gone.is_set():
+                return
+            try:
                 page = json.loads(self.window.run_js(PAGE_STATE) or "{}")
                 areas, keys = page.get("areas") is True, page.get("keys") is True
                 if self.platform == "win32":
                     self.window.native.Invoke(gui_delegate(lambda: menu.follow(areas, keys)))
                 else:
                     on_main_thread(menu.follow, areas, keys)
-        except Exception as error:  # the engine's own errors
-            log.warning("the View menu could not follow the page: %s", _reason(error))
+            except Exception as error:  # the engine's own errors
+                if not self._gone.is_set():
+                    log.warning("the View menu could not follow the page: %s", _reason(error))
 
     def choose(self, view: str) -> None:
         """An item of the View menu was chosen (#2324): on Cocoa's main thread, or on Windows a
@@ -570,9 +583,33 @@ class AppWindow:
                 self.bring_forward(started=False)
             return
         try:
-            self.window.run_js(view_script(view))
+            self._run_script(view_script(view))
         except Exception as error:  # the engine's own errors
             log.warning("the View menu could not act: %s", _reason(error))
+
+    def _run_script(self, script: str) -> None:
+        """Run `script` in the page and wait for it, on the window's own thread. On Windows
+        pywebview waits for the page's answer for ever when the window closes first, and the
+        process, whose end waits for this thread, stayed (#2325): there a daemon thread asks,
+        and this one stops waiting soon after the window closed."""
+        if self.platform != "win32":
+            self.window.run_js(script)
+            return
+        failed: list[Exception] = []
+
+        def ask() -> None:
+            try:
+                self.window.run_js(script)
+            except Exception as error:
+                failed.append(error)
+
+        asking = threading.Thread(target=ask, name="sci2audio-open-script", daemon=True)
+        asking.start()
+        while asking.is_alive() and not self._gone.is_set():
+            asking.join(0.1)
+        asking.join(CLOSE_WAIT)
+        if failed and not self._gone.is_set():
+            raise failed[0]
 
     def go_to(self, page: str) -> None:
         """Go to `page` and come forward, on the window's own thread. Through the start

@@ -52,6 +52,7 @@ class FakeEvents:
         self.closing = FakeEvent()
         self.loaded = FakeEvent()
         self.before_show = FakeEvent()
+        self.closed = FakeEvent()
 
 
 class FakeWindow:
@@ -889,7 +890,7 @@ class MenuWindow(FakeWindow):
         self.state: Any = {"areas": False, "keys": True}
         self.scripts: list[tuple[str, str]] = []
         self.loads: list[str] = []
-        self.fails: Exception | None = None
+        self.fails: Any = None
 
     def run_js(self, script: str) -> str:
         if script == window.SELF_CHECK:
@@ -897,9 +898,13 @@ class MenuWindow(FakeWindow):
         if script == view_menu.PAGE_STATE:
             if isinstance(self.state, Exception):
                 raise self.state
+            if callable(self.state):
+                self.state()
             return json.dumps(self.state)
         self.scripts.append((script, threading.current_thread().name))
-        if self.fails:
+        if callable(self.fails):
+            self.fails()
+        elif self.fails:
             raise self.fails
         return ""
 
@@ -1206,6 +1211,7 @@ class WindowsWebview(FakeWebview):
         self.gui.run(win.events.before_show.fire)
         self.shown.set()
         assert self.closed.wait(30)
+        win.events.closed.fire()
 
 
 @dataclass
@@ -1214,6 +1220,7 @@ class OnAPc:
 
     app: window.AppWindow
     webview: WindowsWebview
+    running: threading.Thread
 
     @property
     def win(self) -> Any:
@@ -1266,7 +1273,7 @@ def shown_on_windows(
     running.start()
     try:
         assert webview.shown.wait(30)
-        yield OnAPc(app, webview)
+        yield OnAPc(app, webview, running)
     finally:
         webview.closed.set()
         running.join(30)
@@ -1374,6 +1381,86 @@ def test_on_windows_the_self_test_report_names_the_menus_items(
         pc.win.pages = [{"title": "Library", "host": "127.0.0.1:1", "path": "/"}]
         pc.load()
     assert json.loads(report.read_text(encoding="utf-8"))["menu"] == VIEW_TITLES
+
+
+def test_on_windows_the_closed_window_lets_a_question_under_way_end_before_the_app_does(
+    a_pc: OnAPc, app_lines: list[str]
+) -> None:
+    """A page loaded and the window closed at once: pywebview's threads die with the app, and
+    one inside .NET then crashed the process (found on Windows, #2325). What fails because
+    the window is gone is no news for the log."""
+    asked, gone = threading.Event(), threading.Event()
+
+    def the_window_closes() -> None:
+        asked.set()
+        assert gone.wait(30)
+        raise RuntimeError("the window handle is gone")
+
+    a_pc.win.state = the_window_closes
+    loading = threading.Thread(target=a_pc.app.loaded)
+    loading.start()
+    assert asked.wait(10)
+    a_pc.webview.closed.set()
+    a_pc.running.join(0.3)
+    assert a_pc.running.is_alive()
+    gone.set()
+    a_pc.running.join(10)
+    assert not a_pc.running.is_alive()
+    loading.join(10)
+    a_pc.win.state = AssertionError("no window to ask")
+    a_pc.app.loaded()  # a load that was on its way
+    assert app_lines == []
+
+
+def test_on_windows_a_question_that_never_ends_does_not_hold_the_closed_app(
+    a_pc: OnAPc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(window, "CLOSE_WAIT", 0.05)
+    asked, never = threading.Event(), threading.Event()
+    a_pc.win.state = lambda: (asked.set(), never.wait(30))
+    loading = threading.Thread(target=a_pc.app.loaded)
+    loading.start()
+    assert asked.wait(10)
+    a_pc.webview.closed.set()
+    a_pc.running.join(10)
+    assert not a_pc.running.is_alive()
+    never.set()
+    loading.join(10)
+
+
+def test_on_windows_a_script_without_an_answer_does_not_keep_the_closed_app_running(
+    a_pc: OnAPc, monkeypatch: pytest.MonkeyPatch, app_lines: list[str]
+) -> None:
+    """The window closed right after a click: pywebview waits for the page's answer for
+    ever, and Python waits at its end for every thread that is no daemon, so the process
+    stayed (found on Windows, #2325)."""
+    monkeypatch.setattr(window, "CLOSE_WAIT", 0.05)
+    asked, never = threading.Event(), threading.Event()
+    a_pc.load(areas=True)
+    a_pc.win.fails = lambda: (asked.set(), never.wait(30))
+    item = a_pc.items["Figures pane"]
+    assert item._click is not None
+    item._click()
+    assert asked.wait(10)
+    own = [thread for thread in a_pc.app._opening._threads if thread.is_alive()]
+    a_pc.webview.closed.set()
+    a_pc.running.join(10)
+    for thread in own:
+        thread.join(10)
+        assert not thread.is_alive()
+    assert not any(
+        thread.name.startswith("sci2audio-open") and not thread.daemon
+        for thread in threading.enumerate()
+    )
+    never.set()
+    assert app_lines == []
+
+
+def test_on_windows_a_script_that_fails_is_logged(a_pc: OnAPc, app_lines: list[str]) -> None:
+    a_pc.load(areas=True)
+    a_pc.win.fails = RuntimeError("the page is gone")
+    a_pc.choose("Reset layout")
+    assert app_lines == ["the View menu could not act: RuntimeError: the page is gone"]
 
 
 def test_a_call_for_the_gui_thread_is_made_with_the_engines_own_delegate(
