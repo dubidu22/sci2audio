@@ -150,6 +150,7 @@ def test_job_settings_come_from_the_saved_ones_with_the_jobs_choices_on_top(
     assert job["settings"] == {
         "language": "en-GB",
         "switched_off": ["citations"],
+        "skipped_silently": [],  # named also when empty, for a job made again (#2329)
         "chapters": [0],
         "voice": "bf_emma",
         "speed": 0.8,
