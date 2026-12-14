@@ -658,6 +658,13 @@ def test_a_hint_that_fails_the_check_is_refused(hints: object, message: str) -> 
         JobSettings(footnote_hints=hints)  # type: ignore[arg-type]
 
 
+def test_every_wrong_hint_is_named() -> None:
+    """Settings marks each field whose text is refused (#2336)."""
+    both = {"en": "{number}", "de": "Note {number} {number}"}
+    with pytest.raises(ValueError, match=r"^footnote_hints en: .* footnote_hints de: .*once only"):
+        JobSettings(footnote_hints=both)  # type: ignore[arg-type]
+
+
 @pytest.mark.parametrize("hints", [["en"], "en", None, 3])
 def test_hints_of_another_shape_are_refused(hints: object) -> None:
     with pytest.raises(ValueError, match="footnote_hints must name a text for each language"):

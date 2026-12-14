@@ -195,7 +195,7 @@ def _hints(given: object) -> tuple[tuple[str, str], ...]:
     hint's ends is never spoken, so it goes: two hints heard alike are one setting."""
     if not isinstance(given, Mapping | tuple):
         raise ValueError(f"footnote_hints must name a text for each language, got {given!r}")
-    kept = {}
+    kept, problems = {}, []
     for language, hint in dict(given).items():
         if language not in WORDING:
             raise ValueError(
@@ -204,9 +204,12 @@ def _hints(given: object) -> tuple[tuple[str, str], ...]:
         if not isinstance(hint, str):
             raise ValueError(f"footnote_hints {language}: expected text, got {hint!r}")
         if problem := footnote_hint_problem(hint):
-            raise ValueError(f"footnote_hints {language}: {problem}")
+            # each language's, so that Settings can mark every field to put right (#2336)
+            problems.append(f"footnote_hints {language}: {problem}")
         if hint.strip() != default_footnote_hint(language):
             kept[language] = hint.strip()
+    if problems:
+        raise ValueError(" ".join(problems))
     return tuple(sorted(kept.items()))
 
 

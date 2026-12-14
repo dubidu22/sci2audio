@@ -2476,6 +2476,44 @@ function windowView(view) {
   windowViews[view]?.();
 }
 
+// The footnote hint's fields (#2336, spec #2294 decision 18), one per language. The server
+// alone checks the words and stores a language's default as no entry. `texts` is what is
+// typed, without the white space at its ends, which is never spoken; `refused` marks the
+// fields whose words an error names and answers what to say, null when it names none.
+function footnoteHints() {
+  const group = document.getElementById("footnote-hint");
+  const fields = [...group.querySelectorAll("input")];
+  for (const field of fields) {
+    field.addEventListener("input", () => field.removeAttribute("aria-invalid"));
+    const own = document.getElementById(`footnote-hint-default-${field.lang}`);
+    own.addEventListener("click", () => {
+      field.value = field.dataset.default;
+      field.removeAttribute("aria-invalid");
+      field.focus(); // a screen reader says what now stands there
+    });
+    own.disabled = false;
+  }
+  return {
+    texts() {
+      const typed = {};
+      for (const field of fields) {
+        field.value = field.value.trim();
+        field.removeAttribute("aria-invalid");
+        typed[field.lang] = field.value;
+      }
+      return typed;
+    },
+    refused(error) {
+      // "footnote_hints en: ..." from the settings, "footnote_hints.en: ..." from the API's limit
+      const wrong = fields.filter((field) => error.message.includes(`footnote_hints ${field.lang}:`)
+        || error.message.includes(`footnote_hints.${field.lang}:`));
+      if (!wrong.length) return null;
+      for (const field of wrong) field.setAttribute("aria-invalid", "true");
+      return { text: tr("js.footnote_hint_invalid", { most: group.dataset.most }), details: error.message };
+    },
+  };
+}
+
 function settingsPage() {
   // the announcement and keyboard switches save themselves when the script runs; their
   // buttons are for pages without the script
@@ -2492,6 +2530,7 @@ function settingsPage() {
   if (!form) return;
   const folder = document.getElementById("settings-folder");
   const speed = voiceSpeed(document.getElementById("settings-speed"));
+  const hints = footnoteHints();
   const save = document.getElementById("settings-save");
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -2501,15 +2540,16 @@ function settingsPage() {
     }
     say(tr("settings.saving"));
     try {
-      // the settings as saved now, with only these two changed: switches, voice and letter
+      // the settings as saved now, with only these three changed: switches, voice and letter
       // pace someone chose elsewhere are kept
       const saved = (await send(form.dataset.api)).settings;
       saved.output_folder = folder.value.trim();
       saved.speed = speed();
+      saved.footnote_hints = hints.texts();
       await send(form.dataset.api, json("PUT", saved));
       say(tr("settings.saved"), true);
     } catch (error) {
-      say(explain(error), true);
+      say(hints.refused(error) ?? explain(error), true);
     }
   });
   save.disabled = false;
