@@ -491,6 +491,7 @@ footnotes_resize = "Höhe des Fußnotenstreifens ändern"  # der Griff zwischen 
 footnotes_back = "Frühere Fußnote"  # der Pfeil zurück im Streifen: er zeigt die Fußnote (oder die Fußnoten eines Satzes) davor und lässt die Stimme, wo sie ist (#2314)
 footnotes_forward = "Spätere Fußnote"  # der Pfeil vor: die nächsten, bis zu denen des Satzes, der gerade gelesen wird (#2314)
 skip_notes = "Fußnoten überspringen"  # der Schalter im Kopf des Streifens: die Stimme sagt den Hinweis einer Fußnote und macht nach ihrem Text weiter (#2307)
+play_note = "Diese Fußnote abspielen"  # der Knopf neben einer Fußnote im Streifen, solange „Fußnoten überspringen“ an ist: die Stimme liest diese Fußnote und macht dann weiter, wo sie war (#2315)
 said_as = "Gelesen als „{said}“"  # Text, den die Stimme anders gelesen hat, als Tooltip (#392)
 said_as_hidden = "(gelesen als „{said}“)"  # dasselbe für Screenreader
 cut_hidden = "(nicht gelesen)"  # eine Streichung, für Screenreader: <s> wird nicht angesagt

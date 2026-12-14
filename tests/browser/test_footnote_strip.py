@@ -435,6 +435,10 @@ def test_a_chapter_added_to_a_growing_book_brings_its_notes(
         page.locator("#chapter-2 .s", has_text="It worked well.").click()
         wait_shown(page, [third])
         page.locator("#play").click()
+        # and its button plays it, as one drawn with the page (#2315)
+        page.locator("#skip-notes").check()
+        page.locator("#footnotes-list > li").last.get_by_role("button").click()
+        wait_reading(page, [third])
         ids = page.evaluate("() => [...document.querySelectorAll('[id]')].map((e) => e.id)")
         assert len(ids) == len(set(ids))
     finally:

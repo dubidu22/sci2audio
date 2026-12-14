@@ -245,6 +245,28 @@ def test_each_item_draws_its_note_as_the_text_does_with_no_ids(tmp_path: Path) -
                 assert f'id="{element}"' in page.split('id="footnotes"')[0]
 
 
+def test_each_read_note_s_item_has_play_this_footnote_drawn_disabled(tmp_path: Path) -> None:
+    """Spec decision 12 (#2315): outside the note's words, named in the interface's language,
+    also in a chapter's fragment of a growing book; drawn disabled until player.js runs, and
+    shown by the stylesheet only while Skip footnotes is on."""
+    client, _config = server(tmp_path)
+    with client:
+        made = make(client, NOTED, "notes.md")
+        listen = f"/documents/{made['doc']['id']}/listen"
+        strips = {"en": strip_of(client.get(listen).text)}
+        strips["fragment"] = client.get(f"{listen}/chapters/0").json()["strip"]
+        client.cookies.set("sci2audio-language", "de")
+        strips["de"] = strip_of(client.get(listen).text)
+        for which, strip in strips.items():
+            name = "Diese Fußnote abspielen" if which == "de" else "Play this footnote"
+            found = items_of(strip)
+            assert len(found) == 3, which
+            for html in found.values():
+                (button,) = re.findall(r"<button[^>]*>", html.split("</p>")[1])
+                assert f'aria-label="{name}" title="{name}" disabled>' in button, button
+                assert 'class="icon-btn strip-play"' in button
+
+
 def test_a_left_out_note_s_item_is_drawn_not_read_as_in_the_text(tmp_path: Path) -> None:
     """Spec decision 14 (#2313), after a real job with "Footnote texts" on: the item carries
     the text's "Not read" tag in the interface's language and marks no sentence to
@@ -272,6 +294,7 @@ def test_a_left_out_note_s_item_is_drawn_not_read_as_in_the_text(tmp_path: Path)
             assert tag in html
             assert re.search(r'<p class="strip-note unread" lang="en">', html)
             assert "data-element" not in html
+            assert "<button" not in html  # nothing of it is in the audio to play (#2315)
         client.cookies.set("sci2audio-language", "de")
         german = strip_of(client.get(f"/documents/{made['doc']['id']}/listen").text)
         assert german.count('<span class="unread-tag" lang="de">Nicht vorgelesen:</span>') == 3

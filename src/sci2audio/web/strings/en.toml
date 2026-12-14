@@ -486,6 +486,7 @@ footnotes_resize = "Resize the footnote strip"  # the handle between the text an
 footnotes_back = "Earlier footnote"  # the strip's back arrow: it shows the note, or the notes of one sentence, before those shown, and leaves the voice where it is (#2314)
 footnotes_forward = "Later footnote"  # its forward arrow: the next ones, up to those of the sentence being read (#2314)
 skip_notes = "Skip footnotes"  # the switch in the strip's head: the voice says a note's hint and goes on after its text (#2307)
+play_note = "Play this footnote"  # the button beside a note in the strip while Skip footnotes is on: the voice reads this note and goes on where the listener was (#2315)
 said_as = "Read as “{said}”"  # text the voice read differently, as a tooltip (#392)
 said_as_hidden = "(read as “{said}”)"  # the same, for screen readers
 cut_hidden = "(not read)"  # a cut, for screen readers: <s> is not announced (#444)

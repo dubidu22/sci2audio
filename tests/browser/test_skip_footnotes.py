@@ -265,13 +265,16 @@ def test_switching_on_during_a_note_jumps_at_once_and_off_lets_the_next_play_in_
     signed_in: Page, live: Live, tmp_path: Path
 ) -> None:
     """Spec decision 11; and a click on a note's own sentence plays that note in full (a
-    decision of #2307), and the next note is skipped again."""
+    decision of #2307) and returns to the listener's place (#2315), and the next notes are
+    skipped again."""
     page = signed_in
     open_notes(page, live, tmp_path)
     a, b, c = notes_of(page)
     chunks = chunks_of(page)
     # paused inside the first note's text: S moves to its end and marks its hint
     page.locator("#text .s", has_text="It works.").click()
+    # playing first: a press while the file still loads would start it, not pause it
+    expect(page.locator("#play")).to_have_attribute("aria-label", "Pause")
     page.locator("#play").click()
     expect(page.locator("#play")).to_have_attribute("aria-label", "Play")
     page.evaluate(
@@ -307,7 +310,9 @@ def test_switching_on_during_a_note_jumps_at_once_and_off_lets_the_next_play_in_
     page.locator("#footnotes .area-minimise").click()
     watch(page)
     page.locator(f"#{chunks[a['first']][3]}").click()
-    wait_marked(page, mark_of(page, "Done."))
+    wait_marked(page, mark_of(page, "Done."))  # the listener's place: the last pause
+    page.locator("#text .s", has_text="It holds.").click()
+    wait_marked(page, mark_of(page, "Then the text goes on, paragraph 0,"))
     page.locator("#play").click()
     assert_played(page, a)
     assert_skipped(page, b)
