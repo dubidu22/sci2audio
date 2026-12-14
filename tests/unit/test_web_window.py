@@ -256,7 +256,7 @@ def test_the_close_question_speaks_the_language_of_the_last_page(
     question = win.localization  # the engine's own dictionary: changed in place
     app_window.closing()
     en = strings("en")
-    assert question == {
+    assert {key: text for key, text in question.items() if key.startswith("global.")} == {
         "global.quitConfirmation": en("app.close_making"),
         "global.quit": en("app.close_quit"),
         "global.cancel": en("app.close_cancel"),
@@ -764,6 +764,10 @@ class FakeItem:
     def title(self) -> str:
         return self._title
 
+    def setTitle_(self, title: str) -> None:
+        assert self.main.here, "AppKit off the main thread"
+        self._title = title
+
     def action(self) -> str | None:
         return self._action
 
@@ -779,9 +783,17 @@ class FakeItem:
 class FakeMenu:
     """NSMenu with its items; `choose` is a click."""
 
-    def __init__(self, main: MainThread, items: list[FakeItem]) -> None:
+    def __init__(self, main: MainThread, items: list[FakeItem], title: str = "") -> None:
         self.main = main
         self.items = items
+        self._title = title
+
+    def title(self) -> str:
+        return self._title
+
+    def setTitle_(self, title: str) -> None:
+        assert self.main.here, "AppKit off the main thread"
+        self._title = title
 
     def itemArray(self) -> list[FakeItem]:
         return list(self.items)
@@ -825,8 +837,8 @@ class ObjCObject:
 
 
 class MenuAppKit(FakeAppKit):
-    """AppKit with the menu bar as pywebview makes it on a window without a `menu=`: the app
-    menu, Edit and View, whose one item is the full-screen one."""
+    """AppKit with the menu bar as pywebview makes it on a window without a `menu=`, in its
+    own words: the app menu, Edit and View, whose one item is the full-screen one."""
 
     NSObject = ObjCObject
     NSEventTypeKeyDown = 10
@@ -838,14 +850,35 @@ class MenuAppKit(FakeAppKit):
         self.NSMenuItem = type("NSMenuItem", (FakeItem,), {"main": main})
         self.event: FakeEventNow | None = None
         main.here = True
-        edit = [self._item("Copy", "copy:", "c"), self._item("Paste", "paste:", "v")]
-        self.edit = FakeMenu(main, edit)
-        self.view = FakeMenu(main, [self._item("Enter Fullscreen", "toggleFullScreen:", "f")])
+        services, menu_of_services = (
+            self._item("Services", "submenuAction:", ""),
+            FakeMenu(main, []),
+        )
+        services.submenu = lambda: menu_of_services
+        app = [
+            self._item("About sci2audio", "orderFrontStandardAboutPanel:", ""),
+            services,
+            self._item("Hide sci2audio", "hide:", "h"),
+            self._item("Hide Others", "hideOtherApplications:", "h"),
+            self._item("Show All", "unhideAllApplications:", ""),
+            self._item("Quit sci2audio", "terminate:", "q"),
+        ]
+        edit = [
+            self._item("Cut", "cut:", "x"),
+            self._item("Copy", "copy:", "c"),
+            self._item("Paste", "paste:", "v"),
+            self._item("Select All", "selectAll:", "a"),
+        ]
+        self.app = FakeMenu(main, app)
+        self.edit = FakeMenu(main, edit, "Edit")
+        full_screen = self._item("Enter Fullscreen", "toggleFullScreen:", "f")
+        self.view = FakeMenu(main, [full_screen], "View")
         main.here = False
-        self.bar = [self._holding(FakeMenu(main, [])), self._holding(self.edit)]
+        self.bar = [self._holding(self.app), self._holding(self.edit)]
         self.bar.append(self._holding(self.view))
         self.NSApp = types.SimpleNamespace(
             mainMenu=lambda: types.SimpleNamespace(itemArray=lambda: list(self.bar)),
+            servicesMenu=lambda: menu_of_services,
             currentEvent=lambda: self.event,
             activateIgnoringOtherApps_=lambda on: None,
         )
@@ -880,6 +913,14 @@ VIEW_TITLES = [
     "Settings…",
 ]
 AREAS = VIEW_TITLES[:4]
+ANSICHT_TITLES = [
+    "Abbildungsbereich",
+    "Fußnotenstreifen",
+    "Seitenleiste",
+    "Fokus-Hören",
+    "Layout zurücksetzen",
+    "Einstellungen …",
+]
 
 
 class MenuWindow(FakeWindow):
@@ -958,7 +999,7 @@ def test_on_a_mac_the_view_menu_gets_the_six_items_in_order(a_mac: OnAMac) -> No
     titles = [item.title() for item in view.items if not item.separator]
     assert titles == ["Enter Fullscreen", *VIEW_TITLES]  # pywebview's own item stays first
     assert len(a_mac.appkit.bar) == 3  # one View menu, and the Edit menu as it was
-    assert [item.keyEquivalent() for item in a_mac.appkit.edit.items] == ["c", "v"]
+    assert [item.keyEquivalent() for item in a_mac.appkit.edit.items] == ["x", "c", "v", "a"]
 
 
 @pytest.mark.parametrize("platform", ["darwin", "linux"])
@@ -1076,6 +1117,113 @@ def test_an_engine_without_its_main_thread_helper_is_logged(
     assert app_lines == ["the View menu could not be filled: RuntimeError: no AppHelper"]
 
 
+def bar_titles(appkit: MenuAppKit) -> dict[str, list[str]]:
+    """The menu bar's menus by their titles, with their items' titles."""
+    menus = [appkit.app, appkit.edit, appkit.view]
+    return {m.title(): [item.title() for item in m.items if not item.separator] for m in menus}
+
+
+ENGLISH_BAR = {
+    "": [
+        "About sci2audio",
+        "Services",
+        "Hide sci2audio",
+        "Hide Others",
+        "Show All",
+        "Quit sci2audio",
+    ],
+    "Edit": ["Cut", "Copy", "Paste", "Select All"],
+    "View": ["Enter Fullscreen", *VIEW_TITLES],  # AppKit gives its full-screen item its title
+}
+GERMAN_BAR = {
+    "": [
+        "Über sci2audio",
+        "Dienste",
+        "sci2audio ausblenden",
+        "Andere ausblenden",
+        "Alle einblenden",
+        "sci2audio beenden",
+    ],
+    "Bearbeiten": ["Ausschneiden", "Kopieren", "Einsetzen", "Alles auswählen"],
+    "Ansicht": ["Enter Fullscreen", *ANSICHT_TITLES],
+}
+
+
+def test_the_menus_speak_the_language_of_the_page(a_mac: OnAMac) -> None:
+    """On an English system with a German interface, and back (#2326)."""
+    assert bar_titles(a_mac.appkit) == ENGLISH_BAR
+    a_mac.app.server.state.language = "de"
+    a_mac.load(areas=True)
+    assert bar_titles(a_mac.appkit) == GERMAN_BAR
+    assert a_mac.app.view_menu is not None
+    assert a_mac.app.view_menu.titles == ANSICHT_TITLES  # for the self test's report
+    a_mac.appkit.choose("Abbildungsbereich")  # an item still does what it did
+    a_mac.settle()
+    assert [ran for ran, _ in a_mac.win.scripts] == ['globalThis.windowView?.("figures")']
+    a_mac.app.server.state.language = "en"
+    a_mac.load()
+    assert bar_titles(a_mac.appkit) == ENGLISH_BAR
+
+
+def test_the_menus_speak_the_systems_language_before_the_first_page(
+    a_mac: OnAMac, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(window, "system_language", lambda: "de")
+    main = MainThread()
+    appkit = MenuAppKit(main)
+    monkeypatch.setattr(window, "load_appkit", lambda: appkit)
+    monkeypatch.setattr(window, "on_main_thread", main.call)
+    a_mac.app.before_show()
+    main.run()
+    assert bar_titles(appkit) == GERMAN_BAR
+
+
+def test_menus_that_cannot_be_retitled_are_logged_and_still_follow_the_page(
+    a_mac: OnAMac, monkeypatch: pytest.MonkeyPatch, app_lines: list[str]
+) -> None:
+    def refuse(title: str) -> None:
+        raise RuntimeError("no such title")
+
+    monkeypatch.setattr(a_mac.appkit.view.named("Figures pane"), "setTitle_", refuse)
+    a_mac.app.server.state.language = "de"
+    a_mac.load(areas=True)
+    assert app_lines == ["the window's menus could not be retitled: RuntimeError: no such title"]
+    assert a_mac.appkit.view.named("Figures pane").enabled()
+    assert a_mac.appkit.view.named("Figures pane").keyEquivalent() == "g"
+
+
+def test_the_menus_speak_the_pages_language_also_when_the_page_cannot_be_asked(
+    a_mac: OnAMac,
+) -> None:
+    a_mac.app.server.state.language = "de"
+    a_mac.win.state = RuntimeError("the page is gone")
+    a_mac.app.loaded()
+    a_mac.main.run()
+    assert bar_titles(a_mac.appkit) == GERMAN_BAR
+
+
+@pytest.mark.parametrize(
+    ("language", "titles"),
+    [
+        ("en", ["View", "Edit", "Enter Full Screen", "Quit sci2audio", "Hide Others"]),
+        (
+            "de",
+            ["Ansicht", "Bearbeiten", "Vollbildmodus", "Beenden sci2audio", "Andere ausblenden"],
+        ),
+    ],
+)
+def test_pywebviews_own_menus_are_made_in_the_interfaces_language(
+    language: str, titles: list[str]
+) -> None:
+    """As it makes them, before the app can retitle them: it puts the app's name after
+    About, Hide and Quit itself."""
+    made = window.close_strings(strings(language))
+    made["cocoa.menu.quit"] += " sci2audio"
+    names = ("view", "edit", "fullscreen", "quit", "hideOthers")
+    assert [made[f"cocoa.menu.{name}"] for name in names] == titles
+    assert not any("sci2audio" in made[f"cocoa.menu.{name}"] for name in ("about", "hide"))
+
+
 def test_a_page_that_cannot_be_asked_or_run_is_logged(a_mac: OnAMac, app_lines: list[str]) -> None:
     a_mac.load(areas=True)
     a_mac.win.state = RuntimeError("the page is gone")
@@ -1119,6 +1267,7 @@ class StripItem:
     def __init__(self, gui: GuiThread, text: str, click: Callable[[], Any] | None = None) -> None:
         self._gui, self._text, self._click = gui, text, click
         self._enabled = True
+        self.stuck = False  # its title cannot be set
         self._key: str | None = None
         self.DropDownItems: list[StripItem] = []
 
@@ -1126,6 +1275,13 @@ class StripItem:
     def Text(self) -> str:
         assert self._gui.here, "WinForms off its own thread"
         return self._text
+
+    @Text.setter
+    def Text(self, value: str) -> None:
+        assert self._gui.here, "WinForms off its own thread"
+        if self.stuck:
+            raise RuntimeError("no such title")
+        self._text = value
 
     @property
     def Enabled(self) -> bool:
@@ -1227,12 +1383,16 @@ class OnAPc:
         return self.webview.windows[-1]
 
     @property
-    def view(self) -> list[StripItem]:
-        """The items of the one menu in the window's menu bar, with its lines."""
+    def menu(self) -> StripItem:
+        """The one menu in the window's menu bar."""
         (strip, _control) = self.webview.form.Controls
         (menu,) = strip.Items
-        assert menu._text == "View"
-        return list(menu.DropDownItems)
+        return menu
+
+    @property
+    def view(self) -> list[StripItem]:
+        """Its items, with its lines."""
+        return list(self.menu.DropDownItems)
 
     @property
     def items(self) -> dict[str, StripItem]:
@@ -1288,6 +1448,7 @@ def a_pc(folders: Path, monkeypatch: pytest.MonkeyPatch, app_lines: list[str]) -
 
 
 def test_on_windows_the_window_has_a_view_menu_with_the_six_items_in_order(a_pc: OnAPc) -> None:
+    assert a_pc.menu._text == "View"
     assert list(a_pc.items) == VIEW_TITLES  # the order of the Mac's
     assert [item._text for item in a_pc.view][-2:] == ["", "Settings…"]  # after a line
 
@@ -1342,6 +1503,34 @@ def test_on_windows_the_switches_show_the_pages_keys_unless_those_are_off(a_pc: 
     assert a_pc.keys() == {}
     a_pc.load(areas=True)
     assert a_pc.keys() == keys
+
+
+def test_on_windows_the_menu_speaks_the_language_of_the_page(a_pc: OnAPc) -> None:
+    """On an English system with a German interface, and back (#2326)."""
+    a_pc.app.server.state.language = "de"
+    a_pc.load(areas=True)
+    assert a_pc.menu._text == "Ansicht"
+    assert list(a_pc.items) == ANSICHT_TITLES
+    assert a_pc.enabled() == ANSICHT_TITLES
+    assert a_pc.app.view_menu is not None
+    assert a_pc.app.view_menu.titles == ANSICHT_TITLES  # for the self test's report
+    a_pc.choose("Abbildungsbereich")  # an item still does what it did
+    assert [ran for ran, _ in a_pc.win.scripts] == ['globalThis.windowView?.("figures")']
+    a_pc.app.server.state.language = "en"
+    a_pc.load()
+    assert a_pc.menu._text == "View"
+    assert list(a_pc.items) == VIEW_TITLES
+
+
+def test_on_windows_a_menu_that_cannot_be_retitled_is_logged_and_still_follows_the_page(
+    a_pc: OnAPc, app_lines: list[str]
+) -> None:
+    a_pc.items["Figures pane"].stuck = True
+    a_pc.app.server.state.language = "de"
+    a_pc.load(areas=True, keys=False)
+    assert app_lines == ["the window's menus could not be retitled: RuntimeError: no such title"]
+    assert a_pc.items["Figures pane"].Enabled
+    assert a_pc.keys() == {}
 
 
 def test_on_windows_a_menu_that_cannot_be_made_is_logged_and_the_window_opens(

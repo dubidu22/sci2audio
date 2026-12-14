@@ -1,5 +1,6 @@
 """The window's own View menu (#2324, #2325, spec #2294 decision 21): it switches the Listen
-page's areas, resets its layout and opens Settings.
+page's areas, resets its layout and opens Settings. It speaks the interface's language, and
+so do the menus pywebview makes itself on macOS (`speak`, #2326).
 
 On macOS the items stand in the View menu pywebview makes itself, after its full-screen item
 (`ViewMenu`): a `menu=` given to its window would take that menu and the Edit menu, and with
@@ -10,6 +11,9 @@ page (`view_script`), which has the receiver (`windowView` in app.js). It goes t
 round only: the page has no bridge to Python, so the menu cannot know what is shown and its
 items carry no check marks. The app asks each page it has loaded what it holds (`PAGE_STATE`)
 and the items follow (`follow`).
+
+The menus are made before any page has loaded, in the system's language, and pywebview
+cannot make them again, so each page load gives the items that are there their titles.
 """
 
 from __future__ import annotations
@@ -43,6 +47,41 @@ PAGE_STATE = (
 
 TARGET_CLASS = "Sci2audioViewMenu"  # Objective-C class names are one per process
 FULL_SCREEN = "toggleFullScreen:"  # the action of the one item of pywebview's View menu
+PASTE = "paste:"  # and of one in its Edit menu
+
+# pywebview's other items on macOS: their actions, and its localization keys for them. Not
+# the full-screen item: AppKit itself gives that one its title, as the menu opens.
+ENGINE_ITEMS = {
+    "orderFrontStandardAboutPanel:": "cocoa.menu.about",
+    "hide:": "cocoa.menu.hide",
+    "hideOtherApplications:": "cocoa.menu.hideOthers",
+    "unhideAllApplications:": "cocoa.menu.showAll",
+    "terminate:": "cocoa.menu.quit",
+    "cut:": "cocoa.menu.cut",
+    "copy:": "cocoa.menu.copy",
+    PASTE: "cocoa.menu.paste",
+    "selectAll:": "cocoa.menu.selectAll",
+}
+
+
+def engine_titles(s: Strings) -> dict[str, str]:
+    """pywebview's own menus and items on macOS (its localization keys) in sci2audio's
+    words, which are macOS's own but for View: that menu has the name of the page's button."""
+    return {
+        "cocoa.menu.about": s("app.menu_about"),
+        "cocoa.menu.services": s("app.menu_services"),
+        "cocoa.menu.hide": s("app.menu_hide"),
+        "cocoa.menu.hideOthers": s("app.menu_hide_others"),
+        "cocoa.menu.showAll": s("app.menu_show_all"),
+        "cocoa.menu.quit": s("app.close_quit"),
+        "cocoa.menu.edit": s("app.menu_edit"),
+        "cocoa.menu.cut": s("app.menu_cut"),
+        "cocoa.menu.copy": s("app.menu_copy"),
+        "cocoa.menu.paste": s("app.menu_paste"),
+        "cocoa.menu.selectAll": s("app.menu_select_all"),
+        "cocoa.menu.view": s("listen.view"),
+        "cocoa.menu.fullscreen": s("app.menu_full_screen"),
+    }
 
 
 def view_script(view: str) -> str:
@@ -86,14 +125,36 @@ class ViewMenu:
         for item, (_, _, key) in zip(self.items, ITEMS, strict=True):
             item.setKeyEquivalent_(key if areas and keys else "")
 
+    def speak(self, s: Strings) -> None:
+        """Title the items, and pywebview's own menus and items with them, in the language
+        of `s`; what AppKit adds to the menus stays as it is."""
+        for item, (_, key, _) in zip(self.items, ITEMS, strict=True):
+            item.setTitle_(s(key))
+        self.titles = [str(item.title()) for item in self.items]
+        titles = engine_titles(s)
+        services = self.appkit.NSApp.servicesMenu()
+        for menu in self._menus():
+            for item in menu.itemArray():
+                action = str(item.action())
+                if action in ENGINE_ITEMS:
+                    item.setTitle_(titles[ENGINE_ITEMS[action]])
+                elif services is not None and item.submenu() == services:
+                    item.setTitle_(titles["cocoa.menu.services"])
+                # the menu bar shows a menu's own title, not its item's
+                if action == PASTE:
+                    menu.setTitle_(titles["cocoa.menu.edit"])
+                elif action == FULL_SCREEN:
+                    menu.setTitle_(titles["cocoa.menu.view"])
+
+    def _menus(self) -> list[Any]:
+        entries = self.appkit.NSApp.mainMenu().itemArray()
+        return [menu for entry in entries if (menu := entry.submenu()) is not None]
+
     def _view_menu(self) -> Any:
         """pywebview's View menu, known by its full-screen item: its title is in the
         system's or the interface's language."""
-        for entry in self.appkit.NSApp.mainMenu().itemArray():
-            menu = entry.submenu()
-            if menu is not None and any(
-                str(item.action()) == FULL_SCREEN for item in menu.itemArray()
-            ):
+        for menu in self._menus():
+            if any(str(item.action()) == FULL_SCREEN for item in menu.itemArray()):
                 return menu
         raise LookupError("no View menu")
 
@@ -143,6 +204,7 @@ class StripViewMenu:
         self.title = s("listen.view")
         self.names = {view: s(key) for view, key, _ in ITEMS}
         self.choose = choose
+        self.menu: Any = None
         self.items: dict[str, Any] = {}
         self.titles: list[str] = []  # as read back from the menu, for the self test's report
 
@@ -155,7 +217,8 @@ class StripViewMenu:
         """Reach the items in the window's form and set them for no page yet, keys shown.
         Raises LookupError where pywebview made no such menu."""
         views = {name: view for view, name in self.names.items()}
-        entries = self._view_menu(form).DropDownItems
+        self.menu = self._view_menu(form)
+        entries = self.menu.DropDownItems
         found = {str(item.Text): item for item in entries if str(item.Text) in views}
         self.items = {views[title]: item for title, item in found.items()}
         self.follow(areas=False, keys=True)
@@ -169,6 +232,13 @@ class StripViewMenu:
             item = self.items[view]
             item.Enabled = areas or view in EVERYWHERE
             item.ShortcutKeyDisplayString = key.upper() if keys else ""
+
+    def speak(self, s: Strings) -> None:
+        """Title the menu and its items in the language of `s`."""
+        self.menu.Text = s("listen.view")
+        for view, key, _ in ITEMS:
+            self.items[view].Text = s(key)
+        self.titles = [str(self.items[view].Text) for view, _, _ in ITEMS]
 
     def _view_menu(self, form: Any) -> Any:
         for control in form.Controls:

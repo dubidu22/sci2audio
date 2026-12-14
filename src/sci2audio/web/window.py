@@ -72,7 +72,14 @@ from sci2audio.web.config import ServerConfig, app_log_file, server_config
 from sci2audio.web.i18n import DEFAULT_LANGUAGE, LANGUAGES, Strings, strings
 from sci2audio.web.instance import Problem, full_paths, open_files, release, take
 from sci2audio.web.launch import Background, bind, run_alone
-from sci2audio.web.view_menu import PAGE_STATE, SETTINGS, StripViewMenu, ViewMenu, view_script
+from sci2audio.web.view_menu import (
+    PAGE_STATE,
+    SETTINGS,
+    StripViewMenu,
+    ViewMenu,
+    engine_titles,
+    view_script,
+)
 
 WINDOW_SYSTEMS = frozenset({"darwin", "win32"})  # where pywebview has a bundled engine
 TITLE = "sci2audio"
@@ -312,11 +319,17 @@ def finder_files() -> list[Path]:
 
 
 def close_strings(s: Strings) -> dict[str, str]:
-    """pywebview's close question in sci2audio's words (its localization keys)."""
+    """pywebview's close question, and the menus it makes on macOS (#2326), in sci2audio's
+    words (its localization keys)."""
+    menus = engine_titles(s)
+    for item in ("about", "hide", "quit"):  # pywebview puts the app's name after these itself
+        words = menus[f"cocoa.menu.{item}"].replace(TITLE, "").strip()
+        menus[f"cocoa.menu.{item}"] = words[:1].upper() + words[1:]
     return {
         "global.quitConfirmation": s("app.close_making"),
         "global.quit": s("app.close_quit"),
         "global.cancel": s("app.close_cancel"),
+        **menus,
     }
 
 
@@ -550,21 +563,38 @@ class AppWindow:
             log.warning("the View menu could not be filled: %s", _reason(error))
         else:
             self.view_menu = menu
+            self._speak(menu, self.strings())
+
+    def _speak(self, menu: ViewMenu | StripViewMenu, s: Strings) -> None:
+        """Title the window's menus in the language of `s` (#2326), on the GUI thread. Never
+        raises: the log says why they keep the titles they have."""
+        try:
+            menu.speak(s)
+        except Exception as error:  # an engine whose menus are others
+            if not self._gone.is_set():
+                log.warning("the window's menus could not be retitled: %s", _reason(error))
+
+    def _on_gui_thread(self, call: Callable[[], None]) -> None:
+        """Have the window's GUI thread do `call`: Windows waits until it is done."""
+        if self.platform == "win32":
+            self.window.native.Invoke(gui_delegate(call))
+        else:
+            on_main_thread(call)
 
     def follow_page(self) -> None:
-        """Enable the View menu's items for the page the window shows now (#2324). One load
-        at a time: each asks the page that is there, so the last one is right."""
+        """Title the window's menus in the language of the page the window shows now (#2326)
+        and enable the View menu's items for it (#2324). One load at a time: each asks the
+        page that is there, so the last one is right."""
         with self._following:
             menu = self.view_menu
             if menu is None or self._gone.is_set():
                 return
+            s = self.strings()
             try:
+                self._on_gui_thread(lambda: self._speak(menu, s))
                 page = json.loads(self.window.run_js(PAGE_STATE) or "{}")
                 areas, keys = page.get("areas") is True, page.get("keys") is True
-                if self.platform == "win32":
-                    self.window.native.Invoke(gui_delegate(lambda: menu.follow(areas, keys)))
-                else:
-                    on_main_thread(menu.follow, areas, keys)
+                self._on_gui_thread(lambda: menu.follow(areas, keys))
             except Exception as error:  # the engine's own errors
                 if not self._gone.is_set():
                     log.warning("the View menu could not follow the page: %s", _reason(error))
@@ -749,8 +779,8 @@ class AppWindow:
         return True
 
     def loaded(self) -> None:
-        """Each page load: the close question follows the page's language, and the View menu
-        the page (#2324, #2325). In the self test, once the interface (not the
+        """Each page load: the close question and the menus follow the page's language (#2326),
+        and the View menu the page (#2324, #2325). In the self test, once the interface (not the
         start link, nor a load that ended on no page) has loaded: read it, write the report
         and close. The first load also lets the window take the calls held for it (#1749)."""
         self.window_ready()

@@ -886,6 +886,18 @@ close_cancel = "Geöffnet lassen"
 failed_title = "sci2audio konnte nicht starten"
 failed = "sci2audio konnte nicht starten. Der Grund steht in seinem Startprotokoll: {path}. Bitte hängen Sie diese Datei an eine Meldung an."
 open_failed_title = "sci2audio konnte eine Datei nicht öffnen"  # eine der App übergebene Datei (#640)
+# die Menüleiste auf dem Mac, in den Worten von macOS (#2326); ihr Menü „Ansicht“ ist listen.view
+menu_about = "Über sci2audio"
+menu_services = "Dienste"
+menu_hide = "sci2audio ausblenden"
+menu_hide_others = "Andere ausblenden"
+menu_show_all = "Alle einblenden"
+menu_edit = "Bearbeiten"
+menu_cut = "Ausschneiden"
+menu_copy = "Kopieren"
+menu_paste = "Einsetzen"
+menu_select_all = "Alles auswählen"
+menu_full_screen = "Vollbildmodus"
 
 [quit]  # die App ohne Fenster (#215, D-797)
 title = "sci2audio beenden"

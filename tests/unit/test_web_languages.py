@@ -43,7 +43,18 @@ from sci2audio.app.settings import LETTER_PACES
 from sci2audio.textprep import ACRONYM_SCOPES, Category
 from sci2audio.textprep import BUILT_IN_STEPS as BUILT_IN
 from sci2audio.voices import PACKS, VOICES, download_plan
-from sci2audio.web import api, exports, i18n, instance, library, pages, player, server, window
+from sci2audio.web import (
+    api,
+    exports,
+    i18n,
+    instance,
+    library,
+    pages,
+    player,
+    server,
+    view_menu,
+    window,
+)
 from sci2audio.web.api import REDIRECTS, plan_hosts
 from sci2audio.web.config import HOST
 from sci2audio.web.i18n import (
@@ -212,8 +223,9 @@ def used_keys() -> set[str]:
     found |= {f"ai.stopped_{why}" for why in pages.AI_STOPS}  # why the chooser stopped (#1660)
     found |= {f"job.cover_{why}" for why in pages.COVER_DROPPED}  # a cover left out (#1397)
     # api: where the AI chooser's key is, in words, for Settings and its script (#1689);
-    # player: the name of a figures pane item no caption names (#2296)
-    for module in (pages, i18n, window, exports, api, player):
+    # player: the name of a figures pane item no caption names (#2296); view_menu: the titles
+    # of the window's own menus on macOS (#2326)
+    for module in (pages, i18n, window, view_menu, exports, api, player):
         path = Path(str(module.__file__))
         source = path.read_text(encoding="utf-8")
         found |= set(re.findall(r"""\b(?:t|s|self\.t)\(\s*f?["']([a-z_.-]+[a-z])["']""", source))
