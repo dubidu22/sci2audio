@@ -514,7 +514,8 @@ function readAlong() {
   // and its drawn state is the one taken, never one the browser restored
   let skippingNotes = skipSwitch?.defaultChecked ?? false;
   if (skipSwitch) skipSwitch.checked = skippingNotes;
-  const skippable = []; // {hint, from, last}: the note's chunks `from` to `last` are skipped
+  // {hint, from, last, note}: the note's chunks `from` to `last` are skipped, `note` its record
+  const skippable = [];
   let chosenNote = null; // the note a jump went into on purpose: it plays in full
   let skippedNote = null; // the note last moved past, until the voice leaves it
 
@@ -522,7 +523,7 @@ function readAlong() {
     for (const note of records || []) {
       if (note.first === null || note.last === null) continue; // left out: nothing is read
       const from = note.shared ? note.first + 1 : note.first;
-      if (from <= note.last) skippable.push({ hint: note.hint, from, last: note.last });
+      if (from <= note.last) skippable.push({ hint: note.hint, from, last: note.last, note });
     }
   }
   takeSkips(data.notes);
@@ -562,6 +563,7 @@ function readAlong() {
     // once only: a file shorter than its last chunk's end would take the move back
     if (!note || note === skippedNote) return false;
     skippedNote = note;
+    announceNote(note.note);
     const [, end, c] = chunks[note.last];
     seek(c, end, !audio.paused);
     return true;
@@ -648,7 +650,47 @@ function readAlong() {
   // the sentence being read is told to screen readers only if the person switched that on
   // in Settings (#388); otherwise the highlight never speaks (D-300)
   function announce(element) {
-    if (reading && element && !audio.paused) reading.textContent = spoken(element);
+    if (reading && element && !audio.paused) toRegion(spoken(element));
+  }
+
+  // A text just told takes the place of the one before, but a skipped note's stays beside the
+  // next one, which can follow within a frame: a text replaced at once may never be spoken.
+  let noteTold = false; // the last text told is a skipped note's
+  function toRegion(said, isNote = false) {
+    if (noteTold) reading.append(" ", said);
+    else reading.replaceChildren(said);
+    noteTold = isNote;
+  }
+
+  // The text of a note the skip moves past, with its number, at that moment, also while the
+  // audio is paused (#2316, spec #2294 decision 25). The voice reads none of it, so it is told
+  // as printed: without what the page adds of the voice's readings, and the mark printed
+  // before it, which the label in front names.
+  function announceNote(note) {
+    const drawn = stripItems.get(note.block)?.querySelector(".strip-note");
+    if (!reading || !drawn) return;
+    const copy = drawn.cloneNode(true);
+    for (const aside of copy.querySelectorAll(".visually-hidden")) aside.remove();
+    let printed = copy.textContent.trim();
+    if (note.mark && printed.startsWith(note.mark)) {
+      printed = printed.slice(note.mark.length).replace(/^[.)](?=\s)/, "").trim();
+    }
+    const words = document.createElement("span");
+    words.lang = text.lang; // the document's own words (D-291)
+    words.textContent = printed;
+    const said = document.createElement("span");
+    const label = note.number
+      ? tr("player.skipped_note", { n: note.number })
+      : tr("player.skipped_note_unnumbered");
+    said.append(label, " ", words);
+    toRegion(said, true);
+  }
+
+  // whether chunk `index` reads the hint of a note the skip is about to move past: its
+  // sentence on the page is the note's own, told whole at the skip (#2316)
+  function hintOfSkipped(index) {
+    if (!skippingNotes) return false;
+    return skippable.some((each) => each !== chosenNote && each.hint === index);
   }
 
   // an element's text without a notice box's "Shown beside" button (#2300)
@@ -680,7 +722,7 @@ function readAlong() {
     if (marked) {
       marked.classList.add("now");
       marked.setAttribute("aria-current", "true");
-      announce(marked);
+      if (!hintOfSkipped(index)) announce(marked);
       reveal(marked);
     }
     placeBars();

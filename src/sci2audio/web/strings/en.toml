@@ -659,6 +659,10 @@ speed_now = "Speed {speed}"  # said when a key changed the speed (#394)
 # the Skip footnotes switch or the key S changed it (#2307, spec #2294 decision 11)
 skip_on = "Skip footnotes is on: each note's hint is read, not its text."
 skip_off = "Skip footnotes is off: notes are read in full."
+# a note the switch moved past, for screen readers with the announcements on (#2316): the
+# note's text follows, in the text's language; the second for a note with no number ("*")
+skipped_note = "Footnote {n}:"
+skipped_note_unnumbered = "Footnote:"
 # G or B in Focus listening, which shows neither area: the page shows it so after Focus (#2319)
 figures_minimised_after = "The figures pane will be minimised after Focus listening."
 figures_shown_after = "The figures pane will be shown after Focus listening."

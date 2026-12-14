@@ -1178,6 +1178,7 @@ def note(
     text: tuple[int, int] | None = None,
     *,
     mark: str = "1",
+    number: str | None = None,  # None: its mark's
     shared: bool = False,
     left_out: bool = False,
 ) -> dict[str, Any]:
@@ -1185,6 +1186,7 @@ def note(
     return {
         "block": block,
         "mark": mark,
+        "number": mark if number is None else number,
         "hint": hint,
         "shared": shared,
         "first": first,
@@ -1414,6 +1416,33 @@ def test_a_note_with_no_printed_mark_has_its_hint_put_before_it() -> None:
     spans = [(0, 0, 9), (1, 0, 0), (1, 0, 7)]
     view = build_view(document, record(chunks=3), readalong(spans))
     assert notes(view) == [note(1, (1.0, 1), hint=1, text=(2, 2), mark="")]
+
+
+@pytest.mark.parametrize("label", ["*", "\u2020"])
+def test_a_note_printed_with_a_symbol_has_no_number(label: str) -> None:
+    """Spec decision 18: no voice reads "*" or "\u2020", so the note is named without one."""
+    document = make_document(
+        [
+            ("paragraph", f"It works.{label} Done."),
+            Block(BlockKind.FOOTNOTE, f"{label} A note.", label=label),
+        ],
+        tags={0: [(9, 10, "sup")]},
+    )
+    spans = [(0, 0, 9), (1, 0, 1), (1, 2, 9), (0, 11, 16)]
+    view = build_view(document, record(chunks=4), readalong(spans))
+    assert notes(view) == [note(1, (0.0, 0), hint=1, text=(2, 2), mark=label, number="")]
+
+
+def test_a_note_printed_without_its_number_takes_it_from_the_mark_that_links_to_it() -> None:
+    """Markdown and EPUB notes mostly print no number of their own: it stands at the mark
+    (D-425), here in brackets (D-422), and is the one the hint says (#2316)."""
+    document = make_document(
+        [("paragraph", "It works.[7] Done."), Block(BlockKind.FOOTNOTE, "A note.")],
+        tags={0: [(9, 12, ("sup", "a", "role:doc-noteref", "link:b1l0"))]},
+    )
+    spans = [(0, 0, 9), (1, 0, 0), (1, 0, 7), (0, 13, 18)]
+    view = build_view(document, record(chunks=4), readalong(spans))
+    assert notes(view) == [note(1, (0.0, 0), hint=1, text=(2, 2), mark="", number="7")]
 
 
 def test_a_note_at_a_chapter_s_end_belongs_to_that_chapter() -> None:

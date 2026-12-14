@@ -88,6 +88,7 @@ from sci2audio.textprep import (
     TextStep,
     build_glossary,
     choose_expansions,
+    note_number,
     run_steps,
     unspoken,
 )
@@ -705,13 +706,16 @@ class ShowEvent:
 @dataclass(frozen=True)
 class NoteView:
     """A footnote as the audiobook reads it (#2306): its block, its printed mark (its label,
-    "" for none), the show event of the sentence holding its mark (`ShowEvent`, spec #2294
-    decision 13), its hint chunk ("Footnote 1.", found by its span, decision 18), whether
-    that chunk also reads the note's first sentence (`shared`), the first and last chunk of
-    its text, and whether it was left out on the Prepare page (decision 14)."""
+    "" for none), the number or letters it is named by, also where only the mark in the text
+    prints them ("" for a symbol or none, #2316), the show event of the sentence holding its
+    mark (`ShowEvent`, spec #2294 decision 13), its hint chunk ("Footnote 1.", found by its
+    span, decision 18), whether that chunk also reads the note's first sentence (`shared`),
+    the first and last chunk of its text, and whether it was left out on the Prepare page
+    (decision 14)."""
 
     block: int
     mark: str
+    number: str
     show: ShowEvent
     hint: int | None = None
     shared: bool = False
@@ -769,16 +773,17 @@ class PlayerView:
         order.
 
         `notes` are the footnotes the audiobook reads or left out (`NoteView`, #2306), each
-        `{"block", "mark", "hint", "shared", "first", "last", "left_out", "show"}`: the note's
-        block, its printed mark ("" for none), its hint chunk or None, whether that chunk
-        also reads the note's first sentence, the first and last chunk of its text or None,
-        whether the Prepare page left it out, and its show event, `[at, chunk, block,
-        "placed"]`, at the first chunk of the sentence holding its mark. A note whose mark
-        was not found, or that an audiobook made before #213 reads where printed, shows at
-        its own first chunk; a left-out note, which no chunk reads, at the sentence its
-        set-aside move names, or, its mark not found, at the first sentence read after its
-        printed place in its chapter (#2313). They are sorted by time, several notes of one
-        sentence in reading order."""
+        `{"block", "mark", "number", "hint", "shared", "first", "last", "left_out", "show"}`:
+        the note's block, its printed mark ("" for none), the number it is named by, also
+        where only its mark in the text prints it ("" for a symbol or none), its hint chunk
+        or None, whether that chunk also reads the note's first sentence, the first and last
+        chunk of its text or None, whether the Prepare page left it out, and its show event,
+        `[at, chunk, block, "placed"]`, at the first chunk of the sentence holding its mark.
+        A note whose mark was not found, or that an audiobook made before #213 reads where printed,
+        shows at its own first chunk; a left-out note, which no chunk reads, at the sentence its
+        set-aside move names, or, its mark not found, at the first sentence read after its printed
+        place in its chapter (#2313). They are sorted by time, several notes of one sentence in
+        reading order."""
         return {
             "document": document_id,
             "mode": self.mode,
@@ -808,6 +813,7 @@ def _note(note: NoteView) -> dict[str, Any]:
     return {
         "block": note.block,
         "mark": note.mark,
+        "number": note.number,
         "hint": note.hint,
         "shared": note.shared,
         "first": note.first,
@@ -1008,7 +1014,9 @@ def build_view(
     _place_silent(readalong, element_of, silent)
     chunks = [(c.start, c.end, c.chapter, element_of[n]) for n, c in enumerate(readalong.chunks)]
     heard_blocks = {n for c in chapters if c.index in used for n in range(c.start, c.end)}
-    notes = note_views(document, run, readalong, chunks, by_block, firsts, moved, chapters)
+    notes = note_views(
+        document, run, readalong, chunks, by_block, firsts, moved, chapters, settled.notes
+    )
     _strip(views, notes, draw)
     _drawn_notes(views)
     return PlayerView(
@@ -1125,12 +1133,14 @@ def note_views(
     firsts: Sequence[int],
     heard: Mapping[int, int],
     chapters: Sequence[Chapter],
+    marks: Mapping[int, Sequence[tuple[int, int, int]]],
 ) -> list[NoteView]:
     """Every footnote the audiobook reads, and every one the Prepare page left out that has
     its place in a chapter it reads (#2306), sorted by time, notes of one sentence in block
     order, which is the order moves to one place are read in. `chunks` are the view's,
     `by_block` each block's chunks in order, `firsts` each chunk's sentence, `heard` the
-    moves the audio was read with (`_heard_moves`) and `chapters` the document's.
+    moves the audio was read with (`_heard_moves`), `chapters` the document's and `marks`
+    the footnote marks of each block (`Settled.notes`).
 
     A note read after its mark's sentence shows from that sentence's first chunk: the
     sentence of the last chunk of the move's target block that starts before the move's
@@ -1162,6 +1172,11 @@ def note_views(
             elif edit.step == FootnoteStep.id and edit.kind is EditKind.REPLACE:
                 introduced[block] = edit.span
 
+    linked: dict[int, str] = {}  # note -> the first mark in the text that names it
+    for block, places in sorted(marks.items()):
+        for start, end, named in places:
+            linked.setdefault(named, document.blocks[block].text[start:end])
+
     def sentence_before(place: Span) -> int | None:
         before = [n for n in by_block.get(place.block, ()) if spans[n].start < place.start]
         return firsts[before[-1]] if before else None
@@ -1180,6 +1195,8 @@ def note_views(
     for number, block in enumerate(document.blocks):
         if block.kind is not BlockKind.FOOTNOTE:
             continue
+        mark = block.label.strip()
+        name = note_number(mark, linked.get(number))
         own = by_block.get(number, ())
         if own:
             moved = number in heard and number in accepted
@@ -1187,7 +1204,8 @@ def note_views(
             hint, shared, text = _hint(own, spans, introduced.get(number))
             note = NoteView(
                 number,
-                block.label.strip(),
+                mark,
+                name,
                 _placed(chunks, own[0] if at is None else at, number),
                 hint,
                 shared,
@@ -1201,7 +1219,7 @@ def note_views(
             at = sentence_near(place) if at is None else at
             if at is None:
                 continue
-            note = NoteView(number, block.label.strip(), _placed(chunks, at, number), left_out=True)
+            note = NoteView(number, mark, name, _placed(chunks, at, number), left_out=True)
         else:
             continue
         found.append(note)
