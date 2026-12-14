@@ -1,0 +1,28 @@
+{#- Making an audiobook again in place (#2351, #2344), on Prepare and Listen. The new one
+    replaces the person's files and nothing brings the old ones back, so nothing starts it but
+    the last button of this confirmation: Cancel comes before it and has the focus when the box
+    opens, so a second Enter on the summary closes it again. `again` comes from
+    pages._regenerate, None for nothing to offer; `said` is the line before it, if the page
+    has none of its own. The buttons are drawn disabled; app.js enables each once its click is
+    attached (#350, #427). Import it "with context". -#}
+{% macro regenerate_box(again, document, said='') %}
+{% if again %}
+<div class="regenerate" id="regenerate">
+  {% if said %}<p>{{ said }}</p>{% endif %}
+  <details class="confirm" id="regenerate-box">
+    <summary class="btn sm" id="regenerate-open">{{ t('regenerate.finish') if again.finish else t('regenerate.open') }}</summary>
+    <div class="confirm-box">
+      <p id="regenerate-time">{{ again.estimate }}</p>
+      <p>{% if again.output %}{{ t('regenerate.moves', output=again.output, folder=again.folder) }}{% else %}{{ t('regenerate.replaces', folder=again.folder) }}{% endif %}</p>
+      <p>{{ t('regenerate.kept') }}</p>
+      <p>{{ t('regenerate.stop') }}</p>
+      {% if not again.voice_installed %}<p class="note" id="regenerate-voice"><a href="/voice">{{ t('make.needs_voice') }}</a></p>{% endif %}
+      <p class="buttons">
+        <button type="button" id="regenerate-cancel" disabled>{{ t('regenerate.cancel') }}</button>
+        <button type="button" class="danger" id="regenerate-now" data-document="{{ document.id }}"{% if not again.voice_installed %} aria-disabled="true" aria-describedby="regenerate-voice"{% endif %} disabled>{{ t('regenerate.now') }}</button>
+      </p>
+    </div>
+  </details>
+</div>
+{% endif %}
+{% endmacro %}

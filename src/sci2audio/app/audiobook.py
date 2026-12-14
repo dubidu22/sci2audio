@@ -218,6 +218,11 @@ class AudioRecord:
     # the job's settings as the record holds them, for a Regenerate of a book made before
     # its chapter record kept them (#2349); None for a record not read from `audio.json`
     settings: Mapping[str, Any] | None = field(default=None, compare=False, repr=False)
+    # what the voice was (`VoiceSource.version_of`) and how fast it was made: the estimate
+    # before a Regenerate (#2351). "" and None where the record has none, or what no job
+    # writes: the book plays all the same
+    engine_version: str = field(default="", compare=False)
+    characters_per_second: float | None = field(default=None, compare=False)
 
     @property
     def names(self) -> frozenset[str]:
@@ -271,6 +276,16 @@ def silent_kinds(settings: Mapping[str, Any]) -> frozenset[str]:
     return frozenset(kinds)
 
 
+def _speed_of(value: object) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    try:
+        speed = float(value)
+    except OverflowError:
+        return None
+    return speed if math.isfinite(speed) and speed > 0 else None
+
+
 def audio_record_of(text: str, document_id: str) -> AudioRecord:
     """The audio job's record of this document from the text of `audio.json`, checked;
     PlayerError("listen.broken") if it is not one."""
@@ -305,6 +320,8 @@ def audio_record_of(text: str, document_id: str) -> AudioRecord:
             acronym_scope=acronyms.acronym_scope,
             skipped_silently=silent_kinds(settings),
             settings=settings,
+            engine_version=str(data.get("engine_version") or ""),
+            characters_per_second=_speed_of(data.get("characters_per_second")),
         )
     except PlayerError:
         raise
