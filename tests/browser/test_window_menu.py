@@ -10,8 +10,9 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from urllib.parse import urlsplit
 
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page, Response, expect
 from test_area_keys import focused_id, open_both
 from test_figures_kept import keep as keep_pane
 from test_figures_pane import frames, minimised
@@ -22,7 +23,7 @@ from test_reset_layout import LAYOUT, SAID, nothing_kept
 from test_settings_layout import height, pane_switch, settings, strip_switch, width
 from test_view_menu import panel_open
 
-from conftest import Live, at_rest, saving
+from conftest import Live, at_rest
 from sci2audio.web.i18n import KEYS_COOKIE
 from sci2audio.web.view_menu import PAGE_STATE, view_script
 
@@ -30,6 +31,18 @@ from sci2audio.web.view_menu import PAGE_STATE, view_script
 def choose(page: Page, view: str) -> None:
     """Choose an item of the window's menu: the expression its action gives `run_js`."""
     page.evaluate(view_script(view))
+
+
+def reset(page: Page) -> None:
+    """Choose Reset layout and wait for its own request: the changes made before it are kept
+    first, one request after the other."""
+
+    def drops(answer: Response) -> bool:
+        return urlsplit(answer.url).path == LAYOUT and answer.request.method == "DELETE"
+
+    with page.expect_response(drops) as answer:
+        choose(page, "reset")
+    assert answer.value.status == 204
 
 
 def state(page: Page) -> dict[str, bool]:
@@ -61,11 +74,8 @@ def test_each_item_acts_on_the_listen_page(signed_in: Page, live: Live, tmp_path
     assert panel_open(page)
     choose(page, "panel")
     assert not panel_open(page)
-    with saving(page, LAYOUT):
-        choose(page, "figures")
-    with saving(page, LAYOUT) as answer:
-        choose(page, "reset")
-    assert answer.value.request.method == "DELETE"
+    choose(page, "figures")
+    reset(page)
     assert not minimised(page)
     expect(page.locator("#message")).to_have_text(SAID["en"])
     nothing_kept(page)
@@ -131,10 +141,7 @@ def test_off_the_listen_page_reset_layout_works_and_the_areas_do_nothing(
     keep_strip(page, live, "minimised:25")
     for view in ("figures", "footnotes", "panel", "focus"):
         choose(page, view)
-    with saving(page, LAYOUT) as answer:
-        choose(page, "reset")
-    assert answer.value.request.method == "DELETE"
-    assert answer.value.status == 204
+    reset(page)
     expect(page.locator("#message")).to_have_text(SAID["en"])
     nothing_kept(page)
 
@@ -150,8 +157,7 @@ def test_reset_layout_shows_in_settings_when_it_is_open(signed_in: Page, live: L
     expect(pane_switch(page)).not_to_be_checked()
     folder = page.locator("#settings-folder")
     folder.fill("/typed/not/saved")
-    with saving(page, LAYOUT):
-        choose(page, "reset")
+    reset(page)
     expect(page.locator("#message")).to_have_text(SAID["en"])
     for switch in (pane_switch(page), strip_switch(page)):
         expect(switch).to_be_checked()
