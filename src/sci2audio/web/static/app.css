@@ -1072,15 +1072,19 @@ dialog.enlarged-sheet::backdrop { background: rgba(17, 19, 23, .45); }
 .footnote-strip[data-strip-size="31"] { --strip-share: 31vh; } .footnote-strip[data-strip-size="32"] { --strip-share: 32vh; } .footnote-strip[data-strip-size="33"] { --strip-share: 33vh; } .footnote-strip[data-strip-size="34"] { --strip-share: 34vh; } .footnote-strip[data-strip-size="35"] { --strip-share: 35vh; }
 .footnote-strip[data-strip-size="36"] { --strip-share: 36vh; } .footnote-strip[data-strip-size="37"] { --strip-share: 37vh; } .footnote-strip[data-strip-size="38"] { --strip-share: 38vh; } .footnote-strip[data-strip-size="39"] { --strip-share: 39vh; } .footnote-strip[data-strip-size="40"] { --strip-share: 40vh; }
 .footnote-strip.pinned { position: sticky; bottom: var(--dock-h, 0px); }
-/* its head: the name, the Skip footnotes switch (#2307) and Minimise at its end; minimised
+/* its head: the name, the arrows through the notes beside it (#2314), and at its end the
+   Skip footnotes switch (#2307) and Minimise; minimised
    (#2310, spec decision 19), the head alone is the bar, one line across the text column,
    its button bringing the strip back, and the switch stays in view (decision 11) */
 .footnote-strip .strip-head { flex-wrap: wrap; gap: 4px 16px; padding: 6px 12px 0 64px; border-bottom: 0; }
-.footnote-strip .strip-head h2 { flex: 1 1 auto; font: 700 13px/1.3 var(--ui); margin: 0; padding: 0; color: var(--ink-2); }
+.footnote-strip .strip-head h2 { flex: 0 1 auto; font: 700 13px/1.3 var(--ui); margin: 0; padding: 0; color: var(--ink-2); }
 .view .strip-skip {
-  display: flex; gap: 8px; align-items: center; max-width: none; margin: 0; padding: 0;
+  display: flex; gap: 8px; align-items: center; max-width: none; margin: 0 0 0 auto; padding: 0;
   font: 400 13px/1.3 var(--ui); color: var(--ink-2);
 }
+.strip-steps { display: inline-flex; }
+.strip-steps .icon-btn { color: var(--ink-2); }
+.footnote-strip.minimised .strip-steps { display: none; }
 .footnote-strip.minimised { height: auto; }
 .footnote-strip.minimised .strip-head { padding-bottom: 6px; }
 .footnote-strip.minimised > :not(.area-head, .area-handle) { display: none; }
