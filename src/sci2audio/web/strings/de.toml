@@ -665,6 +665,10 @@ speed_now = "Tempo {speed}"  # gesagt, wenn eine Taste das Tempo geändert hat (
 # der Schalter „Fußnoten überspringen“ oder die Taste S hat ihn umgestellt (#2307, Spezifikation #2294 Entscheidung 11)
 skip_on = "Fußnoten überspringen ist an: von jeder Fußnote wird der Hinweis gelesen, nicht ihr Text."
 skip_off = "Fußnoten überspringen ist aus: Fußnoten werden ganz gelesen."
+# eine Fußnote, die der Schalter übersprungen hat, für Screenreader, wenn die Ansage an ist (#2316):
+# ihr Text folgt, in der Sprache des Texts; das zweite für eine Fußnote ohne Nummer („*“)
+skipped_note = "Fußnote {n}:"
+skipped_note_unnumbered = "Fußnote:"
 # G oder B im Fokus-Hören, das keinen der beiden Bereiche zeigt: die Seite zeigt ihn danach so (#2319)
 figures_minimised_after = "Der Abbildungsbereich wird nach dem Fokus-Hören minimiert."
 figures_shown_after = "Der Abbildungsbereich wird nach dem Fokus-Hören gezeigt."
