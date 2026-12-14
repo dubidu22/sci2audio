@@ -331,9 +331,18 @@ def _real_folder(folder: Path) -> bool:
 # ---- the files ----------------------------------------------------------------------------
 
 
-def record_files(work: Path, document_id: str, folder: Path, written: list[Path]) -> None:
+def record_files(
+    work: Path,
+    document_id: str,
+    folder: Path,
+    written: list[Path],
+    *,
+    stayed: Iterable[AudiobookFile] = (),
+) -> None:
     """Record the files a finished audio job wrote into `folder` (each must be directly in
-    it), with size and SHA-256; entries of files no longer there are dropped. Leaves a
+    it), with size and SHA-256, and the files of the old book that `stayed` there as their
+    record has them (#2407): one that is held open may not be read. Entries of files no
+    longer there are dropped. Leaves a
     record this version can't read as it is. OSError if the record can't be written."""
     project = read_project(work, document_id)
     if project is None:
@@ -349,7 +358,8 @@ def record_files(work: Path, document_id: str, folder: Path, written: list[Path]
             for f in audiobook.files
             if f.name not in found and os.path.lexists(folder / f.name)
         }
-        files = sorted([*kept.values(), *found.values()], key=lambda f: f.name)
+        old = {f.name: f for f in stayed if f.name not in found}
+        files = sorted([*(kept | old).values(), *found.values()], key=lambda f: f.name)
         audiobooks.append(AudiobookFolder(folder, tuple(files)))
     write_project(work, replace(project, audiobooks=tuple(audiobooks)))
 

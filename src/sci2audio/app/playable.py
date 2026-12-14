@@ -47,6 +47,16 @@ Version 2 (#725, #726) adds, and version 1 records still read without them:
   (`spoken/<index>.json`), from which the whole book is built without a new text run.
 - `built` are the whole-book files built on request, with the fingerprints of the
   chapters they hold: a file whose chapters are still these is reused.
+
+A run that makes the book of an earlier record again also keeps, while there are any (#2407):
+
+    "replaced": [{"name": "…", "bytes": 123, "sha256": "…", "holds": [[0, "…"]]}]
+
+- `replaced` are the files earlier records of this document named, as those records wrote
+  them, until the new book is whole and they are deleted (`replaced.py`); `holds` are the
+  chapters a file has the sound of, by the index and title they had then, null when no
+  record says. They are not the job's own (`owned`): a run may not write over them without
+  `overwrite`. An earlier sci2audio reads the record without them.
 """
 
 from __future__ import annotations
@@ -122,6 +132,15 @@ class BuiltFile:
 
 
 @dataclass(frozen=True)
+class ReplacedFile:
+    """A file an earlier record named, and the chapters it holds by their index and title
+    in that record (None: no record says), see `replaced.py` (#2407)."""
+
+    file: RecordedFile
+    holds: tuple[tuple[int, str], ...] | None = None
+
+
+@dataclass(frozen=True)
 class ChapterRecord:
     complete: bool
     settings: str
@@ -134,6 +153,16 @@ class ChapterRecord:
     made: dict[str, Any] | None = None  # None in a version 1 record
     built: tuple[BuiltFile, ...] = ()
     version: int = RECORD_VERSION
+    replaced: tuple[ReplacedFile, ...] = ()
+
+    @property
+    def files(self) -> tuple[RecordedFile, ...]:
+        """The files that are this book's, wherever the record names them as in place."""
+        return (
+            *self.book,
+            *(f for c in self.chapters for f in c.files),
+            *(b.file for b in self.built),
+        )
 
     def with_built(self, built: BuiltFile) -> ChapterRecord:
         """The record once `built` is in place: it replaces an entry of the same name and
@@ -145,13 +174,7 @@ class ChapterRecord:
 
     def owned(self, folder: Path) -> set[str]:
         """The names of the recorded files still in `folder` as the job wrote them."""
-        files = [
-            *self.book,
-            *self.pending,
-            *(f for c in self.chapters for f in c.files),
-            *(b.file for b in self.built),
-        ]
-        return {f.name for f in files if f.matches(folder)}
+        return {f.name for f in (*self.files, *self.pending) if f.matches(folder)}
 
     def with_pending(self, file: RecordedFile) -> ChapterRecord:
         """The record vouching for `file` too; an entry of the same name stays, as the file
@@ -314,6 +337,16 @@ def _to_data(record: ChapterRecord) -> dict[str, Any]:
             {**_file_data(b.file), "kind": b.kind, "chapters": list(b.chapters)}
             for b in record.built
         ],
+        **(
+            {
+                "replaced": [
+                    {**_file_data(r.file), "holds": None if r.holds is None else list(r.holds)}
+                    for r in record.replaced
+                ]
+            }
+            if record.replaced
+            else {}
+        ),
     }
 
 
@@ -390,4 +423,14 @@ def _from_data(data: Any) -> ChapterRecord:
         if not isinstance(kind, str) or not isinstance(held, list):
             raise ValueError("bad built file")
         built.append(BuiltFile(_file(b), kind, tuple(_sha(f) for f in held)))
-    return replace(record, order=order, made=made, built=tuple(built))
+    replaced = tuple(ReplacedFile(_file(r), _holds(r["holds"])) for r in data.get("replaced", ()))
+    return replace(record, order=order, made=made, built=tuple(built), replaced=replaced)
+
+
+def _holds(value: Any) -> tuple[tuple[int, str], ...] | None:
+    if value is None:
+        return None
+    held = tuple((_int(index), title) for index, title in value)
+    if not all(isinstance(title, str) for _, title in held):
+        raise ValueError("bad chapter title")
+    return held

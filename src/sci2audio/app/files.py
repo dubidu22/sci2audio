@@ -265,6 +265,12 @@ def _replace(partial: Path, target: Path) -> None:
     _retry_refused(lambda: _replace_once(partial, target))
 
 
+def delete_file(path: Path) -> None:
+    """Delete `path`, tried again on Windows while something else has it open for a moment,
+    such as a virus scanner or a player reading its next piece (#2407)."""
+    _retry_refused(lambda: os.unlink(path))
+
+
 def _rename_new(partial: Path, target: Path) -> None:
     """`os.rename` on Windows, which refuses an existing target. While another writer
     replaces `target`, Windows says access denied instead; with a file at the target that

@@ -50,6 +50,7 @@ from pathlib import Path
 from typing import Any
 
 from sci2audio import __version__
+from sci2audio.app.audiobook import PlayerError, document_of, recorded_source_of
 from sci2audio.app.chapter_match import chapters_to_make
 from sci2audio.app.chapters import document_title, find_chapters, resolved, selected
 from sci2audio.app.choices import CHOICES_FILE, ChoiceFile, stored_only
@@ -86,6 +87,7 @@ from sci2audio.app.playable import (
     write_spoken,
 )
 from sci2audio.app.readability import stop_message, unreadable
+from sci2audio.app.replaced import delete_replaced, read_anew, replaced_by
 from sci2audio.app.report import Pages, document_language
 from sci2audio.app.reuse import (
     BookVerdict,
@@ -256,6 +258,8 @@ class AudioJob:
     # why the cover the file declares is not in the audiobook (#1397); None when it is, or
     # when the file declares none
     cover_dropped: CoverDropped | None = None
+    # the old book's files that should have gone with it and could not be deleted (#2407)
+    stayed: tuple[RecordedFile, ...] = ()
 
 
 # ---- planning (pure) -----------------------------------------------------------------
@@ -818,6 +822,7 @@ def run_audio_job(
             overwrite,
             tell,
             result.document,
+            record if record is not None and _of_document(record, document, book, work) else None,
         )
         speech = _speak(
             plan,
@@ -841,6 +846,10 @@ def run_audio_job(
         skipped = _skipped(result, plan, speech)
         record = _record(result, settings, voice, voice_id, plan, speech, skipped, written, work)
         files = _write_records(work, result.document, record)
+        stayed = chapters.delete_old_files(
+            {c.chapter.index: c.chapter.title for c in result.chapters},
+            {c.chapter.index for c in result.chapters if c.selected},
+        )
         chapters.complete()
         tell(AudioProgress(Phase.DONE, chapters=len(chapters.added), playable=chapters.playable))
         return AudioJob(
@@ -855,6 +864,7 @@ def run_audio_job(
             document_file=files[1],
             ai=None if result.choosing is None else result.choosing.spending,
             cover_dropped=dropped,
+            stayed=stayed,
         )
 
 
@@ -1055,6 +1065,26 @@ def _same_book(record: ChapterRecord, book: BookInfo, out_folder: Path) -> bool:
         f.name.startswith(f"{base} - ") or f.name in (named.readalong.name, f"{base}.m4b")
         for f in files
     )
+
+
+def _of_document(record: ChapterRecord, document: Document, book: BookInfo, work: Path) -> bool:
+    """True if the chapter record is of this very file, so that what it names is this
+    document's to replace (#2407). `audio.json` beside it says so, whatever the title: a
+    later version can read that otherwise. Without it a stopped run wrote the records, or
+    was killed between them, so then the book's details must be the same too."""
+    sha256 = document.content.source.sha256
+    with contextlib.suppress(OSError, UnicodeDecodeError):
+        source = recorded_source_of((work / RECORD).read_text(encoding="utf-8"))
+        if source is not None:
+            return source == sha256[:16]
+    with contextlib.suppress(OSError, PlayerError):
+        laid_out, _ = document_of((work / DOCUMENT).read_bytes())
+        if laid_out.content.source.sha256 != sha256:
+            return False
+    try:
+        return MadeWith.of(record).same_book(book) is True
+    except OutputExistsError:
+        return False
 
 
 def kept_settings(work: Path, settings: JobSettings) -> JobSettings:
@@ -1364,6 +1394,7 @@ class _Chapters:
         overwrite: bool,
         tell: Callable[[AudioProgress], None],
         document: Document,
+        replaces: ChapterRecord | None,
     ) -> None:
         self.work = work
         self.document = document
@@ -1374,6 +1405,7 @@ class _Chapters:
         self.overwrite = overwrite
         self.tell = tell
         self.record = record
+        self.replaces = replaces  # the earlier record of this document, if there is one
         self.writer: BookWriter | None = None
         self.added: list[int] = []
         self.rates: set[int] = set()
@@ -1452,6 +1484,28 @@ class _Chapters:
         except Exception as error:
             raise _encode_error(error, self.out_folder) from error
 
+    def delete_old_files(
+        self, titles: dict[int, str], made: Collection[int]
+    ) -> tuple[RecordedFile, ...]:
+        """Delete the files of the book this one replaces (`replaced.py`) and give those that
+        could not be deleted. `titles` are the document's chapters, `made` the chosen ones.
+        With a chapter the voice could not speak at all the book is not whole, and every old
+        file stays. The record keeps the files still there for the next run."""
+        self.record = self._placed(self.record)
+        if len(self.added) < len(self.plan.order):
+            return ()
+        replaced = self.record.replaced
+        going = [r.file for r in read_anew(replaced, titles, made)]
+        stayed = delete_replaced(going, self.record, self.out_folder)
+        own = {f.name for f in self.record.files}
+        done = set(going) - set(stayed)
+        self.record = replace(
+            self.record,
+            replaced=tuple(r for r in replaced if r.file not in done and r.file.name not in own),
+            pending=tuple(f for f in self.record.pending if f not in done),
+        )
+        return stayed
+
     def complete(self) -> None:
         self._save(dataclasses.replace(self._placed(self.record), complete=True))
 
@@ -1479,6 +1533,8 @@ class _Chapters:
                 base = replace(
                     base, built=tuple(b for b in old.built if b.file.name in self.found.keep)
                 )
+            if self.replaces is not None:  # known until the new book is whole, over a stop too
+                base = replace(base, replaced=replaced_by(self.replaces, self.out_folder))
             self._save(base)
             try:
                 self.out_folder.mkdir(parents=True, exist_ok=True)
