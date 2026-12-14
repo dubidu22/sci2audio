@@ -51,6 +51,7 @@ from sci2audio.app.audiobook import (
     document_of,
     in_folder,
     legacy_book_key,
+    recorded_hints,
     silent_kinds,
 )
 from sci2audio.app.chapters import Chapter
@@ -134,6 +135,8 @@ def write_record(work: Path, document_id: str, folder: Path, made: Made | None =
             data["made"].update(ai=True, ai_model=made.ai_model)
         if made.skipped_silently:  # only then too (#2328)
             data["made"]["skipped_silently"] = sorted(made.skipped_silently)
+        if made.footnote_hints:  # and then (#2335)
+            data["made"]["footnote_hints"] = dict(made.footnote_hints)
     text = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
     write_texts({work / RECORD: text}, overwrite=True)
 
@@ -166,11 +169,16 @@ def _made_of(data: dict[str, Any]) -> Made | None:
     ):
         return None
     try:
-        silent = silent_kinds(made)
+        silent, hints = silent_kinds(made), recorded_hints(made)
     except ValueError:
         return None
     found = Made(
-        voice, frozenset(switched_off), frozenset(plugins), version, skipped_silently=silent
+        voice,
+        frozenset(switched_off),
+        frozenset(plugins),
+        version,
+        skipped_silently=silent,
+        footnote_hints=hints,
     )
     ai, model = made.get("ai"), made.get("ai_model")
     if ai is True and isinstance(model, str) and model:
@@ -901,9 +909,9 @@ def build_view(
     command-line job, where the command line kept them (#579), and the pictures it holds
     itself from `embedded`, the working folder of either kind of job (#1121). `settled` is
     the settled run of `steps` with the record's categories, switched off and skipped
-    silently, when the caller kept one (`StepRuns`, #443); else it is made here, with the
-    stored `answers` the audiobook's script took, if any (#1660). Its context, with those
-    answers' choices, names the glossary's terms (#1754).
+    silently, and its footnote hint (#2335), when the caller kept one (`StepRuns`, #443); else
+    it is made here, with the stored `answers` the audiobook's script took, if any (#1660). Its
+    context, with those answers' choices, names the glossary's terms (#1754).
     `sentences` is the document's sentence map in this audiobook, when the caller places
     captures in it too (#1540); else it is made here. `glossary` is the paper's glossary
     (#1706): the panel lists its terms and the text marks each printed short form, whatever
@@ -921,7 +929,14 @@ def build_view(
         by_block.setdefault(chunk.span.block, []).append(number)
     notices = _notices(document, record.switched_off | record.skipped_silently)
     if settled is None:
-        settled = _settled(document, record.switched_off, steps, answers, record.skipped_silently)
+        settled = _settled(
+            document,
+            record.switched_off,
+            steps,
+            answers,
+            record.skipped_silently,
+            record.footnote_hint(document.language),
+        )
     run = settled.run
     # the items the run skipped silently; one a chunk reads all the same is drawn as read
     silenced = {
@@ -1702,14 +1717,16 @@ def _settled(
     steps: Sequence[TextStep],
     answers: Answers | None = None,
     skipped_silently: frozenset[str] = frozenset(),
+    footnote_hint: str | None = None,
 ) -> Settled:
     """The settled run of the steps with the job's categories, switched off and
-    `skipped_silently` (#2328), and with the stored `answers` as the job's script took them
+    `skipped_silently` (#2328), its own `footnote_hint` for the document's language (None:
+    the language's words, #2335), and with the stored `answers` as the job's script took them
     (`prepare_script`): the steps run, then once more with the choices when a stored answer
     differs from a rule."""
     off = frozenset(Category(value) for value in switched_off if value in _CATEGORIES)
     silent = frozenset(Category(value) for value in skipped_silently if value in _CATEGORIES)
-    context = StepContext(document.language, switched_off=off)
+    context = StepContext(document.language, switched_off=off, footnote_hint=footnote_hint)
     run = run_steps(document, context, steps, off, skipped_silently=silent)
     if answers is not None:
         choices = stored_choices(questions_of(run, answers.model), answers.store)
@@ -1745,8 +1762,8 @@ class StepRuns:
     its `document.json` and the audiobook's stamp), the switched-off categories, the steps
     by id with each plugin's package and version, and the running sci2audio version; for an
     audiobook made with the AI chooser also its model and the stamp of the stored answers,
-    so changed answers make a new run (#1660), and for one made with Skip silently the
-    categories it skips so (#2328)."""
+    so changed answers make a new run (#1660), for one made with Skip silently the
+    categories it skips so (#2328), and the footnote hint of its own (#2335)."""
 
     def __init__(self, size: int = STEP_RUNS) -> None:
         self._size = size
@@ -1764,6 +1781,7 @@ class StepRuns:
         steps: Sequence[TextStep],
         answers: Answers | None = None,
         skipped_silently: frozenset[str] = frozenset(),
+        footnote_hint: str | None = None,
     ) -> Settled:
         """The settled run of `steps` over `document` and its context, the kept one if its
         key matches."""
@@ -1777,12 +1795,14 @@ class StepRuns:
             key = (*key, answers.model, answers.store.stamp())
         if skipped_silently:
             key = (*key, frozenset(skipped_silently))
+        if footnote_hint is not None:  # "" is one too: it speaks none
+            key = (*key, ("footnote_hint", footnote_hint))
         with self._lock:
             if key in self._runs:
                 self._runs.move_to_end(key)
                 return self._runs[key]
         # made outside the lock: a long book's run must not hold up another book's page
-        run = _settled(document, switched_off, steps, answers, skipped_silently)
+        run = _settled(document, switched_off, steps, answers, skipped_silently, footnote_hint)
         with self._lock:
             self._runs[key] = run
             self._runs.move_to_end(key)
@@ -2100,6 +2120,7 @@ def player_of(
             steps,
             answers,
             record.skipped_silently,
+            record.footnote_hint(document.language),
         )
     sentences = sentence_map(document, located.readalong)
     view = build_view(
