@@ -1243,6 +1243,21 @@ def test_the_self_test_report_names_the_menus_items(a_mac: OnAMac, folders: Path
     assert json.loads(report.read_text(encoding="utf-8"))["menu"] == VIEW_TITLES
 
 
+def test_the_self_test_report_reads_the_menu_itself_not_what_was_put_in_it(
+    a_mac: OnAMac, folders: Path
+) -> None:
+    """The installers' smoke test sees a wrong order or a missing item only so (#2438)."""
+    a_mac.appkit.view.items.remove(a_mac.appkit.view.named("Side panel"))
+    a_mac.appkit.view.items.reverse()
+    a_mac.load()
+    report = folders / "report.json"
+    a_mac.app.selftest = report
+    a_mac.win.pages = [{"title": "Library", "host": "127.0.0.1:1", "path": "/"}]
+    a_mac.load()
+    expected = [title for title in reversed(VIEW_TITLES) if title != "Side panel"]
+    assert json.loads(report.read_text(encoding="utf-8"))["menu"] == expected
+
+
 # ---- the window's View menu on Windows (#2325, spec #2294 decision 21) -----------------------
 
 
@@ -1570,6 +1585,21 @@ def test_on_windows_the_self_test_report_names_the_menus_items(
         pc.win.pages = [{"title": "Library", "host": "127.0.0.1:1", "path": "/"}]
         pc.load()
     assert json.loads(report.read_text(encoding="utf-8"))["menu"] == VIEW_TITLES
+
+
+def test_on_windows_the_self_test_report_reads_the_menu_itself_not_what_was_put_in_it(
+    folders: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The installers' smoke test sees a wrong order or a missing item only so (#2438)."""
+    monkeypatch.setattr(window, "system_language", lambda: "en")
+    report = folders / "report.json"
+    with shown_on_windows(folders, WindowsWebview(GuiThread()), report) as pc:
+        pc.win.pages = [{"title": "Library", "host": "127.0.0.1:1", "path": "/"}]
+        pc.menu.DropDownItems.remove(pc.items["Side panel"])
+        pc.menu.DropDownItems.reverse()
+        pc.load()
+    expected = [title for title in reversed(VIEW_TITLES) if title != "Side panel"]
+    assert json.loads(report.read_text(encoding="utf-8"))["menu"] == expected
 
 
 def test_on_windows_the_closed_window_lets_a_question_under_way_end_before_the_app_does(

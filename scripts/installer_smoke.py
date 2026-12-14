@@ -17,8 +17,10 @@ missing (#1677). With --offline it first checks that nothing outside the compute
 reached (the workflow runs it in a network namespace without a network).
 
 `window` starts the app with `--selftest`: the window opens on 127.0.0.1, the interface
-loads, and the app writes what it saw to REPORT and quits (macOS, Windows); on Windows the
-report also holds WebView2's reputation-check setting as the app read it back (#644).
+loads, and the app writes what it saw to REPORT and quits (macOS, Windows). The report names
+the items of the window's View menu, which must be the app's six, in order and in the page's
+language (#2438); on Windows it also holds WebView2's reputation-check setting as the app read
+it back (#644).
 
 `browser` starts the app where it has no window (Linux): a stand-in browser (this script,
 named in BROWSER) gets the start page, follows its start link, opens the library, finds
@@ -107,6 +109,24 @@ APPLE_EVENT_LINE = "an Apple Event handed over a file: the window shows its page
 NOT_OPENED = re.compile(r"a file could not be opened \(([a-z-]+)\)")  # window.tell_problems
 DOCUMENT_PAGE = re.compile(r"^/documents/[0-9a-f]{16}$")
 OPENED_TYPES = (".pdf", ".epub", ".md", ".txt")
+VIEW_MENU = {  # by the page's language: sci2audio.web.view_menu.ITEMS, as the interface names them
+    "en": (
+        "Figures pane",
+        "Footnote strip",
+        "Side panel",
+        "Focus listening",
+        "Reset layout",
+        "Settings…",
+    ),
+    "de": (
+        "Abbildungsbereich",
+        "Fußnotenstreifen",
+        "Seitenleiste",
+        "Fokus-Hören",
+        "Layout zurücksetzen",
+        "Einstellungen …",
+    ),
+}
 
 
 def app_log(platform: str = sys.platform) -> Path:
@@ -240,9 +260,10 @@ def window_problems(
     report: dict[str, Any], platform: str = sys.platform, *, opened: bool = False
 ) -> list[str]:
     """What is wrong with the app's self-test report: empty when the window showed the
-    library (`opened`: the handed file's document page, #640), served from 127.0.0.1, and on
-    Windows WebView2's own settings read back with its reputation checks off (#644: an
-    elevated app ignores the environment switch)."""
+    library (`opened`: the handed file's document page, #640), served from 127.0.0.1, its View
+    menu on macOS and Windows has the app's items (the window opens without them too, and only
+    app.log says so, #2438), and on Windows WebView2's own settings read back with its
+    reputation checks off (#644: an elevated app ignores the environment switch)."""
     problems = []
     if platform == "win32":
         engine = report.get("engine") or {}
@@ -263,8 +284,13 @@ def window_problems(
         problems.append(f"the window shows {page.get('path')!r}, not the library")
     if "sci2audio" not in str(page.get("title", "")):
         problems.append(f"the page title is {page.get('title')!r}")
-    if page.get("lang") not in ("en", "de"):
-        problems.append(f"the page language is {page.get('lang')!r}")
+    language = page.get("lang")
+    if language not in VIEW_MENU:
+        problems.append(f"the page language is {language!r}")
+    elif platform in ("darwin", "win32"):
+        menu, wanted = report.get("menu"), list(VIEW_MENU[language])
+        if menu != wanted:
+            problems.append(f"the View menu reads back {menu}, not {wanted}")
     if page.get("rail") is not True:
         problems.append("the rail is not drawn")
     if "token" in json.dumps(report).lower():

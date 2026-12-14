@@ -19,7 +19,7 @@ cannot make them again, so each page load gives the items that are there their t
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from functools import partial
 from typing import Any
 
@@ -101,6 +101,7 @@ class ViewMenu:
         self.choose = choose
         self.areas = False
         self.items: list[Any] = []
+        self.menu: Any = None
         self.titles: list[str] = []  # as read back from the menu, for the self test's report
         self.target: Any = None
 
@@ -114,9 +115,8 @@ class ViewMenu:
         separator = self.appkit.NSMenuItem.separatorItem
         for item in (separator(), *items[:-1], separator(), items[-1]):
             menu.addItem_(item)
-        self.items = items
-        ours = [item for item in menu.itemArray() if str(item.action()) == "chooseView:"]
-        self.titles = [str(item.title()) for item in ours]
+        self.items, self.menu = items, menu
+        self._read_back()
 
     def follow(self, areas: bool, keys: bool) -> None:
         """A page has loaded: the area items are enabled where it has the areas, and show
@@ -130,7 +130,7 @@ class ViewMenu:
         of `s`; what AppKit adds to the menus stays as it is."""
         for item, (_, key, _) in zip(self.items, ITEMS, strict=True):
             item.setTitle_(s(key))
-        self.titles = [str(item.title()) for item in self.items]
+        self._read_back()
         titles = engine_titles(s)
         services = self.appkit.NSApp.servicesMenu()
         for menu in self._menus():
@@ -145,6 +145,12 @@ class ViewMenu:
                     menu.setTitle_(titles["cocoa.menu.edit"])
                 elif action == FULL_SCREEN:
                     menu.setTitle_(titles["cocoa.menu.view"])
+
+    def _read_back(self) -> None:
+        """The titles from the menu, not from `items`: the installers' smoke test is to see an
+        item that is missing there or out of order (#2438)."""
+        ours = [item for item in self.menu.itemArray() if str(item.action()) == "chooseView:"]
+        self.titles = [str(item.title()) for item in ours]
 
     def _menus(self) -> list[Any]:
         entries = self.appkit.NSApp.mainMenu().itemArray()
@@ -222,7 +228,7 @@ class StripViewMenu:
         found = {str(item.Text): item for item in entries if str(item.Text) in views}
         self.items = {views[title]: item for title, item in found.items()}
         self.follow(areas=False, keys=True)
-        self.titles = list(found)
+        self._read_back(self.names.values())
 
     def follow(self, areas: bool, keys: bool) -> None:
         """A page has loaded: the area items are enabled where it has the areas. Their keys
@@ -238,7 +244,13 @@ class StripViewMenu:
         self.menu.Text = s("listen.view")
         for view, key, _ in ITEMS:
             self.items[view].Text = s(key)
-        self.titles = [str(self.items[view].Text) for view, _, _ in ITEMS]
+        self._read_back([s(key) for _, key, _ in ITEMS])
+
+    def _read_back(self, names: Collection[str]) -> None:
+        """The titles from the menu, as `ViewMenu` reads them: the entries that bear one of
+        `names`, so not the line before Settings."""
+        texts = [str(item.Text) for item in self.menu.DropDownItems]
+        self.titles = [text for text in texts if text in names]
 
     def _view_menu(self, form: Any) -> Any:
         for control in form.Controls:

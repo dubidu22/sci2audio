@@ -1266,6 +1266,26 @@ def test_the_recording_stand_in_writes_the_start_link_down(tmp_path: Path) -> No
     assert link.read_text(encoding="utf-8") == "http://127.0.0.1:5/start?token=t"
 
 
+MENU = {
+    "en": [
+        "Figures pane",
+        "Footnote strip",
+        "Side panel",
+        "Focus listening",
+        "Reset layout",
+        "Settings…",
+    ],
+    "de": [
+        "Abbildungsbereich",
+        "Fußnotenstreifen",
+        "Seitenleiste",
+        "Fokus-Hören",
+        "Layout zurücksetzen",
+        "Einstellungen …",
+    ],
+}
+
+
 def good_report() -> dict[str, object]:
     return {
         "version": "1.4.0",
@@ -1279,6 +1299,7 @@ def good_report() -> dict[str, object]:
             "path": "/",
         },
         "engine": {"reputation_checks": False},  # Windows only (#644)
+        "menu": MENU["en"],  # macOS and Windows (#2324, #2325)
     }
 
 
@@ -1345,6 +1366,60 @@ def test_each_wrong_thing_in_the_window_report_is_named(
 
 
 @pytest.mark.parametrize("platform", ["darwin", "win32"])
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_the_view_menu_must_read_back_in_the_pages_language(platform: str, language: str) -> None:
+    """The window's menus speak the language of the page it shows (#2326)."""
+    other = "de" if language == "en" else "en"
+    report = good_report()
+    report["page"] = {**report["page"], "lang": language}  # type: ignore[dict-item]
+    report["menu"] = MENU[language]
+    assert smoke.window_problems(report, platform) == []
+    report["menu"] = MENU[other]
+    (problem,) = smoke.window_problems(report, platform)
+    assert problem == f"the View menu reads back {MENU[other]}, not {MENU[language]}"
+
+
+@pytest.mark.parametrize("platform", ["darwin", "win32"])
+@pytest.mark.parametrize(
+    "menu",
+    [
+        pytest.param([], id="empty"),  # it could not be made or filled
+        pytest.param(None, id="not reported"),
+        pytest.param(MENU["en"][:2] + MENU["en"][3:], id="an item missing"),
+        pytest.param([*MENU["en"][:4], MENU["en"][5], MENU["en"][4]], id="wrong order"),
+        pytest.param([*MENU["en"], "Settings…"], id="an item twice"),
+    ],
+)
+def test_a_view_menu_without_its_six_items_in_order_fails_the_smoke_test(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, platform: str, menu: list[str] | None
+) -> None:
+    report = {k: v for k, v in good_report().items() if k != "menu"}
+    if menu is not None:
+        report["menu"] = menu
+    problem = f"the View menu reads back {menu}, not {MENU['en']}"
+    assert smoke.window_problems(report, platform) == [problem]
+    if platform != sys.platform:
+        return
+
+    def app(command: list[str], **kwargs: object) -> Ran:
+        (tmp_path / "report.json").write_text(json.dumps(report), encoding="utf-8")
+        return Ran(0)
+
+    monkeypatch.setattr(smoke.subprocess, "run", app)
+    with pytest.raises(smoke.Failed, match=r"^the View menu reads back"):
+        smoke.smoke_window(tmp_path / "sci2audio-app", tmp_path / "report.json")
+
+
+def test_the_smoke_test_asks_for_the_titles_the_interface_gives_the_view_menu() -> None:
+    from sci2audio.web.i18n import strings
+    from sci2audio.web.view_menu import ITEMS
+
+    for language, titles in MENU.items():
+        s = strings(language)
+        assert list(smoke.VIEW_MENU[language]) == [s(key) for _, key, _ in ITEMS] == titles
+
+
+@pytest.mark.parametrize("platform", ["darwin", "win32"])
 def test_the_report_written_by_the_app_passes_the_smoke_check(
     tmp_path: Path, platform: str
 ) -> None:
@@ -1353,8 +1428,8 @@ def test_the_report_written_by_the_app_passes_the_smoke_check(
 
     config = server_config(50123, launched_as="window")
     engine = {"reputation_checks": False} if platform == "win32" else None
-    page = good_report()["page"]
-    write_report(tmp_path / "r.json", config, "window", page, engine=engine)  # type: ignore[arg-type]
+    page: Any = good_report()["page"]
+    write_report(tmp_path / "r.json", config, "window", page, engine=engine, menu=MENU["en"])
     report = json.loads((tmp_path / "r.json").read_text(encoding="utf-8"))
     assert smoke.window_problems(report, platform) == []
 
