@@ -20,6 +20,7 @@ from web_helpers import paper_bytes
 
 from conftest import Hold, Live, at_rest, check_axe, inside, settled, small_plan
 from sci2audio.app import JobSettings, save_settings
+from sci2audio.textprep import Category
 from sci2audio.voices import PREVIEW_TEXT, PREVIEW_TEXTS
 from sci2audio.voices import download as download_module
 from sci2audio.web import api, pages
@@ -796,6 +797,37 @@ def test_a_german_book_keeps_the_remembered_english_voice(
     page.wait_for_url(re.compile(r"/jobs/[0-9a-f]{16}-audio-\d+"))
     settings = page.request.get(f"{live.url}/api/v1/settings").json()["settings"]
     assert settings["voice"] == "af_bella"
+
+
+def test_a_kind_saved_as_skipped_silently_and_switched_off_here_is_remembered_so(
+    signed_in: Page, live: Live
+) -> None:
+    """#2329: the settings file can hold a kind as skipped silently while this page has only
+    its switch. Switched off, the kind is read as printed, and Make remembers that and every
+    other choice instead of sending a pair the settings refuse."""
+    page = signed_in
+    live.install_voice()
+    saved = JobSettings(skipped_silently=frozenset({Category.CODE, Category.FORMULAS}))
+    save_settings(saved, live.config.config_file)
+    text = b"# One\n\nSome words.\n\n```\nprint(1)\n```\n\nThe end.\n"
+    page.set_input_files(
+        "#file", files=[{"name": "note.md", "mimeType": "text/markdown", "buffer": text}]
+    )
+    page.get_by_role("button", name="Open and analyse").click()
+    page.wait_for_url(re.compile(r"/documents/[0-9a-f]{16}"))
+    expect(page.locator("#summary")).to_be_visible()
+    settled(page)
+    page.get_by_role("switch", name=re.compile("^Code blocks")).uncheck()
+    update(page)
+    page.get_by_label("Voice", exact=True).select_option("bm_george")
+    page.get_by_role("button", name="Make the audiobook").click()
+    page.wait_for_url(re.compile(r"/jobs/[0-9a-f]{16}-audio-\d+"))
+    expect(page.locator("#result")).to_have_text("Your audiobook is ready")
+    assert "print(1)" in {words for words, _, _ in live.voice.spoken}
+    settings = page.request.get(f"{live.url}/api/v1/settings").json()["settings"]
+    assert settings["voice"] == "bm_george"
+    assert settings["switched_off"] == ["code", "footnote-texts"]
+    assert settings["skipped_silently"] == ["formulas"]
 
 
 def test_the_language_of_the_text_is_chosen_for_this_document_only(

@@ -244,6 +244,24 @@ def test_a_flag_given_sets_its_setting_and_one_left_out_keeps_the_saved_one(
 
 
 @pytest.mark.parametrize("command", ["script", "convert"])
+def test_off_reads_as_printed_a_kind_saved_as_skipped_silently(
+    tmp_path: Path, command: str
+) -> None:
+    """#2329: the run's own choice wins over the saved one."""
+    saved = SAVED_FILE.replace(
+        '  "voice": ', '  "skipped_silently": ["code", "formulas"],\n  "voice": '
+    )
+    seen, _, err = given_on_the_command_line(tmp_path, command, ["--off", "code"], saved=saved)
+    assert seen == [
+        replace(
+            SAVED,
+            switched_off=SAVED.switched_off | {Category.CODE},
+            skipped_silently=frozenset({Category.FORMULAS}),
+        )
+    ], err
+
+
+@pytest.mark.parametrize("command", ["script", "convert"])
 def test_ignore_settings_lays_the_flags_over_the_defaults(tmp_path: Path, command: str) -> None:
     seen, _, _ = given_on_the_command_line(tmp_path, command, ["--ignore-settings"])
     assert seen == [DEFAULTS]
@@ -423,6 +441,7 @@ def started(
 SAVED_BOARD = {
     "language": "de",
     "switched_off": ["citations", "footnote-texts", "links"],
+    "skipped_silently": [],
     "chapters": None,
     "voice": "bm_george",
     "speed": 1.5,
@@ -438,6 +457,7 @@ API_CHOICES = [
         {
             "language": None,
             "switched_off": None,
+            "skipped_silently": None,
             "chapters": None,
             "voice": None,
             "speed": None,
@@ -458,6 +478,11 @@ API_CHOICES = [
         {"switched_off": ["code", "citations", "code"]},
         {"switched_off": frozenset({Category.CODE, Category.CITATIONS})},
     ),
+    (
+        {"skipped_silently": ["code", "formulas", "code"]},
+        {"skipped_silently": frozenset({Category.CODE, Category.FORMULAS})},
+    ),
+    ({"skipped_silently": []}, {}),
     ({"chapters": [1, 0, 1]}, {"chapters": (1, 0)}),
     ({"chapters": []}, {"chapters": ()}),
     ({"voice": "af_heart"}, {"voice": "af_heart"}),
@@ -489,6 +514,7 @@ def board_of(settings: JobSettings) -> dict[str, Any]:
     board: dict[str, Any] = {
         "language": settings.language,
         "switched_off": sorted(str(c) for c in settings.switched_off),
+        "skipped_silently": sorted(str(c) for c in settings.skipped_silently),
         "chapters": None if settings.chapters is None else list(settings.chapters),  # type: ignore[arg-type]
         "voice": settings.voice,
         "speed": settings.speed,
@@ -536,6 +562,16 @@ def test_an_audio_job_of_the_api_lays_its_choices_over_the_saved_settings(
     assert list(response.json()["settings"].items()) == list(board_of(settings).items())
 
 
+def test_a_job_started_again_from_the_board_keeps_its_own_kinds_skipped_silently(
+    tmp_path: Path,
+) -> None:
+    """#2329: Resume and Make it again send the board form back, so a job made with none
+    skipped silently stays so when the choice was saved since."""
+    saved = SAVED_FILE.replace('  "voice": ', '  "skipped_silently": ["code"],\n  "voice": ')
+    _, seen = started(tmp_path, dict(SAVED_BOARD), saved=saved)
+    assert [given.skipped_silently for given in seen] == [frozenset()]
+
+
 def test_a_job_of_the_api_takes_no_chapters_or_plugin_switch_from_the_settings_file(
     tmp_path: Path,
 ) -> None:
@@ -569,7 +605,20 @@ def refused(message: str) -> dict[str, str]:
     return {"error": "invalid", "message": message}
 
 
+# the three notice kinds can be skipped silently, and none that is also switched off (#2329)
+SILENT_REFUSED: list[tuple[dict[str, Any], dict[str, str]]] = [
+    (
+        {"skipped_silently": ["code", "links"]},
+        refused("skipped_silently must hold only code, formulas, tables-and-figures, got links"),
+    ),
+    (
+        {"skipped_silently": ["code", "formulas"], "switched_off": ["code"]},
+        refused("a category is either switched off or skipped silently: code"),
+    ),
+]
+
 API_REFUSED = [
+    *SILENT_REFUSED,
     (
         {"language": "x y"},
         refused("language must be a tag like 'en' or 'en-GB', got 'x y'"),
@@ -637,6 +686,7 @@ def test_a_wrong_choice_of_a_job_is_a_422_with_todays_body(
 SAVED_ANSWER = {
     "language": "de",
     "switched_off": ["citations", "footnote-texts", "links"],
+    "skipped_silently": [],
     "voice": "bm_george",
     "speed": 1.5,
     "letter_pace": "slowest",
@@ -650,6 +700,7 @@ SAVED_ANSWER = {
 DEFAULTS_ANSWER = {
     "language": "",
     "switched_off": ["footnote-texts"],
+    "skipped_silently": [],
     "voice": "",
     "speed": 1.0,
     "letter_pace": "normal",
@@ -699,6 +750,7 @@ def test_an_empty_output_folder_is_saved_as_none(tmp_path: Path, empty: str | No
 
 
 PUT_REFUSED = [
+    *SILENT_REFUSED,
     (
         {"language": "x y"},
         refused("language must be a tag like 'en' or 'en-GB', got 'x y'"),

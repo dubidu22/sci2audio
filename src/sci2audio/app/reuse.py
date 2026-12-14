@@ -46,7 +46,7 @@ from dataclasses import dataclass, replace
 from enum import Enum
 from typing import TYPE_CHECKING, Any
 
-from sci2audio.app.audiobook import MadeBy, made_by
+from sci2audio.app.audiobook import MadeBy, made_by, silent_kinds
 from sci2audio.app.cost import DEFAULT_MODEL
 from sci2audio.app.job import (
     OutputExistsError,
@@ -86,6 +86,7 @@ PRINTED_ORDER_ONLY = (
 # later and written only so needs its line here (`test_app_reuse.py` compares the two).
 LAST_WITHOUT = {
     "plugins": "1.4.1",
+    "skipped_silently": "1.5.0",
     "acronym_full_uses": "1.5.0",
     "acronym_scope": "1.5.0",
     "ai": "1.5.0",
@@ -182,10 +183,15 @@ class MadeWith:
             data, output = self.raw["settings"], self.raw["output"]
             if not isinstance(data, dict):  # else every setting would read as missing
                 raise TypeError("the settings are not a mapping")
+            silent_saved = "skipped_silently" in saved and "skipped_silently" not in data
             data = {name: getattr(settings, name) for name in saved} | data
+            switched_off = frozenset(Category(c) for c in data["switched_off"])
+            # a kind the record switched off stays read as printed, however it is saved since
+            silent = settings.skipped_silently - switched_off if silent_saved else _silent(data)
             kept = JobSettings(
                 language=data["language"],
-                switched_off=frozenset(Category(c) for c in data["switched_off"]),
+                switched_off=switched_off,
+                skipped_silently=silent,
                 chapters=settings.chapters,
                 voice=data["voice"],
                 speed=data["speed"],
@@ -205,9 +211,9 @@ class MadeWith:
         return kept, kept_output
 
     def kept_or_own(self, settings: JobSettings) -> JobSettings:
-        """`settings` with the language, voice, categories switched off, plugins, AI switch
-        and model the chapters were made with, all that the web's note of an audiobook
-        needs (and its replay of what a model decided); never
+        """`settings` with the language, voice, categories switched off and skipped
+        silently, plugins, AI switch and model the chapters were made with, all that the
+        web's note of an audiobook needs (and its replay of what a model decided); never
         refuses: `settings` as given when the record does not hold them readably. Looser
         than `kept_settings` on purpose: it reads nothing else, so a part it does not need
         cannot stop it."""
@@ -220,6 +226,7 @@ class MadeWith:
                 language=data["language"],
                 voice=data["voice"],
                 switched_off=frozenset(Category(c) for c in data["switched_off"]),
+                skipped_silently=_silent(data),
                 plugins=data.get("plugins", True),
                 ai=data.get("ai", False),
                 ai_model=data.get("ai_model", DEFAULT_MODEL),
@@ -254,6 +261,12 @@ class MadeWith:
         if self.raw is None:
             raise OutputExistsError(EARLIER_VERSION)
         return self.raw
+
+
+def _silent(settings: dict[str, Any]) -> frozenset[Category]:
+    """The kinds a record's `settings` name as skipped silently; ValueError for what no job
+    writes."""
+    return frozenset(Category(kind) for kind in silent_kinds(settings))
 
 
 class BookVerdict(Enum):
