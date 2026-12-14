@@ -5,6 +5,7 @@ open only in the installers' smoke tests on macOS and Windows (#13)."""
 
 from __future__ import annotations
 
+import contextlib
 import html
 import http.cookiejar
 import json
@@ -64,6 +65,8 @@ class FakeWindow:
         self.localization = dict(options.get("localization") or {})
 
     def run_js(self, script: str) -> str:
+        if script == view_menu.PAGE_STATE:  # no Listen page (#2325)
+            return json.dumps({"areas": False, "keys": True})
         assert script == window.SELF_CHECK
         page = self.pages.pop(0)
         if isinstance(page, Exception):
@@ -82,9 +85,33 @@ class FakeWindow:
         self.destroyed = True
 
 
+class FakeSeparator:
+    """`webview.menu.MenuSeparator`."""
+
+
+@dataclass
+class FakeAction:
+    """`webview.menu.MenuAction`: pywebview calls `function` on a new thread per click."""
+
+    title: str
+    function: Callable[[], Any]
+
+
+@dataclass
+class FakeMenuOfItems:
+    """`webview.menu.Menu`."""
+
+    title: str
+    items: list[Any]
+
+
 class FakeWebview:
     """pywebview's module as the app uses it. `while_open` runs inside `start()`, where the
     real one runs the window until it is closed."""
+
+    menu: Any = types.SimpleNamespace(
+        Menu=FakeMenuOfItems, MenuAction=FakeAction, MenuSeparator=FakeSeparator
+    )
 
     def __init__(self, while_open: Callable[[FakeWindow], None] = lambda w: None) -> None:
         self.settings = {
@@ -120,6 +147,8 @@ def folders(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     monkeypatch.setattr(window, "load_appkit", lambda: None)
     # never the system's own window calls on a fake window's handle (Windows, #1749)
     monkeypatch.setattr(window, "put_on_top", lambda handle: None)
+    # never .NET's own delegate types, which only pywebview's Windows engine brings (#2325)
+    monkeypatch.setattr(window, "gui_delegate", lambda call: call)
     handlers = list(window.log.handlers)
     yield tmp_path
     for handler in window.log.handlers:
@@ -267,10 +296,10 @@ def test_the_self_test_reads_the_interface_writes_its_report_and_closes(
     # on Windows the report names WebView2's reputation checks: unknown here, as the fake
     # window has no WebView2 control (#644; the tests below give it one)
     engine: dict[str, Any] = {}
+    if sys.platform in ("darwin", "win32"):
+        engine = {"menu": []}  # the fake window has no menu bar (#2324, #2325)
     if sys.platform == "win32":
-        engine = {"engine": {"reputation_checks": None}}
-    elif sys.platform == "darwin":
-        engine = {"menu": []}  # the fake window has no menu bar (#2324)
+        engine["engine"] = {"reputation_checks": None}
     assert found == {
         "version": __version__,
         "launched_as": "window",
@@ -927,9 +956,13 @@ def test_on_a_mac_the_view_menu_gets_the_six_items_in_order(a_mac: OnAMac) -> No
     assert [item.keyEquivalent() for item in a_mac.appkit.edit.items] == ["c", "v"]
 
 
-def test_the_window_is_made_without_a_menu_of_its_own_on_every_system(folders: Path) -> None:
+@pytest.mark.parametrize("platform", ["darwin", "linux"])
+def test_off_windows_the_window_is_made_without_a_menu_of_its_own(
+    folders: Path, platform: str
+) -> None:
     """With a `menu=` pywebview would leave out its own View and Edit menus (macOS)."""
     app_window, _ = make_window(folders)
+    app_window.platform = platform
     app_window.open()
     (win,) = app_window.webview.windows
     assert "menu" not in win.options
@@ -1057,6 +1090,309 @@ def test_the_self_test_report_names_the_menus_items(a_mac: OnAMac, folders: Path
     assert json.loads(report.read_text(encoding="utf-8"))["menu"] == VIEW_TITLES
 
 
+# ---- the window's View menu on Windows (#2325, spec #2294 decision 21) -----------------------
+
+
+class GuiThread:
+    """The thread WinForms made the window on: the fake items below fail when they are
+    touched from any other, as a control's calls must come from its own (#1749)."""
+
+    def __init__(self) -> None:
+        self.here = False
+
+    def run(self, call: Callable[[], Any]) -> Any:
+        self.here = True
+        try:
+            return call()
+        finally:
+            self.here = False
+
+
+class StripItem:
+    """A ToolStripItem: a title, a click, and for a menu its own items."""
+
+    def __init__(self, gui: GuiThread, text: str, click: Callable[[], Any] | None = None) -> None:
+        self._gui, self._text, self._click = gui, text, click
+        self._enabled = True
+        self._key: str | None = None
+        self.DropDownItems: list[StripItem] = []
+
+    @property
+    def Text(self) -> str:
+        assert self._gui.here, "WinForms off its own thread"
+        return self._text
+
+    @property
+    def Enabled(self) -> bool:
+        return self._enabled
+
+    @Enabled.setter
+    def Enabled(self, value: bool) -> None:
+        assert self._gui.here, "WinForms off its own thread"
+        assert value is True or value is False  # .NET takes a Boolean, nothing like one
+        self._enabled = value
+
+    @property
+    def ShortcutKeyDisplayString(self) -> str | None:
+        return self._key
+
+    @ShortcutKeyDisplayString.setter
+    def ShortcutKeyDisplayString(self, value: str) -> None:
+        assert self._gui.here, "WinForms off its own thread"
+        self._key = value
+
+    @property
+    def ShortcutKeys(self) -> None:
+        pytest.fail("a key that acts in the menu would act beside the page's own")
+
+    @ShortcutKeys.setter
+    def ShortcutKeys(self, value: Any) -> None:
+        pytest.fail("a key that acts in the menu would act beside the page's own")
+
+    @property
+    def Checked(self) -> None:
+        pytest.fail("an item carries no check mark: the page does not tell the menu its state")
+
+    @Checked.setter
+    def Checked(self, value: bool) -> None:
+        pytest.fail("an item carries no check mark: the page does not tell the menu its state")
+
+
+class BrowserForm:
+    """pywebview's window on Windows: its controls, the WebView2 one and, where the window
+    was made with a `menu=`, the MenuStrip it builds from it."""
+
+    def __init__(self, control: Any = None, gui: GuiThread | None = None) -> None:
+        self.gui = gui or GuiThread()
+        self.webview = control
+        self.Controls: list[Any] = [control]
+
+    def build(self, menus: list[Any]) -> None:
+        if menus:
+            items = [self._made(menu) for menu in menus]
+            self.Controls.insert(0, types.SimpleNamespace(Items=items))
+
+    def _made(self, what: Any) -> StripItem:
+        if isinstance(what, FakeSeparator):
+            return StripItem(self.gui, "")
+        if isinstance(what, FakeAction):
+            return StripItem(self.gui, what.title, what.function)
+        made = StripItem(self.gui, what.title)
+        made.DropDownItems = [self._made(item) for item in what.items]
+        return made
+
+    def Invoke(self, call: Callable[[], Any]) -> Any:
+        return self.gui.run(call)
+
+
+class WindowsWebview(FakeWebview):
+    """pywebview on Windows: its window is made and shown inside `start()`, which returns
+    when the test closes it."""
+
+    def __init__(self, gui: GuiThread) -> None:
+        super().__init__()
+        self.gui = gui
+        self.form = BrowserForm(FakeControl(FakeSettings()), gui)
+        self.shown, self.closed = threading.Event(), threading.Event()
+
+    def create_window(self, title: str, url: str, **options: Any) -> FakeWindow:
+        self.windows.append(MenuWindow(title, url, **options))
+        return self.windows[-1]
+
+    def start(self, **options: Any) -> None:
+        win: Any = self.windows[-1]
+        self.form.build(win.options.get("menu") or [])
+        win.native = self.form
+        self.gui.run(win.events.before_show.fire)
+        self.shown.set()
+        assert self.closed.wait(30)
+
+
+@dataclass
+class OnAPc:
+    """The app's window on Windows, shown."""
+
+    app: window.AppWindow
+    webview: WindowsWebview
+
+    @property
+    def win(self) -> Any:
+        return self.webview.windows[-1]
+
+    @property
+    def view(self) -> list[StripItem]:
+        """The items of the one menu in the window's menu bar, with its lines."""
+        (strip, _control) = self.webview.form.Controls
+        (menu,) = strip.Items
+        assert menu._text == "View"
+        return list(menu.DropDownItems)
+
+    @property
+    def items(self) -> dict[str, StripItem]:
+        return {item._text: item for item in self.view if item._text}
+
+    def load(self, **state: bool) -> None:
+        self.win.state = {"areas": False, "keys": True, **state}
+        self.app.loaded()
+
+    def choose(self, title: str) -> None:
+        """A click: pywebview runs the item's function on a thread of its own."""
+        item = self.items[title]
+        assert item.Enabled
+        assert item._click is not None
+        thread = threading.Thread(target=item._click)
+        thread.start()
+        thread.join(10)
+        self.app._opening.submit(lambda: None).result(10)
+
+    def enabled(self) -> list[str]:
+        return [title for title, item in self.items.items() if item.Enabled]
+
+    def keys(self) -> dict[str, str]:
+        found = {title: item.ShortcutKeyDisplayString for title, item in self.items.items()}
+        return {title: key for title, key in found.items() if key}
+
+
+@contextlib.contextmanager
+def shown_on_windows(
+    folders: Path, webview: WindowsWebview, selftest: Path | None = None
+) -> Iterator[OnAPc]:
+    """The window as `open` makes and runs it, shown while the test looks."""
+    sock = bind()
+    config = make_config(folders, port=sock.getsockname()[1], launched_as="window")
+    server = launch.Background(sock, config)
+    app = window.AppWindow(webview, server, config, platform="win32", selftest=selftest)
+    running = threading.Thread(target=app.open)
+    running.start()
+    try:
+        assert webview.shown.wait(30)
+        yield OnAPc(app, webview)
+    finally:
+        webview.closed.set()
+        running.join(30)
+        sock.close()
+
+
+@pytest.fixture
+def a_pc(folders: Path, monkeypatch: pytest.MonkeyPatch, app_lines: list[str]) -> Iterator[OnAPc]:
+    monkeypatch.setattr(window, "system_language", lambda: "en")
+    with shown_on_windows(folders, WindowsWebview(GuiThread())) as pc:
+        yield pc
+
+
+def test_on_windows_the_window_has_a_view_menu_with_the_six_items_in_order(a_pc: OnAPc) -> None:
+    assert list(a_pc.items) == VIEW_TITLES  # the order of the Mac's
+    assert [item._text for item in a_pc.view][-2:] == ["", "Settings…"]  # after a line
+
+
+@pytest.mark.parametrize(
+    ("title", "view"),
+    [
+        ("Figures pane", "figures"),
+        ("Footnote strip", "footnotes"),
+        ("Side panel", "panel"),
+        ("Focus listening", "focus"),
+        ("Reset layout", "reset"),
+    ],
+)
+def test_on_windows_an_item_runs_one_fixed_expression_on_the_windows_own_thread(
+    a_pc: OnAPc, title: str, view: str
+) -> None:
+    a_pc.load(areas=True)
+    a_pc.choose(title)
+    ((ran, thread),) = a_pc.win.scripts
+    assert ran == f'globalThis.windowView?.("{view}")'
+    assert thread.startswith("sci2audio-open")
+    assert a_pc.win.loads == []
+
+
+def test_on_windows_settings_goes_to_the_settings_page(a_pc: OnAPc) -> None:
+    a_pc.load()
+    a_pc.choose("Settings…")
+    assert a_pc.win.scripts == []
+    assert a_pc.win.loads == [f"{a_pc.app.config.origin}/settings"]
+
+
+def test_on_windows_the_area_items_are_enabled_on_the_listen_page_only(a_pc: OnAPc) -> None:
+    rest = ["Reset layout", "Settings…"]
+    assert a_pc.enabled() == rest  # before the first page
+    a_pc.load()
+    assert a_pc.enabled() == rest
+    a_pc.load(areas=True)
+    assert a_pc.enabled() == VIEW_TITLES
+    a_pc.load()
+    assert a_pc.enabled() == rest
+
+
+def test_on_windows_the_switches_show_the_pages_keys_unless_those_are_off(a_pc: OnAPc) -> None:
+    """G, B, P and F as text only: the page acts on the keys (a key that acts in the menu
+    fails the fake item), and shows none while the person has them switched off."""
+    keys = dict(zip(AREAS, "GBPF", strict=True))
+    assert a_pc.keys() == keys  # from the start
+    a_pc.load(areas=True)
+    assert a_pc.keys() == keys
+    a_pc.load(areas=True, keys=False)
+    assert a_pc.keys() == {}
+    a_pc.load(areas=True)
+    assert a_pc.keys() == keys
+
+
+def test_on_windows_a_menu_that_cannot_be_made_is_logged_and_the_window_opens(
+    folders: Path, app_lines: list[str]
+) -> None:
+    webview = WindowsWebview(GuiThread())
+    webview.menu = None  # an engine without pywebview's menus
+    with shown_on_windows(folders, webview) as pc:
+        assert "menu" not in pc.win.options
+        (line,) = app_lines
+        assert line.startswith("the View menu could not be made: AttributeError: ")
+        pc.win.state = AssertionError("nothing to ask the page for")
+        pc.app.loaded()
+        assert len(app_lines) == 1
+
+
+def test_on_windows_a_menu_whose_items_cannot_be_reached_is_logged_and_the_window_opens(
+    folders: Path, app_lines: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    webview = WindowsWebview(GuiThread())
+    monkeypatch.setattr(webview.form, "build", lambda menus: None)  # it built no MenuStrip
+    with shown_on_windows(folders, webview) as pc:
+        assert app_lines == ["the View menu could not be filled: LookupError: no View menu"]
+        # WebView2's own set-up is not left out for it (#644)
+        assert len(webview.form.webview.ready_handlers) == 1
+        pc.win.state = AssertionError("nothing to ask the page for")
+        pc.app.loaded()
+        assert len(app_lines) == 1
+
+
+def test_on_windows_the_self_test_report_names_the_menus_items(
+    folders: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(window, "system_language", lambda: "en")
+    report = folders / "report.json"
+    with shown_on_windows(folders, WindowsWebview(GuiThread()), report) as pc:
+        pc.win.pages = [{"title": "Library", "host": "127.0.0.1:1", "path": "/"}]
+        pc.load()
+    assert json.loads(report.read_text(encoding="utf-8"))["menu"] == VIEW_TITLES
+
+
+def test_a_call_for_the_gui_thread_is_made_with_the_engines_own_delegate(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """As pywebview hands its own calls to the form's `Invoke`: a `Func[Type]`."""
+
+    class Func:
+        def __class_getitem__(cls, answers: Any) -> Any:
+            return lambda call: ("delegate", answers, call)
+
+    winforms = types.SimpleNamespace(Func=Func, Type="System.Type")
+    platforms = types.SimpleNamespace(winforms=winforms)
+    monkeypatch.setitem(sys.modules, "webview", types.SimpleNamespace(platforms=platforms))
+    monkeypatch.setitem(sys.modules, "webview.platforms", platforms)
+    call = object()
+    assert window.gui_delegate(call) == ("delegate", "System.Type", call)  # type: ignore[arg-type]
+
+
 # ---- the engine, the language, the log ----------------------------------------------------
 
 
@@ -1140,8 +1476,8 @@ class DotNetEvent:
         return self
 
 
-def native_with(control: Any) -> Any:
-    return type("BrowserForm", (), {"webview": control})()
+def native_with(control: Any) -> BrowserForm:
+    return BrowserForm(control)
 
 
 @pytest.fixture
@@ -1170,7 +1506,11 @@ def self_test_window(
 
     def while_open(win: FakeWindow) -> None:
         win.native = native  # type: ignore[attr-defined]
-        win.events.before_show.fire()
+        if isinstance(native, BrowserForm):
+            native.build(win.options.get("menu") or [])
+            native.gui.run(win.events.before_show.fire)
+        else:
+            win.events.before_show.fire()
         control = getattr(native, "webview", None)
         pages: list[Any] = [{"path": "/start"}, {**library, "host": config.origin[7:]}]
         if isinstance(control, FakeControl):
@@ -1253,7 +1593,8 @@ def test_a_window_without_the_setting_logs_it_and_opens_all_the_same(
     _, report = self_test_window(folders, "win32", native)
     assert report["page"]["path"] == "/"  # the window opened the library
     assert report["engine"] == {"reputation_checks": None}  # the smoke test fails on it
-    (line,) = app_lines
+    # without a form there is no menu bar either, which is logged on its own (#2325)
+    (line,) = [line for line in app_lines if not line.startswith("the View menu")]
     assert line.startswith(said)
     control = getattr(native, "webview", None)
     if isinstance(control, FakeControl):

@@ -72,7 +72,7 @@ from sci2audio.web.config import ServerConfig, app_log_file, server_config
 from sci2audio.web.i18n import DEFAULT_LANGUAGE, LANGUAGES, Strings, strings
 from sci2audio.web.instance import Problem, full_paths, open_files, release, take
 from sci2audio.web.launch import Background, bind, run_alone
-from sci2audio.web.view_menu import PAGE_STATE, SETTINGS, ViewMenu, view_script
+from sci2audio.web.view_menu import PAGE_STATE, SETTINGS, StripViewMenu, ViewMenu, view_script
 
 WINDOW_SYSTEMS = frozenset({"darwin", "win32"})  # where pywebview has a bundled engine
 TITLE = "sci2audio"
@@ -252,6 +252,15 @@ def on_main_thread(call: Callable[..., Any], *args: Any) -> None:
     helper.callAfter(call, *args)
 
 
+def gui_delegate(call: Callable[[], None]) -> Any:
+    """`call` as the delegate a WinForms form's `Invoke` takes, of the .NET type pywebview's
+    Windows engine hands it its own calls in. `Invoke` runs it on the window's GUI thread,
+    lets go of Python's interpreter lock while it waits (#1749) and raises what it raised."""
+    from webview.platforms import winforms  # pyright: ignore[reportMissingImports]
+
+    return winforms.Func[winforms.Type](call)
+
+
 def watch_quit(finish: Callable[[], None]) -> None:
     """Run `finish` when macOS quits the app (the Dock, Cmd-Q or an Apple Event): Cocoa's
     `terminate:` then ends the process with `exit()` once the window agreed to close, so
@@ -410,7 +419,10 @@ class AppWindow:
         self._opening = ThreadPoolExecutor(max_workers=1, thread_name_prefix="sci2audio-open")
         # set while a handed file is on its way: the self test then waits for its page
         self._awaiting_document = threading.Event()
-        self.view_menu: ViewMenu | None = None  # on macOS, once it is filled (#2324)
+        # on Windows, the menu the window is made with (#2325)
+        self._strip: StripViewMenu | None = None
+        # once it is filled, on macOS (#2324) and Windows
+        self.view_menu: ViewMenu | StripViewMenu | None = None
         self._following = threading.Lock()
         self.finder: Any = None  # the Apple Event handler, kept while the window runs
         # what other threads ask of the window (#1749), held until it can take calls: its
@@ -438,6 +450,7 @@ class AppWindow:
             zoomable=True,  # larger text for those who need it
             confirm_close=False,  # set by `closing` while an audiobook is being made
             localization=close_strings(self.strings()),
+            **self.menu_options(),
         )
         self.window.events.closing += self.closing
         self.window.events.loaded += self.loaded
@@ -490,6 +503,20 @@ class AppWindow:
         the window's own thread, as `show` is."""
         self._post(lambda: self.go_to(page))
 
+    def menu_options(self) -> dict[str, Any]:
+        """What the window is made with for its View menu: a `menu=` on Windows (#2325), where
+        pywebview has none of its own. Never raises: the log says why there is no menu."""
+        if self.platform != "win32":
+            return {}
+        try:
+            strip = StripViewMenu(self.strings(), self.choose)
+            options = {"menu": [strip.made(self.webview.menu)]}
+        except Exception as error:  # an engine whose menus are others
+            log.warning("the View menu could not be made: %s", _reason(error))
+            return {}
+        self._strip = strip
+        return options
+
     def fill_view_menu(self) -> None:
         """Put the app's items into the View menu pywebview makes on macOS (#2324), once
         Cocoa's main thread runs: pywebview makes the menu bar just before it does. Never
@@ -502,9 +529,9 @@ class AppWindow:
         except Exception as error:
             log.warning("the View menu could not be filled: %s", _reason(error))
 
-    def _fill_view_menu(self, menu: ViewMenu) -> None:
+    def _fill_view_menu(self, menu: ViewMenu | StripViewMenu, *form: Any) -> None:
         try:
-            menu.fill()
+            menu.fill(*form)
         except Exception as error:  # an engine whose menus or classes are others
             log.warning("the View menu could not be filled: %s", _reason(error))
         else:
@@ -519,13 +546,18 @@ class AppWindow:
         try:
             with self._following:
                 page = json.loads(self.window.run_js(PAGE_STATE) or "{}")
-                on_main_thread(menu.follow, page.get("areas") is True, page.get("keys") is True)
+                areas, keys = page.get("areas") is True, page.get("keys") is True
+                if self.platform == "win32":
+                    self.window.native.Invoke(gui_delegate(lambda: menu.follow(areas, keys)))
+                else:
+                    on_main_thread(menu.follow, areas, keys)
         except Exception as error:  # the engine's own errors
             log.warning("the View menu could not follow the page: %s", _reason(error))
 
     def choose(self, view: str) -> None:
-        """An item of the View menu was chosen (#2324): on Cocoa's main thread, so the page's
-        part is queued for the window's own thread, as `show` is."""
+        """An item of the View menu was chosen (#2324): on Cocoa's main thread, or on Windows a
+        new thread for each click, so the page's part is queued for the window's own thread,
+        as `show` is."""
         self._post(lambda: self._act(view))
 
     def _act(self, view: str) -> None:
@@ -617,14 +649,16 @@ class AppWindow:
             return True
 
     def before_show(self) -> None:
-        """Once pywebview made the window. On macOS: fill its View menu (#2324). On Windows
-        its WebView2 control is not ready yet: watch for it to be ready. pywebview runs this
+        """Once pywebview made the window: fill its View menu (#2324, #2325). On Windows its
+        WebView2 control is not ready yet: watch for it to be ready. pywebview runs this
         on the GUI thread, and the control's ready event too, which WebView2's settings
         require (pywebview's `loaded` handlers run on threads of their own)."""
         if self.platform == "darwin":
             self.fill_view_menu()
         if self.platform != "win32":
             return
+        if self._strip is not None:
+            self._fill_view_menu(self._strip, getattr(self.window, "native", None))
         try:
             self.window.native.webview.CoreWebView2InitializationCompleted += self.engine_ready
         except Exception as error:  # no native object, or not the WebView2 engine
@@ -676,8 +710,8 @@ class AppWindow:
         return True
 
     def loaded(self) -> None:
-        """Each page load: the close question follows the page's language, and on macOS the
-        View menu follows the page (#2324). In the self test, once the interface (not the
+        """Each page load: the close question follows the page's language, and the View menu
+        the page (#2324, #2325). In the self test, once the interface (not the
         start link, nor a load that ended on no page) has loaded: read it, write the report
         and close. The first load also lets the window take the calls held for it (#1749)."""
         self.window_ready()
@@ -706,7 +740,7 @@ class AppWindow:
         if self.platform == "win32":
             engine = {"reputation_checks": self.reputation_checks}
         menu = None
-        if self.platform == "darwin":
+        if self.platform in WINDOW_SYSTEMS:
             menu = self.view_menu.titles if self.view_menu else []
         write_report(self.selftest, self.config, "window", found, engine=engine, menu=menu)
         self.window.destroy()
@@ -722,9 +756,9 @@ def write_report(
     menu: list[str] | None = None,
 ) -> None:
     """The self test's findings: the version, how it was launched, the server's origin, what the
-    page showed and, on Windows, the engine's settings as read back (#644), on macOS the app's
-    items in the View menu, empty where it could not be filled (#2324). Never the start-up
-    token."""
+    page showed, on Windows the engine's settings as read back (#644), and the app's items in
+    the window's View menu, empty where it could not be filled (#2324, #2325). Never the
+    start-up token."""
     report: dict[str, Any] = {
         "version": __version__,
         "launched_as": launched_as,

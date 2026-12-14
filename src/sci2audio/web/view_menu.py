@@ -1,19 +1,22 @@
-"""The window's own View menu (#2324, spec #2294 decision 21): on macOS the menu bar's View
-menu switches the Listen page's areas, resets its layout and opens Settings.
+"""The window's own View menu (#2324, #2325, spec #2294 decision 21): it switches the Listen
+page's areas, resets its layout and opens Settings.
 
-The items stand in the View menu pywebview makes itself, after its full-screen item: a
-`menu=` given to its window would take that menu and the Edit menu, and with it Cmd-C, away.
+On macOS the items stand in the View menu pywebview makes itself, after its full-screen item
+(`ViewMenu`): a `menu=` given to its window would take that menu and the Edit menu, and with
+it Cmd-C, away. On Windows pywebview makes no menu of its own, so the window is made with a
+`menu=` of the one View menu, which pywebview builds as a MenuStrip (`StripViewMenu`).
 An item says what was chosen (`choose`), and the app then runs one fixed expression in the
 page (`view_script`), which has the receiver (`windowView` in app.js). It goes that way
 round only: the page has no bridge to Python, so the menu cannot know what is shown and its
 items carry no check marks. The app asks each page it has loaded what it holds (`PAGE_STATE`)
-and the items follow (`ViewMenu.follow`).
+and the items follow (`follow`).
 """
 
 from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from functools import partial
 from typing import Any
 
 from sci2audio.web.i18n import Strings
@@ -128,3 +131,48 @@ class ViewMenu:
             return False
         key = str(item.keyEquivalent())
         return bool(key) and str(event.charactersIgnoringModifiers()).lower() == key
+
+
+class StripViewMenu:
+    """The View menu of the window's menu bar on Windows. pywebview builds it from `made`
+    while it makes the window; `fill` and `follow` then set on its MenuStrip what pywebview's
+    menus cannot say, so they run on the window's GUI thread. `choose` must not wait:
+    pywebview calls it on a new thread for each click."""
+
+    def __init__(self, s: Strings, choose: Callable[[str], None]) -> None:
+        self.title = s("listen.view")
+        self.names = {view: s(key) for view, key, _ in ITEMS}
+        self.choose = choose
+        self.items: dict[str, Any] = {}
+        self.titles: list[str] = []  # as read back from the menu, for the self test's report
+
+    def made(self, kinds: Any) -> Any:
+        """The menu for the window's `menu=` (`kinds`: pywebview's module of menu classes)."""
+        items = [kinds.MenuAction(self.names[v], partial(self.choose, v)) for v, _, _ in ITEMS]
+        return kinds.Menu(self.title, [*items[:-1], kinds.MenuSeparator(), items[-1]])
+
+    def fill(self, form: Any) -> None:
+        """Reach the items in the window's form and set them for no page yet, keys shown.
+        Raises LookupError where pywebview made no such menu."""
+        views = {name: view for view, name in self.names.items()}
+        entries = self._view_menu(form).DropDownItems
+        found = {str(item.Text): item for item in entries if str(item.Text) in views}
+        self.items = {views[title]: item for title, item in found.items()}
+        self.follow(areas=False, keys=True)
+        self.titles = list(found)
+
+    def follow(self, areas: bool, keys: bool) -> None:
+        """A page has loaded: the area items are enabled where it has the areas. Their keys
+        are text only (`ShortcutKeyDisplayString`, never `ShortcutKeys`), as the page acts on
+        them itself, and go while the person has the keys switched off."""
+        for view, _, key in ITEMS:
+            item = self.items[view]
+            item.Enabled = areas or view in EVERYWHERE
+            item.ShortcutKeyDisplayString = key.upper() if keys else ""
+
+    def _view_menu(self, form: Any) -> Any:
+        for control in form.Controls:
+            for entry in getattr(control, "Items", ()):  # only the menu bar has any
+                if str(entry.Text) == self.title:
+                    return entry
+        raise LookupError("no View menu")
