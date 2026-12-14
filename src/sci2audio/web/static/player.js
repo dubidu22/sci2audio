@@ -288,9 +288,11 @@ function readAlong() {
     if (reached.some((event) => silentItems.has(event[2]) && event[3] === "placed")) cue();
   }
 
-  // one flash at a time: items close together never flicker. The minimised pane and Focus
-  // listening, which shows no pane, give none, also not later.
+  // one tone for the items reached at once, also where no pane shows (#2341). One flash at a
+  // time: items close together never flicker. The minimised pane and Focus listening, which
+  // shows no pane, give none, also not later.
   function cue() {
+    if (listen.dataset.silentCue === "sound") sound("silent");
     if (listen.dataset.silentCue !== "flash" || focusing || figuresFold?.minimised()) return;
     if (figures.classList.contains("cued")) return;
     figures.classList.add("cued");
@@ -861,6 +863,7 @@ function readAlong() {
   // `onward`: the voice goes on there by itself, so what it reaches still gives its cue
   function seek(c, time, start, onward = false) {
     if (!onward) passed = showsAt(time);
+    if (start && !onward) readyTones();
     const target = chapters[c];
     const at = Math.max(0, time - target.offset);
     const go = () => {
@@ -981,8 +984,10 @@ function readAlong() {
   play.addEventListener("click", () => {
     touched = true;
     if (loaded < 0) seek(0, chapters[0].start, true);
-    else if (audio.paused) audio.play().catch(() => {});
-    else audio.pause();
+    else if (audio.paused) {
+      readyTones();
+      audio.play().catch(() => {});
+    } else audio.pause();
   });
   // next and previous step by sentence, never into the middle of a cut one (#480), and with
   // Skip footnotes on never into a skipped note's text: Next from its hint goes to the first
@@ -1387,7 +1392,8 @@ function readAlong() {
   const sounding = document.getElementById("listen")?.dataset.sounds === "on"; // Settings (#397)
   const CAPTURE_BACK = 1.2; // seconds into a sentence in which a key takes the one that just ended
   const TOAST_FOR = 60000; // ms the toast's Undo stays
-  const TONES = { note: 660, quote: 880, card: 770, mark: 990 }; // Hz, as the design's prototype
+  // Hz: a capture's as the design's prototype, and lower, for an item skipped silently (#2341)
+  const TONES = { note: 660, quote: 880, card: 770, mark: 990, silent: 440 };
   let captures = data.captures || []; // {id, type, sentence, text, chunk, state}, in reading order
   let undo = null; // what the toast's Undo does
   let toastTimer = 0;
@@ -1400,6 +1406,7 @@ function readAlong() {
   let captureQueue = Promise.resolve(); // the changes the keys and the buttons asked for
   let fresh = new Set(); // ids of captures whose flag slides out on the next draw
   let tones = null; // the AudioContext, made on the first sound
+  let ringing = 0; // the tones sounding now
 
   sortCaptures(); // on one sentence, in the dock's order
   const elementOf = (capture) => (capture.chunk === null ? "" : chunks[capture.chunk]?.[3] || "");
@@ -1438,25 +1445,53 @@ function readAlong() {
     return element ? { id, chunk: Number(element.dataset.chunk), element } : null;
   }
 
-  // a short tone of the capture's own pitch, if Settings leaves the sounds on; made in this
-  // page, never fetched
+  // the audio output is open only while a tone sounds: an open one keeps the computer awake
+  function openTones() {
+    tones = tones || new AudioContext();
+    tones.resume().catch(() => {});
+  }
+
+  function restTones() {
+    if (!ringing) tones.suspend().catch(() => {});
+  }
+
+  // a press that starts the voice opens the output once for the soft sound (#2341), which comes
+  // later, with no press: WebKit leaves an output first opened then silent
+  function readyTones() {
+    if (!sounding || listen.dataset.silentCue !== "sound") return;
+    try {
+      openTones();
+      restTones();
+    } catch {
+      // no audio here
+    }
+  }
+
+  // a short tone of the kind's own pitch, if Settings leaves the sounds on; made in this
+  // page, never fetched. The one for an item skipped silently is softer than a capture's.
   function sound(kind) {
     if (!sounding) return;
+    const [peak, rise, fall] = kind === "silent" ? [0.04, 0.04, 0.25] : [0.08, 0.01, 0.18];
     try {
-      tones = tones || new AudioContext();
+      openTones();
       const now = tones.currentTime;
       const tone = tones.createOscillator();
       const gain = tones.createGain();
       tone.type = "sine";
       tone.frequency.value = TONES[kind];
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(0.08, now + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+      gain.gain.exponentialRampToValueAtTime(peak, now + rise);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + fall);
       tone.connect(gain).connect(tones.destination);
+      tone.onended = () => {
+        ringing--;
+        restTones();
+      };
       tone.start(now);
-      tone.stop(now + 0.2);
+      tone.stop(now + fall + 0.02);
+      ringing++;
     } catch {
-      // no audio here: the toast says it
+      // no audio here: a capture's toast says it
     }
   }
 

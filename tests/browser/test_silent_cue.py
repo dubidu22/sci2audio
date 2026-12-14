@@ -1,6 +1,7 @@
 """The cue for an item skipped silently (#2340, spec #2294 decisions 5, 17, 24 and 25): the
 figures pane lights up once when the voice, playing on, passes the item, and never on a move,
-while the pane is minimised, in Focus listening or with the cue None. The books are real ones
+while the pane is minimised, in Focus listening or with the cue None. With Soft sound chosen a
+quiet tone plays instead, there too (#2341). The books are real ones
 whose tables were skipped silently and whose code block has its notice; they
 are played for real, at three times the speed.
 """
@@ -11,6 +12,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+import pytest
 from playwright.sync_api import Page, expect
 from test_figures_pane import frames, move_to, player_data, shown, wait_shown
 from test_listen_growing import making
@@ -20,7 +22,7 @@ from test_settings import cookie
 from conftest import Live, at_rest, check_axe, saving
 from sci2audio.app import JobSettings, save_settings
 from sci2audio.textprep import Category
-from sci2audio.web.i18n import SILENT_CUE_COOKIE
+from sci2audio.web.i18n import SILENT_CUE_COOKIE, SOUNDS_COOKIE
 
 BOOK = (
     b"# One\n\nSome text stands before it.\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n"
@@ -46,6 +48,47 @@ WATCH = """() => {
         }
     }).observe(pane, { attributes: true, attributeFilter: ['class'] });
 }"""
+# keeps each tone the page starts, with its pitch, its loudest and its length, and what was
+# pressed when the page opened its audio output
+HEAR = """
+    window.tones = [];
+    window.opened = [];
+    const Real = window.AudioContext;
+    window.AudioContext = class extends Real {
+        constructor(...options) {
+            super(...options);
+            window.output = this;
+            window.opened.push(window.event?.type);
+        }
+        createOscillator() {
+            const tone = super.createOscillator();
+            const heard = { peak: 0 };
+            const [start, stop] = [tone.start.bind(tone), tone.stop.bind(tone)];
+            tone.start = (at) => {
+                heard.hz = tone.frequency.value;
+                heard.from = at;
+                window.tones.push(heard);
+                start(at);
+            };
+            tone.stop = (at) => { heard.lasts = at - heard.from; stop(at); };
+            this.heard = heard;
+            return tone;
+        }
+        createGain() {
+            const gain = super.createGain();
+            const { heard } = this;
+            for (const change of ["setValueAtTime", "exponentialRampToValueAtTime",
+                                  "linearRampToValueAtTime"]) {
+                const made = gain.gain[change].bind(gain.gain);
+                gain.gain[change] = (value, at) => {
+                    heard.peak = Math.max(heard.peak, value);
+                    return made(value, at);
+                };
+            }
+            return gain;
+        }
+    };
+"""
 # holds a flash at its start, its strongest
 HOLD = """() => {
     const pane = document.getElementById('figures');
@@ -89,6 +132,11 @@ def flashes(page: Page) -> list[dict[str, Any]]:
     return found
 
 
+def tones(page: Page) -> list[dict[str, float]]:
+    found: list[dict[str, float]] = page.evaluate("() => window.tones")
+    return found
+
+
 def play(page: Page) -> None:
     page.locator("#play").click()
     page.wait_for_function("() => !document.getElementById('audio').paused")
@@ -108,9 +156,9 @@ def flash_over(page: Page) -> None:
     expect(page.locator("#figures")).not_to_have_class(re.compile(r"\bcued\b"))
 
 
-def choose(page: Page, cue: str) -> None:
+def choose(page: Page, cue: str, name: str = SILENT_CUE_COOKIE) -> None:
     page.context.add_cookies(
-        [{"name": SILENT_CUE_COOKIE, "value": cue, "url": re.sub(r"(//[^/]+).*", r"\1", page.url)}]
+        [{"name": name, "value": cue, "url": re.sub(r"(//[^/]+).*", r"\1", page.url)}]
     )
     page.reload()
     ready(page)
@@ -157,13 +205,16 @@ def test_the_pane_flashes_once_when_the_voice_passes_a_silent_item_and_not_with_
     assert not live.outside
 
 
+@pytest.mark.parametrize("cue", ["flash", "sound"])
 def test_no_move_past_a_silent_item_gives_a_cue(
-    signed_in: Page, live: Live, tmp_path: Path
+    signed_in: Page, live: Live, tmp_path: Path, cue: str
 ) -> None:
     """The timeline, a sentence, the sentence keys, a chapter, the system's media controls and
     the offer to continue, each made while the voice plays on before the item."""
     page = signed_in
+    page.add_init_script(HEAR)
     ((at, table),) = open_book(page, live, tmp_path)
+    choose(page, cue)
     after = page.locator("#text .s", has_text="This follows the table.")
 
     def moved(move: Any) -> None:
@@ -177,6 +228,7 @@ def test_no_move_past_a_silent_item_gives_a_cue(
         page.wait_for_timeout(300)  # the voice plays on from there
         assert table in shown(page)
         assert flashes(page) == []
+        assert tones(page) == []
 
     moved(lambda: move_to(page, at + 0.4))
     moved(lambda: move_to(page, at))  # onto it
@@ -200,6 +252,7 @@ def test_no_move_past_a_silent_item_gives_a_cue(
     page.wait_for_timeout(300)
     pause(page)
     assert flashes(page) == []
+    assert tones(page) == []
     assert not live.outside
 
 
@@ -229,6 +282,100 @@ def test_no_flash_while_the_pane_is_minimised_or_in_focus_listening_and_none_lat
     assert flashes(page) == []
     past()  # and with the pane shown it comes
     assert len(flashes(page)) == 1
+    assert not live.outside
+
+
+TWO = (
+    b"# One\n\nSome text stands before it.\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n"
+    b"This follows the first table.\n\n```\nprint(1)\n```\n\nThis follows the code.\n\n"
+    b"| c | d |\n|---|---|\n| 3 | 4 |\n\nThe last sentence of the chapter ends here.\n\n"
+    b"# Two\n\nThe second chapter holds nothing more.\n"
+)
+
+
+def test_the_soft_sound_plays_once_for_each_silent_item_the_voice_passes(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """#2341, chosen in Settings: one tone for each table, none for the code block between them,
+    which has its notice, and no flash. It is shorter than 0.3 s, quieter than a capture's
+    tone and at a pitch of its own."""
+    page = signed_in
+    page.add_init_script(HEAR)
+    (first, _), (second, _) = open_book(page, live, tmp_path, TWO)
+    listen = page.url
+    page.goto(live.url + "/settings")
+    with saving(page, "/appearance"):
+        page.get_by_role("button", name="Soft sound").press("Enter")
+    expect(page.get_by_role("button", name="Soft sound")).to_have_attribute("aria-pressed", "true")
+    page.goto(listen)
+    ready(page)
+    move_to(page, first - 0.6)
+    assert page.evaluate("() => window.opened") == []
+    play(page)
+    # opened by the press itself: Safari's engine keeps an output opened later silent
+    assert page.evaluate("() => window.opened") == ["click"]
+    play_to(page, first + 0.1)
+    page.wait_for_function("() => window.tones.length === 1")
+    play_to(page, second - 0.1)
+    assert len(tones(page)) == 1
+    play_to(page, second + 0.6)
+    pause(page)
+    assert len(tones(page)) == 2
+    assert flashes(page) == []
+    # a page at rest holds no audio output open, which would keep the computer awake
+    page.wait_for_function("() => window.output.state === 'suspended'")
+    page.keyboard.press("m")
+    page.wait_for_function("() => window.tones.length === 3")
+    *soft, mark = tones(page)
+    for tone in soft:
+        assert 0 < tone["lasts"] < 0.3
+        assert 0 < tone["peak"] < mark["peak"]
+        assert tone["hz"] not in (660, 770, 880, 990)
+    assert page.evaluate("() => window.opened") == ["click"]
+    assert not live.outside
+
+
+def test_the_soft_sound_plays_while_the_pane_is_minimised_and_in_focus_listening(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """Spec decision 24: in Focus listening it is the only cue."""
+    page = signed_in
+    page.add_init_script(HEAR)
+    ((at, _),) = open_book(page, live, tmp_path)
+    choose(page, "sound")
+
+    def past() -> None:
+        move_to(page, at - 0.6)
+        play(page)
+        play_to(page, at + 0.3)
+        pause(page)
+
+    page.locator("#figures .area-minimise").click()
+    past()
+    assert len(tones(page)) == 1
+    page.locator("#focus-on").click()
+    past()
+    assert len(tones(page)) == 2
+    assert flashes(page) == []
+    assert not live.outside
+
+
+def test_with_the_sounds_switched_off_the_soft_sound_plays_nothing(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    page = signed_in
+    page.add_init_script(HEAR)
+    ((at, table),) = open_book(page, live, tmp_path)
+    choose(page, "sound")
+    choose(page, "off", SOUNDS_COOKIE)
+    move_to(page, at - 0.6)
+    play(page)
+    play_to(page, at + 0.3)
+    pause(page)
+    wait_shown(page, [table])
+    assert tones(page) == []
+    assert page.evaluate("() => window.opened") == []
+    assert flashes(page) == []
     assert not live.outside
 
 

@@ -91,6 +91,7 @@
     <span class="hint" id="silent-cue-hint">{{ t('settings.silent_cue_hint') }}</span>
     <div class="seg" role="group" aria-labelledby="silent-cue-name" aria-describedby="silent-cue-hint">
       <button type="submit" name="silent_cue" value="flash" aria-pressed="{{ 'true' if silent_cue == 'flash' else 'false' }}">{{ t('settings.silent_cue_flash') }}</button>
+      <button type="submit" name="silent_cue" value="sound" aria-pressed="{{ 'true' if silent_cue == 'sound' else 'false' }}">{{ t('settings.silent_cue_sound') }}</button>
       <button type="submit" name="silent_cue" value="none" aria-pressed="{{ 'true' if silent_cue == 'none' else 'false' }}">{{ t('settings.silent_cue_none') }}</button>
     </div>
   </form>

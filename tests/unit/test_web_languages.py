@@ -842,7 +842,7 @@ def test_what_the_privacy_page_says_is_what_the_code_does(tmp_path: Path) -> Non
     assert uvicorn_config(FastAPI()).access_log is False
     # 6: the cookies: the start cookie is the port's; the Settings page's six cookies hold
     # a language, an appearance, the announcements, the keyboard shortcuts (#394), the
-    # capture sounds (#397) and the cue for an item skipped silently (#2340), each one of its
+    # short sounds (#397) and the cue for an item skipped silently (#2340), each one of its
     # listed values (D-671)
     assert COOKIE == "sci2audio-language"
     assert set(LANGUAGES) == {"en", "de"}
@@ -850,13 +850,18 @@ def test_what_the_privacy_page_says_is_what_the_code_does(tmp_path: Path) -> Non
     assert (i18n.ANNOUNCE_COOKIE, i18n.ANNOUNCE) == ("sci2audio-announce", ("off", "on"))
     assert (i18n.KEYS_COOKIE, i18n.KEYS) == ("sci2audio-keys", ("on", "off"))
     assert (i18n.SOUNDS_COOKIE, i18n.SOUNDS) == ("sci2audio-sounds", ("on", "off"))
-    assert (i18n.SILENT_CUE_COOKIE, i18n.SILENT_CUES) == ("sci2audio-silent-cue", ("flash", "none"))
+    assert (i18n.SILENT_CUE_COOKIE, i18n.SILENT_CUES) == (
+        "sci2audio-silent-cue",
+        ("flash", "sound", "none"),
+    )
     assert (
         "the other six are set only when you choose on the Settings page" in EN["privacy.cookies"]
     )
     assert "die sechs anderen" in DE["privacy.cookies"]
-    assert "an item skipped silently (“flash” or “none”)" in EN["privacy.cookies"]
-    assert "ein still übersprungenes Element („flash“ oder „none“)" in DE["privacy.cookies"]
+    assert "an item skipped silently (“flash”, “sound” or “none”)" in EN["privacy.cookies"]
+    assert (
+        "ein still übersprungenes Element („flash“, „sound“ oder „none“)" in DE["privacy.cookies"]
+    )
     pages_source = Path(pages.__file__).read_text(encoding="utf-8")
     # the call sites are counted in the source as written, never in mutmut's copy (#1185)
     if plain(pages_source):

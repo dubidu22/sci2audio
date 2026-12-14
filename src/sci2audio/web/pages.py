@@ -2094,7 +2094,7 @@ def listen(request: Request, state: State, books: Books, document_id: str) -> HT
         captures=capturing["captures"],
         captures_off=capturing["captures_off"],
         captures_file=capturing["captures_file"],
-        sounds=sounds_of(request),  # a short sound on each capture (#397)
+        sounds=sounds_of(request),  # the short sounds (#397, #2341)
         silent_cue=silent_cue_of(request),  # when an item skipped silently is passed (#2340)
         problem=None,
         announce=announce_of(request),  # each sentence to screen readers, if switched on (#392)
