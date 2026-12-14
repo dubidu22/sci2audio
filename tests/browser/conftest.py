@@ -314,6 +314,30 @@ def at_rest(page: Page) -> None:
     )
 
 
+def still(page: Page) -> None:
+    """Wait until the page has not scrolled for ten frames. A move or a focus scrolls it
+    smoothly, and what is checked is the layout at rest: mid-scroll, on Linux CI, axe saw
+    the text passing under the footnote strip as covering the strip's Skip footnotes
+    switch, or the switch as covering a button of the text (#2307), and the text column
+    stood elsewhere before the side panel opened than after (#2403). Ten frames, because
+    Firefox stays up to five on the last pixel but one. Not `at_rest`, which waits for the
+    stylesheet and the fonts of a page just drawn."""
+    page.evaluate(
+        """() => new Promise((done) => {
+            let last = null;
+            let same = 0;
+            const step = () => {
+                const now = document.scrollingElement.scrollTop;
+                same = now === last ? same + 1 : 0;
+                last = now;
+                if (same >= 10) done();
+                else requestAnimationFrame(step);
+            };
+            requestAnimationFrame(step);
+        })"""
+    )
+
+
 # The navigations of a page that wait for its load event unless told otherwise (#1416)
 NAVIGATIONS = ("goto", "reload", "go_back", "go_forward", "wait_for_url")
 
