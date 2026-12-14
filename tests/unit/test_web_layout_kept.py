@@ -18,13 +18,14 @@ from hypothesis import given
 from hypothesis import strategies as st
 from test_web_listen import page_of
 from test_web_pane import MARKDOWN, pane_of
-from test_web_player import make, server
+from test_web_player import make, player_data, server
 from web_helpers import ORIGIN, anonymous, app_and_config, browser, program
 
 from sci2audio.web.i18n import (
     FIGURES_PANE_COOKIE,
     FOOTNOTE_STRIP_COOKIE,
     PANE_MAX_SHARE,
+    SKIP_NOTES_COOKIE,
     STRIP_MAX_SHARE,
     AreaChoice,
     area_text,
@@ -188,6 +189,40 @@ def test_the_route_needs_the_token(tmp_path: Path, area: str) -> None:
     assert "set-cookie" not in response.headers
 
 
+def test_a_reset_expires_both_layout_cookies_and_no_other(tmp_path: Path) -> None:
+    """#2322, spec #2294 decision 22: no choice is left for either area. Skip footnotes is no
+    part of the layout, so its cookie stands."""
+    app, config = app_and_config(tmp_path)
+    client = browser(app, config)
+    client.headers["Origin"] = ORIGIN
+    for area in COOKIES:
+        client.put(ROUTE, json={"area": area, "state": "minimised", "size": 35})
+    client.put("/api/v1/player/skip-footnotes", json={"skip": True})
+    response = client.delete(ROUTE)
+    assert response.status_code == 204
+    assert response.content == b""
+    expired = response.headers.get_list("set-cookie")
+    assert [cookie.split("=")[0] for cookie in expired] == list(COOKIES.values())
+    for cookie in expired:
+        attributes = {part.strip().lower() for part in cookie.split(";")[1:]}
+        # the same path and flags as the cookie it expires, so a browser drops that one
+        assert {"max-age=0", "path=/", "httponly", "samesite=strict"} <= attributes
+    assert not {*client.cookies} & {*COOKIES.values()}
+    assert SKIP_NOTES_COOKIE in client.cookies
+    assert client.delete(ROUTE).status_code == 204  # nothing kept: nothing to lose
+
+
+def test_a_reset_needs_the_token_and_the_page_s_own_origin(tmp_path: Path) -> None:
+    app, config = app_and_config(tmp_path)
+    for client, origin, status in (
+        (anonymous(app), ORIGIN, 401),
+        (browser(app, config), "http://evil.example", 403),
+    ):
+        response = client.delete(ROUTE, headers={"Origin": origin})
+        assert response.status_code == status
+        assert "set-cookie" not in response.headers
+
+
 # ---- the Listen page drawn as the listener left it ------------------------------------------
 
 
@@ -266,6 +301,20 @@ def test_a_document_with_nothing_for_the_pane_opens_minimised_whatever_is_kept(
             ' aria-labelledby="figures-heading">'
         )
         assert 'data-pane-size="35"' in listen_tag(page)
+
+
+def test_the_page_knows_which_areas_have_nothing_to_show_whatever_is_kept(tmp_path: Path) -> None:
+    """Reset layout (#2322) puts each area back to the state it starts in with no choice kept;
+    a page drawn minimised by a kept choice must tell that from one with nothing to show."""
+    client, _config = server(tmp_path)
+    with client:
+        noted = MARKDOWN.replace(b"End.", b"End.[^a]\n\n[^a]: A note.")
+        full = make(client, noted, "both.md")["doc"]["id"]
+        plain = make(client, PLAIN, "plain.md")["doc"]["id"]
+        for doc, empty in ((full, False), (plain, True)):
+            for kept in ("", "minimised:35", "shown"):
+                page = page_of(client, doc, **{"figures-pane": kept, "footnote-strip": kept})
+                assert player_data(page)["empty"] == {"figures": empty, "footnotes": empty}
 
 
 def test_the_stylesheet_draws_every_kept_width_between_the_minimum_and_60_percent() -> None:

@@ -2,7 +2,8 @@
 
 Its menu holds every view switch of the page, so a browser, which has no window menu, has
 them too: the figures pane, the footnote strip and the side panel as switches, Focus
-listening, and a link to Settings. Each item calls the code its key calls. The switches'
+listening, Reset layout (#2322, test_reset_layout.py), and a link to Settings. Each item
+calls the code its key calls. The switches'
 checked states follow every change to their area, also one made by key, bar button or
 handle. The menu follows the APG menu-button pattern. Key caps and `aria-keyshortcuts` show
 only while the keys are on. In the style of test_area_keys.py.
@@ -20,8 +21,22 @@ from test_footnote_strip import strip_minimised
 
 from conftest import Live, at_rest, check_axe
 
-NAMES = ("Figures pane", "Footnote strip", "Side panel", "Focus listening", "Settings…")
-GERMAN = ("Abbildungsbereich", "Fußnotenstreifen", "Seitenleiste", "Fokus-Hören", "Einstellungen …")
+NAMES = (
+    "Figures pane",
+    "Footnote strip",
+    "Side panel",
+    "Focus listening",
+    "Reset layout",
+    "Settings…",
+)
+GERMAN = (
+    "Abbildungsbereich",
+    "Fußnotenstreifen",
+    "Seitenleiste",
+    "Fokus-Hören",
+    "Layout zurücksetzen",
+    "Einstellungen …",
+)
 
 
 def button(page: Page) -> Locator:
@@ -67,8 +82,8 @@ def checked(page: Page, figures: bool, footnotes: bool, panel: bool) -> None:
 def test_the_menu_holds_every_view_switch_and_each_acts(
     signed_in: Page, live: Live, tmp_path: Path
 ) -> None:
-    """Spec decision 21: Figures pane, Footnote strip, Side panel, Focus listening and
-    Settings..., each doing what its key does; a chosen item closes the menu."""
+    """Spec decision 21: Figures pane, Footnote strip, Side panel, Focus listening, Reset
+    layout and Settings..., each doing what its key does; a chosen item closes the menu."""
     page = signed_in
     open_both(page, live, tmp_path)
     expect(button(page)).to_be_enabled()
@@ -76,12 +91,13 @@ def test_the_menu_holds_every_view_switch_and_each_acts(
     closed(page)
     open_menu(page)
     names = items(page)
-    expect(names).to_have_count(5)
+    expect(names).to_have_count(6)
     for at, name in enumerate(NAMES):
         expect(names.nth(at)).to_have_accessible_name(name)
     for view in ("figures", "footnotes", "panel"):
         expect(switch(page, view)).to_have_attribute("role", "menuitemcheckbox")
-    expect(switch(page, "focus")).to_have_attribute("role", "menuitem")
+    for view in ("focus", "reset"):  # actions, not switches
+        expect(switch(page, view)).to_have_attribute("role", "menuitem")
     checked(page, True, True, False)
     # the figures pane folds and comes back, kept as a press of its button is
     item(page, "Figures pane").click()
@@ -220,7 +236,7 @@ def test_the_menu_follows_the_menu_button_pattern(
     page.keyboard.press("ArrowUp")
     expect(last).to_be_focused()  # wraps
     page.keyboard.press("ArrowUp")
-    expect(item(page, "Focus listening")).to_be_focused()
+    expect(item(page, "Reset layout")).to_be_focused()
     page.keyboard.press("Home")
     expect(first).to_be_focused()
     page.keyboard.press("End")

@@ -72,6 +72,7 @@ def field(form: str, name: str, kind: str) -> str:
         ("area=panel&state=shown", {}),  # the side panel's state is not remembered
         ("area=Figures&state=shown", {}),
         ("state=shown&size=35", {}),
+        ("reset=some", {}),
         ("theme=dark", {}),  # the Appearance section's choices are not this route's
         ("", {}),
     ],
@@ -91,6 +92,28 @@ def test_the_route_keeps_only_known_choices(
         assert "Path=/" in cookie
 
 
+def test_a_reset_expires_both_cookies_and_comes_back(tmp_path: Path) -> None:
+    """#2322: no choice is left for either area, so the default layout applies again."""
+    client = client_of(tmp_path)
+    client.get("/layout?area=figures&state=minimised&size=35")
+    client.get("/layout?area=footnotes&state=shown&size=25")
+    response = client.get("/layout?reset=all&back=/settings", follow_redirects=False)
+    assert response.status_code == 303
+    assert response.headers["location"] == "/settings"
+    expired = response.headers.get_list("set-cookie")
+    assert [cookie.split("=")[0] for cookie in expired] == [
+        FIGURES_PANE_COOKIE,
+        FOOTNOTE_STRIP_COOKIE,
+    ]
+    for cookie in expired:
+        for attribute in ("Max-Age=0", "Path=/", "HttpOnly", "SameSite=strict"):
+            assert attribute in cookie
+    page = client.get("/settings").text
+    for area in ("figures", "footnotes"):
+        assert field(form_of(page, area), "state", "checkbox").endswith(" checked>")
+        assert 'value=""' in field(form_of(page, area), "size", "number")
+
+
 @pytest.mark.parametrize("back", ["https://example.com/", "//example.com", "/\\x", None])
 def test_the_route_goes_back_only_to_this_server(tmp_path: Path, back: str | None) -> None:
     params = {"area": "figures", "state": "shown"} | ({} if back is None else {"back": back})
@@ -99,9 +122,10 @@ def test_the_route_goes_back_only_to_this_server(tmp_path: Path, back: str | Non
     assert response.headers["location"] == "/"
 
 
-def test_the_route_is_guarded_like_the_appearance(tmp_path: Path) -> None:
+@pytest.mark.parametrize("choice", ["area=figures&state=minimised", "reset=all"])
+def test_the_route_is_guarded_like_the_appearance(tmp_path: Path, choice: str) -> None:
     app, config = app_and_config(tmp_path)
-    asked = "/layout?area=figures&state=minimised"
+    asked = f"/layout?{choice}"
     outsider = anonymous(app).get(asked, follow_redirects=False)
     assert outsider.status_code == 401
     client = browser(app, config)
@@ -178,6 +202,20 @@ def test_the_next_listen_page_opens_as_the_section_says(tmp_path: Path) -> None:
         assert 'data-strip-size="30"' in strip_tag(page)
 
 
+def test_the_section_has_reset_layout(tmp_path: Path) -> None:
+    """A form of its own, so it works without the script (#2322, spec decision 22)."""
+    for language in ("en", "de"):
+        client = client_of(tmp_path / language)
+        client.cookies.set("sci2audio-language", language)
+        form = form_of(client.get("/settings").text, "reset")
+        table = load_table(language)
+        assert 'method="get" action="/layout"' in form
+        assert '<input type="hidden" name="back" value="/settings">' in form
+        assert '<input type="hidden" name="reset" value="all">' in form
+        assert f">{table['listen.view_reset']}</button>" in form
+        assert table["settings.layout_reset_hint"] in form
+
+
 def test_the_side_panel_is_not_in_the_section(tmp_path: Path) -> None:
     """Its open state is never remembered (#2302, spec decision 23)."""
     section = section_of(client_of(tmp_path).get("/settings").text)
@@ -201,3 +239,10 @@ def test_the_section_speaks_the_page_s_language(tmp_path: Path, language: str) -
 def test_the_privacy_page_names_settings_as_a_place_that_sets_both_cookies() -> None:
     for language, place in (("en", "or on the Settings page"), ("de", "oder auf der Seite Einst")):
         assert load_table(language)["privacy.cookies"].count(place) == 2
+
+
+def test_the_privacy_page_says_what_reset_layout_deletes() -> None:
+    """#2322: the two cookies end before their year."""
+    for language in ("en", "de"):
+        table = load_table(language)
+        assert table["listen.view_reset"] in table["privacy.cookies"].rsplit("shown:25", 1)[1]

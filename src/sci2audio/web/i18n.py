@@ -19,6 +19,7 @@ from importlib.resources import files
 from typing import Any
 
 from starlette.requests import Request
+from starlette.responses import Response
 
 LANGUAGES = ("en", "de")
 DEFAULT_LANGUAGE = "en"
@@ -277,6 +278,14 @@ def area_text(choice: AreaChoice) -> str:
     """An area's choice as its cookie keeps it: the state, then a colon and the size."""
     state = AREA_STATES[choice.minimised]
     return state if choice.size is None else f"{state}:{choice.size}"
+
+
+def forget_layout(response: Response) -> None:
+    """Reset layout (#2322, spec #2294 decision 22): the answer expires both areas' cookies, so
+    no choice is left and the next Listen page opens in its default layout. They are expired
+    with the flags they were set with, the page's script being unable to reach them."""
+    for cookie in (FIGURES_PANE_COOKIE, FOOTNOTE_STRIP_COOKIE):
+        response.delete_cookie(cookie, path="/", samesite="strict", httponly=True)
 
 
 def player_speed_text(value: float) -> str:
