@@ -554,8 +554,9 @@ def test_the_guard_changes_no_edit(step, document) -> None:
 @pytest.mark.parametrize("step", BUILT_IN_STEPS, ids=lambda step: step.id)
 def test_the_guard_passes_on_every_edit_of_the_samples(step) -> None:
     compared = 0
-    for document in GUARD_DOCUMENTS:
-        if document.content.source.name not in GUARD_SAMPLES or not step.handles(document.language):
+    samples = [d for d in SAMPLE_DOCUMENTS if d.content.source.name in GUARD_SAMPLES]
+    for document in samples:
+        if not step.handles(document.language):
             continue
         context = StepContext(document.language)
         with heap_frozen():
