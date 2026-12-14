@@ -348,6 +348,23 @@ def test_what_a_crash_left_beside_an_older_unfinished_book_changes_nothing(
     assert ALL_AGAIN in says(shelf)
 
 
+def test_a_whole_new_book_whose_position_was_not_moved_is_not_offered_to_be_finished(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The disk was full at the move, so `regenerate.json` still waits: the book is whole and
+    the running version's."""
+    shelf = older_and_heard(tmp_path)
+
+    def full(*args: Any, **kwargs: Any) -> None:
+        raise OSError(28, "No space left on device")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(player, "write_position", full)
+        shelf.regenerated()
+    assert shelf.waiting() is not None
+    assert offered(shelf) is None
+
+
 # ---- what the confirmation says ----------------------------------------------------------------
 
 
