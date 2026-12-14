@@ -500,7 +500,6 @@ function readAlong() {
   drawArrows();
   for (const arrow of [stripBack, stripForward]) if (arrow) arrow.disabled = false; // (#350)
 
-
   // ---- Skip footnotes (#2307, spec #2294 decisions 11 and 13) ----------------------------
   // With the switch on, the voice says a note's hint ("Footnote 1.") and the player goes on
   // after the note: while the time lies between the hint chunk's end and the end of the
