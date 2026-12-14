@@ -574,10 +574,11 @@ def save_position(state: State, lookup: Lookup, document_id: str, given: models.
     file it is a time in. A position the audiobook does not have is refused (422), except
     one a frame's padding past a chapter's end, which is kept as that end (#779); one sent
     by a page drawn for another audiobook than the one there now is refused too (409: the
-    audio job ran again while the page stayed open). An audiobook `sci2audio listen` opened
-    keeps its position in its working folder too (#154): with the default folders that is
-    the file's cache folder, shared with the interface's document of the same file, whose
-    Listen page offers the position only for the same read-along file (#381)."""
+    audio job ran again while the page stayed open, or a Regenerate is replacing that
+    audiobook, #2350). An audiobook `sci2audio listen` opened keeps its position in its
+    working folder too (#154): with the default folders that is the file's cache folder,
+    shared with the interface's document of the same file, whose Listen page offers the
+    position only for the same read-along file (#381)."""
     book = lookup(document_id)
     if book is None:
         raise ApiError(404, "not-found", f"no document {document_id}")
@@ -589,8 +590,9 @@ def save_position(state: State, lookup: Lookup, document_id: str, given: models.
     except OSError as error:
         raise ApiError(404, "not-found", f"{book.name} has no audiobook") from error
     located = current.located
-    if given.audiobook != stamp:
-        raise ApiError(409, "other-audiobook", "the audiobook was made again since this page")
+    made_again = ApiError(409, "other-audiobook", "the audiobook was made again since this page")
+    if given.audiobook != stamp or stamp in book.old_stamps:
+        raise made_again
     bounds = Bounds.of(located.readalong)
     starts = bounds.starts
     chapter, time = given.chapter, given.time
@@ -611,7 +613,9 @@ def save_position(state: State, lookup: Lookup, document_id: str, given: models.
     if index is not None:
         position = Position(chapter, time, index, time - starts[chapter])
     try:
-        state.positions.save(book.work, book.document, stamp, position)
+        # a Regenerate can have started since the book was looked at, and read the position
+        if not state.positions.save(book.work, book.document, stamp, position):
+            raise made_again
     except OSError as error:
         raise ApiError(
             503, "not-saved", f"the listening position could not be saved: {error.strerror}"
@@ -783,11 +787,12 @@ def add_capture(
     state: State, lookup: Lookup, document_id: str, given: models.CaptureIn, response: Response
 ) -> models.CaptureOut:
     """A capture on the sentence the page reads: chunk `chunk` of the audiobook the page was
-    drawn for (409 if it was made again since). A sentence that has a mark or a quote
-    answers it unchanged (200), and the page toggles; a new note or card on a sentence that
-    has one is refused (409 `note-exists`, `card-exists`), so its text is never dropped."""
+    drawn for (409 if it was made again since, or a Regenerate is replacing it). A sentence
+    that has a mark or a quote answers it unchanged (200), and the page toggles; a new note
+    or card on a sentence that has one is refused (409 `note-exists`, `card-exists`), so its
+    text is never dropped."""
     book = _book(lookup, document_id)
-    if given.audiobook != book.stamp:
+    if given.audiobook != book.stamp or book.stamp in book.book.old_stamps:
         raise ApiError(409, "other-audiobook", "the audiobook was made again since this page")
     try:
         anchor = book.sentences.anchor(given.chunk)

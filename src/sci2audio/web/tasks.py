@@ -69,16 +69,20 @@ from sci2audio.voices import (
     speak_to_wav,
 )
 from sci2audio.web.audiobook import (
+    Started,
     audiobook_of,
+    drop_regenerate,
     forget_other_position,
+    move_position,
     note_folder,
     note_made,
     stamp_of,
+    start_regenerate,
 )
 from sci2audio.web.documents import StoredDocument
 from sci2audio.web.jobs import JobCancelled, JobFailure, JobRecord, JobState
 from sci2audio.web.library import about_of, write_about
-from sci2audio.web.player import PositionSaves, load_document
+from sci2audio.web.player import Moved, PositionSaves, load_document
 from sci2audio.web.project import ProjectError, audiobook_folder, record_files
 
 logger = logging.getLogger(__name__)
@@ -177,22 +181,45 @@ def audio_work(
     keep_settings: bool = False,
     output_settings: OutputSettings | None = None,
     into: Path | None = None,
+    again: Path | None = None,
     on_failure: Callable[[], None] = lambda: None,
     decider: DeciderSource | None = None,
 ) -> Callable[[JobRecord], Sequence[Path]]:
     """`settings.output_folder` must be set (the server fills in its default): the
     audiobook goes into the project's own folder in it (D-749), or into `into`, the folder
     of the project a Regenerate makes its audiobook again in, with the book's
-    `output_settings` (#2349). With `keep_settings` the
-    chapters added are made with the settings the project's chapters were made with (#726).
-    `positions` are the server's turns of listening-position writes (#790). `on_failure`
-    runs when the job fails (the server drops its kept engine). `decider` is where the AI
-    chooser's deciders come from (#1645); the job asks only when its settings say so."""
+    `output_settings` (#2349). `again` is the folder a Regenerate finds that book in: the
+    listening position is then kept and moved into the new book (#2350), where any other
+    job starts the book at its start (#153). With `keep_settings` the chapters added are
+    made with the settings the project's chapters were made with (#726). `positions` are
+    the server's turns of listening-position writes (#790). `on_failure` runs when the job
+    fails (the server drops its kept engine). `decider` is where the AI chooser's deciders
+    come from (#1645); the job asks only when its settings say so."""
     output = settings.output_folder
     if output is None:
         raise ValueError("the audio job needs an output folder")
 
     def work(job: JobRecord) -> Sequence[Path]:
+        if again is None:
+            return made(job, None)
+        try:
+            # before the job writes anything else: its first write takes the old book's records
+            started = start_regenerate(document.folder, document.id, again, positions)
+        except OSError as error:
+            raise JobError(
+                f"could not keep the listening position: {error.strerror or error}"
+            ) from error
+        try:
+            return made(job, started)
+        except BaseException:
+            try:
+                untouched = started.written and started.untouched
+                positions.end_regenerate(document.folder, untouched=untouched)
+            except OSError as error:
+                logger.warning("could not give the Regenerate up: %s", error)
+            raise
+
+    def made(job: JobRecord, started: Started | None) -> Sequence[Path]:
         try:
             folder = into or audiobook_folder(document.folder, document.id, document.name, output)
         except ProjectError as error:
@@ -201,17 +228,24 @@ def audio_work(
         standing: frozenset[int] | None = None
         spent: dict[str, Any] | None = None
         made_with = kept_settings_or_own(document.folder, settings) if keep_settings else settings
-        try:
-            # chapters added before the place the person listened to move it (#726)
-            _keep_position_by_chapter(document, folder, positions)
-        except OSError as error:
-            logger.warning("could not keep the listening position by its chapter: %s", error)
+        if started is None:
+            try:
+                drop_regenerate(document.folder, document.id, folder, positions)
+                # chapters added before the place the person listened to move it (#726)
+                _keep_position_by_chapter(document, folder, positions)
+            except OSError as error:
+                logger.warning("could not keep the listening position by its chapter: %s", error)
 
         def progress(event: AudioProgress) -> None:
             nonlocal noted, standing, spent
+            if started is not None and event.phase is Phase.DONE:
+                return  # said below, once the listening position has moved (#2350)
             if standing is None and event.phase in (Phase.LOADING_VOICE, Phase.SPEAKING):
                 standing = frozenset(event.playable)
-            if standing is not None and not standing.issuperset(event.playable) and not noted:
+            new = standing is not None and not standing.issuperset(event.playable)
+            # a Regenerate replaces the book with its first chapter, also one it takes as it
+            # is: what plays from then on is this run's (#2350)
+            if not noted and (new or (started is not None and event.ready is not None)):
                 # the Listen page plays the chapters as they come (#724): it needs to know
                 # what they are made with before the job's own record is written at the end.
                 # The chapters a resume reports as it starts are the earlier run's (#1065),
@@ -219,6 +253,7 @@ def audio_work(
                 # even if the voice then fails to load after an update (#1073)
                 noted = True
                 _note_made(document, folder, made_with, voice, runner)
+                positions.first_file_written(document.folder)
             told = audio_progress(event)
             # the chooser's figures come only while it asks (Phase.CHOOSING); the card keeps
             # showing the last ones while the chapters are spoken, and a paused or failed
@@ -249,6 +284,15 @@ def audio_work(
             # any failure drops the engine; a rare failure costs one reload (D-250)
             on_failure()
             raise
+        written = result.written
+        moved = None
+        if started is not None:
+            try:
+                # before the job says it is done: Listen opened then offers the new place
+                where = written.readalong.parent
+                moved = move_position(document.folder, document.id, where, positions)
+            except OSError as error:  # the old place waits for the next Regenerate
+                logger.warning("could not move the listening position: %s", error)
         job.report(
             {
                 "phase": "done",
@@ -274,9 +318,10 @@ def audio_work(
                     if result.cover_dropped is None
                     else {"cover_dropped": str(result.cover_dropped.reason)}
                 ),
+                # where a Regenerate moved the listening position to, only when it did (#2350)
+                **({} if moved is None else {"position": _moved(moved)}),
             }
         )
-        written = result.written
         try:
             _keep_embedded(document, load_document(document.folder).content)
         except PlayerError as error:
@@ -288,12 +333,14 @@ def audio_work(
             note_folder(document.folder, document.id, written.readalong.parent)
         except OSError as error:
             logger.warning("could not note where the audiobook is: %s", error)
-        try:
-            # a new audiobook starts at the start (#153); a position kept while this one
-            # was growing is in it, and stays (#724)
-            forget_other_position(document.folder, document.id, written.readalong.parent, positions)
-        except OSError as error:  # its stamp no longer fits: the page ignores it anyway
-            logger.warning("could not forget the listening position: %s", error)
+        if started is None:
+            try:
+                # a new audiobook starts at the start (#153); a position kept while this one
+                # was growing is in it, and stays (#724)
+                where = written.readalong.parent
+                forget_other_position(document.folder, document.id, where, positions)
+            except OSError as error:  # its stamp no longer fits: the page ignores it anyway
+                logger.warning("could not forget the listening position: %s", error)
         files = [
             *([written.m4b] if written.m4b else []),
             *written.mp3s,
@@ -309,6 +356,15 @@ def audio_work(
         return files
 
     return work
+
+
+def _moved(moved: Moved) -> dict[str, Any]:
+    position = moved.position
+    return {
+        "placed": moved.placed,
+        "index": 0 if position is None else position.index,
+        "within": 0.0 if position is None else position.within,
+    }
 
 
 BOOK_STEP = 0.01  # the share of the build between two progress reports

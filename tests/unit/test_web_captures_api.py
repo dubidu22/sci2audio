@@ -24,6 +24,7 @@ from web_helpers import (
     markers_text,
     offline,  # noqa: F401 - fixture
     program,
+    wait,
 )
 
 from sci2audio.app.captures import CAPTURES, MARKERS
@@ -595,3 +596,28 @@ def test_a_capture_from_a_page_left_open_across_a_remake_by_another_version_is_r
     late = capture(client, doc, "quote", second, data["audiobook"], status=409)
     assert late["error"] == "other-audiobook"
     assert (work / CAPTURES).read_bytes() == before
+
+
+def test_a_page_of_the_book_a_regenerate_replaces_captures_nothing(tmp_path: Path) -> None:
+    """#2350: while a Regenerate is unfinished, a capture from a page drawn for the old book is
+    refused, before the first file of the new one is written (the old book still plays) and
+    after it, and `captures.json` stays as it is; the partly new book takes captures."""
+    from test_web_regenerate import FIRST, METHODS, older_and_heard
+
+    shelf = older_and_heard(tmp_path)
+    old, captures = shelf.stamp(), shelf.captured()
+    shelf.held = FIRST
+    job = shelf.start(regenerate=True)
+    assert shelf.reached.wait(60)
+    assert shelf.stamp() == old
+    late = capture(shelf.client, shelf.doc, "quote", 1, old, status=409)
+    assert late["error"] == "other-audiobook"
+    assert shelf.client.post(f"/api/v1/jobs/{job}/cancel").status_code == 202
+    shelf.gate.set()
+    wait(shelf.client, job)
+    assert shelf.captures() == captures
+    shelf.stopped(METHODS, regenerate=True)
+    late = capture(shelf.client, shelf.doc, "quote", 1, old, status=409)
+    assert late["error"] == "other-audiobook"
+    assert shelf.captures() == captures
+    capture(shelf.client, shelf.doc, "quote", 1, shelf.stamp())

@@ -26,6 +26,7 @@ from web_helpers import offline as offline
 from sci2audio import __version__
 from sci2audio.app import files
 from sci2audio.app.audiobook import OVERRUN, Bounds, FileMemory, Position
+from sci2audio.core import Anchor
 from sci2audio.output import read_readalong
 from sci2audio.web import create_app, player
 from sci2audio.web.player import continued_position, write_position
@@ -202,6 +203,228 @@ def test_a_save_between_the_read_and_the_removal_of_a_forgotten_position_survive
     saver.join(timeout=60)
     assert not saver.is_alive()
     assert player.recorded_position(work, doc, stamp) == Position(0, 1.5)
+
+
+# the two turns of a Regenerate (#2350): what it keeps of the old book when it starts, and the
+# move of the position at its end
+
+OLD, TODAY, NEW = STAMP, "00000000000000aa", "00000000000000bb"
+ANCHOR = Anchor(3, 4, 26, "Wir haben \u201ezweimal\u201c gemessen.")
+KEPT = player.Regenerating((OLD, TODAY), ANCHOR, 1, 2.25)
+
+
+def started(saves: player.PositionSaves, work: Path, found: player.Regenerating = KEPT) -> None:
+    saves.start_regenerate(work, DOC, lambda left: found)
+
+
+def test_a_regenerate_keeps_the_old_books_stamps_and_the_positions_sentence(tmp_path: Path) -> None:
+    """`regenerate.json` beside `position.json`, in a layout of its own; with no position kept
+    the three places are null."""
+    saves = player.PositionSaves()
+    started(saves, tmp_path)
+    stored = json.loads((tmp_path / player.REGENERATE).read_text(encoding="utf-8"))
+    assert stored == {
+        "format": "sci2audio-web-regenerate",
+        "version": 1,
+        "document": DOC,
+        "stamps": [OLD, TODAY],
+        "anchor": {"block": 3, "start": 4, "end": 26, "text": ANCHOR.text},
+        "index": 1,
+        "within": 2.25,
+    }
+    assert player.regenerating(tmp_path, DOC) == KEPT
+    assert KEPT.kept
+    none = player.Regenerating((OLD,))
+    started(saves, tmp_path, none)
+    stored = json.loads((tmp_path / player.REGENERATE).read_text(encoding="utf-8"))
+    assert (stored["anchor"], stored["index"], stored["within"]) == (None, None, None)
+    assert player.regenerating(tmp_path, DOC) == none
+    assert not none.kept
+    assert [p.name for p in tmp_path.iterdir()] == [player.REGENERATE]
+    assert not saves.lock.locked()
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"format": "something-else"},
+        {"version": 2},
+        {"document": "0000000000000000"},
+        {"stamps": []},
+        {"stamps": "0123456789abcdef"},
+        {"stamps": [1]},
+        {"anchor": {"block": 3}},
+        {"anchor": {"block": 3, "start": 9, "end": 4, "text": "x"}},
+        {"anchor": {"block": "3", "start": 4, "end": 9, "text": "x"}},
+        {"anchor": "Wir"},
+        {"index": -1},
+        {"index": True},
+        {"within": -0.5},
+        {"within": 10**400},
+        {"within": "2"},
+    ],
+)
+def test_a_regenerate_record_that_is_not_ours_reads_as_none(
+    tmp_path: Path, change: dict[str, Any]
+) -> None:
+    started(player.PositionSaves(), tmp_path)
+    path = tmp_path / player.REGENERATE
+    path.write_text(json.dumps({**json.loads(path.read_text("utf-8")), **change}), encoding="utf-8")
+    assert player.regenerating(tmp_path, DOC) is None
+
+
+@pytest.mark.parametrize("text", ["", "{", "[]", "null", '{"within": NaN}', "[" * 100_000])
+def test_a_broken_regenerate_record_reads_as_none(tmp_path: Path, text: str) -> None:
+    (tmp_path / player.REGENERATE).write_text(text, encoding="utf-8")
+    assert player.regenerating(tmp_path, DOC) is None
+
+
+def test_a_regenerate_that_finds_its_record_leaves_it_as_it_is(tmp_path: Path) -> None:
+    """The run that finishes a stopped one is handed what is there and gives it back."""
+    saves = player.PositionSaves()
+    started(saves, tmp_path)
+    path = tmp_path / player.REGENERATE
+    path.write_text(path.read_text("utf-8") + "\n\n", encoding="utf-8")  # a layout not ours
+    before = path.read_bytes()
+    seen: list[player.Regenerating | None] = []
+
+    def same(left: player.Regenerating | None) -> player.Regenerating | None:
+        seen.append(left)
+        return left
+
+    player.PositionSaves().start_regenerate(tmp_path, DOC, same)  # a new server run
+    assert seen == [KEPT]
+    assert path.read_bytes() == before
+    path.unlink()
+    saves.start_regenerate(tmp_path, DOC, same)  # nothing there and nothing to keep
+    assert not path.exists()
+
+
+def test_a_save_in_the_old_book_is_refused_once_the_regenerate_started(tmp_path: Path) -> None:
+    """A request that looked at the old book before the Regenerate started and saves after it
+    took its turn writes nothing: the position it would move was read already. Until the
+    first file is written that holds for every stamp of the old book; another book's, and
+    the same stamp once it is the new book's, are saved."""
+    saves = player.PositionSaves()
+    assert saves.save(tmp_path, DOC, OLD, Position(0, 1.0))
+    started(saves, tmp_path)
+    before = (tmp_path / player.POSITION).read_bytes()
+    assert not saves.save(tmp_path, DOC, OLD, Position(1, 7.0))
+    assert not saves.save(tmp_path, DOC, TODAY, Position(1, 7.0))
+    assert (tmp_path / player.POSITION).read_bytes() == before
+    assert saves.save(tmp_path, DOC, NEW, Position(1, 7.0))
+    assert saves.replacing(tmp_path)
+    saves.first_file_written(tmp_path)
+    assert not saves.replacing(tmp_path)
+    assert saves.save(tmp_path, DOC, OLD, Position(1, 8.0))
+    assert player.recorded_position(tmp_path, DOC, OLD) == Position(1, 8.0)
+
+
+def test_a_position_is_moved_in_one_turn_with_the_records_removal(tmp_path: Path) -> None:
+    saves = player.PositionSaves()
+    saves.save(tmp_path, DOC, OLD, Position(1, 7.0))
+    started(saves, tmp_path)
+    asked_of: list[player.Regenerating] = []
+
+    def lands(left: player.Regenerating) -> player.Moved:
+        assert saves.lock.locked()
+        asked_of.append(left)
+        return player.Moved("sentence", Position(0, 3.5, 2, 1.5))
+
+    moved = saves.move(tmp_path, DOC, NEW, lands)
+    assert moved == player.Moved("sentence", Position(0, 3.5, 2, 1.5))
+    assert asked_of == [KEPT]
+    assert player.recorded_position(tmp_path, DOC, NEW) == Position(0, 3.5, 2, 1.5)
+    assert [p.name for p in tmp_path.iterdir()] == [player.POSITION]
+    assert not saves.lock.locked()
+
+
+@pytest.mark.parametrize("kept_under", [OLD, TODAY, "ffffffffffffffff", None])
+def test_a_position_that_lands_nowhere_goes_with_the_record(
+    tmp_path: Path, kept_under: str | None
+) -> None:
+    saves = player.PositionSaves()
+    if kept_under is not None:
+        saves.save(tmp_path, DOC, kept_under, Position(1, 7.0))
+    started(saves, tmp_path)
+    assert saves.move(tmp_path, DOC, NEW, lambda left: None) == player.Moved("start", None)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_newer_listening_and_a_book_without_a_position_move_nothing(tmp_path: Path) -> None:
+    """A position under the new book's own stamp stays as it is, also where the old book had
+    that very stamp; with none kept for the old book there is nothing to move, and a record
+    of any other audiobook goes, as after an ordinary Make (#153)."""
+
+    def never(left: player.Regenerating) -> player.Moved | None:
+        raise AssertionError("nothing to place")
+
+    saves = player.PositionSaves()
+    path = tmp_path / player.POSITION
+    for own in (NEW, OLD):
+        started(saves, tmp_path)
+        saves.first_file_written(tmp_path)
+        saves.save(tmp_path, DOC, own, Position(0, 1.5))
+        before = path.read_bytes()
+        assert saves.move(tmp_path, DOC, own, never) is None
+        assert path.read_bytes() == before
+        assert not (tmp_path / player.REGENERATE).exists()
+    started(saves, tmp_path, player.Regenerating((TODAY,)))
+    assert saves.move(tmp_path, DOC, NEW, never) is None  # the one under OLD
+    assert list(tmp_path.iterdir()) == []
+    saves.save(tmp_path, DOC, OLD, Position(0, 1.5))
+    assert saves.move(tmp_path, DOC, NEW, never) is None  # no record: the book did not play
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_move_that_cannot_write_leaves_both_records(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The next Regenerate of the book still knows the sentence."""
+    saves = player.PositionSaves()
+    saves.save(tmp_path, DOC, OLD, Position(1, 7.0))
+    started(saves, tmp_path)
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+
+    def full(path: Path, content: str | bytes) -> None:
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(files, "_write_partial", full)
+    with pytest.raises(OSError, match="No space left"):
+        saves.move(tmp_path, DOC, NEW, lambda left: player.Moved("chapter", Position(0, 1.0)))
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
+    assert not saves.lock.locked()
+
+
+def test_a_regenerate_that_ended_before_its_first_file_leaves_no_record(tmp_path: Path) -> None:
+    saves = player.PositionSaves()
+    started(saves, tmp_path)
+    saves.end_regenerate(tmp_path, untouched=False)  # it replaced files: the record stays
+    assert not saves.replacing(tmp_path)
+    assert (tmp_path / player.REGENERATE).exists()
+    started(saves, tmp_path)
+    saves.end_regenerate(tmp_path, untouched=True)
+    assert not saves.replacing(tmp_path)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_an_ordinary_make_drops_the_record_and_a_position_under_an_old_stamp(
+    tmp_path: Path,
+) -> None:
+    saves = player.PositionSaves()
+    path = tmp_path / player.POSITION
+    started(saves, tmp_path)
+    saves.first_file_written(tmp_path)
+    saves.save(tmp_path, DOC, TODAY, Position(1, 7.0))
+    saves.drop_regenerate(tmp_path, DOC, frozenset({OLD, TODAY}))
+    assert list(tmp_path.iterdir()) == []
+    started(saves, tmp_path)
+    saves.first_file_written(tmp_path)
+    saves.save(tmp_path, DOC, NEW, Position(1, 7.0))
+    before = path.read_bytes()
+    saves.drop_regenerate(tmp_path, DOC, frozenset({OLD, TODAY}))
+    assert [p.name for p in tmp_path.iterdir()] == [player.POSITION]
+    assert path.read_bytes() == before
 
 
 def test_no_record_and_a_folder_in_its_place_are_ignored(tmp_path: Path) -> None:

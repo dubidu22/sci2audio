@@ -55,11 +55,12 @@ class Refusal(StrEnum):
 
 @dataclass(frozen=True)
 class Regeneration:
-    """What a book is made again with: the folder it is in, where the audio job writes
-    (None: that folder is not the project's own, so the book gets one of its own in
-    `settings.output_folder`, D-749), the job's settings, the files and pauses of the book,
-    and the id of the voice that read it."""
+    """What a book is made again with: the folder it is in (`found`), where the audio job
+    writes (`folder`, that folder, or None: it is not the project's own, so the book gets one
+    of its own in `settings.output_folder`, D-749), the job's settings, the files and pauses
+    of the book, and the id of the voice that read it."""
 
+    found: Path
     folder: Path | None
     settings: JobSettings
     output: OutputSettings
@@ -98,9 +99,9 @@ def regeneration(
     if spoken_by not in {settings.voice, voice.default_voice, *voice.defaults.values()}:
         settings = replace(settings, voice=spoken_by)
     if folder not in own:
-        return Regeneration(None, settings, output, spoken_by)
+        return Regeneration(folder, None, settings, output, spoken_by)
     settings = replace(settings, output_folder=folder.parent)
-    return Regeneration(folder, settings, output, spoken_by)
+    return Regeneration(folder, folder, settings, output, spoken_by)
 
 
 def _made_with(book: Judgement) -> str | None:
