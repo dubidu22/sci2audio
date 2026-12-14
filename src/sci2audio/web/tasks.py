@@ -84,7 +84,7 @@ from sci2audio.web.documents import StoredDocument
 from sci2audio.web.jobs import JobCancelled, JobFailure, JobRecord, JobState
 from sci2audio.web.library import about_of, write_about
 from sci2audio.web.player import Moved, PositionSaves, load_document
-from sci2audio.web.project import ProjectError, audiobook_folder, record_files
+from sci2audio.web.project import AudiobookFile, ProjectError, audiobook_folder, record_files
 
 logger = logging.getLogger(__name__)
 
@@ -320,6 +320,8 @@ def audio_work(
                     if result.cover_dropped is None
                     else {"cover_dropped": str(result.cover_dropped.reason)}
                 ),
+                # the old book's files that could not be deleted, only when there are any (#2407)
+                **({} if not result.stayed else {"stayed": [f.name for f in result.stayed]}),
                 # where a Regenerate moved the listening position to, only when it did (#2350)
                 **({} if moved is None else {"position": _moved(moved)}),
             }
@@ -351,8 +353,12 @@ def audio_work(
         ]
         try:
             # every file this run wrote, with its hash, for removing the project (D-750);
-            # without it the files are never deleted by sci2audio, only kept
-            record_files(document.folder, document.id, written.readalong.parent, files)
+            # without it the files are never deleted by sci2audio, only kept. An old file
+            # that could not be deleted goes with the project too (#2407)
+            stayed = [AudiobookFile(f.name, f.bytes, f.sha256) for f in result.stayed]
+            record_files(
+                document.folder, document.id, written.readalong.parent, files, stayed=stayed
+            )
         except OSError as error:
             logger.warning("could not record the audiobook's files: %s", error)
         return files

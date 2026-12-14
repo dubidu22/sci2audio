@@ -186,6 +186,10 @@ _Avoid_: audiobook id, book hash, version
 Making an audiobook again in place with the running version and the settings it was made with, replacing its files (#2349) and keeping the listening position at its sentence (#2350). It makes the chapters the book was made with, wherever the running version finds them, or nothing (#2396). Changing settings is an ordinary Make, and Replace makes the book with the job's settings.
 _Avoid_: remake, rebuild, refresh, update
 
+**Replaced file**:
+A file of the audiobook a job makes again, under a name the new one does not use: the chapter has another number or title now, or the new settings make no such file. The chapter record keeps it until the new book is whole, then the job deletes it if it is still exactly as it was written and every chapter it holds is read anew (#2407).
+_Avoid_: stale file, orphan, leftover
+
 ### Captures
 
 **Capture**:

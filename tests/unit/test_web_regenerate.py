@@ -7,6 +7,7 @@ ffmpeg on a few seconds of audio (D-118); which settings and which refusal are d
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import threading
 from collections.abc import Callable, Iterator
@@ -47,7 +48,7 @@ from sci2audio.web import create_app, player, tasks
 from sci2audio.web.audiobook import Audiobook, audiobook_of
 from sci2audio.web.jobs import JobRecord
 from sci2audio.web.player import POSITION, REGENERATE, write_position, write_record
-from sci2audio.web.project import PROJECT, audiobook_folder
+from sci2audio.web.project import PROJECT, audiobook_folder, read_project
 
 pytestmark = pytest.mark.usefixtures("offline", "voices_installed")
 
@@ -643,6 +644,106 @@ def test_a_position_keeps_its_chapter_over_a_stop_and_yet_another_version(
     now = shelf.kept()
     assert now is not None
     assert now["index"] == 2
+
+
+# ---- the old book's files under other names (#2407) ---------------------------------------------
+
+OLD_RESULTS, OLD_CONCLUSION = "paper - 02 Results.mp3", "paper - 03 Conclusion.mp3"
+NEW_BOOK = {"paper - 03 Results.mp3", "paper - 04 Conclusion.mp3", "paper.readalong.json"}
+
+
+def renumbered(root: Path) -> Shelf:
+    """An older version's book of two chapters whose numbers are others now, with a file of
+    the person's own beside it."""
+    shelf = Shelf(root, paper=four_chapters())
+    with finding(Methods=""):
+        shelf.made(OLDER, chapters=[1, 2])
+    assert {OLD_RESULTS, OLD_CONCLUSION} < {p.name for p in shelf.folder.iterdir()}
+    (shelf.folder / OWN).write_bytes(b"mine")
+    return shelf
+
+
+def recorded(shelf: Shelf) -> set[str]:
+    """The files the project's record will delete with the project (D-750)."""
+    project = read_project(shelf.work, shelf.doc)
+    assert project is not None
+    return {f.name for audiobook in project.audiobooks for f in audiobook.files}
+
+
+@pytest.mark.parametrize("replacing", [False, True], ids=["Regenerate", "Replace"])
+@pytest.mark.parametrize("other_voice", [False, True], ids=["same voice", "another voice"])
+def test_the_old_files_of_renumbered_chapters_go_and_the_persons_stay(
+    tmp_path: Path, replacing: bool, other_voice: bool
+) -> None:
+    shelf = renumbered(tmp_path)
+    captures = shelf.captured()
+    if other_voice:
+        shelf.sounds_otherwise()
+    if replacing:
+        done = wait(shelf.client, shelf.start(settings={"chapters": [2, 3]}, overwrite=True))
+        assert done["state"] == "done", done["error"]
+    else:
+        done = shelf.regenerated()
+    assert {p.name for p in shelf.folder.iterdir()} == NEW_BOOK | {OWN}
+    assert (shelf.folder / OWN).read_bytes() == b"mine"
+    assert shelf.captures() == captures
+    assert "stayed" not in done["progress"]
+    assert recorded(shelf) == NEW_BOOK
+    (shelf.folder / OWN).unlink()
+    answer = shelf.client.delete(f"/api/v1/documents/{shelf.doc}?keep_audiobook=false")
+    assert answer.status_code == 200, answer.text
+    assert answer.json()["kept"] == []
+    assert not shelf.folder.exists()
+
+
+def test_a_stopped_regenerate_deletes_nothing_and_resume_cleans_up(tmp_path: Path) -> None:
+    shelf = renumbered(tmp_path)
+    before = files(shelf.folder)
+    shelf.sounds_otherwise()
+    paused = shelf.stopped(CONCLUSION, regenerate=True)
+    now = files(shelf.folder)
+    old = [str(shelf.folder / name) for name in (OLD_RESULTS, OLD_CONCLUSION, OWN)]
+    assert [now[path] for path in old] == [before[path] for path in old]
+    resumed(shelf, paused)
+    assert {p.name for p in shelf.folder.iterdir()} == NEW_BOOK | {OWN}
+
+
+def test_an_old_file_that_cannot_be_deleted_is_told_and_goes_with_the_project(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Held open by another program, which Windows refuses to delete; elsewhere the refusal
+    is patched in."""
+    shelf = renumbered(tmp_path)
+    real = os.unlink
+
+    def unlink(path: Any, *args: Any, **kwargs: Any) -> None:
+        if Path(path).name == OLD_RESULTS:
+            raise PermissionError(13, "The process cannot access the file", str(path))
+        real(path, *args, **kwargs)
+
+    with (shelf.folder / OLD_RESULTS).open("rb"), monkeypatch.context() as patch:
+        if os.name != "nt":
+            patch.setattr(os, "unlink", unlink)
+        done = shelf.regenerated()
+    assert done["progress"]["stayed"] == [OLD_RESULTS]
+    assert {p.name for p in shelf.folder.iterdir()} == NEW_BOOK | {OWN, OLD_RESULTS}
+    for language, said in (
+        ("en", "1 file of the old audiobook could not be deleted"),
+        ("de", "1 Datei des alten H\u00f6rbuchs lie\u00df sich nicht l\u00f6schen"),
+    ):
+        shelf.client.cookies.set("sci2audio-language", language)
+        card = shelf.client.get(f"/jobs/{done['id']}").text.split('id="job-stayed"')[1]
+        told = card.split("</ul>")[0]
+        assert said in told
+        assert f"<li>{OLD_RESULTS}</li>" in told
+    assert recorded(shelf) == NEW_BOOK | {OLD_RESULTS}
+    answer = shelf.client.delete(f"/api/v1/documents/{shelf.doc}?keep_audiobook=false")
+    assert answer.status_code == 200, answer.text
+    assert [Path(k["path"]).name for k in answer.json()["kept"]] == [OWN]
+    assert [p.name for p in shelf.folder.iterdir()] == [OWN]
+
+
+# ---- chapters that can't be found again (#2396) --------------------------------------------------
 
 
 @pytest.mark.parametrize(

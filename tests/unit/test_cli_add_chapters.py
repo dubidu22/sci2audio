@@ -4,7 +4,9 @@ the missing ones are made; other settings exit 7 and name both choices."""
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
+from typing import Any
 
 import pytest
 from cli_helpers import Cli, files_in
@@ -44,6 +46,44 @@ def test_convert_with_more_chapters_adds_only_the_missing(
         "book - 03 Gamma.mp3",
     ]
     assert "book.m4b" in files_in(out)  # the CLI still writes the whole book in the job
+
+
+def test_convert_overwrite_of_one_chapter_keeps_the_files_of_the_others(
+    cli: Cli, source: Path, tmp_path: Path
+) -> None:
+    """Only a file whose chapter is read anew under another name is deleted (#2407)."""
+    out = tmp_path / "out"
+    assert cli("convert", source, "-o", out, "-q").code == 0
+    others = {n: (out / n).read_bytes() for n in ("book - 01 Alpha.mp3", "book - 03 Gamma.mp3")}
+    args = ("--chapters", "2", "--speed", "1.2", "--overwrite")
+    result = cli("convert", source, "-o", out, "-q", *args)
+    assert result.code == 0, result.err
+    assert {n: (out / n).read_bytes() for n in others} == others
+
+
+def test_convert_names_an_old_file_it_could_not_delete(
+    cli: Cli, source: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The whole book was made with subtitles, and now without (#2407)."""
+    out = tmp_path / "out"
+    assert cli("convert", source, "-o", out, "-q", "--subtitles").code == 0
+    stuck = out / "book.srt"
+    assert stuck.exists()
+    real = os.unlink
+
+    def unlink(path: Any, *args: Any, **kwargs: Any) -> None:
+        if Path(path) == stuck:
+            raise PermissionError(13, "Permission denied", str(path))
+        real(path, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "unlink", unlink)
+        result = cli("convert", source, "-o", out, "-q", "--overwrite")
+    assert result.code == 0, result.err
+    assert [n for n in files_in(out) if n.endswith((".srt", ".vtt"))] == ["book.srt"]
+    assert f"could not be deleted (it may be open in another program or read-only): {stuck}" in (
+        result.err
+    )
 
 
 def test_convert_with_other_settings_exits_7_and_names_keep_settings(

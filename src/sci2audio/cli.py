@@ -1333,6 +1333,11 @@ def _print_audio(env: CliEnv, job: AudioJob, script: ScriptJob | None, work: Pat
             f"{PROG}: warning: the EPUB's cover picture is left out of the audiobook: "
             f"{_COVER_DROPPED[job.cover_dropped.reason]}\n"
         )
+    for file in job.stayed:
+        env.err.write(
+            f"{PROG}: warning: this file of the old audiobook could not be deleted (it may be "
+            f"open in another program or read-only): {job.written.readalong.parent / file.name}\n"
+        )
     for item in job.skipped:
         page = f" on page {item.printed_page or item.page}" if item.page else ""
         env.err.write(

@@ -1397,6 +1397,7 @@ def making_card(
             heading=s("job.done_title"),
             cover=_cover_dropped(s, progress.get("cover_dropped")),
             skipped=progress.get("skipped", []),
+            stayed=list(progress.get("stayed") or []),
             folder=folder,
             renamed=_renamed(document, _report(document), Path(folder), view["files"])
             if folder
