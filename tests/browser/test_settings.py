@@ -5,9 +5,12 @@ other settings; a bad folder explained; axe in English and German."""
 from __future__ import annotations
 
 import re
+from dataclasses import replace
+from itertools import pairwise
 from pathlib import Path
 
-from playwright.sync_api import Page, expect
+import pytest
+from playwright.sync_api import Locator, Page, expect
 from test_keyboard import press_on, tab_to
 from web_helpers import paper_bytes
 
@@ -136,6 +139,148 @@ def test_a_folder_that_is_no_full_path_is_explained(signed_in: Page, live: Live)
     expect(message).to_be_focused()
     assert not live.config.config_file.exists()
     check_axe(page, "settings with a bad folder")
+
+
+# ---- the footnote hint (#2336, spec #2294 decision 18) ---------------------------------------
+
+
+def hint_field(page: Page, language: str) -> Locator:
+    """The field of "English" or "Deutsch" in the Footnote hint group."""
+    group = page.get_by_role(
+        "group", name=re.compile("^(Footnote hint|Hinweis vor einer Fußnote)$")
+    )
+    return group.get_by_role("textbox", name=language, exact=True)
+
+
+def test_the_footnote_hint_is_kept_and_the_next_script_speaks_it(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    page = signed_in
+    others = JobSettings(switched_off=frozenset({Category.CITATIONS}), letter_pace="slower",
+                         ai=True, ai_model=CHEAPER_MODEL, acronym_full_uses=3)  # fmt: skip
+    save_settings(others, live.config.config_file)
+    page.goto(live.url + "/settings")
+    expect(hint_field(page, "English")).to_have_value("Footnote {number}.")
+    expect(hint_field(page, "Deutsch")).to_have_value("Fußnote {number}.")
+    hint_field(page, "English").fill("Note {number}.")
+    page.get_by_role("button", name="Save the defaults").click()
+    expect(page.locator("#message")).to_have_text("Saved. New audiobooks use these defaults.")
+    page.reload()
+    expect(hint_field(page, "English")).to_have_value("Note {number}.")
+    expect(hint_field(page, "Deutsch")).to_have_value("Fußnote {number}.")
+    saved, warnings = load_settings(live.config.config_file)
+    assert warnings == []
+    # the other language's default is no entry, and every other setting stands
+    assert saved.footnote_hints == (("en", "Note {number}."),)
+    assert replace(saved, footnote_hints=(), output_folder=None) == others
+    note = tmp_path / "note.md"
+    note.write_text("# One\n\nA claim.[^1] More text.\n\n[^1]: The source says so.\n", "utf-8")
+    page.goto(live.url)
+    page.set_input_files("#file", files=[str(note)])
+    page.get_by_role("button", name="Open and analyse").click()
+    page.wait_for_url(re.compile(r"/documents/[0-9a-f]{16}"))
+    expect(page.locator("#summary")).to_be_visible()
+    expect(page.locator("main")).to_contain_text("Note 1.")
+    expect(page.locator("main")).not_to_contain_text("Footnote 1.")
+
+
+def test_the_footnote_hints_by_keyboard(signed_in: Page, live: Live) -> None:
+    """Emptied, a field stays empty; its button fills in the language's default, which is
+    then no entry of its own."""
+    page = signed_in
+    save_settings(JobSettings(footnote_hints=(("de", "Anmerkung {number}."),)),
+                  live.config.config_file)  # fmt: skip
+    page.goto(live.url + "/settings")
+    tab_to(page, "settings-footnote-hint-en")
+    page.keyboard.press("ControlOrMeta+a")
+    page.keyboard.press("Delete")
+    expect(hint_field(page, "English")).to_have_value("")
+    tab_to(page, "footnote-hint-default-de")
+    page.keyboard.press("Enter")
+    expect(hint_field(page, "Deutsch")).to_have_value("Fußnote {number}.")
+    expect(hint_field(page, "Deutsch")).to_be_focused()  # what was filled in is heard
+    press_on(page, "Save the defaults")
+    expect(page.locator("#message")).to_have_text("Saved. New audiobooks use these defaults.")
+    assert load_settings(live.config.config_file)[0].footnote_hints == (("en", ""),)
+    page.reload()
+    expect(hint_field(page, "English")).to_have_value("")
+    tab_to(page, "footnote-hint-default-en")
+    page.keyboard.press("Space")
+    expect(hint_field(page, "English")).to_have_value("Footnote {number}.")
+    press_on(page, "Save the defaults")
+    expect(page.locator("#message")).to_be_focused()
+    assert load_settings(live.config.config_file)[0].footnote_hints == ()
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_a_wrong_footnote_hint_is_explained_and_nothing_is_saved(
+    signed_in: Page, live: Live, language: str
+) -> None:
+    page = signed_in
+    kept = JobSettings(footnote_hints=(("de", "Anmerkung {number}."),))
+    save_settings(kept, live.config.config_file)
+    page.context.add_cookies([{"name": COOKIE, "value": language, "url": live.url}])
+    page.goto(live.url + "/settings")
+    english, german = hint_field(page, "English"), hint_field(page, "Deutsch")
+    message = page.locator("#message")
+    save = page.locator("#settings-save")
+    for first, second, wrong in (
+        ("Note {num}.", "Anmerkung", {"en"}),
+        ("Note", "{number}.", {"de"}),
+        ("Note {number} {number}", "{", {"en", "de"}),
+        ("N" * 81, "Anmerkung", {"en"}),  # refused by the API's own limit
+    ):
+        english.fill(first)
+        german.fill(second)
+        save.click()
+        expect(message).to_contain_text({"en": "Not saved.", "de": "Nicht gespeichert."}[language])
+        expect(message).to_contain_text("80")
+        expect(message).to_contain_text("{number}")
+        expect(message).to_be_focused()
+        for code, field in (("en", english), ("de", german)):
+            if code in wrong:
+                expect(field).to_have_attribute("aria-invalid", "true")
+            else:
+                expect(field).not_to_have_attribute("aria-invalid", "true")
+        assert load_settings(live.config.config_file)[0] == kept
+    check_axe(page, f"settings with a wrong footnote hint, {language}")
+    english.press_sequentially("x")  # put right: the mark goes as soon as it is typed in
+    expect(english).not_to_have_attribute("aria-invalid", "true")
+    english.fill("  Note {number}.  ")
+    save.click()
+    expect(message).to_contain_text({"en": "Saved.", "de": "Gespeichert."}[language])
+    expect(english).to_have_value("Note {number}.")
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_the_footnote_hint_group_fits_and_passes_axe(
+    signed_in: Page, live: Live, language: str
+) -> None:
+    """At 1024 px and wider, in light and dark: each label, field and button in one line."""
+    page = signed_in
+    page.context.add_cookies([{"name": COOKIE, "value": language, "url": live.url}])
+    for wide in (1024, 1280, 1700):
+        page.set_viewport_size({"width": wide, "height": 900})
+        page.goto(live.url + "/settings")
+        for code, name in (("en", "English"), ("de", "Deutsch")):
+            boxes = [
+                part.bounding_box()
+                for part in (
+                    page.locator(f'label[for="settings-footnote-hint-{code}"]'),
+                    hint_field(page, name),
+                    page.locator(f"#footnote-hint-default-{code}"),
+                )
+            ]
+            for left, right in pairwise(boxes):
+                assert left is not None
+                assert right is not None
+                assert left["x"] + left["width"] < right["x"], (wide, name)
+                middle = right["y"] + right["height"] / 2
+                assert left["y"] < middle < left["y"] + left["height"], (wide, name)
+        assert page.evaluate(
+            "() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"
+        )
+        check_axe(page, f"settings with the footnote hint, {language}, {wide} px")
 
 
 def test_the_announce_switch_saves_itself(signed_in: Page, live: Live) -> None:
