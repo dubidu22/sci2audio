@@ -245,6 +245,7 @@ def test_every_route_of_the_app_is_listed(tmp_path: Path) -> None:
     assert routes[("GET", "/privacy")] is True
     assert routes[("GET", "/language")] is False  # a redirect, not a page
     assert routes[("GET", "/appearance")] is False
+    assert routes[("GET", "/layout")] is False  # Settings' Layout section (#2321)
     assert routes[("POST", "/api/v1/documents")] is False
     assert routes[("DELETE", "/api/v1/documents/{document_id}/chunks")] is False
     assert ("GET", "/static/…") in routes
@@ -551,7 +552,7 @@ class _Server:
         self.asked.append((method, path))
         codes = next((codes for (verb, end), codes in _NOT_200.items()
                       if verb == method and path.endswith(end)), (200,))  # fmt: skip
-        if path.startswith(("/language", "/appearance")):
+        if path.startswith(("/language", "/appearance", "/layout")):
             codes = (303,)
         body = _Answer(200).json()
         body["stored"] = method != "DELETE"  # the made-up key, stored until removed

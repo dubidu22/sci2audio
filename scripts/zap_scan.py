@@ -969,9 +969,9 @@ def _every_api_route(context: Any, origin: str, ids: Ids) -> None:
     back = call("GET", "/language?language=en&back=https://elsewhere.example/", 303,
                 max_redirects=0)  # fmt: skip
     _check(back.headers.get("location") == "/", "the language switch left the server")
-    back = call("GET", "/appearance?announce=on&back=//elsewhere.example/", 303,
-                max_redirects=0)  # fmt: skip
-    _check(back.headers.get("location") == "/", "the Settings forms left the server")
+    for form in ("/appearance?announce=on", "/layout?area=figures&state=shown&size=30"):
+        back = call("GET", f"{form}&back=//elsewhere.example/", 303, max_redirects=0)
+        _check(back.headers.get("location") == "/", "the Settings forms left the server")
 
 
 def _second_start(context: Any, origin: str, token: str) -> None:
