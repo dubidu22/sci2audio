@@ -33,6 +33,7 @@ from web_helpers import (  # noqa: F401
 )
 
 from sci2audio.app import JobError, audio
+from sci2audio.textprep import Category
 from sci2audio.voices import EngineError, ModelNotFoundError
 from sci2audio.web import create_app, pages
 from sci2audio.web.i18n import strings
@@ -1239,3 +1240,166 @@ def test_the_done_card_says_nothing_of_a_cover_that_was_not_dropped(tmp_path: Pa
     assert ended["state"] == "done", ended
     assert "cover_dropped" not in ended["progress"]
     assert cover_line(client.get(f"/jobs/{job}").text) is None
+
+
+# ---- formulas, tables and figures, and code blocks: three choices (#2331) -------------------
+
+NOTICE_KINDS = ("formulas", "tables-and-figures", "code")
+CHOICES = ("notice", "silent", "printed")
+CODED = (
+    "# Alpha\n\nSome words about the lake.\n\n```\nprint(1)\n```\n\nMore words.\n\n"
+    "```\nprint(2)\n```\n\nThe end.\n"
+)
+
+
+def coded_book(client: TestClient) -> str:
+    response = client.post(
+        "/api/v1/documents", files={"file": ("book.md", CODED.encode(), "text/markdown")}
+    )
+    assert response.status_code == 201, response.text
+    return str(response.json()["id"])
+
+
+def kind_row(page: str, kind: str) -> str:
+    """The list item of a kind of change."""
+    found = [row for row in re.split(r'(?=<li class="cat)', page) if f'id="category-{kind}"' in row]
+    assert len(found) == 1, kind
+    return found[0].split("</li>")[0]
+
+
+def choices_of(page: str) -> dict[str, str]:
+    """The choice marked in each of the three groups."""
+    marked = {}
+    for kind in NOTICE_KINDS:
+        row = kind_row(page, kind)
+        radios = re.findall(rf'type="radio" [^>]*name="category-{kind}" value="(\w+)"', row)
+        assert tuple(radios) == CHOICES, kind  # all three, in this order
+        (marked[kind],) = re.findall(r'value="(\w+)" checked', row)
+    return marked
+
+
+@pytest.mark.parametrize(
+    ("language", "legends", "options"),
+    [
+        (
+            "en",
+            ("Formulas", "Tables and figures", "Code blocks"),
+            ["Say it is skipped", "Skip silently", "Read as printed"],
+        ),
+        (
+            "de",
+            ("Formeln", "Tabellen und Abbildungen", "Codeblöcke"),
+            ["Ansagen, dass es übersprungen wird", "Still überspringen", "Wie gedruckt lesen"],
+        ),
+    ],
+)
+def test_the_three_notice_kinds_have_three_choices_and_every_other_kind_its_switch(
+    tmp_path: Path, language: str, legends: tuple[str, ...], options: list[str]
+) -> None:
+    _app, client = server(tmp_path, FakeVoice())
+    document = coded_book(client)
+    analysed(client, document)
+    client.cookies.set("sci2audio-language", language)
+    page = client.get(f"/documents/{document}").text
+    for kind, legend in zip(NOTICE_KINDS, legends, strict=True):
+        row = kind_row(page, kind)
+        assert re.search(rf'<fieldset[^>]* aria-describedby="counts-{kind}"', row)
+        assert f"<legend>{legend}</legend>" in row
+        labels = re.findall(rf'<label for="category-{kind}-(\w+)">([^<]*)</label>', row)
+        assert labels == list(zip(CHOICES, options, strict=True))
+        assert 'role="switch"' not in row
+    assert set(choices_of(page).values()) == {"notice"}  # the default
+    switches = re.findall(r'role="switch"[^>]* name="category" value="([a-z-]+)"', page)
+    assert sorted(switches) == sorted({str(c) for c in Category} - set(NOTICE_KINDS))
+
+
+def test_the_choices_are_those_the_report_on_screen_was_made_with(tmp_path: Path) -> None:
+    _app, client = server(tmp_path, FakeVoice())
+    document = coded_book(client)
+    page = analysed(
+        client, document, switched_off=["footnote-texts", "formulas"], skipped_silently=["code"]
+    )
+    assert choices_of(page) == {
+        "formulas": "printed",
+        "tables-and-figures": "notice",
+        "code": "silent",
+    }
+    shown = data_of(page, "data-shown")
+    assert list(shown) == ["switched_off", "skipped_silently", "chapters", "language"]
+    assert shown["switched_off"] == ["footnote-texts", "formulas"]
+    assert shown["skipped_silently"] == ["code"]
+    # what is saved since is for the next document, not for this report (D-245)
+    saved = client.put("/api/v1/settings", json={"skipped_silently": ["formulas"]})
+    assert saved.status_code == 200
+    assert choices_of(client.get(f"/documents/{document}").text)["code"] == "silent"
+
+
+def test_a_report_naming_no_kind_skipped_silently_shows_none_whatever_is_saved(
+    tmp_path: Path,
+) -> None:
+    """A report from before the setting (#2329) or made without it: the saved kinds do not
+    count, and the page's `shown` has the keys it had before the choice."""
+    _app, client = server(tmp_path, FakeVoice())
+    document = coded_book(client)
+    analysed(client, document)
+    assert client.put("/api/v1/settings", json={"skipped_silently": ["code"]}).status_code == 200
+    page = client.get(f"/documents/{document}").text
+    assert set(choices_of(page).values()) == {"notice"}
+    assert list(data_of(page, "data-shown")) == ["switched_off", "chapters", "language"]
+
+
+def test_with_no_report_the_saved_choices_decide(tmp_path: Path) -> None:
+    _app, client = server(tmp_path, FakeVoice())
+    saved = {"switched_off": ["footnote-texts", "formulas"], "skipped_silently": ["code"]}
+    assert client.put("/api/v1/settings", json=saved).status_code == 200
+    document = coded_book(client)
+    page = client.get(f"/documents/{document}").text
+    assert 'id="analyse"' in page  # not analysed yet
+    shown = data_of(page, "data-shown")
+    assert {key: shown[key] for key in saved} == saved
+
+
+@pytest.mark.parametrize(
+    ("language", "count", "status", "read_as"),
+    [
+        ("en", "2 skipped silently", "skipped silently", "not read"),
+        ("de", "2 still übersprungen", "still übersprungen", "nicht vorgelesen"),
+    ],
+)
+def test_a_kinds_silent_items_are_listed_as_left_out(
+    tmp_path: Path, language: str, count: str, status: str, read_as: str
+) -> None:
+    _app, client = server(tmp_path, FakeVoice())
+    document = coded_book(client)
+    analysed(client, document, skipped_silently=["code"])
+    client.cookies.set("sci2audio-language", language)
+    row = kind_row(client.get(f"/documents/{document}").text, "code")
+    assert f'id="counts-code">{count}</span>' in row
+    lines = re.findall(r"<tr><td.*?</tr>", row, re.S)
+    assert len(lines) == 2
+    for line in lines:
+        cells = re.findall(r"<td[^>]*>(.*?)</td>", line, re.S)
+        assert (cells[1], cells[4]) == (read_as, status)
+        assert '<td class="text read gone">' in line  # the page's words, not the document's
+
+
+@pytest.mark.parametrize(
+    ("choice", "opens"),
+    [
+        ({}, False),
+        ({"skipped_silently": ["formulas"]}, True),
+        ({"switched_off": ["footnote-texts", "formulas"]}, True),
+        ({"skipped_silently": ["code"]}, False),  # code has changes, so it is not folded
+    ],
+)
+def test_a_choice_other_than_the_default_opens_the_fold_of_kinds_without_a_change(
+    tmp_path: Path, choice: dict[str, list[str]], opens: bool
+) -> None:
+    _app, client = server(tmp_path, FakeVoice())
+    page = analysed(client, coded_book(client), **choice)
+    fold = re.search(
+        r'<details class="cats-empty" id="kinds-empty"( open)?>(.*?)</details>', page, re.S
+    )
+    assert fold
+    assert 'id="category-formulas"' in fold[2]
+    assert (fold[1] is not None) is opens

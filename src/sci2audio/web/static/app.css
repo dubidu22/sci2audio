@@ -838,6 +838,13 @@ details.book { margin: 8px 0; }
 .cat-row label { font-size: 15px; }
 .cat-row .cn { grid-column: 2; }
 .cat.off .cat-row label { color: var(--pencil); text-decoration: line-through; text-decoration-color: var(--pencil); }
+/* formulas, tables and figures, code blocks: three choices in place of the switch (#2331),
+   their text in line with the other kinds' */
+.cat-choice { border: 0; margin: 0 0 0 50px; padding: 0; min-width: 0; }
+.cat-choice legend { padding: 0; font-size: 15px; }
+.cat-options { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 4px 0 0; }
+.cat-options .choice { display: inline-flex; gap: 6px; align-items: center; }
+.cat-options label { font-weight: 400; font-size: 15px; }
 .examples { margin: 6px 0 0 50px; min-width: 0; }
 .cats-empty { margin: 10px 0 0; }
 .cats-empty summary { list-style: none; display: inline-flex; gap: 6px; align-items: center; padding: 6px 12px; font-size: 14px; color: var(--ink-2); }

@@ -117,7 +117,8 @@ def test_the_document_page_shows_the_report_with_switches_and_chapters(
         ("Check what will be read", "Choose a voice", "Make the audiobook"), start=1
     ):
         assert f'<span class="n">{n}</span> {heading}</h2>' in page
-    for category in Category:  # one switch per category (UC-02)
+    for category in Category:  # one control per category (UC-02): a switch or, for the three
+        # notice kinds, the choices of `test_web_prepare.py` (#2331)
         assert f'id="category-{category}"' in page
     assert re.search(r'id="category-footnote-texts" name="category" value="footnote-texts" ', page)
     assert 'id="category-citations" name="category" value="citations" checked' in page
@@ -146,19 +147,21 @@ def test_the_document_page_shows_the_report_with_switches_and_chapters(
 def test_the_kinds_of_change_this_text_has_none_of_are_folded_away(
     server: tuple[FastAPI, Any],
 ) -> None:
-    """#1513: a kind with no change in this text is still a switch, inside one closed line;
+    """#1513: a kind with no change in this text can still be chosen, inside one closed line;
     a kind with changes says only the counts that are not zero."""
     client = client_of(server)
     page = client.get(f"/documents/{analysed(client)['id']}").text
     fold = re.search(r'<details class="cats-empty" id="kinds-empty">(.*?)</details>', page, re.S)
     assert fold
     inside = fold[1]
-    folded = re.findall(r'id="category-([a-z-]+)" name="category"', inside)
+    # a switch, or the choices of a notice kind (#2331)
+    control = r'<(?:input type="checkbox" role="switch"|fieldset)[^>]* id="category-([a-z-]+)"'
+    folded = re.findall(control, inside)
     assert folded
     assert "citations" not in folded  # the paper has one
     assert f"<span>{len(folded)} kinds of change that change nothing in this text</span>" in inside
     assert inside.count(">nothing in this text</span>") == len(folded)
-    assert len(re.findall(r'name="category" value=', page)) == len(Category)
+    assert sorted(re.findall(control, page)) == sorted(Category)
     assert re.search(r'id="counts-citations">1 heard</span>', page)
     assert "0 heard" not in page
     assert "0 set aside" not in page
