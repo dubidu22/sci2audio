@@ -137,11 +137,16 @@ switches = "Changes to make"
 switches_hint = "Switch a kind of change off to read that text as printed."
 # the counts of a kind, only those that are not zero, joined with commas (#1513)
 count_applied = "{n} heard"
+count_skipped_silently = "{n} skipped silently"  # no notice is read (#2331)
 count_not_spoken = "{n} in chapters not chosen"
 count_set_aside = "{n} set aside"
 count_kept_short = "{n} said as printed"  # a defined term heard in full before (#1703)
 count_switched_off = "{n} switched off"
 count_none = "nothing in this text"
+# formulas, tables and figures, and code blocks have these three in place of the switch (#2331)
+choice_notice = "Say it is skipped"
+choice_silent = "Skip silently"
+choice_printed = "Read as printed"
 kinds_empty.one = "1 kind of change that changes nothing in this text"
 kinds_empty.other = "{n} kinds of change that change nothing in this text"
 category_show.one = "Show 1 change"
@@ -164,6 +169,7 @@ status_applied = "applied"
 status_not_spoken = "not read: its chapter is not chosen"
 status_set_aside = "set aside: the change of step {step} won"
 status_switched_off = "switched off"
+status_skipped_silently = "skipped silently"
 status_kept_short_chapter = "said as printed: heard in full earlier in this chapter"  # #1703
 status_kept_short_audiobook = "said as printed: heard in full earlier in this audiobook"
 # the "Acronyms" switch (#1706): its explanation for each choice of the two settings below it
@@ -224,7 +230,8 @@ abbreviations = "Abbreviations: read in full"
 acronyms = "Acronyms: a term the paper defines is introduced and then said in full"
 numbers-and-units = "Numbers, symbols, units and statistics: read out"
 
-# the Listen page's name of a kind it left out with no notice, which its name above says (#2328)
+# the names of the three notice kinds without what becomes of them: on Prepare, where that is a
+# choice (#2331), and on Listen for a kind left out with no notice (#2328)
 [category_silent]
 formulas = "Formulas"
 tables-and-figures = "Tables and figures"

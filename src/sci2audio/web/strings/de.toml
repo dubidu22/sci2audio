@@ -142,11 +142,16 @@ switches = "Vorzunehmende Änderungen"
 switches_hint = "Schalten Sie eine Art von Änderung aus, um diesen Text so vorzulesen, wie er gedruckt ist."
 # die Zahlen einer Art, nur die über null, mit Kommas verbunden (#1513)
 count_applied = "{n} hörbar"
+count_skipped_silently = "{n} still übersprungen"  # es wird kein Hinweis vorgelesen (#2331)
 count_not_spoken = "{n} in nicht gewählten Kapiteln"
 count_set_aside = "{n} zurückgestellt"
 count_kept_short = "{n} wie gedruckt gelesen"  # #1703
 count_switched_off = "{n} ausgeschaltet"
 count_none = "nichts in diesem Text"
+# Formeln, Tabellen und Abbildungen und Codeblöcke haben diese drei statt des Schalters (#2331)
+choice_notice = "Ansagen, dass es übersprungen wird"
+choice_silent = "Still überspringen"
+choice_printed = "Wie gedruckt lesen"
 kinds_empty.one = "1 Art von Änderung, die in diesem Text nichts ändert"
 kinds_empty.other = "{n} Arten von Änderung, die in diesem Text nichts ändern"
 category_show.one = "1 Änderung zeigen"
@@ -169,6 +174,7 @@ status_applied = "angewendet"
 status_not_spoken = "nicht vorgelesen: sein Kapitel ist nicht gewählt"
 status_set_aside = "zurückgestellt: die Änderung des Schritts {step} hatte Vorrang"
 status_switched_off = "ausgeschaltet"
+status_skipped_silently = "still übersprungen"
 status_kept_short_chapter = "wie gedruckt gelesen: vorher in diesem Kapitel ausgeschrieben gehört"  # #1703
 status_kept_short_audiobook = "wie gedruckt gelesen: vorher in diesem Hörbuch ausgeschrieben gehört"
 # der Schalter „Akronyme“ (#1706): seine Erklärung für jede Wahl der beiden Einstellungen darunter
@@ -229,7 +235,8 @@ abbreviations = "Abkürzungen: ausgeschrieben vorgelesen"
 acronyms = "Akronyme: ein Begriff, den der Text einführt, wird angekündigt und danach ausgeschrieben vorgelesen"
 numbers-and-units = "Zahlen, Symbole, Einheiten und Statistik: ausgesprochen"
 
-# der Name auf der Anhören-Seite für eine Art, die ohne Hinweis ausgelassen wurde; der Name oben nennt den Hinweis (#2328)
+# die Namen der drei Arten mit Hinweis ohne das, was aus ihnen wird: auf der Vorbereiten-Seite, wo
+# das eine Wahl ist (#2331), und auf der Anhören-Seite für eine ohne Hinweis ausgelassene Art (#2328)
 [category_silent]
 formulas = "Formeln"
 tables-and-figures = "Tabellen und Abbildungen"

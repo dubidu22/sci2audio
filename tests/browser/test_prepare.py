@@ -14,7 +14,7 @@ import pytest
 from output_helpers import refuse_newer_names
 from pdf_maker import glyph_number_pdf, joined_pdf, twin_pdf
 from playwright.sync_api import Page, expect
-from test_flow import open_paper
+from test_flow import notice_choice, open_coded, open_paper, update
 from test_shell import HIGHLIGHTED, axe_with_dark_chosen, scrolls_sideways
 from test_web_prepare import SHAKING, refuse_folders
 from web_helpers import paper_bytes
@@ -233,3 +233,40 @@ def test_a_folder_and_files_with_names_the_disk_refused_are_named(
     page.reload()
     expect(notice).to_contain_text("deshalb heißt der Hörbuchordner paper.")
     check_axe(page, "prepare, a finished job with shortened names, German")
+
+
+def test_the_three_choices_of_the_notice_kinds_pass_axe_light_dark_and_german(
+    signed_in: Page, live: Live
+) -> None:
+    """#2331: formulas, tables and figures, and code blocks at the widths the app is judged
+    at, one kind skipped silently with its list of changes open, and the others in the open
+    fold of kinds without a change."""
+    page = signed_in
+    open_coded(page, live)
+    notice_choice(page, "Code blocks", "Skip silently").check()
+    update(page)
+    problems: list[str] = []
+    groups = {
+        "en": ("Formulas", "Tables and figures", "Code blocks"),
+        "de": ("Formeln", "Tabellen und Abbildungen", "Codeblöcke"),
+    }
+    for language, names in groups.items():
+        page.context.add_cookies([{"name": COOKIE, "value": language, "url": live.url}])
+        for width, height in ((1024, 768), (1280, 800), (1440, 900)):
+            page.set_viewport_size({"width": width, "height": height})
+            page.reload()
+            settled(page)
+            page.locator("#kinds-empty summary").click()
+            page.locator(".cat details.examples summary").first.click()
+            for name in names:
+                options = page.get_by_role("group", name=name, exact=True).get_by_role("radio")
+                expect(options).to_have_count(3)
+                for option in options.all():
+                    expect(option).to_be_visible()
+            where = f"{language} at {width}"
+            assert not scrolls_sideways(page), where
+            problems += axe_problems(page, where)
+            page.emulate_media(color_scheme="dark")
+            problems += axe_problems(page, f"{where} (dark by the system)")
+            page.emulate_media(color_scheme="light")
+    assert problems == []

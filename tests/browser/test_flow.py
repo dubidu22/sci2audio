@@ -15,7 +15,7 @@ from typing import Any
 
 import pytest
 from playwright.sync_api import Error as PlaywrightError
-from playwright.sync_api import Page, Route, expect
+from playwright.sync_api import Locator, Page, Route, expect
 from web_helpers import paper_bytes
 
 from conftest import Hold, Live, at_rest, check_axe, inside, settled, small_plan
@@ -799,26 +799,94 @@ def test_a_german_book_keeps_the_remembered_english_voice(
     assert settings["voice"] == "af_bella"
 
 
-def test_a_kind_saved_as_skipped_silently_and_switched_off_here_is_remembered_so(
-    signed_in: Page, live: Live
-) -> None:
-    """#2329: the settings file can hold a kind as skipped silently while this page has only
-    its switch. Switched off, the kind is read as printed, and Make remembers that and every
-    other choice instead of sending a pair the settings refuse."""
-    page = signed_in
-    live.install_voice()
-    saved = JobSettings(skipped_silently=frozenset({Category.CODE, Category.FORMULAS}))
-    save_settings(saved, live.config.config_file)
-    text = b"# One\n\nSome words.\n\n```\nprint(1)\n```\n\nThe end.\n"
-    page.set_input_files(
-        "#file", files=[{"name": "note.md", "mimeType": "text/markdown", "buffer": text}]
+def open_coded(page: Page, live: Live, name: str = "note.md") -> None:
+    """Opens and analyses a Markdown text of two code blocks, named by `name` (so another
+    name is another document)."""
+    page.goto(live.url + "/")
+    text = (
+        f"# {name}\n\nSome words.\n\n```\nprint(1)\n```\n\nMore words.\n\n"
+        "```\nprint(2)\n```\n\nThe end.\n"
     )
+    paper = {"name": name, "mimeType": "text/markdown", "buffer": text.encode()}
+    page.set_input_files("#file", files=[paper])
     page.get_by_role("button", name="Open and analyse").click()
     page.wait_for_url(re.compile(r"/documents/[0-9a-f]{16}"))
     expect(page.locator("#summary")).to_be_visible()
     settled(page)
-    page.get_by_role("switch", name=re.compile("^Code blocks")).uncheck()
+
+
+def notice_choice(page: Page, kind: str, choice: str) -> Locator:
+    """One of the three choices of a kind read as a notice (#2331), by the names shown."""
+    return page.get_by_role("group", name=kind, exact=True).get_by_role(
+        "radio", name=choice, exact=True
+    )
+
+
+def test_a_kind_skipped_silently_is_updated_made_and_chosen_on_the_next_document(
+    signed_in: Page, live: Live
+) -> None:
+    """#2331: a changed choice asks for the update before Make, as a changed switch does
+    (D-245); the counts follow it, the audiobook reads no notice, and the next document
+    starts from it (D-246)."""
+    page = signed_in
+    live.install_voice()
+    open_coded(page, live)
+    counts = page.locator("#counts-code")
+    expect(counts).to_have_text("2 heard")
+    expect(notice_choice(page, "Code blocks", "Say it is skipped")).to_be_checked()
+
+    notice_choice(page, "Code blocks", "Skip silently").check()
+    expect(page.locator("#changed")).to_be_visible()
+    expect(page.locator("#make-note")).to_have_text(
+        "Update the analysis first to see what your changes do."
+    )
+    # back to what the report was made with: nothing to update
+    notice_choice(page, "Code blocks", "Say it is skipped").check()
+    expect(page.locator("#changed")).to_be_hidden()
+    expect(page.locator("#make")).not_to_have_attribute("aria-disabled", "true")
+
+    notice_choice(page, "Code blocks", "Skip silently").check()
     update(page)
+    expect(counts).to_have_text("2 skipped silently")
+    expect(notice_choice(page, "Code blocks", "Skip silently")).to_be_checked()
+    page.get_by_text("Show 2 changes: Code blocks").click()
+    expect(page.get_by_role("cell", name="skipped silently", exact=True)).to_have_count(2)
+
+    page.get_by_role("button", name="Make the audiobook").click()
+    page.wait_for_url(re.compile(r"/jobs/[0-9a-f]{16}-audio-\d+"))
+    expect(page.locator("#result")).to_have_text("Your audiobook is ready")
+    spoken = [words for words, _, _ in live.voice.spoken]
+    assert "Some words." in spoken
+    assert not [words for words in spoken if "skipped" in words or "print" in words]
+
+    open_coded(page, live, "next.md")
+    expect(notice_choice(page, "Code blocks", "Skip silently")).to_be_checked()
+    # no formula in this text, and its choice is the default: behind the closed line
+    expect(page.locator("#category-formulas-notice")).to_be_checked()
+    expect(counts).to_have_text("2 skipped silently")
+    # chosen back, the notices are read again: the saved choice does not stand in for it
+    notice_choice(page, "Code blocks", "Say it is skipped").check()
+    update(page)
+    expect(counts).to_have_text("2 heard")
+    expect(notice_choice(page, "Code blocks", "Say it is skipped")).to_be_checked()
+
+
+def test_a_kind_saved_as_skipped_silently_and_read_as_printed_here_is_remembered_so(
+    signed_in: Page, live: Live
+) -> None:
+    """#2329, #2331: read as printed, a kind saved as skipped silently is remembered as
+    switched off with every other choice, never as a pair the settings refuse."""
+    page = signed_in
+    live.install_voice()
+    saved = JobSettings(skipped_silently=frozenset({Category.CODE, Category.FORMULAS}))
+    save_settings(saved, live.config.config_file)
+    open_coded(page, live)
+    # formulas have no change in this text; their choice is not the default, so it is in view
+    expect(page.locator("#kinds-empty")).to_have_attribute("open", "")
+    expect(notice_choice(page, "Formulas", "Skip silently")).to_be_checked()
+    notice_choice(page, "Code blocks", "Read as printed").check()
+    update(page)
+    expect(page.locator("#counts-code")).to_have_text("2 switched off")
     page.get_by_label("Voice", exact=True).select_option("bm_george")
     page.get_by_role("button", name="Make the audiobook").click()
     page.wait_for_url(re.compile(r"/jobs/[0-9a-f]{16}-audio-\d+"))
