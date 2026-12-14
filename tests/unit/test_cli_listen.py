@@ -311,6 +311,29 @@ def test_a_stopped_conversion_says_which_kinds_it_skips_silently(tmp_path: Path)
         assert read(skipped_silently=broken) is None, broken
 
 
+def test_a_stopped_conversion_says_which_footnote_hints_it_speaks(tmp_path: Path) -> None:
+    """#2335: read off the run's made-with record as the kinds skipped silently are."""
+    job, source, cli = _stopped(tmp_path)
+    records = Records(cli.work(source), job.document)
+    record = records.chapters
+    assert record is not None
+    assert record.made is not None
+    settings = record.made["settings"]
+
+    def read(**more: Any) -> Made | None:
+        made = {**record.made, "settings": {**settings, **more}}  # type: ignore[dict-item]
+        records.chapters = replace(record, made=made, settings=settings_key(made))
+        return made_by_run(records)
+
+    plain = read()
+    assert plain is not None
+    assert plain.footnote_hints == ()
+    own = (("de", ""), ("en", "Note {number}."))
+    assert read(footnote_hints=dict(own)) == replace(plain, footnote_hints=own)
+    for broken in (["en"], "Note", None, {"fr": "Note"}, {"en": 3}, {"en": "{number}"}):
+        assert read(footnote_hints=broken) is None, broken
+
+
 @pytest.mark.usefixtures("offline")
 def test_the_open_player_keeps_playing_while_the_conversion_goes_on(tmp_path: Path) -> None:
     """A conversion that goes on while the player is open: the page keeps what was vouched

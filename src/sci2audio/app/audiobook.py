@@ -87,7 +87,8 @@ class Made:
     is done (#724): the voice, the categories switched off, the plugin steps it runs and
     the sci2audio version. The Listen page draws a book that is still growing with them.
     `ai` and `ai_model` say whose stored answers its script took (#1645),
-    `skipped_silently` the kinds it leaves out with no notice (#2328)."""
+    `skipped_silently` the kinds it leaves out with no notice (#2328), `footnote_hints` the
+    user's own words before a note's text, as `JobSettings` keeps them (#2335)."""
 
     voice: str
     switched_off: frozenset[str]
@@ -96,6 +97,7 @@ class Made:
     ai: bool = False
     ai_model: str = ""
     skipped_silently: frozenset[str] = frozenset()
+    footnote_hints: tuple[tuple[str, str], ...] = ()
 
 
 # ---- where a listening position can be (#153) -----------------------------------------
@@ -215,6 +217,10 @@ class AudioRecord:
     # steps with them, or its text would hold notices the voice never read; a record
     # without them was made with none
     skipped_silently: frozenset[str] = frozenset()
+    # the user's own words before a note's text (#2334), by language: the Listen page runs
+    # the text steps with them, so a note's mark shows what was heard; a record without them
+    # was made with the languages' own words
+    footnote_hints: tuple[tuple[str, str], ...] = ()
     # the job's settings as the record holds them, for a Regenerate of a book made before
     # its chapter record kept them (#2349); None for a record not read from `audio.json`
     settings: Mapping[str, Any] | None = field(default=None, compare=False, repr=False)
@@ -222,6 +228,10 @@ class AudioRecord:
     @property
     def names(self) -> frozenset[str]:
         return frozenset(n for n in (self.m4b, *self.mp3s, self.readalong) if n is not None)
+
+    def footnote_hint(self, language: str) -> str | None:
+        """The hint the job handed the text steps for a document in `language`."""
+        return JobSettings(footnote_hints=self.footnote_hints).footnote_hint(language)
 
 
 class MadeBy(StrEnum):
@@ -271,6 +281,13 @@ def silent_kinds(settings: Mapping[str, Any]) -> frozenset[str]:
     return frozenset(kinds)
 
 
+def recorded_hints(settings: Mapping[str, Any]) -> tuple[tuple[str, str], ...]:
+    """The footnote hints a record's `settings` name, as `JobSettings` keeps them: none
+    without the key, which a job writes only when one is not its language's default (#2334).
+    ValueError for what no job writes."""
+    return JobSettings(footnote_hints=settings.get("footnote_hints", ())).footnote_hints
+
+
 def audio_record_of(text: str, document_id: str) -> AudioRecord:
     """The audio job's record of this document from the text of `audio.json`, checked;
     PlayerError("listen.broken") if it is not one."""
@@ -304,6 +321,7 @@ def audio_record_of(text: str, document_id: str) -> AudioRecord:
             acronym_full_uses=acronyms.acronym_full_uses,
             acronym_scope=acronyms.acronym_scope,
             skipped_silently=silent_kinds(settings),
+            footnote_hints=recorded_hints(settings),
             settings=settings,
         )
     except PlayerError:
@@ -1039,6 +1057,7 @@ class Judgement:
                 ai=made.ai,
                 ai_model=made.ai_model,
                 skipped_silently=made.skipped_silently,
+                footnote_hints=made.footnote_hints,
             )
             # a command-line run keeps no version (`made_by_run`): its book is kept under the
             # running one's, which its `audio.json` will name once the run is done, so the
@@ -1340,16 +1359,16 @@ class Records:
 def made_by_run(records: Records) -> Made | None:
     """What the unfinished run in `records`' working folder makes the book with, as the
     run's own records keep it: what the judgement needs to call a command-line book growing
-    (#1530), which has no note of the web's. The voice and the categories switched off or
-    skipped silently come from the chapter record's made-with record, which counts only as
-    its hash (`settings`) says it is, and only while the laid-out document written with it
-    (`document.json`) is the file `records` are asked for: the command line names the
-    working folder after the file, so another version or another file of that name shares
-    it. The record keeps
-    neither the sci2audio version nor which plugin steps ran, so neither is claimed: the
-    Listen page then draws no marks (D-704b) and runs no plugin step (D-852). None where
-    the records don't say; a record made before #725 keeps no made-with record, and one of
-    another shape than the run writes (`MadeWith.for_run`) is no trusted record.
+    (#1530), which has no note of the web's. The voice, the categories switched off or
+    skipped silently and the footnote hints come from the chapter record's made-with record,
+    which counts only as its hash (`settings`) says it is, and only while the laid-out document
+    written with it (`document.json`) is the file `records` are asked for: the command line
+    names the working folder after the file, so another version or another file of that name
+    shares it. The record keeps neither the sci2audio version nor which plugin steps ran, so
+    neither is claimed: the Listen page then draws no marks (D-704b) and runs no plugin step
+    (D-852). None where the records don't say; a record made before #725 keeps no made-with
+    record, and one of another shape than the run writes (`MadeWith.for_run`) is no trusted
+    record.
 
     The two checks show that the records in the working folder belong together and that
     `document.json` names this file; they do not tie the chapters `chapters.json` vouches
@@ -1367,8 +1386,8 @@ def made_by_run(records: Records) -> Made | None:
     found = records.document
     if found is None or found[0].content.source.sha256[:16] != records.document_id:
         return None
-    voice, switched_off, silent = shaped
-    return Made(voice, switched_off, frozenset(), "", skipped_silently=silent)
+    voice, switched_off, silent, hints = shaped
+    return Made(voice, switched_off, frozenset(), "", skipped_silently=silent, footnote_hints=hints)
 
 
 _CATEGORIES = frozenset(str(c) for c in Category)
@@ -1376,11 +1395,13 @@ _CATEGORIES = frozenset(str(c) for c in Category)
 
 def _made_with_shape(
     made: dict[str, Any],
-) -> tuple[str, frozenset[str], frozenset[str]] | None:
-    """The voice and the categories switched off and skipped silently of a made-with record
-    that has the parts the run writes, each of its type: `voice` the engine, its version and
-    the voice, all text; `settings` with `switched_off` a list of known categories and, where
-    it is named, `skipped_silently` one of others (`silent_kinds`); `output` and `book`.
+) -> tuple[str, frozenset[str], frozenset[str], tuple[tuple[str, str], ...]] | None:
+    """The voice, the categories switched off and skipped silently and the footnote hints of
+    a made-with record that has the parts the run writes, each of its type: `voice` the
+    engine, its version and the voice, all text; `settings` with `switched_off` a list of
+    known categories and, where they are named, `skipped_silently` one of others
+    (`silent_kinds`) and `footnote_hints` ones a job takes (`recorded_hints`); `output` and
+    `book`.
     A key besides them is kept, as the hash binds it and the made-with view keeps one it
     does not know (`MadeWith`). None for any other shape."""
     voice, settings = made.get("voice"), made.get("settings")
@@ -1395,14 +1416,14 @@ def _made_with_shape(
     ):
         return None
     try:
-        silent = silent_kinds(settings)
+        silent, hints = silent_kinds(settings), recorded_hints(settings)
     except ValueError:
         return None
     if not silent <= _CATEGORIES:
         return None
     if not (isinstance(made.get("output"), dict) and isinstance(made.get("book"), list)):
         return None
-    return voice[2], frozenset(switched_off), silent
+    return voice[2], frozenset(switched_off), silent, hints
 
 
 class Disk:

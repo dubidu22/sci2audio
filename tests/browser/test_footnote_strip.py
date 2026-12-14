@@ -18,12 +18,14 @@ from pathlib import Path
 from typing import Any
 
 import pdf_maker
+import pytest
 from pdf_maker import Rect, Text, make_pdf
 from playwright.sync_api import Page, Route, expect
 from test_figures_pane import frames, move_to
 from test_player import listen_to
 
 from conftest import Live, at_rest, check_axe, open_side_panel, settled, tab_key
+from sci2audio.app import JobSettings, save_settings
 from sci2audio.web.i18n import FOOTNOTE_STRIP_COOKIE as STRIP_COOKIE
 
 WIDE = {"width": 1440, "height": 900}
@@ -275,6 +277,51 @@ def test_a_note_whose_mark_was_not_found_appears_when_the_voice_reaches_it(
     expect(page.locator("#footnotes-list > li:not([hidden])")).to_have_text(
         "1 (read as “Footnote 1.”) A note on the pages we tried."
     )
+    assert not live.outside
+
+
+@pytest.mark.parametrize(
+    ("hint", "mark", "shown", "german"),
+    [
+        (
+            "Note {number}.",
+            ".said",
+            "1 (read as “Note 1.”) A note on the pages we tried.",
+            "1 (gelesen als „Note 1.“) A note on the pages we tried.",
+        ),
+        (
+            "",
+            "s.cut",
+            "1 (not read) A note on the pages we tried.",
+            "1 (nicht gelesen) A note on the pages we tried.",
+        ),
+    ],
+    ids=["own words", "none"],
+)
+def test_the_strip_shows_the_footnote_hint_the_audiobook_was_made_with(
+    signed_in: Page, live: Live, tmp_path: Path, hint: str, mark: str, shown: str, german: str
+) -> None:
+    """#2335, spec decision 18: the mark over the note's number says what was heard, and an
+    empty hint shows the number as cut; a hint saved after it was made changes nothing."""
+    page = signed_in
+    save_settings(JobSettings(footnote_hints={"en": hint}), live.config.config_file)  # type: ignore[arg-type]
+    open_notes(page, live, tmp_path, "hinted.pdf", unfound_note())
+    save_settings(JobSettings(), live.config.config_file)
+    (only,) = notes_of(page)
+    assert (only["hint"] is None) is (hint == "")
+    page.set_viewport_size({"width": 1024, "height": 800})
+    item = page.locator("#footnotes-list > li:not([hidden])")
+    for language, words in (("en", shown), ("de", german)):
+        page.set_extra_http_headers({"Accept-Language": language})
+        page.reload()
+        at_rest(page)
+        expect(page.locator("#timeline")).to_be_enabled()
+        move_to(page, only["show"][0] + 0.001)
+        wait_shown(page, [only["block"]])
+        wait_reading(page, [only["block"]])
+        expect(item).to_have_text(words)
+        assert item.locator(mark).count() == 1
+        check_axe(page, f"a note read with the hint {hint!r}, {language}, 1024 px")
     assert not live.outside
 
 

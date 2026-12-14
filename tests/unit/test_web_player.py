@@ -25,7 +25,8 @@ import pytest
 from audio_fakes import FakeVoice
 from hypothesis import given
 from hypothesis import strategies as st
-from pdf_maker import Text, make_pdf
+from pdf_maker import Rect, Text, make_pdf
+from pdf_maker import width as pdf_width
 from web_helpers import (
     book_folder,
     events,
@@ -1550,6 +1551,57 @@ def test_a_note_read_with_an_empty_hint_has_no_hint_chunk() -> None:
     ]
 
 
+def drawn_marks(view: player.PlayerView) -> list[tuple[str, str, str]]:
+    return [
+        (part.mark, part.text, part.said)
+        for chapter in view.chapters
+        for block in chapter.blocks
+        if block.kind == "footnote"
+        for piece in block.pieces
+        for part in piece.parts
+        if part.mark
+    ]
+
+
+NOTE_HINT = (("en", "Note {number}."),)
+
+
+@pytest.mark.parametrize(
+    ("language", "hints", "said"),
+    [
+        ("en", (), "Footnote {}."),  # a record without hints: the defaults (decisions 3, 18)
+        ("de", (), "Fußnote {}."),
+        ("en", NOTE_HINT, "Note {}."),
+        ("en-GB", NOTE_HINT, "Note {}."),
+        ("de", NOTE_HINT, "Fußnote {}."),  # the other language's hint says nothing of it
+        ("de", (("de", "Anm. {number}:"), ("en", "Note {number}.")), "Anm. {}:"),
+    ],
+)
+def test_a_note_s_mark_shows_the_hint_the_audiobook_was_made_with(
+    language: str, hints: tuple[tuple[str, str], ...], said: str
+) -> None:
+    spans = [(0, 0, 9), (1, 0, 1), (1, 2, 9), (0, 11, 20), (2, 0, 1), (2, 2, 10), (0, 22, 27)]
+    made = record(chunks=7, made_with=__version__, footnote_hints=hints)
+    view = build_view(two_notes(language), made, readalong(spans))
+    assert drawn_marks(view) == [("said", "1", said.format(1)), ("said", "2", said.format(2))]
+    assert [(n["hint"], n["first"]) for n in notes(view)] == [(1, 2), (4, 5)]
+
+
+def test_an_empty_hint_shows_the_note_s_printed_mark_as_cut() -> None:
+    """The voice said nothing for it: no "said" mark, and the note is read from its text."""
+    spans = [(0, 0, 9), (1, 2, 9), (0, 11, 20), (2, 2, 10), (0, 22, 27)]
+    made = record(chunks=5, made_with=__version__, footnote_hints=(("en", ""),))
+    view = build_view(two_notes(), made, readalong(spans))
+    assert [(mark, text.strip(), said) for mark, text, said in drawn_marks(view)] == [
+        ("cut", "1", ""),
+        ("cut", "2", ""),
+    ]
+    assert notes(view) == [
+        note(1, (0.0, 0), text=(1, 1)),
+        note(2, (2.0, 2), text=(3, 3), mark="2"),
+    ]
+
+
 def test_a_note_with_no_printed_mark_has_its_hint_put_before_it() -> None:
     """A note without a label gets "Footnote." at its block's start: an empty span, which
     is the hint all the same; its mark is ""."""
@@ -2231,3 +2283,100 @@ def test_the_webs_note_names_the_kinds_skipped_silently_only_when_there_are_some
         data = json.loads(text)
         data["made"]["skipped_silently"] = broken
         assert player.web_record_of(json.dumps(data), doc)[1] is None
+
+
+# ---- the footnote hints an audiobook was made with (#2335) ---------------------------------
+
+WRONG_HINTS = (["en"], "Note", None, {"fr": "Note"}, {"en": 3}, {"en": "{number}"})
+
+
+def test_the_audio_record_keeps_the_footnote_hints(tmp_path: Path) -> None:
+    """`audio.json` names them only when they are not the defaults (#2334); one a job would
+    refuse makes the record broken, as for the acronym settings."""
+    client, config = server(tmp_path)
+    doc = make(client)["doc"]["id"]
+    data = json.loads((work_of(config, doc) / "audio.json").read_text(encoding="utf-8"))
+    assert "footnote_hints" not in data["settings"]
+    old = audio_record_of(json.dumps(data), doc)
+    assert old.footnote_hints == ()
+    assert old.footnote_hint("en") is None
+    data["settings"]["footnote_hints"] = {"en": "Note {number}.", "de": ""}
+    new = audio_record_of(json.dumps(data), doc)
+    assert new.footnote_hints == (("de", ""), ("en", "Note {number}."))
+    assert [new.footnote_hint(tag) for tag in ("en-GB", "de", "fr")] == ["Note {number}.", "", None]
+    for wrong in WRONG_HINTS:
+        data["settings"]["footnote_hints"] = wrong
+        with pytest.raises(PlayerError) as raised:
+            audio_record_of(json.dumps(data), doc)
+        assert raised.value.key == "listen.broken"
+
+
+def test_the_webs_note_names_the_footnote_hints_only_when_there_are_some(tmp_path: Path) -> None:
+    """What a growing book is drawn with (#724), kept as the kinds skipped silently are."""
+    doc = "0123456789abcdef"
+    plain = Made("af_heart", frozenset({"links"}), frozenset(), "1.0")
+    player.write_record(tmp_path, doc, tmp_path / "out", plain)
+    text = (tmp_path / player.RECORD).read_text(encoding="utf-8")
+    assert "footnote_hints" not in json.loads(text)["made"]
+    assert player.web_record_of(text, doc)[1] == plain
+    hinted = dataclasses.replace(plain, footnote_hints=(("de", ""), ("en", "Note {number}.")))
+    player.write_record(tmp_path, doc, tmp_path / "out", hinted)
+    text = (tmp_path / player.RECORD).read_text(encoding="utf-8")
+    assert json.loads(text)["made"]["footnote_hints"] == {"de": "", "en": "Note {number}."}
+    assert player.web_record_of(text, doc)[1] == hinted
+    for wrong in WRONG_HINTS:
+        data = json.loads(text)
+        data["made"]["footnote_hints"] = wrong
+        assert player.web_record_of(json.dumps(data), doc)[1] is None
+
+
+def noted_pdf(*more: list[Text | Rect]) -> bytes:
+    """A page with a note that prints its number, read where it is printed, as its mark is
+    set in the body size; then the pages `more`."""
+    page: list[Text | Rect] = [
+        Text("Introduction", 72, 72, size=16),
+        Text("It works on every page we tried 1. It holds for the rest.", 72, 100),
+    ]
+    for k in range(25):
+        line = f"Then the text goes on, line {k}, in the body size."
+        page.append(Text(line, 72, 114 + 14 * k))
+    page += [
+        Rect(72, 700, 140, 700.5),
+        Text("1", 72, 712, size=6),
+        Text(" A note on the pages we tried.", 72 + pdf_width("1", size=6), 714, size=8),
+    ]
+    return make_pdf(page, *more)
+
+
+def said_on_the_page(client: Any, doc: str) -> list[str]:
+    page = client.get(f"/documents/{doc}/listen")
+    assert page.status_code == 200, page.text
+    return sorted(set(re.findall(r"\(read as “([^”]*)”\)", html.unescape(page.text))))
+
+
+def save_hints(client: Any, hints: dict[str, str]) -> None:
+    saved = client.put("/api/v1/settings", json={"footnote_hints": hints})
+    assert saved.status_code == 200, saved.text
+
+
+def test_a_hint_changed_in_settings_later_changes_nothing_on_the_listen_page(
+    tmp_path: Path,
+) -> None:
+    """Spec decision 18: a change applies to audiobooks made after it. The first audiobook
+    has no hint in its record, as one made before the setting has none (decision 3)."""
+    client, config = server(tmp_path)
+    with client:
+        doc = make(client, noted_pdf())["doc"]["id"]
+        path = work_of(config, doc) / "audio.json"
+        assert "footnote_hints" not in json.loads(path.read_text(encoding="utf-8"))["settings"]
+        assert said_on_the_page(client, doc) == ["Footnote 1."]
+        save_hints(client, {"en": "Note {number}."})
+        assert said_on_the_page(client, doc) == ["Footnote 1."]
+        body = {"kind": "audio", "document": doc, "overwrite": True}
+        job = client.post("/api/v1/jobs", json=body).json()
+        assert json.loads(events(client, job["id"])[-1][1])["state"] == "done"
+        assert said_on_the_page(client, doc) == ["Note 1."]
+        save_hints(client, {"en": "Remark {number}."})
+        assert said_on_the_page(client, doc) == ["Note 1."]
+        save_hints(client, {})
+        assert said_on_the_page(client, doc) == ["Note 1."]
