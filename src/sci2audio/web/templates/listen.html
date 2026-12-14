@@ -24,9 +24,9 @@
     (#2310): its name, a Minimise button that folds the area to a thin bar of that name, and
     the bar's button that brings it back, one shown at a time (spec decision 19). player.js's
     foldable() wires them, drawn disabled (#350). What a call holds stands between the name
-    and the buttons, in the bar too: the strip's Skip footnotes switch (#2307). Both buttons
-    offer the area's key, G or B, which does what either does, while the keys are on
-    (#2319). -#}
+    and the buttons: the strip's arrows (#2314) and, in the bar too, its Skip footnotes
+    switch (#2307). Both buttons offer the area's key, G or B, which does what either does,
+    while the keys are on (#2319). -#}
 {% macro area_head(id, name, minimise, restore, kind='', letter='') -%}
 <div class="area-head{% if kind %} {{ kind }}{% endif %}">
     <h2 id="{{ id }}-heading">{{ name }}</h2>
@@ -175,9 +175,11 @@
     the note of the sentence being read, the notes of one sentence together, and before the
     first one the quiet line. A labelled region after the text, quiet for screen readers,
     since the voice reads the note itself; its list takes the focus, so the keys scroll it.
-    Its head holds the Skip footnotes switch (#2307, spec decision 11), drawn in the state
-    the listener last left it on any document (#2308), with the browser's own form restore
-    off so nothing flips it after load, and disabled until player.js wires it. Its Minimise
+    Its head holds two arrows through the notes the voice has passed, up to the current ones
+    (#2314, spec decision 13), and the Skip footnotes switch (#2307, spec decision 11), drawn
+    in the state the listener last left it on any document (#2308), with the browser's own
+    form restore off so nothing flips it after load; all are disabled until player.js wires
+    them. Its Minimise
     button folds it to a thin bar, the head alone, which keeps the switch in view; an
     audiobook with no note, read or left out, in any chapter it plays or still plans, draws
     it so (#2310, spec decisions 16 and 19). Its handle on its top edge, before its head,
@@ -188,6 +190,10 @@
 <section class="footnote-strip{% if not strip or (strip_kept and strip_kept.minimised) %} minimised{% endif %}" id="footnotes"{% if strip_kept and strip_kept.size %} data-strip-size="{{ strip_kept.size }}"{% endif %} aria-labelledby="footnotes-heading">
   {{ area_handle('footnotes', 'horizontal', t('listen.footnotes_resize')) }}
   {% call area_head('footnotes', t('listen.footnotes'), t('listen.footnotes_minimise'), t('listen.footnotes_restore'), 'strip-head', 'B' if keys else '') -%}
+    <span class="strip-steps">
+      <button type="button" class="icon-btn" id="footnotes-back" aria-label="{{ t('listen.footnotes_back') }}" title="{{ t('listen.footnotes_back') }}" aria-controls="footnotes-list" disabled>{{ icon('back', 's') }}</button>
+      <button type="button" class="icon-btn" id="footnotes-forward" aria-label="{{ t('listen.footnotes_forward') }}" title="{{ t('listen.footnotes_forward') }}" aria-controls="footnotes-list" disabled>{{ icon('chev', 's') }}</button>
+    </span>
     <p class="strip-skip"><input type="checkbox" role="switch" class="switch" id="skip-notes" autocomplete="off"{% if skip_notes %} checked{% endif %}{% if keys %} aria-keyshortcuts="S"{% endif %} disabled> <label for="skip-notes">{{ t('listen.skip_notes') }}</label></p>
   {%- endcall %}
   <p class="strip-first" id="footnotes-first">{{ t('listen.footnotes_first') }}</p>

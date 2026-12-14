@@ -138,12 +138,12 @@ def test_the_handle_is_a_named_horizontal_separator_that_says_the_strips_share(
     assert edge is not None
     assert edge["y"] < strip["y"] < edge["y"] + edge["height"], (strip, edge)
     assert abs(edge["width"] - strip["width"]) < 1, (strip, edge)
-    # in Tab order between the text and the strip's head
-    page.locator("#skip-notes").focus()
+    # in Tab order between the text and the strip's head, whose first control is an arrow (#2314)
+    page.locator("#footnotes-back").focus()
     page.keyboard.press(f"Shift+{tab_key(page)}")
     expect(handle).to_be_focused()
     page.keyboard.press(tab_key(page))
-    expect(page.locator("#skip-notes")).to_be_focused()
+    expect(page.locator("#footnotes-back")).to_be_focused()
     assert not live.outside
 
 
