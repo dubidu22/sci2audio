@@ -617,6 +617,8 @@ button.speed { min-height: 34px; padding: 4px 10px; font-weight: 700; font-varia
 .ai-key > p:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 12px 0 0; }
 input#settings-ai-key { width: 24rem; }
 .area-layout input[type="number"] { width: 5rem; }
+#layout-reset { margin-top: 22px; }
+#layout-reset .hint { display: block; margin: 6px 0 0; }
 #ai-status { margin: 8px 0 0; }
 #ai-warning-region:empty { display: none; }
 .step #ai-cost { margin-top: 18px; }

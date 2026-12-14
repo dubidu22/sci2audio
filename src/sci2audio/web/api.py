@@ -110,6 +110,7 @@ from sci2audio.web.i18n import (
     AreaChoice,
     Strings,
     area_text,
+    forget_layout,
     known_player_speed,
     player_speed_text,
     strings_of,
@@ -1524,6 +1525,18 @@ def put_player_layout(body: models.AreaLayout, response: Response) -> models.Are
         httponly=True,
     )
     return body
+
+
+@router.delete(
+    "/player/layout",
+    status_code=204,
+    responses=_errors(),
+    summary="Forget how the figures pane and the footnote strip were left",
+)
+def reset_player_layout(response: Response) -> None:
+    """Reset layout (#2322, spec #2294 decision 22): both areas' cookies expire, so every
+    document opens in the default layout again. Skip footnotes is no part of the layout."""
+    forget_layout(response)
 
 
 # --- jobs ------------------------------------------------------------------------------
