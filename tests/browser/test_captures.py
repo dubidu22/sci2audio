@@ -16,7 +16,7 @@ from playwright.sync_api import Page, Route, expect
 from test_focus import colours, nobody_focused, order
 from test_player import listen_to, make_audiobook, paused
 
-from conftest import Live, axe_problems, check_axe, open_side_panel, tab_key
+from conftest import Live, axe_problems, check_axe, open_side_panel, still, tab_key
 
 # counts the tones the page plays (#397): the page makes them itself, nothing is fetched
 COUNT_TONES = """
@@ -1010,8 +1010,9 @@ def test_at_1440_and_1280_px_the_keys_and_flags_fit_and_below_the_panel_overlays
     # below 1280 px the panel opens over the page and the reading column stays as it is
     page.set_viewport_size({"width": 1024, "height": 768})
     page.evaluate("() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))")
-    column = page.locator("#text").bounding_box()
     at_sentence(page, 1)
+    still(page)  # the move scrolls to its sentence smoothly: measured at rest (#2403)
+    column = page.locator("#text").bounding_box()
     page.keyboard.press("n")
     expect(page.locator("#context")).to_be_visible()
     expect(page.get_by_role("textbox", name="Your note on this sentence")).to_be_focused()

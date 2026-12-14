@@ -26,7 +26,7 @@ from test_figures_pane import (
 )
 from test_listen import uncovered
 
-from conftest import Live, at_rest, check_axe, tab_key
+from conftest import Live, at_rest, check_axe, still, tab_key
 from sci2audio.web.i18n import FIGURES_PANE_COOKIE
 
 WIDTHS = (1024, 1280, 1440, 1700)
@@ -37,27 +37,6 @@ def at_width(page: Page, width: int, height: int = 900) -> None:
     # the width's change events come with a frame; a key before them would race them
     frames(page)
     frames(page)
-
-
-def still(page: Page) -> None:
-    """Wait until the page has not scrolled for five frames. A move or a focus scrolls it
-    smoothly, and axe run mid-scroll saw the text passing under the footnote strip as
-    covering the strip's Skip footnotes switch, or the switch as covering a button of the
-    text (#2307, on Linux CI): what is checked is the layout at rest."""
-    page.evaluate(
-        """() => new Promise((done) => {
-            let last = null;
-            let same = 0;
-            const step = () => {
-                const now = document.scrollingElement.scrollTop;
-                same = now === last ? same + 1 : 0;
-                last = now;
-                if (same >= 5) done();
-                else requestAnimationFrame(step);
-            };
-            requestAnimationFrame(step);
-        })"""
-    )
 
 
 def boxes(page: Page) -> dict[str, Any]:
