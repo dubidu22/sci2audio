@@ -110,7 +110,7 @@
     </article>
     <article data-step="Start a job">
       <p><code>main</code> calls <code>multiprocessing.freeze_support()</code> so a packaged build can start its PDF reader processes, then <code>run</code>. <code>run</code> reads the arguments with a parser built from the <code>COMMANDS</code> table and calls the chosen command.</p>
-      <p>Your saved settings are loaded first and this run's options are laid over them. <code>--on</code>/<code>--off</code> change the saved switches rather than replace them; <code>--ignore-settings</code> starts from the built-in defaults.</p>
+      <p>Your saved settings are loaded first and this run's options are laid over them. <code>--on</code>, <code>--off</code> and <code>--skip-silently</code> change the saved choices rather than replace them; <code>--ignore-settings</code> starts from the built-in defaults.</p>
       <p class="where"><code>main</code>, <code>run</code>, <code>build_parser</code>, <code>_settings</code> in <code>cli.py</code>; <code>load_settings</code>, <code>job_settings</code></p>
     </article>
     <article data-step="Check before any work">
@@ -296,7 +296,7 @@ sci2audio listen paper.pdf           # play it in the browser with the text, sen
   <div class="scroll"><table class="grid">
     <thead><tr><th>Command</th><th>What it does</th><th>Options</th></tr></thead>
     <tbody>
-      <tr><td><code>script FILE</code></td><td>Writes the listening script and the report. No voice needed.</td><td><code>-o/--output FOLDER</code>, <code>--chapters LIST</code> (for example <code>1,3-5</code>, <code>3,1</code> or <code>all</code>), <code>--on/--off CATEGORY</code>, <code>--language TAG</code>, <code>--overwrite</code>, <code>--work-folder</code>, <code>--ignore-settings</code>, <code>--no-plugins</code>, <code>-q/--quiet</code></td></tr>
+      <tr><td><code>script FILE</code></td><td>Writes the listening script and the report. No voice needed.</td><td><code>-o/--output FOLDER</code>, <code>--chapters LIST</code> (for example <code>1,3-5</code>, <code>3,1</code> or <code>all</code>), <code>--on/--off CATEGORY</code>, <code>--skip-silently CATEGORY</code>, <code>--language TAG</code>, <code>--overwrite</code>, <code>--work-folder</code>, <code>--ignore-settings</code>, <code>--no-plugins</code>, <code>-q/--quiet</code></td></tr>
       <tr><td><code>convert FILE</code></td><td>Makes the audiobook; running it again continues.</td><td>Everything <code>script</code> takes, plus <code>--voice ID</code>, <code>--speed X</code> (0.5 to 2.0), <code>--letter-pace normal|slower|slowest</code>, <code>--format both|m4b|mp3</code> (default <code>both</code>), <code>--subtitles/--no-subtitles</code>, <code>--with-script</code>, <code>--keep-settings</code>, <code>--models-folder</code></td></tr>
       <tr><td><code>voices</code></td><td>Lists the voices and whether their files are installed.</td><td><code>--models-folder</code></td></tr>
       <tr><td><code>voices download</code></td><td>Shows what it fetches, then asks first.</td><td><code>-y/--yes</code>, <code>--language en|de</code> (can be repeated), <code>--models-folder</code></td></tr>

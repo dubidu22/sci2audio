@@ -255,6 +255,7 @@ def test_in_focus_listening_g_and_b_change_what_shows_after_it_and_say_so(
     frames(page)
     # back at its width beside the text, not left at the size Focus gave it
     assert page.locator("#figures").bounding_box()["width"] >= 240  # type: ignore[index]
+    wait_both_kept(page, "shown")
     # in German
     page.set_extra_http_headers({"Accept-Language": "de"})
     page.reload()

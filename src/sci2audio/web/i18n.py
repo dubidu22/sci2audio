@@ -44,6 +44,10 @@ KEYS = ("on", "off")
 # a short sound when something is captured (#397): on unless switched off, as the design
 SOUNDS_COOKIE = "sci2audio-sounds"
 SOUNDS = ("on", "off")
+# what the Listen page gives when the voice passes an item skipped silently (#2340, spec #2294
+# decision 17), the default first: such an item gives no other sign of itself
+SILENT_CUE_COOKIE = "sci2audio-silent-cue"
+SILENT_CUES = ("flash", "none")
 # the player's playback speed (#651): a number with two decimals within the player's range;
 # anything else counts as 1, and a number outside the range as its nearest limit
 PLAYER_SPEED_COOKIE = "sci2audio-player-speed"
@@ -201,6 +205,7 @@ _THEMES = {theme: theme for theme in THEMES}
 _ANNOUNCE = {value: value for value in ANNOUNCE}
 _KEYS = {value: value for value in KEYS}
 _SOUNDS = {value: value for value in SOUNDS}
+_SILENT_CUES = {cue: cue for cue in SILENT_CUES}
 
 
 def known_theme(text: str | None) -> str | None:
@@ -221,6 +226,11 @@ def known_keys(text: str | None) -> str | None:
 def known_sounds(text: str | None) -> str | None:
     """`on` or `off` from `SOUNDS` itself, or None."""
     return _SOUNDS.get(text) if text else None
+
+
+def known_silent_cue(text: str | None) -> str | None:
+    """The cue for an item skipped silently `text` names, from `SILENT_CUES` itself, or None."""
+    return _SILENT_CUES.get(text) if text else None
 
 
 def known_skip_notes(text: str | None) -> bool:
@@ -314,6 +324,12 @@ def sounds_of(request: Request) -> bool:
     """Whether the Listen page plays a short sound on each capture (#397). On unless the
     person switched it off."""
     return known_sounds(request.cookies.get(SOUNDS_COOKIE)) != "off"
+
+
+def silent_cue_of(request: Request) -> str:
+    """The cue the Listen page gives for an item skipped silently (#2340): the one chosen on
+    the Settings page, else a flash of the figures pane."""
+    return known_silent_cue(request.cookies.get(SILENT_CUE_COOKIE)) or SILENT_CUES[0]
 
 
 def player_speed_of(request: Request) -> float:

@@ -86,7 +86,7 @@
 {#- The Listen page (#392, #393; DESIGN.md "Listen"): the desk with the sheet and one context
     panel beside it, and the dock. Every button player.js wires is drawn disabled, so a press
     before the script ran is never lost silently (#350, #427). -#}
-<div class="listen has-figures" id="listen"{% if kept and kept.size %} data-pane-size="{{ kept.size }}"{% endif %}{% if announce %} data-announce="on"{% endif %}{% if sounds %} data-sounds="on"{% endif %}>
+<div class="listen has-figures" id="listen"{% if kept and kept.size %} data-pane-size="{{ kept.size }}"{% endif %}{% if announce %} data-announce="on"{% endif %}{% if sounds %} data-sounds="on"{% endif %} data-silent-cue="{{ silent_cue }}">
 <div class="desk">
 {#- The dock (DESIGN.md "Player dock", D-664). It comes first, so the keyboard reaches the
     player before the text; player.js pins it to the window's foot while it fits there. -#}
