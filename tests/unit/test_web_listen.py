@@ -18,6 +18,7 @@ from typing import Any
 import pytest
 from audiobook_builder import TITLES, Bench, command_line
 from long_book import CHAPTERS, PAGES, PARAGRAPHS, long_book
+from silent_books import make_silent
 from test_web_player import _Mover, make, player_data, readalong, record, server, work_of
 from web_helpers import (
     events,
@@ -32,6 +33,7 @@ from sci2audio.textprep import (
     Category,
     PluginInfo,
     Stage,
+    Status,
     StepContext,
     TextStep,
 )
@@ -336,6 +338,25 @@ def test_changes_say_each_category_as_the_audiobook_was_made_and_count_its_edits
     assert changes["links"].count == 0
 
 
+def test_changes_say_a_kind_skipped_silently_and_count_no_item_of_it() -> None:
+    """#2328: its category is on, but its items are no shown changes: nothing is read in
+    their place."""
+    document = make_document([("heading", "1 One"), ("table", "a b\n1 2"), ("code", "x()")])
+    silent = frozenset({"tables-and-figures"})
+    data = readalong([(0, 0, 5), (2, 0, 3)])
+    view = build_view(document, record(chunks=2, made_with=THIS, skipped_silently=silent), data)
+    changes = {change.category: change for change in view.changes}
+    assert changes["tables-and-figures"] == ChangeView("tables-and-figures", True, 0, silent=True)
+    assert changes["code"] == ChangeView("code", True, 1)
+    assert [change.category for change in view.changes if change.silent] == ["tables-and-figures"]
+    # another version's audiobook still says how the kind was made, and counts nothing
+    other = build_view(document, record(chunks=2, made_with="1.0.0", skipped_silently=silent), data)
+    changes = {change.category: change for change in other.changes}
+    assert changes["tables-and-figures"] == ChangeView(
+        "tables-and-figures", True, None, silent=True
+    )
+
+
 def test_an_edit_in_a_chapter_left_out_is_not_counted() -> None:
     document = make_document(
         [("heading", "Results"), ("paragraph", TEXT), ("heading", "Left out"), ("paragraph", TEXT)],
@@ -440,6 +461,25 @@ def test_the_run_is_made_again_when_the_switched_off_categories_change() -> None
     runs.settled(SOURCE, paper(), frozenset(), steps_with(counted))
     runs.settled(SOURCE, paper(), frozenset({"links"}), steps_with(counted))
     assert counted.runs == 2
+
+
+def test_two_audiobooks_one_made_with_skip_silently_never_share_a_run() -> None:
+    """#2328: the choice is part of the key, so neither book is drawn with the other's run."""
+    document = make_document([("paragraph", "See it."), ("code", "x()")])
+    runs = StepRuns()
+    silent = frozenset({"code"})
+
+    def settled(**kinds: frozenset[str]) -> Any:
+        return runs.settled(SOURCE, document, frozenset(), BUILT_IN_STEPS, **kinds)
+
+    said, unsaid = settled(), settled(skipped_silently=silent)
+    assert len(runs) == 2
+    assert said.run.edits(Status.SKIPPED_SILENTLY) == ()
+    assert [edit.span.block for edit in unsaid.run.edits(Status.SKIPPED_SILENTLY)] == [1]
+    assert settled(skipped_silently=frozenset()) is said
+    assert settled(skipped_silently=silent) is unsaid
+    settled(skipped_silently=frozenset({"formulas"}))
+    assert len(runs) == 3
 
 
 def test_the_run_is_made_again_when_the_step_set_changes() -> None:
@@ -871,6 +911,81 @@ def test_the_page_data_holds_a_show_event_for_every_placeholder(tmp_path: Path) 
         for at, chunk, _block, reason in shows:
             assert reason == "placed"
             assert at == data["chunks"][chunk][0]
+
+
+KINDS = (Category.FORMULAS, Category.TABLES_AND_FIGURES, Category.CODE)
+
+
+def silent_box(page: str, block: int) -> str:
+    found = re.search(rf'<div class="block notice silent beside" data-block="{block}">.*?</div>',
+                      page, re.S)  # fmt: skip
+    assert found is not None, f"no silent box for block {block}"
+    return found[0]
+
+
+@pytest.mark.parametrize(
+    ("language", "names", "kinds", "state", "said"),
+    [
+        (
+            "en",
+            ["Formula", "Table", "Code block"],
+            ["Formulas", "Tables and figures", "Code blocks"],
+            "Skipped silently",
+            "Spoken notice",
+        ),
+        (
+            "de",
+            ["Formel", "Tabelle", "Codeblock"],
+            ["Formeln", "Tabellen und Abbildungen", "Codeblöcke"],
+            "Still übersprungen",
+            "Gesprochener Hinweis",
+        ),
+    ],
+)
+def test_an_audiobook_made_with_skip_silently_opens_with_its_items_beside(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    language: str,
+    names: list[str],
+    kinds: list[str],
+    state: str,
+    said: str,
+) -> None:
+    """#2328: a real job that skipped every kind silently. Its Listen page opens; each item
+    is a box that is no sentence, with its name, what it holds and a Shown beside button,
+    and one placed event; the Changes tab names the kinds and counts nothing of them."""
+    make_silent(monkeypatch, *KINDS)
+    client, config = server(tmp_path)
+    with client:
+        made = make(client, SHOWING, "paper.md")
+        assert made["job"]["state"] == "done", made["job"]
+        doc = made["doc"]["id"]
+        work = work_of(config, doc)
+        for name in ("audio.json", "chapters.json"):
+            assert "skipped_silently" in (work / name).read_text(encoding="utf-8")
+        page = page_of(client, doc, language=language)
+        document = player.load_document(work)
+        blocks = [n for n, block in enumerate(document.blocks) if block.is_placeholder]
+        data = player_data(page)
+        assert [block for _, _, block, _ in data["shows"]] == blocks
+        assert all(reason == "placed" for _, _, _, reason in data["shows"])
+        assert said not in page
+        assert "is skipped" not in page
+        holds = ["E = mc^2", "a b 1 2", "print(1)"]
+        for block, name, held in zip(blocks, names, holds, strict=True):
+            box = silent_box(page, block)
+            assert f'<span lang="{language}">{name}</span></p>' in box
+            assert f'id="beside-{block}" data-block="{block}"' in box
+            assert held in html.unescape(box)
+            assert "<details>" not in box  # nothing else shows it: it stands open
+            assert "data-chunk" not in box
+            assert "unread-tag" not in box
+        rows = re.findall(r'<li class="chg silent">.*?</li>', page, re.S)
+        assert len(rows) == 3
+        for row, kind in zip(rows, kinds, strict=True):
+            assert f'<span class="chg-name">{kind}</span>' in row  # without "with a notice"
+            assert state in row
+            assert "chg-count" not in row
 
 
 NOTED = b"# Paper\n\nIt works.[^a] It holds.\n\n[^a]: A short note.\n"

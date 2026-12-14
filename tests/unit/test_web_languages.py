@@ -195,6 +195,9 @@ def used_keys() -> set[str]:
     found |= {audiobook.NO_AUDIOBOOK, audiobook.BROKEN, audiobook.MISSING, audiobook.CHANGED}
     found |= {f"make.needs_{key}" for key in ("analysis", "voice", "update", "chapters")}
     found |= {f"category.{category}" for category in Category}
+    # a kind's name on the Listen page when it was left out with no notice (#2328)
+    silent = (Category.FORMULAS, Category.TABLES_AND_FIGURES, Category.CODE)
+    found |= {f"category_silent.{category}" for category in silent}
     found |= {f"accent.{voice.language}" for voice in VOICES}
     found |= {f"pack.{language}" for language in PACKS}  # pages names packs (D-468)
     found |= {f"setup.pack_{language}" for language in PACKS}

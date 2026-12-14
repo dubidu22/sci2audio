@@ -86,7 +86,8 @@ class Made:
     """What the web's audio job makes the audiobook with, as `audio.json` will say once it
     is done (#724): the voice, the categories switched off, the plugin steps it runs and
     the sci2audio version. The Listen page draws a book that is still growing with them.
-    `ai` and `ai_model` say whose stored answers its script took (#1645)."""
+    `ai` and `ai_model` say whose stored answers its script took (#1645),
+    `skipped_silently` the kinds it leaves out with no notice (#2328)."""
 
     voice: str
     switched_off: frozenset[str]
@@ -94,6 +95,7 @@ class Made:
     version: str
     ai: bool = False
     ai_model: str = ""
+    skipped_silently: frozenset[str] = frozenset()
 
 
 # ---- where a listening position can be (#153) -----------------------------------------
@@ -209,6 +211,10 @@ class AudioRecord:
     # the audiobook kept short unmarked; a record without them was made with the defaults
     acronym_full_uses: int = 1
     acronym_scope: str = "chapter"
+    # the kinds of item it leaves out with no notice (#2328): the Listen page runs the text
+    # steps with them, or its text would hold notices the voice never read; a record
+    # without them was made with none
+    skipped_silently: frozenset[str] = frozenset()
     # the job's settings as the record holds them, for a Regenerate of a book made before
     # its chapter record kept them (#2349); None for a record not read from `audio.json`
     settings: Mapping[str, Any] | None = field(default=None, compare=False, repr=False)
@@ -252,6 +258,19 @@ def bare_name(name: object) -> bool:
     return PurePath(name).name == name
 
 
+def silent_kinds(settings: Mapping[str, Any]) -> frozenset[str]:
+    """The categories a record's `settings` name as skipped silently: none without the key,
+    which a job writes only when there are some (#2328). ValueError for what no job writes:
+    anything but a list of names, or a category that is also switched off, which the text
+    steps refuse (`run_steps`)."""
+    kinds = settings.get("skipped_silently", [])
+    if not isinstance(kinds, list) or not all(isinstance(kind, str) for kind in kinds):
+        raise ValueError("skipped_silently must be a list of categories")
+    if both := set(kinds) & set(settings["switched_off"]):
+        raise ValueError(f"both switched off and skipped silently: {', '.join(sorted(both))}")
+    return frozenset(kinds)
+
+
 def audio_record_of(text: str, document_id: str) -> AudioRecord:
     """The audio job's record of this document from the text of `audio.json`, checked;
     PlayerError("listen.broken") if it is not one."""
@@ -284,6 +303,7 @@ def audio_record_of(text: str, document_id: str) -> AudioRecord:
             ai_model=settings["ai_model"] if ai else "",
             acronym_full_uses=acronyms.acronym_full_uses,
             acronym_scope=acronyms.acronym_scope,
+            skipped_silently=silent_kinds(settings),
             settings=settings,
         )
     except PlayerError:
@@ -1018,6 +1038,7 @@ class Judgement:
                 plugins=made.plugins,
                 ai=made.ai,
                 ai_model=made.ai_model,
+                skipped_silently=made.skipped_silently,
             )
             # a command-line run keeps no version (`made_by_run`): its book is kept under the
             # running one's, which its `audio.json` will name once the run is done, so the
@@ -1319,11 +1340,12 @@ class Records:
 def made_by_run(records: Records) -> Made | None:
     """What the unfinished run in `records`' working folder makes the book with, as the
     run's own records keep it: what the judgement needs to call a command-line book growing
-    (#1530), which has no note of the web's. The voice and the categories switched off come
-    from the chapter record's made-with record, which counts only as its hash (`settings`)
-    says it is, and only while the laid-out document written with it (`document.json`) is
-    the file `records` are asked for: the command line names the working folder after the
-    file, so another version or another file of that name shares it. The record keeps
+    (#1530), which has no note of the web's. The voice and the categories switched off or
+    skipped silently come from the chapter record's made-with record, which counts only as
+    its hash (`settings`) says it is, and only while the laid-out document written with it
+    (`document.json`) is the file `records` are asked for: the command line names the
+    working folder after the file, so another version or another file of that name shares
+    it. The record keeps
     neither the sci2audio version nor which plugin steps ran, so neither is claimed: the
     Listen page then draws no marks (D-704b) and runs no plugin step (D-852). None where
     the records don't say; a record made before #725 keeps no made-with record, and one of
@@ -1345,17 +1367,20 @@ def made_by_run(records: Records) -> Made | None:
     found = records.document
     if found is None or found[0].content.source.sha256[:16] != records.document_id:
         return None
-    voice, switched_off = shaped
-    return Made(voice, switched_off, frozenset(), "")
+    voice, switched_off, silent = shaped
+    return Made(voice, switched_off, frozenset(), "", skipped_silently=silent)
 
 
 _CATEGORIES = frozenset(str(c) for c in Category)
 
 
-def _made_with_shape(made: dict[str, Any]) -> tuple[str, frozenset[str]] | None:
-    """The voice and the categories switched off of a made-with record that has the parts
-    the run writes, each of its type: `voice` the engine, its version and the voice, all
-    text; `settings` with `switched_off` a list of known categories; `output` and `book`.
+def _made_with_shape(
+    made: dict[str, Any],
+) -> tuple[str, frozenset[str], frozenset[str]] | None:
+    """The voice and the categories switched off and skipped silently of a made-with record
+    that has the parts the run writes, each of its type: `voice` the engine, its version and
+    the voice, all text; `settings` with `switched_off` a list of known categories and, where
+    it is named, `skipped_silently` one of others (`silent_kinds`); `output` and `book`.
     A key besides them is kept, as the hash binds it and the made-with view keeps one it
     does not know (`MadeWith`). None for any other shape."""
     voice, settings = made.get("voice"), made.get("settings")
@@ -1369,9 +1394,15 @@ def _made_with_shape(made: dict[str, Any]) -> tuple[str, frozenset[str]] | None:
         and all(isinstance(c, str) and c in _CATEGORIES for c in switched_off)
     ):
         return None
+    try:
+        silent = silent_kinds(settings)
+    except ValueError:
+        return None
+    if not silent <= _CATEGORIES:
+        return None
     if not (isinstance(made.get("output"), dict) and isinstance(made.get("book"), list)):
         return None
-    return voice[2], frozenset(switched_off)
+    return voice[2], frozenset(switched_off), silent
 
 
 class Disk:

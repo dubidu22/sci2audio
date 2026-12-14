@@ -395,6 +395,11 @@ td.text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .notice details { margin: 6px 0 0 32px; }
 .notice .printed { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--pencil); }
 .notice .code { white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0 0; font-size: .92em; }
+/* an item skipped silently (#2328): the same box with the item's name for the words, and
+   what it holds stands open, since nothing else says what is here; no sentence, but a click
+   plays on from its place */
+.notice.silent { cursor: pointer; padding: 2px 0; }
+.view .notice.silent > .printed { display: block; margin: 6px 0 0 32px; }
 /* the figure, table or formula itself (#293): its printed size at most, on its own white paper */
 .notice img.figure { display: block; height: auto; margin: 10px 0 0 32px; max-width: calc(100% - 32px); background: #fff; border: 1px solid var(--rule); border-radius: 2px; }
 .unread { color: var(--pencil); }
@@ -1117,11 +1122,12 @@ dialog.enlarged-sheet::backdrop { background: rgba(17, 19, 23, .45); }
 /* while the pane is visible (the widths above, not minimised), an item it draws leaves the
    text: its notice box keeps the spoken words on one line with a small "Shown beside"
    button, which brings the item to the front of the pane (#2300, spec #2294 decision 7);
-   minimised, or where the pane does not stand beside the text, the box shows it as before */
+   minimised, or where the pane does not stand beside the text, the box shows it as before.
+   An item skipped silently (#2328) does the same with its name for the words */
 .notice .shown-beside { display: none; }
 @media (min-width: 1024px) {
   .listen:has(> .figures-pane:not(.minimised)) .notice.beside { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-  .listen:has(> .figures-pane:not(.minimised)) .notice.beside > :not(p, .shown-beside) { display: none; }
+  .listen:has(> .figures-pane:not(.minimised)) .notice.beside > :not(p:first-child, .shown-beside) { display: none; }
   .listen:has(> .figures-pane:not(.minimised)) .notice.beside > .shown-beside { display: inline-flex; flex: none; min-height: 28px; padding: 2px 10px; font-size: 13px; }
 }
 /* the side panel, closed until P or its button (#2302, spec decision 23): from 1700 px it

@@ -1039,6 +1039,13 @@ function readAlong() {
     }
     const selection = window.getSelection();
     if (selection && !selection.isCollapsed) return; // the person is selecting text
+    // an item skipped silently is no sentence: it plays from the next one, as its item in
+    // the pane does (#2328)
+    const silent = event.target.closest(".notice.silent");
+    if (silent) {
+      playFrom(itemChunk(Number(silent.dataset.block)), true);
+      return;
+    }
     const sentence = event.target.closest(".s[data-chunk]");
     if (!sentence) return;
     const index = Number(sentence.dataset.chunk);

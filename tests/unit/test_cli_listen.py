@@ -24,6 +24,7 @@ from test_web_player import player_data
 from web_helpers import offline as offline
 
 import sci2audio.web
+from sci2audio.app.audiobook import Made, Records, made_by_run
 from sci2audio.app.playable import settings_key
 from sci2audio.web import OutsideJob
 
@@ -284,6 +285,30 @@ def test_the_player_listen_opens_plays_the_chapters_made_so_far(tmp_path: Path) 
     audio = bench.client.get(f"/api/v1/documents/{job.id}/audiobook/{data['chapters'][0]['file']}")
     assert audio.status_code == 200
     assert audio.headers["content-type"] == "audio/mpeg"
+
+
+def test_a_stopped_conversion_says_which_kinds_it_skips_silently(tmp_path: Path) -> None:
+    """#2328: read off the run's made-with record as the categories switched off are: a
+    record without the key skipped none, and one a run would not write is not trusted."""
+    job, source, cli = _stopped(tmp_path)
+    records = Records(cli.work(source), job.document)
+    record = records.chapters
+    assert record is not None
+    assert record.made is not None
+    settings = record.made["settings"]
+    assert "skipped_silently" not in settings
+
+    def read(**more: Any) -> Made | None:
+        made = {**record.made, "settings": {**settings, **more}}  # type: ignore[dict-item]
+        records.chapters = replace(record, made=made, settings=settings_key(made))
+        return made_by_run(records)
+
+    plain = read()
+    assert plain is not None
+    assert plain.skipped_silently == frozenset()
+    assert read(skipped_silently=["code"]) == replace(plain, skipped_silently=frozenset({"code"}))
+    for broken in ("code", None, [1], ["no-such-category"], settings["switched_off"]):
+        assert read(skipped_silently=broken) is None, broken
 
 
 @pytest.mark.usefixtures("offline")

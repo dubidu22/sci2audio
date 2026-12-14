@@ -224,6 +224,12 @@ abbreviations = "Abbreviations: read in full"
 acronyms = "Acronyms: a term the paper defines is introduced and then said in full"
 numbers-and-units = "Numbers, symbols, units and statistics: read out"
 
+# the Listen page's name of a kind it left out with no notice, which its name above says (#2328)
+[category_silent]
+formulas = "Formulas"
+tables-and-figures = "Tables and figures"
+code = "Code blocks"
+
 [voice]
 choose = "Voice"
 accent_female = "{name}, {accent}, female"
@@ -508,6 +514,7 @@ changes_hint = "The changes this audiobook was made with. A change you switch in
 changes_link = "Open Prepare"
 change_on = "On"
 change_off = "Off"
+change_silent = "Skipped silently"  # a kind of item the audiobook leaves out without a notice (#2328)
 change_count.one = "1 change"
 change_count.other = "{n} changes"
 focus = "Focus listening"  # the mode with the sentence alone, in large type (#394)
