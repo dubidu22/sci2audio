@@ -28,6 +28,7 @@ WORDS = st.sampled_from(
         "--chapters",
         "--on",
         "--off",
+        "--skip-silently",
         "--speed",
         "--voice",
         "--format",
@@ -35,6 +36,7 @@ WORDS = st.sampled_from(
         "all",
         "1,2",
         "citations",
+        "code",
         "--yes",
         "-q",
     ]

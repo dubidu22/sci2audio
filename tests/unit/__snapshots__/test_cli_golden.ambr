@@ -2,7 +2,8 @@
 # name: test_command_help_text[command0]
   '''
   usage: sci2audio script [-h] [-o FOLDER] [--chapters LIST] [--on CATEGORY]
-                          [--off CATEGORY] [--acronym-full-uses N]
+                          [--off CATEGORY] [--skip-silently CATEGORY]
+                          [--acronym-full-uses N]
                           [--acronym-scope {chapter,audiobook}] [--language TAG]
                           [--overwrite] [--work-folder FOLDER]
                           [--ignore-settings] [--no-plugins] [--ai]
@@ -27,6 +28,9 @@
                           with commas)
     --off CATEGORY        switch a text-step category off: its text is read as
                           printed
+    --skip-silently CATEGORY
+                          leave out formulas, tables-and-figures or code with no
+                          notice (repeat, or separate with commas)
     --acronym-full-uses N
                           say a term the text defines in full the first N times
                           it is heard, 1 to 5, and as printed after that
@@ -53,7 +57,7 @@
                           claude-haiku-5-5 (default: as saved, else the first)
     -q, --quiet           no progress lines
   
-  text-step categories (for --on and --off):
+  text-step categories (for --on, --off and --skip-silently):
     page-furniture       Page furniture (starts on)
     characters           Characters and hyphenation (starts on)
     footnotes            Footnotes (starts on)
@@ -69,13 +73,18 @@
     numbers-and-units    Numbers, symbols, units and statistics (starts on)
     "on" means sci2audio handles that kind of text (e.g. citations are left out);
     "off" means it is read as printed.
+    formulas, tables-and-figures and code have three choices:
+      --on             a notice says it is skipped, e.g. "A formula is skipped."
+      --off            it is read as printed
+      --skip-silently  it is left out with no notice; the report lists it
   
   '''
 # ---
 # name: test_command_help_text[command1]
   '''
   usage: sci2audio convert [-h] [-o FOLDER] [--chapters LIST] [--on CATEGORY]
-                           [--off CATEGORY] [--acronym-full-uses N]
+                           [--off CATEGORY] [--skip-silently CATEGORY]
+                           [--acronym-full-uses N]
                            [--acronym-scope {chapter,audiobook}]
                            [--language TAG] [--overwrite] [--work-folder FOLDER]
                            [--ignore-settings] [--no-plugins] [--ai]
@@ -104,6 +113,9 @@
                           with commas)
     --off CATEGORY        switch a text-step category off: its text is read as
                           printed
+    --skip-silently CATEGORY
+                          leave out formulas, tables-and-figures or code with no
+                          notice (repeat, or separate with commas)
     --acronym-full-uses N
                           say a term the text defines in full the first N times
                           it is heard, 1 to 5, and as printed after that
@@ -151,7 +163,7 @@
                           where the voice files are (default: in the user's data
                           folder)
   
-  text-step categories (for --on and --off):
+  text-step categories (for --on, --off and --skip-silently):
     page-furniture       Page furniture (starts on)
     characters           Characters and hyphenation (starts on)
     footnotes            Footnotes (starts on)
@@ -167,6 +179,10 @@
     numbers-and-units    Numbers, symbols, units and statistics (starts on)
     "on" means sci2audio handles that kind of text (e.g. citations are left out);
     "off" means it is read as printed.
+    formulas, tables-and-figures and code have three choices:
+      --on             a notice says it is skipped, e.g. "A formula is skipped."
+      --off            it is read as printed
+      --skip-silently  it is left out with no notice; the report lists it
   
   '''
 # ---

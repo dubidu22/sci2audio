@@ -184,6 +184,146 @@ def test_the_same_category_on_and_off_is_a_usage_error(cli: Cli, tmp_path: Path)
     assert files_in(tmp_path) == []
 
 
+# ---- --skip-silently (#2330, spec #2294 decision 17) -----------------------------------------
+
+KINDS = ["formulas", "tables-and-figures", "code"]
+
+
+def with_items(folder: Path) -> Path:
+    """A Markdown file with a table, a code block and a formula, prose between them."""
+    source = folder / "in" / "note.md"
+    source.parent.mkdir()
+    source.write_text(
+        "# One\n\nThe scores follow.\n\n| Group | Mean |\n|---|---|\n| A | 1.2 |\n\n"
+        "The program follows.\n\n```\nprint(1)\n```\n\n"
+        "# Two\n\nThe law follows.\n\n$$E = mc^2$$\n\nIt holds.\n",
+        encoding="utf-8",
+    )
+    return source
+
+
+@pytest.mark.parametrize(
+    "flags",
+    [
+        ("--skip-silently", "formulas,Tables-and-Figures", "--skip-silently", "code"),
+        ("--skip-silently", "formulas, tables-and-figures,code"),
+    ],
+)
+def test_skip_silently_takes_the_three_notice_kinds(
+    cli: Cli, tmp_path: Path, flags: tuple[str, ...]
+) -> None:
+    result = cli("script", with_items(tmp_path), "-o", tmp_path, "-q", *flags)
+    assert result.code == 0, result.err
+    assert report(tmp_path, "note")["settings"]["skipped_silently"] == sorted(KINDS)
+
+
+@pytest.mark.parametrize("command", ["script", "convert"])
+@pytest.mark.parametrize("name", ["citations", "code,links", "maths", ""])
+def test_skip_silently_refuses_any_other_category_and_lists_the_three(
+    cli: Cli, tmp_path: Path, command: str, name: str
+) -> None:
+    result = cli(command, SEABORN, "-o", tmp_path / "out", "--skip-silently", name)
+    assert result.code == 2
+    refused = name.removeprefix("code,")
+    assert result.err.endswith(
+        f"argument --skip-silently: {refused!r} cannot be skipped silently; the categories "
+        "that can are: formulas, tables-and-figures, code\n"
+    )
+    assert files_in(tmp_path / "out") == []
+
+
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("saved", ["said", "printed", "silent"])
+def test_each_flag_makes_its_choice_over_the_saved_one(
+    cli: Cli, tmp_path: Path, kind: str, saved: str
+) -> None:
+    """Say it is skipped, Read as printed and Skip silently, whatever is saved; the choices
+    saved for the other kinds stay."""
+    others = [other for other in KINDS if other != kind]
+    off, silent = [others[0]], [others[1]]
+    chosen = {
+        "said": (off, silent),
+        "printed": ([*off, kind], silent),
+        "silent": (off, [*silent, kind]),
+    }
+    text = write_settings(
+        cli,
+        {"version": 1, "switched_off": chosen[saved][0], "skipped_silently": chosen[saved][1]},
+    )
+    source = with_items(tmp_path)
+    for flag, choice in (("--on", "said"), ("--off", "printed"), ("--skip-silently", "silent")):
+        out = tmp_path / flag
+        result = cli("script", source, "-o", out, "-q", flag, kind)
+        assert result.code == 0, result.err
+        assert "ignored" not in result.err  # the saved choices were all taken
+        settings = report(out, "note")["settings"]
+        assert (settings["switched_off"], settings["skipped_silently"]) == (
+            sorted(chosen[choice][0]),
+            sorted(chosen[choice][1]),
+        )
+    assert cli.config.read_text(encoding="utf-8") == text  # never written (D-213)
+
+
+@pytest.mark.parametrize(
+    ("flags", "message"),
+    [
+        (
+            ("--on", "code,formulas", "--skip-silently", "formulas,code"),
+            "code, formulas: switched on and skipped silently; choose one",
+        ),
+        (
+            ("--off", "code,links", "--skip-silently", "code"),
+            "code: switched off and skipped silently; choose one",
+        ),
+        (
+            ("--on", "code", "--off", "code", "--skip-silently", "code"),
+            "code: switched both on and off; choose one",
+        ),
+    ],
+)
+def test_one_category_in_two_of_the_three_flags_is_a_usage_error(
+    cli: Cli, tmp_path: Path, flags: tuple[str, ...], message: str
+) -> None:
+    result = cli("script", SEABORN, "-o", tmp_path, *flags)
+    assert (result.code, result.err) == (2, f"sci2audio: {message}\n")
+    assert files_in(tmp_path) == []
+
+
+def test_a_kind_skipped_silently_has_no_notice_and_is_reported_as_left_out(
+    cli: Cli, tmp_path: Path
+) -> None:
+    source = with_items(tmp_path)
+
+    def script(name: str, *flags: str) -> tuple[str, str]:
+        result = cli("script", source, "-o", tmp_path / name, "-q", *flags)
+        assert result.code == 0, result.err
+        assert not cli.config.exists()  # a run without a settings file makes none
+        return (tmp_path / name / "note.script.txt").read_text(encoding="utf-8"), result.out
+
+    said, _ = script("said")
+    silent, _ = script("silent", "--skip-silently", "tables-and-figures")
+    assert "A table is skipped." in said
+    assert "table is skipped" not in silent
+    assert "Group" not in silent  # nor is it read as printed
+    for spoken in ("The scores follow.", "The program follows.", "A formula is skipped."):
+        assert spoken in silent
+    data = report(tmp_path / "silent", "note")
+    (table,) = [edit for edit in data["edits"] if edit["category"] == "tables-and-figures"]
+    assert (table["status"], table["said"]) == ("skipped-silently", "")
+    assert "Group" in table["original"]
+    assert data["counts"]["tables-and-figures"]["skipped_silently"] == 1
+
+
+def test_the_printed_summary_names_what_the_read_chapters_skip_silently(
+    cli: Cli, tmp_path: Path
+) -> None:
+    flags = ("--skip-silently", "formulas,tables-and-figures")
+    result = cli("script", with_items(tmp_path), "-o", tmp_path, "-q", "--chapters", "1", *flags)
+    edits = result.out.split("Edits that change what is heard:\n")[1].split("Wrote:")[0]
+    # the formula is in the chapter not read; the code block has its notice
+    assert edits == "  Tables and figures: 1 skipped silently\n  Code blocks: 1\n"
+
+
 def test_a_bad_language_tag_is_a_usage_error(cli: Cli, tmp_path: Path) -> None:
     result = cli("script", SEABORN, "-o", tmp_path, "--language", "English")
     assert result.code == 2
