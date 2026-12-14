@@ -10,10 +10,10 @@ from typing import Any
 
 import pytest
 from fastapi.staticfiles import StaticFiles
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Browser, Page, expect
 from test_flow import open_paper
 
-from conftest import Live, axe_problems, check_axe
+from conftest import Live, at_rest, axe_problems, check_axe
 
 WIDTHS = {1440: 900, 1280: 800}
 
@@ -122,6 +122,15 @@ AT_REST = """() => getComputedStyle(document.querySelector('.skip')).position ==
     && [...document.fonts].every((f) => ["loaded", "unloaded"].includes(f.status))"""
 
 
+async def late_fonts(self: StaticFiles, path: str, scope: Any) -> Any:
+    if path.startswith("fonts/"):
+        await asyncio.sleep(0.3)
+    return await serve_static(self, path, scope)
+
+
+serve_static = StaticFiles.get_response
+
+
 def test_every_navigation_returns_with_the_page_at_rest(
     signed_in: Page, live: Live, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -132,13 +141,6 @@ def test_every_navigation_returns_with_the_page_at_rest(
     still waits for them; in Chromium and Firefox the load event waits for them anyway."""
     page = signed_in
     assert page.evaluate(AT_REST), "signed in"
-    serve = StaticFiles.get_response
-
-    async def late_fonts(self: StaticFiles, path: str, scope: Any) -> Any:
-        if path.startswith("fonts/"):
-            await asyncio.sleep(0.3)
-        return await serve(self, path, scope)
-
     monkeypatch.setattr(StaticFiles, "get_response", late_fonts)
     # WebKit leaves the fonts until after the load event in about one navigation of six
     for _ in range(3):
@@ -155,6 +157,25 @@ def test_every_navigation_returns_with_the_page_at_rest(
         page.locator("#nav-captures").click()
         page.wait_for_url(live.url + "/captures")
         assert page.evaluate(AT_REST), "a link followed"
+
+
+def test_a_page_without_scripts_is_waited_for_until_its_fonts_are_in(
+    browser: Browser, live: Live, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#2414: with scripts off, the page's timers and frames never fire, so a wait that polls
+    in the page looks once and then hangs whenever the fonts were not in at that look."""
+    monkeypatch.setattr(StaticFiles, "get_response", late_fonts)
+    context = browser.new_context(java_script_enabled=False)
+    try:
+        page = context.new_page()
+        page.goto(live.start_url)
+        page.goto(live.url + "/settings")
+        page.evaluate("() => { [...document.fonts].find((f) => f.status === 'unloaded').load(); }")
+        assert not page.evaluate(AT_REST)
+        at_rest(page)
+        assert page.evaluate(AT_REST)
+    finally:
+        context.close()
 
 
 def test_no_highlighter_on_controls_navigation_or_chips(signed_in: Page, live: Live) -> None:
