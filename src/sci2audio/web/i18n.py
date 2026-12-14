@@ -265,6 +265,14 @@ def known_area(text: str | None, most: int) -> AreaChoice | None:
     return AreaChoice(minimised=found[1] == "minimised", size=size)
 
 
+def chosen_area(state: str, size: str, most: int) -> AreaChoice | None:
+    """The choice a form names by its state and its size, empty for the default size, or None
+    where either is not a known value (#2321)."""
+    if state not in AREA_STATES:
+        return None
+    return known_area(f"{state}:{size}" if size else state, most)
+
+
 def area_text(choice: AreaChoice) -> str:
     """An area's choice as its cookie keeps it: the state, then a colon and the size."""
     state = AREA_STATES[choice.minimised]
