@@ -30,6 +30,7 @@ import multiprocessing
 import os
 import sys
 import threading
+from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from enum import IntEnum
@@ -97,11 +98,18 @@ from sci2audio.app.settings import (
     MAX_SPEED,
     MIN_SPEED,
     SETTING_NAMES,
+    SILENT_KINDS,
     EveryChapter,
 )
 from sci2audio.core import Document
 from sci2audio.output import OutputSettings
-from sci2audio.textprep import ACRONYM_FULL_USES, ACRONYM_SCOPES, BUILT_IN_STEPS, Category
+from sci2audio.textprep import (
+    ACRONYM_FULL_USES,
+    ACRONYM_SCOPES,
+    BUILT_IN_STEPS,
+    Category,
+    Status,
+)
 from sci2audio.voices import (
     DEFAULT_VOICE,
     DEFAULT_VOICES,
@@ -343,16 +351,30 @@ def _chosen_chapters(text: str) -> tuple[int, ...] | EveryChapter:
 
 def categories(text: str) -> frozenset[Category]:
     """`--on` / `--off`: one or more category names, comma-separated."""
+    return _named(text, tuple(Category), "unknown category {name!r}; the categories are: {known}")
+
+
+NOTICE_KINDS = tuple(category for category in Category if category in SILENT_KINDS)
+
+
+def silent_kinds(text: str) -> frozenset[Category]:
+    """`--skip-silently`: as `categories`, but only the kinds read as a notice (#2330)."""
+    return _named(
+        text,
+        NOTICE_KINDS,
+        "{name!r} cannot be skipped silently; the categories that can are: {known}",
+    )
+
+
+def _named(text: str, known: Sequence[Category], refusal: str) -> frozenset[Category]:
+    """The categories `text` names, all of them in `known`; `refusal` says which is not."""
     found = set()
     for name in text.split(","):
         name = name.strip().lower()
-        try:
-            found.add(Category(name))
-        except ValueError:
-            known = ", ".join(category.value for category in Category)
-            raise argparse.ArgumentTypeError(
-                f"unknown category {name!r}; the categories are: {known}"
-            ) from None
+        if name not in known:
+            names = ", ".join(category.value for category in known)
+            raise argparse.ArgumentTypeError(refusal.format(name=name, known=names))
+        found.add(Category(name))
     return frozenset(found)
 
 
@@ -393,13 +415,17 @@ def dollars(text: str) -> float:
 
 
 def _categories_help() -> str:
-    lines = ["text-step categories (for --on and --off):"]
+    lines = ["text-step categories (for --on, --off and --skip-silently):"]
     for category in Category:
         start = "on" if category.on_by_default else "off"
         lines.append(f"  {category.value:<20} {category.label} (starts {start})")
     lines.append(
         '  "on" means sci2audio handles that kind of text (e.g. citations are left out);\n'
-        '  "off" means it is read as printed.'
+        '  "off" means it is read as printed.\n'
+        "  formulas, tables-and-figures and code have three choices:\n"
+        '    --on             a notice says it is skipped, e.g. "A formula is skipped."\n'
+        "    --off            it is read as printed\n"
+        "    --skip-silently  it is left out with no notice; the report lists it"
     )
     return "\n".join(lines)
 
@@ -440,6 +466,15 @@ def _add_job_options(parser: _Parser) -> None:
         default=[],
         metavar="CATEGORY",
         help="switch a text-step category off: its text is read as printed",
+    )
+    parser.add_argument(
+        "--skip-silently",
+        type=silent_kinds,
+        action="append",
+        default=[],
+        metavar="CATEGORY",
+        help="leave out formulas, tables-and-figures or code with no notice (repeat, or "
+        "separate with commas)",
     )
     parser.add_argument(
         "--acronym-full-uses",
@@ -675,8 +710,9 @@ def _work_folder(args: argparse.Namespace, env: CliEnv, source: Path) -> Path:
 
 
 def _settings(args: argparse.Namespace, env: CliEnv) -> JobSettings:
-    """The settings file's choices (D-213), with this run's options on top. `--on` and
-    `--off` change the saved switches rather than replace them."""
+    """The settings file's choices (D-213), with this run's options on top. `--on`, `--off`
+    and `--skip-silently` change the saved choice of the categories they name and of no
+    other; `--on` also brings back the notice of a kind saved as skipped silently (#2330)."""
     saved = JobSettings()
     if not args.ignore_settings:
         saved, warnings = load_settings(env.config_file())
@@ -684,16 +720,23 @@ def _settings(args: argparse.Namespace, env: CliEnv) -> JobSettings:
             env.err.write(f"{PROG}: warning: {warning}\n")
     on = frozenset().union(*args.on)
     off = frozenset().union(*args.off)
-    if both := on & off:
-        names = ", ".join(sorted(category.value for category in both))
-        raise CliError(f"{names}: switched both on and off; choose one", Exit.USAGE)
+    silent = frozenset().union(*args.skip_silently)
+    for both, words in (
+        (on & off, "switched both on and off"),
+        (on & silent, "switched on and skipped silently"),
+        (off & silent, "switched off and skipped silently"),
+    ):
+        if both:
+            names = ", ".join(sorted(category.value for category in both))
+            raise CliError(f"{names}: {words}; choose one", Exit.USAGE)
     given = vars(args)
     chosen = {name: given[name] for name in SETTING_NAMES if given.get(name) is not None}
     if "output_folder" in chosen:
         # `-o` is relative to where the person is; the job is given it in full, so nothing
         # it writes or records depends on where it looks from (#1620)
         chosen["output_folder"] = chosen["output_folder"].absolute()
-    chosen["switched_off"] = (saved.switched_off - on) | off
+    chosen["switched_off"] = (saved.switched_off - on - silent) | off
+    chosen["skipped_silently"] = (saved.skipped_silently - on - off) | silent
     for option in ("ai_model", "ai_limit"):
         if given.get(option) is not None and not args.ai:
             flag = "--" + option.replace("_", "-")
@@ -953,11 +996,21 @@ def _print_script(env: CliEnv, job: ScriptJob) -> None:
         said = f"{entry.utterances} sentences" if entry.selected else "not read"
         title = _short(entry.chapter.title, 60)
         out.write(f"  {entry.chapter.index + 1:>3}  [{mark}]  {title}  {said}{note}\n")
-    applied = [(count.category.label, count.applied) for count in report.counts if count.applied]
-    if applied:
+    # as `applied`, of the chapters read only; a count's own number is of the whole document
+    read = {entry.chapter.index for entry in report.chapters if entry.selected}
+    silent = Counter(
+        edit.category
+        for edit in report.edits
+        if edit.status is Status.SKIPPED_SILENTLY and edit.chapter in read
+    )
+    heard = [count for count in report.counts if count.applied or silent[count.category]]
+    if heard:
         out.write("Edits that change what is heard:\n")
-        for label, number in applied:
-            out.write(f"  {label}: {number}\n")
+        for count in heard:
+            numbers = [str(count.applied)] if count.applied else []
+            if left_out := silent[count.category]:
+                numbers.append(f"{left_out} skipped silently")
+            out.write(f"  {count.category.label}: {', '.join(numbers)}\n")
     if report.plugins:
         out.write(plugins_line(report).removesuffix(".") + "\n")
     if plugins_off(report):

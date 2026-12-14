@@ -176,10 +176,9 @@ SETTINGS: dict[str, Setting] = {
         saved=WHEN_CHANGED,
         record=WHEN_CHANGED,
         board=ALWAYS,
-        flags=(),
-        commands=(),
+        flags=("--skip-silently", "code,tables-and-figures"),
+        commands=SCRIPT_AND_CONVERT,
         why={SAVED: WHY_SILENT_WHEN_SOME, RECORD: WHY_SILENT_WHEN_SOME},
-        why_no_flag="`--skip-silently` is #2330",
     ),
     "chapters": Setting(
         other=(1, 0),
