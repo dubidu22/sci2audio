@@ -15,6 +15,7 @@ import os
 import shutil
 import sys
 import threading
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -210,7 +211,7 @@ def test_a_save_between_the_read_and_the_removal_of_a_forgotten_position_survive
 
 OLD, TODAY, NEW = STAMP, "00000000000000aa", "00000000000000bb"
 ANCHOR = Anchor(3, 4, 26, "Wir haben \u201ezweimal\u201c gemessen.")
-KEPT = player.Regenerating((OLD, TODAY), ANCHOR, 1, 2.25)
+KEPT = player.Regenerating((OLD, TODAY), ANCHOR, 1, 2.25, ("Einleitung", "Methoden"))
 
 
 def started(saves: player.PositionSaves, work: Path, found: player.Regenerating = KEPT) -> None:
@@ -231,9 +232,13 @@ def test_a_regenerate_keeps_the_old_books_stamps_and_the_positions_sentence(tmp_
         "anchor": {"block": 3, "start": 4, "end": 26, "text": ANCHOR.text},
         "index": 1,
         "within": 2.25,
+        "chapters": ["Einleitung", "Methoden"],
     }
     assert player.regenerating(tmp_path, DOC) == KEPT
     assert KEPT.kept
+    del stored["chapters"]  # as it was written before #2396
+    (tmp_path / player.REGENERATE).write_text(json.dumps(stored), encoding="utf-8")
+    assert player.regenerating(tmp_path, DOC) == replace(KEPT, chapters=None)
     none = player.Regenerating((OLD,))
     started(saves, tmp_path, none)
     stored = json.loads((tmp_path / player.REGENERATE).read_text(encoding="utf-8"))
@@ -262,6 +267,8 @@ def test_a_regenerate_keeps_the_old_books_stamps_and_the_positions_sentence(tmp_
         {"within": -0.5},
         {"within": 10**400},
         {"within": "2"},
+        {"chapters": "Einleitung"},
+        {"chapters": ["Einleitung", 2]},
     ],
 )
 def test_a_regenerate_record_that_is_not_ours_reads_as_none(

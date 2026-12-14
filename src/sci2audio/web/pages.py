@@ -1293,6 +1293,9 @@ def making_card(
         "changes": list(error.get("changes") or []),
         "stop_wait": STOP_WAIT_MS,
         "resume": False,  # the again button reads Resume: a paused job
+        # a Regenerate whose chapters this version can't find (#2396) ends the same way
+        # each time: the person makes the audiobook anew from the step below
+        "again": error.get("error") != "chapters-differ",
         # a chapter of it can be listened to (#723, #724)
         "playable": bool(progress.get("playable")),
         # the card's heading says its state; "Making" stayed above a finished book (#1513)
@@ -1338,7 +1341,7 @@ def making_card(
             kept = s("making.kept_none")
         card.update(
             title=titles[where](),
-            kept=kept,
+            kept=kept if card["again"] else "",
             segments=_segments(chapters, chapters + 1 if where == "writing" else number),
         )
     elif view["state"] == "done":

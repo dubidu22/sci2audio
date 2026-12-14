@@ -339,7 +339,9 @@ class JobIn(Strict):
         description="make the document's audiobook again in place with the settings it was "
         "made with (#2349), replacing its files; `settings`, `overwrite` and `keep_settings` "
         "are then not used. Only for an audio job. 409 says why it is refused: "
-        "`newer-audiobook`, `command-line-audiobook`, `no-audiobook` or `settings-unreadable`",
+        "`newer-audiobook`, `command-line-audiobook`, `no-audiobook` or `settings-unreadable`. "
+        "The job fails with `chapters-differ`, the audiobook as it was, when this version does "
+        "not find the chapters it was made with in the document (#2396)",
     )
 
 

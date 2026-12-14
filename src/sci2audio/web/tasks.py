@@ -38,6 +38,7 @@ from sci2audio import __version__
 from sci2audio.app import (
     AudioProgress,
     BookProgress,
+    ChaptersDifferError,
     JobBusyError,
     JobCancelledError,
     JobError,
@@ -276,8 +277,9 @@ def audio_work(
                 progress=progress,
                 cancel=job.cancel,
                 decider=decider,
+                again=again is not None,
             )
-        except (JobCancelledError, OutputExistsError, JobBusyError):
+        except (JobCancelledError, OutputExistsError, ChaptersDifferError, JobBusyError):
             raise  # the engine is fine
         except BaseException:
             # the app wraps a voice failure in a JobError like any other (app/audio.py), so
@@ -583,6 +585,7 @@ _KINDS: tuple[tuple[str, type[BaseException] | tuple[type[BaseException], ...]],
     ("busy", JobBusyError),
     ("missing-chapters", MissingChaptersError),  # #725: chapters gone from the cache
     ("output-exists", OutputExistsError),
+    ("chapters-differ", ChaptersDifferError),  # #2396: a Regenerate under another version
     ("unsupported-file", AppUnsupportedFileError),
     ("unreadable-text", UnreadableTextError),  # #442
     ("network", NetworkError),
