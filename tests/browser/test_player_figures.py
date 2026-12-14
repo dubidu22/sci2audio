@@ -334,7 +334,7 @@ def silent_epub() -> bytes:
         "<figcaption>Figure 1: A picture.</figcaption></figure>"
         "<table><tr><td>a</td><td>b</td></tr></table>"
         "<p>Text after the table.</p><pre><code>print(1)\nprint(2)</code></pre>"
-        "<h1>Two</h1><p>The second chapter.</p>"
+        "<h1>The second chapter, long enough to be seen</h1><p>The end.</p>"
     )
     picture = png(240, 120, b"\x20\x60\xa0" * 28800, 720)
     items = [Item("a", "images/a.png", "image/png", content=picture, in_spine=False)]
