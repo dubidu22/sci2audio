@@ -254,6 +254,7 @@ def test_the_skip_happens_while_the_page_is_hidden(
         "(done) => window.times.some((t) => t > done)",
         arg=chunks[c["last"] + 1][0] + 0.1,
         timeout=60_000,
+        polling=100,  # ms: polled by the frames, stopped here, it would look once and hang
     )
     page.evaluate("() => document.getElementById('audio').pause()")
     for note in (a, b, c):
