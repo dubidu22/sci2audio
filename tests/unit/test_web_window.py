@@ -817,6 +817,7 @@ class MenuAppKit(FakeAppKit):
         self.NSApp = types.SimpleNamespace(
             mainMenu=lambda: types.SimpleNamespace(itemArray=lambda: list(self.bar)),
             currentEvent=lambda: self.event,
+            activateIgnoringOtherApps_=lambda on: None,
         )
 
     def _item(self, title: str, action: str, key: str) -> FakeItem:
