@@ -182,6 +182,10 @@ _Avoid_: missing folder, moved folder, gone folder
 The identity a listening position or capture is kept with: the book's key from its chapter record and the sci2audio version that made it (#2348; the running one while a command-line run grows the book), or the read-along file's hash for a book without a chapter record. A book made again by another version gets a new key. Legacy stamps, under which a kept position is still the book's: today's key of the settings alone (a book with no recorded version keeps it as its own key), then the key it had before chapters could be added.
 _Avoid_: audiobook id, book hash, version
 
+**Regenerate**:
+Making an audiobook again in place with the running version and the settings it was made with, replacing its files (#2349). Changing settings is an ordinary Make, and Replace makes the book with the job's settings.
+_Avoid_: remake, rebuild, refresh, update
+
 ### Captures
 
 **Capture**:

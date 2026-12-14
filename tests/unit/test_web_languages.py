@@ -38,6 +38,7 @@ from web_helpers import (
 
 import sci2audio.web
 from sci2audio.app import audiobook, updates
+from sci2audio.app.regenerate import Refusal
 from sci2audio.app.settings import LETTER_PACES
 from sci2audio.textprep import ACRONYM_SCOPES, Category
 from sci2audio.textprep import BUILT_IN_STEPS as BUILT_IN
@@ -165,6 +166,7 @@ def error_kinds() -> set[str]:
     kinds |= set(re.findall(r'^\s*\("([a-z-]+)",\s*\w+', tasks, re.M))  # tasks._KINDS
     kinds |= set(re.findall(r'^\s*kind = "([a-z-]+)"', code, re.M))  # documents' errors
     kinds |= set(server._STATUS_KINDS.values()) | {"error", "invalid", "disk-full"}
+    kinds |= {str(refusal) for refusal in Refusal}  # why a book is not made again (#2349)
     kinds |= {instance.NOT_ANSWERED}  # a second start's own, said in the app's message (#640)
     return kinds
 

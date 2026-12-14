@@ -34,6 +34,7 @@ from sci2audio.app.playable import (
     write_record,
 )
 from sci2audio.app.reuse import (
+    LAST_WITHOUT,
     BookVerdict,
     ChapterJudgement,
     ChapterVerdict,
@@ -45,7 +46,9 @@ from sci2audio.app.reuse import (
     judge_whole_book,
     kept_files,
     reading_order,
+    saved_where_missing,
 )
+from sci2audio.app.settings import NOT_RECORDED, SETTING_NAMES, record_form
 from sci2audio.output import BookInfo, OutputSettings
 from sci2audio.textprep import Category
 
@@ -339,6 +342,91 @@ def test_a_record_damaged_past_the_shapes_once_caught_refuses_the_kept_settings(
     with pytest.raises(OutputExistsError) as raised:
         MadeWith(made(change)).kept_settings(ASKED)
     assert (type(raised.value), str(raised.value)) == (OutputExistsError, UNREADABLE_SETTINGS)
+
+
+# ---- the saved values for what a record lacks, only for a Regenerate (#2349) ----------------
+
+SAVED = JobSettings(
+    language="de",
+    switched_off=frozenset({Category.CITATIONS}),
+    chapters=(1,),
+    voice="bm_george",
+    speed=0.9,
+    letter_pace="slowest",
+    acronym_full_uses=3,
+    acronym_scope="audiobook",
+    output_folder=Path("elsewhere"),
+    ai=True,
+    ai_model=CHEAPER_MODEL,
+)
+ALWAYS_WRITTEN = frozenset({"language", "switched_off", "voice", "speed", "letter_pace"})
+SINCE_150 = frozenset({"acronym_full_uses", "acronym_scope", "ai", "ai_model"})
+
+
+@pytest.mark.parametrize(
+    ("made_with", "running", "expected"),
+    [
+        ("1.5.0", "1.5.0", ALWAYS_WRITTEN),  # the running version's: a missing key is a default
+        ("1.5.0", "1.6.0", ALWAYS_WRITTEN | SINCE_150),  # the last release without them
+        ("1.5.0.dev3", "1.6.0", ALWAYS_WRITTEN | SINCE_150),
+        ("1.4.1", "1.5.0", ALWAYS_WRITTEN | SINCE_150 | {"plugins"}),
+        ("1.6.0", "1.7.0", ALWAYS_WRITTEN),  # it had them all
+        ("", "1.5.0", ALWAYS_WRITTEN | SINCE_150 | {"plugins"}),  # named none: before v1.0
+    ],
+)
+def test_a_missing_setting_takes_the_saved_value_only_where_the_version_lacked_it(
+    made_with: str, running: str, expected: frozenset[str]
+) -> None:
+    assert saved_where_missing(made_with, running) == expected
+
+
+def test_every_setting_a_record_leaves_out_at_its_default_names_its_last_release_without() -> None:
+    """A setting written only when not its default, added later without a line in the table,
+    would be read as its default for a book made before it."""
+    recorded = set(record_form(JobSettings(ai=True))) | set(record_form(JobSettings()))
+    recorded |= set(record_form(JobSettings(plugins=False, acronym_full_uses=2)))
+    recorded |= set(record_form(JobSettings(acronym_scope="audiobook")))
+    assert recorded - {"chapters"} == ALWAYS_WRITTEN | set(LAST_WITHOUT)
+    assert {name for name in SETTING_NAMES if name not in NOT_RECORDED} == recorded
+
+
+def test_the_fallback_gives_the_saved_value_for_a_key_the_record_lacks() -> None:
+    def older(data: dict[str, Any]) -> None:
+        del data["settings"]["letter_pace"]
+        data["settings"]["speed"] = 1.2
+
+    saved = saved_where_missing("1.5.0", "1.6.0")
+    kept, output = MadeWith(made(older)).kept_settings(SAVED, saved=saved)
+    assert kept == replace(
+        SAVED, language="", switched_off=frozenset({Category.FOOTNOTE_TEXTS}), voice="", speed=1.2
+    )
+    assert output == JOB_OUTPUT
+
+
+def test_a_key_the_record_has_is_never_the_saved_value() -> None:
+    raw = made(
+        lambda data: data["settings"].update(acronym_full_uses=2, ai=True, ai_model=DEFAULT_MODEL)
+    )
+    kept, _ = MadeWith(raw).kept_settings(SAVED, saved=saved_where_missing("1.4.1", "1.5.0"))
+    assert (kept.acronym_full_uses, kept.acronym_scope) == (2, "audiobook")
+    assert (kept.ai, kept.ai_model) == (True, DEFAULT_MODEL)
+
+
+def test_adding_chapters_reads_every_missing_key_as_its_fixed_default() -> None:
+    """`keep_settings` (#726) passes no fallback: the chapters added are as the others."""
+    kept, _ = MadeWith(made()).kept_settings(SAVED)
+    assert (kept.acronym_full_uses, kept.acronym_scope) == (1, "chapter")
+    assert (kept.ai, kept.ai_model, kept.plugins) == (False, DEFAULT_MODEL, True)
+    with pytest.raises(OutputExistsError):
+        MadeWith(made(lambda data: data["settings"].pop("speed"))).kept_settings(SAVED)
+
+
+@pytest.mark.parametrize("part", [[], "language", None, 3])
+def test_settings_of_another_shape_are_not_read_as_all_missing(part: Any) -> None:
+    raw = made(lambda data: data.update(settings=part))
+    with pytest.raises(OutputExistsError) as raised:
+        MadeWith(raw).kept_settings(SAVED, saved=saved_where_missing("1.4.1", "1.5.0"))
+    assert str(raised.value) == UNREADABLE_SETTINGS
 
 
 # ---- the kept settings, never refusing --------------------------------------------------

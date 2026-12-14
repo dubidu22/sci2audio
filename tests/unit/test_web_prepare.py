@@ -793,6 +793,30 @@ def test_the_paused_card_carries_the_jobs_own_replace(tmp_path: Path) -> None:
     assert "Resume" in paused
 
 
+def test_the_paused_card_of_a_regenerate_says_so(tmp_path: Path) -> None:
+    """Resume sends `regenerate` again (app.js, #2349), as it does "replace" (D-733)."""
+    held = Held(after=1)
+    voice = FakeVoice()
+    _app, client = server(tmp_path, voice)
+    doc = upload(client, paper_bytes())["id"]
+    first = start(client, doc)
+    assert wait(client, first)["state"] == "done"
+    assert 'data-regenerate="false"' in card(client.get(f"/jobs/{first}").text)
+    assert client.delete(f"/api/v1/documents/{doc}/chunks").status_code == 204
+    voice.fail_on = held
+    response = client.post(
+        "/api/v1/jobs", json={"kind": "audio", "document": doc, "regenerate": True}
+    )
+    job = response.json()["id"]
+    assert held.reached.wait(30)
+    client.post(f"/api/v1/jobs/{job}/cancel")
+    held.gate.set()
+    assert wait(client, job)["state"] == "cancelled"
+    paused = card(client.get(f"/jobs/{job}").text)
+    assert 'data-regenerate="true"' in paused
+    assert "Resume" in paused
+
+
 def test_a_first_builds_card_does_not_say_replace(tmp_path: Path) -> None:
     _app, client = server(tmp_path, FakeVoice())
     doc = upload(client, paper_bytes())

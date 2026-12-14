@@ -336,6 +336,45 @@ def test_resume_of_a_paused_replace_never_asks_to_replace_again(
     assert not set(again) & set(before), "Resume spoke a kept sentence again"
 
 
+def test_resume_of_a_paused_regenerate_goes_on_as_one(signed_in: Page, live: Live) -> None:
+    """An audiobook made again in place (#2349; no button of its own yet, so started through
+    the API), paused and resumed: Resume says `regenerate`, so the server reads the settings
+    from the book again, and the sentences spoken so far are kept."""
+    page = signed_in
+    live.install_voice()
+    document = open_paper(page, live)
+    page.get_by_role("button", name="Make the audiobook").click()
+    expect(page.locator("#result")).to_have_text("Your audiobook is ready")
+    live.voice.version = "fake-2"  # the voice was updated: every sentence is spoken again
+    hold = Hold(after=2)
+    live.voice.fail_on = hold
+    first = len(live.voice.texts)
+    made = page.request.post(
+        f"{live.url}/api/v1/jobs",
+        headers={"Origin": live.url},
+        data={"kind": "audio", "document": document, "regenerate": True},
+    )
+    assert made.status == 202, made.text()
+    page.goto(f"{live.url}/jobs/{made.json()['id']}")
+    try:
+        assert hold.reached.wait(30)
+        with page.expect_response(re.compile(r"/api/v1/jobs/[^/]+/cancel$")):
+            page.get_by_role("button", name="Pause").click()
+    finally:
+        hold.gate.set()
+    expect(page.locator("#result")).to_have_text(re.compile(r"^Paused in chapter [12]\.$"))
+    before = list(live.voice.texts[first:])
+    live.voice.fail_on = lambda text: False
+    at_rest(page)
+    with page.expect_request(re.compile(r"/api/v1/jobs$")) as started:
+        page.get_by_role("button", name="Resume").click()
+    assert started.value.post_data_json["regenerate"] is True
+    expect(page.locator("#result")).to_have_text("Your audiobook is ready")
+    again = live.voice.texts[first + len(before) :]
+    assert again, "Resume spoke nothing"
+    assert not set(again) & set(before), "Resume spoke a kept sentence again"
+
+
 def test_a_paused_first_build_resumes_without_replace(signed_in: Page, live: Live) -> None:
     """Resume of a run that replaced nothing still does not say "replace": a file that
     appeared meanwhile is refused as before (D-163, D-733)."""
@@ -357,6 +396,7 @@ def test_a_paused_first_build_resumes_without_replace(signed_in: Page, live: Liv
     with page.expect_request(re.compile(r"/api/v1/jobs$")) as started:
         page.get_by_role("button", name="Resume").click()
     assert started.value.post_data_json["overwrite"] is False
+    assert started.value.post_data_json["regenerate"] is False
     expect(page.locator("#result")).to_have_text("Your audiobook is ready")
 
 

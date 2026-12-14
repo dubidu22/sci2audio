@@ -334,6 +334,13 @@ class JobIn(Strict):
         description="make the chapters added with the settings the project's chapters were "
         "made with (#726); only the chapters and the output folder are taken from `settings`",
     )
+    regenerate: StrictBool = Field(
+        default=False,
+        description="make the document's audiobook again in place with the settings it was "
+        "made with (#2349), replacing its files; `settings`, `overwrite` and `keep_settings` "
+        "are then not used. Only for an audio job. 409 says why it is refused: "
+        "`newer-audiobook`, `command-line-audiobook`, `no-audiobook` or `settings-unreadable`",
+    )
 
 
 class FileOut(BaseModel):
@@ -356,6 +363,10 @@ class JobOut(BaseModel):
     )
     keep_settings: bool = Field(
         default=False, description="the job was started with `keep_settings` (#726)"
+    )
+    regenerate: bool = Field(
+        default=False,
+        description="the job was started with `regenerate` (#2349); resuming it sends the same",
     )
     progress: dict[str, Any] | None
     error: JobErrorOut | None
