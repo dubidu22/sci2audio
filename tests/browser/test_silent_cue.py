@@ -48,8 +48,8 @@ WATCH = """() => {
         }
     }).observe(pane, { attributes: true, attributeFilter: ['class'] });
 }"""
-# keeps each tone the page starts, with its pitch, its loudest and its length, and what was
-# pressed when the page opened its audio output
+# keeps each tone the page starts, with its pitch, its loudest, its length and where the voice
+# was, and what was pressed when the page opened its audio output
 HEAR = """
     window.tones = [];
     window.opened = [];
@@ -67,6 +67,7 @@ HEAR = """
             tone.start = (at) => {
                 heard.hz = tone.frequency.value;
                 heard.from = at;
+                heard.voice = document.getElementById('audio').currentTime;
                 window.tones.push(heard);
                 start(at);
             };
@@ -314,13 +315,10 @@ def test_the_soft_sound_plays_once_for_each_silent_item_the_voice_passes(
     play(page)
     # opened by the press itself: Safari's engine keeps an output opened later silent
     assert page.evaluate("() => window.opened") == ["click"]
-    play_to(page, first + 0.1)
-    page.wait_for_function("() => window.tones.length === 1")
-    play_to(page, second - 0.1)
-    assert len(tones(page)) == 1
     play_to(page, second + 0.6)
     pause(page)
-    assert len(tones(page)) == 2
+    at_first, at_second = (tone["voice"] for tone in tones(page))
+    assert first <= at_first < second <= at_second
     assert flashes(page) == []
     # a page at rest holds no audio output open, which would keep the computer awake
     page.wait_for_function("() => window.output.state === 'suspended'")
