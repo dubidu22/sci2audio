@@ -519,6 +519,7 @@ _NOT_200 = {
     ("POST", "/book"): (202,),
     ("POST", "/voices/preview"): (202,),
     ("DELETE", "/chunks"): (204,),
+    ("DELETE", "/player/layout"): (204,),
     ("POST", "/quit"): (404,),
     ("POST", "/api/v1/documents"): (201,),
     ("DELETE", "/gone?keep_audiobook=false"): (200, 404),

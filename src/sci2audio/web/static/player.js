@@ -84,6 +84,7 @@ function readAlong() {
     root.style.scrollPaddingBottom = below ? `${below + 8}px` : "";
   }
   pad();
+  const layout = layoutStore(); // how the listener left the pane and the strip (#2317, #2318)
   // the strip folds to a bar and back (#2310, spec #2294 decision 19), and the page pins it
   // again. Every change the listener makes, by its buttons or its handle, is kept for every
   // document (#2318); a start state, a document with no note, is none. Its notes leave the
@@ -126,7 +127,7 @@ function readAlong() {
       initial: 0.2 * whole,
     };
   }
-  const keepStrip = keeper("footnotes", 40, stripFold, () => stripSize);
+  const keepStrip = layout.keeper("footnotes", 40, stripFold, () => stripSize);
   stripSize = resizable(document.getElementById("footnotes-handle"), stripFold, {
     limits: stripLimits,
     draw: (px) => stripArea.style.setProperty("--strip-size", `${px}px`),
@@ -348,7 +349,7 @@ function readAlong() {
     if (chosen) keepPane(true);
   });
   // how the listener left it is kept for every document (#2317): its width at most 60%
-  const keepPane = keeper("figures", 60, figuresFold, () => figuresSize);
+  const keepPane = layout.keeper("figures", 60, figuresFold, () => figuresSize);
 
   // its handle sizes it (#2301, spec #2294 decision 19): at least 240 px, at most 60% of the
   // window, and never so wide that the text's column drops under 40ch, unless the minimum
@@ -2200,29 +2201,42 @@ function readAlong() {
   // choice stands (#2302, spec #2294 decision 23). A document with nothing for the pane was
   // drawn minimised and stays so until a choice (decision 8). The start state is no choice,
   // so it is never kept; a choice kept from another page wins over it, and the page was
-  // drawn in that state already (#2317).
+  // drawn in that state already (#2317), until Reset layout drops it.
   const roomy = window.matchMedia("(min-width: 1100px)");
-  const drawnMinimised = figuresFold?.minimised();
+  const startsMinimised = () => data.empty.figures || !roomy.matches;
   function startState() {
-    const minimised = drawnMinimised || !roomy.matches;
-    if (figuresFold && !figuresFold.chosen() && figuresFold.minimised() !== minimised) {
-      figuresFold.set(minimised, false);
+    if (figuresFold && !figuresFold.chosen() && figuresFold.minimised() !== startsMinimised()) {
+      figuresFold.set(startsMinimised(), false);
     }
   }
-  if (!figures?.dataset.kept) {
-    startState();
-    roomy.addEventListener?.("change", startState);
-  }
+  startState();
+  roomy.addEventListener?.("change", startState);
   const panel = contextPanel();
   termTips();
   panelByKey = panel?.byKey;
   showCaptures = panel?.show;
-  // the View button's menu (#2320): each item runs the code of its key, G, B, P or F
+  // Reset layout (#2322, spec #2294 decisions 22 and 23): the page as it opens with no choice
+  // made, at once: both areas in their default size and start state, which the pane follows
+  // the window by again, and the side panel closed. Skip footnotes is no part of the layout.
+  function resetLayout() {
+    figuresSize?.reset();
+    stripSize?.reset();
+    figuresFold?.reset(startsMinimised());
+    stripFold?.reset(data.empty.footnotes);
+    panel?.close();
+    layout.forget().then(
+      () => say(tr("js.layout_reset")),
+      (error) => say(explain(error), true),
+    );
+  }
+  // the View button's menu (#2320): each item runs the code of its key, G, B, P or F; Reset
+  // layout has none
   viewMenu({
     figures: () => foldByKey(figuresFold, "figures"),
     footnotes: () => foldByKey(stripFold, "footnotes"),
     panel: () => panel?.byKey(),
     focus: () => setFocus(true),
+    reset: resetLayout,
   });
   drawCaptures();
 
@@ -2491,14 +2505,16 @@ function readAlong() {
 // area minimised (decisions 8 and 16), which restores like any other. After each change it
 // calls `changed(minimised, chosen)`. A change the page makes by itself, a start state,
 // passes `chosen` false; every other is the listener's choice, which `chosen()` then tells
-// (#2302) and the page keeps (#2317). `toggle()` is its key's, G or B (#2319): the focus
-// stays where it is, unless what held it folded away; then it goes where a press of the
-// button that folded it away would have put it, so it is never lost to the page.
+// (#2302) and the page keeps (#2317); so is a choice the page was drawn with, its
+// `data-kept`. `toggle()` is its key's, G or B (#2319): the focus stays where it is, unless
+// what held it folded away; then it goes where a press of the button that folded it away
+// would have put it, so it is never lost to the page. `reset(minimised)` is Reset layout's
+// (#2322): the start state given, and no choice made, the focus kept the same way.
 function foldable(area, changed) {
   const minimise = area?.querySelector(".area-minimise");
   const restore = area?.querySelector(".area-restore");
   if (!minimise || !restore) return null;
-  let made = false; // the listener folded or restored the area on this page
+  let made = area.dataset.kept !== undefined; // the listener folded or restored the area
   function set(minimised, chosen = true) {
     if (chosen) made = true;
     area.classList.toggle("minimised", minimised);
@@ -2512,46 +2528,64 @@ function foldable(area, changed) {
     set(false);
     minimise.focus();
   });
-  function toggle() {
+  function keepingFocus(minimised, chosen) {
     const held = document.activeElement;
-    const minimised = !area.classList.contains("minimised");
-    set(minimised);
+    set(minimised, chosen);
     if (held && area.contains(held) && !held.getClientRects().length) {
       (minimised ? restore : minimise).focus();
     }
   }
+  function toggle() {
+    keepingFocus(!area.classList.contains("minimised"), true);
+  }
+  function reset(minimised) {
+    made = false;
+    keepingFocus(minimised, false);
+  }
   minimise.disabled = false; // drawn disabled until now (#350)
   restore.disabled = false;
-  return { set, toggle, minimised: () => area.classList.contains("minimised"), chosen: () => made };
+  return { set, toggle, reset, minimised: () => area.classList.contains("minimised"), chosen: () => made };
 }
 
 // How the listener left an area beside the text, the figures pane or the footnote strip, is
 // kept in a cookie of its own for every document and the next start (#2317, #2318, spec
-// #2294 decision 22; PUT /api/v1/player/layout), one route for both. Every change to the
-// area, by its buttons, its handle's keys and pointer, goes through `keep`: its state at
-// once (`keep(true)`), a size once a drag ends or the keys rest for 0.4 s (`keep(false)`).
-// `area` names it to the route, `most` is the largest whole percent of the window it may
+// #2294 decision 22; PUT /api/v1/player/layout), one route for both. Every change to an
+// area, by its buttons, its handle's keys and pointer, goes through its `keeper()`: its
+// state at once (`keep(true)`), a size once a drag ends or the keys rest for 0.4 s
+// (`keep(false)`). `area` names it to the route, `most` is the largest whole percent of the window it may
 // keep, `fold` is its foldable() and `size()` gives its resizable(). One request after the
 // other, so the last choice is the one kept; one not kept is only not offered next time,
-// nothing to tell.
-function keeper(area, most, fold, size) {
-  let waiting = 0;
+// nothing to tell. `forget()` is Reset layout's (#2322): both areas' choices go, also those
+// still waiting or on their way, and the request outlives the page, whose menu leads to
+// Settings too. It settles as the request does, as that one was asked for.
+function layoutStore() {
+  const route = "/api/v1/player/layout";
+  const waiting = {}; // by area
   let sent = Promise.resolve();
-  return function keep(now) {
-    clearTimeout(waiting);
-    if (!now) {
-      waiting = setTimeout(() => keep(true), 400);
-      return;
-    }
-    // the size as the cookie keeps it: a whole percent of the window, at most the area's own
-    const share = size()?.kept() ?? null;
-    const body = {
-      area,
-      state: fold?.minimised() ? "minimised" : "shown",
-      size: share === null ? null : Math.min(Math.max(Math.round(share), 1), most),
+  function keeper(area, most, fold, size) {
+    return function keep(now) {
+      clearTimeout(waiting[area]);
+      if (!now) {
+        waiting[area] = setTimeout(() => keep(true), 400);
+        return;
+      }
+      // the size as the cookie keeps it: a whole percent of the window, at most the area's own
+      const share = size()?.kept() ?? null;
+      const body = {
+        area,
+        state: fold?.minimised() ? "minimised" : "shown",
+        size: share === null ? null : Math.min(Math.max(Math.round(share), 1), most),
+      };
+      sent = sent.then(() => send(route, json("PUT", body)).catch(() => {}));
     };
-    sent = sent.then(() => send("/api/v1/player/layout", json("PUT", body)).catch(() => {}));
-  };
+  }
+  function forget() {
+    for (const timer of Object.values(waiting)) clearTimeout(timer);
+    const gone = sent.then(() => send(route, { method: "DELETE", keepalive: true }));
+    sent = gone.catch(() => {});
+    return gone;
+  }
+  return { keeper, forget };
 }
 
 // ---- an area's handle (#2301; the footnote strip's too, #2312) -----------------------------
@@ -2596,6 +2630,10 @@ function resizable(handle, fold, { limits, draw, share: kept = null, chosen }) {
     }
     if (fold?.minimised()) handle.setAttribute("aria-valuetext", handle.dataset.minimised);
     else handle.removeAttribute("aria-valuetext");
+  }
+  function reset() {
+    share = null;
+    update();
   }
   // a move brings a folded area back first
   function to(px) {
@@ -2648,8 +2686,7 @@ function resizable(handle, fold, { limits, draw, share: kept = null, chosen }) {
   handle.addEventListener("lostpointercapture", letGo);
   handle.addEventListener("dblclick", () => {
     if (fold?.minimised()) fold.set(false);
-    share = null;
-    update();
+    reset();
     chosen?.(true);
   });
 
@@ -2658,6 +2695,7 @@ function resizable(handle, fold, { limits, draw, share: kept = null, chosen }) {
   update();
   return {
     update,
+    reset, // to the default size (#2322)
     // the listener's share of the window in percent, null for the default (#2317)
     kept: () => share,
   };
@@ -2786,6 +2824,10 @@ function contextPanel() {
   const capturesTab = document.getElementById("tab-captures");
   return {
     byKey: () => set(toggle.getAttribute("aria-expanded") !== "true", true),
+    // as P closes it (#2322)
+    close: () => {
+      if (open) set(false, true);
+    },
     // the Captures tab, the panel open: as P opens it, so the focus comes back where it was
     show: () => {
       if (capturesTab) choose(capturesTab, false);

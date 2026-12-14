@@ -899,6 +899,7 @@ def _every_api_route(context: Any, origin: str, ids: Ids) -> None:
     call("PUT", f"{api}/player/layout", 200, data=pane, headers=same)  # (#2317)
     strip = {"area": "footnotes", "state": "shown", "size": 25}
     call("PUT", f"{api}/player/layout", 200, data=strip, headers=same)  # (#2318)
+    call("DELETE", f"{api}/player/layout", 204, headers=same)  # Reset layout (#2322)
     skip = {"skip": True}
     call("PUT", f"{api}/player/skip-footnotes", 200, data=skip, headers=same)  # (#2308)
     call("GET", f"{api}/updates", 200)
@@ -969,7 +970,8 @@ def _every_api_route(context: Any, origin: str, ids: Ids) -> None:
     back = call("GET", "/language?language=en&back=https://elsewhere.example/", 303,
                 max_redirects=0)  # fmt: skip
     _check(back.headers.get("location") == "/", "the language switch left the server")
-    for form in ("/appearance?announce=on", "/layout?area=figures&state=shown&size=30"):
+    for form in ("/appearance?announce=on", "/layout?area=figures&state=shown&size=30",
+                 "/layout?reset=all"):  # fmt: skip
         back = call("GET", f"{form}&back=//elsewhere.example/", 303, max_redirects=0)
         _check(back.headers.get("location") == "/", "the Settings forms left the server")
 

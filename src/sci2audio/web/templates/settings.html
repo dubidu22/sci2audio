@@ -120,6 +120,13 @@
   <p class="hint">{{ t('settings.layout_intro') }}</p>
   {{- area_form('figures', t('listen.view_figures'), t('settings.layout_figures_hint'), pane, t('settings.layout_width'), t('settings.layout_width_hint', most=pane_most), pane_most) }}
   {{- area_form('footnotes', t('listen.view_footnotes'), t('settings.layout_footnotes_hint'), strip, t('settings.layout_height'), t('settings.layout_height_hint', most=strip_most), strip_most) }}
+  {#- for both areas at once (#2322), a form of its own, so it works without the script too #}
+  <form method="get" action="/layout" id="layout-reset">
+    <input type="hidden" name="back" value="/settings">
+    <input type="hidden" name="reset" value="all">
+    <button type="submit" class="sm" aria-describedby="layout-reset-hint">{{ t('listen.view_reset') }}</button>
+    <span class="hint" id="layout-reset-hint">{{ t('settings.layout_reset_hint') }}</span>
+  </form>
 </section>
 {%- if updates.available %}
 <section class="panel" aria-labelledby="updates-head">

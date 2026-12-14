@@ -730,8 +730,9 @@ def test_the_view_button_is_drawn_disabled_with_its_menu_closed(tmp_path: Path) 
     """#2320, spec #2294 decision 21: the sheet's top row holds a View button beside Focus
     and the side panel's toggle, drawn disabled (#350) with its menu closed. The menu holds
     the figures pane, the footnote strip and the side panel as switches drawn in the state
-    the page is drawn in, Focus listening, and a link to Settings; each offers its key only
-    while the keys are on, in English and German."""
+    the page is drawn in, Focus listening, Reset layout (#2322), which has no key, and a link
+    to Settings; each other item offers its key only while the keys are on, in English and
+    German."""
     client, _config = server(tmp_path)
     with client:
         doc = make(client)["doc"]["id"]
@@ -757,7 +758,7 @@ def test_the_view_button_is_drawn_disabled_with_its_menu_closed(tmp_path: Path) 
             ' aria-expanded="false" aria-controls="view-menu" disabled>'
         )
         assert ' role="menu" aria-labelledby="view-button" hidden>' in menu
-        assert len(items) == 5, items
+        assert len(items) == 6, items
         expected = (
             ("figures", "menuitemcheckbox", shown(page, "figures"), "G", "Figures pane"),
             ("footnotes", "menuitemcheckbox", shown(page, "footnotes"), "B", "Footnote strip"),
@@ -776,14 +777,17 @@ def test_the_view_button_is_drawn_disabled_with_its_menu_closed(tmp_path: Path) 
             assert f'aria-keyshortcuts="{letter}"' in item, item
             assert f'<span class="view-label">{label}</span>' in item, item
             assert f'<span class="view-key" aria-hidden="true"><kbd>{letter}</kbd></span>' in item
-        settings = items[4]
+        reset, settings = items[4:]
+        assert 'role="menuitem" data-view="reset" tabindex="-1" disabled>' in reset, reset
+        assert '<span class="view-label">Reset layout</span>' in reset
+        assert "view-key" not in reset
         assert settings.startswith('<a role="menuitem" href="/settings" tabindex="-1"'), settings
         assert "Settings…" in settings
         assert "View" in page.split('id="view-button"')[1].split("</button>")[0]
 
         off = page_of(client, doc, keys="off")
         _button, menu, items = parts(off)
-        assert len(items) == 5
+        assert len(items) == 6
         assert "aria-keyshortcuts" not in menu
         assert "<kbd>" not in menu
 
@@ -791,7 +795,9 @@ def test_the_view_button_is_drawn_disabled_with_its_menu_closed(tmp_path: Path) 
         german = page_of(client, doc, keys="on")
         _button, _menu, items = parts(german)
         labels = ("Abbildungsbereich", "Fußnotenstreifen", "Seitenleiste", "Fokus-Hören")
-        for item, label in zip(items, (*labels, "Einstellungen …"), strict=True):
+        for item, label in zip(
+            items, (*labels, "Layout zurücksetzen", "Einstellungen …"), strict=True
+        ):
             assert label in item, item
         assert "Ansicht" in german.split('id="view-button"')[1].split("</button>")[0]
 

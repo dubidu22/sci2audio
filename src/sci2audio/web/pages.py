@@ -102,6 +102,7 @@ from sci2audio.web.i18n import (
     data_block,
     figures_pane_of,
     footnote_strip_of,
+    forget_layout,
     keys_of,
     known_announce,
     known_keys,
@@ -2083,6 +2084,8 @@ def listen(request: Request, state: State, books: Books, document_id: str) -> HT
             {
                 **_indexed(view.data(found.id), book.index_at),
                 "audiobook": stamp,
+                # which areas start minimised, whatever was kept: Reset layout needs it (#2322)
+                "empty": {"figures": not view.pane, "footnotes": not view.strip},
                 **capturing,
                 **growing,
             }
@@ -2784,13 +2787,17 @@ def choose_appearance(
 
 @router.get("/layout")
 def choose_layout(
-    area: str = "", state: str = "", size: str = "", back: str = ""
+    area: str = "", state: str = "", size: str = "", reset: str = "", back: str = ""
 ) -> RedirectResponse:
     """Remembers how one area of the Listen page opens, the figures pane or the footnote
     strip: shown or minimised, and its size in whole percent of the window, empty for the
     default (#2321, spec #2294 decision 22). The cookies are those `PUT
     /api/v1/player/layout` sets, each area's alone, and the form is guarded like the
-    appearance's."""
+    appearance's. `reset=all` is the section's Reset layout, for both areas (#2322)."""
+    if reset == "all":
+        response = _kept(back, {})
+        forget_layout(response)
+        return response
     areas = {
         "figures": (FIGURES_PANE_COOKIE, PANE_MAX_SHARE),
         "footnotes": (FOOTNOTE_STRIP_COOKIE, STRIP_MAX_SHARE),

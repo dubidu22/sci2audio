@@ -2403,9 +2403,11 @@ function aiSwitch() {
 // themselves through the route the Listen page itself uses, without loading the page again, so
 // the arrow keys can step through the sizes. One request after the other, so the last choice
 // is the one kept, and each outlives the page: a size is saved as the person leaves its field,
-// often by a click on a link.
+// often by a click on a link. Reset layout (#2322) goes the same way, after what was chosen
+// before it, and shows both areas' defaults at once.
 function areaLayouts() {
   let sent = Promise.resolve();
+  const layout = "/api/v1/player/layout";
   for (const form of document.querySelectorAll(".area-layout")) {
     const { area, size } = form.elements;
     const shown = form.querySelector('[role="switch"]');
@@ -2418,11 +2420,22 @@ function areaLayouts() {
         size: size.value === "" ? null : Number(size.value),
       };
       sent = sent
-        .then(() => send("/api/v1/player/layout", { ...json("PUT", body), keepalive: true }))
+        .then(() => send(layout, { ...json("PUT", body), keepalive: true }))
         .catch((error) => say(explain(error), true));
     });
     form.querySelector(".save-line").hidden = true;
   }
+  document.getElementById("layout-reset")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    for (const form of document.querySelectorAll(".area-layout")) {
+      form.querySelector('[role="switch"]').checked = true;
+      form.elements.size.value = "";
+    }
+    sent = sent
+      .then(() => send(layout, { method: "DELETE", keepalive: true }))
+      .then(() => say(tr("js.layout_reset")))
+      .catch((error) => say(explain(error), true));
+  });
 }
 
 function settingsPage() {
