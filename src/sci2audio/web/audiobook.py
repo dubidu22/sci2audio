@@ -53,6 +53,8 @@ from sci2audio.app.audiobook import (
     Made,
     Position,
     Records,
+    book_key,
+    book_stamps,
 )
 from sci2audio.app.chapter_match import chapters_now, made_chapters
 from sci2audio.app.files import real_folder
@@ -477,47 +479,69 @@ def start_regenerate(
     does one whose book was made but whose position was never moved. Raises OSError."""
     files, record = _records_there(work), read_record(work)
     book = audiobook_of(work, document_id, [found])
+    own = _stamps_kept_with(book)
     unfinished = False
 
     def keep(left: Regenerating | None) -> Regenerating | None:
         nonlocal unfinished
-        if not book.stamps or (left is not None and book.partly_new):
+        if not own or (left is not None and book.partly_new):
             return left
-        if left is None or left.stamps[0] == book.stamps[0]:
-            return _kept_in(book, book.stamps)
+        if left is None or left.stamps[0] == own[0]:
+            return _kept_in(book, own, own)
         unfinished = True
-        now = _kept_in(book, book.stamps[:1])
-        stamps = tuple(dict.fromkeys((*left.stamps, *book.stamps)))
+        now = _kept_in(book, own[:1], own)
+        stamps = tuple(dict.fromkeys((*left.stamps, *own)))
         return replace(now if now.kept else left, stamps=stamps)
 
     written = positions.start_regenerate(work, document_id, keep)
     return Started(work, written and not unfinished, files, record)
 
 
-def _kept_in(book: Audiobook, stamps: tuple[str, ...]) -> Regenerating:
-    """The stamps of `book` and where the person is in it, by a position kept under one of
-    `stamps`: placed by its chapter's index first (D-909), then read as the sentence it is
-    in. A position in a chapter that does not play now (#1296) keeps its chapter and time;
-    one that is no place in this book is none."""
+def _stamps_kept_with(book: Audiobook) -> tuple[str, ...]:
+    """The stamps a listening position in `book` is kept with: those of what plays, and
+    while nothing plays, as where its read-along file is gone, those of the finished book
+    its records name, when its chapter record names that book's read-along file (#2464). A
+    book made before 1.5.0 has no chapter record and is stamped with that file's hash: then
+    none."""
+    if book.stamps:
+        return book.stamps
+    record, audio = book.chapter_record, book.look.audio.record
+    if record is None or audio is None:
+        return ()
+    if not any(entry.name == audio.readalong for entry in record.book):
+        return ()
+    return book_stamps(record, book_key(record, audio.made_with))
+
+
+def _kept_in(book: Audiobook, read: tuple[str, ...], stamps: tuple[str, ...]) -> Regenerating:
+    """`stamps`, those of `book`, and where the person is in it, by a position kept under
+    one of `read`: placed by its chapter's index first (D-909), then read as the sentence it
+    is in. A position in a chapter that does not play now (#1296), or in a book that plays
+    nothing (#2464), keeps its chapter and time where it has them; one that is no place in
+    this book is none."""
     current = book.plays
-    position = kept_position(book.work, book.document, stamps)
-    if current is None or position is None:
-        return Regenerating(book.stamps)
+    position = kept_position(book.work, book.document, read)
+    if position is None:
+        return Regenerating(stamps)
+    listed = made_chapters(book.work, book.chapter_record)
+    chapters = None if listed is None else listed.titles
+    if current is None:
+        if position.index is None or position.within is None:
+            return Regenerating(stamps)
+        return Regenerating(stamps, None, position.index, position.within, chapters)
     bounds = Bounds.of(current.located.readalong)
     placed = placed_position(position, bounds, book.place)
     sentences = book.sentences
     anchor = None
     if placed is not None and sentences is not None:
         anchor = sentence_at(placed, sentences)
-    listed = made_chapters(book.work, book.chapter_record)
-    chapters = None if listed is None else listed.titles
     if position.index is not None and position.within is not None:
-        return Regenerating(book.stamps, anchor, position.index, position.within, chapters)
+        return Regenerating(stamps, anchor, position.index, position.within, chapters)
     if not bounds.fits(position):
-        return Regenerating(book.stamps)
+        return Regenerating(stamps)
     within = position.time - bounds.starts[position.chapter]
     index = _index_of(book, position.chapter)
-    return Regenerating(book.stamps, anchor, index, within, chapters)
+    return Regenerating(stamps, anchor, index, within, chapters)
 
 
 def _index_of(book: Audiobook, chapter: int) -> int | None:
@@ -545,7 +569,63 @@ def move_position(
     says when nothing is moved). The audiobook is looked at afresh, after the job's writes.
     Raises OSError, also when the read-along file can't be read for its stamp."""
     book = audiobook_of(work, document_id, [folder])
-    return positions.move(work, document_id, stamp_of(book), lambda left: _landing(left, book))
+    stamp = stamp_of(book)
+    return positions.move(
+        work, document_id, stamp, lambda left: _landing(left, book), lambda at: _heard(at, book)
+    )
+
+
+def kept_place(work: Path, document_id: str, folder: Path) -> Regenerating | None:
+    """Before an audio job that adds chapters writes anything: where the person is in the
+    book in `folder`, as a Regenerate keeps it (`start_regenerate`), to be carried into the
+    book the job makes (`carry_position`); None while no position is kept in it. A position
+    under a stamp of the book an unfinished Regenerate replaces is not the person's place in
+    this one (`Audiobook.offered`). Raises OSError."""
+    book = audiobook_of(work, document_id, [folder])
+    stamps = book.offered(_stamps_kept_with(book))
+    if not stamps:
+        return None
+    left = _kept_in(book, stamps, stamps)
+    return left if left.kept else None
+
+
+def carry_position(
+    work: Path,
+    document_id: str,
+    folder: Path,
+    positions: PositionSaves,
+    left: Regenerating | None,
+) -> Moved | None:
+    """Once an audio job that added chapters is done: the place `left` the person had in
+    the book before it (`kept_place`) goes to its sentence in the book now in `folder`, else
+    to its chapter and time, as after a Regenerate (#2464, #2344 decision 6): another
+    version makes the book on under a stamp of its own, where the old time is another
+    sentence (#2348). One kept under that stamp as far or further stays. The audiobook is
+    looked at afresh, after the job's writes. Raises OSError, also when the read-along
+    file can't be read for its stamp."""
+    book = audiobook_of(work, document_id, [folder])
+    stamp = "" if book.plays is None else stamp_of(book)
+    if not stamp:
+        positions.forget_unless(work, document_id, stamp)
+        return None
+    return positions.carry(
+        work,
+        document_id,
+        stamp,
+        left,
+        lambda kept: _landing(kept, book),
+        lambda at: _heard(at, book),
+    )
+
+
+def _heard(position: Position, book: Audiobook) -> float | None:
+    """The time in `book` of a position kept under its own stamp, placed by its chapter's
+    index (D-909); None for one that is no place in it."""
+    if book.plays is None:
+        return None
+    bounds = Bounds.of(book.plays.located.readalong)
+    placed = placed_position(position, bounds, book.place)
+    return None if placed is None or not bounds.fits(placed) else placed.time
 
 
 def _landing(left: Regenerating, book: Audiobook) -> Moved | None:
@@ -589,12 +669,13 @@ def _within(start: float, time: float) -> float:
     return within
 
 
-def drop_regenerate(work: Path, document_id: str, folder: Path, positions: PositionSaves) -> None:
-    """An ordinary audio job starts, writing into `folder`: it finishes no Regenerate, so what
-    one left goes, with a position in the book it was replacing (`PositionSaves.drop_regenerate`).
-    What was heard in the partly new book stays, for the job to treat as any position. The
-    partly new book is looked for where it was being made too, which need not be `folder`.
-    Raises OSError."""
+def replaced_stamps(work: Path, document_id: str, folder: Path) -> frozenset[str]:
+    """Before an ordinary audio job writing into `folder` writes anything: the stamps of the
+    book an unfinished Regenerate was replacing (`Audiobook.old_stamps`), for the job's first
+    write to give that Regenerate up with (`PositionSaves.drop_regenerate`); a job that ends
+    before it writes deletes neither the position nor `regenerate.json` (#2464). What was
+    heard in the partly new book stays, for the job to treat as any position. The partly new
+    book is looked for where it was being made too, which need not be `folder`."""
     book = _audiobook(
         Disk(),
         {},
@@ -605,4 +686,4 @@ def drop_regenerate(work: Path, document_id: str, folder: Path, positions: Posit
         where=lambda web: (folder, web.recorded_folder, *web.own_folders),
         running=False,
     )
-    positions.drop_regenerate(work, document_id, book.old_stamps)
+    return book.old_stamps

@@ -77,6 +77,10 @@
     <p>{{ t('job.stayed', n=card.stayed|length) }}</p>
     <ul>{% for name in card.stayed %}<li>{{ name }}</li>{% endfor %}</ul>
   </div></div>{% endif %}
+  {% if card.left %}<div class="callout" id="job-left">{{ icon('info', 'l') }}<div>
+    <p>{{ t('job.left', n=card.left|length) }}</p>
+    <ul>{% for name in card.left %}<li>{{ name }}</li>{% endfor %}</ul>
+  </div></div>{% endif %}
   {% if card.skipped %}
   <p>{{ t('job.skipped') }}</p>
   <ul>{% for item in card.skipped %}<li>{{ t('job.skipped_line', chapter=item.chapter + 1, page=item.printed_page or item.page or '?') }} <span lang="en">{{ item.text }}</span></li>{% endfor %}</ul>

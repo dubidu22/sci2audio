@@ -5,6 +5,7 @@ seconds of audio (D-118)."""
 
 from __future__ import annotations
 
+import json
 import os
 import stat
 import threading
@@ -474,3 +475,103 @@ def test_a_record_with_a_broken_list_of_replaced_files_reads_as_none(tmp_path: P
     entry = '{"name": "../x", "bytes": 1, "sha256": "' + "0" * 64 + '", "holds": null}'
     path.write_text(text.replace('"order"', f'"replaced": [{entry}], "order"'), encoding="utf-8")
     assert read_record(tmp_path / "work") is None
+
+
+# ---- a book made before 1.5.0, which has no chapter record (#2451) -----------------------------
+
+
+def made_before_150(folder: Path) -> list[RecordedFile]:
+    """The book of `made_before` as a version before 1.5.0 left it: no chapter record, and
+    the files the web noted in `project.json`, which the job is given as `earlier`."""
+    made_before(folder)
+    (folder / "work" / RECORD).unlink()
+    out = folder / "out"
+    sizes = {n: (out / n).stat().st_size for n in outputs(folder)}
+    return [RecordedFile(n, size, file_sha256(out / n)) for n, size in sizes.items()]
+
+
+def again(folder: Path, earlier: list[RecordedFile], **kwargs: Any) -> Any:
+    voice = kwargs.pop("voice", None) or FakeVoice(version="fake-2")
+    source = folder / "in" / "book.md"
+    return run(folder, voice, source=source, overwrite=True, earlier=earlier, **kwargs)
+
+
+@pytest.mark.parametrize("other_voice", [False, True], ids=["same voice", "another voice"])
+def test_the_files_an_earlier_version_noted_go_once_every_chapter_is_made(
+    tmp_path: Path, other_voice: bool
+) -> None:
+    earlier = made_before_150(tmp_path)
+    (tmp_path / "out" / "my notes.txt").write_bytes(b"mine")
+    seen: list[tuple[Phase, set[str]]] = []
+    job = again(
+        tmp_path,
+        earlier,
+        voice=FakeVoice(version="fake-2" if other_voice else "fake-1"),
+        progress=lambda event: seen.append((event.phase, set(outputs(tmp_path)))),
+    )
+    assert outputs(tmp_path) == sorted([*NEW, READALONG, "my notes.txt"])
+    assert (job.stayed, job.left) == ((), ())
+    assert all(set(OLD) <= names for phase, names in seen if phase is not Phase.DONE)
+    record = record_of(tmp_path)
+    assert (record.complete, record.replaced) == (True, ())
+
+
+def test_without_every_chapter_they_all_stay_and_are_told(tmp_path: Path) -> None:
+    """Nothing says which chapter such a file holds. One the person changed is theirs, and
+    not told; a later run of every chapter deletes the others."""
+    earlier = made_before_150(tmp_path)
+    out = tmp_path / "out"
+    changed, kept = OLD
+    (out / changed).write_bytes(b"x" * (out / changed).stat().st_size)
+    job = again(tmp_path, earlier, settings=JobSettings(chapters=(1, 2)))
+    assert set(OLD) < set(outputs(tmp_path))
+    assert job.stayed == ()
+    assert [f.name for f in job.left] == [kept]
+    assert {r.file.name for r in record_of(tmp_path).replaced} == set(OLD)
+    job = again(tmp_path, [], voice=FakeVoice(version="fake-3"))
+    assert outputs(tmp_path) == sorted([*NEW, changed, READALONG])
+    assert (job.stayed, job.left) == ((), ())
+
+
+def test_a_stopped_run_deletes_nothing_and_the_one_that_finishes_it_does(tmp_path: Path) -> None:
+    earlier = made_before_150(tmp_path)
+    before = {n: (tmp_path / "out" / n).read_bytes() for n in OLD}
+    cancel = threading.Event()
+    stopping = FakeVoice(
+        version="fake-2", on_speak=lambda text: cancel.set() if "ends with Gamma" in text else None
+    )
+    with pytest.raises(JobCancelledError):
+        again(tmp_path, earlier, voice=stopping, cancel=cancel)
+    assert {n: (tmp_path / "out" / n).read_bytes() for n in OLD} == before
+    # the next run is given them again, and has the stopped run's record to go by
+    again(tmp_path, earlier)
+    assert outputs(tmp_path) == sorted([*NEW, READALONG])
+
+
+@pytest.mark.parametrize(
+    "work_holds",
+    ["a chapter record it cannot read", "audio.json of another document"],
+)
+def test_noted_files_are_not_taken_where_the_working_folder_says_otherwise(
+    tmp_path: Path, work_holds: str
+) -> None:
+    earlier = made_before_150(tmp_path)
+    work = tmp_path / "work"
+    if work_holds.startswith("a chapter record"):
+        (work / RECORD).write_text("{", encoding="utf-8")
+    else:
+        data = json.loads((work / "audio.json").read_text(encoding="utf-8"))
+        data["source"]["sha256"] = "f" * 64
+        (work / "audio.json").write_text(json.dumps(data), encoding="utf-8")
+    job = again(tmp_path, earlier)
+    assert set(OLD) < set(outputs(tmp_path))
+    assert (job.stayed, job.left) == ((), ())
+
+
+def test_a_noted_name_that_is_no_bare_file_name_is_never_followed(tmp_path: Path) -> None:
+    earlier = made_before_150(tmp_path)
+    outside = written(tmp_path, "outside.mp3")
+    job = again(tmp_path, [*earlier, replace(outside, name="../outside.mp3")])
+    assert (tmp_path / "outside.mp3").exists()
+    assert outputs(tmp_path) == sorted([*NEW, READALONG])
+    assert job.left == ()
