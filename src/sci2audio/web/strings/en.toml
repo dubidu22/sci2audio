@@ -547,6 +547,7 @@ glossary_none = "This text defines no abbreviations."
 group = "Capture"
 item = "Capture {name}"  # a figures pane item's Capture button (#2470)
 item_held = "Captured: {kinds}"  # beside its flags; {kinds}: the kinds' words, joined by commas
+no_text = "This item holds no text to capture."  # a key on the notice of a picture with neither caption nor text (#2471)
 note = "Note"
 quote = "Quote"
 card = "Card"

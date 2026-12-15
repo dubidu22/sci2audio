@@ -1946,11 +1946,20 @@ function readAlong() {
 
   // what a key or a menu captures at: the sentence a key acts on, or pane item `item` (#2470),
   // each with where the server is to place it, the captures of its kind there, the
-  // sentence a box quotes, and where the focus goes back to after a box (null: the dock's key)
+  // sentence a box quotes, and where the focus goes back to after a box (null: the dock's
+  // key). A key on an item's notice or on its caption's bare label captures that item, so a
+  // figure has one quote whichever control took it (#2471); null also for an item without
+  // any text, once the page has said so.
   function targetOf(item) {
     if (item !== null) return itemTarget(item);
     const target = captureTarget(); // the sentence when the key was pressed
     if (!target) return null;
+    const block = itemReadAt(target.id);
+    if (block !== null) {
+      const named = itemTarget(block);
+      if (!named) tell(tr("capture.no_text"));
+      return named && { ...named, back: () => null };
+    }
     return {
       place: { chunk: target.chunk },
       captures: (kind) => capturesOn(target.id, kind),
@@ -2033,13 +2042,14 @@ function readAlong() {
     captureButtons[kind].addEventListener("click", () => (BOXED.includes(kind) ? startBox(kind) : toggleCapture(kind)));
   }
 
-  // the keys are pressed while the sentence being read has a quote or a mark
+  // the keys are pressed while the sentence being read, or the item it stands for, has a
+  // quote or a mark
   function captureState() {
     const id = current >= 0 ? chunks[current][3] : "";
     for (const kind of KINDS) {
       const button = captureButtons[kind];
       button.disabled = Boolean(capturesOff) || !id;
-      if (!BOXED.includes(kind)) button.setAttribute("aria-pressed", String(capturesOn(id, kind).length > 0));
+      if (!BOXED.includes(kind)) button.setAttribute("aria-pressed", String(capturesReadAt(id, kind).length > 0));
     }
   }
 
@@ -2050,7 +2060,7 @@ function readAlong() {
   // it (`items`): its caption's first sentence with its label, else its own; the server works
   // the same sentence out from the item's block. The capture is an ordinary one. An item's
   // captures are those shown at that sentence, at the sentence its anchor opens with (a
-  // caption's bare "Fig. 2."), or at its own notice box, where a key may have put one: its
+  // caption's bare "Fig. 2."), or at its own notice box, where a key put one before #2471: its
   // flags, its menu's checks and the toggles all ask `itemCaptures`.
   const itemRows = new Map(); // block -> {chunk, opens, text}
   const itemMenuList = document.getElementById("item-capture-menu");
@@ -2070,6 +2080,24 @@ function readAlong() {
       if (chunks[chunk]?.[3]) ids.add(chunks[chunk][3]);
     }
     return captures.filter((c) => ids.has(elementOf(c)) && (!kind || c.type === kind));
+  }
+
+  // the block of the item that sentence `id` stands for (#2471): a notice box's item, or the
+  // one whose caption opens with it as its bare label ("Fig. 2."); null for every other
+  // sentence. A notice is the app's own words and a bare label says nothing, so a key there
+  // means the item.
+  function itemReadAt(id) {
+    if (!id) return null;
+    if (document.getElementById(id)?.classList.contains("notice")) return Number(id.slice(1)); // "b12"
+    for (const [block, row] of itemRows) {
+      if (row.opens !== row.chunk && chunks[row.opens]?.[3] === id) return block;
+    }
+    return null;
+  }
+
+  function capturesReadAt(id, kind = null) {
+    const block = itemReadAt(id);
+    return block === null ? capturesOn(id, kind) : itemCaptures(block, kind);
   }
 
   // its Capture button, while the pane shows it: where the focus goes back to after a box
@@ -2267,8 +2295,8 @@ function readAlong() {
       );
     }
     // in Focus: right of the stage's sentence, at its first line
-    const kinds = focusing && marked ? kindsBySentence().get(marked.id) : null;
-    const staged = kinds ? linesOf(focusNow) : [];
+    const kinds = new Set(focusing && marked ? capturesReadAt(marked.id).map((capture) => capture.type) : []);
+    const staged = kinds.size ? linesOf(focusNow) : [];
     focusFlags.hidden = !staged.length;
     focusFlags.replaceChildren(...(staged.length ? KINDS.filter((k) => kinds.has(k)).map(flagOf) : []));
     if (staged.length) {
