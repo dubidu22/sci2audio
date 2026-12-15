@@ -201,7 +201,7 @@ A capture for later review: its front is the anchor's sentence as printed, its b
 _Avoid_: flashcard, question
 
 **Anchor**:
-The printed sentence a capture holds: block, start, end and the text as printed; never a place in one audiobook, and never rewritten.
+The printed sentence a capture holds: block, start, end and the text as printed; never a place in one audiobook, and never rewritten. For a pane item, its caption's first sentence the voice reads, together with its label when that sentence is only the label ("Fig. 2. The Elo ratings …"), else its own first read sentence (#2470).
 _Avoid_: position, marker anchor
 
 **Sentence**:
@@ -243,5 +243,5 @@ An instruction to the Listen page's figures pane: show this figure, table, formu
 _Avoid_: figure cue, pane event, figure timestamp
 
 **Pane item**:
-A figure, table, formula or code block as the figures pane shows it, keyed by its block index as the show events name it: its name (its caption's label as printed, else a formula's number, else its kind's word), its caption, and what its notice box shows (its images, its printed text or its code), whether it was read as its notice or as printed (#2296). Its name and pictures are one button that plays from its place, as a click on a sentence does (#2298). Its Enlarge button beside it shows the item large over the window while the voice goes on (#2303).
+A figure, table, formula or code block as the figures pane shows it, keyed by its block index as the show events name it: its name (its caption's label as printed, else a formula's number, else its kind's word), its caption, and what its notice box shows (its images, its printed text or its code), whether it was read as its notice or as printed (#2296). Its name and pictures are one button that plays from its place, as a click on a sentence does (#2298). Its Enlarge button beside it shows the item large over the window while the voice goes on (#2303). Its Capture button, where the voice reads some text of it, opens a menu that captures it as Note, Quote, Card or Mark at its anchor, and the item shows the flags of its captures (#2470).
 _Avoid_: pane entry, figure card
