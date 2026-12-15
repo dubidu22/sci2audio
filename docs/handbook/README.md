@@ -1,6 +1,6 @@
 # The sci2audio Handbook
 
-A one-page, clickable guide to the project: an overview, ten chapters and a glossary. It describes `main` at commit `717a0d8` (2 Dec 2026) and is not updated by itself.
+A one-page, clickable guide to the project: an overview, ten chapters and a glossary. It was written against `main` at commit `717a0d8` (2 Dec 2026) and is not updated by itself, with one exception: `tests/unit/test_handbook.py` holds its lists of built-in text steps, categories, API and page routes and capture kinds, and the counts of them, to the code, so a PR that changes one of them updates the handbook too (#2444).
 
 Open `preview.html` in a browser to read it. It loads its two typefaces from Google Fonts; offline it falls back to system fonts.
 

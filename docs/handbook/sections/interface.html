@@ -2,11 +2,10 @@
   <h1>The interface and the window</h1>
   <p class="lead">This is the part of sci2audio a person actually sees: a small web server on your own computer that shows the library, the proposed edits, the voices and the player with its read-along text. It is also where the privacy promise is kept or broken, so most of its care goes into making sure nothing but your own browser or window can talk to it.</p>
   <ul class="stats">
-    <li><b>25</b><span>Python files</span></li>
-    <li><b>12,399</b><span>lines of Python</span></li>
-    <li><b>36</b><span>API routes</span></li>
-    <li><b>13</b><span>page routes</span></li>
-    <li><b>755</b><span>strings per language</span></li>
+    <li><b>42</b><span>API routes</span></li>
+    <li><b>14</b><span>page routes</span></li>
+    <li><b>4</b><span>capture kinds</span></li>
+    <li><b>2</b><span>interface languages</span></li>
   </ul>
 </header>
 
@@ -67,7 +66,7 @@
     <li><b>Pick a voice</b><span>Hear a preview inline</span></li>
     <li><b>Make the audiobook</b><span>Progress while it runs</span></li>
     <li class="now"><b>Listen and follow</b><span>The original text scrolls along</span></li>
-    <li><b>Capture</b><span>Notes, quotes, marks, saved for Obsidian, Zotero or a spreadsheet</span></li>
+    <li><b>Capture</b><span>Notes, quotes, cards, marks, saved for Obsidian, Zotero, Anki or a spreadsheet</span></li>
   </ol>
   <p>A researcher does not want to make an audiobook of a 30-page PDF from a command line. The interface lets them see which sentences will be read, skipped or reworded, and why, before a single word is spoken. Then they listen while the original text scrolls along and save what caught their ear.</p>
   <p>The hard rules shape every corner of it. Because everything must stay offline and private:</p>
@@ -270,14 +269,15 @@
         <tr><td><code>/jobs/{id}</code></td><td>Job page</td><td>An audio job of a known document shows on Prepare instead; other jobs get <code>job.html</code></td></tr>
         <tr><td><code>/documents/{id}/listen</code></td><td>Listen</td><td>Player dock, read-along text, the figures pane beside it and the footnote strip below it, Skip footnotes, a View button that switches these areas, a side panel with tabs (Changes with the glossary, Chapters, Captures), Focus listening, resume prompt</td></tr>
         <tr><td><code>/documents/{id}/listen/chapters/{n}</code></td><td>(JSON)</td><td>Hands the page the next chapter while the book is still being made</td></tr>
-        <tr><td><code>/captures</code></td><td>Captures</td><td>All captures, filtered; exports as Markdown, RIS and CSV</td></tr>
+        <tr><td><code>/captures</code></td><td>Captures</td><td>All captures, filtered; Review cards; saves as Markdown, RIS, CSV and an Anki file</td></tr>
         <tr><td><code>/voice</code></td><td>Voices</td><td>Voice packs, sample cards, the download plan</td></tr>
         <tr><td><code>/settings</code></td><td>Settings</td><td>Appearance, language, defaults with the footnote hint, listening, layout of the Listen page, update check, AI chooser</td></tr>
         <tr><td><code>/privacy</code></td><td>Privacy</td><td>What stays on this computer</td></tr>
         <tr><td><code>/quit</code> (GET, POST)</td><td>Quit</td><td>Browser mode only: GET asks, POST stops the server</td></tr>
-        <tr><td><code>/language</code>, <code>/appearance</code></td><td>(redirects)</td><td>Set a cookie and go back</td></tr>
+        <tr><td><code>/language</code>, <code>/appearance</code>, <code>/layout</code></td><td>(redirects)</td><td>Set a cookie and go back: the language, the appearance, the layout of the Listen page from Settings</td></tr>
       </tbody>
     </table></div>
+    <p>Three more routes are no pages: <code>/instance</code>, <code>/instance/show</code> and <code>/instance/open</code> answer a second start of sci2audio, which shows the running one or hands it the files it was opened with, and only the lock's own token opens them <span class="chip">#641</span> <span class="chip">#640</span>.</p>
   </details>
 </section>
 
@@ -285,14 +285,14 @@
   <ul class="bars" data-unit="routes">
     <li data-v="9"><span>Documents</span></li>
     <li data-v="9"><span>Captures</span></li>
+    <li data-v="8"><span>Audiobook and listening</span></li>
+    <li data-v="7"><span>Settings, AI key and updates</span></li>
     <li data-v="6"><span>Jobs</span></li>
-    <li data-v="5"><span>Audiobook and listening</span></li>
-    <li data-v="4"><span>Settings and updates</span></li>
     <li data-v="3"><span>Voices</span></li>
   </ul>
-  <p>The pages are for people; the API (application programming interface, the routes that answer with data instead of pages) is for the pages' JavaScript. All 36 routes live under <code>/api/v1</code>, use pydantic models to check what comes in, and share one error shape: at least <code>{"error": &lt;kind&gt;, "message": &lt;words&gt;}</code> <span class="chip">D-197</span>.</p>
+  <p>The pages are for people; the API (application programming interface, the routes that answer with data instead of pages) is for the pages' JavaScript. All of its routes live under <code>/api/v1</code>, use pydantic models to check what comes in, and share one error shape: at least <code>{"error": &lt;kind&gt;, "message": &lt;words&gt;}</code> <span class="chip">D-197</span>.</p>
   <p>Most of the groups follow the screens: Documents and Captures back the Library, Prepare and Captures pages, Audiobook and listening backs the player, and Jobs backs every progress bar. Status codes carry meaning: 201 for something new, 202 for work that has started, 204 for a save with nothing to return.</p>
-  <details class="more"><summary>All 36 routes, grouped</summary>
+  <details class="more"><summary>Every route, grouped</summary>
   <div class="scroll"><table class="grid">
     <thead><tr><th>Method</th><th>Path under <code>/api/v1</code></th><th>Purpose</th></tr></thead>
     <tbody>
@@ -311,9 +311,11 @@
       <tr><td>GET</td><td><code>/documents/{id}/figures/{block}/{image}</code></td><td>A figure image</td></tr>
       <tr><td>POST</td><td><code>/documents/{id}/position</code></td><td>Save the listening position (204)</td></tr>
       <tr><td>PUT</td><td><code>/player/speed</code></td><td>Keep the player speed for the next Listen page</td></tr>
+      <tr><td>PUT</td><td><code>/player/skip-footnotes</code></td><td>Keep the Skip footnotes switch, for every document</td></tr>
+      <tr><td>PUT, DELETE</td><td><code>/player/layout</code></td><td>Keep how the figures pane or the footnote strip was left; Reset layout forgets both (204)</td></tr>
       <tr class="group"><th colspan="3">Captures</th></tr>
       <tr><td>POST</td><td><code>/documents/{id}/captures</code></td><td>Add a capture</td></tr>
-      <tr><td>PATCH</td><td><code>/documents/{id}/captures/{cid}</code></td><td>Change a note's text</td></tr>
+      <tr><td>PATCH</td><td><code>/documents/{id}/captures/{cid}</code></td><td>Change a note's text or a card's back</td></tr>
       <tr><td>DELETE</td><td><code>/documents/{id}/captures/{cid}</code></td><td>Remove a capture</td></tr>
       <tr><td>PUT</td><td><code>/documents/{id}/captures/{cid}</code></td><td>Write a removed capture back from its sealed record</td></tr>
       <tr><td>POST</td><td><code>/documents/{id}/captures/{cid}/restore</code></td><td>Undo a removal (within 10 min)</td></tr>
@@ -328,8 +330,9 @@
       <tr><td>POST</td><td><code>/jobs/{id}/cancel</code></td><td>Cancel a job</td></tr>
       <tr><td>GET</td><td><code>/jobs/{id}/events</code></td><td>Progress as SSE</td></tr>
       <tr><td>GET</td><td><code>/jobs/{id}/files/{name}</code></td><td>A file the job wrote</td></tr>
-      <tr class="group"><th colspan="3">Settings and updates</th></tr>
+      <tr class="group"><th colspan="3">Settings, AI key and updates</th></tr>
       <tr><td>GET, PUT</td><td><code>/settings</code></td><td>Read or save settings</td></tr>
+      <tr><td>GET, POST, DELETE</td><td><code>/ai/key</code></td><td>Where the AI chooser's key is, never the key; store it in the system keychain; remove it</td></tr>
       <tr><td>GET, PUT</td><td><code>/updates</code></td><td>The update check</td></tr>
       <tr class="group"><th colspan="3">Voices</th></tr>
       <tr><td>GET</td><td><code>/voices</code></td><td>Voices and the download plan</td></tr>
@@ -526,22 +529,24 @@ data: {"phase": "speaking", ...}
 </section>
 
 <section class="sec" id="interface-captures"><h2>Captures</h2>
-  <figure class="screen"><img src="screens/captures.jpg" alt="The Captures page: filters by kind, a list of quotes, notes and marks with page and time, and boxes for sending them to study tools" loading="lazy" width="1100" height="688"><figcaption>Captures. From the design prototype, not the shipped interface: the prototype also drew a fourth kind, cards, and direct sending to study tools.</figcaption></figure>
+  <figure class="screen"><img src="screens/captures.jpg" alt="The Captures page: filters by kind, a Review cards button, a list of quotes, notes, cards and marks with page and time, and boxes for sending them to study tools" loading="lazy" width="1100" height="688"><figcaption>Captures. From the design prototype, not the shipped interface: the prototype also drew direct sending to study tools, which did not ship.</figcaption></figure>
   <div class="cards">
     <article class="card"><h4>Mark</h4><p>A sentence flagged as important, nothing more. Press <kbd>M</kbd> while listening.</p></article>
     <article class="card"><h4>Note</h4><p>The sentence plus your own words, which you can edit later. Press <kbd>N</kbd>.</p></article>
     <article class="card"><h4>Quote</h4><p>The sentence, kept to cite. Press <kbd>Q</kbd>.</p></article>
+    <article class="card"><h4>Card</h4><p>The sentence as the front of a card and your own words as its back, to review later. Press <kbd>C</kbd>, which pauses the book while you write <span class="chip">#1691</span>.</p></article>
   </div>
-  <p>A capture is anchored to the sentence as printed, not as spoken, so a quote is always the author's words. The shipped <code>CaptureIn</code> takes three types: <code>mark</code>, <code>note</code> and <code>quote</code>. Each is posted to <code>/api/v1/documents/{id}/captures</code> with the chunk it belongs to and the read-along stamp.</p>
+  <p>A capture is anchored to the sentence as printed, not as spoken, so a quote is always the author's words. <code>CaptureIn</code> takes its kind as <code>type</code>: <code>mark</code>, <code>note</code>, <code>quote</code> or <code>card</code>, with the text of a note or the back of a card. Each is posted to <code>/api/v1/documents/{id}/captures</code> with the chunk it belongs to and the read-along stamp.</p>
   <div class="scroll"><table class="grid">
     <thead><tr><th>Format</th><th>For</th></tr></thead>
     <tbody>
       <tr><td>Markdown</td><td>Obsidian</td></tr>
-      <tr><td>RIS</td><td>Zotero</td></tr>
-      <tr><td>CSV</td><td>A spreadsheet</td></tr>
+      <tr><td>RIS</td><td>Zotero; it leaves the cards out, as it describes a source</td></tr>
+      <tr><td>CSV</td><td>A spreadsheet, or Anki's own import</td></tr>
+      <tr><td>Anki file</td><td>Anki, the cards alone: front, back and tags <span class="chip">#1692</span></td></tr>
     </tbody>
   </table></div>
-  <p>The Captures page saves them three ways: into a typed folder (<code>/captures/export</code>), through the window's own save dialog (<code>/captures/save-as</code>, <span class="chip">#1049</span>), or as a browser download (<code>/captures/file</code>). Copy fetches the Markdown text.</p>
+  <p>The Captures page saves them three ways: into a typed folder (<code>/captures/export</code>), through the window's own save dialog (<code>/captures/save-as</code>, <span class="chip">#1049</span>), or as a browser download (<code>/captures/file</code>). Copy fetches the Markdown text. Review cards shows the cards one at a time, on the page alone, and writes nothing <span class="chip">#703</span>.</p>
   <aside class="callout warn"><h4>Easy to get wrong</h4><p>A removed capture can be put back for 10 minutes, and at most 20 are kept per document for Undo. That is a different thing from Restore on the Captures page, which writes a removed capture back from a sealed record <span class="chip">#704</span>. And "marks" can mean two things: captures of type <code>mark</code>, or the audiobook's own edits drawn on the text.</p></aside>
 </section>
 
@@ -571,7 +576,7 @@ data: {"phase": "speaking", ...}
     </article>
   </div>
   <figure class="screen"><img src="screens/library-firstrun-de.jpg" alt="The empty library on a first run, in German: a notice that the voice is not installed yet, the open-a-document box, and an example of printed and spoken text" loading="lazy" width="1100" height="688"><figcaption>The library on a first run, in German. From the design prototype, not the shipped interface.</figcaption></figure>
-  <p>Every word lives in two string tables, <code>strings/en.toml</code> and <code>strings/de.toml</code>, with 755 strings each and exactly the same keys. Nothing falls back to English at run time, so the two tables must always hold the same keys.</p>
+  <p>Every word lives in two string tables, <code>strings/en.toml</code> and <code>strings/de.toml</code>, with exactly the same keys. Nothing falls back to English at run time, so the two tables must always hold the same keys.</p>
   <ol class="flow">
     <li><b>Language cookie</b><code>sci2audio-language</code></li>
     <li><b>Accept-Language</b><span>What the browser says you read</span></li>
@@ -647,7 +652,7 @@ data: {"phase": "speaking", ...}
     ├── audiobook.json    where the audiobook went
     ├── project.json      every audiobook file with its SHA-256
     ├── position.json     where you stopped listening
-    ├── captures.json     your marks, notes and quotes
+    ├── captures.json     your marks, notes, quotes and cards
     ├── opened.json       when you last opened it
     └── about.json        title, authors, page count
 </pre>
@@ -703,69 +708,75 @@ data: {"phase": "speaking", ...}
 
 <section class="sec" id="interface-files"><h2>The files</h2>
   <div class="scroll"><table class="grid files">
-    <thead><tr><th>File</th><th class="num">Lines</th><th>What it does</th></tr></thead>
+    <thead><tr><th>File</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr class="group"><th colspan="3">Starting and safety</th></tr>
-      <tr><td><code>web/__init__.py</code></td><td class="num" data-bar="22">22</td><td>Exports <code>create_app</code>, <code>run</code>, <code>bind</code>, <code>serve</code>, <code>ServerConfig</code>, <code>OutsideJob</code>, <code>new_token</code>, <code>server_config</code></td></tr>
-      <tr><td><code>web/server.py</code></td><td class="num" data-bar="151">151</td><td>App factory, error handlers, middleware order, <code>Seen</code></td></tr>
-      <tr><td><code>web/security.py</code></td><td class="num" data-bar="247">247</td><td><code>LocalOnly</code>: host, origin and token checks, CSP and headers</td></tr>
-      <tr><td><code>web/limits.py</code></td><td class="num" data-bar="64">64</td><td><code>BodyLimit</code>: 411 and 413 before the body is read</td></tr>
-      <tr><td><code>web/config.py</code></td><td class="num" data-bar="156">156</td><td><code>ServerConfig</code>, <code>HOST</code>, limits, <code>OutsideJob</code></td></tr>
-      <tr><td><code>web/launch.py</code></td><td class="num" data-bar="274">274</td><td><code>bind</code>, uvicorn setup, <code>Watch</code> (Quit or idle), <code>Background</code> thread, signals</td></tr>
-      <tr><td><code>web/window.py</code></td><td class="num" data-bar="510">510</td><td>pywebview window, close question, save dialog, self-test, SmartScreen off, browser fallback</td></tr>
-      <tr><td><code>web/startpage.py</code></td><td class="num" data-bar="93">93</td><td>The 0600 start-page file that hides the token</td></tr>
-      <tr><td><code>web/state.py</code></td><td class="num" data-bar="290">290</td><td><code>ServerState</code> (everything one run holds), <code>ApiError</code>, <code>Listening</code>, <code>SaveDialog</code></td></tr>
-      <tr class="group"><th colspan="3">API, pages and language</th></tr>
-      <tr><td><code>web/api.py</code></td><td class="num" data-bar="1579">1579</td><td>The JSON API under <code>/api/v1</code> (36 routes)</td></tr>
-      <tr><td><code>web/models.py</code></td><td class="num" data-bar="505">505</td><td>Pydantic request and response models (<code>Strict</code>: no extra fields)</td></tr>
-      <tr><td><code>web/pages.py</code></td><td class="num" data-bar="2178">2178</td><td>The HTML pages (13 routes)</td></tr>
-      <tr><td><code>web/i18n.py</code></td><td class="num" data-bar="315">315</td><td>String tables, the language cookie, language choice, <code>data_block</code></td></tr>
-      <tr class="group"><th colspan="3">Jobs</th></tr>
-      <tr><td><code>web/jobs.py</code></td><td class="num" data-bar="284">284</td><td><code>JobBoard</code>, <code>JobRecord</code>, <code>JobKind</code>, <code>JobState</code></td></tr>
-      <tr><td><code>web/tasks.py</code></td><td class="num" data-bar="495">495</td><td>Work for script, audio, book, voices and preview jobs; <code>classify</code>; <code>KeptVoice</code></td></tr>
-      <tr class="group"><th colspan="3">Documents and listening</th></tr>
-      <tr><td><code>web/documents.py</code></td><td class="num" data-bar="553">553</td><td><code>DocumentStore</code>: upload copy, removal, <code>.part</code> files</td></tr>
-      <tr><td><code>web/player.py</code></td><td class="num" data-bar="1763">1763</td><td>Read-along view, positions, <code>audiobook.json</code>, file checks</td></tr>
-      <tr><td><code>web/audiobook.py</code></td><td class="num" data-bar="1043">1043</td><td><code>Audiobook</code> per request, <code>AudiobookState</code>, <code>FileMemory</code></td></tr>
-      <tr><td><code>web/figures.py</code></td><td class="num" data-bar="428">428</td><td>PDF crops and EPUB pictures for the player</td></tr>
-      <tr><td><code>web/library.py</code></td><td class="num" data-bar="212">212</td><td><code>opened.json</code>, <code>about.json</code>, search</td></tr>
-      <tr><td><code>web/project.py</code></td><td class="num" data-bar="364">364</td><td><code>project.json</code>, project audiobook folders</td></tr>
-      <tr><td><code>web/removal.py</code></td><td class="num" data-bar="321">321</td><td>Which audiobook files a removal deletes or keeps, and why</td></tr>
-      <tr class="group"><th colspan="3">Captures</th></tr>
-      <tr><td><code>web/captures.py</code></td><td class="num" data-bar="396">396</td><td><code>CaptureBook</code>: locked read-modify-write, Undo</td></tr>
-      <tr><td><code>web/exports.py</code></td><td class="num" data-bar="107">107</td><td>Collects captures for the Markdown, RIS and CSV files</td></tr>
-      <tr><td><code>web/markers.py</code></td><td class="num" data-bar="49">49</td><td>Counts captures for the shelf and the removal box</td></tr>
-      <tr class="group"><th colspan="3">Browser side</th></tr>
-      <tr><td><code>web/static/app.js</code></td><td class="num" data-bar="1971">1971</td><td>Every page: strings, SSE, upload, Prepare, job card, Captures, Settings, shortcuts</td></tr>
-      <tr><td><code>web/static/player.js</code></td><td class="num" data-bar="1761">1761</td><td>Listen only: highlight, dock, captures, the figures pane and the footnote strip, Focus listening, growing book</td></tr>
-      <tr><td><code>web/static/app.css</code></td><td class="num" data-bar="936">936</td><td>All styles; dark mode, forced colours, reduced motion</td></tr>
-      <tr><td><code>web/strings/en.toml</code></td><td class="num" data-bar="843">843</td><td>Every English string</td></tr>
-      <tr><td><code>web/strings/de.toml</code></td><td class="num" data-bar="848">848</td><td>Every German string, same keys</td></tr>
+      <tr class="group"><th colspan="2">Starting and safety</th></tr>
+      <tr><td><code>web/__init__.py</code></td><td>Exports <code>create_app</code>, <code>run</code>, <code>bind</code>, <code>serve</code>, <code>ServerConfig</code>, <code>OutsideJob</code>, <code>new_token</code>, <code>server_config</code></td></tr>
+      <tr><td><code>web/server.py</code></td><td>App factory, error handlers, middleware order, <code>Seen</code></td></tr>
+      <tr><td><code>web/security.py</code></td><td><code>LocalOnly</code>: host, origin and token checks, CSP and headers</td></tr>
+      <tr><td><code>web/limits.py</code></td><td><code>BodyLimit</code>: 411 and 413 before the body is read</td></tr>
+      <tr><td><code>web/config.py</code></td><td><code>ServerConfig</code>, <code>HOST</code>, limits, <code>OutsideJob</code></td></tr>
+      <tr><td><code>web/launch.py</code></td><td><code>bind</code>, uvicorn setup, <code>Watch</code> (Quit or idle), <code>Background</code> thread, signals</td></tr>
+      <tr><td><code>web/window.py</code></td><td>pywebview window, close question, save dialog, self-test, SmartScreen off, browser fallback</td></tr>
+      <tr><td><code>web/view_menu.py</code></td><td>The window's own View menu on macOS and Windows</td></tr>
+      <tr><td><code>web/apple_events.py</code></td><td>Files the Finder hands the app on macOS, as an Apple Event</td></tr>
+      <tr><td><code>web/instance.py</code></td><td>One running sci2audio at a time: a second start's questions and the running app's answers</td></tr>
+      <tr><td><code>web/startpage.py</code></td><td>The 0600 start-page file that hides the token</td></tr>
+      <tr><td><code>web/state.py</code></td><td><code>ServerState</code> (everything one run holds), <code>ApiError</code>, <code>Listening</code>, <code>SaveDialog</code></td></tr>
+      <tr class="group"><th colspan="2">API, pages and language</th></tr>
+      <tr><td><code>web/api.py</code></td><td>The JSON API under <code>/api/v1</code></td></tr>
+      <tr><td><code>web/models.py</code></td><td>Pydantic request and response models (<code>Strict</code>: no extra fields)</td></tr>
+      <tr><td><code>web/pages.py</code></td><td>The HTML pages</td></tr>
+      <tr><td><code>web/i18n.py</code></td><td>String tables, the language cookie, language choice, <code>data_block</code></td></tr>
+      <tr class="group"><th colspan="2">Jobs</th></tr>
+      <tr><td><code>web/jobs.py</code></td><td><code>JobBoard</code>, <code>JobRecord</code>, <code>JobKind</code>, <code>JobState</code></td></tr>
+      <tr><td><code>web/tasks.py</code></td><td>Work for script, audio, book, voices and preview jobs; <code>classify</code>; <code>KeptVoice</code></td></tr>
+      <tr class="group"><th colspan="2">Documents and listening</th></tr>
+      <tr><td><code>web/documents.py</code></td><td><code>DocumentStore</code>: upload copy, removal, <code>.part</code> files</td></tr>
+      <tr><td><code>web/player.py</code></td><td>Read-along view, positions, <code>audiobook.json</code>, file checks</td></tr>
+      <tr><td><code>web/audiobook.py</code></td><td><code>Audiobook</code> per request, <code>AudiobookState</code>, <code>FileMemory</code></td></tr>
+      <tr><td><code>web/figures.py</code></td><td>PDF crops and EPUB pictures for the player</td></tr>
+      <tr><td><code>web/glossary.py</code></td><td>The terms the paper defines, for Prepare's review list, the Listen page's panel and its tooltips</td></tr>
+      <tr><td><code>web/library.py</code></td><td><code>opened.json</code>, <code>about.json</code>, search</td></tr>
+      <tr><td><code>web/project.py</code></td><td><code>project.json</code>, project audiobook folders</td></tr>
+      <tr><td><code>web/removal.py</code></td><td>Which audiobook files a removal deletes or keeps, and why</td></tr>
+      <tr class="group"><th colspan="2">Captures</th></tr>
+      <tr><td><code>web/captures.py</code></td><td><code>CaptureBook</code>: locked read-modify-write, Undo</td></tr>
+      <tr><td><code>web/exports.py</code></td><td>Collects captures for the Markdown, RIS, CSV and Anki files</td></tr>
+      <tr><td><code>web/markers.py</code></td><td>Counts captures for the shelf and the removal box</td></tr>
+      <tr class="group"><th colspan="2">Browser side</th></tr>
+      <tr><td><code>web/static/app.js</code></td><td>Every page: strings, SSE, upload, Prepare, job card, Captures, Settings, shortcuts</td></tr>
+      <tr><td><code>web/static/player.js</code></td><td>Listen only: highlight, dock, captures, the figures pane and the footnote strip, Focus listening, growing book</td></tr>
+      <tr><td><code>web/static/app.css</code></td><td>All styles; dark mode, forced colours, reduced motion</td></tr>
+      <tr><td><code>web/strings/en.toml</code></td><td>Every English string</td></tr>
+      <tr><td><code>web/strings/de.toml</code></td><td>Every German string, same keys</td></tr>
     </tbody>
   </table></div>
-  <details class="more"><summary>The 19 templates (1,519 lines)</summary>
+  <details class="more"><summary>The templates</summary>
     <div class="scroll"><table class="grid files">
-      <thead><tr><th>File</th><th class="num">Lines</th><th>What it does</th></tr></thead>
+      <thead><tr><th>File</th><th>What it does</th></tr></thead>
       <tbody>
-        <tr><td><code>base.html</code></td><td class="num" data-bar="114">114</td><td>The rail, the "Reading and recent" shelf, the shortcuts dialog</td></tr>
-        <tr><td><code>index.html</code></td><td class="num" data-bar="134">134</td><td>Library</td></tr>
-        <tr><td><code>document.html</code></td><td class="num" data-bar="283">283</td><td>Prepare</td></tr>
-        <tr><td><code>_making.html</code></td><td class="num" data-bar="116">116</td><td>The job card on Prepare</td></tr>
-        <tr><td><code>listen.html</code></td><td class="num" data-bar="207">207</td><td>Listen</td></tr>
-        <tr><td><code>_listen_chapter.html</code></td><td class="num" data-bar="50">50</td><td>One chapter of Listen's text, also used for a chapter added to a growing book</td></tr>
-        <tr><td><code>captures.html</code></td><td class="num" data-bar="117">117</td><td>Captures</td></tr>
-        <tr><td><code>voice.html</code></td><td class="num" data-bar="74">74</td><td>Voices</td></tr>
-        <tr><td><code>settings.html</code></td><td class="num" data-bar="103">103</td><td>Settings</td></tr>
-        <tr><td><code>privacy.html</code></td><td class="num" data-bar="72">72</td><td>Privacy</td></tr>
-        <tr><td><code>job.html</code></td><td class="num" data-bar="56">56</td><td>Job page</td></tr>
-        <tr><td><code>quit.html</code></td><td class="num" data-bar="20">20</td><td>Quit</td></tr>
-        <tr><td><code>missing.html</code></td><td class="num" data-bar="15">15</td><td>The "not found" page</td></tr>
-        <tr><td><code>_download.html</code></td><td class="num" data-bar="28">28</td><td>Downloading the whole audiobook as one file</td></tr>
-        <tr><td><code>_remove.html</code></td><td class="num" data-bar="38">38</td><td>The Remove section</td></tr>
-        <tr><td><code>_paper.html</code></td><td class="num" data-bar="16">16</td><td>The header of Prepare and Listen: title, meta line, two tabs</td></tr>
-        <tr><td><code>_speed.html</code></td><td class="num" data-bar="15">15</td><td>The speed field</td></tr>
-        <tr><td><code>_icons.html</code></td><td class="num" data-bar="51">51</td><td>Icons</td></tr>
-        <tr><td><code>_keys.html</code></td><td class="num" data-bar="10">10</td><td>How a key is drawn in the shortcuts sheet and Focus listening</td></tr>
+        <tr><td><code>base.html</code></td><td>The rail, the "Reading and recent" shelf, the shortcuts dialog</td></tr>
+        <tr><td><code>index.html</code></td><td>Library</td></tr>
+        <tr><td><code>document.html</code></td><td>Prepare</td></tr>
+        <tr><td><code>_making.html</code></td><td>The job card on Prepare</td></tr>
+        <tr><td><code>listen.html</code></td><td>Listen</td></tr>
+        <tr><td><code>_listen_chapter.html</code></td><td>One chapter of Listen's text, also used for a chapter added to a growing book</td></tr>
+        <tr><td><code>captures.html</code></td><td>Captures</td></tr>
+        <tr><td><code>voice.html</code></td><td>Voices</td></tr>
+        <tr><td><code>settings.html</code></td><td>Settings</td></tr>
+        <tr><td><code>privacy.html</code></td><td>Privacy</td></tr>
+        <tr><td><code>job.html</code></td><td>Job page</td></tr>
+        <tr><td><code>quit.html</code></td><td>Quit</td></tr>
+        <tr><td><code>missing.html</code></td><td>The "not found" page</td></tr>
+        <tr><td><code>_download.html</code></td><td>Downloading the whole audiobook as one file</td></tr>
+        <tr><td><code>_remove.html</code></td><td>The Remove section</td></tr>
+        <tr><td><code>_regenerate.html</code></td><td>Making an audiobook again in place, with its confirmation, on Prepare and Listen</td></tr>
+        <tr><td><code>_glossary.html</code></td><td>The list of the terms the paper defines, on Prepare and Listen</td></tr>
+        <tr><td><code>_paper.html</code></td><td>The header of Prepare and Listen: title, meta line, two tabs</td></tr>
+        <tr><td><code>_speed.html</code></td><td>The speed field</td></tr>
+        <tr><td><code>_icons.html</code></td><td>Icons</td></tr>
+        <tr><td><code>_keys.html</code></td><td>How a key is drawn in the shortcuts sheet and Focus listening</td></tr>
       </tbody>
     </table></div>
     <p>The fonts are 12 <code>.woff2</code> files, 332 KB, in <code>static/fonts/</code>, next to <code>OFL-atkinson.txt</code> and <code>OFL-literata.txt</code>.</p>
@@ -814,7 +825,7 @@ data: {"phase": "speaking", ...}
     <article class="card"><h4>The position is on disk</h4><p>Not in browser storage: the port, and so the browser's storage for the page, changes every run.</p></article>
     <article class="card"><h4>No style attributes</h4><p>The CSP refuses them, so progress uses <code>&lt;progress&gt;</code> elements. A width written into a template would silently do nothing.</p></article>
     <article class="card"><h4>Linux has no window</h4><p><code>load_webview</code> returns nothing outside macOS and Windows, and the app falls back to browser mode.</p></article>
-    <article class="card"><h4>The screenshots are the prototype</h4><p>They show cards, a sweep and direct sending to study tools, none of which shipped. Real screenshots come from <code>tests/browser/test_screens.py</code> when the <code>ui:screens</code> label runs its workflow.</p></article>
+    <article class="card"><h4>The screenshots are the prototype</h4><p>They show a sweep and direct sending to study tools, neither of which shipped. The cards they show shipped later, as the fourth kind of capture <span class="chip">#1690</span>. Real screenshots come from <code>tests/browser/test_screens.py</code> when the <code>ui:screens</code> label runs its workflow.</p></article>
   </div>
 </section>
 
@@ -843,7 +854,7 @@ data: {"phase": "speaking", ...}
     <dt>Read-along</dt><dd>A file that maps each chunk of speech to its place in the text, so the player can mark the sentence being spoken.</dd>
     <dt>PlayerView</dt><dd>The server's ready-made view of an audiobook for the Listen page: chapters, chunks and sentences.</dd>
     <dt>Audiobook state</dt><dd>One of six answers to "what plays": <code>none</code>, <code>growing</code>, <code>whole</code>, <code>files-gone</code>, <code>nothing-plays</code>, <code>unreadable</code> (<code>AudiobookState</code>).</dd>
-    <dt>Capture</dt><dd>A mark, note or quote anchored to a sentence as printed, saved while listening.</dd>
+    <dt>Capture</dt><dd>A mark, note, quote or card anchored to a sentence as printed, saved while listening.</dd>
     <dt>Focus listening</dt><dd>A Listen mode that shows only the sentence before, the current one and the next.</dd>
     <dt>Figures pane</dt><dd>The area beside the text on Listen that shows each figure, diagram, table, formula and code block as the voice reaches it.</dd>
     <dt>Footnote strip</dt><dd>The area below the text on Listen that shows the footnote of the sentence being read.</dd>
