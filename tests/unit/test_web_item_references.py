@@ -187,6 +187,7 @@ def test_the_matcher_is_fast_on_a_long_text() -> None:
     text = paragraph * 100
     began = time.perf_counter()
     assert len(references(text)) == 100 * 9
+    # clock-bound: a pattern that backtracks would take seconds here; 36 ms measured
     assert time.perf_counter() - began < 1.0
     assert len(text) > 182_000
 
