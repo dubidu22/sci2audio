@@ -13,12 +13,21 @@ from __future__ import annotations
 
 import json
 import re
+from pathlib import Path
 from typing import Any, Literal
 
 import pytest
 from long_book import long_book
 from playwright.sync_api import Page, Route, expect
-from test_player import built_m4b, choose_speed, chunk_id, highlighted, make_audiobook, paused
+from test_player import (
+    built_m4b,
+    choose_speed,
+    chunk_id,
+    highlighted,
+    listen_to,
+    make_audiobook,
+    paused,
+)
 
 from conftest import Live, check_axe, tab_key, trace_without_dom_snapshots
 from sci2audio.core.export import to_data
@@ -322,6 +331,63 @@ def test_each_sentence_is_announced_only_when_switched_on(signed_in: Page, live:
     count = len(read)
     page.wait_for_timeout(1500)  # paused: nothing more is said
     assert len(page.evaluate("() => window.read")) == count
+
+
+# keeps what the region says at each change: its words with the language each is named in
+HEAR = """() => {
+    const region = document.getElementById('reading');
+    window.told = [];
+    new MutationObserver(() => {
+        const runs = [];
+        const texts = document.createTreeWalker(region, NodeFilter.SHOW_TEXT);
+        while (texts.nextNode()) {
+            const { data, parentElement } = texts.currentNode;
+            const { lang } = parentElement.closest('[lang]');
+            if (runs.length && (runs.at(-1)[0] === lang || !data.trim())) runs.at(-1)[1] += data;
+            else if (data.trim()) runs.push([lang, data]);
+        }
+        window.told.push(runs.map(([lang, words]) => [lang, words.trim().split(/\\s+/).join(' ')]));
+    }).observe(region, {childList: true});
+}"""
+
+
+def test_an_announced_sentence_names_the_document_s_language(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """#2402 (WCAG 3.1.2): an English paper in a German interface. Each sentence is told as
+    English; what the page adds to it, a notice box's label and "(not read)" after a cut,
+    stays German."""
+    page = signed_in
+    paper = (
+        b"# Introduction\n\nThings go well. They happen (Smith, 2020) and more.\n\n"
+        b"```\nprint(1)\n```\n\n$$E = mc^2$$\n\nText after it.\n"
+    )
+    listen_to(page, live, tmp_path / "paper.md", paper)
+    page.set_extra_http_headers({"Accept-Language": "de"})
+    page.goto(f"{live.url}/appearance?announce=on&back={page.url.removeprefix(live.url)}")
+    expect(page.locator("html")).to_have_attribute("lang", "de")
+    expect(page.locator("#timeline")).to_be_enabled()
+    page.evaluate(HEAR)
+    page.locator("#play").click()
+    last = page.locator("#text .s", has_text="Text after it.")
+    expect(last).to_have_attribute("aria-current", "true", timeout=60_000)
+    assert page.evaluate("() => window.told") == [
+        [["en", "Introduction"]],
+        [["en", "Things go well."]],
+        [["en", "They happen (Smith, 2020)"], ["de", "(nicht gelesen)"], ["en", "and more."]],
+        [["de", "Gesprochener Hinweis:"], ["en", "A code block is skipped. print(1)"]],
+        [
+            ["de", "Gesprochener Hinweis:"],
+            ["en", "A formula is skipped."],
+            ["de", "In der Datei gefundener Text"],
+            ["en", "E = mc^2"],
+        ],
+        [["en", "Text after it."]],
+    ]
+    page.locator("#play").click()
+    check_axe(page, "listen with a sentence announced in another language")
+    page.set_extra_http_headers({})
+    assert not live.outside
 
 
 def test_the_panel_beside_the_pane_and_over_it(signed_in: Page, live: Live) -> None:
