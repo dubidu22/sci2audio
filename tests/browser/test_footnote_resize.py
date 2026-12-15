@@ -26,7 +26,7 @@ from test_footnote_strip import (
 )
 from test_player import highlighted
 
-from conftest import Live, at_rest, check_axe, tab_key
+from conftest import Live, at_rest, check_axe, drag_by, tab_key
 
 HANDLE = "#footnotes-handle"
 
@@ -267,12 +267,7 @@ def handle_centre(page: Page) -> tuple[float, float]:
 
 
 def drag(page: Page, by: float) -> dict[str, Any]:
-    x, y = handle_centre(page)
-    page.mouse.move(x, y)
-    page.mouse.down()
-    for step in range(1, 6):
-        page.mouse.move(x + 40 * step / 5, y + by * step / 5)
-    page.mouse.up()
+    drag_by(page, *handle_centre(page), 40, by)
     frames(page)
     return sizes(page)
 
