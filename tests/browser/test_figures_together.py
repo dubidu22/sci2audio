@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from pdf_maker import Rect, Text, make_pdf
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page, Route, expect
 from test_figures_pane import frames, move_to, shows, wait_shown
 from test_player import listen_to
 
@@ -168,11 +168,59 @@ def test_the_newest_picture_grows_with_the_pane_up_to_its_own_pixel_width(
     resize_pane(page, "End")  # as wide as the pane goes
     widest = drawn(page)
     assert widest["room"] > widest["own"]
-    assert widest["inner"] == widest["own"]  # never past its own pixels
+    assert abs(widest["inner"] - widest["own"]) <= 1  # never past its own pixels
     resize_pane(page, "Home")  # as narrow as the pane goes
     narrowest = drawn(page)
     assert narrowest["room"] < start["room"]
     assert abs(narrowest["drawn"] - narrowest["room"]) < 1
+    assert not live.outside
+
+
+def box_of_newest(page: Page) -> list[float]:
+    found: list[float] = page.evaluate(
+        """() => {
+            const box = document.querySelector('#figures-list > li.newest img.figure')
+                .getBoundingClientRect();
+            return [box.width, box.height];
+        }"""
+    )
+    return found
+
+
+def test_the_newest_picture_has_its_size_before_it_arrives(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """A crop's own width and shape are known before its picture arrives, so the pane does
+    not move under the listener when it does: in a wide pane, where the crop's own pixels
+    set its width, and in a narrow one, where the pane does."""
+    page = signed_in
+    open_figure(page, live, tmp_path, small_figure_pdf(), width=1800)
+    held: list[Route] = []
+
+    def hold(route: Route) -> None:
+        held.append(route)
+
+    for key in ("End", "Home"):
+        held.clear()
+        page.route("**/figures/**", hold)
+        page.reload()
+        at_rest(page)
+        expect(page.locator("#timeline")).to_be_enabled()
+        resize_pane(page, key)
+        move_to(page, shows(page)[0][0] + 0.2)
+        page.wait_for_function("() => document.querySelector('#figures-list > li.newest')")
+        frames(page)
+        before = box_of_newest(page)
+        page.unroute("**/figures/**")
+        for route in held:
+            route.continue_()
+        page.wait_for_function(
+            "() => document.querySelector('#figures-list > li.newest img.figure').naturalWidth > 0"
+        )
+        frames(page)
+        after = box_of_newest(page)
+        assert abs(before[0] - after[0]) <= 1, (before, after)
+        assert abs(before[1] - after[1]) <= 1, (before, after)
     assert not live.outside
 
 

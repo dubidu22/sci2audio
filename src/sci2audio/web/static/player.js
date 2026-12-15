@@ -434,6 +434,16 @@ function readAlong() {
   }
 
   function holdPictures(root) {
+    // a crop's own width and its shape, for the stylesheet: the newest item draws it up to
+    // that width from the start, so the pane stays still when it arrives (#2463)
+    for (const image of root.querySelectorAll("img.figure[data-pixels]")) {
+      const [own, width, height] = ["pixels", "width", "height"].map((name) =>
+        Number(image.getAttribute(name === "pixels" ? "data-pixels" : name)),
+      );
+      if (!(own > 0 && width > 0 && height > 0)) continue;
+      image.style.setProperty("--own", `${own}px`);
+      image.style.setProperty("--shape", String(width / height));
+    }
     for (const image of root.querySelectorAll("img.figure[data-src]")) {
       if (near) near.observe(image);
       else fetchPicture(image); // no observer: as before, all of them

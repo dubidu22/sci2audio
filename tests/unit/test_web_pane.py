@@ -359,6 +359,8 @@ def test_a_pdf_figures_item_shows_its_crop_its_name_and_its_caption(tmp_path: Pa
         assert " src=" not in image[0]
         assert 'alt="Figure 1: A chart of things."' in image[0]
         assert "loading=" not in image[0]
+        # its own width in pixels, so the pane gives it its size before it arrives (#2463)
+        assert ' data-pixels="924"' in image[0]
         assert '<p class="pane-caption" lang="en">Figure 1: A chart of things.</p>' in pane
 
 
