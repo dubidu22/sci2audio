@@ -189,11 +189,13 @@ function readAlong() {
   // The page draws every item hidden, and the show events say from when each one shows:
   // [at, chunk, block, reason], sorted by time, ties in reading order. An item reached shows
   // once, at the place of its latest event at or before the time: the newest first and
-  // large, earlier ones smaller below. Items whose latest events share a moment (formulas
-  // skipped silently side by side) are one group in reading order, so a derivation reads
-  // from top to bottom, and the newest group is large as a whole (#2463). A rewind or a jump
-  // takes away what lies after it, and moving past brings it back; an event's reason
-  // changes nothing here.
+  // large, earlier ones smaller below. Items placed at one moment (formulas skipped silently
+  // side by side) are one group in reading order, so a derivation reads from top to bottom,
+  // and the newest group is large as a whole (#2463); an item the text refers to again
+  // ("referenced", #2472) stands on its own, so of several named at once the last is on
+  // top. A rewind or a jump takes away what lies after it, and moving past brings it back.
+  // A reference minds the listener: it waits while they have scrolled the list, and it
+  // leaves an item they brought up with "Shown beside" on top.
   const paneList = document.getElementById("figures-list");
   // before the first item one quiet line says where it will appear (#2299, spec decision 8)
   const paneFirst = document.getElementById("figures-first");
@@ -202,7 +204,7 @@ function readAlong() {
     paneList ? [...paneList.children].map((item) => [Number(item.dataset.block), item]) : [],
   );
   let showsBefore = 0; // how many events the pane shows: those at or before its time
-  let fronted = false; // a "Shown beside" button put its item on top, until a re-sort
+  let fronted = null; // the item "Shown beside" put on top, until a placed event or a move
 
   // how many show events lie at or before `time`, with chunkAt's tolerance
   function showsAt(time) {
@@ -223,7 +225,8 @@ function readAlong() {
     const groups = [];
     for (let end = count; end > 0; ) {
       let start = end - 1;
-      while (start > 0 && shows[start - 1][0] === shows[end - 1][0]) start--;
+      const together = (n) => shows[n][3] === "placed" && shows[n][0] === shows[end - 1][0];
+      if (together(start)) while (start > 0 && together(start - 1)) start--;
       const group = [];
       for (let n = end - 1; n >= start; n--) {
         const block = shows[n][2];
@@ -251,15 +254,32 @@ function readAlong() {
     return null;
   }
 
+  // true if the events from `from` up to `count` are all references: the voice went on
+  // over them, and no item was placed
+  function onlyReferenced(from, count) {
+    if (from < 0 || from >= count) return false;
+    for (let n = from; n < count; n++) if (shows[n][3] === "placed") return false;
+    return true;
+  }
+
   function showItems(time) {
     if (!paneList) return;
     const count = showsAt(time);
     if (count === showsBefore) return;
+    const referenced = onlyReferenced(showsBefore, count);
+    // the listener scrolled the list to look at something: references wait until they are
+    // back at its top, an item is placed or they move (#2472, decision 18)
+    if (referenced && paneList.scrollTop > 0) return;
     showsBefore = count;
-    fronted = false;
+    if (!referenced) fronted = null;
     const groups = groupsAfter(count);
-    const wanted = groups.flat();
-    const newest = new Set(groups[0] || []);
+    let wanted = groups.flat();
+    let newest = new Set(groups[0] || []);
+    if (fronted) {
+      // the listener's choice stays on top over references, the others sorted below it
+      wanted = [fronted, ...wanted.filter((item) => item !== fronted)];
+      newest = new Set([fronted]);
+    }
     const staying = new Set(wanted);
     const anchor = paneAnchor(staying);
     const focused = paneList.contains(document.activeElement) ? document.activeElement : null;
@@ -285,8 +305,9 @@ function readAlong() {
 
   // A notice box's "Shown beside" button brings its item to the top of the pane, large,
   // also one the voice has not reached yet; nothing plays and the audio stays (#2300, spec
-  // #2294 decision 7). It stays there until the next show event, or a jump, sorts the list
-  // again.
+  // #2294 decision 7). It stays there until the next placed event, or a jump, sorts the list
+  // again: a reference leaves it on top (#2472), else it would take the listener's choice
+  // away within seconds.
   function front(block) {
     const item = paneItems.get(block);
     if (!item) return;
@@ -296,7 +317,7 @@ function readAlong() {
     item.classList.add("newest");
     if (paneFirst) paneFirst.hidden = true;
     paneList.scrollTop = 0;
-    fronted = true;
+    fronted = item;
   }
 
   // ---- the cue for an item skipped silently (#2340, spec #2294 decisions 5, 17 and 24) -----
@@ -362,10 +383,11 @@ function readAlong() {
     }
   }
 
-  // a jump sorts the pane again, also to a place with the same items reached, and shows the
-  // strip's group of the place instead of the notes the listener looked at (#2311, #2314)
+  // a jump sorts the pane again, also to a place with the same items reached (the references
+  // that waited while the list was scrolled count from now on, #2472), and shows the strip's
+  // group of the place instead of the notes the listener looked at (#2311, #2314)
   function jumped() {
-    if (fronted) showsBefore = -1;
+    showsBefore = -1;
     stripScrolled = false; // the strip's list follows the voice again (#2457)
     if (browsing) {
       browsing = false;

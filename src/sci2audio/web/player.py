@@ -100,6 +100,7 @@ from sci2audio.textprep import (
 )
 from sci2audio.web.figures import Catalog, Shown
 from sci2audio.web.glossary import TermRow, term_marks, term_rows
+from sci2audio.web.item_references import Named, named_items
 
 RECORD = "audiobook.json"  # the web's own record of where the audiobook went (D-295)
 RECORD_FORMAT = "sci2audio-web-audiobook"
@@ -808,7 +809,8 @@ class ShowEvent:
     """Show the item of block `block` (a figure, table, formula or code block) in the
     figures pane from `at` seconds on the book's timeline on; a click on it plays from chunk
     `chunk` (spec #2294 decision 9). `reason` is "placed", where the voice reaches the item
-    in the reading order (#2295); "referenced", where the text refers to it, is #2338's."""
+    in the reading order (#2295), or "referenced", where the text refers to an item already
+    placed, by its printed label or an EPUB link (#2472)."""
 
     at: float
     chunk: int
@@ -921,8 +923,9 @@ class PlayerView:
         `shows` are the show events (`ShowEvent`, #2295), each `[at, chunk, block, reason]`:
         from `at` seconds on the book's timeline the figures pane shows the item of block
         `block` (its index in the document), which plays from chunk `chunk`; `reason` is
-        "placed" or, later, "referenced" (#2338). They are sorted by time, ties in reading
-        order.
+        "placed", where the voice reaches the item, or "referenced", where the text refers to
+        it after that (#2472), at the start of the chunk that reads the reference. They are
+        sorted by time, ties in reading order, placed ones before referenced ones.
 
         `silent` names, by their blocks, the items skipped silently, in reading order: the page
         gives the listener's cue when the voice passes one (#2340, spec decision 17).
@@ -1211,7 +1214,14 @@ def build_view(
         made_with=record.made_with,
         changes=_changes(document, run, record, heard_blocks, marked, notices, moved),
         glossary=rows,
-        shows=show_events(views, chunks, by_block),
+        shows=with_references(
+            show_events(views, chunks, by_block),
+            document,
+            run,
+            readalong,
+            by_block,
+            chapters,
+        ),
         notes=notes,
         pane=any(chapter.items for chapter in views),
         # shown only with an item to show: a footnote no item draws never comes (#2459)
@@ -1301,6 +1311,111 @@ def show_events(
             item[1] = max(chapter.first_chunk, end - 1)
     found.sort(key=lambda item: item[0])  # stable: ties stay in reading order
     return [ShowEvent(at, chunk, block) for at, chunk, block in found]
+
+
+def with_references(
+    placed: Sequence[ShowEvent],
+    document: Document,
+    run: StepRun,
+    readalong: ReadAlong,
+    by_block: Mapping[int, Sequence[int]],
+    chapters: Sequence[Chapter],
+) -> list[ShowEvent]:
+    """The `placed` events with a "referenced" one wherever the voice says a reference to
+    an item already placed (#2472): at the start of the chunk that reads it, so the item
+    comes back to the top of the figures pane, and nothing spoken changes. `run` is the
+    audiobook's run, `by_block` each block's chunks in order, `chapters` the document's.
+
+    A reference wholly inside an accepted removal is not said, and one no chunk reads gives
+    nothing. Where several items print its label, those of its own chapter are taken if
+    there are any; of them, the one placed last at or before the chunk's start, none if
+    none is placed by then. The items one chunk names show in text order, so the last one
+    named ends on top, and a chunk that would leave the pane's order as it is gives none:
+    that order is worked out from the events up to its time, so a chapter a growing book
+    adds later changes no earlier event. Sorted by time, placed events before referenced
+    ones at one time."""
+    removed: dict[int, list[Span]] = {}
+    for edit in run.edits(Status.ACCEPTED):
+        if edit.kind is EditKind.REMOVE:
+            removed.setdefault(edit.span.block, []).append(edit.span)
+    placed_at = {event.block: event.at for event in placed}
+    named: dict[int, list[int]] = {}  # chunk -> the items it names, in text order
+    for name in named_items(document):
+        cuts = removed.get(name.block, ())
+        if any(cut.start <= name.start and name.end <= cut.end for cut in cuts):
+            continue
+        chunk = _reading_chunk(name, by_block.get(name.block, ()), readalong)
+        if chunk is None:
+            continue
+        item = item_named(name, chapters, placed_at, readalong.chunks[chunk].start)
+        if item is not None:
+            named.setdefault(chunk, []).append(item)
+    shows = list(placed)
+    for chunk in sorted(named, key=lambda n: (readalong.chunks[n].start, n)):
+        at = readalong.chunks[chunk].start
+        # an item named twice in a chunk stands where it is named last
+        items = list(dict.fromkeys(reversed(named[chunk])))[::-1]
+        before = _by_time(event for event in shows if event.at <= at)
+        after = [*before, *(ShowEvent(at, chunk, item, "referenced") for item in items)]
+        if _pane_order(after) != _pane_order(before):
+            shows += after[len(before) :]
+    return _by_time(shows)
+
+
+def item_named(
+    name: Named, chapters: Sequence[Chapter], placed_at: Mapping[int, float], at: float
+) -> int | None:
+    """The item `name` refers to at `at` seconds, given when each item is placed
+    (`placed_at`): of the items printing its label, those of its own chapter if there are
+    any (a book that numbers anew in each chapter, formulas restated in an appendix), and
+    of those the one placed last at or before `at`; None if none is placed by then."""
+    chapter = _chapter_of(chapters, name.block)
+    candidates = [item for item in name.items if chapter.holds(item)] or name.items
+    reached = [item for item in candidates if placed_at.get(item, math.inf) <= at]
+    return max(reached, key=lambda item: (placed_at[item], item)) if reached else None
+
+
+def _reading_chunk(name: Named, own: Sequence[int], readalong: ReadAlong) -> int | None:
+    """The chunk that reads the reference `name`: the one its start lies in, else the
+    first one that holds any of it; `own` are its block's chunks in order."""
+    spans = [(n, readalong.chunks[n].span) for n in own]
+    for n, span in spans:
+        if span.start <= name.start < span.end:
+            return n
+    return next((n for n, span in spans if span.start < name.end and name.start < span.end), None)
+
+
+def _by_time(events: Iterable[ShowEvent]) -> list[ShowEvent]:
+    """Sorted by time, placed events before referenced ones at one time, ties else as
+    given."""
+    return sorted(events, key=lambda event: (event.at, event.reason != "placed"))
+
+
+def _pane_order(events: Sequence[ShowEvent]) -> list[int]:
+    """The figures pane's items after `events` (sorted by time), from the top, as the
+    page's script orders them (`groupsAfter`): each item once, at its latest event, newest
+    first; the items placed at one moment stand together in reading order (#2463), and a
+    referenced event stands on its own."""
+    seen: set[int] = set()
+    order: list[int] = []
+    end = len(events)
+    while end > 0:
+        start = end - 1
+        if events[start].reason == "placed":
+            while (
+                start > 0
+                and events[start - 1].reason == "placed"
+                and events[start - 1].at == events[end - 1].at
+            ):
+                start -= 1
+        group: list[int] = []
+        for event in reversed(events[start:end]):
+            if event.block not in seen:
+                seen.add(event.block)
+                group.insert(0, event.block)
+        order += group
+        end = start
+    return order
 
 
 def note_views(

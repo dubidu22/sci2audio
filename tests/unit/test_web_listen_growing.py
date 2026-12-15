@@ -299,6 +299,39 @@ def test_the_chapter_fragment_holds_its_own_show_events(tmp_path: Path) -> None:
         wait(book.client, book.job)
 
 
+REFERRING = (
+    b"# Introduction\n\nThings happen.\n\n$$\na = b \\tag{1}\n$$\n\n$$\nc = d \\tag{2}\n$$\n\n"
+    b"# Methods\n\nWe measured it, as Eq. (1) shows.\n\n"
+    b"# Results\n\n" + GATE_TEXT.encode() + b" Then Eq. (2) holds.\n"
+)
+
+
+def test_a_chapter_fragment_holds_its_referenced_events_and_earlier_ones_stay(
+    tmp_path: Path,
+) -> None:
+    """#2472: a chapter's fragment holds the referenced events of its own chunks, also for
+    an item of an earlier chapter, and the events of the chapters drawn before stay the
+    same when a chapter arrives."""
+    book = start_growing(tmp_path, data=REFERRING, name="paper.md")
+    try:
+        data = book.data()
+        drawn = data["shows"]
+        assert [show[3] for show in drawn] == ["placed", "placed", "referenced"]
+        (methods,) = fragment(book, 1).json()["shows"]
+        assert methods == drawn[2]
+        assert methods[2] == drawn[0][2]  # Eq. (1), placed in the chapter before
+        assert methods[1] >= data["chapters"][1]["first"]
+        book.finish()
+        done = book.data()["shows"]
+        assert done[: len(drawn)] == drawn
+        (results,) = fragment(book, 2).json()["shows"]
+        assert results == done[-1]
+        assert results[2:] == [drawn[1][2], "referenced"]  # Eq. (2), of the first chapter
+    finally:
+        book.gate.set()
+        wait(book.client, book.job)
+
+
 def pane_items(html: str) -> dict[int, str]:
     """Each figures pane item's HTML, by its block."""
     found = re.findall(r'<li class="pane-item" data-block="(\d+)" hidden>(.*?)</li>', html, re.S)
