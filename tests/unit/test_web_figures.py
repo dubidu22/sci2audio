@@ -30,7 +30,7 @@ from web_helpers import (
     program,
 )
 
-from sci2audio.core import Block, BlockKind, Box, Document, Part
+from sci2audio.core import Block, BlockKind, Box, Document, Part, to_data
 from sci2audio.extraction import Region, read_epub, read_pdf
 from sci2audio.extraction.cover import png
 from sci2audio.layout import build_document
@@ -39,6 +39,7 @@ from sci2audio.web.figures import (
     CACHE_FOLDER,
     Catalog,
     Figures,
+    Index,
     cache_name,
     images,
     is_kept,
@@ -548,7 +549,7 @@ def test_requests_for_one_document_wait_for_one_render(tmp_path: Path) -> None:
         threads = [
             threading.Thread(
                 target=lambda: results.append(
-                    shown.image(doc, document, block, 0, source, folder, Still)  # type: ignore[arg-type]
+                    shown.image(doc, Index.of(document), block, 0, source, folder, Still)  # type: ignore[arg-type]
                 )
             )
             for _ in range(2)
@@ -583,10 +584,153 @@ def test_nothing_is_kept_while_a_removal_runs_or_for_another_folder(tmp_path: Pa
 
     for given in (None, Elsewhere()):
         found = Figures().image(
-            doc, document, block, 0, source, folder, lambda given=given: nullcontext(given)
+            doc,
+            Index.of(document),
+            block,
+            0,
+            source,
+            folder,
+            lambda given=given: nullcontext(given),
         )
         assert found is not None  # still served
         assert not (folder / CACHE_FOLDER).exists()
+
+
+# ---- what one request costs (#2461) ---------------------------------------------------------
+
+
+def _aged(path: Path) -> None:
+    """The record as one written a while ago: a file changed in the last two seconds is read
+    afresh on every request, as `stat_version` says of every file the server remembers."""
+    old = time.time() - 60
+    os.utime(path, (old, old))
+
+
+def _parses(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """Counts the parses of a `document.json`, whoever asks for one."""
+    from sci2audio.app import audiobook
+
+    parsed: list[int] = []
+    real = audiobook.from_data
+
+    def counted(cls: Any, data: Any) -> Any:
+        if cls is Document:
+            parsed.append(1)
+        return real(cls, data)
+
+    monkeypatch.setattr(audiobook, "from_data", counted)
+    return parsed
+
+
+def _figure_blocks(work: Path) -> list[int]:
+    data = json.loads((work / "document.json").read_text(encoding="utf-8"))
+    return [n for n, block in enumerate(data["blocks"]) if block["kind"] == "figure"]
+
+
+def test_the_figure_requests_of_one_record_parse_it_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A page of figures asks for each of them, and each asked for the whole document.json
+    to be parsed again: 0.7 s an image for a long paper, which held the audio back."""
+    client, config, doc = _made(tmp_path, figure_pdf(*_figure_pages()))
+    work = work_of(config, doc)
+    _aged(work / "document.json")
+    blocks = _figure_blocks(work)
+    assert len(blocks) == 4
+    parsed = _parses(monkeypatch)
+    for _ in range(2):
+        for block in blocks:
+            assert client.get(f"/api/v1/documents/{doc}/figures/{block}/0").status_code == 200
+    assert len(parsed) == 1
+
+
+def test_a_record_written_again_is_never_answered_from_the_old_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A document analysed again replaces its record whole: the new one is read, also where
+    it keeps the old one's time and size."""
+    client, config, doc = _made(tmp_path, figure_pdf())
+    record = work_of(config, doc) / "document.json"
+    _aged(record)
+    (block,) = _figure_blocks(record.parent)
+    address = f"/api/v1/documents/{doc}/figures/{block}/0"
+    assert client.get(address).status_code == 200
+    parsed = _parses(monkeypatch)
+    data = json.loads(record.read_text(encoding="utf-8"))
+    data["blocks"][block]["kind"] = "paragraph"  # no longer a figure: nothing to show
+    before = record.stat()
+    raw = json.dumps(data, separators=(",", ":")).encode()
+    assert len(raw) <= before.st_size
+    raw = raw.ljust(before.st_size)  # the same size, as JSON allows spaces at its end
+    written = record.with_name("document.json.new")
+    written.write_bytes(raw)
+    os.replace(written, record)
+    os.utime(record, ns=(before.st_atime_ns, before.st_mtime_ns))
+    after = record.stat()
+    assert (after.st_mtime_ns, after.st_size) == (before.st_mtime_ns, before.st_size)
+    assert client.get(address).status_code == 404
+    assert len(parsed) == 1
+
+
+def _record(folder: Path, document: Document) -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    record = folder / "document.json"
+    record.write_text(json.dumps(to_data(document)), encoding="utf-8")
+    return record
+
+
+def test_the_figures_keep_a_few_documents_at_most(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """What is kept between requests is bounded: a document past the bound is parsed again
+    when it is asked for again."""
+    shown = Figures(kept=2)
+    document = pdf_document()
+    folders = [tmp_path / str(n) for n in range(3)]
+    for folder in folders:
+        _aged(_record(folder, document))
+    parsed = _parses(monkeypatch)
+    for folder in folders:
+        assert shown.index(folder) is not None
+    assert len(parsed) == 3
+    assert shown.index(folders[2]) is not None  # the newest is kept
+    assert len(parsed) == 3
+    assert shown.index(folders[0]) is not None  # the oldest went
+    assert len(parsed) == 4
+    assert figures.KEPT_DOCUMENTS <= 8  # a small fixed bound by default
+
+
+def test_a_record_written_just_now_is_read_on_every_request(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A file changed in the last two seconds may be written again in place without its time
+    or size telling (`stat_version`): it is read afresh until it has settled."""
+    shown = Figures()
+    _record(tmp_path, pdf_document())
+    parsed = _parses(monkeypatch)
+    for _ in range(2):
+        assert shown.index(tmp_path) is not None
+    assert len(parsed) == 2
+
+
+def test_a_missing_or_broken_record_gives_no_index(tmp_path: Path) -> None:
+    shown = Figures()
+    assert shown.index(tmp_path) is None
+    (tmp_path / "document.json").write_text("{", encoding="utf-8")
+    _aged(tmp_path / "document.json")
+    assert shown.index(tmp_path) is None
+
+
+def test_a_command_line_jobs_figure_requests_parse_its_record_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    job, client, _source = _outside(tmp_path, figure_pdf(*_figure_pages()))
+    _aged(job.work / "document.json")
+    blocks = _figure_blocks(job.work)
+    parsed = _parses(monkeypatch)
+    for block in blocks:
+        assert client.get(f"/api/v1/documents/{job.id}/figures/{block}/0").status_code == 200
+    assert len(parsed) == 1
 
 
 # ---- the page --------------------------------------------------------------------------------
@@ -824,7 +968,9 @@ def test_one_document_reads_its_book_once_at_a_time(
 
     def ask(block: int) -> None:
         results.append(
-            shown.image(doc, document, block, 0, source, tmp_path, lambda: nullcontext(None))
+            shown.image(
+                doc, Index.of(document), block, 0, source, tmp_path, lambda: nullcontext(None)
+            )
         )
 
     threads = [threading.Thread(target=ask, args=(blocks[n % 2],)) for n in range(6)]
@@ -884,7 +1030,7 @@ def test_a_miss_does_not_read_the_kept_crops_after_it(
         folder = tmp_path / "project"
 
     found = Figures().image(
-        doc, document, first.block, 0, source, folder, lambda: nullcontext(Here())
+        doc, Index.of(document), first.block, 0, source, folder, lambda: nullcontext(Here())
     )
     assert found is not None
     assert first.region is not None
@@ -968,7 +1114,7 @@ def test_one_child_renders_at_most_twelve_crops(
 
     first = shown[0]
     found = Figures().image(
-        doc, document, first.block, 0, source, folder, lambda: nullcontext(Here())
+        doc, Index.of(document), first.block, 0, source, folder, lambda: nullcontext(Here())
     )
     assert found is not None
     assert len(asked) == 1

@@ -20,6 +20,12 @@ They lie in the person's own folder, so a file goes only when all of this is sur
 A file that can't be checked or deleted (open in another program on Windows, read-only)
 stays, the job tells the person which, and the record keeps it for the next run. A read-only
 file stays on every system, though only Windows would refuse: somebody locked it.
+
+A book made before 1.5.0 has no chapter record. The files the web noted of it
+(`project.json`, since 1.4.0) are taken as its files instead, given to the job as `earlier`
+(#2451). Nothing says which chapters they hold, so they go only where the new book makes
+every chapter of the document; where it makes only some, they all stay, and the job tells
+the person so (`left_beside`), as for any old file whose chapters no record names.
 """
 
 from __future__ import annotations
@@ -82,14 +88,43 @@ def delete_replaced(
 ) -> tuple[RecordedFile, ...]:
     """Delete `files` from `folder`, each only as the module docstring says, and give those
     that should have gone and could not be checked or deleted. Never raises OSError."""
+    own = _own(new, folder)
+    names = {file.name for file in new.files}
+    return tuple(f for f in files if f.name not in names and not _gone(f, folder, own))
+
+
+def left_beside(
+    files: Iterable[RecordedFile], new: ChapterRecord, folder: Path
+) -> tuple[RecordedFile, ...]:
+    """Those of `files` that are still in `folder` exactly as recorded, under a name the new
+    book does not use: old files that stay beside it, for the person to be told (#2451).
+    One that can't be checked is not told: it may be the person's."""
+    own = _own(new, folder)
+    names = {file.name for file in new.files}
+    return tuple(f for f in files if f.name not in names and _unchanged(f, folder, own))
+
+
+def _own(new: ChapterRecord, folder: Path) -> list[os.stat_result]:
     own = []
     for file in new.files:
         try:
             own.append((folder / file.name).lstat())
         except OSError:
             continue
-    names = {file.name for file in new.files}
-    return tuple(f for f in files if f.name not in names and not _gone(f, folder, own))
+    return own
+
+
+def _unchanged(file: RecordedFile, folder: Path, own: Sequence[os.stat_result]) -> bool:
+    path = folder / file.name
+    try:
+        seen = path.lstat()
+        if not stat.S_ISREG(seen.st_mode) or seen.st_size != file.bytes:
+            return False
+        if any(os.path.samestat(seen, other) for other in own):
+            return False
+        return file_sha256(path) == file.sha256
+    except OSError:
+        return False
 
 
 def _gone(file: RecordedFile, folder: Path, own: Sequence[os.stat_result]) -> bool:

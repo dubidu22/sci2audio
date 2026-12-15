@@ -3,7 +3,8 @@
 With the Announce switch of the Settings page on, the polite region `#reading` gets each
 sentence as the voice reads it (#388). Where Skip footnotes moves past a note's text, the
 region gets the note's number and text at that moment, "Footnote 1: A short note.". With
-Announce off no region exists, and the footnote strip never is one.
+Announce off no region exists, and the footnote strip never is one. A sentence marked while
+the audio is paused is told when the audio starts from there (#2462).
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ from __future__ import annotations
 import contextlib
 import re
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -18,8 +20,12 @@ import pdf_maker
 import pytest
 from pdf_maker import Rect, Text, make_pdf
 from playwright.sync_api import Error, Page, Route, expect
+from test_area_keys import open_both
+from test_figures_pane import item_button, move_to, shows
 from test_focus import nobody_focused
 from test_footnote_strip import NOTED, chunks_of, notes_of, open_notes, unfound_note
+from test_play_footnote import play_button
+from test_player import paused
 from test_skip_footnotes import mark_of, shared_hint, skip_switch, wait_marked, watch
 
 from conftest import Live, check_axe, saving
@@ -292,4 +298,88 @@ def test_the_announced_note_passes_axe_in_light_dark_and_german(
         assert in_region == ["en", "en"]
         check_axe(page, f"listen with a skipped note announced, {language}")
     page.set_extra_http_headers({})
+    assert not live.outside
+
+
+# the sentence marked each time the audio starts
+STARTS = """() => {
+    window.starts = [];
+    document.getElementById('audio').addEventListener('play',
+        () => window.starts.push(document.querySelector('#text [aria-current=true]')?.id ?? ''));
+}"""
+
+# a sentence's words as the region gets them: without a notice box's "Shown beside" button
+SPOKEN = """(id) => {
+    const copy = document.getElementById(id).cloneNode(true);
+    copy.querySelectorAll('.shown-beside').forEach((each) => each.remove());
+    return copy.textContent.trim();
+}"""
+
+
+def start_from_a_pause(page: Page, start: Callable[[], None]) -> tuple[str, list[str]]:
+    """Start the voice from a pause by `start`, play on until another sentence is marked,
+    and pause: the sentence marked when the audio started, and what the region got."""
+    assert paused(page)
+    page.evaluate(STARTS)
+    page.evaluate(LISTEN)
+    watch(page)
+    start()
+    page.wait_for_function("() => window.starts.length > 0")
+    first = page.evaluate("() => window.starts[0]")
+    assert first
+    page.wait_for_function("(first) => window.marks.some((id) => id !== first)", arg=first)
+    page.locator("#play").click()
+    page.wait_for_function("() => document.getElementById('audio').paused")
+    texts = said(page)
+    assert len(texts) == len(set(texts)), texts  # nothing told twice
+    return page.evaluate(SPOKEN, first), texts
+
+
+def test_a_start_from_a_pause_tells_the_marked_sentence_once(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """#2462, #2458: the region tells nothing while the voice is paused, so the sentence a
+    start from a pause marks first is told when the audio starts: by Play on a new page, a
+    click on a sentence, a resume after a move, a pane item and Play this footnote. A resume
+    where the voice was paused in a sentence told already tells it no second time."""
+    page = signed_in
+    open_both(page, live, tmp_path)
+    announcing(page, live)
+    play = page.locator("#play")
+    # the book's first sentence marked, as on a new page whose first chunk starts at 0
+    move_to(page, chunks_of(page)[0][0])
+    expect(page.locator(f"#{chunks_of(page)[0][3]}")).to_have_attribute("aria-current", "true")
+    first, texts = start_from_a_pause(page, play.click)
+    assert texts[:1] == [first], (first, texts)
+    first, texts = start_from_a_pause(
+        page, page.locator("#text .s", has_text="And it goes on.").click
+    )
+    assert texts[:1] == [first], (first, texts)
+    # a resume where it was paused: that sentence was told
+    first, texts = start_from_a_pause(page, play.click)
+    assert first not in texts, (first, texts)
+    # a move while paused, then Play
+    page.locator("#text .s", has_text="It starts here.").click()
+    page.wait_for_function("() => !document.getElementById('audio').paused")
+    play.click()
+    page.wait_for_function("() => document.getElementById('audio').paused")
+    nobody_focused(page)
+    page.keyboard.press("ArrowRight")
+    first, texts = start_from_a_pause(page, play.click)
+    assert texts[:1] == [first], (first, texts)
+    # a pane item
+    ((at, _chunk, block, _),) = shows(page)
+    move_to(page, at + 0.2)
+    expect(item_button(page, block)).to_be_visible()
+    first, texts = start_from_a_pause(page, item_button(page, block).click)
+    assert texts[:1] == [first], (first, texts)
+    # Play this footnote
+    skipping(page)
+    page.locator("#text .s", has_text="It starts here.").click()
+    page.wait_for_function("() => !document.getElementById('audio').paused")
+    play.click()
+    page.wait_for_function("() => document.getElementById('audio').paused")
+    (note,) = notes_of(page)
+    first, texts = start_from_a_pause(page, play_button(page, note).click)
+    assert texts[:1] == ["A short note."], (first, texts)
     assert not live.outside

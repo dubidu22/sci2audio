@@ -43,6 +43,7 @@ function readAlong() {
   let loaded = -1; // the chapter whose file the audio element holds
   let current = -1; // the chunk highlighted
   let marked = null; // its element
+  let markTold = false; // its words were told to screen readers (#2462)
   let following = true; // false after the person scrolled away by hand (D-301)
   // set before the layout can first change (#2457): the sentence reveal() brings into view,
   // the frame that watches its scroll end, the frame keepInView() waits for
@@ -325,6 +326,7 @@ function readAlong() {
       for (const item of added) {
         paneItems.set(Number(item.dataset.block), item);
         figuresIn(item); // in the page: a picture in the template never loads
+        holdPictures(item);
         // drawn disabled until wired, as the page's own (#350)
         for (const button of item.querySelectorAll(".pane-play")) button.disabled = false;
         if (canEnlarge) {
@@ -351,6 +353,76 @@ function readAlong() {
       placeGroup = undefined;
       notesSeen = null;
     }
+  }
+
+  // ---- when the pane asks for its pictures (#2461) ----------------------------------------
+  // The page draws them with their address held back (`data-src`): a jump shows every item
+  // reached at once, and their pictures, asked for all together from the server the audio
+  // comes from, held the voice back for seconds. A picture is asked for once its item is in
+  // or near the pane's view, or is one of the next items while the voice plays towards it,
+  // and never while the audio waits for its file or a seek; then the waiting ones follow.
+  const AHEAD = 6; // s of listening before its event that an item's pictures are asked for
+  const NEXT_ITEMS = 2; // the items asked for ahead of their event
+  const nearby = new Set(); // pictures in or near the pane's view, not asked for yet
+  const near =
+    paneList && "IntersectionObserver" in window
+      ? new IntersectionObserver(
+          (entries) => {
+            for (const { target, isIntersecting } of entries) {
+              if (isIntersecting) nearby.add(target);
+              else nearby.delete(target);
+            }
+            fetchPictures();
+          },
+          { root: paneList, rootMargin: "50% 0px" },
+        )
+      : null;
+
+  function fetchPicture(image) {
+    nearby.delete(image);
+    near?.unobserve(image);
+    if (!image.dataset.src) return;
+    image.src = image.dataset.src;
+    image.removeAttribute("data-src");
+  }
+
+  // the audio waits for its file, a seek or, playing, the data to go on with
+  function audioWaits() {
+    if (!audio.getAttribute("src") || audio.error) return false;
+    if (pending || audio.seeking) return true;
+    return audio.readyState < (audio.paused ? audio.HAVE_METADATA : audio.HAVE_FUTURE_DATA);
+  }
+
+  // the pictures of the next items whose events the playing voice reaches within AHEAD, as
+  // long as the pane is seen (not minimised, not in Focus listening)
+  function picturesAhead() {
+    if (audio.paused || loaded < 0 || !paneList.getClientRects().length) return [];
+    const time = bookTime();
+    const until = time + AHEAD * (audio.playbackRate || 1);
+    const items = new Set();
+    for (let n = showsAt(time); n < shows.length && items.size < NEXT_ITEMS; n++) {
+      if (shows[n][0] > until) break;
+      items.add(shows[n][2]);
+    }
+    return [...items].flatMap((block) => [
+      ...(paneItems.get(block)?.querySelectorAll("img.figure[data-src]") ?? []),
+    ]);
+  }
+
+  function fetchPictures() {
+    if (!paneList || audioWaits()) return;
+    for (const image of [...nearby, ...picturesAhead()]) fetchPicture(image);
+  }
+
+  function holdPictures(root) {
+    for (const image of root.querySelectorAll("img.figure[data-src]")) {
+      if (near) near.observe(image);
+      else fetchPicture(image); // no observer: as before, all of them
+    }
+  }
+  if (paneList) holdPictures(paneList);
+  for (const type of ["loadedmetadata", "seeked", "canplay", "playing", "pause", "error"]) {
+    audio.addEventListener(type, fetchPictures);
   }
 
   // the pane folds to a bar and back; the text's column changes, so its flags move (#2299).
@@ -850,8 +922,16 @@ function readAlong() {
   // the sentence being read is told to screen readers only if the person switched that on
   // in Settings (#388); otherwise the highlight never speaks (D-300)
   function announce(element) {
-    if (reading && element && !audio.paused) toRegion(spoken(element));
+    if (!reading || !element || audio.paused) return;
+    toRegion(spoken(element));
+    markTold = true;
   }
+  // a sentence marked while the audio is paused, before a start from there (a jump, Play
+  // this footnote, a pane item, Play), is told when the audio starts, as the highlight does
+  // not mark it again then (#2462, #2458); one told already is not told again
+  audio.addEventListener("play", () => {
+    if (!markTold && marked && !hintOfSkipped(current)) announce(marked);
+  });
 
   // A text just told takes the place of the one before, but a skipped note's stays beside the
   // next one, which can follow within a frame: a text replaced at once may never be spoken.
@@ -933,6 +1013,7 @@ function readAlong() {
       marked.removeAttribute("aria-current");
     }
     marked = element;
+    markTold = false;
     stage();
     if (marked) {
       marked.classList.add("now");
@@ -953,6 +1034,7 @@ function readAlong() {
     highlight(heard(chunkAt(time)), time);
     passItems(time);
     showTime(time);
+    fetchPictures();
   }
 
   // ---- the dock's clock and timeline (#393) ----------------------------------------------
@@ -1187,7 +1269,8 @@ function readAlong() {
     for (const figure of root.querySelectorAll("img.figure")) {
       const hide = () => { figure.hidden = true; };
       figure.addEventListener("error", hide);
-      if (figure.complete && figure.naturalWidth === 0) hide(); // failed before this ran
+      // failed before this ran; one whose address is held back (#2461) has not started
+      if (figure.getAttribute("src") && figure.complete && figure.naturalWidth === 0) hide();
     }
   }
   figuresIn(text);
@@ -1297,6 +1380,10 @@ function readAlong() {
       if (image.hidden) continue; // could not be shown in the pane either (#293)
       const copy = image.cloneNode(false);
       copy.removeAttribute("loading");
+      if (copy.dataset.src) {
+        copy.src = copy.dataset.src; // not asked for in the pane yet (#2461)
+        copy.removeAttribute("data-src");
+      }
       parts.push(shaped(copy));
     }
     for (const part of item.children) {
@@ -1568,16 +1655,30 @@ function readAlong() {
       .map(([capture]) => capture);
   }
 
+  // whether chunk `index` is a sentence of a skipped note the listener never hears: its text,
+  // and its hint, whose sentence on the page is the note's first, unless the hint reads that
+  // sentence too, as in an older audiobook (#2305)
+  function unheard(index) {
+    if (!skippingNotes || index < 0) return false;
+    return skippable.some((each) => {
+      if (each === chosenNote) return false;
+      const from = each.note.shared ? each.from : (each.hint ?? each.from);
+      return from <= index && index <= each.last;
+    });
+  }
+
   // the sentence a key acts on: the one being read, or the one that just ended while the
   // voice is in the first 1.2 s of the next, counted from the start of the next one's first
-  // piece (#480); the chunk its element starts with
+  // piece (#480); the chunk its element starts with. With Skip footnotes on, never a
+  // sentence of a skipped note, which was not heard, but the last one read before it (#2462)
   function captureTarget() {
     if (current < 0) return null;
     let at = current;
-    if (!audio.paused && bookTime() - chunks[firstOf[current]][0] < CAPTURE_BACK) {
+    const early = !audio.paused && bookTime() - chunks[firstOf[current]][0] < CAPTURE_BACK;
+    if (early || unheard(current)) {
       const id = chunks[current][3];
       let back = current - 1;
-      while (back >= 0 && (!chunks[back][3] || chunks[back][3] === id)) back--;
+      while (back >= 0 && (!chunks[back][3] || chunks[back][3] === id || unheard(back))) back--;
       if (back >= 0) at = back;
     }
     const id = chunks[at][3];
@@ -2231,6 +2332,31 @@ function readAlong() {
   // so no browser or system shortcut is taken.
   const CONTROLS = "button, a[href], input, select, textarea, summary, audio, [role='tab'], [tabindex]:not([tabindex='-1'])";
 
+  // A control of the figures pane or the footnote strip that a pointer focused, or the list
+  // WebKit focuses instead of a clicked button there, leaves Space and the arrows to the
+  // player, as P is left (#461): a listener clicks there while the voice reads, and nothing on
+  // the screen would say why the keys most used had stopped working (#2462). One the keyboard
+  // reached keeps them (#394), so a list reached so still scrolls by them.
+  const ASIDE = "#figures, #footnotes";
+  let pointing = false; // a pointer is pressed
+  let clicked = null; // the element a pointer focused, while it keeps the focus
+  document.addEventListener(
+    "pointerdown",
+    (event) => {
+      pointing = true;
+      // a press inside what has the focus already moves none
+      const held = document.activeElement;
+      if (held && held !== document.body && held.contains(event.target)) clicked = held;
+    },
+    true,
+  );
+  for (const name of ["pointerup", "pointercancel"]) {
+    document.addEventListener(name, () => (pointing = false), true);
+  }
+  document.addEventListener("focusin", (event) => (clicked = pointing ? event.target : null));
+  // whether `target`, a control, leaves Space and the arrows to the player
+  const leftToPlayer = (target) => target === clicked && Boolean(target.closest(ASIDE));
+
   // − and + step the speed by 0.05, as the panel's buttons (#651), and say it
   function stepSpeed(by) {
     if (!playerSpeed.set(playerSpeed.value + by * 0.05, true)) return; // at a limit
@@ -2266,7 +2392,8 @@ function readAlong() {
       return;
     }
     if (!shortcutsOn() || typing(event.target)) return;
-    const onControl = event.target instanceof Element && event.target.closest(CONTROLS);
+    const onControl =
+      event.target instanceof Element && event.target.closest(CONTROLS) && !leftToPlayer(event.target);
     const once = !event.repeat; // a held key toggles once (#394)
     if (key === " " && !onControl) {
       if (once) play.click();
