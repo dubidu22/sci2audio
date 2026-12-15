@@ -352,6 +352,9 @@ cover_damaged = "The book's cover picture is not in the audiobook: it is damaged
 # files of the old audiobook that should have gone with it (#2407); their names follow
 stayed.one = "1 file of the old audiobook could not be deleted, so it is still in the folder. It may be open in another program or read-only. You can delete it there yourself:"
 stayed.other = "{n} files of the old audiobook could not be deleted, so they are still in the folder. They may be open in another program or read-only. You can delete them there yourself:"
+# files of the old audiobook that stay because not every chapter was made again (#2451)
+left.one = "1 file of the old audiobook is still in the folder. sci2audio can’t tell which chapters it holds, so it deletes it only when every chapter is made again. You can also delete it there yourself:"
+left.other = "{n} files of the old audiobook are still in the folder. sci2audio can’t tell which chapters they hold, so it deletes them only when every chapter is made again. You can also delete them there yourself:"
 skipped = "Sentences the voice could not say (left out):"
 skipped_line = "Chapter {chapter}, page {page}:"
 cache = "sci2audio keeps the spoken sentences ({size}), so making the audiobook again after a change speaks only what changed."

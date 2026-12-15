@@ -743,6 +743,88 @@ def test_an_old_file_that_cannot_be_deleted_is_told_and_goes_with_the_project(
     assert [p.name for p in shelf.folder.iterdir()] == [OWN]
 
 
+# ---- the old files of a book made before 1.5.0 (#2451) ----------------------------------------
+
+EVERY_NEW = {"paper - 01 Introduction.mp3", "paper - 02 Methods.mp3"} | NEW_BOOK
+
+
+def before_150(root: Path) -> Shelf:
+    """The book of `renumbered` as a version before 1.5.0 left it: no chapter record, only
+    `audio.json` and the files the project's record noted."""
+    shelf = renumbered(root)
+    (shelf.work / "chapters.json").unlink()
+    assert {OLD_RESULTS, OLD_CONCLUSION} < recorded(shelf)
+    return shelf
+
+
+def removed(shelf: Shelf) -> list[str]:
+    """Remove the document with its audiobook: the names of what stayed."""
+    answer = shelf.client.delete(f"/api/v1/documents/{shelf.doc}?keep_audiobook=false")
+    assert answer.status_code == 200, answer.text
+    return [Path(k["path"]).name for k in answer.json()["kept"]]
+
+
+@pytest.mark.parametrize("other_voice", [False, True], ids=["same voice", "another voice"])
+def test_a_book_before_150_made_with_every_chapter_leaves_no_old_file(
+    tmp_path: Path, other_voice: bool
+) -> None:
+    shelf = before_150(tmp_path)
+    if other_voice:
+        shelf.sounds_otherwise()
+    done = wait(shelf.client, shelf.start(settings={"chapters": [0, 1, 2, 3]}, overwrite=True))
+    assert done["state"] == "done", done["error"]
+    assert {p.name for p in shelf.folder.iterdir()} == EVERY_NEW | {OWN}
+    assert (shelf.folder / OWN).read_bytes() == b"mine"
+    assert "left" not in done["progress"]
+    assert recorded(shelf) == EVERY_NEW
+    assert removed(shelf) == [OWN]
+
+
+@pytest.mark.parametrize("replacing", [False, True], ids=["Regenerate", "Replace"])
+def test_a_book_before_150_made_with_some_chapters_keeps_its_old_files_and_says_so(
+    tmp_path: Path, replacing: bool
+) -> None:
+    """Nothing says which chapter an old file holds; they go with the project."""
+    shelf = before_150(tmp_path)
+    shelf.sounds_otherwise()
+    if replacing:
+        done = wait(shelf.client, shelf.start(settings={"chapters": [2, 3]}, overwrite=True))
+        assert done["state"] == "done", done["error"]
+    else:
+        done = shelf.regenerated()
+    old = sorted([OLD_RESULTS, OLD_CONCLUSION])
+    assert {p.name for p in shelf.folder.iterdir()} == NEW_BOOK | {OWN, *old}
+    assert sorted(done["progress"]["left"]) == old
+    assert "stayed" not in done["progress"]
+    for language, said in (
+        ("en", "2 files of the old audiobook are still in the folder"),
+        ("de", "2 Dateien des alten H\u00f6rbuchs liegen noch im Ordner"),
+    ):
+        shelf.client.cookies.set("sci2audio-language", language)
+        card = shelf.client.get(f"/jobs/{done['id']}").text.split('id="job-left"')[1]
+        told = card.split("</ul>")[0]
+        assert said in told
+        assert all(f"<li>{name}</li>" in told for name in old)
+    assert recorded(shelf) == NEW_BOOK | set(old)
+    assert removed(shelf) == [OWN]
+
+
+def test_a_stopped_run_of_a_book_before_150_deletes_nothing_and_its_resume_does(
+    tmp_path: Path,
+) -> None:
+    shelf = before_150(tmp_path)
+    before = files(shelf.folder)
+    shelf.sounds_otherwise()
+    every = {"chapters": [0, 1, 2, 3]}
+    paused = shelf.stopped(CONCLUSION, settings=every, overwrite=True)
+    now = files(shelf.folder)
+    old = [str(shelf.folder / name) for name in (OLD_RESULTS, OLD_CONCLUSION, OWN)]
+    assert [now[path] for path in old] == [before[path] for path in old]
+    done = wait(shelf.client, shelf.start(settings=paused["settings"], overwrite=True))
+    assert done["state"] == "done", done["error"]
+    assert {p.name for p in shelf.folder.iterdir()} == EVERY_NEW | {OWN}
+
+
 # ---- chapters that can't be found again (#2396) --------------------------------------------------
 
 

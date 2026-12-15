@@ -25,7 +25,9 @@ own record of these folders and files, `project.json` in the project data folder
   never rewritten (as `markers.json`). Removing a project (#470) deletes only files listed
   here whose size and hash still match.
 
-The audio job, the command line and the app never read or write this file.
+The audio job, the command line and the app never read or write this file. The web gives
+the audio job the files it notes in the job's folder: of a book made before 1.5.0 they are
+the only record of its files (#2451).
 """
 
 from __future__ import annotations
