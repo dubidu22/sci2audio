@@ -1,8 +1,11 @@
 """Deleting a project's audiobook files when the project is removed (#470, D-751, D-754).
 
 Only files `project.json` lists (D-750), in a project audiobook folder sci2audio made, are
-ever deleted, and each only while its size and SHA-256 still match the record. Everything
-else stays and is named with its reason:
+ever deleted, and each only while its size and SHA-256 still match the record. A job that
+was stopped or killed records its files there only when it is done, so the files the
+document's chapter record names count as listed in each project folder too
+(`with_chapter_record`, #2467): the job vouched for each with its size and SHA-256 before it
+put it in place. Everything else stays and is named with its reason:
 
 - `changed`: its size or hash differ (the person edited or replaced it), or it is not a
   regular file any more;
@@ -27,11 +30,12 @@ import hashlib
 import os
 import stat
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from sci2audio.app.audiobook import bare_name
-from sci2audio.web.project import AudiobookFile, Project
+from sci2audio.app.playable import ChapterRecord, read_record
+from sci2audio.web.project import AudiobookFile, AudiobookFolder, Project, read_project
 
 CLUTTER = frozenset({".DS_Store", "Thumbs.db", "desktop.ini"})
 CLUTTER_LIMIT = 64 * 1024  # bytes: larger is not the system's note about a folder
@@ -92,6 +96,31 @@ class AudiobookRemoved:
     kept: tuple[Kept, ...] = ()
 
 
+def removable(work: Path, document_id: str) -> Project | None:
+    """The project record of the document in `work` as its removal reads it: with the files
+    its chapter record names (`with_chapter_record`)."""
+    return with_chapter_record(read_project(work, document_id), read_record(work))
+
+
+def with_chapter_record(project: Project | None, record: ChapterRecord | None) -> Project | None:
+    """`project` with every file `record`, the document's chapter record, names (the book's,
+    those being written and those of the book it replaces) added to each of its folders: a
+    stopped job's files are in no project record (#2467). The chapter record names no
+    folder; a file of the same name elsewhere in the project still goes only with the exact
+    size and SHA-256 the job wrote. No project record: nothing is added, as nothing goes."""
+    if project is None or record is None:
+        return project
+    named = [*record.files, *record.pending, *(r.file for r in record.replaced)]
+    added = [AudiobookFile(f.name, f.bytes, f.sha256) for f in named]
+    return replace(
+        project,
+        audiobooks=tuple(
+            AudiobookFolder(a.folder, tuple(dict.fromkeys((*a.files, *added))))
+            for a in project.audiobooks
+        ),
+    )
+
+
 def plan(
     project: Project | None, protected: Sequence[Path], others: Iterable[Project]
 ) -> AudiobookPlan:
@@ -117,18 +146,20 @@ def plan(
             kept.append(Kept(folder, reason, folder))
             continue
         real = folder.resolve(strict=True)
-        listed = set()
+        # a name can be recorded more than once: as an old book and a stopped job wrote it
+        listed: dict[str, list[AudiobookFile]] = {}
         for file in audiobook.files:
             if not bare_name(file.name):
                 kept.append(Kept(folder / str(file.name), "outside", folder))
                 continue
-            listed.add(file.name)
-            path = folder / file.name
-            why = _file_refused(path, real, file, claimed)
+            listed.setdefault(file.name, []).append(file)
+        for name, recorded in listed.items():
+            path = folder / name
+            why = _file_refused(path, real, recorded, claimed)
             if why == "absent":
                 continue
-            if why is None:
-                delete.append(Planned(path, file, real))
+            if isinstance(why, AudiobookFile):
+                delete.append(Planned(path, why, real))
             else:
                 kept.append(Kept(path, why, folder))
         for entry in _entries(folder):
@@ -211,8 +242,9 @@ def _folder_moved(folder: PlannedFolder) -> str | None:
 
 
 def _file_refused(
-    path: Path, folder_real: Path, file: AudiobookFile, claimed: set[Path | None]
-) -> str | None:
+    path: Path, folder_real: Path, recorded: Sequence[AudiobookFile], claimed: set[Path | None]
+) -> str | AudiobookFile:
+    """Why the file at `path` stays, or the entry of `recorded` it still is exactly."""
     try:
         mode = path.lstat().st_mode
     except FileNotFoundError:
@@ -229,11 +261,12 @@ def _file_refused(
     if real in claimed:
         return "shared"
     try:
-        if path.stat().st_size != file.bytes or _sha256(path) != file.sha256:
-            return "changed"
+        size = path.stat().st_size
+        sized = [f for f in recorded if f.bytes == size]
+        digest = _sha256(path) if sized else None
     except OSError:
         return "unreadable"
-    return None
+    return next((f for f in sized if f.sha256 == digest), "changed")
 
 
 def _reals(paths: Iterable[Path]) -> set[Path]:

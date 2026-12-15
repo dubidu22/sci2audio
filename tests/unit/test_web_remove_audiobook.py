@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 import stat
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +32,9 @@ from web_helpers import (
 )
 
 from sci2audio.app.lock import work_folder_lock
+from sci2audio.app.playable import RecordedFile
+from sci2audio.app.playable import read_record as read_chapters
+from sci2audio.app.playable import write_record as write_chapters
 from sci2audio.web import api, create_app, i18n, removal
 from sci2audio.web.player import write_record
 from sci2audio.web.project import (
@@ -371,6 +375,9 @@ def test_s5_a_file_entry_that_is_not_a_bare_name_is_refused(one: dict[str, Any],
         name, len(b"ID3 elsewhere"), hashlib.sha256(b"ID3 elsewhere").hexdigest()
     )
     record(one["work"], one["doc"], one["book"], crafted)
+    # the chapter record vouches for the book's own files too (#2467): without it the
+    # crafted entry is all that is recorded
+    (one["work"] / "chapters.json").unlink()
     response = remove(one["client"], one["doc"])
     assert response.status_code == 200
     assert response.json()["deleted_files"] == 0
@@ -379,6 +386,56 @@ def test_s5_a_file_entry_that_is_not_a_bare_name_is_refused(one: dict[str, Any],
     assert refused[0]["folder"] == str(one["book"])  # its project folder, not its own path
     assert outside.read_bytes() == b"ID3 elsewhere"
     assert (sub / "book.mp3").read_bytes() == b"ID3 elsewhere"
+
+
+def crafted_chapters(one: dict[str, Any], name: str) -> None:
+    """The chapter record vouches for a file `name` too, with the bytes of a file of that
+    name outside the project folder and in a folder in it; the project's record lists no
+    file."""
+    (one["book"].parent / "book.mp3").write_bytes(b"ID3 elsewhere")
+    (one["book"] / "sub").mkdir()
+    (one["book"] / "sub" / "book.mp3").write_bytes(b"ID3 elsewhere")
+    chapters = read_chapters(one["work"])
+    assert chapters is not None
+    crafted = RecordedFile(
+        name, len(b"ID3 elsewhere"), hashlib.sha256(b"ID3 elsewhere").hexdigest()
+    )
+    write_chapters(one["work"], replace(chapters, pending=(crafted,)))
+    record(one["work"], one["doc"], one["book"])
+
+
+def untouched_elsewhere(one: dict[str, Any]) -> None:
+    assert (one["book"].parent / "book.mp3").read_bytes() == b"ID3 elsewhere"
+    assert (one["book"] / "sub" / "book.mp3").read_bytes() == b"ID3 elsewhere"
+
+
+@pytest.mark.parametrize("name", ["../book.mp3", "sub/book.mp3", "sub\\book.mp3", "/book.mp3"])
+def test_s5_a_chapter_record_with_a_folder_in_a_name_adds_nothing(
+    one: dict[str, Any], name: str
+) -> None:
+    """Such a chapter record is not read at all (`playable`), so the book's files are only
+    what the project's record lists: none (#2467)."""
+    crafted_chapters(one, name)
+    response = remove(one["client"], one["doc"])
+    assert response.status_code == 200
+    assert response.json()["deleted_files"] == 0
+    assert files_of(one["book"]) == one["files"]
+    untouched_elsewhere(one)
+
+
+@pytest.mark.parametrize("name", ["C:book.mp3", "a\x00b"])
+def test_s5_a_chapter_record_entry_that_is_not_a_bare_name_is_refused(
+    one: dict[str, Any], name: str
+) -> None:
+    """A name the chapter record reads but no file name is: that entry is refused, and the
+    files the record rightly vouches for go (#2467)."""
+    crafted_chapters(one, name)
+    response = remove(one["client"], one["doc"])
+    assert response.status_code == 200
+    assert response.json()["deleted_files"] == len(one["files"])
+    assert kept(response) == {name: "outside", "sub": "not-recorded"}
+    assert files_of(one["book"]) == {}
+    untouched_elsewhere(one)
 
 
 def test_s5_a_folder_with_a_parent_step_is_refused(one: dict[str, Any]) -> None:

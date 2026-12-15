@@ -154,6 +154,7 @@ from sci2audio.web.player import (
     player_of,
 )
 from sci2audio.web.project import PROJECT, Shortened, read_project, shortened_names
+from sci2audio.web.removal import with_chapter_record
 from sci2audio.web.state import Listening, ServerState, state_of
 from sci2audio.web.tasks import plan_digest
 
@@ -298,7 +299,9 @@ def _removal(
     checked when the button is pressed), and an audiobook made before #469 elsewhere.
     `book` is the document's audiobook in this request."""
     counted = CaptureCounts() if counted is None else counted
-    project = read_project(document.folder, document.id)
+    # with the files a stopped job wrote, which only the chapter record names (#2467), as
+    # this request's look read it
+    project = with_chapter_record(read_project(document.folder, document.id), book.chapter_record)
     record = document.folder / PROJECT
     # a record that exists but can't be read: nothing is deleted, and the box says why (R4)
     unread = project is None and os.path.lexists(record)
@@ -307,7 +310,8 @@ def _removal(
     for audiobook in [] if project is None else project.audiobooks:
         if _linked(audiobook.folder):  # never followed, so nothing in it goes (D-751)
             continue
-        sizes = [_file_size(audiobook.folder / f.name) for f in audiobook.files]
+        names = dict.fromkeys(f.name for f in audiobook.files)  # a name recorded twice is one
+        sizes = [_file_size(audiobook.folder / name) for name in names]
         found = [size for size in sizes if size is not None]
         if found:
             audiobooks.append(
@@ -1682,12 +1686,12 @@ def _regenerate(
 
 def _estimate(s: Strings, book: Audiobook, again: Regeneration, engine_version: str) -> str:
     """How long the voice takes (#2344 decision 9): every sentence is spoken again when the
-    voice sounds otherwise now, when the book does not say how it sounded, and when no spoken
-    sentence is kept; then with the minutes, by the speed the book was made at, if it names
-    one. The read-along file is taken whole: chapters whose own files are gone (#1296) are
-    spoken too, though the player leaves them out."""
+    voice sounds otherwise now, when the book does not say how it sounded (`_spoken_with`),
+    and when no spoken sentence is kept; then with the minutes, by the speed the book was
+    made at, if it names one. The read-along file is taken whole: chapters whose own files
+    are gone (#1296) are spoken too, though the player leaves them out."""
     record = book.look.audio.record
-    same = record is not None and record.engine_version == engine_version
+    same = _spoken_with(book) == engine_version
     if same and cache_size(book.work):
         return s("regenerate.from_cache")
     speed = None if record is None else record.characters_per_second
@@ -1700,6 +1704,21 @@ def _estimate(s: Strings, book: Audiobook, again: Regeneration, engine_version: 
     characters = sum(chunk.span.end - chunk.span.start for chunk in readalong.chunks)
     minutes = max(1, math.ceil(characters / speed / 60))
     return s("regenerate.all_again_time", n=minutes)
+
+
+def _spoken_with(book: Audiobook) -> str | None:
+    """The voice version the book was spoken with: as `audio.json` names it, else, for a
+    book whose job never finished, as its chapter record does (#2467); None when neither
+    says."""
+    record = book.look.audio.record
+    if record is not None:
+        return record.engine_version
+    chapters = book.chapter_record
+    made = None if chapters is None else chapters.made
+    voice = None if made is None else made.get("voice")
+    if isinstance(voice, list) and len(voice) == 3 and isinstance(voice[1], str):
+        return voice[1]
+    return None
 
 
 _DEFAULTS = JobSettings()

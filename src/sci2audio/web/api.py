@@ -118,7 +118,14 @@ from sci2audio.web.i18n import (
 from sci2audio.web.jobs import BoardBusyError, JobKind, JobRecord, JobState
 from sci2audio.web.player import audiobook_file_of, whole_book
 from sci2audio.web.project import read_project
-from sci2audio.web.removal import KEPT_LIMIT, AudiobookRemoved, Kept, carry_out, plan
+from sci2audio.web.removal import (
+    KEPT_LIMIT,
+    AudiobookRemoved,
+    Kept,
+    carry_out,
+    plan,
+    removable,
+)
 from sci2audio.web.state import ApiError, ServerState, state_of
 from sci2audio.web.tasks import plan_digest, script_work, voices_work
 
@@ -299,16 +306,17 @@ def remove_document(
     folder = None if book is None else book.recorded_folder
 
     def audiobook(found: StoredDocument) -> AudiobookRemoved:
-        project = read_project(found.folder, found.id)
         if keep_audiobook:
+            project = read_project(found.folder, found.id)
             folders = [] if project is None else project.folders()
             return AudiobookRemoved(kept=tuple(Kept(f, "kept-by-choice", f) for f in folders))
         others = [
             other
             for d in state.store.all()
-            if d.id != found.id and (other := read_project(d.folder, d.id)) is not None
+            if d.id != found.id and (other := removable(d.folder, d.id)) is not None
         ]
-        return carry_out(plan(project, state.protected_folders(), others))
+        ours = removable(found.folder, found.id)
+        return carry_out(plan(ours, state.protected_folders(), others))
 
     try:
         removed = state.store.remove(
