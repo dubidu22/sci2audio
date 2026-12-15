@@ -1574,6 +1574,28 @@ def test_german_units_and_symbols_read_at_the_edges_of_their_rules(
 @pytest.mark.parametrize(
     ("language", "text", "expected"),
     [
+        # the day of an ISO date is no quantity of the unit after it (#2057) ...
+        ("en", "On 2019-03-12 W it was.", "On 2019-03-12 W it was."),
+        ("en", "On 2019-03-\n12 h it was.", "On 2019-03- 12 h it was."),  # a break as a space
+        ("de", "Am 2019-03-12 kW war es.", "Am 2019-03-12 kW war es."),
+        ("de", "Az. 2019-03-12 W 17/12.", "Az. 2019-03-12 W 17/12."),
+        # ... but a number after it is, and so is the day of a date the month does not have
+        ("en", "On 2019-03-12, 5 W it was.", "On 2019-03-12, 5 watts it was."),
+        ("de", "Am 2019-03-12, 5 W war es.", "Am 2019-03-12, 5 Watt war es."),
+        ("en", "On 2019-02-30 W it was.", "On 2019-02-30 watts it was."),
+        ("de", "Es waren 3-12 W.", "Es waren 3-12 Watt."),
+    ],
+)
+def test_no_unit_is_read_after_the_day_of_an_iso_date(
+    language: str, text: str, expected: str
+) -> None:
+    reading = said(UNITS, text) if language == "en" else said_de(UNITS, text)
+    assert reading == expected
+
+
+@pytest.mark.parametrize(
+    ("language", "text", "expected"),
+    [
         # a letter before "less than" is a variable unless it is a unit ("V") or a word
         ("en", "X less than 2x", "X less than 2x"),
         ("en", "V less than 2x", "V less than 2 times"),

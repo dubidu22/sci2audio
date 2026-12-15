@@ -19,9 +19,10 @@ in each language's module, which says why.
 from __future__ import annotations
 
 import bisect
+import calendar
 import re
 import unicodedata
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from functools import cache
 
@@ -277,6 +278,56 @@ FILE_NUMBER_DE = (
     r"(?<![\w/.,])(?<!\d-)(?:[IVX]{1,6}|\d{1,3}(?:-\d{1,3})?)\s+[A-ZÄÖÜ][A-Za-zäöü]{0,4}"
     r"\s+\d{1,5}/\d{2}(?:\d{2})?(?![\w/])"
 )
+
+# not after a full stop, but for one that ends a word: the abbreviations step reads "Abb.1:1"
+# as "Abbildung 1:1", so a second run must decide as the first ("x.5" is the variable x).
+# Rules that look for a letter before a number let an "x" stand there ("1x1:1"), since the
+# units step may read it "mal". German only: English keeps no number glued to a stop.
+STOP_DE = (
+    r"(?:(?<!\.)|(?<=[^\W\d_xX]\.)|(?<=[^\W\d_][xX]\.)|(?<=\d[xX]\.)"
+    # after a power too: "5 m^2.45:1" is "5 Quadratmeter.45:1" after the units step
+    r"|(?<=\^\d\.)|(?<=\^\d\d\.)|(?<=\}\.)|(?<=[⁰¹²³⁴⁵⁶⁷⁸⁹]\.)"
+    # and after "×", which the units step reads "mal"
+    r"|(?<=×\.))"
+)
+
+# --- N9 ISO dates ----------------------------------------------------------------------------
+# One shape per language, shared by the numbers step that reads the date and the units step
+# that reads no unit after its day ("2019-03-12 W" is no "12 Watt", #2057), so the two never
+# disagree on where a date is.
+_ISO_DATES = {
+    # after an en dash too, which the range rule reads "to": a second run sees "to 2019-03-05"
+    # ("2019-03-01–2019-03-05", "3–1999-02-01", #957)
+    "en": re.compile(
+        r"(?<![\w.:/-])(?P<y>1[5-9]\d\d|20\d\d)-\n?(?P<m>0[1-9]|1[0-2])-\n?"
+        r"(?P<d>0[1-9]|[12]\d|3[01])"
+        r"(?![\w⁺⁻^-]|[.,]\d)"  # not before a power: "2019-03-12⁻⁴" is no date
+    ),
+    # after an en dash too, which the range rule reads "bis": a second run sees
+    # "bis 2019-03-05" (#957)
+    "de": re.compile(
+        r"(?<![^\WxX])(?<![:/-])(?<!\d,)"
+        + STOP_DE
+        + r"(?P<y>1[5-9]\d\d|20\d\d)-\n?(?P<m>0[1-9]|1[0-2])-\n?(?P<d>0[1-9]|[12]\d|3[01])"
+        # a letter after it: the numbers step decides (`numbers_de._year_left_alone`)
+        r"(?![\d_]|[⁺⁻^-]|[.,:/]\d)"
+    ),
+}
+
+
+def iso_dates(text: str, language: str) -> Iterator[re.Match[str]]:
+    """The ISO dates in `text`, in text order, in the shape of the language ("en", "de"),
+    whose day the month has: where the numbers step reads a date unless what is around it
+    forbids, and where the units step reads no unit after the day (#2057). Nothing for
+    another language."""
+    pattern = _ISO_DATES.get(language)
+    if pattern is None:
+        return
+    for match in pattern.finditer(text):
+        year, month, day = int(match["y"]), int(match["m"]), int(match["d"])
+        if day <= calendar.monthrange(year, month)[1]:
+            yield match
+
 
 _NEXT_TOKEN = re.compile(r"\s{1,2}(\S+)")
 _UNIT_LOOK = 40  # longer than any unit's printed form and the letter after it
