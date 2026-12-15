@@ -643,7 +643,7 @@ def test_a_notice_box_with_a_pane_item_has_a_shown_beside_button_after_its_words
             button = (
                 f'<button type="button" class="sm shown-beside" id="beside-{block}"'
                 f' data-block="{block}" aria-labelledby="beside-{block} pane-name-{block}"'
-                f" disabled>{said}</button>"
+                f' lang="{language}" disabled>{said}</button>'  # the interface's word (#2460)
             )
             assert button in box, box
             assert box.index("</p>") < box.index(button)  # after the words, outside the <p>

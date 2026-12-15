@@ -2821,7 +2821,9 @@ def noted_pdf(*more: list[Text | Rect]) -> bytes:
 def said_on_the_page(client: Any, doc: str) -> list[str]:
     page = client.get(f"/documents/{doc}/listen")
     assert page.status_code == 200, page.text
-    return sorted(set(re.findall(r"\(read as “([^”]*)”\)", html.unescape(page.text))))
+    # its frame in the interface's language around the words (#2460)
+    said = r'<span lang="en">\(read as “</span>(.*?)<span lang="en">”\)</span>'
+    return sorted(set(re.findall(said, html.unescape(page.text))))
 
 
 def save_hints(client: Any, hints: dict[str, str]) -> None:
