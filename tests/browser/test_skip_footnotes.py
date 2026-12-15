@@ -15,6 +15,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+import pytest
 from playwright.sync_api import Page, Route, expect
 from test_focus import nobody_focused
 from test_footnote_strip import (
@@ -521,4 +522,28 @@ def test_the_minimised_strip_s_bar_carries_the_switch_and_skipping_works_the_sam
     assert strip_minimised(page)
     for note in (a, b, c):
         assert_skipped(page, note)
+    assert not live.outside
+
+
+@pytest.mark.parametrize("key", ["m", "q", "n", "c"])
+def test_a_capture_just_after_a_skipped_note_takes_the_sentence_heard_before_it(
+    signed_in: Page, live: Live, tmp_path: Path, key: str
+) -> None:
+    """#2462: within 1.2 s of a new sentence a capture key takes the one that just ended
+    (#480); after a skipped note that is the last sentence read from the text before the
+    note, never the note's unheard text nor the note's first sentence, which holds the hint."""
+    page = signed_in
+    open_notes(page, live, tmp_path)
+    skip_switch(page).click()
+    nobody_focused(page)
+    watch(page)
+    page.locator("#text .s", has_text="It works.").click()
+    wait_marked(page, mark_of(page, "It holds."))
+    page.keyboard.press(key)
+    if key in "nc":
+        quote = page.locator("#capture-composer blockquote")
+    else:
+        quote = page.locator("#capture-list > li blockquote")
+        page.locator("#play").click()
+    expect(quote).to_have_text(re.compile(r"^It works\.\S*$"))
     assert not live.outside

@@ -5,7 +5,8 @@ buttons do, and the change is kept for every document as theirs is (#2317, #2318
 stays where it was; only a focus inside the part that folds away goes to the bar's button, so
 it is never lost to the page. Both keys keep the single keys' guards (#394). Focus listening
 shows neither area: there the keys change what the page shows after it, and the status line
-says so. The `?` sheet lists both. In the style of test_focus.py.
+says so. The `?` sheet lists both. In the style of test_focus.py. Also here: after a click
+in the pane or the strip, Space and the arrows are the player's (#2462).
 """
 
 from __future__ import annotations
@@ -15,10 +16,12 @@ from pathlib import Path
 
 from playwright.sync_api import Page, expect
 from test_figures_kept import kept
-from test_figures_pane import frames, minimised, move_to, shows
+from test_figures_pane import frames, item_button, many_codes, minimised, move_to, shows
 from test_focus import focusing, nobody_focused
-from test_footnote_strip import strip_minimised, wait_strip_kept
-from test_player import listen_to
+from test_footnote_strip import notes_of, strip_minimised, wait_strip_kept
+from test_play_footnote import play_button
+from test_player import highlighted, listen_to, paused
+from test_skip_footnotes import book_time, skip_switch
 
 from conftest import Live, at_rest, check_axe
 
@@ -324,4 +327,104 @@ def test_the_sheet_lists_g_and_b_and_axe_passes(
                 check_axe(page, f"listen, pane and strip {state} by key, {language}, {width} px")
     page.set_extra_http_headers({})
     page.set_viewport_size({"width": 1280, "height": 720})
+    assert not live.outside
+
+
+PLAYING = "() => !document.getElementById('audio').paused"
+PAUSED = "() => document.getElementById('audio').paused"
+
+
+def space_pauses_and_the_arrows_step(page: Page, after: str) -> None:
+    """The voice plays: Space pauses it, where it stands, and the arrows move by sentence."""
+    page.wait_for_function(PLAYING)
+    page.keyboard.press(" ")
+    page.wait_for_function(PAUSED)
+    stood = book_time(page)
+    page.wait_for_timeout(300)
+    assert paused(page), f"after {after}: Space started something again"
+    assert book_time(page) == stood, after
+    before = highlighted(page)
+    page.keyboard.press("ArrowRight")
+    expect(page.locator("#text [aria-current=true]"), after).not_to_have_id(before)
+    page.keyboard.press("ArrowLeft")
+    expect(page.locator("#text [aria-current=true]"), after).to_have_id(before)
+    assert paused(page), after
+
+
+def test_after_a_click_in_the_pane_or_the_strip_space_and_the_arrows_are_the_player_s(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """#2462: a control clicked in the figures pane or the footnote strip, or the list it
+    stands in, which WebKit focuses instead of a button, leaves Space and the arrows to the
+    player, as #461 did for P; one reached by the keyboard keeps them (#394)."""
+    page = signed_in
+    open_both(page, live, tmp_path)
+    switch = skip_switch(page)
+    switch.click()
+    expect(switch).to_be_checked()
+    page.keyboard.press(" ")
+    page.wait_for_function(PLAYING)
+    expect(switch).to_be_checked()
+    page.keyboard.press(" ")
+    page.wait_for_function(PAUSED)
+    expect(switch).to_be_checked()
+    # an item of the pane plays from its place
+    ((at, _chunk, block, _),) = shows(page)
+    move_to(page, at + 0.2)
+    expect(item_button(page, block)).to_be_visible()
+    item_button(page, block).click()
+    space_pauses_and_the_arrows_step(page, "a pane item")
+    # Play this footnote, back at the note's sentence
+    page.locator("#text .s", has_text="It starts here.").click()
+    page.locator("#play").click()
+    page.wait_for_function(PAUSED)
+    (note,) = notes_of(page)
+    expect(play_button(page, note)).to_be_visible()
+    play_button(page, note).click()
+    space_pauses_and_the_arrows_step(page, "Play this footnote")
+    # reached by the keyboard, each keeps its keys
+    switch.focus()
+    page.keyboard.press(" ")
+    expect(switch).not_to_be_checked()
+    assert paused(page)
+    move_to(page, at + 0.2)
+    expect(item_button(page, block)).to_be_visible()
+    item_button(page, block).focus()
+    expect(item_button(page, block)).to_be_focused()
+    before = highlighted(page)
+    page.keyboard.press("ArrowRight")
+    page.wait_for_timeout(200)
+    assert highlighted(page) == before
+    page.keyboard.press(" ")
+    page.wait_for_function(PLAYING)  # the item's own: it plays from its place
+    page.locator("#play").click()
+    assert not live.outside
+
+
+def test_a_list_of_the_pane_reached_by_the_keyboard_still_scrolls_by_its_keys(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """#2462: also after a click in it, the pane's list is scrolled by the keyboard once the
+    keyboard reaches it."""
+    page = signed_in
+    page.set_viewport_size({"width": 1440, "height": 700})
+    listen_to(page, live, tmp_path / "codes.md", many_codes())
+    at_rest(page)
+    expect(page.locator("#timeline")).to_be_enabled()
+    events = shows(page)
+    move_to(page, events[-1][0] + 0.2)
+    listing = page.locator("#figures-list")
+    page.wait_for_function(
+        "() => { const l = document.getElementById('figures-list');"
+        " return l.scrollHeight > l.clientHeight + 50; }"
+    )
+    item_button(page, events[-1][2]).click()
+    page.wait_for_function(PLAYING)
+    page.locator("#play").click()
+    page.wait_for_function(PAUSED)
+    listing.focus()
+    page.keyboard.press(" ")
+    page.wait_for_function("() => document.getElementById('figures-list').scrollTop > 0")
+    page.wait_for_timeout(200)
+    assert paused(page)
     assert not live.outside
