@@ -208,7 +208,10 @@ def test_listen_lists_the_glossary_and_marks_each_printed_short_form(tmp_path: P
     # title, which would show beside it
     assert '<span class="term" data-term="0"><span class="said">MLP</span>' in text
     assert '<span class="term" data-term="0">MLP</span>' in text
-    assert "(read as “Multi-Layer Perceptron”)" in text  # for screen readers, as before
+    # for screen readers, as before, its frame in the interface's language (#2460)
+    assert (
+        '<span lang="en">(read as “</span>Multi-Layer Perceptron<span lang="en">”)</span>' in text
+    )
 
 
 def test_listen_says_when_the_paper_defines_nothing(tmp_path: Path) -> None:

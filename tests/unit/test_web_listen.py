@@ -13,10 +13,12 @@ import html
 import json
 import re
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from audiobook_builder import TITLES, Bench, command_line
+from epub_maker import make_epub
 from long_book import CHAPTERS, PAGES, PARAGRAPHS, long_book
 from test_web_player import _Mover, make, player_data, readalong, record, server, work_of
 from web_helpers import (
@@ -39,6 +41,8 @@ from sci2audio.textprep import (
     TextStep,
 )
 from sci2audio.web import player
+from sci2audio.web.i18n import strings
+from sci2audio.web.pages import templates
 from sci2audio.web.player import (
     ChangeView,
     Part,
@@ -1122,3 +1126,74 @@ def test_the_page_offers_no_place_of_the_book_a_regenerate_is_replacing(tmp_path
     assert shelf.position() == before
     shelf.regenerated()
     assert 'id="resume"' in shelf.page()
+
+
+# ---- the interface's words on the sheet name the interface's language (#2460) --------------
+
+# an English EPUB with a reading ("ms"), a cut, printed pages at and inside a block, a code
+# block the figures pane shows and a reference list the voice leaves out
+LANGUAGES_PAPER = (
+    '<section epub:type="chapter"><span epub:type="pagebreak" id="pg-1" title="1"/>'
+    "<h1>1 Results</h1>"
+    "<p>It took 5 ms in all. They happen (Smith, 2020) and more"
+    ' <span epub:type="pagebreak" id="pg-2" title="2"/>on the next page.</p>'
+    "<pre><code>def f():\n    return 1</code></pre>"
+    "<p>Text after it.</p>"
+    "<h2>References</h2><ol><li>A. Smith. A book. 2020.</li></ol>"
+    "</section>"
+)
+
+
+@pytest.mark.parametrize(
+    ("language", "words"),
+    [
+        ("en", ("Page", "(read as “", "”)", "Not read:", "Shown beside")),
+        ("de", ("Seite", "(gelesen als „", "“)", "Nicht vorgelesen:", "Daneben gezeigt")),
+    ],
+)
+def test_the_interface_s_words_on_the_sheet_name_its_language(
+    tmp_path: Path, language: str, words: tuple[str, ...]
+) -> None:
+    """WCAG 3.1.2: a page mark, "(read as “…”)" around the words the voice said, the "Not
+    read:" tag and a notice box's "Shown beside" button are the interface's words in the
+    document's text. "(read as “…”)" names the interface's language for its frame only: the
+    words in the quotes are the document's, which they keep from the sheet."""
+    page_word, opened, closed, not_read, beside = words
+    client, _config = server(tmp_path)
+    with client:
+        client.cookies.set("sci2audio-language", language)
+        made = make(client, make_epub(LANGUAGES_PAPER), "paper.epub")
+        assert made["job"]["state"] == "done", made["job"]
+        page = client.get(f"/documents/{made['doc']['id']}/listen").text
+    sheet = page.split('id="text"', 1)[1].split('id="footnotes"', 1)[0]
+    assert sheet.startswith(' class="read-along" role="region"')
+    assert ' lang="en">' in sheet.split("\n", 1)[0]  # the document's language around it all
+    lang = f'lang="{language}"'
+    assert f'<p class="page-mark" {lang}><span>{page_word} 1</span></p>' in sheet
+    assert f'<span class="page-at" data-page="{page_word} 2" {lang}></span>' in sheet
+    said = (
+        f'<span class="said" title="[^"]*">ms</span><span class="visually-hidden">'
+        f" <span {lang}>{re.escape(opened)}</span>milliseconds"
+        f"<span {lang}>{re.escape(closed)}</span></span>"
+    )
+    assert re.search(said, sheet), sheet
+    tags = re.findall(r'<span class="unread-tag"[^>]*>[^<]*</span>', sheet)
+    assert tags == [f'<span class="unread-tag" {lang}>{not_read}</span>'] * 2
+    button = rf'<button type="button" class="sm shown-beside" [^>]*{lang}[^>]*>{beside}</button>'
+    assert re.search(button, sheet), sheet
+
+
+@pytest.mark.parametrize(
+    ("language", "found"),
+    [("en", "Text found in the file"), ("de", "In der Datei gefundener Text")],
+)
+def test_the_text_under_a_silent_item_s_image_is_folded_under_the_interface_s_words(
+    language: str, found: str
+) -> None:
+    """A box skipped silently stands in the document's text as a notice box does, so what
+    opens its printed text names the interface's language too."""
+    item = SimpleNamespace(code="", printed="E = mc^2", images=("crop",))
+    source = '{% from "_listen_chapter.html" import words with context %}{{ words(item) }}'
+    drawn = templates.env.from_string(source).render(t=strings(language), item=item)
+    assert f'<details><summary lang="{language}">{found}</summary>' in drawn
+    assert '<p class="printed">E = mc^2</p>' in drawn  # the document's own words
