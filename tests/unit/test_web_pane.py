@@ -350,12 +350,15 @@ def test_a_pdf_figures_item_shows_its_crop_its_name_and_its_caption(tmp_path: Pa
         pane = pane_of(client.get(f"/documents/{doc}/listen").text)
         (block,) = re.findall(r'<li class="pane-item" data-block="(\d+)" hidden>', pane)
         assert played_name(pane, int(block)) == (' lang="en"', "Figure 1")
-        # the figure route, alt text and lazy loading of the notice box (#293, #582)
+        # the figure route and alt text of the notice box (#293); its address held back for
+        # player.js, which asks for it in or near the pane's view and after the audio, where
+        # lazy loading asked for every item a jump showed at once (#2461)
         image = re.search(r'<img class="figure"[^>]*>', pane)
         assert image is not None
-        assert f'src="/api/v1/documents/{doc}/figures/{block}/0"' in image[0]
+        assert f' data-src="/api/v1/documents/{doc}/figures/{block}/0"' in image[0]
+        assert " src=" not in image[0]
         assert 'alt="Figure 1: A chart of things."' in image[0]
-        assert 'loading="lazy"' in image[0]
+        assert "loading=" not in image[0]
         assert '<p class="pane-caption" lang="en">Figure 1: A chart of things.</p>' in pane
 
 

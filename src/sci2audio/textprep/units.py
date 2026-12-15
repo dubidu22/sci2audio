@@ -97,6 +97,7 @@ from sci2audio.textprep.notation import (
     exponent_words,
     fold,
     in_ascii_run,
+    iso_dates,
     italic,
     ratios,
     slanted_letter,
@@ -704,7 +705,7 @@ def _numbers(pattern: re.Pattern[str], text: str, table: _Table) -> Iterator[re.
 
 def _found(text: str, table: _Table, editions: bool = False) -> Iterator[Reading]:
     units_found: list[tuple[int, int]] = []
-    kept = [found.span() for found in table.kept.finditer(text)]  # in order, apart
+    kept = _kept(text, table)
     k = 0
     dashes = sorted(c.start for c in english_ranges(text)) if table.language == "en" else []
     numbers = list(_numbers(table.number, text, table))
@@ -761,6 +762,26 @@ def _found(text: str, table: _Table, editions: bool = False) -> Iterator[Reading
     for x, said in _x_past_removed(text, table, removed, editions):
         if x not in letter_x:
             yield _symbol(text, x, said)
+
+
+def _kept(text: str, table: _Table) -> list[tuple[int, int]]:
+    """The spans no number of which is read with a unit after it, in order and apart: the
+    table's `kept` text and every ISO date, whose day is no quantity: "2019-03-12 W" is no
+    "12 Watt" (#2057). The numbers step then leaves such a date as printed, as a second run
+    would read its year with the unit."""
+    spans = sorted(
+        [
+            *(found.span() for found in table.kept.finditer(text)),
+            *(found.span() for found in iso_dates(text, table.language)),
+        ]
+    )
+    merged: list[tuple[int, int]] = []
+    for start, end in spans:
+        if merged and start < merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(end, merged[-1][1]))
+        else:
+            merged.append((start, end))
+    return merged
 
 
 def _letter_x(

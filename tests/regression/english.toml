@@ -10872,3 +10872,23 @@ blocks = [
 ]
 expected = ["The minutes rose.", "The mean is high."]
 utterances = ["The minutes rose.", "The mean is high."]
+
+[[case]]
+id = "numbers-an-iso-date-before-a-unit-symbol-stays-as-printed"
+audit = 0
+issue = 2057
+goal = "An ISO date followed by a unit symbol stays as printed whole, as a dotted date before one does (ruling of 8 Dec 2026, #2057): the units step reads no unit whose number is the date's day, so '2019-03-12 W' no longer reads '12 March 2019 watts', and the numbers step leaves the date, since a second run would read '2019 W' as '2019 watts'. A quantity after the date and a comma, a range and an 'x' before a number (#1500) read as before."
+blocks = [
+    { kind = "paragraph", text = "On 2019-03-12 W it was." },
+    { kind = "paragraph", text = "On 2019-03-12 h it was." },
+    { kind = "paragraph", text = "On 2019-03-12, 5 W it was." },
+    { kind = "paragraph", text = "It was 3-12 W." },
+    { kind = "paragraph", text = "On 12.03.2019 W it was." },
+]
+expected = [
+    "On 2019-03-12 W it was.",
+    "On 2019-03-12 h it was.",
+    "On 12 March 2019, 5 watts it was.",
+    "It was 3 to 12 watts.",
+    "On 12.03.2019 W it was.",
+]
