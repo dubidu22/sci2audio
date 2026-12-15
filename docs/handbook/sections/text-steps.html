@@ -2,11 +2,10 @@
   <h1>Text steps</h1>
   <p class="lead">This is the stage that decides what the voice says. It never rewrites the paper: every change it makes is a marked proposal with a reason, so you can see it, switch it off and trace each spoken word back to the page.</p>
   <ul class="stats">
-    <li><b>19</b><span>built-in steps</span></li>
+    <li><b>21</b><span>built-in steps</span></li>
+    <li><b>3</b><span>stages</span></li>
+    <li><b>13</b><span>categories</span></li>
     <li><b>5</b><span>edit kinds</span></li>
-    <li><b>12</b><span>categories</span></li>
-    <li><b>17,842</b><span>lines in textprep</span></li>
-    <li><b>992</b><span>test functions</span></li>
   </ul>
 </header>
 
@@ -55,7 +54,7 @@
   <h2>How it works, step by step</h2>
   <div class="stepper">
     <article data-step="Load the steps">
-      <p>When the app makes its job runner, it loads the steps once: the 19 built-in ones with any installed plugins merged in by stage. A job with plugins turned off (<code>--no-plugins</code>) gets the list without them.</p>
+      <p>When the app makes its job runner, it loads the steps once: the built-in ones with any installed plugins merged in by stage. A job with plugins turned off (<code>--no-plugins</code>) gets the list without them.</p>
       <p class="where"><code>JobRunner.__init__</code> calls <code>installed_steps()</code> in <code>app/runner.py</code>; <code>JobRunner.steps_for(settings)</code> drops plugins <span class="chip">#667</span></p>
     </article>
     <article data-step="Call the stage">
@@ -114,7 +113,7 @@ run_steps(document, context, steps, settings.switched_off,
     <article class="card"><h4>Edit</h4><p>A marked proposal: a span of the page, a kind, a reason, the step's id and, for some kinds, the words to say.</p><p class="where"><code>Edit</code> in <code>core/edits.py</code></p></article>
     <article class="card"><h4>Reason</h4><p>Free text a person reads in the report. Every edit must carry one that is not blank.</p><p class="where"><code>Edit.reason</code></p></article>
     <article class="card"><h4>Stage</h4><p>How much of a block a step's edits cover: the whole block, a part of it, or a move of the whole block elsewhere.</p><p class="where"><code>Stage</code> in <code>textprep/steps.py</code></p></article>
-    <article class="card"><h4>Category</h4><p>The switch an edit belongs to. 12 fixed values, all on by default except "Footnote texts".</p><p class="where"><code>Category</code> in <code>textprep/steps.py</code></p></article>
+    <article class="card"><h4>Category</h4><p>The switch an edit belongs to. A fixed list, all on by default except "Footnote texts".</p><p class="where"><code>Category</code> in <code>textprep/steps.py</code></p></article>
     <article class="card"><h4>Outcome</h4><p>What became of one edit: accepted, set aside (with the edit that won), switched off, or skipped silently.</p><p class="where"><code>Outcome</code>, <code>Status</code> in <code>textprep/runner.py</code></p></article>
     <article class="card"><h4>Script piece</h4><p>A bit of the listening script with the span it came from, or an empty pause.</p><p class="where"><code>ScriptPiece</code> in <code>core/edits.py</code></p></article>
     <article class="card"><h4>Utterance</h4><p>A sentence-sized piece of script that becomes one call to the voice.</p><p class="where"><code>Utterance</code> in <code>textprep/utterances.py</code></p></article>
@@ -207,11 +206,11 @@ run_steps(document, context, steps, settings.switched_off,
 <section class="sec" id="text-steps-order">
   <h2>The order of every step</h2>
   <ol class="flow">
-    <li class="now"><b>Block stage</b><span>6 steps; each edit covers a whole block</span></li>
+    <li class="now"><b>Block stage</b><span>Each edit covers a whole block</span></li>
     <li class="ghost"><b>Block plugins</b><span>Sorted by id</span></li>
-    <li class="now"><b>Inline stage</b><span>12 steps; edits inside a block</span></li>
+    <li class="now"><b>Inline stage</b><span>Edits inside a block</span></li>
     <li class="ghost"><b>Inline plugins</b><span>Sorted by id</span></li>
-    <li class="now"><b>Move stage</b><span>1 step; whole-block moves only</span></li>
+    <li class="now"><b>Move stage</b><span>Whole-block moves only</span></li>
     <li class="ghost"><b>Move plugins</b><span>Sorted by id</span></li>
   </ol>
   <p>The order is coarse to fine, and it matters, because the earlier step wins any collision. Whole blocks are decided first, then the text inside them, and moves come last so a move never blocks a rule about the text. The runner refuses a list where a step comes after a step of a later stage.</p>
@@ -235,18 +234,20 @@ run_steps(document, context, steps, settings.switched_off,
       <tr><td class="num">13</td><td><code>numbers</code></td><td>Numbers, symbols, units and statistics</td><td>Reads the numbers the voice gets wrong.</td></tr>
       <tr><td class="num">14</td><td><code>units</code></td><td>Numbers, symbols, units and statistics</td><td>Reads units after numbers as words.</td></tr>
       <tr><td class="num">15</td><td><code>abbreviations</code></td><td>Abbreviations</td><td>Reads the language list's abbreviations in full.</td></tr>
-      <tr><td class="num">16</td><td><code>slashes</code></td><td>Characters and hyphenation</td><td>Reads a slash between words as "and" <span class="chip">#653</span>.</td></tr>
-      <tr><td class="num">17</td><td><code>unicode-clean-up</code></td><td>Characters and hyphenation</td><td>Ligatures, maths letters, soft hyphens, invisible characters and TeX accents.</td></tr>
-      <tr><td class="num">18</td><td><code>line-end-hyphens</code></td><td>Characters and hyphenation</td><td>Joins a word split at a line end, or keeps a real hyphen.</td></tr>
+      <tr><td class="num">16</td><td><code>acronyms</code></td><td>Acronyms</td><td>Reads a term the paper defines with a bridge, "Multi-Layer Perceptron, abbreviated as MLP,", and says each use in full; a term it does not define is read as printed <span class="chip">#346</span>.</td></tr>
+      <tr><td class="num">17</td><td><code>slashes</code></td><td>Characters and hyphenation</td><td>Reads a slash between words as "and" <span class="chip">#653</span>.</td></tr>
+      <tr><td class="num">18</td><td><code>unicode-clean-up</code></td><td>Characters and hyphenation</td><td>Ligatures, maths letters, soft hyphens, invisible characters and TeX accents.</td></tr>
+      <tr><td class="num">19</td><td><code>line-end-hyphens</code></td><td>Characters and hyphenation</td><td>Joins a word split at a line end, or keeps a real hyphen.</td></tr>
+      <tr><td class="num">20</td><td><code>caption-pauses</code></td><td>Tables and figures</td><td>Puts a colon after a caption label printed on a line of its own, so "TABLE I" is heard like "Table 2:" before its title. It takes no text, so it comes last <span class="chip">#1781</span>.</td></tr>
       <tr class="group"><th colspan="4">Move stage</th></tr>
-      <tr><td class="num">19</td><td><code>footnote-places</code></td><td>Footnotes</td><td>Reads each footnote right after the sentence that holds its mark.</td></tr>
+      <tr><td class="num">21</td><td><code>footnote-places</code></td><td>Footnotes</td><td>Reads each footnote right after the sentence that holds its mark.</td></tr>
     </tbody>
   </table></div>
   <p class="where">The list is <code>BUILT_IN_STEPS</code> in <code>textprep/registry.py</code>.</p>
-  <aside class="callout why"><h4>Why it is built this way</h4><p>The characters and hyphen steps run last among the inline steps. A one-character fix placed early would set aside a later rule that covers the same text. The price: every rule before them sees raw ligatures, maths letters and TeX accents, and must match those printed forms itself. <span class="chip">D-150</span></p></aside>
+  <aside class="callout why"><h4>Why it is built this way</h4><p>The characters and hyphen steps are the last inline steps that read text; only the caption pause, which takes none, comes after them. A one-character fix placed early would set aside a later rule that covers the same text. The price: every rule before them sees raw ligatures, maths letters and TeX accents, and must match those printed forms itself. <span class="chip">D-150</span></p></aside>
   <details class="more"><summary>Steps never see each other's output</summary>
     <p>Every step reads the original printed text, never what an earlier step proposed. Sometimes a step needs to know how the same text will be read, for example a notice that names a figure by its caption "Fig. 3" must say "Figure 3", the way the inline steps read that caption. For that it asks <code>textprep/readings.py</code>: <code>readings_of</code> and <code>words_of</code> tell it what other steps would say, and <code>second_run</code> gives it a view of its blocks without the spans other steps remove. Notice steps use <code>read_in_place</code> for a caption label or alt text <span class="chip">#1117</span>.</p>
-    <p>This is why <code>readings.py</code> is 1,105 lines. Unread spans follow the job's switches, while readings assume the default switches; a row marked <code>regardless</code> takes its unread span whatever the switches say <span class="chip">#1516</span>.</p>
+    <p>This is why <code>readings.py</code> is one of the stage's larger files. Unread spans follow the job's switches, while readings assume the default switches; a row marked <code>regardless</code> takes its unread span whatever the switches say <span class="chip">#1516</span>.</p>
   </details>
 </section>
 
@@ -343,7 +344,7 @@ run_steps(document, context, steps, settings.switched_off,
       <tr><td>Page furniture</td><td><code>page-furniture</code></td><td><code>page-furniture</code>, <code>hidden-runs</code></td><td><span class="chip ok">on</span></td></tr>
       <tr><td>Reference list</td><td><code>references</code></td><td><code>reference-list</code></td><td><span class="chip ok">on</span></td></tr>
       <tr><td>Formulas</td><td><code>formulas</code></td><td><code>formula-notices</code></td><td><span class="chip ok">Say it is skipped</span> or Skip silently or Read as printed</td></tr>
-      <tr><td>Tables and figures</td><td><code>tables-and-figures</code></td><td><code>table-figure-notices</code></td><td><span class="chip ok">Say it is skipped</span> or Skip silently or Read as printed</td></tr>
+      <tr><td>Tables and figures</td><td><code>tables-and-figures</code></td><td><code>table-figure-notices</code>, <code>caption-pauses</code></td><td><span class="chip ok">Say it is skipped</span> or Skip silently or Read as printed</td></tr>
       <tr><td>Code blocks</td><td><code>code</code></td><td><code>code-notices</code></td><td><span class="chip ok">Say it is skipped</span> or Skip silently or Read as printed</td></tr>
       <tr><td>Footnote texts</td><td><code>footnote-texts</code></td><td><code>footnote-texts</code></td><td><span class="chip warn">off</span></td></tr>
       <tr><td>URLs, DOIs and e-mail addresses</td><td><code>links</code></td><td><code>links</code></td><td><span class="chip ok">on</span></td></tr>
@@ -351,6 +352,7 @@ run_steps(document, context, steps, settings.switched_off,
       <tr><td>Footnotes</td><td><code>footnotes</code></td><td><code>footnotes</code>, <code>affiliation-marks</code>, <code>footnote-places</code></td><td><span class="chip ok">on</span></td></tr>
       <tr><td>Numbers, symbols, units and statistics</td><td><code>numbers-and-units</code></td><td><code>statistics</code>, <code>numbers</code>, <code>units</code></td><td><span class="chip ok">on</span></td></tr>
       <tr><td>Abbreviations</td><td><code>abbreviations</code></td><td><code>abbreviations</code></td><td><span class="chip ok">on</span></td></tr>
+      <tr><td>Acronyms</td><td><code>acronyms</code></td><td><code>acronyms</code></td><td><span class="chip ok">on</span></td></tr>
       <tr><td>Characters and hyphenation</td><td><code>characters</code></td><td><code>slashes</code>, <code>unicode-clean-up</code>, <code>line-end-hyphens</code></td><td><span class="chip ok">on</span></td></tr>
     </tbody>
   </table></div>
@@ -553,57 +555,53 @@ Utterance(text, span, pause=False, continues=False)</code></pre>
     <div class="layer base"><b>core</b><span><code>Edit</code>, <code>Span</code>, <code>apply_edits</code></span></div>
   </div>
   <p>The stage may import only <code>sci2audio.core</code>. That is why the edit itself and <code>apply_edits</code> live in <code>core/edits.py</code>: the app needs them too. See <a href="#architecture">the architecture chapter</a>.</p>
-  <ul class="bars" data-unit="lines">
-    <li data-v="3295"><span>citations.py</span></li>
-    <li data-v="1924"><span>numbers_de.py</span></li>
-    <li data-v="1365"><span>footnotes.py</span></li>
-    <li data-v="1320"><span>links.py</span></li>
-    <li data-v="1105"><span>readings.py</span></li>
-    <li data-v="1062"><span>units.py</span></li>
-    <li data-v="405"><span>runner.py</span></li>
-    <li data-v="170"><span>steps.py</span></li>
-  </ul>
   <p>The framework itself is small. The weight is in the rules, and the citations rule alone is the biggest file. How each rule reads is the subject of <a href="#reading-rules">the reading rules chapter</a>.</p>
   <div class="scroll"><table class="grid files">
-    <thead><tr><th>File</th><th class="num">Lines</th><th>What it does</th></tr></thead>
+    <thead><tr><th>File</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr class="group"><th colspan="3">The framework</th></tr>
-      <tr><td><code>textprep/__init__.py</code></td><td class="num" data-bar="137">137</td><td>Package exports; says the stage may import only <code>sci2audio.core</code>.</td></tr>
-      <tr><td><code>textprep/api.py</code></td><td class="num" data-bar="65">65</td><td>The public plugin contract, numbered by <code>TEXT_STEP_API</code>.</td></tr>
-      <tr><td><code>textprep/steps.py</code></td><td class="num" data-bar="170">170</td><td><code>TextStep</code>, <code>Category</code>, <code>Stage</code>, <code>StepContext</code>, <code>StepError</code>, <code>DEFAULT_SWITCHED_OFF</code>.</td></tr>
-      <tr><td><code>textprep/registry.py</code></td><td class="num" data-bar="112">112</td><td>The order of the built-in steps and <code>check_registry</code>.</td></tr>
-      <tr><td><code>textprep/runner.py</code></td><td class="num" data-bar="405">405</td><td><code>run_steps</code>, overlap settling, the inline-code drop, <code>StepRun</code>, <code>Outcome</code>.</td></tr>
-      <tr><td><code>textprep/plugins.py</code></td><td class="num" data-bar="689">689</td><td>Loading plugins, the guard worker, time limits, garbage-collection handling.</td></tr>
-      <tr><td><code>textprep/utterances.py</code></td><td class="num" data-bar="855">855</td><td>The sentence and length cutter, <code>Utterance</code>.</td></tr>
-      <tr><td><code>textprep/spoken.py</code></td><td class="num" data-bar="61">61</td><td><code>spoken_text</code> (white space folding), <code>PAUSE_MARK</code>.</td></tr>
-      <tr><td><code>textprep/readings.py</code></td><td class="num" data-bar="1105">1105</td><td>Cross-step readings, the unread-span table, <code>second_run</code>, <code>read_in_place</code>.</td></tr>
-      <tr><td><code>textprep/wording.py</code></td><td class="num" data-bar="125">125</td><td>Every notice and footnote-introduction word, English and German.</td></tr>
-      <tr><td><code>textprep/wordlists.py</code></td><td class="num" data-bar="425">425</td><td>Loads the abbreviation, unit and sentence-opener lists.</td></tr>
-      <tr class="group"><th colspan="3">The steps</th></tr>
-      <tr><td><code>textprep/furniture.py</code></td><td class="num" data-bar="149">149</td><td><code>FurnitureStep</code> (block) and <code>HiddenRunStep</code> (inline).</td></tr>
-      <tr><td><code>textprep/references.py</code></td><td class="num" data-bar="275">275</td><td><code>ReferenceListStep</code>.</td></tr>
-      <tr><td><code>textprep/placeholders.py</code></td><td class="num" data-bar="203">203</td><td>The formula, table and figure, and code notice steps.</td></tr>
-      <tr><td><code>textprep/footnotes.py</code></td><td class="num" data-bar="1365">1365</td><td>The four footnote steps, including the move step.</td></tr>
-      <tr><td><code>textprep/links.py</code></td><td class="num" data-bar="1320">1320</td><td><code>LinkStep</code>.</td></tr>
-      <tr><td><code>textprep/citations.py</code></td><td class="num" data-bar="3295">3295</td><td><code>CitationStep</code>.</td></tr>
-      <tr><td><code>textprep/statistics.py</code></td><td class="num" data-bar="882">882</td><td><code>StatisticsStep</code>.</td></tr>
-      <tr><td><code>textprep/statistics_de.py</code></td><td class="num" data-bar="273">273</td><td>The statistics step's German rules.</td></tr>
-      <tr><td><code>textprep/numbers.py</code></td><td class="num" data-bar="974">974</td><td><code>NumbersStep</code>.</td></tr>
-      <tr><td><code>textprep/numbers_de.py</code></td><td class="num" data-bar="1924">1924</td><td>The numbers step's German rules.</td></tr>
-      <tr><td><code>textprep/notation.py</code></td><td class="num" data-bar="510">510</td><td>Shared helpers for the number and statistics steps.</td></tr>
-      <tr><td><code>textprep/units.py</code></td><td class="num" data-bar="1062">1062</td><td><code>UnitStep</code>.</td></tr>
-      <tr><td><code>textprep/abbreviations.py</code></td><td class="num" data-bar="361">361</td><td><code>AbbreviationStep</code>.</td></tr>
-      <tr><td><code>textprep/slashes.py</code></td><td class="num" data-bar="265">265</td><td><code>SlashStep</code>.</td></tr>
-      <tr><td><code>textprep/characters.py</code></td><td class="num" data-bar="464">464</td><td><code>UnicodeStep</code>: ligatures, maths letters, soft hyphens, invisible characters, TeX accents.</td></tr>
-      <tr><td><code>textprep/hyphens.py</code></td><td class="num" data-bar="371">371</td><td><code>LineEndHyphenStep</code>, a 6-rule join-or-keep decision.</td></tr>
-      <tr class="group"><th colspan="3">Data, core, tests and docs</th></tr>
-      <tr><td><code>textprep/data/en/*.toml</code>, <code>data/de/*.toml</code></td><td class="num" data-bar="1961">1961</td><td>8 files: abbreviations, units, sentence openers, clause openers per language.</td></tr>
-      <tr><td><code>core/edits.py</code></td><td class="num" data-bar="249">249</td><td><code>Edit</code>, <code>EditKind</code>, <code>ScriptPiece</code>, <code>check_edits</code>, <code>apply_edits</code>.</td></tr>
-      <tr><td><code>testing/text_steps.py</code></td><td class="num" data-bar="409">409</td><td>The conformance suite: <code>check_text_step</code>, <code>no_network</code>, <code>SAMPLE_DOCUMENTS</code>.</td></tr>
-      <tr><td><code>docs/plugins.md</code></td><td class="num" data-bar="292">292</td><td>The guide for plugin authors.</td></tr>
+      <tr class="group"><th colspan="2">The framework</th></tr>
+      <tr><td><code>textprep/__init__.py</code></td><td>Package exports; says the stage may import only <code>sci2audio.core</code>.</td></tr>
+      <tr><td><code>textprep/api.py</code></td><td>The public plugin contract, numbered by <code>TEXT_STEP_API</code>.</td></tr>
+      <tr><td><code>textprep/steps.py</code></td><td><code>TextStep</code>, <code>Category</code>, <code>Stage</code>, <code>StepContext</code>, <code>StepError</code>, <code>DEFAULT_SWITCHED_OFF</code>.</td></tr>
+      <tr><td><code>textprep/registry.py</code></td><td>The order of the built-in steps and <code>check_registry</code>.</td></tr>
+      <tr><td><code>textprep/runner.py</code></td><td><code>run_steps</code>, overlap settling, the inline-code drop, <code>StepRun</code>, <code>Outcome</code>.</td></tr>
+      <tr><td><code>textprep/plugins.py</code></td><td>Loading plugins, the guard worker, time limits, garbage-collection handling.</td></tr>
+      <tr><td><code>textprep/utterances.py</code></td><td>The sentence and length cutter, <code>Utterance</code>.</td></tr>
+      <tr><td><code>textprep/spoken.py</code></td><td><code>spoken_text</code> (white space folding), <code>PAUSE_MARK</code>.</td></tr>
+      <tr><td><code>textprep/readings.py</code></td><td>Cross-step readings, the unread-span table, <code>second_run</code>, <code>read_in_place</code>.</td></tr>
+      <tr><td><code>textprep/wording.py</code></td><td>Every notice and footnote-introduction word, English and German.</td></tr>
+      <tr><td><code>textprep/wordlists.py</code></td><td>Loads the abbreviation, unit and sentence-opener lists.</td></tr>
+      <tr><td><code>textprep/doubts.py</code></td><td><code>Doubt</code> and <code>Option</code>: where a rule cannot be sure, the readings it could take and the one it took.</td></tr>
+      <tr><td><code>textprep/glossary.py</code></td><td>The terms the paper defines and what is heard of each use, for the player's glossary.</td></tr>
+      <tr class="group"><th colspan="2">The steps</th></tr>
+      <tr><td><code>textprep/furniture.py</code></td><td><code>FurnitureStep</code> (block) and <code>HiddenRunStep</code> (inline).</td></tr>
+      <tr><td><code>textprep/references.py</code></td><td><code>ReferenceListStep</code>.</td></tr>
+      <tr><td><code>textprep/placeholders.py</code></td><td>The formula, table and figure, and code notice steps.</td></tr>
+      <tr><td><code>textprep/footnotes.py</code></td><td>The four footnote steps, including the move step.</td></tr>
+      <tr><td><code>textprep/links.py</code></td><td><code>LinkStep</code>.</td></tr>
+      <tr><td><code>textprep/citations.py</code></td><td><code>CitationStep</code>.</td></tr>
+      <tr><td><code>textprep/statistics.py</code></td><td><code>StatisticsStep</code>.</td></tr>
+      <tr><td><code>textprep/statistics_de.py</code></td><td>The statistics step's German rules.</td></tr>
+      <tr><td><code>textprep/numbers.py</code></td><td><code>NumbersStep</code>.</td></tr>
+      <tr><td><code>textprep/numbers_de.py</code></td><td>The numbers step's German rules.</td></tr>
+      <tr><td><code>textprep/notation.py</code></td><td>Shared helpers for the number and statistics steps.</td></tr>
+      <tr><td><code>textprep/units.py</code></td><td><code>UnitStep</code>.</td></tr>
+      <tr><td><code>textprep/abbreviations.py</code></td><td><code>AbbreviationStep</code>.</td></tr>
+      <tr><td><code>textprep/acronyms.py</code></td><td><code>AcronymStep</code>.</td></tr>
+      <tr><td><code>textprep/slashes.py</code></td><td><code>SlashStep</code>.</td></tr>
+      <tr><td><code>textprep/characters.py</code></td><td><code>UnicodeStep</code>: ligatures, maths letters, soft hyphens, invisible characters, TeX accents.</td></tr>
+      <tr><td><code>textprep/hyphens.py</code></td><td><code>LineEndHyphenStep</code>, a 6-rule join-or-keep decision.</td></tr>
+      <tr><td><code>textprep/hyphenation.py</code></td><td>Where TeX's American hyphenation patterns allow a break, for the hyphen step's last rule.</td></tr>
+      <tr><td><code>textprep/captions.py</code></td><td><code>CaptionPauseStep</code>.</td></tr>
+      <tr class="group"><th colspan="2">Data, core, tests and docs</th></tr>
+      <tr><td><code>textprep/data/en/*.toml</code>, <code>data/de/*.toml</code></td><td>Abbreviations, units, acronym pronunciations, sentence openers and clause openers, per language.</td></tr>
+      <tr><td><code>textprep/data/en/hyph-en-us.tex</code></td><td>TeX's American hyphenation patterns, unmodified with their notice.</td></tr>
+      <tr><td><code>core/edits.py</code></td><td><code>Edit</code>, <code>EditKind</code>, <code>ScriptPiece</code>, <code>check_edits</code>, <code>apply_edits</code>.</td></tr>
+      <tr><td><code>testing/text_steps.py</code></td><td>The conformance suite: <code>check_text_step</code>, <code>no_network</code>, <code>SAMPLE_DOCUMENTS</code>.</td></tr>
+      <tr><td><code>docs/plugins.md</code></td><td>The guide for plugin authors.</td></tr>
     </tbody>
   </table></div>
-  <p>The tests for this stage are 41 files with 22,383 lines in <code>tests/unit/test_textprep*.py</code>, 34 of their test functions in <code>test_textprep_plugins.py</code>. See <a href="#tests">the tests chapter</a>.</p>
+  <p>The tests for this stage are <code>tests/unit/test_textprep*.py</code>; the plugin tests are in <code>test_textprep_plugins.py</code>. See <a href="#tests">the tests chapter</a>.</p>
 </section>
 
 <section class="sec" id="text-steps-decisions">
@@ -678,7 +676,7 @@ Utterance(text, span, pause=False, continues=False)</code></pre>
   <details class="check"><summary>You switch "Citations" off. Does the citations step still run?</summary><p>Yes. Its edits are recorded as switched off and block nothing, so the report can show what the switch would change and later steps may claim the same text.</p></details>
   <details class="check"><summary>A plugin raises an exception halfway through a long paper. What happens to the job?</summary><p>The job goes on. All of that plugin's edits are dropped and a problem is recorded for it; the built-in steps are unaffected.</p></details>
   <details class="check"><summary>What does the listener hear for an <code>ask</code> edit today?</summary><p>The original printed text. Nothing answers an ask yet, the pipeline never pauses, and the report says the text is read as printed until you decide.</p></details>
-  <details class="check"><summary>Why do the characters and hyphen steps run last among the inline steps?</summary><p>A tiny early fix, such as a ligature, would otherwise win an overlap and set aside a bigger rule over the same text, such as a citation or a unit.</p></details>
+  <details class="check"><summary>Why do the characters and hyphen steps run after every other inline step that reads text?</summary><p>A tiny early fix, such as a ligature, would otherwise win an overlap and set aside a bigger rule over the same text, such as a citation or a unit.</p></details>
   <details class="check"><summary>A long sentence is cut in two for the voice. Why does it not sound like two sentences?</summary><p>The second part is marked <code>continues=True</code>, and the app puts no pause before it.</p></details>
   <details class="check"><summary>You choose "Read as printed" for Formulas. What is read for a display formula?</summary><p>The formula exactly as printed. A table or figure would instead be read like a paragraph.</p></details>
 </section>
@@ -691,7 +689,7 @@ Utterance(text, span, pause=False, continues=False)</code></pre>
     <dt>Span</dt><dd>A block number with a start and end position in its text; an empty span is a position.</dd>
     <dt>Reason</dt><dd>The text on every edit that tells a person why it was made, shown in the report.</dd>
     <dt>Stage</dt><dd>Block, inline or move: how much of a block a step's edits cover, and when the step runs.</dd>
-    <dt>Category</dt><dd>One of 12 kinds of change, each a switch; every edit belongs to its step's category.</dd>
+    <dt>Category</dt><dd>One of a fixed list of kinds of change, each a switch; every edit belongs to its step's category.</dd>
     <dt>Outcome</dt><dd>What became of an edit in a run: accepted, set aside, switched off or skipped silently.</dd>
     <dt>Set aside</dt><dd>The outcome of an edit that overlapped an earlier accepted edit or sat in a claimed block; it names the edit that won.</dd>
     <dt>Claim</dt><dd>An accepted block-stage edit's hold on its block: no later edit in that block is used.</dd>

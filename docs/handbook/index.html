@@ -432,7 +432,7 @@ dialog.zoom img { display: block; max-width: 96vw; max-height: 94vh; border-radi
   <p class="lead">sci2audio turns a scientific text into an audiobook you can trust: it reads a PDF, EPUB, Markdown or text file, works out what is on the page, prepares a script for listening, speaks it with a voice on your own computer, and writes MP3 and M4B files. This handbook walks through every part, from the first byte of a PDF to the commit that reaches <code>main</code>.</p>
   <ul class="stats">
     <li><b>61,944</b><span>lines of Python in 150 files</span></li>
-    <li><b>19</b><span>built-in text steps</span></li>
+    <li><b>21</b><span>built-in text steps</span></li>
     <li><b>29</b><span>voices: 28 English, 1 German</span></li>
     <li><b>5,428</b><span>test functions in 277 files</span></li>
     <li><b>727</b><span>regression cases, English and German</span></li>
@@ -559,7 +559,7 @@ dialog.zoom img { display: block; max-width: 96vw; max-height: 94vh; border-radi
     <a class="card" href="#architecture"><h4>Architecture</h4><p>The layer rule, the core data objects, the job runner, the working folder, reuse.</p></a>
     <a class="card" href="#extraction"><h4>Extraction</h4><p>Reading PDF, EPUB, Markdown and text; the separate PDF process; unreadable fonts.</p></a>
     <a class="card" href="#layout"><h4>Layout</h4><p>Columns, reading order, headings, paragraphs, furniture, footnotes, figures, tables.</p></a>
-    <a class="card" href="#text-steps"><h4>Text steps</h4><p>The edit model, the 19 steps in order, switches, notices, utterances, plugins.</p></a>
+    <a class="card" href="#text-steps"><h4>Text steps</h4><p>The edit model, every step in order, switches, notices, utterances, plugins.</p></a>
     <a class="card" href="#reading-rules"><h4>Reading rules</h4><p>How numbers, units, statistics, citations and links are spoken, in English and German.</p></a>
     <a class="card" href="#voices"><h4>Voices and output</h4><p>The voice contract, the download, chunks, chapters, MP3, M4B, subtitles, read-along.</p></a>
     <a class="card" href="#interface"><h4>The interface</h4><p>The local server and its safety checks, every screen, the player, captures, the window.</p></a>
@@ -602,7 +602,7 @@ dialog.zoom img { display: block; max-width: 96vw; max-height: 94vh; border-radi
       <path class="line arrow" d="M460 55 H480"/>
       <rect class="box hl" x="480" y="20" width="140" height="70" rx="4"/>
       <text class="t m" x="550" y="50" text-anchor="middle">textprep</text>
-      <text class="t s" x="550" y="72" text-anchor="middle">19 steps, Edits</text>
+      <text class="t s" x="550" y="72" text-anchor="middle">Text steps, Edits</text>
       <path class="line arrow" d="M620 55 H640"/>
       <rect class="box" x="640" y="20" width="150" height="70" rx="4"/>
       <text class="t m" x="715" y="50" text-anchor="middle">app</text>
@@ -700,7 +700,7 @@ dialog.zoom img { display: block; max-width: 96vw; max-height: 94vh; border-radi
       <p class="where"><code>build_document(content, LayoutSettings(language=...))</code> in <code>layout/build.py</code> (<code>Phase.LAYOUT</code>)</p>
     </article>
     <article data-step="Run the text steps">
-      <p>The 19 built-in text steps look at the printed text and propose edits; installed plugins run after the built-in steps of their stage. When two edits overlap, the earlier step wins. The result is a list of <code>ScriptPiece</code>s.</p>
+      <p>The built-in text steps look at the printed text and propose edits; installed plugins run after the built-in steps of their stage. When two edits overlap, the earlier step wins. The result is a list of <code>ScriptPiece</code>s.</p>
       <p class="where"><code>prepare_script</code> in <code>app/script.py</code> calls <code>run_steps</code> in <code>textprep/runner.py</code> with <code>BUILT_IN_STEPS</code> (<code>Phase.TEXT_STEPS</code>)</p>
     </article>
     <article data-step="Choose chapters and cut">
@@ -734,7 +734,7 @@ dialog.zoom img { display: block; max-width: 96vw; max-height: 94vh; border-radi
   <div class="cards">
     <article class="card"><h4>Edit</h4><p>A proposed change to one stretch of text, of kind <code>remove</code>, <code>replace</code>, <code>pause</code>, <code>ask</code> or <code>move</code>, always with a reason and the id of the step that proposed it.</p><p class="where"><code>core/edits.py</code></p></article>
     <article class="card"><h4>Text step</h4><p>One rule set that reads the printed text and proposes edits. It has an <code>id</code>, <code>languages</code>, a <code>category</code>, a <code>stage</code> and an <code>api_version</code>, and must never change anything or reach the network.</p><p class="where"><code>textprep/steps.py</code></p></article>
-    <article class="card"><h4>Category</h4><p>The 12 fixed switch groups, from <code>page-furniture</code> to <code>numbers-and-units</code>. All are on by default except <code>footnote-texts</code>.</p><p class="where"><code>Category</code> in <code>textprep/steps.py</code></p></article>
+    <article class="card"><h4>Category</h4><p>The fixed switch groups, from <code>page-furniture</code> to <code>numbers-and-units</code>. All are on by default except <code>footnote-texts</code>.</p><p class="where"><code>Category</code> in <code>textprep/steps.py</code></p></article>
     <article class="card"><h4>Stage</h4><p><code>BLOCK</code> steps run before <code>INLINE</code> steps, and <code>MOVE</code> steps run last. An accepted block edit claims its whole block.</p><p class="where"><code>textprep/steps.py</code></p></article>
     <article class="card"><h4>Placeholder notice</h4><p>Tables, formulas, figures and code are not read. A short notice is read instead, such as "Table 2 is skipped."</p><p class="where"><code>PLACEHOLDER_KINDS</code> in <code>core/document.py</code>; text in <code>textprep/placeholders.py</code></p></article>
     <article class="card"><h4>Utterance</h4><p>One voice call of at most 400 characters. A long sentence is cut at a clause, and each later piece is marked <code>"joins": true</code> in the read-along file.</p><p class="where"><code>textprep/utterances.py</code></p></article>
@@ -742,7 +742,7 @@ dialog.zoom img { display: block; max-width: 96vw; max-height: 94vh; border-radi
     <article class="card"><h4>Voice pack</h4><p>One language's download. The chosen voice reads the text if it speaks the text's language; otherwise that language's default voice does.</p><p class="where"><code>af_heart</code> for English, <code>dm_thorsten</code> for German</p></article>
     <article class="card"><h4>Language guess</h4><p>With no language in the file, sci2audio counts common English and German words. It needs at least 20 such words of the two together, and one language ahead at least 3 to 1; otherwise the text is read in English with a warning.</p><p class="where"><code>layout/language.py</code></p></article>
     <article class="card"><h4>Second run</h4><p>The steps run again over the finished script as if it were printed. A reading is stable when the second run speaks the same words; many fixes aim at this.</p><p class="where"><span class="chip">D-577</span></p></article>
-    <article class="card"><h4>Capture</h4><p>A mark, note or quote made at a printed sentence, anchored by block, start, end and printed text, never by an audio time. Kept in <code>captures.json</code>.</p><p class="where"><span class="chip">ADR-008</span> <span class="chip">D-850</span></p></article>
+    <article class="card"><h4>Capture</h4><p>A mark, note, quote or card made at a printed sentence, anchored by block, start, end and printed text, never by an audio time. Kept in <code>captures.json</code>.</p><p class="where"><span class="chip">ADR-008</span> <span class="chip">D-850</span></p></article>
     <article class="card"><h4>Plugin</h4><p>A text step from another package, found through the <code>sci2audio.text_steps</code> entry point. Loading gets 30 s and its <code>find</code> 60 s per document; <code>--no-plugins</code> runs a job without them.</p><p class="where"><code>sci2audio.textprep.api</code>, <code>TEXT_STEP_API = 1</code></p></article>
   </div>
 </section>
@@ -798,7 +798,7 @@ dialog.zoom img { display: block; max-width: 96vw; max-height: 94vh; border-radi
     <li class="now"><b>Prepare</b><span>chapters to read, the changes (as printed, read as, why), language, voice</span></li>
     <li><b>Make</b><span>the first audiobook asks your consent to the voice download</span></li>
     <li><b>The making card</b><span>a bar per chapter; "Start listening" once chapter 1 is ready</span></li>
-    <li class="now"><b>Listen</b><span>read-along highlight; notes, quotes and marks with <kbd>N</kbd> <kbd>Q</kbd> <kbd>M</kbd></span></li>
+    <li class="now"><b>Listen</b><span>read-along highlight; notes, quotes, cards and marks with <kbd>N</kbd> <kbd>Q</kbd> <kbd>C</kbd> <kbd>M</kbd></span></li>
     <li><b>Download the audiobook</b><span>an M4B or one MP3, built on request from the spoken chapters</span></li>
     <li><b>Captures page</b><span>everything you kept, saved as Markdown or CSV</span></li>
   </ol>
@@ -817,7 +817,7 @@ dialog.zoom img { display: block; max-width: 96vw; max-height: 94vh; border-radi
       <figure class="screen"><img src="screens/listen-1280.jpg" alt="The Listen page: the chapter text with the current sentence highlighted, left-out citations struck through, and captures in a side panel" loading="lazy" width="1100" height="688"><figcaption>Listen: the sentence being read is highlighted, and left-out text is shown struck through. From the design prototype, not the shipped interface.</figcaption></figure>
     </article>
     <article data-tab="Captures">
-      <figure class="screen"><img src="screens/captures.jpg" alt="The Captures page: quotes, notes and marks grouped by document, each with its page and time" loading="lazy" width="1100" height="688"><figcaption>The Captures page. The prototype draws more kinds and destinations than ship; 1.5.0 has notes, quotes and marks, saved as Markdown or CSV. From the design prototype, not the shipped interface.</figcaption></figure>
+      <figure class="screen"><img src="screens/captures.jpg" alt="The Captures page: quotes, notes, cards and marks grouped by document, each with its page and time" loading="lazy" width="1100" height="688"><figcaption>The Captures page. The prototype draws more destinations than ship; 1.5.0 had notes, quotes and marks, saved as Markdown or CSV, and cards came later <span class="chip">#1690</span>. From the design prototype, not the shipped interface.</figcaption></figure>
     </article>
   </div>
 
@@ -1185,8 +1185,8 @@ working folder/                  in sci2audio's data folder, or --work-folder
     <dt>Faithful</dt><dd>The promise that nothing is summarised or rewritten silently: every change for listening is a marked edit with a reason, listed in the report and switchable by category (D-57). It does not mean verbatim.</dd>
     <dt>Listening script</dt><dd>The text as it will be spoken, after the accepted edits; written by the script job as <code>FILE.script.txt</code>.</dd>
     <dt>Edit</dt><dd>A proposed change to one span of a block, of kind <code>remove</code>, <code>replace</code>, <code>pause</code>, <code>ask</code> or <code>move</code>, with its reason and the id of the step that proposed it; its category is that step's.</dd>
-    <dt>Text step</dt><dd>One rule set that looks at the printed text and proposes edits; it never changes the text itself. There are 19 built in.</dd>
-    <dt>Category</dt><dd>One of 12 fixed switch groups a step belongs to, such as Citations or Abbreviations. All are on by default except <code>footnote-texts</code>.</dd>
+    <dt>Text step</dt><dd>One rule set that looks at the printed text and proposes edits; it never changes the text itself. Some are built in, and plugins can add more.</dd>
+    <dt>Category</dt><dd>One of the fixed switch groups a step belongs to, such as Citations or Abbreviations. All are on by default except <code>footnote-texts</code>.</dd>
     <dt>Stage</dt><dd>When a step runs: <code>BLOCK</code> steps first, then <code>INLINE</code>, then <code>MOVE</code>. An accepted block edit claims its whole block.</dd>
     <dt>Report</dt><dd>The list of every change, as printed, what is read instead and why; written as <code>FILE.report.json</code> and <code>FILE.report.md</code>.</dd>
     <dt>Placeholder notice</dt><dd>The short sentence read in place of a table, formula, figure or code block, such as "Table 2 is skipped."</dd>
@@ -1198,7 +1198,7 @@ working folder/                  in sci2audio's data folder, or --work-folder
     <dt>Language guess</dt><dd>Counting common English and German words when the file states no language. At least 20 such words of the two together, with one language ahead 3 to 1, decide it; otherwise English is used with a warning.</dd>
     <dt>Second run</dt><dd>Running the steps again over the listening script as if it were printed; a reading is stable when the second run speaks the same words (D-577).</dd>
     <dt>Read-along file</dt><dd><code>&lt;Book&gt;.readalong.json</code>: which printed text each chunk reads and when it is heard, so the player can highlight sentences.</dd>
-    <dt>Capture</dt><dd>A mark, note or quote made while listening (<kbd>M</kbd>, <kbd>N</kbd>, <kbd>Q</kbd>), held by a printed sentence's block, start, end and text, never by an audio time.</dd>
+    <dt>Capture</dt><dd>A mark, note, quote or card made while listening (<kbd>M</kbd>, <kbd>N</kbd>, <kbd>Q</kbd>, <kbd>C</kbd>), held by a printed sentence's block, start, end and text, never by an audio time.</dd>
     <dt>Job settings</dt><dd>What one job is made with: the saved settings with the job's own choices laid over them (<code>job_settings</code>).</dd>
     <dt>Saved settings</dt><dd>The choices kept in <code>settings.json</code>: every job setting except the chosen chapters and the plugin switch. The command line reads them but never writes them.</dd>
     <dt>Exit code</dt><dd>The number a command ends with, one of 0 to 8 or 130, so a script calling sci2audio knows what went wrong (D-212).</dd>
@@ -3395,11 +3395,10 @@ BodyText(typed, size)</code></pre>
   <h1>Text steps</h1>
   <p class="lead">This is the stage that decides what the voice says. It never rewrites the paper: every change it makes is a marked proposal with a reason, so you can see it, switch it off and trace each spoken word back to the page.</p>
   <ul class="stats">
-    <li><b>19</b><span>built-in steps</span></li>
+    <li><b>21</b><span>built-in steps</span></li>
+    <li><b>3</b><span>stages</span></li>
+    <li><b>13</b><span>categories</span></li>
     <li><b>5</b><span>edit kinds</span></li>
-    <li><b>12</b><span>categories</span></li>
-    <li><b>17,842</b><span>lines in textprep</span></li>
-    <li><b>992</b><span>test functions</span></li>
   </ul>
 </header>
 
@@ -3448,7 +3447,7 @@ BodyText(typed, size)</code></pre>
   <h2>How it works, step by step</h2>
   <div class="stepper">
     <article data-step="Load the steps">
-      <p>When the app makes its job runner, it loads the steps once: the 19 built-in ones with any installed plugins merged in by stage. A job with plugins turned off (<code>--no-plugins</code>) gets the list without them.</p>
+      <p>When the app makes its job runner, it loads the steps once: the built-in ones with any installed plugins merged in by stage. A job with plugins turned off (<code>--no-plugins</code>) gets the list without them.</p>
       <p class="where"><code>JobRunner.__init__</code> calls <code>installed_steps()</code> in <code>app/runner.py</code>; <code>JobRunner.steps_for(settings)</code> drops plugins <span class="chip">#667</span></p>
     </article>
     <article data-step="Call the stage">
@@ -3507,7 +3506,7 @@ run_steps(document, context, steps, settings.switched_off,
     <article class="card"><h4>Edit</h4><p>A marked proposal: a span of the page, a kind, a reason, the step's id and, for some kinds, the words to say.</p><p class="where"><code>Edit</code> in <code>core/edits.py</code></p></article>
     <article class="card"><h4>Reason</h4><p>Free text a person reads in the report. Every edit must carry one that is not blank.</p><p class="where"><code>Edit.reason</code></p></article>
     <article class="card"><h4>Stage</h4><p>How much of a block a step's edits cover: the whole block, a part of it, or a move of the whole block elsewhere.</p><p class="where"><code>Stage</code> in <code>textprep/steps.py</code></p></article>
-    <article class="card"><h4>Category</h4><p>The switch an edit belongs to. 12 fixed values, all on by default except "Footnote texts".</p><p class="where"><code>Category</code> in <code>textprep/steps.py</code></p></article>
+    <article class="card"><h4>Category</h4><p>The switch an edit belongs to. A fixed list, all on by default except "Footnote texts".</p><p class="where"><code>Category</code> in <code>textprep/steps.py</code></p></article>
     <article class="card"><h4>Outcome</h4><p>What became of one edit: accepted, set aside (with the edit that won), switched off, or skipped silently.</p><p class="where"><code>Outcome</code>, <code>Status</code> in <code>textprep/runner.py</code></p></article>
     <article class="card"><h4>Script piece</h4><p>A bit of the listening script with the span it came from, or an empty pause.</p><p class="where"><code>ScriptPiece</code> in <code>core/edits.py</code></p></article>
     <article class="card"><h4>Utterance</h4><p>A sentence-sized piece of script that becomes one call to the voice.</p><p class="where"><code>Utterance</code> in <code>textprep/utterances.py</code></p></article>
@@ -3600,11 +3599,11 @@ run_steps(document, context, steps, settings.switched_off,
 <section class="sec" id="text-steps-order">
   <h2>The order of every step</h2>
   <ol class="flow">
-    <li class="now"><b>Block stage</b><span>6 steps; each edit covers a whole block</span></li>
+    <li class="now"><b>Block stage</b><span>Each edit covers a whole block</span></li>
     <li class="ghost"><b>Block plugins</b><span>Sorted by id</span></li>
-    <li class="now"><b>Inline stage</b><span>12 steps; edits inside a block</span></li>
+    <li class="now"><b>Inline stage</b><span>Edits inside a block</span></li>
     <li class="ghost"><b>Inline plugins</b><span>Sorted by id</span></li>
-    <li class="now"><b>Move stage</b><span>1 step; whole-block moves only</span></li>
+    <li class="now"><b>Move stage</b><span>Whole-block moves only</span></li>
     <li class="ghost"><b>Move plugins</b><span>Sorted by id</span></li>
   </ol>
   <p>The order is coarse to fine, and it matters, because the earlier step wins any collision. Whole blocks are decided first, then the text inside them, and moves come last so a move never blocks a rule about the text. The runner refuses a list where a step comes after a step of a later stage.</p>
@@ -3628,18 +3627,20 @@ run_steps(document, context, steps, settings.switched_off,
       <tr><td class="num">13</td><td><code>numbers</code></td><td>Numbers, symbols, units and statistics</td><td>Reads the numbers the voice gets wrong.</td></tr>
       <tr><td class="num">14</td><td><code>units</code></td><td>Numbers, symbols, units and statistics</td><td>Reads units after numbers as words.</td></tr>
       <tr><td class="num">15</td><td><code>abbreviations</code></td><td>Abbreviations</td><td>Reads the language list's abbreviations in full.</td></tr>
-      <tr><td class="num">16</td><td><code>slashes</code></td><td>Characters and hyphenation</td><td>Reads a slash between words as "and" <span class="chip">#653</span>.</td></tr>
-      <tr><td class="num">17</td><td><code>unicode-clean-up</code></td><td>Characters and hyphenation</td><td>Ligatures, maths letters, soft hyphens, invisible characters and TeX accents.</td></tr>
-      <tr><td class="num">18</td><td><code>line-end-hyphens</code></td><td>Characters and hyphenation</td><td>Joins a word split at a line end, or keeps a real hyphen.</td></tr>
+      <tr><td class="num">16</td><td><code>acronyms</code></td><td>Acronyms</td><td>Reads a term the paper defines with a bridge, "Multi-Layer Perceptron, abbreviated as MLP,", and says each use in full; a term it does not define is read as printed <span class="chip">#346</span>.</td></tr>
+      <tr><td class="num">17</td><td><code>slashes</code></td><td>Characters and hyphenation</td><td>Reads a slash between words as "and" <span class="chip">#653</span>.</td></tr>
+      <tr><td class="num">18</td><td><code>unicode-clean-up</code></td><td>Characters and hyphenation</td><td>Ligatures, maths letters, soft hyphens, invisible characters and TeX accents.</td></tr>
+      <tr><td class="num">19</td><td><code>line-end-hyphens</code></td><td>Characters and hyphenation</td><td>Joins a word split at a line end, or keeps a real hyphen.</td></tr>
+      <tr><td class="num">20</td><td><code>caption-pauses</code></td><td>Tables and figures</td><td>Puts a colon after a caption label printed on a line of its own, so "TABLE I" is heard like "Table 2:" before its title. It takes no text, so it comes last <span class="chip">#1781</span>.</td></tr>
       <tr class="group"><th colspan="4">Move stage</th></tr>
-      <tr><td class="num">19</td><td><code>footnote-places</code></td><td>Footnotes</td><td>Reads each footnote right after the sentence that holds its mark.</td></tr>
+      <tr><td class="num">21</td><td><code>footnote-places</code></td><td>Footnotes</td><td>Reads each footnote right after the sentence that holds its mark.</td></tr>
     </tbody>
   </table></div>
   <p class="where">The list is <code>BUILT_IN_STEPS</code> in <code>textprep/registry.py</code>.</p>
-  <aside class="callout why"><h4>Why it is built this way</h4><p>The characters and hyphen steps run last among the inline steps. A one-character fix placed early would set aside a later rule that covers the same text. The price: every rule before them sees raw ligatures, maths letters and TeX accents, and must match those printed forms itself. <span class="chip">D-150</span></p></aside>
+  <aside class="callout why"><h4>Why it is built this way</h4><p>The characters and hyphen steps are the last inline steps that read text; only the caption pause, which takes none, comes after them. A one-character fix placed early would set aside a later rule that covers the same text. The price: every rule before them sees raw ligatures, maths letters and TeX accents, and must match those printed forms itself. <span class="chip">D-150</span></p></aside>
   <details class="more"><summary>Steps never see each other's output</summary>
     <p>Every step reads the original printed text, never what an earlier step proposed. Sometimes a step needs to know how the same text will be read, for example a notice that names a figure by its caption "Fig. 3" must say "Figure 3", the way the inline steps read that caption. For that it asks <code>textprep/readings.py</code>: <code>readings_of</code> and <code>words_of</code> tell it what other steps would say, and <code>second_run</code> gives it a view of its blocks without the spans other steps remove. Notice steps use <code>read_in_place</code> for a caption label or alt text <span class="chip">#1117</span>.</p>
-    <p>This is why <code>readings.py</code> is 1,105 lines. Unread spans follow the job's switches, while readings assume the default switches; a row marked <code>regardless</code> takes its unread span whatever the switches say <span class="chip">#1516</span>.</p>
+    <p>This is why <code>readings.py</code> is one of the stage's larger files. Unread spans follow the job's switches, while readings assume the default switches; a row marked <code>regardless</code> takes its unread span whatever the switches say <span class="chip">#1516</span>.</p>
   </details>
 </section>
 
@@ -3736,7 +3737,7 @@ run_steps(document, context, steps, settings.switched_off,
       <tr><td>Page furniture</td><td><code>page-furniture</code></td><td><code>page-furniture</code>, <code>hidden-runs</code></td><td><span class="chip ok">on</span></td></tr>
       <tr><td>Reference list</td><td><code>references</code></td><td><code>reference-list</code></td><td><span class="chip ok">on</span></td></tr>
       <tr><td>Formulas</td><td><code>formulas</code></td><td><code>formula-notices</code></td><td><span class="chip ok">Say it is skipped</span> or Skip silently or Read as printed</td></tr>
-      <tr><td>Tables and figures</td><td><code>tables-and-figures</code></td><td><code>table-figure-notices</code></td><td><span class="chip ok">Say it is skipped</span> or Skip silently or Read as printed</td></tr>
+      <tr><td>Tables and figures</td><td><code>tables-and-figures</code></td><td><code>table-figure-notices</code>, <code>caption-pauses</code></td><td><span class="chip ok">Say it is skipped</span> or Skip silently or Read as printed</td></tr>
       <tr><td>Code blocks</td><td><code>code</code></td><td><code>code-notices</code></td><td><span class="chip ok">Say it is skipped</span> or Skip silently or Read as printed</td></tr>
       <tr><td>Footnote texts</td><td><code>footnote-texts</code></td><td><code>footnote-texts</code></td><td><span class="chip warn">off</span></td></tr>
       <tr><td>URLs, DOIs and e-mail addresses</td><td><code>links</code></td><td><code>links</code></td><td><span class="chip ok">on</span></td></tr>
@@ -3744,6 +3745,7 @@ run_steps(document, context, steps, settings.switched_off,
       <tr><td>Footnotes</td><td><code>footnotes</code></td><td><code>footnotes</code>, <code>affiliation-marks</code>, <code>footnote-places</code></td><td><span class="chip ok">on</span></td></tr>
       <tr><td>Numbers, symbols, units and statistics</td><td><code>numbers-and-units</code></td><td><code>statistics</code>, <code>numbers</code>, <code>units</code></td><td><span class="chip ok">on</span></td></tr>
       <tr><td>Abbreviations</td><td><code>abbreviations</code></td><td><code>abbreviations</code></td><td><span class="chip ok">on</span></td></tr>
+      <tr><td>Acronyms</td><td><code>acronyms</code></td><td><code>acronyms</code></td><td><span class="chip ok">on</span></td></tr>
       <tr><td>Characters and hyphenation</td><td><code>characters</code></td><td><code>slashes</code>, <code>unicode-clean-up</code>, <code>line-end-hyphens</code></td><td><span class="chip ok">on</span></td></tr>
     </tbody>
   </table></div>
@@ -3946,57 +3948,53 @@ Utterance(text, span, pause=False, continues=False)</code></pre>
     <div class="layer base"><b>core</b><span><code>Edit</code>, <code>Span</code>, <code>apply_edits</code></span></div>
   </div>
   <p>The stage may import only <code>sci2audio.core</code>. That is why the edit itself and <code>apply_edits</code> live in <code>core/edits.py</code>: the app needs them too. See <a href="#architecture">the architecture chapter</a>.</p>
-  <ul class="bars" data-unit="lines">
-    <li data-v="3295"><span>citations.py</span></li>
-    <li data-v="1924"><span>numbers_de.py</span></li>
-    <li data-v="1365"><span>footnotes.py</span></li>
-    <li data-v="1320"><span>links.py</span></li>
-    <li data-v="1105"><span>readings.py</span></li>
-    <li data-v="1062"><span>units.py</span></li>
-    <li data-v="405"><span>runner.py</span></li>
-    <li data-v="170"><span>steps.py</span></li>
-  </ul>
   <p>The framework itself is small. The weight is in the rules, and the citations rule alone is the biggest file. How each rule reads is the subject of <a href="#reading-rules">the reading rules chapter</a>.</p>
   <div class="scroll"><table class="grid files">
-    <thead><tr><th>File</th><th class="num">Lines</th><th>What it does</th></tr></thead>
+    <thead><tr><th>File</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr class="group"><th colspan="3">The framework</th></tr>
-      <tr><td><code>textprep/__init__.py</code></td><td class="num" data-bar="137">137</td><td>Package exports; says the stage may import only <code>sci2audio.core</code>.</td></tr>
-      <tr><td><code>textprep/api.py</code></td><td class="num" data-bar="65">65</td><td>The public plugin contract, numbered by <code>TEXT_STEP_API</code>.</td></tr>
-      <tr><td><code>textprep/steps.py</code></td><td class="num" data-bar="170">170</td><td><code>TextStep</code>, <code>Category</code>, <code>Stage</code>, <code>StepContext</code>, <code>StepError</code>, <code>DEFAULT_SWITCHED_OFF</code>.</td></tr>
-      <tr><td><code>textprep/registry.py</code></td><td class="num" data-bar="112">112</td><td>The order of the built-in steps and <code>check_registry</code>.</td></tr>
-      <tr><td><code>textprep/runner.py</code></td><td class="num" data-bar="405">405</td><td><code>run_steps</code>, overlap settling, the inline-code drop, <code>StepRun</code>, <code>Outcome</code>.</td></tr>
-      <tr><td><code>textprep/plugins.py</code></td><td class="num" data-bar="689">689</td><td>Loading plugins, the guard worker, time limits, garbage-collection handling.</td></tr>
-      <tr><td><code>textprep/utterances.py</code></td><td class="num" data-bar="855">855</td><td>The sentence and length cutter, <code>Utterance</code>.</td></tr>
-      <tr><td><code>textprep/spoken.py</code></td><td class="num" data-bar="61">61</td><td><code>spoken_text</code> (white space folding), <code>PAUSE_MARK</code>.</td></tr>
-      <tr><td><code>textprep/readings.py</code></td><td class="num" data-bar="1105">1105</td><td>Cross-step readings, the unread-span table, <code>second_run</code>, <code>read_in_place</code>.</td></tr>
-      <tr><td><code>textprep/wording.py</code></td><td class="num" data-bar="125">125</td><td>Every notice and footnote-introduction word, English and German.</td></tr>
-      <tr><td><code>textprep/wordlists.py</code></td><td class="num" data-bar="425">425</td><td>Loads the abbreviation, unit and sentence-opener lists.</td></tr>
-      <tr class="group"><th colspan="3">The steps</th></tr>
-      <tr><td><code>textprep/furniture.py</code></td><td class="num" data-bar="149">149</td><td><code>FurnitureStep</code> (block) and <code>HiddenRunStep</code> (inline).</td></tr>
-      <tr><td><code>textprep/references.py</code></td><td class="num" data-bar="275">275</td><td><code>ReferenceListStep</code>.</td></tr>
-      <tr><td><code>textprep/placeholders.py</code></td><td class="num" data-bar="203">203</td><td>The formula, table and figure, and code notice steps.</td></tr>
-      <tr><td><code>textprep/footnotes.py</code></td><td class="num" data-bar="1365">1365</td><td>The four footnote steps, including the move step.</td></tr>
-      <tr><td><code>textprep/links.py</code></td><td class="num" data-bar="1320">1320</td><td><code>LinkStep</code>.</td></tr>
-      <tr><td><code>textprep/citations.py</code></td><td class="num" data-bar="3295">3295</td><td><code>CitationStep</code>.</td></tr>
-      <tr><td><code>textprep/statistics.py</code></td><td class="num" data-bar="882">882</td><td><code>StatisticsStep</code>.</td></tr>
-      <tr><td><code>textprep/statistics_de.py</code></td><td class="num" data-bar="273">273</td><td>The statistics step's German rules.</td></tr>
-      <tr><td><code>textprep/numbers.py</code></td><td class="num" data-bar="974">974</td><td><code>NumbersStep</code>.</td></tr>
-      <tr><td><code>textprep/numbers_de.py</code></td><td class="num" data-bar="1924">1924</td><td>The numbers step's German rules.</td></tr>
-      <tr><td><code>textprep/notation.py</code></td><td class="num" data-bar="510">510</td><td>Shared helpers for the number and statistics steps.</td></tr>
-      <tr><td><code>textprep/units.py</code></td><td class="num" data-bar="1062">1062</td><td><code>UnitStep</code>.</td></tr>
-      <tr><td><code>textprep/abbreviations.py</code></td><td class="num" data-bar="361">361</td><td><code>AbbreviationStep</code>.</td></tr>
-      <tr><td><code>textprep/slashes.py</code></td><td class="num" data-bar="265">265</td><td><code>SlashStep</code>.</td></tr>
-      <tr><td><code>textprep/characters.py</code></td><td class="num" data-bar="464">464</td><td><code>UnicodeStep</code>: ligatures, maths letters, soft hyphens, invisible characters, TeX accents.</td></tr>
-      <tr><td><code>textprep/hyphens.py</code></td><td class="num" data-bar="371">371</td><td><code>LineEndHyphenStep</code>, a 6-rule join-or-keep decision.</td></tr>
-      <tr class="group"><th colspan="3">Data, core, tests and docs</th></tr>
-      <tr><td><code>textprep/data/en/*.toml</code>, <code>data/de/*.toml</code></td><td class="num" data-bar="1961">1961</td><td>8 files: abbreviations, units, sentence openers, clause openers per language.</td></tr>
-      <tr><td><code>core/edits.py</code></td><td class="num" data-bar="249">249</td><td><code>Edit</code>, <code>EditKind</code>, <code>ScriptPiece</code>, <code>check_edits</code>, <code>apply_edits</code>.</td></tr>
-      <tr><td><code>testing/text_steps.py</code></td><td class="num" data-bar="409">409</td><td>The conformance suite: <code>check_text_step</code>, <code>no_network</code>, <code>SAMPLE_DOCUMENTS</code>.</td></tr>
-      <tr><td><code>docs/plugins.md</code></td><td class="num" data-bar="292">292</td><td>The guide for plugin authors.</td></tr>
+      <tr class="group"><th colspan="2">The framework</th></tr>
+      <tr><td><code>textprep/__init__.py</code></td><td>Package exports; says the stage may import only <code>sci2audio.core</code>.</td></tr>
+      <tr><td><code>textprep/api.py</code></td><td>The public plugin contract, numbered by <code>TEXT_STEP_API</code>.</td></tr>
+      <tr><td><code>textprep/steps.py</code></td><td><code>TextStep</code>, <code>Category</code>, <code>Stage</code>, <code>StepContext</code>, <code>StepError</code>, <code>DEFAULT_SWITCHED_OFF</code>.</td></tr>
+      <tr><td><code>textprep/registry.py</code></td><td>The order of the built-in steps and <code>check_registry</code>.</td></tr>
+      <tr><td><code>textprep/runner.py</code></td><td><code>run_steps</code>, overlap settling, the inline-code drop, <code>StepRun</code>, <code>Outcome</code>.</td></tr>
+      <tr><td><code>textprep/plugins.py</code></td><td>Loading plugins, the guard worker, time limits, garbage-collection handling.</td></tr>
+      <tr><td><code>textprep/utterances.py</code></td><td>The sentence and length cutter, <code>Utterance</code>.</td></tr>
+      <tr><td><code>textprep/spoken.py</code></td><td><code>spoken_text</code> (white space folding), <code>PAUSE_MARK</code>.</td></tr>
+      <tr><td><code>textprep/readings.py</code></td><td>Cross-step readings, the unread-span table, <code>second_run</code>, <code>read_in_place</code>.</td></tr>
+      <tr><td><code>textprep/wording.py</code></td><td>Every notice and footnote-introduction word, English and German.</td></tr>
+      <tr><td><code>textprep/wordlists.py</code></td><td>Loads the abbreviation, unit and sentence-opener lists.</td></tr>
+      <tr><td><code>textprep/doubts.py</code></td><td><code>Doubt</code> and <code>Option</code>: where a rule cannot be sure, the readings it could take and the one it took.</td></tr>
+      <tr><td><code>textprep/glossary.py</code></td><td>The terms the paper defines and what is heard of each use, for the player's glossary.</td></tr>
+      <tr class="group"><th colspan="2">The steps</th></tr>
+      <tr><td><code>textprep/furniture.py</code></td><td><code>FurnitureStep</code> (block) and <code>HiddenRunStep</code> (inline).</td></tr>
+      <tr><td><code>textprep/references.py</code></td><td><code>ReferenceListStep</code>.</td></tr>
+      <tr><td><code>textprep/placeholders.py</code></td><td>The formula, table and figure, and code notice steps.</td></tr>
+      <tr><td><code>textprep/footnotes.py</code></td><td>The four footnote steps, including the move step.</td></tr>
+      <tr><td><code>textprep/links.py</code></td><td><code>LinkStep</code>.</td></tr>
+      <tr><td><code>textprep/citations.py</code></td><td><code>CitationStep</code>.</td></tr>
+      <tr><td><code>textprep/statistics.py</code></td><td><code>StatisticsStep</code>.</td></tr>
+      <tr><td><code>textprep/statistics_de.py</code></td><td>The statistics step's German rules.</td></tr>
+      <tr><td><code>textprep/numbers.py</code></td><td><code>NumbersStep</code>.</td></tr>
+      <tr><td><code>textprep/numbers_de.py</code></td><td>The numbers step's German rules.</td></tr>
+      <tr><td><code>textprep/notation.py</code></td><td>Shared helpers for the number and statistics steps.</td></tr>
+      <tr><td><code>textprep/units.py</code></td><td><code>UnitStep</code>.</td></tr>
+      <tr><td><code>textprep/abbreviations.py</code></td><td><code>AbbreviationStep</code>.</td></tr>
+      <tr><td><code>textprep/acronyms.py</code></td><td><code>AcronymStep</code>.</td></tr>
+      <tr><td><code>textprep/slashes.py</code></td><td><code>SlashStep</code>.</td></tr>
+      <tr><td><code>textprep/characters.py</code></td><td><code>UnicodeStep</code>: ligatures, maths letters, soft hyphens, invisible characters, TeX accents.</td></tr>
+      <tr><td><code>textprep/hyphens.py</code></td><td><code>LineEndHyphenStep</code>, a 6-rule join-or-keep decision.</td></tr>
+      <tr><td><code>textprep/hyphenation.py</code></td><td>Where TeX's American hyphenation patterns allow a break, for the hyphen step's last rule.</td></tr>
+      <tr><td><code>textprep/captions.py</code></td><td><code>CaptionPauseStep</code>.</td></tr>
+      <tr class="group"><th colspan="2">Data, core, tests and docs</th></tr>
+      <tr><td><code>textprep/data/en/*.toml</code>, <code>data/de/*.toml</code></td><td>Abbreviations, units, acronym pronunciations, sentence openers and clause openers, per language.</td></tr>
+      <tr><td><code>textprep/data/en/hyph-en-us.tex</code></td><td>TeX's American hyphenation patterns, unmodified with their notice.</td></tr>
+      <tr><td><code>core/edits.py</code></td><td><code>Edit</code>, <code>EditKind</code>, <code>ScriptPiece</code>, <code>check_edits</code>, <code>apply_edits</code>.</td></tr>
+      <tr><td><code>testing/text_steps.py</code></td><td>The conformance suite: <code>check_text_step</code>, <code>no_network</code>, <code>SAMPLE_DOCUMENTS</code>.</td></tr>
+      <tr><td><code>docs/plugins.md</code></td><td>The guide for plugin authors.</td></tr>
     </tbody>
   </table></div>
-  <p>The tests for this stage are 41 files with 22,383 lines in <code>tests/unit/test_textprep*.py</code>, 34 of their test functions in <code>test_textprep_plugins.py</code>. See <a href="#tests">the tests chapter</a>.</p>
+  <p>The tests for this stage are <code>tests/unit/test_textprep*.py</code>; the plugin tests are in <code>test_textprep_plugins.py</code>. See <a href="#tests">the tests chapter</a>.</p>
 </section>
 
 <section class="sec" id="text-steps-decisions">
@@ -4071,7 +4069,7 @@ Utterance(text, span, pause=False, continues=False)</code></pre>
   <details class="check"><summary>You switch "Citations" off. Does the citations step still run?</summary><p>Yes. Its edits are recorded as switched off and block nothing, so the report can show what the switch would change and later steps may claim the same text.</p></details>
   <details class="check"><summary>A plugin raises an exception halfway through a long paper. What happens to the job?</summary><p>The job goes on. All of that plugin's edits are dropped and a problem is recorded for it; the built-in steps are unaffected.</p></details>
   <details class="check"><summary>What does the listener hear for an <code>ask</code> edit today?</summary><p>The original printed text. Nothing answers an ask yet, the pipeline never pauses, and the report says the text is read as printed until you decide.</p></details>
-  <details class="check"><summary>Why do the characters and hyphen steps run last among the inline steps?</summary><p>A tiny early fix, such as a ligature, would otherwise win an overlap and set aside a bigger rule over the same text, such as a citation or a unit.</p></details>
+  <details class="check"><summary>Why do the characters and hyphen steps run after every other inline step that reads text?</summary><p>A tiny early fix, such as a ligature, would otherwise win an overlap and set aside a bigger rule over the same text, such as a citation or a unit.</p></details>
   <details class="check"><summary>A long sentence is cut in two for the voice. Why does it not sound like two sentences?</summary><p>The second part is marked <code>continues=True</code>, and the app puts no pause before it.</p></details>
   <details class="check"><summary>You choose "Read as printed" for Formulas. What is read for a display formula?</summary><p>The formula exactly as printed. A table or figure would instead be read like a paragraph.</p></details>
 </section>
@@ -4084,7 +4082,7 @@ Utterance(text, span, pause=False, continues=False)</code></pre>
     <dt>Span</dt><dd>A block number with a start and end position in its text; an empty span is a position.</dd>
     <dt>Reason</dt><dd>The text on every edit that tells a person why it was made, shown in the report.</dd>
     <dt>Stage</dt><dd>Block, inline or move: how much of a block a step's edits cover, and when the step runs.</dd>
-    <dt>Category</dt><dd>One of 12 kinds of change, each a switch; every edit belongs to its step's category.</dd>
+    <dt>Category</dt><dd>One of a fixed list of kinds of change, each a switch; every edit belongs to its step's category.</dd>
     <dt>Outcome</dt><dd>What became of an edit in a run: accepted, set aside, switched off or skipped silently.</dd>
     <dt>Set aside</dt><dd>The outcome of an edit that overlapped an earlier accepted edit or sat in a claimed block; it names the edit that won.</dd>
     <dt>Claim</dt><dd>An accepted block-stage edit's hold on its block: no later edit in that block is used.</dd>
@@ -5682,11 +5680,10 @@ lines.</code></pre>
   <h1>The interface and the window</h1>
   <p class="lead">This is the part of sci2audio a person actually sees: a small web server on your own computer that shows the library, the proposed edits, the voices and the player with its read-along text. It is also where the privacy promise is kept or broken, so most of its care goes into making sure nothing but your own browser or window can talk to it.</p>
   <ul class="stats">
-    <li><b>25</b><span>Python files</span></li>
-    <li><b>12,399</b><span>lines of Python</span></li>
-    <li><b>36</b><span>API routes</span></li>
-    <li><b>13</b><span>page routes</span></li>
-    <li><b>755</b><span>strings per language</span></li>
+    <li><b>42</b><span>API routes</span></li>
+    <li><b>14</b><span>page routes</span></li>
+    <li><b>4</b><span>capture kinds</span></li>
+    <li><b>2</b><span>interface languages</span></li>
   </ul>
 </header>
 
@@ -5747,7 +5744,7 @@ lines.</code></pre>
     <li><b>Pick a voice</b><span>Hear a preview inline</span></li>
     <li><b>Make the audiobook</b><span>Progress while it runs</span></li>
     <li class="now"><b>Listen and follow</b><span>The original text scrolls along</span></li>
-    <li><b>Capture</b><span>Notes, quotes, marks, saved for Obsidian, Zotero or a spreadsheet</span></li>
+    <li><b>Capture</b><span>Notes, quotes, cards, marks, saved for Obsidian, Zotero, Anki or a spreadsheet</span></li>
   </ol>
   <p>A researcher does not want to make an audiobook of a 30-page PDF from a command line. The interface lets them see which sentences will be read, skipped or reworded, and why, before a single word is spoken. Then they listen while the original text scrolls along and save what caught their ear.</p>
   <p>The hard rules shape every corner of it. Because everything must stay offline and private:</p>
@@ -5950,14 +5947,15 @@ lines.</code></pre>
         <tr><td><code>/jobs/{id}</code></td><td>Job page</td><td>An audio job of a known document shows on Prepare instead; other jobs get <code>job.html</code></td></tr>
         <tr><td><code>/documents/{id}/listen</code></td><td>Listen</td><td>Player dock, read-along text, the figures pane beside it and the footnote strip below it, Skip footnotes, a View button that switches these areas, a side panel with tabs (Changes with the glossary, Chapters, Captures), Focus listening, resume prompt</td></tr>
         <tr><td><code>/documents/{id}/listen/chapters/{n}</code></td><td>(JSON)</td><td>Hands the page the next chapter while the book is still being made</td></tr>
-        <tr><td><code>/captures</code></td><td>Captures</td><td>All captures, filtered; exports as Markdown, RIS and CSV</td></tr>
+        <tr><td><code>/captures</code></td><td>Captures</td><td>All captures, filtered; Review cards; saves as Markdown, RIS, CSV and an Anki file</td></tr>
         <tr><td><code>/voice</code></td><td>Voices</td><td>Voice packs, sample cards, the download plan</td></tr>
         <tr><td><code>/settings</code></td><td>Settings</td><td>Appearance, language, defaults with the footnote hint, listening, layout of the Listen page, update check, AI chooser</td></tr>
         <tr><td><code>/privacy</code></td><td>Privacy</td><td>What stays on this computer</td></tr>
         <tr><td><code>/quit</code> (GET, POST)</td><td>Quit</td><td>Browser mode only: GET asks, POST stops the server</td></tr>
-        <tr><td><code>/language</code>, <code>/appearance</code></td><td>(redirects)</td><td>Set a cookie and go back</td></tr>
+        <tr><td><code>/language</code>, <code>/appearance</code>, <code>/layout</code></td><td>(redirects)</td><td>Set a cookie and go back: the language, the appearance, the layout of the Listen page from Settings</td></tr>
       </tbody>
     </table></div>
+    <p>Three more routes are no pages: <code>/instance</code>, <code>/instance/show</code> and <code>/instance/open</code> answer a second start of sci2audio, which shows the running one or hands it the files it was opened with, and only the lock's own token opens them <span class="chip">#641</span> <span class="chip">#640</span>.</p>
   </details>
 </section>
 
@@ -5965,14 +5963,14 @@ lines.</code></pre>
   <ul class="bars" data-unit="routes">
     <li data-v="9"><span>Documents</span></li>
     <li data-v="9"><span>Captures</span></li>
+    <li data-v="8"><span>Audiobook and listening</span></li>
+    <li data-v="7"><span>Settings, AI key and updates</span></li>
     <li data-v="6"><span>Jobs</span></li>
-    <li data-v="5"><span>Audiobook and listening</span></li>
-    <li data-v="4"><span>Settings and updates</span></li>
     <li data-v="3"><span>Voices</span></li>
   </ul>
-  <p>The pages are for people; the API (application programming interface, the routes that answer with data instead of pages) is for the pages' JavaScript. All 36 routes live under <code>/api/v1</code>, use pydantic models to check what comes in, and share one error shape: at least <code>{"error": &lt;kind&gt;, "message": &lt;words&gt;}</code> <span class="chip">D-197</span>.</p>
+  <p>The pages are for people; the API (application programming interface, the routes that answer with data instead of pages) is for the pages' JavaScript. All of its routes live under <code>/api/v1</code>, use pydantic models to check what comes in, and share one error shape: at least <code>{"error": &lt;kind&gt;, "message": &lt;words&gt;}</code> <span class="chip">D-197</span>.</p>
   <p>Most of the groups follow the screens: Documents and Captures back the Library, Prepare and Captures pages, Audiobook and listening backs the player, and Jobs backs every progress bar. Status codes carry meaning: 201 for something new, 202 for work that has started, 204 for a save with nothing to return.</p>
-  <details class="more"><summary>All 36 routes, grouped</summary>
+  <details class="more"><summary>Every route, grouped</summary>
   <div class="scroll"><table class="grid">
     <thead><tr><th>Method</th><th>Path under <code>/api/v1</code></th><th>Purpose</th></tr></thead>
     <tbody>
@@ -5991,9 +5989,11 @@ lines.</code></pre>
       <tr><td>GET</td><td><code>/documents/{id}/figures/{block}/{image}</code></td><td>A figure image</td></tr>
       <tr><td>POST</td><td><code>/documents/{id}/position</code></td><td>Save the listening position (204)</td></tr>
       <tr><td>PUT</td><td><code>/player/speed</code></td><td>Keep the player speed for the next Listen page</td></tr>
+      <tr><td>PUT</td><td><code>/player/skip-footnotes</code></td><td>Keep the Skip footnotes switch, for every document</td></tr>
+      <tr><td>PUT, DELETE</td><td><code>/player/layout</code></td><td>Keep how the figures pane or the footnote strip was left; Reset layout forgets both (204)</td></tr>
       <tr class="group"><th colspan="3">Captures</th></tr>
       <tr><td>POST</td><td><code>/documents/{id}/captures</code></td><td>Add a capture</td></tr>
-      <tr><td>PATCH</td><td><code>/documents/{id}/captures/{cid}</code></td><td>Change a note's text</td></tr>
+      <tr><td>PATCH</td><td><code>/documents/{id}/captures/{cid}</code></td><td>Change a note's text or a card's back</td></tr>
       <tr><td>DELETE</td><td><code>/documents/{id}/captures/{cid}</code></td><td>Remove a capture</td></tr>
       <tr><td>PUT</td><td><code>/documents/{id}/captures/{cid}</code></td><td>Write a removed capture back from its sealed record</td></tr>
       <tr><td>POST</td><td><code>/documents/{id}/captures/{cid}/restore</code></td><td>Undo a removal (within 10 min)</td></tr>
@@ -6008,8 +6008,9 @@ lines.</code></pre>
       <tr><td>POST</td><td><code>/jobs/{id}/cancel</code></td><td>Cancel a job</td></tr>
       <tr><td>GET</td><td><code>/jobs/{id}/events</code></td><td>Progress as SSE</td></tr>
       <tr><td>GET</td><td><code>/jobs/{id}/files/{name}</code></td><td>A file the job wrote</td></tr>
-      <tr class="group"><th colspan="3">Settings and updates</th></tr>
+      <tr class="group"><th colspan="3">Settings, AI key and updates</th></tr>
       <tr><td>GET, PUT</td><td><code>/settings</code></td><td>Read or save settings</td></tr>
+      <tr><td>GET, POST, DELETE</td><td><code>/ai/key</code></td><td>Where the AI chooser's key is, never the key; store it in the system keychain; remove it</td></tr>
       <tr><td>GET, PUT</td><td><code>/updates</code></td><td>The update check</td></tr>
       <tr class="group"><th colspan="3">Voices</th></tr>
       <tr><td>GET</td><td><code>/voices</code></td><td>Voices and the download plan</td></tr>
@@ -6206,22 +6207,24 @@ data: {"phase": "speaking", ...}
 </section>
 
 <section class="sec" id="interface-captures"><h2>Captures</h2>
-  <figure class="screen"><img src="screens/captures.jpg" alt="The Captures page: filters by kind, a list of quotes, notes and marks with page and time, and boxes for sending them to study tools" loading="lazy" width="1100" height="688"><figcaption>Captures. From the design prototype, not the shipped interface: the prototype also drew a fourth kind, cards, and direct sending to study tools.</figcaption></figure>
+  <figure class="screen"><img src="screens/captures.jpg" alt="The Captures page: filters by kind, a Review cards button, a list of quotes, notes, cards and marks with page and time, and boxes for sending them to study tools" loading="lazy" width="1100" height="688"><figcaption>Captures. From the design prototype, not the shipped interface: the prototype also drew direct sending to study tools, which did not ship.</figcaption></figure>
   <div class="cards">
     <article class="card"><h4>Mark</h4><p>A sentence flagged as important, nothing more. Press <kbd>M</kbd> while listening.</p></article>
     <article class="card"><h4>Note</h4><p>The sentence plus your own words, which you can edit later. Press <kbd>N</kbd>.</p></article>
     <article class="card"><h4>Quote</h4><p>The sentence, kept to cite. Press <kbd>Q</kbd>.</p></article>
+    <article class="card"><h4>Card</h4><p>The sentence as the front of a card and your own words as its back, to review later. Press <kbd>C</kbd>, which pauses the book while you write <span class="chip">#1691</span>.</p></article>
   </div>
-  <p>A capture is anchored to the sentence as printed, not as spoken, so a quote is always the author's words. The shipped <code>CaptureIn</code> takes three types: <code>mark</code>, <code>note</code> and <code>quote</code>. Each is posted to <code>/api/v1/documents/{id}/captures</code> with the chunk it belongs to and the read-along stamp.</p>
+  <p>A capture is anchored to the sentence as printed, not as spoken, so a quote is always the author's words. <code>CaptureIn</code> takes its kind as <code>type</code>: <code>mark</code>, <code>note</code>, <code>quote</code> or <code>card</code>, with the text of a note or the back of a card. Each is posted to <code>/api/v1/documents/{id}/captures</code> with the chunk it belongs to and the read-along stamp.</p>
   <div class="scroll"><table class="grid">
     <thead><tr><th>Format</th><th>For</th></tr></thead>
     <tbody>
       <tr><td>Markdown</td><td>Obsidian</td></tr>
-      <tr><td>RIS</td><td>Zotero</td></tr>
-      <tr><td>CSV</td><td>A spreadsheet</td></tr>
+      <tr><td>RIS</td><td>Zotero; it leaves the cards out, as it describes a source</td></tr>
+      <tr><td>CSV</td><td>A spreadsheet, or Anki's own import</td></tr>
+      <tr><td>Anki file</td><td>Anki, the cards alone: front, back and tags <span class="chip">#1692</span></td></tr>
     </tbody>
   </table></div>
-  <p>The Captures page saves them three ways: into a typed folder (<code>/captures/export</code>), through the window's own save dialog (<code>/captures/save-as</code>, <span class="chip">#1049</span>), or as a browser download (<code>/captures/file</code>). Copy fetches the Markdown text.</p>
+  <p>The Captures page saves them three ways: into a typed folder (<code>/captures/export</code>), through the window's own save dialog (<code>/captures/save-as</code>, <span class="chip">#1049</span>), or as a browser download (<code>/captures/file</code>). Copy fetches the Markdown text. Review cards shows the cards one at a time, on the page alone, and writes nothing <span class="chip">#703</span>.</p>
   <aside class="callout warn"><h4>Easy to get wrong</h4><p>A removed capture can be put back for 10 minutes, and at most 20 are kept per document for Undo. That is a different thing from Restore on the Captures page, which writes a removed capture back from a sealed record <span class="chip">#704</span>. And "marks" can mean two things: captures of type <code>mark</code>, or the audiobook's own edits drawn on the text.</p></aside>
 </section>
 
@@ -6251,7 +6254,7 @@ data: {"phase": "speaking", ...}
     </article>
   </div>
   <figure class="screen"><img src="screens/library-firstrun-de.jpg" alt="The empty library on a first run, in German: a notice that the voice is not installed yet, the open-a-document box, and an example of printed and spoken text" loading="lazy" width="1100" height="688"><figcaption>The library on a first run, in German. From the design prototype, not the shipped interface.</figcaption></figure>
-  <p>Every word lives in two string tables, <code>strings/en.toml</code> and <code>strings/de.toml</code>, with 755 strings each and exactly the same keys. Nothing falls back to English at run time, so the two tables must always hold the same keys.</p>
+  <p>Every word lives in two string tables, <code>strings/en.toml</code> and <code>strings/de.toml</code>, with exactly the same keys. Nothing falls back to English at run time, so the two tables must always hold the same keys.</p>
   <ol class="flow">
     <li><b>Language cookie</b><code>sci2audio-language</code></li>
     <li><b>Accept-Language</b><span>What the browser says you read</span></li>
@@ -6327,7 +6330,7 @@ data: {"phase": "speaking", ...}
     ├── audiobook.json    where the audiobook went
     ├── project.json      every audiobook file with its SHA-256
     ├── position.json     where you stopped listening
-    ├── captures.json     your marks, notes and quotes
+    ├── captures.json     your marks, notes, quotes and cards
     ├── opened.json       when you last opened it
     └── about.json        title, authors, page count
 </pre>
@@ -6383,69 +6386,75 @@ data: {"phase": "speaking", ...}
 
 <section class="sec" id="interface-files"><h2>The files</h2>
   <div class="scroll"><table class="grid files">
-    <thead><tr><th>File</th><th class="num">Lines</th><th>What it does</th></tr></thead>
+    <thead><tr><th>File</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr class="group"><th colspan="3">Starting and safety</th></tr>
-      <tr><td><code>web/__init__.py</code></td><td class="num" data-bar="22">22</td><td>Exports <code>create_app</code>, <code>run</code>, <code>bind</code>, <code>serve</code>, <code>ServerConfig</code>, <code>OutsideJob</code>, <code>new_token</code>, <code>server_config</code></td></tr>
-      <tr><td><code>web/server.py</code></td><td class="num" data-bar="151">151</td><td>App factory, error handlers, middleware order, <code>Seen</code></td></tr>
-      <tr><td><code>web/security.py</code></td><td class="num" data-bar="247">247</td><td><code>LocalOnly</code>: host, origin and token checks, CSP and headers</td></tr>
-      <tr><td><code>web/limits.py</code></td><td class="num" data-bar="64">64</td><td><code>BodyLimit</code>: 411 and 413 before the body is read</td></tr>
-      <tr><td><code>web/config.py</code></td><td class="num" data-bar="156">156</td><td><code>ServerConfig</code>, <code>HOST</code>, limits, <code>OutsideJob</code></td></tr>
-      <tr><td><code>web/launch.py</code></td><td class="num" data-bar="274">274</td><td><code>bind</code>, uvicorn setup, <code>Watch</code> (Quit or idle), <code>Background</code> thread, signals</td></tr>
-      <tr><td><code>web/window.py</code></td><td class="num" data-bar="510">510</td><td>pywebview window, close question, save dialog, self-test, SmartScreen off, browser fallback</td></tr>
-      <tr><td><code>web/startpage.py</code></td><td class="num" data-bar="93">93</td><td>The 0600 start-page file that hides the token</td></tr>
-      <tr><td><code>web/state.py</code></td><td class="num" data-bar="290">290</td><td><code>ServerState</code> (everything one run holds), <code>ApiError</code>, <code>Listening</code>, <code>SaveDialog</code></td></tr>
-      <tr class="group"><th colspan="3">API, pages and language</th></tr>
-      <tr><td><code>web/api.py</code></td><td class="num" data-bar="1579">1579</td><td>The JSON API under <code>/api/v1</code> (36 routes)</td></tr>
-      <tr><td><code>web/models.py</code></td><td class="num" data-bar="505">505</td><td>Pydantic request and response models (<code>Strict</code>: no extra fields)</td></tr>
-      <tr><td><code>web/pages.py</code></td><td class="num" data-bar="2178">2178</td><td>The HTML pages (13 routes)</td></tr>
-      <tr><td><code>web/i18n.py</code></td><td class="num" data-bar="315">315</td><td>String tables, the language cookie, language choice, <code>data_block</code></td></tr>
-      <tr class="group"><th colspan="3">Jobs</th></tr>
-      <tr><td><code>web/jobs.py</code></td><td class="num" data-bar="284">284</td><td><code>JobBoard</code>, <code>JobRecord</code>, <code>JobKind</code>, <code>JobState</code></td></tr>
-      <tr><td><code>web/tasks.py</code></td><td class="num" data-bar="495">495</td><td>Work for script, audio, book, voices and preview jobs; <code>classify</code>; <code>KeptVoice</code></td></tr>
-      <tr class="group"><th colspan="3">Documents and listening</th></tr>
-      <tr><td><code>web/documents.py</code></td><td class="num" data-bar="553">553</td><td><code>DocumentStore</code>: upload copy, removal, <code>.part</code> files</td></tr>
-      <tr><td><code>web/player.py</code></td><td class="num" data-bar="1763">1763</td><td>Read-along view, positions, <code>audiobook.json</code>, file checks</td></tr>
-      <tr><td><code>web/audiobook.py</code></td><td class="num" data-bar="1043">1043</td><td><code>Audiobook</code> per request, <code>AudiobookState</code>, <code>FileMemory</code></td></tr>
-      <tr><td><code>web/figures.py</code></td><td class="num" data-bar="428">428</td><td>PDF crops and EPUB pictures for the player</td></tr>
-      <tr><td><code>web/library.py</code></td><td class="num" data-bar="212">212</td><td><code>opened.json</code>, <code>about.json</code>, search</td></tr>
-      <tr><td><code>web/project.py</code></td><td class="num" data-bar="364">364</td><td><code>project.json</code>, project audiobook folders</td></tr>
-      <tr><td><code>web/removal.py</code></td><td class="num" data-bar="321">321</td><td>Which audiobook files a removal deletes or keeps, and why</td></tr>
-      <tr class="group"><th colspan="3">Captures</th></tr>
-      <tr><td><code>web/captures.py</code></td><td class="num" data-bar="396">396</td><td><code>CaptureBook</code>: locked read-modify-write, Undo</td></tr>
-      <tr><td><code>web/exports.py</code></td><td class="num" data-bar="107">107</td><td>Collects captures for the Markdown, RIS and CSV files</td></tr>
-      <tr><td><code>web/markers.py</code></td><td class="num" data-bar="49">49</td><td>Counts captures for the shelf and the removal box</td></tr>
-      <tr class="group"><th colspan="3">Browser side</th></tr>
-      <tr><td><code>web/static/app.js</code></td><td class="num" data-bar="1971">1971</td><td>Every page: strings, SSE, upload, Prepare, job card, Captures, Settings, shortcuts</td></tr>
-      <tr><td><code>web/static/player.js</code></td><td class="num" data-bar="1761">1761</td><td>Listen only: highlight, dock, captures, the figures pane and the footnote strip, Focus listening, growing book</td></tr>
-      <tr><td><code>web/static/app.css</code></td><td class="num" data-bar="936">936</td><td>All styles; dark mode, forced colours, reduced motion</td></tr>
-      <tr><td><code>web/strings/en.toml</code></td><td class="num" data-bar="843">843</td><td>Every English string</td></tr>
-      <tr><td><code>web/strings/de.toml</code></td><td class="num" data-bar="848">848</td><td>Every German string, same keys</td></tr>
+      <tr class="group"><th colspan="2">Starting and safety</th></tr>
+      <tr><td><code>web/__init__.py</code></td><td>Exports <code>create_app</code>, <code>run</code>, <code>bind</code>, <code>serve</code>, <code>ServerConfig</code>, <code>OutsideJob</code>, <code>new_token</code>, <code>server_config</code></td></tr>
+      <tr><td><code>web/server.py</code></td><td>App factory, error handlers, middleware order, <code>Seen</code></td></tr>
+      <tr><td><code>web/security.py</code></td><td><code>LocalOnly</code>: host, origin and token checks, CSP and headers</td></tr>
+      <tr><td><code>web/limits.py</code></td><td><code>BodyLimit</code>: 411 and 413 before the body is read</td></tr>
+      <tr><td><code>web/config.py</code></td><td><code>ServerConfig</code>, <code>HOST</code>, limits, <code>OutsideJob</code></td></tr>
+      <tr><td><code>web/launch.py</code></td><td><code>bind</code>, uvicorn setup, <code>Watch</code> (Quit or idle), <code>Background</code> thread, signals</td></tr>
+      <tr><td><code>web/window.py</code></td><td>pywebview window, close question, save dialog, self-test, SmartScreen off, browser fallback</td></tr>
+      <tr><td><code>web/view_menu.py</code></td><td>The window's own View menu on macOS and Windows</td></tr>
+      <tr><td><code>web/apple_events.py</code></td><td>Files the Finder hands the app on macOS, as an Apple Event</td></tr>
+      <tr><td><code>web/instance.py</code></td><td>One running sci2audio at a time: a second start's questions and the running app's answers</td></tr>
+      <tr><td><code>web/startpage.py</code></td><td>The 0600 start-page file that hides the token</td></tr>
+      <tr><td><code>web/state.py</code></td><td><code>ServerState</code> (everything one run holds), <code>ApiError</code>, <code>Listening</code>, <code>SaveDialog</code></td></tr>
+      <tr class="group"><th colspan="2">API, pages and language</th></tr>
+      <tr><td><code>web/api.py</code></td><td>The JSON API under <code>/api/v1</code></td></tr>
+      <tr><td><code>web/models.py</code></td><td>Pydantic request and response models (<code>Strict</code>: no extra fields)</td></tr>
+      <tr><td><code>web/pages.py</code></td><td>The HTML pages</td></tr>
+      <tr><td><code>web/i18n.py</code></td><td>String tables, the language cookie, language choice, <code>data_block</code></td></tr>
+      <tr class="group"><th colspan="2">Jobs</th></tr>
+      <tr><td><code>web/jobs.py</code></td><td><code>JobBoard</code>, <code>JobRecord</code>, <code>JobKind</code>, <code>JobState</code></td></tr>
+      <tr><td><code>web/tasks.py</code></td><td>Work for script, audio, book, voices and preview jobs; <code>classify</code>; <code>KeptVoice</code></td></tr>
+      <tr class="group"><th colspan="2">Documents and listening</th></tr>
+      <tr><td><code>web/documents.py</code></td><td><code>DocumentStore</code>: upload copy, removal, <code>.part</code> files</td></tr>
+      <tr><td><code>web/player.py</code></td><td>Read-along view, positions, <code>audiobook.json</code>, file checks</td></tr>
+      <tr><td><code>web/audiobook.py</code></td><td><code>Audiobook</code> per request, <code>AudiobookState</code>, <code>FileMemory</code></td></tr>
+      <tr><td><code>web/figures.py</code></td><td>PDF crops and EPUB pictures for the player</td></tr>
+      <tr><td><code>web/glossary.py</code></td><td>The terms the paper defines, for Prepare's review list, the Listen page's panel and its tooltips</td></tr>
+      <tr><td><code>web/library.py</code></td><td><code>opened.json</code>, <code>about.json</code>, search</td></tr>
+      <tr><td><code>web/project.py</code></td><td><code>project.json</code>, project audiobook folders</td></tr>
+      <tr><td><code>web/removal.py</code></td><td>Which audiobook files a removal deletes or keeps, and why</td></tr>
+      <tr class="group"><th colspan="2">Captures</th></tr>
+      <tr><td><code>web/captures.py</code></td><td><code>CaptureBook</code>: locked read-modify-write, Undo</td></tr>
+      <tr><td><code>web/exports.py</code></td><td>Collects captures for the Markdown, RIS, CSV and Anki files</td></tr>
+      <tr><td><code>web/markers.py</code></td><td>Counts captures for the shelf and the removal box</td></tr>
+      <tr class="group"><th colspan="2">Browser side</th></tr>
+      <tr><td><code>web/static/app.js</code></td><td>Every page: strings, SSE, upload, Prepare, job card, Captures, Settings, shortcuts</td></tr>
+      <tr><td><code>web/static/player.js</code></td><td>Listen only: highlight, dock, captures, the figures pane and the footnote strip, Focus listening, growing book</td></tr>
+      <tr><td><code>web/static/app.css</code></td><td>All styles; dark mode, forced colours, reduced motion</td></tr>
+      <tr><td><code>web/strings/en.toml</code></td><td>Every English string</td></tr>
+      <tr><td><code>web/strings/de.toml</code></td><td>Every German string, same keys</td></tr>
     </tbody>
   </table></div>
-  <details class="more"><summary>The 19 templates (1,519 lines)</summary>
+  <details class="more"><summary>The templates</summary>
     <div class="scroll"><table class="grid files">
-      <thead><tr><th>File</th><th class="num">Lines</th><th>What it does</th></tr></thead>
+      <thead><tr><th>File</th><th>What it does</th></tr></thead>
       <tbody>
-        <tr><td><code>base.html</code></td><td class="num" data-bar="114">114</td><td>The rail, the "Reading and recent" shelf, the shortcuts dialog</td></tr>
-        <tr><td><code>index.html</code></td><td class="num" data-bar="134">134</td><td>Library</td></tr>
-        <tr><td><code>document.html</code></td><td class="num" data-bar="283">283</td><td>Prepare</td></tr>
-        <tr><td><code>_making.html</code></td><td class="num" data-bar="116">116</td><td>The job card on Prepare</td></tr>
-        <tr><td><code>listen.html</code></td><td class="num" data-bar="207">207</td><td>Listen</td></tr>
-        <tr><td><code>_listen_chapter.html</code></td><td class="num" data-bar="50">50</td><td>One chapter of Listen's text, also used for a chapter added to a growing book</td></tr>
-        <tr><td><code>captures.html</code></td><td class="num" data-bar="117">117</td><td>Captures</td></tr>
-        <tr><td><code>voice.html</code></td><td class="num" data-bar="74">74</td><td>Voices</td></tr>
-        <tr><td><code>settings.html</code></td><td class="num" data-bar="103">103</td><td>Settings</td></tr>
-        <tr><td><code>privacy.html</code></td><td class="num" data-bar="72">72</td><td>Privacy</td></tr>
-        <tr><td><code>job.html</code></td><td class="num" data-bar="56">56</td><td>Job page</td></tr>
-        <tr><td><code>quit.html</code></td><td class="num" data-bar="20">20</td><td>Quit</td></tr>
-        <tr><td><code>missing.html</code></td><td class="num" data-bar="15">15</td><td>The "not found" page</td></tr>
-        <tr><td><code>_download.html</code></td><td class="num" data-bar="28">28</td><td>Downloading the whole audiobook as one file</td></tr>
-        <tr><td><code>_remove.html</code></td><td class="num" data-bar="38">38</td><td>The Remove section</td></tr>
-        <tr><td><code>_paper.html</code></td><td class="num" data-bar="16">16</td><td>The header of Prepare and Listen: title, meta line, two tabs</td></tr>
-        <tr><td><code>_speed.html</code></td><td class="num" data-bar="15">15</td><td>The speed field</td></tr>
-        <tr><td><code>_icons.html</code></td><td class="num" data-bar="51">51</td><td>Icons</td></tr>
-        <tr><td><code>_keys.html</code></td><td class="num" data-bar="10">10</td><td>How a key is drawn in the shortcuts sheet and Focus listening</td></tr>
+        <tr><td><code>base.html</code></td><td>The rail, the "Reading and recent" shelf, the shortcuts dialog</td></tr>
+        <tr><td><code>index.html</code></td><td>Library</td></tr>
+        <tr><td><code>document.html</code></td><td>Prepare</td></tr>
+        <tr><td><code>_making.html</code></td><td>The job card on Prepare</td></tr>
+        <tr><td><code>listen.html</code></td><td>Listen</td></tr>
+        <tr><td><code>_listen_chapter.html</code></td><td>One chapter of Listen's text, also used for a chapter added to a growing book</td></tr>
+        <tr><td><code>captures.html</code></td><td>Captures</td></tr>
+        <tr><td><code>voice.html</code></td><td>Voices</td></tr>
+        <tr><td><code>settings.html</code></td><td>Settings</td></tr>
+        <tr><td><code>privacy.html</code></td><td>Privacy</td></tr>
+        <tr><td><code>job.html</code></td><td>Job page</td></tr>
+        <tr><td><code>quit.html</code></td><td>Quit</td></tr>
+        <tr><td><code>missing.html</code></td><td>The "not found" page</td></tr>
+        <tr><td><code>_download.html</code></td><td>Downloading the whole audiobook as one file</td></tr>
+        <tr><td><code>_remove.html</code></td><td>The Remove section</td></tr>
+        <tr><td><code>_regenerate.html</code></td><td>Making an audiobook again in place, with its confirmation, on Prepare and Listen</td></tr>
+        <tr><td><code>_glossary.html</code></td><td>The list of the terms the paper defines, on Prepare and Listen</td></tr>
+        <tr><td><code>_paper.html</code></td><td>The header of Prepare and Listen: title, meta line, two tabs</td></tr>
+        <tr><td><code>_speed.html</code></td><td>The speed field</td></tr>
+        <tr><td><code>_icons.html</code></td><td>Icons</td></tr>
+        <tr><td><code>_keys.html</code></td><td>How a key is drawn in the shortcuts sheet and Focus listening</td></tr>
       </tbody>
     </table></div>
     <p>The fonts are 12 <code>.woff2</code> files, 332 KB, in <code>static/fonts/</code>, next to <code>OFL-atkinson.txt</code> and <code>OFL-literata.txt</code>.</p>
@@ -6494,7 +6503,7 @@ data: {"phase": "speaking", ...}
     <article class="card"><h4>The position is on disk</h4><p>Not in browser storage: the port, and so the browser's storage for the page, changes every run.</p></article>
     <article class="card"><h4>No style attributes</h4><p>The CSP refuses them, so progress uses <code>&lt;progress&gt;</code> elements. A width written into a template would silently do nothing.</p></article>
     <article class="card"><h4>Linux has no window</h4><p><code>load_webview</code> returns nothing outside macOS and Windows, and the app falls back to browser mode.</p></article>
-    <article class="card"><h4>The screenshots are the prototype</h4><p>They show cards, a sweep and direct sending to study tools, none of which shipped. Real screenshots come from <code>tests/browser/test_screens.py</code> when the <code>ui:screens</code> label runs its workflow.</p></article>
+    <article class="card"><h4>The screenshots are the prototype</h4><p>They show a sweep and direct sending to study tools, neither of which shipped. The cards they show shipped later, as the fourth kind of capture <span class="chip">#1690</span>. Real screenshots come from <code>tests/browser/test_screens.py</code> when the <code>ui:screens</code> label runs its workflow.</p></article>
   </div>
 </section>
 
@@ -6523,7 +6532,7 @@ data: {"phase": "speaking", ...}
     <dt>Read-along</dt><dd>A file that maps each chunk of speech to its place in the text, so the player can mark the sentence being spoken.</dd>
     <dt>PlayerView</dt><dd>The server's ready-made view of an audiobook for the Listen page: chapters, chunks and sentences.</dd>
     <dt>Audiobook state</dt><dd>One of six answers to "what plays": <code>none</code>, <code>growing</code>, <code>whole</code>, <code>files-gone</code>, <code>nothing-plays</code>, <code>unreadable</code> (<code>AudiobookState</code>).</dd>
-    <dt>Capture</dt><dd>A mark, note or quote anchored to a sentence as printed, saved while listening.</dd>
+    <dt>Capture</dt><dd>A mark, note, quote or card anchored to a sentence as printed, saved while listening.</dd>
     <dt>Focus listening</dt><dd>A Listen mode that shows only the sentence before, the current one and the next.</dd>
     <dt>Figures pane</dt><dd>The area beside the text on Listen that shows each figure, diagram, table, formula and code block as the voice reaches it.</dd>
     <dt>Footnote strip</dt><dd>The area below the text on Listen that shows the footnote of the sentence being read.</dd>
@@ -6946,7 +6955,7 @@ def test_the_main_flow_by_keyboard(signed_in: Page, live: Live) -&gt; None:</cod
     <li><b>Edits inside placeholders</b><span>Must be idempotent on the step's own output</span></li>
     <li><b>Collect every problem</b><code>ConformanceError</code></li>
   </ol>
-  <p>A contract is the set of promises every text step makes: its edits point at real text, carry its own id, and do not change on a second look. The conformance suite is one plain function, <code>check_text_step</code>, that runs a step on sample documents and lists every way it breaks those promises. All 19 built-in steps pass through it, and so must any plugin.</p>
+  <p>A contract is the set of promises every text step makes: its edits point at real text, carry its own id, and do not change on a second look. The conformance suite is one plain function, <code>check_text_step</code>, that runs a step on sample documents and lists every way it breaks those promises. Every built-in step passes through it, and so must any plugin.</p>
   <div class="scroll"><table class="grid">
     <thead><tr><th>A bad step that</th><th>Problem reported</th></tr></thead>
     <tbody>
@@ -7224,7 +7233,7 @@ class Case:
 <section class="sec" id="tests-traps">
   <h2>Easy to get wrong</h2>
   <aside class="callout warn"><h4>The PR does not run the tests</h4><p>Since ADR 0001, a PR into <code>integration</code> gets only the gate. The fast suite, browser and three-system runs happen after the merge, unless the PR has the <code>ci:full</code> label. The docstring of <code>tests/browser/conftest.py</code> still says "Chromium on every PR", which is out of date.</p></aside>
-  <aside class="callout warn"><h4>5,428 undercounts the tests</h4><p>Parametrize multiplies them. One function runs all 403 English regression cases, and conformance runs once for each of the 19 built-in steps.</p></aside>
+  <aside class="callout warn"><h4>5,428 undercounts the tests</h4><p>Parametrize multiplies them. One function runs all 403 English regression cases, and conformance runs once for each built-in step.</p></aside>
   <aside class="callout warn"><h4>Two different "stress" things</h4><p><code>tests/sentences/stress-en.txt</code> and <code>stress-de.txt</code> are scored by the sentence metric, and all 4 known errors are in them. The 34 texts in <code>tests/stress/</code> are not scored at all.</p></aside>
   <aside class="callout warn"><h4>The <code>goal</code> field is not checked</h4><p>Only <code>expected</code> is enforced. <code>goal</code> notes what the owning issue's rule must reach, and may differ from today's output.</p></aside>
   <aside class="callout warn"><h4>Measurements are not gates</h4><p>The settle and label checks change no output and fail nothing. <code>labels.py</code> swaps layout's private functions for the whole process, so two checks, or a check and a build, must not run at once. <code>no_network</code> is not thread-safe either.</p></aside>
