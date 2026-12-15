@@ -186,10 +186,13 @@ function readAlong() {
 
   // ---- the figures pane (#2297, spec #2294 decisions 5 and 9) ---------------------------
   // The page draws every item hidden, and the show events say from when each one shows:
-  // [at, chunk, block, reason], sorted by time. An item reached shows once, at the place of
-  // its latest event at or before the time: the newest first and large, earlier ones smaller
-  // below. A rewind or a jump takes away what lies after it, and moving past brings it back;
-  // an event's reason changes nothing here.
+  // [at, chunk, block, reason], sorted by time, ties in reading order. An item reached shows
+  // once, at the place of its latest event at or before the time: the newest first and
+  // large, earlier ones smaller below. Items whose latest events share a moment (formulas
+  // skipped silently side by side) are one group in reading order, so a derivation reads
+  // from top to bottom, and the newest group is large as a whole (#2463). A rewind or a jump
+  // takes away what lies after it, and moving past brings it back; an event's reason
+  // changes nothing here.
   const paneList = document.getElementById("figures-list");
   // before the first item one quiet line says where it will appear (#2299, spec decision 8)
   const paneFirst = document.getElementById("figures-first");
@@ -212,12 +215,26 @@ function readAlong() {
     return low;
   }
 
-  // the items shown after the first `count` events, newest first: each one once, where its
-  // latest event puts it
-  function itemsAfter(count) {
+  // the items shown after the first `count` events, as groups of one moment each, newest
+  // first: each item once, where its latest event puts it
+  function groupsAfter(count) {
     const seen = new Set();
-    for (let n = count - 1; n >= 0; n--) seen.add(shows[n][2]);
-    return [...seen].map((block) => paneItems.get(block)).filter(Boolean);
+    const groups = [];
+    for (let end = count; end > 0; ) {
+      let start = end - 1;
+      while (start > 0 && shows[start - 1][0] === shows[end - 1][0]) start--;
+      const group = [];
+      for (let n = end - 1; n >= start; n--) {
+        const block = shows[n][2];
+        if (seen.has(block)) continue;
+        seen.add(block);
+        const item = paneItems.get(block);
+        if (item) group.unshift(item);
+      }
+      if (group.length) groups.push(group);
+      end = start;
+    }
+    return groups;
   }
 
   // the first item in view that stays, and where it stands: the listener scrolled down to
@@ -239,7 +256,9 @@ function readAlong() {
     if (count === showsBefore) return;
     showsBefore = count;
     fronted = false;
-    const wanted = itemsAfter(count);
+    const groups = groupsAfter(count);
+    const wanted = groups.flat();
+    const newest = new Set(groups[0] || []);
     const staying = new Set(wanted);
     const anchor = paneAnchor(staying);
     const focused = paneList.contains(document.activeElement) ? document.activeElement : null;
@@ -247,7 +266,7 @@ function readAlong() {
     wanted.forEach((item, n) => {
       if (paneList.children[n] !== item) paneList.insertBefore(item, paneList.children[n] || null);
       item.hidden = false;
-      item.classList.toggle("newest", n === 0);
+      item.classList.toggle("newest", newest.has(item));
     });
     for (const item of paneItems.values()) {
       if (staying.has(item)) continue;
