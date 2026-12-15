@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import pytest
+from epub_maker import make_epub
 from long_book import long_book
 from playwright.sync_api import Page, Route, expect
 from test_player import (
@@ -28,6 +29,7 @@ from test_player import (
     make_audiobook,
     paused,
 )
+from test_web_listen import LANGUAGES_PAPER
 
 from conftest import Live, check_axe, tab_key, trace_without_dom_snapshots
 from sci2audio.core.export import to_data
@@ -386,6 +388,71 @@ def test_an_announced_sentence_names_the_document_s_language(
     ]
     page.locator("#play").click()
     check_axe(page, "listen with a sentence announced in another language")
+    page.set_extra_http_headers({})
+    assert not live.outside
+
+
+# the interface's words on the sheet and the language each is named in; a sentence's words
+# as runs of one language each, as HEAR keeps them
+ON_THE_SHEET = """() => {
+    const text = document.getElementById('text');
+    const of = (e) => e.closest('[lang]').lang;
+    const all = (selector) => [...text.querySelectorAll(selector)];
+    const runs = (element) => {
+        const found = [];
+        const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        while (texts.nextNode()) {
+            const { data, parentElement } = texts.currentNode;
+            const lang = of(parentElement);
+            if (found.length && (found.at(-1)[0] === lang || !data.trim())) found.at(-1)[1] += data;
+            else if (data.trim()) found.push([lang, data]);
+        }
+        return found.map(([lang, words]) => [lang, words.trim().split(/\\s+/).join(' ')]);
+    };
+    return {
+        marks: all('.page-mark span').map((e) => [of(e), e.textContent]),
+        at: all('.page-at').map((e) => [of(e), getComputedStyle(e, '::before').content]),
+        tags: all('.unread-tag').map((e) => [of(e), e.textContent, of(e.parentElement)]),
+        beside: all('.shown-beside').map((e) => [of(e), e.textContent]),
+        said: runs(all('.s').find((e) => e.textContent.includes('It took'))),
+    };
+}"""
+
+
+def test_the_interface_s_words_on_the_sheet_name_its_language(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """#2460 (WCAG 3.1.2): an English paper in a German interface. A page mark, "(read as
+    “…”)", the "Not read:" tag and a notice box's "Shown beside" button are German on the
+    sheet; the words the voice said, in the quotes, stay English, also as announced."""
+    page = signed_in
+    # the figures pane beside the text, so the box shows its "Shown beside" button
+    page.set_viewport_size({"width": 1440, "height": 900})
+    listen_to(page, live, tmp_path / "paper.epub", make_epub(LANGUAGES_PAPER))
+    page.set_extra_http_headers({"Accept-Language": "de"})
+    page.goto(f"{live.url}/appearance?announce=on&back={page.url.removeprefix(live.url)}")
+    expect(page.locator("html")).to_have_attribute("lang", "de")
+    expect(page.locator("#timeline")).to_be_enabled()
+    page.evaluate(HEAR)
+    page.locator("#play").click()
+    last = page.locator("#text .s", has_text="Text after it.")
+    expect(last).to_have_attribute("aria-current", "true", timeout=60_000)
+    page.locator("#play").click()
+    read_as = [["de", "(gelesen als „"], ["en", "milliseconds"], ["de", "“)"]]
+    assert page.evaluate(ON_THE_SHEET) == {
+        "marks": [["de", "Seite 1"]],
+        "at": [["de", '"Seite 2"']],
+        "tags": [["de", "Nicht vorgelesen:", "en"]] * 2,
+        "beside": [["de", "Daneben gezeigt"]],
+        "said": [["en", "It took 5 ms"], *read_as, ["en", "in all."]],
+    }
+    told = page.evaluate("() => window.told")
+    assert [["en", "It took 5 ms"], *read_as, ["en", "in all."]] in told, told
+    # the page mark inside the sentence is drawn by the style sheet: never told
+    cut = [["en", "They happen (Smith, 2020)"], ["de", "(nicht gelesen)"]]
+    assert [*cut, ["en", "and more on the next page."]] in told, told
+    expect(page.locator(".shown-beside")).to_be_visible()
+    check_axe(page, "listen with the interface's words in another language than the text")
     page.set_extra_http_headers({})
     assert not live.outside
 

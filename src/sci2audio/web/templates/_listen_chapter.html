@@ -15,9 +15,16 @@
 {%- elif part.term is not none -%}<span class="term" data-term="{{ part.term }}">{{ part.text }}</span>
 {%- else -%}{{ part.text }}{%- endif -%}
 {%- endmacro %}
+{#- What a screen reader hears of an edit, the interface's words in the document's text, so
+    they name their language (#2402). "(read as “…”)" names it for its frame alone: the words
+    in the quotes are what the voice says, which keep the document's language from around
+    them (#2460). -#}
 {% macro heard(part) -%}
-{%- if part.mark == 'cut' -%}<span class="visually-hidden" lang="{{ t('common.language') }}"> {{ t('listen.cut_hidden') }}</span>
-{%- elif part.mark == 'said' -%}<span class="visually-hidden"> {{ t('listen.said_as_hidden', said=part.said) }}</span>
+{%- set language = t('common.language') -%}
+{%- if part.mark == 'cut' -%}<span class="visually-hidden" lang="{{ language }}"> {{ t('listen.cut_hidden') }}</span>
+{%- elif part.mark == 'said' -%}
+{%- set frame = t('listen.said_as_hidden', said='@@said@@').split('@@said@@') -%}
+<span class="visually-hidden"> {% if frame[0] %}<span lang="{{ language }}">{{ frame[0] }}</span>{% endif %}{{ part.said }}{% if frame[1] %}<span lang="{{ language }}">{{ frame[1] }}</span>{% endif %}</span>
 {%- endif -%}
 {%- endmacro %}
 {#- A footnote's printed mark names its note (#2311, spec #2294 decision 15): while the strip
@@ -29,7 +36,7 @@
 {% macro parts(piece) -%}
 {%- if piece.parts -%}
 {%- for part in piece.parts -%}
-{%- if part.mark == 'page' -%}<span class="page-at" data-page="{{ t('listen.page', page=part.said) }}"></span>
+{%- if part.mark == 'page' -%}<span class="page-at" data-page="{{ t('listen.page', page=part.said) }}" lang="{{ t('common.language') }}"></span>
 {%- elif part.note is not none -%}<span class="note-mark" data-note="{{ part.note }}">{{ seen(part) }}</span>{{ heard(part) }}
 {%- elif part.lead -%}<span class="strip-mark">{{ seen(part) }}</span>{{ heard(part) }}
 {%- else -%}{{ seen(part) }}{{ heard(part) }}{%- endif -%}
@@ -56,11 +63,11 @@
     away under an image. `language` is the document's, where the text around is not in it. -#}
 {% macro words(item, language='') -%}
 {% if item.code %}<pre class="code" translate="no"{% if language %} lang="{{ language }}"{% endif %}><code>{{ item.code }}</code></pre>
-{% elif item.printed and item.images %}<details><summary>{{ t('listen.found') }}</summary><p class="printed"{% if language %} lang="{{ language }}"{% endif %}>{{ item.printed }}</p></details>
+{% elif item.printed and item.images %}<details><summary lang="{{ t('common.language') }}">{{ t('listen.found') }}</summary><p class="printed"{% if language %} lang="{{ language }}"{% endif %}>{{ item.printed }}</p></details>
 {% elif item.printed %}<p class="printed"{% if language %} lang="{{ language }}"{% endif %}>{{ item.printed }}</p>{% endif %}
 {%- endmacro %}
 {% macro shown_beside(block) -%}
-<button type="button" class="sm shown-beside" id="beside-{{ block }}" data-block="{{ block }}" aria-labelledby="beside-{{ block }} pane-name-{{ block }}" disabled>{{ t('listen.shown_beside') }}</button>
+<button type="button" class="sm shown-beside" id="beside-{{ block }}" data-block="{{ block }}" aria-labelledby="beside-{{ block }} pane-name-{{ block }}" lang="{{ t('common.language') }}" disabled>{{ t('listen.shown_beside') }}</button>
 {%- endmacro %}
 {#- A block of the text. `beside` holds the items the figures pane draws, by block: a notice
     box of one of them also shows it only while the pane is minimised or not beside the
@@ -72,10 +79,11 @@
     sentence: its name where a notice's words stand and, shown with the pane as theirs is,
     the same button or what the pane would show. player.js plays a click on it from the item's
     place, as the pane's item does.
-    The label and the summary are the interface's words in the document's text, so each names
-    its language, also where the sentence is announced (#2402). -#}
+    The label, the summary, the page mark, the "Not read:" tag and the "Shown beside" button
+    are the interface's words in the document's text, so each names its language, also
+    where the sentence is announced (#2402, #2460). -#}
 {% macro show(block, beside={}) -%}
-{% if block.page %}<p class="page-mark"><span>{{ t('listen.page', page=block.page) }}</span></p>{% endif %}
+{% if block.page %}<p class="page-mark" lang="{{ t('common.language') }}"><span>{{ t('listen.page', page=block.page) }}</span></p>{% endif %}
 {% set shown = block.index in beside %}
 {% if block.silent %}
 <div class="block notice silent{% if shown %} beside{% endif %}" data-block="{{ block.index }}">
@@ -93,9 +101,9 @@
   {% if block.code %}<pre class="code" translate="no"><code>{{ block.code }}</code></pre>{% endif %}
 </div>
 {% elif block.heading %}
-<h{{ block.heading }} class="block heading{% if block.element %} s{% endif %}"{% if block.element %} id="{{ block.element }}" data-chunk="{{ block.chunk }}"{% endif %}>{% if not block.read %}<span class="unread-tag">{{ t('listen.not_read') }}</span> {% endif %}{{ pieces(block) }}</h{{ block.heading }}>
+<h{{ block.heading }} class="block heading{% if block.element %} s{% endif %}"{% if block.element %} id="{{ block.element }}" data-chunk="{{ block.chunk }}"{% endif %}>{% if not block.read %}<span class="unread-tag" lang="{{ t('common.language') }}">{{ t('listen.not_read') }}</span> {% endif %}{{ pieces(block) }}</h{{ block.heading }}>
 {% else %}
-<p class="block {{ block.kind }}{% if block.strip %} in-strip{% endif %}{% if not block.read %} unread{% endif %}{% if block.element %} s{% endif %}"{% if block.element %} id="{{ block.element }}" data-chunk="{{ block.chunk }}"{% endif %}>{% if not block.read %}<span class="unread-tag">{{ t('listen.not_read') }}</span> {% endif %}{{ pieces(block) }}</p>
+<p class="block {{ block.kind }}{% if block.strip %} in-strip{% endif %}{% if not block.read %} unread{% endif %}{% if block.element %} s{% endif %}"{% if block.element %} id="{{ block.element }}" data-chunk="{{ block.chunk }}"{% endif %}>{% if not block.read %}<span class="unread-tag" lang="{{ t('common.language') }}">{{ t('listen.not_read') }}</span> {% endif %}{{ pieces(block) }}</p>
 {% endif %}
 {%- endmacro %}
 {#- An item of the figures pane (#2297, spec #2294 decisions 2, 5 and 6): its name, what its

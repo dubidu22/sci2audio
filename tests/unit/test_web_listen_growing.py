@@ -184,23 +184,25 @@ def test_the_chapter_list_shows_every_planned_chapter_with_its_state(growing: Gr
     assert 'id="waiting"' in text
 
 
+# what a screen reader hears, its frame in the interface's language (#2460)
+NOTE_1 = '<span lang="en">(read as “</span>Note 1.<span lang="en">”)</span>'
+IN_FULL = '<span lang="en">(read as “</span>Multi-Layer Perceptron<span lang="en">”)</span>'
+
+
 def test_a_growing_book_shows_the_footnote_hint_its_job_speaks(tmp_path: Path) -> None:
     """#2335: drawn with the web's note until the job's own record is written; a hint saved
     meanwhile is for audiobooks made after it."""
     data = noted_pdf([Text("Methods", 72, 72, size=16), Text(GATE_TEXT, 72, 100)])
     book = start_growing(tmp_path, ready=1, data=data, footnote_hints={"en": "Note {number}."})
     try:
-        assert "(read as “Note 1.”)" in book.page()
+        assert NOTE_1 in book.page()
         saved = book.client.put("/api/v1/settings", json={"footnote_hints": {"en": "Remark"}})
         assert saved.status_code == 200, saved.text
-        assert "(read as “Note 1.”)" in book.page()
+        assert NOTE_1 in book.page()
     finally:
         book.gate.set()
         wait(book.client, book.job)
-    assert "(read as “Note 1.”)" in book.page()
-
-
-IN_FULL = "(read as “Multi-Layer Perceptron”)"
+    assert NOTE_1 in book.page()
 
 
 def test_a_growing_book_marks_the_abbreviations_as_its_job_reads_them(tmp_path: Path) -> None:

@@ -163,9 +163,11 @@ def test_the_listen_page_of_an_epub_names_its_printed_pages(tmp_path: Path) -> N
     assert made["job"]["state"] == "done", made["job"]
     text = client.get(f"/documents/{made['doc']['id']}/listen").text
     marks = ["xi", "1", "4"]
-    assert all(f'<p class="page-mark"><span>Page {page}</span></p>' in text for page in marks)
+    # the interface's word, which names its language in the document's text (#2460)
+    mark = '<p class="page-mark" lang="en"><span>Page {}</span></p>'
+    assert all(mark.format(page) in text for page in marks)
     assert text.count('class="page-mark"') == len(marks)
     for page in ("xii", "2", "3"):
         # the label is drawn by the style sheet, so a sentence's text (the reading line, a
         # capture's sentence) never holds it
-        assert f'<span class="page-at" data-page="Page {page}"></span>' in text
+        assert f'<span class="page-at" data-page="Page {page}" lang="en"></span>' in text

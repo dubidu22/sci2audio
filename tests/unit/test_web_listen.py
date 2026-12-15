@@ -1122,3 +1122,60 @@ def test_the_page_offers_no_place_of_the_book_a_regenerate_is_replacing(tmp_path
     assert shelf.position() == before
     shelf.regenerated()
     assert 'id="resume"' in shelf.page()
+
+
+# ---- the interface's words on the sheet name the interface's language (#2460) --------------
+
+# an English EPUB with a reading ("ms"), a cut, printed pages at and inside a block, a code
+# block the figures pane shows and a reference list the voice leaves out
+LANGUAGES_PAPER = (
+    '<section epub:type="chapter"><span epub:type="pagebreak" id="pg-1" title="1"/>'
+    "<h1>1 Results</h1>"
+    "<p>It took 5 ms in all. They happen (Smith, 2020) and more"
+    ' <span epub:type="pagebreak" id="pg-2" title="2"/>on the next page.</p>'
+    "<pre><code>def f():\n    return 1</code></pre>"
+    "<p>Text after it.</p>"
+    "<h2>References</h2><ol><li>A. Smith. A book. 2020.</li></ol>"
+    "</section>"
+)
+
+
+@pytest.mark.parametrize(
+    ("language", "words"),
+    [
+        ("en", ("Page", "(read as “", "”)", "Not read:", "Shown beside")),
+        ("de", ("Seite", "(gelesen als „", "“)", "Nicht vorgelesen:", "Daneben gezeigt")),
+    ],
+)
+def test_the_interface_s_words_on_the_sheet_name_its_language(
+    tmp_path: Path, language: str, words: tuple[str, ...]
+) -> None:
+    """WCAG 3.1.2: a page mark, "(read as “…”)" around the words the voice said, the "Not
+    read:" tag and a notice box's "Shown beside" button are the interface's words in the
+    document's text. "(read as “…”)" names the interface's language for its frame only: the
+    words in the quotes are the document's, which they keep from the sheet."""
+    from epub_maker import make_epub
+
+    page_word, opened, closed, not_read, beside = words
+    client, _config = server(tmp_path)
+    with client:
+        client.cookies.set("sci2audio-language", language)
+        made = make(client, make_epub(LANGUAGES_PAPER), "paper.epub")
+        assert made["job"]["state"] == "done", made["job"]
+        page = client.get(f"/documents/{made['doc']['id']}/listen").text
+    sheet = page.split('id="text"', 1)[1].split('id="footnotes"', 1)[0]
+    assert sheet.startswith(' class="read-along" role="region"')
+    assert ' lang="en">' in sheet.split("\n", 1)[0]  # the document's language around it all
+    lang = f'lang="{language}"'
+    assert f'<p class="page-mark" {lang}><span>{page_word} 1</span></p>' in sheet
+    assert f'<span class="page-at" data-page="{page_word} 2" {lang}></span>' in sheet
+    said = (
+        f'<span class="said" title="[^"]*">ms</span><span class="visually-hidden">'
+        f" <span {lang}>{re.escape(opened)}</span>milliseconds"
+        f"<span {lang}>{re.escape(closed)}</span></span>"
+    )
+    assert re.search(said, sheet), sheet
+    tags = re.findall(r'<span class="unread-tag"[^>]*>[^<]*</span>', sheet)
+    assert tags == [f'<span class="unread-tag" {lang}>{not_read}</span>'] * 2
+    button = rf'<button type="button" class="sm shown-beside" [^>]*{lang}[^>]*>{beside}</button>'
+    assert re.search(button, sheet), sheet
