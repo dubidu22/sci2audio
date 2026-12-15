@@ -409,7 +409,15 @@ def untouched_elsewhere(one: dict[str, Any]) -> None:
     assert (one["book"] / "sub" / "book.mp3").read_bytes() == b"ID3 elsewhere"
 
 
-@pytest.mark.parametrize("name", ["../book.mp3", "sub/book.mp3", "sub\\book.mp3", "/book.mp3"])
+# a drive-relative name has a folder part on Windows only, where the chapter record refuses it
+DRIVE = ["C:book.mp3"]
+WINDOWS = os.name == "nt"
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["../book.mp3", "sub/book.mp3", "sub\\book.mp3", "/book.mp3", *(DRIVE if WINDOWS else [])],
+)
 def test_s5_a_chapter_record_with_a_folder_in_a_name_adds_nothing(
     one: dict[str, Any], name: str
 ) -> None:
@@ -423,7 +431,7 @@ def test_s5_a_chapter_record_with_a_folder_in_a_name_adds_nothing(
     untouched_elsewhere(one)
 
 
-@pytest.mark.parametrize("name", ["C:book.mp3", "a\x00b"])
+@pytest.mark.parametrize("name", ["a\x00b", *([] if WINDOWS else DRIVE)])
 def test_s5_a_chapter_record_entry_that_is_not_a_bare_name_is_refused(
     one: dict[str, Any], name: str
 ) -> None:
