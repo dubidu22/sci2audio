@@ -45,7 +45,7 @@ run changes nothing. Where a reading would give another rule or step something n
 number is left as printed: before a unit or an "x" the units step leaves alone
 (`_unit_left_alone`, `_x_left_alone`), before a dash, colon or slash that joins it to another
 number, and in a label's run that is left as printed. A full stop that ends a word counts as a
-space (`_STOP`), since the abbreviations step reads "Abb.1:1" as "Abbildung 1:1".
+space (`STOP_DE`), since the abbreviations step reads "Abb.1:1" as "Abbildung 1:1".
 """
 
 from __future__ import annotations
@@ -67,6 +67,7 @@ from sci2audio.textprep.notation import (
     ROMAN_PART,
     RUN_SEP,
     SQUARED_STATISTICS,
+    STOP_DE,
     SUPER,
     SUPER_DIGIT,
     SUPERSCRIPTS,
@@ -78,6 +79,7 @@ from sci2audio.textprep.notation import (
     fold,
     glued_to_a_word,
     in_a_glued_run,
+    iso_dates,
     pick,
     range_reason,
     roman_candidates,
@@ -555,27 +557,17 @@ def _joined_past_removal(
     return False
 
 
-# not after a full stop, but for one that ends a word: the abbreviations step reads "Abb.1:1"
-# as "Abbildung 1:1", so a second run must decide as the first ("x.5" is the variable x).
-# Rules that look for a letter before a number let an "x" stand there ("1x1:1"), since the
-# units step may read it "mal".
-_STOP = (
-    r"(?:(?<!\.)|(?<=[^\W\d_xX]\.)|(?<=[^\W\d_][xX]\.)|(?<=\d[xX]\.)"
-    # after a power too: "5 m^2.45:1" is "5 Quadratmeter.45:1" after the units step
-    r"|(?<=\^\d\.)|(?<=\^\d\d\.)|(?<=\}\.)|(?<=[⁰¹²³⁴⁵⁶⁷⁸⁹]\.)"
-    # and after "×", which the units step reads "mal"
-    r"|(?<=×\.))"
-)
-# ... or, for a comma decimal, a thousands number, a range, a fraction or a ratio, after a full
-# stop glued to a symbol the units step may read as a word: "1 %.452,5" is "ein Prozent.452,5"
-# after it, "1 %.3/4" "ein Prozent.3/4". The rules check that it reads a word glued to the stop
+# `STOP_DE` (a full stop only where it ends a word) or, for a comma decimal, a thousands
+# number, a range, a fraction or a ratio, after a full stop glued to a symbol the units step
+# may read as a word: "1 %.452,5" is "ein Prozent.452,5" after it, "1 %.3/4" "ein
+# Prozent.3/4". The rules check that it reads a word glued to the stop
 # (`_AfterNumber.word_ends_at`, `_symbol_left`): "%.452,5", with no number before the "%",
 # stays (#1082, #1083), and so does "A~.3/4", whose "~" is "etwa " with a space, before which
 # a second run sees a decimal point (#1235). The symbol is looked for first, so "}." after a
 # brace is asked too: "m^{2}." is "Quadratmeter.", a lone "}." stays (#1234)
 # A full stop after an abbreviation's own counts as such a symbol: "Max..452,5" is
 # "Maximal.452,5" to a second run, whose full stop follows a letter (#2172)
-_STOP_OR_SYMBOL = r"(?:(?<=[^\w\s]\.)(?P<symbol>)|" + _STOP + ")"
+_STOP_OR_SYMBOL = r"(?:(?<=[^\w\s]\.)(?P<symbol>)|" + STOP_DE + ")"
 
 
 @cache
@@ -991,11 +983,11 @@ def _thousands(
 # not before a ratio or a decimal, printed or read ("1234:1" is "1234 zu 1" after the first
 # run, "1687,5" is "1687 Komma 5": a year has no decimal part, #2127)
 _YEAR = re.compile(
-    r"(?<![^\WxX])(?<![,/:^\u2212-])" + _STOP + r"(?P<year>1[1-9]\d\d)(?P<er>er)?"
+    r"(?<![^\WxX])(?<![,/:^\u2212-])" + STOP_DE + r"(?P<year>1[1-9]\d\d)(?P<er>er)?"
     r"(?![^\WxX]|[/:]|[.,]\d|\s+zu\s+[.,]?\d|\s+" + _DECIMAL_WORD + r"\s+\d)"
 )
 _DECADE = re.compile(
-    r"(?<![^\WxX])(?<![,/:^\u2212])" + _STOP + r"(?P<year>1[1-9]\d0)er(?![^\W\d_])"
+    r"(?<![^\WxX])(?<![,/:^\u2212])" + STOP_DE + r"(?P<year>1[1-9]\d0)er(?![^\W\d_])"
 )
 
 
@@ -1269,7 +1261,7 @@ def _ordinal() -> re.Pattern[str]:
     return re.compile(
         # after an en dash too, which `_ordinals` reads only where a range reads it "bis"
         r"(?<![^\WxX])(?<![,/:-])"
-        + _STOP
+        + STOP_DE
         # a thousands point too: "1.998. Jahr" is the 1998th year, never a year (#1877)
         + r"(?P<n>\d{1,3}(?:\.\d{3})+|\d{1,6})\.(?=\s+[^\W\d_]|\s*"
         + _sign_start()
@@ -1279,14 +1271,6 @@ def _ordinal() -> re.Pattern[str]:
     )
 
 
-# after an en dash too, which the range rule reads "bis": a second run sees "bis 2019-03-05"
-# (#957)
-_ISO_DATE = re.compile(
-    r"(?<![^\WxX])(?<![:/-])(?<!\d,)"
-    + _STOP
-    + r"(?P<y>1[5-9]\d\d|20\d\d)-\n?(?P<m>0[1-9]|1[0-2])-\n?(?P<d>0[1-9]|[12]\d|3[01])"
-    r"(?![\d_]|[⁺⁻^-]|[.,:/]\d)"  # a letter after it: `_year_left_alone` decides
-)
 _THOUSANDS_ORDINAL = r"\d{1,3}(?:\.\d{3})+\.(?!\d)"
 _THOUSANDS_ORDINAL_AHEAD = re.compile(r"\s*(?=" + _THOUSANDS_ORDINAL + ")")
 # a full date ahead: "am 3.4. 12.03.2019" reads the first date too, as a second run, after
@@ -1320,7 +1304,7 @@ _NUMERIC_DATE = re.compile(
     r"(?<![^\WxX])(?:(?<![,/:-])|"
     + _AFTER_DATE_HYPHEN
     + r")"
-    + _STOP
+    + STOP_DE
     + r"(?P<d>0?[1-9]|[12]\d|3[01])\.(?P<m>0?[1-9]|1[0-2])\."
     # a year glued to "-" and a digit stays as printed ("3.4.2019-03-12", #303), unless a
     # full date follows: "3.4.2019-5.4.2019" is a range (#311)
@@ -1419,10 +1403,8 @@ def _date_words(
 def _dates(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
     found = []
     after = after or _AfterNumber(text)
-    for match in _ISO_DATE.finditer(text):
-        year, month, day = int(match["y"]), int(match["m"]), int(match["d"])
-        if day > calendar.monthrange(year, month)[1]:
-            continue
+    for match in iso_dates(text, "de"):
+        day, month = int(match["d"]), int(match["m"])
         words = _date_words(text, match.start(), day, month, match["y"])
         if words and not _year_left_alone(text, match.end()):
             found.append(_date(match, words))
@@ -1901,7 +1883,7 @@ _RATIO = re.compile(
 )
 _TIME = re.compile(
     r"(?<![^\WxX])(?<![:/,-])"
-    + _STOP
+    + STOP_DE
     + r"(?P<h>[01]?\d|2[0-4])[:.](?P<m>[0-5]\d)(?P<uhr>\s+Uhr\b)?(?![^\WxX]|[:/^⁺⁻]|[.,]\d)"
 )
 _TIME_BEFORE = re.compile(r"\b(?:um|ab|gegen|von|bis|zwischen|seit|und)\s+\Z", re.IGNORECASE)
@@ -2016,14 +1998,20 @@ def _ratios(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
 
 
 # --- N-de-9 powers --------------------------------------------------------------------------
-_POWER_OF_TEN = re.compile(r"(?<![^\WxX])(?<![,^])" + _STOP + r"(?P<base>10)(?P<exp>" + SUPER + ")")
+_POWER_OF_TEN = re.compile(
+    r"(?<![^\WxX])(?<![,^])" + STOP_DE + r"(?P<base>10)(?P<exp>" + SUPER + ")"
+)
 _SIGNED_POWER = re.compile(
-    r"(?<![^\WxX])(?<![,^])" + _STOP + r"(?P<base>\d+)(?P<exp>[⁺⁻][" + SUPERSCRIPTS + "]+)(?![⁺⁻^])"
+    r"(?<![^\WxX])(?<![,^])"
+    + STOP_DE
+    + r"(?P<base>\d+)(?P<exp>[⁺⁻]["
+    + SUPERSCRIPTS
+    + "]+)(?![⁺⁻^])"
 )
 _CARET = re.compile(
     # after an x glued to a number too, which the units step reads "mal": "1x1^1"
     r"(?:(?<![\w,])|(?<=\d[xX])|(?<=\d [xX]))"
-    + _STOP
+    + STOP_DE
     + r"(?P<base>\d+|[^\W\d_"
     + SUPERSCRIPTS
     + r"])"

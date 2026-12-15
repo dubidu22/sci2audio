@@ -78,6 +78,7 @@ from sci2audio.textprep.notation import (
     exponent_words,
     fold,
     glued_to_a_word,
+    iso_dates,
     outside_glued_runs,
     pick,
     ratios,
@@ -85,6 +86,7 @@ from sci2audio.textprep.notation import (
     roman_value,
     text_before,
     to_edits,
+    unit_follows,
 )
 from sci2audio.textprep.numbers_de import (
     FRACTIONS_OF_ONE,
@@ -316,13 +318,7 @@ _UNIT_CHAIN_AFTER_FRACTION = re.compile(
     + r"⁺⁻]*[\s·⋅]+)*\Z"
 )
 
-# --- N9 ISO dates ----------------------------------------------------------------------------
-# after an en dash too, which the range rule reads "to": a second run sees "to 2019-03-05"
-# ("2019-03-01–2019-03-05", "3–1999-02-01", #957)
-_ISO_DATE = re.compile(
-    r"(?<![\w.:/-])(?P<y>1[5-9]\d\d|20\d\d)-\n?(?P<m>0[1-9]|1[0-2])-\n?(?P<d>0[1-9]|[12]\d|3[01])"
-    r"(?![\w⁺⁻^-]|[.,]\d)"  # not before a power: "2019-03-12⁻⁴" is no date
-)
+# --- N9 dates (the ISO date's shape is `notation.iso_dates`) --------------------------------------
 # a slash date (#131) takes the ISO date's year: four digits from 1500, no hyphen or other
 # slash beside it ("03/12/2019-05/12/2019", "a/03/12/2019" and a path stay as printed), but
 # an en dash, which the range rule reads "to" between two dates; its day and month may have
@@ -699,13 +695,15 @@ def _unjoined(
 
 def _iso_dates(text: str) -> list[Candidate]:
     found = []
-    for match in _ISO_DATE.finditer(text):
+    for match in iso_dates(text, "en"):
         year, month, day = int(match["y"]), int(match["m"]), int(match["d"])
-        if day > calendar.monthrange(year, month)[1]:
-            continue
         words = f"{day} {calendar.month_name[month]} {year}"
         if text[match.end() : match.end() + 1] == ":" and _ratio_after(words, text, match.end()):
             continue  # "1999-02-01:3": "1 February 1999:3" would be a ratio next time (#1053)
+        if unit_follows(text, match.end(), "en") and _unit_read_after_year(
+            words, text, match.end()
+        ):
+            continue  # "2019-03-12 W": "12 March 2019 W" would be "2019 watts" next time (#2057)
         found.append(Candidate(*match.span(), words, f'date "{match.group()}" read as "{words}"'))
     return found
 
@@ -901,10 +899,22 @@ def _read_on_after(words: str, text: str, end: int) -> bool:
     around = words + text[end : end + WINDOW]
     if any(c.start == year for c in _counts(around)):
         return True
-    for unit in readings_of("units", around, "en"):
-        if unit.end > year and not around[len(words) : max(unit.start, len(words))].strip():
-            return True
+    if _unit_read_after_year(words, text, end):
+        return True
     return text[end : end + 1] == ":" and _ratio_after(words, text, end)
+
+
+def _unit_read_after_year(words: str, text: str, end: int) -> bool:
+    """True if the units step reads a unit after the year that `words`, a date's reading,
+    end in, once they stand where the date ending at `end` was, as a second run sees them:
+    "3 December 2019 kg" would read "kilograms" with the year as its number. Only a window
+    after `end` is read."""
+    year = len(words) - 4
+    around = words + text[end : end + WINDOW]
+    return any(
+        unit.end > year and not around[len(words) : max(unit.start, len(words))].strip()
+        for unit in readings_of("units", around, "en")
+    )
 
 
 def _ratio_after(words: str, text: str, end: int) -> bool:
