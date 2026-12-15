@@ -44,6 +44,11 @@ function readAlong() {
   let current = -1; // the chunk highlighted
   let marked = null; // its element
   let following = true; // false after the person scrolled away by hand (D-301)
+  // set before the layout can first change (#2457): the sentence reveal() brings into view,
+  // the frame that watches its scroll end, the frame keepInView() waits for
+  let aim = null;
+  let settling = 0;
+  let keeping = 0;
   let frame = 0;
   // a jump waiting for its file to load or the seek before it to end: {event, run, time}
   let pending = null;
@@ -93,6 +98,8 @@ function readAlong() {
     pad();
     placeBars();
     if (chosen) keepStrip(true);
+    keepInView(); // its notes leave the text or come back, and its room changes (#2457)
+    noteInView();
   });
 
   // its handle sizes it (#2312, spec decision 19): at least its head and two lines of note
@@ -135,12 +142,16 @@ function readAlong() {
     chosen: keepStrip,
   });
   pad();
+  const padded = () => {
+    pad();
+    keepInView(); // less room or more above the dock (#2457)
+  };
   if (window.ResizeObserver) {
-    const observer = new ResizeObserver(pad);
+    const observer = new ResizeObserver(padded);
     observer.observe(bar);
     if (stripArea) observer.observe(stripArea);
   }
-  window.addEventListener("resize", pad);
+  window.addEventListener("resize", padded);
 
   if (data.mode === "m4b" && !audio.canPlayType('audio/mp4; codecs="mp4a.40.2"')) {
     say(tr("player.cannot_play"), true);
@@ -334,6 +345,7 @@ function readAlong() {
   // strip's group of the place instead of the notes the listener looked at (#2311, #2314)
   function jumped() {
     if (fronted) showsBefore = -1;
+    stripScrolled = false; // the strip's list follows the voice again (#2457)
     if (browsing) {
       browsing = false;
       placeGroup = undefined;
@@ -349,6 +361,7 @@ function readAlong() {
     placeBars();
     figuresSize?.update();
     if (chosen) keepPane(true);
+    keepInView(); // the text's column changes, and the text reflows (#2457)
   });
   // how the listener left it is kept for every document (#2317): its width at most 60%
   const keepPane = layout.keeper("figures", 60, figuresFold, () => figuresSize);
@@ -423,6 +436,7 @@ function readAlong() {
   // (#2314), until the voice's place has another group, or a jump
   let browsing = false;
   let readNote = null; // the item marked as being read
+  let stripScrolled = false; // the listener scrolled the list since it showed this group
   const stripBack = document.getElementById("footnotes-back");
   const stripForward = document.getElementById("footnotes-forward");
 
@@ -477,6 +491,21 @@ function readAlong() {
     readNote?.classList.remove("reading");
     readNote = reading;
     readNote?.classList.add("reading");
+    noteInView();
+  }
+
+  // The note being read comes into view in the strip's list, also the next one of a group
+  // that shares a sentence; one taller than the list shows its start (#2457, spec decision
+  // 13). A listener who scrolled the list is left alone until the strip shows another group.
+  function noteInView() {
+    if (!readNote || readNote.hidden || stripScrolled || stripFold?.minimised()) return;
+    const list = stripList.getBoundingClientRect();
+    const top = list.top + stripList.clientTop;
+    const bottom = top + stripList.clientHeight;
+    const box = readNote.getBoundingClientRect();
+    // whole pixels, rounded so that none of the note is cut off: WebKit scrolls by whole ones
+    if (box.top < top || box.height > bottom - top) stripList.scrollTop += Math.floor(box.top - top);
+    else if (box.bottom > bottom) stripList.scrollTop += Math.ceil(box.bottom - bottom);
   }
 
   // the notes of one group, in reading order
@@ -492,6 +521,7 @@ function readAlong() {
     if (held?.hidden) stripList.focus({ preventScroll: true });
     stripFirst.hidden = items.length > 0;
     stripList.scrollTop = 0;
+    stripScrolled = false;
     shownGroup = group;
     drawArrows();
   }
@@ -715,17 +745,102 @@ function readAlong() {
     return box.top >= 0 && box.bottom <= dockTop();
   }
 
-  function reveal(element) {
-    if (!element || !follow.checked || !following || visible(element)) return;
-    const behavior = reduced.matches ? "auto" : "smooth";
+  // ---- keeping the sentence being read in view (D-301, #2457) ----------------------------
+  // While the page follows the voice, the sentence being read is in view. Every move goes
+  // through reveal(), and every change of the layout through keepInView().
+
+  // where the sentence being read is seen: a note's sentence the footnote strip took out of
+  // the text has no box (#2311), and the sentence holding the note's mark stands for it
+  function seenAt(element) {
+    if (!element || element.getClientRects().length) return element;
+    const note = noteRead(current);
+    const mark = note ? chunks[note.show[1]] : null;
+    const holder = mark ? document.getElementById(mark[3]) : null;
+    return holder?.getClientRects().length ? holder : null;
+  }
+
+  // an element taller than the window above the dock (a long code listing, #280) stands right
+  // when its start shows, where the spoken notice is; any other when all of it shows
+  function standsRight(element) {
     const box = element.getBoundingClientRect();
-    if (box.height > dockTop()) {
-      // taller than the window above the dock (a long code listing, #280): its start, where
-      // the spoken notice stands, goes to the window's top instead of out of sight above it
-      window.scrollBy({ top: box.top - 8, behavior });
-      return;
+    if (box.height > dockTop()) return box.top >= 0 && box.top < dockTop();
+    return box.top >= 0 && box.bottom <= dockTop();
+  }
+
+  // the page's scroll that brings `element` into view: its middle to the middle of the window
+  // above the dock, or a tall one's start to the window's top
+  function aimAt(element) {
+    const box = element.getBoundingClientRect();
+    const by = box.height > dockTop() ? box.top - 8 : box.top + box.height / 2 - dockTop() / 2;
+    const most = document.documentElement.scrollHeight - window.innerHeight;
+    return Math.round(Math.max(0, Math.min(window.scrollY + by, most)));
+  }
+
+  // A scroll aims by the chapters' heights as the browser knows them, and those of chapters it
+  // has not laid out yet are guesses (content-visibility, app.css) that come true on the way:
+  // a far jump ends thousands of pixels off. So once the scroll has ended and the page has
+  // laid itself out, the place is checked and, where the sentence is not in view, set again
+  // at once, a few times at most. A near step lands right and scrolls once.
+  const STILL = 3; // frames without a scroll: the layout has had its frame
+  const ENDED = 12; // frames without a scroll short of the aim: the scroll stopped there
+  const CORRECTIONS = 5;
+  function reveal(element, instant = false) {
+    if (!element || !follow.checked || !following) return;
+    if (element === aim && settling && !instant) return; // on its way already
+    aim = element;
+    const seen = seenAt(element);
+    if (!seen) return;
+    let target = window.scrollY;
+    if (!visible(seen)) {
+      target = aimAt(seen);
+      window.scrollTo({ top: target, behavior: instant || reduced.matches ? "auto" : "smooth" });
     }
-    element.scrollIntoView({ block: "center", behavior });
+    settle(target);
+  }
+
+  function settle(target) {
+    cancelAnimationFrame(settling);
+    let last = window.scrollY;
+    let still = 0;
+    let corrections = 0;
+    const step = () => {
+      settling = 0;
+      if (aim !== marked || !following || !follow.checked) return;
+      if (window.scrollY !== last) {
+        last = window.scrollY;
+        still = 0;
+      } else still += 1;
+      const arrived = Math.abs(window.scrollY - target) < 1;
+      if (still < (arrived ? STILL : ENDED)) {
+        settling = requestAnimationFrame(step);
+        return;
+      }
+      const seen = seenAt(aim);
+      if (!seen || standsRight(seen) || corrections >= CORRECTIONS) {
+        aim = null;
+        return;
+      }
+      corrections += 1;
+      target = aimAt(seen);
+      window.scrollTo({ top: target, behavior: "auto" });
+      last = window.scrollY;
+      still = 0;
+      settling = requestAnimationFrame(step);
+    };
+    settling = requestAnimationFrame(step);
+  }
+
+  // The pane, the strip, the window or the side panel changed: the text reflows, or the room
+  // above the dock changes, and the sentence being read may leave the window. It comes back at
+  // once, also while paused; a listener who scrolled away keeps their place.
+  function keepInView() {
+    if (keeping) return;
+    keeping = requestAnimationFrame(() => {
+      keeping = 0;
+      if (focusing || !marked || settling) return; // a reveal under way checks its own end
+      const seen = seenAt(marked);
+      if (seen && !standsRight(seen)) reveal(marked, true);
+    });
   }
 
   // ---- the highlight (#392, #452) -------------------------------------------------------
@@ -1351,6 +1466,16 @@ function readAlong() {
     const watch = new ResizeObserver(placeBars);
     watch.observe(text);
     if (focusBar) watch.observe(focusBar.parentElement);
+    // a column of another width reflows the text: the pane or the side panel moved, the
+    // window changed (#2457). A change of its height alone is a chapter laid out as the page
+    // scrolls, which a reveal under way checks itself.
+    let width = text.getBoundingClientRect().width;
+    new ResizeObserver(() => {
+      const now = text.getBoundingClientRect().width;
+      if (Math.abs(now - width) < 0.5) return;
+      width = now;
+      keepInView();
+    }).observe(text);
   }
   // a chapter far from the window is laid out again once it comes near (content-visibility)
   const laidOut = (chapter) => chapter.addEventListener("contentvisibilityautostatechange", placeBars);
@@ -2160,7 +2285,30 @@ function readAlong() {
 
   // ---- following the reading (D-301) -----------------------------------------------------
 
-  function scrolledByHand() {
+  // the list a scroll from `target` moves instead of the page: the nearest box inside the page
+  // that scrolls, has more than it shows and keeps a scroll to itself also at its end, as the
+  // pane's and the strip's lists do (app.css). Any other box may hand a scroll on to the page.
+  // The room left one way is not asked: the browser scrolls before a passive listener hears
+  // of it.
+  function scrollsInside(target) {
+    for (let box = target instanceof Element ? target : null; box; box = box.parentElement) {
+      if (box === document.body || box === document.documentElement) return null;
+      const style = getComputedStyle(box);
+      if (!/auto|scroll/.test(style.overflowY) || box.scrollHeight - box.clientHeight < 1) continue;
+      return style.overscrollBehaviorY === "auto" ? null : box;
+    }
+    return null;
+  }
+
+  // only a scroll that moves the page stops the following: one of the figures pane's list or
+  // the strip's leaves it on (#2457), and one of the strip's list leaves that list where the
+  // listener put it
+  function scrolledByHand(event) {
+    const inside = scrollsInside(event.target);
+    if (inside) {
+      if (inside === stripList) stripScrolled = true;
+      return;
+    }
     if (focusing || !following || !follow.checked) return;
     if (document.querySelector("dialog[open]")) return; // what scrolls is the dialog (#2303)
     following = false;
@@ -2171,7 +2319,7 @@ function readAlong() {
   document.addEventListener("keydown", (event) => {
     if (event.defaultPrevented || !SCROLL_KEYS.has(event.key)) return; // not a key taken above
     if (event.target.closest("button, input, select, textarea, audio, summary, a")) return;
-    scrolledByHand();
+    scrolledByHand(event);
   });
   back.addEventListener("click", () => {
     following = true;
