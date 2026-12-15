@@ -164,7 +164,7 @@ def test_by_keyboard_an_item_is_quoted_with_its_flags_and_the_audio_untouched(
     expect(entry(page, "Mark")).to_be_focused()
     page.keyboard.press(tab_key(page))
     expect(menu(page)).to_be_hidden()
-    assert page.evaluate("(b) => document.activeElement !== null", block)
+    expect(button).not_to_be_focused()
     # choosing Quote saves it at the item's sentence; the focus on the Capture button
     button.focus()
     page.keyboard.press("ArrowDown")
@@ -182,6 +182,17 @@ def test_by_keyboard_an_item_is_quoted_with_its_flags_and_the_audio_untouched(
     expect(item(page, block).locator(".pane-held")).to_have_text("Captured: Quote")
     expect(page.locator("#capture-ticks rect.f-quote")).to_have_count(1)
     assert opens != chunk  # the label's sentence opens the quote, the longer one holds it
+    # while the voice reads, a capture neither stops it nor moves it back
+    page.locator("#play").click()
+    page.wait_for_function("() => !document.getElementById('audio').paused")
+    start = audio_at(page)[1]
+    button.focus()
+    page.keyboard.press("ArrowUp")
+    page.keyboard.press("Enter")
+    told(page, "Marked: page 1.")
+    still_paused, now = audio_at(page)
+    assert not still_paused
+    assert start <= now < start + 10
     assert not live.outside
 
 
@@ -369,6 +380,30 @@ def formulas(count: int = 8) -> bytes:
     return "\n".join(parts).encode()
 
 
+def menu_fits(page: Page) -> dict[str, Any]:
+    """How the open menu lies in the pane's list, its item and its entries in theirs."""
+    found: dict[str, Any] = page.evaluate(
+        """() => {
+            const list = document.getElementById('figures-list').getBoundingClientRect();
+            const menu = document.getElementById('item-capture-menu');
+            const box = menu.getBoundingClientRect();
+            const item = menu.closest('.pane-item').getBoundingClientRect();
+            const entries = [...menu.querySelectorAll('button')].map((b) => {
+                const own = b.getBoundingClientRect();
+                return [...b.children].every((c) => {
+                    const r = c.getBoundingClientRect();
+                    return !r.width || (r.left >= own.left - 0.5 && r.right <= own.right + 0.5);
+                }) && b.scrollWidth <= b.clientWidth;
+            });
+            return { inside: box.top >= list.top - 0.5 && box.bottom <= list.bottom + 0.5
+                && box.left >= list.left - 0.5 && box.right <= list.right + 0.5,
+                narrower: box.width <= item.width + 0.5, entries,
+                caps: menu.querySelectorAll('kbd').length };
+        }"""
+    )
+    return found
+
+
 @pytest.mark.parametrize(
     "size", [{"width": 1280, "height": 800}, {"width": 1024, "height": 560}], ids=["1280", "1024"]
 )
@@ -396,50 +431,31 @@ def test_the_last_items_menu_lies_whole_in_the_narrow_pane_in_german(
     page.keyboard.press("Enter")
     expect(menu(page).get_by_role("menuitem", name="Notiz", exact=True)).to_be_focused()
     frames(page)
-    found = page.evaluate(
-        """() => {
-            const list = document.getElementById('figures-list').getBoundingClientRect();
-            const menu = document.getElementById('item-capture-menu');
-            const box = menu.getBoundingClientRect();
-            const item = menu.closest('.pane-item').getBoundingClientRect();
-            const entries = [...menu.querySelectorAll('button')].map((b) => {
-                const own = b.getBoundingClientRect();
-                return [...b.children].every((c) => {
-                    const r = c.getBoundingClientRect();
-                    return !r.width || (r.left >= own.left - 0.5 && r.right <= own.right + 0.5);
-                }) && b.scrollWidth <= b.clientWidth;
-            });
-            return { inside: box.top >= list.top - 0.5 && box.bottom <= list.bottom + 0.5
-                && box.left >= list.left - 0.5 && box.right <= list.right + 0.5,
-                narrower: box.width <= item.width + 0.5, entries,
-                caps: menu.querySelectorAll('kbd').length };
-        }"""
-    )
+    found = menu_fits(page)
     assert found["inside"], found
     assert found["narrower"], found
     assert all(found["entries"]), found
     assert found["caps"] == 4
-    # the long German names of a note and a card that is there fit too
+    # with a note and a card there, their long German names fit too
     page.keyboard.press("Escape")
-    choose(page, last, "Zitat")
-    page.evaluate(
-        """() => {
-            for (const l of document.querySelectorAll('#item-capture-menu [data-edit]'))
-                l.dataset.new = l.dataset.edit;
-        }"""
-    )
-    capture_button(page, last).click()
-    expect(menu(page).get_by_role("menuitem", name="Notiz bearbeiten", exact=True)).to_be_visible()
-    fits = page.evaluate(
-        """() => [...document.querySelectorAll('#item-capture-menu button')].every((b) => {
-            const own = b.getBoundingClientRect();
-            return [...b.children].every((c) => {
-                const r = c.getBoundingClientRect();
-                return !r.width || (r.left >= own.left - 0.5 && r.right <= own.right + 0.5);
-            });
-        })"""
-    )
-    assert fits
+    for kind, name in (("note", "Notiz"), ("card", "Karte")):
+        choose(page, last, name)
+        box = page.locator("#capture-composer textarea")
+        expect(box).to_be_focused()
+        box.fill("Summe.")
+        page.keyboard.press("Control+Enter")
+        expect(page.locator(f"#capture-list > li[data-kind='{kind}']")).to_have_count(1)
+        page.locator("#panel-close").click()
+    capture_button(page, last).focus()
+    page.keyboard.press("Enter")
+    for name in ("Notiz bearbeiten", "Karte bearbeiten"):
+        expect(menu(page).get_by_role("menuitem", name=name, exact=True)).to_be_visible()
+    frames(page)
+    found = menu_fits(page)
+    assert found["inside"], found
+    assert found["narrower"], found
+    assert all(found["entries"]), found
+    assert found["caps"] == 4
     page.set_extra_http_headers({})
     assert not live.outside
 
@@ -470,7 +486,17 @@ def test_the_open_menu_stays_as_an_item_arrives_and_closes_when_its_item_goes(
             const m = document.getElementById('item-capture-menu').getBoundingClientRect();
             return m.top >= l.top - 0.5 && m.bottom <= l.bottom + 0.5; }"""
     )
+    # Tab closes it and goes on from the button
+    page.keyboard.press("Escape")
+    capture_button(page, code).focus()
+    page.keyboard.press("Enter")
+    page.keyboard.press(tab_key(page))
+    expect(menu(page)).to_be_hidden()
+    expect(item(page, formula).locator(".pane-play")).to_be_focused()
     # a rewind that removes its item closes it, the focus on the pane's list
+    capture_button(page, formula).focus()
+    page.keyboard.press("Enter")
+    expect(menu(page)).to_be_visible()
     move_to(page, events[0][0] - 0.3)
     wait_shown(page, [])
     expect(menu(page)).to_be_hidden()
@@ -490,6 +516,10 @@ def test_the_open_menu_stays_as_an_item_arrives_and_closes_when_its_item_goes(
     expect(menu(page)).to_be_visible()
     page.keyboard.press("f")
     expect(menu(page)).to_be_hidden()
+    page.keyboard.press("f")  # back on the sheet it is still closed
+    expect(capture_button(page, formula)).to_be_visible()
+    expect(menu(page)).to_be_hidden()
+    expect(capture_button(page, formula)).to_have_attribute("aria-expanded", "false")
     assert not live.outside
 
 

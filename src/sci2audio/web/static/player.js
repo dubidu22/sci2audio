@@ -1944,8 +1944,8 @@ function readAlong() {
     drawCaptures();
   }
 
-  // what a key or a menu captures at: the sentence a key acts on, or the pane item `item`
-  // (#2470), each with where the server is to place it, the captures of its kind there, the
+  // what a key or a menu captures at: the sentence a key acts on, or pane item `item` (#2470),
+  // each with where the server is to place it, the captures of its kind there, the
   // sentence a box quotes, and where the focus goes back to after a box (null: the dock's key)
   function targetOf(item) {
     if (item !== null) return itemTarget(item);
@@ -2091,8 +2091,8 @@ function readAlong() {
     };
   }
 
-  // the entries as the item's captures stand: a check on Quote and Mark it has, "Edit note"
-  // and "Edit card" where it has one
+  // the entries as the item's captures stand: a check on a Quote or Mark it has, and where it
+  // has a note or a card, "Edit note" or "Edit card" in place of the kind
   function drawItemMenu() {
     const block = Number(itemMenu?.button()?.dataset.block);
     for (const entry of itemMenuList.querySelectorAll("[data-kind]")) {
@@ -3465,8 +3465,8 @@ function contextPanel() {
 // outside closes it; a press inside keeps it open, though Safari moves the focus out to the
 // page on a press there (#699). A chosen item gives the focus to the button and closes the
 // menu before `choose(item, button)` acts, so an item that takes the focus itself (the side
-// panel over the pane, Focus listening) keeps it. One menu may serve many buttons: `opened`
-// readies it for the button it opens from (`show`), and `inside(target)` says what belongs
+// panel over the pane, Focus listening) keeps it. One menu may serve many buttons, so
+// `opened` readies it for the button it opens from (`show`), and `inside(target)` says what belongs
 // to the open menu and its button. `shut()` closes it and moves no focus.
 const MENU_ITEMS = '[role="menuitem"], [role="menuitemcheckbox"]';
 
@@ -3542,7 +3542,6 @@ function menuButton(menu, { choose, opened = () => {}, inside }) {
   return {
     pressed,
     keyed,
-    choose: (item) => item.click(),
     shut: () => {
       if (open()) show(from, false);
     },

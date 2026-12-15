@@ -368,15 +368,19 @@ def _item_anchor(sentences: SentenceMap, block: int, firsts: list[int]) -> tuple
         return opens, head
     for first in firsts[1:]:
         tail = sentences.anchor(first)
-        if tail.end > head.end and _says_more(tail.text, ""):
-            text = sentences.document.blocks[block].text[head.start : tail.end]
+        text = sentences.document.blocks[block].text[head.start : tail.end]
+        # the whole run is asked too: the label itself may be cut ("Fig." and "1.")
+        if tail.end > head.end and _says_more(tail.text, "") and _says_more(text, label):
             return opens, Anchor(block, head.start, tail.end, text)
     return opens, head
 
 
 def _says_more(text: str, label: str) -> bool:
-    """Whether `text` holds a letter or digit beyond `label`, white space left out of both."""
+    """Whether `text` holds a letter or digit beyond `label`, white space left out of both;
+    the label's beginning alone does not."""
     bare = "".join(text.split())
+    if label.startswith(bare):
+        return False
     if label:
         bare = bare.replace(label, "", 1)
     return any(char.isalnum() for char in bare)

@@ -63,6 +63,15 @@ def test_a_label_printed_across_a_line_break_is_still_the_label_alone() -> None:
     assert found[0].opens == 0
 
 
+def test_a_label_cut_into_two_sentences_is_still_the_label_alone() -> None:
+    text = "Fig. 1. A chart of it. More."
+    found = sentences_of(
+        [("figure", ""), caption(text, 0, "Fig. 1")],
+        [(1, 0, 4), (1, 5, 7), (1, 8, 22), (1, 23, 28)],
+    )
+    assert found == {0: ItemSentence(2, 0, Anchor(1, 0, 22, "Fig. 1. A chart of it."))}
+
+
 def test_a_caption_that_is_only_its_label_keeps_the_label() -> None:
     found = sentences_of([("figure", ""), caption("Fig. 3", 0, "Fig. 3")], [(1, 0, 6)])
     assert found == {0: ItemSentence(0, 0, Anchor(1, 0, 6, "Fig. 3"))}
