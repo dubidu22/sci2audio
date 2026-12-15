@@ -1268,7 +1268,10 @@ function readAlong() {
   });
   document.getElementById("previous-sentence").addEventListener("click", () => {
     const start = current >= 0 ? firstOf[current] : -1;
-    const into = start >= 0 ? bookTime() - chunks[start][0] : 0;
+    // a step still waiting for the seek before it is where the voice is: the audio's time
+    // is that older seek's, and quick presses would restart a sentence (#2486)
+    const time = pending ? pending.time : bookTime();
+    const into = start >= 0 ? time - chunks[start][0] : 0;
     let target = !audio.paused && into > RESTART_AFTER ? start : start - 1;
     while (target > 0 && skippedHolding(target)) target--;
     target = target >= 0 ? firstOf[target] : 0;

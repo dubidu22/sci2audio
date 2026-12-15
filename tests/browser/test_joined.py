@@ -101,6 +101,36 @@ def first_step(page: Page, data: dict[str, Any]) -> None:
     wait_for_seek(page, data["chunks"][0][0])
 
 
+def seeks_run_late(page: Page) -> None:
+    """Every seek from here on takes 0.3 s longer, as on a busy computer (#2453): the audio
+    element says `seeking` and gives the new time at once, and its `seeked` comes late."""
+    page.evaluate(
+        """() => {
+            const audio = document.getElementById('audio');
+            const own = (name) => Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, name);
+            const time = own('currentTime'), seeking = own('seeking');
+            let held = null; // where the seek held back goes
+            Object.defineProperty(audio, 'currentTime', {
+                configurable: true,
+                get: () => held ?? time.get.call(audio),
+                set: (to) => {
+                    const waiting = held !== null;
+                    held = to;
+                    if (waiting) return;
+                    setTimeout(() => {
+                        time.set.call(audio, held);
+                        held = null;
+                    }, 300);
+                },
+            });
+            Object.defineProperty(audio, 'seeking', {
+                configurable: true,
+                get: () => held !== null || seeking.get.call(audio),
+            });
+        }"""
+    )
+
+
 def test_the_mark_and_the_bar_stay_on_the_sentence_through_its_pieces(
     signed_in: Page, live: Live, tmp_path: Path
 ) -> None:
@@ -186,6 +216,47 @@ def test_next_and_previous_step_over_the_cut_sentence_whole(
     assert highlighted(page) == data["element"]
     time = page.evaluate("() => document.getElementById('audio').currentTime")
     assert chunks[first][0] - 0.05 <= time < chunks[first][0] + 0.5, time
+
+
+def test_quick_presses_of_previous_while_playing_each_go_one_sentence_back(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """#2486: a step waits for the seek before it to end (one seek at a time, #720), and
+    until then the audio's time is that seek's. Previous pressed meanwhile counts how far
+    the voice is into the sentence from the step's place: from the older time it was far
+    into it and restarted it instead of going one further back."""
+    page = signed_in
+    data = listen_to_cut(page, live, tmp_path)
+    chunks = data["chunks"]
+    first = chunk_id(page, "A short sentence first.")
+    page.locator(f"#{data['after']}").click()  # the last sentence
+    page.wait_for_function("() => !document.getElementById('audio').paused")
+    wait_for_seek(page)
+    seeks_run_late(page)
+    # in one task, so no seek ends between them however busy the computer: a click plays
+    # the last sentence from its start, then three presses of Previous
+    page.evaluate(
+        """(last) => {
+            document.getElementById(last).click();
+            const previous = document.getElementById('previous-sentence');
+            for (let n = 0; n < 3; n++) previous.click();
+        }""",
+        data["after"],
+    )
+    # the cut sentence, the short one before it, and the first
+    assert highlighted(page) == first
+    # and the voice plays there once the seeks held back have ended
+    page.wait_for_function(
+        """(start) => {
+            const audio = document.getElementById('audio');
+            return !audio.seeking && Math.abs(audio.currentTime - start) < 1;
+        }""",
+        arg=chunks[0][0],
+    )
+    assert highlighted(page) == first
+    assert not paused(page)
+    time = page.evaluate("() => document.getElementById('audio').currentTime")
+    assert chunks[0][0] - 0.05 <= time < chunks[0][0] + 1, time
 
 
 def test_a_click_on_the_cut_sentence_plays_it_from_its_start(
