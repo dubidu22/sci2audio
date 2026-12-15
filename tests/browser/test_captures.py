@@ -16,7 +16,15 @@ from playwright.sync_api import Page, Route, expect
 from test_focus import colours, nobody_focused, order
 from test_player import listen_to, make_audiobook, paused
 
-from conftest import Live, axe_problems, check_axe, open_side_panel, still, tab_key
+from conftest import (
+    Live,
+    axe_problems,
+    check_axe,
+    looked_at_rest,
+    open_side_panel,
+    still,
+    tab_key,
+)
 
 # counts the tones the page plays (#397): the page makes them itself, nothing is fetched
 COUNT_TONES = """
@@ -37,28 +45,37 @@ COUNT_TONES = """
 
 def flags_at(page: Page, element: str) -> list[dict[str, Any]]:
     """The flags of the element, in the order they stand, with where each stands against the
-    element's first line and the sheet's text column, after the next frames."""
-    page.wait_for_timeout(600)  # past the slide
-    found: list[dict[str, Any]] = page.evaluate(
-        """(id) => {
-            const line = [...document.getElementById(id).getClientRects()].find((r) => r.width);
-            const column = document.getElementById('text').getBoundingClientRect();
-            return [...document.querySelectorAll(`#capture-flags [data-for="${id}"]`)]
-                .filter((flag) => !flag.hidden)
-                .map((flag) => {
-                    const box = flag.getBoundingClientRect();
-                    return {
-                        kind: flag.dataset.kind,
-                        middle: box.top + box.height / 2 - (line.top + line.height / 2),
-                        left: box.left - column.right, x: box.left,
-                        width: box.width, height: box.height,
-                        background: getComputedStyle(flag).backgroundColor,
-                    };
-                })
-                .sort((a, b) => a.x - b.x);
-        }""",
-        element,
-    )
+    element's first line and the sheet's text column, once they are at rest: placed (in a
+    frame of their own, which a busy computer draws late, #2404) and their slide out of the
+    sheet's edge over. The caller waits for the captures themselves (the toast's words, a
+    key's state): this waits for frames, never for the flags it wants."""
+    look = """(id) => {
+        const flags = document.getElementById('capture-flags');
+        const line = [...document.getElementById(id).getClientRects()].find((r) => r.width);
+        const column = document.getElementById('text').getBoundingClientRect();
+        // a scroll under way changes the last digits of a difference
+        const rounded = (px) => Math.round(px * 100) / 100;
+        const found = [...flags.querySelectorAll(`[data-for="${id}"]`)]
+            .filter((flag) => !flag.hidden)
+            .map((flag) => {
+                const box = flag.getBoundingClientRect();
+                return {
+                    kind: flag.dataset.kind,
+                    middle: rounded(box.top + box.height / 2 - (line.top + line.height / 2)),
+                    left: rounded(box.left - column.right), x: box.left,
+                    width: box.width, height: box.height,
+                    background: getComputedStyle(flag).backgroundColor,
+                };
+            })
+            .sort((a, b) => a.x - b.x);
+        const sliding = flags.querySelectorAll('.flag.new').length
+            + flags.getAnimations({ subtree: true }).length;
+        return { found, sliding };
+    }"""
+    at, rest = looked_at_rest(page, look, element)
+    assert rest, f"the flags never came to rest: {at}"
+    assert at["sliding"] == 0, at
+    found: list[dict[str, Any]] = at["found"]
     return found
 
 
@@ -176,6 +193,30 @@ def test_m_and_q_capture_at_once_with_a_flag_a_tick_and_undo(signed_in: Page, li
     page.reload()
     expect(tab(page)).to_have_text("Captures (1)")
     assert [f["kind"] for f in flags_at(page, sentence)] == ["quote"]
+
+
+def test_the_flags_are_looked_at_once_they_are_placed(signed_in: Page, live: Live) -> None:
+    """#2404: the page places a flag in a frame of its own, and the first frames of WebKit on
+    a fresh Linux runner took up to a second each. Here no frame comes for a second."""
+    page = signed_in
+    make_audiobook(page, live)
+    sentence = at_sentence(page)
+    page.evaluate(
+        """() => {
+            const frame = window.requestAnimationFrame.bind(window);
+            let held = [];
+            window.requestAnimationFrame = (step) => (held ? held.push(step) : frame(step));
+            setTimeout(() => {
+                held.forEach((step) => frame(step));
+                held = null;
+            }, 1000);
+        }"""
+    )
+    page.keyboard.press("m")
+    expect(said(page)).to_have_text("Marked: page 1.")
+    flags = flags_at(page, sentence)
+    assert [f["kind"] for f in flags] == ["mark"], flags
+    assert flags[0]["left"] > 0, flags  # slid out of the sheet's edge
 
 
 def test_a_new_change_hides_the_toast_before_it_and_undo_waits_its_turn(

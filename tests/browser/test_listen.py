@@ -29,7 +29,7 @@ from test_player import (
     paused,
 )
 
-from conftest import Live, check_axe, tab_key, trace_without_dom_snapshots
+from conftest import Live, check_axe, looked_at_rest, tab_key, trace_without_dom_snapshots
 from sci2audio.core.export import to_data
 from sci2audio.output.readalong import to_json
 
@@ -107,47 +107,30 @@ def bar_beside(page: Page, bar: str, element: str) -> dict[str, float]:
     reflowed, and a busy computer draws that frame late (#2433), so this waits for frames
     and not for a time: until five in a row show the same. It never waits for the right
     place, so a bar that stays in a wrong one is told."""
-    found: dict[str, float] = page.evaluate(
-        """([bar, element]) => new Promise((done) => {
-            // a scroll under way changes the last digits of a difference
-            const rounded = (px) => Math.round(px * 100) / 100;
-            const look = () => {
-                const b = document.querySelector(bar);
-                const e = document.querySelector(element);
-                if (!b || !e || !b.offsetParent) return {shown: 0};
-                const box = b.getBoundingClientRect();
-                const lines = [...e.getClientRects()].filter((r) => r.width && r.height);
-                const style = getComputedStyle(b);
-                return {
-                    shown: 1,
-                    top: rounded(box.top - Math.min(...lines.map((r) => r.top))),
-                    bottom: rounded(box.bottom - Math.max(...lines.map((r) => r.bottom))),
-                    left: box.left,
-                    lines: Math.min(...lines.map((r) => r.left)),
-                    width: parseFloat(style.borderLeftWidth),
-                    colour: style.borderLeftColor,
-                    animations: b.getAnimations().length,
-                    transition: parseFloat(style.transitionDuration) || 0,
-                    outer: b.offsetParent.getBoundingClientRect().left,
-                };
-            };
-            let last = "";
-            let same = 0;
-            let frames = 0;
-            const step = () => {
-                const at = look();
-                const now = JSON.stringify(at);
-                same = now === last ? same + 1 : 1;
-                last = now;
-                frames += 1;
-                if (same === 5 || frames === 100) done({...at, rest: same === 5});
-                else requestAnimationFrame(step);
-            };
-            requestAnimationFrame(step);
-        })""",
-        [bar, element],
-    )
-    return found
+    look = """([bar, element]) => {
+        // a scroll under way changes the last digits of a difference
+        const rounded = (px) => Math.round(px * 100) / 100;
+        const b = document.querySelector(bar);
+        const e = document.querySelector(element);
+        if (!b || !e || !b.offsetParent) return {shown: 0};
+        const box = b.getBoundingClientRect();
+        const lines = [...e.getClientRects()].filter((r) => r.width && r.height);
+        const style = getComputedStyle(b);
+        return {
+            shown: 1,
+            top: rounded(box.top - Math.min(...lines.map((r) => r.top))),
+            bottom: rounded(box.bottom - Math.max(...lines.map((r) => r.bottom))),
+            left: box.left,
+            lines: Math.min(...lines.map((r) => r.left)),
+            width: parseFloat(style.borderLeftWidth),
+            colour: style.borderLeftColor,
+            animations: b.getAnimations().length,
+            transition: parseFloat(style.transitionDuration) || 0,
+            outer: b.offsetParent.getBoundingClientRect().left,
+        };
+    }"""
+    found, rest = looked_at_rest(page, look, [bar, element])
+    return {**found, "rest": rest}
 
 
 def assert_beside(page: Page, bar: str, element: str) -> dict[str, float]:
