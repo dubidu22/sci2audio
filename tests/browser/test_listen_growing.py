@@ -327,9 +327,9 @@ def tied(at: float) -> Any:
 def test_the_events_a_chapter_brings_keep_the_pane_in_time_and_reading_order(
     signed_in: Page, live: Live, tie: bool
 ) -> None:
-    """The added events sort after the page's own by time, ties in reading order: of two
-    items shown from one moment, the later in the book is the newest. A pane the listener
-    minimised stays so, its crop in the text."""
+    """The added events sort after the page's own by time, ties in reading order: two items
+    shown from one moment are one newest group, the earlier in the book on top (#2463). A
+    pane the listener minimised stays so, its crop in the text."""
     page = signed_in
     with making(page, live, BOTH_FIGURES_READY, figured(first=True)) as hold:
         open_listen(page)
@@ -353,7 +353,8 @@ def test_the_events_a_chapter_brings_keep_the_pane_in_time_and_reading_order(
             move_to(page, before + 0.2)
             wait_shown(page, [old])
         move_to(page, at + 0.2)
-        wait_shown(page, [new, old])
+        wait_shown(page, [old, new] if tie else [new, old])
+        expect(page.locator("#figures-list > li.newest")).to_have_count(2 if tie else 1)
         move_to(page, max(before - 0.3, 0))
         wait_shown(page, [])
     assert not live.outside

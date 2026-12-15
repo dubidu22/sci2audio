@@ -45,10 +45,12 @@
 {#- One image of an item, its alt text its own words or its caption's (`Catalog.images`).
     `held`: the figures pane's, whose address waits in `data-src` until player.js asks for
     it, in or near the pane's view and after the audio (#2461); a jump shows many items at
-    once, and their pictures asked for all together held the voice back. -#}
+    once, and their pictures asked for all together held the voice back. A crop there also
+    names its own width in pixels, so the pane draws it up to that width at once, before it
+    arrives (#2463). -#}
 {% macro image(figure, held=false) -%}
 {%- set address = "/api/v1/documents/" ~ document.id ~ "/figures/" ~ figure.block ~ "/" ~ figure.n -%}
-<img class="figure" {% if held %}data-src{% else %}src{% endif %}="{{ address }}" alt="{{ figure.alt }}"{% if figure.width %} width="{{ figure.width }}" height="{{ figure.height }}"{% endif %}{% if not held %} loading="lazy"{% endif %} decoding="async">
+<img class="figure" {% if held %}data-src{% else %}src{% endif %}="{{ address }}" alt="{{ figure.alt }}"{% if figure.width %} width="{{ figure.width }}" height="{{ figure.height }}"{% endif %}{% if held and figure.pixels %} data-pixels="{{ figure.pixels }}"{% endif %}{% if not held %} loading="lazy"{% endif %} decoding="async">
 {%- endmacro %}
 {#- What an item holds besides its images: its code, or the text the file holds for it, folded
     away under an image. `language` is the document's, where the text around is not in it. -#}

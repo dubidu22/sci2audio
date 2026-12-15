@@ -50,7 +50,7 @@ from sci2audio.app.audiobook import DOCUMENT_RECORD, PlayerError, document_of, s
 from sci2audio.app.config import file_id
 from sci2audio.app.pictures import has_picture, picture_key, read_picture
 from sci2audio.core import BlockKind, Box, Document, Picture, SourceFormat
-from sci2audio.extraction import Region, extract_epub_picture, extract_pdf_regions
+from sci2audio.extraction import Region, extract_epub_picture, extract_pdf_regions, region_scale
 
 if TYPE_CHECKING:
     from sci2audio.web.documents import StoredDocument
@@ -72,8 +72,10 @@ _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 @dataclass(frozen=True)
 class Shown:
     """One image of a placeholder block: `n` counts the block's images from 0. A PDF crop has
-    its `region` and its size in CSS pixels; an EPUB picture its `ref` and no size (unknown
-    until read); a Markdown picture the key of its kept copy (`app.pictures.picture_key`)."""
+    its `region`, its printed size in CSS pixels and its own width in the pixels it is
+    rendered with, which the figures pane draws it up to (#2463); an EPUB picture its `ref`
+    and no size (unknown until read); a Markdown picture the key of its kept copy
+    (`app.pictures.picture_key`)."""
 
     block: int
     n: int
@@ -82,6 +84,7 @@ class Shown:
     ref: str = ""
     width: int = 0
     height: int = 0
+    pixels: int = 0
 
 
 @dataclass(frozen=True)
@@ -179,14 +182,16 @@ class Catalog:
             )
             if box is None:
                 continue
+            region = Region(number, box)
             shown.append(
                 Shown(
                     index,
                     len(shown),
                     alt,
-                    region=Region(number, box),
+                    region=region,
                     width=round((box.x1 - box.x0) * CSS_PER_POINT),
                     height=round((box.y1 - box.y0) * CSS_PER_POINT),
+                    pixels=round((box.x1 - box.x0) * region_scale(box, region.scale)),
                 )
             )
         return shown

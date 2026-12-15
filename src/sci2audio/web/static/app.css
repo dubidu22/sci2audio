@@ -1048,7 +1048,22 @@ html.resizing-y, html.resizing-y * { cursor: row-resize !important; user-select:
 .pane-item .pane-play:hover { background: none; }
 .pane-item .pane-play:hover span { text-decoration: underline; }
 .pane-item img.figure { display: block; height: auto; max-width: 55%; margin: 6px 0; background: #fff; border: 1px solid var(--rule); border-radius: 2px; }
-.pane-item.newest img.figure { max-width: 100%; }
+/* the newest item's pictures grow with the pane up to their own pixels and never past them,
+   so a wider pane shows them larger and none is blurred: the size the page gives them is
+   their printed one, which the text keeps (#2463, user story 6). Each stays low enough that
+   the item's name, Enlarge button and caption stay in view beside it; the pictures of one
+   item share that height */
+.pane-item.newest { --picture-room: max(160px, calc(100vh - var(--dock-h, 0px) - 200px)); }
+.pane-item.newest img.figure { --room: var(--picture-room); width: auto; max-width: 100%; max-height: var(--room); }
+.pane-item.newest .pane-play:has(> img.figure:nth-of-type(2)) > img.figure { --room: calc(var(--picture-room) / 2); }
+.pane-item.newest .pane-play:has(> img.figure:nth-of-type(3)) > img.figure { --room: calc(var(--picture-room) / 3); }
+.pane-item.newest .pane-play:has(> img.figure:nth-of-type(4)) > img.figure { --room: calc(var(--picture-room) / 4); }
+/* a crop's own width and shape are known before it arrives (player.js), so it takes that
+   size at once and the pane does not move when it comes: as wide as the item, its own
+   pixels and its room's height allow, its 1 px frame around them */
+.pane-item.newest img.figure[data-pixels] {
+  width: min(100%, calc(var(--own) + 2px), calc((var(--room) - 2px) * var(--shape) + 2px)); max-height: none;
+}
 .view .pane-item p { max-width: none; margin: 6px 0 0; }
 .pane-item .printed { white-space: pre-wrap; overflow-wrap: anywhere; }
 .pane-item.newest .printed { font-size: 14.5px; }

@@ -29,6 +29,7 @@ from sci2audio.extraction.pdf import (
     extract_pdf_regions,
     read_pdf,
     read_pdf_labels,
+    region_scale,
 )
 from sci2audio.extraction.text import extract_text, read_text
 
@@ -57,4 +58,5 @@ __all__ = [
     "read_pdf",
     "read_pdf_labels",
     "read_text",
+    "region_scale",
 ]
