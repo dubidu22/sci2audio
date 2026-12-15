@@ -291,3 +291,32 @@ def test_the_offer_and_its_confirmation_pass_axe(
     expect(page.locator("#position-note")).to_be_visible()
     check_axe(page, f"listen, {language}, the position's line")
     at_rest(page)
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_the_side_panel_offers_finish_where_generate_was(
+    signed_in: Page, live: Live, language: str
+) -> None:
+    """While a stopped Regenerate waits to be finished, Generate would start an ordinary job,
+    which is refused (#2464): the panel's button opens the confirmation beside the dock, with
+    the focus on Cancel, and starts nothing itself."""
+    page = signed_in
+    page.set_viewport_size({"width": 1440, "height": 900})
+    document = partly_new(page, live)
+    page.context.add_cookies([{"name": COOKIE, "value": language, "url": live.url}])
+    starts = Starts(page)
+    opened(page, live, document, "listen")
+    page.locator("#panel-toggle").click()
+    expect(page.locator("#context")).to_be_visible()
+    expect(page.locator("button.generate, #generate-rest")).to_have_count(0)
+    opens = page.locator("#context button.regenerate-opens")
+    expect(opens).to_have_text(FINISH if language == "en" else "Neuerstellung fertigstellen…")
+    check_axe(page, f"listen, {language}, the panel's offer")
+    opens.click()
+    expect(page.locator("#regenerate-cancel")).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(page.locator("#regenerate-open")).to_be_focused()
+    opens.focus()
+    page.keyboard.press("Enter")
+    expect(page.locator("#regenerate-cancel")).to_be_focused()
+    assert starts.jobs == []

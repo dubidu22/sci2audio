@@ -1519,6 +1519,61 @@ def test_a_left_out_note_whose_mark_stands_in_a_block_not_read_shows_after_that_
     assert notes(view) == [note(3, (0.0, 0), left_out=True)]
 
 
+# ---- notes a step empties (#2459, spec #2294 decisions 13 and 14) --------------------------
+#
+# The links step removes a note that holds only a link whole, so no chunk reads it and its
+# hint is set aside, though "Footnote texts" is off: it shows as a note left out on Prepare.
+
+
+def link_notes(mark: bool = True) -> Document:
+    """ "It holds.2" marks a note that holds only a link, after a note read in full; without
+    `mark` its "2" is set in the body size, so that mark is not found."""
+    return make_document(
+        [
+            ("paragraph", "It works.1 It holds.2 Done."),
+            Block(BlockKind.FOOTNOTE, "1 A note.", label="1"),
+            Block(BlockKind.FOOTNOTE, "2https://example.org/a", label="2"),
+            ("paragraph", "More of it."),
+        ],
+        tags={0: [(9, 10, "sup"), (20, 21, "sup")] if mark else [(9, 10, "sup")]},
+    )
+
+
+def test_a_note_a_step_empties_shows_not_read_with_the_sentence_holding_its_mark() -> None:
+    spans = [(0, 0, 9), (1, 0, 1), (1, 2, 9), (0, 11, 20), (0, 22, 27), (3, 0, 11)]
+    view = build_view(link_notes(), record(chunks=6), readalong(spans))
+    assert notes(view) == [
+        note(1, (0.0, 0), hint=1, text=(2, 2)),
+        note(2, (3.0, 3), mark="2", left_out=True),
+    ]
+
+
+def test_a_note_a_step_empties_whose_mark_was_not_found_shows_by_2313_s_rule() -> None:
+    """Its "2" in the running text is no superscript: the note shows with the first
+    sentence read after its printed place."""
+    spans = [(0, 0, 9), (1, 0, 1), (1, 2, 9), (0, 11, 27), (3, 0, 11)]
+    view = build_view(link_notes(mark=False), record(chunks=5), readalong(spans))
+    assert notes(view) == [
+        note(1, (0.0, 0), hint=1, text=(2, 2)),
+        note(2, (4.0, 4), mark="2", left_out=True),
+    ]
+
+
+def test_a_note_a_step_empties_marked_only_in_a_chapter_that_does_not_play_is_not_listed() -> None:
+    document = make_document(
+        [
+            ("heading", "1 One"),
+            ("paragraph", "It works."),
+            Block(BlockKind.FOOTNOTE, "2https://example.org/a", label="2"),
+            ("heading", "2 Two"),
+            ("paragraph", "It holds.2"),
+        ],
+        sections=[Section("1 One", 1, 0, 3), Section("2 Two", 1, 3, 5)],
+        tags={4: [(9, 10, "sup")]},
+    )
+    assert notes(build_view(document, record(chunks=2), readalong([(0, 0, 5), (1, 0, 9)]))) == []
+
+
 @pytest.mark.parametrize("language", ["en", "de"])
 def test_the_hint_is_found_by_its_span_and_a_chunk_holding_more_is_shared(language: str) -> None:
     """Spec decision 18: the hint is the chunk inside the introduction's span, whatever it
@@ -2327,6 +2382,30 @@ def test_the_webs_note_names_the_footnote_hints_only_when_there_are_some(tmp_pat
     for wrong in WRONG_HINTS:
         data = json.loads(text)
         data["made"]["footnote_hints"] = wrong
+        assert player.web_record_of(json.dumps(data), doc)[1] is None
+
+
+def test_the_webs_note_names_the_acronym_settings_only_when_not_the_defaults(
+    tmp_path: Path,
+) -> None:
+    """#2436: a growing book marks the abbreviations as its job reads them; a value no job
+    takes makes the note none, as `audio.json`'s makes the record broken."""
+    doc = "0123456789abcdef"
+    plain = Made("af_heart", frozenset({"links"}), frozenset(), "1.0")
+    assert (plain.acronym_full_uses, plain.acronym_scope) == (1, "chapter")
+    player.write_record(tmp_path, doc, tmp_path / "out", plain)
+    text = (tmp_path / player.RECORD).read_text(encoding="utf-8")
+    assert not {"acronym_full_uses", "acronym_scope"} & set(json.loads(text)["made"])
+    assert player.web_record_of(text, doc)[1] == plain
+    for changed in ({"acronym_full_uses": 3}, {"acronym_scope": "audiobook"}):
+        own = dataclasses.replace(plain, **changed)
+        player.write_record(tmp_path, doc, tmp_path / "out", own)
+        text = (tmp_path / player.RECORD).read_text(encoding="utf-8")
+        assert {k: v for k, v in json.loads(text)["made"].items() if "acronym" in k} == changed
+        assert player.web_record_of(text, doc)[1] == own
+    for broken in ({"acronym_full_uses": 9}, {"acronym_full_uses": "3"}, {"acronym_scope": 1}):
+        data = json.loads(text)
+        data["made"].update(broken)
         assert player.web_record_of(json.dumps(data), doc)[1] is None
 
 

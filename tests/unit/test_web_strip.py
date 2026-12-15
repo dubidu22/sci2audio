@@ -16,6 +16,7 @@ from typing import Any
 import pytest
 from test_web_listen_growing import GATE_TEXT, fragment, start_growing
 from test_web_player import (
+    link_notes,
     make,
     note,
     player_data,
@@ -27,11 +28,15 @@ from test_web_player import (
 from web_helpers import offline, wait  # noqa: F401 - fixture
 
 from sci2audio import __version__
+from sci2audio.app import JobSettings
 from sci2audio.app.audiobook import Current, Located
 from sci2audio.app.playable import ChapterRecord
+from sci2audio.app.script import prepare_script
 from sci2audio.core import Block, BlockKind, Document, Section
-from sci2audio.extraction import read_markdown
+from sci2audio.extraction import extract_pdf, read_markdown
 from sci2audio.layout import build_document
+from sci2audio.output import ReadAlong
+from sci2audio.output.readalong import ChapterTimes, ChunkTimes
 from sci2audio.testing.documents import make_document
 from sci2audio.web.player import Part, PlayerView, _parts, build_view, player_of
 
@@ -153,6 +158,62 @@ def test_an_audiobook_read_before_213_has_an_item_for_each_note_where_it_is_hear
         note(3, (6.0, 6), hint=6, text=(7, 7), mark="2"),
     ]
     assert strip_blocks(view) == [[2, 3]]
+
+
+# ---- the printed mark at an item's start (#2459) ---------------------------------------------
+
+
+def glued(made_with: str = "") -> PlayerView:
+    """ "4A PCFG in CNF is dense.", a note printed with its mark glued to its first word,
+    read in full, and "5 See https://example.org/a.", printed with a space, not read."""
+    document = make_document(
+        [
+            ("paragraph", "It works.4 It holds.5"),
+            Block(BlockKind.FOOTNOTE, "4A PCFG in CNF is dense.", label="4"),
+            Block(BlockKind.FOOTNOTE, "5 https://example.org/a", label="5"),
+        ],
+        tags={0: [(9, 10, "sup"), (20, 21, "sup")]},
+    )
+    spans = [(0, 0, 9), (1, 0, 1), (1, 1, 24), (0, 11, 20)]
+    return build_view(document, record(chunks=4, made_with=made_with), readalong(spans))
+
+
+def leads(item: Any) -> list[tuple[str, str, bool]]:
+    """Each part of the item's pieces (a piece without parts as one): text, mark, lead."""
+    return [
+        (part.text, part.mark, part.lead)
+        for piece in item.pieces
+        for part in piece.parts or (Part(piece.text),)
+    ]
+
+
+def test_an_item_sets_its_printed_mark_apart_as_a_part_of_its_own() -> None:
+    """Only the strip's pieces: the text draws the note as before, and the words are the
+    same."""
+    for made_with in ("", __version__):
+        view = glued(made_with)
+        read, link = view.chapters[0].strip
+        said = "said" if made_with else ""
+        assert leads(read) == [("4", said, True), ("A PCFG in CNF is dense.", "", False)]
+        assert leads(link) == [("5", "", True), (" https://example.org/a", "", False)]
+        for item in (read, link):
+            words = "".join(piece.text for piece in item.pieces)
+            assert words == "".join(piece.text for piece in item.block.pieces)
+            assert not any(part.lead for piece in item.block.pieces for part in piece.parts)
+            elements = [piece.element for piece in item.block.pieces]
+            assert [piece.element for piece in item.pieces] == elements
+
+
+def test_an_item_whose_text_does_not_start_with_its_mark_has_no_part_set_apart() -> None:
+    """A Markdown note: its block holds no printed mark."""
+    document = build_document(read_markdown(NOTED, "notes.md"))
+    blocks = [n for n, block in enumerate(document.blocks) if block.text.strip()]
+    spans = [(n, 0, len(document.blocks[n].text)) for n in blocks]
+    view = build_view(document, record(chunks=len(spans)), readalong(spans))
+    items = [item for chapter in view.chapters for item in chapter.strip]
+    assert len(items) == 3
+    for item in items:
+        assert not any(part.lead for piece in item.pieces for part in piece.parts)
 
 
 # ---- the strip on the Listen page ------------------------------------------------------------
@@ -455,6 +516,67 @@ def test_each_chapter_fragment_brings_the_strip_items_of_its_own_notes(tmp_path:
         wait(book.client, book.job)
 
 
+# ---- notes a step empties (#2459, spec decisions 13 and 14) ----------------------------------
+
+
+def test_a_note_a_step_empties_is_a_not_read_item_and_its_mark_a_number() -> None:
+    """The links step removes "2https://example.org/a" whole: its item is drawn as a note
+    left out on Prepare, and its block leaves the text for its number."""
+    spans = [(0, 0, 9), (1, 0, 1), (1, 2, 9), (0, 11, 20), (0, 22, 27), (3, 0, 11)]
+    view = build_view(link_notes(), record(chunks=6, made_with=__version__), readalong(spans))
+    assert strip_blocks(view) == [[1, 2]]
+    _read, emptied = view.chapters[0].strip
+    assert emptied.note.left_out
+    assert not emptied.block.read
+    assert note_parts(view) == [(0, "1", "cut", 1), (0, "2", "cut", 2)]
+    assert [(block.index, block.strip) for block in view.chapters[0].blocks] == [
+        (0, False),
+        (1, True),
+        (2, True),
+        (3, False),
+    ]
+
+
+CORPUS = Path(__file__).resolve().parents[1] / "corpus" / "papers"
+
+
+def corpus_view(name: str) -> tuple[Document, PlayerView]:
+    """The Listen page's view of a corpus paper made with the default settings, one chunk
+    per utterance, a second apart, as the audio job cuts them."""
+    document = build_document(extract_pdf(CORPUS / name))
+    settings = JobSettings()
+    script = prepare_script(document, settings)
+    chunks: list[ChunkTimes] = []
+    chapters: list[ChapterTimes] = []
+    for chapter in script.chapters:
+        said = [u for u in chapter.utterances if not u.pause]
+        if not chapter.selected or not said:
+            continue
+        first = len(chunks)
+        for n, utterance in enumerate(said, start=first):
+            joins = utterance.continues and n > first
+            chunks.append(ChunkTimes(len(chapters), float(n), n + 0.5, utterance.span, joins))
+        times = ChapterTimes(chapter.chapter.title, None, float(first), float(len(chunks)), first)
+        chapters.append(times)
+    data = ReadAlong(24000, float(len(chunks)), "Book.m4b", tuple(chapters), tuple(chunks))
+    made = record(chunks=len(chunks), switched_off=settings.switched_off)
+    return document, build_view(document, made, data)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "arxiv2017-maass-privacyscore.pdf",  # 30 notes, 10 of them a link alone
+        "acl2023-chi-plue.pdf",  # 7, footnote 5 a link alone
+        "arxiv2021-jones-scaling-laws.pdf",  # 3, footnote 1 a link alone
+    ],
+)
+def test_every_note_of_the_papers_with_link_notes_is_in_the_strip(name: str) -> None:
+    document, view = corpus_view(name)
+    footnotes = [n for n, b in enumerate(document.blocks) if b.kind is BlockKind.FOOTNOTE]
+    assert sorted(block for blocks in strip_blocks(view) for block in blocks) == footnotes
+
+
 # ---- whether the audiobook holds any note (spec decision 16, #2310) --------------------------
 
 
@@ -472,6 +594,28 @@ def test_the_flag_is_true_for_notes_read_and_for_notes_left_out_only() -> None:
 def test_the_flag_is_false_without_a_note() -> None:
     document = make_document([("heading", "One"), ("paragraph", "Text.")])
     assert build_view(document, record(chunks=2), readalong([(0, 0, 3), (1, 0, 5)])).strip is False
+
+
+@pytest.mark.parametrize("text", ["2 Another.", "2https://example.org/a"])
+def test_the_flag_is_false_for_a_footnote_that_plays_but_never_shows(text: str) -> None:
+    """#2459, replacing #2310's reason: the only note stands in the chapter that plays,
+    left out on Prepare or emptied by the links step, and is marked only in a chapter that
+    does not play, so no item ever comes and the strip opens minimised."""
+    document = make_document(
+        [
+            ("heading", "1 One"),
+            ("paragraph", "It works."),
+            Block(BlockKind.FOOTNOTE, text, label="2"),
+            ("heading", "2 Two"),
+            ("paragraph", "It holds.2"),
+        ],
+        sections=[Section("1 One", 1, 0, 3), Section("2 Two", 1, 3, 5)],
+        tags={4: [(9, 10, "sup")]},
+    )
+    made = record(chunks=2, switched_off=frozenset())
+    view = build_view(document, made, readalong([(0, 0, 5), (1, 0, 9)]))
+    assert strip_blocks(view) == [[]]
+    assert view.strip is False
 
 
 def two_chapters(note_in_second: bool = True) -> Document:

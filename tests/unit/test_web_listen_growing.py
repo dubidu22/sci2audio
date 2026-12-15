@@ -200,6 +200,34 @@ def test_a_growing_book_shows_the_footnote_hint_its_job_speaks(tmp_path: Path) -
     assert "(read as “Note 1.”)" in book.page()
 
 
+IN_FULL = "(read as “Multi-Layer Perceptron”)"
+
+
+def test_a_growing_book_marks_the_abbreviations_as_its_job_reads_them(tmp_path: Path) -> None:
+    """#2436: with 3 uses said in full, the second and third use in a chapter are said in
+    full while the job runs as once it is done, whatever is saved meanwhile."""
+    data = make_pdf(
+        [
+            Text("Introduction", 72, 80, size=14),
+            Text("A Multi-Layer Perceptron (MLP) is ours. The MLP works. The MLP is old.", 72, 100),
+            Text("Methods", 72, 140, size=14),
+            Text("We measured it twice.", 72, 160),
+            Text("Results", 72, 200, size=14),
+            Text(GATE_TEXT, 72, 220),
+        ]
+    )
+    book = start_growing(tmp_path, data=data, acronym_full_uses=3)
+    try:
+        assert book.page().count(IN_FULL) == 2
+        saved = book.client.put("/api/v1/settings", json={"acronym_full_uses": 2})
+        assert saved.status_code == 200, saved.text
+        assert book.page().count(IN_FULL) == 2
+    finally:
+        book.gate.set()
+        wait(book.client, book.job)
+    assert book.page().count(IN_FULL) == 2
+
+
 def test_chapters_not_ready_read_not_generated_once_the_job_stopped(tmp_path: Path) -> None:
     book = start_growing(tmp_path)
     final = book.stop()

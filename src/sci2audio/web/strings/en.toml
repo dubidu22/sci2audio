@@ -821,6 +821,7 @@ not-saved = "sci2audio could not keep where you stopped listening."
 other-audiobook = "The audiobook was made again since this page was opened. Reload the page."
 output-exists = "The audiobook files exist already."
 chapters-differ = "This version of sci2audio finds the document’s chapters differently from the version that made the audiobook, so it can’t make the same chapters again. The audiobook is as it was. You can make it anew from Prepare, with the chapters chosen there."  # #2396
+regenerate-waits = "Regenerating this audiobook was stopped, so it is partly new. Finish it first with “Finish regenerating…”, which makes the chapters not made yet and keeps your listening position."  # #2464
 remove-failed = "sci2audio could not remove all of the document. Try again; the details name what is left."
 stale-plan = "The download changed since this page was shown. Reload the page."
 store-failed = "sci2audio could not keep a copy of the file."

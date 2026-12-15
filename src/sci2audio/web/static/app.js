@@ -1364,6 +1364,15 @@ function regenerateBox() {
       say(explain(error), true);
     }
   });
+  // elsewhere on the page, where Generate would be while the book waits to be finished
+  for (const opens of document.querySelectorAll("button.regenerate-opens")) {
+    opens.addEventListener("click", () => {
+      if (box.open) cancel.focus();
+      else box.open = true;
+      box.scrollIntoView({ block: "nearest" });
+    });
+    opens.disabled = false;
+  }
   cancel.disabled = false; // drawn disabled until these clicks are attached (#427)
   now.disabled = false;
 }
@@ -1737,8 +1746,9 @@ function documentPage() {
       return;
     }
     // this job's choices for the AI chooser, never remembered: the switch and the model
-    // are saved in Settings, and a limit belongs to one document
-    const ai = aiCost ? { ai: shown.ai, ai_model: aiModel } : {};
+    // are saved in Settings, and a limit belongs to one document. A report made with the
+    // switch off says so: left out, a switch turned on in Settings since would count (#2450)
+    const ai = aiCost ? { ai: shown.ai, ai_model: aiModel } : { ai: false };
     if (aiLimit) {
       const amount = aiLimit.valueAsNumber;
       if (!(amount >= 0) || !Number.isFinite(amount)) {

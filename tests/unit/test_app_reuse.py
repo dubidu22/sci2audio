@@ -433,6 +433,20 @@ def test_adding_chapters_reads_every_missing_key_as_its_fixed_default() -> None:
         MadeWith(made(lambda data: data["settings"].pop("speed"))).kept_settings(SAVED)
 
 
+def test_the_webs_note_takes_the_acronym_settings_the_chapters_were_made_with() -> None:
+    """#2436: a growing book is marked as its job reads the abbreviations. A record without
+    them was made with the defaults, whatever is asked; one no job writes is not read."""
+    asked = replace(ASKED, acronym_full_uses=2, acronym_scope="audiobook")
+    raw = made(lambda data: data["settings"].update(acronym_full_uses=3))
+    kept = MadeWith(raw).kept_or_own(asked)
+    assert (kept.acronym_full_uses, kept.acronym_scope) == (3, "chapter")
+    plain = MadeWith(made()).kept_or_own(asked)
+    assert (plain.acronym_full_uses, plain.acronym_scope) == (1, "chapter")
+    for broken in ({"acronym_full_uses": 9}, {"acronym_scope": "page"}):
+        raw = made(lambda data, broken=broken: data["settings"].update(broken))
+        assert MadeWith(raw).kept_or_own(asked) is asked
+
+
 @pytest.mark.parametrize("part", [[], "language", None, 3])
 def test_settings_of_another_shape_are_not_read_as_all_missing(part: Any) -> None:
     raw = made(lambda data: data.update(settings=part))
