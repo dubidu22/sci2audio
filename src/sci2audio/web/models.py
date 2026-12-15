@@ -362,7 +362,9 @@ class JobIn(Strict):
         "are then not used. Only for an audio job. 409 says why it is refused: "
         "`newer-audiobook`, `command-line-audiobook`, `no-audiobook` or `settings-unreadable`. "
         "The job fails with `chapters-differ`, the audiobook as it was, when this version does "
-        "not find the chapters it was made with in the document (#2396)",
+        "not find the chapters it was made with in the document (#2396). While a stopped one "
+        "waits to be finished, an audio job without it is refused with 409 "
+        "`regenerate-waits` (#2464)",
     )
 
 

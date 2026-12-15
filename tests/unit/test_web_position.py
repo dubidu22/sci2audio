@@ -218,6 +218,11 @@ def started(saves: player.PositionSaves, work: Path, found: player.Regenerating 
     saves.start_regenerate(work, DOC, lambda left: found)
 
 
+def nowhere(position: Position) -> float | None:
+    """A position kept under the new book's stamp that is no place in it."""
+    return None
+
+
 def test_a_regenerate_keeps_the_old_books_stamps_and_the_positions_sentence(tmp_path: Path) -> None:
     """`regenerate.json` beside `position.json`, in a layout of its own; with no position kept
     the three places are null."""
@@ -338,7 +343,7 @@ def test_a_position_is_moved_in_one_turn_with_the_records_removal(tmp_path: Path
         asked_of.append(left)
         return player.Moved("sentence", Position(0, 3.5, 2, 1.5))
 
-    moved = saves.move(tmp_path, DOC, NEW, lands)
+    moved = saves.move(tmp_path, DOC, NEW, lands, nowhere)
     assert moved == player.Moved("sentence", Position(0, 3.5, 2, 1.5))
     assert asked_of == [KEPT]
     assert player.recorded_position(tmp_path, DOC, NEW) == Position(0, 3.5, 2, 1.5)
@@ -354,34 +359,70 @@ def test_a_position_that_lands_nowhere_goes_with_the_record(
     if kept_under is not None:
         saves.save(tmp_path, DOC, kept_under, Position(1, 7.0))
     started(saves, tmp_path)
-    assert saves.move(tmp_path, DOC, NEW, lambda left: None) == player.Moved("start", None)
+    assert saves.move(tmp_path, DOC, NEW, lambda left: None, nowhere) == player.Moved("start", None)
     assert list(tmp_path.iterdir()) == []
 
 
-def test_newer_listening_and_a_book_without_a_position_move_nothing(tmp_path: Path) -> None:
-    """A position under the new book's own stamp stays as it is, also where the old book had
-    that very stamp; with none kept for the old book there is nothing to move, and a record
-    of any other audiobook goes, as after an ordinary Make (#153)."""
+def test_listening_as_far_or_further_and_a_book_without_a_position_move_nothing(
+    tmp_path: Path,
+) -> None:
+    """A position under the new book's own stamp as far into it as the old place lands, or
+    further, stays as it is, also where the old book had that very stamp (#2464); with none
+    kept for the old book there is nothing to move, and a record of any other audiobook
+    goes, as after an ordinary Make (#153)."""
 
     def never(left: player.Regenerating) -> player.Moved | None:
         raise AssertionError("nothing to place")
 
+    def lands(left: player.Regenerating) -> player.Moved:
+        return player.Moved("sentence", Position(0, 1.5, 2, 1.5))
+
     saves = player.PositionSaves()
     path = tmp_path / player.POSITION
     for own in (NEW, OLD):
-        started(saves, tmp_path)
-        saves.first_file_written(tmp_path)
-        saves.save(tmp_path, DOC, own, Position(0, 1.5))
-        before = path.read_bytes()
-        assert saves.move(tmp_path, DOC, own, never) is None
-        assert path.read_bytes() == before
-        assert not (tmp_path / player.REGENERATE).exists()
+        for at in (1.5, 4.0):
+            started(saves, tmp_path)
+            saves.first_file_written(tmp_path)
+            saves.save(tmp_path, DOC, own, Position(0, at))
+            before = path.read_bytes()
+            assert saves.move(tmp_path, DOC, own, lands, lambda kept: kept.time) is None
+            assert path.read_bytes() == before
+            assert not (tmp_path / player.REGENERATE).exists()
     started(saves, tmp_path, player.Regenerating((TODAY,)))
-    assert saves.move(tmp_path, DOC, NEW, never) is None  # the one under OLD
+    assert saves.move(tmp_path, DOC, NEW, never, nowhere) is None  # the one under OLD
     assert list(tmp_path.iterdir()) == []
     saves.save(tmp_path, DOC, OLD, Position(0, 1.5))
-    assert saves.move(tmp_path, DOC, NEW, never) is None  # no record: the book did not play
+    assert saves.move(tmp_path, DOC, NEW, never, nowhere) is None  # no record: nothing played
     assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("heard", [0.5, None])
+def test_the_old_place_wins_over_listening_short_of_it(tmp_path: Path, heard: float | None) -> None:
+    """Seconds of the new book tried while it was made, or a position that is no place in it
+    (#2464)."""
+    saves = player.PositionSaves()
+    started(saves, tmp_path)
+    saves.first_file_written(tmp_path)
+    saves.save(tmp_path, DOC, NEW, Position(0, 0.5))
+    landed = player.Moved("sentence", Position(1, 3.5, 2, 1.5))
+    assert saves.move(tmp_path, DOC, NEW, lambda left: landed, lambda kept: heard) == landed
+    assert player.recorded_position(tmp_path, DOC, NEW) == Position(1, 3.5, 2, 1.5)
+    assert [p.name for p in tmp_path.iterdir()] == [player.POSITION]
+
+
+def test_a_place_carried_over_leaves_the_regenerate_record(tmp_path: Path) -> None:
+    """A job that adds chapters (#2464) finishes no Regenerate."""
+    saves = player.PositionSaves()
+    started(saves, tmp_path)
+    saves.first_file_written(tmp_path)
+    waiting = (tmp_path / player.REGENERATE).read_bytes()
+    landed = player.Moved("chapter", Position(1, 3.5, 2, 1.5))
+    assert saves.carry(tmp_path, DOC, NEW, KEPT, lambda left: landed, nowhere) == landed
+    assert player.recorded_position(tmp_path, DOC, NEW) == Position(1, 3.5, 2, 1.5)
+    assert (tmp_path / player.REGENERATE).read_bytes() == waiting
+    saves.save(tmp_path, DOC, OLD, Position(0, 1.5))
+    assert saves.carry(tmp_path, DOC, NEW, None, lambda left: landed, nowhere) is None
+    assert not (tmp_path / player.POSITION).exists()
 
 
 def test_a_move_that_cannot_write_leaves_both_records(
@@ -398,7 +439,9 @@ def test_a_move_that_cannot_write_leaves_both_records(
 
     monkeypatch.setattr(files, "_write_partial", full)
     with pytest.raises(OSError, match="No space left"):
-        saves.move(tmp_path, DOC, NEW, lambda left: player.Moved("chapter", Position(0, 1.0)))
+        saves.move(
+            tmp_path, DOC, NEW, lambda left: player.Moved("chapter", Position(0, 1.0)), nowhere
+        )
     assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
     assert not saves.lock.locked()
 

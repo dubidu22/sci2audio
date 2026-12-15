@@ -1364,6 +1364,15 @@ function regenerateBox() {
       say(explain(error), true);
     }
   });
+  // elsewhere on the page, where Generate would be while the book waits to be finished
+  for (const opens of document.querySelectorAll("button.regenerate-opens")) {
+    opens.addEventListener("click", () => {
+      if (box.open) cancel.focus();
+      else box.open = true;
+      box.scrollIntoView({ block: "nearest" });
+    });
+    opens.disabled = false;
+  }
   cancel.disabled = false; // drawn disabled until these clicks are attached (#427)
   now.disabled = false;
 }
