@@ -108,6 +108,29 @@ def test_a_pdf_figure_is_its_parts_box_with_a_margin_and_its_caption_as_alt() ->
     assert shown.ref == ""
 
 
+def test_a_pdf_crop_knows_its_own_width_in_pixels_before_it_is_rendered() -> None:
+    """The figures pane draws its newest picture up to its own pixels (#2463), and takes
+    that size before the picture arrives: 308 points at 3 pixels a point."""
+    document = pdf_document()
+    (figure,) = kinds(document)[BlockKind.FIGURE]
+    (shown,) = images(document, figure)
+    assert shown.pixels == 924
+
+
+def test_a_crop_lowered_to_the_pixel_limits_counts_its_lowered_pixels() -> None:
+    """A region larger than `REGION_SIDE` or `REGION_PIXELS` allows is rendered at a lower
+    scale (`extraction.pdf.region_scale`), and its width counts that."""
+    tall = make_pdf(
+        [Text("Introduction", 72, 80, size=14), Rect(100, 20, 500, 780)],
+    )
+    document = pdf_document(tall)
+    (figure,) = kinds(document)[BlockKind.FIGURE]
+    (shown,) = images(document, figure)
+    assert shown.region is not None
+    box = shown.region.box
+    assert shown.pixels == round((box.x1 - box.x0) * 2000 / (box.y1 - box.y0))
+
+
 def test_without_a_caption_the_alt_text_is_the_notice() -> None:
     document = pdf_document(make_pdf([Text("Introduction", 72, 80, size=14), CHART]))
     (figure,) = kinds(document)[BlockKind.FIGURE]

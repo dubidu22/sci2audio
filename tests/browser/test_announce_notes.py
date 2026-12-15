@@ -9,7 +9,9 @@ the audio is paused is told when the audio starts from there (#2462).
 
 from __future__ import annotations
 
+import contextlib
 import re
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -17,7 +19,7 @@ from typing import Any
 import pdf_maker
 import pytest
 from pdf_maker import Rect, Text, make_pdf
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Error, Page, Route, expect
 from test_area_keys import open_both
 from test_figures_pane import item_button, move_to, shows
 from test_focus import nobody_focused
@@ -26,7 +28,7 @@ from test_play_footnote import play_button
 from test_player import paused
 from test_skip_footnotes import mark_of, shared_hint, skip_switch, wait_marked, watch
 
-from conftest import Live, check_axe
+from conftest import Live, check_axe, saving
 
 # what comes into the region, in order: with `aria-atomic` unset, a screen reader speaks the
 # nodes added; and what the region holds after each addition
@@ -46,6 +48,7 @@ LISTEN = """() => {
     window.hearing.observe(region, {childList: true});
 }"""
 
+ROUTE = "/api/v1/player/skip-footnotes"
 SKIPPED = ["Footnote 1: A short note.", "Footnote 2: Second note. With two sentences."]
 
 
@@ -61,8 +64,11 @@ def said(page: Page) -> list[str]:
 
 
 def skipping(page: Page) -> None:
+    """Skip footnotes switched on and kept: a reload before the server answers the PUT draws
+    the switch off again (#2480)."""
     if not skip_switch(page).is_checked():
-        skip_switch(page).click()
+        with saving(page, ROUTE):
+            skip_switch(page).click()
 
 
 def play_over(page: Page, first: str, last: str) -> None:
@@ -240,6 +246,30 @@ def test_a_skipped_note_is_announced_in_focus_listening(
     assert SKIPPED[0] in said(page)
     # rendered, so a screen reader hears it: hidden only from the eye
     assert page.evaluate("() => document.getElementById('reading').getClientRects().length") > 0
+    assert not live.outside
+
+
+def answered_late(route: Route) -> None:
+    """The switch's PUT answered a second late, as on a busy runner; a reload before then
+    cancels it."""
+    time.sleep(1)
+    with contextlib.suppress(Error):
+        route.continue_()
+
+
+def test_skipping_returns_once_the_switch_is_kept_so_a_reload_draws_it_on(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """#2480: the axe test below reloads right after `skipping`; a reload before the server
+    keeps the switch drew it off again, and the note was read as any sentence."""
+    page = signed_in
+    open_notes(page, live, tmp_path)
+    page.route(re.compile(rf".*{ROUTE}$"), answered_late)
+    skipping(page)
+    page.reload()
+    expect(page.locator("#timeline")).to_be_enabled()
+    expect(skip_switch(page)).to_be_checked()
+    page.unroute(re.compile(rf".*{ROUTE}$"))
     assert not live.outside
 
 

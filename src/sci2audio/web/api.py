@@ -791,19 +791,30 @@ def add_capture(
     state: State, lookup: Lookup, document_id: str, given: models.CaptureIn, response: Response
 ) -> models.CaptureOut:
     """A capture on the sentence the page reads: chunk `chunk` of the audiobook the page was
-    drawn for (409 if it was made again since, or a Regenerate is replacing it). A sentence
+    drawn for (409 `other-audiobook` if it was made again since, also partly by a Regenerate
+    not finished; 409 `regenerating` if a Regenerate began to replace it while the request
+    read it, #2466). A sentence
     that has a mark or a quote answers it unchanged (200), and the page toggles; a new note
     or card on a sentence that has one is refused (409 `note-exists`, `card-exists`), so its
     text is never dropped."""
     book = _book(lookup, document_id)
-    if given.audiobook != book.stamp or book.stamp in book.book.old_stamps:
+    found = book.book
+    # while a Regenerate makes its first chapter the old book plays on, and a capture in it is
+    # kept: it is anchored to the text, so the new book places it again like any (#2466)
+    old = book.stamp in found.old_stamps
+    if given.audiobook != book.stamp or (old and not found.replacing):
         raise ApiError(409, "other-audiobook", "the audiobook was made again since this page")
     try:
         anchor = book.sentences.anchor(given.chunk)
     except SpanError:
         raise ApiError(422, "no-such-sentence", "the audiobook has no such sentence") from None
+    if old and not state.positions.unreplaced(found.work):
+        raise ApiError(
+            409,
+            "regenerating",
+            "the audiobook is being regenerated and its first chapter is not ready yet",
+        )
     kind = CaptureType(given.type)
-    found = book.book
     capture, new = _capturing(
         lambda: state.captures.add(
             found.work,

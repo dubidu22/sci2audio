@@ -187,10 +187,13 @@ function readAlong() {
 
   // ---- the figures pane (#2297, spec #2294 decisions 5 and 9) ---------------------------
   // The page draws every item hidden, and the show events say from when each one shows:
-  // [at, chunk, block, reason], sorted by time. An item reached shows once, at the place of
-  // its latest event at or before the time: the newest first and large, earlier ones smaller
-  // below. A rewind or a jump takes away what lies after it, and moving past brings it back;
-  // an event's reason changes nothing here.
+  // [at, chunk, block, reason], sorted by time, ties in reading order. An item reached shows
+  // once, at the place of its latest event at or before the time: the newest first and
+  // large, earlier ones smaller below. Items whose latest events share a moment (formulas
+  // skipped silently side by side) are one group in reading order, so a derivation reads
+  // from top to bottom, and the newest group is large as a whole (#2463). A rewind or a jump
+  // takes away what lies after it, and moving past brings it back; an event's reason
+  // changes nothing here.
   const paneList = document.getElementById("figures-list");
   // before the first item one quiet line says where it will appear (#2299, spec decision 8)
   const paneFirst = document.getElementById("figures-first");
@@ -213,12 +216,26 @@ function readAlong() {
     return low;
   }
 
-  // the items shown after the first `count` events, newest first: each one once, where its
-  // latest event puts it
-  function itemsAfter(count) {
+  // the items shown after the first `count` events, as groups of one moment each, newest
+  // first: each item once, where its latest event puts it
+  function groupsAfter(count) {
     const seen = new Set();
-    for (let n = count - 1; n >= 0; n--) seen.add(shows[n][2]);
-    return [...seen].map((block) => paneItems.get(block)).filter(Boolean);
+    const groups = [];
+    for (let end = count; end > 0; ) {
+      let start = end - 1;
+      while (start > 0 && shows[start - 1][0] === shows[end - 1][0]) start--;
+      const group = [];
+      for (let n = end - 1; n >= start; n--) {
+        const block = shows[n][2];
+        if (seen.has(block)) continue;
+        seen.add(block);
+        const item = paneItems.get(block);
+        if (item) group.unshift(item);
+      }
+      if (group.length) groups.push(group);
+      end = start;
+    }
+    return groups;
   }
 
   // the first item in view that stays, and where it stands: the listener scrolled down to
@@ -240,7 +257,9 @@ function readAlong() {
     if (count === showsBefore) return;
     showsBefore = count;
     fronted = false;
-    const wanted = itemsAfter(count);
+    const groups = groupsAfter(count);
+    const wanted = groups.flat();
+    const newest = new Set(groups[0] || []);
     const staying = new Set(wanted);
     const anchor = paneAnchor(staying);
     const focused = paneList.contains(document.activeElement) ? document.activeElement : null;
@@ -248,7 +267,7 @@ function readAlong() {
     wanted.forEach((item, n) => {
       if (paneList.children[n] !== item) paneList.insertBefore(item, paneList.children[n] || null);
       item.hidden = false;
-      item.classList.toggle("newest", n === 0);
+      item.classList.toggle("newest", newest.has(item));
     });
     for (const item of paneItems.values()) {
       if (staying.has(item)) continue;
@@ -415,6 +434,16 @@ function readAlong() {
   }
 
   function holdPictures(root) {
+    // a crop's own width and its shape, for the stylesheet: the newest item draws it up to
+    // that width from the start, so the pane stays still when it arrives (#2463)
+    for (const image of root.querySelectorAll("img.figure[data-pixels]")) {
+      const [own, width, height] = ["pixels", "width", "height"].map((name) =>
+        Number(image.getAttribute(name === "pixels" ? "data-pixels" : name)),
+      );
+      if (!(own > 0 && width > 0 && height > 0)) continue;
+      image.style.setProperty("--own", `${own}px`);
+      image.style.setProperty("--shape", String(width / height));
+    }
     for (const image of root.querySelectorAll("img.figure[data-src]")) {
       if (near) near.observe(image);
       else fetchPicture(image); // no observer: as before, all of them
@@ -1736,7 +1765,8 @@ function readAlong() {
     }
   }
 
-  async function captureCall(url, method, body) {
+  // `boxed`: the text of the box open now is being saved
+  async function captureCall(url, method, body, boxed = false) {
     try {
       const options = { method };
       if (body) {
@@ -1746,9 +1776,31 @@ function readAlong() {
       return await send(url, options);
     } catch (error) {
       hideToast();
-      say(explain(error), true);
+      const area = boxed ? openBox() : null;
+      if (area) refusedIn(area, explain(error));
+      else say(explain(error), true);
       return null;
     }
+  }
+
+  // a refused save from a note's or card's box says why beside the box, and in the status
+  // line without taking the focus there: over the figures pane the panel closes when the
+  // focus leaves it (#2302), and the text the message says is still in the box would be out
+  // of sight (#2466)
+  function refusedIn(area, said) {
+    const box = area.closest(".cp-edit");
+    let why = box.querySelector(".cp-refused");
+    if (!why) {
+      why = made("p", "note cp-refused");
+      why.id = `${area.id}-refused`;
+      area.setAttribute("aria-describedby", `${area.getAttribute("aria-describedby")} ${why.id}`);
+      box.querySelector(".buttons").before(why);
+    }
+    sayIn(why, said);
+    say(said);
+    showCaptures?.();
+    area.focus();
+    why.scrollIntoView({ block: "nearest" });
   }
 
   function flagOf(kind) {
@@ -1789,8 +1841,9 @@ function readAlong() {
     if (then) captureQueue = captureQueue.then(then);
   });
 
-  async function addCapture(kind, chunk, text = "") {
-    const capture = await captureCall(capturesUrl, "POST", { type: kind, chunk, audiobook: data.audiobook, text });
+  async function addCapture(kind, chunk, text = "", boxed = false) {
+    const body = { type: kind, chunk, audiobook: data.audiobook, text };
+    const capture = await captureCall(capturesUrl, "POST", body, boxed);
     if (!capture) return null;
     fresh.add(capture.id);
     keepCapture(capture);
@@ -2216,7 +2269,7 @@ function readAlong() {
       return;
     }
     note.saving = true;
-    const capture = await addCapture(note.kind, note.chunk, value);
+    const capture = await addCapture(note.kind, note.chunk, value, true);
     note.saving = false;
     if (!capture) return;
     closeComposer(false);
@@ -2233,7 +2286,7 @@ function readAlong() {
       resumeVoice();
       return;
     }
-    const saved = await captureCall(`${capturesUrl}/${capture.id}`, "PATCH", { text: value });
+    const saved = await captureCall(`${capturesUrl}/${capture.id}`, "PATCH", { text: value }, true);
     if (!saved) return;
     editing = null;
     draft = null;

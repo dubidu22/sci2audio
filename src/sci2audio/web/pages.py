@@ -2232,6 +2232,7 @@ def listen(request: Request, state: State, books: Books, document_id: str) -> HT
         changes=_listen_changes(view, s),
         marks_note=_marks_note(s, view),
         regenerate=_regenerate(state, s, book, books),
+        regenerating=_regenerating(state, s, book),
         landed=_landed(state, s, book),
         outline=_outline(view),
         rows=rows,
@@ -2239,6 +2240,16 @@ def listen(request: Request, state: State, books: Books, document_id: str) -> HT
         total=clock(view.duration),
         books=books,
     )
+
+
+def _regenerating(state: ServerState, s: Strings, book: Audiobook) -> str | None:
+    """What Listen says while a Regenerate of the document runs (#2466): until its first file
+    is written the old book plays, a capture in it is kept and a place is not (#2350); from
+    then on the new book's chapters play as they come."""
+    job = _running_audio(state, book.key)
+    if job is None or not job.regenerate:
+        return None
+    return s("regenerate.running_old") if book.replacing else s("regenerate.running")
 
 
 def _landed(state: ServerState, s: Strings, book: Audiobook) -> str | None:
