@@ -815,6 +815,7 @@ network = "Der Download hat das Netz nicht erreicht."
 no-consent = "Der Download der Stimme braucht Ihr Einverständnis."
 no-report = "Das Dokument ist noch nicht analysiert."
 no-such-sentence = "Diesen Satz gibt es im Hörbuch nicht."
+no-such-item = "Das Hörbuch liest keinen Text dieses Eintrags, daher lässt er sich nicht festhalten."  # a figures pane item (#2470)
 no-such-time = "Diese Stelle gibt es im Hörbuch nicht."
 no-token = "Öffnen Sie den Link, den sci2audio beim Start im Terminal angezeigt hat."
 not-buildable = "Aus diesem Hörbuch lässt sich keine einzelne Datei machen."

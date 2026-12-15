@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr, model_validator
 
 from sci2audio.app.cost import DEFAULT_MODEL
 from sci2audio.app.settings import FOLDER_LIMIT, NAME_LIMIT
@@ -497,12 +497,26 @@ class PreviewIn(Strict):
 
 
 class CaptureIn(Strict):
-    """A capture on the sentence the page was reading (#397, ADR-008): the page names its
-    chunk, never a span or a sentence's text."""
+    """A capture at a sentence of the audiobook (#397, ADR-008): the page names either the
+    read-along chunk of the sentence it was reading, or a figures pane item, whose sentence
+    the server works out as the page's data does (#2470); exactly one of the two. It never
+    names a span or a sentence's text."""
 
     type: Literal["mark", "note", "quote", "card"] = Field(description="what is captured")
-    chunk: int = Field(
-        ge=0, le=10_000_000, strict=True, description="the read-along chunk of the sentence"
+    chunk: int | None = Field(
+        default=None,
+        ge=0,
+        le=10_000_000,
+        strict=True,
+        description="the read-along chunk of the sentence; null when `item` names it",
+    )
+    item: int | None = Field(
+        default=None,
+        ge=0,
+        le=10_000_000,
+        strict=True,
+        description="the block of a figures pane item, captured at its caption's or its own "
+        "first read sentence; null when `chunk` names the sentence",
     )
     audiobook: str = Field(
         pattern=r"^[0-9a-f]{16}$",
@@ -514,6 +528,12 @@ class CaptureIn(Strict):
         pattern=r"^[^\x00]*$",
         description="a note's text or a card's back, plain text; \"\" for a mark and a quote",
     )
+
+    @model_validator(mode="after")
+    def _one_place(self) -> CaptureIn:
+        if (self.chunk is None) == (self.item is None):
+            raise ValueError("give either chunk or item, not both and not neither")
+        return self
 
 
 class CaptureTextIn(Strict):

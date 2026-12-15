@@ -26,7 +26,7 @@ A listening position is carried into another audiobook of the document the same 
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -282,6 +282,101 @@ def clashes(
     if placed.chunk is None:
         return False
     return holder(captures, within, placed.chunk, capture.type) is not None
+
+
+# ---- the sentence a figures pane item is captured at (#2470) ----------------------------
+# An item of the figures pane (a figure, table, formula or code block) is captured as the
+# sentence that names it: its caption's first sentence the voice reads, else its own
+# (#2342). A caption opening with a sentence that is only its label ("Fig. 2.") runs on to
+# the next sentence, so the quote both names its figure and says something. The page's data
+# and the capture route both ask `item_sentences`, so they never disagree.
+
+
+@dataclass(frozen=True)
+class ItemSentence:
+    """Where a pane item's capture stands: `chunk`, the first chunk of the sentence the
+    capture shows at (as `place` places `anchor`); `opens`, the first chunk of the sentence
+    the anchor starts in, mostly `chunk`; and the anchor itself."""
+
+    chunk: int
+    opens: int
+    anchor: Anchor
+
+
+def item_sentences(sentences: SentenceMap, blocks: Iterable[int]) -> dict[int, ItemSentence]:
+    """The sentence each item of `blocks` (placeholder blocks of the document) is captured
+    at, by block. The captions that describe it are looked at first, in document order, then
+    the item's own block: the first of them the audiobook reads a sentence of gives the
+    anchor, its first read sentence. One that holds no letter or digit beyond the block's
+    label runs on, from the same start, to the end of the first read sentence of the block
+    that does; a caption that is only its label keeps the label. An item none of whose
+    blocks is read (a picture with neither text nor caption, an item skipped silently that
+    has no caption), and a block that is no item, is left out."""
+    document = sentences.document
+    count = len(document.blocks)
+    captions: dict[int, list[int]] = {}
+    for number, block in enumerate(document.blocks):
+        if block.describes is not None:
+            captions.setdefault(block.describes, []).append(number)
+    read = _read_sentences(sentences)
+    anchors: dict[int, tuple[int, Anchor]] = {}
+    for item in dict.fromkeys(blocks):
+        if not 0 <= item < count or not document.blocks[item].is_placeholder:
+            continue
+        for block in (*captions.get(item, ()), item):
+            if read.get(block):
+                anchors[item] = _item_anchor(sentences, block, read[block])
+                break
+    placed = locate(list(anchors.items()), lambda entry: entry[1][1], document, sentences.spans)
+    found: dict[int, ItemSentence] = {}
+    for (item, (opens, anchor)), chunk, _ in placed:
+        if chunk is not None:
+            found[item] = ItemSentence(sentences.first(chunk), opens, anchor)
+    return {item: found[item] for item in anchors if item in found}
+
+
+def _read_sentences(sentences: SentenceMap) -> dict[int, list[int]]:
+    """By block, the first chunks of the sentences read in it, in reading order: those that
+    start in it and lie in it whole, so a sentence's anchor is its own text."""
+    chunks = sentences.readalong.chunks
+    out: dict[int, list[int]] = {}
+    for number, chunk in enumerate(chunks):
+        span = chunk.span
+        first = sentences.first(number)
+        if span.start >= span.end or first != number:
+            continue
+        pieces = chunks[first : sentences.lasts[number] + 1]
+        if any(piece.span.block != span.block for piece in pieces):
+            continue
+        try:
+            sentences.anchor(number)
+        except SpanError:
+            continue
+        out.setdefault(span.block, []).append(number)
+    return out
+
+
+def _item_anchor(sentences: SentenceMap, block: int, firsts: list[int]) -> tuple[int, Anchor]:
+    """The first chunk of the block's first read sentence and the item's anchor there."""
+    opens = firsts[0]
+    head = sentences.anchor(opens)
+    label = "".join(sentences.document.blocks[block].label.split())
+    if _says_more(head.text, label):
+        return opens, head
+    for first in firsts[1:]:
+        tail = sentences.anchor(first)
+        if tail.end > head.end and _says_more(tail.text, ""):
+            text = sentences.document.blocks[block].text[head.start : tail.end]
+            return opens, Anchor(block, head.start, tail.end, text)
+    return opens, head
+
+
+def _says_more(text: str, label: str) -> bool:
+    """Whether `text` holds a letter or digit beyond `label`, white space left out of both."""
+    bare = "".join(text.split())
+    if label:
+        bare = bare.replace(label, "", 1)
+    return any(char.isalnum() for char in bare)
 
 
 # ---- a listening position in another audiobook (#2347) ---------------------------------
