@@ -17,6 +17,7 @@ from typing import Any
 
 import pytest
 from audiobook_builder import TITLES, Bench, command_line
+from epub_maker import make_epub
 from long_book import CHAPTERS, PAGES, PARAGRAPHS, long_book
 from test_web_player import _Mover, make, player_data, readalong, record, server, work_of
 from web_helpers import (
@@ -1154,8 +1155,6 @@ def test_the_interface_s_words_on_the_sheet_name_its_language(
     read:" tag and a notice box's "Shown beside" button are the interface's words in the
     document's text. "(read as “…”)" names the interface's language for its frame only: the
     words in the quotes are the document's, which they keep from the sheet."""
-    from epub_maker import make_epub
-
     page_word, opened, closed, not_read, beside = words
     client, _config = server(tmp_path)
     with client:
