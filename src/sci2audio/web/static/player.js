@@ -43,6 +43,7 @@ function readAlong() {
   let loaded = -1; // the chapter whose file the audio element holds
   let current = -1; // the chunk highlighted
   let marked = null; // its element
+  let markTold = false; // its words were told to screen readers (#2462)
   let following = true; // false after the person scrolled away by hand (D-301)
   // set before the layout can first change (#2457): the sentence reveal() brings into view,
   // the frame that watches its scroll end, the frame keepInView() waits for
@@ -850,8 +851,16 @@ function readAlong() {
   // the sentence being read is told to screen readers only if the person switched that on
   // in Settings (#388); otherwise the highlight never speaks (D-300)
   function announce(element) {
-    if (reading && element && !audio.paused) toRegion(spoken(element));
+    if (!reading || !element || audio.paused) return;
+    toRegion(spoken(element));
+    markTold = true;
   }
+  // a sentence marked while the audio is paused, before a start from there (a jump, Play
+  // this footnote, a pane item, Play), is told when the audio starts, as the highlight does
+  // not mark it again then (#2462, #2458); one told already is not told again
+  audio.addEventListener("play", () => {
+    if (!markTold && marked && !hintOfSkipped(current)) announce(marked);
+  });
 
   // A text just told takes the place of the one before, but a skipped note's stays beside the
   // next one, which can follow within a frame: a text replaced at once may never be spoken.
@@ -933,6 +942,7 @@ function readAlong() {
       marked.removeAttribute("aria-current");
     }
     marked = element;
+    markTold = false;
     stage();
     if (marked) {
       marked.classList.add("now");
@@ -1568,16 +1578,30 @@ function readAlong() {
       .map(([capture]) => capture);
   }
 
+  // whether chunk `index` is a sentence of a skipped note the listener never hears: its text,
+  // and its hint, whose sentence on the page is the note's first, unless the hint reads that
+  // sentence too, as in an older audiobook (#2305)
+  function unheard(index) {
+    if (!skippingNotes || index < 0) return false;
+    return skippable.some((each) => {
+      if (each === chosenNote) return false;
+      const from = each.note.shared ? each.from : (each.hint ?? each.from);
+      return from <= index && index <= each.last;
+    });
+  }
+
   // the sentence a key acts on: the one being read, or the one that just ended while the
   // voice is in the first 1.2 s of the next, counted from the start of the next one's first
-  // piece (#480); the chunk its element starts with
+  // piece (#480); the chunk its element starts with. With Skip footnotes on, never a
+  // sentence of a skipped note, which was not heard, but the last one read before it (#2462)
   function captureTarget() {
     if (current < 0) return null;
     let at = current;
-    if (!audio.paused && bookTime() - chunks[firstOf[current]][0] < CAPTURE_BACK) {
+    const early = !audio.paused && bookTime() - chunks[firstOf[current]][0] < CAPTURE_BACK;
+    if (early || unheard(current)) {
       const id = chunks[current][3];
       let back = current - 1;
-      while (back >= 0 && (!chunks[back][3] || chunks[back][3] === id)) back--;
+      while (back >= 0 && (!chunks[back][3] || chunks[back][3] === id || unheard(back))) back--;
       if (back >= 0) at = back;
     }
     const id = chunks[at][3];
@@ -2231,6 +2255,31 @@ function readAlong() {
   // so no browser or system shortcut is taken.
   const CONTROLS = "button, a[href], input, select, textarea, summary, audio, [role='tab'], [tabindex]:not([tabindex='-1'])";
 
+  // A control of the figures pane or the footnote strip that a pointer focused, or the list
+  // WebKit focuses instead of a clicked button there, leaves Space and the arrows to the
+  // player, as P is left (#461): a listener clicks there while the voice reads, and nothing on
+  // the screen would say why the keys most used had stopped working (#2462). One the keyboard
+  // reached keeps them (#394), so a list reached so still scrolls by them.
+  const ASIDE = "#figures, #footnotes";
+  let pointing = false; // a pointer is pressed
+  let clicked = null; // the element a pointer focused, while it keeps the focus
+  document.addEventListener(
+    "pointerdown",
+    (event) => {
+      pointing = true;
+      // a press inside what has the focus already moves none
+      const held = document.activeElement;
+      if (held && held !== document.body && held.contains(event.target)) clicked = held;
+    },
+    true,
+  );
+  for (const name of ["pointerup", "pointercancel"]) {
+    document.addEventListener(name, () => (pointing = false), true);
+  }
+  document.addEventListener("focusin", (event) => (clicked = pointing ? event.target : null));
+  // whether `target`, a control, leaves Space and the arrows to the player
+  const leftToPlayer = (target) => target === clicked && Boolean(target.closest(ASIDE));
+
   // − and + step the speed by 0.05, as the panel's buttons (#651), and say it
   function stepSpeed(by) {
     if (!playerSpeed.set(playerSpeed.value + by * 0.05, true)) return; // at a limit
@@ -2266,7 +2315,8 @@ function readAlong() {
       return;
     }
     if (!shortcutsOn() || typing(event.target)) return;
-    const onControl = event.target instanceof Element && event.target.closest(CONTROLS);
+    const onControl =
+      event.target instanceof Element && event.target.closest(CONTROLS) && !leftToPlayer(event.target);
     const once = !event.repeat; // a held key toggles once (#394)
     if (key === " " && !onControl) {
       if (once) play.click();
