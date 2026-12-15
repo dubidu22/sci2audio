@@ -54,7 +54,7 @@ from sci2audio.app.claude import HOST as CLAUDE_HOST
 from sci2audio.app.claude import KEY_VARIABLE
 from sci2audio.app.cost import MODEL_NAMES, PRICES, PRICES_DATE
 from sci2audio.app.keystore import LONGEST, KeyStore, accepted_key
-from sci2audio.app.placing import clashes, finder, holder, place
+from sci2audio.app.placing import clashes, finder, holder, item_sentences, place
 from sci2audio.app.regenerate import Refusal, Regeneration
 from sci2audio.app.sentences import SentenceMap
 from sci2audio.app.settings import MAX_SPEED, MIN_SPEED
@@ -793,10 +793,12 @@ def add_capture(
     """A capture on the sentence the page reads: chunk `chunk` of the audiobook the page was
     drawn for (409 `other-audiobook` if it was made again since, also partly by a Regenerate
     not finished; 409 `regenerating` if a Regenerate began to replace it while the request
-    read it, #2466). A sentence
-    that has a mark or a quote answers it unchanged (200), and the page toggles; a new note
-    or card on a sentence that has one is refused (409 `note-exists`, `card-exists`), so its
-    text is never dropped."""
+    read it, #2466). Or on figures pane item `item` (its block): at the sentence the page's
+    data names for it, worked out here the same way (`item_sentences`, #2470), 422
+    `no-such-item` for a block that is no item or one the audiobook reads no text of. A
+    sentence that has a mark or a quote answers it unchanged (200), and the page toggles; a
+    new note or card on a sentence that has one is refused (409 `note-exists`,
+    `card-exists`), so its text is never dropped."""
     book = _book(lookup, document_id)
     found = book.book
     # while a Regenerate makes its first chapter the old book plays on, and a capture in it is
@@ -804,10 +806,17 @@ def add_capture(
     old = book.stamp in found.old_stamps
     if given.audiobook != book.stamp or (old and not found.replacing):
         raise ApiError(409, "other-audiobook", "the audiobook was made again since this page")
-    try:
-        anchor = book.sentences.anchor(given.chunk)
-    except SpanError:
-        raise ApiError(422, "no-such-sentence", "the audiobook has no such sentence") from None
+    if given.item is not None:
+        item = item_sentences(book.sentences, [given.item]).get(given.item)
+        if item is None:
+            raise ApiError(422, "no-such-item", "the audiobook reads no text of this item")
+        chunk, anchor = item.chunk, item.anchor
+    else:
+        chunk = given.chunk if given.chunk is not None else -1
+        try:
+            anchor = book.sentences.anchor(chunk)
+        except SpanError:
+            raise ApiError(422, "no-such-sentence", "the audiobook has no such sentence") from None
     if old and not state.positions.unreplaced(found.work):
         raise ApiError(
             409,
@@ -822,7 +831,7 @@ def add_capture(
             kind,
             anchor,
             given.text,
-            lambda captures: holder(captures, book.sentences, given.chunk, kind),
+            lambda captures: holder(captures, book.sentences, chunk, kind),
         )
     )
     if not new:

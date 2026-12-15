@@ -115,12 +115,17 @@
     item's place (#2298); drawn disabled until player.js runs (#350). The code, printed text
     and caption stay outside it, to be read and selected. Beside it, after the heading so no
     heading holds two names, its Enlarge button, named after the item, opens it over the
-    window (#2303); drawn disabled too. -#}
+    window (#2303); drawn disabled too. After it, where the audiobook reads some text of the
+    item, its Capture button opens the page's one Capture menu (#2470), which player.js
+    moves into the item; drawn disabled too, and it stays so while capturing is off. -#}
 {% macro pane_item(item, language) -%}
 <li class="pane-item" data-block="{{ item.block }}" hidden>
   <h3 class="pane-name"{% if item.label %} lang="{{ language }}"{% endif %}><button type="button" class="pane-play" aria-labelledby="pane-name-{{ item.block }}" disabled><span id="pane-name-{{ item.block }}">{{ item.name(t) }}</span>
   {%- for figure in item.images %}{{ image(figure, held=true) }}{% endfor %}</button></h3>
   <button type="button" class="icon-btn pane-enlarge" data-block="{{ item.block }}" aria-label="{{ t('listen.enlarge_item', name=item.name(t)) }}" title="{{ t('listen.enlarge') }}" disabled>{{ icon('enlarge', 's') }}</button>
+  {%- if item.capturable %}
+  <button type="button" class="icon-btn pane-capture" data-block="{{ item.block }}" aria-haspopup="menu" aria-expanded="false" aria-controls="item-capture-menu" aria-label="{{ t('capture.item', name=item.name(t)) }}" title="{{ t('capture.group') }}" disabled>{{ icon('captures', 's') }}</button>
+  {%- endif %}
   {{ words(item, language) }}
   {% if item.caption %}<p class="pane-caption" lang="{{ language }}">{{ item.caption }}</p>{% endif %}
 </li>

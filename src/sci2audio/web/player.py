@@ -60,6 +60,7 @@ from sci2audio.app.chapters import Chapter
 from sci2audio.app.choices import CHOICES_FILE, ChoiceFile
 from sci2audio.app.chooser import ChoiceStore, questions_of, stored_choices
 from sci2audio.app.files import write_texts
+from sci2audio.app.placing import item_sentences
 from sci2audio.app.playable import ChapterRecord, read_record
 from sci2audio.app.report import Pages
 from sci2audio.app.sentences import SentenceMap, leading_chunks, sentence_map, silent_chunks
@@ -742,6 +743,21 @@ class BlockView:
 
 
 @dataclass(frozen=True)
+class Capturable:
+    """Where a pane item is captured (#2470, `item_sentences`): the first chunk of the
+    sentence its capture shows at, the first chunk of the sentence its anchor starts in
+    (mostly the same) and the anchor's text as the sheet shows it, which the note and card
+    boxes quote."""
+
+    chunk: int
+    opens: int
+    text: str
+
+    def row(self, block: int) -> list[Any]:
+        return [block, self.chunk, self.opens, self.text]
+
+
+@dataclass(frozen=True)
 class PaneItem:
     """A figure, table, formula or code block as the figures pane shows it (#2296, spec
     #2294 decisions 2 and 6), whether it was read as its notice or as printed: what its
@@ -757,6 +773,7 @@ class PaneItem:
     images: tuple[Shown, ...] = ()
     printed: str = ""
     code: str = ""
+    capturable: Capturable | None = None  # the sentence it is captured at (#2470), if any
 
     def name(self, t: Callable[..., str]) -> str:
         """Its name in the interface's strings `t`: as the caption prints it, else by the
@@ -941,7 +958,12 @@ class PlayerView:
         shows at its own first chunk; a left-out note, which no chunk reads, at the sentence its
         set-aside move names, or, its mark not found, at the first sentence read after its printed
         place in its chapter (#2313). They are sorted by time, several notes of one sentence in
-        reading order."""
+        reading order.
+
+        `items` names the figures pane's items that can be captured (#2470), each `[block,
+        chunk, opens, text]`: the item's block, the first chunk of the sentence its capture
+        shows at, the first chunk of the sentence its anchor starts in, and the anchor's text
+        as the sheet shows it (`item_sentences`)."""
         return {
             "document": document_id,
             "mode": self.mode,
@@ -961,7 +983,16 @@ class PlayerView:
             "shows": [_show(event) for event in self.shows],
             "silent": [block for c in self.chapters for block in _silent(c)],
             "notes": [_note(note) for note in self.notes],
+            "items": [row for c in self.chapters for row in _item_rows(c)],
         }
+
+
+def _item_rows(chapter: ChapterView) -> list[list[Any]]:
+    return [
+        item.capturable.row(block)
+        for block, item in chapter.items.items()
+        if item.capturable is not None
+    ]
 
 
 def _show(event: ShowEvent) -> list[Any]:
@@ -1105,6 +1136,12 @@ def build_view(
     if sentences is None:
         sentences = sentence_map(document, readalong)
     firsts = list(sentences.firsts)
+    placeholders = (n for n, block in enumerate(document.blocks) if block.is_placeholder)
+    capturable: dict[int, Capturable] = {}
+    for item, found in item_sentences(sentences, placeholders).items():
+        at = found.anchor
+        text = shown(document.blocks[at.block].text, at.start, at.end, joined.get(at.block, ()))
+        capturable[item] = Capturable(found.chunk, found.opens, text.strip())
     silent = silent_chunks(document, readalong)
     leaders = leading_chunks(readalong, silent)
     views: list[ChapterView] = []
@@ -1160,6 +1197,7 @@ def build_view(
                         tuple(catalog.images(shown_here, notices.get(shown_here, "")))
                         if figures
                         else (),
+                        capturable=capturable.get(shown_here),
                     )
                     if block.kind is BlockKind.CODE:
                         item = replace(item, code=indented(block, code_lines, code_pages))
@@ -2307,8 +2345,8 @@ def _piece(
 def chapter_data(view: PlayerView, n: int) -> dict[str, Any]:
     """Chapter `n` of the view as the page's script holds it (`PlayerView.data`): the
     chapter, its chunks with their numbers in the book, their sentences, its show events
-    (#2295), its items skipped silently (#2340) and the notes whose events are its own
-    (#2306)."""
+    (#2295), its items skipped silently (#2340), the notes whose events are its own (#2306)
+    and the rows of the items that can be captured whose item or sentence it holds (#2470)."""
     chapter = view.chapters[n]
     first = chapter.first_chunk
     end = view.chapters[n + 1].first_chunk if n + 1 < len(view.chapters) else len(view.chunks)
@@ -2327,6 +2365,14 @@ def chapter_data(view: PlayerView, n: int) -> dict[str, Any]:
         "shows": [_show(event) for event in view.shows if first <= event.chunk < end],
         "silent": _silent(chapter),
         "notes": [_note(note) for note in view.notes if first <= note.show.chunk < end],
+        # its own items, and an earlier chapter's whose caption it reads, which then takes
+        # over the row the page has (#2470)
+        "items": [
+            row
+            for c, each in enumerate(view.chapters)
+            for row in _item_rows(each)
+            if c == n or first <= row[1] < end
+        ],
     }
 
 

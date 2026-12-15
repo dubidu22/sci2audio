@@ -1079,6 +1079,19 @@ html.resizing-y, html.resizing-y * { cursor: row-resize !important; user-select:
 .pane-item .pane-play > span { display: block; padding-right: 34px; }
 .pane-item .pane-enlarge { position: absolute; top: -5px; right: -4px; min-height: 28px; width: 28px; color: var(--ink-2); }
 .pane-item .pane-enlarge:hover { color: var(--ink); }
+/* its Capture button, left of Enlarge on the name's line, which keeps room for both; its
+   flags under the name; its menu a pop-up below the button, over the picture, never wider
+   than the item, with no empty check column and no minimum width: at a 240 px pane the item
+   is 179 px wide (#2470) */
+.pane-item:has(> .pane-capture) .pane-play > span { padding-right: 62px; }
+.pane-item .pane-capture { position: absolute; top: -5px; right: 26px; min-height: 28px; width: 28px; color: var(--ink-2); }
+.pane-item .pane-capture:hover, .pane-item .pane-capture[aria-expanded="true"] { color: var(--ink); }
+.pane-item .pane-play > .pane-flags { display: flex; margin: 4px 0 0; padding: 0; }
+.view .pane-item .item-menu { top: 26px; right: 0; min-width: 0; max-width: 100%; }
+.item-menu button { gap: 8px; padding: 6px 8px; }
+.item-check { display: none; flex: none; }
+.item-menu [aria-checked="true"] .item-check { display: inline-flex; }
+.item-menu .view-key { margin-left: 4px; }
 /* an item enlarged over the window (#2303), drawn as the shortcuts sheet: its pictures as
    wide as the dialog, as high as the window leaves room for its title and caption; code
    and printed text uncut, the body scrolling */

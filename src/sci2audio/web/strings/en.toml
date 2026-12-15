@@ -545,6 +545,8 @@ glossary_none = "This text defines no abbreviations."
 
 [capture]  # marks, notes, quotes and cards while listening (#397, ADR-008); "marks" alone are the audiobook's edits
 group = "Capture"
+item = "Capture {name}"  # a figures pane item's Capture button (#2470)
+item_held = "Captured: {kinds}"  # beside its flags; {kinds}: the kinds' words, joined by commas
 note = "Note"
 quote = "Quote"
 card = "Card"
@@ -810,6 +812,7 @@ network = "The download could not reach the network."
 no-consent = "The voice download needs your consent."
 no-report = "The document has no analysis yet."
 no-such-sentence = "The audiobook has no such sentence."
+no-such-item = "The audiobook reads no text of this item, so it can’t be captured."  # a figures pane item (#2470)
 no-such-time = "The audiobook has no such place."
 no-token = "Open the link sci2audio showed in the terminal when it started."
 not-buildable = "This audiobook can't be made into one file."

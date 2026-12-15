@@ -268,6 +268,16 @@
   {{ pane_item(item, view.language) }}
   {% endfor %}{% endfor %}
   </ol>
+  {#- A pane item's Capture menu (#2470): drawn once, hidden, and moved by player.js into the
+      item whose Capture button opens it. Each entry its kind's flag, its word, a check for
+      a Quote or Mark the item has, and its key cap where the keys are on, which chooses it
+      for this item while the menu has the focus. Drawn disabled until player.js runs. -#}
+  <ul class="view-list item-menu" id="item-capture-menu" role="menu" aria-label="{{ t('capture.group') }}" hidden>
+    {%- for kind, letter in (('note', 'N'), ('quote', 'Q'), ('card', 'C'), ('mark', 'M')) %}
+    {%- set boxed = kind in ('note', 'card') %}
+    <li role="none"><button type="button" role="{{ 'menuitem' if boxed else 'menuitemcheckbox' }}" data-kind="{{ kind }}" tabindex="-1"{% if not boxed %} aria-checked="false"{% endif %}{% if keys %} aria-keyshortcuts="{{ letter }}"{% endif %} disabled><span class="flag f-{{ kind }}" aria-hidden="true">{{ icon(kind, 's') }}</span><span class="view-label"{% if boxed %} data-new="{{ t('capture.' ~ kind) }}" data-edit="{{ t('capture.edit_' ~ kind) }}"{% endif %}>{{ t('capture.' ~ kind) }}</span>{% if not boxed %}<span class="item-check" aria-hidden="true">{{ icon('check', 's') }}</span>{% endif %}{% if keys %}<span class="view-key" aria-hidden="true">{{ key(letter) }}</span>{% endif %}</button></li>
+    {%- endfor %}
+  </ul>
 </section>
 {#- One context panel (#393): Changes, read-only, Chapters and Captures (#397). Closed until
     P or its button (#2302, spec #2294 decision 23); from 1700 px it stands beside the figures

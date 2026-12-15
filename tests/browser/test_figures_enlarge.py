@@ -98,6 +98,8 @@ def test_each_item_has_an_enlarge_button_beside_its_own_named_after_it(
     item_button(page, table).focus()
     page.keyboard.press(tab_key(page))
     expect(enlarge(page, table)).to_be_focused()
+    page.keyboard.press(tab_key(page))  # its Capture button (#2470)
+    expect(page.locator(f"#figures-list > li[data-block='{table}'] .pane-capture")).to_be_focused()
     page.keyboard.press(tab_key(page))
     expect(item_button(page, code)).to_be_focused()
     assert not live.outside

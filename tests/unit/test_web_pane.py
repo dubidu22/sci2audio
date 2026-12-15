@@ -525,14 +525,16 @@ def test_each_item_is_one_button_named_by_its_name_and_drawn_disabled(tmp_path: 
             found = items_of(pane)
             assert len(found) == count
             for block, html in found.items():
-                # the item's own button, then its Enlarge button beside it (#2303)
+                # the item's own button, then its Enlarge button beside it (#2303) and its
+                # Capture button (#2470)
                 buttons = re.findall(r"<button[^>]*>", html)
-                assert len(buttons) == 2, html
+                assert len(buttons) == 3, html
                 assert buttons[0] == (
                     f'<button type="button" class="pane-play" aria-labelledby="pane-name-{block}"'
                     " disabled>"
                 ), html
                 assert 'class="icon-btn pane-enlarge"' in buttons[1], html
+                assert 'class="icon-btn pane-capture"' in buttons[2], html
                 assert "tabindex" not in html
                 inside = html.split("<button", 1)[1].split("</button>", 1)[0]
                 # the picture is part of the button; the code, the printed text and the

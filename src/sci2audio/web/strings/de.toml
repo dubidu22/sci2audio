@@ -550,6 +550,8 @@ glossary_none = "Dieser Text definiert keine Abkürzungen."
 
 [capture]  # Marken, Notizen, Zitate und Lernkarten beim Hören (#397, ADR-008)
 group = "Festhalten"
+item = "{name} festhalten"  # a figures pane item's Capture button (#2470)
+item_held = "Festgehalten: {kinds}"  # beside its flags; {kinds}: the kinds' words, joined by commas
 note = "Notiz"
 quote = "Zitat"
 card = "Karte"
@@ -815,6 +817,7 @@ network = "Der Download hat das Netz nicht erreicht."
 no-consent = "Der Download der Stimme braucht Ihr Einverständnis."
 no-report = "Das Dokument ist noch nicht analysiert."
 no-such-sentence = "Diesen Satz gibt es im Hörbuch nicht."
+no-such-item = "Das Hörbuch liest keinen Text dieses Eintrags, daher lässt er sich nicht festhalten."  # a figures pane item (#2470)
 no-such-time = "Diese Stelle gibt es im Hörbuch nicht."
 no-token = "Öffnen Sie den Link, den sci2audio beim Start im Terminal angezeigt hat."
 not-buildable = "Aus diesem Hörbuch lässt sich keine einzelne Datei machen."
