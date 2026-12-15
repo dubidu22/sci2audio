@@ -67,6 +67,7 @@ def test_a_file_the_person_changed_after_a_stopped_job_stays(tmp_path: Path, kin
     changed = chapter.read_bytes() + b"mine"
     chapter.write_bytes(changed)
     others = len(list(shelf.folder.iterdir())) - 1
+    assert promised(shelf) == others
     answer = shelf.client.delete(f"/api/v1/documents/{shelf.doc}?keep_audiobook=false")
     assert answer.status_code == 200, answer.text
     kept = [(Path(k["path"]).name, k["reason"]) for k in answer.json()["kept"]]

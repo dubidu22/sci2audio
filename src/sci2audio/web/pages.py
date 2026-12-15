@@ -310,9 +310,13 @@ def _removal(
     for audiobook in [] if project is None else project.audiobooks:
         if _linked(audiobook.folder):  # never followed, so nothing in it goes (D-751)
             continue
-        names = dict.fromkeys(f.name for f in audiobook.files)  # a name recorded twice is one
-        sizes = [_file_size(audiobook.folder / name) for name in names]
-        found = [size for size in sizes if size is not None]
+        # a name recorded twice is one file; of a size no record of it has, it was changed
+        # and stays (#2467)
+        recorded = {(f.name, f.bytes) for f in audiobook.files}
+        sizes = {name: _file_size(audiobook.folder / name) for name, _ in recorded}
+        found = [
+            size for name, size in sizes.items() if size is not None and (name, size) in recorded
+        ]
         if found:
             audiobooks.append(
                 {"folder": str(audiobook.folder), "files": len(found), "bytes": sum(found)}
