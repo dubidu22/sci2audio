@@ -310,8 +310,8 @@ def _removal(
     for audiobook in [] if project is None else project.audiobooks:
         if _linked(audiobook.folder):  # never followed, so nothing in it goes (D-751)
             continue
-        # a name recorded twice is one file; of a size no record of it has, it was changed
-        # and stays (#2467)
+        # a name recorded twice is one file; one of a size no record of it has is not as
+        # sci2audio wrote it, so it stays (#2467)
         recorded = {(f.name, f.bytes) for f in audiobook.files}
         sizes = {name: _file_size(audiobook.folder / name) for name, _ in recorded}
         found = [

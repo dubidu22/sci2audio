@@ -289,7 +289,8 @@ def test_files_that_stay_are_counted_after_the_removal(signed_in: Page, live: Li
     )
     page.goto(live.url + "/")
     page.get_by_text("Remove mixed.pdf…").click()
-    expect(page.get_by_text(f"in {folder} go too")).to_be_visible()
+    # the one file still as sci2audio wrote it: the one that goes (#2467)
+    expect(page.get_by_text(f"The audiobook file in {folder} goes too")).to_be_visible()
     expect(page.get_by_text(f"in {linked} goes too")).to_have_count(0)  # a link: nothing goes
     page.get_by_role("button", name="Remove mixed.pdf now").click()
     expect(page.locator("#message")).to_have_text(
