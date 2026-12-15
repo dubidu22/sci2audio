@@ -51,6 +51,7 @@ from sci2audio.app.audiobook import (
     document_of,
     in_folder,
     legacy_book_key,
+    recorded_acronyms,
     recorded_hints,
     silent_kinds,
 )
@@ -137,6 +138,10 @@ def write_record(work: Path, document_id: str, folder: Path, made: Made | None =
             data["made"]["skipped_silently"] = sorted(made.skipped_silently)
         if made.footnote_hints:  # and then (#2335)
             data["made"]["footnote_hints"] = dict(made.footnote_hints)
+        if made.acronym_full_uses != 1:  # and the acronym settings not at their defaults (#2436)
+            data["made"]["acronym_full_uses"] = made.acronym_full_uses
+        if made.acronym_scope != "chapter":
+            data["made"]["acronym_scope"] = made.acronym_scope
     text = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
     write_texts({work / RECORD: text}, overwrite=True)
 
@@ -170,6 +175,7 @@ def _made_of(data: dict[str, Any]) -> Made | None:
         return None
     try:
         silent, hints = silent_kinds(made), recorded_hints(made)
+        full_uses, scope = recorded_acronyms(made)
     except ValueError:
         return None
     found = Made(
@@ -179,6 +185,8 @@ def _made_of(data: dict[str, Any]) -> Made | None:
         version,
         skipped_silently=silent,
         footnote_hints=hints,
+        acronym_full_uses=full_uses,
+        acronym_scope=scope,
     )
     ai, model = made.get("ai"), made.get("ai_model")
     if ai is True and isinstance(model, str) and model:

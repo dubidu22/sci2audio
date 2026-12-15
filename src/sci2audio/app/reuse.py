@@ -214,11 +214,11 @@ class MadeWith:
 
     def kept_or_own(self, settings: JobSettings) -> JobSettings:
         """`settings` with the language, voice, categories switched off and skipped
-        silently, footnote hints, plugins, AI switch and model the chapters were made with, all
-        that the web's note of an audiobook needs (and its replay of what a model decided); never
-        refuses: `settings` as given when the record does not hold them readably. Looser
-        than `kept_settings` on purpose: it reads nothing else, so a part it does not need
-        cannot stop it."""
+        silently, footnote hints, acronym settings, plugins, AI switch and model the chapters
+        were made with, all that the web's note of an audiobook needs (and its replay of what
+        a model decided); never refuses: `settings` as given when the record does not hold
+        them readably. Looser than `kept_settings` on purpose: it reads nothing else, so a
+        part it does not need cannot stop it."""
         if self.raw is None:
             return settings
         try:
@@ -230,6 +230,8 @@ class MadeWith:
                 switched_off=frozenset(Category(c) for c in data["switched_off"]),
                 skipped_silently=_silent(data),
                 footnote_hints=data.get("footnote_hints", ()),
+                acronym_full_uses=data.get("acronym_full_uses", 1),
+                acronym_scope=data.get("acronym_scope", "chapter"),
                 plugins=data.get("plugins", True),
                 ai=data.get("ai", False),
                 ai_model=data.get("ai_model", DEFAULT_MODEL),

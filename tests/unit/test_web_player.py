@@ -2330,6 +2330,30 @@ def test_the_webs_note_names_the_footnote_hints_only_when_there_are_some(tmp_pat
         assert player.web_record_of(json.dumps(data), doc)[1] is None
 
 
+def test_the_webs_note_names_the_acronym_settings_only_when_not_the_defaults(
+    tmp_path: Path,
+) -> None:
+    """#2436: a growing book marks the abbreviations as its job reads them; a value no job
+    takes makes the note none, as `audio.json`'s makes the record broken."""
+    doc = "0123456789abcdef"
+    plain = Made("af_heart", frozenset({"links"}), frozenset(), "1.0")
+    assert (plain.acronym_full_uses, plain.acronym_scope) == (1, "chapter")
+    player.write_record(tmp_path, doc, tmp_path / "out", plain)
+    text = (tmp_path / player.RECORD).read_text(encoding="utf-8")
+    assert not {"acronym_full_uses", "acronym_scope"} & set(json.loads(text)["made"])
+    assert player.web_record_of(text, doc)[1] == plain
+    for changed in ({"acronym_full_uses": 3}, {"acronym_scope": "audiobook"}):
+        own = dataclasses.replace(plain, **changed)
+        player.write_record(tmp_path, doc, tmp_path / "out", own)
+        text = (tmp_path / player.RECORD).read_text(encoding="utf-8")
+        assert {k: v for k, v in json.loads(text)["made"].items() if "acronym" in k} == changed
+        assert player.web_record_of(text, doc)[1] == own
+    for broken in ({"acronym_full_uses": 9}, {"acronym_full_uses": "3"}, {"acronym_scope": 1}):
+        data = json.loads(text)
+        data["made"].update(broken)
+        assert player.web_record_of(json.dumps(data), doc)[1] is None
+
+
 def noted_pdf(*more: list[Text | Rect]) -> bytes:
     """A page with a note that prints its number, read where it is printed, as its mark is
     set in the body size; then the pages `more`."""

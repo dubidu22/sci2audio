@@ -88,7 +88,8 @@ class Made:
     the sci2audio version. The Listen page draws a book that is still growing with them.
     `ai` and `ai_model` say whose stored answers its script took (#1645),
     `skipped_silently` the kinds it leaves out with no notice (#2328), `footnote_hints` the
-    user's own words before a note's text, as `JobSettings` keeps them (#2335)."""
+    user's own words before a note's text, as `JobSettings` keeps them (#2335), and the
+    acronym settings how often a defined term is said in full (#2436)."""
 
     voice: str
     switched_off: frozenset[str]
@@ -98,6 +99,8 @@ class Made:
     ai_model: str = ""
     skipped_silently: frozenset[str] = frozenset()
     footnote_hints: tuple[tuple[str, str], ...] = ()
+    acronym_full_uses: int = 1
+    acronym_scope: str = "chapter"
 
 
 # ---- where a listening position can be (#153) -----------------------------------------
@@ -303,6 +306,17 @@ def recorded_hints(settings: Mapping[str, Any]) -> tuple[tuple[str, str], ...]:
     return JobSettings(footnote_hints=settings.get("footnote_hints", ())).footnote_hints
 
 
+def recorded_acronyms(settings: Mapping[str, Any]) -> tuple[int, str]:
+    """How often a defined term was said in full and where that was counted, as a record's
+    `settings` name them: the defaults without the keys, which a job writes only when they are
+    not (#1703). Checked as a job takes them: ValueError for what no job writes."""
+    acronyms = JobSettings(
+        acronym_full_uses=settings.get("acronym_full_uses", 1),
+        acronym_scope=settings.get("acronym_scope", "chapter"),
+    )
+    return acronyms.acronym_full_uses, acronyms.acronym_scope
+
+
 def audio_record_of(text: str, document_id: str) -> AudioRecord:
     """The audio job's record of this document from the text of `audio.json`, checked;
     PlayerError("listen.broken") if it is not one."""
@@ -316,11 +330,8 @@ def audio_record_of(text: str, document_id: str) -> AudioRecord:
         files = data["files"]
         settings = data["settings"]
         ai = settings.get("ai") is True and isinstance(settings.get("ai_model"), str)
-        # checked as a job takes them: a value a job would refuse makes the record broken
-        acronyms = JobSettings(
-            acronym_full_uses=settings.get("acronym_full_uses", 1),
-            acronym_scope=settings.get("acronym_scope", "chapter"),
-        )
+        # a value a job would refuse makes the record broken
+        full_uses, scope = recorded_acronyms(settings)
         record = AudioRecord(
             voice=str(data["voice"]),
             switched_off=frozenset(str(c) for c in data["settings"]["switched_off"]),
@@ -333,8 +344,8 @@ def audio_record_of(text: str, document_id: str) -> AudioRecord:
             plugins=frozenset(str(plugin["step"]) for plugin in data.get("plugins", ())),
             ai=ai,
             ai_model=settings["ai_model"] if ai else "",
-            acronym_full_uses=acronyms.acronym_full_uses,
-            acronym_scope=acronyms.acronym_scope,
+            acronym_full_uses=full_uses,
+            acronym_scope=scope,
             skipped_silently=silent_kinds(settings),
             footnote_hints=recorded_hints(settings),
             settings=settings,
@@ -1075,6 +1086,8 @@ class Judgement:
                 ai_model=made.ai_model,
                 skipped_silently=made.skipped_silently,
                 footnote_hints=made.footnote_hints,
+                acronym_full_uses=made.acronym_full_uses,
+                acronym_scope=made.acronym_scope,
             )
             # a command-line run keeps no version (`made_by_run`): its book is kept under the
             # running one's, which its `audio.json` will name once the run is done, so the

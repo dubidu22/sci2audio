@@ -209,6 +209,28 @@ def test_turning_the_switch_on_asks_for_a_new_analysis(signed_in: Page, live: Li
     assert live.ai_calls == []
 
 
+def test_make_on_a_page_opened_before_the_switch_was_turned_on_keeps_it_off(
+    signed_in: Page, live: Live
+) -> None:
+    """#2450: the audiobook is made as the report on screen was, with the switch off, though
+    it was turned on in Settings since (another tab, or Back): left out, the saved one would
+    count."""
+    page = signed_in
+    live.install_voice()
+    open_book(page, live)
+    expect(page.locator("#ai-cost")).to_have_count(0)
+    save_settings(JobSettings(ai=True), live.config.config_file)
+    job = make(page)
+    assert job["settings"]["ai"] is False
+    record = next(live.config.work_root.rglob("audio.json"))
+    data = json.loads(record.read_text(encoding="utf-8"))
+    assert "ai" not in data["settings"]
+    assert "ai" not in data
+    assert live.ai_calls == []
+    assert live.ai.made == []
+    assert saved(live).ai is True  # Make leaves the switch as saved
+
+
 def test_the_chooser_in_german(signed_in: Page, live: Live) -> None:
     page = signed_in
     live.install_voice()
