@@ -24,12 +24,14 @@
     is shown, the stylesheet draws it as the note's small number, and a click on it shows the
     note in the strip. A pointer's way only, as a term's (D-298): no tab stop, no button; the
     keyboard reaches the note in the strip. What a screen reader hears of an edit stays
-    outside it. -#}
+    outside it. The printed mark a strip item starts with (#2459) is wrapped for the
+    stylesheet alone, which sets it apart from the first word. -#}
 {% macro parts(piece) -%}
 {%- if piece.parts -%}
 {%- for part in piece.parts -%}
 {%- if part.mark == 'page' -%}<span class="page-at" data-page="{{ t('listen.page', page=part.said) }}"></span>
 {%- elif part.note is not none -%}<span class="note-mark" data-note="{{ part.note }}">{{ seen(part) }}</span>{{ heard(part) }}
+{%- elif part.lead -%}<span class="strip-mark">{{ seen(part) }}</span>{{ heard(part) }}
 {%- else -%}{{ seen(part) }}{{ heard(part) }}{%- endif -%}
 {%- endfor -%}
 {%- else -%}{{ piece.text }}{%- endif -%}
@@ -121,7 +123,7 @@
 {% macro strip_item(item, language) -%}
 <li class="strip-item" data-block="{{ item.note.block }}" hidden><p class="strip-note{% if not item.block.read %} unread{% endif %}" lang="{{ language }}">
 {%- if not item.block.read %}<span class="unread-tag" lang="{{ t('common.language') }}">{{ t('listen.not_read') }}</span> {% endif -%}
-{%- for piece in item.block.pieces -%}
+{%- for piece in item.pieces -%}
 {%- if piece.element -%}<span class="strip-s" data-element="{{ piece.element }}">{{ parts(piece) }}</span>
 {%- else -%}{{ parts(piece) }}{%- endif -%}
 {%- endfor -%}
