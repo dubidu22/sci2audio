@@ -11,7 +11,7 @@ off (#667).
 from __future__ import annotations
 
 import threading
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -20,6 +20,7 @@ from sci2audio.app.book import BookProgress, BuiltBook, build_book
 from sci2audio.app.chooser import DeciderSource
 from sci2audio.app.job import JobBusyError, Phase, ScriptJob, run_script_job
 from sci2audio.app.lock import HeldFolder, work_folder_lock
+from sci2audio.app.playable import RecordedFile
 from sci2audio.app.settings import JobSettings
 from sci2audio.app.voice import VoiceSource
 from sci2audio.output import BookKind, Ffmpeg, OutputSettings
@@ -127,6 +128,7 @@ class JobRunner:
         decider: DeciderSource | None = None,
         held: HeldFolder | None = None,
         again: bool = False,
+        earlier: Collection[RecordedFile] = (),
     ) -> AudioJob:
         """`run_audio_job` on this runner; JobBusyError if a job is running on it. A job
         that keeps the settings the project's chapters were made with (#726) is given every
@@ -148,6 +150,7 @@ class JobRunner:
                 decider=decider,
                 held=held,
                 again=again,
+                earlier=earlier,
             )
 
     def finished_audio(

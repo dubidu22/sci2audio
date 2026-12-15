@@ -57,6 +57,7 @@ from sci2audio.app import UnsupportedFileError as AppUnsupportedFileError
 from sci2audio.app.audiobook import Bounds, Made, PlayerError, Position
 from sci2audio.app.chooser import DeciderSource
 from sci2audio.app.pictures import keep_pictures
+from sci2audio.app.playable import RecordedFile
 from sci2audio.app.report import document_language
 from sci2audio.core import Content
 from sci2audio.output import BookKind, Ffmpeg, OutputSettings, book_subtitles
@@ -86,7 +87,13 @@ from sci2audio.web.documents import StoredDocument
 from sci2audio.web.jobs import JobCancelled, JobFailure, JobRecord, JobState
 from sci2audio.web.library import about_of, write_about
 from sci2audio.web.player import Moved, PositionSaves, Regenerating, load_document
-from sci2audio.web.project import AudiobookFile, ProjectError, audiobook_folder, record_files
+from sci2audio.web.project import (
+    AudiobookFile,
+    ProjectError,
+    audiobook_folder,
+    read_project,
+    record_files,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -289,6 +296,7 @@ def audio_work(
                 cancel=job.cancel,
                 decider=decider,
                 again=again is not None,
+                earlier=_noted(document, folder),
             )
         except (JobCancelledError, OutputExistsError, ChaptersDifferError, JobBusyError):
             raise  # the engine is fine
@@ -344,6 +352,8 @@ def audio_work(
                 ),
                 # the old book's files that could not be deleted, only when there are any (#2407)
                 **({} if not result.stayed else {"stayed": [f.name for f in result.stayed]}),
+                # those that stay because not every chapter was made, only when any (#2451)
+                **({} if not result.left else {"left": [f.name for f in result.left]}),
                 # where a Regenerate, or a job adding chapters, moved the listening position
                 # to, only when it did (#2350, #2464)
                 **({} if moved is None else {"position": _moved(moved)}),
@@ -389,6 +399,20 @@ def audio_work(
         return files
 
     return work
+
+
+def _noted(document: StoredDocument, folder: Path) -> list[RecordedFile]:
+    """The files the project's record notes in `folder`: of a book made before 1.5.0, the
+    only record of them, which the job takes where it has no chapter record (#2451)."""
+    project = read_project(document.folder, document.id)
+    if project is None:
+        return []
+    return [
+        RecordedFile(f.name, f.bytes, f.sha256)
+        for audiobook in project.audiobooks
+        if audiobook.folder == folder
+        for f in audiobook.files
+    ]
 
 
 def _give_up_regenerate(
