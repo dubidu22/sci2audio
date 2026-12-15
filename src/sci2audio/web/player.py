@@ -221,6 +221,17 @@ def _folder_of(data: Any, document_id: str) -> Path | None:
 # never an error.
 
 
+def _laid_out(work: Path) -> tuple[int, ...] | None:
+    """Which file the laid-out document in `work` is: the app puts a new one in place under
+    another inode, so a file of the same name and size is still told apart. None without
+    one."""
+    try:
+        found = (work / DOCUMENT_RECORD).stat()
+    except OSError:
+        return None
+    return (found.st_dev, found.st_ino, found.st_size, found.st_mtime_ns)
+
+
 def write_position(work: Path, document_id: str, stamp: str, position: Position) -> None:
     """Keep where the person stopped (atomically: a failed write leaves the old record).
     Every write has its own temporary name (#778), so saves at once both succeed and the
@@ -283,10 +294,12 @@ class PositionSaves:
     A Regenerate's turns (#2350) read and write `regenerate.json` with the position. Its
     presence says that a Regenerate is unfinished; `_replacing` adds what no file can say:
     the working folders whose old book a run of this server is about to replace, with that
-    book's stamps, from the run's first turn until its first file is written."""
+    book's stamps, from the run's first turn until its first file is written, and how that
+    book's laid-out document was then (`_laid_out`)."""
 
     lock: threading.Lock = field(default_factory=threading.Lock)
     _replacing: dict[Path, frozenset[str]] = field(default_factory=dict)
+    _laid_out: dict[Path, tuple[int, ...] | None] = field(default_factory=dict)
 
     def save(self, work: Path, document_id: str, stamp: str, position: Position) -> bool:
         """`write_position` in turn. False, with nothing written, for a stamp of the book a
@@ -357,6 +370,7 @@ class PositionSaves:
                 return False
             _write_regenerating(work, document_id, found)
             self._replacing[work] = frozenset(found.stamps)
+            self._laid_out[work] = _laid_out(work)
             return True
 
     def replacing(self, work: Path) -> bool:
@@ -365,17 +379,32 @@ class PositionSaves:
         with self.lock:
             return work in self._replacing
 
+    def unreplaced(self, work: Path) -> bool:
+        """`replacing`, and the laid-out document in `work` is still the one the Regenerate
+        found as it began (#2466). The run's first write takes that document before any
+        other record or file of the old book, so what a request read of the book before it
+        asks this is all the old book's, never half of it the new one's."""
+        with self.lock:
+            if work not in self._replacing:
+                return False
+            found = self._laid_out.get(work)
+            return found is not None and found == _laid_out(work)
+
     def first_file_written(self, work: Path) -> None:
         """What is in `work` from now on is the new book, also under a stamp the old had."""
         with self.lock:
-            self._replacing.pop(work, None)
+            self._replaced(work)
+
+    def _replaced(self, work: Path) -> None:
+        self._replacing.pop(work, None)
+        self._laid_out.pop(work, None)
 
     def end_regenerate(self, work: Path, *, untouched: bool) -> None:
         """A Regenerate ended before its book was whole. With the old book `untouched`
         nothing is left to finish, so `regenerate.json` goes; else it stays for the run
         that finishes it. Raises OSError."""
         with self.lock:
-            self._replacing.pop(work, None)
+            self._replaced(work)
             if untouched:
                 (work / REGENERATE).unlink(missing_ok=True)
 
@@ -392,7 +421,7 @@ class PositionSaves:
         goes with it. Raises OSError, with both files as they were unless the position was
         written already."""
         with self.lock:
-            self._replacing.pop(work, None)
+            self._replaced(work)
             left = regenerating(work, document_id)
             moved = self._carried(work, document_id, stamp, left, landing, heard)
             (work / REGENERATE).unlink(missing_ok=True)

@@ -824,6 +824,7 @@ not-answered = "sci2audio läuft, hat die Datei aber nicht angenommen. Öffnen S
 not-found = "Das gibt es in diesem Lauf von sci2audio nicht."
 not-saved = "sci2audio konnte nicht festhalten, wo Sie aufgehört haben."
 other-audiobook = "Das Hörbuch wurde neu erstellt, seit diese Seite geöffnet wurde. Laden Sie die Seite neu."
+regenerating = "Dieses Hörbuch wird neu erstellt, und sein erstes neues Kapitel ist noch nicht fertig. Sobald es fertig ist, lässt sich wieder etwas festhalten: Laden Sie dann die Seite neu."
 output-exists = "Die Hörbuchdateien gibt es schon."
 chapters-differ = "Diese Version von sci2audio findet die Kapitel des Dokuments anders als die Version, die das Hörbuch erstellt hat, daher kann sie nicht dieselben Kapitel noch einmal erstellen. Das Hörbuch ist, wie es war. Sie können es unter „Vorbereiten“ mit den dort gewählten Kapiteln neu erstellen."  # #2396
 regenerate-waits = "Die Neuerstellung dieses Hörbuchs wurde angehalten, es ist also erst teilweise neu. Stellen Sie sie zuerst mit „Neuerstellung fertigstellen…“ fertig: Sie erstellt die fehlenden Kapitel und behält Ihre Hörposition."  # #2464
@@ -1093,6 +1094,8 @@ now = "Neu erstellen"
 landed_time = "Der Satz, bei dem Sie aufgehört haben, wurde im neuen Hörbuch nicht gefunden. Ihre Hörposition steht jetzt im selben Kapitel bei derselben Zeit."
 landed_chapter = "Der Satz, bei dem Sie aufgehört haben, wurde im neuen Hörbuch nicht gefunden. Ihre Hörposition steht jetzt am Anfang desselben Kapitels."  # das Kapitel ist jetzt kürzer
 landed_start = "Die Stelle, an der Sie aufgehört haben, wurde im neuen Hörbuch nicht gefunden, es beginnt also von vorn."
+running_old = "Dieses Hörbuch wird neu erstellt. Bis sein erstes neues Kapitel fertig ist, hören Sie das bisherige: Fundstücke darin bleiben erhalten, die Stelle, an der Sie darin aufhören, nicht."
+running = "Dieses Hörbuch wird neu erstellt. Seine Kapitel lassen sich hören, sobald sie fertig sind."
 
 [making]  # der Auftrag des Hörbuchs auf Vorbereiten (#391); Pausieren bricht den Auftrag ab, Abbrechen leert auch den Sprachzwischenspeicher
 title = "Das Hörbuch wird erstellt"
