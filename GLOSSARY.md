@@ -187,7 +187,7 @@ Making an audiobook again in place with the running version and the settings it 
 _Avoid_: remake, rebuild, refresh, update
 
 **Replaced file**:
-A file of the audiobook a job makes again, under a name the new one does not use: the chapter has another number or title now, or the new settings make no such file. The chapter record keeps it until the new book is whole, then the job deletes it if it is still exactly as it was written and every chapter it holds is read anew (#2407).
+A file of the audiobook a job makes again, under a name the new one does not use: the chapter has another number or title now, or the new settings make no such file. The chapter record keeps it until the new book is whole, then the job deletes it if it is still exactly as it was written and every chapter it holds is read anew (#2407). Of a book made before 1.5.0, which has no chapter record, they are the files `project.json` notes; nothing says which chapters those hold, so they go only when every chapter of the document is made, and otherwise stay and the person is told (#2451).
 _Avoid_: stale file, orphan, leftover
 
 ### Captures

@@ -357,6 +357,9 @@ cover_damaged = "Das Titelbild des Buchs ist nicht im Hörbuch: Es ist beschädi
 # Dateien des alten Hörbuchs, die mit ihm hätten gehen sollen (#2407); ihre Namen folgen
 stayed.one = "1 Datei des alten Hörbuchs ließ sich nicht löschen und liegt noch im Ordner. Sie ist vielleicht in einem anderen Programm geöffnet oder schreibgeschützt. Sie können sie dort selbst löschen:"
 stayed.other = "{n} Dateien des alten Hörbuchs ließen sich nicht löschen und liegen noch im Ordner. Sie sind vielleicht in einem anderen Programm geöffnet oder schreibgeschützt. Sie können sie dort selbst löschen:"
+# Dateien des alten Hörbuchs, die bleiben, weil nicht alle Kapitel neu erstellt wurden (#2451)
+left.one = "1 Datei des alten Hörbuchs liegt noch im Ordner. sci2audio kann nicht erkennen, welche Kapitel sie enthält, und löscht sie deshalb erst, wenn alle Kapitel neu erstellt werden. Sie können sie dort auch selbst löschen:"
+left.other = "{n} Dateien des alten Hörbuchs liegen noch im Ordner. sci2audio kann nicht erkennen, welche Kapitel sie enthalten, und löscht sie deshalb erst, wenn alle Kapitel neu erstellt werden. Sie können sie dort auch selbst löschen:"
 skipped = "Sätze, die die Stimme nicht sprechen konnte (ausgelassen):"
 skipped_line = "Kapitel {chapter}, Seite {page}:"
 cache = "sci2audio behält die gesprochenen Sätze ({size}). Wenn Sie das Hörbuch nach einer Änderung neu erstellen, wird nur gesprochen, was sich geändert hat."
@@ -823,6 +826,7 @@ not-saved = "sci2audio konnte nicht festhalten, wo Sie aufgehört haben."
 other-audiobook = "Das Hörbuch wurde neu erstellt, seit diese Seite geöffnet wurde. Laden Sie die Seite neu."
 output-exists = "Die Hörbuchdateien gibt es schon."
 chapters-differ = "Diese Version von sci2audio findet die Kapitel des Dokuments anders als die Version, die das Hörbuch erstellt hat, daher kann sie nicht dieselben Kapitel noch einmal erstellen. Das Hörbuch ist, wie es war. Sie können es unter „Vorbereiten“ mit den dort gewählten Kapiteln neu erstellen."  # #2396
+regenerate-waits = "Die Neuerstellung dieses Hörbuchs wurde angehalten, es ist also erst teilweise neu. Stellen Sie sie zuerst mit „Neuerstellung fertigstellen…“ fertig: Sie erstellt die fehlenden Kapitel und behält Ihre Hörposition."  # #2464
 remove-failed = "sci2audio konnte das Dokument nicht ganz entfernen. Versuchen Sie es noch einmal; die Details nennen, was übrig ist."
 stale-plan = "Der Download hat sich geändert, seit diese Seite angezeigt wurde. Laden Sie die Seite neu."
 store-failed = "sci2audio konnte keine Kopie der Datei ablegen."
@@ -869,7 +873,7 @@ files_intro = "sci2audio legt, was es erstellt, an diesen Orten auf diesem Compu
 work_label = "Projektordner"
 work = "Ein Ordner für jedes Dokument, das Sie öffnen, benannt nach einem Code aus dem Inhalt der Datei, im Datenordner von sci2audio, den das System nicht aufräumt. Darin: eine Kopie der Datei, ihre Analyse, die gesprochenen Sätze, die für den nächsten Lauf behalten werden (der Sprachzwischenspeicher, den die Seite „Vorbereiten“ des Dokuments leeren kann), und Bilder der Abbildungen, Tabellen und Formeln, die die Wiedergabe zeigt, auf diesem Computer aus der Datei gemacht und mit dem Dokument entfernt (figures/). Daneben, für die Bibliothek und die Leiste: wann Sie das Dokument zuletzt geöffnet haben (opened.json), Titel und Autoren, die seine Datei nennt (about.json), wo Sie mit dem Hören aufgehört haben (position.json), Ihre Marken, Notizen und Zitate (captures.json) und, aus einer früheren Version, Ihre Markierungen und Notizen (markers.json), die daneben bleiben; und, falls Sie die KI-Auswahl eingeschaltet haben, ihre Antworten und was sie gekostet haben (choices.json). Die Bibliothek und die Seite jedes Dokuments können ein Dokument mit all dem entfernen."
 output_label = "Hörbuchordner"
-output = "Die Hörbücher, ein Ordner für jedes Dokument, benannt nach seiner Datei, in dem Ordner, den Sie wählen. sci2audio ersetzt dort nie Dateien, außer Sie drücken „Diese Dateien ersetzen“. Im Projektordner des Dokuments notiert es, welche Hörbuchdateien es geschrieben hat, mit Größe und Prüfsumme (project.json)."
+output = "Die Hörbücher, ein Ordner für jedes Dokument, benannt nach seiner Datei, in dem Ordner, den Sie wählen. sci2audio ersetzt dort nie Dateien, außer Sie lassen ein Hörbuch neu erstellen („Diese Dateien ersetzen“, „Alle Kapitel neu erstellen“ oder „Neu erstellen“). Ist das neue vollständig, löscht es die übrigen Dateien des alten, und nur die, die es selbst geschrieben und Sie nicht verändert haben. Im Projektordner des Dokuments notiert es, welche Hörbuchdateien es geschrieben hat, mit Größe und Prüfsumme (project.json)."
 settings_label = "Einstellungsdatei"
 settings = "Ihre Auswahl für das nächste Dokument: Änderungen, Stimme, Tempo und Ordner."
 voice_label = "Stimmordner"

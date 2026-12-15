@@ -1587,6 +1587,23 @@ def _regeneration(state: ServerState, lookup: Audiobooks, document_id: str) -> R
     return found
 
 
+def _no_regenerate_waits(state: ServerState, lookup: Audiobooks, document_id: str) -> None:
+    """409 while a stopped Regenerate waits to be finished (`Audiobook.half_replaced`): an
+    ordinary audio job would give it up, with the place it keeps, though the book it makes
+    holds only the chapters that job makes (#2464). A running job is the answer the board
+    gives."""
+    if state.board.current is not None:
+        return
+    book = lookup(document_id)
+    if book is not None and book.half_replaced:
+        raise ApiError(
+            409,
+            "regenerate-waits",
+            "regenerating this audiobook was stopped; finish it first with "
+            "Finish regenerating…, which keeps the listening position",
+        )
+
+
 @router.post(
     "/jobs",
     status_code=202,
@@ -1606,6 +1623,8 @@ def start_job(state: State, lookup: Lookup, body: models.JobIn) -> models.JobOut
         work = state.regenerate_work(document, found)
     else:
         document = _document(state, body.document)
+        if kind is JobKind.AUDIO:
+            _no_regenerate_waits(state, lookup, document.id)
         saved, _ = load_settings(state.config.config_file)
         # a field left out or null is not chosen (D-200)
         settings = _job_settings(saved, body.settings.model_dump(exclude_none=True))
