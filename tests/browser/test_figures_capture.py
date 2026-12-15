@@ -279,10 +279,12 @@ def test_a_key_on_the_captions_sentences_shows_on_the_item_and_its_menu(
     expect(page.locator("#capture-quote")).to_have_attribute("aria-pressed", "true")
     choose(page, block, "Quote")  # removed again
     expect(page.locator("#capture-quote")).to_have_attribute("aria-pressed", "false")
-    # a quote on the bare "Fig. 1." shows on the item, and its menu removes it
+    # a quote on the bare "Fig. 1.", as a key kept it before #2471, shows on the item, and
+    # its menu removes it
+    quote_kept_earlier(page, live, opens)
+    assert kept(page, live) == ["Fig. 1."]
     rest_at(page, opens)
-    page.keyboard.press("q")
-    told(page, "Quote captured: page 1.")
+    wait_shown(page, [block])
     assert item_flags(page, block) == ["quote"]
     assert [f["kind"] for f in flags_at(page, element_of(page, opens))] == ["quote"]
     choose(page, block, "Quote")
@@ -699,6 +701,21 @@ def kept(page: Page, live: Live) -> list[str]:
     return [each["anchor"]["text"] for each in json.loads(path.read_text("utf-8"))["captures"]]
 
 
+def quote_kept_earlier(page: Page, live: Live, chunk: int) -> None:
+    """A Quote on the sentence of chunk `chunk` alone, as a key on a notice or a bare label
+    kept it before #2471; the page loaded again with it."""
+    document = page.url.split("/documents/")[1].split("/")[0]
+    data = json.loads(page.locator("#player-data").text_content() or "{}")
+    answer = page.request.post(
+        f"{live.url}/api/v1/documents/{document}/captures",
+        data={"type": "quote", "chunk": chunk, "audiobook": data["audiobook"], "text": ""},
+        headers={"Origin": live.url},
+    )
+    assert answer.status == 201, answer.text()
+    page.reload()
+    at_rest(page)
+
+
 def play_at(page: Page, chunk: int) -> None:
     """The voice playing from the start of chunk `chunk`, a key pressed now in its first 1.2 s."""
     page.locator(f"#{element_of(page, chunk)}").evaluate(
@@ -773,18 +790,9 @@ def test_a_notice_quotes_the_caption_not_the_text_in_the_picture(
     told(page, "Quote removed.")
     # a quote kept earlier on the notice's own text, or on the bare label, counts as the
     # item's: the button is pressed on the notice, and Q takes it away
-    document = page.url.split("/documents/")[1].split("/")[0]
-    data = json.loads(page.locator("#player-data").text_content() or "{}")
     for at, words in ((notice, AXIS), (opens, "Fig. 1.")):
-        answer = page.request.post(
-            f"{live.url}/api/v1/documents/{document}/captures",
-            data={"type": "quote", "chunk": at, "audiobook": data["audiobook"], "text": ""},
-            headers={"Origin": live.url},
-        )
-        assert answer.status == 201, answer.text()
+        quote_kept_earlier(page, live, at)
         assert kept(page, live) == [words]
-        page.reload()
-        at_rest(page)
         rest_at(page, notice)
         expect(dock(page, "quote")).to_have_attribute("aria-pressed", "true")
         page.keyboard.press("q")
