@@ -72,18 +72,20 @@ from sci2audio.voices import (
 from sci2audio.web.audiobook import (
     Started,
     audiobook_of,
-    drop_regenerate,
+    carry_position,
     forget_other_position,
+    kept_place,
     move_position,
     note_folder,
     note_made,
+    replaced_stamps,
     stamp_of,
     start_regenerate,
 )
 from sci2audio.web.documents import StoredDocument
 from sci2audio.web.jobs import JobCancelled, JobFailure, JobRecord, JobState
 from sci2audio.web.library import about_of, write_about
-from sci2audio.web.player import Moved, PositionSaves, load_document
+from sci2audio.web.player import Moved, PositionSaves, Regenerating, load_document
 from sci2audio.web.project import AudiobookFile, ProjectError, audiobook_folder, record_files
 
 logger = logging.getLogger(__name__)
@@ -229,9 +231,16 @@ def audio_work(
         standing: frozenset[int] | None = None
         spent: dict[str, Any] | None = None
         made_with = kept_settings_or_own(document.folder, settings) if keep_settings else settings
+        replaced: frozenset[str] = frozenset()
+        left: Regenerating | None = None
         if started is None:
             try:
-                drop_regenerate(document.folder, document.id, folder, positions)
+                replaced = replaced_stamps(document.folder, document.id, folder)
+                if not overwrite:  # it adds chapters: the place is carried over (#2464)
+                    left = kept_place(document.folder, document.id, folder)
+            except OSError as error:
+                logger.warning("could not read where the listening position is: %s", error)
+            try:
                 # chapters added before the place the person listened to move it (#726)
                 _keep_position_by_chapter(document, folder, positions)
             except OSError as error:
@@ -255,6 +264,8 @@ def audio_work(
                 noted = True
                 _note_made(document, folder, made_with, voice, runner)
                 positions.first_file_written(document.folder)
+                if started is None:
+                    _give_up_regenerate(document, replaced, positions)
             told = audio_progress(event)
             # the chooser's figures come only while it asks (Phase.CHOOSING); the card keeps
             # showing the last ones while the chapters are spoken, and a paused or failed
@@ -295,6 +306,17 @@ def audio_work(
                 moved = move_position(document.folder, document.id, where, positions)
             except OSError as error:  # the old place waits for the next Regenerate
                 logger.warning("could not move the listening position: %s", error)
+        elif not overwrite:
+            if not noted:  # nothing new was made, so no first write gave it up
+                _give_up_regenerate(document, replaced, positions)
+            try:
+                # chapters added by another version make a book of a stamp of its own, where
+                # the old time is another sentence (#2464, #2348); by the book's own version
+                # the place stays as `_keep_position_by_chapter` kept it
+                where = written.readalong.parent
+                moved = carry_position(document.folder, document.id, where, positions, left)
+            except OSError as error:  # its stamp no longer fits: the page ignores it anyway
+                logger.warning("could not carry the listening position over: %s", error)
         job.report(
             {
                 "phase": "done",
@@ -322,7 +344,8 @@ def audio_work(
                 ),
                 # the old book's files that could not be deleted, only when there are any (#2407)
                 **({} if not result.stayed else {"stayed": [f.name for f in result.stayed]}),
-                # where a Regenerate moved the listening position to, only when it did (#2350)
+                # where a Regenerate, or a job adding chapters, moved the listening position
+                # to, only when it did (#2350, #2464)
                 **({} if moved is None else {"position": _moved(moved)}),
             }
         )
@@ -337,7 +360,9 @@ def audio_work(
             note_folder(document.folder, document.id, written.readalong.parent)
         except OSError as error:
             logger.warning("could not note where the audiobook is: %s", error)
-        if started is None:
+        if started is None and overwrite:
+            if not noted:
+                _give_up_regenerate(document, replaced, positions)
             try:
                 # a new audiobook starts at the start (#153); a position kept while this one
                 # was growing is in it, and stays (#724)
@@ -364,6 +389,18 @@ def audio_work(
         return files
 
     return work
+
+
+def _give_up_regenerate(
+    document: StoredDocument, replaced: frozenset[str], positions: PositionSaves
+) -> None:
+    """An ordinary audio job has written its first file: it finishes no Regenerate, so what
+    one left goes, with a position under a stamp of the book it was replacing (#2350). Not
+    before: a job refused or failed before it writes leaves both as they were (#2464)."""
+    try:
+        positions.drop_regenerate(document.folder, document.id, replaced)
+    except OSError as error:
+        logger.warning("could not give the stopped Regenerate up: %s", error)
 
 
 def _moved(moved: Moved) -> dict[str, Any]:
@@ -487,8 +524,12 @@ def _keep_position_by_chapter(
     if current is None:
         return
     # read with every stamp of the book and written with its own: a position kept before
-    # #2348 or #726 moves to it, so the job's end keeps it (`forget_other_position`)
-    stamps = book.stamps or (stamp_of(book),)
+    # #2348 or #726 moves to it, so the job's end keeps it (`forget_other_position`). Not
+    # one under a stamp of the book a Regenerate was replacing, which the job's first write
+    # gives up (#2464): the settings-only key can be both
+    stamps = book.offered(book.stamps or (stamp_of(book),))
+    if not stamps:
+        return
     starts = Bounds.of(current.located.readalong).starts
 
     def by_chapter(position: Position) -> Position | None:

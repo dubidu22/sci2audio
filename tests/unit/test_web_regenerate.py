@@ -995,7 +995,9 @@ def test_a_chapter_shorter_than_the_time_in_it_is_taken_from_its_start(tmp_path:
 
 
 def test_a_position_of_a_chapter_the_book_has_no_longer_goes_to_the_start(tmp_path: Path) -> None:
-    shelf = older_and_heard(tmp_path, chapters=[0, 1])
+    shelf = Shelf(tmp_path)
+    shelf.made(OLDER, chapters=[0, 1])
+    shelf.listened()
     kept = shelf.kept()
     assert kept is not None
     (shelf.work / POSITION).write_text(json.dumps({**kept, "index": 2}), encoding="utf-8")
@@ -1114,7 +1116,8 @@ def capture(shelf: Shelf, stamp: str) -> Any:
 def test_the_old_book_takes_no_save_while_it_is_made_again(tmp_path: Path, version: str) -> None:
     """A Listen page drawn for the old book, before the first file of the new one is written
     and after it. The new book's own stamp counts from its first chapter on, also where it
-    is the old one's (the running version's book): that save is newer listening and wins."""
+    is the old one's (the running version's book): that save is kept, but it is short of the
+    old place, which wins once the book is whole (#2464)."""
     shelf = Shelf(tmp_path)
     shelf.made(version)
     before, old = shelf.listened(), shelf.stamp()
@@ -1147,8 +1150,11 @@ def test_the_old_book_takes_no_save_while_it_is_made_again(tmp_path: Path, versi
     shelf.gate.set()
     done = wait(shelf.client, job)
     assert done["state"] == "done", done["error"]
-    assert "position" not in done["progress"]
-    assert (shelf.position(), shelf.waiting()) == (saved, None)
+    assert done["progress"]["position"]["placed"] == "sentence"
+    now = shelf.kept()
+    assert now is not None
+    assert (now["audiobook"], now["time"]) == (shelf.stamp(), shelf.within(METHODS)[0].time)
+    assert shelf.waiting() is None
     assert shelf.captures() == captures
 
 
@@ -1311,40 +1317,58 @@ def test_a_chapter_taken_as_it_is_is_the_new_books_at_once(tmp_path: Path) -> No
 
 
 @pytest.mark.parametrize("stamp", ["own", "today"])
-def test_an_ordinary_make_gives_a_stopped_regenerate_and_its_position_up(
-    tmp_path: Path, stamp: str
+def test_an_ordinary_make_gives_a_waiting_record_up_at_its_first_write(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stamp: str
 ) -> None:
-    """Also a position under the settings-only key, which the partly new book still reads as
-    its own (#2348): a Replace with the same settings would carry it over at its old time
-    (#153, #2344 decision 7)."""
+    """A Regenerate whose move could not be written left its record beside the whole new
+    book, so nothing waits to be finished and an ordinary Make runs. Its first write gives
+    the record up, with a position under an old stamp, also the settings-only key, which the
+    new book still reads as its own (#2348): a Replace with the same settings would carry it
+    over at its old time (#153, #2344 decision 7). Before that write it deletes nothing
+    (#2464)."""
     shelf = (older_and_heard if stamp == "own" else kept_with_todays_key)(tmp_path)
-    shelf.stopped(regenerate=True)
-    assert shelf.waiting() is not None
-    shelf.held = RESULTS
+
+    def full(*args: Any, **kwargs: Any) -> None:
+        raise OSError(28, "No space left on device")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(player, "write_position", full)
+        shelf.regenerated()
+    position, waiting = shelf.position(), shelf.waiting()
+    assert waiting is not None
+    shelf.speaks_again()
+    shelf.held = FIRST
     shelf.reached.clear()
     shelf.gate.clear()
     job = shelf.start(overwrite=True)
     assert shelf.reached.wait(60)
-    assert (shelf.kept(), shelf.waiting()) == (None, None)  # given up at its start
+    assert (shelf.position(), shelf.waiting()) == (position, waiting)
+    shelf.held = ""
     shelf.gate.set()
     assert wait(shelf.client, job)["state"] == "done"
-    shelf.held = ""
     assert (shelf.kept(), shelf.waiting()) == (None, None)
     assert "position" not in shelf.regenerated()["progress"]
     assert shelf.kept() is None
 
 
-def test_an_ordinary_make_keeps_what_was_heard_in_the_partly_new_book(tmp_path: Path) -> None:
-    """Made with the same settings, it is the same book (#724)."""
+def test_what_was_heard_in_the_partly_new_book_stays_through_a_refused_make(
+    tmp_path: Path,
+) -> None:
+    """An ordinary Make is refused while a stopped Regenerate waits (#2464), so it changes
+    nothing; the run that finishes the Regenerate then weighs what was heard against the old
+    place, which is further."""
     shelf = older_and_heard(tmp_path)
     shelf.stopped(regenerate=True)
     before = shelf.kept()
     shelf.listened(INTRODUCTION)
-    saved = shelf.kept()
-    assert saved != before
-    done = wait(shelf.client, shelf.start(overwrite=True))
-    assert done["state"] == "done", done["error"]
-    assert (shelf.kept(), shelf.waiting()) == (saved, None)
+    saved, waiting = shelf.position(), shelf.waiting()
+    assert shelf.kept() != before
+    assert shelf.post(overwrite=True).status_code == 409
+    assert (shelf.position(), shelf.waiting()) == (saved, waiting)
+    shelf.regenerated()
+    now = shelf.kept()
+    assert now is not None
+    assert now["time"] == shelf.within(METHODS)[0].time
 
 
 def test_a_place_that_cannot_be_kept_stops_the_job_before_anything_is_replaced(
@@ -1384,3 +1408,155 @@ def test_a_move_that_fails_leaves_the_book_made_and_the_place_for_the_next_one(
     now = shelf.kept()
     assert now is not None
     assert now["time"] == shelf.within(METHODS)[0].time
+
+
+# ---- the place over a stopped, a refused and a partial remake (#2464) ------------------------
+
+
+GENERATE = ('class="sm generate"', 'id="generate-rest"')
+
+
+def waits_to_be_finished(root: Path) -> Shelf:
+    """`older_and_heard`, then a Regenerate stopped once its first chapter is made: the book
+    is partly new, and the old book's place waits in `regenerate.json`."""
+    shelf = older_and_heard(root)
+    shelf.stopped(regenerate=True)
+    assert shelf.waiting() is not None
+    return shelf
+
+
+def test_a_book_waiting_to_be_finished_offers_finish_and_no_generate(tmp_path: Path) -> None:
+    """The partly new book has chapters not made yet. Generate would add them in an ordinary
+    job, which gives the Regenerate up: the old book's records went with its first file."""
+    shelf = waits_to_be_finished(tmp_path)
+    listen = shelf.page()
+    prepare = shelf.client.get(f"/documents/{shelf.doc}").text
+    for page in (listen, prepare):
+        assert "Finish regenerating…" in page
+        assert not [button for button in GENERATE if button in page]
+    assert 'class="sm regenerate-opens"' in listen  # in the side panel, where Generate was
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"settings": {"chapters": [1, 2]}, "keep_settings": True},  # Generate the remaining
+        {"settings": {"chapters": [1, 2]}, "overwrite": True},  # the card's Replace
+        {"overwrite": True},  # a Make anew
+    ],
+)
+def test_an_ordinary_job_is_refused_while_a_regenerate_waits(
+    tmp_path: Path, body: dict[str, Any]
+) -> None:
+    shelf = waits_to_be_finished(tmp_path)
+    before = files(shelf.work, shelf.config.output_folder)
+    answer = shelf.post(**body)
+    assert (answer.status_code, answer.json()["error"]) == (409, "regenerate-waits"), answer.text
+    assert "Finish regenerating" in answer.json()["message"]
+    assert files(shelf.work, shelf.config.output_folder) == before
+    done = shelf.regenerated()
+    assert done["progress"]["position"]["placed"] == "sentence"
+
+
+def crash_left_a_record(shelf: Shelf) -> bytes:
+    """A Regenerate killed before its first file: its record stands beside the whole book."""
+    stamps = shelf.book().stamps
+    player.PositionSaves().start_regenerate(
+        shelf.work, shelf.doc, lambda left: player.Regenerating(stamps, None, 1, 0.5)
+    )
+    return (shelf.work / REGENERATE).read_bytes()
+
+
+@pytest.mark.parametrize("ending", ["refused", "failed"])
+def test_a_job_that_ends_before_it_writes_deletes_neither_record(
+    tmp_path: Path, ending: str
+) -> None:
+    shelf = older_and_heard(tmp_path)
+    waiting = crash_left_a_record(shelf)
+    position = shelf.position()
+    if ending == "refused":  # without Replace, by a voice that sounds otherwise now (#726)
+        ended = wait(shelf.client, shelf.start())
+        assert ended["error"]["error"] == "settings-changed"
+    else:
+        shelf.voice.fail_on = lambda text: True
+        ended = wait(shelf.client, shelf.start(overwrite=True))
+    assert ended["state"] == "failed"
+    assert (shelf.work / REGENERATE).read_bytes() == waiting
+    assert shelf.position() == position
+
+
+@pytest.mark.parametrize("further", [False, True])
+def test_trying_the_new_book_while_it_is_made_keeps_the_old_place(
+    tmp_path: Path, further: bool
+) -> None:
+    """Seconds of the partly new book from its start lose nothing: the old place wins once
+    the book is whole, and Listen offers it. Listening further than it is newer listening."""
+    shelf = older_and_heard(tmp_path)
+    shelf.held = RESULTS
+    job = shelf.start(regenerate=True)
+    assert shelf.reached.wait(60)
+    new = shelf.stamp()
+    tried = shelf.within(METHODS)[1] if further else shelf.within(INTRODUCTION)[1]
+    assert shelf.save(tried, new).status_code == 204
+    saved = shelf.position()
+    shelf.gate.set()
+    done = wait(shelf.client, job)
+    assert done["state"] == "done", done["error"]
+    page = shelf.page()
+    if further:
+        assert "position" not in done["progress"]
+        assert shelf.position() == saved
+        return
+    start = shelf.within(METHODS)[0]
+    place = {"placed": "sentence", "index": start.index, "within": start.within}
+    assert done["progress"]["position"] == place
+    now = shelf.kept()
+    assert now is not None
+    assert (now["audiobook"], now["time"]) == (shelf.stamp(), start.time)
+    assert f'data-time="{start.time}"' in page
+
+
+@pytest.mark.parametrize("found", ["sentence", "chapter"])
+def test_a_chapter_added_to_an_older_book_moves_the_place_as_a_regenerate_does(
+    tmp_path: Path, found: str
+) -> None:
+    """The Generate button of a chapter not made yet: this version makes the book on under
+    its own stamp, so the old time moves to its sentence, else to its chapter and time
+    (#2344 decision 6), rather than going (#726, D-909)."""
+    shelf = Shelf(tmp_path)
+    shelf.made(OLDER, chapters=[0, 1])
+    shelf.listened()
+    kept = shelf.kept()
+    assert kept is not None
+    if found == "chapter":
+        without_its_sentence(shelf)
+    done = wait(shelf.client, shelf.start(settings={"chapters": [2]}, keep_settings=True))
+    assert done["state"] == "done", done["error"]
+    now = shelf.kept()
+    assert now is not None
+    assert now["audiobook"] == shelf.stamp()
+    if found == "sentence":
+        start = shelf.within(METHODS)[0]
+        assert (now["index"], now["time"]) == (start.index, start.time)
+    else:
+        assert (now["index"], now["within"]) == (1, kept["within"])
+    assert done["progress"]["position"]["placed"] == found
+    assert 'id="resume"' in shelf.page()
+
+
+def test_a_place_in_a_book_whose_read_along_file_is_gone_keeps_its_chapter_and_time(
+    tmp_path: Path,
+) -> None:
+    """As where `document.json` or the chapter's MP3 is gone."""
+    shelf = older_and_heard(tmp_path)
+    kept = shelf.kept()
+    assert kept is not None
+    next(shelf.folder.glob("*.readalong.json")).unlink()
+    assert shelf.book().plays is None
+    done = shelf.regenerated()
+    place = {"placed": "chapter", "index": 1, "within": kept["within"]}
+    assert done["progress"]["position"] == place
+    now = shelf.kept()
+    assert now is not None
+    assert (now["audiobook"], now["index"], now["within"]) == (shelf.stamp(), 1, kept["within"])
+    assert 'id="position-note"' in shelf.page()

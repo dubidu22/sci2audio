@@ -1523,7 +1523,7 @@ def _prepare(
     # uses it, and it is not remembered for other documents (#212, D-521)
     language = str(report_settings.get("language", saved.language) or "")
     ordered, chosen = _chapter_order(chapters, report_settings.get("chapters"))
-    made = _made_chapters(state, states, chapters)
+    made = _made_chapters(state, states, chapters, book)
     card = None if job is None else making_card(state, s, job, found)
     if card is not None and card["state"] == "done" and (book.plays is None or book.plays.kept):
         # the audiobook the job made is no longer there to listen to or save (#1638), or
@@ -1929,14 +1929,19 @@ def _states_shown(book: Audiobook) -> ChaptersTold | None:
 
 
 def _made_chapters(
-    state: ServerState, states: ChaptersTold | None, chapters: list[dict[str, Any]]
+    state: ServerState,
+    states: ChaptersTold | None,
+    chapters: list[dict[str, Any]],
+    book: Audiobook,
 ) -> dict[str, Any] | None:
     """What the pages show of the chapters made so far (#726), from the audiobook's chapter
     states: each report chapter's state by index, the chapters with something to say not
     made yet (for "Generate the remaining chapters"), the output folder a chapter added
     goes to (the audiobook's), and whether a Generate button can start a job now (one job
     at a time; and never while no chapter is made, when no folder is known as the
-    audiobook's). None while there are no states to show (`_states_shown`)."""
+    audiobook's, nor while a stopped Regenerate waits to be finished: its "Finish
+    regenerating…" makes them, #2464). None while there are no states to show
+    (`_states_shown`)."""
     if states is None:
         return None
     folder = states.folder if isinstance(states, ChapterStates) else None
@@ -1952,7 +1957,9 @@ def _made_chapters(
         "states": by_index,
         "missing": missing,
         "output": "" if folder is None else str(folder.parent),
-        "can": folder is not None and (current is None or current.state is not JobState.RUNNING),
+        "can": folder is not None
+        and not book.half_replaced
+        and (current is None or current.state is not JobState.RUNNING),
     }
 
 
@@ -2103,7 +2110,7 @@ def listen(request: Request, state: State, books: Books, document_id: str) -> HT
     def made_chapters() -> dict[str, Any] | None:
         if stored is None:
             return None
-        return _made_chapters(state, _states_shown(book), _chapters_of(stored))
+        return _made_chapters(state, _states_shown(book), _chapters_of(stored), book)
 
     try:
         view, sentences = _played(state, found, book)
@@ -2215,13 +2222,14 @@ def listen(request: Request, state: State, books: Books, document_id: str) -> HT
 
 
 def _landed(state: ServerState, s: Strings, book: Audiobook) -> str | None:
-    """Where a Regenerate put the listening position when it did not find its sentence
-    (#2344 decision 6), said while the document's latest audio job of this server run is that
-    Regenerate and the position is still the one it left; nothing is kept for it, so the next
-    run of sci2audio says nothing. The chapter's start is named as such: the chapter can be
-    shorter now than the time in it was."""
+    """Where a Regenerate, or a job adding chapters to a book another version made (#2464),
+    put the listening position when it did not find its sentence (#2344 decision 6), said
+    while the document's latest audio job of this server run is that job and the position is
+    still the one it left; nothing is kept for it, so the next run of sci2audio says nothing.
+    The chapter's start is named as such: the chapter can be shorter now than the time in it
+    was."""
     job = _latest_audio(state, book.key)
-    progress = None if job is None or not job.regenerate else job.snapshot()["progress"]
+    progress = None if job is None else job.snapshot()["progress"]
     if not progress or progress.get("phase") != "done" or "position" not in progress:
         return None
     moved = progress["position"]

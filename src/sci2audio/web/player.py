@@ -376,27 +376,64 @@ class PositionSaves:
         document_id: str,
         stamp: str,
         landing: Callable[[Regenerating], Moved | None],
+        heard: Callable[[Position], float | None],
     ) -> Moved | None:
         """A Regenerate has made its book, whose own stamp is `stamp`: the position goes
-        where `landing` puts the one kept in the old book (None: nowhere, so it is removed
-        and the book starts at its start), and `regenerate.json` goes with it. One kept
-        under `stamp` is newer listening and stays as it is. None for that, and when none
-        was kept for the old book: then any other position is removed, as by an ordinary
-        Make (`forget_unless`). Raises OSError, with both files as they were unless the
-        position was written already."""
+        where `landing` puts the one kept in the old book (`carry`), and `regenerate.json`
+        goes with it. Raises OSError, with both files as they were unless the position was
+        written already."""
         with self.lock:
             self._replacing.pop(work, None)
             left = regenerating(work, document_id)
-            moved = None
-            if kept_position(work, document_id, (stamp,)) is None:
-                if left is not None and left.kept:
-                    moved = landing(left) or Moved("start", None)
-                if moved is None or moved.position is None:
-                    remove_position(work)
-                else:
-                    write_position(work, document_id, stamp, moved.position)
+            moved = self._carried(work, document_id, stamp, left, landing, heard)
             (work / REGENERATE).unlink(missing_ok=True)
             return moved
+
+    def carry(
+        self,
+        work: Path,
+        document_id: str,
+        stamp: str,
+        left: Regenerating | None,
+        landing: Callable[[Regenerating], Moved | None],
+        heard: Callable[[Position], float | None],
+    ) -> Moved | None:
+        """A job has made the book whose own stamp is `stamp`, and `left` is where the
+        person was in the book before it (None or not `kept`: nowhere). That place goes where
+        `landing` puts it (None: nowhere, so the position is removed and the book starts at
+        its start), unless a position kept under `stamp` is as far into the book or further,
+        by its time there (`heard`, None: no place in it): that is newer listening and stays
+        as it is (#2464). None for that, and when no place was kept: then any position but
+        one under `stamp` is removed, as by an ordinary Make (`forget_unless`). Raises
+        OSError."""
+        with self.lock:
+            return self._carried(work, document_id, stamp, left, landing, heard)
+
+    def _carried(
+        self,
+        work: Path,
+        document_id: str,
+        stamp: str,
+        left: Regenerating | None,
+        landing: Callable[[Regenerating], Moved | None],
+        heard: Callable[[Position], float | None],
+    ) -> Moved | None:
+        saved = kept_position(work, document_id, (stamp,))
+        if left is None or not left.kept:
+            if saved is None:
+                remove_position(work)
+            return None
+        moved = landing(left) or Moved("start", None)
+        if saved is not None:
+            at = heard(saved)
+            there = 0.0 if moved.position is None else moved.position.time
+            if at is not None and at >= there:
+                return None
+        if moved.position is None:
+            remove_position(work)
+        else:
+            write_position(work, document_id, stamp, moved.position)
+        return moved
 
     def drop_regenerate(self, work: Path, document_id: str, old: frozenset[str]) -> None:
         """An ordinary audio job starts: an unfinished Regenerate is given up, and a
