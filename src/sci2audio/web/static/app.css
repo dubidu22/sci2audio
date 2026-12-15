@@ -1143,6 +1143,9 @@ dialog.enlarged-sheet::backdrop { background: rgba(17, 19, 23, .45); }
 .view .strip-item p { max-width: none; margin: 0; }
 /* a note left out on the Prepare page (#2313) keeps the quieter ink its block has in the text */
 .view .strip-item p.unread { color: var(--ink-2); }
+/* the printed mark an item starts with is the note's only name here, so it stands raised and
+   apart from the first word, as "4A PCFG" would read as a name (#2459); the words stay */
+.strip-item .strip-mark { font-size: 0.75em; line-height: 0; vertical-align: super; margin-inline-end: 0.2em; }
 /* "Play this footnote" (#2315, spec #2294 decision 12): at the end of a read note's first
    line, with room of its own beside the note's words, only while Skip footnotes is on */
 .strip-item { position: relative; }

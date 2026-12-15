@@ -3030,6 +3030,7 @@ function viewMenu(name, act) {
 // no tab stops (D-298): the keyboard reaches the same rows in the Glossary tab.
 function termTips() {
   const text = document.getElementById("text");
+  const strip = document.getElementById("footnotes-list");
   const tip = document.getElementById("term-tip");
   const sheet = tip && tip.offsetParent ? tip.offsetParent : document.querySelector(".sheet");
   if (!text || !tip || !sheet) return;
@@ -3050,7 +3051,10 @@ function termTips() {
     const at = term.getBoundingClientRect();
     const left = Math.min(at.left - box.left - sheet.clientLeft, sheet.clientWidth - tip.offsetWidth);
     tip.style.left = `${Math.max(0, left)}px`;
-    tip.style.top = `${at.bottom - box.top - sheet.clientTop + 6}px`;
+    // a term in the footnote strip (#2459) gets its box above it: below, the strip's foot
+    // and the dock would cover it
+    const top = strip && strip.contains(term) ? at.top - tip.offsetHeight - 6 : at.bottom + 6;
+    tip.style.top = `${top - box.top - sheet.clientTop}px`;
   }
   function hide() {
     clearTimeout(leaving);
@@ -3061,18 +3065,21 @@ function termTips() {
     leaving = setTimeout(hide, 300);
   }
   const termOf = (event) => (event.target instanceof Element ? event.target.closest(".term") : null);
-  text.addEventListener("pointerover", (event) => {
-    const term = termOf(event);
-    if (term && event.pointerType === "mouse") show(term);
-  });
-  text.addEventListener("pointerout", (event) => {
-    const term = termOf(event);
-    if (term && !term.contains(event.relatedTarget)) later();
-  });
-  text.addEventListener("click", (event) => {
-    const term = termOf(event);
-    if (term) show(term);
-  });
+  // the strip draws a note with the text's own term marks, so they explain the same (#2459)
+  for (const where of strip ? [text, strip] : [text]) {
+    where.addEventListener("pointerover", (event) => {
+      const term = termOf(event);
+      if (term && event.pointerType === "mouse") show(term);
+    });
+    where.addEventListener("pointerout", (event) => {
+      const term = termOf(event);
+      if (term && !term.contains(event.relatedTarget)) later();
+    });
+    where.addEventListener("click", (event) => {
+      const term = termOf(event);
+      if (term) show(term);
+    });
+  }
   tip.addEventListener("pointerover", () => clearTimeout(leaving));
   tip.addEventListener("pointerout", (event) => {
     if (!tip.contains(event.relatedTarget)) later();

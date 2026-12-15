@@ -26,6 +26,7 @@ its own.
 
 from __future__ import annotations
 
+import itertools
 import json
 import math
 import statistics
@@ -617,6 +618,8 @@ class Part:
     whose short form the stretch holds, where it holds one (#1706), else None. `note` is the
     block of the footnote whose printed mark the stretch is (#2311), where the footnote strip
     draws that note, else None: its small number stays at the mark while the strip is shown.
+    `lead` is true for the printed mark a footnote strip item starts with (#2459), which the
+    stylesheet sets apart from the note's first word.
     """
 
     text: str
@@ -624,6 +627,7 @@ class Part:
     said: str = ""
     term: int | None = None
     note: int | None = None
+    lead: bool = False
 
 
 @dataclass(frozen=True)
@@ -768,6 +772,44 @@ class StripItem:
     note: NoteView
     block: BlockView
 
+    @property
+    def pieces(self) -> list[Piece]:
+        """The block's pieces with the printed mark the note starts with as parts of their
+        own (`Part.lead`, #2459), so a mark printed glued to the first word ("4A PCFG")
+        reads apart from it in the strip, where it is the note's only name; the words stay
+        the same. A mark inside a longer part that names an edit, a term or a note stays as
+        it is: split, it would tell a screen reader its edit twice."""
+        mark, pieces = self.note.mark, self.block.pieces
+        text = "".join(piece.text for piece in pieces)
+        start = len(text) - len(text.lstrip())
+        if not mark or not text.startswith(mark, start):
+            return pieces
+        end = start + len(mark)
+        shown: list[Piece] = []
+        at = 0
+        for piece in pieces:
+            if at >= end or at + len(piece.text) <= start:
+                shown.append(piece)
+                at += len(piece.text)
+                continue
+            parts: list[Part] = []
+            for part in piece.parts or (Part(piece.text),):
+                first, last = at, at + len(part.text)
+                at = last
+                if last <= start or first >= end:
+                    parts.append(part)
+                elif start <= first and last <= end:
+                    parts.append(replace(part, lead=True))
+                elif part.mark or part.term is not None or part.note is not None:
+                    return pieces
+                else:
+                    cuts = (0, max(start, first) - first, min(end, last) - first, len(part.text))
+                    for n, (a, b) in enumerate(itertools.pairwise(cuts)):
+                        if a < b:
+                            parts.append(replace(part, text=part.text[a:b], lead=n == 1))
+            shown.append(replace(piece, parts=tuple(parts)))
+        return shown
+
 
 @dataclass
 class PlayerView:
@@ -789,8 +831,9 @@ class PlayerView:
     # a figure, table, formula or code block lies in a chapter that plays or that a growing
     # book still plans: the figures pane has something to show (#2296, spec decision 8)
     pane: bool = False
-    # a footnote the audiobook reads or left out, or one in a chapter that plays or that a
-    # growing book still plans: the footnote strip opens shown (#2310, spec decision 16)
+    # the footnote strip has an item, or a growing book still plans a chapter holding a
+    # footnote: the strip opens shown (#2310, spec decision 16); a footnote no item draws
+    # does not count, since nothing of it ever comes (#2459)
     strip: bool = False
 
     @property
@@ -1097,9 +1140,8 @@ def build_view(
         shows=show_events(views, chunks, by_block),
         notes=notes,
         pane=any(chapter.items for chapter in views),
-        # a note read away from its chapter, or one whose block lies in a chapter that plays
-        strip=bool(notes)
-        or any(document.blocks[n].kind is BlockKind.FOOTNOTE for n in heard_blocks),
+        # shown only with an item to show: a footnote no item draws never comes (#2459)
+        strip=any(chapter.strip for chapter in views),
     )
 
 
@@ -1209,7 +1251,8 @@ def note_views(
     sentence of the last chunk of the move's target block that starts before the move's
     place. Any other note a chunk reads shows at its own first chunk (its mark was not
     found, the audio is older than #213, or the move goes to a block's start, with no
-    sentence before it). A left-out note shows at the sentence its set-aside move names;
+    sentence before it). A left-out note shows at the sentence its set-aside move names, and
+    a note the steps' accepted removals empty whole (#2459) at its accepted move's;
     one whose mark was not found, at the first sentence read after its printed place in its
     chapter (#2313), or, with nothing read after it there, at the last one before it. So
     does one whose mark stands where nothing is read before it in its block, from the
@@ -1219,6 +1262,7 @@ def note_views(
     aside: dict[int, Span] = {}  # note -> where its move set aside would have read it
     introduced: dict[int, Span] = {}  # note -> the span its hint is read over
     left_out: set[int] = set()
+    removed: dict[int, list[Span]] = {}  # note -> what the accepted removals take of it
     for outcome in run.outcomes:
         edit, status = outcome.edit, outcome.status
         block = edit.span.block
@@ -1230,10 +1274,19 @@ def note_views(
             elif status is Status.SET_ASIDE:
                 aside.setdefault(block, edit.to)
         elif status is Status.ACCEPTED:
+            if edit.kind is EditKind.REMOVE:
+                removed.setdefault(block, []).append(edit.span)
             if edit.step == FootnoteTextStep.id and edit.kind is EditKind.REMOVE:
                 left_out.add(block)
             elif edit.step == FootnoteStep.id and edit.kind is EditKind.REPLACE:
                 introduced[block] = edit.span
+    # a note the steps empty whole (one that holds only a link, #2459) is no more read than
+    # one left out on Prepare, so it shows as one does
+    emptied = {
+        block
+        for block, cuts in removed.items()
+        if not _left(document.blocks[block].text, cuts).strip()
+    }
 
     linked: dict[int, str] = {}  # note -> the first mark in the text that names it
     for block, places in sorted(marks.items()):
@@ -1276,7 +1329,7 @@ def note_views(
                 text[-1] if text else None,
                 number in left_out,
             )
-        elif number in left_out:
+        elif number in left_out or number in emptied:
             place = accepted.get(number, aside.get(number, Span(number, 0, 0)))
             at = sentence_before(place)
             at = sentence_near(place) if at is None else at
@@ -1288,6 +1341,14 @@ def note_views(
         found.append(note)
     found.sort(key=lambda note: (note.show.at, note.block))
     return found
+
+
+def _left(text: str, removed: Iterable[Span]) -> str:
+    """What is left of `text` once the `removed` spans are cut out."""
+    kept = [True] * len(text)
+    for span in removed:
+        kept[span.start : span.end] = [False] * (span.end - span.start)
+    return "".join(char for char, keep in zip(text, kept, strict=True) if keep)
 
 
 def _placed(chunks: Sequence[tuple[float, float, int, str]], chunk: int, block: int) -> ShowEvent:
