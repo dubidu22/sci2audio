@@ -169,6 +169,7 @@
   {#- outside the marks note: a partly new book of this version has none. The note names an
       older book's version already -#}
   {{ regenerate_box(regenerate, document, regenerate.said if regenerate and regenerate.finish else '') }}
+  {% if regenerating %}<p class="note" id="regenerating-note">{{ regenerating }}</p>{% endif %}
   {% if landed %}<p class="note" id="position-note">{{ landed }}</p>{% endif %}
   {% if resume %}
   <section id="resume" class="resume" aria-labelledby="resume-text">
