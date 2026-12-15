@@ -23,6 +23,7 @@ from typing import Any
 
 import pytest
 from audio_fakes import FakeVoice
+from epub_maker import make_epub
 from hypothesis import given
 from hypothesis import strategies as st
 from pdf_maker import Rect, Text, make_pdf
@@ -65,7 +66,7 @@ from sci2audio.core import (
     TextLine,
     TextRun,
 )
-from sci2audio.extraction import extract_pdf
+from sci2audio.extraction import extract_epub, extract_pdf
 from sci2audio.layout import build_document
 from sci2audio.output import ReadAlong
 from sci2audio.output.readalong import ChapterTimes, ChunkTimes, to_json
@@ -1305,6 +1306,396 @@ def test_every_placeholder_shows_once_in_time_order(blocks: list[tuple[str, int]
         else:
             assert at == (view.chunks[before[-1]][1] if before else 0.0)
             assert chunk == (after[0] if after else len(spans) - 1)
+
+
+# ---- referenced events (#2472, #2338, spec #2294 decision 9) --------------------------------
+
+
+def figure(number: int, at: int, word: str = "Figure") -> list[Block]:
+    """A figure at block `at` and its caption, labelled `word` and `number`."""
+    label = f"{word} {number}"
+    return [
+        Block(BlockKind.FIGURE, "A chart"),
+        Block(BlockKind.CAPTION, f"{label}: A chart.", describes=at, label=label),
+    ]
+
+
+def read_whole(
+    document: Document, unread: Sequence[int] = (), chapters: Sequence[tuple[str, int]] = ()
+) -> ReadAlong:
+    """Every block one chunk, one second apart, but the `unread` ones and furniture."""
+    spans = [
+        (n, 0, len(block.text))
+        for n, block in enumerate(document.blocks)
+        if n not in unread and block.kind is not BlockKind.FURNITURE
+    ]
+    return readalong(spans, *([chapters] if chapters else []))
+
+
+def referenced(view: player.PlayerView) -> list[list[Any]]:
+    return [event for event in shows(view) if event[3] == "referenced"]
+
+
+def test_a_reference_to_an_item_shown_brings_it_back_at_the_start_of_its_chunk() -> None:
+    """Decisions 14 and 16: Figure 1, Figure 2, then "As Figure 1 shows": Figure 1 comes
+    back on top; a second sentence naming it changes nothing, so it gives none."""
+    document = make_document(
+        [
+            ("heading", "1 One"),
+            *figure(1, 1),
+            *figure(2, 3),
+            ("paragraph", "As Figure 1 shows. Figure 1 again."),
+        ]
+    )
+    spans = [(0, 0, 5), (1, 0, 7), (2, 0, 18), (3, 0, 7), (4, 0, 18), (5, 0, 18), (5, 19, 34)]
+    view = build_view(document, record(chunks=7), readalong(spans))
+    assert shows(view) == [
+        [1.0, 1, 1, "placed"],
+        [3.0, 3, 3, "placed"],
+        [5.0, 5, 1, "referenced"],
+    ]
+
+
+def test_a_list_names_each_item_in_text_order_unless_it_changes_nothing() -> None:
+    """Decisions 15 and 16: "Figures 1 and 2" right after Figure 2 leaves the pane as it
+    is; after Figure 3 it brings Figure 1 and then Figure 2, at one time, so Figure 2 ends
+    on top."""
+    document = make_document(
+        [
+            ("heading", "1 One"),
+            *figure(1, 1),
+            *figure(2, 3),
+            ("paragraph", "Figures 1 and 2 agree."),
+            *figure(3, 6),
+            ("paragraph", "Figures 1 and 2 agree."),
+        ]
+    )
+    view = build_view(document, record(chunks=9), read_whole(document))
+    assert referenced(view) == [[8.0, 8, 1, "referenced"], [8.0, 8, 3, "referenced"]]
+
+
+def test_an_item_named_twice_in_a_chunk_stands_where_it_is_named_last() -> None:
+    document = make_document(
+        [
+            ("heading", "1 One"),
+            *figure(1, 1),
+            *figure(2, 3),
+            *figure(3, 5),
+            ("paragraph", "Figure 1 and Figure 2, then Figure 1 again."),
+        ]
+    )
+    view = build_view(document, record(chunks=8), read_whole(document))
+    assert referenced(view) == [[7.0, 7, 3, "referenced"], [7.0, 7, 1, "referenced"]]
+
+
+class _Cut(TextStep):
+    """Removes characters `start` to `end` of block `block`, as a citation step does."""
+
+    id = "cut"
+    languages = ("*",)
+    category = Category.CITATIONS
+    stage = Stage.INLINE
+
+    def __init__(self, block: int, start: int, end: int) -> None:
+        self.span = Span(block, start, end)
+
+    def find(self, document: Document, context: StepContext) -> list[Edit]:
+        return [Edit(self.span, EditKind.REMOVE, "test", self.id)]
+
+
+def cutting(block: int, start: int, end: int) -> list[TextStep]:
+    """The built-in steps with a `_Cut` among the inline ones, before the move steps."""
+    moves = [step for step in BUILT_IN_STEPS if step.stage is Stage.MOVE]
+    others = [step for step in BUILT_IN_STEPS if step.stage is not Stage.MOVE]
+    return [*others, _Cut(block, start, end), *moves]
+
+
+def two_figures_then(*blocks: Block | tuple[str, str]) -> Document:
+    return make_document([("heading", "1 One"), *figure(1, 1), *figure(2, 3), *blocks])
+
+
+@pytest.mark.parametrize(
+    ("document", "unread", "switched_off"),
+    [
+        # a forward reference, and an unknown number
+        (
+            make_document(
+                [("heading", "1 One"), ("paragraph", "As Figure 1 shows."), *figure(1, 2)]
+            ),
+            (),
+            frozenset(),
+        ),
+        (two_figures_then(("paragraph", "As Figure 9 shows.")), (), frozenset()),
+        # in a caption, a footnote, an item's own text read as printed, a block not read
+        (
+            two_figures_then(
+                Block(BlockKind.FIGURE, "A chart"),
+                Block(BlockKind.CAPTION, "Figure 3: As Figure 1, but larger.", describes=5),
+            ),
+            (),
+            frozenset(),
+        ),
+        (
+            two_figures_then(Block(BlockKind.FOOTNOTE, "1 See Figure 1.", label="1")),
+            (),
+            frozenset(),
+        ),
+        (
+            two_figures_then(("table", "see Figure 1 here")),
+            (),
+            frozenset({"tables-and-figures"}),
+        ),
+        (two_figures_then(("paragraph", "As Figure 1 shows.")), (5,), frozenset()),
+    ],
+)
+def test_no_event_where_the_voice_says_no_reference_to_an_item_placed(
+    document: Document, unread: Sequence[int], switched_off: frozenset[str]
+) -> None:
+    played = record(chunks=len(document.blocks), switched_off=switched_off)
+    assert referenced(build_view(document, played, read_whole(document, unread))) == []
+
+
+def test_no_event_for_an_item_of_a_chapter_that_does_not_play() -> None:
+    document = make_document(
+        [
+            ("heading", "1 One"),
+            *figure(1, 1),
+            ("paragraph", "As Figure 2 shows."),
+            ("heading", "2 Two"),
+            *figure(2, 5),
+            ("paragraph", "As Figure 1 shows."),
+        ],
+        sections=(Section("1 One", 1, 0, 4), Section("2 Two", 1, 4, 8)),
+    )
+    view = build_view(document, record(chunks=4), read_whole(document, unread=range(4, 8)))
+    assert shows(view) == [[1.0, 1, 1, "placed"]]
+
+
+def test_no_event_for_a_reference_inside_a_removed_citation() -> None:
+    """Decision 11: what an accepted removal takes is not said; the same text without the
+    removal gives the event."""
+    text = "It holds (as in Figure 1) here."
+    document = two_figures_then(("paragraph", text))
+    start = text.index("(")
+    steps = cutting(5, start, text.index(")") + 1)
+    played = record(chunks=6)
+    assert referenced(build_view(document, played, read_whole(document), steps)) == []
+    assert referenced(build_view(document, played, read_whole(document))) == [
+        [5.0, 5, 1, "referenced"]
+    ]
+    # a removal of part of it leaves the reference said
+    steps = cutting(5, start, start + 1)
+    assert referenced(build_view(document, played, read_whole(document), steps)) == [
+        [5.0, 5, 1, "referenced"]
+    ]
+
+
+@pytest.mark.parametrize("label", ["Algorithm 1", "Algorithm 2", "Figure 1"])
+def test_an_item_with_three_captions_is_found_by_each_label(label: str) -> None:
+    document = make_document(
+        [
+            ("heading", "1 One"),
+            Block(BlockKind.FIGURE, "steps"),
+            Block(BlockKind.CAPTION, "Algorithm 1 Parse", describes=1, label="Algorithm 1"),
+            Block(BlockKind.CAPTION, "Algorithm 2 Merge", describes=1, label="Algorithm 2"),
+            Block(BlockKind.CAPTION, "Figure 1: Both.", describes=1, label="Figure 1"),
+            *figure(2, 5),
+            ("paragraph", f"As {label} shows."),
+        ]
+    )
+    view = build_view(document, record(chunks=8), read_whole(document))
+    assert referenced(view) == [[7.0, 7, 1, "referenced"]]
+
+
+def numbered_anew() -> Document:
+    """Two chapters, each with a Figure 1; chapter Two refers to its own before and after
+    it, with its Figure 2 between, and chapter One to Figure 2, which only Two has."""
+    return make_document(
+        [
+            ("heading", "1 One"),
+            *figure(1, 1),
+            ("paragraph", "As Figure 2 shows."),
+            ("heading", "2 Two"),
+            ("paragraph", "As Figure 1 shows."),
+            *figure(1, 6),
+            *figure(2, 8),
+            ("paragraph", "As Figure 1 shows."),
+        ],
+        sections=(Section("1 One", 1, 0, 4), Section("2 Two", 1, 4, 11)),
+    )
+
+
+def test_a_label_printed_in_each_chapter_names_the_item_of_the_reference_s_own_chapter() -> None:
+    """Decision 12: chapter Two's first reference comes before its own Figure 1, so it
+    gives none (not chapter One's); its second names its own. Chapter One's "Figure 2"
+    is a forward reference."""
+    document = numbered_anew()
+    view = build_view(
+        document, record(chunks=11), read_whole(document, chapters=(("One", 0), ("Two", 4)))
+    )
+    assert referenced(view) == [[10.0, 10, 6, "referenced"]]
+
+
+def test_the_times_decide_when_the_chapters_are_read_in_another_order() -> None:
+    """Decision 13 (#119): chapter Two read before chapter One, so One's "Figure 2" names
+    an item placed earlier on the timeline."""
+    document = numbered_anew()
+    two = [(n, 0, len(document.blocks[n].text)) for n in range(4, 11)]
+    one = [(n, 0, len(document.blocks[n].text)) for n in range(4)]
+    data = readalong([*two, *one], (("Two", 0), ("One", 7)), [0] * 7 + [1] * 4)
+    view = build_view(document, record(chunks=11), data)
+    assert referenced(view) == [[6.0, 6, 6, "referenced"], [10.0, 10, 8, "referenced"]]
+
+
+def test_in_a_cut_sentence_the_event_stands_at_the_piece_that_holds_the_reference() -> None:
+    text = "A long sentence goes on and on, as Figure 1 shows, and then it ends."
+    document = two_figures_then(("paragraph", text))
+    cut = text.index("as Figure")
+    spans = [(0, 0, 5), (1, 0, 7), (2, 0, 18), (3, 0, 7), (4, 0, 18), (5, 0, cut)]
+    data = readalong([*spans, (5, cut, len(text))], joins=[6])
+    assert referenced(build_view(document, record(chunks=7), data)) == [[6.0, 6, 1, "referenced"]]
+    # a reference cut by the chunks counts at the first chunk that reads any of it
+    cut = text.index("Figure 1") + 3
+    data = readalong([*spans[:-1], (5, 0, cut), (5, cut, len(text))], joins=[6])
+    assert referenced(build_view(document, record(chunks=7), data)) == [[5.0, 5, 1, "referenced"]]
+
+
+LINKED_BOOK = (
+    "<h1>One</h1><p>Text.</p>"
+    '<figure id="f1"><img src="a.png" alt="x"/><figcaption>Figure 1: A thing.</figcaption>'
+    "</figure><p>Mid.</p>"
+    '<table id="t1"><caption>Table 1: Values</caption><tr><td>1</td><td>2</td></tr></table>'
+    "<p>Mid two.</p>"
+    '<figure id="c1"><figcaption>Listing 1: Code.</figcaption><pre><code>x=1\ny=2</code></pre>'
+    "</figure>"
+    '<p id="p9">Later <a href="#f1">as shown there</a>, it goes on.</p>'
+    '<p>Then <a href="#t1">those values</a> count.</p>'
+    '<p>And <a href="#c1">this code</a> runs.</p>'
+    '<p>Self <a href="#p9">here</a>, <a href="https://example.org/">web</a> and a note'
+    '<a epub:type="noteref" href="#n1">1</a>.</p>'
+    '<p>Mid three.</p><figure id="f2"><img src="b.png" alt="y"/>'
+    "<figcaption>Figure 2: Another.</figcaption></figure>"
+    '<p><a href="#f1">Figure 1</a> again.</p>'
+    '<aside epub:type="footnote" id="n1"><p>1 A note.</p></aside>'
+)
+
+
+def test_an_epub_link_to_an_item_names_it_whatever_its_words(tmp_path: Path) -> None:
+    """Decision 9: a link to a figure, a table and a listing each give an event, a link to
+    a paragraph, a web address or a note none, and "Figure 1" that is also a link one."""
+    path = tmp_path / "linked.epub"
+    path.write_bytes(make_epub(LINKED_BOOK))
+    document = build_document(extract_epub(path))
+    data = read_whole(document)
+    view = build_view(document, record(chunks=len(data.chunks)), data)
+    block_of = {block.text: n for n, block in enumerate(document.blocks)}
+    item = {block.label: block.describes for block in document.blocks if block.describes}
+    found = [(data.chunks[chunk].span.block, block) for _, chunk, block, _ in referenced(view)]
+    assert found == [
+        (block_of["Later as shown there, it goes on."], item["Figure 1"]),
+        (block_of["Then those values count."], item["Table 1"]),
+        (block_of["And this code runs."], item["Listing 1"]),
+        (block_of["Figure 1 again."], item["Figure 1"]),
+    ]
+
+
+def test_a_german_document_gives_the_events_its_english_twin_gives() -> None:
+    def paper(language: str, figure_word: str, formula: str, text: str) -> Document:
+        return make_document(
+            [
+                ("heading", "1 One"),
+                *figure(3, 1, figure_word),
+                Block(BlockKind.FORMULA, "x = y (4)", label="4"),
+                *figure(5, 4, figure_word),
+                ("paragraph", text.format(formula)),
+            ],
+            language,
+        )
+
+    english = paper("en", "Figure", "Eq. (4)", "As Fig. 3 shows, and by {}, it holds.")
+    german = paper("de", "Abbildung", "Gl. (4)", "Wie Abb. 3 zeigt, und nach {}, gilt es.")
+    events = [
+        referenced(build_view(document, record(chunks=7), read_whole(document)))
+        for document in (english, german)
+    ]
+    assert events[0] == events[1] == [[6.0, 6, 1, "referenced"], [6.0, 6, 3, "referenced"]]
+
+
+def test_an_item_skipped_silently_that_the_text_refers_to_comes_back() -> None:
+    document = make_document(
+        [
+            ("heading", "1 One"),
+            ("paragraph", "See them here."),
+            ("table", "a b\n1 2"),
+            Block(BlockKind.CAPTION, "Table 2: Results.", describes=2, label="Table 2"),
+            ("figure", "A chart"),
+            ("paragraph", "As Table 2 shows, it works."),
+        ]
+    )
+    data = readalong([(0, 0, 5), (1, 0, 14), (3, 0, 17), (5, 0, 27)])
+    view = build_view(document, record(chunks=4, skipped_silently=NOTICE_KINDS), data)
+    assert shows(view) == [
+        [1.5, 2, 2, "placed"],
+        [2.5, 3, 4, "placed"],
+        [3.0, 3, 2, "referenced"],
+    ]
+
+
+def pane_order(events: Sequence[Sequence[Any]]) -> list[int]:
+    """The figures pane's items after `events`, from the top, as player.js orders them:
+    each item once at its latest event, newest first, the items placed at one moment
+    together in reading order, a referenced event on its own."""
+    order: list[int] = []
+    groups: list[list[int]] = []
+    for at, _, block, reason in events:
+        if reason == "placed" and groups and groups[-1][0] == ("placed", at):
+            groups[-1].append(block)
+        else:
+            groups.append([("placed" if reason == "placed" else "referenced", at), block])
+    for group in reversed(groups):
+        order += [block for block in group[1:] if block not in order]
+    return order
+
+
+@given(
+    st.lists(
+        st.tuples(st.sampled_from(["figure", "paragraph"]), st.integers(0, 2), st.booleans()),
+        min_size=1,
+        max_size=10,
+    )
+)
+def test_referenced_events_are_sorted_follow_their_placed_ones_and_change_the_pane(
+    blocks: list[tuple[str, int, bool]],
+) -> None:
+    """Every referenced block has a placed event at or before it, `shows` is sorted by
+    time, and no chunk's referenced events leave the pane's order as it was."""
+    made: list[Block | tuple[str, str]] = [("heading", "1 One")]
+    unread: list[int] = []
+    figures = 0
+    for kind, number, read in blocks:
+        if kind == "figure":
+            figures += 1
+            if not read:
+                unread.append(len(made))  # no chunk reads it: placed where the voice passes
+            made += figure(figures, len(made))
+        else:
+            made.append(("paragraph", f"As Figures {number + 1} and {number + 2} show."))
+    document = make_document(made)
+    data = read_whole(document, unread)
+    found = shows(build_view(document, record(chunks=len(data.chunks)), data))
+    assert [event[0] for event in found] == sorted(event[0] for event in found)
+    for first, second in itertools.pairwise(found):
+        assert not (first[0] == second[0] and (first[3], second[3]) == ("referenced", "placed"))
+    placed = {block: at for at, _, block, reason in found if reason == "placed"}
+    chunks = {chunk for _, chunk, _, reason in found if reason == "referenced"}
+    for at, chunk, block, reason in found:
+        if reason == "referenced":
+            assert placed[block] <= at == data.chunks[chunk].start
+    for chunk in chunks:
+        at = data.chunks[chunk].start
+        through = [event for event in found if event[0] <= at]
+        before = [event for event in through if (event[1], event[3]) != (chunk, "referenced")]
+        assert pane_order(before) != pane_order(through)
 
 
 # ---- footnotes (#2306, spec #2294 decisions 13, 14, 18) -----------------------------------
