@@ -9,6 +9,7 @@ on the timeline, its row in the side panel, and Undo takes it back.
 
 from __future__ import annotations
 
+import base64
 import json
 import re
 from pathlib import Path
@@ -22,6 +23,7 @@ from test_figures_pane import frames, move_to, open_book, shows, wait_shown
 from test_player import paused, wait_for_seek
 
 from conftest import Live, at_rest, check_axe, open_side_panel, tab_key
+from sci2audio.extraction.cover import png
 
 CAPTION = "Fig. 1. A chart of things. It has bars."
 QUOTED = "Fig. 1. A chart of things."
@@ -277,10 +279,12 @@ def test_a_key_on_the_captions_sentences_shows_on_the_item_and_its_menu(
     expect(page.locator("#capture-quote")).to_have_attribute("aria-pressed", "true")
     choose(page, block, "Quote")  # removed again
     expect(page.locator("#capture-quote")).to_have_attribute("aria-pressed", "false")
-    # a quote on the bare "Fig. 1." shows on the item, and its menu removes it
+    # a quote on the bare "Fig. 1.", as a key kept it before #2471, shows on the item, and
+    # its menu removes it
+    quote_kept_earlier(page, live, opens)
+    assert kept(page, live) == ["Fig. 1."]
     rest_at(page, opens)
-    page.keyboard.press("q")
-    told(page, "Quote captured: page 1.")
+    wait_shown(page, [block])
     assert item_flags(page, block) == ["quote"]
     assert [f["kind"] for f in flags_at(page, element_of(page, opens))] == ["quote"]
     choose(page, block, "Quote")
@@ -660,4 +664,275 @@ def test_axe_passes_with_the_menu_open_and_flags_shown(
     page.keyboard.press("Escape")
     snapshot = item(page, block).aria_snapshot()
     assert "Captured: Quote, Mark" in snapshot, snapshot
+    assert not live.outside
+
+
+# ---- the keys while a notice or a bare label is read (#2471) ----
+
+
+AXIS = "Axis words inside"
+
+
+def lettered_chart_pdf() -> bytes:
+    """The chart's book with words the file holds inside the figure."""
+    return make_pdf(
+        [
+            Text("Introduction", 72, 80, size=14),
+            Text("Things happen and the chart below shows them.", 72, 100, size=11),
+            Rect(100, 150, 400, 350),
+            Text(AXIS, 150, 250, size=8),
+            Text(CAPTION, 100, 370, size=9),
+            Text("More text follows the figure here.", 72, 420, size=11),
+            Text("And one more sentence ends the page.", 72, 440, size=11),
+        ]
+    )
+
+
+def notice_chunk(page: Page, block: int) -> int:
+    return int(page.locator(f"#b{block}.notice").get_attribute("data-chunk") or "")
+
+
+def kept(page: Page, live: Live) -> list[str]:
+    """The sentences of the document's captures, as the captures file keeps them."""
+    document = page.url.split("/documents/")[1].split("/")[0]
+    path = Path(live.config.work_root) / document / "captures.json"
+    if not path.exists():
+        return []
+    return [each["anchor"]["text"] for each in json.loads(path.read_text("utf-8"))["captures"]]
+
+
+def quote_kept_earlier(page: Page, live: Live, chunk: int) -> None:
+    """A Quote on the sentence of chunk `chunk` alone, as a key on a notice or a bare label
+    kept it before #2471; the page loaded again with it."""
+    document = page.url.split("/documents/")[1].split("/")[0]
+    data = json.loads(page.locator("#player-data").text_content() or "{}")
+    answer = page.request.post(
+        f"{live.url}/api/v1/documents/{document}/captures",
+        data={"type": "quote", "chunk": chunk, "audiobook": data["audiobook"], "text": ""},
+        headers={"Origin": live.url},
+    )
+    assert answer.status == 201, answer.text()
+    page.reload()
+    at_rest(page)
+
+
+def play_at(page: Page, chunk: int) -> None:
+    """The voice playing from the start of chunk `chunk`, a key pressed now in its first 1.2 s."""
+    page.locator(f"#{element_of(page, chunk)}").evaluate(
+        "(e) => (e.matches('.notice') ? e.querySelector('p') : e).click()"
+    )
+    page.wait_for_function("() => !document.getElementById('audio').paused")
+    page.evaluate("() => document.activeElement?.blur()")
+
+
+def dock(page: Page, kind: str) -> Any:
+    return page.locator(f"#capture-{kind}")
+
+
+def test_q_on_a_figures_notice_or_bare_label_quotes_its_caption(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    page = signed_in
+    block, chunk, opens, _ = chart_book(page, live, tmp_path)
+    caption = element_of(page, chunk)
+    for at in (notice_chunk(page, block), opens):  # "Figure 1 is skipped." and "Fig. 1."
+        rest_at(page, at)
+        expect(dock(page, "quote")).to_have_attribute("aria-pressed", "false")
+        page.keyboard.press("q")
+        told(page, "Quote captured: page 1.")
+        assert kept(page, live) == [QUOTED]
+        assert [f["kind"] for f in flags_at(page, caption)] == ["quote"]
+        assert page.locator("#capture-flags [data-for]").count() == 1  # at the caption alone
+        assert item_flags(page, block) == ["quote"]
+        expect(dock(page, "quote")).to_have_attribute("aria-pressed", "true")
+        page.keyboard.press("q")
+        told(page, "Quote removed.")
+        assert kept(page, live) == []
+        expect(dock(page, "quote")).to_have_attribute("aria-pressed", "false")
+    # the dock's button does the same
+    rest_at(page, notice_chunk(page, block))
+    dock(page, "mark").click()
+    told(page, "Marked: page 1.")
+    assert kept(page, live) == [QUOTED]
+    dock(page, "mark").click()
+    told(page, "Mark removed.")
+    # while the voice plays, in the first 1.2 s of the caption's next sentence, the label is
+    # the sentence just heard
+    play_at(page, chunk)
+    page.keyboard.press("q")
+    told(page, "Quote captured: page 1.")
+    page.locator("#play").click()
+    assert kept(page, live) == [QUOTED]
+    rest_at(page, opens)
+    page.keyboard.press("q")
+    told(page, "Quote removed.")
+    # the caption's next sentence is itself, as ever
+    rest_at(page, chunk)
+    page.keyboard.press("q")
+    told(page, "Quote captured: page 1.")
+    assert kept(page, live) == ["A chart of things."]
+    assert not live.outside
+
+
+def test_a_notice_quotes_the_caption_not_the_text_in_the_picture(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    page = signed_in
+    open_book(page, live, tmp_path, "lettered.pdf", lettered_chart_pdf())
+    ((block, chunk, opens, _),) = items(page)
+    notice = notice_chunk(page, block)
+    expect(page.locator(f"#b{block}")).to_contain_text(AXIS)  # what the key took before
+    rest_at(page, notice)
+    page.keyboard.press("q")
+    told(page, "Quote captured: page 1.")
+    assert kept(page, live) == [QUOTED]
+    page.keyboard.press("q")
+    told(page, "Quote removed.")
+    # a quote kept earlier on the notice's own text, or on the bare label, counts as the
+    # item's: the button is pressed on the notice, and Q takes it away
+    for at, words in ((notice, AXIS), (opens, "Fig. 1.")):
+        quote_kept_earlier(page, live, at)
+        assert kept(page, live) == [words]
+        rest_at(page, notice)
+        expect(dock(page, "quote")).to_have_attribute("aria-pressed", "true")
+        page.keyboard.press("q")
+        told(page, "Quote removed.")
+        assert kept(page, live) == []
+        expect(dock(page, "quote")).to_have_attribute("aria-pressed", "false")
+    assert chunk != opens
+    assert not live.outside
+
+
+def test_n_and_c_on_a_notice_open_the_box_on_the_caption(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    page = signed_in
+    block, _, _, _ = chart_book(page, live, tmp_path)
+    notice = notice_chunk(page, block)
+    for key, kind in (("n", "note"), ("c", "card")):
+        rest_at(page, notice)
+        page.keyboard.press(key)
+        box = page.locator("#capture-composer textarea")
+        expect(box).to_be_focused()
+        expect(page.locator("#capture-composer blockquote")).to_have_text(QUOTED)
+        page.keyboard.press("Escape")  # the focus back where a key's box gives it
+        expect(box).to_have_count(0)
+        expect(dock(page, kind)).to_be_focused()
+        rest_at(page, notice)
+        page.keyboard.press(key)
+        box.fill("Bars, not lines.")
+        page.keyboard.press("Control+Enter")
+        expect(page.locator(f"#capture-list > li[data-kind='{kind}']")).to_have_count(1)
+        # it has one now: the key opens it
+        rest_at(page, notice)
+        page.keyboard.press(key)
+        expect(page.locator("#capture-list textarea")).to_have_value("Bars, not lines.")
+        page.keyboard.press("Escape")
+        expect(page.locator("#capture-list textarea")).to_have_count(0)
+    assert kept(page, live) == [QUOTED, QUOTED]
+    assert not live.outside
+
+
+def test_a_formulas_notice_without_a_caption_captures_its_own_text(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    page = signed_in
+    open_book(page, live, tmp_path, "sums.md", formulas(2))
+    (block, chunk, _, words), _ = items(page)
+    assert chunk == notice_chunk(page, block)
+    rest_at(page, chunk)
+    page.keyboard.press("q")
+    told(page, "Quote captured.")
+    assert kept(page, live) == ["x_1 = 1 + y"]
+    assert words == "x_1 = 1 + y"
+    assert [f["kind"] for f in flags_at(page, f"b{block}")] == ["quote"]
+    page.keyboard.press("q")
+    told(page, "Quote removed.")
+    assert not live.outside
+
+
+def test_a_notice_with_nothing_to_capture_says_so_and_asks_the_server_nothing(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    page = signed_in
+    picture = base64.b64encode(png(40, 20, b"\x20\x60\xa0" * 800, 120)).decode()
+    book = (
+        "# Charts\n\nThe chart comes now.\n\n"
+        f"![A chart of things](data:image/png;base64,{picture})\n\n"
+        "More text follows it here.\n"
+    )
+    open_book(page, live, tmp_path, "bare.md", book.encode())
+    assert items(page) == []
+    ((_, notice, block, _),) = shows(page)
+    assert notice == notice_chunk(page, block)
+    sent: list[str] = []
+    page.on("request", lambda r: sent.append(r.url) if "/captures" in r.url else None)
+    for language, words in (
+        ("en", "This item holds no text to capture."),
+        ("de", "Dieser Eintrag enthält keinen Text zum Festhalten."),
+    ):
+        page.set_extra_http_headers({"Accept-Language": language})
+        page.reload()
+        at_rest(page)
+        for kind, key in (("quote", "q"), ("mark", "m"), ("note", "n"), ("card", "c")):
+            for press in (
+                lambda key=key: page.keyboard.press(key),
+                lambda kind=kind: dock(page, kind).click(),
+            ):
+                page.evaluate("() => { document.getElementById('message').textContent = ''; }")
+                rest_at(page, notice)
+                expect(dock(page, kind)).to_be_enabled()
+                press()
+                expect(page.locator("#message")).to_have_text(words)
+                told(page, words)
+                expect(page.locator("#capture-undo")).to_be_hidden()
+                expect(page.locator("#capture-composer textarea")).to_have_count(0)
+    page.wait_for_timeout(300)
+    assert sent == []
+    page.set_extra_http_headers({})
+    page.reload()
+    at_rest(page)
+    # while the voice plays, in the notice's first 1.2 s, the sentence just heard is captured
+    play_at(page, notice)
+    page.keyboard.press("q")
+    told(page, "Quote captured.")
+    page.locator("#play").click()
+    assert kept(page, live) == ["The chart comes now."]
+    assert not live.outside
+
+
+def test_with_no_pane_shown_the_keys_on_a_notice_do_the_same_and_focus_shows_the_flag(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    page = signed_in
+    block, _, opens, _ = chart_book(page, live, tmp_path)
+    notice = notice_chunk(page, block)
+    page.keyboard.press("g")
+    expect(page.locator("#figures")).to_have_class(re.compile(r"\bminimised\b"))
+    rest_at(page, notice)
+    page.keyboard.press("q")
+    told(page, "Quote captured: page 1.")
+    assert kept(page, live) == [QUOTED]
+    page.keyboard.press("q")
+    told(page, "Quote removed.")
+    # in Focus listening its flag stands beside the notice, and beside the bare label
+    page.keyboard.press("f")
+    expect(page.locator("#focus-view")).to_be_visible()
+    expect(page.locator("#focus-flags .flag")).to_have_count(0)
+    page.keyboard.press("q")
+    told(page, "Quote captured: page 1.")
+    staged = page.locator("#focus-flags .flag.f-quote")
+    expect(staged).to_be_visible()
+    expect(page.locator("#focus-now")).to_have_text("Spoken notice: Figure 1 is skipped.")
+    box, now = staged.bounding_box(), page.locator("#focus-now").bounding_box()
+    assert box is not None
+    assert now is not None
+    assert now["y"] - 1 <= box["y"] <= now["y"] + now["height"]
+    move_to(page, chunk_start(page, opens) + 0.05)
+    expect(page.locator("#focus-now")).to_contain_text("Fig.")
+    expect(page.locator("#focus-now")).not_to_contain_text("chart")
+    expect(staged).to_be_visible()
+    page.keyboard.press("q")
+    told(page, "Quote removed.")
+    expect(page.locator("#focus-flags .flag")).to_have_count(0)
     assert not live.outside

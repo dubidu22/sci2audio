@@ -552,6 +552,7 @@ glossary_none = "Dieser Text definiert keine Abkürzungen."
 group = "Festhalten"
 item = "{name} festhalten"  # a figures pane item's Capture button (#2470)
 item_held = "Festgehalten: {kinds}"  # beside its flags; {kinds}: the kinds' words, joined by commas
+no_text = "Dieser Eintrag enthält keinen Text zum Festhalten."  # a key on the notice of a picture with neither caption nor text (#2471)
 note = "Notiz"
 quote = "Zitat"
 card = "Karte"
