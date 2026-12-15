@@ -320,16 +320,23 @@ BOX_BUSY = (
 BOX_STAYS = (GOES, ORIGINAL, "Your audiobook files stay where they were made.", REMOVE)
 
 
-def box_with(files: int, folder: str = "paper") -> tuple[str, ...]:
-    """The box of a document whose project folder holds `files` recorded files."""
+def box_with(files: int, folder: str = "paper", *, busy: bool = False) -> tuple[str, ...]:
+    """The box of a document whose project folder holds `files` recorded files, also those
+    only the chapter record of an unfinished job names (#2467); `busy` while a job of the
+    document runs."""
+    goes = (
+        f"The audiobook file in <root>/out/{folder} goes too: <size>."
+        if files == 1
+        else f"The {files} audiobook files in <root>/out/{folder} go too: <size>."
+    )
     return (
         GOES,
-        f"The {files} audiobook files in <root>/out/{folder} go too: <size>.",
+        goes,
         "Keep the audiobook files",
         ORIGINAL,
         "Files in that folder that sci2audio did not write, or that changed since it wrote "
         "them, stay.",
-        REMOVE,
+        BOX_BUSY[-1] if busy else REMOVE,
     )
 
 
@@ -434,8 +441,9 @@ GROWN_ONE = ("generated", "not-generated", "not-generated")
 STOPPED = Told(
     Row("partly: 1 of 3 chapters ready", "1 min", "listen", "Not started"),
     "listen: Not started | partly: 1 of 3 chapters ready, 1 min",
-    # the job wrote no file list yet, which only its end writes: no audiobook goes (#470)
-    Prepare("link", False, GROWN_ONE, "rest [1, 2] into <root>/out; buttons 1 2", BOX),
+    # the job's project file list is written only at its end, but its chapter record names
+    # the chapter and the read-along file it wrote: they go (#2467; nothing went, #470)
+    Prepare("link", False, GROWN_ONE, "rest [1, 2] into <root>/out; buttons 1 2", box_with(2)),
     Listen(
         "plays 1 chapters of 3.3 s, growing",
         ("not generated", "not generated"),
@@ -463,7 +471,7 @@ def test_growing_while_its_job_runs(bench: Bench, key: str, held: str) -> None:
     assert told(bench, key) == Told(
         Row("making: Making audio", "1 min", "listen", "44 % made"),
         "job: speaking, 44 % done",
-        Prepare("link", False, coming, "", BOX_BUSY),
+        Prepare("link", False, coming, "", box_with(2, busy=True)),
         Listen(
             "plays 1 chapters of 3.3 s, growing",
             ("being generated", "being generated"),
@@ -500,7 +508,7 @@ def test_a_chapter_deleted_while_its_job_runs(bench: Bench, key: str) -> None:
         assert told(bench, key) == Told(
             Row("making: Making audio", "", "document", "77 % made"),
             "job: speaking, 77 % done",
-            Prepare("link", False, deleted, "", BOX_BUSY),
+            Prepare("link", False, deleted, "", box_with(2, busy=True)),
             Listen(BEING_MADE, ("not generated", "generated", "being generated"), ""),
             Api(has_audio=False, chapters=deleted),
         )
@@ -522,7 +530,7 @@ def test_the_only_chapter_made_deleted_while_its_job_runs(bench: Bench, key: str
         assert told(bench, key) == Told(
             Row("making: Making audio", "", "document", "44 % made"),
             "job: speaking, 44 % done",
-            Prepare("link", False, states, "", BOX_BUSY),
+            Prepare("link", False, states, "", box_with(1, busy=True)),
             Listen(BEING_MADE, ("not generated", "being generated", "being generated"), ""),
             Api(has_audio=False, chapters=states),
         )
@@ -1006,7 +1014,7 @@ def test_a_recorded_folder_whose_name_is_not_text(
 def test_a_growing_book_whose_folder_moved(bench: Bench, key: str) -> None:
     """#1638 ruling 4: the book an unfinished run left gets the message of a finished one;
     making it again is offered as for a document with no audiobook, and the box says no
-    audiobook goes, as the run wrote no file list (#470)."""
+    audiobook goes, as nothing of it is in the project folder."""
     book = growing(bench, key, 1)
     moved = move_folder(book)
     assert told(bench, key) == Told(

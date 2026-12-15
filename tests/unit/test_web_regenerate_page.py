@@ -341,7 +341,9 @@ def test_what_a_crash_left_beside_an_older_unfinished_book_changes_nothing(
         shelf.work, shelf.doc, lambda left: player.Regenerating(stamps)
     )
     assert offered(shelf) == "Regenerate…"
-    assert ALL_AGAIN in says(shelf)
+    # not the rest of a stopped Regenerate: the whole book, its sentences spoken by the same
+    # voice version from the cache, as its chapter record says (#2467)
+    assert says(shelf).startswith(FROM_CACHE)
 
 
 def test_a_whole_new_book_whose_position_was_not_moved_is_not_offered_to_be_finished(
@@ -453,6 +455,36 @@ def test_unchanged_sentences_come_from_the_cache(tmp_path: Path) -> None:
     shelf = Shelf(tmp_path)
     shelf.made(OLDER)
     assert estimate(shelf) == FROM_CACHE
+
+
+def unfinished_older_book(root: Path) -> Shelf:
+    """An older version's Make stopped in its last chapter: no `audio.json`, but a chapter
+    record naming the voice version it spoke with (#2467)."""
+    shelf = Shelf(root)
+    with pytest.MonkeyPatch.context() as patch:
+        running(patch, OLDER)
+        shelf.stopped(RESULTS)
+    assert not (shelf.work / "audio.json").exists()
+    return shelf
+
+
+def test_an_unfinished_book_of_the_same_voice_version_takes_the_cache(tmp_path: Path) -> None:
+    shelf = unfinished_older_book(tmp_path)
+    assert estimate(shelf) == FROM_CACHE
+    assert estimate(shelf, "de") == (
+        "Unveränderte Sätze kommen aus dem Sprachzwischenspeicher; nur die anderen werden "
+        "gesprochen."
+    )
+
+
+@pytest.mark.parametrize("why", ["another voice version", "no cache"])
+def test_an_unfinished_book_is_spoken_again_without_the_cache(tmp_path: Path, why: str) -> None:
+    shelf = unfinished_older_book(tmp_path)
+    if why == "no cache":
+        shelf.speaks_again()
+    else:
+        shelf.sounds_otherwise()
+    assert estimate(shelf) == f"{ALL_AGAIN}."
 
 
 @pytest.mark.parametrize("why", ["another engine", "no engine named", "no cache"])
