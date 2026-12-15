@@ -30,6 +30,16 @@ def test_the_check_finds_a_real_problem(signed_in: Page, live: Live) -> None:
     assert any("label" in line for line in found), found
 
 
+def test_the_check_runs_after_a_locator_read_the_same_name(signed_in: Page, live: Live) -> None:
+    """A section found by the name its aria-labelledby gives, then axe, which reads that
+    name too: Firefox before 163 crashed the page here (#2439)."""
+    page = signed_in
+    opener = page.get_by_role("region", name="Open a document")
+    expect(opener).to_have_attribute("aria-labelledby", "open-h")
+    check_axe(page, "start page, its opener found by name")
+    expect(opener).to_be_visible()
+
+
 def test_pages_for_things_that_dont_exist(signed_in: Page, live: Live) -> None:
     page = signed_in
     for path in ("/documents/0123456789abcdef", "/jobs/nothing"):

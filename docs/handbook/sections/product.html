@@ -28,7 +28,7 @@
       <path class="line arrow" d="M460 55 H480"/>
       <rect class="box hl" x="480" y="20" width="140" height="70" rx="4"/>
       <text class="t m" x="550" y="50" text-anchor="middle">textprep</text>
-      <text class="t s" x="550" y="72" text-anchor="middle">19 steps, Edits</text>
+      <text class="t s" x="550" y="72" text-anchor="middle">Text steps, Edits</text>
       <path class="line arrow" d="M620 55 H640"/>
       <rect class="box" x="640" y="20" width="150" height="70" rx="4"/>
       <text class="t m" x="715" y="50" text-anchor="middle">app</text>
@@ -126,7 +126,7 @@
       <p class="where"><code>build_document(content, LayoutSettings(language=...))</code> in <code>layout/build.py</code> (<code>Phase.LAYOUT</code>)</p>
     </article>
     <article data-step="Run the text steps">
-      <p>The 19 built-in text steps look at the printed text and propose edits; installed plugins run after the built-in steps of their stage. When two edits overlap, the earlier step wins. The result is a list of <code>ScriptPiece</code>s.</p>
+      <p>The built-in text steps look at the printed text and propose edits; installed plugins run after the built-in steps of their stage. When two edits overlap, the earlier step wins. The result is a list of <code>ScriptPiece</code>s.</p>
       <p class="where"><code>prepare_script</code> in <code>app/script.py</code> calls <code>run_steps</code> in <code>textprep/runner.py</code> with <code>BUILT_IN_STEPS</code> (<code>Phase.TEXT_STEPS</code>)</p>
     </article>
     <article data-step="Choose chapters and cut">
@@ -160,7 +160,7 @@
   <div class="cards">
     <article class="card"><h4>Edit</h4><p>A proposed change to one stretch of text, of kind <code>remove</code>, <code>replace</code>, <code>pause</code>, <code>ask</code> or <code>move</code>, always with a reason and the id of the step that proposed it.</p><p class="where"><code>core/edits.py</code></p></article>
     <article class="card"><h4>Text step</h4><p>One rule set that reads the printed text and proposes edits. It has an <code>id</code>, <code>languages</code>, a <code>category</code>, a <code>stage</code> and an <code>api_version</code>, and must never change anything or reach the network.</p><p class="where"><code>textprep/steps.py</code></p></article>
-    <article class="card"><h4>Category</h4><p>The 12 fixed switch groups, from <code>page-furniture</code> to <code>numbers-and-units</code>. All are on by default except <code>footnote-texts</code>.</p><p class="where"><code>Category</code> in <code>textprep/steps.py</code></p></article>
+    <article class="card"><h4>Category</h4><p>The fixed switch groups, from <code>page-furniture</code> to <code>numbers-and-units</code>. All are on by default except <code>footnote-texts</code>.</p><p class="where"><code>Category</code> in <code>textprep/steps.py</code></p></article>
     <article class="card"><h4>Stage</h4><p><code>BLOCK</code> steps run before <code>INLINE</code> steps, and <code>MOVE</code> steps run last. An accepted block edit claims its whole block.</p><p class="where"><code>textprep/steps.py</code></p></article>
     <article class="card"><h4>Placeholder notice</h4><p>Tables, formulas, figures and code are not read. A short notice is read instead, such as "Table 2 is skipped."</p><p class="where"><code>PLACEHOLDER_KINDS</code> in <code>core/document.py</code>; text in <code>textprep/placeholders.py</code></p></article>
     <article class="card"><h4>Utterance</h4><p>One voice call of at most 400 characters. A long sentence is cut at a clause, and each later piece is marked <code>"joins": true</code> in the read-along file.</p><p class="where"><code>textprep/utterances.py</code></p></article>
@@ -168,7 +168,7 @@
     <article class="card"><h4>Voice pack</h4><p>One language's download. The chosen voice reads the text if it speaks the text's language; otherwise that language's default voice does.</p><p class="where"><code>af_heart</code> for English, <code>dm_thorsten</code> for German</p></article>
     <article class="card"><h4>Language guess</h4><p>With no language in the file, sci2audio counts common English and German words. It needs at least 20 such words of the two together, and one language ahead at least 3 to 1; otherwise the text is read in English with a warning.</p><p class="where"><code>layout/language.py</code></p></article>
     <article class="card"><h4>Second run</h4><p>The steps run again over the finished script as if it were printed. A reading is stable when the second run speaks the same words; many fixes aim at this.</p><p class="where"><span class="chip">D-577</span></p></article>
-    <article class="card"><h4>Capture</h4><p>A mark, note or quote made at a printed sentence, anchored by block, start, end and printed text, never by an audio time. Kept in <code>captures.json</code>.</p><p class="where"><span class="chip">ADR-008</span> <span class="chip">D-850</span></p></article>
+    <article class="card"><h4>Capture</h4><p>A mark, note, quote or card made at a printed sentence, anchored by block, start, end and printed text, never by an audio time. Kept in <code>captures.json</code>.</p><p class="where"><span class="chip">ADR-008</span> <span class="chip">D-850</span></p></article>
     <article class="card"><h4>Plugin</h4><p>A text step from another package, found through the <code>sci2audio.text_steps</code> entry point. Loading gets 30 s and its <code>find</code> 60 s per document; <code>--no-plugins</code> runs a job without them.</p><p class="where"><code>sci2audio.textprep.api</code>, <code>TEXT_STEP_API = 1</code></p></article>
   </div>
 </section>
@@ -224,7 +224,7 @@
     <li class="now"><b>Prepare</b><span>chapters to read, the changes (as printed, read as, why), language, voice</span></li>
     <li><b>Make</b><span>the first audiobook asks your consent to the voice download</span></li>
     <li><b>The making card</b><span>a bar per chapter; "Start listening" once chapter 1 is ready</span></li>
-    <li class="now"><b>Listen</b><span>read-along highlight; notes, quotes and marks with <kbd>N</kbd> <kbd>Q</kbd> <kbd>M</kbd></span></li>
+    <li class="now"><b>Listen</b><span>read-along highlight; notes, quotes, cards and marks with <kbd>N</kbd> <kbd>Q</kbd> <kbd>C</kbd> <kbd>M</kbd></span></li>
     <li><b>Download the audiobook</b><span>an M4B or one MP3, built on request from the spoken chapters</span></li>
     <li><b>Captures page</b><span>everything you kept, saved as Markdown or CSV</span></li>
   </ol>
@@ -243,7 +243,7 @@
       <figure class="screen"><img src="screens/listen-1280.jpg" alt="The Listen page: the chapter text with the current sentence highlighted, left-out citations struck through, and captures in a side panel" loading="lazy" width="1100" height="688"><figcaption>Listen: the sentence being read is highlighted, and left-out text is shown struck through. From the design prototype, not the shipped interface.</figcaption></figure>
     </article>
     <article data-tab="Captures">
-      <figure class="screen"><img src="screens/captures.jpg" alt="The Captures page: quotes, notes and marks grouped by document, each with its page and time" loading="lazy" width="1100" height="688"><figcaption>The Captures page. The prototype draws more kinds and destinations than ship; 1.5.0 has notes, quotes and marks, saved as Markdown or CSV. From the design prototype, not the shipped interface.</figcaption></figure>
+      <figure class="screen"><img src="screens/captures.jpg" alt="The Captures page: quotes, notes, cards and marks grouped by document, each with its page and time" loading="lazy" width="1100" height="688"><figcaption>The Captures page. The prototype draws more destinations than ship; 1.5.0 had notes, quotes and marks, saved as Markdown or CSV, and cards came later <span class="chip">#1690</span>. From the design prototype, not the shipped interface.</figcaption></figure>
     </article>
   </div>
 
@@ -611,8 +611,8 @@ working folder/                  in sci2audio's data folder, or --work-folder
     <dt>Faithful</dt><dd>The promise that nothing is summarised or rewritten silently: every change for listening is a marked edit with a reason, listed in the report and switchable by category (D-57). It does not mean verbatim.</dd>
     <dt>Listening script</dt><dd>The text as it will be spoken, after the accepted edits; written by the script job as <code>FILE.script.txt</code>.</dd>
     <dt>Edit</dt><dd>A proposed change to one span of a block, of kind <code>remove</code>, <code>replace</code>, <code>pause</code>, <code>ask</code> or <code>move</code>, with its reason and the id of the step that proposed it; its category is that step's.</dd>
-    <dt>Text step</dt><dd>One rule set that looks at the printed text and proposes edits; it never changes the text itself. There are 19 built in.</dd>
-    <dt>Category</dt><dd>One of 12 fixed switch groups a step belongs to, such as Citations or Abbreviations. All are on by default except <code>footnote-texts</code>.</dd>
+    <dt>Text step</dt><dd>One rule set that looks at the printed text and proposes edits; it never changes the text itself. Some are built in, and plugins can add more.</dd>
+    <dt>Category</dt><dd>One of the fixed switch groups a step belongs to, such as Citations or Abbreviations. All are on by default except <code>footnote-texts</code>.</dd>
     <dt>Stage</dt><dd>When a step runs: <code>BLOCK</code> steps first, then <code>INLINE</code>, then <code>MOVE</code>. An accepted block edit claims its whole block.</dd>
     <dt>Report</dt><dd>The list of every change, as printed, what is read instead and why; written as <code>FILE.report.json</code> and <code>FILE.report.md</code>.</dd>
     <dt>Placeholder notice</dt><dd>The short sentence read in place of a table, formula, figure or code block, such as "Table 2 is skipped."</dd>
@@ -624,7 +624,7 @@ working folder/                  in sci2audio's data folder, or --work-folder
     <dt>Language guess</dt><dd>Counting common English and German words when the file states no language. At least 20 such words of the two together, with one language ahead 3 to 1, decide it; otherwise English is used with a warning.</dd>
     <dt>Second run</dt><dd>Running the steps again over the listening script as if it were printed; a reading is stable when the second run speaks the same words (D-577).</dd>
     <dt>Read-along file</dt><dd><code>&lt;Book&gt;.readalong.json</code>: which printed text each chunk reads and when it is heard, so the player can highlight sentences.</dd>
-    <dt>Capture</dt><dd>A mark, note or quote made while listening (<kbd>M</kbd>, <kbd>N</kbd>, <kbd>Q</kbd>), held by a printed sentence's block, start, end and text, never by an audio time.</dd>
+    <dt>Capture</dt><dd>A mark, note, quote or card made while listening (<kbd>M</kbd>, <kbd>N</kbd>, <kbd>Q</kbd>, <kbd>C</kbd>), held by a printed sentence's block, start, end and text, never by an audio time.</dd>
     <dt>Job settings</dt><dd>What one job is made with: the saved settings with the job's own choices laid over them (<code>job_settings</code>).</dd>
     <dt>Saved settings</dt><dd>The choices kept in <code>settings.json</code>: every job setting except the chosen chapters and the plugin switch. The command line reads them but never writes them.</dd>
     <dt>Exit code</dt><dd>The number a command ends with, one of 0 to 8 or 130, so a script calling sci2audio knows what went wrong (D-212).</dd>

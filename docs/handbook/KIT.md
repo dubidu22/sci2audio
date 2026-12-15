@@ -42,8 +42,6 @@ deliver only the chapter's inner HTML: a fragment, no `<html>`, `<head>`, `<body
   <h1>Layout</h1>
   <p class="lead">One or two sentences saying what this part does and why you should care.</p>
   <ul class="stats">
-    <li><b>21</b><span>files</span></li>
-    <li><b>7,337</b><span>lines</span></li>
     <li><b>10</b><span>block kinds</span></li>
   </ul>
 </header>
@@ -61,7 +59,10 @@ deliver only the chapter's inner HTML: a fragment, no `<html>`, `<head>`, `<body
 <section class="sec" id="layout-words"><h2>Words used here</h2> ...dl.terms... </section>
 ```
 
-Use 3 to 5 stats, all real numbers. Aim for 3,000 to 4,500 words of visible text plus the visuals. Cover
+Use 3 to 5 stats, all real numbers. State no count that moves with nearly every PR (lines, files,
+tests, strings) anywhere in a chapter: it is wrong within days. A count of what a reader looks up
+(steps, categories, routes, capture kinds) is fine when `tests/unit/test_handbook.py` holds it to
+the code (#2444). Aim for 3,000 to 4,500 words of visible text plus the visuals. Cover
 everything important in the brief; depth goes into `details.more` blocks so the main line stays light.
 
 ## Components
@@ -155,24 +156,26 @@ spoken instead (empty = left out). The shell draws the switches, the printed vie
 ```
 Always wrap a table in `<div class="scroll">`. Numeric cells get `class="num"`.
 
-### Files table (the module map; the shell draws a bar for each line count)
+### Files table (the module map)
 ```html
 <div class="scroll"><table class="grid files">
-  <thead><tr><th>File</th><th class="num">Lines</th><th>What it does</th></tr></thead>
-  <tbody><tr><td><code>layout/order.py</code></td><td class="num" data-bar="705">705</td><td>Reading order across columns.</td></tr></tbody>
+  <thead><tr><th>File</th><th>What it does</th></tr></thead>
+  <tbody><tr><td><code>layout/order.py</code></td><td>Reading order across columns.</td></tr></tbody>
 </table></div>
 ```
-List every file of your area, grouped with `<tr class="group"><th colspan="3">Group name</th></tr>` rows
-when there are more than 10.
+List every file of your area, grouped with `<tr class="group"><th colspan="2">Group name</th></tr>` rows
+when there are more than 10. No line counts: they move with every PR (#2444). An older chapter's
+`<td class="num" data-bar="705">705</td>` column still draws a bar for each.
 
 ### Bars (compare sizes)
 ```html
-<ul class="bars">
-  <li data-v="17842"><span>textprep</span></li>
-  <li data-v="1283"><span>core</span></li>
+<ul class="bars" data-unit="routes">
+  <li data-v="9"><span>Documents</span></li>
+  <li data-v="3"><span>Voices</span></li>
 </ul>
 ```
-The shell prints the number and draws the bar. Add `data-unit="lines"` on the `<ul>` to name the unit.
+The shell prints the number and draws the bar. `data-unit` on the `<ul>` names the unit. The same
+rule as for stats holds: no sizes that move with every PR.
 
 ### Layers (a stack; top depends on bottom)
 ```html

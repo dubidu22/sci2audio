@@ -1751,7 +1751,7 @@ def test_the_listen_page_after_an_audio_job(tmp_path: Path) -> None:
     sentence = (
         r'<span class="s" id="s\d+" data-chunk="\d+">'
         r'Things happen<s class="cut"> \(Smith, 2020\)</s>'
-        r'<span class="visually-hidden"> \(not read\)</span> and more\.'
+        r'<span class="visually-hidden" lang="en"> \(not read\)</span> and more\.'
     )
     assert re.search(sentence + "</span>", text)
     # the other pages link here

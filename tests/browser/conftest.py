@@ -255,6 +255,13 @@ def axe_problems(page: Page, where: str) -> list[str]:
     page.wait_for_load_state("load")
     position = page.evaluate("() => getComputedStyle(document.querySelector('.skip')).position")
     assert position == "absolute", f"{where}: the page's stylesheet is not applied"
+    # Firefox before 163 crashes the page (a null pointer, Mozilla bug 2090055) when an
+    # element's `ariaLabelledByElements` is read in two JavaScript worlds: axe-core 4.14
+    # reads it in the page's, Playwright's look-up by name in its own (#2439). Without the
+    # property axe reads the attribute, the only way our pages set it. To go once
+    # Playwright's Firefox is 163 or newer.
+    if page.context.browser.browser_type.name == "firefox":  # type: ignore[union-attr]
+        page.evaluate("() => { delete Element.prototype.ariaLabelledByElements; }")
     found: list[str] = []
     wcag = AXE.run(page, options={"runOnly": {"type": "tag", "values": WCAG}})
     best = AXE.run(page, options={"runOnly": {"type": "tag", "values": ["best-practice"]}})
@@ -349,6 +356,34 @@ def still(page: Page) -> None:
             requestAnimationFrame(step);
         })"""
     )
+
+
+def looked_at_rest(page: Page, look: str, arg: Any = None) -> tuple[Any, bool]:
+    """What `look` (a script of one argument, `arg`) finds once five frames in a row found
+    the same, and whether they did within 100 frames. The page places its bar and its flags
+    in a frame of their own, which a busy computer draws late (#2433, #2404), so this waits
+    for frames and not for a time. It never waits for the right answer, so one that stays
+    wrong is told."""
+    # the look is written into the script, not sent to `eval`: the pages' Content-Security-
+    # Policy refuses that
+    script = """(arg) => new Promise((done) => {
+        const see = LOOK;
+        let last = "";
+        let same = 0;
+        let frames = 0;
+        const step = () => {
+            const now = see(arg);
+            const told = JSON.stringify(now);
+            same = told === last ? same + 1 : 1;
+            last = told;
+            frames += 1;
+            if (same === 5 || frames === 100) done({ now, rest: same === 5 });
+            else requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+    })"""
+    found: dict[str, Any] = page.evaluate(script.replace("LOOK", look), arg)
+    return found["now"], bool(found["rest"])
 
 
 # The navigations of a page that wait for its load event unless told otherwise (#1416)
