@@ -281,6 +281,7 @@ function readAlong() {
       const top = paneList.getBoundingClientRect().top;
       paneList.scrollTop += anchor.item.getBoundingClientRect().top - top - anchor.at;
     }
+    keepItemMenu(); // an item's open menu (#2470)
   }
 
   // A notice box's "Shown beside" button brings its item to the top of the pane, large,
@@ -297,6 +298,7 @@ function readAlong() {
     if (paneFirst) paneFirst.hidden = true;
     paneList.scrollTop = 0;
     fronted = true;
+    keepItemMenu();
   }
 
   // ---- the cue for an item skipped silently (#2340, spec #2294 decisions 5, 17 and 24) -----
@@ -335,8 +337,9 @@ function readAlong() {
   // page's by time, ties after them in reading order, and the events the pane shows stay
   // its first ones; a sort, should one ever come earlier, has the pane sorted afresh. Its
   // items wait hidden for their events, and the pane's state stays (spec decision 8).
-  function takeItems(html, events, silent) {
+  function takeItems(html, events, silent, rows) {
     for (const block of silent || []) silentItems.add(block);
+    takeItemRows(rows); // and the sentences its items are captured at (#2470)
     if (paneList && html) {
       const holder = document.createElement("template");
       holder.innerHTML = html;
@@ -351,6 +354,7 @@ function readAlong() {
         if (canEnlarge) {
           for (const button of item.querySelectorAll(".pane-enlarge")) button.disabled = false;
         }
+        for (const button of item.querySelectorAll(".pane-capture")) button.disabled = Boolean(capturesOff);
       }
     }
     if (!events?.length) return;
@@ -459,6 +463,7 @@ function readAlong() {
   // document (#2317); a start state is none.
   const figures = document.getElementById("figures");
   const figuresFold = foldable(figures, (minimised, chosen) => {
+    keepItemMenu(); // a minimised pane has no Capture menu (#2470)
     placeBars();
     figuresSize?.update();
     if (chosen) keepPane(true);
@@ -1368,9 +1373,19 @@ function readAlong() {
       enlarge(large);
       return;
     }
+    // its Capture button opens its menu (#2470)
+    const capturing = event.target.closest(".pane-capture");
+    if (capturing) {
+      itemMenu?.pressed(capturing);
+      return;
+    }
     const button = event.target.closest(".pane-play");
     const item = button?.closest(".pane-item");
     if (item) playFrom(itemChunk(Number(item.dataset.block)), true);
+  });
+  paneList?.addEventListener("keydown", (event) => {
+    const capturing = event.target instanceof Element ? event.target.closest(".pane-capture") : null;
+    if (capturing) itemMenu?.keyed(capturing, event);
   });
 
   // ---- an item enlarged over the window (#2303, spec #2294 decision 5) -------------------
@@ -1416,7 +1431,8 @@ function readAlong() {
       parts.push(shaped(copy));
     }
     for (const part of item.children) {
-      if (part === heading || part === button) continue;
+      // nor its Capture button, menu and flags (#2470)
+      if (part === heading || part === button || part.matches(".pane-capture, .pane-held, [role='menu']")) continue;
       parts.push(part.cloneNode(true));
     }
     for (const part of parts) {
@@ -1841,8 +1857,9 @@ function readAlong() {
     if (then) captureQueue = captureQueue.then(then);
   });
 
-  async function addCapture(kind, chunk, text = "", boxed = false) {
-    const body = { type: kind, chunk, audiobook: data.audiobook, text };
+  // `place` names the sentence: {chunk} of the one read, or {item} of a pane item (#2470)
+  async function addCapture(kind, place, text = "", boxed = false) {
+    const body = { type: kind, ...place, audiobook: data.audiobook, text };
     const capture = await captureCall(capturesUrl, "POST", body, boxed);
     if (!capture) return null;
     fresh.add(capture.id);
@@ -1902,19 +1919,34 @@ function readAlong() {
     drawCaptures();
   }
 
-  // Q and M: one change at a time, in the order pressed; a second press on the same
-  // sentence removes what the first one set
-  function toggleCapture(kind) {
+  // what a key or a menu captures at: the sentence a key acts on, or the pane item `item`
+  // (#2470), each with where the server is to place it, the captures of its kind there, the
+  // sentence a box quotes, and where the focus goes back to after a box (null: the dock's key)
+  function targetOf(item) {
+    if (item !== null) return itemTarget(item);
+    const target = captureTarget(); // the sentence when the key was pressed
+    if (!target) return null;
+    return {
+      place: { chunk: target.chunk },
+      captures: (kind) => capturesOn(target.id, kind),
+      sentence: () => printedOf(target.element),
+      back: () => null,
+    };
+  }
+
+  // Q and M, or Quote and Mark of a pane item's menu: one change at a time, in the order
+  // pressed; a second press on the same sentence removes what the first one set
+  function toggleCapture(kind, item = null) {
     if (capturesOff) {
       say(tr(offSaid[capturesOff] ?? "error.captures-unreadable"), true);
       return;
     }
-    const target = captureTarget(); // the sentence when the key was pressed
+    const target = targetOf(item);
     if (!target) return;
     hideToast(); // the toast's Undo was for the change before this one
     captureQueue = captureQueue.then(() => {
-      const there = capturesOn(target.id, kind)[0];
-      return there ? removeCapture(there) : addCapture(kind, target.chunk);
+      const there = target.captures(kind)[0];
+      return there ? removeCapture(there) : addCapture(kind, target.place);
     });
   }
 
@@ -1936,25 +1968,26 @@ function readAlong() {
     return true;
   }
 
-  // N and C: the voice pauses and the box opens, on the sentence's note or card if it has one
-  function startBox(kind) {
+  // N and C, or Note and Card of a pane item's menu: the voice pauses and the box opens, on
+  // the sentence's note or card if it has one
+  function startBox(kind, item = null) {
     if (capturesOff) {
       say(tr(offSaid[capturesOff] ?? "error.captures-unreadable"), true);
       return;
     }
     if (toOpenBox()) return;
-    const target = captureTarget();
+    const target = targetOf(item);
     if (!target) return;
     captureQueue = captureQueue.then(() => {
       if (toOpenBox()) return;
-      const there = capturesOn(target.id, kind)[0];
+      const there = target.captures(kind)[0];
       if (there) {
         openNote(there.id);
         return;
       }
       pauseForNote();
       editing = null;
-      composing = { kind, chunk: target.chunk, id: target.id, sentence: printedOf(target.element) };
+      composing = { kind, place: target.place, sentence: target.sentence(), back: target.back };
       drawComposer();
       showCaptures?.();
       composerBox.querySelector("textarea")?.focus();
@@ -1983,6 +2016,152 @@ function readAlong() {
       button.disabled = Boolean(capturesOff) || !id;
       if (!BOXED.includes(kind)) button.setAttribute("aria-pressed", String(capturesOn(id, kind).length > 0));
     }
+  }
+
+  // ---- capturing a figures pane item (#2470, #2342) ----------------------------------------
+  // An item the audiobook reads some text of has a Capture button beside its Enlarge button.
+  // Its menu, drawn once and moved into the item it opens from (a paper may hold 96 items),
+  // captures the item as Note, Quote, Card or Mark at the sentence the page's data names for
+  // it (`items`): its caption's first sentence with its label, else its own; the server works
+  // the same sentence out from the item's block. The capture is an ordinary one. An item's
+  // captures are those shown at that sentence, at the sentence its anchor opens with (a
+  // caption's bare "Fig. 2."), or at its own notice box, where a key may have put one: its
+  // flags, its menu's checks and the toggles all ask `itemCaptures`.
+  const itemRows = new Map(); // block -> {chunk, opens, text}
+  const itemMenuList = document.getElementById("item-capture-menu");
+  const ITEM_LETTERS = { n: "note", q: "quote", c: "card", m: "mark" };
+
+  // rows of a chapter that arrives replace those the page has: a caption read a chapter
+  // after its item then takes over, as it does on the server
+  function takeItemRows(rows) {
+    for (const [block, chunk, opens, words] of rows || []) itemRows.set(block, { chunk, opens, text: words });
+  }
+  takeItemRows(data.items);
+
+  function itemCaptures(block, kind = null) {
+    const row = itemRows.get(block);
+    const ids = new Set([`b${block}`]);
+    for (const chunk of row ? [row.chunk, row.opens] : []) {
+      if (chunks[chunk]?.[3]) ids.add(chunks[chunk][3]);
+    }
+    return captures.filter((c) => ids.has(elementOf(c)) && (!kind || c.type === kind));
+  }
+
+  // its Capture button, while the pane shows it: where the focus goes back to after a box
+  function shownCaptureButton(block) {
+    const item = paneItems.get(block);
+    const button = item?.querySelector(".pane-capture");
+    if (!button || item.hidden || focusing || figuresFold?.minimised()) return null;
+    return button.getClientRects().length ? button : null;
+  }
+
+  function itemTarget(block) {
+    const row = itemRows.get(block);
+    if (!row) return null;
+    return {
+      place: { item: block },
+      captures: (kind) => itemCaptures(block, kind),
+      sentence: () => row.text,
+      back: () => shownCaptureButton(block),
+    };
+  }
+
+  // the entries as the item's captures stand: a check on Quote and Mark it has, "Edit note"
+  // and "Edit card" where it has one
+  function drawItemMenu() {
+    const block = Number(itemMenu?.button()?.dataset.block);
+    for (const entry of itemMenuList.querySelectorAll("[data-kind]")) {
+      const kind = entry.dataset.kind;
+      const held = itemCaptures(block, kind).length > 0;
+      if (BOXED.includes(kind)) {
+        const label = entry.querySelector(".view-label");
+        label.textContent = held ? label.dataset.edit : label.dataset.new;
+      } else entry.setAttribute("aria-checked", String(held));
+    }
+  }
+
+  // the whole open menu in the pane list's view: the last item's opens below its end, and
+  // an item that arrives on top pushes it down
+  function itemMenuInView() {
+    if (!itemMenu?.open()) return;
+    const list = paneList.getBoundingClientRect();
+    const box = itemMenuList.getBoundingClientRect();
+    if (box.bottom > list.bottom) paneList.scrollTop += box.bottom - list.bottom;
+    else if (box.top < list.top) paneList.scrollTop -= list.top - box.top;
+  }
+
+  const itemMenu =
+    itemMenuList && paneList
+      ? menuButton(itemMenuList, {
+          opened: (button) => {
+            button.after(itemMenuList);
+            drawItemMenu();
+            itemMenuList.hidden = false;
+            itemMenuInView();
+          },
+          inside: (target) => itemMenuList.contains(target) || Boolean(itemMenu?.button()?.contains(target)),
+          // the menu closed and the focus on the Capture button: Quote and Mark never touch
+          // the audio; Note and Card pause it and open the box, as N and C do
+          choose: (entry, button) => {
+            const block = Number(button.dataset.block);
+            if (BOXED.includes(entry.dataset.kind)) startBox(entry.dataset.kind, block);
+            else toggleCapture(entry.dataset.kind, block);
+          },
+        })
+      : null;
+  if (itemMenu) {
+    // N, Q, C and M choose the entries for this item, never for the sentence being read;
+    // with the keys switched off they do nothing, as everywhere
+    itemMenuList.addEventListener("keydown", (event) => {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+      const kind = ITEM_LETTERS[event.key.toLowerCase()];
+      if (!kind || !shortcutsOn()) return;
+      event.preventDefault();
+      if (!event.repeat) itemMenuList.querySelector(`[data-kind="${kind}"]`)?.click();
+    });
+  }
+
+  // the item's open menu closes when it leaves the pane (the focus then goes to the list) or
+  // the pane is minimised
+  function keepItemMenu() {
+    if (!itemMenu?.open()) return;
+    const item = itemMenu.button()?.closest(".pane-item");
+    if (item && !item.hidden && !figuresFold?.minimised()) {
+      itemMenuInView();
+      return;
+    }
+    const held = itemMenuList.contains(document.activeElement);
+    itemMenu.shut();
+    if (held && !figuresFold?.minimised()) paneList.focus({ preventScroll: true });
+  }
+
+  // under each item's name, a flag per kind captured at it, in the dock's order: inside its
+  // button, under the name and over its picture, hidden from screen readers, with the words
+  // after the Capture button; none drawn without a capture
+  function drawItemFlags() {
+    if (!paneList) return;
+    for (const [block, item] of paneItems) {
+      const button = item.querySelector(".pane-capture");
+      const kinds = button ? KINDS.filter((kind) => itemCaptures(block, kind).length) : [];
+      let strip = item.querySelector(".pane-flags");
+      let held = item.querySelector(".pane-held");
+      if (!kinds.length) {
+        strip?.remove();
+        held?.remove();
+        continue;
+      }
+      if (!strip) {
+        strip = made("span", "pane-flags flagstrip");
+        strip.setAttribute("aria-hidden", "true");
+        item.querySelector(".pane-play > span")?.after(strip);
+        held = made("p", "visually-hidden pane-held");
+        button.after(held);
+      }
+      strip.replaceChildren(...kinds.map(flagOf));
+      const kindWords = kinds.map((kind) => tr(`capture.${kind}`)).join(", ");
+      held.textContent = tr("capture.item_held", { kinds: kindWords });
+    }
+    if (itemMenu?.open()) drawItemMenu();
   }
 
   // ---- the flags and the ticks ----
@@ -2253,11 +2432,14 @@ function readAlong() {
     resumeVoice();
   }
 
+  // `back`: the box was cancelled or saved empty, and the focus goes back to what opened it
+  // (a pane item's Capture button while the pane shows it, #2470), else to the dock's key
   function closeComposer(back) {
     const kind = composing?.kind ?? "note";
+    const opener = back ? composing?.back() : null;
     composing = null;
     drawComposer();
-    if (back) captureButtons[kind].focus();
+    if (back) (opener || captureButtons[kind]).focus();
     resumeVoice();
   }
 
@@ -2269,7 +2451,7 @@ function readAlong() {
       return;
     }
     note.saving = true;
-    const capture = await addCapture(note.kind, note.chunk, value, true);
+    const capture = await addCapture(note.kind, note.place, value, true);
     note.saving = false;
     if (!capture) return;
     closeComposer(false);
@@ -2313,6 +2495,7 @@ function readAlong() {
     drawList();
     drawTicks();
     captureState();
+    drawItemFlags();
     placeBars();
     drawShelf();
   }
@@ -2346,6 +2529,7 @@ function readAlong() {
   // the sheet's View menu and the one of Focus (#2320, #2323), each as what shuts it: the one
   // whose button setFocus() hides, so it is not open when its button comes back
   const viewMenus = [];
+  if (itemMenu) viewMenus.push(itemMenu.shut); // and a pane item's: Focus shows no pane (#2470)
 
   function setFocus(on) {
     if (on === focusing) return;
@@ -2660,6 +2844,9 @@ function readAlong() {
     ...chapterButtons,
     ...(paneList ? paneList.querySelectorAll(".pane-play") : []),
     ...(paneList && canEnlarge ? paneList.querySelectorAll(".pane-enlarge") : []),
+    // a pane item's Capture button and its menu, unless this page captures nothing (#2470)
+    ...(paneList && !capturesOff ? paneList.querySelectorAll(".pane-capture") : []),
+    ...(itemMenuList ? itemMenuList.querySelectorAll("button") : []),
     ...(canEnlarge ? [enlargedClose] : []),
     ...text.querySelectorAll(".shown-beside"),
   ]) {
@@ -2735,7 +2922,7 @@ function readAlong() {
       laidOut(section);
       figuresIn(section);
       for (const button of section.querySelectorAll(".shown-beside")) button.disabled = false;
-      takeItems(part.pane, part.shows, part.silent); // its figures and tables for the pane (#2304)
+      takeItems(part.pane, part.shows, part.silent, part.items); // its figures and tables for the pane (#2304)
       if (stripList && part.strip) {
         holder.innerHTML = part.strip; // the strip's items of its notes (#2309)
         stripList.append(holder.content);
@@ -3244,24 +3431,114 @@ function contextPanel() {
   };
 }
 
+// ---- the page's menu buttons (#2320, #2470) -----------------------------------------------
+// The APG menu button, one code for the View menus and the figures pane items' Capture menu:
+// Enter, Space and ArrowDown open the menu on its first item, ArrowUp on its last; the arrows
+// wrap, Home and End go to the ends; Esc closes it and gives the focus back to the button,
+// also with the focus outside the open menu, as in Safari after a click on the button, which
+// gives it no focus (#699); Tab closes it and the browser moves on from the button. A press
+// outside closes it; a press inside keeps it open, though Safari moves the focus out to the
+// page on a press there (#699). A chosen item gives the focus to the button and closes the
+// menu before `choose(item, button)` acts, so an item that takes the focus itself (the side
+// panel over the pane, Focus listening) keeps it. One menu may serve many buttons: `opened`
+// readies it for the button it opens from (`show`), and `inside(target)` says what belongs
+// to the open menu and its button. `shut()` closes it and moves no focus.
+const MENU_ITEMS = '[role="menuitem"], [role="menuitemcheckbox"]';
+
+function menuButton(menu, { choose, opened = () => {}, inside }) {
+  let from = null; // the button the menu was last opened from
+  const items = () => [...menu.querySelectorAll(MENU_ITEMS)];
+  const open = () => !menu.hidden;
+  function show(button, now, focus = null) {
+    if (now && from && from !== button) from.setAttribute("aria-expanded", "false");
+    if (now) from = button;
+    if (now) opened(button);
+    menu.hidden = !now;
+    from?.setAttribute("aria-expanded", String(now));
+    if (now && focus === "first") items()[0]?.focus();
+    else if (now && focus === "last") items().at(-1)?.focus();
+  }
+  function close() {
+    from?.focus();
+    show(from, false);
+  }
+  // the button's own keys and press, wherever its listeners sit
+  function pressed(button) {
+    if (open() && from === button) show(button, false);
+    else show(button, true, "first");
+  }
+  function keyed(button, event) {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    show(button, true, event.key === "ArrowDown" ? "first" : "last");
+  }
+  menu.addEventListener("keydown", (event) => {
+    const list = items();
+    const at = list.indexOf(document.activeElement);
+    const last = list.length - 1;
+    const to = { ArrowDown: at < last ? at + 1 : 0, ArrowUp: at > 0 ? at - 1 : last, Home: 0, End: last }[event.key];
+    if (to !== undefined) {
+      event.preventDefault();
+      list[to].focus();
+    } else if (event.key === "Escape") {
+      event.preventDefault(); // Esc closes the menu only
+      close();
+    } else if (event.key === "Tab") {
+      close(); // not prevented: the browser moves on from the button, either way
+    } else if (event.key === " " && event.target instanceof HTMLAnchorElement) {
+      event.preventDefault(); // Space chooses the Settings link as Enter does
+      event.target.click();
+    }
+  });
+  menu.addEventListener("click", (event) => {
+    const item = event.target instanceof Element ? event.target.closest(MENU_ITEMS) : null;
+    if (!item || !menu.contains(item) || item instanceof HTMLAnchorElement) return;
+    const button = from;
+    close();
+    choose(item, button);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || event.defaultPrevented || !open()) return;
+    event.preventDefault();
+    close();
+  });
+  let pressedInside = false;
+  document.addEventListener("pointerdown", (event) => {
+    pressedInside = open() && inside(event.target);
+    if (open() && !pressedInside) show(from, false);
+  });
+  document.addEventListener("pointerup", () => {
+    pressedInside = false;
+  });
+  document.addEventListener("focusout", (event) => {
+    if (!open() || pressedInside || !inside(event.target)) return;
+    if (event.relatedTarget && !inside(event.relatedTarget)) show(from, false);
+  });
+  return {
+    pressed,
+    keyed,
+    choose: (item) => item.click(),
+    shut: () => {
+      if (open()) show(from, false);
+    },
+    open,
+    button: () => from,
+  };
+}
+
 // ---- a View button (#2320, spec #2294 decision 21) -----------------------------------------
 // The sheet's menu holds every view switch of the page, so a browser, which has no window
 // menu, has them too; Focus listening has a button of its own (#2323). `name` is what their
 // ids start with. `act[view]` runs what the item's key runs. A switch's check is read from its
 // area itself (the pane's and the strip's state class, the panel toggle's aria-expanded), so
 // it follows every change, whatever made it: a key, a button, a handle, a start state or a
-// menu (decision 19). The APG menu button: Enter, Space and ArrowDown open the menu on its
-// first item, ArrowUp on its last; the arrows wrap, Home and End go to the ends; Esc closes
-// it and gives the focus back to the button; Tab closes it and the browser moves on from the
-// button. A chosen item gives the focus to the button and closes the menu before it acts, so
-// an item that takes the focus itself (the side panel over the pane, Focus listening) keeps
-// it. The function returned shuts the menu and moves no focus.
+// menu (decision 19). It is a menu button of the page (`menuButton`). The function returned
+// shuts the menu and moves no focus.
 function viewMenu(name, act) {
   const button = document.getElementById(`${name}-button`);
   const menu = document.getElementById(`${name}-menu`);
   if (!button || !menu) return () => {};
   const wrap = button.parentElement;
-  const items = [...menu.querySelectorAll('[role="menuitem"], [role="menuitemcheckbox"]')];
   const unfolded = (area) => !area.classList.contains("minimised");
   const switches = [
     ["figures", document.getElementById("figures"), "class", unfolded],
@@ -3280,75 +3557,23 @@ function viewMenu(name, act) {
   }
   sync();
 
-  const open = () => !menu.hidden;
-  function show(now, focus = null) {
-    menu.hidden = !now;
-    button.setAttribute("aria-expanded", String(now));
+  const menus = menuButton(menu, {
     // a narrow window may wrap the button to the row's start: the menu moves right to stay in
-    menu.style.right = "";
-    const left = now ? menu.getBoundingClientRect().left : 8;
-    if (left < 8) menu.style.right = `${left - 8}px`;
-    focus?.focus();
-  }
-  function close() {
-    button.focus();
-    show(false);
-  }
-  button.addEventListener("click", () => (open() ? show(false) : show(true, items[0])));
-  button.addEventListener("keydown", (event) => {
-    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-    event.preventDefault();
-    show(true, event.key === "ArrowDown" ? items[0] : items[items.length - 1]);
+    opened: () => {
+      menu.style.right = "";
+      menu.hidden = false;
+      const left = menu.getBoundingClientRect().left;
+      if (left < 8) menu.style.right = `${left - 8}px`;
+    },
+    inside: (target) => wrap.contains(target),
+    // the Settings link goes where it points
+    choose: (item) => act[item.dataset.view]?.(),
   });
-  menu.addEventListener("keydown", (event) => {
-    const at = items.indexOf(document.activeElement);
-    const last = items.length - 1;
-    const to = { ArrowDown: at < last ? at + 1 : 0, ArrowUp: at > 0 ? at - 1 : last, Home: 0, End: last }[event.key];
-    if (to !== undefined) {
-      event.preventDefault();
-      items[to].focus();
-    } else if (event.key === "Escape") {
-      event.preventDefault(); // Esc closes the menu only
-      close();
-    } else if (event.key === "Tab") {
-      close(); // not prevented: the browser moves on from the button, either way
-    } else if (event.key === " " && event.target instanceof HTMLAnchorElement) {
-      event.preventDefault(); // Space chooses the Settings link as Enter does
-      event.target.click();
-    }
-  });
-  for (const item of items) {
-    const view = item.dataset.view;
-    if (!view) continue; // the Settings link goes where it points
-    item.addEventListener("click", () => {
-      close();
-      act[view]?.();
-    });
-  }
-  // Esc with the focus outside the open menu, as in Safari after a click on the button,
-  // which gives it no focus (#699)
-  document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || event.defaultPrevented || !open()) return;
-    event.preventDefault();
-    close();
-  });
-  // a press outside closes it; a press inside keeps it open, though Safari moves the focus
-  // out to the page on a press there (#699)
-  let pressedInside = false;
-  document.addEventListener("pointerdown", (event) => {
-    pressedInside = wrap.contains(event.target);
-    if (open() && !pressedInside) show(false);
-  });
-  document.addEventListener("pointerup", () => {
-    pressedInside = false;
-  });
-  wrap.addEventListener("focusout", (event) => {
-    if (pressedInside) return;
-    if (event.relatedTarget && !wrap.contains(event.relatedTarget)) show(false);
-  });
+  button.addEventListener("click", () => menus.pressed(button));
+  button.addEventListener("keydown", (event) => menus.keyed(button, event));
   // drawn disabled until now (#350); the Settings link works without the script
   for (const control of [button, ...menu.querySelectorAll("button")]) control.disabled = false;
-  return () => show(false);
+  return menus.shut;
 }
 
 // ---- the paper's own terms (#1706) ---------------------------------------------------------

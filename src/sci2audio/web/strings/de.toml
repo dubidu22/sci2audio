@@ -550,6 +550,8 @@ glossary_none = "Dieser Text definiert keine Abkürzungen."
 
 [capture]  # Marken, Notizen, Zitate und Lernkarten beim Hören (#397, ADR-008)
 group = "Festhalten"
+item = "{name} festhalten"  # a figures pane item's Capture button (#2470)
+item_held = "Festgehalten: {kinds}"  # beside its flags; {kinds}: the kinds' words, joined by commas
 note = "Notiz"
 quote = "Zitat"
 card = "Karte"

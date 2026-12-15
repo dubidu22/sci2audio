@@ -545,6 +545,8 @@ glossary_none = "This text defines no abbreviations."
 
 [capture]  # marks, notes, quotes and cards while listening (#397, ADR-008); "marks" alone are the audiobook's edits
 group = "Capture"
+item = "Capture {name}"  # a figures pane item's Capture button (#2470)
+item_held = "Captured: {kinds}"  # beside its flags; {kinds}: the kinds' words, joined by commas
 note = "Note"
 quote = "Quote"
 card = "Card"

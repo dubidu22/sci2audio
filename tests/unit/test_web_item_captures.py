@@ -8,6 +8,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -301,3 +302,63 @@ def test_the_exports_hold_a_figures_quote_and_card_with_label_sentence_and_page(
     assert ["paper.pdf", "quote", "1", text, ""] in rows
     anki = (folder / "paper.pdf-anki.txt").read_text(encoding="utf-8")
     assert f"{text}\tBars.\tsci2audio paper.pdf\n" in anki
+
+
+# ---- the Capture button and its menu, as drawn ----------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("language", "name", "words", "edits"),
+    [
+        (
+            "en",
+            "Capture Fig. 1",
+            ("Capture", "Note", "Quote", "Card", "Mark"),
+            ("Edit note", "Edit card"),
+        ),
+        (
+            "de",
+            "Fig. 1 festhalten",
+            ("Festhalten", "Notiz", "Zitat", "Karte", "Marke"),
+            ("Notiz bearbeiten", "Karte bearbeiten"),
+        ),
+    ],
+)
+def test_an_item_has_a_capture_button_after_enlarge_and_the_page_one_menu(
+    paper: dict[str, Any], language: str, name: str, words: tuple[str, ...], edits: tuple[str, str]
+) -> None:
+    client, doc = paper["client"], paper["doc"]
+    client.cookies.set("sci2audio-language", language)
+    page = client.get(f"/documents/{doc}/listen").text
+    block = item_of(paper["data"])[0]
+    item = page[page.index(f'<li class="pane-item" data-block="{block}"') :]
+    item = item[: item.index("</li>")]
+    after = item[item.index("pane-enlarge") :]
+    button = re.search(r'<button type="button" class="icon-btn pane-capture"[^>]*>', after)
+    assert button is not None, item
+    assert button[0] == (
+        f'<button type="button" class="icon-btn pane-capture" data-block="{block}"'
+        ' aria-haspopup="menu" aria-expanded="false" aria-controls="item-capture-menu"'
+        f' aria-label="{name}" title="{words[0]}" disabled>'
+    )
+    # one menu, outside the list, hidden, named Capture; its entries in the dock's order
+    menu = page[page.index('<ul class="view-list item-menu"') :]
+    menu = menu[: menu.index("</ul>")]
+    assert page.index("</ol>", page.index('id="figures-list"')) < page.index(
+        'id="item-capture-menu"'
+    )
+    assert f'role="menu" aria-label="{words[0]}" hidden>' in menu
+    entries = re.findall(r'<button type="button" role="(\w+)" data-kind="(\w+)"[^>]*>', menu)
+    assert entries == [
+        ("menuitem", "note"),
+        ("menuitemcheckbox", "quote"),
+        ("menuitem", "card"),
+        ("menuitemcheckbox", "mark"),
+    ]
+    labels = re.findall(r'<span class="view-label"[^>]*>([^<]*)</span>', menu)
+    assert tuple(labels) == words[1:]
+    assert f'data-edit="{edits[0]}"' in menu
+    assert f'data-edit="{edits[1]}"' in menu
+    assert menu.count('aria-checked="false"') == 2
+    assert [k for k in re.findall(r'aria-keyshortcuts="(\w)"', menu)] == ["N", "Q", "C", "M"]
+    assert menu.count(" disabled>") == 4
