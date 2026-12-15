@@ -819,6 +819,8 @@ not-answered = "sci2audio is running, but it did not take the file. Open the fil
 not-found = "That doesn't exist in this run of sci2audio."
 not-saved = "sci2audio could not keep where you stopped listening."
 other-audiobook = "The audiobook was made again since this page was opened. Reload the page."
+# a capture while a Regenerate makes its first chapter, read as that chapter was put in place (#2466)
+regenerating = "This audiobook is being regenerated, and its first new chapter is not ready yet. Captures work again once it is: then reload the page."
 output-exists = "The audiobook files exist already."
 chapters-differ = "This version of sci2audio finds the document’s chapters differently from the version that made the audiobook, so it can’t make the same chapters again. The audiobook is as it was. You can make it anew from Prepare, with the chapters chosen there."  # #2396
 regenerate-waits = "Regenerating this audiobook was stopped, so it is partly new. Finish it first with “Finish regenerating…”, which makes the chapters not made yet and keeps your listening position."  # #2464
@@ -1088,6 +1090,9 @@ now = "Regenerate"
 landed_time = "The sentence you stopped at was not found in the new audiobook. Your listening position is at the same chapter and time."
 landed_chapter = "The sentence you stopped at was not found in the new audiobook. Your listening position is at the start of the same chapter."  # the chapter is shorter now
 landed_start = "The place you stopped at was not found in the new audiobook, so it starts from the beginning."
+# on Listen while a Regenerate runs (#2466): before its first chapter is written the old book plays
+running_old = "This audiobook is being regenerated. Until its first new chapter is ready you hear the earlier one: captures made in it are kept, where you stop listening in it is not."
+running = "This audiobook is being regenerated. Its chapters play as they are ready."
 
 [making]  # the audiobook job inline on Prepare (#391); Pause is the job's cancel, Cancel also frees the speech cache
 title = "Making the audiobook"

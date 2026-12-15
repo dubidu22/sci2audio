@@ -184,6 +184,12 @@ class Audiobook(app.Audiobook):
         return old - set(own)
 
     @property
+    def replacing(self) -> bool:
+        """Whether a Regenerate of this server runs on the book and has written no file of
+        the new one yet, as the request first looked: the old book still plays."""
+        return self._replacing
+
+    @property
     def partly_new(self) -> bool:
         """Whether what plays is what a run of this version has made of a book so far: what
         a stopped Regenerate leaves, not the book it replaces."""

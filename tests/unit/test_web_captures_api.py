@@ -600,26 +600,91 @@ def test_a_capture_from_a_page_left_open_across_a_remake_by_another_version_is_r
 
 
 @pytest.mark.usefixtures("voices_installed")
-def test_a_page_of_the_book_a_regenerate_replaces_captures_nothing(tmp_path: Path) -> None:
-    """#2350: while a Regenerate is unfinished, a capture from a page drawn for the old book is
-    refused, before the first file of the new one is written (the old book still plays) and
-    after it, and `captures.json` stays as it is; the partly new book takes captures."""
-    from test_web_regenerate import FIRST, METHODS, older_and_heard
+def test_a_page_of_the_book_a_regenerate_replaced_captures_nothing(tmp_path: Path) -> None:
+    """#2350: once a Regenerate has written the first file of the new book, a capture from a
+    page drawn for the old book is refused, also after the run was stopped, and
+    `captures.json` stays as it is; the partly new book takes captures. Before that file,
+    while the old book still plays, a capture is kept (#2466)."""
+    from test_web_regenerate import METHODS, older_and_heard
 
     shelf = older_and_heard(tmp_path)
     old, captures = shelf.stamp(), shelf.captured()
-    shelf.held = FIRST
-    job = shelf.start(regenerate=True)
-    assert shelf.reached.wait(60)
-    assert shelf.stamp() == old
-    late = capture(shelf.client, shelf.doc, "quote", 1, old, status=409)
-    assert late["error"] == "other-audiobook"
-    assert shelf.client.post(f"/api/v1/jobs/{job}/cancel").status_code == 202
-    shelf.gate.set()
-    wait(shelf.client, job)
-    assert shelf.captures() == captures
     shelf.stopped(METHODS, regenerate=True)
     late = capture(shelf.client, shelf.doc, "quote", 1, old, status=409)
     assert late["error"] == "other-audiobook"
     assert shelf.captures() == captures
     capture(shelf.client, shelf.doc, "quote", 1, shelf.stamp())
+
+
+def regenerating(tmp_path: Path) -> tuple[Any, str, str, dict[str, Any]]:
+    """A book an older version made, a Regenerate of it held before it writes its first file,
+    and its Listen page drawn before the Regenerate began: the shelf, the job, the old
+    book's stamp and that page's data."""
+    from test_web_regenerate import FIRST, older_and_heard
+
+    shelf = older_and_heard(tmp_path)
+    shelf.captured()
+    data = page_data(shelf.client, shelf.doc)
+    shelf.held = FIRST
+    job = shelf.start(regenerate=True)
+    assert shelf.reached.wait(60)
+    assert (shelf.work / "audio.json").exists()  # the old book is whole yet
+    return shelf, job, data["audiobook"], data
+
+
+@pytest.mark.usefixtures("voices_installed")
+def test_a_capture_while_a_regenerate_makes_its_first_chapter_is_kept_in_the_new_book(
+    tmp_path: Path,
+) -> None:
+    """#2466: the old book plays until the new one's first chapter is written, and a capture
+    from its page is kept: it is anchored to the text, so the new book places it again like
+    every capture made before the Regenerate. A second one on that sentence is the first."""
+    from test_web_regenerate import METHODS
+
+    shelf, job, old, _ = regenerating(tmp_path)
+    read = shelf.book().sentences
+    assert read is not None
+    blocks = read.document.blocks
+    chunk = next(
+        n
+        for n, c in enumerate(read.readalong.chunks)
+        if blocks[c.span.block].text[c.span.start : c.span.end] == METHODS
+    )
+    made = capture(shelf.client, shelf.doc, "note", chunk, old, text="Mine.")
+    assert (made["state"], made["sentence"], made["text"]) == ("found", METHODS, "Mine.")
+    again = capture(shelf.client, shelf.doc, "mark", chunk, old)
+    assert again["sentence"] == METHODS
+    there = capture(shelf.client, shelf.doc, "mark", chunk, old, status=200)
+    assert there["id"] == again["id"]
+    shelf.gate.set()
+    done = wait(shelf.client, job)
+    assert done["state"] == "done", done["error"]
+    now = page_data(shelf.client, shelf.doc)
+    assert now["audiobook"] != old
+    kept = {c["id"]: c for c in now["captures"]}
+    for each in (made, again):
+        placed = kept[each["id"]]
+        assert (placed["state"], placed["sentence"]) == ("found", METHODS)
+        assert now["chunks"][placed["chunk"]][3]  # a sentence of the new book's text
+
+
+@pytest.mark.usefixtures("voices_installed")
+def test_a_capture_after_the_regenerate_began_to_replace_the_book_is_refused_so(
+    tmp_path: Path,
+) -> None:
+    """#2466: the laid-out document the old book's sentences are read from is no longer the
+    one the Regenerate found when it began: what was read may be half old, half new, so the
+    capture is refused, with the reason, and `captures.json` keeps its bytes."""
+    import os
+
+    shelf, job, old, _ = regenerating(tmp_path)
+    before = shelf.captures()
+    laid_out = shelf.work / "document.json"
+    written = laid_out.with_name("document.json.new")
+    written.write_bytes(laid_out.read_bytes())
+    os.replace(written, laid_out)  # as the job's first write puts its own in place
+    late = capture(shelf.client, shelf.doc, "quote", 1, old, status=409)
+    assert late["error"] == "regenerating"
+    assert shelf.captures() == before
+    shelf.gate.set()
+    assert wait(shelf.client, job)["state"] == "done"

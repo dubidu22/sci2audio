@@ -510,6 +510,90 @@ def test_a_second_windows_note_on_the_sentence_keeps_the_text_typed_here(
     expect(tab(page)).to_have_text("Captures (0)")  # nothing said it was saved
 
 
+def other_windows_note(page: Page, live: Live, document: str) -> None:
+    """Another window writes a note on the sentence being read here."""
+    chunk, stamp = page.evaluate(
+        """() => {
+            const data = JSON.parse(document.getElementById('player-data').textContent);
+            const now = document.querySelector('#text .s.now');
+            return [Number(now.dataset.chunk), data.audiobook];
+        }"""
+    )
+    other = page.request.post(
+        f"{live.url}/api/v1/documents/{document}/captures",
+        data={"type": "note", "chunk": chunk, "audiobook": stamp, "text": "From the other."},
+        headers={"Origin": live.url},
+    )
+    assert other.status == 201, other.text()
+
+
+def kept_in_view(page: Page, box: Any, words: str) -> None:
+    """The side panel is open, its box holds `words` in view with the focus, and the reason
+    the save was refused stands in the box and in the page's status line."""
+    expect(page.locator("#message")).to_contain_text("has a note already")  # the answer came
+    expect(page.locator("#panel-toggle")).to_have_attribute("aria-expanded", "true")
+    expect(page.locator("#context")).to_be_visible()
+    expect(box).to_be_visible()
+    expect(box).to_be_in_viewport()
+    expect(box).to_be_focused()
+    expect(box).to_have_value(words)
+    why = page.locator("#context .cp-refused")
+    expect(why).to_be_visible()
+    expect(why).to_be_in_viewport()
+    expect(why).to_contain_text("has a note already")
+    assert why.get_attribute("id") in (box.get_attribute("aria-describedby") or "").split()
+
+
+def test_below_1700_px_a_refused_save_keeps_the_panel_open_with_the_box_and_why(
+    signed_in: Page, live: Live
+) -> None:
+    """#2466: over the figures pane the panel closes when the focus leaves it (#2302), so a
+    refused save of a new note or of a note's text leaves the focus in its box and says why
+    beside it: the text stays in view, as the message says."""
+    page = signed_in
+    document = make_audiobook(page, live)
+    page.set_viewport_size({"width": 1440, "height": 900})
+    # a note's own text, refused
+    at_sentence(page)
+    page.keyboard.press("n")
+    box = page.locator("#capture-composer textarea")
+    box.fill("Kept here.")
+    page.keyboard.press("Control+Enter")
+    edit = rows(page).get_by_role("button", name="Edit note").first
+    expect(edit).to_be_focused()
+    edit.press("Enter")
+    box = rows(page).locator("textarea").first
+    expect(box).to_be_focused()
+    refusal = {"error": "note-exists", "message": "a note is there"}
+    page.route(
+        "**/api/v1/documents/*/captures/*",
+        lambda route: (
+            route.fulfill(status=409, json=refusal)
+            if route.request.method == "PATCH"
+            else route.continue_()
+        ),
+    )
+    box.fill("Changed here.")
+    page.keyboard.press("Control+Enter")
+    kept_in_view(page, box, "Changed here.")
+    page.unroute("**/api/v1/documents/*/captures/*")
+    page.keyboard.press("Escape")  # Cancel
+    # a new note, refused since the second window wrote one on its sentence
+    for width in (1440, 1024):
+        page.set_viewport_size({"width": width, "height": 900})
+        at_sentence(page, 1)
+        page.keyboard.press("n")
+        box = page.locator("#capture-composer textarea")
+        expect(box).to_be_focused()
+        box.fill("my long thought")
+        other_windows_note(page, live, document)
+        page.keyboard.press("Control+Enter")
+        kept_in_view(page, box, "my long thought")
+        box.fill("my longer thought")  # typing on is no leaving
+        expect(page.locator("#context")).to_be_visible()
+        page.keyboard.press("Escape")  # Cancel
+
+
 def test_a_new_note_saved_twice_at_once_is_sent_and_saved_once(signed_in: Page, live: Live) -> None:
     """A double click on Save and two quick Ctrl+Enter send one request each (#921)."""
     page = signed_in

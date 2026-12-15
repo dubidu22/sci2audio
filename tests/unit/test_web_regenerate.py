@@ -6,8 +6,10 @@ ffmpeg on a few seconds of audio (D-118); which settings and which refusal are d
 
 from __future__ import annotations
 
+import html
 import json
 import os
+import re
 import shutil
 import threading
 from collections.abc import Callable, Iterator
@@ -1197,9 +1199,9 @@ def capture(shelf: Shelf, stamp: str) -> Any:
 @pytest.mark.parametrize("version", [OLDER, __version__])
 def test_the_old_book_takes_no_save_while_it_is_made_again(tmp_path: Path, version: str) -> None:
     """A Listen page drawn for the old book, before the first file of the new one is written
-    and after it. The new book's own stamp counts from its first chapter on, also where it
-    is the old one's (the running version's book): that save is kept, but it is short of the
-    old place, which wins once the book is whole (#2464)."""
+    and after it; a capture only after it (#2466). The new book's own stamp counts from its
+    first chapter on, also where it is the old one's (the running version's book): that save
+    is kept, but it is short of the old place, which wins once the book is whole (#2464)."""
     shelf = Shelf(tmp_path)
     shelf.made(version)
     before, old = shelf.listened(), shelf.stamp()
@@ -1210,8 +1212,7 @@ def test_the_old_book_takes_no_save_while_it_is_made_again(tmp_path: Path, versi
     job = shelf.start(regenerate=True)
     assert shelf.reached.wait(60)
     assert (shelf.work / "audio.json").exists()  # the old book is whole yet
-    refused(shelf.save(early, old))
-    refused(capture(shelf, old))
+    refused(shelf.save(early, old))  # a capture is kept then (#2466, test_web_captures_api)
     assert 'id="resume"' not in shelf.page()
     shelf.reached.clear()
     shelf.held = METHODS
@@ -1238,6 +1239,50 @@ def test_the_old_book_takes_no_save_while_it_is_made_again(tmp_path: Path, versi
     assert (now["audiobook"], now["time"]) == (shelf.stamp(), shelf.within(METHODS)[0].time)
     assert shelf.waiting() is None
     assert shelf.captures() == captures
+
+
+RUNNING_OLD = (
+    "This audiobook is being regenerated. Until its first new chapter is ready you hear the"
+    " earlier one: captures made in it are kept, where you stop listening in it is not."
+)
+RUNNING = "This audiobook is being regenerated. Its chapters play as they are ready."
+
+
+def regenerating_said(page: str) -> str | None:
+    found = re.search(r'<p class="note" id="regenerating-note">([^<]*)</p>', page)
+    return None if found is None else html.unescape(found.group(1))
+
+
+def test_listen_says_while_a_regenerate_runs(tmp_path: Path) -> None:
+    """#2466: until the Regenerate writes its first file the old book plays, and Listen says
+    what that means for the captures and the place; from then on the new book's chapters play
+    as they come. Nothing is said once it is done, nor while an ordinary Make runs."""
+    shelf = Shelf(tmp_path)
+    shelf.made(OLDER)
+    assert regenerating_said(shelf.page()) is None
+    shelf.held = INTRODUCTION
+    shelf.speaks_again()
+    job = shelf.start(regenerate=True)
+    assert shelf.reached.wait(60)
+    assert (shelf.work / "audio.json").exists()  # the old book plays yet
+    assert regenerating_said(shelf.page()) == RUNNING_OLD
+    shelf.reached.clear()
+    shelf.held = METHODS
+    gate, shelf.gate = shelf.gate, threading.Event()
+    gate.set()
+    assert shelf.reached.wait(60)
+    assert regenerating_said(shelf.page()) == RUNNING
+    shelf.gate.set()
+    assert wait(shelf.client, job)["state"] == "done"
+    assert regenerating_said(shelf.page()) is None
+    shelf.held, shelf.gate = INTRODUCTION, threading.Event()
+    shelf.reached.clear()
+    shelf.speaks_again()
+    job = shelf.start(overwrite=True)
+    assert shelf.reached.wait(60)
+    assert regenerating_said(shelf.page()) is None
+    shelf.gate.set()
+    assert wait(shelf.client, job)["state"] == "done"
 
 
 def test_a_stopped_regenerate_keeps_the_position_for_the_run_that_finishes_it(

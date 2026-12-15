@@ -1659,7 +1659,8 @@ function readAlong() {
     }
   }
 
-  async function captureCall(url, method, body) {
+  // `boxed`: the text of the box open now is being saved
+  async function captureCall(url, method, body, boxed = false) {
     try {
       const options = { method };
       if (body) {
@@ -1669,9 +1670,31 @@ function readAlong() {
       return await send(url, options);
     } catch (error) {
       hideToast();
-      say(explain(error), true);
+      const area = boxed ? openBox() : null;
+      if (area) refusedIn(area, explain(error));
+      else say(explain(error), true);
       return null;
     }
+  }
+
+  // a refused save from a note's or card's box says why beside the box, and in the status
+  // line without taking the focus there: over the figures pane the panel closes when the
+  // focus leaves it (#2302), and the text the message says is still in the box would be out
+  // of sight (#2466)
+  function refusedIn(area, said) {
+    const box = area.closest(".cp-edit");
+    let why = box.querySelector(".cp-refused");
+    if (!why) {
+      why = made("p", "note cp-refused");
+      why.id = `${area.id}-refused`;
+      area.setAttribute("aria-describedby", `${area.getAttribute("aria-describedby")} ${why.id}`);
+      box.querySelector(".buttons").before(why);
+    }
+    sayIn(why, said);
+    say(said);
+    showCaptures?.();
+    area.focus();
+    why.scrollIntoView({ block: "nearest" });
   }
 
   function flagOf(kind) {
@@ -1712,8 +1735,9 @@ function readAlong() {
     if (then) captureQueue = captureQueue.then(then);
   });
 
-  async function addCapture(kind, chunk, text = "") {
-    const capture = await captureCall(capturesUrl, "POST", { type: kind, chunk, audiobook: data.audiobook, text });
+  async function addCapture(kind, chunk, text = "", boxed = false) {
+    const body = { type: kind, chunk, audiobook: data.audiobook, text };
+    const capture = await captureCall(capturesUrl, "POST", body, boxed);
     if (!capture) return null;
     fresh.add(capture.id);
     keepCapture(capture);
@@ -2139,7 +2163,7 @@ function readAlong() {
       return;
     }
     note.saving = true;
-    const capture = await addCapture(note.kind, note.chunk, value);
+    const capture = await addCapture(note.kind, note.chunk, value, true);
     note.saving = false;
     if (!capture) return;
     closeComposer(false);
@@ -2156,7 +2180,7 @@ function readAlong() {
       resumeVoice();
       return;
     }
-    const saved = await captureCall(`${capturesUrl}/${capture.id}`, "PATCH", { text: value });
+    const saved = await captureCall(`${capturesUrl}/${capture.id}`, "PATCH", { text: value }, true);
     if (!saved) return;
     editing = null;
     draft = null;
