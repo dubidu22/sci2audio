@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import functools
 import hashlib
+import math
 import os
 import sys
 import threading
@@ -298,6 +299,25 @@ def click_focuses(page: Page) -> bool:
     focus (#498): there a test checks a focus that a click would give only by the keys."""
     name = page.context.browser.browser_type.name  # type: ignore[union-attr]
     return not (name == "webkit" and sys.platform == "darwin")
+
+
+def drag_by(page: Page, x: float, y: float, dx: float, dy: float, steps: int = 5) -> None:
+    """Press the mouse at (x, y), move it by (dx, dy) in `steps` even moves and let go.
+    In Firefox every move stops at the window's edge: there Playwright sends a move past the
+    edge as a move to the window's corner with no button held and no release after it, which
+    a pane's handle takes as a drag far across (#2456). A person's drag, held by pointer
+    capture, keeps its real place outside the window, so Chromium and WebKit go past it."""
+    low, right, foot = -math.inf, math.inf, math.inf
+    viewport = page.viewport_size
+    if page.context.browser.browser_type.name == "firefox" and viewport:  # type: ignore[union-attr]
+        low, right, foot = 0, viewport["width"] - 1, viewport["height"] - 1
+    page.mouse.move(x, y)
+    page.mouse.down()
+    for step in range(1, steps + 1):
+        to_x = min(max(x + dx * step / steps, low), right)
+        to_y = min(max(y + dy * step / steps, low), foot)
+        page.mouse.move(to_x, to_y)
+    page.mouse.up()
 
 
 def at_rest(page: Page) -> None:
