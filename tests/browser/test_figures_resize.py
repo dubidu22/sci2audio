@@ -17,7 +17,7 @@ from playwright.sync_api import Page, Route, expect
 from test_figures_pane import TWO_CHAPTERS, frames, minimised, move_to, open_book, shows
 from test_player import highlighted
 
-from conftest import Live, tab_key
+from conftest import Live, drag_by, tab_key
 
 HANDLE = "#figures-handle"
 
@@ -202,12 +202,7 @@ def handle_centre(page: Page) -> tuple[float, float]:
 
 
 def drag(page: Page, by: float) -> dict[str, Any]:
-    x, y = handle_centre(page)
-    page.mouse.move(x, y)
-    page.mouse.down()
-    for step in range(1, 6):
-        page.mouse.move(x + by * step / 5, y + 40 * step / 5)
-    page.mouse.up()
+    drag_by(page, *handle_centre(page), by, 40)
     frames(page)
     return sizes(page)
 
