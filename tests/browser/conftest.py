@@ -358,6 +358,34 @@ def still(page: Page) -> None:
     )
 
 
+def looked_at_rest(page: Page, look: str, arg: Any = None) -> tuple[Any, bool]:
+    """What `look` (a script of one argument, `arg`) finds once five frames in a row found
+    the same, and whether they did within 100 frames. The page places its bar and its flags
+    in a frame of their own, which a busy computer draws late (#2433, #2404), so this waits
+    for frames and not for a time. It never waits for the right answer, so one that stays
+    wrong is told."""
+    # the look is written into the script, not sent to `eval`: the pages' Content-Security-
+    # Policy refuses that
+    script = """(arg) => new Promise((done) => {
+        const see = LOOK;
+        let last = "";
+        let same = 0;
+        let frames = 0;
+        const step = () => {
+            const now = see(arg);
+            const told = JSON.stringify(now);
+            same = told === last ? same + 1 : 1;
+            last = told;
+            frames += 1;
+            if (same === 5 || frames === 100) done({ now, rest: same === 5 });
+            else requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+    })"""
+    found: dict[str, Any] = page.evaluate(script.replace("LOOK", look), arg)
+    return found["now"], bool(found["rest"])
+
+
 # The navigations of a page that wait for its load event unless told otherwise (#1416)
 NAVIGATIONS = ("goto", "reload", "go_back", "go_forward", "wait_for_url")
 
