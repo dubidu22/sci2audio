@@ -153,18 +153,23 @@ function explain(error) {
 function say(said, focus) {
   const message = document.getElementById("message");
   if (!message) return;
-  if (typeof said === "string") {
-    message.textContent = said;
-  } else {
-    message.textContent = said.text;
-    if (said.details) {
-      const details = document.createElement("span");
-      details.lang = "en";
-      details.textContent = said.details;
-      message.append(` ${tr("common.details")} `, details);
-    }
-  }
+  sayIn(message, said);
   if (focus) message.focus();
+}
+
+// `said`, a string or failureOf's words, written into `element`
+function sayIn(element, said) {
+  if (typeof said === "string") {
+    element.textContent = said;
+    return;
+  }
+  element.textContent = said.text;
+  if (said.details) {
+    const details = document.createElement("span");
+    details.lang = "en";
+    details.textContent = said.details;
+    element.append(` ${tr("common.details")} `, details);
+  }
 }
 
 async function answer(url, options) {
