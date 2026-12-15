@@ -37,7 +37,6 @@ from sci2audio.app.audiobook import (
     AudiobookState,
     Bounds,
     ChaptersTold,
-    PlayerError,
     Position,
 )
 from sci2audio.app.capture_export import (
@@ -117,7 +116,7 @@ from sci2audio.web.i18n import (
     strings_of,
 )
 from sci2audio.web.jobs import BoardBusyError, JobKind, JobRecord, JobState
-from sci2audio.web.player import audiobook_file_of, load_document, whole_book
+from sci2audio.web.player import audiobook_file_of, whole_book
 from sci2audio.web.project import read_project
 from sci2audio.web.removal import KEPT_LIMIT, AudiobookRemoved, Kept, carry_out, plan
 from sci2audio.web.state import ApiError, ServerState, state_of
@@ -531,28 +530,23 @@ def figure(
     `ref`. The address holds only numbers: the region or the picture comes from the
     project's own `document.json`, which must name this document, and the file from its own
     copy. A command-line job's come from the file `sci2audio listen` was given, under the same
-    checks, rendered for this request and kept nowhere (its folders are read-only, #580)."""
+    checks, rendered for this request and kept nowhere (its folders are read-only, #580).
+    What the record says of its images is kept between requests (`Figures.index`, #2461)."""
     stored = state.store.get(document_id)
     found = None
     outside = next((job for job in state.config.outside if job.id == document_id), None)
     if outside is not None and outside.source is not None:
-        try:
-            document = load_document(outside.work)
-        except PlayerError:
-            document = None
-        if document is not None:
+        index = state.figures.index(outside.work, outside.work, outside.work)
+        if index is not None:
             found = state.figures.outside_image(
-                outside.document, document, block, image, outside.source, outside.work
+                outside.document, index, block, image, outside.source, outside.work
             )
     if stored is not None:
-        try:
-            document = load_document(stored.folder)
-        except PlayerError:
-            document = None
-        if document is not None:
+        index = state.figures.index(stored.folder, embedded=stored.folder)
+        if index is not None:
             found = state.figures.image(
                 document_id,
-                document,
+                index,
                 block,
                 image,
                 stored.source,

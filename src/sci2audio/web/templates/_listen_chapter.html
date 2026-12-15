@@ -42,9 +42,13 @@
 {%- else -%}{{ parts(piece) }}{%- endif -%}
 {%- endfor -%}
 {%- endmacro %}
-{#- One image of an item, its alt text its own words or its caption's (`Catalog.images`). -#}
-{% macro image(figure) -%}
-<img class="figure" src="/api/v1/documents/{{ document.id }}/figures/{{ figure.block }}/{{ figure.n }}" alt="{{ figure.alt }}"{% if figure.width %} width="{{ figure.width }}" height="{{ figure.height }}"{% endif %} loading="lazy" decoding="async">
+{#- One image of an item, its alt text its own words or its caption's (`Catalog.images`).
+    `held`: the figures pane's, whose address waits in `data-src` until player.js asks for
+    it, in or near the pane's view and after the audio (#2461); a jump shows many items at
+    once, and their pictures asked for all together held the voice back. -#}
+{% macro image(figure, held=false) -%}
+{%- set address = "/api/v1/documents/" ~ document.id ~ "/figures/" ~ figure.block ~ "/" ~ figure.n -%}
+<img class="figure" {% if held %}data-src{% else %}src{% endif %}="{{ address }}" alt="{{ figure.alt }}"{% if figure.width %} width="{{ figure.width }}" height="{{ figure.height }}"{% endif %}{% if not held %} loading="lazy"{% endif %} decoding="async">
 {%- endmacro %}
 {#- What an item holds besides its images: its code, or the text the file holds for it, folded
     away under an image. `language` is the document's, where the text around is not in it. -#}
@@ -105,7 +109,7 @@
 {% macro pane_item(item, language) -%}
 <li class="pane-item" data-block="{{ item.block }}" hidden>
   <h3 class="pane-name"{% if item.label %} lang="{{ language }}"{% endif %}><button type="button" class="pane-play" aria-labelledby="pane-name-{{ item.block }}" disabled><span id="pane-name-{{ item.block }}">{{ item.name(t) }}</span>
-  {%- for figure in item.images %}{{ image(figure) }}{% endfor %}</button></h3>
+  {%- for figure in item.images %}{{ image(figure, held=true) }}{% endfor %}</button></h3>
   <button type="button" class="icon-btn pane-enlarge" data-block="{{ item.block }}" aria-label="{{ t('listen.enlarge_item', name=item.name(t)) }}" title="{{ t('listen.enlarge') }}" disabled>{{ icon('enlarge', 's') }}</button>
   {{ words(item, language) }}
   {% if item.caption %}<p class="pane-caption" lang="{{ language }}">{{ item.caption }}</p>{% endif %}

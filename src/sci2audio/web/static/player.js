@@ -325,6 +325,7 @@ function readAlong() {
       for (const item of added) {
         paneItems.set(Number(item.dataset.block), item);
         figuresIn(item); // in the page: a picture in the template never loads
+        holdPictures(item);
         // drawn disabled until wired, as the page's own (#350)
         for (const button of item.querySelectorAll(".pane-play")) button.disabled = false;
         if (canEnlarge) {
@@ -351,6 +352,76 @@ function readAlong() {
       placeGroup = undefined;
       notesSeen = null;
     }
+  }
+
+  // ---- when the pane asks for its pictures (#2461) ----------------------------------------
+  // The page draws them with their address held back (`data-src`): a jump shows every item
+  // reached at once, and their pictures, asked for all together from the server the audio
+  // comes from, held the voice back for seconds. A picture is asked for once its item is in
+  // or near the pane's view, or is one of the next items while the voice plays towards it,
+  // and never while the audio waits for its file or a seek; then the waiting ones follow.
+  const AHEAD = 6; // s of listening before its event that an item's pictures are asked for
+  const NEXT_ITEMS = 2; // the items asked for ahead of their event
+  const nearby = new Set(); // pictures in or near the pane's view, not asked for yet
+  const near =
+    paneList && "IntersectionObserver" in window
+      ? new IntersectionObserver(
+          (entries) => {
+            for (const { target, isIntersecting } of entries) {
+              if (isIntersecting) nearby.add(target);
+              else nearby.delete(target);
+            }
+            fetchPictures();
+          },
+          { root: paneList, rootMargin: "50% 0px" },
+        )
+      : null;
+
+  function fetchPicture(image) {
+    nearby.delete(image);
+    near?.unobserve(image);
+    if (!image.dataset.src) return;
+    image.src = image.dataset.src;
+    image.removeAttribute("data-src");
+  }
+
+  // the audio waits for its file, a seek or, playing, the data to go on with
+  function audioWaits() {
+    if (!audio.getAttribute("src") || audio.error) return false;
+    if (pending || audio.seeking) return true;
+    return audio.readyState < (audio.paused ? audio.HAVE_METADATA : audio.HAVE_FUTURE_DATA);
+  }
+
+  // the pictures of the next items whose events the playing voice reaches within AHEAD, as
+  // long as the pane is seen (not minimised, not in Focus listening)
+  function picturesAhead() {
+    if (audio.paused || loaded < 0 || !paneList.getClientRects().length) return [];
+    const time = bookTime();
+    const until = time + AHEAD * (audio.playbackRate || 1);
+    const items = new Set();
+    for (let n = showsAt(time); n < shows.length && items.size < NEXT_ITEMS; n++) {
+      if (shows[n][0] > until) break;
+      items.add(shows[n][2]);
+    }
+    return [...items].flatMap((block) => [
+      ...(paneItems.get(block)?.querySelectorAll("img.figure[data-src]") ?? []),
+    ]);
+  }
+
+  function fetchPictures() {
+    if (!paneList || audioWaits()) return;
+    for (const image of [...nearby, ...picturesAhead()]) fetchPicture(image);
+  }
+
+  function holdPictures(root) {
+    for (const image of root.querySelectorAll("img.figure[data-src]")) {
+      if (near) near.observe(image);
+      else fetchPicture(image); // no observer: as before, all of them
+    }
+  }
+  if (paneList) holdPictures(paneList);
+  for (const type of ["loadedmetadata", "seeked", "canplay", "playing", "pause", "error"]) {
+    audio.addEventListener(type, fetchPictures);
   }
 
   // the pane folds to a bar and back; the text's column changes, so its flags move (#2299).
@@ -953,6 +1024,7 @@ function readAlong() {
     highlight(heard(chunkAt(time)), time);
     passItems(time);
     showTime(time);
+    fetchPictures();
   }
 
   // ---- the dock's clock and timeline (#393) ----------------------------------------------
@@ -1187,7 +1259,8 @@ function readAlong() {
     for (const figure of root.querySelectorAll("img.figure")) {
       const hide = () => { figure.hidden = true; };
       figure.addEventListener("error", hide);
-      if (figure.complete && figure.naturalWidth === 0) hide(); // failed before this ran
+      // failed before this ran; one whose address is held back (#2461) has not started
+      if (figure.getAttribute("src") && figure.complete && figure.naturalWidth === 0) hide();
     }
   }
   figuresIn(text);
@@ -1297,6 +1370,10 @@ function readAlong() {
       if (image.hidden) continue; // could not be shown in the pane either (#293)
       const copy = image.cloneNode(false);
       copy.removeAttribute("loading");
+      if (copy.dataset.src) {
+        copy.src = copy.dataset.src; // not asked for in the pane yet (#2461)
+        copy.removeAttribute("data-src");
+      }
       parts.push(shaped(copy));
     }
     for (const part of item.children) {

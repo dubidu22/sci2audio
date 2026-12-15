@@ -23,6 +23,12 @@ under a name made from what they show, so a new analysis that moves a box never 
 crop. A crop is written only while the project is still there (`DocumentStore.unchanged`,
 D-356), never by making the project folder again, and the folder is kept under
 `CACHE_LIMIT` by removing the oldest crops first.
+
+A page of figures asks for each one, and a long paper's `document.json` takes most of a second
+to parse: what the requests need of it, which image each block shows (`Index`), is kept
+between them by `Figures` for the version of the file on disk (`stat_version`), for a few
+documents at most (#2461). A record written again is a new version, so a document analysed
+again is never answered from the old one.
 """
 
 from __future__ import annotations
@@ -34,11 +40,13 @@ import os
 import stat
 import threading
 import uuid
-from collections.abc import Callable, Iterator
+from collections import OrderedDict
+from collections.abc import Callable, Hashable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from sci2audio.app.audiobook import DOCUMENT_RECORD, PlayerError, document_of, stat_version
 from sci2audio.app.config import file_id
 from sci2audio.app.pictures import has_picture, picture_key, read_picture
 from sci2audio.core import BlockKind, Box, Document, Picture, SourceFormat
@@ -56,6 +64,7 @@ CACHE_FOLDER = "figures"
 CACHE_LIMIT = 64 * 1024 * 1024  # bytes of crops a project keeps
 FILE_LIMIT = 8 * 1024 * 1024  # bytes a kept crop may have; a larger file is not ours
 CACHE_VERSION = 1
+KEPT_DOCUMENTS = 4  # documents whose index the server keeps between requests
 PNG = "image/png"
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
@@ -188,6 +197,32 @@ def images(document: Document, index: int, notice: str = "") -> list[Shown]:
     return Catalog(document).images(index, notice)
 
 
+@dataclass(frozen=True)
+class Index:
+    """What the figure requests of one document need from its record, gathered once: its
+    id, its format and the images of every block that shows any (`Catalog.images`). Small
+    beside the document it was gathered from, so a few can be kept."""
+
+    document: str  # the id of the file it was made from
+    format: SourceFormat
+    shown: Mapping[int, tuple[Shown, ...]]
+
+    @classmethod
+    def of(
+        cls, document: Document, pictures: Path | None = None, embedded: Path | None = None
+    ) -> Index:
+        catalog = Catalog(document, pictures, embedded)
+        shown = {}
+        for index in range(len(document.blocks)):
+            found = catalog.images(index)
+            if found:
+                shown[index] = tuple(found)
+        return cls(document.content.source.sha256[:16], catalog.format, shown)
+
+    def images(self, block: int) -> tuple[Shown, ...]:
+        return self.shown.get(block, ())
+
+
 def _clipped(x0: float, y0: float, x1: float, y1: float, width: float, height: float) -> Box | None:
     x0, y0, x1, y1 = max(x0, 0.0), max(y0, 0.0), min(x1, width), min(y1, height)
     return Box(x0, y0, x1, y1) if x1 - x0 >= 1 and y1 - y0 >= 1 else None
@@ -221,36 +256,81 @@ class Figures:
     """Serves the images; one lock a document, so a page of lazy images costs one child for
     up to `BATCH` crops, not one for each (D-771 D6). Held by the server state."""
 
-    def __init__(self) -> None:
+    def __init__(self, kept: int = KEPT_DOCUMENTS) -> None:
         self._guard = threading.Lock()
         self._locks: dict[str, threading.Lock] = {}
+        self._size = kept
+        self._kept: OrderedDict[Hashable, Index] = OrderedDict()
+        self._reading: dict[str, threading.Lock] = {}
 
     def _lock(self, document_id: str) -> threading.Lock:
         with self._guard:
             return self._locks.setdefault(document_id, threading.Lock())
 
+    def kept(self) -> int:
+        """How many documents' indexes are kept."""
+        with self._guard:
+            return len(self._kept)
+
+    def index(
+        self, work: Path, pictures: Path | None = None, embedded: Path | None = None
+    ) -> Index | None:
+        """The index of the record in `work`, None if it can't be read. `pictures` and
+        `embedded` are `Catalog`'s. Kept by the record's version on disk: its identity,
+        time and size, which a record written again changes (the job replaces it whole);
+        a record changed in the last two seconds is read every time (`stat_version`).
+        One request reads a record at a time, so a page asking for many images at once
+        parses it once."""
+        path = work / DOCUMENT_RECORD
+        with self._guard:
+            reading = self._reading.setdefault(str(path), threading.Lock())
+        with reading:
+            try:
+                with path.open("rb") as file:
+                    version = stat_version(os.fstat(file.fileno()))
+                    key = (str(path), version, str(pictures), str(embedded))
+                    if version is not None:
+                        with self._guard:
+                            found = self._kept.get(key)
+                            if found is not None:
+                                self._kept.move_to_end(key)
+                                return found
+                    raw = file.read()
+            except OSError:
+                return None
+            try:
+                document, _ = document_of(raw)
+            except PlayerError:
+                return None
+            index = Index.of(document, pictures, embedded)
+            if version is not None:
+                with self._guard:
+                    self._kept[key] = index
+                    while len(self._kept) > self._size:
+                        self._kept.popitem(last=False)
+            return index
+
     def image(
         self,
         document_id: str,
-        document: Document,
+        index: Index,
         block: int,
         n: int,
         source: Path,
         folder: Path,
         unchanged: Callable[[], contextlib.AbstractContextManager[StoredDocument | None]],
     ) -> Image | None:
-        """Image `n` of block `block`, or None. `document` must be the project's own record
-        and `source` its own copy of the file; `folder` is the project data folder, and
-        `unchanged()` holds off a removal while it gives the project (None once it is
-        gone, D-356)."""
-        if document.content.source.sha256[:16] != document_id:
+        """Image `n` of block `block`, or None. `index` must be of the project's own record
+        (`index(folder, embedded=folder)`) and `source` its own copy of the file; `folder`
+        is the project data folder, and `unchanged()` holds off a removal while it gives
+        the project (None once it is gone, D-356)."""
+        if index.document != document_id:
             return None
-        catalog = Catalog(document, embedded=folder)
-        found = [shown for shown in catalog.images(block) if shown.n == n]
+        found = [shown for shown in index.images(block) if shown.n == n]
         if not found:
             return None
         shown = found[0]
-        if shown.region is None and catalog.format is SourceFormat.MARKDOWN:
+        if shown.region is None and index.format is SourceFormat.MARKDOWN:
             kept = read_picture(folder, document_id, shown.ref)  # only read, as it was kept
             return None if kept is None else Image(*kept)
         if shown.region is None:
@@ -267,7 +347,7 @@ class Figures:
             cached = read_cached(folder, name)  # rendered while this request waited
             if cached is not None:
                 return Image(cached, PNG)
-            batch = [shown.region, *_following(catalog, document_id, shown, folder)]
+            batch = [shown.region, *_following(index, document_id, shown, folder)]
             rendered = extract_pdf_regions(source, batch)
             with unchanged() as still:
                 if still is not None and still.folder == folder:
@@ -280,29 +360,30 @@ class Figures:
     def outside_image(
         self,
         document_id: str,
-        document: Document,
+        index: Index,
         block: int,
         n: int,
         source: Path,
         work: Path | None = None,
     ) -> Image | None:
-        """Image `n` of block `block` of a command-line job, or None (#580): `document` is
-        its working folder's record and `source` the file `listen` was given. Read only
+        """Image `n` of block `block` of a command-line job, or None (#580): `index` is of
+        its working folder's record (`index(work, work, work)`) and `source` the file
+        `listen` was given. Read only
         while that file still is the one the record was made from, checked before and after
         it is read (a file replaced meanwhile may have given another file's image), and
         never kept: no folder of the job's is written, so there is no batch either. A
         Markdown picture is the copy the command line kept in `work`, the job's working
         folder (#579), read under the same checks."""
-        if document.content.source.sha256[:16] != document_id:
+        if index.document != document_id:
             return None
-        found = [shown for shown in Catalog(document, work, work).images(block) if shown.n == n]
+        found = [shown for shown in index.images(block) if shown.n == n]
         if not found:
             return None
         shown = found[0]
         with self._lock(document_id):
             if not source_matches(source, document_id):
                 return None
-            if shown.region is None and document.content.source.format is SourceFormat.MARKDOWN:
+            if shown.region is None and index.format is SourceFormat.MARKDOWN:
                 kept = None if work is None else read_picture(work, document_id, shown.ref)
                 image = None if kept is None else Image(*kept)
             elif shown.region is None:
@@ -325,13 +406,13 @@ def source_matches(source: Path | None, document_id: str) -> bool:
         return False
 
 
-def _following(catalog: Catalog, document_id: str, asked: Shown, folder: Path) -> list[Region]:
+def _following(index: Index, document_id: str, asked: Shown, folder: Path) -> list[Region]:
     """The crops after the asked one, in reading order, that are not kept yet: rendered in
     the same child, up to `BATCH` in all."""
     found: list[Region] = []
-    for index in range(asked.block, len(catalog.document.blocks)):
-        for shown in catalog.images(index):
-            if shown.region is None or (index == asked.block and shown.n <= asked.n):
+    for block in sorted(n for n in index.shown if n >= asked.block):
+        for shown in index.images(block):
+            if shown.region is None or (block == asked.block and shown.n <= asked.n):
                 continue
             if not is_kept(folder, cache_name(document_id, shown.region)):
                 found.append(shown.region)
