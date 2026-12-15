@@ -13,6 +13,7 @@ import html
 import json
 import re
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -40,6 +41,8 @@ from sci2audio.textprep import (
     TextStep,
 )
 from sci2audio.web import player
+from sci2audio.web.i18n import strings
+from sci2audio.web.pages import templates
 from sci2audio.web.player import (
     ChangeView,
     Part,
@@ -1178,3 +1181,19 @@ def test_the_interface_s_words_on_the_sheet_name_its_language(
     assert tags == [f'<span class="unread-tag" {lang}>{not_read}</span>'] * 2
     button = rf'<button type="button" class="sm shown-beside" [^>]*{lang}[^>]*>{beside}</button>'
     assert re.search(button, sheet), sheet
+
+
+@pytest.mark.parametrize(
+    ("language", "found"),
+    [("en", "Text found in the file"), ("de", "In der Datei gefundener Text")],
+)
+def test_the_text_under_a_silent_item_s_image_is_folded_under_the_interface_s_words(
+    language: str, found: str
+) -> None:
+    """A box skipped silently stands in the document's text as a notice box does, so what
+    opens its printed text names the interface's language too."""
+    item = SimpleNamespace(code="", printed="E = mc^2", images=("crop",))
+    source = '{% from "_listen_chapter.html" import words with context %}{{ words(item) }}'
+    drawn = templates.env.from_string(source).render(t=strings(language), item=item)
+    assert f'<details><summary lang="{language}">{found}</summary>' in drawn
+    assert '<p class="printed">E = mc^2</p>' in drawn  # the document's own words
