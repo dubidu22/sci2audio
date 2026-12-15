@@ -201,10 +201,12 @@ def locate[T](
 
 def same_sentence(anchor: Anchor, others: Sequence[Anchor], document: Document | None) -> bool:
     """Whether one of `others` stands on the sentence `anchor` stands on, with no audiobook
-    to place them in (#934): sentences never overlap, so two anchors that overlap in one
-    block are one sentence, whatever their offsets. Each is found in `document` first, as
-    its text may have moved; one not found there is no sentence of it. Without a document,
-    their own places count."""
+    to place them in (#934): two anchors that overlap in one block count as one sentence,
+    whatever their offsets. Sentences never overlap, but a pane item's anchor may span two
+    (its caption's bare label and the next, #2470), so a Quote on the label's sentence alone
+    counts as on the item's: accepted, as an audiobook judges by the sentence a capture is
+    placed at. Each is found in `document` first, as its text may have moved; one not found
+    there is no sentence of it. Without a document, their own places count."""
     finder = None if document is None else _Finder(document)
 
     def where(item: Anchor) -> tuple[int, int, int] | None:
@@ -271,8 +273,9 @@ def clashes(
     capture of its type. One with its very anchor and type always would. Else it is judged
     in the audiobook of a sentence map: the holder of the sentence it is placed at, none if
     this audiobook does not read it or its text is gone; with no audiobook, in the document
-    (#934): sentences never overlap, so an anchor of its type that overlaps it there, each
-    found there first (#955); with no document either, by the anchors' own places."""
+    (#934): an anchor of its type that overlaps it there, each found there first (#955),
+    which a pane item's anchor over two sentences may do (#2470, `same_sentence`); with no
+    document either, by the anchors' own places."""
     if any(c.anchor == capture.anchor and c.type is capture.type for c in captures):
         return True
     if not isinstance(within, SentenceMap):
