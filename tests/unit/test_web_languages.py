@@ -752,6 +752,60 @@ def test_the_network_guard_lets_the_rest_pass(source: str) -> None:
     assert network_uses(source) == []
 
 
+def cookie_like(source: str) -> set[str]:
+    """Every string in `source` written as this app writes a cookie's name."""
+    return {
+        node.value
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and re.fullmatch(r"sci2audio-[a-z-]+", node.value)
+    }
+
+
+def test_the_privacy_page_names_every_cookie_the_app_sets_and_no_other() -> None:
+    """#2345: the player speed's cookie came and the page did not say so. The names are read
+    from the code, so the next cookie fails here until the page names it in both languages."""
+    sources = {
+        path.relative_to(SOURCE).as_posix(): path.read_text(encoding="utf-8")
+        for path in SOURCE.rglob("*.py")
+    }
+    setting = {name for name, text in sources.items() if re.search(r"set[_-]cookie\b", text)}
+    names = set().union(*(cookie_like(sources[name]) for name in {*setting, "i18n.py"}))
+    # no name stands anywhere else, where this test would not find it
+    assert names == {value for name, value in vars(i18n).items() if name.endswith("COOKIE")}
+    assert [name for name, text in sources.items() if re.search(r"COOKIE\b.* = [\"']", text)] == [
+        "i18n.py"
+    ]
+    assert not [name for name in setting if re.search(r"set_cookie\(\s*[\"']", sources[name])]
+    # every cookie is HttpOnly and set by the server, none by a page's script
+    scripts = [path.read_text(encoding="utf-8") for path in (SOURCE / "static").rglob("*.js")]
+    assert scripts
+    assert not [script for script in scripts if "document.cookie" in script]
+    assert len(names) + 1 == 11  # the start cookie with them
+    for table, start, count in (
+        (EN, "“sci2audio-” with the number of the port", "at most eleven cookies"),
+        (DE, "„sci2audio-“ mit der Nummer des Ports", "höchstens elf Cookies"),
+    ):
+        text = table["privacy.cookies"]
+        assert set(re.findall(r"sci2audio-[a-z-]+", text)) == names
+        assert start in text  # the start cookie's name (D-193)
+        assert count in text.split(".")[0]
+
+
+def test_the_privacy_page_says_what_the_player_speed_cookie_holds_and_for_how_long() -> None:
+    assert (i18n.player_speed_text(1.25), i18n.COOKIE_AGE) == ("1.25", 365 * 24 * 60 * 60)
+    assert (i18n.PLAYER_MIN_SPEED, i18n.PLAYER_MAX_SPEED) == (0.5, 3.0)
+    for table, values, year in (
+        (EN, "from “0.50” to “3.00”, as in “1.25”", "one year"),
+        (DE, "von „0.50“ bis „3.00“, etwa „1.25“", "ein Jahr"),
+    ):
+        speed = table["privacy.cookies"].split(i18n.PLAYER_SPEED_COOKIE)[1]
+        speed = speed.split("sci2audio-")[0]
+        assert values in speed
+        assert year in speed
+
+
 def test_what_the_privacy_page_says_is_what_the_code_does(tmp_path: Path) -> None:
     """Point by point: if one of these fails, the code changed and the page must too."""
     # 1 and 2: the only network code is the voice download and the update check the person
@@ -866,10 +920,8 @@ def test_what_the_privacy_page_says_is_what_the_code_does(tmp_path: Path) -> Non
         "sci2audio-silent-cue",
         ("flash", "sound", "none"),
     )
-    assert (
-        "the other six are set only when you choose on the Settings page" in EN["privacy.cookies"]
-    )
-    assert "die sechs anderen" in DE["privacy.cookies"]
+    assert "six more are set only when you choose on the Settings page" in EN["privacy.cookies"]
+    assert "sechs weitere werden nur gesetzt, wenn Sie auf der Seite Einst" in DE["privacy.cookies"]
     assert "an item skipped silently (“flash”, “sound” or “none”)" in EN["privacy.cookies"]
     assert (
         "ein still übersprungenes Element („flash“, „sound“ oder „none“)" in DE["privacy.cookies"]
@@ -887,8 +939,10 @@ def test_what_the_privacy_page_says_is_what_the_code_does(tmp_path: Path) -> Non
     assert (i18n.SKIP_NOTES_COOKIE, i18n.SKIP_NOTES) == ("sci2audio-skip-footnotes", ("off", "on"))
     # and how the footnote strip was left, its state and height, a cookie of its own (#2318)
     assert (i18n.FOOTNOTE_STRIP_COOKIE, i18n.STRIP_MAX_SHARE) == ("sci2audio-footnote-strip", 40)
-    assert "at most ten cookies" in EN["privacy.cookies"]
-    assert "höchstens zehn Cookies" in DE["privacy.cookies"]
+    # and the player's speed, a number within its range (#651, #2345): eleven in all
+    assert i18n.PLAYER_SPEED_COOKIE == "sci2audio-player-speed"
+    assert "at most eleven cookies" in EN["privacy.cookies"]
+    assert "höchstens elf Cookies" in DE["privacy.cookies"]
     for table, name, values in (
         (EN, "footnote strip", "(as in “shown:25”)"),
         (DE, "Fußnotenstreifen", "(etwa „shown:25“)"),

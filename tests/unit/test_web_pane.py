@@ -641,7 +641,8 @@ def test_a_notice_box_with_a_pane_item_has_a_shown_beside_button_after_its_words
             assert button in box, box
             assert box.index("</p>") < box.index(button)  # after the words, outside the <p>
         formula, code = boxes
-        assert "<details><summary>" in formula  # the TeX as printed, for the pane minimised
+        # the TeX as printed, for the pane minimised; the summary in the interface's language
+        assert f'<details><summary lang="{language}">' in formula
         assert '<pre class="code" translate="no">' in code
         # the name is the pane item's own, which the button's name takes
         assert f'<span id="pane-name-{blocks[0]}">' in pane_of(page)

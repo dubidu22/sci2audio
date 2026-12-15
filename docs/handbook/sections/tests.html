@@ -408,7 +408,7 @@ def test_the_main_flow_by_keyboard(signed_in: Page, live: Live) -&gt; None:</cod
     <li><b>Edits inside placeholders</b><span>Must be idempotent on the step's own output</span></li>
     <li><b>Collect every problem</b><code>ConformanceError</code></li>
   </ol>
-  <p>A contract is the set of promises every text step makes: its edits point at real text, carry its own id, and do not change on a second look. The conformance suite is one plain function, <code>check_text_step</code>, that runs a step on sample documents and lists every way it breaks those promises. All 19 built-in steps pass through it, and so must any plugin.</p>
+  <p>A contract is the set of promises every text step makes: its edits point at real text, carry its own id, and do not change on a second look. The conformance suite is one plain function, <code>check_text_step</code>, that runs a step on sample documents and lists every way it breaks those promises. Every built-in step passes through it, and so must any plugin.</p>
   <div class="scroll"><table class="grid">
     <thead><tr><th>A bad step that</th><th>Problem reported</th></tr></thead>
     <tbody>
@@ -686,7 +686,7 @@ class Case:
 <section class="sec" id="tests-traps">
   <h2>Easy to get wrong</h2>
   <aside class="callout warn"><h4>The PR does not run the tests</h4><p>Since ADR 0001, a PR into <code>integration</code> gets only the gate. The fast suite, browser and three-system runs happen after the merge, unless the PR has the <code>ci:full</code> label. The docstring of <code>tests/browser/conftest.py</code> still says "Chromium on every PR", which is out of date.</p></aside>
-  <aside class="callout warn"><h4>5,428 undercounts the tests</h4><p>Parametrize multiplies them. One function runs all 403 English regression cases, and conformance runs once for each of the 19 built-in steps.</p></aside>
+  <aside class="callout warn"><h4>5,428 undercounts the tests</h4><p>Parametrize multiplies them. One function runs all 403 English regression cases, and conformance runs once for each built-in step.</p></aside>
   <aside class="callout warn"><h4>Two different "stress" things</h4><p><code>tests/sentences/stress-en.txt</code> and <code>stress-de.txt</code> are scored by the sentence metric, and all 4 known errors are in them. The 34 texts in <code>tests/stress/</code> are not scored at all.</p></aside>
   <aside class="callout warn"><h4>The <code>goal</code> field is not checked</h4><p>Only <code>expected</code> is enforced. <code>goal</code> notes what the owning issue's rule must reach, and may differ from today's output.</p></aside>
   <aside class="callout warn"><h4>Measurements are not gates</h4><p>The settle and label checks change no output and fail nothing. <code>labels.py</code> swaps layout's private functions for the whole process, so two checks, or a check and a build, must not run at once. <code>no_network</code> is not thread-safe either.</p></aside>

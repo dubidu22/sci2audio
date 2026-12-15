@@ -257,7 +257,9 @@ def test_the_announced_note_passes_axe_in_light_dark_and_german(
         page.locator("#play").click()
         assert name in said(page)
         expect(page.locator("#reading")).to_contain_text(name)
-        expect(page.locator("#reading [lang]")).to_have_attribute("lang", "en")
+        # the note's own words, and beside them the next sentence's (#2402)
+        in_region = page.locator("#reading [lang]").evaluate_all("(all) => all.map((e) => e.lang)")
+        assert in_region == ["en", "en"]
         check_axe(page, f"listen with a skipped note announced, {language}")
     page.set_extra_http_headers({})
     assert not live.outside

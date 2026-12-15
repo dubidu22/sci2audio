@@ -893,13 +893,28 @@ function readAlong() {
     return skippable.some((each) => each !== chosenNote && each.hint === index);
   }
 
-  // an element's text without a notice box's "Shown beside" button (#2300)
+  // a sentence's text for the region, which is outside the sheet and so in the interface's
+  // language: named as the document's (D-291), and what the page adds to it, as a notice
+  // box's label, in the language the sheet names (#2402). Without a notice box's "Shown
+  // beside" button (#2300).
   function spoken(element) {
-    const button = element.querySelector(".shown-beside");
-    if (!button) return element.textContent.trim();
-    const copy = element.cloneNode(true);
-    copy.querySelector(".shown-beside").remove();
-    return copy.textContent.trim();
+    const said = document.createElement("span");
+    said.lang = text.lang;
+    const pieces = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    while (pieces.nextNode()) {
+      const { data: words, parentElement: holder } = pieces.currentNode;
+      if (holder.closest(".shown-beside")) continue;
+      const { lang } = holder.closest("[lang]");
+      if (lang === text.lang) {
+        said.append(words);
+        continue;
+      }
+      const added = document.createElement("span");
+      added.lang = lang;
+      added.textContent = words;
+      said.append(added);
+    }
+    return said;
   }
 
   // `time` is the book's time the voice stands at, by default the chunk's start: the figures

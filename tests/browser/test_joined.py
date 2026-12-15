@@ -14,6 +14,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+import pytest
 from playwright.sync_api import Page, expect
 from test_focus import nobody_focused
 from test_player import chunk_id, highlighted, listen_to, paused, wait_for_seek
@@ -56,17 +57,32 @@ def listen_to_cut(page: Page, live: Live, tmp_path: Path) -> dict[str, Any]:
 
 def at(page: Page, data: dict[str, Any], time: float) -> None:
     """Put the voice at `time` on the book's timeline (one chapter here), then let the
-    page draw."""
+    page draw. Called with no seek of the page's running: a seek started over one is lost
+    in Linux WebKit (#720)."""
     assert len(data["chapters"]) == 1
     page.evaluate(
         """(time) => new Promise((done) => {
             const audio = document.getElementById('audio');
-            audio.addEventListener('seeked', () => requestAnimationFrame(() =>
-                requestAnimationFrame(done)), { once: true });
+            const seeked = () => {
+                if (audio.seeking) return; // an older seek's
+                audio.removeEventListener('seeked', seeked);
+                requestAnimationFrame(() => requestAnimationFrame(done));
+            };
+            audio.addEventListener('seeked', seeked);
             audio.currentTime = time;
         })""",
         time,
     )
+
+
+def stepped_to(page: Page, data: dict[str, Any], element: str) -> None:
+    """A step marked `element` and the voice stands at its start. The page marks the
+    sentence at once, and the audio element follows once a seek still running from the
+    step before has ended (one seek at a time, #720): on a busy runner that was after the
+    test had read the time (#2453)."""
+    assert highlighted(page) == element
+    start = min(chunk[0] for chunk in data["chunks"] if chunk[3] == element)
+    wait_for_seek(page, start)
 
 
 def bar_against_sentence(page: Page, bar: str, sentence: str) -> dict[str, float]:
@@ -99,6 +115,36 @@ def first_step(page: Page, data: dict[str, Any]) -> None:
     seek waits for the file, so a seek of the test's before that one would be lost."""
     page.locator("#next-sentence").click()
     wait_for_seek(page, data["chunks"][0][0])
+
+
+def seeks_run_late(page: Page) -> None:
+    """Every seek from here on takes 0.3 s longer, as on a busy computer (#2453): the audio
+    element says `seeking` and gives the new time at once, and its `seeked` comes late."""
+    page.evaluate(
+        """() => {
+            const audio = document.getElementById('audio');
+            const own = (name) => Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, name);
+            const time = own('currentTime'), seeking = own('seeking');
+            let held = null; // where the seek held back goes
+            Object.defineProperty(audio, 'currentTime', {
+                configurable: true,
+                get: () => held ?? time.get.call(audio),
+                set: (to) => {
+                    const waiting = held !== null;
+                    held = to;
+                    if (waiting) return;
+                    setTimeout(() => {
+                        time.set.call(audio, held);
+                        held = null;
+                    }, 300);
+                },
+            });
+            Object.defineProperty(audio, 'seeking', {
+                configurable: true,
+                get: () => held !== null || seeking.get.call(audio),
+            });
+        }"""
+    )
 
 
 def test_the_mark_and_the_bar_stay_on_the_sentence_through_its_pieces(
@@ -134,11 +180,14 @@ def test_the_mark_and_the_bar_stay_on_the_sentence_through_its_pieces(
     check_axe(page, "Focus listening, a cut sentence being read")
 
 
+@pytest.mark.parametrize("late", [False, True], ids=["seeks-on-time", "seeks-late"])
 def test_next_and_previous_step_over_the_cut_sentence_whole(
-    signed_in: Page, live: Live, tmp_path: Path
+    signed_in: Page, live: Live, tmp_path: Path, late: bool
 ) -> None:
     page = signed_in
     data = listen_to_cut(page, live, tmp_path)
+    if late:
+        seeks_run_late(page)
     chunks, first, last = data["chunks"], data["pieces"][0], data["pieces"][-1]
     nobody_focused(page)
     # paused, from the sentence before: next is the cut sentence, then the one after it
@@ -147,40 +196,34 @@ def test_next_and_previous_step_over_the_cut_sentence_whole(
     page.locator("#play").click()
     assert paused(page)
     page.locator("#next-sentence").click()
-    assert highlighted(page) == data["element"]
-    assert (
-        abs(page.evaluate("() => document.getElementById('audio').currentTime") - chunks[first][0])
-        < 0.05
-    )
+    stepped_to(page, data, data["element"])  # its first piece's start
     page.locator("#next-sentence").click()
-    assert highlighted(page) == data["after"]
+    stepped_to(page, data, data["after"])
     # and previous from there goes to the cut sentence's start, not to its last piece
     page.locator("#previous-sentence").click()
-    assert highlighted(page) == data["element"]
-    assert (
-        abs(page.evaluate("() => document.getElementById('audio').currentTime") - chunks[first][0])
-        < 0.05
-    )
+    stepped_to(page, data, data["element"])
     page.locator("#next-sentence").click()
+    stepped_to(page, data, data["after"])
     # paused in the last piece, previous goes to the sentence before, not to a piece
     at(page, data, middle(data, last))
     assert highlighted(page) == data["element"]
     page.locator("#previous-sentence").click()
-    assert highlighted(page) == data["before"]
+    stepped_to(page, data, data["before"])
     # the arrow keys do the same
     at(page, data, middle(data, last))
     nobody_focused(page)
     page.keyboard.press("ArrowRight")
-    assert highlighted(page) == data["after"]
+    stepped_to(page, data, data["after"])
     at(page, data, middle(data, last))
     page.keyboard.press("ArrowLeft")
-    assert highlighted(page) == data["before"]
+    stepped_to(page, data, data["before"])
     # playing, half a second into the second piece (well past RESTART_AFTER since the
     # sentence began, though not since the piece began): previous restarts the sentence
     second = data["pieces"][1]
     assert chunks[second][0] - chunks[first][0] > 1.5
     page.locator(f"#{data['element']}").click()
     page.wait_for_function("() => !document.getElementById('audio').paused")
+    wait_for_seek(page)  # the click's own seek, which plays on
     at(page, data, chunks[second][0] + 0.5)
     page.locator("#previous-sentence").click()
     assert highlighted(page) == data["element"]
