@@ -332,6 +332,9 @@ def test_the_sheet_lists_g_and_b_and_axe_passes(
 
 PLAYING = "() => !document.getElementById('audio').paused"
 PAUSED = "() => document.getElementById('audio').paused"
+# no seek under way: while one runs WebKit may give its target as the time, and the place it
+# lands on once it ends, a millisecond off (10.8, then 10.800921268; #2517)
+SETTLED = "() => !document.getElementById('audio').seeking"
 
 
 def space_pauses_and_the_arrows_step(page: Page, after: str) -> None:
@@ -339,6 +342,7 @@ def space_pauses_and_the_arrows_step(page: Page, after: str) -> None:
     page.wait_for_function(PLAYING)
     page.keyboard.press(" ")
     page.wait_for_function(PAUSED)
+    page.wait_for_function(SETTLED)
     stood = book_time(page)
     page.wait_for_timeout(300)
     assert paused(page), f"after {after}: Space started something again"
@@ -376,6 +380,9 @@ def test_after_a_click_in_the_pane_or_the_strip_space_and_the_arrows_are_the_pla
     space_pauses_and_the_arrows_step(page, "a pane item")
     # Play this footnote, back at the note's sentence
     page.locator("#text .s", has_text="It starts here.").click()
+    # the click plays from there once the seek before it has ended (#720); a pause pressed
+    # earlier would find nothing playing and play on to the end (#2517)
+    page.wait_for_function(PLAYING)
     page.locator("#play").click()
     page.wait_for_function(PAUSED)
     (note,) = notes_of(page)

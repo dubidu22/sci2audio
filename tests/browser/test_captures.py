@@ -76,6 +76,25 @@ def told(page: Page, words: str) -> None:
     expect(said(page)).to_have_text(words)
 
 
+def staged_boxes(page: Page, kind: str) -> tuple[dict[str, float], dict[str, float]]:
+    """In Focus listening, the box of the staged flag of `kind` and that of the stage's
+    sentence, read at one moment once the flag is drawn. Each placing of the flags draws the
+    staged ones anew, so a box looked up apart from its flag can be that of one just
+    replaced, and none (#2517)."""
+    found = page.wait_for_function(
+        """(kind) => {
+            const flag = document.querySelector(`#focus-flags .flag.f-${kind}`);
+            const box = flag?.getBoundingClientRect();
+            if (!box || !box.width || !box.height) return null;
+            const now = document.getElementById("focus-now").getBoundingClientRect();
+            const plain = (r) => ({ x: r.x, y: r.y, width: r.width, height: r.height });
+            return [plain(box), plain(now)];
+        }""",
+        arg=kind,
+    ).json_value()
+    return found[0], found[1]
+
+
 def at_sentence(page: Page, steps: int = 2) -> str:
     """Move a few sentences in, paused; the sentence being read."""
     nobody_focused(page)
@@ -910,10 +929,7 @@ def test_in_focus_listening_q_flags_the_stage_and_n_leaves_for_the_box(
     expect(said(page)).to_have_text("Quote captured: page 1.")
     staged = page.locator("#focus-flags .flag.f-quote")
     expect(staged).to_be_visible()
-    box = staged.bounding_box()
-    now = page.locator("#focus-now").bounding_box()
-    assert box is not None
-    assert now is not None
+    box, now = staged_boxes(page, "quote")
     assert box["x"] >= now["x"] + now["width"] - 1  # right of the stage's sentence
     page.keyboard.press("n")
     expect(page.locator("#focus-view")).to_be_hidden()

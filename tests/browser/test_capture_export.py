@@ -9,13 +9,14 @@ from __future__ import annotations
 
 import errno
 import json
+import unicodedata
 from pathlib import Path
 
 import pytest
 from playwright.sync_api import Page, Route, expect
 from test_captures_page import HIGHLIGHTERS, captured, open_captures, shown
 
-from conftest import Live, check_axe, tab_key
+from conftest import Live, check_axe, click_focuses, tab_key
 
 
 def folder_of(live: Live) -> Path:
@@ -726,7 +727,9 @@ def test_save_as_without_an_app_window_downloads_the_same_file(signed_in: Page, 
     page.locator('.cap-kinds button[data-kind="all"]').click()
     with page.expect_download() as saved:
         page.locator("#export-save-as-csv").click()
-    assert saved.value.suggested_filename == "Fundstücke.csv"
+    # WebKit on macOS gives the name decomposed, as macOS keeps file names: its ü in two
+    # code points, the same name to a person (#2517)
+    assert unicodedata.normalize("NFC", saved.value.suggested_filename) == "Fundstücke.csv"
     expect(state(page, "csv")).to_have_text("Heruntergeladen als Fundstücke.csv.")
     page.set_extra_http_headers({})
 
@@ -748,7 +751,8 @@ def test_save_as_in_the_app_window_saves_where_the_dialog_chose_and_cancel_says_
     button = page.locator("#export-save-as-md")
     button.click()
     expect(state(page, "md")).to_have_text(f"Saved as My captures.md in {chosen}.")
-    expect(button).to_be_focused()
+    if click_focuses(page):  # in Safari the click gives the button no focus (#498)
+        expect(button).to_be_focused()
     assert dialog.asked == ["Captures.md"]
     assert (chosen / "My captures.md").read_bytes() == folder_export(page, live, "md")
     # Cancel in the dialog: nothing written, no error, the line as it was

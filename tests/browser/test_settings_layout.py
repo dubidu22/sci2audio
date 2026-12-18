@@ -135,6 +135,11 @@ def test_a_size_is_kept_when_a_link_is_the_next_click(signed_in: Page, live: Liv
     page = signed_in
     settings(page, live)
     width(page).fill("35")
+    # Playwright's WebKit cancels the page's keepalive request as the page leaves while its
+    # requests are routed, which WebKit itself does not (#2517): the fence is lifted for the
+    # click, and the page did not reach outside it so far
+    assert live.outside == []
+    page.unroute("**/*")
     page.locator('a[href="/"]').first.click()
     page.wait_for_url(live.url + "/")
     settings(page, live)

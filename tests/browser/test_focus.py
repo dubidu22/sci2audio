@@ -244,6 +244,8 @@ def test_every_key_on_the_listen_page(signed_in: Page, live: Live) -> None:
     # in Focus too, and F again leaves it: the panel open beside the pane (from 1700 px)
     # is there again after Focus
     page.set_viewport_size({"width": 1800, "height": 900})
+    # WebKit brings the page's media query lists to the new width at its next frame (#2517)
+    page.evaluate("() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))")
     page.keyboard.press("p")
     expect(toggle).to_have_attribute("aria-expanded", "true")
     page.keyboard.press("F")
