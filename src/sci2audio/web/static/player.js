@@ -1259,9 +1259,9 @@ function readAlong() {
     if (loaded < 0) seek(0, chapters[0].start, true);
     else if (pending?.start) {
       // a jump that starts the voice once its file is in, or the seek before it has ended: a
-      // press does what the button says. A new file pauses the audio without a `pause`
-      // event, so the button still says Pause where the voice played, and a press of it
-      // started the voice instead (#2518)
+      // press does what the button says. A new file pauses the audio without a pause event,
+      // so the button still says Pause where the voice played, and a press of it started the
+      // voice instead (#2518)
       if (!saysPause) return;
       pending.start = false;
       audio.pause();
