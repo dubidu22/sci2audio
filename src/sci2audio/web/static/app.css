@@ -120,7 +120,7 @@ a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; 
 a:hover { text-decoration-thickness: 2px; }
 code { font-size: .92em; }
 ::selection { background: var(--hl-read); color: var(--on-hl); }
-:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
+:focus-visible, input[type="radio"].arrowed { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
 /* the player's own buttons take the focus inside it: ring the whole player */
 audio:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
 main:focus, h1:focus, h2:focus, h3:focus, .message:focus, .making:focus { outline: none; }
