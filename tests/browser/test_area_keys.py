@@ -332,8 +332,8 @@ def test_the_sheet_lists_g_and_b_and_axe_passes(
 
 PLAYING = "() => !document.getElementById('audio').paused"
 PAUSED = "() => document.getElementById('audio').paused"
-# no seek under way. A pause while one runs is lost in WebKit: on Linux the voice plays on, on
-# macOS it moves a little after it, so the keys wait as a person's are slower than a seek (#2517)
+# no seek under way: WebKit on Linux loses a pause made while one runs, and the voice plays on.
+# The keys wait for it, as a person's come long after a seek in a local file has landed (#2517)
 SETTLED = "() => !document.getElementById('audio').seeking"
 
 
@@ -343,12 +343,25 @@ def playing(page: Page) -> None:
     page.wait_for_function(SETTLED)
 
 
+def stands(page: Page) -> float:
+    """The paused voice's place, once the audio says it. WebKit on macOS gives the place it
+    was sent to for up to a few hundred milliseconds after the voice set off from it, and the
+    place it paused at only then (6.8, later 6.979368; #2517)."""
+    stood = book_time(page)
+    for _ in range(25):
+        page.wait_for_timeout(200)
+        now, stood = stood, book_time(page)
+        if now == stood:
+            break
+    return stood
+
+
 def space_pauses_and_the_arrows_step(page: Page, after: str) -> None:
     """The voice plays: Space pauses it, where it stands, and the arrows move by sentence."""
     playing(page)
     page.keyboard.press(" ")
     page.wait_for_function(PAUSED)
-    stood = book_time(page)
+    stood = stands(page)
     page.wait_for_timeout(300)
     assert paused(page), f"after {after}: Space started something again"
     assert book_time(page) == stood, after
