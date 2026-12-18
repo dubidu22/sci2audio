@@ -332,17 +332,22 @@ def test_the_sheet_lists_g_and_b_and_axe_passes(
 
 PLAYING = "() => !document.getElementById('audio').paused"
 PAUSED = "() => document.getElementById('audio').paused"
-# no seek under way: while one runs WebKit may give its target as the time, and the place it
-# lands on once it ends, a millisecond off (10.8, then 10.800921268; #2517)
+# no seek under way. A pause while one runs is lost in WebKit: on Linux the voice plays on, on
+# macOS it moves a little after it, so the keys wait as a person's are slower than a seek (#2517)
 SETTLED = "() => !document.getElementById('audio').seeking"
+
+
+def playing(page: Page) -> None:
+    """The voice plays, at the place it was sent to."""
+    page.wait_for_function(PLAYING)
+    page.wait_for_function(SETTLED)
 
 
 def space_pauses_and_the_arrows_step(page: Page, after: str) -> None:
     """The voice plays: Space pauses it, where it stands, and the arrows move by sentence."""
-    page.wait_for_function(PLAYING)
+    playing(page)
     page.keyboard.press(" ")
     page.wait_for_function(PAUSED)
-    page.wait_for_function(SETTLED)
     stood = book_time(page)
     page.wait_for_timeout(300)
     assert paused(page), f"after {after}: Space started something again"
@@ -380,9 +385,7 @@ def test_after_a_click_in_the_pane_or_the_strip_space_and_the_arrows_are_the_pla
     space_pauses_and_the_arrows_step(page, "a pane item")
     # Play this footnote, back at the note's sentence
     page.locator("#text .s", has_text="It starts here.").click()
-    # the click plays from there once the seek before it has ended (#720); a pause pressed
-    # earlier would find nothing playing and play on to the end (#2517)
-    page.wait_for_function(PLAYING)
+    playing(page)
     page.locator("#play").click()
     page.wait_for_function(PAUSED)
     (note,) = notes_of(page)
