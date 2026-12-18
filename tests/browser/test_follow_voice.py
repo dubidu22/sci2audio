@@ -111,21 +111,23 @@ def place(page: Page, element: str | None = None) -> dict[str, Any]:
     return found
 
 
-def settle(page: Page, still: int = 40) -> None:
-    """Wait until the page has not scrolled for `still` frames in a row."""
+def settle(page: Page, still: int = 40, selector: str | None = None) -> None:
+    """Wait until the page, or the box of `selector`, has not scrolled for `still` frames in
+    a row."""
     page.evaluate(
-        """(wanted) => new Promise((resolve) => {
-            let last = scrollY;
+        """([wanted, selector]) => new Promise((resolve) => {
+            const box = selector ? document.querySelector(selector) : document.scrollingElement;
+            let last = box.scrollTop;
             let count = 0;
             const step = () => {
-                if (scrollY === last) count++;
-                else { count = 0; last = scrollY; }
+                if (box.scrollTop === last) count++;
+                else { count = 0; last = box.scrollTop; }
                 if (count >= wanted) resolve();
                 else requestAnimationFrame(step);
             };
             requestAnimationFrame(step);
         })""",
-        still,
+        [still, selector],
     )
 
 
@@ -470,6 +472,9 @@ def test_the_strip_brings_the_note_being_read_into_view(
     jump(page, into_note(page, second))
     wait_reading(page, [second["block"]])
     wheel_over(page, "#footnotes-list", 2000)
+    # Linux WebKit scrolls the list by the wheel over several frames: read at once, the place
+    # was 254 to 257 px in four nightlies, and the list then stood at its end, 421 px (#2518)
+    settle(page, selector="#footnotes-list")
     expect(page.locator("#back-to-reading")).to_be_hidden()
     put = in_list(page, second["block"])["scrollTop"]
     assert put > 0

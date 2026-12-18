@@ -86,6 +86,25 @@ def play_to(page: Page, time: float) -> None:
     page.wait_for_function(f"(time) => {TIME} >= time", arg=time)
 
 
+def pause_at(page: Page, time: float) -> None:
+    """Pauses the voice, playing in the book's one file, on the first frame past `time`: an
+    order the pane holds only until the next event then stays while the test looks, however
+    slowly it runs. Waited for while the voice played on, it was gone after the next placed
+    event 7.5 s later, now and then on a busy machine (#2508)."""
+    page.evaluate(
+        f"""(time) => new Promise((done) => {{
+            const audio = document.getElementById('audio');
+            const step = () => {{
+                if ({TIME} < time && !audio.paused) requestAnimationFrame(step);
+                else {{ audio.pause(); done(); }}
+            }};
+            requestAnimationFrame(step);
+        }})""",
+        time,
+    )
+    frames(page)
+
+
 def scroll_to(page: Page, block: int) -> float:
     """Scrolls the pane's list so item `block` stands at its top; gives the list's
     scrollTop."""
@@ -197,12 +216,13 @@ def test_an_item_shown_beside_stays_on_top_over_a_reference(
     beside(page, book.code1[2]).locator(".shown-beside").click()
     wait_shown(page, book.blocks("code1", "f2", "f1", "code2"))
     play(page)
-    play_to(page, book.ref1[0] + 0.2)
+    pause_at(page, book.ref1[0] + 0.2)
     wait_shown(page, book.blocks("code1", "f1", "f2", "code2"))
     assert newest(page) == book.blocks("code1")
     # the next placed event sorts the list as before
+    play(page)
+    pause_at(page, book.f3[0] + 0.2)
     wait_shown(page, book.blocks("f3", "f1", "f2", "code2", "code1"))
-    pause(page)
     # and so does a jump
     beside(page, book.code1[2]).locator(".shown-beside").click()
     wait_shown(page, book.blocks("code1", "f3", "f1", "f2", "code2"))

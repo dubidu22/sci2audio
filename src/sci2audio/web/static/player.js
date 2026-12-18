@@ -1134,10 +1134,10 @@ function readAlong() {
     if (start && !onward) readyTones();
     const target = chapters[c];
     const at = Math.max(0, time - target.offset);
-    const go = () => {
+    const go = (begin) => {
       ownSeek = true;
       audio.currentTime = at;
-      if (start) audio.play().catch(() => {});
+      if (begin) audio.play().catch(() => {});
       update();
     };
     if (loaded !== c) showChapter(c);
@@ -1152,15 +1152,20 @@ function readAlong() {
     const event =
       audio.getAttribute("src") !== src ? "loadedmetadata" : audio.seeking ? "seeked" : "";
     if (!event) {
-      go();
+      go(start);
       return;
     }
-    const run = () => {
-      pending = null;
-      go();
+    const waiting = {
+      event,
+      time,
+      start, // a press of Pause may still take it back (#2518)
+      run: () => {
+        pending = null;
+        go(waiting.start);
+      },
     };
-    pending = { event, run, time };
-    audio.addEventListener(event, run, { once: true });
+    pending = waiting;
+    audio.addEventListener(event, waiting.run, { once: true });
     if (event === "loadedmetadata") audio.src = src;
   }
 
@@ -1252,7 +1257,16 @@ function readAlong() {
   play.addEventListener("click", () => {
     touched = true;
     if (loaded < 0) seek(0, chapters[0].start, true);
-    else if (audio.paused) {
+    else if (pending?.start) {
+      // a jump that starts the voice once its file is in, or the seek before it has ended: a
+      // press does what the button says. A new file pauses the audio without a `pause`
+      // event, so the button still says Pause where the voice played, and a press of it
+      // started the voice instead (#2518)
+      if (!saysPause) return;
+      pending.start = false;
+      audio.pause();
+      showPlaying(false);
+    } else if (audio.paused) {
       readyTones();
       audio.play().catch(() => {});
     } else audio.pause();
@@ -2768,7 +2782,9 @@ function readAlong() {
   // ---- the audio element -----------------------------------------------------------------
 
   // the play button says what it does next: its name and its icon (DESIGN.md "Player dock")
+  let saysPause = false; // what the play button says, which a press does
   function showPlaying(playing) {
+    saysPause = playing;
     const name = playing ? tr("player.pause") : tr("player.play");
     play.setAttribute("aria-label", name);
     play.title = name;

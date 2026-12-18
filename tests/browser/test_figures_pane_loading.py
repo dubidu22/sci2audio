@@ -117,7 +117,11 @@ def test_after_a_jump_only_the_pictures_near_the_view_are_asked_for_after_the_au
     asked = open_many(page, live, tmp_path)
     held: list[Route] = []
     page.route("**/audiobook/**", lambda route: held.append(route))
-    page.reload()
+    # Opened again, not reloaded: Firefox's new page shares the audio the page it replaces
+    # still holds, and asks for none. The load event waits for the audio's data in WebKit.
+    address = page.url
+    page.goto("about:blank")
+    page.goto(address, wait_until="domcontentloaded")
     at_rest(page)
     expect(page.locator("#timeline")).to_be_enabled()
     page.wait_for_function("() => document.getElementById('audio').getAttribute('src')")
