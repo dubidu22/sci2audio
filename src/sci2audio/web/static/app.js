@@ -2711,6 +2711,20 @@ function keepAlive() {
   }, KEEP_ALIVE_EVERY);
 }
 
+// A radio button the arrow keys reach is focused by the keyboard, but WebKit does not count
+// it so: `:focus-visible` stays off, and the choice just made would show no focus ring
+// (#2517). The class gives it the ring until it loses the focus.
+function radioRings() {
+  let arrowed = false; // the last key pressed was an arrow, and no pointer was pressed since
+  document.addEventListener("keydown", (event) => (arrowed = /^Arrow/.test(event.key)), true);
+  document.addEventListener("pointerdown", () => (arrowed = false), true);
+  document.addEventListener("focusin", (event) => {
+    const radio = event.target;
+    if (arrowed && radio instanceof HTMLInputElement && radio.type === "radio") radio.classList.add("arrowed");
+  });
+  document.addEventListener("focusout", (event) => event.target.classList?.remove("arrowed"));
+}
+
 function focusTarget() {
   if (focusKept()) {
     const back = history.state.focusBack && document.getElementById(history.state.focusBack);
@@ -2747,5 +2761,6 @@ document.addEventListener("DOMContentLoaded", () => {
   shortcutsSheet();
   quitPage();
   keepAlive();
+  radioRings();
   focusTarget();
 });
