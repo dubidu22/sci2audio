@@ -1150,9 +1150,11 @@ function readAlong() {
     const src = source(c);
     loaded = c;
     // one seek at a time: Linux WebKit loses the place of a seek started while another one
-    // still runs and ends at 0, with nothing marked (#720)
+    // still runs and ends at 0, with nothing marked (#720), and now and then one given
+    // before it knows the file (#2518)
+    const there = audio.getAttribute("src") === src;
     const event =
-      audio.getAttribute("src") !== src ? "loadedmetadata" : audio.seeking ? "seeked" : "";
+      !there || audio.readyState < 1 ? "loadedmetadata" : audio.seeking ? "seeked" : "";
     if (!event) {
       go(start);
       return;
@@ -1168,7 +1170,11 @@ function readAlong() {
     };
     pending = waiting;
     audio.addEventListener(event, waiting.run, { once: true });
-    if (event === "loadedmetadata") audio.src = src;
+    if (!there) audio.src = src;
+    // a file that stopped loading before it was known (an error) is asked for again
+    else if (event === "loadedmetadata" && audio.networkState !== audio.NETWORK_LOADING) {
+      audio.load();
+    }
   }
 
   // `chosen`: a click on that sentence, which plays a skipped note's text it is in (#2307);

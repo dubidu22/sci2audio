@@ -699,6 +699,59 @@ def test_a_second_jump_while_a_file_loads_wins(signed_in: Page, live: Live) -> N
     assert highlighted(page) == early
 
 
+def test_a_jump_while_the_page_s_file_is_on_its_way_waits_for_it(
+    signed_in: Page, live: Live
+) -> None:
+    """A sentence chosen on a page whose file has not come yet is played once it has, from
+    that sentence. The place was given to the audio before the file was in, which Linux
+    WebKit now and then forgot: the voice then stood at the chapter's start, and the figures
+    pane emptied (#2518). The audio is given no place before it knows the file."""
+    page = signed_in
+    make_audiobook(page, live)
+    page.add_init_script(
+        """(() => {
+            const own = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime');
+            window.early = [];
+            Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', {
+                configurable: true,
+                get() { return own.get.call(this); },
+                set(time) {
+                    if (this.readyState < 1) window.early.push(time);
+                    own.set.call(this, time);
+                },
+            });
+        })()"""
+    )
+    held: list[Route] = []
+    page.route("**/audiobook/**", lambda route: held.append(route))
+    # opened again, not reloaded: the load event waits for the audio's data in WebKit
+    address = page.url
+    page.goto("about:blank")
+    page.goto(address, wait_until="domcontentloaded")
+    at_rest(page)
+    page.wait_for_function("() => document.getElementById('audio').getAttribute('src')")
+    target = chunk_id(page, "Things happen")
+    page.locator(f"#{target}").click()
+    page.unroute("**/audiobook/**")
+    for route in held:
+        route.continue_()
+    start = page.evaluate(
+        f"""() => {{
+            const data = JSON.parse(document.getElementById('player-data').textContent);
+            const chunk = Number(document.getElementById('{target}').dataset.chunk);
+            return data.chunks[chunk][0] - data.chapters[data.chunks[chunk][2]].offset;
+        }}"""
+    )
+    assert start > 0.2
+    page.wait_for_function("() => !document.getElementById('audio').paused")
+    wait_for_seek(page)
+    assert page.evaluate("() => window.early") == []
+    time = page.evaluate("() => document.getElementById('audio').currentTime")
+    assert start - 0.05 <= time <= start + 1.5, (start, time)
+    assert highlighted(page) == target
+    assert not live.outside
+
+
 def test_pause_while_a_chapter_jump_loads_its_file_pauses(signed_in: Page, live: Live) -> None:
     """A chapter in another file, chosen while the voice plays, plays once that file is in;
     until then the audio is paused without a `pause` event and the button still says Pause.
