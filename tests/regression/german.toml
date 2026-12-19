@@ -9143,3 +9143,23 @@ expected = [
     "Es waren 3 bis 12 Watt.",
     "Am 12.03.2019 W war es.",
 ]
+
+[[case]]
+id = "de-citations-a-sentence-end-after-an-abbreviation-heard-as-printed"
+audit = 0
+issue = 2358
+language = "de"
+goal = "Ist die Kategorie Abkürzungen aus, hört man eine Abkürzung wie gedruckt, mit ihrem Punkt; eine entfernte Quellenangabe nach ihr nimmt den Punkt des Satzes mit, wie nach 'etc.': 'Äpfel usw.; (Smith, 2019). Dann B' las sich 'Äpfel usw.. Dann B' und 'Siehe Kap. (Müller, 2019). Dann mehr.' 'Siehe Kap.. Dann mehr.' (#2358). Ist die Kategorie an, behält der Satz seinen eigenen Punkt nach den Worten (#227, #2167)."
+switched_off = ["abbreviations"]
+blocks = [
+    { kind = "paragraph", text = "Äpfel usw.; (Smith, 2019). Dann B" },
+    { kind = "paragraph", text = "Obst z.B.; (Smith, 2019). Dann B" },
+    { kind = "paragraph", text = "Siehe Kap. (Müller, 2019). Dann mehr." },
+    { kind = "paragraph", text = "Wort; (Smith, 2019). Dann B" },
+]
+expected = [
+    "Äpfel usw. Dann B",
+    "Obst z.B. Dann B",
+    "Siehe Kap. Dann mehr.",
+    "Wort. Dann B",
+]

@@ -1020,6 +1020,7 @@ class CitationStep(TextStep):
             editions=edition_signal(document),
             # with links switched off a link is read: no join word goes past it (#628)
             links_read=Category.LINKS in context.switched_off,
+            abbreviations_read=Category.ABBREVIATIONS not in context.switched_off,
         )
         # read as a second run reads (its row): without hidden runs (#434), dropped accents
         # (#127), an accent joined to its letter as that one letter ("´Marasovic", #1329),
@@ -1172,6 +1173,7 @@ class _Rules:
         keys: frozenset[str] = frozenset(),
         links_read: bool = False,
         units_read: bool = True,
+        abbreviations_read: bool = True,
         editions: bool = False,
     ) -> None:
         # the job's whole language tag ("de-AT"): its words are those of its language, but
@@ -1182,6 +1184,9 @@ class _Rules:
         self.words = words
         self.editions = editions  # the document cites two editions: page pairs cite (D-812)
         self.links_read = links_read  # the links category is off: links stay in the script
+        # False with the abbreviations category off: each abbreviation is heard as printed,
+        # its full stop with it, so that full stop ends a sentence as after "etc." (#2358)
+        self.abbreviations_read = abbreviations_read
         # False where the units step asks this step, so this step must not ask it in turn
         self.units_read = units_read
         self.keys = keys  # the keys the document's entries print (#254, #377)
@@ -3541,6 +3546,8 @@ class _Rules:
         the sentence would lose its end ("Siehe Kap. (Müller, 2019). Dann", #227). Asked
         with the citations still in the text: that step's own readings ask where they go
         (#405)."""
+        if not self.abbreviations_read:
+            return False
         return ending_at(readings_of(BEFORE_CITATIONS, text, self.language), end) is not None
 
     def _is_citation(self, text: str, part: tuple[int, int]) -> bool:
