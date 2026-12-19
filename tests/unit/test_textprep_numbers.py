@@ -777,6 +777,7 @@ def test_characters_not_read_do_not_hide_a_number(printed: str, said: str) -> No
 @example(make_document([(BlockKind.PARAGRAPH, "x¹ x10^3 x 3 and y^{12} x10²")]))  # #1906
 @example(make_document([(BlockKind.PARAGRAPH, "y¹,1 x 3 and 10²,12x3 and y¹,1,2 x10²")]))  # #2145
 @example(make_document([(BlockKind.PARAGRAPH, "10^210^2")]))  # #2187
+@example(make_document([(BlockKind.PARAGRAPH, "1999-02-01 x3:3")]))  # #2519
 def test_the_step_keeps_the_contract_on_any_document(document: Document) -> None:
     check_text_step(STEP, [document], allow_ask=False)
 
@@ -829,6 +830,29 @@ def test_an_x_after_a_power_and_glued_comma_digits_reads_as_on_a_second_run(
     ],
 )
 def test_a_chained_caret_power_reads_the_same_on_a_second_run(printed: str, said: str) -> None:
+    assert _both_runs(printed, "en") == (said, said)
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        # #2519 (D-577): the x after an ISO date that this step reads "times" counts as read for
+        # a ratio or power glued after it, as a second run finds "times" there (as #1903 for a
+        # fraction's x)
+        ("1999-02-01 x3:3", "1 February 1999 times 3 to 3"),
+        ("On 2019-12-03 x3:1 here.", "On 3 December 2019 times 3 to 1 here."),
+        ("On 2019-12-03 X3:1 here.", "On 3 December 2019 times 3 to 1 here."),
+        ("On 2019-12-03 x10^3 here.", "On 3 December 2019 times 10 to the power of 3 here."),
+        # spaced, as before
+        ("On 2019-12-03 x 3:1 here.", "On 3 December 2019 times 3 to 1 here."),
+        # an x the date leaves as printed keeps what is glued after it as printed too
+        ("Code 2019-12-03x3:1 held.", "Code 2019-12-03x3:1 held."),
+        ("On 2019-12-03 x −3:1 here.", "On 3 December 2019 x minus 3 to 1 here."),
+    ],
+)
+def test_a_ratio_or_power_glued_after_a_dates_read_x_reads_as_on_a_second_run(
+    printed: str, said: str
+) -> None:
     assert _both_runs(printed, "en") == (said, said)
 
 
