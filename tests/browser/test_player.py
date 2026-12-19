@@ -19,7 +19,7 @@ import pdf_maker
 import pytest
 from epub_maker import make_epub
 from pdf_maker import Rect, Text, make_pdf
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page, Route, expect
 from test_epub_page_markers_golden import BACK, CHAPTER, FRONT
 from test_flow import open_paper
 
@@ -697,6 +697,92 @@ def test_a_second_jump_while_a_file_loads_wins(signed_in: Page, live: Live) -> N
     time = page.evaluate("() => document.getElementById('audio').currentTime")
     assert time < 6, time  # in chapter 1, not at the later sentence's time
     assert highlighted(page) == early
+
+
+def test_a_jump_while_the_page_s_file_is_on_its_way_waits_for_it(
+    signed_in: Page, live: Live
+) -> None:
+    """A sentence chosen on a page whose file has not come yet is played once it has, from
+    that sentence. The place was given to the audio before the file was in, which Linux
+    WebKit now and then forgot: the voice then stood at the chapter's start, and the figures
+    pane emptied (#2518). The audio is given no place before it knows the file."""
+    page = signed_in
+    make_audiobook(page, live)
+    page.add_init_script(
+        """(() => {
+            const own = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime');
+            window.early = [];
+            Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', {
+                configurable: true,
+                get() { return own.get.call(this); },
+                set(time) {
+                    if (this.readyState < 1) window.early.push(time);
+                    own.set.call(this, time);
+                },
+            });
+        })()"""
+    )
+    held: list[Route] = []
+    page.route("**/audiobook/**", lambda route: held.append(route))
+    # opened again, not reloaded: the load event waits for the audio's data in WebKit
+    address = page.url
+    page.goto("about:blank")
+    page.goto(address, wait_until="domcontentloaded")
+    at_rest(page)
+    page.wait_for_function("() => document.getElementById('audio').getAttribute('src')")
+    target = chunk_id(page, "Things happen")
+    page.locator(f"#{target}").click()
+    page.unroute("**/audiobook/**")
+    for route in held:
+        route.continue_()
+    start = page.evaluate(
+        f"""() => {{
+            const data = JSON.parse(document.getElementById('player-data').textContent);
+            const chunk = Number(document.getElementById('{target}').dataset.chunk);
+            return data.chunks[chunk][0] - data.chapters[data.chunks[chunk][2]].offset;
+        }}"""
+    )
+    assert start > 0.2
+    page.wait_for_function("() => !document.getElementById('audio').paused")
+    wait_for_seek(page)
+    assert page.evaluate("() => window.early") == []
+    time = page.evaluate("() => document.getElementById('audio').currentTime")
+    assert start - 0.05 <= time <= start + 1.5, (start, time)
+    assert highlighted(page) == target
+    assert not live.outside
+
+
+def test_pause_while_a_chapter_jump_loads_its_file_pauses(signed_in: Page, live: Live) -> None:
+    """A chapter in another file, chosen while the voice plays, plays once that file is in;
+    until then the audio is paused without a `pause` event and the button still says Pause.
+    A press on it then is a pause: it started the voice, which played on after the file came
+    (WebKit on macOS, where files come slowly, #2518)."""
+    page = signed_in
+    make_audiobook(page, live)
+    page.locator(f"#{chunk_id(page, 'Things happen')}").click()
+    expect(page.locator("#play")).to_have_attribute("aria-label", "Pause")
+    held: list[Route] = []
+    page.route("**/audiobook/**", lambda route: held.append(route))
+    open_side_panel(page)
+    page.get_by_role("navigation", name="Chapters").get_by_role("button").filter(
+        has_text="Methods"
+    ).click()
+    page.wait_for_function("() => document.getElementById('audio').src.includes('Methods')")
+    expect(page.locator("#play")).to_have_attribute("aria-label", "Pause")
+    page.locator("#play").click()
+    expect(page.locator("#play")).to_have_attribute("aria-label", "Play")
+    page.unroute("**/audiobook/**")
+    for route in held:
+        route.continue_()
+    wait_for_seek(page)
+    page.evaluate(
+        "() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))"
+    )
+    page.wait_for_timeout(300)
+    assert paused(page)
+    expect(page.locator("#play")).to_have_attribute("aria-label", "Play")
+    assert highlighted(page) == chunk_id(page, "Methods")
+    assert not live.outside
 
 
 def test_a_second_step_while_the_file_loads_stays_on_its_sentence(

@@ -18,7 +18,7 @@ from typing import Any
 import pytest
 from pdf_maker import Rect, Text, make_pdf
 from playwright.sync_api import Page, expect
-from test_captures import flags_at, rows, told
+from test_captures import flags_at, rows, staged_boxes, told
 from test_figures_pane import frames, move_to, open_book, shows, wait_shown
 from test_player import paused, wait_for_seek
 
@@ -95,6 +95,14 @@ def audio_at(page: Page) -> tuple[bool, float]:
     return bool(found[0]), float(found[1])
 
 
+def english(page: Page) -> None:
+    """The page again without the German `Accept-Language`, loaded anew. Not by a reload:
+    WebKit's reload sends the request's headers as they were, the language a test dropped
+    included (#2517)."""
+    page.set_extra_http_headers({})
+    page.goto(page.url)
+
+
 def chart_book(page: Page, live: Live, tmp_path: Path) -> tuple[int, int, int, str]:
     """The chart's book opened with its figure in the pane; its item's row."""
     open_book(page, live, tmp_path, "chart.pdf", chart_pdf())
@@ -143,10 +151,14 @@ def test_by_keyboard_an_item_is_quoted_with_its_flags_and_the_audio_untouched(
         ".contains(document.getElementById('item-capture-menu'))",
         block,
     )
-    box = menu(page).bounding_box()
-    assert box is not None
-    assert capture_box is not None
-    assert box["y"] >= capture_box["y"] + capture_box["height"] - 1
+    # both boxes at one moment: a menu that would end below the list scrolls the list, the
+    # button with it, as in WebKit while the picture has not arrived (#2517)
+    menu_top, button_foot = page.evaluate(
+        """() => [document.getElementById('item-capture-menu').getBoundingClientRect().top,
+            document.querySelector("button.pane-capture[aria-expanded='true']")
+                .getBoundingClientRect().bottom]"""
+    )
+    assert menu_top >= button_foot - 1
     # the arrows wrap, Home and End go to the ends
     page.keyboard.press("ArrowUp")
     expect(entry(page, "Mark")).to_be_focused()
@@ -649,9 +661,8 @@ def test_axe_passes_with_the_menu_open_and_flags_shown(
         check_axe(page, f"{where}, menu open")
         page.keyboard.press("Escape")
     # what a screen reader is given
-    page.set_extra_http_headers({})
+    english(page)
     page.emulate_media(color_scheme="light")
-    page.reload()
     at_rest(page)
     ((at, _, _, _),) = shows(page)
     move_to(page, at + 0.2)
@@ -889,8 +900,7 @@ def test_a_notice_with_nothing_to_capture_says_so_and_asks_the_server_nothing(
                 expect(page.locator("#capture-composer textarea")).to_have_count(0)
     page.wait_for_timeout(300)
     assert sent == []
-    page.set_extra_http_headers({})
-    page.reload()
+    english(page)
     at_rest(page)
     # while the voice plays, in the notice's first 1.2 s, the sentence just heard is captured
     play_at(page, notice)
@@ -924,9 +934,7 @@ def test_with_no_pane_shown_the_keys_on_a_notice_do_the_same_and_focus_shows_the
     staged = page.locator("#focus-flags .flag.f-quote")
     expect(staged).to_be_visible()
     expect(page.locator("#focus-now")).to_have_text("Spoken notice: Figure 1 is skipped.")
-    box, now = staged.bounding_box(), page.locator("#focus-now").bounding_box()
-    assert box is not None
-    assert now is not None
+    box, now = staged_boxes(page, "quote")
     assert now["y"] - 1 <= box["y"] <= now["y"] + now["height"]
     move_to(page, chunk_start(page, opens) + 0.05)
     expect(page.locator("#focus-now")).to_contain_text("Fig.")

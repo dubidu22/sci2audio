@@ -53,6 +53,16 @@ def open_paper(page: Page, live: Live) -> str:
     return page.url.rsplit("/", 1)[1].split("#")[0]
 
 
+def held(page: Page, spoken: int) -> None:
+    """Wait until the job card shows the run the voice holds after `spoken` sentences, the
+    first chapter's Start listening too once those finish it: each line or box a later event
+    draws above Pause moves the button, and a click aimed at it before then hit what came in
+    its place and sent no cancel (WebKit and Firefox, #2518)."""
+    expect(page.locator("#job-progress")).to_have_text(re.compile(rf"^{spoken} of \d+ sentences"))
+    if spoken >= 2:  # the paper's first chapter is two sentences
+        expect(page.locator("#start-listening")).to_be_visible()
+
+
 def update(page: Page) -> None:
     page.get_by_role("button", name="Update the analysis").click()
     expect(page.locator("#changed")).to_be_hidden()  # the page came back with a new report
@@ -223,6 +233,7 @@ def test_progress_while_speaking_and_pause(signed_in: Page, live: Live) -> None:
     page.wait_for_url(re.compile(r"/jobs/[0-9a-f]{16}-audio-\d+"))
     try:
         assert hold.reached.wait(30)
+        held(page, 1)
         expect(page.locator("#job-chapter")).to_have_text(re.compile(r"^Speaking chapter \d of 2$"))
         expect(page.locator("#job-progress")).to_contain_text(re.compile(r"\d of \d sentences"))
         expect(page.locator("#job-left")).to_contain_text("measuring the speed")
@@ -259,6 +270,7 @@ def test_pause_then_resume_speaks_only_what_is_missing(signed_in: Page, live: Li
     page.wait_for_url(re.compile(r"/jobs/[0-9a-f]{16}-audio-\d+"))
     try:
         assert hold.reached.wait(30)
+        held(page, 2)
         with page.expect_response(
             re.compile(r"/api/v1/jobs/[^/]+/cancel$")
         ):  # the cancel is in before the gate opens
@@ -317,6 +329,7 @@ def test_resume_of_a_paused_replace_never_asks_to_replace_again(
     page.wait_for_url(lambda url: url != refused and "/jobs/" in url)
     try:
         assert hold.reached.wait(30)
+        held(page, 2)
         with page.expect_response(re.compile(r"/api/v1/jobs/[^/]+/cancel$")):
             page.get_by_role("button", name="Pause").click()
     finally:
@@ -359,6 +372,7 @@ def test_resume_of_a_paused_regenerate_goes_on_as_one(signed_in: Page, live: Liv
     page.goto(f"{live.url}/jobs/{made.json()['id']}")
     try:
         assert hold.reached.wait(30)
+        held(page, 2)
         with page.expect_response(re.compile(r"/api/v1/jobs/[^/]+/cancel$")):
             page.get_by_role("button", name="Pause").click()
     finally:
@@ -389,6 +403,7 @@ def paused_then_saved(page: Page, live: Live) -> JobRecord:
     page.wait_for_url(re.compile(r"/jobs/[0-9a-f]{16}-audio-\d+"))
     try:
         assert hold.reached.wait(30)
+        held(page, 2)
         with page.expect_response(re.compile(r"/api/v1/jobs/[^/]+/cancel$")):
             page.get_by_role("button", name="Pause").click()
     finally:
@@ -455,6 +470,7 @@ def test_a_paused_first_build_resumes_without_replace(signed_in: Page, live: Liv
     page.wait_for_url(re.compile(r"/jobs/[0-9a-f]{16}-audio-\d+"))
     try:
         assert hold.reached.wait(30)
+        held(page, 1)
         with page.expect_response(re.compile(r"/api/v1/jobs/[^/]+/cancel$")):
             page.get_by_role("button", name="Pause").click()
     finally:
@@ -528,6 +544,7 @@ def test_cancel_deletes_the_speech_cache_only_once_the_voice_stopped(
     job = page.url.rsplit("/", 1)[1].split("#")[0]
     try:
         assert hold.reached.wait(30)
+        held(page, 1)
         page.get_by_text("Cancel", exact=True).click()  # the confirm opens
         confirm = page.locator("#cancel-box")
         expect(confirm).to_contain_text("deletes the speech cache")
@@ -575,6 +592,7 @@ def test_cancel_gives_up_on_a_voice_that_does_not_stop(
     job = page.url.rsplit("/", 1)[1].split("#")[0]
     try:
         assert hold.reached.wait(30)
+        held(page, 1)
         page.locator("#job-cancel-open").click()
         cancel = page.get_by_role("button", name="Cancel and delete the speech cache")
         cancel.click()
@@ -1148,6 +1166,7 @@ def test_the_cards_buttons_wait_for_the_script(signed_in: Page, live: Live) -> N
     page.wait_for_url(re.compile(r"/jobs/[0-9a-f]{16}-audio-\d+"))
     try:
         assert hold.reached.wait(30)
+        held(page, 1)
         release = reload_holding_back_app_js(page, live)
         pause, cancel = page.locator("#job-pause"), page.locator("#job-cancel")
         expect(pause).to_be_disabled()

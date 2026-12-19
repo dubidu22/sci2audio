@@ -203,7 +203,8 @@ def test_the_newest_picture_has_its_size_before_it_arrives(
     for key in ("End", "Home"):
         held.clear()
         page.route("**/figures/**", hold)
-        page.reload()
+        # the load event waits for the text's own pictures, held too, in WebKit
+        page.reload(wait_until="domcontentloaded")
         at_rest(page)
         expect(page.locator("#timeline")).to_be_enabled()
         resize_pane(page, key)

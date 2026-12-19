@@ -9,7 +9,7 @@ from playwright.sync_api import Page, expect
 from test_flow import open_paper, update
 from web_helpers import plugin_steps
 
-from conftest import Live, check_axe
+from conftest import Live, check_axe, tab_key
 from sci2audio.app import JobRunner
 
 
@@ -37,7 +37,7 @@ def test_the_plugin_switch_works_by_keyboard_and_passes_axe(signed_in: Page, liv
     # reached with Tab from the control before it: the closed line of the kinds of change
     # this paper has none of (#1513)
     page.locator("#kinds-empty summary").focus()
-    page.keyboard.press("Tab")
+    page.keyboard.press(tab_key(page))
     expect(switch).to_be_focused()
     page.keyboard.press("Space")
     expect(switch).to_be_checked()

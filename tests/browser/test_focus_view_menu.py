@@ -21,7 +21,7 @@ from test_view_menu import button as sheet_button
 from test_view_menu import checked as sheet_checked
 from test_view_menu import menu as sheet_menu
 
-from conftest import Live, at_rest, check_axe
+from conftest import Live, at_rest, check_axe, tab_key
 
 NAMES = ("Figures pane", "Footnote strip", "Leave Focus listening", "Settings…")
 GERMAN = ("Abbildungsbereich", "Fußnotenstreifen", "Fokus-Hören verlassen", "Einstellungen …")
@@ -194,13 +194,13 @@ def test_the_menu_works_by_keyboard_and_opens_settings(
     page = signed_in
     open_both(page, live, tmp_path)
     enter_focus(page)
-    page.keyboard.press("Tab")
+    page.keyboard.press(tab_key(page))
     expect(button(page)).to_be_focused()
     page.keyboard.press("ArrowDown")
     expect(item(page, "Figures pane")).to_be_focused()
     page.keyboard.press("ArrowUp")
     expect(item(page, "Settings…")).to_be_focused()
-    page.keyboard.press("Tab")
+    page.keyboard.press(tab_key(page))
     closed(page)
     expect(page.locator("#focus-off")).to_be_focused()
     button(page).focus()

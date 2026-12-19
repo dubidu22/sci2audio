@@ -27,7 +27,7 @@ from test_footnote_strip import (
     wait_shown,
 )
 
-from conftest import Live, at_rest, check_axe, tab_key
+from conftest import Live, at_rest, check_axe, click_focuses, tab_key
 
 # three groups: one note after "It works.", two after "It holds.", one after "It ends."
 GROUPED = (
@@ -110,7 +110,12 @@ def test_the_arrows_step_by_group_up_to_the_current_one_and_leave_the_audio(
     back.click()
     wait_shown(page, first)
     at_ends(page, True, False)
-    expect(back).to_be_focused()  # at its end the button keeps the focus, and does nothing
+    # at its end the button keeps the focus, and does nothing; in Safari the click gave it
+    # none (#498), so there the keys reach it as a person's would
+    if click_focuses(page):
+        expect(back).to_be_focused()
+    else:
+        back.focus()
     page.keyboard.press("Enter")
     frames(page)
     wait_shown(page, first)
@@ -119,7 +124,10 @@ def test_the_arrows_step_by_group_up_to_the_current_one_and_leave_the_audio(
     forward.click()
     wait_shown(page, third)
     at_ends(page, False, True)
-    expect(forward).to_be_focused()
+    if click_focuses(page):
+        expect(forward).to_be_focused()
+    else:
+        forward.focus()
     page.keyboard.press("Enter")
     frames(page)
     wait_shown(page, third)
