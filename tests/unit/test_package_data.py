@@ -65,6 +65,22 @@ def test_the_fonts_and_their_licences_are_in_the_wheel() -> None:
     assert wanted <= shipped()
 
 
+def test_katex_and_its_licences_are_in_the_wheel() -> None:
+    # KaTeX's script, stylesheet and 20 fonts ship with its MIT licence and the fonts' OFL
+    # text (#2475); the fonts' .woff and .ttf, which a browser asks for only if it cannot
+    # read woff2, do not
+    katex = "sci2audio/web/static/katex/"
+    files = {name for name in shipped() if name.startswith(katex)}
+    assert len([name for name in files if name.endswith(".woff2")]) == 20
+    assert {
+        f"{katex}katex.min.js",
+        f"{katex}katex.min.css",
+        f"{katex}LICENSE",
+        f"{katex}fonts/OFL-katex.txt",
+    } <= files
+    assert not [name for name in files if name.endswith((".woff", ".ttf"))]
+
+
 def test_the_wheel_names_the_font_licence_and_carries_its_texts(tmp_path: Path) -> None:
     # the wheel holds GPL code and OFL fonts: its metadata says both (#409),
     built = Path(
@@ -74,13 +90,16 @@ def test_the_wheel_names_the_font_licence_and_carries_its_texts(tmp_path: Path) 
         names = wheel.namelist()
         info = next(name for name in names if name.endswith(".dist-info/METADATA"))
         metadata = Parser().parsestr(wheel.read(info).decode("utf-8"))
-    # and TeX's American hyphenation patterns, which carry their notice inside (#1870)
+    # and TeX's American hyphenation patterns, which carry their notice inside (#1870), and
+    # KaTeX, MIT, whose fonts are OFL-1.1 too (#2475)
     assert metadata["License-Expression"] == (
-        "GPL-3.0-or-later AND OFL-1.1 AND FSFAP-no-warranty-disclaimer"
+        "GPL-3.0-or-later AND OFL-1.1 AND FSFAP-no-warranty-disclaimer AND MIT"
     )
     assert set(metadata.get_all("License-File") or []) >= {
         "src/sci2audio/web/static/fonts/OFL-atkinson.txt",
         "src/sci2audio/web/static/fonts/OFL-literata.txt",
+        "src/sci2audio/web/static/katex/LICENSE",
+        "src/sci2audio/web/static/katex/fonts/OFL-katex.txt",
     }
     licences = {
         name.split(".dist-info/licenses/", 1)[1] for name in names if ".dist-info/licenses/" in name
@@ -88,4 +107,6 @@ def test_the_wheel_names_the_font_licence_and_carries_its_texts(tmp_path: Path) 
     assert {
         "src/sci2audio/web/static/fonts/OFL-atkinson.txt",
         "src/sci2audio/web/static/fonts/OFL-literata.txt",
+        "src/sci2audio/web/static/katex/LICENSE",
+        "src/sci2audio/web/static/katex/fonts/OFL-katex.txt",
     } <= licences

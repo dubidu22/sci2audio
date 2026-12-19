@@ -724,6 +724,8 @@ def test_no_page_loads_anything_from_outside() -> None:
             '<script id="strings" type="application/json">',  # data, not code (D-256)
             '<script src="/static/app.js" defer>',
             '<script src="/static/player.js" defer>',  # the listen page only (D-302)
+            # before it, for a document with a Markdown formula to draw only (#2475)
+            '<script src="/static/katex/katex.min.js" defer>',
             '<script id="player-data" type="application/json">',  # data, not code
         ]
     )

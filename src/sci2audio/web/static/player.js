@@ -369,6 +369,7 @@ function readAlong() {
       for (const item of added) {
         paneItems.set(Number(item.dataset.block), item);
         figuresIn(item); // in the page: a picture in the template never loads
+        drawTex(item);
         watchMaths(item);
         holdPictures(item);
         // drawn disabled until wired, as the page's own (#350)
@@ -1376,6 +1377,56 @@ function readAlong() {
       mathWatch?.observe(box);
     }
   }
+  // A Markdown file's TeX drawn with KaTeX (#2475, decisions 6 to 9): the server hands each
+  // formula's TeX in the `data-tex` of an empty, hidden box and shows the TeX as before.
+  // Drawn, the box shows and the TeX goes into the fold waiting hidden before it; any error,
+  // or KaTeX not loaded, leaves the page as it came, with nothing in red. renderToString,
+  // not render: KaTeX sets `style` attributes (the arrow of \vec), which the CSP refuses as
+  // markup, so each is moved to a data attribute and set through the CSSOM instead.
+  const TEX_LIMIT = 10000; // characters; longer TeX is not tried
+  function texOptions() {
+    return {
+      displayMode: true,
+      throwOnError: true,
+      strict: false,
+      maxSize: 10,
+      maxExpand: 200,
+      // a link, picture or raw HTML stays TeX: throwing keeps the text, where `false` would
+      // print the command's name in red
+      trust: () => { throw new Error("not drawn"); },
+      // a fresh object each time: \gdef in one formula never reaches the next
+      macros: { "\\label": "\\@firstoftwo{}{#1}" }, // TeX prints no \label
+    };
+  }
+  function drawTex(root) {
+    if (!root || !window.katex) return;
+    for (const box of root.querySelectorAll(".math-box[data-tex]")) {
+      const tex = box.dataset.tex;
+      box.removeAttribute("data-tex");
+      if (tex.length > TEX_LIMIT) continue;
+      let markup;
+      try {
+        markup = window.katex.renderToString(tex, texOptions());
+      } catch {
+        continue;
+      }
+      const holder = box.firstElementChild;
+      holder.innerHTML = markup.replace(/(\s)style="/g, "$1data-style=\"");
+      for (const styled of holder.querySelectorAll("[data-style]")) {
+        styled.style.cssText = styled.dataset.style;
+        styled.removeAttribute("data-style");
+      }
+      box.hidden = false;
+      const fold = box.nextElementSibling;
+      const printed = fold?.nextElementSibling;
+      if (fold?.matches("details[hidden]") && printed?.matches("p.printed")) {
+        fold.append(printed);
+        fold.hidden = false;
+      }
+    }
+  }
+  drawTex(text);
+  drawTex(paneList);
   watchMaths(text);
   if (paneList) watchMaths(paneList);
   document.fonts?.ready.then(() => {
@@ -3028,6 +3079,7 @@ function readAlong() {
       text.append(section);
       laidOut(section);
       figuresIn(section);
+      drawTex(section);
       watchMaths(section);
       for (const button of section.querySelectorAll(".shown-beside")) button.disabled = false;
       takeItems(part.pane, part.shows, part.silent, part.items); // its figures and tables for the pane (#2304)

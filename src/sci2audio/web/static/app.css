@@ -413,6 +413,14 @@ mtd.cell-right { text-align: right; }
 .math-box { overflow-x: auto; overflow-y: hidden; padding: 4px 2px; font-size: 17px; }
 .math-box:focus-visible { outline-offset: -2px; }
 .notice .math-box { margin: 8px 0 0 32px; }
+/* a Markdown file's TeX drawn by KaTeX (#2475), whose own stylesheet stays unmodified. It
+   numbers align, gather and equation by itself with a counter: numbers the file does not
+   hold, changing with what is visible, so none is drawn (decision 4). A \tag it places at
+   the box's right edge, where in a narrow pane it lay over the formula's end: here it
+   follows the formula (decision 5). The class names are KaTeX 0.19.1's. */
+.math-box .katex .eqn-num::before, .math-box .katex .mml-eqn-num::before { content: none; }
+.math-box .katex-display > .katex > .katex-html > .katex-tag { position: static; margin-left: 2em; }
+.math-box .katex-display { margin: 0; }
 .unread { color: var(--pencil); }
 .unread-tag { font-family: var(--ui); font-weight: 700; font-size: 13px; }
 .read-along .block.footnote, .read-along .block.caption { font-size: 16px; line-height: 1.65; color: var(--ink-2); }

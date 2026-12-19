@@ -8,14 +8,15 @@ process (`extract_pdf_regions`). An EPUB picture is read from the book by its `r
 EPUB formula of one line is drawn from the MathML the book holds (#2474), rebuilt from
 allow-lists by extraction (`extract_epub_formulas`), its text kept in the fold: the book is
 read again when the page is drawn, once per book and set of formula lines (`Formulas`), and
-nothing is drawn unless the file and every line are the record's own. Plain text shows
-none, and a Markdown file uploaded shows none of the pictures beside it: sci2audio keeps
-only the text file (D-771 Q1). A Markdown file the command line opened by
-its path has its pictures copied into its working folder (`app.pictures`, #579), and a
-command-line job shows those. A picture a Markdown file holds itself, as a `data:` address,
-is kept in the working folder of either, and both show it (#1121). Nothing here takes a
-path from a request: the address names a block and an image by number, and everything else
-comes from the project's own records.
+nothing is drawn unless the file and every line are the record's own. A Markdown file's
+display formula is handed to the page as the TeX the file holds (`extract_markdown_formulas`,
+#2475), the same way, for KaTeX to draw there. Plain text shows none, and a Markdown file
+uploaded shows none of the pictures beside it: sci2audio keeps only the text file (D-771
+Q1). A Markdown file the command line opened by its path has its pictures copied into its
+working folder (`app.pictures`, #579), and a command-line job shows those. A picture a
+Markdown file holds itself, as a `data:` address, is kept in the working folder of either,
+and both show it (#1121). Nothing here takes a path from a request: the address names a
+block and an image by number, and everything else comes from the project's own records.
 
 A command-line job (`sci2audio listen`, #580) has no project and its folders are read-only
 to the server: its images come from the file `listen` was given, only while that file's
@@ -59,6 +60,7 @@ from sci2audio.extraction import (
     Region,
     extract_epub_formulas,
     extract_epub_picture,
+    extract_markdown_formulas,
     extract_pdf_regions,
     region_scale,
 )
@@ -545,11 +547,21 @@ def _crops_in(figures: Path) -> Iterator[tuple[Path, float, int]]:
 
 
 def formula_lines(document: Document) -> dict[str, str]:
-    """The lines whose formulas may be drawn, by id, with their text in the record: the line
-    of each FORMULA block of exactly one line, in an EPUB only (MathML or TeX typed into a
-    Markdown file keeps its text)."""
+    """The lines whose formulas may be drawn from MathML, by id, with their text in the
+    record: the line of each FORMULA block of exactly one line, in an EPUB only (MathML
+    typed into a Markdown file keeps its text; its TeX is `tex_lines`)."""
+    return _one_line_formulas(document, SourceFormat.EPUB)
+
+
+def tex_lines(document: Document) -> dict[str, str]:
+    """The lines whose TeX may be drawn (#2475), as `formula_lines`, in a Markdown file
+    only: an EPUB's TeX stays text, since nothing there says its delimiters are TeX."""
+    return _one_line_formulas(document, SourceFormat.MARKDOWN)
+
+
+def _one_line_formulas(document: Document, kind: SourceFormat) -> dict[str, str]:
     content = document.content
-    if content.source.format is not SourceFormat.EPUB:
+    if content.source.format is not kind:
         return {}
     texts = {line.id: line.text for page in content.pages for line in page.lines}
     found: dict[str, str] = {}
@@ -563,10 +575,11 @@ def formula_lines(document: Document) -> dict[str, str]:
 
 class Formulas:
     """The drawn formulas of the books the Listen page showed, by line id, kept in memory for
-    at most `kept` books, least recently used first out; one per server. A book is kept by
-    its document's id and the lines asked for, so the same file analysed again with other
-    formula lines is read again. A failed read is not kept, so the next load tries again;
-    two requests for one book at the same time read it once."""
+    at most `kept` books, least recently used first out; one per server: an EPUB's MathML
+    (`of`) and a Markdown file's TeX (`tex_of`, #2475). A book is kept by its document's id
+    and the lines asked for, so the same file analysed again with other formula lines is
+    read again. A failed read is not kept, so the next load tries again; two requests for
+    one book at the same time read it once."""
 
     def __init__(self, kept: int = KEPT_BOOKS) -> None:
         self._guard = threading.Lock()
@@ -583,6 +596,33 @@ class Formulas:
         without a formula, and while the file is gone or is not the document's own. `key`
         names the document among the server's."""
         lines = formula_lines(document)
+        sha256 = document.content.source.sha256
+        return self._kept_or_read(
+            key, source, lines, lambda path: extract_epub_formulas(path, sha256, lines)
+        )
+
+    def tex_of(self, key: str, source: Path | None, document: Document) -> dict[str, str]:
+        """The TeX of each formula of the Markdown `document`, as its file `source` holds it,
+        by line id; {} as for `of`. Only a line whose whole text is found in the file has
+        its TeX (`extract_markdown_formulas`): a text two formulas share has none."""
+        lines = tex_lines(document)
+        sha256 = document.content.source.sha256
+
+        def read(path: Path) -> dict[str, str] | None:
+            typed = extract_markdown_formulas(path, sha256)
+            if typed is None:
+                return None
+            return {line: typed[text] for line, text in lines.items() if text in typed}
+
+        return self._kept_or_read(key, source, lines, read)
+
+    def _kept_or_read(
+        self,
+        key: str,
+        source: Path | None,
+        lines: dict[str, str],
+        read: Callable[[Path], dict[str, str] | None],
+    ) -> dict[str, str]:
         if not lines or source is None:
             return {}
         asked = hashlib.sha256(json.dumps(sorted(lines.items())).encode()).hexdigest()
@@ -595,14 +635,14 @@ class Formulas:
                     self._kept.move_to_end((key, asked))
                     return found
             try:
-                read = extract_epub_formulas(source, document.content.source.sha256, lines)
+                found = read(source)
             except Exception:  # any failure to read draws the text, never an error page
                 logger.exception("the formulas of %s could not be read", source.name)
-                read = None
-            if read is None:
+                found = None
+            if found is None:
                 return {}
             with self._guard:
-                self._kept[(key, asked)] = read
+                self._kept[(key, asked)] = found
                 while len(self._kept) > self._size:
                     self._kept.popitem(last=False)
-            return read
+            return found

@@ -7,3 +7,6 @@ tests/stress/** -text
 # TeX's American hyphenation patterns ship unmodified (#1870): no line-end conversion, so a
 # test can check the file against its SHA-256 on every system.
 src/sci2audio/textprep/data/en/hyph-en-us.tex -text
+# KaTeX ships unmodified (#2475): no line-end conversion, so a test can check each file
+# against its SHA-256 in THIRD_PARTY_LICENSES.md on every system.
+src/sci2audio/web/static/katex/** -text

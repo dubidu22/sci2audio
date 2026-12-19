@@ -63,16 +63,21 @@
     own language, as a screen reader reads an aria-label in its element's language; inside it
     the markup, rebuilt from allow-lists by extraction, in the document's language and kept
     from translation. No role="math": the math element carries its own. The box scrolls
-    sideways while the formula is wider than it, and player.js then gives it a Tab stop. -#}
+    sideways while the formula is wider than it, and player.js then gives it a Tab stop.
+    A Markdown file's formula (#2475, decision 9) arrives empty and hidden, its TeX in
+    `data-tex`, escaped here: player.js draws it with KaTeX and shows the box, or leaves the
+    page as it is. -#}
 {% macro formula(item) -%}
-<div class="math-box" role="group" aria-label="{{ item.name(t) }}" lang="{{ item.language if item.label else t('common.language') }}"><div lang="{{ item.language }}" translate="no">{{ item.maths|safe }}</div></div>
+<div class="math-box" role="group" aria-label="{{ item.name(t) }}" lang="{{ item.language if item.label else t('common.language') }}"{% if item.tex %} data-tex="{{ item.tex }}" hidden{% endif %}><div lang="{{ item.language }}" translate="no">{{ item.maths|safe }}</div></div>
 {%- endmacro %}
 {#- What an item holds besides its images: its code, or the text the file holds for it, folded
     away under an image or a drawn formula. `language` is the document's, where the text
-    around is not in it. -#}
+    around is not in it. TeX still to be drawn stays shown; its fold waits hidden before it,
+    and player.js moves the text into it once the formula is drawn (#2475). -#}
 {% macro words(item, language='') -%}
 {% if item.code %}<pre class="code" translate="no"{% if language %} lang="{{ language }}"{% endif %}><code>{{ item.code }}</code></pre>
 {% elif item.printed and (item.images or item.maths) %}{% if item.maths %}{{ formula(item) }}{% endif %}<details><summary lang="{{ t('common.language') }}">{{ t('listen.found') }}</summary><p class="printed"{% if language %} lang="{{ language }}"{% endif %}>{{ item.printed }}</p></details>
+{% elif item.printed and item.tex %}{{ formula(item) }}<details hidden><summary lang="{{ t('common.language') }}">{{ t('listen.found') }}</summary></details><p class="printed"{% if language %} lang="{{ language }}"{% endif %}>{{ item.printed }}</p>
 {% elif item.printed %}<p class="printed"{% if language %} lang="{{ language }}"{% endif %}>{{ item.printed }}</p>{% endif %}
 {%- endmacro %}
 {% macro shown_beside(block) -%}
@@ -106,7 +111,7 @@
   <p>{{ icon('skip') }}<span><b lang="{{ t('common.language') }}">{{ t('listen.notice') }}</b> {{ block.notice }}</span></p>
   {% if shown %}{{ shown_beside(block.index) }}{% endif %}
   {% for figure in block.figures %}{{ image(figure) }}{% endfor %}
-  {% set item = beside.get(block.index) %}{% if item and item.maths %}{{ formula(item) }}{% endif %}
+  {% set item = beside.get(block.index) %}{% if item and (item.maths or item.tex) %}{{ formula(item) }}{% endif %}
   {% if block.printed %}<details><summary lang="{{ t('common.language') }}">{{ t('listen.found') }}</summary><p class="printed">{{ block.printed }}</p></details>{% endif %}
   {% if block.code %}<pre class="code" translate="no"><code>{{ block.code }}</code></pre>{% endif %}
 </div>

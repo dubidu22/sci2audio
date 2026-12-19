@@ -325,6 +325,13 @@ SLASHES = re.compile(r"//")
 QUOTED_SLASHES = re.compile(r"""["'`]\s*//""")
 CSS_URL = re.compile(r"""url\(\s*['"]?([^'")]+)""")
 PAGE_FILES = (".html", ".css", ".js", ".svg", ".json")
+# KaTeX ships unmodified (#2475): its script names the MathML and SVG namespaces, names it
+# never loads, and its stylesheet names each font's .woff and .ttf beside the .woff2 that
+# ships, which a browser asks for only if it cannot read woff2. Exactly these are allowed,
+# in exactly these two files.
+KATEX_SCRIPT = "static/katex/katex.min.js"
+KATEX_SHEET = "static/katex/katex.min.css"
+KATEX_NAMESPACES = ("http://www.w3.org/1998/Math/MathML", "http://www.w3.org/2000/svg")
 
 
 def page_files() -> dict[str, str]:
@@ -338,6 +345,9 @@ def page_files() -> dict[str, str]:
 
 
 def outside_addresses(name: str, text: str) -> list[str]:
+    if name == KATEX_SCRIPT:
+        for space in KATEX_NAMESPACES:  # each as a whole string of its own
+            text = re.sub(re.escape(space) + '(?=")', "", text)
     found = [m[0] for m in WEB_ADDRESS.finditer(text)]
     if name.endswith((".html", ".css", ".svg")):
         # No page, style sheet or picture needs "//" at all (comments in CSS are /* */), so
@@ -354,11 +364,20 @@ def outside_addresses(name: str, text: str) -> list[str]:
         # a script asks for in test_web_pages.py::test_no_page_loads_anything_from_outside
         found += [m[0] for m in QUOTED_SLASHES.finditer(text)]
     if name.endswith(".css"):
+        folder = (WEB / name).parent  # a url() is read from the stylesheet's own folder
         for url in CSS_URL.findall(text):
             if url.startswith("data:"):
                 continue
-            if not (CSS.parent / url).resolve().is_file():
-                found.append(f"url({url}) is no bundled file")
+            path = (folder / url).resolve()
+            if path.is_file():
+                continue
+            if (
+                name == KATEX_SHEET
+                and path.suffix in (".woff", ".ttf")
+                and path.with_suffix(".woff2").is_file()
+            ):
+                continue
+            found.append(f"url({url}) is no bundled file")
     return found
 
 
@@ -383,6 +402,13 @@ def test_no_page_refers_to_an_address_outside_this_server() -> None:
         ("templates/base.html", '<meta http-equiv="refresh" content="0;url=//192.168.1.9/">'),
         ("templates/_icons.html", '<video poster="//192.168.1.9/p.png"></video>'),
         ("static/app.js", 'fetch("//192.168.1.9/x");'),
+        # KaTeX's allowance is its two namespace names and its fonts' fallbacks only (#2475)
+        (KATEX_SCRIPT, 'fetch("http://www.w3.org/1998/Math/MathML/x.js");'),
+        (KATEX_SCRIPT, 'fetch("https://www.w3.org/2000/svg");'),
+        (KATEX_SCRIPT, 'fetch("//cdn.example/katex.js");'),
+        (KATEX_SHEET, "@font-face{src:url(fonts/KaTeX_Other-Regular.woff)}"),
+        (KATEX_SHEET, "@font-face{src:url(fonts/KaTeX_Main-Regular.otf)}"),
+        ("static/app.css", "src: url(katex/fonts/KaTeX_Main-Regular.woff);"),
     ],
 )
 def test_the_check_finds_one_added_line(name: str, line: str) -> None:

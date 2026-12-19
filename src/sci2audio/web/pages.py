@@ -2104,7 +2104,10 @@ def _played(
         raise PlayerError("listen.broken")
     stamp = book.stamps[0] if book.stamps else None
     if shown["figures"]:  # an EPUB's formulas are drawn from its file, as its pictures (#2474)
-        shown["maths"] = state.formulas.of(found.id, _source_of(state, found), document)
+        source = _source_of(state, found)
+        shown["maths"] = state.formulas.of(found.id, source, document)
+        # and a Markdown file's TeX is handed to the page from it, for KaTeX (#2475)
+        shown["tex"] = state.formulas.tex_of(found.id, source, document)
     return player_of(current, document, digest, book.document, stamp, **shown)
 
 
