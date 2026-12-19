@@ -3,7 +3,8 @@
 Pipeline stage; may import only ``sci2audio.core``. Extraction decides nothing: reading order,
 headings and page furniture are the layout stage's work. A book's cover image is offered
 apart from the content, per format (D-313), and so are a PDF page's regions and an EPUB's
-pictures, for the player (#293). `legibility` measures how readable each page's
+pictures, for the player (#293), and an EPUB's formulas as MathML rebuilt from allow-lists
+(#2474). `legibility` measures how readable each page's
 text is, for the app to decide on (#442).
 """
 
@@ -11,6 +12,7 @@ from sci2audio.extraction.cover import Cover, CoverDropped, DropReason, PictureF
 from sci2audio.extraction.epub import (
     extract_epub,
     extract_epub_cover,
+    extract_epub_formulas,
     extract_epub_picture,
     find_epub_cover,
     read_epub,
@@ -44,6 +46,7 @@ __all__ = [
     "Region",
     "extract_epub",
     "extract_epub_cover",
+    "extract_epub_formulas",
     "extract_epub_picture",
     "extract_markdown",
     "extract_pdf",
