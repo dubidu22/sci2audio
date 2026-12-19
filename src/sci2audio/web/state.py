@@ -32,7 +32,7 @@ from sci2audio.output import BookKind, Ffmpeg
 from sci2audio.web.captures import CaptureBook
 from sci2audio.web.config import ServerConfig
 from sci2audio.web.documents import DocumentStore, StoredDocument
-from sci2audio.web.figures import Figures
+from sci2audio.web.figures import Figures, Formulas
 from sci2audio.web.jobs import JobBoard, JobKind, JobRecord, JobState
 from sci2audio.web.player import PositionSaves, StepRuns
 from sci2audio.web.startpage import StartPage
@@ -141,6 +141,7 @@ class ServerState:
     clock: Callable[[], float] = time.monotonic  # the captures' undo store; tests pass a fake
     captures: CaptureBook = field(init=False)  # every write of a captures file (#397)
     figures: Figures = field(default_factory=Figures)  # the player's figures (#293)
+    formulas: Formulas = field(default_factory=Formulas)  # an EPUB's formulas drawn (#2474)
     # every write of a listening position takes its turn here (#790)
     positions: PositionSaves = field(default_factory=PositionSaves)
     # the Listen page's settled runs of the text steps, so a long book's next load is fast (#443)

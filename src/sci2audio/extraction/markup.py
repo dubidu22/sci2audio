@@ -20,6 +20,7 @@ from urllib.parse import unquote, urlsplit
 
 from sci2audio.core import Page, PageMarker, Picture, TextLine, TextRun
 from sci2audio.extraction.htmlparser import HTMLParser, endtagopen, locatetagend
+from sci2audio.extraction.mathml import MAX_BOOK, Formula
 
 MAX_TAGGED = 100  # nested elements that add tags; deeper ones add none
 MAX_TAGS = 200  # tags one element carries, its ancestors' included; more are left out
@@ -237,6 +238,31 @@ class Budget:
 
 
 @dataclass
+class Recorder:
+    """The formulas of the lines `wanted`, recorded while `PageReader` reads (#2474): each
+    wanted line's text, to pair it with a record's, and for each line whose <math> elements
+    can all be drawn (`mathml.Formula`), with no other text beside them, their cleaned
+    markup. Shared by all pages of a book: once its markup passes `MAX_BOOK` characters,
+    its later formulas stay text."""
+
+    wanted: frozenset[str]
+    texts: dict[str, str] = field(default_factory=dict)
+    found: dict[str, str] = field(default_factory=dict)
+    size: int = 0
+
+    def keep(self, line: str, text: str, formulas: list[str | None], loose: bool) -> None:
+        if line not in self.wanted:
+            return
+        self.texts[line] = text
+        drawn = [markup for markup in formulas if markup is not None]
+        if not formulas or loose or len(drawn) != len(formulas) or self.size > MAX_BOOK:
+            return
+        markup = "".join(drawn)
+        self.size += len(markup)
+        self.found[line] = markup
+
+
+@dataclass
 class _Svg:
     """An open <svg>: its title's pieces of text and the pictures it holds (indexes)."""
 
@@ -279,6 +305,13 @@ class PageReader(TagLimitedParser):
         self.continues = False  # the next line continues an element after a <br>
         self.in_line = False  # text that is kept came since the last line ended (#328)
         self.line_length = 0  # characters of the line being read, as the file stores them
+        # the formulas of the wanted lines, once a caller sets a recorder here (#2474); None
+        # records none, so reading a book builds no formula
+        self.recorder: Recorder | None = None
+        self.formula: Formula | None = None  # the <math> being read, while recording
+        self.formula_depth = 0  # its place on the stack, counted from 1
+        self.formulas: list[str | None] = []  # of the line being read; None: not drawable
+        self.loose = False  # text outside a <math> in the line being read
 
     def read(self, text: str) -> None:
         self.feed(text)
@@ -342,6 +375,10 @@ class PageReader(TagLimitedParser):
     def handle_data(self, data: str) -> None:
         if self.skipping:
             return
+        if self.formula is not None:
+            self.formula.text(data)
+        elif self.recorder is not None and _WHITE.sub("", data):
+            self.loose = True
         if self.open["title"] and self.svgs:
             svg = self.svgs[-1]  # an SVG's title is its pictures' alternative text
             svg.length += len(data)
@@ -363,6 +400,8 @@ class PageReader(TagLimitedParser):
         self.budget.spend_markup()
         parent = self.stack[-1] if self.stack else None
         if self.skipping or tag in _SKIPPED:
+            if self.formula is not None:
+                self.formula.fail()  # a script, a style or a head inside it
             if tag not in _VOID:
                 self.push(_Element(tag, parent.tags if parent else (), False, False, 0))
             return
@@ -377,6 +416,8 @@ class PageReader(TagLimitedParser):
         if tag in ("img", "image"):
             self.picture(attrs)
         if tag in _VOID:
+            if self.formula is not None:
+                self.formula.void(tag)
             return
         tagged = parent.tagged if parent else 0
         own: tuple[str, ...] = ()
@@ -392,6 +433,10 @@ class PageReader(TagLimitedParser):
                 tagged,
             )
         )
+        if self.formula is not None:
+            self.formula.start(tag, attrs)
+        elif tag == "math" and self.recorder is not None:
+            self.formula, self.formula_depth = Formula(attrs), len(self.stack)
         if tag == "svg":
             self.svgs.append(_Svg())
         if marker is not None and not marker.label:
@@ -427,6 +472,12 @@ class PageReader(TagLimitedParser):
     def closed(self, element: _Element) -> None:
         while self.holding and self.holding[-1][0] > len(self.stack):
             self.holding.pop()
+        if self.formula is not None:
+            if len(self.stack) < self.formula_depth:  # its <math> ended
+                self.formulas.append(self.formula.markup())
+                self.formula = None
+            else:
+                self.formula.end()
         self.open[element.name] -= 1
         if not self.open[element.name]:  # names of closed elements are not kept
             del self.open[element.name]
@@ -506,6 +557,9 @@ class PageReader(TagLimitedParser):
 
     def flush(self, continued: bool = False) -> None:
         """End the line being read; `continued` when a <br> or a line feed in <pre> ends it."""
+        if self.formula is not None:  # a formula cut by a line break or a block element
+            self.formula.fail()
+            self.formulas.append(None)
         keep_white = self.open["pre"] > 0
         runs = _runs(self.segments, keep_white)
         cuts = _cuts(self.segments, keep_white) if self.inline and runs else []
@@ -527,6 +581,8 @@ class PageReader(TagLimitedParser):
                 marker.item, marker.offset = line.id, offset
             self.place(line.id)
             self.continues = continued
+            if self.recorder is not None:
+                self.recorder.keep(line.id, text, self.formulas, self.loose)
         else:
             self.unplaced += inline  # a line of white space only: the next item's
             if not continued:
@@ -534,6 +590,7 @@ class PageReader(TagLimitedParser):
         for picture in self.waiting:
             self.place(picture.id)
         self.waiting = []
+        self.formulas, self.loose = [], False
 
     def place(self, item: str) -> None:
         self.order.append(item)

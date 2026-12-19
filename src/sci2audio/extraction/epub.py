@@ -25,6 +25,7 @@ import re
 import xml.etree.ElementTree as ET
 import zipfile
 import zlib
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from xml.parsers import expat
@@ -56,6 +57,7 @@ from sci2audio.extraction.markup import (
     Anchors,
     Budget,
     PageReader,
+    Recorder,
     TagLimitedParser,
     TooMuchText,
     check_line,
@@ -84,6 +86,7 @@ _FONT_OBFUSCATION = {"http://www.idpf.org/2008/embedding", "http://ns.adobe.com/
 _XHTML_TYPES = {"application/xhtml+xml", "text/html", "image/svg+xml"}
 _ENCODING = re.compile(rb"""^\s*<\?xml[^>]*?encoding\s*=\s*["']([A-Za-z0-9._-]+)["']""")
 _DATE = re.compile(r"^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?")
+_LINE_ID = re.compile(r"p(\d+)-l\d+")  # a text line's id, as `PageReader` names it
 
 
 def extract_epub(path: Path) -> Content:
@@ -177,6 +180,46 @@ def extract_epub_picture(path: Path, ref: str) -> PictureFile | None:
         book.close()
     kind = picture_type(image) if image else None
     return PictureFile(image, kind) if image and kind and small_enough(image) else None
+
+
+def extract_epub_formulas(
+    path: Path, sha256: str, lines: Mapping[str, str]
+) -> dict[str, str] | None:
+    """The formulas of the EPUB at `path` drawn as MathML (#2474): for each line of `lines`
+    (a line's id and its text in a record) whose <math> elements can be drawn, their markup
+    rebuilt from allow-lists (`mathml`), by line id. The book is read again by the same
+    reader with a recorder on, only the pages that hold those lines.
+
+    Paired by proof, never by guess: the file's SHA-256 must be `sha256`, and every line
+    asked for must come back with the same text; else the record was made from another file
+    or by a reader that numbered lines otherwise, and None is given, as for a file that is
+    gone or cannot be read. A book whose formulas can all be read but none drawn gives {}."""
+    numbers: set[int] = set()
+    for line in lines:
+        match = _LINE_ID.fullmatch(line)
+        if match is None:
+            return None
+        numbers.add(int(match.group(1)))
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return None
+    if hashlib.sha256(data).hexdigest() != sha256:
+        return None
+    recorder = Recorder(frozenset(lines))
+    try:
+        book = _open(data, path.name)
+    except ExtractionError:
+        return None
+    try:
+        book.record(book.package(), recorder, numbers)
+    except ExtractionError:
+        return None
+    finally:
+        book.close()
+    if recorder.texts != dict(lines):
+        return None
+    return recorder.found
 
 
 # ---- the zip -------------------------------------------------------------------------
@@ -312,11 +355,34 @@ class _Book:
                 raise ExtractionError(f"{self.name}: {message}") from None
         return tuple(pages), anchors
 
-    def _page(self, number: int, item: _Item, anchors: Anchors, budget: Budget) -> Page:
+    def record(self, package: _Package, recorder: Recorder, numbers: set[int]) -> None:
+        """Read the pages `numbers` (counted from 1 in the reading order) as `pages` reads
+        them, with `recorder` on."""
+        if len(package.spine) > MAX_SPINE:
+            raise ExtractionError(f"{self.name}: the EPUB is too large or damaged")
+        anchors, budget = Anchors(), Budget()
+        for number, idref in enumerate(package.spine, 1):
+            item = package.manifest.get(idref)
+            if number not in numbers or item is None:
+                continue
+            try:
+                self._page(number, package.readable(item), anchors, budget, recorder)
+            except TooMuchText:
+                raise ExtractionError(f"{self.name}: the EPUB is too large") from None
+
+    def _page(
+        self,
+        number: int,
+        item: _Item,
+        anchors: Anchors,
+        budget: Budget,
+        recorder: Recorder | None = None,
+    ) -> Page:
         anchors.pages.setdefault(item.path, number)
         data = self.read(item.path)
         if item.media_type in _XHTML_TYPES:
             reader = PageReader(number, item.path, anchors, budget)
+            reader.recorder = recorder
             try:
                 reader.read(_decode(data))
             except (AssertionError, ValueError) as error:  # the HTML parser gave up
