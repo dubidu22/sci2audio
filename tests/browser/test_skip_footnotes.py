@@ -131,15 +131,17 @@ def skip_switch(page: Page) -> Any:
     return page.get_by_role("switch", name="Skip footnotes")
 
 
+# the voice's time on the book's timeline
+BOOK_TIME = """() => {
+    const data = JSON.parse(document.getElementById('player-data').textContent);
+    const audio = document.getElementById('audio');
+    const file = decodeURIComponent(audio.getAttribute('src').split('/').pop());
+    return audio.currentTime + data.chapters.find((c) => c.file === file).offset;
+}"""
+
+
 def book_time(page: Page) -> float:
-    found: float = page.evaluate(
-        """() => {
-            const data = JSON.parse(document.getElementById('player-data').textContent);
-            const audio = document.getElementById('audio');
-            const file = decodeURIComponent(audio.getAttribute('src').split('/').pop());
-            return audio.currentTime + data.chapters.find((c) => c.file === file).offset;
-        }"""
-    )
+    found: float = page.evaluate(BOOK_TIME)
     return found
 
 
@@ -239,6 +241,8 @@ def test_the_skip_happens_while_the_page_is_hidden(
     chunks = chunks_of(page)
     skip_switch(page).click()
     page.locator("#text .s", has_text="It works.").click()
+    # playing first: a press while the file still loads is no pause (#2518)
+    expect(page.locator("#play")).to_have_attribute("aria-label", "Pause")
     page.locator("#play").click()
     expect(page.locator("#play")).to_have_attribute("aria-label", "Play")
     watch(page)
@@ -275,19 +279,27 @@ def test_switching_on_during_a_note_jumps_at_once_and_off_lets_the_next_play_in_
     chunks = chunks_of(page)
     # paused inside the first note's text: S moves to its end and marks its hint
     page.locator("#text .s", has_text="It works.").click()
-    # playing first: a press while the file still loads would start it, not pause it
+    # playing first: a press while the file still loads is no pause
     expect(page.locator("#play")).to_have_attribute("aria-label", "Pause")
     page.locator("#play").click()
     expect(page.locator("#play")).to_have_attribute("aria-label", "Play")
+    inside = chunks[a["first"]][0] + 0.05
     page.evaluate(
         """(time) => {
             const line = document.getElementById('timeline');
             line.value = String(time);
             line.dispatchEvent(new Event('change'));
         }""",
-        chunks[a["first"]][0] + 0.05,
+        inside,
     )
     expect(page.locator(f"#{chunks[a['first']][3]}")).to_have_class(re.compile(r"\bnow\b"))
+    # WebKit may still seek there, or wait for the seek before (#720), and S then moves once
+    # those are done: a moment later, as it should, but after the check below (#2518)
+    page.wait_for_function(
+        f"""(time) => !document.getElementById('audio').seeking
+            && Math.abs(({BOOK_TIME})() - time) < 0.002""",
+        arg=inside,
+    )
     nobody_focused(page)
     page.keyboard.press("s")
     page.wait_for_function(

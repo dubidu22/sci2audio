@@ -460,14 +460,16 @@ function readAlong() {
   }
 
   function holdPictures(root) {
-    // a crop's own width and its shape, for the stylesheet: the newest item draws it up to
-    // that width from the start, so the pane stays still when it arrives (#2463)
+    // a crop's own width, its printed one and its shape, for the stylesheet: it has its
+    // size from the start, the newest item's up to its own width, so the pane stays still
+    // when it arrives (#2463, #2518)
     for (const image of root.querySelectorAll("img.figure[data-pixels]")) {
       const [own, width, height] = ["pixels", "width", "height"].map((name) =>
         Number(image.getAttribute(name === "pixels" ? "data-pixels" : name)),
       );
       if (!(own > 0 && width > 0 && height > 0)) continue;
       image.style.setProperty("--own", `${own}px`);
+      image.style.setProperty("--printed", `${width}px`);
       image.style.setProperty("--shape", String(width / height));
     }
     for (const image of root.querySelectorAll("img.figure[data-src]")) {
@@ -1134,10 +1136,10 @@ function readAlong() {
     if (start && !onward) readyTones();
     const target = chapters[c];
     const at = Math.max(0, time - target.offset);
-    const go = () => {
+    const go = (begin) => {
       ownSeek = true;
       audio.currentTime = at;
-      if (start) audio.play().catch(() => {});
+      if (begin) audio.play().catch(() => {});
       update();
     };
     if (loaded !== c) showChapter(c);
@@ -1148,20 +1150,31 @@ function readAlong() {
     const src = source(c);
     loaded = c;
     // one seek at a time: Linux WebKit loses the place of a seek started while another one
-    // still runs and ends at 0, with nothing marked (#720)
+    // still runs and ends at 0, with nothing marked (#720), and now and then one given
+    // before it knows the file (#2518)
+    const there = audio.getAttribute("src") === src;
     const event =
-      audio.getAttribute("src") !== src ? "loadedmetadata" : audio.seeking ? "seeked" : "";
+      !there || audio.readyState < 1 ? "loadedmetadata" : audio.seeking ? "seeked" : "";
     if (!event) {
-      go();
+      go(start);
       return;
     }
-    const run = () => {
-      pending = null;
-      go();
+    const waiting = {
+      event,
+      time,
+      start, // a press of Pause may still take it back (#2518)
+      run: () => {
+        pending = null;
+        go(waiting.start);
+      },
     };
-    pending = { event, run, time };
-    audio.addEventListener(event, run, { once: true });
-    if (event === "loadedmetadata") audio.src = src;
+    pending = waiting;
+    audio.addEventListener(event, waiting.run, { once: true });
+    if (!there) audio.src = src;
+    // a file that stopped loading before it was known (an error) is asked for again
+    else if (event === "loadedmetadata" && audio.networkState !== audio.NETWORK_LOADING) {
+      audio.load();
+    }
   }
 
   // `chosen`: a click on that sentence, which plays a skipped note's text it is in (#2307);
@@ -1252,7 +1265,16 @@ function readAlong() {
   play.addEventListener("click", () => {
     touched = true;
     if (loaded < 0) seek(0, chapters[0].start, true);
-    else if (audio.paused) {
+    else if (pending?.start) {
+      // a jump that starts the voice once its file is in, or the seek before it has ended: a
+      // press does what the button says. A new file pauses the audio without a pause event,
+      // so the button still says Pause where the voice played, and a press of it started the
+      // voice instead (#2518)
+      if (!saysPause) return;
+      pending.start = false;
+      audio.pause();
+      showPlaying(false);
+    } else if (audio.paused) {
       readyTones();
       audio.play().catch(() => {});
     } else audio.pause();
@@ -2768,7 +2790,9 @@ function readAlong() {
   // ---- the audio element -----------------------------------------------------------------
 
   // the play button says what it does next: its name and its icon (DESIGN.md "Player dock")
+  let saysPause = false; // what the play button says, which a press does
   function showPlaying(playing) {
+    saysPause = playing;
     const name = playing ? tr("player.pause") : tr("player.play");
     play.setAttribute("aria-label", name);
     play.title = name;

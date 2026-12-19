@@ -162,9 +162,13 @@ def test_each_item_shows_once_as_the_voice_reaches_it_and_follows_every_move(
     open_side_panel(page)  # beside the pane at this width (#2302)
     page.locator(".chapter-button[data-chapter='0']").click()
     wait_shown(page, [])
+    # the jump starts the voice once its file is in: pressed before that, while the button
+    # still says Play, the press was no pause (WebKit on macOS, #2518)
+    expect(page.locator("#play")).to_have_attribute("aria-label", "Pause")
     page.locator("#play").click()  # pause what the jump started
     page.locator(".chapter-button[data-chapter='1']").click()
     wait_shown(page, [code, formula])
+    expect(page.locator("#play")).to_have_attribute("aria-label", "Pause")
     page.locator("#play").click()
     expect(page.locator("#play")).to_have_attribute("aria-label", "Play")
     # a resume to the place kept: between the formula and the code block
