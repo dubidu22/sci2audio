@@ -10892,3 +10892,21 @@ expected = [
     "It was 3 to 12 watts.",
     "On 12.03.2019 W it was.",
 ]
+
+[[case]]
+id = "numbers-a-ratio-or-power-glued-after-a-dates-read-x"
+audit = 0
+issue = 2519
+goal = "A ratio or power glued after the 'x' that the numbers step reads 'times' after an ISO date is read on the first run, as a second run finds 'times' there (D-577, #2519, as #1903 rules for a fraction's x): '2019-12-03 x3:1' reads '3 December 2019 times 3 to 1' (was '… times 3:1' first, '… times 3 to 1' second) and '2019-12-03 x10^3' reads '… times 10 to the power of 3'. A glued '2019-12-03x3:1' is no date and stays as printed."
+blocks = [
+    { kind = "paragraph", text = "On 2019-12-03 x3:1 doses were mixed." },
+    { kind = "paragraph", text = "On 2019-12-03 X3:1 and 2019-12-03 x 3:1 doses." },
+    { kind = "paragraph", text = "On 2019-12-03 x10^3 cells grew." },
+    { kind = "paragraph", text = "Code 2019-12-03x3:1 held." },
+]
+expected = [
+    "On 3 December 2019 times 3 to 1 doses were mixed.",
+    "On 3 December 2019 times 3 to 1 and 3 December 2019 times 3 to 1 doses.",
+    "On 3 December 2019 times 10 to the power of 3 cells grew.",
+    "Code 2019-12-03x3:1 held.",
+]
