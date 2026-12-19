@@ -402,6 +402,17 @@ td.text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .view .notice.silent > .printed { display: block; margin: 6px 0 0 32px; }
 /* the figure, table or formula itself (#293): its printed size at most, on its own white paper */
 .notice img.figure { display: block; height: auto; margin: 10px 0 0 32px; max-width: calc(100% - 32px); background: #fff; border: 1px solid var(--rule); border-radius: 2px; }
+/* an EPUB's formula drawn (#2474): the engine draws the MathML in a maths font the system
+   brings (with the generic name alone Chromium did not stretch brackets), in the text's own
+   colour, so it reads in the dark theme too. A cell aligned by the app's own classes, never
+   by -webkit-left or -webkit-right, with which WebKit misplaces operators. Wider than its
+   box, it scrolls inside it, never the pane or the text. */
+math { font-family: "STIX Two Math", "Cambria Math", "Latin Modern Math", math; }
+mtd.cell-left { text-align: left; }
+mtd.cell-right { text-align: right; }
+.math-box { overflow-x: auto; overflow-y: hidden; padding: 4px 2px; font-size: 17px; }
+.math-box:focus-visible { outline-offset: -2px; }
+.notice .math-box { margin: 8px 0 0 32px; }
 .unread { color: var(--pencil); }
 .unread-tag { font-family: var(--ui); font-weight: 700; font-size: 13px; }
 .read-along .block.footnote, .read-along .block.caption { font-size: 16px; line-height: 1.65; color: var(--ink-2); }
@@ -1073,6 +1084,8 @@ html.resizing-y, html.resizing-y * { cursor: row-resize !important; user-select:
 }
 .pane-item.newest .code { max-height: none; font-size: 13px; -webkit-mask-image: none; mask-image: none; }
 .pane-item details { margin: 6px 0 0; }
+.pane-item .math-box { margin: 6px 0 0; font-size: 15px; }
+.pane-item.newest .math-box { font-size: 20px; }
 /* its Enlarge button (#2303) on the name's line, at the item's right edge: the name leaves it
    room, the pictures start below it */
 .view .pane-list li.pane-item { position: relative; }
@@ -1114,6 +1127,7 @@ dialog.enlarged-sheet::backdrop { background: rgba(17, 19, 23, .45); }
 .enlarged-body .printed { color: var(--ink); }
 .enlarged-body details { margin: 12px 0 0; }
 .enlarged-body .pane-caption { margin: 12px 0 0; color: var(--ink); }
+.enlarged-body .math-box { overflow: visible; font-size: 28px; color: var(--ink); }
 @media (min-width: 1024px) {
   .listen.has-figures { grid-template-columns: minmax(0, 1fr) var(--pane); }
   .listen.has-figures .figures-pane { display: flex; }

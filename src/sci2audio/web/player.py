@@ -763,7 +763,9 @@ class PaneItem:
     #2294 decisions 2 and 6), whether it was read as its notice or as printed: what its
     notice box shows (its `images`, else its `printed` text; a code block's `code` with its
     indent), its name and its caption (`Catalog.captions`), which the voice still reads in
-    its printed place."""
+    its printed place. An EPUB's formula has its `maths` too, the MathML its book holds
+    rebuilt from allow-lists, which the page draws in the document's `language` with its
+    printed text folded away (#2474)."""
 
     block: int  # its index in the document, as the show events name it
     kind: str
@@ -774,6 +776,8 @@ class PaneItem:
     printed: str = ""
     code: str = ""
     capturable: Capturable | None = None  # the sentence it is captured at (#2470), if any
+    maths: str = ""
+    language: str = ""
 
     def name(self, t: Callable[..., str]) -> str:
         """Its name in the interface's strings `t`: as the caption prints it, else by the
@@ -1045,6 +1049,7 @@ def build_view(
     sentences: SentenceMap | None = None,
     answers: Answers | None = None,
     glossary: Glossary | None = None,
+    maths: Mapping[str, str] | None = None,
 ) -> PlayerView:
     """The page for this audiobook (D-297, D-299). PlayerError("listen.mismatch") if a span
     points outside its block (the read-along file belongs to another document).
@@ -1068,7 +1073,9 @@ def build_view(
     (#1706): the panel lists its terms and the text marks each printed short form, whatever
     the voice said there, since a term the paper defines is the paper's own. Tests pass one;
     else it is built here from the run that draws the page, as the script job builds
-    `glossary.json`, so a later analysis changes it no more than the marks (#444)."""
+    `glossary.json`, so a later analysis changes it no more than the marks (#444). `maths`
+    are an EPUB's formulas drawn, by line id (`figures.Formulas`, #2474): a formula of that
+    one line shows them in its item and its boxes."""
     for chunk in readalong.chunks:
         try:
             document.check_span(chunk.span)
@@ -1198,11 +1205,14 @@ def build_view(
                         if figures
                         else (),
                         capturable=capturable.get(shown_here),
+                        language=document.language,
                     )
                     if block.kind is BlockKind.CODE:
                         item = replace(item, code=indented(block, code_lines, code_pages))
                     else:
                         item = replace(item, printed=shown(block.text).strip())
+                    if maths and block.kind is BlockKind.FORMULA and len(block.parts) == 1:
+                        item = replace(item, maths=maths.get(block.parts[0].item, ""))
                     items[shown_here] = item
                     if shown_here in silenced:
                         view.silent = item
@@ -2388,6 +2398,7 @@ def player_of(
     steps: Sequence[TextStep] = BUILT_IN_STEPS,
     runs: StepRuns | None = None,
     work: Path | None = None,
+    maths: Mapping[str, str] | None = None,
 ) -> tuple[PlayerView, SentenceMap]:
     """Everything the Listen page shows of the audiobook that plays (`current`), made from
     `document` (the SHA-256 of its file `digest`), as the audiobook object found them
@@ -2401,7 +2412,8 @@ def player_of(
     the audiobook's stamp, which its settled run is kept by (None: nothing to key on).
     `work` is the document's work folder: an audiobook made with the AI chooser is drawn
     with the answers stored there, as its script took them (#1660); nothing is asked. It
-    is also where the pictures a Markdown file holds itself are kept (#1121)."""
+    is also where the pictures a Markdown file holds itself are kept (#1121). `maths` as for
+    `build_view`."""
     record, located = current.record, current.located
     steps = tuple(
         step for step in steps if getattr(step, "plugin", None) is None or step.id in record.plugins
@@ -2430,6 +2442,7 @@ def player_of(
         settled=settled,
         sentences=sentences,
         answers=answers,
+        maths=maths,
     )
     if current.growing is not None:
         view.planned = planned_chapters(current.growing, document)

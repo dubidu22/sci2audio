@@ -4,9 +4,13 @@ D-771).
 A PDF placeholder is shown as a crop of its page: one region a page its parts lie on, the
 union of their boxes with a small margin, rendered by extraction in the PDF reader's child
 process (`extract_pdf_regions`). An EPUB picture is read from the book by its `ref`
-(`extract_epub_picture`, D-310); an EPUB table or formula without a picture keeps its text
-view. Plain text shows none, and a Markdown file uploaded shows none of the pictures beside
-it: sci2audio keeps only the text file (D-771 Q1). A Markdown file the command line opened by
+(`extract_epub_picture`, D-310); an EPUB table without a picture keeps its text view, and an
+EPUB formula of one line is drawn from the MathML the book holds (#2474), rebuilt from
+allow-lists by extraction (`extract_epub_formulas`), its text kept in the fold: the book is
+read again when the page is drawn, once per book and set of formula lines (`Formulas`), and
+nothing is drawn unless the file and every line are the record's own. Plain text shows
+none, and a Markdown file uploaded shows none of the pictures beside it: sci2audio keeps
+only the text file (D-771 Q1). A Markdown file the command line opened by
 its path has its pictures copied into its working folder (`app.pictures`, #579), and a
 command-line job shows those. A picture a Markdown file holds itself, as a `data:` address,
 is kept in the working folder of either, and both show it (#1121). Nothing here takes a
@@ -36,6 +40,7 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import json
+import logging
 import os
 import stat
 import threading
@@ -50,7 +55,13 @@ from sci2audio.app.audiobook import DOCUMENT_RECORD, PlayerError, document_of, s
 from sci2audio.app.config import file_id
 from sci2audio.app.pictures import has_picture, picture_key, read_picture
 from sci2audio.core import BlockKind, Box, Document, Picture, SourceFormat
-from sci2audio.extraction import Region, extract_epub_picture, extract_pdf_regions, region_scale
+from sci2audio.extraction import (
+    Region,
+    extract_epub_formulas,
+    extract_epub_picture,
+    extract_pdf_regions,
+    region_scale,
+)
 
 if TYPE_CHECKING:
     from sci2audio.web.documents import StoredDocument
@@ -65,8 +76,10 @@ CACHE_LIMIT = 64 * 1024 * 1024  # bytes of crops a project keeps
 FILE_LIMIT = 8 * 1024 * 1024  # bytes a kept crop may have; a larger file is not ours
 CACHE_VERSION = 1
 KEPT_DOCUMENTS = 4  # documents whose index the server keeps between requests
+KEPT_BOOKS = 4  # books whose drawn formulas the server keeps between requests (#2474)
 PNG = "image/png"
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -526,3 +539,70 @@ def _crops_in(figures: Path) -> Iterator[tuple[Path, float, int]]:
                     yield Path(entry.path), info.st_mtime, info.st_size
     except OSError:
         return
+
+
+# ---- an EPUB's formulas drawn (#2474) ----------------------------------------------------------
+
+
+def formula_lines(document: Document) -> dict[str, str]:
+    """The lines whose formulas may be drawn, by id, with their text in the record: the line
+    of each FORMULA block of exactly one line, in an EPUB only (MathML or TeX typed into a
+    Markdown file keeps its text)."""
+    content = document.content
+    if content.source.format is not SourceFormat.EPUB:
+        return {}
+    texts = {line.id: line.text for page in content.pages for line in page.lines}
+    found: dict[str, str] = {}
+    for block in document.blocks:
+        if block.kind is BlockKind.FORMULA and len(block.parts) == 1:
+            item = block.parts[0].item
+            if item in texts:
+                found[item] = texts[item]
+    return found
+
+
+class Formulas:
+    """The drawn formulas of the books the Listen page showed, by line id, kept in memory for
+    at most `kept` books, least recently used first out; one per server. A book is kept by
+    its document's id and the lines asked for, so the same file analysed again with other
+    formula lines is read again. A failed read is not kept, so the next load tries again;
+    two requests for one book at the same time read it once."""
+
+    def __init__(self, kept: int = KEPT_BOOKS) -> None:
+        self._guard = threading.Lock()
+        self._size = kept
+        self._kept: OrderedDict[tuple[str, str], dict[str, str]] = OrderedDict()
+        self._reading: dict[str, threading.Lock] = {}
+
+    def kept(self) -> int:
+        with self._guard:
+            return len(self._kept)
+
+    def of(self, key: str, source: Path | None, document: Document) -> dict[str, str]:
+        """The formulas of `document` drawn from `source`, its file, by line id; {} for a book
+        without a formula, and while the file is gone or is not the document's own. `key`
+        names the document among the server's."""
+        lines = formula_lines(document)
+        if not lines or source is None:
+            return {}
+        asked = hashlib.sha256(json.dumps(sorted(lines.items())).encode()).hexdigest()
+        with self._guard:
+            reading = self._reading.setdefault(key, threading.Lock())
+        with reading:
+            with self._guard:
+                found = self._kept.get((key, asked))
+                if found is not None:
+                    self._kept.move_to_end((key, asked))
+                    return found
+            try:
+                read = extract_epub_formulas(source, document.content.source.sha256, lines)
+            except Exception:  # any failure to read draws the text, never an error page
+                logger.exception("the formulas of %s could not be read", source.name)
+                read = None
+            if read is None:
+                return {}
+            with self._guard:
+                self._kept[(key, asked)] = read
+                while len(self._kept) > self._size:
+                    self._kept.popitem(last=False)
+            return read

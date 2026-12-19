@@ -2103,7 +2103,18 @@ def _played(
     if current is None or document is None or digest is None:
         raise PlayerError("listen.broken")
     stamp = book.stamps[0] if book.stamps else None
+    if shown["figures"]:  # an EPUB's formulas are drawn from its file, as its pictures (#2474)
+        shown["maths"] = state.formulas.of(found.id, _source_of(state, found), document)
     return player_of(current, document, digest, book.document, stamp, **shown)
+
+
+def _source_of(state: ServerState, found: Listening) -> Path | None:
+    """The file the document was read from: the project's own copy, or the file
+    `sci2audio listen` was given."""
+    if found.outside:
+        return found.source
+    stored = state.store.get(found.id)
+    return None if stored is None else stored.source
 
 
 @router.get("/documents/{document_id}/listen", response_class=HTMLResponse)

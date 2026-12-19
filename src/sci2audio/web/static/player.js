@@ -369,6 +369,7 @@ function readAlong() {
       for (const item of added) {
         paneItems.set(Number(item.dataset.block), item);
         figuresIn(item); // in the page: a picture in the template never loads
+        watchMaths(item);
         holdPictures(item);
         // drawn disabled until wired, as the page's own (#350)
         for (const button of item.querySelectorAll(".pane-play")) button.disabled = false;
@@ -1032,14 +1033,14 @@ function readAlong() {
   // a sentence's text for the region, which is outside the sheet and so in the interface's
   // language: named as the document's (D-291), and what the page adds to it, as a notice
   // box's label, in the language the sheet names (#2402). Without a notice box's "Shown
-  // beside" button (#2300).
+  // beside" button (#2300) and its drawn formula, whose letters are no words (#2474).
   function spoken(element) {
     const said = document.createElement("span");
     said.lang = text.lang;
     const pieces = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
     while (pieces.nextNode()) {
       const { data: words, parentElement: holder } = pieces.currentNode;
-      if (holder.closest(".shown-beside")) continue;
+      if (holder.closest(".shown-beside, .math-box")) continue;
       const { lang } = holder.closest("[lang]");
       if (lang === text.lang) {
         said.append(words);
@@ -1335,6 +1336,31 @@ function readAlong() {
   figuresIn(text);
   if (paneList) figuresIn(paneList);
 
+  // an EPUB's formula drawn (#2474, decision 9): one wider than its box scrolls sideways in
+  // it, and the box takes a Tab stop only while it does, so the keyboard can scroll it and a
+  // formula that fits adds none. Measured whenever a box changes size (shown at last, its item
+  // no longer hidden, the pane resized), for a chapter that arrives, and once the fonts are in
+  let mathWatch = null;
+  function fitMaths(box) {
+    if (box.scrollWidth > box.clientWidth + 1) box.setAttribute("tabindex", "0");
+    else box.removeAttribute("tabindex");
+  }
+  function watchMaths(root) {
+    if (!mathWatch && window.ResizeObserver) {
+      mathWatch = new ResizeObserver((entries) => entries.forEach((entry) => fitMaths(entry.target)));
+    }
+    for (const box of root.querySelectorAll(".math-box")) {
+      fitMaths(box);
+      mathWatch?.observe(box);
+    }
+  }
+  watchMaths(text);
+  if (paneList) watchMaths(paneList);
+  document.fonts?.ready.then(() => {
+    for (const box of text.querySelectorAll(".math-box")) fitMaths(box);
+    for (const box of paneList?.querySelectorAll(".math-box") ?? []) fitMaths(box);
+  });
+
   // a click (or a screen reader's Enter) on a sentence plays from it (D-298)
   text.addEventListener("click", (event) => {
     if (event.target.closest("summary, details")) return;
@@ -1465,6 +1491,8 @@ function readAlong() {
       for (const named of part.querySelectorAll("[id]")) named.removeAttribute("id");
     }
     enlargedBody.replaceChildren(...parts);
+    // a drawn formula's box scrolls no more there: the window's body does (#2474)
+    for (const box of enlargedBody.querySelectorAll(".math-box[tabindex]")) box.removeAttribute("tabindex");
     enlargedBody.scrollTop = 0;
     enlargedFrom = button;
     enlarged.showModal();
@@ -2029,11 +2057,11 @@ function readAlong() {
   }
 
   // the sentence as printed, which a card's front is (D-57): without the words the sheet
-  // adds for screen readers, such as "(not read)" after a cut, its "Not read:" tag, or a
-  // notice box's "Shown beside" button (#2300)
+  // adds for screen readers, such as "(not read)" after a cut, its "Not read:" tag, a
+  // notice box's "Shown beside" button (#2300) or its drawn formula (#2474)
   function printedOf(element) {
     const copy = element.cloneNode(true);
-    const added = ".visually-hidden, .unread-tag, .shown-beside";
+    const added = ".visually-hidden, .unread-tag, .shown-beside, .math-box";
     copy.querySelectorAll(added).forEach((each) => each.remove());
     return copy.textContent.trim();
   }
@@ -2644,8 +2672,10 @@ function readAlong() {
     document.addEventListener(name, () => (pointing = false), true);
   }
   document.addEventListener("focusin", (event) => (clicked = pointing ? event.target : null));
-  // whether `target`, a control, leaves Space and the arrows to the player
-  const leftToPlayer = (target) => target === clicked && Boolean(target.closest(ASIDE));
+  // whether `target`, a control, leaves Space and the arrows to the player; a drawn formula's
+  // box keeps the arrows, which scroll it (#2474)
+  const leftToPlayer = (target) =>
+    target === clicked && Boolean(target.closest(ASIDE)) && !target.matches(".math-box");
 
   // − and + step the speed by 0.05, as the panel's buttons (#651), and say it
   function stepSpeed(by) {
@@ -2974,6 +3004,7 @@ function readAlong() {
       text.append(section);
       laidOut(section);
       figuresIn(section);
+      watchMaths(section);
       for (const button of section.querySelectorAll(".shown-beside")) button.disabled = false;
       takeItems(part.pane, part.shows, part.silent, part.items); // its figures and tables for the pane (#2304)
       if (stripList && part.strip) {
