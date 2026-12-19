@@ -612,12 +612,14 @@ def find_numbers(
     # the "x" after a fraction that this step reads "times" is read by the rules that ask
     # whether the units step reads an x, as a second run finds "times" there (#1903)
     fraction_xs = _xs_read_after_fractions(text, fractions)
+    # ... and so is the "x" after an ISO date it reads (#2519)
+    date_xs = _xs_read_after_dates(text, dates)
     # ... and so is the "x" after a power it reads in words ending in a number (#1906); a
     # power glued after such an x is read only then, so the powers are found again until no
     # new x is ("x¹ x10^3 x 3")
     power_xs: list[tuple[Candidate, Candidate]] = []
     while True:
-        x_read = _x_read_or_borrowed(text, [x for _, x in (*fraction_xs, *power_xs)])
+        x_read = _x_read_or_borrowed(text, [x for _, x in (*date_xs, *fraction_xs, *power_xs)])
         powers = _unjoined(text, _powers(text, plain, x_read), POWER_RANGE)
         read_powers = set(powers)
         found = pick(
@@ -647,13 +649,12 @@ def find_numbers(
         power_xs += more
     # a range glued to a word's full stop is left whole, for the citations step (#1807)
     found = outside_glued_runs(found, glued_to_a_word(text, "en"))
-    read_dates = [c for c in found if c in dates]
     kept = set(found)
     return pick(
         [
             *found,
             *tildes_read_after(text, found, "en"),
-            *_xs_read_after_dates(text, read_dates),
+            *(x for date, x in date_xs if date in found),
             *(x for fraction, x in fraction_xs if fraction in found),
             *(x for power, x in power_xs if power in kept),
         ]
@@ -708,15 +709,20 @@ def _iso_dates(text: str) -> list[Candidate]:
     return found
 
 
-def _xs_read_after_dates(printed: str, dates: list[Candidate]) -> list[Candidate]:
+def _xs_read_after_dates(printed: str, dates: list[Candidate]) -> list[tuple[Candidate, Candidate]]:
     """The units step's "times" for an "x" between an ISO date this step reads and a number,
     which the units step leaves after the date's hyphen ("2019-12-03 x 3"): a second run sees
     the year before it and reads it ("3 December 2019 times 3"), so this run does too, with
     the units step's words (#1500), as "2019-12-03 × 3" reads. Only a window after each date
     is looked at. Borrowing the units step's words is bound by "A step that proposes another
-    step's reading" in `readings.py`."""
-    xs = (_x_borrowed(printed, c.end, c.replacement, "a date") for c in dates)
-    return [x for x in xs if x is not None]
+    step's reading" in `readings.py`. Each x comes with its date, as it is read only where
+    that is."""
+    xs = []
+    for c in dates:
+        x = _x_borrowed(printed, c.end, c.replacement, "a date")
+        if x is not None:
+            xs.append((c, x))
+    return xs
 
 
 def _xs_read_after_fractions(
@@ -1045,7 +1051,7 @@ def _x_read(text: str, end: int) -> bool:
 
 def _x_read_or_borrowed(printed: str, borrowed: list[Candidate]) -> Callable[[str, int], bool]:
     """`_x_read`, true also for an "x" of `printed` this step reads with the units step's
-    words (`_xs_read_after_fractions`)."""
+    words (`_xs_read_after_dates`, `_xs_read_after_fractions`, `_xs_read_after_powers`)."""
     at = {x.start for x in borrowed}
 
     def read(text: str, end: int) -> bool:
