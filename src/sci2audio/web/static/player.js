@@ -1411,7 +1411,7 @@ function readAlong() {
         continue;
       }
       const holder = box.firstElementChild;
-      holder.innerHTML = markup.replace(/(\s)style="/g, "$1data-style=\"");
+      holder.innerHTML = markup.replace(/(\s)style=(?=")/g, "$1data-style=");
       for (const styled of holder.querySelectorAll("[data-style]")) {
         styled.style.cssText = styled.dataset.style;
         styled.removeAttribute("data-style");

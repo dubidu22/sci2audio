@@ -546,6 +546,8 @@ def test_a_click_or_enter_on_an_item_plays_from_its_place_and_the_pane_follows(
     item_button(page, formula).focus()
     page.keyboard.press(tab_key(page))  # its Enlarge button (#2303)
     page.keyboard.press(tab_key(page))  # its Capture button (#2470)
+    page.keyboard.press(tab_key(page))  # the fold of its TeX, drawn by KaTeX (#2475)
+    expect(page.locator(f"#figures-list > li[data-block='{formula}'] summary")).to_be_focused()
     page.keyboard.press(tab_key(page))
     assert page.evaluate(
         "() => document.getElementById('context').contains(document.activeElement)"

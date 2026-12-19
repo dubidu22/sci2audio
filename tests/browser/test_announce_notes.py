@@ -311,7 +311,8 @@ STARTS = """() => {
 # a sentence's words as the region gets them: without a notice box's "Shown beside" button
 SPOKEN = """(id) => {
     const copy = document.getElementById(id).cloneNode(true);
-    copy.querySelectorAll('.shown-beside').forEach((each) => each.remove());
+    // as player.js's spoken(): no button, and no formula drawn (#2474, #2475)
+    copy.querySelectorAll('.shown-beside, .math-box').forEach((each) => each.remove());
     return copy.textContent.trim();
 }"""
 

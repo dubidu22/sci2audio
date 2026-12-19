@@ -615,8 +615,9 @@ def test_the_listen_page_draws_one_empty_dialog_for_an_enlarged_item(tmp_path: P
 
 
 def notice_boxes(html: str) -> dict[int, str]:
-    """Each notice box in the text, by its first chunk: its whole HTML."""
-    box = r'(<div class="block notice s[^"]*"[^>]*data-chunk="(\d+)">.*?</div>)'
+    """Each notice box in the text, by its first chunk: its whole HTML, up to its own closing
+    tag on a line of its own, so a drawn formula's box inside it does not end it (#2475)."""
+    box = r'(<div class="block notice s[^"]*"[^>]*data-chunk="(\d+)">.*?\n</div>)'
     found = re.findall(box, html, re.S)
     return {int(chunk): box for box, chunk in found}
 
