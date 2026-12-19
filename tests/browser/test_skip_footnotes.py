@@ -241,6 +241,8 @@ def test_the_skip_happens_while_the_page_is_hidden(
     chunks = chunks_of(page)
     skip_switch(page).click()
     page.locator("#text .s", has_text="It works.").click()
+    # playing first: a press while the file still loads is no pause (#2518)
+    expect(page.locator("#play")).to_have_attribute("aria-label", "Pause")
     page.locator("#play").click()
     expect(page.locator("#play")).to_have_attribute("aria-label", "Play")
     watch(page)
@@ -277,7 +279,7 @@ def test_switching_on_during_a_note_jumps_at_once_and_off_lets_the_next_play_in_
     chunks = chunks_of(page)
     # paused inside the first note's text: S moves to its end and marks its hint
     page.locator("#text .s", has_text="It works.").click()
-    # playing first: a press while the file still loads would start it, not pause it
+    # playing first: a press while the file still loads is no pause
     expect(page.locator("#play")).to_have_attribute("aria-label", "Pause")
     page.locator("#play").click()
     expect(page.locator("#play")).to_have_attribute("aria-label", "Play")

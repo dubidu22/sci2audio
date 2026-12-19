@@ -209,3 +209,37 @@ def test_with_the_pane_minimised_a_jump_asks_for_no_picture_of_it(
     )
     assert pane == 0
     assert not live.outside
+
+
+def test_every_picture_has_its_size_before_it_arrives(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """The earlier items' pictures too: in WebKit one without its address stood only as high
+    as its alt text, about 30 px, and grew to 112 px when it came, so the list moved under
+    the listener with every picture (#2518)."""
+    page = signed_in
+    open_many(page, live, tmp_path)
+    held: list[Route] = []
+    page.route("**/figures/**", lambda route: held.append(route))
+    events = shows(page)
+    move_to(page, events[-1][0] + 0.2)
+    wait_shown(page, [event[2] for event in reversed(events)])
+    frames(page)
+    boxes = """() => [...document.querySelectorAll(
+            '#figures-list .pane-item:not([hidden]) img.figure')].map((image) => {
+        const box = image.getBoundingClientRect();
+        return [box.width, box.height, image.complete && image.naturalWidth > 0];
+    })"""
+    before = page.evaluate(boxes)
+    assert held  # some are asked for, none has come
+    page.unroute("**/figures/**")
+    for route in held:
+        route.continue_()
+    page.wait_for_function(f"() => ({boxes})().filter((box) => box[2]).length >= {len(held)}")
+    frames(page)
+    after = page.evaluate(boxes)
+    for (width, height, _), (now_width, now_height, came) in zip(before, after, strict=True):
+        if came:
+            assert abs(width - now_width) <= 1, (before, after)
+            assert abs(height - now_height) <= 1, (before, after)
+    assert not live.outside

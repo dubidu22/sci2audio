@@ -460,14 +460,16 @@ function readAlong() {
   }
 
   function holdPictures(root) {
-    // a crop's own width and its shape, for the stylesheet: the newest item draws it up to
-    // that width from the start, so the pane stays still when it arrives (#2463)
+    // a crop's own width, its printed one and its shape, for the stylesheet: it has its
+    // size from the start, the newest item's up to its own width, so the pane stays still
+    // when it arrives (#2463, #2518)
     for (const image of root.querySelectorAll("img.figure[data-pixels]")) {
       const [own, width, height] = ["pixels", "width", "height"].map((name) =>
         Number(image.getAttribute(name === "pixels" ? "data-pixels" : name)),
       );
       if (!(own > 0 && width > 0 && height > 0)) continue;
       image.style.setProperty("--own", `${own}px`);
+      image.style.setProperty("--printed", `${width}px`);
       image.style.setProperty("--shape", String(width / height));
     }
     for (const image of root.querySelectorAll("img.figure[data-src]")) {
