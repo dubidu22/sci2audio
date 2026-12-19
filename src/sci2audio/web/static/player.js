@@ -1398,6 +1398,17 @@ function readAlong() {
       macros: { "\\label": "\\@firstoftwo{}{#1}" }, // TeX prints no \label
     };
   }
+  // KaTeX's fonts, asked for all at once when the first formula is drawn: a formula's item
+  // is hidden until the voice reaches it, and fonts asked for only then would reflow the
+  // pane under a listener who scrolled it. They come from this server, 296 KB in all.
+  let texFonts = false;
+  function loadTexFonts() {
+    if (texFonts || !document.fonts) return;
+    texFonts = true;
+    for (const face of document.fonts) {
+      if (face.family.replace(/["']/g, "").startsWith("KaTeX_")) face.load().catch(() => {});
+    }
+  }
   function drawTex(root) {
     if (!root || !window.katex) return;
     for (const box of root.querySelectorAll(".math-box[data-tex]")) {
@@ -1417,6 +1428,7 @@ function readAlong() {
         styled.removeAttribute("data-style");
       }
       box.hidden = false;
+      loadTexFonts();
       const fold = box.nextElementSibling;
       const printed = fold?.nextElementSibling;
       if (fold?.matches("details[hidden]") && printed?.matches("p.printed")) {

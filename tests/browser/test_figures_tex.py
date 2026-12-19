@@ -377,3 +377,21 @@ def test_a_chapter_added_while_the_book_grows_has_its_tex_drawn(
         folded(page.locator("#figures-list > li"), "\\frac{a}{b} = c")
     no_violation(page)
     assert not live.outside
+
+
+def test_katex_fonts_are_in_before_any_formula_is_shown(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """A formula's item waits hidden for the voice; its fonts asked for only then reflowed
+    the pane under a listener who had scrolled it (the 2 px of the CI run of PR 2530)."""
+    page = signed_in
+    opened(page, live, tmp_path, "Fonts", FORMULAS[:1])
+    expect(page.locator("#figures-list > li:not([hidden])")).to_have_count(0)
+    faces = page.evaluate(
+        """() => [...document.fonts]
+            .filter((face) => face.family.replace(/["']/g, '').startsWith('KaTeX_'))
+            .map((face) => face.status)"""
+    )
+    assert len(faces) == 20
+    assert set(faces) == {"loaded"}, faces
+    assert not live.outside
