@@ -1255,6 +1255,9 @@ def first_word_lost(text: str, placed: list[str], spoken: str, found: list[Edit]
         ["[12]", "Smith (2019)", "[12]", "[12]"],
     )
 )
+# #2358: the sentence's full stop after "e.g." stays for the abbreviations step, which reads
+# "e.g." with its own (#2167), and goes with that step's category off
+@example(("[12]. [12]. e.g., (see also [48, 135]).", ["[12]", "[12]", "(see also [48, 135])"]))
 def test_no_citation_is_left_and_no_word_is_lost(case: tuple[str, list[str]]) -> None:
     text, placed = case
     document = make_document([(BlockKind.PARAGRAPH, text)])
@@ -1272,8 +1275,19 @@ def test_no_citation_is_left_and_no_word_is_lost(case: tuple[str, list[str]]) ->
     assert first_word_lost(text, placed, spoken, edits(text)) is None, (text, spoken)
     assert " ." not in spoken
     assert " ," not in spoken
+    # the abbreviations step reads "e.g." with its full stop ("for example"), so the sentence
+    # keeps its own after it (#227, #2167): the one pair doubled only until that step reads it
+    heard = re.sub(r"(?<![\w.])e\.g\.(?=\.)", "e.g", spoken)
     for doubled in ("..", ",.", ";."):  # ".," stays after "et al." ("et al., “Solving")
-        assert spoken.count(doubled) <= text.count(doubled), (doubled, text, spoken)
+        assert heard.count(doubled) <= text.count(doubled), (doubled, text, spoken)
+    # ... and with that step's category off "e.g." is heard as printed: its full stop ends
+    # the sentence, and no mark is doubled (#2358)
+    off = {Category.ABBREVIATIONS}
+    printed = " ".join(render(run_steps(document, EN, (STEP,), switched_off=off, strict=True)))
+    assert " ." not in printed
+    assert " ," not in printed
+    for doubled in ("..", ",.", ";."):
+        assert printed.count(doubled) <= text.count(doubled), (doubled, text, printed)
 
 
 @pytest.mark.parametrize(
@@ -3263,3 +3277,48 @@ def test_a_citation_after_an_abbreviation_read_in_words_and_a_separator_keeps_th
     leaves the sentence its own full stop, as #227 does without the separator."""
     document = make_document([(BlockKind.PARAGRAPH, printed)], language)
     assert _read_twice(document, StepContext(language)) == (said, said)
+
+
+# ---- a sentence end after an abbreviation heard as printed (#2358) ---------------------------
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        # read "e.g.." before: the step kept the sentence's full stop for the abbreviations
+        # step to read "e.g." with its own (#2167), and that step's edits are not applied
+        ("We used it, e.g., (see also [48, 135]).", "We used it, e.g."),
+        ("Noise [12]. e.g., (see also [48, 135]).", "Noise. e.g."),
+        ("[12]. [12]. e.g., (see also [48, 135]).", "e.g."),
+    ],
+)
+def test_the_step_alone_with_abbreviations_off_leaves_one_full_stop_after_an_abbreviation(
+    printed: str, said: str
+) -> None:
+    document = make_document([(BlockKind.PARAGRAPH, printed)])
+    off = {Category.ABBREVIATIONS}
+    assert render(run_steps(document, EN, (STEP,), switched_off=off, strict=True)) == [said]
+
+
+@pytest.mark.parametrize(
+    ("language", "printed", "said"),
+    [
+        # read with a doubled full stop before ("It works, e.g..", "Siehe Kap.. Dann")
+        ("en", "It works, e.g., (see also [48, 135]).", "It works, e.g."),
+        ("en", "It works, e.g., (see also [48, 135]). Then more.", "It works, e.g. Then more."),
+        ("en", "Fruit, e.g.; (Smith, 2019). Then B", "Fruit, e.g. Then B"),
+        ("de", "Äpfel usw.; (Smith, 2019). Dann B", "Äpfel usw. Dann B"),
+        ("de", "Siehe Kap. (Müller, 2019). Dann mehr.", "Siehe Kap. Dann mehr."),
+        # unchanged: an abbreviation heard with its full stop either way, a needed citation
+        ("en", "apples, pears etc.; [1]. Then B", "apples, pears etc. Then B"),
+        ("en", "Fruit, e.g., [3]. Then B", "Fruit, e.g., reference 3. Then B"),
+    ],
+)
+def test_with_abbreviations_off_a_removed_citation_after_an_abbreviation_leaves_one_full_stop(
+    language: str, printed: str, said: str
+) -> None:
+    """With the Abbreviations category off an abbreviation is heard as printed, its full stop
+    with it: that full stop ends the sentence, as after "etc." (#2358)."""
+    document = make_document([(BlockKind.PARAGRAPH, printed)], language)
+    off = DEFAULT_SWITCHED_OFF | {Category.ABBREVIATIONS}
+    assert _read_twice(document, StepContext(language), off) == (said, said)

@@ -10892,3 +10892,27 @@ expected = [
     "It was 3 to 12 watts.",
     "On 12.03.2019 W it was.",
 ]
+
+[[case]]
+id = "citations-a-sentence-end-after-an-abbreviation-heard-as-printed"
+audit = 0
+issue = 2358
+language = "en"
+goal = "With the Abbreviations category off an abbreviation is heard as printed, its full stop with it, so a removed citation after it and a comma or semicolon takes the sentence's own full stop, as after 'etc.': 'It works, e.g., (see also [48, 135]).' read 'It works, e.g..' and 'Fruit, e.g.; (Smith, 2019). Then B' read 'Fruit, e.g.. Then B' (#2358). With the category on the sentence keeps its own after the words (#2167), and a needed citation reads as before."
+switched_off = ["abbreviations"]
+blocks = [
+    { kind = "paragraph", text = "It works, e.g., (see also [48, 135])." },
+    { kind = "paragraph", text = "We used it, e.g., (see also [48, 135]). Then more." },
+    { kind = "paragraph", text = "Noise [12]. e.g., (see also [48, 135])." },
+    { kind = "paragraph", text = "Fruit, e.g.; (Smith, 2019). Then B" },
+    { kind = "paragraph", text = "apples, pears etc.; [1]. Then B" },
+    { kind = "paragraph", text = "Fruit, e.g., [3]. Then B" },
+]
+expected = [
+    "It works, e.g.",
+    "We used it, e.g. Then more.",
+    "Noise. e.g.",
+    "Fruit, e.g. Then B",
+    "apples, pears etc. Then B",
+    "Fruit, e.g., reference 3. Then B",
+]
