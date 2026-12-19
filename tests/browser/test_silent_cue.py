@@ -441,7 +441,10 @@ def test_an_item_of_a_chapter_added_while_listening_gives_its_cue(
         page.wait_for_url(re.compile(r"/listen$"))
         ready(page)
         assert player_data(page)["silent"] == []
-        page.locator("#chapter-0 .s", has_text="It begins here.").click()
+        # Play from the chapter's start. A click on its sentence seeked to 0.43 s before the
+        # file's end, and Linux WebKit then never played on in one run in seven: the time
+        # stayed there with every byte in, nothing played, no pause (#2518)
+        page.locator("#play").click()
         expect(page.locator("#waiting")).to_be_visible(timeout=20_000)
         hold.gate.set()
         page.wait_for_function("() => window.flashes.length === 1", timeout=60_000)
