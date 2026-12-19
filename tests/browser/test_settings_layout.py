@@ -18,10 +18,15 @@ from test_figures_resize import sizes
 from test_footnote_kept import cookie as strip_kept
 from test_footnote_strip import strip_minimised
 
-from conftest import Live, at_rest, check_axe, saving
+from conftest import Live, at_rest, check_axe, inside, saving
 from sci2audio.web.i18n import COOKIE
 
 LAYOUT = "/api/v1/player/layout"
+
+
+def outside(url: str, live: Live) -> None:
+    if not inside(url, live.url):
+        live.outside.append(url)
 
 
 def settings(page: Page, live: Live) -> None:
@@ -135,6 +140,12 @@ def test_a_size_is_kept_when_a_link_is_the_next_click(signed_in: Page, live: Liv
     page = signed_in
     settings(page, live)
     width(page).fill("35")
+    # Playwright's WebKit cancels the page's keepalive request as the page leaves while its
+    # requests are routed, which WebKit itself does not (#2517): the fence is lifted for the
+    # click, and a request outside the server is still noted, which fails the test
+    assert live.outside == []
+    page.unroute("**/*")
+    page.on("request", lambda request: outside(request.url, live))
     page.locator('a[href="/"]').first.click()
     page.wait_for_url(live.url + "/")
     settings(page, live)

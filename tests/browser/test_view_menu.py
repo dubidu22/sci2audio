@@ -19,7 +19,7 @@ from test_figures_pane import frames, minimised
 from test_focus import focusing, nobody_focused
 from test_footnote_strip import strip_minimised
 
-from conftest import Live, at_rest, check_axe
+from conftest import Live, at_rest, check_axe, tab_key
 
 NAMES = (
     "Figures pane",
@@ -260,12 +260,12 @@ def test_the_menu_follows_the_menu_button_pattern(
     # Tab closes it and moves on to Focus, beside the button; Shift+Tab back before it
     page.keyboard.press("Enter")
     expect(first).to_be_focused()
-    page.keyboard.press("Tab")
+    page.keyboard.press(tab_key(page))
     closed(page)
     expect(page.locator("#focus-on")).to_be_focused()
     view.focus()
     page.keyboard.press("Enter")
-    page.keyboard.press("Shift+Tab")
+    page.keyboard.press(f"Shift+{tab_key(page)}")
     closed(page)
     assert focused_id(page) not in ("view-button", "BODY")
     # a press outside closes it, and the focus is not pulled back

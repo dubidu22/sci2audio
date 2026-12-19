@@ -332,14 +332,36 @@ def test_the_sheet_lists_g_and_b_and_axe_passes(
 
 PLAYING = "() => !document.getElementById('audio').paused"
 PAUSED = "() => document.getElementById('audio').paused"
+# no seek under way: WebKit on Linux loses a pause made while one runs, and the voice plays on.
+# The keys wait for it, as a person's come long after a seek in a local file has landed (#2517)
+SETTLED = "() => !document.getElementById('audio').seeking"
+
+
+def playing(page: Page) -> None:
+    """The voice plays, at the place it was sent to."""
+    page.wait_for_function(PLAYING)
+    page.wait_for_function(SETTLED)
+
+
+def stands(page: Page) -> float:
+    """The paused voice's place, once the audio says it. WebKit on macOS gives the place it
+    was sent to for up to a few hundred milliseconds after the voice set off from it, and the
+    place it paused at only then (6.8, later 6.979368; #2517)."""
+    stood = book_time(page)
+    for _ in range(25):
+        page.wait_for_timeout(200)
+        now, stood = stood, book_time(page)
+        if now == stood:
+            break
+    return stood
 
 
 def space_pauses_and_the_arrows_step(page: Page, after: str) -> None:
     """The voice plays: Space pauses it, where it stands, and the arrows move by sentence."""
-    page.wait_for_function(PLAYING)
+    playing(page)
     page.keyboard.press(" ")
     page.wait_for_function(PAUSED)
-    stood = book_time(page)
+    stood = stands(page)
     page.wait_for_timeout(300)
     assert paused(page), f"after {after}: Space started something again"
     assert book_time(page) == stood, after
@@ -376,6 +398,7 @@ def test_after_a_click_in_the_pane_or_the_strip_space_and_the_arrows_are_the_pla
     space_pauses_and_the_arrows_step(page, "a pane item")
     # Play this footnote, back at the note's sentence
     page.locator("#text .s", has_text="It starts here.").click()
+    playing(page)
     page.locator("#play").click()
     page.wait_for_function(PAUSED)
     (note,) = notes_of(page)
