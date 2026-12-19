@@ -180,7 +180,10 @@ def test_a_formulas_printed_text_shows_as_printed(
     wait_shown(page, [formula])
     enlarge(page, formula).click()
     expect(page.get_by_role("dialog", name="Formula")).to_be_visible()
+    # a Markdown file's TeX is drawn there, its text folded under it (#2475)
+    expect(dialog(page).locator(".math-box .katex")).to_be_visible()
     expect(dialog(page).locator(".printed")).to_have_text("a = b")
+    dialog(page).locator("summary").click()
     expect(dialog(page).locator(".printed")).to_be_visible()
     assert not live.outside
 

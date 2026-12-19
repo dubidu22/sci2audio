@@ -33,7 +33,9 @@ is a space (#602), as markdown-it-py 4.3 started to keep both.
 
 from __future__ import annotations
 
+import hashlib
 import re
+from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -72,6 +74,8 @@ _MARKS = "*_`[<$!\\&|~"
 _LINE = re.compile(r"[^\r\n]*(?:\r\n?|\n)?")  # one printed line and its line end
 _BLANK = re.compile(r"[ \t]*(?:\r\n?|\n)?")  # a blank line, as CommonMark has it
 _DATE = re.compile(r"^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?")
+_TYPED = "sci2audio_formulas"  # the parse's env key of the `$$` blocks recorded (#2475)
+_MATHS_TAGS = frozenset({"math", "role:math"})  # a line of maths, as layout finds it
 
 
 def extract_markdown(path: Path) -> Content:
@@ -99,7 +103,54 @@ def markdown_data_pictures(data: bytes, name: str) -> dict[str, str]:
     return embedded
 
 
-def _read(data: bytes, name: str, embedded: dict[str, str] | None) -> Content:
+def extract_markdown_formulas(path: Path, sha256: str) -> dict[str, str] | None:
+    """The TeX of each display formula (`$$ ... $$`) of the Markdown file at `path`, as typed,
+    line ends kept and the label after it apart, by the text its line has in the record (TeX
+    and label, white space folded as the page reader folds it), for the page to draw (#2475).
+    The `Content` keeps no line end and cannot tell a label from maths, so the file is parsed
+    once more.
+
+    Paired by proof, never by guess: the file's SHA-256 must be `sha256`, else None, as for a
+    file that is gone or cannot be read. A text that two different formulas share is left
+    out ("$$ f = SU (2) $$" and "$$ f = SU $$ (2)"), and so is one that more lines of maths
+    in the record have than `$$` blocks give it (a `role="math"` element typed into the
+    file): no formula is drawn from another one's TeX."""
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return None
+    if hashlib.sha256(data).hexdigest() != sha256:
+        return None
+    typed: list[tuple[str, str]] = []
+    try:
+        content = _read(data, path.name, None, typed)
+    except ExtractionError:
+        return None
+    given = Counter(text for text, _ in typed)
+    lines = Counter(
+        line.text
+        for page in content.pages
+        for line in page.lines
+        if line.runs and all(_MATHS_TAGS & set(run.tags) for run in line.runs)
+    )
+    found: dict[str, str] = {}
+    shared: set[str] = set()
+    for text, tex in typed:
+        if found.setdefault(text, tex) != tex:
+            shared.add(text)
+    return {
+        text: tex
+        for text, tex in found.items()
+        if text not in shared and lines[text] == given[text]
+    }
+
+
+def _read(
+    data: bytes,
+    name: str,
+    embedded: dict[str, str] | None,
+    typed: list[tuple[str, str]] | None = None,
+) -> Content:
     decoded = decode_text(data, name)
     check_lines(decoded.text, name, MAX_LINES, "Markdown")
     if sum(decoded.text.count(mark) for mark in _MARKS) > MAX_MARKS:
@@ -113,7 +164,7 @@ def _read(data: bytes, name: str, embedded: dict[str, str] | None) -> Content:
             " characters (counted between blank lines)"
         )
     parser = _parser()
-    env: EnvType = {}
+    env: EnvType = {} if typed is None else {_TYPED: typed}
     too_deep = ExtractionError(f"{name}: the Markdown is nested too deeply to read")
     try:
         tokens = parser.parse(decoded.text, env)
@@ -263,10 +314,16 @@ def _maths_inline(self: object, tokens: Sequence[Token], idx: int, *_: object) -
     return f'<span role="math">{escapeHtml(tokens[idx].content)}</span>'
 
 
-def _maths_block(self: object, tokens: Sequence[Token], idx: int, *_: object) -> str:
+def _maths_block(
+    self: object, tokens: Sequence[Token], idx: int, options: OptionsDict, env: EnvType
+) -> str:
     token = tokens[idx]
-    label = f" ({escapeHtml(token.info)})" if token.type == "math_block_label" else ""
-    return f'<div role="math">{escapeHtml(token.content.strip())}{label}</div>\n'
+    tex = token.content.strip()
+    label = f" ({token.info})" if token.type == "math_block_label" else ""
+    typed = env.get(_TYPED)
+    if typed is not None and token.type != "math_inline_double":  # a `$$` block (#2475)
+        typed.append((fold(tex + label), tex))
+    return f'<div role="math">{escapeHtml(tex)}{escapeHtml(label)}</div>\n'
 
 
 # ---- front matter ---------------------------------------------------------------------

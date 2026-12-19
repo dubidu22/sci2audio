@@ -3,12 +3,14 @@ name = "sci2audio"
 dynamic = ["version"]
 description = "Turn scientific texts into faithful, offline audiobooks with local voices."
 readme = "README.md"
-license = "GPL-3.0-or-later AND OFL-1.1 AND FSFAP-no-warranty-disclaimer"  # OFL-1.1: the bundled interface fonts (D-670); FSFAP: TeX's American hyphenation patterns (#1870)
+license = "GPL-3.0-or-later AND OFL-1.1 AND FSFAP-no-warranty-disclaimer AND MIT"  # OFL-1.1: the bundled interface and KaTeX fonts (D-670, #2475); FSFAP: TeX's American hyphenation patterns (#1870); MIT: KaTeX (#2475)
 license-files = [
   "LICENSE",
   "THIRD_PARTY_LICENSES.md",
   "src/sci2audio/web/static/fonts/OFL-atkinson.txt",
   "src/sci2audio/web/static/fonts/OFL-literata.txt",
+  "src/sci2audio/web/static/katex/LICENSE",
+  "src/sci2audio/web/static/katex/fonts/OFL-katex.txt",
 ]
 requires-python = ">=3.12"
 authors = [{ name = "Colin Meng" }]

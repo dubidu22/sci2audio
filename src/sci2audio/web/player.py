@@ -765,7 +765,8 @@ class PaneItem:
     indent), its name and its caption (`Catalog.captions`), which the voice still reads in
     its printed place. An EPUB's formula has its `maths` too, the MathML its book holds
     rebuilt from allow-lists, which the page draws in the document's `language` with its
-    printed text folded away (#2474)."""
+    printed text folded away (#2474). A Markdown file's formula has its `tex`, as the file
+    holds it, which the page draws with KaTeX and, failing that, shows as today (#2475)."""
 
     block: int  # its index in the document, as the show events name it
     kind: str
@@ -778,6 +779,7 @@ class PaneItem:
     capturable: Capturable | None = None  # the sentence it is captured at (#2470), if any
     maths: str = ""
     language: str = ""
+    tex: str = ""
 
     def name(self, t: Callable[..., str]) -> str:
         """Its name in the interface's strings `t`: as the caption prints it, else by the
@@ -932,6 +934,9 @@ class PlayerView:
     # footnote: the strip opens shown (#2310, spec decision 16); a footnote no item draws
     # does not count, since nothing of it ever comes (#2459)
     strip: bool = False
+    # a formula of the document, in any chapter, has TeX for the page to draw: the page loads
+    # KaTeX, from the start for a growing book (#2475, decision 10)
+    katex: bool = False
 
     @property
     def growing(self) -> bool:
@@ -1050,6 +1055,7 @@ def build_view(
     answers: Answers | None = None,
     glossary: Glossary | None = None,
     maths: Mapping[str, str] | None = None,
+    tex: Mapping[str, str] | None = None,
 ) -> PlayerView:
     """The page for this audiobook (D-297, D-299). PlayerError("listen.mismatch") if a span
     points outside its block (the read-along file belongs to another document).
@@ -1075,7 +1081,8 @@ def build_view(
     else it is built here from the run that draws the page, as the script job builds
     `glossary.json`, so a later analysis changes it no more than the marks (#444). `maths`
     are an EPUB's formulas drawn, by line id (`figures.Formulas`, #2474): a formula of that
-    one line shows them in its item and its boxes."""
+    one line shows them in its item and its boxes. `tex` are a Markdown file's formulas as
+    TeX, by line id (`figures.Formulas.tex_of`, #2475), handed to the page to draw."""
     for chunk in readalong.chunks:
         try:
             document.check_span(chunk.span)
@@ -1213,6 +1220,8 @@ def build_view(
                         item = replace(item, printed=shown(block.text).strip())
                     if maths and block.kind is BlockKind.FORMULA and len(block.parts) == 1:
                         item = replace(item, maths=maths.get(block.parts[0].item, ""))
+                    if tex and block.kind is BlockKind.FORMULA and len(block.parts) == 1:
+                        item = replace(item, tex=tex.get(block.parts[0].item, ""))
                     items[shown_here] = item
                     if shown_here in silenced:
                         view.silent = item
@@ -1274,6 +1283,7 @@ def build_view(
         pane=any(chapter.items for chapter in views),
         # shown only with an item to show: a footnote no item draws never comes (#2459)
         strip=any(chapter.strip for chapter in views),
+        katex=bool(tex),
     )
 
 
@@ -2399,6 +2409,7 @@ def player_of(
     runs: StepRuns | None = None,
     work: Path | None = None,
     maths: Mapping[str, str] | None = None,
+    tex: Mapping[str, str] | None = None,
 ) -> tuple[PlayerView, SentenceMap]:
     """Everything the Listen page shows of the audiobook that plays (`current`), made from
     `document` (the SHA-256 of its file `digest`), as the audiobook object found them
@@ -2412,8 +2423,8 @@ def player_of(
     the audiobook's stamp, which its settled run is kept by (None: nothing to key on).
     `work` is the document's work folder: an audiobook made with the AI chooser is drawn
     with the answers stored there, as its script took them (#1660); nothing is asked. It
-    is also where the pictures a Markdown file holds itself are kept (#1121). `maths` as for
-    `build_view`."""
+    is also where the pictures a Markdown file holds itself are kept (#1121). `maths` and
+    `tex` as for `build_view`."""
     record, located = current.record, current.located
     steps = tuple(
         step for step in steps if getattr(step, "plugin", None) is None or step.id in record.plugins
@@ -2443,6 +2454,7 @@ def player_of(
         sentences=sentences,
         answers=answers,
         maths=maths,
+        tex=tex,
     )
     if current.growing is not None:
         view.planned = planned_chapters(current.growing, document)
