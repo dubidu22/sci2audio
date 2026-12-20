@@ -14,6 +14,10 @@ sentence this audiobook does not read is `not-read`, one whose text the document
 holds is `not-found`, and with no audiobook each is `no-audiobook`, in the file's order, so
 that it can still be removed and put back (#398). The stored anchor is never rewritten.
 
+A sentence no longer printed word for word is looked for a second time by its words of three
+or more letters (#2465): a newer version reads maths letters an older one missed, and the
+one sentence of the document with the same words in the same order is the capture's.
+
 A sentence holds one capture of each type (ADR-008 2.2 B). That is judged when a capture is
 written, in the audiobook at hand (`holder`, `clashes`), or in the document when there is
 none (#934): it is no rule of the file, whose anchors are never rewritten, so a new
@@ -26,6 +30,8 @@ A listening position is carried into another audiobook of the document the same 
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Literal
@@ -72,6 +78,26 @@ def _normal(text: str) -> tuple[str, list[int]]:
     return "".join(out), where
 
 
+# A maths letter (U+1D400 to U+1D7FF) is a word of its own, so "𝑃𝑛𝜃" is three single
+# letters, not a word of three; a combining accent belongs to the letter before it.
+_ACCENTS = "\u0300-\u036f\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20ff\ufe20-\ufe2f"
+_MATHS = "\U0001d400-\U0001d7ff"
+_WORD = re.compile(f"[{_MATHS}][{_ACCENTS}]*|(?:[^\\W_{_MATHS}][{_ACCENTS}]*)+")
+LONG_WORD = 3  # letters or digits a word needs to count in the second look (#2465)
+
+
+def _long_words(text: str) -> list[tuple[str, int, int]]:
+    """The words of `text` of at least `LONG_WORD` letters or digits, each without its
+    accents and in compatibility form, with where it starts and ends in `text`."""
+    out = []
+    for match in _WORD.finditer(text):
+        bare = unicodedata.normalize("NFKD", match.group())
+        key = "".join(char for char in bare if not unicodedata.combining(char))
+        if len(key) >= LONG_WORD:
+            out.append((key, match.start(), match.end()))
+    return out
+
+
 def _occurrences(hay: str, needle: str) -> list[int]:
     found: list[int] = []
     at = hay.find(needle)
@@ -87,6 +113,8 @@ class _Finder:
     def __init__(self, document: Document) -> None:
         self.texts = [block.text for block in document.blocks]
         self._normal: dict[int, tuple[str, list[int]]] = {}
+        self._words: dict[int, list[tuple[str, int, int]]] = {}
+        self._index: dict[str, list[tuple[int, int]]] | None = None
 
     def normal(self, block: int) -> tuple[str, list[int]]:
         if block not in self._normal:
@@ -120,7 +148,52 @@ class _Finder:
                 first = where[best]
                 return (block, first, where[best + len(needle) - 1] + 1), (block, first)
         # 3. the same text across neighbouring blocks (a sentence the layout now splits)
-        return self._across(anchor, needle)
+        found = self._across(anchor, needle)
+        if found is not None:
+            return found
+        # 4. the same words, where only single letters, accents and signs differ (#2465)
+        return self._near(needle)
+
+    def words(self, block: int) -> list[tuple[str, int, int]]:
+        """The block's long words (`_long_words`), each with its offsets in the block."""
+        if block not in self._words:
+            text, where = self.normal(block)
+            self._words[block] = [
+                (key, where[start], where[end - 1] + 1) for key, start, end in _long_words(text)
+            ]
+        return self._words[block]
+
+    def _near(self, needle: str) -> tuple[tuple[int, int, int], tuple[int, int]] | None:
+        """The one stretch of one block whose long words are the needle's, in its order and
+        with no other long word between them, from its first to its last; None if no block
+        or more than one stretch has them. A newer version reads maths letters an older one
+        missed (#2465), so only words of `LONG_WORD` letters or more count: a maths letter,
+        an accent or a sign may differ. The whole document is looked in, not the blocks near
+        the old one: a newer layout numbers them otherwise (in the paper of #2465 a sentence
+        moved by up to 80 blocks), and a second fit anywhere means none, as a wrong place is
+        worse than none."""
+        keys = [key for key, _, _ in _long_words(needle)]
+        if not keys:
+            return None
+        if self._index is None:  # built once, and only when an anchor needs it
+            self._index = {}
+            for block in range(len(self.texts)):
+                for at, (key, _, _) in enumerate(self.words(block)):
+                    self._index.setdefault(key, []).append((block, at))
+        index = self._index
+        rarest = min(range(len(keys)), key=lambda n: len(index.get(keys[n], ())))
+        fits: list[tuple[int, int]] = []
+        for block, at in index.get(keys[rarest], ()):
+            first = at - rarest
+            words = self.words(block)
+            if first >= 0 and [key for key, _, _ in words[first : first + len(keys)]] == keys:
+                fits.append((block, first))
+        if len(fits) != 1:
+            return None
+        ((block, first),) = fits
+        words = self.words(block)
+        start, end = words[first][1], words[first + len(keys) - 1][2]
+        return (block, start, end), (block, start)
 
     def _across(
         self, anchor: Anchor, needle: str
