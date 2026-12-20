@@ -778,6 +778,7 @@ def test_characters_not_read_do_not_hide_a_number(printed: str, said: str) -> No
 @example(make_document([(BlockKind.PARAGRAPH, "y¹,1 x 3 and 10²,12x3 and y¹,1,2 x10²")]))  # #2145
 @example(make_document([(BlockKind.PARAGRAPH, "10^210^2")]))  # #2187
 @example(make_document([(BlockKind.PARAGRAPH, "1999-02-01 x3:3")]))  # #2519
+@example(make_document([(BlockKind.PARAGRAPH, "Phase I x3:3")]))  # #2532
 def test_the_step_keeps_the_contract_on_any_document(document: Document) -> None:
     check_text_step(STEP, [document], allow_ask=False)
 
@@ -853,6 +854,33 @@ def test_a_chained_caret_power_reads_the_same_on_a_second_run(printed: str, said
 def test_a_ratio_or_power_glued_after_a_dates_read_x_reads_as_on_a_second_run(
     printed: str, said: str
 ) -> None:
+    assert _both_runs(printed, "en") == (said, said)
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        # #2532 (D-577): the x after a Roman numeral this step reads as a number is read
+        # "times", as a second run finds a number before it, and counts as read for a ratio or
+        # power glued after it (as #2519 for a date's x)
+        ("Phase I x3:3", "Phase 1 times 3 to 3"),
+        ("Phase I X3:3", "Phase 1 times 3 to 3"),
+        ("Phase I x 3:3", "Phase 1 times 3 to 3"),
+        ("Phase I x10^3", "Phase 1 times 10 to the power of 3"),
+        ("Phase I x 3 here.", "Phase 1 times 3 here."),
+        ("Type II x3 here.", "Type 2 times 3 here."),
+        ("World War II x3:3", "World War 2 times 3 to 3"),
+        # a run of numerals: the x after its last one
+        ("Chapters I–III x3:3", "Chapters 1 to 3 times 3 to 3"),
+        ("Phases I and II x3:3", "Phases 1 and 2 times 3 to 3"),
+        ("Phase I/II x10^3", "Phase 1 and 2 times 10 to the power of 3"),
+        # a numeral left as printed, and an x with no number after it, keep the x as printed
+        ("the part I x3:3", "the part I x3:3"),
+        ("Phase I x here.", "Phase 1 x here."),
+        ("Phase I xy here.", "Phase 1 xy here."),
+    ],
+)
+def test_an_x_after_a_read_roman_numeral_reads_as_on_a_second_run(printed: str, said: str) -> None:
     assert _both_runs(printed, "en") == (said, said)
 
 
