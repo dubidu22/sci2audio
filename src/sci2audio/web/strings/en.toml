@@ -723,6 +723,7 @@ ai_model = "The AI chooser will ask {model}."
 ai_key_stored = "The key is stored in the system keychain."
 ai_key_removed = "The stored key is removed from the system keychain."
 footnote_hint_invalid = "Not saved. The footnote hint must be one line of at most {most} characters with a word in it, and may hold {number} once and no other braces."  # {number} stays as it is (#2336)
+layout_size_invalid = "Not saved. {name}: a whole number from 1 to {most}, or empty for the default."  # a size field in Settings' Layout section, {name} its label (#2468)
 layout_reset = "The layout was reset."  # the Listen page's figures pane and footnote strip (#2322)
 moved = "{title} is now chapter {n} of {total}."  # the chapter list (#119)
 opening = "Opening…"

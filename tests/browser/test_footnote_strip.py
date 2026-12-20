@@ -21,8 +21,10 @@ import pdf_maker
 import pytest
 from pdf_maker import Rect, Text, make_pdf
 from playwright.sync_api import Page, Route, expect
+from test_captures import at_sentence
 from test_figures_pane import frames, move_to
 from test_player import listen_to
+from test_settings import assert_switches_seen
 
 from conftest import Live, at_rest, check_axe, open_side_panel, settled, tab_key
 from sci2audio.app import JobSettings, save_settings
@@ -963,3 +965,70 @@ def test_the_now_bar_the_flags_and_focus_listening_work_while_a_note_is_hidden(
     page.locator("#focus-off").click()
     expect(page.locator(f"#{sentence}")).to_be_hidden()
     assert not live.outside
+
+
+# the boxes of the timeline's capture marks, and of what the strip's bar shows: its name, the
+# switch and its words, its buttons
+MARKS_AND_BAR = """() => {
+    const boxes = (nodes) => [...nodes].map((node) => node.getBoundingClientRect())
+        .filter((r) => r.width > 0 && r.height > 0)
+        .map((r) => ({ top: r.top, bottom: r.bottom, left: r.left, right: r.right }));
+    return {
+        marks: boxes(document.querySelectorAll('#capture-ticks rect')),
+        bar: boxes(document.querySelectorAll('#footnotes .strip-head h2, '
+            + '#footnotes .strip-skip > *, #footnotes .strip-head button')),
+    };
+}"""
+
+
+def overlapping(a: dict[str, float], b: dict[str, float]) -> bool:
+    return (
+        a["left"] < b["right"]
+        and b["left"] < a["right"]
+        and a["top"] < b["bottom"]
+        and b["top"] < a["bottom"]
+    )
+
+
+def test_the_capture_marks_leave_the_minimised_strip_readable(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """#2468: at 1024 and 1440 px the folded bar stands just above the dock, and the marks
+    of the captures above the timeline lie over none of its words, its switch or its button."""
+    page = signed_in
+    open_notes(page, live, tmp_path, "plain.md", b"# Paper\n\nIt starts here.\n\n" + LONG)
+    assert notes_of(page) == []
+    assert strip_minimised(page)
+    at_sentence(page, 1)
+    for _ in range(12):
+        page.keyboard.press("m")
+        page.keyboard.press("ArrowRight")
+    expect(page.locator("#capture-ticks rect")).not_to_have_count(0)
+    for size in ({"width": 1440, "height": 900}, {"width": 1024, "height": 768}):
+        page.set_viewport_size(size)
+        frames(page)
+        assert strip_minimised(page)
+        bar, dock = box(page, "#footnotes"), box(page, "#dock")
+        assert dock["y"] - (bar["y"] + bar["height"]) < 2, (size, bar, dock)  # on the dock
+        assert bar["height"] <= 48, (size, bar)
+        found = page.evaluate(MARKS_AND_BAR)
+        assert found["marks"], size
+        assert found["bar"], size
+        for mark in found["marks"]:
+            for part in found["bar"]:
+                assert not overlapping(mark, part), (size, mark, part)
+
+
+def test_in_forced_colours_the_skip_footnotes_switch_shows_itself(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """#2468: the strip's switch, shown and minimised, shows its track, knob and state."""
+    page = signed_in
+    page.emulate_media(forced_colors="active")
+    open_notes(page, live, tmp_path)
+    assert not strip_minimised(page)
+    assert_switches_seen(page, "listen, the strip shown")
+    page.locator("#footnotes .area-minimise").click()
+    assert strip_minimised(page)
+    assert_switches_seen(page, "listen, the strip minimised")
+    page.emulate_media(forced_colors="none")

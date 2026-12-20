@@ -229,6 +229,17 @@ input.switch { appearance: none; width: 36px; height: 20px; border-radius: 999px
 input.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--paper); transition: transform .2s var(--ease); }
 input.switch:checked { background: var(--switch-on); }
 input.switch:checked::after { transform: translateX(16px); }
+/* forced colours (Windows contrast themes) replace the fills above with the page's own
+   colour, which left track, knob and state unseen (#2468): the track gets an edge, the knob
+   the text's colour, and switched on the track takes the highlight, at once */
+@media (forced-colors: active) {
+  input.switch { forced-color-adjust: none; background: Canvas; border: 1px solid CanvasText; transition: none; }
+  input.switch::after { top: 1px; left: 1px; background: CanvasText; }
+  input.switch:checked { background: Highlight; border-color: Highlight; }
+  input.switch:checked::after { background: HighlightText; }
+  input.switch:disabled { border-color: GrayText; }
+  input.switch:disabled::after { background: GrayText; }
+}
 /* segmented: an outlined group; the pressed segment is ink with paper text */
 .seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--rule-strong); border-radius: var(--r); overflow: hidden; background: var(--paper); }
 .seg button { border: 0; border-left: 1px solid var(--rule); border-radius: 0; min-height: 34px; padding: 6px 12px; font-weight: 400; font-size: 14px; background: none; }
@@ -632,7 +643,7 @@ button.speed { min-height: 34px; padding: 4px 10px; font-weight: 700; font-varia
 .panel #footnote-hint-name { margin: 0; font-size: 14px; font-weight: 700; }
 .panel .footnote-hint { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) auto; align-items: center; gap: 6px 10px; margin: 0; }
 .footnote-hint label { font-weight: 400; }
-.footnote-hint input[aria-invalid="true"] { border-color: var(--error); box-shadow: 0 0 0 1px var(--error); }
+.footnote-hint input[aria-invalid="true"], .area-layout input[aria-invalid="true"] { border-color: var(--error); box-shadow: 0 0 0 1px var(--error); }
 .setting-switch { display: flex; gap: 12px; align-items: flex-start; }
 .setting-switch + .setting-switch { margin-top: 18px; }
 .setting-switch label { font-size: 15px; }
@@ -1187,7 +1198,11 @@ dialog.enlarged-sheet::backdrop { background: rgba(17, 19, 23, .45); }
 .strip-steps .icon-btn { color: var(--ink-2); }
 .footnote-strip.minimised .strip-steps { display: none; }
 .footnote-strip.minimised { height: auto; }
-.footnote-strip.minimised .strip-head { padding-bottom: 6px; }
+/* the bar stands on the dock, where the captures' marks stand 8 to 18 px above the timeline
+   (.capture-ticks): its line ends above them, in a bar still at most 48 px high, and the
+   marks keep their lane across its foot (#2468) */
+.footnote-strip.minimised .strip-head { padding-top: 4px; padding-bottom: 18px; }
+.footnote-strip.minimised .area-restore { min-height: 24px; }
 .footnote-strip.minimised > :not(.area-head, .area-handle) { display: none; }
 .view .strip-skip input.switch { margin: 0; }
 .view .strip-first { max-width: none; margin: 0; padding: 2px 64px; font: 400 14px/1.5 var(--ui); color: var(--pencil); }
