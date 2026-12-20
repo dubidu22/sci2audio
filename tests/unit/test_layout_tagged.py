@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 import pytest
 from core_strategies import outlines
+from epub_maker import make_epub
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -22,6 +23,7 @@ from sci2audio.core import (
     TextLine,
     TextRun,
 )
+from sci2audio.extraction.epub import read_epub
 from sci2audio.extraction.text import read_text
 from sci2audio.layout import LayoutSettings, build_document
 from sci2audio.layout.tagged import positioned
@@ -366,6 +368,158 @@ def test_each_picture_is_a_figure_and_a_figcaption_names_the_one_next_to_it() ->
         ("caption", "", 5),
     ]
     assert doc.blocks[0].text == ""
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        ("Table 1", "Table 2"),
+        ("Tabelle 1", "Tab. 2"),
+        ("TABLE 1", "TAB. 2"),
+        ("Table\u00a01", "Table\u00a02"),
+    ],
+)
+def test_captions_above_neighbouring_tables_each_describe_the_table_under_them(
+    first: str, second: str
+) -> None:
+    doc = build_document(
+        content(
+            [
+                line(f"{first}: First.", "figure", "figcaption"),
+                line("a", "figure", "table", "td"),
+                line(f"{second}: Second.", "figure", "figcaption"),
+                line("b", "figure", "table", "td"),
+            ]
+        )
+    )
+    assert [(b.kind.value, b.label, b.describes) for b in doc.blocks] == [
+        ("caption", first, 1),
+        ("table", "", None),
+        ("caption", second, 3),
+        ("table", "", None),
+    ]
+
+
+@pytest.mark.parametrize("listing", ["Listing 1", "Quelltext 1"])
+def test_a_listing_caption_after_a_table_describes_its_code_block(listing: str) -> None:
+    doc = build_document(
+        content(
+            [
+                line("Table 1: Values.", "figure", "figcaption"),
+                line("a", "figure", "table", "td"),
+                line(f"{listing}: Helper.", "figure", "figcaption"),
+                line("x = 1", "figure", "pre", "code"),
+            ]
+        )
+    )
+    assert [(b.kind.value, b.label, b.describes) for b in doc.blocks] == [
+        ("caption", "Table 1", 1),
+        ("table", "", None),
+        ("caption", listing, 3),
+        ("code", "", None),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("before", "label", "after"),
+    [
+        (Img(), "Table 1", line("a", "figure", "table", "td")),
+        (Img(), "Tabelle 1", line("a", "figure", "table", "td")),
+        (Img(), "Tab. 1", line("a", "figure", "table", "td")),
+        (Img(), "Listing 1", line("x = 1", "figure", "pre", "code")),
+        (Img(), "Quelltext 1", line("x = 1", "figure", "pre", "code")),
+        (line("a", "table", "td"), "Figure 1", Img()),
+        (line("a", "table", "td"), "Fig. 1", Img()),
+        (line("a", "table", "td"), "Abbildung 1", Img()),
+        (line("a", "table", "td"), "Abb. 1", Img()),
+    ],
+)
+def test_a_caption_after_an_uncaptioned_item_of_another_kind_describes_its_own_kind(
+    before: object, label: str, after: object
+) -> None:
+    doc = build_document(content([before, line(f"{label}: Named.", "figure", "figcaption"), after]))
+    assert doc.blocks[1].label == label
+    assert doc.blocks[1].describes == 2
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [("Figure 1", "Fig. 2"), ("Abbildung 1", "Abb. 2")],
+)
+def test_captions_under_neighbouring_pictures_each_describe_the_picture_above_them(
+    first: str, second: str
+) -> None:
+    doc = build_document(
+        content(
+            [
+                Img(),
+                line(f"{first}: First.", "figure", "figcaption"),
+                Img(),
+                line(f"{second}: Second.", "figure", "figcaption"),
+            ]
+        )
+    )
+    assert [(b.kind.value, b.label, b.describes) for b in doc.blocks] == [
+        ("figure", "", None),
+        ("caption", first, 0),
+        ("figure", "", None),
+        ("caption", second, 2),
+    ]
+
+
+def test_two_captions_around_one_placeholder_both_describe_it() -> None:
+    doc = build_document(
+        content(
+            [
+                line("Figure 1: Above.", "figure", "figcaption"),
+                Img(),
+                line("Figure 2: Below.", "figure", "figcaption"),
+            ]
+        )
+    )
+    assert [(b.kind.value, b.label, b.describes) for b in doc.blocks] == [
+        ("caption", "Figure 1", 1),
+        ("figure", "", None),
+        ("caption", "Figure 2", 1),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("text", "label"),
+    [("Second table.", ""), ("Algorithm 1: Steps.", "Algorithm 1")],
+)
+def test_a_caption_without_a_fitting_kind_skips_an_already_captioned_table(
+    text: str, label: str
+) -> None:
+    doc = build_document(
+        content(
+            [
+                line("Table 1: First.", "figure", "figcaption"),
+                line("a", "figure", "table", "td"),
+                line(text, "figure", "figcaption"),
+                line("b", "figure", "table", "td"),
+            ]
+        )
+    )
+    assert [(b.kind.value, b.label, b.describes) for b in doc.blocks] == [
+        ("caption", "Table 1", 1),
+        ("table", "", None),
+        ("caption", label, 3),
+        ("table", "", None),
+    ]
+
+
+def test_an_epub_with_two_tables_captioned_above_reads_each_skip_notice_in_place() -> None:
+    epub = make_epub(
+        "<figure><figcaption>Table 1: V</figcaption><table><tr><td>a</td></tr></table></figure>"
+        "<figure><figcaption>Table 2: V</figcaption><table><tr><td>b</td></tr></table></figure>"
+    )
+    doc = build_document(read_epub(epub, "tables.epub"))
+    run = run_steps(doc, StepContext("en"), BUILT_IN_STEPS, strict=True)
+    assert not run.problems
+    assert spoken_text(run.script()) == (
+        "Table 1: V Table 1 is skipped. Table 2: V Table 2 is skipped."
+    )
 
 
 def test_svg_text_is_a_figure() -> None:

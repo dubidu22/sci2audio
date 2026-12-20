@@ -29,8 +29,11 @@ D-340 to D-344). Layout reads each page in that order:
   lines of one table, note or SVG.
 - A caption's lines in a row are one caption, unless a line opens with a caption label of
   its own ("Figure 3: ..."), which starts the next figure's caption.
-- A caption describes the placeholder next to it: a ``figcaption`` the one before it, else
-  the one after it; a table's caption the one after it, else the one before it.
+- A caption describes a placeholder next to it, looking before or after first as its tag asks
+  (before for ``figcaption``, after for a table's ``caption``): because the content carries no
+  ``<figure>`` boundaries, it takes the first neighbour not yet taken whose kind fits its
+  label's word (#2473), else the first not yet taken, else the first (so a figure with two
+  captions keeps both).
 - Labels are printed in the text, as core asks: a heading's number as in PDF ("1.1"), a
   caption's label ("Table 2"), a display formula's number as PDF formulas have it ("(2)"
   after white space at its end) or a TeX ``\\tag{2}``, a note's mark only where its text
@@ -102,6 +105,17 @@ _MATHS = frozenset({"math", "role:math"})
 # kinds whose element may hold a picture: one standing between two of their lines joins them
 _HOLD_PICTURES = frozenset({BlockKind.TABLE, BlockKind.FOOTNOTE, BlockKind.FIGURE})
 _BEFORE, _AFTER = -1, 1  # where a caption looks first for what it describes
+_LABEL_KINDS = {
+    "table": BlockKind.TABLE,
+    "tabelle": BlockKind.TABLE,
+    "tab.": BlockKind.TABLE,
+    "listing": BlockKind.CODE,
+    "quelltext": BlockKind.CODE,
+    "figure": BlockKind.FIGURE,
+    "fig.": BlockKind.FIGURE,
+    "abbildung": BlockKind.FIGURE,
+    "abb.": BlockKind.FIGURE,
+}
 # a plain-text bullet, followed by the item's text (#571): `lists` reads "-" too (#985), not "*"
 _TEXT_BULLET = re.compile(r"[-*](?=[^\S\n]+\S)")
 # plain text takes up to three digits as a list number (`extraction.text._NUMBERED`), where a
@@ -373,16 +387,32 @@ def _formula_number(lines: list[TextLine]) -> str:
 
 
 def _described(blocks: list[Block], units: list[_Unit]) -> list[Block]:
-    """Each caption pointed at the placeholder next to it, if there is one."""
+    """Each caption pointed at the placeholder next to it, if there is one.
+
+    Because the extracted lines carry no ``<figure>`` boundaries, two items captioned above in
+    a row leave the second ``figcaption`` right after the first item (#2473): an untaken
+    neighbour whose kind fits the label's word comes first, then any untaken neighbour, then
+    the first neighbour so a single item with two captions keeps both.
+    """
     out = list(blocks)
+    taken: set[int] = set()
     for index, (block, unit) in enumerate(zip(blocks, units, strict=True)):
         if block.kind is not BlockKind.CAPTION:
             continue
-        for step in (unit.looks, -unit.looks):
-            other = index + step
-            if 0 <= other < len(blocks) and blocks[other].is_placeholder:
-                out[index] = replace(block, describes=other)
-                break
+        neighbours = [
+            other
+            for step in (unit.looks, -unit.looks)
+            if 0 <= (other := index + step) < len(blocks) and blocks[other].is_placeholder
+        ]
+        if not neighbours:
+            continue
+        words = block.label.split()
+        kind = _LABEL_KINDS.get(words[0].lower()) if words else None
+        untaken = [n for n in neighbours if n not in taken]
+        fitting = [n for n in untaken if blocks[n].kind is kind]
+        target = (fitting or untaken or neighbours)[0]
+        out[index] = replace(block, describes=target)
+        taken.add(target)
     return out
 
 
