@@ -16,7 +16,7 @@ from typing import Any
 from playwright.sync_api import Page, Route, expect
 from test_announce_notes import LISTEN, announcing, said
 from test_figures_enlarge import dialog, enlarge
-from test_figures_formulas import CSP, item, no_violation, stopped
+from test_figures_formulas import CSP, fold, item, no_violation, stopped
 from test_figures_pane import beside, frames, item_button, move_to, open_book, plays_from, shows
 from test_figures_pane import wait_shown as wait_items
 from test_listen_growing import making, open_listen
@@ -147,6 +147,9 @@ def test_the_pane_the_notice_box_and_the_enlarge_window_draw_the_tex(
     expect(notice.locator(".math-box")).to_be_visible()
     assert drawn(notice.locator(".math-box"))["width"] > 0
     folded(notice, FORMULAS[0])
+    # a box is measured a frame after it shows: axe run at once met the wide one without its
+    # Tab stop (WebKit, #2533)
+    frames(page)
     check_axe(page, "listen, TeX drawn in the text, 1280 px")
     page.locator("#figures .area-restore").click()
     # the Enlarge window draws a copy, larger
@@ -170,6 +173,7 @@ def test_the_pane_the_notice_box_and_the_enlarge_window_draw_the_tex(
     page.reload()
     at_rest(page)
     show_all(page, blocks)
+    frames(page)
     group = item(page, blocks[7]).get_by_role("group", name="Formel 3", exact=True)
     expect(group.get_by_role("math")).to_have_count(1)
     summary = item(page, blocks[0]).locator("details summary")
@@ -326,7 +330,7 @@ def test_a_card_and_an_announced_notice_hold_no_text_of_the_drawn_formula(
 ) -> None:
     page = signed_in
     blocks = opened(page, live, tmp_path, "Card", ["\\mathrm{Zebra} + \\mathrm{Quokka}"])
-    page.locator("#figures .area-minimise").click()
+    fold(page, "minimise")
     announcing(page, live)
     at_rest(page)
     notice = beside(page, blocks[0])
