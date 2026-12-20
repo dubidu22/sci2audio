@@ -614,27 +614,34 @@ def find_numbers(
     fraction_xs = _xs_read_after_fractions(text, fractions)
     # ... and so is the "x" after an ISO date it reads (#2519)
     date_xs = _xs_read_after_dates(text, dates)
+    # ... and the "x" after a Roman numeral it reads as a number (#2532), whose ratio or power
+    # glued after it those rules find only with a number before the x, as a second run has it
+    romans = _unjoined(text, _roman_numerals(plain, text))
+    roman_xs = _xs_read_after_romans(text, romans)
+    numbered = _numbers_for_numerals(text, [numeral for numeral, _ in roman_xs])
+    numbered_plain = plain if numbered == text else fold(numbered)
     # ... and so is the "x" after a power it reads in words ending in a number (#1906); a
     # power glued after such an x is read only then, so the powers are found again until no
     # new x is ("x¹ x10^3 x 3")
     power_xs: list[tuple[Candidate, Candidate]] = []
     while True:
-        x_read = _x_read_or_borrowed(text, [x for _, x in (*date_xs, *fraction_xs, *power_xs)])
-        powers = _unjoined(text, _powers(text, plain, x_read), POWER_RANGE)
+        borrowed = (*date_xs, *roman_xs, *fraction_xs, *power_xs)
+        x_read = _x_read_or_borrowed(numbered, [x for _, x in borrowed])
+        powers = _unjoined(text, _powers(numbered, numbered_plain, x_read), POWER_RANGE)
         read_powers = set(powers)
         found = pick(
             [
                 *arrows(text),
                 *dates,
                 *_slash_dates(text, region_of(language)),
-                *_unjoined(text, _roman_numerals(plain, text)),
+                *romans,
                 *_grouped_digits(text),
                 *powers,
                 *_minus_signs(text),
                 *ranges,
                 *_trailing_zeros(text, _range_joins(text, ranges)),
                 *_counts(text, forced, spots, editions),
-                *ratios(text, x_read),
+                *ratios(numbered, x_read),
                 *fractions,
             ]
         )
@@ -655,6 +662,7 @@ def find_numbers(
             *found,
             *tildes_read_after(text, found, "en"),
             *(x for date, x in date_xs if date in found),
+            *(x for numeral, x in roman_xs if numeral in found),
             *(x for fraction, x in fraction_xs if fraction in found),
             *(x for power, x in power_xs if power in kept),
         ]
@@ -723,6 +731,49 @@ def _xs_read_after_dates(printed: str, dates: list[Candidate]) -> list[tuple[Can
         if x is not None:
             xs.append((c, x))
     return xs
+
+
+def _xs_read_after_romans(
+    printed: str, numerals: list[Candidate]
+) -> list[tuple[Candidate, Candidate]]:
+    """The units step's "times" for an "x" between a Roman numeral this step reads as a
+    number and a number, which the units step leaves after a letter ("Phase I x 3"): a second
+    run sees the number before it and reads it ("Phase 1 times 3"), so this run does too, as
+    `_xs_read_after_dates` reads a date's x (#2532). The units step is asked over a window
+    before the numeral read as this step reads its run, as a second run sees it ("Phase 1 and
+    2 x 3" for "Phase I/II x 3"). Borrowing the units step's words is bound by "A step that
+    proposes another step's reading" in `readings.py`. Each x comes with its numeral, as it
+    is read only where that is."""
+    xs = []
+    for index, c in enumerate(numerals):
+        if not c.replacement.isdigit() or not _X_AFTER.match(printed, c.end):
+            continue  # the "and" or "to" between two numerals of a run, or no x after it
+        start = max(0, c.start - WINDOW)
+        run = index
+        while run > 0 and numerals[run - 1].start >= start:
+            run -= 1  # the numerals and joins of the window, a bounded look back
+        lead: list[str] = []
+        at = start
+        for read in numerals[run : index + 1]:
+            lead += [printed[at : read.start], read.replacement]
+            at = read.end
+        x = _x_borrowed(printed, c.end, "".join(lead), "a Roman numeral")
+        if x is not None:
+            xs.append((c, x))
+    return xs
+
+
+def _numbers_for_numerals(text: str, numerals: list[Candidate]) -> str:
+    """`text` with the last letter of each of these Roman numerals replaced by the last digit
+    of its number ("Phase 1 x3:3" for "Phase I x3:3"): the same length, so whatever is found
+    in it stands where it is printed. The ratio and power rules look for a number before an
+    "x" a ratio or power is glued after; a second run finds it there."""
+    if not numerals:
+        return text
+    chars = list(text)
+    for numeral in numerals:
+        chars[numeral.end - 1] = numeral.replacement[-1]
+    return "".join(chars)
 
 
 def _xs_read_after_fractions(
@@ -1051,7 +1102,8 @@ def _x_read(text: str, end: int) -> bool:
 
 def _x_read_or_borrowed(printed: str, borrowed: list[Candidate]) -> Callable[[str, int], bool]:
     """`_x_read`, true also for an "x" of `printed` this step reads with the units step's
-    words (`_xs_read_after_dates`, `_xs_read_after_fractions`, `_xs_read_after_powers`)."""
+    words (`_xs_read_after_dates`, `_xs_read_after_romans`, `_xs_read_after_fractions`,
+    `_xs_read_after_powers`)."""
     at = {x.start for x in borrowed}
 
     def read(text: str, end: int) -> bool:

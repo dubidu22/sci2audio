@@ -10934,3 +10934,21 @@ expected = [
     "On 3 December 2019 times 10 to the power of 3 cells grew.",
     "Code 2019-12-03x3:1 held.",
 ]
+
+[[case]]
+id = "numbers-an-x-after-a-read-roman-numeral"
+audit = 0
+issue = 2532
+goal = "The 'x' between a Roman numeral the numbers step reads as a number and a number is read 'times' on the first run, as a second run finds a number before it, and a ratio or power glued after it is read on the first run too (D-577, #2532, as #2519 rules for a date's x): 'Phase I x3:3' reads 'Phase 1 times 3 to 3' (was 'Phase 1 x3:3' first, 'Phase 1 times 3 to 3' second) and 'Phase I x 3' reads 'Phase 1 times 3' (was 'Phase 1 x 3' first). A lone 'I' after a lowercase word is the pronoun and stays as printed with its x."
+blocks = [
+    { kind = "paragraph", text = "In Phase I x3:3 doses were mixed." },
+    { kind = "paragraph", text = "In Phase II x 3 and Type IV X10^3 cells." },
+    { kind = "paragraph", text = "Chapters I–III x2:1 and Phases I and II x 4 held." },
+    { kind = "paragraph", text = "Then the part I x3:3 held." },
+]
+expected = [
+    "In Phase 1 times 3 to 3 doses were mixed.",
+    "In Phase 2 times 3 and Type 4 times 10 to the power of 3 cells.",
+    "Chapters 1 to 3 times 2 to 1 and Phases 1 and 2 times 4 held.",
+    "Then the part I x3:3 held.",
+]
