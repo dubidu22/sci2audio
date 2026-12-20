@@ -1445,6 +1445,16 @@ function readAlong() {
     for (const box of text.querySelectorAll(".math-box")) fitMaths(box);
     for (const box of paneList?.querySelectorAll(".math-box") ?? []) fitMaths(box);
   });
+  // the arrows scroll the box that has the focus by the page itself: WebKit on macOS scrolls
+  // no box of a page by them, so there a formula wider than its box stayed cut off for the
+  // keyboard (#2533). 40 px a press, as Chromium's own step.
+  document.addEventListener("keydown", (event) => {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    if (!(event.target instanceof Element) || !event.target.matches(".math-box[tabindex]")) return;
+    event.preventDefault();
+    event.target.scrollBy({ left: event.key === "ArrowRight" ? 40 : -40 });
+  });
 
   // a click (or a screen reader's Enter) on a sentence plays from it (D-298)
   text.addEventListener("click", (event) => {

@@ -9,11 +9,13 @@ a formula wider than its box scrolls inside it, and only then takes a Tab stop.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from epub_maker import make_epub
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page, Response, expect
 from test_announce_notes import LISTEN, announcing, said
 from test_figures_enlarge import dialog, enlarge
 from test_figures_pane import (
@@ -42,10 +44,13 @@ BODY = (
     "<p>The second formula follows here.</p>"
     "<p><math><mi>y</mi><mo>=</mo><mn>1</mn><mspace width='2em'/><mtext> (2)</mtext></math></p>"
     "<p>A long formula follows here.</p>"
-    f"<p><math><mi>x</mi><mo>=</mo>{WIDE}<mn>0</mn></math></p>"
+    # in one row, which no engine breaks: Firefox breaks a formula's own top level at its
+    # operators into lines that fit the box, which then has nothing to scroll (#2533)
+    f"<p><math><mrow><mi>x</mi><mo>=</mo>{WIDE}<mn>0</mn></mrow></math></p>"
     "<p>The chapter ends here.</p>"
 )
 METADATA = "<dc:title>{}</dc:title><dc:language>en</dc:language>"
+LAYOUT = "/api/v1/player/layout"
 # every Content-Security-Policy violation the page meets, from its first script on
 CSP = """window.violations = [];
 document.addEventListener('securitypolicyviolation',
@@ -63,6 +68,20 @@ def opened(page: Page, live: Live, tmp_path: Path, title: str = "Formulas") -> l
     blocks = [block for _, _, block, _ in shows(page)]
     assert len(blocks) == 3
     return blocks
+
+
+def fold(page: Page, button: str) -> None:
+    """A press of the pane's `minimise` or `restore` button, once the server keeps it: a page
+    opened before its answer draws the pane as it was (Firefox and WebKit, #2533)."""
+    state = "minimised" if button == "minimise" else "shown"
+
+    def kept(answer: Response) -> bool:
+        if urlsplit(answer.url).path != LAYOUT:
+            return False
+        return json.loads(answer.request.post_data or "{}").get("state") == state
+
+    with page.expect_response(kept):
+        page.locator(f"#figures .area-{button}").click()
 
 
 def show_all(page: Page, blocks: list[int]) -> None:
@@ -226,6 +245,9 @@ def test_a_wide_formula_scrolls_in_its_box_and_one_that_fits_is_no_tab_stop(
     page.reload()
     at_rest(page)
     show_all(page, [first, second, wide])
+    # measured once shown, a frame later: axe run at once met the wide box without its Tab
+    # stop (WebKit, #2533)
+    frames(page)
     group = item(page, second).get_by_role("group", name="Formel 2", exact=True)
     expect(group.get_by_role("math")).to_have_count(1)
     check_axe(page, "listen, formulas in the pane, de, 1280 px")
@@ -239,7 +261,7 @@ def test_an_announced_notice_and_a_card_hold_no_text_of_the_drawn_formula(
 ) -> None:
     page = signed_in
     first, *_ = opened(page, live, tmp_path)
-    page.locator("#figures .area-minimise").click()
+    fold(page, "minimise")
     announcing(page, live)
     at_rest(page)
     notice = beside(page, first)
@@ -271,12 +293,12 @@ def test_skipped_silently_its_box_draws_it_and_read_as_printed_the_text_stays(
     settings = JobSettings(skipped_silently=frozenset({Category.FORMULAS}))
     save_settings(settings, live.config.config_file)
     first, *_ = opened(page, live, tmp_path)
-    page.locator("#figures .area-minimise").click()
+    fold(page, "minimise")
     silent = page.locator(f"#text .notice.silent[data-block='{first}']")
     expect(silent.locator(".math-box")).to_be_visible()
     assert drawn(silent.locator(".math-box"))
     expect(silent.locator("details")).not_to_have_attribute("open", "")
-    page.locator("#figures .area-restore").click()
+    fold(page, "restore")
     no_violation(page)
     # read as printed: the text keeps its highlighted words as before; the pane draws it
     settings = JobSettings(switched_off=frozenset({Category.FORMULAS}))
