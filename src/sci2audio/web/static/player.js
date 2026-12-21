@@ -57,11 +57,11 @@ function readAlong() {
   let holdPause = false;
   const isPlaying = () => !audio.paused && !holdPause;
   // In WebKit on Linux (GStreamer), a seek close to a chapter file's end can finish
-  // (`seeked`) and then stall or suspend with `paused` false and `currentTime` stuck
+  // (seeked) and then stall or suspend with paused false and currentTime stuck
   // at the seek target even though the file is buffered to its end (#2524). In WebKit
-  // on macOS, resuming playback (`play`/`playing`) can likewise leave `currentTime`
-  // frozen while `paused` is false and audio is buffered ahead (#2526). Watch a playing
-  // seek or resume until `currentTime` moves; if it stalls or stays frozen, seek slightly
+  // on macOS, resuming playback (play or playing) can likewise leave currentTime
+  // frozen while paused is false and audio is buffered ahead (#2526). Watch a playing
+  // seek or resume until currentTime moves; if it stalls or stays frozen, seek slightly
   // and play again, a bounded number of times.
   const STALL_WAIT = 500; // ms with no movement before nudging
   const STALL_BACK = 0.25; // s stepped back per nudge to clear a stuck frame boundary

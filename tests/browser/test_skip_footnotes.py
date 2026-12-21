@@ -230,12 +230,6 @@ def test_the_hint_is_heard_and_each_note_s_text_skipped_with_the_pause_after_it_
     assert not live.outside
 
 
-@pytest.mark.quarantined(
-    issue=2526,
-    reason="WebKit on macOS: the voice's time stands still at 3.5 s while it plays",
-    platform="darwin",
-    browser="webkit",
-)
 def test_the_skip_happens_while_the_page_is_hidden(
     signed_in: Page, live: Live, tmp_path: Path
 ) -> None:
