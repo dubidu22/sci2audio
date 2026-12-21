@@ -420,7 +420,7 @@ dialog.zoom img { display: block; max-width: 96vw; max-height: 94vh; border-radi
     <ul class="nav" id="nav"></ul>
     <ul class="results" id="results" hidden></ul>
   </nav>
-  <p class="rail-foot">Written from the code at commit <b>717a0d8</b> on <b>main</b>, 2 Dec 2026 (version 1.5.0 plus 212 commits). The yellow line under a chapter shows how far you have read.</p>
+  <p class="rail-foot">Written from the code on <b>main</b>. The yellow line under a chapter shows how far you have read.</p>
 </aside>
 
 <main class="desk"><div class="desk-in">
@@ -431,11 +431,11 @@ dialog.zoom img { display: block; max-width: 96vw; max-height: 94vh; border-radi
   <h1>How sci2audio works</h1>
   <p class="lead">sci2audio turns a scientific text into an audiobook you can trust: it reads a PDF, EPUB, Markdown or text file, works out what is on the page, prepares a script for listening, speaks it with a voice on your own computer, and writes MP3 and M4B files. This handbook walks through every part, from the first byte of a PDF to the commit that reaches <code>main</code>.</p>
   <ul class="stats">
-    <li><b>61,944</b><span>lines of Python in 150 files</span></li>
+    <li><b>4</b><span>input formats</span></li>
+    <li><b>5</b><span>pipeline stages</span></li>
     <li><b>21</b><span>built-in text steps</span></li>
     <li><b>29</b><span>voices: 28 English, 1 German</span></li>
-    <li><b>5,428</b><span>test functions in 277 files</span></li>
-    <li><b>727</b><span>regression cases, English and German</span></li>
+    <li><b>2</b><span>interface languages</span></li>
   </ul>
 </header>
 
@@ -444,25 +444,25 @@ dialog.zoom img { display: block; max-width: 96vw; max-height: 94vh; border-radi
   <div class="map">
     <p class="lab">How you reach it</p>
     <div class="row three">
-      <a href="#product"><b>Command line</b><span><code>sci2audio script</code>, <code>convert</code>, <code>voices</code>, <code>clean</code>, <code>listen</code>, <code>ui</code></span><small>cli.py, 1,361 lines</small></a>
-      <a href="#interface"><b>Web interface</b><span>Local pages on 127.0.0.1: library, prepare, listen, captures</span><small>web, 12,399 lines</small></a>
+      <a href="#product"><b>Command line</b><span><code>sci2audio script</code>, <code>convert</code>, <code>voices</code>, <code>clean</code>, <code>listen</code>, <code>ui</code></span><small>cli.py</small></a>
+      <a href="#interface"><b>Web interface</b><span>Local pages on 127.0.0.1: library, prepare, listen, captures</span><small>web</small></a>
       <a href="#interface"><b>App window</b><span>The same pages in a window of their own on macOS and Windows</span><small>web/window.py</small></a>
     </div>
     <p class="lab">What runs a job</p>
     <div class="row">
-      <a href="#architecture"><b>app: the job runner</b><span>Takes one file and its settings, calls the five stages in order, keeps the working folder, reuses what an earlier run already made</span><small>app, 8,219 lines</small></a>
+      <a href="#architecture"><b>app: the job runner</b><span>Takes one file and its settings, calls the five stages in order, keeps the working folder, reuses what an earlier run already made</span><small>app</small></a>
     </div>
     <p class="lab">The five stages a text passes through</p>
     <div class="pipe">
-      <a href="#extraction"><b>Extraction</b><span>Reads the file into raw pieces</span><small>7,116 lines</small></a>
-      <a href="#layout"><b>Layout</b><span>Finds blocks and reading order</span><small>7,337 lines</small></a>
-      <a href="#text-steps"><b>Text steps</b><span>Proposes marked edits for listening</span><small>17,842 lines</small></a>
-      <a href="#voices"><b>Voices</b><span>Speaks each sentence</span><small>2,227 lines</small></a>
-      <a href="#voices"><b>Output</b><span>Writes MP3, M4B, read-along</span><small>2,000 lines</small></a>
+      <a href="#extraction"><b>Extraction</b><span>Reads the file into raw pieces</span></a>
+      <a href="#layout"><b>Layout</b><span>Finds blocks and reading order</span></a>
+      <a href="#text-steps"><b>Text steps</b><span>Proposes marked edits for listening</span></a>
+      <a href="#voices"><b>Voices</b><span>Speaks each sentence</span></a>
+      <a href="#voices"><b>Output</b><span>Writes MP3, M4B, read-along</span></a>
     </div>
     <p class="lab">What everything stands on</p>
     <div class="row">
-      <a class="base" href="#architecture"><b>core: the shared data objects</b><span>Document, Block, Span, Edit, audio chunks. The stages know <code>core</code> and nothing else, never each other.</span><small>core, 1,283 lines</small></a>
+      <a class="base" href="#architecture"><b>core: the shared data objects</b><span>Document, Block, Span, Edit, audio chunks. The stages know <code>core</code> and nothing else, never each other.</span><small>core</small></a>
     </div>
     <p class="lab">What keeps it honest</p>
     <div class="row three">
@@ -501,7 +501,7 @@ dialog.zoom img { display: block; max-width: 96vw; max-height: 94vh; border-radi
       <p class="where">Read more in <a href="#layout">Layout</a>.</p>
     </article>
     <article data-step="Text steps propose edits">
-      <p>Nineteen text steps look at the document, one after another. A step never changes the text. It proposes edits: leave this citation out, read "ms" as "milliseconds", say "Table 2 is skipped" in place of the table. Each edit carries its reason. Where two edits overlap, the earlier step wins.</p>
+      <p>The built-in text steps look at the document, one after another. A step never changes the text. It proposes edits: leave this citation out, read "ms" as "milliseconds", say "Table 2 is skipped" in place of the table. Each edit carries its reason. Where two edits overlap, the earlier step wins.</p>
       <p>Applying the accepted edits gives the listening script, which is then cut into utterances of at most 400 characters, one call to the voice each.</p>
       <p class="where">Read more in <a href="#text-steps">Text steps</a> and <a href="#reading-rules">Reading rules</a>.</p>
     </article>
@@ -529,26 +529,13 @@ dialog.zoom img { display: block; max-width: 96vw; max-height: 94vh; border-radi
   </div>
 </section>
 
-<section class="sec" id="start-size"><h2>Where the code is</h2>
-  <p>Lines of Python per package in <code>src/sci2audio</code>. Preparing the text is more than a quarter of the program: that is where sci2audio differs from tools that read the raw text aloud.</p>
-  <ul class="bars" data-unit="lines">
-    <li data-v="17842" class="now"><span>textprep</span></li>
-    <li data-v="12399"><span>web</span></li>
-    <li data-v="8219"><span>app</span></li>
-    <li data-v="7337"><span>layout</span></li>
-    <li data-v="7116"><span>extraction</span></li>
-    <li data-v="2227"><span>voices</span></li>
-    <li data-v="2157"><span>testing</span></li>
-    <li data-v="2000"><span>output</span></li>
-    <li data-v="1361"><span>cli.py</span></li>
-    <li data-v="1283"><span>core</span></li>
-  </ul>
+<section class="sec" id="start-size"><h2>How the project grew</h2>
+  <p>Preparing the text is the largest part of <code>src/sci2audio</code>: that is where sci2audio differs from tools that read the raw text aloud.</p>
   <ol class="timeline">
     <li><time>9 Nov 2026</time><b>The pivot</b><p>The project becomes a free, open-source app that runs on your own computer (ADR-007).</p></li>
     <li><time>14 Nov 2026</time><b>1.0.0</b><p>First release, for English texts: extraction, layout, text rules, the English voices, M4B and MP3, the command line, the interface with the read-along player.</p></li>
     <li><time>19 Nov 2026</time><b>1.4.0</b><p>First release for testers: installers, the app window, the German voice, the language guess, footnotes read at their mark, subtitles.</p></li>
     <li><time>26 Nov 2026</time><b>1.5.0</b><p>Listening while the book is made, captures, the opt-in update check, text-step plugins, recognising letters from their shapes.</p></li>
-    <li><time>2 Dec 2026</time><b>main today</b><p>594 commits in all, 212 of them since 1.5.0.</p></li>
   </ol>
 </section>
 

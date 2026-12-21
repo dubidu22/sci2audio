@@ -737,10 +737,12 @@ data: {"phase": "speaking", ...}
       <tr><td><code>web/player.py</code></td><td>Read-along view, positions, <code>audiobook.json</code>, file checks</td></tr>
       <tr><td><code>web/audiobook.py</code></td><td><code>Audiobook</code> per request, <code>AudiobookState</code>, <code>FileMemory</code></td></tr>
       <tr><td><code>web/figures.py</code></td><td>PDF crops and EPUB pictures for the player</td></tr>
+      <tr><td><code>web/item_references.py</code></td><td>Finds text references to figures, tables, algorithms, listings and formulas so the Listen page brings them back to the top of the figures pane</td></tr>
       <tr><td><code>web/glossary.py</code></td><td>The terms the paper defines, for Prepare's review list, the Listen page's panel and its tooltips</td></tr>
       <tr><td><code>web/library.py</code></td><td><code>opened.json</code>, <code>about.json</code>, search</td></tr>
       <tr><td><code>web/project.py</code></td><td><code>project.json</code>, project audiobook folders</td></tr>
       <tr><td><code>web/removal.py</code></td><td>Which audiobook files a removal deletes or keeps, and why</td></tr>
+      <tr><td><code>web/settings_diff.py</code></td><td>Formats settings differences for the settings-changed card in the interface's language</td></tr>
       <tr class="group"><th colspan="2">Captures</th></tr>
       <tr><td><code>web/captures.py</code></td><td><code>CaptureBook</code>: locked read-modify-write, Undo</td></tr>
       <tr><td><code>web/exports.py</code></td><td>Collects captures for the Markdown, RIS, CSV and Anki files</td></tr>

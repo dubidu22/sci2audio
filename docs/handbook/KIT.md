@@ -164,8 +164,7 @@ Always wrap a table in `<div class="scroll">`. Numeric cells get `class="num"`.
 </table></div>
 ```
 List every file of your area, grouped with `<tr class="group"><th colspan="2">Group name</th></tr>` rows
-when there are more than 10. No line counts: they move with every PR (#2444). An older chapter's
-`<td class="num" data-bar="705">705</td>` column still draws a bar for each.
+when there are more than 10. No line counts: they move with every PR (#2444, #2483).
 
 ### Bars (compare sizes)
 ```html

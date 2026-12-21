@@ -2,11 +2,10 @@
   <h1>Reading rules</h1>
   <p class="lead">A voice reads characters, not meaning. The reading rules decide how a scientific text sounds: which numbers, units and statistics are put into words, and which citations and links are left out, in English and in German.</p>
   <ul class="stats">
-    <li><b>12</b><span>rule modules</span></li>
-    <li><b>12,506</b><span>lines of rules</span></li>
-    <li><b>727</b><span>regression cases</span></li>
-    <li><b>169</b><span>units in the tables</span></li>
-    <li><b>82</b><span>decision files</span></li>
+    <li><b>2</b><span>spoken languages</span></li>
+    <li><b>21</b><span>built-in steps</span></li>
+    <li><b>13</b><span>categories</span></li>
+    <li><b>5</b><span>edit kinds</span></li>
   </ul>
 </header>
 
@@ -706,56 +705,39 @@ before_year = "und andere"</code></pre>
 <section class="sec" id="reading-rules-files">
   <h2>The files</h2>
   <div class="scroll"><table class="grid files">
-    <thead><tr><th>File</th><th class="num">Lines</th><th>What it does</th></tr></thead>
+    <thead><tr><th>File</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr class="group"><th colspan="3">Rule modules, in <code>src/sci2audio/textprep/</code></th></tr>
-      <tr><td><code>citations.py</code></td><td class="num" data-bar="3295">3295</td><td><code>CitationStep</code>: numeric, alphanumeric-key, author-year and narrative citations, identifier brackets, edition page pairs.</td></tr>
-      <tr><td><code>numbers_de.py</code></td><td class="num" data-bar="1924">1924</td><td>German rules N-de-1 to N-de-10, plus <code>dash_run_read</code> and <code>tildes_read_after</code>, which both languages use.</td></tr>
-      <tr><td><code>footnotes.py</code></td><td class="num" data-bar="1365">1365</td><td>Footnote marks and texts, affiliation marks, the move step, superscript citations, raised numbers and exponents.</td></tr>
-      <tr><td><code>links.py</code></td><td class="num" data-bar="1320">1320</td><td><code>LinkStep</code>: removes URLs, DOIs, arXiv ids and e-mail addresses, and repairs the sentence around them.</td></tr>
-      <tr><td><code>units.py</code></td><td class="num" data-bar="1062">1062</td><td><code>UnitStep</code>: units after numbers, degrees, magnitudes (K/M/B), ≈ ~ × x µ.</td></tr>
-      <tr><td><code>numbers.py</code></td><td class="num" data-bar="974">974</td><td><code>NumbersStep</code>, English rules N1 to N10, R1, E1.</td></tr>
-      <tr><td><code>statistics.py</code></td><td class="num" data-bar="882">882</td><td><code>StatisticsStep</code> S1 to S6: operators, df, squared statistics, CI, OR, logic arrows.</td></tr>
-      <tr><td><code>notation.py</code></td><td class="num" data-bar="510">510</td><td>Shared helpers: <code>Candidate</code>, <code>pick</code>, <code>to_edits</code>, <code>fold</code>, Roman numerals, ranges, ratios, <code>squared</code>, <code>odds_ratios</code>.</td></tr>
-      <tr><td><code>abbreviations.py</code></td><td class="num" data-bar="361">361</td><td><code>AbbreviationStep</code>, driven by the abbreviation tables.</td></tr>
-      <tr><td><code>references.py</code></td><td class="num" data-bar="275">275</td><td><code>ReferenceListStep</code>: leaves the reference list out, with or without a heading.</td></tr>
-      <tr><td><code>statistics_de.py</code></td><td class="num" data-bar="273">273</td><td>German S-de-1 to S-de-6 (<code>find_statistics_de</code>).</td></tr>
-      <tr><td><code>slashes.py</code></td><td class="num" data-bar="265">265</td><td><code>SlashStep</code>: a slash between words read “and”/“und” or “or”/“oder”.</td></tr>
-      <tr class="group"><th colspan="3">Shared machinery</th></tr>
-      <tr><td><code>textprep/readings.py</code></td><td class="num" data-bar="1105">1105</td><td>What each step reads; the second-run views (<code>second_run</code>, <code>BlockView</code>).</td></tr>
-      <tr><td><code>textprep/registry.py</code></td><td class="num" data-bar="112">112</td><td>The <code>BUILT_IN_STEPS</code> order and <code>check_registry</code>.</td></tr>
-      <tr class="group"><th colspan="3">Tables, in <code>src/sci2audio/textprep/data/</code></th></tr>
-      <tr><td><code>en/units.toml</code></td><td class="num" data-bar="561">561</td><td>93 English units and 3 magnitudes.</td></tr>
-      <tr><td><code>de/units.toml</code></td><td class="num" data-bar="549">549</td><td>76 German units, each with a gender.</td></tr>
-      <tr><td><code>en/abbreviations.toml</code></td><td class="num" data-bar="212">212</td><td>37 English abbreviations.</td></tr>
-      <tr><td><code>de/abbreviations.toml</code></td><td class="num" data-bar="515">515</td><td>79 German abbreviations.</td></tr>
-      <tr class="group"><th colspan="3">Tests and tools</th></tr>
-      <tr><td><code>tests/regression/english.toml</code></td><td class="num" data-bar="5989">5989</td><td>403 English regression cases.</td></tr>
-      <tr><td><code>tests/regression/german.toml</code></td><td class="num" data-bar="5301">5301</td><td>324 German regression cases.</td></tr>
-      <tr><td><code>tests/regression/line-end-hyphens-en.toml</code></td><td class="num" data-bar="593">593</td><td>Every line-end hyphen in 7 corpus papers with its hand-checked reading, and 7 listed misses.</td></tr>
-      <tr><td><code>tests/regression/line-end-hyphens-de.toml</code></td><td class="num" data-bar="54">54</td><td>The same for 1 German paper.</td></tr>
-      <tr><td><code>src/sci2audio/testing/regression.py</code></td><td class="num" data-bar="278">278</td><td>Case format, <code>run_case</code>, <code>second_run</code>, <code>read_twice</code>, <code>cut_twice</code>.</td></tr>
-      <tr><td><code>scripts/second_run.py</code></td><td class="num" data-bar="49">49</td><td>Compares a text’s first and second run from the command line.</td></tr>
+      <tr class="group"><th colspan="2">Rule modules, in <code>src/sci2audio/textprep/</code></th></tr>
+      <tr><td><code>citations.py</code></td><td><code>CitationStep</code>: numeric, alphanumeric-key, author-year and narrative citations, identifier brackets, edition page pairs.</td></tr>
+      <tr><td><code>numbers_de.py</code></td><td>German rules N-de-1 to N-de-10, plus <code>dash_run_read</code> and <code>tildes_read_after</code>, which both languages use.</td></tr>
+      <tr><td><code>footnotes.py</code></td><td>Footnote marks and texts, affiliation marks, the move step, superscript citations, raised numbers and exponents.</td></tr>
+      <tr><td><code>links.py</code></td><td><code>LinkStep</code>: removes URLs, DOIs, arXiv ids and e-mail addresses, and repairs the sentence around them.</td></tr>
+      <tr><td><code>units.py</code></td><td><code>UnitStep</code>: units after numbers, degrees, magnitudes (K/M/B), ≈ ~ × x µ.</td></tr>
+      <tr><td><code>numbers.py</code></td><td><code>NumbersStep</code>, English rules N1 to N10, R1, E1.</td></tr>
+      <tr><td><code>statistics.py</code></td><td><code>StatisticsStep</code> S1 to S6: operators, df, squared statistics, CI, OR, logic arrows.</td></tr>
+      <tr><td><code>notation.py</code></td><td>Shared helpers: <code>Candidate</code>, <code>pick</code>, <code>to_edits</code>, <code>fold</code>, Roman numerals, ranges, ratios, <code>squared</code>, <code>odds_ratios</code>.</td></tr>
+      <tr><td><code>abbreviations.py</code></td><td><code>AbbreviationStep</code>, driven by the abbreviation tables.</td></tr>
+      <tr><td><code>references.py</code></td><td><code>ReferenceListStep</code>: leaves the reference list out, with or without a heading.</td></tr>
+      <tr><td><code>statistics_de.py</code></td><td>German S-de-1 to S-de-6 (<code>find_statistics_de</code>).</td></tr>
+      <tr><td><code>slashes.py</code></td><td><code>SlashStep</code>: a slash between words read “and”/“und” or “or”/“oder”.</td></tr>
+      <tr class="group"><th colspan="2">Shared machinery</th></tr>
+      <tr><td><code>textprep/readings.py</code></td><td>What each step reads; the second-run views (<code>second_run</code>, <code>BlockView</code>).</td></tr>
+      <tr><td><code>textprep/registry.py</code></td><td>The <code>BUILT_IN_STEPS</code> order and <code>check_registry</code>.</td></tr>
+      <tr class="group"><th colspan="2">Tables, in <code>src/sci2audio/textprep/data/</code></th></tr>
+      <tr><td><code>en/units.toml</code></td><td>93 English units and 3 magnitudes.</td></tr>
+      <tr><td><code>de/units.toml</code></td><td>76 German units, each with a gender.</td></tr>
+      <tr><td><code>en/abbreviations.toml</code></td><td>37 English abbreviations.</td></tr>
+      <tr><td><code>de/abbreviations.toml</code></td><td>79 German abbreviations.</td></tr>
+      <tr class="group"><th colspan="2">Tests and tools</th></tr>
+      <tr><td><code>tests/regression/english.toml</code></td><td>403 English regression cases.</td></tr>
+      <tr><td><code>tests/regression/german.toml</code></td><td>324 German regression cases.</td></tr>
+      <tr><td><code>tests/regression/line-end-hyphens-en.toml</code></td><td>Every line-end hyphen in 7 corpus papers with its hand-checked reading, and 7 listed misses.</td></tr>
+      <tr><td><code>tests/regression/line-end-hyphens-de.toml</code></td><td>The same for 1 German paper.</td></tr>
+      <tr><td><code>src/sci2audio/testing/regression.py</code></td><td>Case format, <code>run_case</code>, <code>second_run</code>, <code>read_twice</code>, <code>cut_twice</code>.</td></tr>
+      <tr><td><code>scripts/second_run.py</code></td><td>Compares a text’s first and second run from the command line.</td></tr>
     </tbody>
   </table></div>
-  <p>The sentence sets in <code>tests/sentences/</code> (9 files, 968 lines) sit beside the regression cases. They pin where sentences start, not how they are read <span class="chip">D-715</span> <span class="chip">D-719</span>.</p>
-  <details class="more"><summary>Where the work went: commits per rule module</summary>
-    <ul class="bars" data-unit="commits">
-      <li data-v="45"><span>citations</span></li>
-      <li data-v="37"><span>units</span></li>
-      <li data-v="36"><span>numbers</span></li>
-      <li data-v="36"><span>numbers_de</span></li>
-      <li data-v="30"><span>statistics</span></li>
-      <li data-v="21"><span>notation</span></li>
-      <li data-v="17"><span>footnotes</span></li>
-      <li data-v="17"><span>links</span></li>
-      <li data-v="16"><span>abbreviations</span></li>
-      <li data-v="10"><span>statistics_de</span></li>
-      <li data-v="5"><span>references</span></li>
-      <li data-v="4"><span>slashes</span></li>
-    </ul>
-    <p>The issues with the most English cases are <span class="chip">#66</span> citations and links (43), <span class="chip">#68</span> units and abbreviations (29) and <span class="chip">#67</span> numbers and statistics (20). In German: <span class="chip">#113</span> units and abbreviations (30) and <span class="chip">#130</span> numbers and statistics (16).</p>
-  </details>
+  <p>The sentence sets in <code>tests/sentences/</code> sit beside the regression cases. They pin where sentences start, not how they are read <span class="chip">D-715</span> <span class="chip">D-719</span>.</p>
 </section>
 
 <section class="sec" id="reading-rules-decisions">

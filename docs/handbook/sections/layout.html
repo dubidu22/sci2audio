@@ -2,11 +2,9 @@
   <h1>Layout: finding the structure</h1>
   <p class="lead">A PDF knows where every letter sits, but not in which order a person reads them. The layout stage turns the loose pieces of each page into blocks in reading order, so the audiobook follows the page the way you would.</p>
   <ul class="stats">
-    <li><b>21</b><span>files</span></li>
-    <li><b>7,337</b><span>lines</span></li>
     <li><b>10</b><span>block kinds</span></li>
-    <li><b>80</b><span>settings</span></li>
-    <li><b>671</b><span>tests</span></li>
+    <li><b>4</b><span>placeholder kinds</span></li>
+    <li><b>2</b><span>language word lists</span></li>
   </ul>
 </header>
 
@@ -623,42 +621,37 @@ BodyText(typed, size)</code></pre>
   <h2>The files</h2>
   <p>All in <code>src/sci2audio/layout/</code>.</p>
   <div class="scroll"><table class="grid files">
-    <thead><tr><th>File</th><th class="num">Lines</th><th>What it does</th></tr></thead>
+    <thead><tr><th>File</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr class="group"><th colspan="3">Driver and shared tools</th></tr>
-      <tr><td><code>__init__.py</code></td><td class="num" data-bar="15">15</td><td>Exports <code>build_document</code>, <code>LayoutSettings</code>, <code>guess_language</code>, <code>COMMON_WORDS</code>.</td></tr>
-      <tr><td><code>build.py</code></td><td class="num" data-bar="321">321</td><td>The conductor: <code>build_document</code>, <code>_Layout</code>, <code>_in_page_order</code>, <code>columns_per_page</code>.</td></tr>
-      <tr><td><code>settings.py</code></td><td class="num" data-bar="188">188</td><td><code>LayoutSettings</code>: 80 fields in one frozen dataclass, passed per job.</td></tr>
-      <tr><td><code>geometry.py</code></td><td class="num" data-bar="281">281</td><td>Shared measuring: text area, body size, whether pieces need a space between them, fraction bars.</td></tr>
-      <tr class="group"><th colspan="3">Order and furniture</th></tr>
-      <tr><td><code>order.py</code></td><td class="num" data-bar="705">705</td><td>Reading order: bands, gutters, nested columns, formulas across gutters, figure grouping.</td></tr>
-      <tr><td><code>furniture.py</code></td><td class="num" data-bar="627">627</td><td>Running heads, page numbers, footers, side stamps, line numbers, printed contents, page labels.</td></tr>
-      <tr class="group"><th colspan="3">Rows and paragraphs</th></tr>
-      <tr><td><code>rows.py</code></td><td class="num" data-bar="375">375</td><td><code>Row</code> and <code>RowRules</code>: paragraph-break rules, hyphen and sentence ends.</td></tr>
-      <tr><td><code>figure_text.py</code></td><td class="num" data-bar="439">439</td><td>Which rows are a figure's labels or caption.</td></tr>
-      <tr><td><code>paragraphs.py</code></td><td class="num" data-bar="753">753</td><td>Printed-line assembly, table-cell splitting, the paragraph state machine.</td></tr>
-      <tr><td><code>split.py</code></td><td class="num" data-bar="115">115</td><td>Cutting blocks at line starts; reading rows for placeholder text.</td></tr>
-      <tr class="group"><th colspan="3">Special blocks</th></tr>
-      <tr><td><code>footnotes.py</code></td><td class="num" data-bar="239">239</td><td>Footnote rule zones, marks, note blocks.</td></tr>
-      <tr><td><code>captions.py</code></td><td class="num" data-bar="126">126</td><td>Caption labels in English and German; cutting algorithm and listing lines off a caption.</td></tr>
-      <tr><td><code>graphics.py</code></td><td class="num" data-bar="752">752</td><td>Floats walked from captions; uncaptioned graphics as figure, furniture or a joined mark; plots.</td></tr>
-      <tr><td><code>formulas.py</code></td><td class="num" data-bar="476">476</td><td>Display formulas from equation numbers or math-font chains.</td></tr>
-      <tr><td><code>maths.py</code></td><td class="num" data-bar="47">47</td><td>Equation-number patterns (including TeX <code>\tag</code>), share of math letters.</td></tr>
-      <tr><td><code>lists.py</code></td><td class="num" data-bar="190">190</td><td>List markers in sequence, list-item blocks.</td></tr>
-      <tr><td><code>headings.py</code></td><td class="num" data-bar="701">701</td><td>Heading detection, numbering, outline, front matter, <code>section_tree</code>.</td></tr>
-      <tr><td><code>code.py</code></td><td class="num" data-bar="273">273</td><td>Monospace detection, <code>BodyText</code>, code blocks, listing captions.</td></tr>
-      <tr><td><code>inline_code.py</code></td><td class="num" data-bar="107">107</td><td>Tags typewriter runs in prose with <code>"code"</code>.</td></tr>
-      <tr class="group"><th colspan="3">Other paths</th></tr>
-      <tr><td><code>tagged.py</code></td><td class="num" data-bar="514">514</td><td>The separate path for EPUB, Markdown and text, by tags.</td></tr>
-      <tr><td><code>language.py</code></td><td class="num" data-bar="93">93</td><td>Function-word language guess, <code>choose_language</code>.</td></tr>
+      <tr class="group"><th colspan="2">Driver and shared tools</th></tr>
+      <tr><td><code>__init__.py</code></td><td>Exports <code>build_document</code>, <code>LayoutSettings</code>, <code>guess_language</code>, <code>COMMON_WORDS</code>.</td></tr>
+      <tr><td><code>build.py</code></td><td>The conductor: <code>build_document</code>, <code>_Layout</code>, <code>_in_page_order</code>, <code>columns_per_page</code>.</td></tr>
+      <tr><td><code>settings.py</code></td><td><code>LayoutSettings</code>: frozen dataclass of layout thresholds, passed per job.</td></tr>
+      <tr><td><code>geometry.py</code></td><td>Shared measuring: text area, body size, whether pieces need a space between them, fraction bars.</td></tr>
+      <tr class="group"><th colspan="2">Order and furniture</th></tr>
+      <tr><td><code>order.py</code></td><td>Reading order: bands, gutters, nested columns, formulas across gutters, figure grouping.</td></tr>
+      <tr><td><code>furniture.py</code></td><td>Running heads, page numbers, footers, side stamps, line numbers, printed contents, page labels.</td></tr>
+      <tr class="group"><th colspan="2">Rows and paragraphs</th></tr>
+      <tr><td><code>rows.py</code></td><td><code>Row</code> and <code>RowRules</code>: paragraph-break rules, hyphen and sentence ends.</td></tr>
+      <tr><td><code>figure_text.py</code></td><td>Which rows are a figure's labels or caption.</td></tr>
+      <tr><td><code>paragraphs.py</code></td><td>Printed-line assembly, table-cell splitting, the paragraph state machine.</td></tr>
+      <tr><td><code>split.py</code></td><td>Cutting blocks at line starts; reading rows for placeholder text.</td></tr>
+      <tr class="group"><th colspan="2">Special blocks</th></tr>
+      <tr><td><code>footnotes.py</code></td><td>Footnote rule zones, marks, note blocks.</td></tr>
+      <tr><td><code>captions.py</code></td><td>Caption labels in English and German; cutting algorithm and listing lines off a caption.</td></tr>
+      <tr><td><code>graphics.py</code></td><td>Floats walked from captions; uncaptioned graphics as figure, furniture or a joined mark; plots.</td></tr>
+      <tr><td><code>formulas.py</code></td><td>Display formulas from equation numbers or math-font chains.</td></tr>
+      <tr><td><code>maths.py</code></td><td>Equation-number patterns (including TeX <code>\tag</code>), share of math letters.</td></tr>
+      <tr><td><code>lists.py</code></td><td>List markers in sequence, list-item blocks.</td></tr>
+      <tr><td><code>headings.py</code></td><td>Heading detection, numbering, outline, front matter, <code>section_tree</code>.</td></tr>
+      <tr><td><code>code.py</code></td><td>Monospace detection, <code>BodyText</code>, code blocks, listing captions.</td></tr>
+      <tr><td><code>inline_code.py</code></td><td>Tags typewriter runs in prose with <code>"code"</code>.</td></tr>
+      <tr class="group"><th colspan="2">Other paths</th></tr>
+      <tr><td><code>tagged.py</code></td><td>The separate path for EPUB, Markdown and text, by tags.</td></tr>
+      <tr><td><code>language.py</code></td><td>Function-word language guess, <code>choose_language</code>.</td></tr>
     </tbody>
   </table></div>
-  <h3>Code and its tests</h3>
-  <ul class="bars" data-unit="lines">
-    <li data-v="7337"><span>layout source, 21 files</span></li>
-    <li data-v="13386"><span>layout tests, 21 files</span></li>
-  </ul>
-  <p>The 21 test files hold 671 test functions; the biggest are <code>test_layout.py</code> (118 tests) and <code>test_layout_headings.py</code> (99). The source has 370 functions and methods and cites 91 distinct issues and 61 distinct decisions as reasons. 69 commits have touched it since the first, on 12 Nov 2026.</p>
+  <p>Unit tests live in <code>tests/unit/test_layout*.py</code>. See <a href="#tests">the tests chapter</a>.</p>
 </section>
 
 <section class="sec" id="layout-decisions">

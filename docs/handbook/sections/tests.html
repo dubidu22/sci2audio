@@ -2,11 +2,10 @@
   <h1>Tests and quality</h1>
   <p class="lead">Most of sci2audio was written by Claude, not by you. The tests are how you can trust code you did not write: each kind answers one question you would otherwise have to answer by ear.</p>
   <ul class="stats">
-    <li><b>5,428</b><span>test functions</span></li>
-    <li><b>125,826</b><span>lines of tests</span></li>
-    <li><b>727</b><span>regression cases</span></li>
-    <li><b>13</b><span>sample documents</span></li>
-    <li><b>209</b><span>property tests</span></li>
+    <li><b>3</b><span>Linux fast-suite shards</span></li>
+    <li><b>30</b><span>seconds time limit</span></li>
+    <li><b>3</b><span>browsers nightly</span></li>
+    <li><b>3</b><span>Hypothesis profiles</span></li>
   </ul>
 </header>
 
@@ -76,12 +75,6 @@
     <figcaption>When each check runs. The tests themselves run after the merge into <code>integration</code>, not on the pull request. Nightly also runs <code>fast-py313</code> and <code>pr-wait</code>. The grey release boxes are your own hand steps.</figcaption>
   </figure>
   <p>sci2audio checks its quality at several distances from the code. Closest are the fast pytest tests, which need no voice, no model and no network. Further out are property tests with random inputs, stored reference outputs called <b>golden files</b>, a contract check for every plugin, a browser that drives the real interface, and a nightly round-trip through the real voice and a speech recogniser. Furthest out are the checks only a person can do: listening, and using the app with a screen reader.</p>
-  <ul class="bars" data-unit="lines">
-    <li data-v="125826"><span>tests/</span></li>
-    <li data-v="61944"><span>src/</span></li>
-    <li data-v="2157"><span>src/sci2audio/testing/</span></li>
-  </ul>
-  <p>The test code is about twice the size of the program it tests. 526 of 594 commits touch <code>tests/</code>.</p>
 </section>
 
 <section class="sec" id="tests-why">
@@ -289,10 +282,10 @@ utterances = ["Data are available."]</code></pre>
 ├── epub/            Wells, The Time Machine (public domain)
 ├── markdown/        2 own samples, English and German (CC0)
 ├── text/            2 own samples, English and German (CC0)
-├── truth/           13 truth TOMLs plus a README
+├── truth/           truth TOMLs plus a README
 └── LICENSES.md      one licence row per file
 </pre>
-  <p>The corpus is 13 openly licensed documents that every stage is tested against: 28 files, 3.5 MB. Each truth file belongs to one of them. The four own samples were written for the project, so the corpus covers Markdown and plain text in both languages.</p>
+  <p>The corpus is a set of openly licensed documents that every stage is tested against. Each truth file belongs to one of them. Own samples written for the project cover Markdown and plain text in both languages.</p>
   <div class="cols">
     <div>
       <h3>What <code>test_corpus.py</code> checks</h3>
@@ -315,8 +308,8 @@ utterances = ["Data are available."]</code></pre>
   </div>
   <h3>Two relatives: sentence files and stress texts</h3>
   <div class="cards two">
-    <article class="card"><h4>Sentence files</h4><p>Hand-split sentences, 9 files. A metric compares where utterances (the pieces the voice speaks) start against them and reports precision and recall. On the natural sets both must stay at 1.000. <code>known-errors.toml</code> is a ratchet: an unlisted error fails, and so does a listed error that no longer happens.</p><p class="where"><code>tests/sentences/</code></p></article>
-    <article class="card"><h4>Stress texts</h4><p>34 made-up texts of 300 to 600 words, for exploring by ear. A sidecar <code>.expect.md</code> lists the spots to listen for. No test checks how they are read, only their form.</p><p class="where"><code>tests/stress/</code></p></article>
+    <article class="card"><h4>Sentence files</h4><p>Hand-split sentences. A metric compares where utterances (the pieces the voice speaks) start against them and reports precision and recall. On the natural sets both must stay at 1.000. <code>known-errors.toml</code> is a ratchet: an unlisted error fails, and so does a listed error that no longer happens.</p><p class="where"><code>tests/sentences/</code></p></article>
+    <article class="card"><h4>Stress texts</h4><p>Made-up texts of 300 to 600 words, for exploring by ear. A sidecar <code>.expect.md</code> lists the spots to listen for. No test checks how they are read, only their form.</p><p class="where"><code>tests/stress/</code></p></article>
   </div>
   <div class="scroll"><table class="grid">
     <thead><tr><th>Printed</th><th>Expected reading</th><th>Status</th></tr></thead>
@@ -444,7 +437,7 @@ def test_the_main_flow_by_keyboard(signed_in: Page, live: Live) -&gt; None:</cod
     </svg>
     <figcaption>The fence. At teardown the <code>signed_in</code> fixture asserts <code>live.outside == []</code>, so one outside request fails the test.</figcaption>
   </figure>
-  <p>Playwright drives a real browser against a real server on 127.0.0.1 with a fake voice, a fake download from <code>https://example.test/…</code> and real ffmpeg. There are 39 test files with 285 test functions. Run them with <code>uv run pytest -m browser</code> after <code>uv run playwright install chromium</code>. <span class="chip">D-259</span></p>
+  <p>Playwright drives a real browser against a real server on 127.0.0.1 with a fake voice, a fake download from <code>https://example.test/…</code> and real ffmpeg. Run them with <code>uv run pytest -m browser</code> after <code>uv run playwright install chromium</code>. <span class="chip">D-259</span></p>
   <div class="cards">
     <article class="card"><h4>Accessibility</h4><p>axe-core fails on any WCAG A or AA violation, plus serious or critical best-practice findings, in light and in dark colours. "Stricter is cheap on new code." <span class="chip">D-257</span></p></article>
     <article class="card"><h4>Keyboard</h4><p>Keyboard-only tests walk the main flow without a mouse, as <code>test_the_main_flow_by_keyboard</code> does.</p></article>
@@ -591,58 +584,44 @@ class Case:
   </div>
   <p>The shared check code ships inside the package as <code>sci2audio.testing</code> and sits beside <code>app</code>. The program never imports it: a lint-imports contract forbids <code>cli</code> and <code>web</code> from doing so. It may not import pytest or Hypothesis, which a test checks, so a plugin author can use it with any test runner.</p>
   <div class="scroll"><table class="grid files">
-    <thead><tr><th>File</th><th class="num">Lines</th><th>What it does</th></tr></thead>
+    <thead><tr><th>File</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr class="group"><th colspan="3">src/sci2audio/testing/</th></tr>
-      <tr><td><code>__init__.py</code></td><td class="num" data-bar="54">54</td><td>The public exports.</td></tr>
-      <tr><td><code>documents.py</code></td><td class="num" data-bar="275">275</td><td><code>make_document</code> builds a valid document from blocks; <code>rebuilt_from_script</code> builds it as it reads after the edits.</td></tr>
-      <tr><td><code>text_steps.py</code></td><td class="num" data-bar="409">409</td><td>The text-step conformance suite, <code>no_network</code> and <code>SAMPLE_DOCUMENTS</code>.</td></tr>
-      <tr><td><code>voices.py</code></td><td class="num" data-bar="194">194</td><td>The voice-engine conformance suite.</td></tr>
-      <tr><td><code>regression.py</code></td><td class="num" data-bar="278">278</td><td>Loads, checks and renders the TOML regression cases.</td></tr>
-      <tr><td><code>settle.py</code></td><td class="num" data-bar="469">469</td><td>The settle check.</td></tr>
-      <tr><td><code>labels.py</code></td><td class="num" data-bar="478">478</td><td>Where the figure-label rules disagree.</td></tr>
-      <tr class="group"><th colspan="3">tests/</th></tr>
-      <tr><td><code>conftest.py</code></td><td class="num" data-bar="247">247</td><td>Hypothesis profiles, quarantine, time limit, PDF read cache.</td></tr>
-      <tr><td><code>unit/</code> (232 test files)</td><td class="num" data-bar="112674">112,674</td><td>The fast suite, 24 helper modules and 24 <code>.ambr</code> snapshots.</td></tr>
-      <tr><td><code>browser/</code> (39 test files)</td><td class="num" data-bar="11577">11,577</td><td>Playwright tests and their <code>conftest.py</code>.</td></tr>
-      <tr><td><code>integration/</code> (6 test files)</td><td class="num" data-bar="1328">1,328</td><td>Real Kokoro voice and whisper; mostly <code>slow</code> and <code>benchmark</code>.</td></tr>
-      <tr><td><code>regression/english.toml</code></td><td class="num" data-bar="5989">5,989</td><td>403 English cases.</td></tr>
-      <tr><td><code>regression/german.toml</code></td><td class="num" data-bar="5301">5,301</td><td>324 German cases.</td></tr>
-      <tr><td><code>regression/line-end-hyphens-en.toml</code></td><td class="num" data-bar="593">593</td><td>495 English line-end hyphens over 7 papers, with their reading.</td></tr>
-      <tr><td><code>regression/line-end-hyphens-de.toml</code></td><td class="num" data-bar="54">54</td><td>38 German line-end hyphens over 1 paper.</td></tr>
-      <tr><td><code>corpus/</code> (28 files)</td><td class="num"></td><td>8 papers, 1 EPUB, 2 Markdown and 2 text samples, 13 truth TOMLs, <code>LICENSES.md</code>.</td></tr>
-      <tr><td><code>sentences/</code></td><td class="num"></td><td>9 hand-split sentence files, a README and <code>known-errors.toml</code>.</td></tr>
-      <tr><td><code>sentences/known-errors.toml</code></td><td class="num" data-bar="59">59</td><td>Precision and recall floors and the 4 known sentence errors.</td></tr>
-      <tr><td><code>stress/</code></td><td class="num"></td><td>34 stress texts, 34 <code>.expect.md</code> sidecars, a README and <code>LICENSES.md</code>.</td></tr>
-      <tr><td><code>fixtures/</code></td><td class="num"></td><td>A password-protected PDF, 3 font subsets, <code>kokoro-vocab.json</code> and a README.</td></tr>
-      <tr class="group"><th colspan="3">scripts/</th></tr>
-      <tr><td><code>corpus_diff.py</code></td><td class="num" data-bar="115">115</td><td>Output here against a ref, on every sample.</td></tr>
-      <tr><td><code>second_run.py</code></td><td class="num" data-bar="49">49</td><td>SAME or DIFF for a text's first and second run.</td></tr>
-      <tr><td><code>settle_check.py</code></td><td class="num" data-bar="60">60</td><td>SETTLED or DISAGREES per text.</td></tr>
-      <tr><td><code>label_check.py</code></td><td class="num" data-bar="52">52</td><td>Label-rule disagreements per document.</td></tr>
-      <tr><td><code>speed.py</code></td><td class="num" data-bar="813">813</td><td>Voice and job speed, written as JSON.</td></tr>
-      <tr><td><code>precheck.sh</code></td><td class="num" data-bar="37">37</td><td>The checks before a PR.</td></tr>
-      <tr class="group"><th colspan="3">Rules and docs</th></tr>
-      <tr><td><code>.claude/rules/tests.md</code></td><td class="num" data-bar="48">48</td><td>The test rules; conftest reads its "Time limit" section.</td></tr>
-      <tr><td><code>docs/agents/first-of-its-kind.md</code></td><td class="num" data-bar="16">16</td><td>What each new kind of code must bring with it.</td></tr>
-      <tr><td><code>docs/listening-tests/template.md</code></td><td class="num" data-bar="38">38</td><td>The listening test you fill in before a release: 13 paragraphs, 10 English and 3 German.</td></tr>
-      <tr><td><code>docs/listening-tests/1.0.0.md</code></td><td class="num" data-bar="50">50</td><td>The listening test of 1.0.0.</td></tr>
+      <tr class="group"><th colspan="2">src/sci2audio/testing/</th></tr>
+      <tr><td><code>__init__.py</code></td><td>The public exports.</td></tr>
+      <tr><td><code>documents.py</code></td><td><code>make_document</code> builds a valid document from blocks; <code>rebuilt_from_script</code> builds it as it reads after the edits.</td></tr>
+      <tr><td><code>text_steps.py</code></td><td>The text-step conformance suite, <code>no_network</code> and <code>SAMPLE_DOCUMENTS</code>.</td></tr>
+      <tr><td><code>voices.py</code></td><td>The voice-engine conformance suite.</td></tr>
+      <tr><td><code>regression.py</code></td><td>Loads, checks and renders the TOML regression cases.</td></tr>
+      <tr><td><code>settle.py</code></td><td>The settle check.</td></tr>
+      <tr><td><code>labels.py</code></td><td>Where the figure-label rules disagree.</td></tr>
+      <tr class="group"><th colspan="2">tests/</th></tr>
+      <tr><td><code>conftest.py</code></td><td>Hypothesis profiles, quarantine, time limit, PDF read cache.</td></tr>
+      <tr><td><code>unit/</code> (232 test files)</td><td>The fast suite, 24 helper modules and 24 <code>.ambr</code> snapshots.</td></tr>
+      <tr><td><code>browser/</code> (39 test files)</td><td>Playwright tests and their <code>conftest.py</code>.</td></tr>
+      <tr><td><code>integration/</code> (6 test files)</td><td>Real Kokoro voice and whisper; mostly <code>slow</code> and <code>benchmark</code>.</td></tr>
+      <tr><td><code>regression/english.toml</code></td><td>403 English cases.</td></tr>
+      <tr><td><code>regression/german.toml</code></td><td>324 German cases.</td></tr>
+      <tr><td><code>regression/line-end-hyphens-en.toml</code></td><td>495 English line-end hyphens over 7 papers, with their reading.</td></tr>
+      <tr><td><code>regression/line-end-hyphens-de.toml</code></td><td>German line-end hyphens over a German corpus paper.</td></tr>
+      <tr><td><code>corpus/</code></td><td>Openly licensed PDF papers, EPUB, Markdown and text samples, truth TOMLs and <code>LICENSES.md</code>.</td></tr>
+      <tr><td><code>sentences/</code></td><td>Hand-split sentence files, a README and <code>known-errors.toml</code>.</td></tr>
+      <tr><td><code>sentences/known-errors.toml</code></td><td>Precision and recall floors and the known sentence errors.</td></tr>
+      <tr><td><code>stress/</code></td><td>Stress texts, their <code>.expect.md</code> sidecars, a README and <code>LICENSES.md</code>.</td></tr>
+      <tr><td><code>fixtures/</code></td><td>A password-protected PDF, 3 font subsets, <code>kokoro-vocab.json</code> and a README.</td></tr>
+      <tr class="group"><th colspan="2">scripts/</th></tr>
+      <tr><td><code>corpus_diff.py</code></td><td>Output here against a ref, on every sample.</td></tr>
+      <tr><td><code>second_run.py</code></td><td>SAME or DIFF for a text's first and second run.</td></tr>
+      <tr><td><code>settle_check.py</code></td><td>SETTLED or DISAGREES per text.</td></tr>
+      <tr><td><code>label_check.py</code></td><td>Label-rule disagreements per document.</td></tr>
+      <tr><td><code>speed.py</code></td><td>Voice and job speed, written as JSON.</td></tr>
+      <tr><td><code>precheck.sh</code></td><td>The checks before a PR.</td></tr>
+      <tr class="group"><th colspan="2">Rules and docs</th></tr>
+      <tr><td><code>.claude/rules/tests.md</code></td><td>The test rules; conftest reads its "Time limit" section.</td></tr>
+      <tr><td><code>docs/agents/first-of-its-kind.md</code></td><td>What each new kind of code must bring with it.</td></tr>
+      <tr><td><code>docs/listening-tests/template.md</code></td><td>The listening test you fill in before a release: 13 paragraphs, 10 English and 3 German.</td></tr>
+      <tr><td><code>docs/listening-tests/1.0.0.md</code></td><td>The listening test of 1.0.0.</td></tr>
     </tbody>
   </table></div>
-  <details class="more"><summary>Test functions by area</summary>
-    <ul class="bars" data-unit="functions">
-      <li data-v="992"><span>textprep</span></li>
-      <li data-v="937"><span>web</span></li>
-      <li data-v="688"><span>app</span></li>
-      <li data-v="671"><span>layout</span></li>
-      <li data-v="627"><span>extraction</span></li>
-      <li data-v="161"><span>cli</span></li>
-      <li data-v="140"><span>output</span></li>
-      <li data-v="104"><span>voices</span></li>
-      <li data-v="77"><span>core</span></li>
-    </ul>
-    <p>Counted from <code>def test_</code> lines in <code>tests/unit/</code>, by file prefix. Parametrize multiplies them at run time.</p>
-  </details>
 </section>
 
 <section class="sec" id="tests-decisions">
@@ -686,8 +665,8 @@ class Case:
 <section class="sec" id="tests-traps">
   <h2>Easy to get wrong</h2>
   <aside class="callout warn"><h4>The PR does not run the tests</h4><p>Since ADR 0001, a PR into <code>integration</code> gets only the gate. The fast suite, browser and three-system runs happen after the merge, unless the PR has the <code>ci:full</code> label. The docstring of <code>tests/browser/conftest.py</code> still says "Chromium on every PR", which is out of date.</p></aside>
-  <aside class="callout warn"><h4>5,428 undercounts the tests</h4><p>Parametrize multiplies them. One function runs all 403 English regression cases, and conformance runs once for each built-in step.</p></aside>
-  <aside class="callout warn"><h4>Two different "stress" things</h4><p><code>tests/sentences/stress-en.txt</code> and <code>stress-de.txt</code> are scored by the sentence metric, and all 4 known errors are in them. The 34 texts in <code>tests/stress/</code> are not scored at all.</p></aside>
+  <aside class="callout warn"><h4>Counting <code>def test_</code> undercounts the tests</h4><p>Parametrize multiplies them. One function runs every English regression case, and conformance runs once for each built-in step.</p></aside>
+  <aside class="callout warn"><h4>Two different "stress" things</h4><p><code>tests/sentences/stress-en.txt</code> and <code>stress-de.txt</code> are scored by the sentence metric, and the known errors are in them. The texts in <code>tests/stress/</code> are not scored at all.</p></aside>
   <aside class="callout warn"><h4>The <code>goal</code> field is not checked</h4><p>Only <code>expected</code> is enforced. <code>goal</code> notes what the owning issue's rule must reach, and may differ from today's output.</p></aside>
   <aside class="callout warn"><h4>Measurements are not gates</h4><p>The settle and label checks change no output and fail nothing. <code>labels.py</code> swaps layout's private functions for the whole process, so two checks, or a check and a build, must not run at once. <code>no_network</code> is not thread-safe either.</p></aside>
   <aside class="callout warn"><h4>The PDF cache changes behaviour</h4><p>Most tests never start a real child process for a PDF already read. A test about the reader process itself needs <code>every_pdf_read</code>.</p></aside>

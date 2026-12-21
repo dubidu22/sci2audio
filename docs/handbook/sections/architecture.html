@@ -2,11 +2,10 @@
   <h1>Architecture</h1>
   <p class="lead">sci2audio is one program in layers. This chapter shows the rule that keeps the layers apart, the shared data objects at the bottom, and the app layer that runs a job, keeps every bit of finished work and never damages your files.</p>
   <ul class="stats">
-    <li><b>7</b><span>files in core</span></li>
-    <li><b>1,283</b><span>lines in core</span></li>
-    <li><b>26</b><span>files in app</span></li>
-    <li><b>8,219</b><span>lines in app</span></li>
+    <li><b>5</b><span>pipeline stages</span></li>
     <li><b>3</b><span>import contracts</span></li>
+    <li><b>10</b><span>block kinds</span></li>
+    <li><b>5</b><span>edit kinds</span></li>
   </ul>
 </header>
 
@@ -626,61 +625,62 @@ ScriptPiece("A formula.", Span(2, 0, 12)),</code></pre>
 </section>
 
 <section class="sec" id="architecture-files"><h2>The files</h2>
-  <ul class="bars" data-unit="lines">
-    <li data-v="17842"><span>textprep</span></li>
-    <li data-v="12399"><span>web</span></li>
-    <li data-v="8219"><span>app</span></li>
-    <li data-v="7337"><span>layout</span></li>
-    <li data-v="7116"><span>extraction</span></li>
-    <li data-v="2227"><span>voices</span></li>
-    <li data-v="2157"><span>testing</span></li>
-    <li data-v="2000"><span>output</span></li>
-    <li data-v="1361"><span>cli.py</span></li>
-    <li data-v="1283"><span>core</span></li>
-  </ul>
-  <p>Core is the smallest package on purpose: everything in it is a promise every stage must keep. App is the third largest, and its biggest file by far is the audio job.</p>
+  <p>Core is intentionally small: everything in it is a promise every stage must keep. App wires the stages together, manages working folders and records, and handles optional features such as the AI chooser.</p>
   <div class="scroll"><table class="grid files">
-    <thead><tr><th>File</th><th class="num">Lines</th><th>What it does</th></tr></thead>
+    <thead><tr><th>File</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr class="group"><th colspan="3">core: shared data objects</th></tr>
-      <tr><td><code>core/__init__.py</code></td><td class="num" data-bar="103">103</td><td>The stage contract, in its docstring, and the re-exports.</td></tr>
-      <tr><td><code>core/content.py</code></td><td class="num" data-bar="306">306</td><td>What extraction records: source, metadata, pages, text runs, lines, pictures, drawings, outline.</td></tr>
-      <tr><td><code>core/document.py</code></td><td class="num" data-bar="283">283</td><td>The laid-out reading document: blocks, parts, spans, sections, language.</td></tr>
-      <tr><td><code>core/edits.py</code></td><td class="num" data-bar="249">249</td><td>Edits, script pieces, <code>check_edits</code>, <code>apply_edits</code>.</td></tr>
-      <tr><td><code>core/audio.py</code></td><td class="num" data-bar="42">42</td><td><code>AudioChunk</code>.</td></tr>
-      <tr><td><code>core/captures.py</code></td><td class="num" data-bar="224">224</td><td>Captures, anchors and their JSON form.</td></tr>
-      <tr><td><code>core/export.py</code></td><td class="num" data-bar="76">76</td><td>A stable data form for golden files and saved jobs.</td></tr>
-      <tr class="group"><th colspan="3">app: the front of the layer</th></tr>
-      <tr><td><code>app/__init__.py</code></td><td class="num" data-bar="156">156</td><td>The public API.</td></tr>
-      <tr><td><code>app/runner.py</code></td><td class="num" data-bar="168">168</td><td><code>JobRunner</code>: one job at a time; loads plugins once and drops plugin steps when plugins are off.</td></tr>
-      <tr class="group"><th colspan="3">app: jobs</th></tr>
-      <tr><td><code>app/job.py</code></td><td class="num" data-bar="390">390</td><td>The script job, <code>Phase</code>, the <code>JobError</code> family, <code>job.json</code>, <code>read_document</code>.</td></tr>
-      <tr><td><code>app/audio.py</code></td><td class="num" data-bar="1742">1,742</td><td>The audio job: planning, speaking, writing chapters, <code>audio.json</code>; the finished check.</td></tr>
-      <tr><td><code>app/script.py</code></td><td class="num" data-bar="129">129</td><td><code>prepare_script</code>, <code>speakable</code>.</td></tr>
-      <tr><td><code>app/chapters.py</code></td><td class="num" data-bar="185">185</td><td>Finding and choosing chapters; by default leaves out the reference list and publisher pages.</td></tr>
-      <tr><td><code>app/book.py</code></td><td class="num" data-bar="333">333</td><td>The whole-book build on request.</td></tr>
-      <tr><td><code>app/report.py</code></td><td class="num" data-bar="579">579</td><td>The report as JSON and Markdown, and the script text.</td></tr>
-      <tr><td><code>app/estimate.py</code></td><td class="num" data-bar="192">192</td><td>The time-left cost model.</td></tr>
-      <tr><td><code>app/readability.py</code></td><td class="num" data-bar="197">197</td><td>The unreadable-PDF policy and scanned pages.</td></tr>
-      <tr class="group"><th colspan="3">app: reuse and records</th></tr>
-      <tr><td><code>app/reuse.py</code></td><td class="num" data-bar="397">397</td><td><code>MadeWith</code> and the whole-book and chapter verdicts. Reads no files.</td></tr>
-      <tr><td><code>app/playable.py</code></td><td class="num" data-bar="429">429</td><td>Reading and writing <code>chapters.json</code> and <code>spoken/&lt;index&gt;.json</code>.</td></tr>
-      <tr><td><code>app/chunks.py</code></td><td class="num" data-bar="226">226</td><td>Cache key, chunk path, finished check, <code>.part</code> removal, backup exclusion, <code>clean_work_folder</code>.</td></tr>
-      <tr class="group"><th colspan="3">app: settings, folders and safety</th></tr>
-      <tr><td><code>app/settings.py</code></td><td class="num" data-bar="170">170</td><td><code>JobSettings</code>, the overlay <code>job_settings</code>, the saved and record forms.</td></tr>
-      <tr><td><code>app/config.py</code></td><td class="num" data-bar="203">203</td><td>The settings file, the default folders, <code>file_id</code>.</td></tr>
-      <tr><td><code>app/projects.py</code></td><td class="num" data-bar="500">500</td><td>Moves old cache-folder working folders into the project folders.</td></tr>
-      <tr><td><code>app/files.py</code></td><td class="num" data-bar="255">255</td><td>Atomic writes; path checks that never go through a link.</td></tr>
-      <tr><td><code>app/lock.py</code></td><td class="num" data-bar="163">163</td><td>Operating-system locks.</td></tr>
-      <tr><td><code>app/logs.py</code></td><td class="num" data-bar="50">50</td><td>Prints sci2audio's own warnings and errors plus a library's errors, never a library's warnings.</td></tr>
-      <tr><td><code>app/updates.py</code></td><td class="num" data-bar="290">290</td><td>The opt-in update check.</td></tr>
-      <tr><td><code>app/voice.py</code></td><td class="num" data-bar="143">143</td><td><code>VoiceSource</code>, <code>kokoro_voice</code>.</td></tr>
-      <tr class="group"><th colspan="3">app: study notes and read-along</th></tr>
-      <tr><td><code>app/captures.py</code></td><td class="num" data-bar="287">287</td><td>Reading and writing <code>captures.json</code>; carrying over v1.3 markers.</td></tr>
-      <tr><td><code>app/capture_export.py</code></td><td class="num" data-bar="329">329</td><td>Markdown, RIS and CSV exports.</td></tr>
-      <tr><td><code>app/placing.py</code></td><td class="num" data-bar="279">279</td><td>Where captures show in an audiobook.</td></tr>
-      <tr><td><code>app/sentences.py</code></td><td class="num" data-bar="170">170</td><td>The sentence map over the read-along. <span class="chip">#1545</span></td></tr>
-      <tr><td><code>app/pictures.py</code></td><td class="num" data-bar="257">257</td><td>Copies the pictures a Markdown file names, when the command line opens it by path.</td></tr>
+      <tr class="group"><th colspan="2">core: shared data objects</th></tr>
+      <tr><td><code>core/__init__.py</code></td><td>The stage contract, in its docstring, and the re-exports.</td></tr>
+      <tr><td><code>core/content.py</code></td><td>What extraction records: source, metadata, pages, text runs, lines, pictures, drawings, outline.</td></tr>
+      <tr><td><code>core/document.py</code></td><td>The laid-out reading document: blocks, parts, spans, sections, language.</td></tr>
+      <tr><td><code>core/edits.py</code></td><td>Edits, script pieces, <code>check_edits</code>, <code>apply_edits</code>.</td></tr>
+      <tr><td><code>core/audio.py</code></td><td><code>AudioChunk</code>.</td></tr>
+      <tr><td><code>core/captures.py</code></td><td>Captures, anchors and their JSON form.</td></tr>
+      <tr><td><code>core/export.py</code></td><td>A stable data form for golden files and saved jobs.</td></tr>
+      <tr class="group"><th colspan="2">app: the front of the layer</th></tr>
+      <tr><td><code>app/__init__.py</code></td><td>The public API.</td></tr>
+      <tr><td><code>app/runner.py</code></td><td><code>JobRunner</code>: one job at a time; loads plugins once and drops plugin steps when plugins are off.</td></tr>
+      <tr class="group"><th colspan="2">app: jobs</th></tr>
+      <tr><td><code>app/job.py</code></td><td>The script job, <code>Phase</code>, the <code>JobError</code> family, <code>job.json</code>, <code>read_document</code>.</td></tr>
+      <tr><td><code>app/audio.py</code></td><td>The audio job: planning, speaking, writing chapters, <code>audio.json</code>; the finished check.</td></tr>
+      <tr><td><code>app/script.py</code></td><td><code>prepare_script</code>, <code>speakable</code>.</td></tr>
+      <tr><td><code>app/chapters.py</code></td><td>Finding and choosing chapters; by default leaves out the reference list and publisher pages.</td></tr>
+      <tr><td><code>app/book.py</code></td><td>The whole-book build on request.</td></tr>
+      <tr><td><code>app/report.py</code></td><td>The report as JSON and Markdown, and the script text.</td></tr>
+      <tr><td><code>app/estimate.py</code></td><td>The time-left cost model.</td></tr>
+      <tr><td><code>app/readability.py</code></td><td>The unreadable-PDF policy and scanned pages.</td></tr>
+      <tr class="group"><th colspan="2">app: reuse and records</th></tr>
+      <tr><td><code>app/audiobook.py</code></td><td>Observes a document's records and output folder once and judges its <code>AudiobookState</code>.</td></tr>
+      <tr><td><code>app/chapter_match.py</code></td><td>Matches an existing audiobook's chapters by title when a newer version finds headings differently.</td></tr>
+      <tr><td><code>app/regenerate.py</code></td><td>Decides whether an audiobook can be made again in place with this version's features.</td></tr>
+      <tr><td><code>app/replaced.py</code></td><td>Tracks earlier chapter files during a rebuild and removes obsolete ones once the new book is complete.</td></tr>
+      <tr><td><code>app/reuse.py</code></td><td><code>MadeWith</code> and the whole-book and chapter verdicts. Reads no files.</td></tr>
+      <tr><td><code>app/playable.py</code></td><td>Reading and writing <code>chapters.json</code> and <code>spoken/&lt;index&gt;.json</code>.</td></tr>
+      <tr><td><code>app/chunks.py</code></td><td>Cache key, chunk path, finished check, <code>.part</code> removal, backup exclusion, <code>clean_work_folder</code>.</td></tr>
+      <tr class="group"><th colspan="2">app: AI chooser</th></tr>
+      <tr><td><code>app/chooser.py</code></td><td>Turns live doubts from text steps into batched questions, checks the spending limit and stores replies.</td></tr>
+      <tr><td><code>app/choices.py</code></td><td>Reads and writes <code>choices.json</code> so stored answers are reused and per-document spend is tracked.</td></tr>
+      <tr><td><code>app/prompt.py</code></td><td>Builds the chooser prompt, parses replies and estimates worst-case request size without network calls.</td></tr>
+      <tr><td><code>app/cost.py</code></td><td>Supported models and pricing for the AI chooser.</td></tr>
+      <tr><td><code>app/claude.py</code></td><td>The one module that sends document text to Claude when the user turns the AI chooser on.</td></tr>
+      <tr><td><code>app/keystore.py</code></td><td>Reads and stores the API key in the operating system's keychain.</td></tr>
+      <tr class="group"><th colspan="2">app: settings, folders and safety</th></tr>
+      <tr><td><code>app/settings.py</code></td><td><code>JobSettings</code>, the overlay <code>job_settings</code>, the saved and record forms.</td></tr>
+      <tr><td><code>app/config.py</code></td><td>The settings file, the default folders, <code>file_id</code>.</td></tr>
+      <tr><td><code>app/instance.py</code></td><td>Single-instance lock file for the local interface.</td></tr>
+      <tr><td><code>app/projects.py</code></td><td>Moves old cache-folder working folders into the project folders.</td></tr>
+      <tr><td><code>app/files.py</code></td><td>Atomic writes; path checks that never go through a link.</td></tr>
+      <tr><td><code>app/lock.py</code></td><td>Operating-system locks.</td></tr>
+      <tr><td><code>app/logs.py</code></td><td>Prints sci2audio's own warnings and errors plus a library's errors, never a library's warnings.</td></tr>
+      <tr><td><code>app/updates.py</code></td><td>The opt-in update check.</td></tr>
+      <tr><td><code>app/versions.py</code></td><td>Parses and compares sci2audio version numbers without loading network libraries.</td></tr>
+      <tr><td><code>app/voice.py</code></td><td><code>VoiceSource</code>, <code>kokoro_voice</code>.</td></tr>
+      <tr class="group"><th colspan="2">app: study notes and read-along</th></tr>
+      <tr><td><code>app/captures.py</code></td><td>Reading and writing <code>captures.json</code>; carrying over v1.3 markers.</td></tr>
+      <tr><td><code>app/capture_export.py</code></td><td>Markdown, RIS and CSV exports.</td></tr>
+      <tr><td><code>app/placing.py</code></td><td>Where captures show in an audiobook.</td></tr>
+      <tr><td><code>app/sentences.py</code></td><td>The sentence map over the read-along. <span class="chip">#1545</span></td></tr>
+      <tr><td><code>app/pictures.py</code></td><td>Copies the pictures a Markdown file names, when the command line opens it by path.</td></tr>
     </tbody>
   </table></div>
 </section>

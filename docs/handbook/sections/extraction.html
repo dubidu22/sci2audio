@@ -3,10 +3,8 @@
   <p class="lead">Extraction opens the file you dropped in and writes down what it holds, page by page, without judging any of it. Everything sci2audio later says rests on this record, and every "this file cannot be read" message you see comes from here.</p>
   <ul class="stats">
     <li><b>4</b><span>input formats</span></li>
-    <li><b>14</b><span>Python files</span></li>
-    <li><b>7,116</b><span>lines</span></li>
-    <li><b>20</b><span>public names</span></li>
-    <li><b>627</b><span>test functions</span></li>
+    <li><b>1</b><span>GB PDF memory cap</span></li>
+    <li><b>60</b><span>seconds per PDF step</span></li>
   </ul>
 </header>
 
@@ -471,13 +469,7 @@ tags: [a, b]
   </table></div>
   <p>Every message starts with the file name, as in "notes.txt: the file is empty". A file over a cap mostly gets "too large or damaged". A text or Markdown file over its byte or line limit gets "the file is too large; sci2audio reads ..." instead, as in "sci2audio reads text files up to 64 MB" <span class="chip">D-394</span> <span class="chip">D-579</span> <span class="chip">D-777</span>.</p>
   <h3>Where the messages are raised</h3>
-  <ul class="bars" data-unit="lines">
-    <li data-v="19"><span>epub.py</span></li>
-    <li data-v="14"><span>pdf.py</span></li>
-    <li data-v="9"><span>text.py</span></li>
-    <li data-v="6"><span>markdown.py</span></li>
-  </ul>
-  <p>Lines that contain <code>ExtractionError(</code>, per file; the class definition in <code>errors.py</code> makes 49 in total. The app turns every one into <code>UnreadableFileError</code> <span class="chip bad">stops the job</span>. A cancelled read becomes <code>JobCancelledError</code>, and an unreadable-text warning <span class="chip warn">warns</span> lets the job go on.</p>
+  <p>Each reader (<code>epub.py</code>, <code>pdf.py</code>, <code>text.py</code> and <code>markdown.py</code>) raises <code>ExtractionError</code>, defined in <code>errors.py</code>. The app turns every one into <code>UnreadableFileError</code> <span class="chip bad">stops the job</span>. A cancelled read becomes <code>JobCancelledError</code>, and an unreadable-text warning <span class="chip warn">warns</span> lets the job go on.</p>
   <details class="more"><summary>The hard caps</summary>
     <div class="scroll"><table class="grid">
       <thead><tr><th>Limit</th><th class="num">Value</th><th>Where</th></tr></thead>
@@ -548,29 +540,30 @@ tags: [a, b]
 <section class="sec" id="extraction-files">
   <h2>The files</h2>
   <div class="scroll"><table class="grid files">
-    <thead><tr><th>File</th><th class="num">Lines</th><th>What it does</th></tr></thead>
+    <thead><tr><th>File</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr class="group"><th colspan="3">PDF</th></tr>
-      <tr><td><code>extraction/pdf.py</code></td><td class="num" data-bar="1643">1,643</td><td>PDFium reading: checks, lines, graphics, outline, labels, cover, regions, letters.</td></tr>
-      <tr><td><code>extraction/isolate.py</code></td><td class="num" data-bar="704">704</td><td>Runs one function in a child process with memory, time and cancel control.</td></tr>
-      <tr><td><code>extraction/letters.py</code></td><td class="num" data-bar="441">441</td><td><code>recognise</code>: matches drawn glyphs against the reference fonts.</td></tr>
-      <tr><td><code>extraction/glyphs.py</code></td><td class="num" data-bar="424">424</td><td>Its own bounded TrueType reader, and <code>draw</code>, which puts a glyph on a 24 × 30 grid.</td></tr>
-      <tr><td><code>extraction/legibility.py</code></td><td class="num" data-bar="109">109</td><td><code>legibility</code>, <code>measure</code>, <code>PageLegibility</code>, <code>RARE_PAIRS</code>.</td></tr>
-      <tr><td><code>extraction/data/letter-shapes.json.gz</code></td><td class="num"></td><td>Data, 244,189 bytes: reference drawings of 20 styles × 216 letters, with advances.</td></tr>
-      <tr class="group"><th colspan="3">EPUB and Markdown</th></tr>
-      <tr><td><code>extraction/htmlparser.py</code></td><td class="num" data-bar="1049">1,049</td><td>A copy of CPython 3.13.18's HTML parser, under the PSF licence header.</td></tr>
-      <tr><td><code>extraction/epub.py</code></td><td class="num" data-bar="688">688</td><td>Zip, container, OPF, spine, outline, DRM check, cover and picture lookup.</td></tr>
-      <tr><td><code>extraction/markup.py</code></td><td class="num" data-bar="520">520</td><td><code>PageReader</code> (HTML to lines and pictures), <code>Budget</code>, <code>Anchors</code>, <code>resolve_links</code>, <code>fold</code>.</td></tr>
-      <tr><td><code>extraction/markdown.py</code></td><td class="num" data-bar="342">342</td><td>Markdown to HTML to <code>PageReader</code>; front matter to <code>Metadata</code>.</td></tr>
-      <tr class="group"><th colspan="3">Plain text and shared</th></tr>
-      <tr><td><code>extraction/text.py</code></td><td class="num" data-bar="765">765</td><td>Plain-text reading, the shared <code>decode_text</code>, lists, titles and headings.</td></tr>
-      <tr><td><code>extraction/cover.py</code></td><td class="num" data-bar="337">337</td><td><code>Cover</code>, <code>PictureFile</code>, size checks from the image header, <code>first_frame</code>, a tiny PNG writer.</td></tr>
-      <tr><td><code>extraction/__init__.py</code></td><td class="num" data-bar="51">51</td><td>The public API: 20 exported names.</td></tr>
-      <tr><td><code>extraction/language.py</code></td><td class="num" data-bar="31">31</td><td><code>stated_language</code>: a stated language to a BCP 47 tag or "".</td></tr>
-      <tr><td><code>extraction/errors.py</code></td><td class="num" data-bar="12">12</td><td><code>ExtractionError</code> and <code>ReadCancelled</code> (#344).</td></tr>
+      <tr class="group"><th colspan="2">PDF</th></tr>
+      <tr><td><code>extraction/pdf.py</code></td><td>PDFium reading: checks, lines, graphics, outline, labels, cover, regions, letters.</td></tr>
+      <tr><td><code>extraction/isolate.py</code></td><td>Runs one function in a child process with memory, time and cancel control.</td></tr>
+      <tr><td><code>extraction/letters.py</code></td><td><code>recognise</code>: matches drawn glyphs against the reference fonts.</td></tr>
+      <tr><td><code>extraction/glyphs.py</code></td><td>Its own bounded TrueType reader, and <code>draw</code>, which puts a glyph on a 24 × 30 grid.</td></tr>
+      <tr><td><code>extraction/legibility.py</code></td><td><code>legibility</code>, <code>measure</code>, <code>PageLegibility</code>, <code>RARE_PAIRS</code>.</td></tr>
+      <tr><td><code>extraction/data/letter-shapes.json.gz</code></td><td>Data, 244,189 bytes: reference drawings of 20 styles × 216 letters, with advances.</td></tr>
+      <tr class="group"><th colspan="2">EPUB and Markdown</th></tr>
+      <tr><td><code>extraction/htmlparser.py</code></td><td>A copy of CPython 3.13.18's HTML parser, under the PSF licence header.</td></tr>
+      <tr><td><code>extraction/epub.py</code></td><td>Zip, container, OPF, spine, outline, DRM check, cover and picture lookup.</td></tr>
+      <tr><td><code>extraction/markup.py</code></td><td><code>PageReader</code> (HTML to lines and pictures), <code>Budget</code>, <code>Anchors</code>, <code>resolve_links</code>, <code>fold</code>.</td></tr>
+      <tr><td><code>extraction/mathml.py</code></td><td>Rebuilds EPUB MathML formulas from strict allow-lists so the player can draw them safely.</td></tr>
+      <tr><td><code>extraction/markdown.py</code></td><td>Markdown to HTML to <code>PageReader</code>; front matter to <code>Metadata</code>.</td></tr>
+      <tr class="group"><th colspan="2">Plain text and shared</th></tr>
+      <tr><td><code>extraction/text.py</code></td><td>Plain-text reading, the shared <code>decode_text</code>, lists, titles and headings.</td></tr>
+      <tr><td><code>extraction/cover.py</code></td><td><code>Cover</code>, <code>PictureFile</code>, size checks from the image header, <code>first_frame</code>, a tiny PNG writer.</td></tr>
+      <tr><td><code>extraction/__init__.py</code></td><td>The public API exports.</td></tr>
+      <tr><td><code>extraction/language.py</code></td><td><code>stated_language</code>: a stated language to a BCP 47 tag or "".</td></tr>
+      <tr><td><code>extraction/errors.py</code></td><td><code>ExtractionError</code> and <code>ReadCancelled</code> (#344).</td></tr>
     </tbody>
   </table></div>
-  <p>All paths are under <code>src/sci2audio/</code>. The tests are 18 files named <code>tests/unit/test_extraction_*.py</code>, with 11,298 lines; the largest are the text tests (142 functions) and the EPUB tests (91). The corpus holds 8 PDF papers, 1 EPUB, 2 Markdown and 2 text samples. 53 commits touched the stage between 10 Nov and 1 Dec 2026.</p>
+  <p>All paths are under <code>src/sci2audio/</code>. Unit tests live in <code>tests/unit/test_extraction_*.py</code>, alongside the sample documents in <code>tests/corpus/</code>.</p>
 </section>
 
 <section class="sec" id="extraction-decisions">
