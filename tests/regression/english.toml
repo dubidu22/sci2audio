@@ -11027,3 +11027,19 @@ expected = [
     "At 1 degree Celsius, 20 degrees Celsius, 98 degrees Fahrenheit and per degree Celsius.",
     "Length in m, energy in J, temperature in K, power in W, mass in kg, angle in °.",
 ]
+
+[[case]]
+id = "numbers-a-ratio-glued-after-a-bracketed-powers-read-x"
+audit = 0
+issue = 2560
+goal = "A ratio glued after the 'x' that the numbers step reads 'times' after a braced or parenthesized caret power is read on the first run, as a second run finds 'times' before the ratio (D-577, #2560, as #1906 rules for a power glued after such an x): '10^{-3} x3:3' reads '10 to the power of minus 3 times 3 to 3' (was '… times 3:3' first, '… times 3 to 3' second) and '10^(-3) x3:3' and 'y^{12} x3:3' read alike. A squared letter power ('y^{2} x3:3') and a plain closing bracket ('(1) x3:3') do not read the x and keep the ratio as printed."
+blocks = [
+    { kind = "paragraph", text = "Diluted 10^{-3} x3:3 before testing." },
+    { kind = "paragraph", text = "Scaled 10^(-3) X3:3 and y^{12} x3:3 alike." },
+    { kind = "paragraph", text = "Left y^{2} x3:3 and (1) x3:3 as printed." },
+]
+expected = [
+    "Diluted 10 to the power of minus 3 times 3 to 3 before testing.",
+    "Scaled 10 to the power of minus 3 times 3 to 3 and y to the power of 12 times 3 to 3 alike.",
+    "Left y squared x3:3 and (1) x3:3 as printed.",
+]
