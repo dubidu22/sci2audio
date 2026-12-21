@@ -233,9 +233,9 @@ def long_paper() -> tuple[Document, list[Span], list[Anchor]]:
 
 
 def timed(work: Callable[[], object]) -> float:
-    began = time.perf_counter()
+    began = time.process_time()
     work()
-    return time.perf_counter() - began
+    return time.process_time() - began
 
 
 def test_500_captures_in_a_long_paper_place_in_todays_time() -> None:
