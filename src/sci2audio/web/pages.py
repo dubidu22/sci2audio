@@ -2243,6 +2243,7 @@ def listen(request: Request, state: State, books: Books, document_id: str) -> HT
                 "empty": {"figures": not view.pane, "footnotes": not view.strip},
                 **capturing,
                 **growing,
+                **_regenerating_data(state, book),
             }
         ),
         planned=growing.get("growing", {}).get("planned", []),
@@ -2274,6 +2275,15 @@ def _regenerating(state: ServerState, s: Strings, book: Audiobook) -> str | None
     if job is None or not job.regenerate:
         return None
     return s("regenerate.running_old") if book.replacing else s("regenerate.running")
+
+
+def _regenerating_data(state: ServerState, book: Audiobook) -> dict[str, Any]:
+    """While a Regenerate makes its first chapter, the old book still plays on this page:
+    its events let the page say when that first chapter is ready (#2500)."""
+    job = _running_audio(state, book.key)
+    if job is None or not job.regenerate or not book.replacing:
+        return {}
+    return {"regenerating": {"events": f"/api/v1/jobs/{job.id}/events"}}
 
 
 def _landed(state: ServerState, s: Strings, book: Audiobook) -> str | None:

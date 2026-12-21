@@ -320,3 +320,152 @@ def test_the_side_panel_offers_finish_where_generate_was(
     page.keyboard.press("Enter")
     expect(page.locator("#regenerate-cancel")).to_be_focused()
     assert starts.jobs == []
+
+
+TRACK_EVENTS = """(() => {
+  const Real = window.EventSource;
+  window.__es = [];
+  window.EventSource = function (url, options) {
+    const es = new Real(url, options);
+    const entry = { url: String(url), closed: false };
+    const close = es.close.bind(es);
+    es.close = () => {
+      entry.closed = true;
+      return close();
+    };
+    window.__es.push(entry);
+    return es;
+  };
+  window.EventSource.prototype = Real.prototype;
+  window.EventSource.CLOSED = Real.CLOSED;
+})();"""
+
+
+@pytest.mark.parametrize(
+    ("language", "running_old", "first_ready", "reload_label", "running"),
+    [
+        (
+            "en",
+            "Until its first new chapter is ready you hear the earlier one",
+            "The new audiobook\u2019s first chapter is ready. Reload the page to play it.",
+            "Reload",
+            "This audiobook is being regenerated. Its chapters play as they are ready.",
+        ),
+        (
+            "de",
+            "Bis sein erstes neues Kapitel fertig ist, hören Sie das bisherige",
+            "Das erste Kapitel des neuen Hörbuchs ist fertig."
+            " Laden Sie die Seite neu, um es anzuhören.",
+            "Neu laden",
+            "Dieses Hörbuch wird neu erstellt."
+            " Seine Kapitel lassen sich hören, sobald sie fertig sind.",
+        ),
+    ],
+)
+def test_listen_says_when_regenerating_first_chapter_is_ready(
+    signed_in: Page,
+    live: Live,
+    language: str,
+    running_old: str,
+    first_ready: str,
+    reload_label: str,
+    running: str,
+) -> None:
+    """#2500: a Listen page opened while a Regenerate still makes its first chapter follows the
+    job's events, updates #regenerating-note once the first new chapter is ready, closes its
+    EventSource cleanly, and offers a Reload button that loads the new audiobook."""
+    page = signed_in
+    document = older_book(page, live)
+    page.context.add_cookies([{"name": COOKIE, "value": language, "url": live.url}])
+    page.add_init_script(TRACK_EVENTS)
+    first_hold = Hold(after=0)
+    second_hold = Hold(after=1)
+    live.voice.fail_on = first_hold
+    answer = page.request.post(
+        f"{live.url}/api/v1/jobs",
+        headers={"Origin": live.url},
+        data={"kind": "audio", "document": document, "regenerate": True},
+    )
+    assert answer.status == 202, answer.text()
+    job = live.state.board.get(answer.json()["id"])
+    try:
+        assert first_hold.reached.wait(30)
+        opened(page, live, document, "listen")
+        note = page.locator("#regenerating-note")
+        expect(note).to_be_visible()
+        expect(note).to_contain_text(running_old)
+        expect(note).to_have_attribute("aria-live", "polite")
+        expect(page.locator("#regenerating-reload")).to_have_count(0)
+        # release chapter 1 while holding chapter 2 so the job is still running
+        live.voice.fail_on = second_hold
+        first_hold.gate.set()
+        assert second_hold.reached.wait(30)
+        expect(note).to_contain_text(first_ready, timeout=15_000)
+        reload_btn = page.locator("#regenerating-reload")
+        expect(reload_btn).to_be_visible()
+        expect(reload_btn).to_have_text(reload_label)
+        # the EventSource is closed once ready arrives so the page holds no connection
+        streams = page.evaluate("() => window.__es")
+        assert len(streams) == 1
+        assert streams[0]["closed"] is True
+        check_axe(page, f"listen, {language}, regenerating first chapter ready")
+        # clicking Reload loads the new growing audiobook
+        with page.expect_navigation():
+            reload_btn.click()
+        expect(page.locator("#regenerating-note")).to_have_text(running)
+        expect(page.locator("#regenerating-reload")).to_have_count(0)
+    finally:
+        first_hold.gate.set()
+        second_hold.gate.set()
+        live.voice.fail_on = lambda text: False
+        job.join(60)
+
+
+@pytest.mark.parametrize("outcome", ["cancelled", "failed"])
+def test_listen_hides_regenerating_note_when_job_ends_before_first_chapter(
+    signed_in: Page, live: Live, outcome: str
+) -> None:
+    """#2500: if the Regenerate is cancelled or fails before any chapter is ready, the old
+    audiobook still plays: the note hides instead of falsely claiming the new book is ready,
+    and the EventSource closes cleanly."""
+    page = signed_in
+    document = older_book(page, live)
+    page.add_init_script(TRACK_EVENTS)
+    reached = threading.Event()
+    gate = threading.Event()
+    fail_all = outcome == "failed"
+
+    def hold_or_fail(text: str) -> bool:
+        if not reached.is_set():
+            reached.set()
+            gate.wait(120)
+        return fail_all
+
+    live.voice.fail_on = hold_or_fail
+    answer = page.request.post(
+        f"{live.url}/api/v1/jobs",
+        headers={"Origin": live.url},
+        data={"kind": "audio", "document": document, "regenerate": True},
+    )
+    assert answer.status == 202, answer.text()
+    job = live.state.board.get(answer.json()["id"])
+    try:
+        assert reached.wait(30)
+        opened(page, live, document, "listen")
+        note = page.locator("#regenerating-note")
+        expect(note).to_be_visible()
+        expect(note).to_contain_text("Until its first new chapter is ready")
+        if outcome == "cancelled":
+            live.state.board.cancel(job.id)
+        gate.set()
+        job.join(60)
+        assert str(job.state) == outcome
+        expect(note).to_be_hidden(timeout=15_000)
+        expect(page.locator("#regenerating-reload")).to_have_count(0)
+        streams = page.evaluate("() => window.__es")
+        assert len(streams) == 1
+        assert streams[0]["closed"] is True
+    finally:
+        gate.set()
+        live.voice.fail_on = lambda text: False
+        job.join(60)

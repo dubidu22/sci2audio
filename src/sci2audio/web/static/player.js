@@ -3067,6 +3067,7 @@ function readAlong() {
     });
   }
   growing = data.growing ? grow() : null;
+  if (data.regenerating) watchRegenerating();
   seek(0, chapters[0].start, false);
   // under 1100 px the pane starts minimised, the text needing the room, and it follows the
   // window across that width until the listener folds or restores it: from then on their
@@ -3333,6 +3334,60 @@ function readAlong() {
       coming: () => running && later(),
       wait: () => showWaiting(true),
     };
+  }
+
+  // While a Regenerate makes its first chapter, this page still plays the earlier audiobook
+  // (#2466). Follow the job's events until that first chapter is ready, then say so in the
+  // note with a Reload button and close the stream so the page holds no connection (#2500).
+  function watchRegenerating() {
+    const note = document.getElementById("regenerating-note");
+    const url = data.regenerating?.events;
+    if (!note || !url) return;
+    note.setAttribute("aria-live", "polite");
+    const events = new EventSource(url);
+    let closed = false;
+    function stop() {
+      if (closed) return;
+      closed = true;
+      events.close();
+    }
+    function ready() {
+      stop();
+      const reload = document.createElement("button");
+      reload.type = "button";
+      reload.className = "sm";
+      reload.id = "regenerating-reload";
+      reload.textContent = tr("regenerate.reload");
+      reload.addEventListener("click", () => location.reload());
+      note.replaceChildren(tr("regenerate.first_ready"), " ", reload);
+    }
+    function check(progress) {
+      if (!progress) return;
+      if (progress.ready != null || (progress.playable || []).length > 0) ready();
+    }
+    events.addEventListener("snapshot", (event) => {
+      const job = JSON.parse(event.data);
+      if (job.state === "done") ready();
+      else if (job.state !== "running") {
+        stop();
+        note.hidden = true;
+      } else {
+        check(job.progress);
+      }
+    });
+    events.addEventListener("progress", (event) => check(JSON.parse(event.data)));
+    events.addEventListener("end", (event) => {
+      const job = JSON.parse(event.data);
+      if (job.state === "done") ready();
+      else {
+        stop();
+        note.hidden = true;
+      }
+    });
+    events.addEventListener("error", () => {
+      if (events.readyState === EventSource.CLOSED) stop();
+    });
+    window.addEventListener("pagehide", stop, { once: true });
   }
 
   // the offer to continue: it moves there and never plays by itself (D-300)

@@ -1253,34 +1253,53 @@ def regenerating_said(page: str) -> str | None:
     return None if found is None else html.unescape(found.group(1))
 
 
+def regenerating_events(page: str) -> str | None:
+    found = re.search(r'<script id="player-data" type="application/json">(.*?)</script>', page)
+    assert found is not None
+    data = json.loads(found.group(1))
+    reg = data.get("regenerating")
+    return None if not isinstance(reg, dict) else reg.get("events")
+
+
 def test_listen_says_while_a_regenerate_runs(tmp_path: Path) -> None:
-    """#2466: until the Regenerate writes its first file the old book plays, and Listen says
-    what that means for the captures and the place; from then on the new book's chapters play
-    as they come. Nothing is said once it is done, nor while an ordinary Make runs."""
+    """#2466, #2500: until the Regenerate writes its first file the old book plays, Listen says
+    what that means for the captures and the place, and hands the job's events URL to player.js
+    so it can update the line at the first ready chapter; from then on the new book's chapters
+    play as they come. Nothing is said once it is done, nor while an ordinary Make runs."""
     shelf = Shelf(tmp_path)
     shelf.made(OLDER)
-    assert regenerating_said(shelf.page()) is None
+    before_page = shelf.page()
+    assert regenerating_said(before_page) is None
+    assert regenerating_events(before_page) is None
     shelf.held = INTRODUCTION
     shelf.speaks_again()
     job = shelf.start(regenerate=True)
     assert shelf.reached.wait(60)
     assert (shelf.work / "audio.json").exists()  # the old book plays yet
-    assert regenerating_said(shelf.page()) == RUNNING_OLD
+    replacing_page = shelf.page()
+    assert regenerating_said(replacing_page) == RUNNING_OLD
+    assert regenerating_events(replacing_page) == f"/api/v1/jobs/{job}/events"
     shelf.reached.clear()
     shelf.held = METHODS
     gate, shelf.gate = shelf.gate, threading.Event()
     gate.set()
     assert shelf.reached.wait(60)
-    assert regenerating_said(shelf.page()) == RUNNING
+    growing_page = shelf.page()
+    assert regenerating_said(growing_page) == RUNNING
+    assert regenerating_events(growing_page) is None
     shelf.gate.set()
     assert wait(shelf.client, job)["state"] == "done"
-    assert regenerating_said(shelf.page()) is None
+    done_page = shelf.page()
+    assert regenerating_said(done_page) is None
+    assert regenerating_events(done_page) is None
     shelf.held, shelf.gate = INTRODUCTION, threading.Event()
     shelf.reached.clear()
     shelf.speaks_again()
     job = shelf.start(overwrite=True)
     assert shelf.reached.wait(60)
-    assert regenerating_said(shelf.page()) is None
+    make_page = shelf.page()
+    assert regenerating_said(make_page) is None
+    assert regenerating_events(make_page) is None
     shelf.gate.set()
     assert wait(shelf.client, job)["state"] == "done"
 
