@@ -57,13 +57,15 @@ function readAlong() {
   let holdPause = false;
   const isPlaying = () => !audio.paused && !holdPause;
   // In WebKit on Linux (GStreamer), a seek close to a chapter file's end can finish
-  // (`seeked`) and then stall or suspend with `paused` false and `currentTime` stuck
-  // at the seek target even though the file is buffered to its end (#2524). Watch a
-  // playing seek until `currentTime` moves; if it stalls or stays frozen, seek slightly
-  // earlier and play again, a bounded number of times.
-  const STALL_WAIT = 500; // ms after `seeked` with no movement before nudging
+  // (seeked) and then stall or suspend with paused false and currentTime stuck
+  // at the seek target even though the file is buffered to its end (#2524). In WebKit
+  // on macOS, resuming playback (play or playing) can likewise leave currentTime
+  // frozen while paused is false and audio is buffered ahead (#2526). Watch a playing
+  // seek or resume until currentTime moves; if it stalls or stays frozen, seek slightly
+  // and play again, a bounded number of times.
+  const STALL_WAIT = 500; // ms with no movement before nudging
   const STALL_BACK = 0.25; // s stepped back per nudge to clear a stuck frame boundary
-  const STALL_MAX = 2; // maximum recovery nudges per seek
+  const STALL_MAX = 2; // maximum recovery nudges per seek or resume
   let stallWatch = null; // { origin, target, attempts, timer, seeked }
 
   function clearStallWatch() {
@@ -72,12 +74,13 @@ function readAlong() {
     stallWatch = null;
   }
 
-  function bufferedToEnd(at) {
+  function hasBufferedAhead(at) {
     const dur = audio.duration;
     if (!Number.isFinite(dur) || dur <= 0) return false;
+    const need = Math.min(dur - 0.05, at + 0.5);
     const ranges = audio.buffered;
     for (let i = 0; i < ranges.length; i++) {
-      if (ranges.start(i) <= at + 0.05 && ranges.end(i) >= dur - 0.05) return true;
+      if (ranges.start(i) <= at + 0.05 && ranges.end(i) >= need) return true;
     }
     return false;
   }
@@ -112,7 +115,7 @@ function readAlong() {
       clearStallWatch();
       return;
     }
-    if (!bufferedToEnd(audio.currentTime)) {
+    if (!hasBufferedAhead(audio.currentTime)) {
       clearStallWatch();
       return;
     }
@@ -122,7 +125,18 @@ function readAlong() {
     }
     stallWatch.attempts += 1;
     stallWatch.seeked = false;
-    const back = Math.max(0, stallWatch.origin - STALL_BACK * stallWatch.attempts);
+    let back = Math.max(0, stallWatch.origin - STALL_BACK * stallWatch.attempts);
+    const dur = audio.duration;
+    if (
+      loaded >= 0 &&
+      skippedHolding(chunkAt(back + chapters[loaded].offset)) &&
+      Number.isFinite(dur) &&
+      stallWatch.origin + 0.05 * stallWatch.attempts < dur - 0.05
+    ) {
+      back = stallWatch.origin + 0.05 * stallWatch.attempts;
+    } else if (Math.abs(audio.currentTime - back) < 0.001 && Number.isFinite(dur) && dur > 0.1) {
+      back = Math.min(dur - 0.05, 0.05 * stallWatch.attempts);
+    }
     stallWatch.target = back;
     if (Math.abs(audio.currentTime - back) >= 0.001) {
       ownSeek = true;
@@ -3009,6 +3023,11 @@ function readAlong() {
     }
     showPlaying(true);
     if (!frame) frame = requestAnimationFrame(tick);
+    if (!stallWatch && !pending && loaded >= 0) watchSeekStall(audio.currentTime);
+    if (stallWatch && !stallWatch.timer && !audio.seeking) armStallTimer();
+  });
+  audio.addEventListener("playing", () => {
+    if (!stallWatch && !pending && loaded >= 0 && isPlaying()) watchSeekStall(audio.currentTime);
     if (stallWatch && !stallWatch.timer && !audio.seeking) armStallTimer();
   });
   audio.addEventListener("pause", () => {
@@ -3028,7 +3047,7 @@ function readAlong() {
     update();
   });
   audio.addEventListener("stalled", () => {
-    if (stallWatch?.seeked && bufferedToEnd(audio.currentTime)) nudgeStalledSeek();
+    if (stallWatch?.seeked && hasBufferedAhead(audio.currentTime)) nudgeStalledSeek();
   });
   audio.addEventListener("timeupdate", () => {
     checkStallProgress();

@@ -1047,6 +1047,138 @@ def test_seek_near_chapter_end_recovers_from_stall(signed_in: Page, live: Live) 
     assert not live.outside
 
 
+def test_resume_recovers_when_playback_clock_freezes(signed_in: Page, live: Live) -> None:
+    """In WebKit on macOS, resuming with `audio.play()` (even while the page is hidden
+    and `requestAnimationFrame` does not run) can fire `play` and `playing` with
+    `paused` false and `readyState` 4 while `currentTime` stays frozen (#2526).
+    The player detects the frozen clock on resume, nudges with a bounded seek and
+    `play()`, and never overrides a user pause."""
+    page = signed_in
+    make_audiobook(page, live)
+    target = chunk_id(page, "Things happen")
+    page.locator(f"#{target}").click()
+    page.wait_for_function("() => !document.getElementById('audio').paused")
+    wait_for_seek(page)
+    page.locator("#play").click()
+    page.wait_for_function("() => document.getElementById('audio').paused")
+    page.wait_for_function(
+        """() => {
+            const a = document.getElementById('audio');
+            return Number.isFinite(a.duration) && a.duration > 0 && a.buffered.length > 0
+                && a.buffered.end(a.buffered.length - 1) >= a.currentTime + 0.5;
+        }"""
+    )
+
+    # Instrument the audio element to freeze currentTime on the next audio.play()
+    # without any seek, and stub requestAnimationFrame as a hidden page does.
+    page.evaluate(
+        """() => {
+            const audio = document.getElementById('audio');
+            const ownTime = Object.getOwnPropertyDescriptor(
+                HTMLMediaElement.prototype, 'currentTime',
+            );
+            const ownPaused = Object.getOwnPropertyDescriptor(
+                HTMLMediaElement.prototype, 'paused',
+            );
+            const ownPlay = HTMLMediaElement.prototype.play;
+            const ownPause = HTMLMediaElement.prototype.pause;
+            window.requestAnimationFrame = () => 0;
+            window.__freeze = {
+                armNextPlay: false,
+                active: false,
+                stickForever: false,
+                frozenAt: 0,
+                nudges: [],
+            };
+            Object.defineProperty(audio, 'currentTime', {
+                configurable: true,
+                get() {
+                    if (window.__freeze.active) return window.__freeze.frozenAt;
+                    return ownTime.get.call(this);
+                },
+                set(v) {
+                    if (window.__freeze.active) {
+                        window.__freeze.nudges.push(v);
+                        if (window.__freeze.stickForever) {
+                            window.__freeze.frozenAt = v;
+                            queueMicrotask(() => audio.dispatchEvent(new Event('seeked')));
+                            return;
+                        }
+                        window.__freeze.active = false;
+                        ownTime.set.call(this, v);
+                        return;
+                    }
+                    ownTime.set.call(this, v);
+                },
+            });
+            Object.defineProperty(audio, 'paused', {
+                configurable: true,
+                get() {
+                    if (window.__freeze.active) return false;
+                    return ownPaused.get.call(this);
+                },
+            });
+            audio.play = function () {
+                if (window.__freeze.armNextPlay) {
+                    window.__freeze.armNextPlay = false;
+                    window.__freeze.active = true;
+                    window.__freeze.frozenAt = ownTime.get.call(this);
+                    setTimeout(() => {
+                        audio.dispatchEvent(new Event('play'));
+                        audio.dispatchEvent(new Event('playing'));
+                    }, 0);
+                    return Promise.resolve();
+                }
+                if (window.__freeze.active) return Promise.resolve();
+                return ownPlay.call(this);
+            };
+            audio.pause = function () {
+                window.__freeze.armNextPlay = false;
+                window.__freeze.active = false;
+                return ownPause.call(this);
+            };
+        }"""
+    )
+
+    # Case 1: audio.play() freezes currentTime while hidden -> timer detects it and nudges.
+    page.evaluate(
+        """() => {
+            window.__freeze.nudges = [];
+            window.__freeze.stickForever = false;
+            window.__freeze.armNextPlay = true;
+            document.getElementById('audio').play();
+        }"""
+    )
+    page.wait_for_function("() => window.__freeze.nudges.length >= 1", timeout=3_000, polling=100)
+    nudge = page.evaluate("() => window.__freeze.nudges[0]")
+    frozen = page.evaluate("() => window.__freeze.frozenAt")
+    assert nudge != frozen
+    page.wait_for_function(
+        "(from) => !document.getElementById('audio').paused"
+        " && document.getElementById('audio').currentTime > from + 0.05",
+        arg=nudge,
+        timeout=5_000,
+        polling=100,
+    )
+    page.evaluate("() => document.getElementById('audio').pause()")
+    page.wait_for_function("() => document.getElementById('audio').paused", polling=100)
+
+    # Case 2: permanently frozen resume -> bounded to 2 nudges, no loop.
+    page.evaluate(
+        """() => {
+            window.__freeze.nudges = [];
+            window.__freeze.stickForever = true;
+            window.__freeze.armNextPlay = true;
+            document.getElementById('audio').play();
+        }"""
+    )
+    page.wait_for_function("() => window.__freeze.nudges.length === 2", timeout=5_000, polling=100)
+    page.wait_for_timeout(1200)
+    assert page.evaluate("() => window.__freeze.nudges.length") == 2
+    page.evaluate("() => document.getElementById('audio').pause()")
+    assert not live.outside
+
+
 def test_a_second_step_while_the_file_loads_stays_on_its_sentence(
     signed_in: Page, live: Live
 ) -> None:
