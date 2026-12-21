@@ -733,6 +733,7 @@ ai_model = "Die KI-Auswahl fragt künftig {model}."
 ai_key_stored = "Der Schlüssel ist im Schlüsselbund des Systems gespeichert."
 ai_key_removed = "Der gespeicherte Schlüssel ist aus dem Schlüsselbund des Systems entfernt."
 footnote_hint_invalid = "Nicht gespeichert. Der Hinweis vor einer Fußnote muss eine Zeile mit höchstens {most} Zeichen und mindestens einem Wort sein und darf {number} einmal und sonst keine geschweiften Klammern enthalten."  # {number} bleibt stehen (#2336)
+layout_size_invalid = "Nicht gespeichert. {name}: eine ganze Zahl von 1 bis {most}, oder leer für den Standard."  # ein Größenfeld im Abschnitt „Layout“ der Einstellungen, {name} seine Beschriftung (#2468)
 layout_reset = "Das Layout wurde zurückgesetzt."  # Abbildungsbereich und Fußnotenstreifen der Seite „Anhören“ (#2322)
 moved = "{title} ist jetzt Kapitel {n} von {total}."  # die Kapitelliste (#119)
 opening = "Wird geöffnet …"

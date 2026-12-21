@@ -18,7 +18,14 @@ from conftest import Live, at_rest, check_axe, saving, settled
 from sci2audio.app import JobSettings, load_settings, save_settings
 from sci2audio.app.cost import CHEAPER_MODEL
 from sci2audio.textprep import Category
-from sci2audio.web.i18n import ANNOUNCE_COOKIE, COOKIE, KEYS_COOKIE, THEME_COOKIE
+from sci2audio.web.i18n import (
+    ANNOUNCE_COOKIE,
+    COOKIE,
+    KEYS_COOKIE,
+    SILENT_CUE_COOKIE,
+    SOUNDS_COOKIE,
+    THEME_COOKIE,
+)
 
 
 def cookie(page: Page, name: str) -> dict[str, object] | None:
@@ -393,3 +400,138 @@ def test_the_segmented_buttons_keep_their_size_in_every_scheme_and_language(
                     assert button["shown"] >= 34, (where, button)
                     assert not button["cut"], (where, button)
             check_axe(page, f"settings, {language}, {theme}")
+
+
+# what a switch shows of itself: its track's edge and fill, its knob's fill, and the page's
+# own background, each a computed colour; `on` draws it switched on, then puts it back
+# without saving anything
+SWITCH_LOOK = """(box, on) => {
+    const was = box.checked;
+    box.checked = on;
+    const track = getComputedStyle(box);
+    const look = {
+        edge: parseFloat(track.borderTopWidth),
+        edgeColour: track.borderTopColor,
+        fill: track.backgroundColor,
+        knob: getComputedStyle(box, '::after').backgroundColor,
+        page: getComputedStyle(document.documentElement).backgroundColor,
+    };
+    box.checked = was;
+    return look;
+}"""
+
+
+def assert_switches_seen(page: Page, where: str) -> None:
+    """Every switch shows its track, its knob, and whether it is on (#2468)."""
+    switches = page.locator("input.switch")
+    assert switches.count() > 0, where
+    for index in range(switches.count()):
+        box = switches.nth(index)
+        name = f"{where}, {box.get_attribute('id')}"
+        off = box.evaluate(SWITCH_LOOK, False)
+        on = box.evaluate(SWITCH_LOOK, True)
+        for look in (off, on):
+            assert look["edge"] >= 1, (name, look)  # the track has an edge
+            assert look["edgeColour"] != look["page"], (name, look)
+            assert look["knob"] != look["fill"], (name, look)  # the knob stands out
+        assert on["fill"] != off["fill"], (name, off, on)  # on and off differ
+
+
+def test_in_forced_colours_every_switch_shows_its_track_knob_and_state(
+    signed_in: Page, live: Live
+) -> None:
+    page = signed_in
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.emulate_media(forced_colors="active")
+    page.goto(live.url + "/settings")
+    at_rest(page)
+    assert page.locator("input.switch").count() >= 7  # announce, keys, sounds, layout, AI ...
+    assert_switches_seen(page, "settings in forced colours")
+    # a disabled switch (before app.js enables it) stays in GrayText, on or off
+    ai = page.locator("#settings-ai")
+    enabled_on = ai.evaluate(SWITCH_LOOK, True)
+    ai.evaluate("box => { box.disabled = true; }")
+    try:
+        assert_switches_seen(page, "settings in forced colours, one switch disabled")
+        disabled_on = ai.evaluate(SWITCH_LOOK, True)
+        assert disabled_on["fill"] != enabled_on["fill"]
+    finally:
+        ai.evaluate("box => { box.disabled = false; }")
+    page.emulate_media(forced_colors="none")
+
+
+def kept_in_place(page: Page, control: Locator, press: str) -> None:
+    """`press` on the focused `control` saves its choice: the page is not loaded again, the
+    focus stays on the control and the page where it was (#2468)."""
+    control.scroll_into_view_if_needed()
+    control.focus()
+    page.evaluate("() => { window.notReloaded = true; }")
+    before = page.evaluate("() => window.scrollY")
+    assert before > 0  # the control is down the page
+    with saving(page, "/appearance"):
+        page.keyboard.press(press)
+    expect(control).to_be_focused()
+    assert page.evaluate("() => window.notReloaded") is True
+    assert abs(page.evaluate("() => window.scrollY") - before) <= 1
+
+
+def test_the_listening_switches_and_the_cue_keep_the_focus_and_the_place(
+    signed_in: Page, live: Live
+) -> None:
+    page = signed_in
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.goto(live.url + "/settings")
+    at_rest(page)
+    announce = page.get_by_role("switch", name="Announce the sentence being read to screen readers")
+    kept_in_place(page, announce, "Space")
+    expect(announce).to_be_checked()
+    assert (cookie(page, ANNOUNCE_COOKIE) or {}).get("value") == "on"
+    keys = page.get_by_role("switch", name="Keyboard shortcuts")
+    kept_in_place(page, keys, "Space")
+    expect(keys).not_to_be_checked()
+    assert (cookie(page, KEYS_COOKIE) or {}).get("value") == "off"
+    # the page says so to its scripts at once: ? opens no sheet, and the rail shows no key
+    expect(page.locator("html")).to_have_attribute("data-keys", "off")
+    expect(page.locator("#keys-open kbd")).to_have_count(0)
+    kept_in_place(page, keys, "Space")
+    expect(page.locator("html")).not_to_have_attribute("data-keys", "off")
+    expect(page.locator("#keys-open kbd")).to_have_count(1)
+    sounds = page.get_by_role("switch", name="Play a short sound when something is captured")
+    kept_in_place(page, sounds, "Space")
+    expect(sounds).not_to_be_checked()
+    group = page.get_by_role("group", name="Cue for an item skipped silently")
+    none = group.get_by_role("button", name="None")
+    kept_in_place(page, none, "Enter")
+    expect(none).to_have_attribute("aria-pressed", "true")
+    expect(group.get_by_role("button", name="Flash the figures pane")).to_have_attribute(
+        "aria-pressed", "false"
+    )
+    assert (cookie(page, SILENT_CUE_COOKIE) or {}).get("value") == "none"
+
+
+def test_the_sounds_switch_saves_itself_and_a_cue_never_loses_it(
+    signed_in: Page, live: Live
+) -> None:
+    page = signed_in
+    page.goto(live.url + "/settings")
+    at_rest(page)
+    sounds = page.get_by_role("switch", name="Play a short sound when something is captured")
+    expect(sounds).to_be_checked()
+    expect(page.locator("#sounds-save-line")).to_be_hidden()  # the script saves on change
+    with saving(page, "/appearance"):
+        sounds.click()
+    assert (cookie(page, SOUNDS_COOKIE) or {}).get("value") == "off"
+    page.reload()
+    at_rest(page)
+    expect(sounds).not_to_be_checked()
+    with saving(page, "/appearance"):
+        sounds.click()
+    with saving(page, "/appearance"):
+        page.get_by_role("button", name="Soft sound").click()
+    expect(sounds).to_be_checked()
+    assert (cookie(page, SOUNDS_COOKIE) or {}).get("value") == "on"
+    assert (cookie(page, SILENT_CUE_COOKIE) or {}).get("value") == "sound"
+    page.reload()
+    at_rest(page)
+    expect(sounds).to_be_checked()
+    expect(page.get_by_role("button", name="Soft sound")).to_have_attribute("aria-pressed", "true")

@@ -251,3 +251,87 @@ def test_the_section_in_each_language_fits_and_passes_axe(
         )
         check_axe(page, f"settings with the layout section, {language}, {wide} px")
     assert re.search(r"1 (to|bis) 60", section.inner_text())
+
+
+@pytest.mark.parametrize("wide", [1280, 1440, 1700])
+def test_the_first_step_starts_from_the_default_size(
+    signed_in: Page, live: Live, tmp_path: Path, wide: int
+) -> None:
+    """#2468: an empty field is the default size, so Up makes the area one step larger than
+    the Listen page's default and Down one smaller, never its smallest. Below 1280 px the
+    Listen page narrows the pane to the room the text leaves it, which Settings cannot
+    measure: there its default is the pane's own, before that fit."""
+    page = signed_in
+    open_both(page, live, tmp_path)
+    page.set_viewport_size({"width": wide, "height": 800})
+    page.reload()
+    at_rest(page)
+    expect(page.locator("#timeline")).to_be_enabled()
+    pane = int(page.locator("#figures-handle").get_attribute("aria-valuenow") or "0")
+    strip = int(page.locator("#footnotes-handle").get_attribute("aria-valuenow") or "0")
+    assert pane > 1
+    assert strip > 1
+    settings(page, live)
+    width(page).focus()
+    with saving(page, LAYOUT):
+        page.keyboard.press("ArrowUp")
+    expect(width(page)).to_have_value(str(pane + 1))
+    page.wait_for_load_state("networkidle")
+    assert pane_kept(page) == f"shown:{pane + 1}"
+    height(page).focus()
+    with saving(page, LAYOUT):
+        page.keyboard.press("ArrowDown")
+    expect(height(page)).to_have_value(str(strip - 1))
+    page.wait_for_load_state("networkidle")
+    assert strip_kept(page) == f"shown:{strip - 1}"
+
+
+@pytest.mark.parametrize(
+    ("language", "words"),
+    [("en", "Not saved. Width of the figures pane"), ("de", "Nicht gespeichert. Breite des")],
+)
+def test_a_refused_size_is_marked_and_told(
+    signed_in: Page, live: Live, language: str, words: str
+) -> None:
+    page = signed_in
+    page.context.add_cookies([{"name": COOKIE, "value": language, "url": live.url}])
+    sent: list[str] = []
+    page.on("request", lambda request: sent.append(request.url) if LAYOUT in request.url else None)
+    settings(page, live)
+    field = page.locator("#layout-figures-size")
+    switch = page.locator("#layout-figures-shown")
+    valid_edge = field.evaluate("field => getComputedStyle(field).borderTopColor")
+    field.fill("80")
+    page.keyboard.press("Tab")  # leaving the field
+    expect(field).to_have_attribute("aria-invalid", "true")
+    expect(page.locator("#message")).to_contain_text(words)
+    expect(page.locator("#message")).to_contain_text("60")
+    assert field.evaluate("field => getComputedStyle(field).borderTopColor") != valid_edge
+    field.fill("90")
+    page.keyboard.press("Enter")  # pressing Enter in it says so too, and no bubble hides it
+    expect(field).to_have_attribute("aria-invalid", "true")
+    frames(page)
+    assert sent == []
+    assert pane_kept(page) is None
+    # the switch beside it is still saved, with the size kept before
+    with saving(page, LAYOUT):
+        switch.click()
+    assert pane_kept(page) == "minimised"
+    # emptying a refused field clears its error mark at once
+    field.fill("")
+    expect(field).not_to_have_attribute("aria-invalid", "true")
+    field.fill("30")
+    with saving(page, LAYOUT):
+        page.keyboard.press("Tab")
+    expect(field).not_to_have_attribute("aria-invalid", "true")
+    assert pane_kept(page) == "minimised:30"
+    # Reset layout drops that size too: a refused number afterwards falls back to the default
+    with saving(page, LAYOUT):
+        page.locator("#layout-reset button").click()
+    assert pane_kept(page) is None
+    field.fill("80")
+    page.keyboard.press("Tab")
+    expect(field).to_have_attribute("aria-invalid", "true")
+    with saving(page, LAYOUT):
+        switch.click()
+    assert pane_kept(page) == "minimised"

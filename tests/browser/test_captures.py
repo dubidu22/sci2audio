@@ -16,7 +16,7 @@ from playwright.sync_api import Page, Route, expect
 from test_focus import colours, nobody_focused, order
 from test_player import listen_to, make_audiobook, paused
 
-from conftest import Live, axe_problems, check_axe, open_side_panel, still, tab_key
+from conftest import Live, axe_problems, check_axe, open_side_panel, saving, still, tab_key
 
 # counts the tones the page plays (#397): the page makes them itself, nothing is fetched
 COUNT_TONES = """
@@ -1002,9 +1002,10 @@ def test_the_sounds_play_unless_switched_off_in_settings(signed_in: Page, live: 
     page.goto(f"{live.url}/settings")
     switch = page.get_by_role("switch", name="Play a short sound when something is captured")
     expect(switch).to_be_checked()
-    switch.uncheck()
-    page.locator("#sounds-form").get_by_role("button", name="Save").click()
-    page.wait_for_url(re.compile(r"/settings$"))
+    expect(page.locator("#sounds-save-line")).to_be_hidden()  # it saves itself (#2468)
+    with saving(page, "/appearance"):
+        switch.uncheck()
+    page.reload()
     expect(switch).not_to_be_checked()
     check_axe(page, "settings with the sounds switch")
     page.goto(listen)

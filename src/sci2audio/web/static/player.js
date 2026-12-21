@@ -132,7 +132,7 @@ function readAlong() {
     return {
       min: Math.ceil(border + line + lines),
       max: Math.min(0.4 * whole, whole - docked() - TEXT_ROOM),
-      initial: 0.2 * whole,
+      initial: STRIP_INITIAL * whole, // app.js, which Settings shares
     };
   }
   const keepStrip = layout.keeper("footnotes", 40, stripFold, () => stripSize);
@@ -500,10 +500,9 @@ function readAlong() {
 
   // its handle sizes it (#2301, spec #2294 decision 19): at least 240 px, at most 60% of the
   // window, and never so wide that the text's column drops under 40ch, unless the minimum
-  // leaves it less; 320 px by default, 360 px from 1440 px. Where the pane does not stand
-  // beside the text it has no limits, and its width waits.
+  // leaves it less; by default `paneInitial()` (app.js), which Settings shares. Where the pane
+  // does not stand beside the text it has no limits, and its width waits.
   const desk = document.querySelector(".desk");
-  const wideWindow = window.matchMedia("(min-width: 1440px)");
   function paneLimits() {
     const sheet = document.querySelector(".sheet");
     if (!figures || !desk || !sheet || getComputedStyle(figures).display === "none") return null;
@@ -522,7 +521,7 @@ function readAlong() {
     // desk's width up to its own measure, the text its width less the sheet's padding
     const room = column + desk.getBoundingClientRect().width - padding - measure;
     const max = Math.min(0.6 * document.documentElement.clientWidth, room);
-    return { min: 240, max, initial: wideWindow.matches ? 360 : 320 };
+    return { min: 240, max, initial: paneInitial() };
   }
   const listen = document.getElementById("listen");
   const figuresSize = resizable(document.getElementById("figures-handle"), figuresFold, {
