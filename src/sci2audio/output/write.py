@@ -31,6 +31,7 @@ from sci2audio.output.ffmpeg import LOCAL_ONLY, Ffmpeg, find_ffmpeg
 from sci2audio.output.model import (
     BookInfo,
     BookKind,
+    BookMark,
     Chapter,
     OutputSettings,
     Pause,
@@ -218,13 +219,22 @@ def chapter_numbers(
     return numbers, count
 
 
-def book_file_name(out_folder: Path, title: str, kind: BookKind, *, partial: bool = False) -> Path:
+def book_file_name(
+    out_folder: Path,
+    title: str,
+    kind: BookKind,
+    *,
+    partial: bool = False,
+    figures: bool = False,
+) -> Path:
     """The file of the whole book (#725) in `out_folder`: `<book>.m4b` or `<book>.mp3`,
-    `<book> (partial).<kind>` when it holds only some of the chapters asked for. The
-    book's name is the one `audiobook_targets` uses (retried the same way, #493), so the
-    M4B is the one a job writes; `<book>.mp3` cannot meet a chapter's `<book> - 01 ….mp3`."""
+    `<book> (partial).<kind>` when it holds only some of the chapters asked for,
+    `<book> (figures).m4b` or `<book> (partial, figures).m4b` with figure marks (#2476).
+    The book's name is the one `audiobook_targets` uses (retried the same way, #493), so
+    the M4B is the one a job writes; `<book>.mp3` cannot meet a chapter's `<book> - 01 ….mp3`."""
     base = _book_base(out_folder, title)
-    label = " (partial)" if partial else ""
+    tags = [*(["partial"] if partial else []), *(["figures"] if figures else [])]
+    label = f" ({', '.join(tags)})" if tags else ""
     return out_folder / f"{base}{label}.{kind.value}"
 
 
@@ -463,20 +473,34 @@ def _book_mp3_args(
     return [*args, "-f", "mp3", "-y", str(partial)]
 
 
-def _ffmetadata(timeline: Timeline, book: BookInfo) -> str:
-    """ffmpeg's metadata file: the book's tags and one CHAPTER per chapter, in samples."""
+def _ffmetadata(
+    timeline: Timeline,
+    book: BookInfo,
+    marks: Sequence[Sequence[BookMark]] = (),
+) -> str:
+    """ffmpeg's metadata file: the book's tags and one CHAPTER per chapter (and per extra
+    mark inside it, #2476), in samples. A mark lies at its chunk's `pause_start`; one that
+    would leave a stretch of no length is left out."""
     lines = [";FFMETADATA1"]
     for key, value in {"title": book.title, **_tags(book)}.items():
         if value:
             lines.append(f"{key}={_escape(value)}")
-    for chapter in timeline.chapters:
-        lines += [
-            "[CHAPTER]",
-            f"TIMEBASE=1/{timeline.rate}",
-            f"START={chapter.start}",
-            f"END={chapter.end}",
-            f"title={_escape(chapter.title)}",
-        ]
+    for index, chapter in enumerate(timeline.chapters):
+        chapter_marks = marks[index] if index < len(marks) else ()
+        entries: list[tuple[int, str]] = [(chapter.start, chapter.title)]
+        for mark in chapter_marks:
+            at = timeline.chunks[chapter.first + mark.chunk].pause_start
+            if entries[-1][0] < at < chapter.end:
+                entries.append((at, mark.title))
+        for n, (start, title) in enumerate(entries):
+            end = entries[n + 1][0] if n + 1 < len(entries) else chapter.end
+            lines += [
+                "[CHAPTER]",
+                f"TIMEBASE=1/{timeline.rate}",
+                f"START={start}",
+                f"END={end}",
+                f"title={_escape(title)}",
+            ]
     return "\n".join(lines) + "\n"
 
 

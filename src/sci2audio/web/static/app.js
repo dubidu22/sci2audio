@@ -1392,19 +1392,29 @@ function bookBoxes() {
     const now = box.querySelector("button.book-now");
     const partial = box.querySelector("button.book-partial");
     const missing = box.querySelector(".book-missing");
+    const marks = box.querySelector("input.book-figure-marks");
     let sending = false;
+    function syncMarks() {
+      if (!marks) return;
+      const kind = box.querySelector("input[type=radio]:checked")?.value || "m4b";
+      marks.disabled = kind !== "m4b";
+    }
     async function ask(partialOk, button) {
       if (sending) return;
       sending = true;
       button.setAttribute("aria-disabled", "true");
       const kind = box.querySelector("input[type=radio]:checked")?.value || "m4b";
+      const payload = { kind, partial_ok: partialOk };
+      if (marks && !marks.disabled && marks.checked) {
+        payload.figure_marks = true;
+      }
       const doc = button.dataset.document;
       say(tr("js.book_asking"));
       let answer;
       try {
         answer = await send(
           `/api/v1/documents/${doc}/book`,
-          json("POST", { kind, partial_ok: partialOk }),
+          json("POST", payload),
         );
       } catch (error) {
         sending = false;
@@ -1450,8 +1460,10 @@ function bookBoxes() {
       radio.addEventListener("change", () => {
         missing.hidden = true;
         partial.hidden = true;
+        syncMarks();
       });
     }
+    syncMarks();
     now.disabled = false; // drawn disabled until this click is attached (#427)
     partial.disabled = false;
   }

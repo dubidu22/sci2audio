@@ -32,6 +32,13 @@
 
 {% if job.state == 'done' and job.kind == 'book' %}
 <h2 id="result" tabindex="-1">{{ t('book.ready') }}</h2>
+{% if 'figure_marks' in job.progress %}
+{% if job.progress.figure_marks %}
+<p id="book-marks-note">{{ t('book.has_marks', n=job.progress.figure_marks) }}</p>
+{% else %}
+<p id="book-marks-note">{{ t('book.no_marks') }}</p>
+{% endif %}
+{% endif %}
 {% if job.progress.partial %}
 <p id="book-partial-note">{{ t('book.partial_note') }}</p>
 <ul class="book-left">{% for title in job.progress.missing + job.progress.unavailable %}<li>{{ title }}</li>{% endfor %}</ul>

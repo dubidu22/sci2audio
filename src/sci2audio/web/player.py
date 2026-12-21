@@ -2518,6 +2518,8 @@ def whole_book(
     record: ChapterRecord | None,
     document: Document | None,
     vouched: Vouched,
+    *,
+    figure_marks: bool = False,
 ) -> WholeBook:
     """The document's whole-book file of `kind` ("m4b" or "mp3") in the folder its
     audiobook is in, as its chapter record (`record`) names it and `vouched` vouches for
@@ -2525,7 +2527,7 @@ def whole_book(
     chapter whose files are gone from a finished book is not made (#1296): it is missing,
     and no file holding it is offered."""
     if record is None:
-        old = current.record.m4b if kind == "m4b" else None
+        old = current.record.m4b if kind == "m4b" and not figure_marks else None
         return WholeBook((), old, buildable=False)
     if document is None:
         planned = [Planned(index, "", None) for index in record.planned]
@@ -2540,9 +2542,10 @@ def whole_book(
     asked += [i for i in gone if i not in asked]
     missing = tuple(titles.get(i) or str(i + 1) for i in asked if i not in made)
     held = tuple(chapter.fingerprint for chapter in chapters)
+    wanted = "marks" if figure_marks else ""
     folder = current.located.folder
     for entry in record.built:
-        if entry.kind != kind or entry.chapters != held:
+        if entry.kind != kind or entry.chapters != held or entry.figures != wanted:
             continue
         file = entry.file
         if vouched(folder, file.name, file.bytes, file.sha256):
