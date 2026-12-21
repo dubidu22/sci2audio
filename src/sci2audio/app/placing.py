@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections import defaultdict
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Literal
@@ -39,8 +40,6 @@ from typing import Literal
 from sci2audio.app.audiobook import Bounds, Position
 from sci2audio.app.sentences import SentenceMap
 from sci2audio.core import Anchor, Capture, CaptureType, Document, Span, SpanError
-
-NEAR_BLOCKS = 20  # how far from its block a sentence cut differently is looked for
 
 State = Literal["found", "not-read", "not-found"]
 
@@ -80,21 +79,50 @@ def _normal(text: str) -> tuple[str, list[int]]:
 
 # A maths letter (U+1D400 to U+1D7FF) is a word of its own, so "𝑃𝑛𝜃" is three single
 # letters, not a word of three; a combining accent belongs to the letter before it.
+# Matches words of at least `LONG_WORD` base characters, or shorter words with a non-ASCII
+# base character (such as a ligature whose compatibility form reaches `LONG_WORD`).
 _ACCENTS = "\u0300-\u036f\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20ff\ufe20-\ufe2f"
 _MATHS = "\U0001d400-\U0001d7ff"
-_WORD = re.compile(f"[{_MATHS}][{_ACCENTS}]*|(?:[^\\W_{_MATHS}][{_ACCENTS}]*)+")
 LONG_WORD = 3  # letters or digits a word needs to count in the second look (#2465)
+_BASE = f"[^\\W_{_MATHS}][{_ACCENTS}]*"
+_WORD = re.compile(
+    f"(?:{_BASE}){{{LONG_WORD},}}|(?:{_BASE})*[^\\x00-\\x7f\\W_{_MATHS}](?:{_BASE})*"
+)
+_COMPLEX_WORD = re.compile(f"[{_ACCENTS}]|[^\\x00-\\x7f\\W_{_MATHS}]")
+_ASCII_WORD = re.compile(rf"[A-Za-z0-9]{{{LONG_WORD},}}")
 
 
 def _long_words(text: str) -> list[tuple[str, int, int]]:
     """The words of `text` of at least `LONG_WORD` letters or digits, each without its
     accents and in compatibility form, with where it starts and ends in `text`."""
+    if not _COMPLEX_WORD.search(text):
+        return [(match.group(), match.start(), match.end()) for match in _ASCII_WORD.finditer(text)]
     out = []
     for match in _WORD.finditer(text):
-        bare = unicodedata.normalize("NFKD", match.group())
-        key = "".join(char for char in bare if not unicodedata.combining(char))
-        if len(key) >= LONG_WORD:
-            out.append((key, match.start(), match.end()))
+        word = match.group()
+        if word.isascii():
+            out.append((word, match.start(), match.end()))
+        else:
+            bare = unicodedata.normalize("NFKD", word)
+            key = "".join(char for char in bare if not unicodedata.combining(char))
+            if len(key) >= LONG_WORD:
+                out.append((key, match.start(), match.end()))
+    return out
+
+
+def _long_word_keys(text: str) -> list[str]:
+    """The keys of `_long_words(text)`, without offsets."""
+    if not _COMPLEX_WORD.search(text):
+        return _ASCII_WORD.findall(text)
+    out: list[str] = []
+    for word in _WORD.findall(text):
+        if word.isascii():
+            out.append(word)
+        else:
+            bare = unicodedata.normalize("NFKD", word)
+            key = "".join(char for char in bare if not unicodedata.combining(char))
+            if len(key) >= LONG_WORD:
+                out.append(key)
     return out
 
 
@@ -114,7 +142,9 @@ class _Finder:
         self.texts = [block.text for block in document.blocks]
         self._normal: dict[int, tuple[str, list[int]]] = {}
         self._words: dict[int, list[tuple[str, int, int]]] = {}
+        self._word_keys: list[list[str]] = []
         self._index: dict[str, list[tuple[int, int]]] | None = None
+        self._joined: tuple[str, list[tuple[int, int]]] | None = None
 
     def normal(self, block: int) -> tuple[str, list[int]]:
         if block not in self._normal:
@@ -172,49 +202,57 @@ class _Finder:
         the old one: a newer layout numbers them otherwise (in the paper of #2465 a sentence
         moved by up to 80 blocks), and a second fit anywhere means none, as a wrong place is
         worse than none."""
-        keys = [key for key, _, _ in _long_words(needle)]
+        keys = _long_word_keys(needle)
         if not keys:
             return None
         if self._index is None:  # built once, and only when an anchor needs it
-            self._index = {}
+            built: defaultdict[str, list[tuple[int, int]]] = defaultdict(list)
+            self._word_keys = []
             for block in range(len(self.texts)):
-                for at, (key, _, _) in enumerate(self.words(block)):
-                    self._index.setdefault(key, []).append((block, at))
+                bkeys = _long_word_keys(self.normal(block)[0])
+                self._word_keys.append(bkeys)
+                for at, key in enumerate(bkeys):
+                    built[key].append((block, at))
+            self._index = built
         index = self._index
         rarest = min(range(len(keys)), key=lambda n: len(index.get(keys[n], ())))
         fits: list[tuple[int, int]] = []
+        size = len(keys)
         for block, at in index.get(keys[rarest], ()):
             first = at - rarest
-            words = self.words(block)
-            if first >= 0 and [key for key, _, _ in words[first : first + len(keys)]] == keys:
+            if first >= 0 and self._word_keys[block][first : first + size] == keys:
                 fits.append((block, first))
         if len(fits) != 1:
             return None
         ((block, first),) = fits
         words = self.words(block)
-        start, end = words[first][1], words[first + len(keys) - 1][2]
+        start, end = words[first][1], words[first + size - 1][2]
         return (block, start, end), (block, start)
 
     def _across(
         self, anchor: Anchor, needle: str
     ) -> tuple[tuple[int, int, int], tuple[int, int]] | None:
-        low = max(0, min(anchor.block, len(self.texts)) - NEAR_BLOCKS)
-        high = min(len(self.texts), anchor.block + NEAR_BLOCKS + 1)
-        hay: list[str] = []
-        owner: list[tuple[int, int]] = []  # per character of the joined text: (block, raw)
-        for block in range(low, high):
-            text, where = self.normal(block)
-            if not text:
-                continue
-            if hay:
-                hay.append(" ")
-                owner.append((-1, -1))
-            hay.extend(text)
-            owner.extend((block, raw) for raw in where)
-        starts = _occurrences("".join(hay), needle)
+        if self._joined is None:
+            hay: list[str] = []
+            owner: list[tuple[int, int]] = []  # per character of the joined text: (block, raw)
+            for block in range(len(self.texts)):
+                text, where = self.normal(block)
+                if not text:
+                    continue
+                if hay:
+                    hay.append(" ")
+                    owner.append((-1, -1))
+                hay.extend(text)
+                owner.extend((block, raw) for raw in where)
+            self._joined = ("".join(hay), owner)
+        joined, owner = self._joined
+        starts = _occurrences(joined, needle)
         if not starts:
             return None
-        start = starts[0]
+        start = min(
+            starts,
+            key=lambda s: (abs(owner[s][0] - anchor.block), owner[s][0], owner[s][1]),
+        )
         stretch = [o for o in owner[start : start + len(needle)] if o[0] >= 0]
         shares: dict[int, list[int]] = {}
         for block, raw in stretch:

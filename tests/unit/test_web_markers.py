@@ -523,16 +523,61 @@ def split_far(gap: int) -> Document:
     )
 
 
-def test_a_split_sentence_is_looked_for_twenty_blocks_either_side_and_no_further() -> None:
-    """Step 3's window."""
+def test_a_split_sentence_far_from_its_old_block_is_found() -> None:
+    """Step 3 searches the whole document (#2538), not only within 20 blocks."""
     near = split_far(15)
     assert near.blocks[16].text == "It fell by twelve"
-    assert module._Finder(near).find(first()) == (17, 0, len("points on early shifts."))
+    assert module._Finder(near).place(first()) == (
+        (17, 0, len("points on early shifts.")),
+        (16, 0),
+    )
     assert one(near, first()).state == "found"
-    far = split_far(25)
-    assert far.blocks[26].text == "It fell by twelve"
-    assert module._Finder(far).find(first()) is None
-    assert one(far, first()).state == "not-found"
+
+    far = split_far(60)
+    assert far.blocks[61].text == "It fell by twelve"
+    assert module._Finder(far).place(first()) == (
+        (62, 0, len("points on early shifts.")),
+        (61, 0),
+    )
+    assert one(far, first()).state == "found"
+
+    # Run-in heading moved far earlier: old block 107, now heading 54 + paragraph 55 (#2538)
+    head = "2) Agent architecture:"
+    body = "Agent architectures ranged in powers of 2 from 32 to 2048."
+    fillers = [("paragraph", f"Filler {n}.") for n in range(54)]
+    tail = [("paragraph", f"After {n}.") for n in range(60)]
+    doc = make_document([*fillers, ("heading", head), ("paragraph", body), *tail])
+    old = Anchor(107, 0, len(f"{head} {body}"), f"{head} {body}")
+    assert module._Finder(doc).place(old) == ((55, 0, len(body)), (54, 0))
+    assert one(doc, old).state == "found"
+
+
+def test_a_split_sentence_printed_twice_lands_on_the_copy_nearest_its_old_block() -> None:
+    """Step 3 picks the occurrence whose starting block is nearest `anchor.block`, breaking
+    ties by lower block and then lower offset (#2538)."""
+    part1, part2 = "It fell by twelve", "points on early shifts."
+    blocks: list[tuple[str, str]] = [("paragraph", f"Filler {n}.") for n in range(90)]
+    blocks[10] = ("paragraph", part1)
+    blocks[11] = ("paragraph", part2)
+    blocks[60] = ("paragraph", part1)
+    blocks[61] = ("paragraph", part2)
+    doc = make_document(blocks)
+
+    # Anchor at block 70 is nearer to 60 (distance 10) than to 10 (distance 60).
+    near_second = Anchor(70, 0, len(FIRST), FIRST)
+    assert module._Finder(doc).place(near_second) == ((61, 0, len(part2)), (60, 0))
+
+    # Anchor at block 20 is nearer to 10 (distance 10) than to 60 (distance 40).
+    near_first = Anchor(20, 0, len(FIRST), FIRST)
+    assert module._Finder(doc).place(near_first) == ((11, 0, len(part2)), (10, 0))
+
+    # Equidistant: anchor at block 35 is 25 blocks from both 10 and 60 -> lower block wins.
+    tied = Anchor(35, 0, len(FIRST), FIRST)
+    assert module._Finder(doc).place(tied) == ((11, 0, len(part2)), (10, 0))
+
+    # Closer later copy (even when an earlier copy is also in the document).
+    near_later = Anchor(55, 0, len(FIRST), FIRST)
+    assert module._Finder(doc).place(near_later) == ((61, 0, len(part2)), (60, 0))
 
 
 def test_a_split_sentence_goes_to_the_block_with_the_larger_share_the_earlier_on_a_tie() -> None:
