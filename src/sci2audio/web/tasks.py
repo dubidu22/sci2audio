@@ -446,6 +446,7 @@ def book_work(
     kind: BookKind,
     *,
     partial_ok: bool,
+    figure_marks: bool = False,
     ffmpeg: Ffmpeg | None = None,
 ) -> Callable[[JobRecord], Sequence[Path]]:
     """Build the whole audiobook of `kind` into `folder`, the one its chapters are in."""
@@ -465,22 +466,24 @@ def book_work(
             folder,
             kind,
             partial_ok=partial_ok,
+            figure_marks=figure_marks,
             progress=progress,
             cancel=job.cancel,
             ffmpeg=ffmpeg,
         )
         titles = _titles(document)
-        job.report(
-            {
-                "phase": "done",
-                "name": built.path.name,
-                "kind": str(built.kind),
-                "partial": built.partial,
-                "reused": built.reused,
-                "missing": [_title(titles, i) for i in built.missing],
-                "unavailable": [_title(titles, i) for i in built.unavailable],
-            }
-        )
+        done_progress: dict[str, Any] = {
+            "phase": "done",
+            "name": built.path.name,
+            "kind": str(built.kind),
+            "partial": built.partial,
+            "reused": built.reused,
+            "missing": [_title(titles, i) for i in built.missing],
+            "unavailable": [_title(titles, i) for i in built.unavailable],
+        }
+        if figure_marks:
+            done_progress["figure_marks"] = built.figure_marks
+        job.report(done_progress)
         # the book's subtitles come with its M4B when they are on (output's `book_subtitles`)
         pair = [p for p in book_subtitles(built.path) if p.is_file()]
         if built.kind is not BookKind.M4B:

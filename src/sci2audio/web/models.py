@@ -411,6 +411,16 @@ class BookIn(Strict):
     partial_ok: StrictBool = Field(
         default=False, description="build it from the chapters made when others are missing"
     )
+    figure_marks: StrictBool = Field(
+        default=False,
+        description="add a chapter mark for each labelled figure and table (M4B only, #2476)",
+    )
+
+    @model_validator(mode="after")
+    def _figure_marks_m4b_only(self) -> BookIn:
+        if self.figure_marks and self.kind != "m4b":
+            raise ValueError("figure_marks is supported only for m4b")
+        return self
 
 
 class BookOut(BaseModel):

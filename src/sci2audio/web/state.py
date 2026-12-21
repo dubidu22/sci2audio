@@ -242,6 +242,8 @@ class ServerState:
         folder: Path,
         kind: BookKind,
         partial_ok: bool,
+        *,
+        figure_marks: bool = False,
     ) -> Work:
         """The whole audiobook of `kind` built into `folder`, where its chapters are (#725)."""
         return book_work(
@@ -250,6 +252,7 @@ class ServerState:
             folder,
             kind,
             partial_ok=partial_ok,
+            figure_marks=figure_marks,
             ffmpeg=self.book_ffmpeg,
         )
 

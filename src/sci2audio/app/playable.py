@@ -123,12 +123,13 @@ class PlayableChapter:
 
 @dataclass(frozen=True)
 class BuiltFile:
-    """A whole-book file built on request (#725): the file, its kind and the fingerprints
-    of the chapters it holds, in order."""
+    """A whole-book file built on request (#725): the file, its kind, the fingerprints of
+    the chapters it holds in order, and any extra figures mode ("" or "marks", #2476)."""
 
     file: RecordedFile
     kind: str
     chapters: tuple[str, ...]
+    figures: str = ""
 
 
 @dataclass(frozen=True)
@@ -334,7 +335,12 @@ def _to_data(record: ChapterRecord) -> dict[str, Any]:
         "order": record.order,
         "made": record.made,
         "built": [
-            {**_file_data(b.file), "kind": b.kind, "chapters": list(b.chapters)}
+            {
+                **_file_data(b.file),
+                "kind": b.kind,
+                "chapters": list(b.chapters),
+                **({"figures": b.figures} if b.figures else {}),
+            }
             for b in record.built
         ],
         **(
@@ -420,9 +426,10 @@ def _from_data(data: Any) -> ChapterRecord:
     built = []
     for b in data["built"]:
         kind, held = b["kind"], b["chapters"]
-        if not isinstance(kind, str) or not isinstance(held, list):
+        figures = b.get("figures", "")
+        if not isinstance(kind, str) or not isinstance(held, list) or not isinstance(figures, str):
             raise ValueError("bad built file")
-        built.append(BuiltFile(_file(b), kind, tuple(_sha(f) for f in held)))
+        built.append(BuiltFile(_file(b), kind, tuple(_sha(f) for f in held), figures))
     replaced = tuple(ReplacedFile(_file(r), _holds(r["holds"])) for r in data.get("replaced", ()))
     return replace(record, order=order, made=made, built=tuple(built), replaced=replaced)
 

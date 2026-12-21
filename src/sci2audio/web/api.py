@@ -480,7 +480,14 @@ def whole_audiobook(
     current = found.plays
     if current is None:
         raise ApiError(404, "not-found", f"{document.name} has no audiobook yet")
-    book = whole_book(current, body.kind, found.chapter_record, found.laid_out, found.vouched)
+    book = whole_book(
+        current,
+        body.kind,
+        found.chapter_record,
+        found.laid_out,
+        found.vouched,
+        figure_marks=body.figure_marks,
+    )
     if book.missing and not body.partial_ok:
         raise ApiError(
             409,
@@ -497,7 +504,16 @@ def whole_audiobook(
             "this audiobook was made by an earlier version of sci2audio; make it again to "
             "download it as one file",
         )
-    work = state.book_work(document, current.located.folder, BookKind(body.kind), body.partial_ok)
+    work = state.book_work(
+        document,
+        current.located.folder,
+        BookKind(body.kind),
+        body.partial_ok,
+        figure_marks=body.figure_marks,
+    )
+    board_request: dict[str, Any] = {"kind": body.kind, "partial_ok": body.partial_ok}
+    if body.figure_marks:
+        board_request["figure_marks"] = True
     with state.store.unchanged(document.id) as still:
         if still is None:
             raise ApiError(404, "not-found", f"no document {document.id}; open the file again")
@@ -505,7 +521,7 @@ def whole_audiobook(
             job = state.board.start(
                 JobKind.BOOK,
                 document.id,
-                {"kind": body.kind, "partial_ok": body.partial_ok},
+                board_request,
                 work,
                 cancellable=True,
             )

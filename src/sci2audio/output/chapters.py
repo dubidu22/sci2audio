@@ -40,6 +40,7 @@ from sci2audio.output.ffmpeg import Ffmpeg, find_ffmpeg
 from sci2audio.output.model import (
     BookInfo,
     BookKind,
+    BookMark,
     Chapter,
     OutputSettings,
     Spoken,
@@ -68,11 +69,12 @@ from sci2audio.output.write import (
 @dataclass(frozen=True)
 class BookChapter:
     """A chapter already spoken, as `write_book_file` takes it: its number (any increasing
-    numbers: they only fix the order), its title and its chunks."""
+    numbers: they only fix the order), its title, its chunks and optional extra marks."""
 
     number: int
     title: str
     spoken: tuple[Spoken, ...]
+    marks: tuple[BookMark, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -84,6 +86,7 @@ class ChapterAudio:
     title: str
     spoken: tuple[Spoken, ...]
     audio: tuple[ChunkAudio, ...]
+    marks: tuple[BookMark, ...] = ()
 
 
 def write_book_file(
@@ -114,17 +117,23 @@ def write_book_file(
     for before, after in pairwise(chapters):
         if after.number <= before.number:
             raise ValueError(f"chapter {after.number} comes after chapter {before.number}")
+    if kind is BookKind.MP3 and any(chapter.marks for chapter in chapters):
+        raise ValueError("extra chapter marks are supported only in M4B files")
+    for chapter in chapters:
+        if not chapter.spoken:
+            raise ValueError(f"chapter {chapter.number} has no audio chunks")
+        _check_marks(chapter)
     settings = settings or OutputSettings()
     cover = _check_cover(book.cover)
     run = ffmpeg or Ffmpeg(find_ffmpeg())  # before anything on disk changes
     placed = []
     for chapter in chapters:
-        if not chapter.spoken:
-            raise ValueError(f"chapter {chapter.number} has no audio chunks")
         audio = _trim_joins(
             _inspect_all(job_folder, chapter.spoken), [Chapter(chapter.title, 0)], chapter.spoken
         )
-        placed.append(ChapterAudio(chapter.number, chapter.title, chapter.spoken, tuple(audio)))
+        placed.append(
+            ChapterAudio(chapter.number, chapter.title, chapter.spoken, tuple(audio), chapter.marks)
+        )
     if len({c.audio[0].rate for c in placed}) > 1:
         rates = sorted({c.audio[0].rate for c in placed})
         raise ChunkAudioError(f"audio chunks must share one sample rate, found {rates} Hz")
@@ -136,6 +145,29 @@ def write_book_file(
     atomic = functools.partial(_atomic, overwrite=replace, vouch=vouch)
     _write_book(run, target, pair, placed, book, settings, cover, kind, atomic)
     return target
+
+
+def _check_marks(chapter: BookChapter) -> None:
+    """Marks in a chapter must have strictly increasing chunks from 1 up to len(spoken) - 1."""
+    count = len(chapter.spoken)
+    previous = 0
+    for mark in chapter.marks:
+        if mark.chunk < 1:
+            raise ValueError(
+                f"chapter {chapter.number} mark {mark.title!r} must start at chunk 1 or later, "
+                f"got {mark.chunk}"
+            )
+        if mark.chunk >= count:
+            raise ValueError(
+                f"chapter {chapter.number} mark {mark.title!r} is at chunk {mark.chunk}, "
+                f"but the chapter has only {count}"
+            )
+        if mark.chunk <= previous:
+            raise ValueError(
+                f"chapter {chapter.number} marks must have increasing chunks, "
+                f"got {mark.chunk} after {previous}"
+            )
+        previous = mark.chunk
 
 
 def _write_book(
@@ -153,7 +185,10 @@ def _write_book(
     timeline, spoken, audio = _place(chapters, settings)
     with atomic(target) as partial, tempfile.TemporaryDirectory() as temp:
         meta = Path(temp) / "chapters.txt"
-        meta.write_text(_ffmetadata(timeline, book), encoding="utf-8")
+        meta.write_text(
+            _ffmetadata(timeline, book, [chapter.marks for chapter in chapters]),
+            encoding="utf-8",
+        )
         make = _m4b_args if kind is BookKind.M4B else _book_mp3_args
         run.run(
             make(timeline, book, settings, cover, meta, partial),

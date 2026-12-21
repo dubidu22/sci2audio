@@ -225,7 +225,7 @@
     <li><b>Make</b><span>the first audiobook asks your consent to the voice download</span></li>
     <li><b>The making card</b><span>a bar per chapter; "Start listening" once chapter 1 is ready</span></li>
     <li class="now"><b>Listen</b><span>read-along highlight; notes, quotes, cards and marks with <kbd>N</kbd> <kbd>Q</kbd> <kbd>C</kbd> <kbd>M</kbd></span></li>
-    <li><b>Download the audiobook</b><span>an M4B or one MP3, built on request from the spoken chapters</span></li>
+    <li><b>Download the audiobook</b><span>an M4B (optionally with chapter marks for figures and tables) or one MP3, built on request from the spoken chapters</span></li>
     <li><b>Captures page</b><span>everything you kept, saved as Markdown or CSV</span></li>
   </ol>
   <p>The interface is a set of local web pages served on 127.0.0.1, so no other computer can reach them. You see them in your browser or in the app's own window. The pictures below come from the design prototype, so some details differ from what ships. More in <a href="#interface">Web interface and window</a>.</p>
@@ -280,7 +280,7 @@
     </svg>
     <figcaption>Each chapter is put in place and recorded in <code>chapters.json</code> before the next is spoken (#723), so you can listen after the first. The whole-book file is built only when you ask for it (#725).</figcaption>
   </figure>
-  <aside class="callout warn"><h4>Easy to get wrong</h4><p>The command line and the interface make different files. <code>convert</code> writes the M4B and the MP3s at once. The interface's job writes chapters only and builds the whole book when you download it.</p></aside>
+  <aside class="callout warn"><h4>Easy to get wrong</h4><p>The command line and the interface make different files. <code>convert</code> writes the M4B and the MP3s at once, and has no option for figure marks. The interface's job writes chapters only and builds the whole book when you download it, where M4B downloads also offer chapter marks for figures and tables with printed numbers (<code>&lt;book&gt; (figures).m4b</code>).</p></aside>
 </section>
 
 <section class="sec" id="product-cli">

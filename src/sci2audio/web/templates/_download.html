@@ -12,6 +12,7 @@
     <fieldset class="book-kinds">
       <legend>{{ t('book.kind') }}</legend>
       <p><label><input type="radio" name="book-kind-{{ document_id }}" value="m4b" checked> M4B</label> <span class="hint">{{ t('book.hint_audiobook') }}</span></p>
+      <p class="book-option"><label><input type="checkbox" class="book-figure-marks" id="book-figure-marks-{{ document_id }}" name="book-figure-marks-{{ document_id }}" autocomplete="off" aria-describedby="book-figure-marks-hint-{{ document_id }}"> {{ t('book.figure_marks') }}</label> <span class="hint" id="book-figure-marks-hint-{{ document_id }}">{{ t('book.figure_marks_hint') }}</span></p>
       <p><label><input type="radio" name="book-kind-{{ document_id }}" value="mp3"> MP3</label> <span class="hint">{{ t('book.hint_any_player') }}</span></p>
     </fieldset>
     <div class="book-missing" id="book-missing-{{ document_id }}" tabindex="-1" hidden>

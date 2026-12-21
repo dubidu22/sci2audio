@@ -153,3 +153,17 @@ class BookKind(StrEnum):
 
     M4B = "m4b"
     MP3 = "mp3"
+
+
+@dataclass(frozen=True)
+class BookMark:
+    """An extra chapter mark inside a chapter of an M4B (#2476): its title and the chunk
+    index inside its chapter (counted from 0; 0 is the chapter's own mark, so marks start
+    at 1). Output knows nothing of figures."""
+
+    title: str
+    chunk: int
+
+    def __post_init__(self) -> None:
+        if not self.title.strip():
+            raise ValueError("a mark needs a title")

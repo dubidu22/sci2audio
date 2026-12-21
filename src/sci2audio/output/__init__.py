@@ -23,6 +23,7 @@ from sci2audio.output.ffmpeg import (
 from sci2audio.output.model import (
     BookInfo,
     BookKind,
+    BookMark,
     Chapter,
     OutputSettings,
     Pause,
@@ -51,6 +52,7 @@ __all__ = [
     "BookChapter",
     "BookInfo",
     "BookKind",
+    "BookMark",
     "BookWriter",
     "Chapter",
     "ChapterAudio",
