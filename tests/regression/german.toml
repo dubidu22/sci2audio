@@ -1205,6 +1205,61 @@ blocks = [
 expected = ["Der Effekt war klein. Er hielt in beiden Gruppen.", "Gemessen wurde zweimal.", "Es wurde warm.", "°C reicht."]
 utterances = ["Der Effekt war klein.", "Er hielt in beiden Gruppen.", "Gemessen wurde zweimal.", "Es wurde warm.", "°C reicht."]
 
+[[case]]
+id = "de-footnote-year-date-ordinal-unit-after-printed-mark"
+audit = 0
+issue = 2376
+goal = "A German note that opens with a year, date, ordinal or unit after its printed mark reads it without that mark on the first and the second run (D-577): '2 1998 war ein trockenes Jahr.' reads 'Fußnote 2. 19 hundert 98 war ein trockenes Jahr.'."
+language = "de"
+blocks = [
+    { kind = "paragraph", runs = ["Es regnete wenig.", { sup = "2" }] },
+    { kind = "footnote", text = "2 1998 war ein trockenes Jahr.", label = "2" },
+    { kind = "paragraph", runs = ["Der Mai begann mild.", { sup = "3" }] },
+    { kind = "footnote", text = "3 1. Mai 1998 war ein Feiertag.", label = "3" },
+    { kind = "paragraph", runs = ["Die Ausgabe erschien neu.", { sup = "4" }] },
+    { kind = "footnote", text = "4 3. Auflage.", label = "4" },
+    { kind = "paragraph", runs = ["Die Station lag nahe.", { sup = "5" }] },
+    { kind = "footnote", text = "5 10 km entfernt.", label = "5" },
+]
+expected = [
+    "Es regnete wenig.",
+    "Fußnote 2. 19 hundert 98 war ein trockenes Jahr.",
+    "Der Mai begann mild.",
+    "Fußnote 3. erster Mai 19 hundert 98 war ein Feiertag.",
+    "Die Ausgabe erschien neu.",
+    "Fußnote 4. dritte Auflage.",
+    "Die Station lag nahe.",
+    "Fußnote 5. 10 Kilometer entfernt.",
+]
+
+[[case]]
+id = "de-footnote-year-date-ordinal-unit-after-printed-mark-empty-hint"
+audit = 0
+issue = 2376
+goal = "With an empty hint a German note that opens with a year, date, ordinal or unit after its printed mark reads it without that mark on both runs (D-577, #2333): '2 1998 war ein trockenes Jahr.' reads '19 hundert 98 war ein trockenes Jahr.'."
+language = "de"
+footnote_hint = ""
+blocks = [
+    { kind = "paragraph", runs = ["Es regnete wenig.", { sup = "2" }] },
+    { kind = "footnote", text = "2 1998 war ein trockenes Jahr.", label = "2" },
+    { kind = "paragraph", runs = ["Der Mai begann mild.", { sup = "3" }] },
+    { kind = "footnote", text = "3 1. Mai 1998 war ein Feiertag.", label = "3" },
+    { kind = "paragraph", runs = ["Die Ausgabe erschien neu.", { sup = "4" }] },
+    { kind = "footnote", text = "4 3. Auflage.", label = "4" },
+    { kind = "paragraph", runs = ["Die Station lag nahe.", { sup = "5" }] },
+    { kind = "footnote", text = "5 10 km entfernt.", label = "5" },
+]
+expected = [
+    "Es regnete wenig.",
+    "19 hundert 98 war ein trockenes Jahr.",
+    "Der Mai begann mild.",
+    "erster Mai 19 hundert 98 war ein Feiertag.",
+    "Die Ausgabe erschien neu.",
+    "dritte Auflage.",
+    "Die Station lag nahe.",
+    "10 Kilometer entfernt.",
+]
+
 # ---- #101 links and citations (TP-07, TP-03) ------------------------------------------------
 
 [[case]]

@@ -757,6 +757,59 @@ blocks = [
 expected = ["Both were measured.", "and b were equal.", "They agreed."]
 
 [[case]]
+id = "footnote-date-count-unit-after-printed-mark"
+audit = 0
+issue = 2376
+goal = "An English note that opens with an ISO date, a four-digit count or a unit after its printed mark reads it without that mark on the first and the second run (D-577)."
+blocks = [
+    { kind = "paragraph", runs = ["The storm arrived early.", { sup = "2" }] },
+    { kind = "footnote", text = "2 1998-05-12 was a Tuesday.", label = "2" },
+    { kind = "paragraph", runs = ["The dataset grew.", { sup = "3" }] },
+    { kind = "footnote", text = "3 1998 samples were taken.", label = "3" },
+    { kind = "paragraph", runs = ["The station stood nearby.", { sup = "4" }] },
+    { kind = "footnote", text = "4 5 km away.", label = "4" },
+    { kind = "paragraph", runs = ["The line was fitted.", { sup = "5" }] },
+    { kind = "footnote", text = "5 m was the slope.", label = "5" },
+]
+expected = [
+    "The storm arrived early.",
+    "Footnote 2. 12 May 1998 was a Tuesday.",
+    "The dataset grew.",
+    "Footnote 3. 1,998 samples were taken.",
+    "The station stood nearby.",
+    "Footnote 4. 5 kilometres away.",
+    "The line was fitted.",
+    "Footnote 5. m was the slope.",
+]
+
+[[case]]
+id = "footnote-date-count-unit-after-printed-mark-empty-hint"
+audit = 0
+issue = 2376
+goal = "With an empty hint an English note that opens with an ISO date, a four-digit count or a unit after its printed mark reads it without that mark on both runs (D-577, #2333)."
+footnote_hint = ""
+blocks = [
+    { kind = "paragraph", runs = ["The storm arrived early.", { sup = "2" }] },
+    { kind = "footnote", text = "2 1998-05-12 was a Tuesday.", label = "2" },
+    { kind = "paragraph", runs = ["The dataset grew.", { sup = "3" }] },
+    { kind = "footnote", text = "3 1998 samples were taken.", label = "3" },
+    { kind = "paragraph", runs = ["The station stood nearby.", { sup = "4" }] },
+    { kind = "footnote", text = "4 5 km away.", label = "4" },
+    { kind = "paragraph", runs = ["The line was fitted.", { sup = "5" }] },
+    { kind = "footnote", text = "5 m was the slope.", label = "5" },
+]
+expected = [
+    "The storm arrived early.",
+    "12 May 1998 was a Tuesday.",
+    "The dataset grew.",
+    "1,998 samples were taken.",
+    "The station stood nearby.",
+    "5 kilometres away.",
+    "The line was fitted.",
+    "m was the slope.",
+]
+
+[[case]]
 id = "noteref-to-a-paragraph-is-kept"
 audit = 0
 issue = 189
