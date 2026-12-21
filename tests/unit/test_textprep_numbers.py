@@ -779,6 +779,7 @@ def test_characters_not_read_do_not_hide_a_number(printed: str, said: str) -> No
 @example(make_document([(BlockKind.PARAGRAPH, "10^210^2")]))  # #2187
 @example(make_document([(BlockKind.PARAGRAPH, "1999-02-01 x3:3")]))  # #2519
 @example(make_document([(BlockKind.PARAGRAPH, "Phase I x3:3")]))  # #2532
+@example(make_document([(BlockKind.PARAGRAPH, "10^{-3} x3:3")]))  # #2560
 def test_the_step_keeps_the_contract_on_any_document(document: Document) -> None:
     check_text_step(STEP, [document], allow_ask=False)
 
@@ -881,6 +882,35 @@ def test_a_ratio_or_power_glued_after_a_dates_read_x_reads_as_on_a_second_run(
     ],
 )
 def test_an_x_after_a_read_roman_numeral_reads_as_on_a_second_run(printed: str, said: str) -> None:
+    assert _both_runs(printed, "en") == (said, said)
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        # #2560 (D-577): a ratio glued after the "x" that this step reads "times" after a
+        # braced or bracketed caret power reads on the first run too, as a second run finds
+        # "times" before the ratio (as #1906 already rules for a power glued after such an x)
+        ("10^{-3} x3:3", "10 to the power of minus 3 times 3 to 3"),
+        ("10^{-3} X3:3", "10 to the power of minus 3 times 3 to 3"),
+        ("10^(-3) x3:3", "10 to the power of minus 3 times 3 to 3"),
+        ("y^{12} x3:3", "y to the power of 12 times 3 to 3"),
+        ("y^(12) x3:3", "y to the power of 12 times 3 to 3"),
+        # spaced, with a times sign, and plain numbers read as before
+        ("10^{-3} x 3:3", "10 to the power of minus 3 times 3 to 3"),
+        ("10^{-3} × 3:3", "10 to the power of minus 3 times 3 to 3"),
+        ("2 x3:3", "2 times 3 to 3"),
+        # a power whose reading ends in a word ("squared"), a glued x with no power, and a
+        # closing bracket that is no power keep the x and ratio as printed
+        ("y^{2} x3:3", "y squared x3:3"),
+        ("10^{-3}x3:3", "10^{-3}x3:3"),
+        ("(1) x3:3", "(1) x3:3"),
+        ("{a} x3:3", "{a} x3:3"),
+    ],
+)
+def test_a_ratio_glued_after_a_bracketed_powers_read_x_reads_as_on_a_second_run(
+    printed: str, said: str
+) -> None:
     assert _both_runs(printed, "en") == (said, said)
 
 

@@ -743,10 +743,12 @@ def odds_ratios(plain: str, words: str) -> list[Candidate]:
 # behind it, as a second run reads it after "3 to 4" (#565): one rule for both
 UNSIGNED = r"\d+(?:\.\d+)?"
 # a ratio not after a hyphen: "10-23:3" is a hyphenated pair, left as printed; before or after
-# a number's glued "x" only where the caller says the units step reads it (`x_read`)
+# a number's glued "x" only where the caller says the units step reads it (`x_read`). A
+# braced or bracketed exponent's closing bracket counts as such a number, as `_AFTER_X` in
+# `numbers.py` treats it: the x after "10^{-3}" is read when this step reads it (#1906, #2560)
 _RATIO = re.compile(
     r"(?:(?<![\w.:/,-])(?<!-\n)"
-    r"|(?<=[\d" + SUPERSCRIPTS + r"][xX])|(?<=[\d" + SUPERSCRIPTS + r"] [xX]))"
+    r"|(?<=[\d" + SUPERSCRIPTS + r"})][xX])|(?<=[\d" + SUPERSCRIPTS + r"})] [xX]))"
     r"(?P<a>" + UNSIGNED + r"):(?P<b>" + UNSIGNED + r")"
     r"(?:(?![\w:/^]|[.,]\d)|(?P<x>(?=[xX])))"
 )
