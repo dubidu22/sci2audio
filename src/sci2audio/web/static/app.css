@@ -239,6 +239,8 @@ input.switch:checked::after { transform: translateX(16px); }
   input.switch:checked::after { background: HighlightText; }
   input.switch:disabled { border-color: GrayText; }
   input.switch:disabled::after { background: GrayText; }
+  input.switch:checked:disabled { background: GrayText; }
+  input.switch:checked:disabled::after { background: Canvas; }
 }
 /* segmented: an outlined group; the pressed segment is ink with paper text */
 .seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--rule-strong); border-radius: var(--r); overflow: hidden; background: var(--paper); }

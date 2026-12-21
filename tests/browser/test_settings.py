@@ -447,6 +447,16 @@ def test_in_forced_colours_every_switch_shows_its_track_knob_and_state(
     at_rest(page)
     assert page.locator("input.switch").count() >= 7  # announce, keys, sounds, layout, AI ...
     assert_switches_seen(page, "settings in forced colours")
+    # a disabled switch (before app.js enables it) stays in GrayText, on or off
+    ai = page.locator("#settings-ai")
+    enabled_on = ai.evaluate(SWITCH_LOOK, True)
+    ai.evaluate("box => { box.disabled = true; }")
+    try:
+        assert_switches_seen(page, "settings in forced colours, one switch disabled")
+        disabled_on = ai.evaluate(SWITCH_LOOK, True)
+        assert disabled_on["fill"] != enabled_on["fill"]
+    finally:
+        ai.evaluate("box => { box.disabled = false; }")
     page.emulate_media(forced_colors="none")
 
 

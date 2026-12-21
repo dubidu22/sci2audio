@@ -2514,10 +2514,17 @@ function areaDefault(area) {
 // before (#2468).
 function areaLayouts() {
   let sent = Promise.resolve();
+  const resets = [];
   for (const form of document.querySelectorAll(".area-layout")) {
     const { area, size } = form.elements;
     const shown = form.querySelector('[role="switch"]');
     let kept = size.value === "" ? null : Number(size.value);
+    resets.push(() => {
+      shown.checked = true;
+      size.value = "";
+      kept = null;
+      size.removeAttribute("aria-invalid");
+    });
     const save = () => {
       if (size.validity.valid) {
         size.removeAttribute("aria-invalid");
@@ -2574,17 +2581,15 @@ function areaLayouts() {
       if (fromEmpty) {
         stepped(up ? 1 : -1);
         before = size.value;
+      } else if (size.validity.valid) {
+        size.removeAttribute("aria-invalid");
       }
     });
     form.querySelector(".save-line").hidden = true;
   }
   document.getElementById("layout-reset")?.addEventListener("submit", (event) => {
     event.preventDefault();
-    for (const form of document.querySelectorAll(".area-layout")) {
-      form.querySelector('[role="switch"]').checked = true;
-      form.elements.size.value = "";
-      form.elements.size.removeAttribute("aria-invalid");
-    }
+    for (const reset of resets) reset();
     sent = sent
       .then(dropLayout)
       .then(() => say(tr("js.layout_reset")))
@@ -2674,9 +2679,14 @@ function listeningChoices() {
   for (const name of ["announce", "keys", "sounds"]) {
     const box = document.getElementById(`settings-${name}`);
     if (!box) continue;
-    box.addEventListener("change", () => {
+    const save = () => {
       keep(box.form);
       if (name === "keys") keysShown(box.checked);
+    };
+    box.addEventListener("change", save);
+    box.form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      save();
     });
     document.getElementById(`${name}-save-line`).hidden = true;
   }

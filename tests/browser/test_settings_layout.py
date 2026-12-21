@@ -299,6 +299,7 @@ def test_a_refused_size_is_marked_and_told(
     page.on("request", lambda request: sent.append(request.url) if LAYOUT in request.url else None)
     settings(page, live)
     field = page.locator("#layout-figures-size")
+    switch = page.locator("#layout-figures-shown")
     valid_edge = field.evaluate("field => getComputedStyle(field).borderTopColor")
     field.fill("80")
     page.keyboard.press("Tab")  # leaving the field
@@ -314,10 +315,23 @@ def test_a_refused_size_is_marked_and_told(
     assert pane_kept(page) is None
     # the switch beside it is still saved, with the size kept before
     with saving(page, LAYOUT):
-        pane_switch(page).click()
+        switch.click()
     assert pane_kept(page) == "minimised"
+    # emptying a refused field clears its error mark at once
+    field.fill("")
+    expect(field).not_to_have_attribute("aria-invalid", "true")
     field.fill("30")
     with saving(page, LAYOUT):
         page.keyboard.press("Tab")
     expect(field).not_to_have_attribute("aria-invalid", "true")
     assert pane_kept(page) == "minimised:30"
+    # Reset layout drops that size too: a refused number afterwards falls back to the default
+    with saving(page, LAYOUT):
+        page.locator("#layout-reset button").click()
+    assert pane_kept(page) is None
+    field.fill("80")
+    page.keyboard.press("Tab")
+    expect(field).to_have_attribute("aria-invalid", "true")
+    with saving(page, LAYOUT):
+        switch.click()
+    assert pane_kept(page) == "minimised"
