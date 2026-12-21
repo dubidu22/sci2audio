@@ -420,7 +420,7 @@ dialog.zoom img { display: block; max-width: 96vw; max-height: 94vh; border-radi
     <ul class="nav" id="nav"></ul>
     <ul class="results" id="results" hidden></ul>
   </nav>
-  <p class="rail-foot">Written from the code at commit <b>717a0d8</b> on <b>main</b>, 2 Dec 2026 (version 1.5.0 plus 212 commits). The yellow line under a chapter shows how far you have read.</p>
+  <p class="rail-foot">Written from the code on <b>main</b>. The yellow line under a chapter shows how far you have read.</p>
 </aside>
 
 <main class="desk"><div class="desk-in">
@@ -431,11 +431,11 @@ dialog.zoom img { display: block; max-width: 96vw; max-height: 94vh; border-radi
   <h1>How sci2audio works</h1>
   <p class="lead">sci2audio turns a scientific text into an audiobook you can trust: it reads a PDF, EPUB, Markdown or text file, works out what is on the page, prepares a script for listening, speaks it with a voice on your own computer, and writes MP3 and M4B files. This handbook walks through every part, from the first byte of a PDF to the commit that reaches <code>main</code>.</p>
   <ul class="stats">
-    <li><b>61,944</b><span>lines of Python in 150 files</span></li>
+    <li><b>4</b><span>input formats</span></li>
+    <li><b>5</b><span>pipeline stages</span></li>
     <li><b>21</b><span>built-in text steps</span></li>
     <li><b>29</b><span>voices: 28 English, 1 German</span></li>
-    <li><b>5,428</b><span>test functions in 277 files</span></li>
-    <li><b>727</b><span>regression cases, English and German</span></li>
+    <li><b>2</b><span>interface languages</span></li>
   </ul>
 </header>
 
@@ -444,25 +444,25 @@ dialog.zoom img { display: block; max-width: 96vw; max-height: 94vh; border-radi
   <div class="map">
     <p class="lab">How you reach it</p>
     <div class="row three">
-      <a href="#product"><b>Command line</b><span><code>sci2audio script</code>, <code>convert</code>, <code>voices</code>, <code>clean</code>, <code>listen</code>, <code>ui</code></span><small>cli.py, 1,361 lines</small></a>
-      <a href="#interface"><b>Web interface</b><span>Local pages on 127.0.0.1: library, prepare, listen, captures</span><small>web, 12,399 lines</small></a>
+      <a href="#product"><b>Command line</b><span><code>sci2audio script</code>, <code>convert</code>, <code>voices</code>, <code>clean</code>, <code>listen</code>, <code>ui</code></span><small>cli.py</small></a>
+      <a href="#interface"><b>Web interface</b><span>Local pages on 127.0.0.1: library, prepare, listen, captures</span><small>web</small></a>
       <a href="#interface"><b>App window</b><span>The same pages in a window of their own on macOS and Windows</span><small>web/window.py</small></a>
     </div>
     <p class="lab">What runs a job</p>
     <div class="row">
-      <a href="#architecture"><b>app: the job runner</b><span>Takes one file and its settings, calls the five stages in order, keeps the working folder, reuses what an earlier run already made</span><small>app, 8,219 lines</small></a>
+      <a href="#architecture"><b>app: the job runner</b><span>Takes one file and its settings, calls the five stages in order, keeps the working folder, reuses what an earlier run already made</span><small>app</small></a>
     </div>
     <p class="lab">The five stages a text passes through</p>
     <div class="pipe">
-      <a href="#extraction"><b>Extraction</b><span>Reads the file into raw pieces</span><small>7,116 lines</small></a>
-      <a href="#layout"><b>Layout</b><span>Finds blocks and reading order</span><small>7,337 lines</small></a>
-      <a href="#text-steps"><b>Text steps</b><span>Proposes marked edits for listening</span><small>17,842 lines</small></a>
-      <a href="#voices"><b>Voices</b><span>Speaks each sentence</span><small>2,227 lines</small></a>
-      <a href="#voices"><b>Output</b><span>Writes MP3, M4B, read-along</span><small>2,000 lines</small></a>
+      <a href="#extraction"><b>Extraction</b><span>Reads the file into raw pieces</span></a>
+      <a href="#layout"><b>Layout</b><span>Finds blocks and reading order</span></a>
+      <a href="#text-steps"><b>Text steps</b><span>Proposes marked edits for listening</span></a>
+      <a href="#voices"><b>Voices</b><span>Speaks each sentence</span></a>
+      <a href="#voices"><b>Output</b><span>Writes MP3, M4B, read-along</span></a>
     </div>
     <p class="lab">What everything stands on</p>
     <div class="row">
-      <a class="base" href="#architecture"><b>core: the shared data objects</b><span>Document, Block, Span, Edit, audio chunks. The stages know <code>core</code> and nothing else, never each other.</span><small>core, 1,283 lines</small></a>
+      <a class="base" href="#architecture"><b>core: the shared data objects</b><span>Document, Block, Span, Edit, audio chunks. The stages know <code>core</code> and nothing else, never each other.</span><small>core</small></a>
     </div>
     <p class="lab">What keeps it honest</p>
     <div class="row three">
@@ -501,7 +501,7 @@ dialog.zoom img { display: block; max-width: 96vw; max-height: 94vh; border-radi
       <p class="where">Read more in <a href="#layout">Layout</a>.</p>
     </article>
     <article data-step="Text steps propose edits">
-      <p>Nineteen text steps look at the document, one after another. A step never changes the text. It proposes edits: leave this citation out, read "ms" as "milliseconds", say "Table 2 is skipped" in place of the table. Each edit carries its reason. Where two edits overlap, the earlier step wins.</p>
+      <p>The built-in text steps look at the document, one after another. A step never changes the text. It proposes edits: leave this citation out, read "ms" as "milliseconds", say "Table 2 is skipped" in place of the table. Each edit carries its reason. Where two edits overlap, the earlier step wins.</p>
       <p>Applying the accepted edits gives the listening script, which is then cut into utterances of at most 400 characters, one call to the voice each.</p>
       <p class="where">Read more in <a href="#text-steps">Text steps</a> and <a href="#reading-rules">Reading rules</a>.</p>
     </article>
@@ -529,26 +529,13 @@ dialog.zoom img { display: block; max-width: 96vw; max-height: 94vh; border-radi
   </div>
 </section>
 
-<section class="sec" id="start-size"><h2>Where the code is</h2>
-  <p>Lines of Python per package in <code>src/sci2audio</code>. Preparing the text is more than a quarter of the program: that is where sci2audio differs from tools that read the raw text aloud.</p>
-  <ul class="bars" data-unit="lines">
-    <li data-v="17842" class="now"><span>textprep</span></li>
-    <li data-v="12399"><span>web</span></li>
-    <li data-v="8219"><span>app</span></li>
-    <li data-v="7337"><span>layout</span></li>
-    <li data-v="7116"><span>extraction</span></li>
-    <li data-v="2227"><span>voices</span></li>
-    <li data-v="2157"><span>testing</span></li>
-    <li data-v="2000"><span>output</span></li>
-    <li data-v="1361"><span>cli.py</span></li>
-    <li data-v="1283"><span>core</span></li>
-  </ul>
+<section class="sec" id="start-size"><h2>How the project grew</h2>
+  <p>Preparing the text is the largest part of <code>src/sci2audio</code>: that is where sci2audio differs from tools that read the raw text aloud.</p>
   <ol class="timeline">
     <li><time>9 Nov 2026</time><b>The pivot</b><p>The project becomes a free, open-source app that runs on your own computer (ADR-007).</p></li>
     <li><time>14 Nov 2026</time><b>1.0.0</b><p>First release, for English texts: extraction, layout, text rules, the English voices, M4B and MP3, the command line, the interface with the read-along player.</p></li>
     <li><time>19 Nov 2026</time><b>1.4.0</b><p>First release for testers: installers, the app window, the German voice, the language guess, footnotes read at their mark, subtitles.</p></li>
     <li><time>26 Nov 2026</time><b>1.5.0</b><p>Listening while the book is made, captures, the opt-in update check, text-step plugins, recognising letters from their shapes.</p></li>
-    <li><time>2 Dec 2026</time><b>main today</b><p>594 commits in all, 212 of them since 1.5.0.</p></li>
   </ol>
 </section>
 
@@ -580,7 +567,6 @@ dialog.zoom img { display: block; max-width: 96vw; max-height: 94vh; border-radi
     <li><b>29</b><span>voices</span></li>
     <li><b>6</b><span>commands</span></li>
     <li><b>10</b><span>exit codes</span></li>
-    <li><b>4</b><span>releases</span></li>
   </ul>
 </header>
 
@@ -962,15 +948,8 @@ sci2audio listen paper.pdf           # play it in the browser with the text, sen
     <li><time>19 Nov 2026</time><b>1.4.0</b><p>First release for testers: installers, the app window, the German voice Thorsten, the language guess, footnotes read at their mark, subtitles, page progress, letter pace, player speed, the remembered listening position, chapter order, the <code>listen</code> command, and one folder per document's audiobook.</p></li>
     <li><time>21 Nov 2026</time><b>1.4.1</b><p>A Mac fix: the app opens again from Finder or the Dock (#716).</p></li>
     <li><time>26 Nov 2026</time><b>1.5.0</b><p>Listening while the book is made, downloading the whole book later, adding chapters later, captures and the Captures page, the opt-in update check, text-step plugins, and recognising letters from glyph shapes.</p></li>
-    <li><time>since 1.5.0</time><b>Unreleased</b><p>The changelog section is still empty, although 212 commits have come since.</p></li>
+    <li><time>since 1.5.0</time><b>Unreleased</b><p>Changes land on <code>integration</code> and promote to <code>main</code> once the full suite passes.</p></li>
   </ol>
-  <h3>Commits between releases</h3>
-  <ul class="bars" data-unit="commits">
-    <li data-v="132"><span>1.0.0 to 1.4.0</span></li>
-    <li data-v="1"><span>1.4.0 to 1.4.1</span></li>
-    <li data-v="179"><span>1.4.1 to 1.5.0</span></li>
-    <li data-v="212"><span>since 1.5.0</span></li>
-  </ul>
   <aside class="callout plain"><h4>In plain words</h4><p>There is no 1.1, 1.2 or 1.3. Those were internal milestone names, and their names still appear in the code and docs, but what they planned (installers, German, plugins) shipped in 1.4.0 and 1.5.0.</p></aside>
   <details class="more"><summary>Installer sizes and speed of 1.5.0</summary>
     <div class="scroll"><table class="grid">
@@ -1065,25 +1044,25 @@ working folder/                  in sci2audio's data folder, or --work-folder
 <section class="sec" id="product-files">
   <h2>The files</h2>
   <div class="scroll"><table class="grid files">
-    <thead><tr><th>File</th><th class="num">Lines</th><th>What it does</th></tr></thead>
+    <thead><tr><th>File</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr class="group"><th colspan="3">Code and build</th></tr>
-      <tr><td><code>src/sci2audio/cli.py</code></td><td class="num" data-bar="1361">1361</td><td>The command line: 6 commands, exit codes, progress lines.</td></tr>
-      <tr><td><code>pyproject.toml</code></td><td class="num" data-bar="271">271</td><td>Dependencies, entry points, pytest markers, the layer rules.</td></tr>
-      <tr class="group"><th colspan="3">For users</th></tr>
-      <tr><td><code>README.md</code></td><td class="num" data-bar="144">144</td><td>Overview, the before/after example, command line, exit codes, privacy.</td></tr>
-      <tr><td><code>CHANGELOG.md</code></td><td class="num" data-bar="342">342</td><td>Releases 1.0.0, 1.4.0, 1.4.1, 1.5.0, and an empty Unreleased section.</td></tr>
-      <tr><td><code>GLOSSARY.md</code></td><td class="num" data-bar="145">145</td><td>33 domain terms in four groups.</td></tr>
-      <tr><td><code>docs/installing.md</code></td><td class="num" data-bar="90">90</td><td>Install per system, where files go, how to check a download.</td></tr>
-      <tr class="group"><th colspan="3">Reference</th></tr>
-      <tr><td><code>docs/baseline.md</code></td><td class="num" data-bar="240">240</td><td>The speed budget and measured speeds.</td></tr>
-      <tr><td><code>docs/plugins.md</code></td><td class="num" data-bar="292">292</td><td>The text-step plugin contract and its conformance suite.</td></tr>
-      <tr><td><code>docs/subtitles.md</code></td><td class="num" data-bar="47">47</td><td>SRT and WebVTT rules.</td></tr>
-      <tr><td><code>docs/readalong-format.md</code></td><td class="num" data-bar="76">76</td><td>The read-along file, version 1.</td></tr>
-      <tr><td><code>docs/unreadable-pdf-text.md</code></td><td class="num" data-bar="216">216</td><td>PDFs whose fonts give glyph numbers: detection, letter recognition, stop or warn.</td></tr>
-      <tr class="group"><th colspan="3">Learning notes</th></tr>
-      <tr><td><code>docs/learning/v1.0.md</code></td><td class="num" data-bar="39">39</td><td>A "What I learned" draft for v1.0; the parts marked <em>(Colin)</em> are yours to write.</td></tr>
-      <tr><td><code>docs/learning/phase-template.md</code></td><td class="num" data-bar="12">12</td><td>Empty template for later phases.</td></tr>
+      <tr class="group"><th colspan="2">Code and build</th></tr>
+      <tr><td><code>src/sci2audio/cli.py</code></td><td>The command line: 6 commands, exit codes, progress lines.</td></tr>
+      <tr><td><code>pyproject.toml</code></td><td>Dependencies, entry points, pytest markers, the layer rules.</td></tr>
+      <tr class="group"><th colspan="2">For users</th></tr>
+      <tr><td><code>README.md</code></td><td>Overview, the before/after example, command line, exit codes, privacy.</td></tr>
+      <tr><td><code>CHANGELOG.md</code></td><td>Releases 1.0.0, 1.4.0, 1.4.1, 1.5.0, and an empty Unreleased section.</td></tr>
+      <tr><td><code>GLOSSARY.md</code></td><td>33 domain terms in four groups.</td></tr>
+      <tr><td><code>docs/installing.md</code></td><td>Install per system, where files go, how to check a download.</td></tr>
+      <tr class="group"><th colspan="2">Reference</th></tr>
+      <tr><td><code>docs/baseline.md</code></td><td>The speed budget and measured speeds.</td></tr>
+      <tr><td><code>docs/plugins.md</code></td><td>The text-step plugin contract and its conformance suite.</td></tr>
+      <tr><td><code>docs/subtitles.md</code></td><td>SRT and WebVTT rules.</td></tr>
+      <tr><td><code>docs/readalong-format.md</code></td><td>The read-along file, version 1.</td></tr>
+      <tr><td><code>docs/unreadable-pdf-text.md</code></td><td>PDFs whose fonts give glyph numbers: detection, letter recognition, stop or warn.</td></tr>
+      <tr class="group"><th colspan="2">Learning notes</th></tr>
+      <tr><td><code>docs/learning/v1.0.md</code></td><td>A "What I learned" draft for v1.0; the parts marked <em>(Colin)</em> are yours to write.</td></tr>
+      <tr><td><code>docs/learning/phase-template.md</code></td><td>Empty template for later phases.</td></tr>
     </tbody>
   </table></div>
   <details class="more"><summary>The design folder</summary>
@@ -1212,11 +1191,10 @@ working folder/                  in sci2audio's data folder, or --work-folder
   <h1>Architecture</h1>
   <p class="lead">sci2audio is one program in layers. This chapter shows the rule that keeps the layers apart, the shared data objects at the bottom, and the app layer that runs a job, keeps every bit of finished work and never damages your files.</p>
   <ul class="stats">
-    <li><b>7</b><span>files in core</span></li>
-    <li><b>1,283</b><span>lines in core</span></li>
-    <li><b>26</b><span>files in app</span></li>
-    <li><b>8,219</b><span>lines in app</span></li>
+    <li><b>5</b><span>pipeline stages</span></li>
     <li><b>3</b><span>import contracts</span></li>
+    <li><b>10</b><span>block kinds</span></li>
+    <li><b>5</b><span>edit kinds</span></li>
   </ul>
 </header>
 
@@ -1836,61 +1814,62 @@ ScriptPiece("A formula.", Span(2, 0, 12)),</code></pre>
 </section>
 
 <section class="sec" id="architecture-files"><h2>The files</h2>
-  <ul class="bars" data-unit="lines">
-    <li data-v="17842"><span>textprep</span></li>
-    <li data-v="12399"><span>web</span></li>
-    <li data-v="8219"><span>app</span></li>
-    <li data-v="7337"><span>layout</span></li>
-    <li data-v="7116"><span>extraction</span></li>
-    <li data-v="2227"><span>voices</span></li>
-    <li data-v="2157"><span>testing</span></li>
-    <li data-v="2000"><span>output</span></li>
-    <li data-v="1361"><span>cli.py</span></li>
-    <li data-v="1283"><span>core</span></li>
-  </ul>
-  <p>Core is the smallest package on purpose: everything in it is a promise every stage must keep. App is the third largest, and its biggest file by far is the audio job.</p>
+  <p>Core is intentionally small: everything in it is a promise every stage must keep. App wires the stages together, manages working folders and records, and handles optional features such as the AI chooser.</p>
   <div class="scroll"><table class="grid files">
-    <thead><tr><th>File</th><th class="num">Lines</th><th>What it does</th></tr></thead>
+    <thead><tr><th>File</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr class="group"><th colspan="3">core: shared data objects</th></tr>
-      <tr><td><code>core/__init__.py</code></td><td class="num" data-bar="103">103</td><td>The stage contract, in its docstring, and the re-exports.</td></tr>
-      <tr><td><code>core/content.py</code></td><td class="num" data-bar="306">306</td><td>What extraction records: source, metadata, pages, text runs, lines, pictures, drawings, outline.</td></tr>
-      <tr><td><code>core/document.py</code></td><td class="num" data-bar="283">283</td><td>The laid-out reading document: blocks, parts, spans, sections, language.</td></tr>
-      <tr><td><code>core/edits.py</code></td><td class="num" data-bar="249">249</td><td>Edits, script pieces, <code>check_edits</code>, <code>apply_edits</code>.</td></tr>
-      <tr><td><code>core/audio.py</code></td><td class="num" data-bar="42">42</td><td><code>AudioChunk</code>.</td></tr>
-      <tr><td><code>core/captures.py</code></td><td class="num" data-bar="224">224</td><td>Captures, anchors and their JSON form.</td></tr>
-      <tr><td><code>core/export.py</code></td><td class="num" data-bar="76">76</td><td>A stable data form for golden files and saved jobs.</td></tr>
-      <tr class="group"><th colspan="3">app: the front of the layer</th></tr>
-      <tr><td><code>app/__init__.py</code></td><td class="num" data-bar="156">156</td><td>The public API.</td></tr>
-      <tr><td><code>app/runner.py</code></td><td class="num" data-bar="168">168</td><td><code>JobRunner</code>: one job at a time; loads plugins once and drops plugin steps when plugins are off.</td></tr>
-      <tr class="group"><th colspan="3">app: jobs</th></tr>
-      <tr><td><code>app/job.py</code></td><td class="num" data-bar="390">390</td><td>The script job, <code>Phase</code>, the <code>JobError</code> family, <code>job.json</code>, <code>read_document</code>.</td></tr>
-      <tr><td><code>app/audio.py</code></td><td class="num" data-bar="1742">1,742</td><td>The audio job: planning, speaking, writing chapters, <code>audio.json</code>; the finished check.</td></tr>
-      <tr><td><code>app/script.py</code></td><td class="num" data-bar="129">129</td><td><code>prepare_script</code>, <code>speakable</code>.</td></tr>
-      <tr><td><code>app/chapters.py</code></td><td class="num" data-bar="185">185</td><td>Finding and choosing chapters; by default leaves out the reference list and publisher pages.</td></tr>
-      <tr><td><code>app/book.py</code></td><td class="num" data-bar="333">333</td><td>The whole-book build on request.</td></tr>
-      <tr><td><code>app/report.py</code></td><td class="num" data-bar="579">579</td><td>The report as JSON and Markdown, and the script text.</td></tr>
-      <tr><td><code>app/estimate.py</code></td><td class="num" data-bar="192">192</td><td>The time-left cost model.</td></tr>
-      <tr><td><code>app/readability.py</code></td><td class="num" data-bar="197">197</td><td>The unreadable-PDF policy and scanned pages.</td></tr>
-      <tr class="group"><th colspan="3">app: reuse and records</th></tr>
-      <tr><td><code>app/reuse.py</code></td><td class="num" data-bar="397">397</td><td><code>MadeWith</code> and the whole-book and chapter verdicts. Reads no files.</td></tr>
-      <tr><td><code>app/playable.py</code></td><td class="num" data-bar="429">429</td><td>Reading and writing <code>chapters.json</code> and <code>spoken/&lt;index&gt;.json</code>.</td></tr>
-      <tr><td><code>app/chunks.py</code></td><td class="num" data-bar="226">226</td><td>Cache key, chunk path, finished check, <code>.part</code> removal, backup exclusion, <code>clean_work_folder</code>.</td></tr>
-      <tr class="group"><th colspan="3">app: settings, folders and safety</th></tr>
-      <tr><td><code>app/settings.py</code></td><td class="num" data-bar="170">170</td><td><code>JobSettings</code>, the overlay <code>job_settings</code>, the saved and record forms.</td></tr>
-      <tr><td><code>app/config.py</code></td><td class="num" data-bar="203">203</td><td>The settings file, the default folders, <code>file_id</code>.</td></tr>
-      <tr><td><code>app/projects.py</code></td><td class="num" data-bar="500">500</td><td>Moves old cache-folder working folders into the project folders.</td></tr>
-      <tr><td><code>app/files.py</code></td><td class="num" data-bar="255">255</td><td>Atomic writes; path checks that never go through a link.</td></tr>
-      <tr><td><code>app/lock.py</code></td><td class="num" data-bar="163">163</td><td>Operating-system locks.</td></tr>
-      <tr><td><code>app/logs.py</code></td><td class="num" data-bar="50">50</td><td>Prints sci2audio's own warnings and errors plus a library's errors, never a library's warnings.</td></tr>
-      <tr><td><code>app/updates.py</code></td><td class="num" data-bar="290">290</td><td>The opt-in update check.</td></tr>
-      <tr><td><code>app/voice.py</code></td><td class="num" data-bar="143">143</td><td><code>VoiceSource</code>, <code>kokoro_voice</code>.</td></tr>
-      <tr class="group"><th colspan="3">app: study notes and read-along</th></tr>
-      <tr><td><code>app/captures.py</code></td><td class="num" data-bar="287">287</td><td>Reading and writing <code>captures.json</code>; carrying over v1.3 markers.</td></tr>
-      <tr><td><code>app/capture_export.py</code></td><td class="num" data-bar="329">329</td><td>Markdown, RIS and CSV exports.</td></tr>
-      <tr><td><code>app/placing.py</code></td><td class="num" data-bar="279">279</td><td>Where captures show in an audiobook.</td></tr>
-      <tr><td><code>app/sentences.py</code></td><td class="num" data-bar="170">170</td><td>The sentence map over the read-along. <span class="chip">#1545</span></td></tr>
-      <tr><td><code>app/pictures.py</code></td><td class="num" data-bar="257">257</td><td>Copies the pictures a Markdown file names, when the command line opens it by path.</td></tr>
+      <tr class="group"><th colspan="2">core: shared data objects</th></tr>
+      <tr><td><code>core/__init__.py</code></td><td>The stage contract, in its docstring, and the re-exports.</td></tr>
+      <tr><td><code>core/content.py</code></td><td>What extraction records: source, metadata, pages, text runs, lines, pictures, drawings, outline.</td></tr>
+      <tr><td><code>core/document.py</code></td><td>The laid-out reading document: blocks, parts, spans, sections, language.</td></tr>
+      <tr><td><code>core/edits.py</code></td><td>Edits, script pieces, <code>check_edits</code>, <code>apply_edits</code>.</td></tr>
+      <tr><td><code>core/audio.py</code></td><td><code>AudioChunk</code>.</td></tr>
+      <tr><td><code>core/captures.py</code></td><td>Captures, anchors and their JSON form.</td></tr>
+      <tr><td><code>core/export.py</code></td><td>A stable data form for golden files and saved jobs.</td></tr>
+      <tr class="group"><th colspan="2">app: the front of the layer</th></tr>
+      <tr><td><code>app/__init__.py</code></td><td>The public API.</td></tr>
+      <tr><td><code>app/runner.py</code></td><td><code>JobRunner</code>: one job at a time; loads plugins once and drops plugin steps when plugins are off.</td></tr>
+      <tr class="group"><th colspan="2">app: jobs</th></tr>
+      <tr><td><code>app/job.py</code></td><td>The script job, <code>Phase</code>, the <code>JobError</code> family, <code>job.json</code>, <code>read_document</code>.</td></tr>
+      <tr><td><code>app/audio.py</code></td><td>The audio job: planning, speaking, writing chapters, <code>audio.json</code>; the finished check.</td></tr>
+      <tr><td><code>app/script.py</code></td><td><code>prepare_script</code>, <code>speakable</code>.</td></tr>
+      <tr><td><code>app/chapters.py</code></td><td>Finding and choosing chapters; by default leaves out the reference list and publisher pages.</td></tr>
+      <tr><td><code>app/book.py</code></td><td>The whole-book build on request.</td></tr>
+      <tr><td><code>app/report.py</code></td><td>The report as JSON and Markdown, and the script text.</td></tr>
+      <tr><td><code>app/estimate.py</code></td><td>The time-left cost model.</td></tr>
+      <tr><td><code>app/readability.py</code></td><td>The unreadable-PDF policy and scanned pages.</td></tr>
+      <tr class="group"><th colspan="2">app: reuse and records</th></tr>
+      <tr><td><code>app/audiobook.py</code></td><td>Observes a document's records and output folder once and judges its <code>AudiobookState</code>.</td></tr>
+      <tr><td><code>app/chapter_match.py</code></td><td>Matches an existing audiobook's chapters by title when a newer version finds headings differently.</td></tr>
+      <tr><td><code>app/regenerate.py</code></td><td>Decides whether an audiobook can be made again in place with this version's features.</td></tr>
+      <tr><td><code>app/replaced.py</code></td><td>Tracks earlier chapter files during a rebuild and removes obsolete ones once the new book is complete.</td></tr>
+      <tr><td><code>app/reuse.py</code></td><td><code>MadeWith</code> and the whole-book and chapter verdicts. Reads no files.</td></tr>
+      <tr><td><code>app/playable.py</code></td><td>Reading and writing <code>chapters.json</code> and <code>spoken/&lt;index&gt;.json</code>.</td></tr>
+      <tr><td><code>app/chunks.py</code></td><td>Cache key, chunk path, finished check, <code>.part</code> removal, backup exclusion, <code>clean_work_folder</code>.</td></tr>
+      <tr class="group"><th colspan="2">app: AI chooser</th></tr>
+      <tr><td><code>app/chooser.py</code></td><td>Turns live doubts from text steps into batched questions, checks the spending limit and stores replies.</td></tr>
+      <tr><td><code>app/choices.py</code></td><td>Reads and writes <code>choices.json</code> so stored answers are reused and per-document spend is tracked.</td></tr>
+      <tr><td><code>app/prompt.py</code></td><td>Builds the chooser prompt, parses replies and estimates worst-case request size without network calls.</td></tr>
+      <tr><td><code>app/cost.py</code></td><td>Supported models and pricing for the AI chooser.</td></tr>
+      <tr><td><code>app/claude.py</code></td><td>The one module that sends document text to Claude when the user turns the AI chooser on.</td></tr>
+      <tr><td><code>app/keystore.py</code></td><td>Reads and stores the API key in the operating system's keychain.</td></tr>
+      <tr class="group"><th colspan="2">app: settings, folders and safety</th></tr>
+      <tr><td><code>app/settings.py</code></td><td><code>JobSettings</code>, the overlay <code>job_settings</code>, the saved and record forms.</td></tr>
+      <tr><td><code>app/config.py</code></td><td>The settings file, the default folders, <code>file_id</code>.</td></tr>
+      <tr><td><code>app/instance.py</code></td><td>Single-instance lock file for the local interface.</td></tr>
+      <tr><td><code>app/projects.py</code></td><td>Moves old cache-folder working folders into the project folders.</td></tr>
+      <tr><td><code>app/files.py</code></td><td>Atomic writes; path checks that never go through a link.</td></tr>
+      <tr><td><code>app/lock.py</code></td><td>Operating-system locks.</td></tr>
+      <tr><td><code>app/logs.py</code></td><td>Prints sci2audio's own warnings and errors plus a library's errors, never a library's warnings.</td></tr>
+      <tr><td><code>app/updates.py</code></td><td>The opt-in update check.</td></tr>
+      <tr><td><code>app/versions.py</code></td><td>Parses and compares sci2audio version numbers without loading network libraries.</td></tr>
+      <tr><td><code>app/voice.py</code></td><td><code>VoiceSource</code>, <code>kokoro_voice</code>.</td></tr>
+      <tr class="group"><th colspan="2">app: study notes and read-along</th></tr>
+      <tr><td><code>app/captures.py</code></td><td>Reading and writing <code>captures.json</code>; carrying over v1.3 markers.</td></tr>
+      <tr><td><code>app/capture_export.py</code></td><td>Markdown, RIS and CSV exports.</td></tr>
+      <tr><td><code>app/placing.py</code></td><td>Where captures show in an audiobook.</td></tr>
+      <tr><td><code>app/sentences.py</code></td><td>The sentence map over the read-along. <span class="chip">#1545</span></td></tr>
+      <tr><td><code>app/pictures.py</code></td><td>Copies the pictures a Markdown file names, when the command line opens it by path.</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -1989,10 +1968,8 @@ ScriptPiece("A formula.", Span(2, 0, 12)),</code></pre>
   <p class="lead">Extraction opens the file you dropped in and writes down what it holds, page by page, without judging any of it. Everything sci2audio later says rests on this record, and every "this file cannot be read" message you see comes from here.</p>
   <ul class="stats">
     <li><b>4</b><span>input formats</span></li>
-    <li><b>14</b><span>Python files</span></li>
-    <li><b>7,116</b><span>lines</span></li>
-    <li><b>20</b><span>public names</span></li>
-    <li><b>627</b><span>test functions</span></li>
+    <li><b>1</b><span>GB PDF memory cap</span></li>
+    <li><b>60</b><span>seconds per PDF step</span></li>
   </ul>
 </header>
 
@@ -2457,13 +2434,7 @@ tags: [a, b]
   </table></div>
   <p>Every message starts with the file name, as in "notes.txt: the file is empty". A file over a cap mostly gets "too large or damaged". A text or Markdown file over its byte or line limit gets "the file is too large; sci2audio reads ..." instead, as in "sci2audio reads text files up to 64 MB" <span class="chip">D-394</span> <span class="chip">D-579</span> <span class="chip">D-777</span>.</p>
   <h3>Where the messages are raised</h3>
-  <ul class="bars" data-unit="lines">
-    <li data-v="19"><span>epub.py</span></li>
-    <li data-v="14"><span>pdf.py</span></li>
-    <li data-v="9"><span>text.py</span></li>
-    <li data-v="6"><span>markdown.py</span></li>
-  </ul>
-  <p>Lines that contain <code>ExtractionError(</code>, per file; the class definition in <code>errors.py</code> makes 49 in total. The app turns every one into <code>UnreadableFileError</code> <span class="chip bad">stops the job</span>. A cancelled read becomes <code>JobCancelledError</code>, and an unreadable-text warning <span class="chip warn">warns</span> lets the job go on.</p>
+  <p>Each reader (<code>epub.py</code>, <code>pdf.py</code>, <code>text.py</code> and <code>markdown.py</code>) raises <code>ExtractionError</code>, defined in <code>errors.py</code>. The app turns every one into <code>UnreadableFileError</code> <span class="chip bad">stops the job</span>. A cancelled read becomes <code>JobCancelledError</code>, and an unreadable-text warning <span class="chip warn">warns</span> lets the job go on.</p>
   <details class="more"><summary>The hard caps</summary>
     <div class="scroll"><table class="grid">
       <thead><tr><th>Limit</th><th class="num">Value</th><th>Where</th></tr></thead>
@@ -2534,29 +2505,30 @@ tags: [a, b]
 <section class="sec" id="extraction-files">
   <h2>The files</h2>
   <div class="scroll"><table class="grid files">
-    <thead><tr><th>File</th><th class="num">Lines</th><th>What it does</th></tr></thead>
+    <thead><tr><th>File</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr class="group"><th colspan="3">PDF</th></tr>
-      <tr><td><code>extraction/pdf.py</code></td><td class="num" data-bar="1643">1,643</td><td>PDFium reading: checks, lines, graphics, outline, labels, cover, regions, letters.</td></tr>
-      <tr><td><code>extraction/isolate.py</code></td><td class="num" data-bar="704">704</td><td>Runs one function in a child process with memory, time and cancel control.</td></tr>
-      <tr><td><code>extraction/letters.py</code></td><td class="num" data-bar="441">441</td><td><code>recognise</code>: matches drawn glyphs against the reference fonts.</td></tr>
-      <tr><td><code>extraction/glyphs.py</code></td><td class="num" data-bar="424">424</td><td>Its own bounded TrueType reader, and <code>draw</code>, which puts a glyph on a 24 × 30 grid.</td></tr>
-      <tr><td><code>extraction/legibility.py</code></td><td class="num" data-bar="109">109</td><td><code>legibility</code>, <code>measure</code>, <code>PageLegibility</code>, <code>RARE_PAIRS</code>.</td></tr>
-      <tr><td><code>extraction/data/letter-shapes.json.gz</code></td><td class="num"></td><td>Data, 244,189 bytes: reference drawings of 20 styles × 216 letters, with advances.</td></tr>
-      <tr class="group"><th colspan="3">EPUB and Markdown</th></tr>
-      <tr><td><code>extraction/htmlparser.py</code></td><td class="num" data-bar="1049">1,049</td><td>A copy of CPython 3.13.18's HTML parser, under the PSF licence header.</td></tr>
-      <tr><td><code>extraction/epub.py</code></td><td class="num" data-bar="688">688</td><td>Zip, container, OPF, spine, outline, DRM check, cover and picture lookup.</td></tr>
-      <tr><td><code>extraction/markup.py</code></td><td class="num" data-bar="520">520</td><td><code>PageReader</code> (HTML to lines and pictures), <code>Budget</code>, <code>Anchors</code>, <code>resolve_links</code>, <code>fold</code>.</td></tr>
-      <tr><td><code>extraction/markdown.py</code></td><td class="num" data-bar="342">342</td><td>Markdown to HTML to <code>PageReader</code>; front matter to <code>Metadata</code>.</td></tr>
-      <tr class="group"><th colspan="3">Plain text and shared</th></tr>
-      <tr><td><code>extraction/text.py</code></td><td class="num" data-bar="765">765</td><td>Plain-text reading, the shared <code>decode_text</code>, lists, titles and headings.</td></tr>
-      <tr><td><code>extraction/cover.py</code></td><td class="num" data-bar="337">337</td><td><code>Cover</code>, <code>PictureFile</code>, size checks from the image header, <code>first_frame</code>, a tiny PNG writer.</td></tr>
-      <tr><td><code>extraction/__init__.py</code></td><td class="num" data-bar="51">51</td><td>The public API: 20 exported names.</td></tr>
-      <tr><td><code>extraction/language.py</code></td><td class="num" data-bar="31">31</td><td><code>stated_language</code>: a stated language to a BCP 47 tag or "".</td></tr>
-      <tr><td><code>extraction/errors.py</code></td><td class="num" data-bar="12">12</td><td><code>ExtractionError</code> and <code>ReadCancelled</code> (#344).</td></tr>
+      <tr class="group"><th colspan="2">PDF</th></tr>
+      <tr><td><code>extraction/pdf.py</code></td><td>PDFium reading: checks, lines, graphics, outline, labels, cover, regions, letters.</td></tr>
+      <tr><td><code>extraction/isolate.py</code></td><td>Runs one function in a child process with memory, time and cancel control.</td></tr>
+      <tr><td><code>extraction/letters.py</code></td><td><code>recognise</code>: matches drawn glyphs against the reference fonts.</td></tr>
+      <tr><td><code>extraction/glyphs.py</code></td><td>Its own bounded TrueType reader, and <code>draw</code>, which puts a glyph on a 24 × 30 grid.</td></tr>
+      <tr><td><code>extraction/legibility.py</code></td><td><code>legibility</code>, <code>measure</code>, <code>PageLegibility</code>, <code>RARE_PAIRS</code>.</td></tr>
+      <tr><td><code>extraction/data/letter-shapes.json.gz</code></td><td>Data, 244,189 bytes: reference drawings of 20 styles × 216 letters, with advances.</td></tr>
+      <tr class="group"><th colspan="2">EPUB and Markdown</th></tr>
+      <tr><td><code>extraction/htmlparser.py</code></td><td>A copy of CPython 3.13.18's HTML parser, under the PSF licence header.</td></tr>
+      <tr><td><code>extraction/epub.py</code></td><td>Zip, container, OPF, spine, outline, DRM check, cover and picture lookup.</td></tr>
+      <tr><td><code>extraction/markup.py</code></td><td><code>PageReader</code> (HTML to lines and pictures), <code>Budget</code>, <code>Anchors</code>, <code>resolve_links</code>, <code>fold</code>.</td></tr>
+      <tr><td><code>extraction/mathml.py</code></td><td>Rebuilds EPUB MathML formulas from strict allow-lists so the player can draw them safely.</td></tr>
+      <tr><td><code>extraction/markdown.py</code></td><td>Markdown to HTML to <code>PageReader</code>; front matter to <code>Metadata</code>.</td></tr>
+      <tr class="group"><th colspan="2">Plain text and shared</th></tr>
+      <tr><td><code>extraction/text.py</code></td><td>Plain-text reading, the shared <code>decode_text</code>, lists, titles and headings.</td></tr>
+      <tr><td><code>extraction/cover.py</code></td><td><code>Cover</code>, <code>PictureFile</code>, size checks from the image header, <code>first_frame</code>, a tiny PNG writer.</td></tr>
+      <tr><td><code>extraction/__init__.py</code></td><td>The public API exports.</td></tr>
+      <tr><td><code>extraction/language.py</code></td><td><code>stated_language</code>: a stated language to a BCP 47 tag or "".</td></tr>
+      <tr><td><code>extraction/errors.py</code></td><td><code>ExtractionError</code> and <code>ReadCancelled</code> (#344).</td></tr>
     </tbody>
   </table></div>
-  <p>All paths are under <code>src/sci2audio/</code>. The tests are 18 files named <code>tests/unit/test_extraction_*.py</code>, with 11,298 lines; the largest are the text tests (142 functions) and the EPUB tests (91). The corpus holds 8 PDF papers, 1 EPUB, 2 Markdown and 2 text samples. 53 commits touched the stage between 10 Nov and 1 Dec 2026.</p>
+  <p>All paths are under <code>src/sci2audio/</code>. Unit tests live in <code>tests/unit/test_extraction_*.py</code>, alongside the sample documents in <code>tests/corpus/</code>.</p>
 </section>
 
 <section class="sec" id="extraction-decisions">
@@ -2648,11 +2620,9 @@ tags: [a, b]
   <h1>Layout: finding the structure</h1>
   <p class="lead">A PDF knows where every letter sits, but not in which order a person reads them. The layout stage turns the loose pieces of each page into blocks in reading order, so the audiobook follows the page the way you would.</p>
   <ul class="stats">
-    <li><b>21</b><span>files</span></li>
-    <li><b>7,337</b><span>lines</span></li>
     <li><b>10</b><span>block kinds</span></li>
-    <li><b>80</b><span>settings</span></li>
-    <li><b>671</b><span>tests</span></li>
+    <li><b>4</b><span>placeholder kinds</span></li>
+    <li><b>2</b><span>language word lists</span></li>
   </ul>
 </header>
 
@@ -3269,42 +3239,37 @@ BodyText(typed, size)</code></pre>
   <h2>The files</h2>
   <p>All in <code>src/sci2audio/layout/</code>.</p>
   <div class="scroll"><table class="grid files">
-    <thead><tr><th>File</th><th class="num">Lines</th><th>What it does</th></tr></thead>
+    <thead><tr><th>File</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr class="group"><th colspan="3">Driver and shared tools</th></tr>
-      <tr><td><code>__init__.py</code></td><td class="num" data-bar="15">15</td><td>Exports <code>build_document</code>, <code>LayoutSettings</code>, <code>guess_language</code>, <code>COMMON_WORDS</code>.</td></tr>
-      <tr><td><code>build.py</code></td><td class="num" data-bar="321">321</td><td>The conductor: <code>build_document</code>, <code>_Layout</code>, <code>_in_page_order</code>, <code>columns_per_page</code>.</td></tr>
-      <tr><td><code>settings.py</code></td><td class="num" data-bar="188">188</td><td><code>LayoutSettings</code>: 80 fields in one frozen dataclass, passed per job.</td></tr>
-      <tr><td><code>geometry.py</code></td><td class="num" data-bar="281">281</td><td>Shared measuring: text area, body size, whether pieces need a space between them, fraction bars.</td></tr>
-      <tr class="group"><th colspan="3">Order and furniture</th></tr>
-      <tr><td><code>order.py</code></td><td class="num" data-bar="705">705</td><td>Reading order: bands, gutters, nested columns, formulas across gutters, figure grouping.</td></tr>
-      <tr><td><code>furniture.py</code></td><td class="num" data-bar="627">627</td><td>Running heads, page numbers, footers, side stamps, line numbers, printed contents, page labels.</td></tr>
-      <tr class="group"><th colspan="3">Rows and paragraphs</th></tr>
-      <tr><td><code>rows.py</code></td><td class="num" data-bar="375">375</td><td><code>Row</code> and <code>RowRules</code>: paragraph-break rules, hyphen and sentence ends.</td></tr>
-      <tr><td><code>figure_text.py</code></td><td class="num" data-bar="439">439</td><td>Which rows are a figure's labels or caption.</td></tr>
-      <tr><td><code>paragraphs.py</code></td><td class="num" data-bar="753">753</td><td>Printed-line assembly, table-cell splitting, the paragraph state machine.</td></tr>
-      <tr><td><code>split.py</code></td><td class="num" data-bar="115">115</td><td>Cutting blocks at line starts; reading rows for placeholder text.</td></tr>
-      <tr class="group"><th colspan="3">Special blocks</th></tr>
-      <tr><td><code>footnotes.py</code></td><td class="num" data-bar="239">239</td><td>Footnote rule zones, marks, note blocks.</td></tr>
-      <tr><td><code>captions.py</code></td><td class="num" data-bar="126">126</td><td>Caption labels in English and German; cutting algorithm and listing lines off a caption.</td></tr>
-      <tr><td><code>graphics.py</code></td><td class="num" data-bar="752">752</td><td>Floats walked from captions; uncaptioned graphics as figure, furniture or a joined mark; plots.</td></tr>
-      <tr><td><code>formulas.py</code></td><td class="num" data-bar="476">476</td><td>Display formulas from equation numbers or math-font chains.</td></tr>
-      <tr><td><code>maths.py</code></td><td class="num" data-bar="47">47</td><td>Equation-number patterns (including TeX <code>\tag</code>), share of math letters.</td></tr>
-      <tr><td><code>lists.py</code></td><td class="num" data-bar="190">190</td><td>List markers in sequence, list-item blocks.</td></tr>
-      <tr><td><code>headings.py</code></td><td class="num" data-bar="701">701</td><td>Heading detection, numbering, outline, front matter, <code>section_tree</code>.</td></tr>
-      <tr><td><code>code.py</code></td><td class="num" data-bar="273">273</td><td>Monospace detection, <code>BodyText</code>, code blocks, listing captions.</td></tr>
-      <tr><td><code>inline_code.py</code></td><td class="num" data-bar="107">107</td><td>Tags typewriter runs in prose with <code>"code"</code>.</td></tr>
-      <tr class="group"><th colspan="3">Other paths</th></tr>
-      <tr><td><code>tagged.py</code></td><td class="num" data-bar="514">514</td><td>The separate path for EPUB, Markdown and text, by tags.</td></tr>
-      <tr><td><code>language.py</code></td><td class="num" data-bar="93">93</td><td>Function-word language guess, <code>choose_language</code>.</td></tr>
+      <tr class="group"><th colspan="2">Driver and shared tools</th></tr>
+      <tr><td><code>__init__.py</code></td><td>Exports <code>build_document</code>, <code>LayoutSettings</code>, <code>guess_language</code>, <code>COMMON_WORDS</code>.</td></tr>
+      <tr><td><code>build.py</code></td><td>The conductor: <code>build_document</code>, <code>_Layout</code>, <code>_in_page_order</code>, <code>columns_per_page</code>.</td></tr>
+      <tr><td><code>settings.py</code></td><td><code>LayoutSettings</code>: frozen dataclass of layout thresholds, passed per job.</td></tr>
+      <tr><td><code>geometry.py</code></td><td>Shared measuring: text area, body size, whether pieces need a space between them, fraction bars.</td></tr>
+      <tr class="group"><th colspan="2">Order and furniture</th></tr>
+      <tr><td><code>order.py</code></td><td>Reading order: bands, gutters, nested columns, formulas across gutters, figure grouping.</td></tr>
+      <tr><td><code>furniture.py</code></td><td>Running heads, page numbers, footers, side stamps, line numbers, printed contents, page labels.</td></tr>
+      <tr class="group"><th colspan="2">Rows and paragraphs</th></tr>
+      <tr><td><code>rows.py</code></td><td><code>Row</code> and <code>RowRules</code>: paragraph-break rules, hyphen and sentence ends.</td></tr>
+      <tr><td><code>figure_text.py</code></td><td>Which rows are a figure's labels or caption.</td></tr>
+      <tr><td><code>paragraphs.py</code></td><td>Printed-line assembly, table-cell splitting, the paragraph state machine.</td></tr>
+      <tr><td><code>split.py</code></td><td>Cutting blocks at line starts; reading rows for placeholder text.</td></tr>
+      <tr class="group"><th colspan="2">Special blocks</th></tr>
+      <tr><td><code>footnotes.py</code></td><td>Footnote rule zones, marks, note blocks.</td></tr>
+      <tr><td><code>captions.py</code></td><td>Caption labels in English and German; cutting algorithm and listing lines off a caption.</td></tr>
+      <tr><td><code>graphics.py</code></td><td>Floats walked from captions; uncaptioned graphics as figure, furniture or a joined mark; plots.</td></tr>
+      <tr><td><code>formulas.py</code></td><td>Display formulas from equation numbers or math-font chains.</td></tr>
+      <tr><td><code>maths.py</code></td><td>Equation-number patterns (including TeX <code>\tag</code>), share of math letters.</td></tr>
+      <tr><td><code>lists.py</code></td><td>List markers in sequence, list-item blocks.</td></tr>
+      <tr><td><code>headings.py</code></td><td>Heading detection, numbering, outline, front matter, <code>section_tree</code>.</td></tr>
+      <tr><td><code>code.py</code></td><td>Monospace detection, <code>BodyText</code>, code blocks, listing captions.</td></tr>
+      <tr><td><code>inline_code.py</code></td><td>Tags typewriter runs in prose with <code>"code"</code>.</td></tr>
+      <tr class="group"><th colspan="2">Other paths</th></tr>
+      <tr><td><code>tagged.py</code></td><td>The separate path for EPUB, Markdown and text, by tags.</td></tr>
+      <tr><td><code>language.py</code></td><td>Function-word language guess, <code>choose_language</code>.</td></tr>
     </tbody>
   </table></div>
-  <h3>Code and its tests</h3>
-  <ul class="bars" data-unit="lines">
-    <li data-v="7337"><span>layout source, 21 files</span></li>
-    <li data-v="13386"><span>layout tests, 21 files</span></li>
-  </ul>
-  <p>The 21 test files hold 671 test functions; the biggest are <code>test_layout.py</code> (118 tests) and <code>test_layout_headings.py</code> (99). The source has 370 functions and methods and cites 91 distinct issues and 61 distinct decisions as reasons. 69 commits have touched it since the first, on 12 Nov 2026.</p>
+  <p>Unit tests live in <code>tests/unit/test_layout*.py</code>. See <a href="#tests">the tests chapter</a>.</p>
 </section>
 
 <section class="sec" id="layout-decisions">
@@ -3966,6 +3931,7 @@ Utterance(text, span, pause=False, continues=False)</code></pre>
       <tr><td><code>textprep/wordlists.py</code></td><td>Loads the abbreviation, unit and sentence-opener lists.</td></tr>
       <tr><td><code>textprep/doubts.py</code></td><td><code>Doubt</code> and <code>Option</code>: where a rule cannot be sure, the readings it could take and the one it took.</td></tr>
       <tr><td><code>textprep/glossary.py</code></td><td>The terms the paper defines and what is heard of each use, for the player's glossary.</td></tr>
+      <tr><td><code>textprep/expansions.py</code></td><td>Counts hearings of defined terms per chapter or book so the app expands each term only as often as configured.</td></tr>
       <tr class="group"><th colspan="2">The steps</th></tr>
       <tr><td><code>textprep/furniture.py</code></td><td><code>FurnitureStep</code> (block) and <code>HiddenRunStep</code> (inline).</td></tr>
       <tr><td><code>textprep/references.py</code></td><td><code>ReferenceListStep</code>.</td></tr>
@@ -4104,11 +4070,10 @@ Utterance(text, span, pause=False, continues=False)</code></pre>
   <h1>Reading rules</h1>
   <p class="lead">A voice reads characters, not meaning. The reading rules decide how a scientific text sounds: which numbers, units and statistics are put into words, and which citations and links are left out, in English and in German.</p>
   <ul class="stats">
-    <li><b>12</b><span>rule modules</span></li>
-    <li><b>12,506</b><span>lines of rules</span></li>
-    <li><b>727</b><span>regression cases</span></li>
-    <li><b>169</b><span>units in the tables</span></li>
-    <li><b>82</b><span>decision files</span></li>
+    <li><b>2</b><span>spoken languages</span></li>
+    <li><b>21</b><span>built-in steps</span></li>
+    <li><b>13</b><span>categories</span></li>
+    <li><b>5</b><span>edit kinds</span></li>
   </ul>
 </header>
 
@@ -4808,56 +4773,39 @@ before_year = "und andere"</code></pre>
 <section class="sec" id="reading-rules-files">
   <h2>The files</h2>
   <div class="scroll"><table class="grid files">
-    <thead><tr><th>File</th><th class="num">Lines</th><th>What it does</th></tr></thead>
+    <thead><tr><th>File</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr class="group"><th colspan="3">Rule modules, in <code>src/sci2audio/textprep/</code></th></tr>
-      <tr><td><code>citations.py</code></td><td class="num" data-bar="3295">3295</td><td><code>CitationStep</code>: numeric, alphanumeric-key, author-year and narrative citations, identifier brackets, edition page pairs.</td></tr>
-      <tr><td><code>numbers_de.py</code></td><td class="num" data-bar="1924">1924</td><td>German rules N-de-1 to N-de-10, plus <code>dash_run_read</code> and <code>tildes_read_after</code>, which both languages use.</td></tr>
-      <tr><td><code>footnotes.py</code></td><td class="num" data-bar="1365">1365</td><td>Footnote marks and texts, affiliation marks, the move step, superscript citations, raised numbers and exponents.</td></tr>
-      <tr><td><code>links.py</code></td><td class="num" data-bar="1320">1320</td><td><code>LinkStep</code>: removes URLs, DOIs, arXiv ids and e-mail addresses, and repairs the sentence around them.</td></tr>
-      <tr><td><code>units.py</code></td><td class="num" data-bar="1062">1062</td><td><code>UnitStep</code>: units after numbers, degrees, magnitudes (K/M/B), ≈ ~ × x µ.</td></tr>
-      <tr><td><code>numbers.py</code></td><td class="num" data-bar="974">974</td><td><code>NumbersStep</code>, English rules N1 to N10, R1, E1.</td></tr>
-      <tr><td><code>statistics.py</code></td><td class="num" data-bar="882">882</td><td><code>StatisticsStep</code> S1 to S6: operators, df, squared statistics, CI, OR, logic arrows.</td></tr>
-      <tr><td><code>notation.py</code></td><td class="num" data-bar="510">510</td><td>Shared helpers: <code>Candidate</code>, <code>pick</code>, <code>to_edits</code>, <code>fold</code>, Roman numerals, ranges, ratios, <code>squared</code>, <code>odds_ratios</code>.</td></tr>
-      <tr><td><code>abbreviations.py</code></td><td class="num" data-bar="361">361</td><td><code>AbbreviationStep</code>, driven by the abbreviation tables.</td></tr>
-      <tr><td><code>references.py</code></td><td class="num" data-bar="275">275</td><td><code>ReferenceListStep</code>: leaves the reference list out, with or without a heading.</td></tr>
-      <tr><td><code>statistics_de.py</code></td><td class="num" data-bar="273">273</td><td>German S-de-1 to S-de-6 (<code>find_statistics_de</code>).</td></tr>
-      <tr><td><code>slashes.py</code></td><td class="num" data-bar="265">265</td><td><code>SlashStep</code>: a slash between words read “and”/“und” or “or”/“oder”.</td></tr>
-      <tr class="group"><th colspan="3">Shared machinery</th></tr>
-      <tr><td><code>textprep/readings.py</code></td><td class="num" data-bar="1105">1105</td><td>What each step reads; the second-run views (<code>second_run</code>, <code>BlockView</code>).</td></tr>
-      <tr><td><code>textprep/registry.py</code></td><td class="num" data-bar="112">112</td><td>The <code>BUILT_IN_STEPS</code> order and <code>check_registry</code>.</td></tr>
-      <tr class="group"><th colspan="3">Tables, in <code>src/sci2audio/textprep/data/</code></th></tr>
-      <tr><td><code>en/units.toml</code></td><td class="num" data-bar="561">561</td><td>93 English units and 3 magnitudes.</td></tr>
-      <tr><td><code>de/units.toml</code></td><td class="num" data-bar="549">549</td><td>76 German units, each with a gender.</td></tr>
-      <tr><td><code>en/abbreviations.toml</code></td><td class="num" data-bar="212">212</td><td>37 English abbreviations.</td></tr>
-      <tr><td><code>de/abbreviations.toml</code></td><td class="num" data-bar="515">515</td><td>79 German abbreviations.</td></tr>
-      <tr class="group"><th colspan="3">Tests and tools</th></tr>
-      <tr><td><code>tests/regression/english.toml</code></td><td class="num" data-bar="5989">5989</td><td>403 English regression cases.</td></tr>
-      <tr><td><code>tests/regression/german.toml</code></td><td class="num" data-bar="5301">5301</td><td>324 German regression cases.</td></tr>
-      <tr><td><code>tests/regression/line-end-hyphens-en.toml</code></td><td class="num" data-bar="593">593</td><td>Every line-end hyphen in 7 corpus papers with its hand-checked reading, and 7 listed misses.</td></tr>
-      <tr><td><code>tests/regression/line-end-hyphens-de.toml</code></td><td class="num" data-bar="54">54</td><td>The same for 1 German paper.</td></tr>
-      <tr><td><code>src/sci2audio/testing/regression.py</code></td><td class="num" data-bar="278">278</td><td>Case format, <code>run_case</code>, <code>second_run</code>, <code>read_twice</code>, <code>cut_twice</code>.</td></tr>
-      <tr><td><code>scripts/second_run.py</code></td><td class="num" data-bar="49">49</td><td>Compares a text’s first and second run from the command line.</td></tr>
+      <tr class="group"><th colspan="2">Rule modules, in <code>src/sci2audio/textprep/</code></th></tr>
+      <tr><td><code>citations.py</code></td><td><code>CitationStep</code>: numeric, alphanumeric-key, author-year and narrative citations, identifier brackets, edition page pairs.</td></tr>
+      <tr><td><code>numbers_de.py</code></td><td>German rules N-de-1 to N-de-10, plus <code>dash_run_read</code> and <code>tildes_read_after</code>, which both languages use.</td></tr>
+      <tr><td><code>footnotes.py</code></td><td>Footnote marks and texts, affiliation marks, the move step, superscript citations, raised numbers and exponents.</td></tr>
+      <tr><td><code>links.py</code></td><td><code>LinkStep</code>: removes URLs, DOIs, arXiv ids and e-mail addresses, and repairs the sentence around them.</td></tr>
+      <tr><td><code>units.py</code></td><td><code>UnitStep</code>: units after numbers, degrees, magnitudes (K/M/B), ≈ ~ × x µ.</td></tr>
+      <tr><td><code>numbers.py</code></td><td><code>NumbersStep</code>, English rules N1 to N10, R1, E1.</td></tr>
+      <tr><td><code>statistics.py</code></td><td><code>StatisticsStep</code> S1 to S6: operators, df, squared statistics, CI, OR, logic arrows.</td></tr>
+      <tr><td><code>notation.py</code></td><td>Shared helpers: <code>Candidate</code>, <code>pick</code>, <code>to_edits</code>, <code>fold</code>, Roman numerals, ranges, ratios, <code>squared</code>, <code>odds_ratios</code>.</td></tr>
+      <tr><td><code>abbreviations.py</code></td><td><code>AbbreviationStep</code>, driven by the abbreviation tables.</td></tr>
+      <tr><td><code>references.py</code></td><td><code>ReferenceListStep</code>: leaves the reference list out, with or without a heading.</td></tr>
+      <tr><td><code>statistics_de.py</code></td><td>German S-de-1 to S-de-6 (<code>find_statistics_de</code>).</td></tr>
+      <tr><td><code>slashes.py</code></td><td><code>SlashStep</code>: a slash between words read “and”/“und” or “or”/“oder”.</td></tr>
+      <tr class="group"><th colspan="2">Shared machinery</th></tr>
+      <tr><td><code>textprep/readings.py</code></td><td>What each step reads; the second-run views (<code>second_run</code>, <code>BlockView</code>).</td></tr>
+      <tr><td><code>textprep/registry.py</code></td><td>The <code>BUILT_IN_STEPS</code> order and <code>check_registry</code>.</td></tr>
+      <tr class="group"><th colspan="2">Tables, in <code>src/sci2audio/textprep/data/</code></th></tr>
+      <tr><td><code>en/units.toml</code></td><td>93 English units and 3 magnitudes.</td></tr>
+      <tr><td><code>de/units.toml</code></td><td>76 German units, each with a gender.</td></tr>
+      <tr><td><code>en/abbreviations.toml</code></td><td>37 English abbreviations.</td></tr>
+      <tr><td><code>de/abbreviations.toml</code></td><td>79 German abbreviations.</td></tr>
+      <tr class="group"><th colspan="2">Tests and tools</th></tr>
+      <tr><td><code>tests/regression/english.toml</code></td><td>403 English regression cases.</td></tr>
+      <tr><td><code>tests/regression/german.toml</code></td><td>324 German regression cases.</td></tr>
+      <tr><td><code>tests/regression/line-end-hyphens-en.toml</code></td><td>Every line-end hyphen in 7 corpus papers with its hand-checked reading, and 7 listed misses.</td></tr>
+      <tr><td><code>tests/regression/line-end-hyphens-de.toml</code></td><td>The same for 1 German paper.</td></tr>
+      <tr><td><code>src/sci2audio/testing/regression.py</code></td><td>Case format, <code>run_case</code>, <code>second_run</code>, <code>read_twice</code>, <code>cut_twice</code>.</td></tr>
+      <tr><td><code>scripts/second_run.py</code></td><td>Compares a text’s first and second run from the command line.</td></tr>
     </tbody>
   </table></div>
-  <p>The sentence sets in <code>tests/sentences/</code> (9 files, 968 lines) sit beside the regression cases. They pin where sentences start, not how they are read <span class="chip">D-715</span> <span class="chip">D-719</span>.</p>
-  <details class="more"><summary>Where the work went: commits per rule module</summary>
-    <ul class="bars" data-unit="commits">
-      <li data-v="45"><span>citations</span></li>
-      <li data-v="37"><span>units</span></li>
-      <li data-v="36"><span>numbers</span></li>
-      <li data-v="36"><span>numbers_de</span></li>
-      <li data-v="30"><span>statistics</span></li>
-      <li data-v="21"><span>notation</span></li>
-      <li data-v="17"><span>footnotes</span></li>
-      <li data-v="17"><span>links</span></li>
-      <li data-v="16"><span>abbreviations</span></li>
-      <li data-v="10"><span>statistics_de</span></li>
-      <li data-v="5"><span>references</span></li>
-      <li data-v="4"><span>slashes</span></li>
-    </ul>
-    <p>The issues with the most English cases are <span class="chip">#66</span> citations and links (43), <span class="chip">#68</span> units and abbreviations (29) and <span class="chip">#67</span> numbers and statistics (20). In German: <span class="chip">#113</span> units and abbreviations (30) and <span class="chip">#130</span> numbers and statistics (16).</p>
-  </details>
+  <p>The sentence sets in <code>tests/sentences/</code> sit beside the regression cases. They pin where sentences start, not how they are read <span class="chip">D-715</span> <span class="chip">D-719</span>.</p>
 </section>
 
 <section class="sec" id="reading-rules-decisions">
@@ -4949,10 +4897,9 @@ before_year = "und andere"</code></pre>
   <p class="lead">This is where the listening script becomes sound. The voices stage turns each sentence into a short WAV file; the output stage lays those files on one exact timeline, has ffmpeg encode the MP3s and the M4B from it, and writes the subtitles and the read-along file from the same timeline.</p>
   <ul class="stats">
     <li><b>29</b><span>voices</span></li>
-    <li><b>21</b><span>files in voices and output</span></li>
-    <li><b>4,227</b><span>lines</span></li>
-    <li><b>682 MB</b><span>both voice packs</span></li>
-    <li><b>244</b><span>unit test functions</span></li>
+    <li><b>2</b><span>voice packs</span></li>
+    <li><b>2</b><span>audio formats</span></li>
+    <li><b>2</b><span>subtitle formats</span></li>
   </ul>
 </header>
 
@@ -5168,9 +5115,9 @@ before_year = "und andere"</code></pre>
   <p>This is the only network call in this whole area, and you start it. A <b>sha256</b> is a fingerprint of a file's bytes: if a single byte differs, the fingerprint differs. Every file is pinned by revision and sha256 and comes from huggingface.co or github.com, both of which redirect to their own download servers.</p>
   <h3>How much it fetches</h3>
   <ul class="bars" data-unit="bytes">
-    <li data-v="354676526"><span>English: 31 files</span></li>
-    <li data-v="327757383"><span>German: 3 files</span></li>
-    <li data-v="682433909"><span>Both packs: 34 files</span></li>
+    <li data-v="354676526"><span>English pack</span></li>
+    <li data-v="327757383"><span>German pack</span></li>
+    <li data-v="682433909"><span>Both packs</span></li>
   </ul>
   <p>English is the Kokoro config and weights, 28 voice files and the spaCy wheel. German is three files, one of them a <code>config.json</code> byte-identical to the English one.</p>
   <h3>Where the files land</h3>
@@ -5551,42 +5498,42 @@ lines.</code></pre>
 <section class="sec" id="voices-files">
   <h2>The files</h2>
   <div class="scroll"><table class="grid files">
-    <thead><tr><th>File</th><th class="num">Lines</th><th>What it does</th></tr></thead>
+    <thead><tr><th>File</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr class="group"><th colspan="3">voices</th></tr>
-      <tr><td><code>voices/__init__.py</code></td><td class="num" data-bar="136">136</td><td>Public surface; nothing imports torch or kokoro at import time</td></tr>
-      <tr><td><code>voices/types.py</code></td><td class="num" data-bar="213">213</td><td>Contract value objects (Abogen, MIT, with sci2audio changes)</td></tr>
-      <tr><td><code>voices/engine.py</code></td><td class="num" data-bar="136">136</td><td><code>Engine</code> and <code>EngineSession</code> protocols, <code>API_VERSION</code></td></tr>
-      <tr><td><code>voices/errors.py</code></td><td class="num" data-bar="88">88</td><td>The <code>EngineError</code> family (Abogen; only header and docstring changed)</td></tr>
-      <tr><td><code>voices/kokoro_engine.py</code></td><td class="num" data-bar="477">477</td><td>Kokoro adapter: voice list, engine, session, pipeline factory</td></tr>
-      <tr><td><code>voices/kokoro_german.py</code></td><td class="num" data-bar="289">289</td><td>German pipeline: sound mapping, splitting, checkpoint fix</td></tr>
-      <tr><td><code>voices/espeak.py</code></td><td class="num" data-bar="142">142</td><td>Checks espeak-ng's data path before espeak-ng can <code>exit(1)</code></td></tr>
-      <tr><td><code>voices/letters.py</code></td><td class="num" data-bar="149">149</td><td>Finds spelled letters and builds the speed of each sound</td></tr>
-      <tr><td><code>voices/download.py</code></td><td class="num" data-bar="438">438</td><td>The download you start: pinned URLs, sizes, sha256</td></tr>
-      <tr><td><code>voices/runtime.py</code></td><td class="num" data-bar="37">37</td><td><code>prepare_environment</code>: MPS fallback, offline flag, spaCy path</td></tr>
-      <tr><td><code>voices/wav.py</code></td><td class="num" data-bar="122">122</td><td>Float to 16-bit WAV, <code>speak_to_wav</code>, <code>preview</code></td></tr>
-      <tr class="group"><th colspan="3">output</th></tr>
-      <tr><td><code>output/__init__.py</code></td><td class="num" data-bar="78">78</td><td>Public surface</td></tr>
-      <tr><td><code>output/model.py</code></td><td class="num" data-bar="155">155</td><td><code>Pause</code>, <code>Spoken</code>, <code>Chapter</code>, <code>BookInfo</code>, <code>OutputSettings</code>, <code>Written</code>, <code>BookKind</code></td></tr>
-      <tr><td><code>output/timeline.py</code></td><td class="num" data-bar="113">113</td><td>Pure sample-exact layout</td></tr>
-      <tr><td><code>output/wav.py</code></td><td class="num" data-bar="147">147</td><td>Reads chunk WAV headers and frames; edge trim; silence</td></tr>
-      <tr><td><code>output/write.py</code></td><td class="num" data-bar="484">484</td><td><code>write_audiobook</code>, target names, ffmpeg arguments, ffmetadata, atomic commit</td></tr>
-      <tr><td><code>output/chapters.py</code></td><td class="num" data-bar="448">448</td><td><code>BookWriter</code>, <code>write_book_file</code>, <code>chapter_fingerprint</code></td></tr>
-      <tr><td><code>output/ffmpeg.py</code></td><td class="num" data-bar="111">111</td><td><code>find_ffmpeg</code>, <code>Ffmpeg.run</code></td></tr>
-      <tr><td><code>output/names.py</code></td><td class="num" data-bar="128">128</td><td>Safe file names on every system</td></tr>
-      <tr><td><code>output/subtitles.py</code></td><td class="num" data-bar="159">159</td><td>Cues, line wrapping, SRT and VTT text</td></tr>
-      <tr><td><code>output/readalong.py</code></td><td class="num" data-bar="177">177</td><td>Read-along version 1: build, to and from JSON</td></tr>
-      <tr class="group"><th colspan="3">core, testing and docs</th></tr>
-      <tr><td><code>core/audio.py</code></td><td class="num" data-bar="42">42</td><td><code>AudioChunk</code></td></tr>
-      <tr><td><code>core/export.py</code></td><td class="num" data-bar="76">76</td><td><code>to_data</code> and <code>from_data</code> for golden files and saved jobs <span class="chip">D-60</span></td></tr>
-      <tr><td><code>testing/voices.py</code></td><td class="num" data-bar="194">194</td><td>Conformance suite <code>check_voice_engine</code></td></tr>
-      <tr><td><code>docs/subtitles.md</code></td><td class="num" data-bar="47">47</td><td>The subtitle spec for users</td></tr>
-      <tr><td><code>docs/readalong-format.md</code></td><td class="num" data-bar="76">76</td><td>The read-along format spec</td></tr>
+      <tr class="group"><th colspan="2">voices</th></tr>
+      <tr><td><code>voices/__init__.py</code></td><td>Public surface; nothing imports torch or kokoro at import time</td></tr>
+      <tr><td><code>voices/types.py</code></td><td>Contract value objects (Abogen, MIT, with sci2audio changes)</td></tr>
+      <tr><td><code>voices/engine.py</code></td><td><code>Engine</code> and <code>EngineSession</code> protocols, <code>API_VERSION</code></td></tr>
+      <tr><td><code>voices/errors.py</code></td><td>The <code>EngineError</code> family (Abogen; only header and docstring changed)</td></tr>
+      <tr><td><code>voices/kokoro_engine.py</code></td><td>Kokoro adapter: voice list, engine, session, pipeline factory</td></tr>
+      <tr><td><code>voices/kokoro_german.py</code></td><td>German pipeline: sound mapping, splitting, checkpoint fix</td></tr>
+      <tr><td><code>voices/espeak.py</code></td><td>Checks espeak-ng's data path before espeak-ng can <code>exit(1)</code></td></tr>
+      <tr><td><code>voices/letters.py</code></td><td>Finds spelled letters and builds the speed of each sound</td></tr>
+      <tr><td><code>voices/download.py</code></td><td>The download you start: pinned URLs, sizes, sha256</td></tr>
+      <tr><td><code>voices/runtime.py</code></td><td><code>prepare_environment</code>: MPS fallback, offline flag, spaCy path</td></tr>
+      <tr><td><code>voices/wav.py</code></td><td>Float to 16-bit WAV, <code>speak_to_wav</code>, <code>preview</code></td></tr>
+      <tr class="group"><th colspan="2">output</th></tr>
+      <tr><td><code>output/__init__.py</code></td><td>Public surface</td></tr>
+      <tr><td><code>output/model.py</code></td><td><code>Pause</code>, <code>Spoken</code>, <code>Chapter</code>, <code>BookInfo</code>, <code>OutputSettings</code>, <code>Written</code>, <code>BookKind</code></td></tr>
+      <tr><td><code>output/timeline.py</code></td><td>Pure sample-exact layout</td></tr>
+      <tr><td><code>output/wav.py</code></td><td>Reads chunk WAV headers and frames; edge trim; silence</td></tr>
+      <tr><td><code>output/write.py</code></td><td><code>write_audiobook</code>, target names, ffmpeg arguments, ffmetadata, atomic commit</td></tr>
+      <tr><td><code>output/chapters.py</code></td><td><code>BookWriter</code>, <code>write_book_file</code>, <code>chapter_fingerprint</code></td></tr>
+      <tr><td><code>output/ffmpeg.py</code></td><td><code>find_ffmpeg</code>, <code>Ffmpeg.run</code></td></tr>
+      <tr><td><code>output/names.py</code></td><td>Safe file names on every system</td></tr>
+      <tr><td><code>output/subtitles.py</code></td><td>Cues, line wrapping, SRT and VTT text</td></tr>
+      <tr><td><code>output/readalong.py</code></td><td>Read-along version 1: build, to and from JSON</td></tr>
+      <tr class="group"><th colspan="2">core, testing and docs</th></tr>
+      <tr><td><code>core/audio.py</code></td><td><code>AudioChunk</code></td></tr>
+      <tr><td><code>core/export.py</code></td><td><code>to_data</code> and <code>from_data</code> for golden files and saved jobs <span class="chip">D-60</span></td></tr>
+      <tr><td><code>testing/voices.py</code></td><td>Conformance suite <code>check_voice_engine</code></td></tr>
+      <tr><td><code>docs/subtitles.md</code></td><td>The subtitle spec for users</td></tr>
+      <tr><td><code>docs/readalong-format.md</code></td><td>The read-along format spec</td></tr>
     </tbody>
   </table></div>
   <aside class="callout warn"><h4>Easy to get wrong</h4><p>There are two <code>wav.py</code> files. <code>voices/wav.py</code> writes chunk WAVs; <code>output/wav.py</code> reads and trims them.</p></aside>
   <details class="more"><summary>Where the tests are</summary>
-    <p>244 test functions in 17 files: 104 in <code>tests/unit/test_voices_*.py</code> and 140 in <code>test_output_*.py</code>, plus 11 in <code>test_voice_packs_installed.py</code>. Parametrized cases run more. The tests with the real model are <code>tests/integration/test_voice_kokoro.py</code>, <code>test_voice_kokoro_german.py</code> and <code>test_voice_letter_pace.py</code>.</p>
+    <p>Unit tests live in <code>tests/unit/test_voices_*.py</code>, <code>test_output_*.py</code> and <code>test_voice_packs_installed.py</code>. The tests with the real model are <code>tests/integration/test_voice_kokoro.py</code>, <code>test_voice_kokoro_german.py</code> and <code>test_voice_letter_pace.py</code>.</p>
   </details>
 </section>
 
@@ -6415,10 +6362,12 @@ data: {"phase": "speaking", ...}
       <tr><td><code>web/player.py</code></td><td>Read-along view, positions, <code>audiobook.json</code>, file checks</td></tr>
       <tr><td><code>web/audiobook.py</code></td><td><code>Audiobook</code> per request, <code>AudiobookState</code>, <code>FileMemory</code></td></tr>
       <tr><td><code>web/figures.py</code></td><td>PDF crops and EPUB pictures for the player</td></tr>
+      <tr><td><code>web/item_references.py</code></td><td>Finds text references to figures, tables, algorithms, listings and formulas so the Listen page brings them back to the top of the figures pane</td></tr>
       <tr><td><code>web/glossary.py</code></td><td>The terms the paper defines, for Prepare's review list, the Listen page's panel and its tooltips</td></tr>
       <tr><td><code>web/library.py</code></td><td><code>opened.json</code>, <code>about.json</code>, search</td></tr>
       <tr><td><code>web/project.py</code></td><td><code>project.json</code>, project audiobook folders</td></tr>
       <tr><td><code>web/removal.py</code></td><td>Which audiobook files a removal deletes or keeps, and why</td></tr>
+      <tr><td><code>web/settings_diff.py</code></td><td>Formats settings differences for the settings-changed card in the interface's language</td></tr>
       <tr class="group"><th colspan="2">Captures</th></tr>
       <tr><td><code>web/captures.py</code></td><td><code>CaptureBook</code>: locked read-modify-write, Undo</td></tr>
       <tr><td><code>web/exports.py</code></td><td>Collects captures for the Markdown, RIS, CSV and Anki files</td></tr>
@@ -6551,11 +6500,10 @@ data: {"phase": "speaking", ...}
   <h1>Tests and quality</h1>
   <p class="lead">Most of sci2audio was written by Claude, not by you. The tests are how you can trust code you did not write: each kind answers one question you would otherwise have to answer by ear.</p>
   <ul class="stats">
-    <li><b>5,428</b><span>test functions</span></li>
-    <li><b>125,826</b><span>lines of tests</span></li>
-    <li><b>727</b><span>regression cases</span></li>
-    <li><b>13</b><span>sample documents</span></li>
-    <li><b>209</b><span>property tests</span></li>
+    <li><b>3</b><span>Linux fast-suite shards</span></li>
+    <li><b>30</b><span>seconds time limit</span></li>
+    <li><b>3</b><span>browsers nightly</span></li>
+    <li><b>3</b><span>Hypothesis profiles</span></li>
   </ul>
 </header>
 
@@ -6625,12 +6573,6 @@ data: {"phase": "speaking", ...}
     <figcaption>When each check runs. The tests themselves run after the merge into <code>integration</code>, not on the pull request. Nightly also runs <code>fast-py313</code> and <code>pr-wait</code>. The grey release boxes are your own hand steps.</figcaption>
   </figure>
   <p>sci2audio checks its quality at several distances from the code. Closest are the fast pytest tests, which need no voice, no model and no network. Further out are property tests with random inputs, stored reference outputs called <b>golden files</b>, a contract check for every plugin, a browser that drives the real interface, and a nightly round-trip through the real voice and a speech recogniser. Furthest out are the checks only a person can do: listening, and using the app with a screen reader.</p>
-  <ul class="bars" data-unit="lines">
-    <li data-v="125826"><span>tests/</span></li>
-    <li data-v="61944"><span>src/</span></li>
-    <li data-v="2157"><span>src/sci2audio/testing/</span></li>
-  </ul>
-  <p>The test code is about twice the size of the program it tests. 526 of 594 commits touch <code>tests/</code>.</p>
 </section>
 
 <section class="sec" id="tests-why">
@@ -6838,10 +6780,10 @@ utterances = ["Data are available."]</code></pre>
 ├── epub/            Wells, The Time Machine (public domain)
 ├── markdown/        2 own samples, English and German (CC0)
 ├── text/            2 own samples, English and German (CC0)
-├── truth/           13 truth TOMLs plus a README
+├── truth/           truth TOMLs plus a README
 └── LICENSES.md      one licence row per file
 </pre>
-  <p>The corpus is 13 openly licensed documents that every stage is tested against: 28 files, 3.5 MB. Each truth file belongs to one of them. The four own samples were written for the project, so the corpus covers Markdown and plain text in both languages.</p>
+  <p>The corpus is a set of openly licensed documents that every stage is tested against. Each truth file belongs to one of them. Own samples written for the project cover Markdown and plain text in both languages.</p>
   <div class="cols">
     <div>
       <h3>What <code>test_corpus.py</code> checks</h3>
@@ -6864,8 +6806,8 @@ utterances = ["Data are available."]</code></pre>
   </div>
   <h3>Two relatives: sentence files and stress texts</h3>
   <div class="cards two">
-    <article class="card"><h4>Sentence files</h4><p>Hand-split sentences, 9 files. A metric compares where utterances (the pieces the voice speaks) start against them and reports precision and recall. On the natural sets both must stay at 1.000. <code>known-errors.toml</code> is a ratchet: an unlisted error fails, and so does a listed error that no longer happens.</p><p class="where"><code>tests/sentences/</code></p></article>
-    <article class="card"><h4>Stress texts</h4><p>34 made-up texts of 300 to 600 words, for exploring by ear. A sidecar <code>.expect.md</code> lists the spots to listen for. No test checks how they are read, only their form.</p><p class="where"><code>tests/stress/</code></p></article>
+    <article class="card"><h4>Sentence files</h4><p>Hand-split sentences. A metric compares where utterances (the pieces the voice speaks) start against them and reports precision and recall. On the natural sets both must stay at 1.000. <code>known-errors.toml</code> is a ratchet: an unlisted error fails, and so does a listed error that no longer happens.</p><p class="where"><code>tests/sentences/</code></p></article>
+    <article class="card"><h4>Stress texts</h4><p>Made-up texts of 300 to 600 words, for exploring by ear. A sidecar <code>.expect.md</code> lists the spots to listen for. No test checks how they are read, only their form.</p><p class="where"><code>tests/stress/</code></p></article>
   </div>
   <div class="scroll"><table class="grid">
     <thead><tr><th>Printed</th><th>Expected reading</th><th>Status</th></tr></thead>
@@ -6993,7 +6935,7 @@ def test_the_main_flow_by_keyboard(signed_in: Page, live: Live) -&gt; None:</cod
     </svg>
     <figcaption>The fence. At teardown the <code>signed_in</code> fixture asserts <code>live.outside == []</code>, so one outside request fails the test.</figcaption>
   </figure>
-  <p>Playwright drives a real browser against a real server on 127.0.0.1 with a fake voice, a fake download from <code>https://example.test/…</code> and real ffmpeg. There are 39 test files with 285 test functions. Run them with <code>uv run pytest -m browser</code> after <code>uv run playwright install chromium</code>. <span class="chip">D-259</span></p>
+  <p>Playwright drives a real browser against a real server on 127.0.0.1 with a fake voice, a fake download from <code>https://example.test/…</code> and real ffmpeg. Run them with <code>uv run pytest -m browser</code> after <code>uv run playwright install chromium</code>. <span class="chip">D-259</span></p>
   <div class="cards">
     <article class="card"><h4>Accessibility</h4><p>axe-core fails on any WCAG A or AA violation, plus serious or critical best-practice findings, in light and in dark colours. "Stricter is cheap on new code." <span class="chip">D-257</span></p></article>
     <article class="card"><h4>Keyboard</h4><p>Keyboard-only tests walk the main flow without a mouse, as <code>test_the_main_flow_by_keyboard</code> does.</p></article>
@@ -7140,58 +7082,44 @@ class Case:
   </div>
   <p>The shared check code ships inside the package as <code>sci2audio.testing</code> and sits beside <code>app</code>. The program never imports it: a lint-imports contract forbids <code>cli</code> and <code>web</code> from doing so. It may not import pytest or Hypothesis, which a test checks, so a plugin author can use it with any test runner.</p>
   <div class="scroll"><table class="grid files">
-    <thead><tr><th>File</th><th class="num">Lines</th><th>What it does</th></tr></thead>
+    <thead><tr><th>File</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr class="group"><th colspan="3">src/sci2audio/testing/</th></tr>
-      <tr><td><code>__init__.py</code></td><td class="num" data-bar="54">54</td><td>The public exports.</td></tr>
-      <tr><td><code>documents.py</code></td><td class="num" data-bar="275">275</td><td><code>make_document</code> builds a valid document from blocks; <code>rebuilt_from_script</code> builds it as it reads after the edits.</td></tr>
-      <tr><td><code>text_steps.py</code></td><td class="num" data-bar="409">409</td><td>The text-step conformance suite, <code>no_network</code> and <code>SAMPLE_DOCUMENTS</code>.</td></tr>
-      <tr><td><code>voices.py</code></td><td class="num" data-bar="194">194</td><td>The voice-engine conformance suite.</td></tr>
-      <tr><td><code>regression.py</code></td><td class="num" data-bar="278">278</td><td>Loads, checks and renders the TOML regression cases.</td></tr>
-      <tr><td><code>settle.py</code></td><td class="num" data-bar="469">469</td><td>The settle check.</td></tr>
-      <tr><td><code>labels.py</code></td><td class="num" data-bar="478">478</td><td>Where the figure-label rules disagree.</td></tr>
-      <tr class="group"><th colspan="3">tests/</th></tr>
-      <tr><td><code>conftest.py</code></td><td class="num" data-bar="247">247</td><td>Hypothesis profiles, quarantine, time limit, PDF read cache.</td></tr>
-      <tr><td><code>unit/</code> (232 test files)</td><td class="num" data-bar="112674">112,674</td><td>The fast suite, 24 helper modules and 24 <code>.ambr</code> snapshots.</td></tr>
-      <tr><td><code>browser/</code> (39 test files)</td><td class="num" data-bar="11577">11,577</td><td>Playwright tests and their <code>conftest.py</code>.</td></tr>
-      <tr><td><code>integration/</code> (6 test files)</td><td class="num" data-bar="1328">1,328</td><td>Real Kokoro voice and whisper; mostly <code>slow</code> and <code>benchmark</code>.</td></tr>
-      <tr><td><code>regression/english.toml</code></td><td class="num" data-bar="5989">5,989</td><td>403 English cases.</td></tr>
-      <tr><td><code>regression/german.toml</code></td><td class="num" data-bar="5301">5,301</td><td>324 German cases.</td></tr>
-      <tr><td><code>regression/line-end-hyphens-en.toml</code></td><td class="num" data-bar="593">593</td><td>495 English line-end hyphens over 7 papers, with their reading.</td></tr>
-      <tr><td><code>regression/line-end-hyphens-de.toml</code></td><td class="num" data-bar="54">54</td><td>38 German line-end hyphens over 1 paper.</td></tr>
-      <tr><td><code>corpus/</code> (28 files)</td><td class="num"></td><td>8 papers, 1 EPUB, 2 Markdown and 2 text samples, 13 truth TOMLs, <code>LICENSES.md</code>.</td></tr>
-      <tr><td><code>sentences/</code></td><td class="num"></td><td>9 hand-split sentence files, a README and <code>known-errors.toml</code>.</td></tr>
-      <tr><td><code>sentences/known-errors.toml</code></td><td class="num" data-bar="59">59</td><td>Precision and recall floors and the 4 known sentence errors.</td></tr>
-      <tr><td><code>stress/</code></td><td class="num"></td><td>34 stress texts, 34 <code>.expect.md</code> sidecars, a README and <code>LICENSES.md</code>.</td></tr>
-      <tr><td><code>fixtures/</code></td><td class="num"></td><td>A password-protected PDF, 3 font subsets, <code>kokoro-vocab.json</code> and a README.</td></tr>
-      <tr class="group"><th colspan="3">scripts/</th></tr>
-      <tr><td><code>corpus_diff.py</code></td><td class="num" data-bar="115">115</td><td>Output here against a ref, on every sample.</td></tr>
-      <tr><td><code>second_run.py</code></td><td class="num" data-bar="49">49</td><td>SAME or DIFF for a text's first and second run.</td></tr>
-      <tr><td><code>settle_check.py</code></td><td class="num" data-bar="60">60</td><td>SETTLED or DISAGREES per text.</td></tr>
-      <tr><td><code>label_check.py</code></td><td class="num" data-bar="52">52</td><td>Label-rule disagreements per document.</td></tr>
-      <tr><td><code>speed.py</code></td><td class="num" data-bar="813">813</td><td>Voice and job speed, written as JSON.</td></tr>
-      <tr><td><code>precheck.sh</code></td><td class="num" data-bar="37">37</td><td>The checks before a PR.</td></tr>
-      <tr class="group"><th colspan="3">Rules and docs</th></tr>
-      <tr><td><code>.claude/rules/tests.md</code></td><td class="num" data-bar="48">48</td><td>The test rules; conftest reads its "Time limit" section.</td></tr>
-      <tr><td><code>docs/agents/first-of-its-kind.md</code></td><td class="num" data-bar="16">16</td><td>What each new kind of code must bring with it.</td></tr>
-      <tr><td><code>docs/listening-tests/template.md</code></td><td class="num" data-bar="38">38</td><td>The listening test you fill in before a release: 13 paragraphs, 10 English and 3 German.</td></tr>
-      <tr><td><code>docs/listening-tests/1.0.0.md</code></td><td class="num" data-bar="50">50</td><td>The listening test of 1.0.0.</td></tr>
+      <tr class="group"><th colspan="2">src/sci2audio/testing/</th></tr>
+      <tr><td><code>__init__.py</code></td><td>The public exports.</td></tr>
+      <tr><td><code>documents.py</code></td><td><code>make_document</code> builds a valid document from blocks; <code>rebuilt_from_script</code> builds it as it reads after the edits.</td></tr>
+      <tr><td><code>text_steps.py</code></td><td>The text-step conformance suite, <code>no_network</code> and <code>SAMPLE_DOCUMENTS</code>.</td></tr>
+      <tr><td><code>voices.py</code></td><td>The voice-engine conformance suite.</td></tr>
+      <tr><td><code>regression.py</code></td><td>Loads, checks and renders the TOML regression cases.</td></tr>
+      <tr><td><code>settle.py</code></td><td>The settle check.</td></tr>
+      <tr><td><code>labels.py</code></td><td>Where the figure-label rules disagree.</td></tr>
+      <tr class="group"><th colspan="2">tests/</th></tr>
+      <tr><td><code>conftest.py</code></td><td>Hypothesis profiles, quarantine, time limit, PDF read cache.</td></tr>
+      <tr><td><code>unit/</code> (232 test files)</td><td>The fast suite, 24 helper modules and 24 <code>.ambr</code> snapshots.</td></tr>
+      <tr><td><code>browser/</code> (39 test files)</td><td>Playwright tests and their <code>conftest.py</code>.</td></tr>
+      <tr><td><code>integration/</code> (6 test files)</td><td>Real Kokoro voice and whisper; mostly <code>slow</code> and <code>benchmark</code>.</td></tr>
+      <tr><td><code>regression/english.toml</code></td><td>403 English cases.</td></tr>
+      <tr><td><code>regression/german.toml</code></td><td>324 German cases.</td></tr>
+      <tr><td><code>regression/line-end-hyphens-en.toml</code></td><td>495 English line-end hyphens over 7 papers, with their reading.</td></tr>
+      <tr><td><code>regression/line-end-hyphens-de.toml</code></td><td>German line-end hyphens over a German corpus paper.</td></tr>
+      <tr><td><code>corpus/</code></td><td>Openly licensed PDF papers, EPUB, Markdown and text samples, truth TOMLs and <code>LICENSES.md</code>.</td></tr>
+      <tr><td><code>sentences/</code></td><td>Hand-split sentence files, a README and <code>known-errors.toml</code>.</td></tr>
+      <tr><td><code>sentences/known-errors.toml</code></td><td>Precision and recall floors and the known sentence errors.</td></tr>
+      <tr><td><code>stress/</code></td><td>Stress texts, their <code>.expect.md</code> sidecars, a README and <code>LICENSES.md</code>.</td></tr>
+      <tr><td><code>fixtures/</code></td><td>A password-protected PDF, 3 font subsets, <code>kokoro-vocab.json</code> and a README.</td></tr>
+      <tr class="group"><th colspan="2">scripts/</th></tr>
+      <tr><td><code>corpus_diff.py</code></td><td>Output here against a ref, on every sample.</td></tr>
+      <tr><td><code>second_run.py</code></td><td>SAME or DIFF for a text's first and second run.</td></tr>
+      <tr><td><code>settle_check.py</code></td><td>SETTLED or DISAGREES per text.</td></tr>
+      <tr><td><code>label_check.py</code></td><td>Label-rule disagreements per document.</td></tr>
+      <tr><td><code>speed.py</code></td><td>Voice and job speed, written as JSON.</td></tr>
+      <tr><td><code>precheck.sh</code></td><td>The checks before a PR.</td></tr>
+      <tr class="group"><th colspan="2">Rules and docs</th></tr>
+      <tr><td><code>.claude/rules/tests.md</code></td><td>The test rules; conftest reads its "Time limit" section.</td></tr>
+      <tr><td><code>docs/agents/first-of-its-kind.md</code></td><td>What each new kind of code must bring with it.</td></tr>
+      <tr><td><code>docs/listening-tests/template.md</code></td><td>The listening test you fill in before a release: 13 paragraphs, 10 English and 3 German.</td></tr>
+      <tr><td><code>docs/listening-tests/1.0.0.md</code></td><td>The listening test of 1.0.0.</td></tr>
     </tbody>
   </table></div>
-  <details class="more"><summary>Test functions by area</summary>
-    <ul class="bars" data-unit="functions">
-      <li data-v="992"><span>textprep</span></li>
-      <li data-v="937"><span>web</span></li>
-      <li data-v="688"><span>app</span></li>
-      <li data-v="671"><span>layout</span></li>
-      <li data-v="627"><span>extraction</span></li>
-      <li data-v="161"><span>cli</span></li>
-      <li data-v="140"><span>output</span></li>
-      <li data-v="104"><span>voices</span></li>
-      <li data-v="77"><span>core</span></li>
-    </ul>
-    <p>Counted from <code>def test_</code> lines in <code>tests/unit/</code>, by file prefix. Parametrize multiplies them at run time.</p>
-  </details>
 </section>
 
 <section class="sec" id="tests-decisions">
@@ -7235,8 +7163,8 @@ class Case:
 <section class="sec" id="tests-traps">
   <h2>Easy to get wrong</h2>
   <aside class="callout warn"><h4>The PR does not run the tests</h4><p>Since ADR 0001, a PR into <code>integration</code> gets only the gate. The fast suite, browser and three-system runs happen after the merge, unless the PR has the <code>ci:full</code> label. The docstring of <code>tests/browser/conftest.py</code> still says "Chromium on every PR", which is out of date.</p></aside>
-  <aside class="callout warn"><h4>5,428 undercounts the tests</h4><p>Parametrize multiplies them. One function runs all 403 English regression cases, and conformance runs once for each built-in step.</p></aside>
-  <aside class="callout warn"><h4>Two different "stress" things</h4><p><code>tests/sentences/stress-en.txt</code> and <code>stress-de.txt</code> are scored by the sentence metric, and all 4 known errors are in them. The 34 texts in <code>tests/stress/</code> are not scored at all.</p></aside>
+  <aside class="callout warn"><h4>Counting <code>def test_</code> undercounts the tests</h4><p>Parametrize multiplies them. One function runs every English regression case, and conformance runs once for each built-in step.</p></aside>
+  <aside class="callout warn"><h4>Two different "stress" things</h4><p><code>tests/sentences/stress-en.txt</code> and <code>stress-de.txt</code> are scored by the sentence metric, and the known errors are in them. The texts in <code>tests/stress/</code> are not scored at all.</p></aside>
   <aside class="callout warn"><h4>The <code>goal</code> field is not checked</h4><p>Only <code>expected</code> is enforced. <code>goal</code> notes what the owning issue's rule must reach, and may differ from today's output.</p></aside>
   <aside class="callout warn"><h4>Measurements are not gates</h4><p>The settle and label checks change no output and fail nothing. <code>labels.py</code> swaps layout's private functions for the whole process, so two checks, or a check and a build, must not run at once. <code>no_network</code> is not thread-safe either.</p></aside>
   <aside class="callout warn"><h4>The PDF cache changes behaviour</h4><p>Most tests never start a real child process for a PDF already read. A test about the reader process itself needs <code>every_pdf_read</code>.</p></aside>
@@ -7284,10 +7212,8 @@ class Case:
   <p class="lead">How a change travels from an issue you marked to the <code>main</code> branch, who may merge what, what happens when the tests go red, and how a release and its installers are made. This is the machinery that lets many changes land in a day while <code>main</code> stays the last state known to work.</p>
   <ul class="stats">
     <li><b>13</b><span>workflows</span></li>
-    <li><b>2,247</b><span>lines of workflow</span></li>
-    <li><b>610</b><span>merged pull requests</span></li>
-    <li><b>68</b><span>full runs on integration</span></li>
-    <li><b>371</b><span>tests of this area</span></li>
+    <li><b>3</b><span>operating systems</span></li>
+    <li><b>5</b><span>triage labels</span></li>
   </ul>
 </header>
 
@@ -7524,15 +7450,8 @@ class Case:
   <aside class="callout why"><h4>Why it is built this way</h4><p>You have no standing bypass. The ADR's reason: "every agent acts as his GitHub user, so his bypass would be theirs". If any promotion step fails, <code>--promotion failed</code> opens or comments on a <code>ready-for-human</code> issue for you. <span class="chip">ADR 0001</span></p></aside>
   <details class="more"><summary>The macOS exception and jobs without a runner</summary>
     <p>A job that got no runner is one GitHub gave up without starting: it reads as cancelled, with no runner id and no steps. Such a run gives no verdict. It is not red, not green, and does not promote. You get one <code>ready-for-human</code> issue instead of a fix agent searching innocent commits.</p>
-    <p>The one exception: if every other job passed and the only job that did not run is <code>tests (macos-latest)</code>, the run counts as green and promotes. You decided this on 30 Nov, when macOS runners were missing in 9 of 12 full runs that day. It applies only on a run's first attempt, and all 12 jobs in <code>MUST_RUN</code> must be listed.</p>
+    <p>The one exception: if every other job passed and the only job that did not run is <code>tests (macos-latest)</code>, the run counts as green and promotes. You decided this on 30 Nov, when macOS runners were missing in most runs that day. It applies only on a run's first attempt, and all 12 jobs in <code>MUST_RUN</code> must be listed.</p>
   </details>
-  <h3>How the 68 runs so far ended</h3>
-  <ul class="bars" data-unit="runs">
-    <li data-v="36"><span>success</span></li>
-    <li data-v="18"><span>failure</span></li>
-    <li data-v="14"><span>cancelled</span></li>
-  </ul>
-  <p>Every run of <code>integration.yml</code> from 2026-11-30T16:06Z. At the time of writing, <code>main</code> and <code>integration</code> both stood at <code>717a0d8</code>: fully promoted.</p>
 </section>
 
 <section class="sec" id="delivery-red"><h2>A red integration and the circuit breaker</h2>
@@ -7711,19 +7630,7 @@ class Case:
 </section>
 
 <section class="sec" id="delivery-rules"><h2>Licences, labels and the rules agents work under</h2>
-  <h3>What sits in THIRD_PARTY_LICENSES.md</h3>
-  <ul class="bars" data-unit="rows">
-    <li data-v="30"><span>run-time dependencies</span></li>
-    <li data-v="15"><span>test-only</span></li>
-    <li data-v="12"><span>fonts</span></li>
-    <li data-v="8"><span>installer parts</span></li>
-    <li data-v="7"><span>bundled programs</span></li>
-    <li data-v="5"><span>letter drawings</span></li>
-    <li data-v="4"><span>copied code</span></li>
-    <li data-v="3"><span>models and voices</span></li>
-    <li data-v="1"><span>external program</span></li>
-  </ul>
-  <p>85 rows in 9 tables. The licence gate has two layers. A machine layer: the <code>licences</code> job in the gate and in CI fails on AGPL, SSPL, non-commercial and unknown licences. A human layer: every addition gets a row in <code>THIRD_PARTY_LICENSES.md</code> or <code>tests/corpus/LICENSES.md</code> in the same pull request.</p>
+  <p>The licence gate has two layers. A machine layer: the <code>licences</code> job in the gate and in CI fails on AGPL, SSPL, non-commercial and unknown licences. A human layer: every addition gets a row in <code>THIRD_PARTY_LICENSES.md</code> (run-time dependencies, test-only packages, fonts, installer parts, bundled programs, letter drawings, copied code, models and voices) or <code>tests/corpus/LICENSES.md</code> in the same pull request.</p>
   <div class="cols">
     <div><h3>Allowed</h3><p>MIT, BSD, Apache-2.0, ISC, MPL-2.0, LGPL, GPL-2.0-or-later, GPL-3.0, CC0, CC BY (texts and data, with attribution), OFL-1.1 (fonts only, unmodified, licence text beside them), public domain.</p></div>
     <div><h3>Refused</h3><p>AGPL, SSPL, any non-commercial or research-only licence, "no licence stated", model weights with restricted licences, voices trained on data with unclear rights.</p></div>
@@ -7782,71 +7689,71 @@ labels, body, comments, statusCheckRollup</code></pre>
 
 <section class="sec" id="delivery-files"><h2>The files</h2>
   <div class="scroll"><table class="grid files">
-    <thead><tr><th>File</th><th class="num">Lines</th><th>What it does</th></tr></thead>
+    <thead><tr><th>File</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr class="group"><th colspan="3">The decision and the rules</th></tr>
-      <tr><td><code>docs/adr/0001-integration-branch.md</code></td><td class="num" data-bar="43">43</td><td>The decision and its reasons.</td></tr>
-      <tr><td><code>.claude/rules/integration.md</code></td><td class="num" data-bar="32">32</td><td>How a change reaches <code>main</code>.</td></tr>
-      <tr><td><code>.claude/rules/licences.md</code></td><td class="num" data-bar="11">11</td><td>The licence gate.</td></tr>
-      <tr><td><code>.claude/rules/project.md</code></td><td class="num" data-bar="17">17</td><td>One checkable sentence per rule.</td></tr>
-      <tr><td><code>.claude/rules/tests.md</code></td><td class="num" data-bar="48">48</td><td>Test rules, time limit, quarantine.</td></tr>
-      <tr><td><code>.claude/settings.json</code></td><td class="num" data-bar="22">22</td><td>Denies force-push; registers the merge-guard hook.</td></tr>
-      <tr><td><code>.claude/hooks/owner-merge-guard.py</code></td><td class="num" data-bar="117">117</td><td>Stops direct merges.</td></tr>
-      <tr><td><code>CONTRIBUTING.md</code></td><td class="num" data-bar="75">75</td><td>The process for people.</td></tr>
-      <tr><td><code>docs/release-checklist.md</code></td><td class="num" data-bar="40">40</td><td>Automatic, by-hand, release and after-the-tag steps.</td></tr>
-      <tr><td><code>docs/agents/first-of-its-kind.md</code></td><td class="num" data-bar="16">16</td><td>What a first module of each kind must add.</td></tr>
-      <tr><td><code>docs/agents/triage-labels.md</code></td><td class="num" data-bar="42">42</td><td>The five triage labels. Copied from mattpocock/skills 1.3.1 under MIT.</td></tr>
-      <tr><td><code>docs/agents/issue-tracker.md</code></td><td class="num" data-bar="73">73</td><td>How issues are used. Copied under MIT.</td></tr>
-      <tr><td><code>docs/agents/domain.md</code></td><td class="num" data-bar="83">83</td><td>Where domain docs live. Copied under MIT.</td></tr>
-      <tr class="group"><th colspan="3">Workflows</th></tr>
-      <tr><td><code>.github/workflows/gate.yml</code></td><td class="num" data-bar="197">197</td><td>The gate on pull requests into <code>integration</code>.</td></tr>
-      <tr><td><code>.github/workflows/integration.yml</code></td><td class="num" data-bar="174">174</td><td>Full run, report, promote.</td></tr>
-      <tr><td><code>.github/workflows/ci.yml</code></td><td class="num" data-bar="450">450</td><td>All of CI; also on pull requests into <code>main</code> and <code>release/*</code>, pushes to <code>release/*</code>, and by hand.</td></tr>
-      <tr><td><code>.github/workflows/ci-full-label.yml</code></td><td class="num" data-bar="31">31</td><td>The <code>ci:full</code> label dispatches <code>ci.yml</code>.</td></tr>
-      <tr><td><code>.github/workflows/nightly.yml</code></td><td class="num" data-bar="247">247</td><td>The nightly jobs at 02:17 UTC.</td></tr>
-      <tr><td><code>.github/workflows/release.yml</code></td><td class="num" data-bar="266">266</td><td>Tag <code>v*</code>: build, smoke, installers, PyPI, GitHub release.</td></tr>
-      <tr><td><code>.github/workflows/installers.yml</code></td><td class="num" data-bar="371">371</td><td>FFmpeg, the source archive, the three installers, tested on 4 runners.</td></tr>
-      <tr><td><code>.github/workflows/isolate.yml</code></td><td class="num" data-bar="205">205</td><td>Runs named tests many times, by hand.</td></tr>
-      <tr><td><code>.github/workflows/mutation.yml</code></td><td class="num" data-bar="97">97</td><td>Scoped mutmut, by hand.</td></tr>
-      <tr><td><code>.github/workflows/zap.yml</code></td><td class="num" data-bar="85">85</td><td>OWASP ZAP passive scan.</td></tr>
-      <tr><td><code>.github/workflows/codeql.yml</code></td><td class="num" data-bar="35">35</td><td>Code scanning.</td></tr>
-      <tr><td><code>.github/workflows/labeler.yml</code></td><td class="num" data-bar="16">16</td><td>Sets <code>risk:high</code>.</td></tr>
-      <tr><td><code>.github/workflows/ui-screens.yml</code></td><td class="num" data-bar="73">73</td><td>Screenshots of every page on a label.</td></tr>
-      <tr><td><code>.github/labeler.yml</code></td><td class="num" data-bar="14">14</td><td>The critical path patterns.</td></tr>
-      <tr><td><code>.github/dependabot.yml</code></td><td class="num"></td><td>Weekly Actions and uv updates into <code>integration</code>.</td></tr>
-      <tr class="group"><th colspan="3">CI scripts</th></tr>
-      <tr><td><code>.github/scripts/breaker.py</code></td><td class="num" data-bar="326">326</td><td>Breaker state and the may-promote decision.</td></tr>
-      <tr><td><code>.github/scripts/integration_report.py</code></td><td class="num" data-bar="396">396</td><td>Issues for red and green runs, and the promotion issue.</td></tr>
-      <tr><td><code>.github/scripts/ci_passed.py</code></td><td class="num" data-bar="92">92</td><td>Checks every matrix leg.</td></tr>
-      <tr><td><code>.github/scripts/shard.py</code></td><td class="num" data-bar="80">80</td><td>Splits tests over shards.</td></tr>
-      <tr><td><code>.github/scripts/pr_wait.py</code></td><td class="num" data-bar="116">116</td><td>The nightly 6-minute budget check.</td></tr>
-      <tr><td><code>.github/scripts/working_files.py</code></td><td class="num" data-bar="67">67</td><td>Fails if governance working files are tracked. <span class="chip">D-874</span></td></tr>
-      <tr><td><code>.github/scripts/isolate.py</code></td><td class="num" data-bar="374">374</td><td>Logic behind <code>isolate.yml</code>.</td></tr>
-      <tr><td><code>.github/scripts/mutation.py</code></td><td class="num" data-bar="157">157</td><td>Logic behind <code>mutation.yml</code>.</td></tr>
-      <tr class="group"><th colspan="3">Merge, repair and release scripts</th></tr>
-      <tr><td><code>scripts/merge_pr.py</code></td><td class="num" data-bar="205">205</td><td>The only way agents merge.</td></tr>
-      <tr><td><code>scripts/claim_fix.py</code></td><td class="num" data-bar="129">129</td><td>One fix agent at a time.</td></tr>
-      <tr><td><code>scripts/integration_cutover.sh</code></td><td class="num" data-bar="497">497</td><td>Your 7-stage cutover wizard; removed once the cutover is proven.</td></tr>
-      <tr><td><code>scripts/build_installer.py</code></td><td class="num" data-bar="353">353</td><td>Licences folder, PyInstaller freeze, then the dmg, setup.exe or AppImage.</td></tr>
-      <tr><td><code>scripts/installer_smoke.py</code></td><td class="num" data-bar="418">418</td><td>Tests an installed bundle: command line, window, browser, launch.</td></tr>
-      <tr><td><code>scripts/release_smoke.sh</code></td><td class="num" data-bar="31">31</td><td>The installed command on a corpus PDF.</td></tr>
-      <tr><td><code>scripts/zap_scan.py</code></td><td class="num" data-bar="1037">1,037</td><td>The ZAP baseline scan driver.</td></tr>
-      <tr class="group"><th colspan="3">Packaging</th></tr>
-      <tr><td><code>packaging/sci2audio.spec</code></td><td class="num" data-bar="169">169</td><td>PyInstaller spec: two programs in one folder.</td></tr>
-      <tr><td><code>packaging/app.py</code></td><td class="num" data-bar="14">14</td><td>Frozen entry point of the app; points at the bundled ffmpeg.</td></tr>
-      <tr><td><code>packaging/cli.py</code></td><td class="num" data-bar="14">14</td><td>Frozen entry point of the command line.</td></tr>
-      <tr><td><code>packaging/ffmpeg/build.sh</code></td><td class="num" data-bar="99">99</td><td>Builds audio-only LGPL FFmpeg.</td></tr>
-      <tr><td><code>packaging/ffmpeg/sources.env</code></td><td class="num" data-bar="32">32</td><td>The pinned FFmpeg sources.</td></tr>
-      <tr><td><code>packaging/ffmpeg/sources_archive.sh</code></td><td class="num" data-bar="86">86</td><td>The source archive.</td></tr>
-      <tr><td><code>packaging/tools.env</code></td><td class="num" data-bar="13">13</td><td>Inno Setup 6.7.4, appimagetool 1.9.1 and its runtime, pinned by SHA-256.</td></tr>
-      <tr><td><code>packaging/windows/sci2audio.iss</code></td><td class="num" data-bar="59">59</td><td>The per-user Windows installer.</td></tr>
-      <tr><td><code>packaging/linux/AppRun</code></td><td class="num" data-bar="9">9</td><td>No arguments starts the app; arguments start the command line.</td></tr>
-      <tr><td><code>packaging/linux/sci2audio.desktop</code></td><td class="num" data-bar="12">12</td><td>The Linux menu entry.</td></tr>
-      <tr><td><code>packaging/licenses/</code></td><td class="num"></td><td>4 files: a README plus licence texts for packages that ship none.</td></tr>
-      <tr><td><code>packaging/icons/</code></td><td class="num"></td><td>4 files: .icns, .ico, .png and <code>make_icons.py</code>.</td></tr>
+      <tr class="group"><th colspan="2">The decision and the rules</th></tr>
+      <tr><td><code>docs/adr/0001-integration-branch.md</code></td><td>The decision and its reasons.</td></tr>
+      <tr><td><code>.claude/rules/integration.md</code></td><td>How a change reaches <code>main</code>.</td></tr>
+      <tr><td><code>.claude/rules/licences.md</code></td><td>The licence gate.</td></tr>
+      <tr><td><code>.claude/rules/project.md</code></td><td>One checkable sentence per rule.</td></tr>
+      <tr><td><code>.claude/rules/tests.md</code></td><td>Test rules, time limit, quarantine.</td></tr>
+      <tr><td><code>.claude/settings.json</code></td><td>Denies force-push; registers the merge-guard hook.</td></tr>
+      <tr><td><code>.claude/hooks/owner-merge-guard.py</code></td><td>Stops direct merges.</td></tr>
+      <tr><td><code>CONTRIBUTING.md</code></td><td>The process for people.</td></tr>
+      <tr><td><code>docs/release-checklist.md</code></td><td>Automatic, by-hand, release and after-the-tag steps.</td></tr>
+      <tr><td><code>docs/agents/first-of-its-kind.md</code></td><td>What a first module of each kind must add.</td></tr>
+      <tr><td><code>docs/agents/triage-labels.md</code></td><td>The five triage labels. Copied from mattpocock/skills 1.3.1 under MIT.</td></tr>
+      <tr><td><code>docs/agents/issue-tracker.md</code></td><td>How issues are used. Copied under MIT.</td></tr>
+      <tr><td><code>docs/agents/domain.md</code></td><td>Where domain docs live. Copied under MIT.</td></tr>
+      <tr class="group"><th colspan="2">Workflows</th></tr>
+      <tr><td><code>.github/workflows/gate.yml</code></td><td>The gate on pull requests into <code>integration</code>.</td></tr>
+      <tr><td><code>.github/workflows/integration.yml</code></td><td>Full run, report, promote.</td></tr>
+      <tr><td><code>.github/workflows/ci.yml</code></td><td>All of CI; also on pull requests into <code>main</code> and <code>release/*</code>, pushes to <code>release/*</code>, and by hand.</td></tr>
+      <tr><td><code>.github/workflows/ci-full-label.yml</code></td><td>The <code>ci:full</code> label dispatches <code>ci.yml</code>.</td></tr>
+      <tr><td><code>.github/workflows/nightly.yml</code></td><td>The nightly jobs at 02:17 UTC.</td></tr>
+      <tr><td><code>.github/workflows/release.yml</code></td><td>Tag <code>v*</code>: build, smoke, installers, PyPI, GitHub release.</td></tr>
+      <tr><td><code>.github/workflows/installers.yml</code></td><td>FFmpeg, the source archive, the three installers, tested on 4 runners.</td></tr>
+      <tr><td><code>.github/workflows/isolate.yml</code></td><td>Runs named tests many times, by hand.</td></tr>
+      <tr><td><code>.github/workflows/mutation.yml</code></td><td>Scoped mutmut, by hand.</td></tr>
+      <tr><td><code>.github/workflows/zap.yml</code></td><td>OWASP ZAP passive scan.</td></tr>
+      <tr><td><code>.github/workflows/codeql.yml</code></td><td>Code scanning.</td></tr>
+      <tr><td><code>.github/workflows/labeler.yml</code></td><td>Sets <code>risk:high</code>.</td></tr>
+      <tr><td><code>.github/workflows/ui-screens.yml</code></td><td>Screenshots of every page on a label.</td></tr>
+      <tr><td><code>.github/labeler.yml</code></td><td>The critical path patterns.</td></tr>
+      <tr><td><code>.github/dependabot.yml</code></td><td>Weekly Actions and uv updates into <code>integration</code>.</td></tr>
+      <tr class="group"><th colspan="2">CI scripts</th></tr>
+      <tr><td><code>.github/scripts/breaker.py</code></td><td>Breaker state and the may-promote decision.</td></tr>
+      <tr><td><code>.github/scripts/integration_report.py</code></td><td>Issues for red and green runs, and the promotion issue.</td></tr>
+      <tr><td><code>.github/scripts/ci_passed.py</code></td><td>Checks every matrix leg.</td></tr>
+      <tr><td><code>.github/scripts/shard.py</code></td><td>Splits tests over shards.</td></tr>
+      <tr><td><code>.github/scripts/pr_wait.py</code></td><td>The nightly 6-minute budget check.</td></tr>
+      <tr><td><code>.github/scripts/working_files.py</code></td><td>Fails if governance working files are tracked. <span class="chip">D-874</span></td></tr>
+      <tr><td><code>.github/scripts/isolate.py</code></td><td>Logic behind <code>isolate.yml</code>.</td></tr>
+      <tr><td><code>.github/scripts/mutation.py</code></td><td>Logic behind <code>mutation.yml</code>.</td></tr>
+      <tr class="group"><th colspan="2">Merge, repair and release scripts</th></tr>
+      <tr><td><code>scripts/merge_pr.py</code></td><td>The only way agents merge.</td></tr>
+      <tr><td><code>scripts/claim_fix.py</code></td><td>One fix agent at a time.</td></tr>
+      <tr><td><code>scripts/integration_cutover.sh</code></td><td>Your 7-stage cutover wizard; removed once the cutover is proven.</td></tr>
+      <tr><td><code>scripts/build_installer.py</code></td><td>Licences folder, PyInstaller freeze, then the dmg, setup.exe or AppImage.</td></tr>
+      <tr><td><code>scripts/installer_smoke.py</code></td><td>Tests an installed bundle: command line, window, browser, launch.</td></tr>
+      <tr><td><code>scripts/release_smoke.sh</code></td><td>The installed command on a corpus PDF.</td></tr>
+      <tr><td><code>scripts/zap_scan.py</code></td><td>The ZAP baseline scan driver.</td></tr>
+      <tr class="group"><th colspan="2">Packaging</th></tr>
+      <tr><td><code>packaging/sci2audio.spec</code></td><td>PyInstaller spec: two programs in one folder.</td></tr>
+      <tr><td><code>packaging/app.py</code></td><td>Frozen entry point of the app; points at the bundled ffmpeg.</td></tr>
+      <tr><td><code>packaging/cli.py</code></td><td>Frozen entry point of the command line.</td></tr>
+      <tr><td><code>packaging/ffmpeg/build.sh</code></td><td>Builds audio-only LGPL FFmpeg.</td></tr>
+      <tr><td><code>packaging/ffmpeg/sources.env</code></td><td>The pinned FFmpeg sources.</td></tr>
+      <tr><td><code>packaging/ffmpeg/sources_archive.sh</code></td><td>The source archive.</td></tr>
+      <tr><td><code>packaging/tools.env</code></td><td>Inno Setup 6.7.4, appimagetool 1.9.1 and its runtime, pinned by SHA-256.</td></tr>
+      <tr><td><code>packaging/windows/sci2audio.iss</code></td><td>The per-user Windows installer.</td></tr>
+      <tr><td><code>packaging/linux/AppRun</code></td><td>No arguments starts the app; arguments start the command line.</td></tr>
+      <tr><td><code>packaging/linux/sci2audio.desktop</code></td><td>The Linux menu entry.</td></tr>
+      <tr><td><code>packaging/licenses/</code></td><td>A README plus licence texts for packages that ship none.</td></tr>
+      <tr><td><code>packaging/icons/</code></td><td>.icns, .ico, .png and <code>make_icons.py</code>.</td></tr>
     </tbody>
   </table></div>
-  <p>Ten test files cover this area with 371 test functions; the largest are <code>test_ci_workflows</code> (78), <code>test_installers</code> (74) and <code>test_integration_breaker</code> (52).</p>
+  <p>Unit tests cover this area in <code>tests/unit/test_ci_workflows.py</code>, <code>test_installers.py</code>, <code>test_integration_breaker.py</code> and the other delivery test modules.</p>
 </section>
 
 <section class="sec" id="delivery-decisions"><h2>Decisions and their reasons</h2>
@@ -7870,7 +7777,7 @@ labels, body, comments, statusCheckRollup</code></pre>
     <dt><span class="chip">ADR 0001</span> No CI on a push to <code>main</code></dt>
     <dd>It would repeat the run that passed a moment ago on the same commit. CodeQL still runs there to keep its baseline.</dd>
     <dt><span class="chip">30 Nov 2026</span> The macOS exception</dt>
-    <dd>macOS runners were missing in 9 of 12 full runs that day. You chose this over starting the run again until a runner came.</dd>
+    <dd>macOS runners were missing in most runs that day. You chose this over starting the run again until a runner came.</dd>
     <dt><span class="chip">D-669</span> R3 by cherry-pick, not a forward-merge</dt>
     <dd>Under squash merging a forward-merge loses its merge parent, and later hotfixes replay as conflicts.</dd>
     <dt><span class="chip">D-759</span> Linux runs in three shards</dt>

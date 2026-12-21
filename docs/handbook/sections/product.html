@@ -6,7 +6,6 @@
     <li><b>29</b><span>voices</span></li>
     <li><b>6</b><span>commands</span></li>
     <li><b>10</b><span>exit codes</span></li>
-    <li><b>4</b><span>releases</span></li>
   </ul>
 </header>
 
@@ -388,15 +387,8 @@ sci2audio listen paper.pdf           # play it in the browser with the text, sen
     <li><time>19 Nov 2026</time><b>1.4.0</b><p>First release for testers: installers, the app window, the German voice Thorsten, the language guess, footnotes read at their mark, subtitles, page progress, letter pace, player speed, the remembered listening position, chapter order, the <code>listen</code> command, and one folder per document's audiobook.</p></li>
     <li><time>21 Nov 2026</time><b>1.4.1</b><p>A Mac fix: the app opens again from Finder or the Dock (#716).</p></li>
     <li><time>26 Nov 2026</time><b>1.5.0</b><p>Listening while the book is made, downloading the whole book later, adding chapters later, captures and the Captures page, the opt-in update check, text-step plugins, and recognising letters from glyph shapes.</p></li>
-    <li><time>since 1.5.0</time><b>Unreleased</b><p>The changelog section is still empty, although 212 commits have come since.</p></li>
+    <li><time>since 1.5.0</time><b>Unreleased</b><p>Changes land on <code>integration</code> and promote to <code>main</code> once the full suite passes.</p></li>
   </ol>
-  <h3>Commits between releases</h3>
-  <ul class="bars" data-unit="commits">
-    <li data-v="132"><span>1.0.0 to 1.4.0</span></li>
-    <li data-v="1"><span>1.4.0 to 1.4.1</span></li>
-    <li data-v="179"><span>1.4.1 to 1.5.0</span></li>
-    <li data-v="212"><span>since 1.5.0</span></li>
-  </ul>
   <aside class="callout plain"><h4>In plain words</h4><p>There is no 1.1, 1.2 or 1.3. Those were internal milestone names, and their names still appear in the code and docs, but what they planned (installers, German, plugins) shipped in 1.4.0 and 1.5.0.</p></aside>
   <details class="more"><summary>Installer sizes and speed of 1.5.0</summary>
     <div class="scroll"><table class="grid">
@@ -491,25 +483,25 @@ working folder/                  in sci2audio's data folder, or --work-folder
 <section class="sec" id="product-files">
   <h2>The files</h2>
   <div class="scroll"><table class="grid files">
-    <thead><tr><th>File</th><th class="num">Lines</th><th>What it does</th></tr></thead>
+    <thead><tr><th>File</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr class="group"><th colspan="3">Code and build</th></tr>
-      <tr><td><code>src/sci2audio/cli.py</code></td><td class="num" data-bar="1361">1361</td><td>The command line: 6 commands, exit codes, progress lines.</td></tr>
-      <tr><td><code>pyproject.toml</code></td><td class="num" data-bar="271">271</td><td>Dependencies, entry points, pytest markers, the layer rules.</td></tr>
-      <tr class="group"><th colspan="3">For users</th></tr>
-      <tr><td><code>README.md</code></td><td class="num" data-bar="144">144</td><td>Overview, the before/after example, command line, exit codes, privacy.</td></tr>
-      <tr><td><code>CHANGELOG.md</code></td><td class="num" data-bar="342">342</td><td>Releases 1.0.0, 1.4.0, 1.4.1, 1.5.0, and an empty Unreleased section.</td></tr>
-      <tr><td><code>GLOSSARY.md</code></td><td class="num" data-bar="145">145</td><td>33 domain terms in four groups.</td></tr>
-      <tr><td><code>docs/installing.md</code></td><td class="num" data-bar="90">90</td><td>Install per system, where files go, how to check a download.</td></tr>
-      <tr class="group"><th colspan="3">Reference</th></tr>
-      <tr><td><code>docs/baseline.md</code></td><td class="num" data-bar="240">240</td><td>The speed budget and measured speeds.</td></tr>
-      <tr><td><code>docs/plugins.md</code></td><td class="num" data-bar="292">292</td><td>The text-step plugin contract and its conformance suite.</td></tr>
-      <tr><td><code>docs/subtitles.md</code></td><td class="num" data-bar="47">47</td><td>SRT and WebVTT rules.</td></tr>
-      <tr><td><code>docs/readalong-format.md</code></td><td class="num" data-bar="76">76</td><td>The read-along file, version 1.</td></tr>
-      <tr><td><code>docs/unreadable-pdf-text.md</code></td><td class="num" data-bar="216">216</td><td>PDFs whose fonts give glyph numbers: detection, letter recognition, stop or warn.</td></tr>
-      <tr class="group"><th colspan="3">Learning notes</th></tr>
-      <tr><td><code>docs/learning/v1.0.md</code></td><td class="num" data-bar="39">39</td><td>A "What I learned" draft for v1.0; the parts marked <em>(Colin)</em> are yours to write.</td></tr>
-      <tr><td><code>docs/learning/phase-template.md</code></td><td class="num" data-bar="12">12</td><td>Empty template for later phases.</td></tr>
+      <tr class="group"><th colspan="2">Code and build</th></tr>
+      <tr><td><code>src/sci2audio/cli.py</code></td><td>The command line: 6 commands, exit codes, progress lines.</td></tr>
+      <tr><td><code>pyproject.toml</code></td><td>Dependencies, entry points, pytest markers, the layer rules.</td></tr>
+      <tr class="group"><th colspan="2">For users</th></tr>
+      <tr><td><code>README.md</code></td><td>Overview, the before/after example, command line, exit codes, privacy.</td></tr>
+      <tr><td><code>CHANGELOG.md</code></td><td>Releases 1.0.0, 1.4.0, 1.4.1, 1.5.0, and an empty Unreleased section.</td></tr>
+      <tr><td><code>GLOSSARY.md</code></td><td>33 domain terms in four groups.</td></tr>
+      <tr><td><code>docs/installing.md</code></td><td>Install per system, where files go, how to check a download.</td></tr>
+      <tr class="group"><th colspan="2">Reference</th></tr>
+      <tr><td><code>docs/baseline.md</code></td><td>The speed budget and measured speeds.</td></tr>
+      <tr><td><code>docs/plugins.md</code></td><td>The text-step plugin contract and its conformance suite.</td></tr>
+      <tr><td><code>docs/subtitles.md</code></td><td>SRT and WebVTT rules.</td></tr>
+      <tr><td><code>docs/readalong-format.md</code></td><td>The read-along file, version 1.</td></tr>
+      <tr><td><code>docs/unreadable-pdf-text.md</code></td><td>PDFs whose fonts give glyph numbers: detection, letter recognition, stop or warn.</td></tr>
+      <tr class="group"><th colspan="2">Learning notes</th></tr>
+      <tr><td><code>docs/learning/v1.0.md</code></td><td>A "What I learned" draft for v1.0; the parts marked <em>(Colin)</em> are yours to write.</td></tr>
+      <tr><td><code>docs/learning/phase-template.md</code></td><td>Empty template for later phases.</td></tr>
     </tbody>
   </table></div>
   <details class="more"><summary>The design folder</summary>

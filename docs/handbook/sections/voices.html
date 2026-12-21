@@ -3,10 +3,9 @@
   <p class="lead">This is where the listening script becomes sound. The voices stage turns each sentence into a short WAV file; the output stage lays those files on one exact timeline, has ffmpeg encode the MP3s and the M4B from it, and writes the subtitles and the read-along file from the same timeline.</p>
   <ul class="stats">
     <li><b>29</b><span>voices</span></li>
-    <li><b>21</b><span>files in voices and output</span></li>
-    <li><b>4,227</b><span>lines</span></li>
-    <li><b>682 MB</b><span>both voice packs</span></li>
-    <li><b>244</b><span>unit test functions</span></li>
+    <li><b>2</b><span>voice packs</span></li>
+    <li><b>2</b><span>audio formats</span></li>
+    <li><b>2</b><span>subtitle formats</span></li>
   </ul>
 </header>
 
@@ -222,9 +221,9 @@
   <p>This is the only network call in this whole area, and you start it. A <b>sha256</b> is a fingerprint of a file's bytes: if a single byte differs, the fingerprint differs. Every file is pinned by revision and sha256 and comes from huggingface.co or github.com, both of which redirect to their own download servers.</p>
   <h3>How much it fetches</h3>
   <ul class="bars" data-unit="bytes">
-    <li data-v="354676526"><span>English: 31 files</span></li>
-    <li data-v="327757383"><span>German: 3 files</span></li>
-    <li data-v="682433909"><span>Both packs: 34 files</span></li>
+    <li data-v="354676526"><span>English pack</span></li>
+    <li data-v="327757383"><span>German pack</span></li>
+    <li data-v="682433909"><span>Both packs</span></li>
   </ul>
   <p>English is the Kokoro config and weights, 28 voice files and the spaCy wheel. German is three files, one of them a <code>config.json</code> byte-identical to the English one.</p>
   <h3>Where the files land</h3>
@@ -605,42 +604,42 @@ lines.</code></pre>
 <section class="sec" id="voices-files">
   <h2>The files</h2>
   <div class="scroll"><table class="grid files">
-    <thead><tr><th>File</th><th class="num">Lines</th><th>What it does</th></tr></thead>
+    <thead><tr><th>File</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr class="group"><th colspan="3">voices</th></tr>
-      <tr><td><code>voices/__init__.py</code></td><td class="num" data-bar="136">136</td><td>Public surface; nothing imports torch or kokoro at import time</td></tr>
-      <tr><td><code>voices/types.py</code></td><td class="num" data-bar="213">213</td><td>Contract value objects (Abogen, MIT, with sci2audio changes)</td></tr>
-      <tr><td><code>voices/engine.py</code></td><td class="num" data-bar="136">136</td><td><code>Engine</code> and <code>EngineSession</code> protocols, <code>API_VERSION</code></td></tr>
-      <tr><td><code>voices/errors.py</code></td><td class="num" data-bar="88">88</td><td>The <code>EngineError</code> family (Abogen; only header and docstring changed)</td></tr>
-      <tr><td><code>voices/kokoro_engine.py</code></td><td class="num" data-bar="477">477</td><td>Kokoro adapter: voice list, engine, session, pipeline factory</td></tr>
-      <tr><td><code>voices/kokoro_german.py</code></td><td class="num" data-bar="289">289</td><td>German pipeline: sound mapping, splitting, checkpoint fix</td></tr>
-      <tr><td><code>voices/espeak.py</code></td><td class="num" data-bar="142">142</td><td>Checks espeak-ng's data path before espeak-ng can <code>exit(1)</code></td></tr>
-      <tr><td><code>voices/letters.py</code></td><td class="num" data-bar="149">149</td><td>Finds spelled letters and builds the speed of each sound</td></tr>
-      <tr><td><code>voices/download.py</code></td><td class="num" data-bar="438">438</td><td>The download you start: pinned URLs, sizes, sha256</td></tr>
-      <tr><td><code>voices/runtime.py</code></td><td class="num" data-bar="37">37</td><td><code>prepare_environment</code>: MPS fallback, offline flag, spaCy path</td></tr>
-      <tr><td><code>voices/wav.py</code></td><td class="num" data-bar="122">122</td><td>Float to 16-bit WAV, <code>speak_to_wav</code>, <code>preview</code></td></tr>
-      <tr class="group"><th colspan="3">output</th></tr>
-      <tr><td><code>output/__init__.py</code></td><td class="num" data-bar="78">78</td><td>Public surface</td></tr>
-      <tr><td><code>output/model.py</code></td><td class="num" data-bar="155">155</td><td><code>Pause</code>, <code>Spoken</code>, <code>Chapter</code>, <code>BookInfo</code>, <code>OutputSettings</code>, <code>Written</code>, <code>BookKind</code></td></tr>
-      <tr><td><code>output/timeline.py</code></td><td class="num" data-bar="113">113</td><td>Pure sample-exact layout</td></tr>
-      <tr><td><code>output/wav.py</code></td><td class="num" data-bar="147">147</td><td>Reads chunk WAV headers and frames; edge trim; silence</td></tr>
-      <tr><td><code>output/write.py</code></td><td class="num" data-bar="484">484</td><td><code>write_audiobook</code>, target names, ffmpeg arguments, ffmetadata, atomic commit</td></tr>
-      <tr><td><code>output/chapters.py</code></td><td class="num" data-bar="448">448</td><td><code>BookWriter</code>, <code>write_book_file</code>, <code>chapter_fingerprint</code></td></tr>
-      <tr><td><code>output/ffmpeg.py</code></td><td class="num" data-bar="111">111</td><td><code>find_ffmpeg</code>, <code>Ffmpeg.run</code></td></tr>
-      <tr><td><code>output/names.py</code></td><td class="num" data-bar="128">128</td><td>Safe file names on every system</td></tr>
-      <tr><td><code>output/subtitles.py</code></td><td class="num" data-bar="159">159</td><td>Cues, line wrapping, SRT and VTT text</td></tr>
-      <tr><td><code>output/readalong.py</code></td><td class="num" data-bar="177">177</td><td>Read-along version 1: build, to and from JSON</td></tr>
-      <tr class="group"><th colspan="3">core, testing and docs</th></tr>
-      <tr><td><code>core/audio.py</code></td><td class="num" data-bar="42">42</td><td><code>AudioChunk</code></td></tr>
-      <tr><td><code>core/export.py</code></td><td class="num" data-bar="76">76</td><td><code>to_data</code> and <code>from_data</code> for golden files and saved jobs <span class="chip">D-60</span></td></tr>
-      <tr><td><code>testing/voices.py</code></td><td class="num" data-bar="194">194</td><td>Conformance suite <code>check_voice_engine</code></td></tr>
-      <tr><td><code>docs/subtitles.md</code></td><td class="num" data-bar="47">47</td><td>The subtitle spec for users</td></tr>
-      <tr><td><code>docs/readalong-format.md</code></td><td class="num" data-bar="76">76</td><td>The read-along format spec</td></tr>
+      <tr class="group"><th colspan="2">voices</th></tr>
+      <tr><td><code>voices/__init__.py</code></td><td>Public surface; nothing imports torch or kokoro at import time</td></tr>
+      <tr><td><code>voices/types.py</code></td><td>Contract value objects (Abogen, MIT, with sci2audio changes)</td></tr>
+      <tr><td><code>voices/engine.py</code></td><td><code>Engine</code> and <code>EngineSession</code> protocols, <code>API_VERSION</code></td></tr>
+      <tr><td><code>voices/errors.py</code></td><td>The <code>EngineError</code> family (Abogen; only header and docstring changed)</td></tr>
+      <tr><td><code>voices/kokoro_engine.py</code></td><td>Kokoro adapter: voice list, engine, session, pipeline factory</td></tr>
+      <tr><td><code>voices/kokoro_german.py</code></td><td>German pipeline: sound mapping, splitting, checkpoint fix</td></tr>
+      <tr><td><code>voices/espeak.py</code></td><td>Checks espeak-ng's data path before espeak-ng can <code>exit(1)</code></td></tr>
+      <tr><td><code>voices/letters.py</code></td><td>Finds spelled letters and builds the speed of each sound</td></tr>
+      <tr><td><code>voices/download.py</code></td><td>The download you start: pinned URLs, sizes, sha256</td></tr>
+      <tr><td><code>voices/runtime.py</code></td><td><code>prepare_environment</code>: MPS fallback, offline flag, spaCy path</td></tr>
+      <tr><td><code>voices/wav.py</code></td><td>Float to 16-bit WAV, <code>speak_to_wav</code>, <code>preview</code></td></tr>
+      <tr class="group"><th colspan="2">output</th></tr>
+      <tr><td><code>output/__init__.py</code></td><td>Public surface</td></tr>
+      <tr><td><code>output/model.py</code></td><td><code>Pause</code>, <code>Spoken</code>, <code>Chapter</code>, <code>BookInfo</code>, <code>OutputSettings</code>, <code>Written</code>, <code>BookKind</code></td></tr>
+      <tr><td><code>output/timeline.py</code></td><td>Pure sample-exact layout</td></tr>
+      <tr><td><code>output/wav.py</code></td><td>Reads chunk WAV headers and frames; edge trim; silence</td></tr>
+      <tr><td><code>output/write.py</code></td><td><code>write_audiobook</code>, target names, ffmpeg arguments, ffmetadata, atomic commit</td></tr>
+      <tr><td><code>output/chapters.py</code></td><td><code>BookWriter</code>, <code>write_book_file</code>, <code>chapter_fingerprint</code></td></tr>
+      <tr><td><code>output/ffmpeg.py</code></td><td><code>find_ffmpeg</code>, <code>Ffmpeg.run</code></td></tr>
+      <tr><td><code>output/names.py</code></td><td>Safe file names on every system</td></tr>
+      <tr><td><code>output/subtitles.py</code></td><td>Cues, line wrapping, SRT and VTT text</td></tr>
+      <tr><td><code>output/readalong.py</code></td><td>Read-along version 1: build, to and from JSON</td></tr>
+      <tr class="group"><th colspan="2">core, testing and docs</th></tr>
+      <tr><td><code>core/audio.py</code></td><td><code>AudioChunk</code></td></tr>
+      <tr><td><code>core/export.py</code></td><td><code>to_data</code> and <code>from_data</code> for golden files and saved jobs <span class="chip">D-60</span></td></tr>
+      <tr><td><code>testing/voices.py</code></td><td>Conformance suite <code>check_voice_engine</code></td></tr>
+      <tr><td><code>docs/subtitles.md</code></td><td>The subtitle spec for users</td></tr>
+      <tr><td><code>docs/readalong-format.md</code></td><td>The read-along format spec</td></tr>
     </tbody>
   </table></div>
   <aside class="callout warn"><h4>Easy to get wrong</h4><p>There are two <code>wav.py</code> files. <code>voices/wav.py</code> writes chunk WAVs; <code>output/wav.py</code> reads and trims them.</p></aside>
   <details class="more"><summary>Where the tests are</summary>
-    <p>244 test functions in 17 files: 104 in <code>tests/unit/test_voices_*.py</code> and 140 in <code>test_output_*.py</code>, plus 11 in <code>test_voice_packs_installed.py</code>. Parametrized cases run more. The tests with the real model are <code>tests/integration/test_voice_kokoro.py</code>, <code>test_voice_kokoro_german.py</code> and <code>test_voice_letter_pace.py</code>.</p>
+    <p>Unit tests live in <code>tests/unit/test_voices_*.py</code>, <code>test_output_*.py</code> and <code>test_voice_packs_installed.py</code>. The tests with the real model are <code>tests/integration/test_voice_kokoro.py</code>, <code>test_voice_kokoro_german.py</code> and <code>test_voice_letter_pace.py</code>.</p>
   </details>
 </section>
 

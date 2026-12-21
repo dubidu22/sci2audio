@@ -3,10 +3,8 @@
   <p class="lead">How a change travels from an issue you marked to the <code>main</code> branch, who may merge what, what happens when the tests go red, and how a release and its installers are made. This is the machinery that lets many changes land in a day while <code>main</code> stays the last state known to work.</p>
   <ul class="stats">
     <li><b>13</b><span>workflows</span></li>
-    <li><b>2,247</b><span>lines of workflow</span></li>
-    <li><b>610</b><span>merged pull requests</span></li>
-    <li><b>68</b><span>full runs on integration</span></li>
-    <li><b>371</b><span>tests of this area</span></li>
+    <li><b>3</b><span>operating systems</span></li>
+    <li><b>5</b><span>triage labels</span></li>
   </ul>
 </header>
 
@@ -243,15 +241,8 @@
   <aside class="callout why"><h4>Why it is built this way</h4><p>You have no standing bypass. The ADR's reason: "every agent acts as his GitHub user, so his bypass would be theirs". If any promotion step fails, <code>--promotion failed</code> opens or comments on a <code>ready-for-human</code> issue for you. <span class="chip">ADR 0001</span></p></aside>
   <details class="more"><summary>The macOS exception and jobs without a runner</summary>
     <p>A job that got no runner is one GitHub gave up without starting: it reads as cancelled, with no runner id and no steps. Such a run gives no verdict. It is not red, not green, and does not promote. You get one <code>ready-for-human</code> issue instead of a fix agent searching innocent commits.</p>
-    <p>The one exception: if every other job passed and the only job that did not run is <code>tests (macos-latest)</code>, the run counts as green and promotes. You decided this on 30 Nov, when macOS runners were missing in 9 of 12 full runs that day. It applies only on a run's first attempt, and all 12 jobs in <code>MUST_RUN</code> must be listed.</p>
+    <p>The one exception: if every other job passed and the only job that did not run is <code>tests (macos-latest)</code>, the run counts as green and promotes. You decided this on 30 Nov, when macOS runners were missing in most runs that day. It applies only on a run's first attempt, and all 12 jobs in <code>MUST_RUN</code> must be listed.</p>
   </details>
-  <h3>How the 68 runs so far ended</h3>
-  <ul class="bars" data-unit="runs">
-    <li data-v="36"><span>success</span></li>
-    <li data-v="18"><span>failure</span></li>
-    <li data-v="14"><span>cancelled</span></li>
-  </ul>
-  <p>Every run of <code>integration.yml</code> from 2026-11-30T16:06Z. At the time of writing, <code>main</code> and <code>integration</code> both stood at <code>717a0d8</code>: fully promoted.</p>
 </section>
 
 <section class="sec" id="delivery-red"><h2>A red integration and the circuit breaker</h2>
@@ -430,19 +421,7 @@
 </section>
 
 <section class="sec" id="delivery-rules"><h2>Licences, labels and the rules agents work under</h2>
-  <h3>What sits in THIRD_PARTY_LICENSES.md</h3>
-  <ul class="bars" data-unit="rows">
-    <li data-v="30"><span>run-time dependencies</span></li>
-    <li data-v="15"><span>test-only</span></li>
-    <li data-v="12"><span>fonts</span></li>
-    <li data-v="8"><span>installer parts</span></li>
-    <li data-v="7"><span>bundled programs</span></li>
-    <li data-v="5"><span>letter drawings</span></li>
-    <li data-v="4"><span>copied code</span></li>
-    <li data-v="3"><span>models and voices</span></li>
-    <li data-v="1"><span>external program</span></li>
-  </ul>
-  <p>85 rows in 9 tables. The licence gate has two layers. A machine layer: the <code>licences</code> job in the gate and in CI fails on AGPL, SSPL, non-commercial and unknown licences. A human layer: every addition gets a row in <code>THIRD_PARTY_LICENSES.md</code> or <code>tests/corpus/LICENSES.md</code> in the same pull request.</p>
+  <p>The licence gate has two layers. A machine layer: the <code>licences</code> job in the gate and in CI fails on AGPL, SSPL, non-commercial and unknown licences. A human layer: every addition gets a row in <code>THIRD_PARTY_LICENSES.md</code> (run-time dependencies, test-only packages, fonts, installer parts, bundled programs, letter drawings, copied code, models and voices) or <code>tests/corpus/LICENSES.md</code> in the same pull request.</p>
   <div class="cols">
     <div><h3>Allowed</h3><p>MIT, BSD, Apache-2.0, ISC, MPL-2.0, LGPL, GPL-2.0-or-later, GPL-3.0, CC0, CC BY (texts and data, with attribution), OFL-1.1 (fonts only, unmodified, licence text beside them), public domain.</p></div>
     <div><h3>Refused</h3><p>AGPL, SSPL, any non-commercial or research-only licence, "no licence stated", model weights with restricted licences, voices trained on data with unclear rights.</p></div>
@@ -501,71 +480,71 @@ labels, body, comments, statusCheckRollup</code></pre>
 
 <section class="sec" id="delivery-files"><h2>The files</h2>
   <div class="scroll"><table class="grid files">
-    <thead><tr><th>File</th><th class="num">Lines</th><th>What it does</th></tr></thead>
+    <thead><tr><th>File</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr class="group"><th colspan="3">The decision and the rules</th></tr>
-      <tr><td><code>docs/adr/0001-integration-branch.md</code></td><td class="num" data-bar="43">43</td><td>The decision and its reasons.</td></tr>
-      <tr><td><code>.claude/rules/integration.md</code></td><td class="num" data-bar="32">32</td><td>How a change reaches <code>main</code>.</td></tr>
-      <tr><td><code>.claude/rules/licences.md</code></td><td class="num" data-bar="11">11</td><td>The licence gate.</td></tr>
-      <tr><td><code>.claude/rules/project.md</code></td><td class="num" data-bar="17">17</td><td>One checkable sentence per rule.</td></tr>
-      <tr><td><code>.claude/rules/tests.md</code></td><td class="num" data-bar="48">48</td><td>Test rules, time limit, quarantine.</td></tr>
-      <tr><td><code>.claude/settings.json</code></td><td class="num" data-bar="22">22</td><td>Denies force-push; registers the merge-guard hook.</td></tr>
-      <tr><td><code>.claude/hooks/owner-merge-guard.py</code></td><td class="num" data-bar="117">117</td><td>Stops direct merges.</td></tr>
-      <tr><td><code>CONTRIBUTING.md</code></td><td class="num" data-bar="75">75</td><td>The process for people.</td></tr>
-      <tr><td><code>docs/release-checklist.md</code></td><td class="num" data-bar="40">40</td><td>Automatic, by-hand, release and after-the-tag steps.</td></tr>
-      <tr><td><code>docs/agents/first-of-its-kind.md</code></td><td class="num" data-bar="16">16</td><td>What a first module of each kind must add.</td></tr>
-      <tr><td><code>docs/agents/triage-labels.md</code></td><td class="num" data-bar="42">42</td><td>The five triage labels. Copied from mattpocock/skills 1.3.1 under MIT.</td></tr>
-      <tr><td><code>docs/agents/issue-tracker.md</code></td><td class="num" data-bar="73">73</td><td>How issues are used. Copied under MIT.</td></tr>
-      <tr><td><code>docs/agents/domain.md</code></td><td class="num" data-bar="83">83</td><td>Where domain docs live. Copied under MIT.</td></tr>
-      <tr class="group"><th colspan="3">Workflows</th></tr>
-      <tr><td><code>.github/workflows/gate.yml</code></td><td class="num" data-bar="197">197</td><td>The gate on pull requests into <code>integration</code>.</td></tr>
-      <tr><td><code>.github/workflows/integration.yml</code></td><td class="num" data-bar="174">174</td><td>Full run, report, promote.</td></tr>
-      <tr><td><code>.github/workflows/ci.yml</code></td><td class="num" data-bar="450">450</td><td>All of CI; also on pull requests into <code>main</code> and <code>release/*</code>, pushes to <code>release/*</code>, and by hand.</td></tr>
-      <tr><td><code>.github/workflows/ci-full-label.yml</code></td><td class="num" data-bar="31">31</td><td>The <code>ci:full</code> label dispatches <code>ci.yml</code>.</td></tr>
-      <tr><td><code>.github/workflows/nightly.yml</code></td><td class="num" data-bar="247">247</td><td>The nightly jobs at 02:17 UTC.</td></tr>
-      <tr><td><code>.github/workflows/release.yml</code></td><td class="num" data-bar="266">266</td><td>Tag <code>v*</code>: build, smoke, installers, PyPI, GitHub release.</td></tr>
-      <tr><td><code>.github/workflows/installers.yml</code></td><td class="num" data-bar="371">371</td><td>FFmpeg, the source archive, the three installers, tested on 4 runners.</td></tr>
-      <tr><td><code>.github/workflows/isolate.yml</code></td><td class="num" data-bar="205">205</td><td>Runs named tests many times, by hand.</td></tr>
-      <tr><td><code>.github/workflows/mutation.yml</code></td><td class="num" data-bar="97">97</td><td>Scoped mutmut, by hand.</td></tr>
-      <tr><td><code>.github/workflows/zap.yml</code></td><td class="num" data-bar="85">85</td><td>OWASP ZAP passive scan.</td></tr>
-      <tr><td><code>.github/workflows/codeql.yml</code></td><td class="num" data-bar="35">35</td><td>Code scanning.</td></tr>
-      <tr><td><code>.github/workflows/labeler.yml</code></td><td class="num" data-bar="16">16</td><td>Sets <code>risk:high</code>.</td></tr>
-      <tr><td><code>.github/workflows/ui-screens.yml</code></td><td class="num" data-bar="73">73</td><td>Screenshots of every page on a label.</td></tr>
-      <tr><td><code>.github/labeler.yml</code></td><td class="num" data-bar="14">14</td><td>The critical path patterns.</td></tr>
-      <tr><td><code>.github/dependabot.yml</code></td><td class="num"></td><td>Weekly Actions and uv updates into <code>integration</code>.</td></tr>
-      <tr class="group"><th colspan="3">CI scripts</th></tr>
-      <tr><td><code>.github/scripts/breaker.py</code></td><td class="num" data-bar="326">326</td><td>Breaker state and the may-promote decision.</td></tr>
-      <tr><td><code>.github/scripts/integration_report.py</code></td><td class="num" data-bar="396">396</td><td>Issues for red and green runs, and the promotion issue.</td></tr>
-      <tr><td><code>.github/scripts/ci_passed.py</code></td><td class="num" data-bar="92">92</td><td>Checks every matrix leg.</td></tr>
-      <tr><td><code>.github/scripts/shard.py</code></td><td class="num" data-bar="80">80</td><td>Splits tests over shards.</td></tr>
-      <tr><td><code>.github/scripts/pr_wait.py</code></td><td class="num" data-bar="116">116</td><td>The nightly 6-minute budget check.</td></tr>
-      <tr><td><code>.github/scripts/working_files.py</code></td><td class="num" data-bar="67">67</td><td>Fails if governance working files are tracked. <span class="chip">D-874</span></td></tr>
-      <tr><td><code>.github/scripts/isolate.py</code></td><td class="num" data-bar="374">374</td><td>Logic behind <code>isolate.yml</code>.</td></tr>
-      <tr><td><code>.github/scripts/mutation.py</code></td><td class="num" data-bar="157">157</td><td>Logic behind <code>mutation.yml</code>.</td></tr>
-      <tr class="group"><th colspan="3">Merge, repair and release scripts</th></tr>
-      <tr><td><code>scripts/merge_pr.py</code></td><td class="num" data-bar="205">205</td><td>The only way agents merge.</td></tr>
-      <tr><td><code>scripts/claim_fix.py</code></td><td class="num" data-bar="129">129</td><td>One fix agent at a time.</td></tr>
-      <tr><td><code>scripts/integration_cutover.sh</code></td><td class="num" data-bar="497">497</td><td>Your 7-stage cutover wizard; removed once the cutover is proven.</td></tr>
-      <tr><td><code>scripts/build_installer.py</code></td><td class="num" data-bar="353">353</td><td>Licences folder, PyInstaller freeze, then the dmg, setup.exe or AppImage.</td></tr>
-      <tr><td><code>scripts/installer_smoke.py</code></td><td class="num" data-bar="418">418</td><td>Tests an installed bundle: command line, window, browser, launch.</td></tr>
-      <tr><td><code>scripts/release_smoke.sh</code></td><td class="num" data-bar="31">31</td><td>The installed command on a corpus PDF.</td></tr>
-      <tr><td><code>scripts/zap_scan.py</code></td><td class="num" data-bar="1037">1,037</td><td>The ZAP baseline scan driver.</td></tr>
-      <tr class="group"><th colspan="3">Packaging</th></tr>
-      <tr><td><code>packaging/sci2audio.spec</code></td><td class="num" data-bar="169">169</td><td>PyInstaller spec: two programs in one folder.</td></tr>
-      <tr><td><code>packaging/app.py</code></td><td class="num" data-bar="14">14</td><td>Frozen entry point of the app; points at the bundled ffmpeg.</td></tr>
-      <tr><td><code>packaging/cli.py</code></td><td class="num" data-bar="14">14</td><td>Frozen entry point of the command line.</td></tr>
-      <tr><td><code>packaging/ffmpeg/build.sh</code></td><td class="num" data-bar="99">99</td><td>Builds audio-only LGPL FFmpeg.</td></tr>
-      <tr><td><code>packaging/ffmpeg/sources.env</code></td><td class="num" data-bar="32">32</td><td>The pinned FFmpeg sources.</td></tr>
-      <tr><td><code>packaging/ffmpeg/sources_archive.sh</code></td><td class="num" data-bar="86">86</td><td>The source archive.</td></tr>
-      <tr><td><code>packaging/tools.env</code></td><td class="num" data-bar="13">13</td><td>Inno Setup 6.7.4, appimagetool 1.9.1 and its runtime, pinned by SHA-256.</td></tr>
-      <tr><td><code>packaging/windows/sci2audio.iss</code></td><td class="num" data-bar="59">59</td><td>The per-user Windows installer.</td></tr>
-      <tr><td><code>packaging/linux/AppRun</code></td><td class="num" data-bar="9">9</td><td>No arguments starts the app; arguments start the command line.</td></tr>
-      <tr><td><code>packaging/linux/sci2audio.desktop</code></td><td class="num" data-bar="12">12</td><td>The Linux menu entry.</td></tr>
-      <tr><td><code>packaging/licenses/</code></td><td class="num"></td><td>4 files: a README plus licence texts for packages that ship none.</td></tr>
-      <tr><td><code>packaging/icons/</code></td><td class="num"></td><td>4 files: .icns, .ico, .png and <code>make_icons.py</code>.</td></tr>
+      <tr class="group"><th colspan="2">The decision and the rules</th></tr>
+      <tr><td><code>docs/adr/0001-integration-branch.md</code></td><td>The decision and its reasons.</td></tr>
+      <tr><td><code>.claude/rules/integration.md</code></td><td>How a change reaches <code>main</code>.</td></tr>
+      <tr><td><code>.claude/rules/licences.md</code></td><td>The licence gate.</td></tr>
+      <tr><td><code>.claude/rules/project.md</code></td><td>One checkable sentence per rule.</td></tr>
+      <tr><td><code>.claude/rules/tests.md</code></td><td>Test rules, time limit, quarantine.</td></tr>
+      <tr><td><code>.claude/settings.json</code></td><td>Denies force-push; registers the merge-guard hook.</td></tr>
+      <tr><td><code>.claude/hooks/owner-merge-guard.py</code></td><td>Stops direct merges.</td></tr>
+      <tr><td><code>CONTRIBUTING.md</code></td><td>The process for people.</td></tr>
+      <tr><td><code>docs/release-checklist.md</code></td><td>Automatic, by-hand, release and after-the-tag steps.</td></tr>
+      <tr><td><code>docs/agents/first-of-its-kind.md</code></td><td>What a first module of each kind must add.</td></tr>
+      <tr><td><code>docs/agents/triage-labels.md</code></td><td>The five triage labels. Copied from mattpocock/skills 1.3.1 under MIT.</td></tr>
+      <tr><td><code>docs/agents/issue-tracker.md</code></td><td>How issues are used. Copied under MIT.</td></tr>
+      <tr><td><code>docs/agents/domain.md</code></td><td>Where domain docs live. Copied under MIT.</td></tr>
+      <tr class="group"><th colspan="2">Workflows</th></tr>
+      <tr><td><code>.github/workflows/gate.yml</code></td><td>The gate on pull requests into <code>integration</code>.</td></tr>
+      <tr><td><code>.github/workflows/integration.yml</code></td><td>Full run, report, promote.</td></tr>
+      <tr><td><code>.github/workflows/ci.yml</code></td><td>All of CI; also on pull requests into <code>main</code> and <code>release/*</code>, pushes to <code>release/*</code>, and by hand.</td></tr>
+      <tr><td><code>.github/workflows/ci-full-label.yml</code></td><td>The <code>ci:full</code> label dispatches <code>ci.yml</code>.</td></tr>
+      <tr><td><code>.github/workflows/nightly.yml</code></td><td>The nightly jobs at 02:17 UTC.</td></tr>
+      <tr><td><code>.github/workflows/release.yml</code></td><td>Tag <code>v*</code>: build, smoke, installers, PyPI, GitHub release.</td></tr>
+      <tr><td><code>.github/workflows/installers.yml</code></td><td>FFmpeg, the source archive, the three installers, tested on 4 runners.</td></tr>
+      <tr><td><code>.github/workflows/isolate.yml</code></td><td>Runs named tests many times, by hand.</td></tr>
+      <tr><td><code>.github/workflows/mutation.yml</code></td><td>Scoped mutmut, by hand.</td></tr>
+      <tr><td><code>.github/workflows/zap.yml</code></td><td>OWASP ZAP passive scan.</td></tr>
+      <tr><td><code>.github/workflows/codeql.yml</code></td><td>Code scanning.</td></tr>
+      <tr><td><code>.github/workflows/labeler.yml</code></td><td>Sets <code>risk:high</code>.</td></tr>
+      <tr><td><code>.github/workflows/ui-screens.yml</code></td><td>Screenshots of every page on a label.</td></tr>
+      <tr><td><code>.github/labeler.yml</code></td><td>The critical path patterns.</td></tr>
+      <tr><td><code>.github/dependabot.yml</code></td><td>Weekly Actions and uv updates into <code>integration</code>.</td></tr>
+      <tr class="group"><th colspan="2">CI scripts</th></tr>
+      <tr><td><code>.github/scripts/breaker.py</code></td><td>Breaker state and the may-promote decision.</td></tr>
+      <tr><td><code>.github/scripts/integration_report.py</code></td><td>Issues for red and green runs, and the promotion issue.</td></tr>
+      <tr><td><code>.github/scripts/ci_passed.py</code></td><td>Checks every matrix leg.</td></tr>
+      <tr><td><code>.github/scripts/shard.py</code></td><td>Splits tests over shards.</td></tr>
+      <tr><td><code>.github/scripts/pr_wait.py</code></td><td>The nightly 6-minute budget check.</td></tr>
+      <tr><td><code>.github/scripts/working_files.py</code></td><td>Fails if governance working files are tracked. <span class="chip">D-874</span></td></tr>
+      <tr><td><code>.github/scripts/isolate.py</code></td><td>Logic behind <code>isolate.yml</code>.</td></tr>
+      <tr><td><code>.github/scripts/mutation.py</code></td><td>Logic behind <code>mutation.yml</code>.</td></tr>
+      <tr class="group"><th colspan="2">Merge, repair and release scripts</th></tr>
+      <tr><td><code>scripts/merge_pr.py</code></td><td>The only way agents merge.</td></tr>
+      <tr><td><code>scripts/claim_fix.py</code></td><td>One fix agent at a time.</td></tr>
+      <tr><td><code>scripts/integration_cutover.sh</code></td><td>Your 7-stage cutover wizard; removed once the cutover is proven.</td></tr>
+      <tr><td><code>scripts/build_installer.py</code></td><td>Licences folder, PyInstaller freeze, then the dmg, setup.exe or AppImage.</td></tr>
+      <tr><td><code>scripts/installer_smoke.py</code></td><td>Tests an installed bundle: command line, window, browser, launch.</td></tr>
+      <tr><td><code>scripts/release_smoke.sh</code></td><td>The installed command on a corpus PDF.</td></tr>
+      <tr><td><code>scripts/zap_scan.py</code></td><td>The ZAP baseline scan driver.</td></tr>
+      <tr class="group"><th colspan="2">Packaging</th></tr>
+      <tr><td><code>packaging/sci2audio.spec</code></td><td>PyInstaller spec: two programs in one folder.</td></tr>
+      <tr><td><code>packaging/app.py</code></td><td>Frozen entry point of the app; points at the bundled ffmpeg.</td></tr>
+      <tr><td><code>packaging/cli.py</code></td><td>Frozen entry point of the command line.</td></tr>
+      <tr><td><code>packaging/ffmpeg/build.sh</code></td><td>Builds audio-only LGPL FFmpeg.</td></tr>
+      <tr><td><code>packaging/ffmpeg/sources.env</code></td><td>The pinned FFmpeg sources.</td></tr>
+      <tr><td><code>packaging/ffmpeg/sources_archive.sh</code></td><td>The source archive.</td></tr>
+      <tr><td><code>packaging/tools.env</code></td><td>Inno Setup 6.7.4, appimagetool 1.9.1 and its runtime, pinned by SHA-256.</td></tr>
+      <tr><td><code>packaging/windows/sci2audio.iss</code></td><td>The per-user Windows installer.</td></tr>
+      <tr><td><code>packaging/linux/AppRun</code></td><td>No arguments starts the app; arguments start the command line.</td></tr>
+      <tr><td><code>packaging/linux/sci2audio.desktop</code></td><td>The Linux menu entry.</td></tr>
+      <tr><td><code>packaging/licenses/</code></td><td>A README plus licence texts for packages that ship none.</td></tr>
+      <tr><td><code>packaging/icons/</code></td><td>.icns, .ico, .png and <code>make_icons.py</code>.</td></tr>
     </tbody>
   </table></div>
-  <p>Ten test files cover this area with 371 test functions; the largest are <code>test_ci_workflows</code> (78), <code>test_installers</code> (74) and <code>test_integration_breaker</code> (52).</p>
+  <p>Unit tests cover this area in <code>tests/unit/test_ci_workflows.py</code>, <code>test_installers.py</code>, <code>test_integration_breaker.py</code> and the other delivery test modules.</p>
 </section>
 
 <section class="sec" id="delivery-decisions"><h2>Decisions and their reasons</h2>
@@ -589,7 +568,7 @@ labels, body, comments, statusCheckRollup</code></pre>
     <dt><span class="chip">ADR 0001</span> No CI on a push to <code>main</code></dt>
     <dd>It would repeat the run that passed a moment ago on the same commit. CodeQL still runs there to keep its baseline.</dd>
     <dt><span class="chip">30 Nov 2026</span> The macOS exception</dt>
-    <dd>macOS runners were missing in 9 of 12 full runs that day. You chose this over starting the run again until a runner came.</dd>
+    <dd>macOS runners were missing in most runs that day. You chose this over starting the run again until a runner came.</dd>
     <dt><span class="chip">D-669</span> R3 by cherry-pick, not a forward-merge</dt>
     <dd>Under squash merging a forward-merge loses its merge parent, and later hotfixes replay as conflicts.</dd>
     <dt><span class="chip">D-759</span> Linux runs in three shards</dt>
