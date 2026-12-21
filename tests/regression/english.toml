@@ -7309,7 +7309,7 @@ expected = [
     "As in reference 3 m squared here.",
     "see references 12 and 13 mg and references 2 to 6 kg here.",
     "see references 12 or 13 K and reference 12, page 3, and reference 4 mg here.",
-    "see reference 12K and reference 12 °C here.",
+    "see reference 12K and reference 12 degrees Celsius here.",
     "In reference 3 kg were used.",
     "In reference 12 5 kilograms were used.",
     "Müller showed 5 milligrams here.",
@@ -9395,7 +9395,7 @@ expected = [
     "It is 5 degrees Celsius greater than 3 times here.",
     "It is 5 degrees Fahrenheit greater than 3 times here.",
     "It is 5 degrees Celsius less than 3 times here.",
-    "In °C greater than 3 times here.",
+    "In degrees Celsius greater than 3 times here.",
     "It is 5 kilograms greater than 3 times here.",
     "It is 5 degrees Celsius (2019) greater than 3x here.",
     "It is y greater than 3x here.",
@@ -11004,4 +11004,26 @@ expected = [
     "In Phase 2 times 3 and Type 4 times 10 to the power of 3 cells.",
     "Chapters 1 to 3 times 2 to 1 and Phases 1 and 2 times 4 held.",
     "Then the part I x3:3 held.",
+]
+
+[[case]]
+id = "units-standalone-celsius-and-fahrenheit"
+audit = 0
+issue = 2382
+goal = "Standalone °C and °F (and their Unicode/ring/ordinal variants) read as words even with no number before them ('in degrees Celsius', 'degrees Fahrenheit'), while symbols that could be a letter, word or quantity (m, J, K, W, kg, °) stay as printed; preceded by a number or 'per' they keep their existing singular/plural readings on both runs (ruling of 14 Dec 2026, #2382)."
+blocks = [
+    { kind = "paragraph", text = "Temperature in °C." },
+    { kind = "paragraph", text = "°C is enough." },
+    { kind = "paragraph", text = "Values in °F and (°C)." },
+    { kind = "paragraph", text = "Measured in ℃, ˚C, ºC, ℉, ˚F and ºF." },
+    { kind = "paragraph", text = "At 1 °C, 20 °C, 98 °F and per °C." },
+    { kind = "paragraph", text = "Length in m, energy in J, temperature in K, power in W, mass in kg, angle in °." },
+]
+expected = [
+    "Temperature in degrees Celsius.",
+    "degrees Celsius is enough.",
+    "Values in degrees Fahrenheit and (degrees Celsius).",
+    "Measured in degrees Celsius, degrees Celsius, degrees Celsius, degrees Fahrenheit, degrees Fahrenheit and degrees Fahrenheit.",
+    "At 1 degree Celsius, 20 degrees Celsius, 98 degrees Fahrenheit and per degree Celsius.",
+    "Length in m, energy in J, temperature in K, power in W, mass in kg, angle in °.",
 ]

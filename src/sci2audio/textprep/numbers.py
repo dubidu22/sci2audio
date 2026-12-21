@@ -944,6 +944,17 @@ def _times_after() -> re.Pattern[str]:
     return re.compile(rf"\s*(?:[xX\u00d7]|{said}\b)\s*\.?\d")
 
 
+def _tail_after(text: str, end: int) -> str:
+    """The window after a date ending at `end`, with any standalone reading the units step
+    already makes on this run ("°C" -> "degrees Celsius", #2382) replaced by its words, as
+    a second run sees it."""
+    tail = text[end : end + WINDOW]
+    already = first_from(readings_of("units", tail, "en"), 0)
+    if already is not None and not tail[: already.start].strip():
+        return tail[: already.start] + already.words + tail[already.end :]
+    return tail
+
+
 def _read_on_after(words: str, text: str, end: int) -> bool:
     """True if a second run, seeing `words` where the slash date ending at `end` was, reads
     their year with what follows: as a count ("March 12, 2019 patients" would read
@@ -953,7 +964,7 @@ def _read_on_after(words: str, text: str, end: int) -> bool:
     if _times_after().match(text, end):
         return True
     year = len(words) - 4
-    around = words + text[end : end + WINDOW]
+    around = words + _tail_after(text, end)
     if any(c.start == year for c in _counts(around)):
         return True
     if _unit_read_after_year(words, text, end):
@@ -967,7 +978,7 @@ def _unit_read_after_year(words: str, text: str, end: int) -> bool:
     "3 December 2019 kg" would read "kilograms" with the year as its number. Only a window
     after `end` is read."""
     year = len(words) - 4
-    around = words + text[end : end + WINDOW]
+    around = words + _tail_after(text, end)
     return any(
         unit.end > year and not around[len(words) : max(unit.start, len(words))].strip()
         for unit in readings_of("units", around, "en")
