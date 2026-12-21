@@ -2187,6 +2187,7 @@ function makingCard() {
     chapter.textContent = shown.head;
     left.textContent = shown.left;
     count.textContent = shown.sentences;
+    count.hidden = !shown.sentences;
     if (shown.part == null) bar.removeAttribute("value");
     else bar.value = Math.round(100 * Math.min(1, shown.part));
     let segs = document.getElementById("job-segments");

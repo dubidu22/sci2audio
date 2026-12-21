@@ -25,6 +25,7 @@ from test_web_listen_growing import three_chapters
 from conftest import Hold, Live, SlowFetch, at_rest, check_axe, inside, serve, settled
 from sci2audio.app import JobError, audio
 from sci2audio.web.i18n import COOKIE
+from sci2audio.web.jobs import JobKind
 
 PDF = {"name": "paper.pdf", "mimeType": "application/pdf", "buffer": three_chapters()}
 NBSP = "\u00a0"
@@ -229,3 +230,122 @@ def test_after_a_restart_the_chapters_on_disk_open_the_listen_tab_and_play(
         assert chapters == ["Introduction"]
         page.locator("#play").click()
         page.wait_for_function("() => !document.getElementById('audio').paused")
+
+
+def _button_places(page: Page) -> tuple[tuple[float, float], tuple[float, float]]:
+    """The top-left positions of Pause and Cancel on the running job card."""
+    pause = page.locator("#job-pause").bounding_box()
+    cancel = page.locator("#job-cancel-open").bounding_box()
+    assert pause is not None
+    assert cancel is not None
+    return (pause["x"], pause["y"]), (cancel["x"], cancel["y"])
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_pause_and_cancel_never_move_as_lines_appear(
+    signed_in: Page, live: Live, language: str
+) -> None:
+    """Pause and Cancel stay at the same place on the job card before and after the chapter
+    segments, the chapter progress line, the sentence count, the AI line and Start listening
+    appear (#2523)."""
+    page = signed_in
+    page.set_viewport_size({"width": 1024, "height": 768})
+    page.set_input_files("#file", files=[PDF])
+    page.locator("#open-file button[type=submit]").click()
+    page.wait_for_url(re.compile(r"/documents/[0-9a-f]{16}"))
+    expect(page.locator("#summary")).to_be_visible()
+    settled(page)
+    opened = re.search(r"/documents/([0-9a-f]{16})", page.url)
+    assert opened is not None
+    document = opened.group(1)
+
+    step_chapter = threading.Event()
+    step_ai = threading.Event()
+    step_listen = threading.Event()
+    done = threading.Event()
+    ai = {
+        "spots": 2,
+        "to_ask": 2,
+        "decided": 2,
+        "usage": {"input": 100, "output": 20, "cache_read": 0, "cache_write": 0},
+        "cost": 0.001,
+        "limit": 0.1,
+    }
+
+    def work(job: Any) -> list[object]:
+        job.report({"phase": "preparing"})
+        step_chapter.wait(30)
+        job.report(
+            {
+                "phase": "speaking",
+                "chapters": 2,
+                "chapter": 0,
+                "chapter_number": 1,
+                "chapter_chunks_done": 1,
+                "chapter_chunks_total": 2,
+                "chunks_done": 1,
+                "chunks_total": 4,
+            }
+        )
+        step_ai.wait(30)
+        job.report(
+            {
+                "phase": "speaking",
+                "chapters": 2,
+                "chapter": 0,
+                "chapter_number": 1,
+                "chapter_chunks_done": 2,
+                "chapter_chunks_total": 2,
+                "chunks_done": 2,
+                "chunks_total": 4,
+                "ai": ai,
+            }
+        )
+        step_listen.wait(30)
+        job.report(
+            {
+                "phase": "speaking",
+                "chapters": 2,
+                "chapter": 1,
+                "chapter_number": 2,
+                "chapter_chunks_done": 0,
+                "chapter_chunks_total": 2,
+                "chunks_done": 2,
+                "chunks_total": 4,
+                "playable": [0],
+                "ai": ai,
+            }
+        )
+        done.wait(30)
+        return []
+
+    page.context.add_cookies([{"name": COOKIE, "value": language, "url": live.url}])
+    job = live.state.board.start(JobKind.AUDIO, document, {}, work, cancellable=True)
+    try:
+        page.goto(f"{live.url}/jobs/{job.id}")
+        expect(page.locator("#job-pause")).to_be_enabled()
+        expect(page.locator("#job-chapter-progress")).to_be_hidden()
+        expect(page.locator("#start-listening-box")).to_be_hidden()
+        at_rest(page)
+        before = _button_places(page)
+
+        step_chapter.set()
+        expect(page.locator("#job-segments .job-seg")).to_have_count(2)
+        expect(page.locator("#job-chapter-progress")).to_be_visible()
+        expect(page.locator("#job-progress")).to_be_visible()
+        assert _button_places(page) == before
+
+        step_ai.set()
+        expect(page.locator("#job-ai")).to_be_visible()
+        assert _button_places(page) == before
+
+        step_listen.set()
+        expect(page.locator("#start-listening")).to_be_visible()
+        assert _button_places(page) == before
+        check_axe(page, f"{language}: running card after every dynamic line appeared")
+    finally:
+        step_chapter.set()
+        step_ai.set()
+        step_listen.set()
+        done.set()
+        job.join(10)
