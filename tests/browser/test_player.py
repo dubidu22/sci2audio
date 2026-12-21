@@ -785,6 +785,92 @@ def test_pause_while_a_chapter_jump_loads_its_file_pauses(signed_in: Page, live:
     assert not live.outside
 
 
+def test_pause_while_a_seek_runs_holds_after_seeked(signed_in: Page, live: Live) -> None:
+    """In WebKit on Linux, `audio.pause()` called while a seek runs is lost: `pause` and
+    `seeked` fire with `paused` still false, and `play` follows right after (#2521). Hold
+    the seek back and drop the pause made during it; once `seeked` (and a trailing `play`)
+    arrive, Pause still holds, and pressing Play again clears it and resumes playback."""
+    page = signed_in
+    make_audiobook(page, live)
+    page.locator(f"#{chunk_id(page, 'Things happen')}").click()
+    page.wait_for_function("() => !document.getElementById('audio').paused")
+    wait_for_seek(page)
+    expect(page.locator("#play")).to_have_attribute("aria-label", "Pause")
+
+    # Hold a seek open and swallow `audio.pause()` during it, matching WebKitGTK's trace:
+    # EV seeking -> PAUSE() lost -> EV pause (paused=false) -> EV seeked -> EV play.
+    page.evaluate(
+        """() => {
+            const audio = document.getElementById('audio');
+            const ownSeeking = Object.getOwnPropertyDescriptor(
+                HTMLMediaElement.prototype, 'seeking',
+            );
+            const ownPause = HTMLMediaElement.prototype.pause;
+            const ownPlay = HTMLMediaElement.prototype.play;
+            window.__seekHeld = false;
+            window.__ownPlay = () => ownPlay.call(audio).catch(() => {});
+            Object.defineProperty(audio, 'seeking', {
+                configurable: true,
+                get() { return window.__seekHeld || ownSeeking.get.call(this); },
+            });
+            audio.pause = function () {
+                if (window.__seekHeld) return;
+                return ownPause.call(this);
+            };
+        }"""
+    )
+
+    # Case 1: pause pressed while seeking is lost; seeked + play arrive with paused=false.
+    page.evaluate("() => { window.__seekHeld = true; }")
+    page.locator("#play").click()
+    page.evaluate(
+        """() => {
+            const audio = document.getElementById('audio');
+            window.__seekHeld = false;
+            audio.dispatchEvent(new Event('pause'));
+            audio.dispatchEvent(new Event('seeked'));
+            audio.dispatchEvent(new Event('play'));
+        }"""
+    )
+    page.wait_for_function("() => document.getElementById('audio').paused")
+    stood = page.evaluate("() => document.getElementById('audio').currentTime")
+    page.wait_for_timeout(250)
+    assert paused(page)
+    assert page.evaluate("() => document.getElementById('audio').currentTime") == stood
+    expect(page.locator("#play")).to_have_attribute("aria-label", "Play")
+
+    # Pressing Play again clears the held pause and resumes playback.
+    page.locator("#play").click()
+    page.wait_for_function("() => !document.getElementById('audio').paused")
+    expect(page.locator("#play")).to_have_attribute("aria-label", "Pause")
+
+    # Case 2: Space pauses during a held seek; even if the engine calls play() right after
+    # seeked, the pause still holds, and Space resumes cleanly afterwards.
+    page.evaluate("() => { window.__seekHeld = true; document.activeElement?.blur(); }")
+    page.keyboard.press(" ")
+    page.evaluate(
+        """() => {
+            const audio = document.getElementById('audio');
+            window.__seekHeld = false;
+            audio.dispatchEvent(new Event('seeked'));
+            window.__ownPlay();
+        }"""
+    )
+    page.wait_for_function("() => document.getElementById('audio').paused")
+    stood = page.evaluate("() => document.getElementById('audio').currentTime")
+    page.wait_for_timeout(250)
+    assert paused(page)
+    assert page.evaluate("() => document.getElementById('audio').currentTime") == stood
+    expect(page.locator("#play")).to_have_attribute("aria-label", "Play")
+
+    page.keyboard.press(" ")
+    page.wait_for_function("() => !document.getElementById('audio').paused")
+    expect(page.locator("#play")).to_have_attribute("aria-label", "Pause")
+    page.locator("#play").click()
+    page.wait_for_function("() => document.getElementById('audio').paused")
+    assert not live.outside
+
+
 def test_a_second_step_while_the_file_loads_stays_on_its_sentence(
     signed_in: Page, live: Live
 ) -> None:
