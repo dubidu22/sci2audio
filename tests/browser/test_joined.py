@@ -272,6 +272,53 @@ def test_quick_presses_of_previous_while_playing_each_go_one_sentence_back(
     assert chunks[0][0] - 0.05 <= time < chunks[0][0] + 1, time
 
 
+def test_m_while_a_step_waits_for_an_earlier_seek_marks_the_same_sentence_as_at_rest(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """#2505: while a step waits for an earlier seek to end (one seek at a time, #720),
+    the audio's time is still that older seek's. A capture key pressed meanwhile measures
+    the first 1.2 s from the waiting step's place, not from the older time, so it marks the
+    same sentence as it does once the seeks have ended."""
+    page = signed_in
+    data = listen_to_cut(page, live, tmp_path)
+    first = chunk_id(page, "A short sentence first.")
+    nobody_focused(page)
+    page.locator(f"#{data['after']}").click()  # the last sentence
+    page.wait_for_function("() => !document.getElementById('audio').paused")
+    wait_for_seek(page)
+    # baseline: with seeks ended, two presses of Previous land on `before` and M in its
+    # first 1.2 s marks the sentence before it (`first`)
+    for _ in range(2):
+        page.locator("#previous-sentence").click()
+        wait_for_seek(page)
+    assert highlighted(page) == data["before"]
+    nobody_focused(page)
+    page.keyboard.press("m")
+    expect(page.locator("#capture-said")).to_have_text("Marked.")
+    expect(page.locator("#capture-flags [data-for]")).to_have_attribute("data-for", first)
+    page.locator("#capture-undo").click()
+    expect(page.locator("#capture-said")).to_have_text("Mark removed.")
+    # now with seeks held back: in one task, start a seek at the last sentence, step back
+    # twice (the second step waits in `pending`), and press M while that seek still runs
+    page.locator(f"#{data['after']}").click()
+    wait_for_seek(page)
+    nobody_focused(page)
+    seeks_run_late(page)
+    page.evaluate(
+        """(last) => {
+            document.getElementById(last).click();
+            const previous = document.getElementById('previous-sentence');
+            previous.click();
+            previous.click();
+            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', bubbles: true }));
+        }""",
+        data["after"],
+    )
+    assert highlighted(page) == data["before"]
+    expect(page.locator("#capture-said")).to_have_text("Marked.")
+    expect(page.locator("#capture-flags [data-for]")).to_have_attribute("data-for", first)
+
+
 def test_a_click_on_the_cut_sentence_plays_it_from_its_start(
     signed_in: Page, live: Live, tmp_path: Path
 ) -> None:

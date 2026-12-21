@@ -1960,7 +1960,10 @@ function readAlong() {
   function captureTarget() {
     if (current < 0) return null;
     let at = current;
-    const early = !audio.paused && bookTime() - chunks[firstOf[current]][0] < CAPTURE_BACK;
+    // a step still waiting for the seek before it is where the voice is: the audio's time
+    // is that older seek's (#2505)
+    const time = pending ? pending.time : bookTime();
+    const early = !audio.paused && time - chunks[firstOf[current]][0] < CAPTURE_BACK;
     if (early || unheard(current)) {
       const id = chunks[current][3];
       let back = current - 1;
