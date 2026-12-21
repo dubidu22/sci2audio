@@ -111,6 +111,8 @@ SCRIPT_KEYS = (
     "nav.document",  # and nav.documents: the word after the rail's count (#1821)
     "settings.saved",
     "settings.saving",
+    "regenerate.first_ready",  # Listen opened during Regenerate: first new chapter ready (#2500)
+    "regenerate.reload",
 )
 
 

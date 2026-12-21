@@ -1102,6 +1102,9 @@ landed_start = "The place you stopped at was not found in the new audiobook, so 
 # on Listen while a Regenerate runs (#2466): before its first chapter is written the old book plays
 running_old = "This audiobook is being regenerated. Until its first new chapter is ready you hear the earlier one: captures made in it are kept, where you stop listening in it is not."
 running = "This audiobook is being regenerated. Its chapters play as they are ready."
+# on Listen, once the first new chapter of a running Regenerate is ready (#2500)
+first_ready = "The new audiobook’s first chapter is ready. Reload the page to play it."
+reload = "Reload"
 
 [making]  # the audiobook job inline on Prepare (#391); Pause is the job's cancel, Cancel also frees the speech cache
 title = "Making the audiobook"

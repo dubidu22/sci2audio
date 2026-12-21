@@ -1105,6 +1105,8 @@ landed_chapter = "Der Satz, bei dem Sie aufgehört haben, wurde im neuen Hörbuc
 landed_start = "Die Stelle, an der Sie aufgehört haben, wurde im neuen Hörbuch nicht gefunden, es beginnt also von vorn."
 running_old = "Dieses Hörbuch wird neu erstellt. Bis sein erstes neues Kapitel fertig ist, hören Sie das bisherige: Fundstücke darin bleiben erhalten, die Stelle, an der Sie darin aufhören, nicht."
 running = "Dieses Hörbuch wird neu erstellt. Seine Kapitel lassen sich hören, sobald sie fertig sind."
+first_ready = "Das erste Kapitel des neuen Hörbuchs ist fertig. Laden Sie die Seite neu, um es anzuhören."
+reload = "Neu laden"
 
 [making]  # der Auftrag des Hörbuchs auf Vorbereiten (#391); Pausieren bricht den Auftrag ab, Abbrechen leert auch den Sprachzwischenspeicher
 title = "Das Hörbuch wird erstellt"
