@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from tests.unit.test_web_listen import make, page_of, server
+from test_web_listen import make, page_of, server
 
 from sci2audio.app.cost import DEFAULT_MODEL, PRICES
 from sci2audio.app.reuse import MadeWith
@@ -260,7 +260,7 @@ def test_listen_changes_tab_names_all_three_choices_in_prepare_words(
     with client:
         made = make(
             client,
-            text,
+            text.encode(),
             "paper.md",
             skipped_silently=["formulas"],
             switched_off=["footnote-texts", "code"],
@@ -331,7 +331,7 @@ def test_settings_changed_job_page_renders_prepare_words_in_en_and_de(tmp_path: 
     with Formulas skipped silently, Code blocks read as printed, and the same default voice
     named explicitly. The English and German /jobs/{id} pages show Prepare's words, no voice
     line, no internal record keys, and no hardcoded lang="en"."""
-    from tests.unit.test_web_add_chapters import audio, project
+    from test_web_add_chapters import audio, project
 
     client, _config, doc, _gate = project(tmp_path, [0])
     done = audio(
