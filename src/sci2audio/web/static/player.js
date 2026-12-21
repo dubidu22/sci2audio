@@ -2367,13 +2367,14 @@ function readAlong() {
   }
 
   // the whole open menu in the pane list's view: the last item's opens below its end, and
-  // an item that arrives on top pushes it down
+  // an item that arrives on top pushes it down; ceil so integer scrollTop (WebKit) does not
+  // truncate a fractional overflow and leave the foot clipped
   function itemMenuInView() {
     if (!itemMenu?.open()) return;
     const list = paneList.getBoundingClientRect();
     const box = itemMenuList.getBoundingClientRect();
-    if (box.bottom > list.bottom) paneList.scrollTop += box.bottom - list.bottom;
-    else if (box.top < list.top) paneList.scrollTop -= list.top - box.top;
+    if (box.bottom > list.bottom) paneList.scrollTop += Math.ceil(box.bottom - list.bottom);
+    else if (box.top < list.top) paneList.scrollTop -= Math.ceil(list.top - box.top);
   }
 
   const itemMenu =
