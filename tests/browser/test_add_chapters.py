@@ -241,7 +241,7 @@ def test_the_settings_changed_dialog_offers_both_choices(signed_in: Page, live: 
     )
     expect(result).to_be_focused()
     expect(page.locator("#job-changes li")).to_have_count(1)
-    expect(page.locator("#job-changes")).to_contain_text("speed")
+    expect(page.locator("#job-changes")).to_contain_text("Speed")
     expect(page.get_by_role("button", name="Make every chapter again")).to_be_visible()
     check_axe(page, "the settings-changed choice")
     page.keyboard.press(tab)

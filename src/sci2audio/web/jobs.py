@@ -56,6 +56,7 @@ class JobFailure:
     kind: str
     message: str
     changes: tuple[str, ...] = ()  # settings-changed: what differs, in words (#726)
+    compared: tuple[dict[str, Any], dict[str, Any]] | None = None  # raw records (#2469)
 
 
 @dataclass(frozen=True)
@@ -130,6 +131,11 @@ class JobRecord:
     def files(self) -> tuple[JobFile, ...]:
         with self._lock:
             return self._files
+
+    @property
+    def failure(self) -> JobFailure | None:
+        with self._lock:
+            return self._failure
 
     def report(self, progress: dict[str, Any]) -> None:
         """Called by the job's thread with its latest progress."""

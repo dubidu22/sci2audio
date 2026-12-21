@@ -650,7 +650,9 @@ def classify(error: BaseException) -> tuple[JobState, JobFailure] | None:
     if isinstance(error, OSError) and error.errno == errno.ENOSPC:
         return JobState.FAILED, JobFailure("disk-full", "not enough disk space; free some space")
     if isinstance(error, SettingsChangedError):  # #726: the person chooses (D-909)
-        failure = JobFailure("settings-changed", str(error), tuple(error.changes))
+        failure = JobFailure(
+            "settings-changed", str(error), tuple(error.changes), (error.old, error.new)
+        )
         return JobState.FAILED, failure
     for kind, types in _KINDS:
         if isinstance(error, types):
