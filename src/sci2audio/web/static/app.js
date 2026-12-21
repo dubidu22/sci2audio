@@ -2487,37 +2487,109 @@ function aiSwitch() {
 const LAYOUT_ROUTE = "/api/v1/player/layout";
 const dropLayout = () => send(LAYOUT_ROUTE, { method: "DELETE", keepalive: true });
 
+// Each area's size before the listener sizes it (#2312, #2317): the figures pane 320 px wide,
+// 360 px in a window at least 1440 px wide, the footnote strip a fifth of the window's height.
+// player.js fits it to the room the window leaves; Settings steps from it (#2468).
+const WIDE_WINDOW = "(min-width: 1440px)";
+const STRIP_INITIAL = 0.2;
+function paneInitial() {
+  return window.matchMedia(WIDE_WINDOW).matches ? 360 : 320;
+}
+
+// that size in whole percent of this window, as Settings' size fields hold it
+function areaDefault(area) {
+  if (area === "footnotes") return Math.round(STRIP_INITIAL * 100);
+  return Math.round((paneInitial() / document.documentElement.clientWidth) * 100);
+}
+
 // The Listen page's layout (#2321, spec #2294 decision 22): each area's switch and size save
 // themselves through the route the Listen page itself uses, without loading the page again, so
 // the arrow keys can step through the sizes. One request after the other, so the last choice
 // is the one kept, and each outlives the page: a size is saved as the person leaves its field,
 // often by a click on a link. Reset layout (#2322) goes the same way, after what was chosen
 // before it, and shows both areas' defaults at once.
+// An empty field is the default size, from which a number field's own first step would go to
+// its least value, the smallest area: the first step goes from the default instead. A number
+// the field refuses is marked and said, and the switch beside it is saved with the size saved
+// before (#2468).
 function areaLayouts() {
   let sent = Promise.resolve();
+  const resets = [];
   for (const form of document.querySelectorAll(".area-layout")) {
     const { area, size } = form.elements;
     const shown = form.querySelector('[role="switch"]');
-    form.addEventListener("change", () => form.requestSubmit());
-    form.addEventListener("submit", (event) => {
-      event.preventDefault();
-      const body = {
-        area: area.value,
-        state: shown.checked ? "shown" : "minimised",
-        size: size.value === "" ? null : Number(size.value),
-      };
+    let kept = size.value === "" ? null : Number(size.value);
+    resets.push(() => {
+      shown.checked = true;
+      size.value = "";
+      kept = null;
+      size.removeAttribute("aria-invalid");
+    });
+    const save = () => {
+      if (size.validity.valid) {
+        size.removeAttribute("aria-invalid");
+        kept = size.value === "" ? null : Number(size.value);
+      }
+      const body = { area: area.value, state: shown.checked ? "shown" : "minimised", size: kept };
       sent = sent
         .then(() => send(LAYOUT_ROUTE, { ...json("PUT", body), keepalive: true }))
         .catch((error) => say(explain(error), true));
+    };
+    const refused = () => {
+      size.setAttribute("aria-invalid", "true");
+      const name = form.querySelector(`label[for="${size.id}"]`).textContent;
+      say(tr("js.layout_size_invalid", { name, most: size.max }));
+    };
+    const stepped = (step) => {
+      const least = Number(size.min);
+      size.value = String(Math.min(Math.max(areaDefault(area.value) + step, least), Number(size.max)));
+      size.dispatchEvent(new Event("input", { bubbles: true }));
+      size.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    form.addEventListener("change", (event) => {
+      if (event.target === size && !size.validity.valid) refused();
+      else save();
+    });
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      save();
+    });
+    // Enter in a refused field: said here, not in the browser's own bubble
+    size.addEventListener("invalid", (event) => {
+      event.preventDefault();
+      refused();
+    });
+    size.addEventListener("keydown", (event) => {
+      const step = { ArrowUp: 1, ArrowDown: -1 }[event.key];
+      if (!step || size.value !== "" || size.validity.badInput) return;
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      event.preventDefault();
+      stepped(step);
+    });
+    // the field's own arrow buttons: up in its upper half, down in its lower
+    let up = true;
+    let before = size.value;
+    size.addEventListener("focus", () => {
+      before = size.value;
+    });
+    size.addEventListener("pointerdown", (event) => {
+      up = event.offsetY < size.clientHeight / 2;
+    });
+    size.addEventListener("input", (event) => {
+      const fromEmpty = before === "" && !event.inputType && event.isTrusted && size.value === size.min;
+      before = size.value;
+      if (fromEmpty) {
+        stepped(up ? 1 : -1);
+        before = size.value;
+      } else if (size.validity.valid) {
+        size.removeAttribute("aria-invalid");
+      }
     });
     form.querySelector(".save-line").hidden = true;
   }
   document.getElementById("layout-reset")?.addEventListener("submit", (event) => {
     event.preventDefault();
-    for (const form of document.querySelectorAll(".area-layout")) {
-      form.querySelector('[role="switch"]').checked = true;
-      form.elements.size.value = "";
-    }
+    for (const reset of resets) reset();
     sent = sent
       .then(dropLayout)
       .then(() => say(tr("js.layout_reset")))
@@ -2586,15 +2658,70 @@ function footnoteHints() {
   };
 }
 
-function settingsPage() {
-  // the announcement and keyboard switches save themselves when the script runs; their
-  // buttons are for pages without the script
-  for (const name of ["announce", "keys"]) {
+// The Listening section's switches and the cue save themselves through their forms' own GET,
+// without loading the page again, as the Layout section does: a reload threw the focus to the
+// page's top, and a cue pressed after a switch it had not saved threw the switch's choice away
+// (#2468). Their buttons are for pages without the script. One request after the other, so the
+// last choice is the one kept. Not `keepalive`: such a request that is answered by a redirect
+// never ended in Chromium, and a switch is saved as it is pressed, not as the page is left.
+function listeningChoices() {
+  let sent = Promise.resolve();
+  function keep(form, chosen) {
+    const query = new URLSearchParams(new FormData(form));
+    if (chosen) query.append(chosen.name, chosen.value); // the last value of a name counts
+    sent = sent
+      .then(() => answer(`${form.action}?${query}`))
+      .then((response) => {
+        if (!response.ok) throw refusal(response, {});
+      })
+      .catch((error) => say(explain(error), true));
+  }
+  for (const name of ["announce", "keys", "sounds"]) {
     const box = document.getElementById(`settings-${name}`);
     if (!box) continue;
-    box.addEventListener("change", () => box.form.requestSubmit());
+    const save = () => {
+      keep(box.form);
+      if (name === "keys") keysShown(box.checked);
+    };
+    box.addEventListener("change", save);
+    box.form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      save();
+    });
     document.getElementById(`${name}-save-line`).hidden = true;
   }
+  const cue = document.getElementById("silent-cue");
+  cue?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const chosen = event.submitter;
+    if (!chosen) return;
+    for (const button of cue.querySelectorAll("button[name]")) {
+      button.setAttribute("aria-pressed", String(button === chosen));
+    }
+    keep(cue, chosen);
+  });
+}
+
+// What the page draws of the keyboard shortcuts as it loads (base.html), drawn again when the
+// Settings switch changes them without a reload: the page's scripts read `data-keys`, and the
+// rail's item shows the key ? while it opens the sheet
+function keysShown(on) {
+  const root = document.documentElement;
+  if (on) delete root.dataset.keys;
+  else root.dataset.keys = "off";
+  const item = document.getElementById("keys-open");
+  const shown = item?.querySelector("kbd");
+  if (!on) shown?.remove();
+  else if (item && !shown) {
+    const key = document.createElement("kbd");
+    key.setAttribute("aria-hidden", "true");
+    key.textContent = "?";
+    item.append(key);
+  }
+}
+
+function settingsPage() {
+  listeningChoices();
   areaLayouts();
   updatesSwitch();
   aiSwitch();
