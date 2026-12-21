@@ -871,6 +871,182 @@ def test_pause_while_a_seek_runs_holds_after_seeked(signed_in: Page, live: Live)
     assert not live.outside
 
 
+def test_seek_near_chapter_end_recovers_from_stall(signed_in: Page, live: Live) -> None:
+    """In WebKit on Linux (GStreamer), a seek to just before a chapter file's end can
+    finish (`seeked`) and then stall or suspend with `paused` false and `currentTime`
+    stuck at the seek target even though the file is buffered to its end (#2524).
+    The player nudges by seeking slightly earlier and playing again — bounded so it
+    never loops, and never overriding a user pause."""
+    page = signed_in
+    make_audiobook(page, live)
+    target = chunk_id(page, "Things happen")
+    # Load chapter 1 and wait until it is buffered to its end, then pause cleanly.
+    page.locator(f"#{target}").click()
+    page.wait_for_function("() => !document.getElementById('audio').paused")
+    wait_for_seek(page)
+    page.locator("#play").click()
+    page.wait_for_function("() => document.getElementById('audio').paused")
+    page.wait_for_function(
+        """() => {
+            const a = document.getElementById('audio');
+            return Number.isFinite(a.duration) && a.duration > 0 && a.buffered.length > 0
+                && a.buffered.end(a.buffered.length - 1) >= a.duration - 0.05;
+        }"""
+    )
+
+    # Instrument the audio element so we can arm a stall on the next seek (matching
+    # GStreamer's stuck state: paused=false, seeking=false, currentTime frozen at the
+    # seek target, buffered to end) and release it on a recovery nudge (or keep it
+    # frozen to test the bound).
+    page.evaluate(
+        """() => {
+            const audio = document.getElementById('audio');
+            const ownTime = Object.getOwnPropertyDescriptor(
+                HTMLMediaElement.prototype, 'currentTime',
+            );
+            const ownPaused = Object.getOwnPropertyDescriptor(
+                HTMLMediaElement.prototype, 'paused',
+            );
+            const ownPlay = HTMLMediaElement.prototype.play;
+            const ownPause = HTMLMediaElement.prototype.pause;
+            window.__stall = {
+                armNext: false,
+                active: false,
+                stickForever: false,
+                frozenAt: 0,
+                nudges: [],
+            };
+            Object.defineProperty(audio, 'currentTime', {
+                configurable: true,
+                get() {
+                    if (window.__stall.active) return window.__stall.frozenAt;
+                    return ownTime.get.call(this);
+                },
+                set(v) {
+                    if (window.__stall.armNext) {
+                        window.__stall.armNext = false;
+                        window.__stall.active = true;
+                        window.__stall.frozenAt = v;
+                        ownPause.call(this);
+                        queueMicrotask(() => audio.dispatchEvent(new Event('seeked')));
+                        return;
+                    }
+                    if (window.__stall.active) {
+                        window.__stall.nudges.push(v);
+                        if (window.__stall.stickForever) {
+                            window.__stall.frozenAt = v;
+                            queueMicrotask(() => audio.dispatchEvent(new Event('seeked')));
+                            return;
+                        }
+                        window.__stall.active = false;
+                        ownTime.set.call(this, v);
+                        return;
+                    }
+                    ownTime.set.call(this, v);
+                },
+            });
+            Object.defineProperty(audio, 'paused', {
+                configurable: true,
+                get() {
+                    if (window.__stall.active) return false;
+                    return ownPaused.get.call(this);
+                },
+            });
+            audio.play = function () {
+                if (window.__stall.active) return Promise.resolve();
+                return ownPlay.call(this);
+            };
+            audio.pause = function () {
+                window.__stall.armNext = false;
+                window.__stall.active = false;
+                return ownPause.call(this);
+            };
+        }"""
+    )
+
+    # Case 1: seek stalls and fires `stalled` -> player nudges slightly earlier
+    # and plays on cleanly.
+    page.evaluate(
+        """() => {
+            window.__stall.nudges = [];
+            window.__stall.stickForever = false;
+            window.__stall.armNext = true;
+        }"""
+    )
+    page.locator(f"#{target}").click()
+    page.wait_for_function("() => window.__stall.active")
+    page.evaluate("() => document.getElementById('audio').dispatchEvent(new Event('stalled'))")
+    page.wait_for_function("() => window.__stall.nudges.length >= 1", timeout=3_000)
+    nudge = page.evaluate("() => window.__stall.nudges[0]")
+    frozen = page.evaluate("() => window.__stall.frozenAt")
+    assert nudge < frozen, f"expected recovery seek earlier than {frozen}, got {nudge}"
+    page.wait_for_function(
+        "(from) => !document.getElementById('audio').paused"
+        " && document.getElementById('audio').currentTime > from + 0.05",
+        arg=nudge,
+        timeout=5_000,
+    )
+    page.locator("#play").click()
+    page.wait_for_function("() => document.getElementById('audio').paused")
+
+    # Case 2: seek stalls with `suspend` (no `stalled` event) -> timer detects frozen
+    # currentTime and nudges slightly earlier.
+    page.evaluate(
+        """() => {
+            window.__stall.nudges = [];
+            window.__stall.stickForever = false;
+            window.__stall.armNext = true;
+        }"""
+    )
+    page.locator(f"#{target}").click()
+    page.wait_for_function("() => window.__stall.active")
+    page.evaluate("() => document.getElementById('audio').dispatchEvent(new Event('suspend'))")
+    page.wait_for_function("() => window.__stall.nudges.length >= 1", timeout=3_000)
+    nudge2 = page.evaluate("() => window.__stall.nudges[0]")
+    frozen2 = page.evaluate("() => window.__stall.frozenAt")
+    assert nudge2 < frozen2
+    page.wait_for_function(
+        "(from) => !document.getElementById('audio').paused"
+        " && document.getElementById('audio').currentTime > from + 0.05",
+        arg=nudge2,
+        timeout=5_000,
+    )
+    page.locator("#play").click()
+    page.wait_for_function("() => document.getElementById('audio').paused")
+
+    # Case 3: permanently stuck engine -> recovery is bounded (at most 2 nudges, no loop).
+    page.evaluate(
+        """() => {
+            window.__stall.nudges = [];
+            window.__stall.stickForever = true;
+            window.__stall.armNext = true;
+        }"""
+    )
+    page.locator(f"#{target}").click()
+    page.wait_for_function("() => window.__stall.nudges.length === 2", timeout=5_000)
+    page.wait_for_timeout(1200)
+    assert page.evaluate("() => window.__stall.nudges.length") == 2
+    page.locator("#play").click()
+    page.wait_for_function("() => document.getElementById('audio').paused")
+
+    # Case 4: user pauses while seek is stalled -> never nudges or resumes playback.
+    page.evaluate(
+        """() => {
+            window.__stall.nudges = [];
+            window.__stall.stickForever = false;
+            window.__stall.armNext = true;
+        }"""
+    )
+    page.locator(f"#{target}").click()
+    page.wait_for_function("() => window.__stall.active")
+    page.locator("#play").click()
+    page.evaluate("() => document.getElementById('audio').dispatchEvent(new Event('stalled'))")
+    page.wait_for_timeout(800)
+    assert paused(page)
+    assert page.evaluate("() => window.__stall.nudges.length") == 0
+    assert not live.outside
+
+
 def test_a_second_step_while_the_file_loads_stays_on_its_sentence(
     signed_in: Page, live: Live
 ) -> None:

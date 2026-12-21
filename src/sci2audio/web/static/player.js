@@ -56,8 +56,87 @@ function readAlong() {
   // a pause made while a seek runs: Linux WebKit loses it and plays on after `seeked` (#2521)
   let holdPause = false;
   const isPlaying = () => !audio.paused && !holdPause;
+  // In WebKit on Linux (GStreamer), a seek close to a chapter file's end can finish
+  // (`seeked`) and then stall or suspend with `paused` false and `currentTime` stuck
+  // at the seek target even though the file is buffered to its end (#2524). Watch a
+  // playing seek until `currentTime` moves; if it stalls or stays frozen, seek slightly
+  // earlier and play again, a bounded number of times.
+  const STALL_WAIT = 500; // ms after `seeked` with no movement before nudging
+  const STALL_BACK = 0.25; // s stepped back per nudge to clear a stuck frame boundary
+  const STALL_MAX = 2; // maximum recovery nudges per seek
+  let stallWatch = null; // { origin, target, attempts, timer, seeked }
+
+  function clearStallWatch() {
+    if (!stallWatch) return;
+    clearTimeout(stallWatch.timer);
+    stallWatch = null;
+  }
+
+  function bufferedToEnd(at) {
+    const dur = audio.duration;
+    if (!Number.isFinite(dur) || dur <= 0) return false;
+    const ranges = audio.buffered;
+    for (let i = 0; i < ranges.length; i++) {
+      if (ranges.start(i) <= at + 0.05 && ranges.end(i) >= dur - 0.05) return true;
+    }
+    return false;
+  }
+
+  function watchSeekStall(at) {
+    clearStallWatch();
+    stallWatch = { origin: at, target: at, attempts: 0, timer: 0, seeked: false };
+  }
+
+  function armStallTimer() {
+    if (!stallWatch || !isPlaying() || pending || audio.seeking || audio.ended || audio.error) return;
+    stallWatch.seeked = true;
+    stallWatch.target = audio.currentTime;
+    clearTimeout(stallWatch.timer);
+    stallWatch.timer = setTimeout(nudgeStalledSeek, STALL_WAIT);
+  }
+
+  function checkStallProgress() {
+    if (!stallWatch || !stallWatch.seeked) return;
+    if (Math.abs(audio.currentTime - stallWatch.target) >= 0.01) clearStallWatch();
+  }
+
+  function nudgeStalledSeek() {
+    if (!stallWatch || !stallWatch.seeked) return;
+    clearTimeout(stallWatch.timer);
+    stallWatch.timer = 0;
+    if (!isPlaying() || pending || audio.seeking || audio.ended || audio.error) {
+      clearStallWatch();
+      return;
+    }
+    if (Math.abs(audio.currentTime - stallWatch.target) >= 0.01) {
+      clearStallWatch();
+      return;
+    }
+    if (!bufferedToEnd(audio.currentTime)) {
+      clearStallWatch();
+      return;
+    }
+    if (stallWatch.attempts >= STALL_MAX) {
+      clearStallWatch();
+      return;
+    }
+    stallWatch.attempts += 1;
+    stallWatch.seeked = false;
+    const back = Math.max(0, stallWatch.origin - STALL_BACK * stallWatch.attempts);
+    stallWatch.target = back;
+    if (Math.abs(audio.currentTime - back) >= 0.001) {
+      ownSeek = true;
+      audio.currentTime = back;
+    } else {
+      stallWatch.seeked = true;
+      stallWatch.timer = setTimeout(nudgeStalledSeek, STALL_WAIT);
+    }
+    audio.play().catch(() => {});
+  }
+
   function pauseAudio() {
     if (audio.seeking) holdPause = true;
+    clearStallWatch();
     audio.pause();
     showPlaying(false);
   }
@@ -1131,6 +1210,7 @@ function readAlong() {
   }
 
   function tick() {
+    checkStallProgress();
     update();
     if (!audio.paused && !pending && loaded >= 0) keep(loaded, bookTime(), false);
     frame = audio.paused ? 0 : requestAnimationFrame(tick);
@@ -1141,12 +1221,14 @@ function readAlong() {
   // put the audio at `time` on the book's timeline, in chapter `c`; start it if `start`.
   // `onward`: the voice goes on there by itself, so what it reaches still gives its cue
   function seek(c, time, start, onward = false) {
+    clearStallWatch();
     if (start) holdPause = false;
     if (!onward) passed = showsAt(time);
     if (start && !onward) readyTones();
     const target = chapters[c];
     const at = Math.max(0, time - target.offset);
     const go = (begin) => {
+      if (begin) watchSeekStall(at);
       ownSeek = true;
       audio.currentTime = at;
       if (begin) audio.play().catch(() => {});
@@ -2924,8 +3006,10 @@ function readAlong() {
     }
     showPlaying(true);
     if (!frame) frame = requestAnimationFrame(tick);
+    if (stallWatch && !stallWatch.timer && !audio.seeking) armStallTimer();
   });
   audio.addEventListener("pause", () => {
+    clearStallWatch();
     showPlaying(false);
     update();
     keepIfTouched();
@@ -2937,14 +3021,20 @@ function readAlong() {
   });
   audio.addEventListener("seeked", () => {
     if (holdPause && !audio.paused) audio.pause();
+    if (stallWatch) armStallTimer();
     update();
   });
+  audio.addEventListener("stalled", () => {
+    if (stallWatch?.seeked && bufferedToEnd(audio.currentTime)) nudgeStalledSeek();
+  });
   audio.addEventListener("timeupdate", () => {
+    checkStallProgress();
     if (audio.paused) update();
     // a hidden window draws no frames (#2307)
     else if (!returnFromNote() && !skipNote()) passItems(bookTime());
   });
   audio.addEventListener("ended", () => {
+    clearStallWatch();
     if (returnFromNote()) return; // the file ended with the note played on its own (#2315)
     // the next chapter's file follows by itself (D-296); the M4B is one file
     if (data.mode === "mp3" && loaded >= 0 && loaded < chapters.length - 1) {
@@ -2959,6 +3049,7 @@ function readAlong() {
     if (document.visibilityState === "hidden") keepIfTouched();
   });
   audio.addEventListener("error", () => {
+    clearStallWatch();
     if (audio.getAttribute("src")) say(tr("player.load_failed"), true);
   });
 
