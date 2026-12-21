@@ -1158,13 +1158,13 @@ blocks = [
     { kind = "paragraph", runs = ["Es wurde gemessen.", { sup = "2" }] },
     { kind = "footnote", text = "2 Teil der Daten.", label = "2" },
 ]
-expected = ["Es wurde warm.", "Fußnote 1. °C reicht.", "Siehe Fußnote 2. Grad steht dort, der erste Grad auch.", "Es wurde gemessen.", "Fußnote 2. Teil der Daten."]
+expected = ["Es wurde warm.", "Fußnote 1. Grad Celsius reicht.", "Siehe Fußnote 2. Grad steht dort, der erste Grad auch.", "Es wurde gemessen.", "Fußnote 2. Teil der Daten."]
 
 [[case]]
 id = "de-footnote-hint-in-the-jobs-own-words-before-a-unit"
 audit = 0
 issue = 2332
-goal = "With the hint 'Anmerkung {number}.' a note that starts with a unit reads 'Anmerkung 1. °C' on the first and the second run: the number after the hint's word is the note's, no ordinal ('erster Grad'), printed or spoken, as after 'Fußnote' (#566, D-577, spec decision 18)."
+goal = "With the hint 'Anmerkung {number}.' a note that starts with a unit reads 'Anmerkung 1. Grad Celsius' on the first and the second run: the number after the hint's word is the note's, no ordinal ('erster Grad'), printed or spoken, as after 'Fußnote' (#566, #2382, D-577, spec decision 18)."
 language = "de"
 footnote_hint = "Anmerkung {number}."
 blocks = [
@@ -1173,7 +1173,7 @@ blocks = [
     { kind = "paragraph", runs = ["Es wurde gemessen.", { sup = "2" }] },
     { kind = "footnote", text = "2 Teil der Daten.", label = "2" },
 ]
-expected = ["Es wurde warm.", "Anmerkung 1. °C reicht.", "Siehe Anmerkung 2. Grad steht dort, der erste Grad auch.", "Es wurde gemessen.", "Anmerkung 2. Teil der Daten."]
+expected = ["Es wurde warm.", "Anmerkung 1. Grad Celsius reicht.", "Siehe Anmerkung 2. Grad steht dort, der erste Grad auch.", "Es wurde gemessen.", "Anmerkung 2. Teil der Daten."]
 
 [[case]]
 id = "de-footnote-hint-in-the-jobs-own-words-without-a-number"
@@ -1193,7 +1193,7 @@ utterances = ["Die Arbeit ist neu.", "Anmerkung:", "Die Arbeit entstand am Insti
 id = "de-footnote-hint-empty"
 audit = 0
 issue = 2333
-goal = "With an empty hint a note printed '1 Gemessen wurde zweimal.' reads 'Gemessen wurde zweimal.', and one printed '2 °C reicht.' reads '°C reicht.' on both runs: no 'Fußnote 1.', no hint of its own to cut, and the printed number left out, never read with the unit (spec decision 18, #566, D-577)."
+goal = "With an empty hint a note printed '1 Gemessen wurde zweimal.' reads 'Gemessen wurde zweimal.', and one printed '2 °C reicht.' reads 'Grad Celsius reicht.' on both runs: no 'Fußnote 1.', no hint of its own to cut, and the printed number left out, never read with the unit (spec decision 18, #566, #2382, D-577)."
 language = "de"
 footnote_hint = ""
 blocks = [
@@ -1202,8 +1202,8 @@ blocks = [
     { kind = "paragraph", runs = ["Es wurde warm.", { sup = "2" }] },
     { kind = "footnote", text = "2 °C reicht.", label = "2" },
 ]
-expected = ["Der Effekt war klein. Er hielt in beiden Gruppen.", "Gemessen wurde zweimal.", "Es wurde warm.", "°C reicht."]
-utterances = ["Der Effekt war klein.", "Er hielt in beiden Gruppen.", "Gemessen wurde zweimal.", "Es wurde warm.", "°C reicht."]
+expected = ["Der Effekt war klein. Er hielt in beiden Gruppen.", "Gemessen wurde zweimal.", "Es wurde warm.", "Grad Celsius reicht."]
+utterances = ["Der Effekt war klein.", "Er hielt in beiden Gruppen.", "Gemessen wurde zweimal.", "Es wurde warm.", "Grad Celsius reicht."]
 
 [[case]]
 id = "de-footnote-year-date-ordinal-unit-after-printed-mark"
@@ -9217,4 +9217,27 @@ expected = [
     "Obst z.B. Dann B",
     "Siehe Kap. Dann mehr.",
     "Wort. Dann B",
+]
+
+[[case]]
+id = "de-units-standalone-celsius-and-fahrenheit"
+audit = 0
+issue = 2382
+language = "de"
+goal = "Standalone °C and °F (and their Unicode/ring/ordinal variants) read 'Grad Celsius' / 'Grad Fahrenheit' with no number before them, while m, J, K, W, kg and ° stay as printed; preceded by a number or 'pro'/'je' they keep their existing readings on both runs (ruling of 14 Dec 2026, #2382)."
+blocks = [
+    { kind = "paragraph", text = "Die Temperatur in °C reicht." },
+    { kind = "paragraph", text = "°C reicht." },
+    { kind = "paragraph", text = "Werte in °F und (°C)." },
+    { kind = "paragraph", text = "Gemessen in ℃, ˚C, ºC, ℉, ˚F und ºF." },
+    { kind = "paragraph", text = "Bei 1 °C, 37 °C, 98 °F und pro °C." },
+    { kind = "paragraph", text = "Länge in m, Energie in J, Temperatur in K, Leistung in W, Masse in kg, Winkel in °." },
+]
+expected = [
+    "Die Temperatur in Grad Celsius reicht.",
+    "Grad Celsius reicht.",
+    "Werte in Grad Fahrenheit und (Grad Celsius).",
+    "Gemessen in Grad Celsius, Grad Celsius, Grad Celsius, Grad Fahrenheit, Grad Fahrenheit und Grad Fahrenheit.",
+    "Bei einem Grad Celsius, 37 Grad Celsius, 98 Grad Fahrenheit und pro Grad Celsius.",
+    "Länge in m, Energie in J, Temperatur in K, Leistung in W, Masse in kg, Winkel in °.",
 ]

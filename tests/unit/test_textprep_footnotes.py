@@ -412,7 +412,7 @@ def test_a_context_with_a_hint_copies_for_plugins() -> None:
 @pytest.mark.parametrize(
     ("text", "spoken"),
     [
-        ("1 °C reicht.", "Anmerkung 1. °C reicht."),  # the label is no number of "°C" (#2353)
+        ("1 °C reicht.", "Anmerkung 1. Grad Celsius reicht."),  # standalone °C (#2353, #2382)
         ("1 Grad Celsius reicht.", "Anmerkung 1. Grad Celsius reicht."),
         ("1 Teil der Daten.", "Anmerkung 1. Teil der Daten."),
     ],
@@ -592,7 +592,7 @@ def test_the_default_hint_reads_a_mark_running_on_into_a_digit_as_today() -> Non
         ("en", "Footnote 2 is already said.", "2", "Footnote 2 is already said."),
         ("en", "12 m reicht.", "12", "m reicht."),  # the label is no number (#2353)
         ("en", "2 s later.", "2", "s later."),
-        ("de", "1 °C reicht.", "1", "°C reicht."),
+        ("de", "1 °C reicht.", "1", "Grad Celsius reicht."),
         ("de", "1 Teil der Daten.", "1", "Teil der Daten."),
         ("de", "a Grad Celsius.", "a", "Grad Celsius."),
         ("de", "1 3. Teil der Daten.", "1", "dritter Teil der Daten."),

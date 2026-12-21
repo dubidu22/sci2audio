@@ -8,7 +8,7 @@ from hypothesis import assume, given
 from hypothesis import strategies as st
 from linear_time import assert_linear
 
-from sci2audio.core import BlockKind
+from sci2audio.core import BlockKind, EditKind
 from sci2audio.testing import check_text_step, make_document, rebuilt_from_script
 from sci2audio.textprep import (
     AbbreviationStep,
@@ -156,9 +156,9 @@ def test_a_negative_power_right_after_per_reads_as_printed(
 @pytest.mark.parametrize(
     ("printed", "said"),
     [
-        ("2x °C^+5:3", "2 mal °C hoch 5 zu 3"),
-        ("um 13:30 2x °C^+5:3", "um 13 Uhr 30 2 mal °C hoch 5 zu 3"),
-        ("°C^+5:3", "°C hoch 5 zu 3"),
+        ("2x °C^+5:3", "2 mal Grad Celsius hoch 5 zu 3"),
+        ("um 13:30 2x °C^+5:3", "um 13 Uhr 30 2 mal Grad Celsius hoch 5 zu 3"),
+        ("°C^+5:3", "Grad Celsius hoch 5 zu 3"),
         ("x^+5:3", "x hoch 5 zu 3"),
         ("10^+5:3", "10 hoch 5 zu 3"),
     ],
@@ -174,9 +174,9 @@ def test_a_signed_caret_power_before_a_ratio_reads_hoch_on_the_first_run(
 @pytest.mark.parametrize(
     ("language", "printed", "said"),
     [
-        ("de", "2x °C^-5:3", "2 mal °C^-5:3"),
-        ("de", "2x °C^2:3", "2 mal °C^2:3"),
-        ("en", "2x °C^+5:3", "2 times °C^+5 to 3"),
+        ("de", "2x °C^-5:3", "2 mal Grad Celsius^-5:3"),
+        ("de", "2x °C^2:3", "2 mal Grad Celsius^2:3"),
+        ("en", "2x °C^+5:3", "2 times degrees Celsius^+5 to 3"),
     ],
 )
 def test_other_caret_powers_before_a_ratio_stay_as_they_read(
@@ -557,3 +557,59 @@ def test_ordinals_after_abbreviations_take_linear_time() -> None:
         return step.find(make_document([(BlockKind.PARAGRAPH, text)], "de"), StepContext("de"))
 
     assert_linear(edits, lambda n: unit * n, 2000)
+
+
+@pytest.mark.parametrize(
+    ("language", "printed", "said"),
+    [
+        ("en", "Temperature in °C.", "Temperature in degrees Celsius."),
+        ("en", "°C is enough.", "degrees Celsius is enough."),
+        ("en", "In °F and (°C).", "In degrees Fahrenheit and (degrees Celsius)."),
+        (
+            "en",
+            "In ℃, ˚C, ºC, ℉, ˚F, ºF.",
+            "In degrees Celsius, degrees Celsius, degrees Celsius, "
+            "degrees Fahrenheit, degrees Fahrenheit, degrees Fahrenheit.",
+        ),
+        (
+            "en",
+            "1 °C and 20 °C and per °C.",
+            "1 degree Celsius and 20 degrees Celsius and per degree Celsius.",
+        ),
+        ("en", "In m, J, K, W, kg, °.", "In m, J, K, W, kg, °."),
+        ("de", "Die Temperatur in °C reicht.", "Die Temperatur in Grad Celsius reicht."),
+        ("de", "°C reicht.", "Grad Celsius reicht."),
+        ("de", "In °F und (°C).", "In Grad Fahrenheit und (Grad Celsius)."),
+        (
+            "de",
+            "In ℃, ˚C, ºC, ℉, ˚F, ºF.",
+            "In Grad Celsius, Grad Celsius, Grad Celsius, "
+            "Grad Fahrenheit, Grad Fahrenheit, Grad Fahrenheit.",
+        ),
+        (
+            "de",
+            "1 °C und 20 °C und pro °C.",
+            "ein Grad Celsius und 20 Grad Celsius und pro Grad Celsius.",
+        ),
+        ("de", "In m, J, K, W, kg, °.", "In m, J, K, W, kg, °."),
+    ],
+)
+def test_standalone_celsius_and_fahrenheit_read_as_words_on_both_runs(
+    language: str, printed: str, said: str
+) -> None:
+    """#2382: °C and °F read as words with no number before them; other symbols stay as printed."""
+    assert first_and_second_run(printed, language) == (said, said)
+
+
+def test_standalone_degree_unit_edit_is_marked_with_reason() -> None:
+    """#2382: standalone °C / °F produces a marked REPLACE edit with a reason, never doubled."""
+    step = UnitStep()
+    doc = make_document([(BlockKind.PARAGRAPH, "In °C and 20 °C and °F.")], "en")
+    edits = step.find(doc, StepContext("en"))
+    assert len(edits) == 3
+    assert [(e.kind, e.replacement) for e in edits] == [
+        (EditKind.REPLACE, "degrees Celsius"),
+        (EditKind.REPLACE, "degrees Celsius"),
+        (EditKind.REPLACE, "degrees Fahrenheit"),
+    ]
+    assert all(e.step == "units" and e.reason for e in edits)

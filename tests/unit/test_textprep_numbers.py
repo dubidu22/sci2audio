@@ -1253,8 +1253,13 @@ def test_a_slash_date_reads_by_the_region_of_the_tag(
         # a unit the units step would read after the year on a second run
         *[
             (f"On 03/12/2019 {unit}.", "en-GB", f"On 03/12/2019 {unit}.")
-            for unit in ("kg", "s", "min", "h", "ms", "mg", "°C", "μm")
+            for unit in ("kg", "s", "min", "h", "ms", "mg", "μm")
         ],
+        # standalone °C is already read on the first run (#2382): en-GB reads the date, while
+        # en-US would read "March 12, 2,019 degrees" as a count on a second run
+        ("On 03/12/2019 °C.", "en-GB", "On 3 December 2019 degrees Celsius."),
+        ("On 03/12/2019 °C.", "en-US", "On 03/12/2019 degrees Celsius."),
+        ("On 2019-03-12 °C.", "en-GB", "On 12 March 2019 degrees Celsius."),
         ("On 03/12/2019 Hz.", "en-US", "On 03/12/2019 Hz."),
         ("On 03/12/2019 K.", "en-US", "On 03/12/2019 K."),
         ("From 03/12/2019–05/12/2019 kg.", "en-GB", "From 03/12/2019 to 05/12/2019 kg."),

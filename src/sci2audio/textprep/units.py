@@ -29,7 +29,8 @@ expression, magnitude letter or symbol, with the words of `data/<language>/units
   are one compound when each is in the table ("N m" reads "newton metres"), except that a single
   capital letter after a space is not joined unless it has an exponent ("5 m A" stays apart).
 - **Degrees:** "°" after a number reads "degree(s)", "°C" "degree(s) Celsius", a spaced "K"
-  "kelvin".
+  "kelvin". "°C" and "°F" read as words even with no number before them ("in degrees Celsius",
+  "in Grad Celsius", #2382), while every other unit symbol stays as printed without a number.
 - **Magnitudes:** a glued "K"/"k", "M", "B"/"bn" reads "thousand", "million", "billion"
   ("441K apps"); so does plain "40K", which nothing tells from "a 40K run". After a mass
   number set small and raised ("⁴⁰K" as a `sup` run, `footnotes.raised_numbers`) the letter is
@@ -286,6 +287,8 @@ _COMPARED_AFTER_EN = r"\s*(?:{compared})\s+(?:(?![aAI]\b)[A-Za-z](?!\w|\.\w)|\()
 # the words after which a unit is read with no number before it: "per m²", "pro m²", "je kg"
 # (#230, D-646)
 _PER_WORDS = {"en": ("per",), "de": ("pro", "je")}
+# degree temperature symbols unambiguous without a number before them (#2382)
+_STANDALONE_DEGREES = ("°C", "℃", "˚C", "ºC", "°F", "℉", "˚F", "ºF")
 _DOUBT = "unit-or-variable"
 _UNIT, _VARIABLE = "a", "b"
 _VARIABLE_OPTION = Option(_VARIABLE, "a variable or symbol, read as printed")
@@ -338,6 +341,8 @@ class _Table:
     # a source's number and the page word the citations step reads after it, right before a
     # page number: "12, page ", "12, pages 3 to " (#2162)
     source_page: re.Pattern[str] = re.compile(r"(?!)")
+    # unambiguous degree temperature symbols ("°C", "°F" and variants) read with no number (#2382)
+    standalone: re.Pattern[str] = re.compile(r"(?!)")
 
 
 @dataclass(frozen=True)
@@ -744,6 +749,17 @@ def _found(text: str, table: _Table, editions: bool = False) -> Iterator[Reading
             # that only a second run reads as the unit (#2178)
             units_found.append(found_per[:2])
             yield _reads(*found_per)
+    occupied = sorted(units_found)
+    u = 0
+    for match in table.standalone.finditer(text):
+        start, end = match.span()
+        while u < len(occupied) and occupied[u][1] <= start:
+            u += 1
+        if (u < len(occupied) and occupied[u][0] < end) or not _boundary(text, end):
+            continue
+        lead = " " if start > 0 and text[start - 1].isalnum() else ""
+        units_found.append((start, end))
+        yield _reads(start, end, lead + table.by_form[match.group()].plural)
     for position, char in enumerate(text):
         if char == "\u00d7" and _single(text, position, "\u00d7"):
             yield _symbol(text, position, _BY if position in sizes else words["times"])
@@ -922,6 +938,10 @@ def _compiled(language: str) -> _Table | None:
     kept = re.compile(FILE_NUMBER_DE if german else r"(?!)")
     per_words = _PER_WORDS.get(language.split("-", 1)[0].lower(), ())
     per_word = re.compile(rf"(?<![\w-])(?:{'|'.join(per_words)}) " if per_words else r"(?!)")
+    standalone_forms = sorted(
+        (form for form in _STANDALONE_DEGREES if form in by_form), key=len, reverse=True
+    )
+    standalone = re.compile("|".join(map(re.escape, standalone_forms)) or r"(?!)")
     return _Table(
         listed,
         by_form,
@@ -941,6 +961,7 @@ def _compiled(language: str) -> _Table | None:
         compared=re.compile(r"(?!)") if german else _compared_en(by_form),
         letters=frozenset(f for f in by_form if len(f) == 1 and f.isascii() and f.isalpha()),
         source_page=_source_page(language, wording.range_to),
+        standalone=standalone,
     )
 
 
