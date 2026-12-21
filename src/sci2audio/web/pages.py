@@ -155,6 +155,7 @@ from sci2audio.web.player import (
 )
 from sci2audio.web.project import PROJECT, Shortened, read_project, shortened_names
 from sci2audio.web.removal import with_chapter_record
+from sci2audio.web.settings_diff import format_settings_changes
 from sci2audio.web.state import Listening, ServerState, state_of
 from sci2audio.web.tasks import plan_digest
 
@@ -1336,6 +1337,11 @@ def making_card(
     progress = view.get("progress") or {}
     cache = document.speech_cache_bytes
     error = view.get("error") or {}
+    failure = job.failure
+    if error.get("error") == "settings-changed" and failure is not None and failure.compared:
+        changed_lines = format_settings_changes(failure.compared[0], failure.compared[1], s)
+    else:
+        changed_lines = list(error.get("changes") or [])
     card: dict[str, Any] = {
         "job": view,
         "state": view["state"],
@@ -1345,7 +1351,7 @@ def making_card(
         # made under other settings than the project's chapters (#726): the person chooses
         # between keeping those settings and replacing every chapter (D-909)
         "changed": error.get("error") == "settings-changed",
-        "changes": list(error.get("changes") or []),
+        "changes": changed_lines,
         "stop_wait": STOP_WAIT_MS,
         "resume": False,  # the again button reads Resume: a paused job
         # a Regenerate whose chapters this version can't find (#2396) ends the same way
@@ -2679,24 +2685,38 @@ def _capture_group(
 
 def _listen_changes(view: PlayerView, s: Strings) -> list[dict[str, Any]]:
     """The Listen panel's Changes (#393): each category the audiobook was made with, read-only
-    (D-665 conflict 3); its count only where the marks are drawn (D-704b). A kind skipped
-    silently is named without the notice its category's name speaks of (#2328)."""
+    (D-665 conflict 3); its count only where the marks are drawn (D-704b). The three kinds
+    with a three-way choice on Prepare keep Prepare's short name and its three choice labels
+    here too (#2469)."""
 
-    def label(change: ChangeView) -> str:
-        name = s.table.get(f"category.{change.category}", change.category)
-        return s.table.get(f"category_silent.{change.category}", name) if change.silent else name
+    silent_ids = {str(kind) for kind in SILENT_KINDS}
 
-    return [
-        {
+    def row(change: ChangeView) -> dict[str, Any]:
+        state = "silent" if change.silent else "on" if change.on else "off"
+        if change.category in silent_ids:
+            label = s.table.get(f"category_silent.{change.category}", change.category)
+            choice_key = (
+                "check.choice_silent"
+                if change.silent
+                else "check.choice_notice"
+                if change.on
+                else "check.choice_printed"
+            )
+            state_label = s(choice_key)
+        else:
+            label = s.table.get(f"category.{change.category}", change.category)
+            state_label = s("listen.change_on") if change.on else s("listen.change_off")
+        return {
             "id": change.category,
-            "label": label(change),
-            "state": "silent" if change.silent else "on" if change.on else "off",
+            "label": label,
+            "state": state,
+            "state_label": state_label,
             # an item skipped silently is no shown change (#2328): without any other of its
             # category, no count is said
             "count": None if change.silent and not change.count else change.count,
         }
-        for change in view.changes
-    ]
+
+    return [row(change) for change in view.changes]
 
 
 def _outline(view: PlayerView) -> list[dict[str, Any]]:

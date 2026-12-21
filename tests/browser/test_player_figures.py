@@ -496,7 +496,7 @@ def test_the_page_with_silent_items_passes_axe_in_light_dark_and_german(
     # a choice made once: without one a width under 1100 px folds the pane by itself, and that
     # can come after `fold_pane` has looked (#2416)
     fold_pane(page, True)
-    for language, state in (("en", "Skipped silently"), ("de", "Still übersprungen")):
+    for language, state in (("en", "Skip silently"), ("de", "Still überspringen")):
         if language == "de":
             page.set_extra_http_headers({"Accept-Language": "de"})
             page.reload()

@@ -52,6 +52,7 @@ from sci2audio.web import (
     pages,
     player,
     server,
+    settings_diff,
     view_menu,
     window,
 )
@@ -225,10 +226,11 @@ def used_keys() -> set[str]:
     # api: where the AI chooser's key is, in words, for Settings and its script (#1689);
     # player: the name of a figures pane item no caption names (#2296); view_menu: the titles
     # of the window's own menus on macOS (#2326)
-    for module in (pages, i18n, window, view_menu, exports, api, player):
+    for module in (pages, i18n, window, view_menu, exports, api, player, settings_diff):
         path = Path(str(module.__file__))
         source = path.read_text(encoding="utf-8")
         found |= set(re.findall(r"""\b(?:t|s|self\.t)\(\s*f?["']([a-z_.-]+[a-z])["']""", source))
+    found |= set(settings_diff._PAUSE_KEYS.values()) | set(settings_diff._BITRATE_KEYS.values())
     found |= {key for key in EN if key.startswith("phase.")}
     found |= {"voice.accent_female", "voice.accent_male", "common.language", "common.app"}
     found |= {"common.decimal"}  # i18n.Strings.number and the script

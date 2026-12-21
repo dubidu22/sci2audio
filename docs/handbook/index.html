@@ -3621,7 +3621,7 @@ run_steps(document, context, steps, settings.switched_off,
       <tr><td class="num">7</td><td><code>hidden-runs</code></td><td>Page furniture</td><td>Removes hidden runs and inline page-break markers. First among inline steps, so nothing inside them wins over them.</td></tr>
       <tr><td class="num">8</td><td><code>links</code></td><td>URLs, DOIs and e-mail addresses</td><td>Removes URLs, DOIs, arXiv ids and e-mail addresses, and repairs the sentence.</td></tr>
       <tr><td class="num">9</td><td><code>citations</code></td><td>Citations</td><td>Removes citations that are asides and reads briefly the ones the sentence needs.</td></tr>
-      <tr><td class="num">10</td><td><code>footnotes</code></td><td>Footnotes</td><td>Removes footnote marks from the running text and introduces each note.</td></tr>
+      <tr><td class="num">10</td><td><code>footnotes</code></td><td>Footnotes</td><td>Removes footnote marks from the running text and speaks the footnote hint before each note.</td></tr>
       <tr><td class="num">11</td><td><code>affiliation-marks</code></td><td>Footnotes</td><td>Removes the affiliation marks of a paper's title block.</td></tr>
       <tr><td class="num">12</td><td><code>statistics</code></td><td>Numbers, symbols, units and statistics</td><td>Reads statistical notation as words.</td></tr>
       <tr><td class="num">13</td><td><code>numbers</code></td><td>Numbers, symbols, units and statistics</td><td>Reads the numbers the voice gets wrong.</td></tr>
@@ -3962,7 +3962,7 @@ Utterance(text, span, pause=False, continues=False)</code></pre>
       <tr><td><code>textprep/utterances.py</code></td><td>The sentence and length cutter, <code>Utterance</code>.</td></tr>
       <tr><td><code>textprep/spoken.py</code></td><td><code>spoken_text</code> (white space folding), <code>PAUSE_MARK</code>.</td></tr>
       <tr><td><code>textprep/readings.py</code></td><td>Cross-step readings, the unread-span table, <code>second_run</code>, <code>read_in_place</code>.</td></tr>
-      <tr><td><code>textprep/wording.py</code></td><td>Every notice and footnote-introduction word, English and German.</td></tr>
+      <tr><td><code>textprep/wording.py</code></td><td>Every notice and footnote-hint word, English and German.</td></tr>
       <tr><td><code>textprep/wordlists.py</code></td><td>Loads the abbreviation, unit and sentence-opener lists.</td></tr>
       <tr><td><code>textprep/doubts.py</code></td><td><code>Doubt</code> and <code>Option</code>: where a rule cannot be sure, the readings it could take and the one it took.</td></tr>
       <tr><td><code>textprep/glossary.py</code></td><td>The terms the paper defines and what is heard of each use, for the player's glossary.</td></tr>
@@ -6153,7 +6153,7 @@ data: {"phase": "speaking", ...}
 
   <h3>The footnote strip and Skip footnotes</h3>
   <p>The footnote strip stands below the text and shows the footnote of the sentence being read. The note appears as soon as the sentence with its mark starts, is marked while it is read aloud, and stays until the next note's sentence starts. The arrows in the strip's head ("Earlier footnote", "Later footnote") step through the notes and leave the audio where it is. While the strip is visible, only the footnote number stays in the text; a click on it shows that note in the strip. A note you left out on Prepare shows there too, marked "Not read:".</p>
-  <p><b>Skip footnotes</b> is a switch in the strip's head, also on the key <kbd>S</kbd>. It is off by default, so the voice reads every note in full. With it on, the voice says only the note's hint ("Footnote 1.") and goes on after the note's text, which you can still read in the strip; "Play this footnote" plays that one note and then takes you back to where you were. You can switch it at any moment while you listen, and sci2audio remembers it for every document and the next start.</p>
+  <p><b>Skip footnotes</b> is a switch in the strip's head, also on the key <kbd>S</kbd>. It is off by default, so the voice reads every note in full. With it on, the voice says only the footnote hint ("Footnote 1.") and goes on after the note's text, which you can still read in the strip; "Play this footnote" plays that one note and then takes you back to where you were. You can switch it at any moment while you listen, and sci2audio remembers it for every document and the next start.</p>
   <aside class="callout warn"><h4>Easy to get wrong</h4><p>Skip footnotes changes only what the Listen page plays, not the audio. The audiobook still holds every note, so an exported MP3 or M4B reads the notes in full in any other player. To leave the notes out of the files, switch on "Footnote texts" on Prepare before you make the audiobook.</p></aside>
 
   <h3>The View button, the keys and the sizes</h3>

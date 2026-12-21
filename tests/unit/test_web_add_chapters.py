@@ -505,9 +505,9 @@ def test_changed_settings_end_the_job_with_both_choices(tmp_path: Path) -> None:
     assert error["error"] == "settings-changed"
     assert any(change.startswith("settings speed: 1.0, now 1.2") for change in error["changes"])
     assert files(folder) == before  # nothing spoken, nothing written
-    # the job page names what differs and offers both choices
+    # the job page names what differs in Prepare's words and offers both choices (#2469)
     page = client.get(f"/jobs/{done['id']}").text
-    assert "settings speed: 1.0, now 1.2" in page
+    assert "Speed: 1 times, now 1.2 times" in page
     assert re.search(r'<button[^>]*id="job-keep-settings"', page)
     assert re.search(r'<button[^>]*id="job-replace"', page)
     assert set(error) == {"error", "message", "changes"}
