@@ -836,7 +836,10 @@ def test_pause_while_a_seek_runs_holds_after_seeked(signed_in: Page, live: Live)
     stood = page.evaluate("() => document.getElementById('audio').currentTime")
     page.wait_for_timeout(250)
     assert paused(page)
-    assert page.evaluate("() => document.getElementById('audio').currentTime") == stood
+    # WebKit's audio clock can settle by a fraction of a millisecond after pause()
+    assert page.evaluate("() => document.getElementById('audio').currentTime") == pytest.approx(
+        stood, abs=0.05
+    )
     expect(page.locator("#play")).to_have_attribute("aria-label", "Play")
 
     # Pressing Play again clears the held pause and resumes playback.
@@ -860,7 +863,9 @@ def test_pause_while_a_seek_runs_holds_after_seeked(signed_in: Page, live: Live)
     stood = page.evaluate("() => document.getElementById('audio').currentTime")
     page.wait_for_timeout(250)
     assert paused(page)
-    assert page.evaluate("() => document.getElementById('audio').currentTime") == stood
+    assert page.evaluate("() => document.getElementById('audio').currentTime") == pytest.approx(
+        stood, abs=0.05
+    )
     expect(page.locator("#play")).to_have_attribute("aria-label", "Play")
 
     page.keyboard.press(" ")
