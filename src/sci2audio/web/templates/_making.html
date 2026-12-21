@@ -6,8 +6,8 @@
 {#- One bar per chapter: done ones full, the current one as far as it is spoken (`part`, 0 to
     100), later ones empty (#1054). Bars, not width styles: the CSP forbids style attributes.
     The line under them says the same to a screen reader. -#}
-{% macro segments(list, part=0) -%}
-{% if list %}<span class="segs" id="job-segments" aria-hidden="true">{% for kind in list %}<progress class="job-seg{% if kind %} {{ kind }}{% endif %}" max="100" value="{{ 100 if kind == 'done' else (part if kind == 'now' else 0) }}"></progress>{% endfor %}</span>{% endif %}
+{% macro segments(list, part=0, keep=false) -%}
+{% if list or keep %}<span class="segs" id="job-segments" aria-hidden="true">{% for kind in list %}<progress class="job-seg{% if kind %} {{ kind }}{% endif %}" max="100" value="{{ 100 if kind == 'done' else (part if kind == 'now' else 0) }}"></progress>{% endfor %}</span>{% endif %}
 {%- endmacro %}
 {#- Freeing the cache deletes every spoken sentence, so it asks first, as Cancel does (D-733) -#}
 {% macro free_button(card) -%}
@@ -38,16 +38,9 @@
 {% if card.state == 'running' %}
   <p class="job-line"><strong id="job-chapter">{{ card.head }}</strong><span id="job-left">{{ card.left }}</span></p>
   <progress id="job-bar" max="100"{% if card.percent is not none %} value="{{ card.percent }}"{% endif %} aria-valuetext="{{ card.head }}{% if card.left %}, {{ card.left }}{% endif %}" aria-labelledby="making-title" aria-describedby="job-chapter-progress job-progress"></progress>
-  {{ segments(card.segments, card.chapter_part) }}
-  <p id="job-chapter-progress" class="job-count"{% if not card.chapter_line %} hidden{% endif %}>{{ card.chapter_line }}</p>
-  <p id="job-progress" class="job-count">{{ card.sentences }}</p>
-  {#- what the AI chooser decided and spent (#1660): only a job that asks has the line, and
-      app.js adds it when the first figures come -#}
-  {% if card.ai %}<p id="job-ai" class="job-count">{{ card.ai }}</p>{% endif %}
-  {#- the chapters are playable as they are spoken (#723): the first one opens Listen (#724);
-      app.js shows the link when the first one is ready -#}
-  <p class="buttons" id="start-listening-box"{% if not card.playable %} hidden{% endif %}><a class="btn primary" id="start-listening" href="/documents/{{ document.id }}/listen">{{ icon('speaker', 's') }}<span>{{ t('player.start_listening') }}</span></a></p>
-  <p id="job-status" class="visually-hidden" role="status"></p>
+  {#- keep the 6 px chapter-segment strip from the start, and draw every later line below
+      Pause and Cancel so the buttons never move under the cursor (#2523) -#}
+  {{ segments(card.segments, card.chapter_part, keep=true) }}
   <p class="job-note">{{ t('making.leave') }}</p>
   <div class="buttons">
     <button type="button" id="job-pause" disabled aria-describedby="pause-hint">{{ icon('pausejob', 's') }}<span>{{ t('making.pause') }}</span></button>
@@ -61,6 +54,15 @@
     </details>
   </div>
   <p class="hint" id="pause-hint">{{ t('making.pause_hint') }}</p>
+  <p id="job-chapter-progress" class="job-count"{% if not card.chapter_line %} hidden{% endif %}>{{ card.chapter_line }}</p>
+  <p id="job-progress" class="job-count"{% if not card.sentences %} hidden{% endif %}>{{ card.sentences }}</p>
+  {#- what the AI chooser decided and spent (#1660): only a job that asks has the line, and
+      app.js adds it when the first figures come -#}
+  {% if card.ai %}<p id="job-ai" class="job-count">{{ card.ai }}</p>{% endif %}
+  {#- the chapters are playable as they are spoken (#723): the first one opens Listen (#724);
+      app.js shows the link when the first one is ready -#}
+  <p class="buttons" id="start-listening-box"{% if not card.playable %} hidden{% endif %}><a class="btn primary" id="start-listening" href="/documents/{{ document.id }}/listen">{{ icon('speaker', 's') }}<span>{{ t('player.start_listening') }}</span></a></p>
+  <p id="job-status" class="visually-hidden" role="status"></p>
 {% elif card.state == 'done' %}
   <p class="buttons"><a class="btn primary" id="listen-link" href="/documents/{{ document.id }}/listen">{{ icon('speaker', 's') }}<span>{{ t('listen.link') }}</span></a></p>
   {% if card.folder %}<p>{{ t('job.folder', folder=card.folder) }}</p>{% endif %}

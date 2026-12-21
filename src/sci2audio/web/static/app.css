@@ -956,7 +956,8 @@ table.changes { width: 100%; font-size: 14px; }
 .making progress::-webkit-progress-bar { background: var(--desk-2); }
 .making progress::-webkit-progress-value { background: var(--ink); }
 .making progress::-moz-progress-bar { background: var(--ink); }
-.segs { display: flex; gap: 3px; margin: 8px 0 12px; }
+/* keep the 6 px height from the start so filling in chapter bars never shifts Pause/Cancel (#2523) */
+.segs { display: flex; gap: 3px; margin: 8px 0 12px; min-height: 6px; }
 /* each chapter a bar of its own (#1054): the fill is the bar's value, the track its background */
 .making .job-seg { flex: 1; min-width: 0; width: auto; height: 6px; border: 0; border-radius: 1px; background: var(--rule); }
 .making .job-seg::-webkit-progress-bar { background: transparent; }
