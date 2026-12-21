@@ -442,7 +442,7 @@ def test_the_hint_is_kept_only_where_a_note_starts_with_it() -> None:
     assert hint_spans(replace(document, language="fr"), StepContext("fr")) == {}
 
 
-def both_runs(document: Document, hint: str) -> tuple[str, str]:
+def both_runs(document: Document, hint: str | None = None) -> tuple[str, str]:
     """The note's spoken text on a first run and on a second run over its script (D-577)."""
     context = StepContext(document.language, footnote_hint=hint)
     first = run_steps(document, context, strict=True)
@@ -681,6 +681,49 @@ def test_a_note_of_nothing_but_links_still_goes_whole_with_its_label(
 ) -> None:
     """The links step judges the label itself: no lone "Footnote 4." is read (#2045)."""
     assert read(hinted(text, "4", language))[1] == ""
+
+
+@pytest.mark.parametrize(
+    ("language", "text", "label", "hint", "spoken"),
+    [
+        ("de", "2 1998 war ein trockenes Jahr.", "2", None,
+         "Fußnote 2. 19 hundert 98 war ein trockenes Jahr."),
+        ("de", "2 1998 war ein trockenes Jahr.", "2", "",
+         "19 hundert 98 war ein trockenes Jahr."),
+        ("de", "2. 1998 war ein trockenes Jahr.", "2", None,
+         "Fußnote 2. 19 hundert 98 war ein trockenes Jahr."),
+        ("de", "2) 1998 war ein trockenes Jahr.", "2", "",
+         "19 hundert 98 war ein trockenes Jahr."),
+        ("de", "21998 war ein trockenes Jahr.", "2", None,
+         "Fußnote 2. 19 hundert 98 war ein trockenes Jahr."),
+        ("de", "2 1. Mai 1998 war ein Feiertag.", "2", None,
+         "Fußnote 2. erster Mai 19 hundert 98 war ein Feiertag."),
+        ("de", "2 1. Mai 1998 war ein Feiertag.", "2", "",
+         "erster Mai 19 hundert 98 war ein Feiertag."),
+        ("de", "2 12.05.1998 war ein Dienstag.", "2", None,
+         "Fußnote 2. zwölfter Mai 19 hundert 98 war ein Dienstag."),
+        ("de", "2 3. Auflage.", "2", None, "Fußnote 2. dritte Auflage."),
+        ("de", "2 3. Auflage.", "2", "", "dritte Auflage."),
+        ("de", "2 5 km entfernt.", "2", None, "Fußnote 2. 5 Kilometer entfernt."),
+        ("de", "2 5 km entfernt.", "2", "", "5 Kilometer entfernt."),
+        ("en", "2 1998-05-12 was a Tuesday.", "2", None,
+         "Footnote 2. 12 May 1998 was a Tuesday."),
+        ("en", "2 1998-05-12 was a Tuesday.", "2", "",
+         "12 May 1998 was a Tuesday."),
+        ("en", "2 1998 samples were taken.", "2", None,
+         "Footnote 2. 1,998 samples were taken."),
+        ("en", "2 1998 samples were taken.", "2", "",
+         "1,998 samples were taken."),
+        ("en", "2 5 km away.", "2", None, "Footnote 2. 5 kilometres away."),
+        ("en", "2 5 km away.", "2", "", "5 kilometres away."),
+    ],
+)  # fmt: skip
+def test_a_notes_first_word_reads_without_its_printed_mark_on_both_runs(
+    language: str, text: str, label: str, hint: str | None, spoken: str
+) -> None:
+    """#2376: a year, date, ordinal or unit opening a note after its printed mark reads on
+    the first run as it does on the second, with the default hint and with an empty hint."""
+    assert both_runs(hinted(text, label, language), hint) == (spoken, spoken)
 
 
 # ---- superior figures and the printed asterisk (#212, D-519) ---------------------------------
