@@ -53,6 +53,14 @@ function readAlong() {
   let frame = 0;
   // a jump waiting for its file to load or the seek before it to end: {event, run, time}
   let pending = null;
+  // a pause made while a seek runs: Linux WebKit loses it and plays on after `seeked` (#2521)
+  let holdPause = false;
+  const isPlaying = () => !audio.paused && !holdPause;
+  function pauseAudio() {
+    if (audio.seeking) holdPause = true;
+    audio.pause();
+    showPlaying(false);
+  }
   let touched = false; // the person played or moved: from then on the position is kept
   let savedAt = 0; // when the position was last sent (performance.now())
   let lastSent = ""; // the body of the last save, until it failed: the same place is sent once (#763)
@@ -770,7 +778,7 @@ function readAlong() {
     skippedNote = note;
     announceNote(note.note);
     const [, end, c] = chunks[note.last];
-    const playing = !audio.paused;
+    const playing = isPlaying();
     seek(c, end, playing, playing);
     return true;
   }
@@ -810,7 +818,7 @@ function readAlong() {
     chosenNote = chosen;
     skippedNote = null;
     highlight(heard(chunkAt(time)), time);
-    seek(c, time, ended || !audio.paused); // an audio that ended is paused, not by the listener
+    seek(c, time, ended || isPlaying()); // an audio that ended is paused, not by the listener
     return true;
   }
 
@@ -1134,6 +1142,7 @@ function readAlong() {
   // put the audio at `time` on the book's timeline, in chapter `c`; start it if `start`.
   // `onward`: the voice goes on there by itself, so what it reaches still gives its cue
   function seek(c, time, start, onward = false) {
+    if (start) holdPause = false;
     if (!onward) passed = showsAt(time);
     if (start && !onward) readyTones();
     const target = chapters[c];
@@ -1274,12 +1283,14 @@ function readAlong() {
       // voice instead (#2518)
       if (!saysPause) return;
       pending.start = false;
-      audio.pause();
-      showPlaying(false);
-    } else if (audio.paused) {
+      pauseAudio();
+    } else if (audio.paused || holdPause) {
+      const wasPlaying = !audio.paused;
+      holdPause = false;
       readyTones();
       audio.play().catch(() => {});
-    } else audio.pause();
+      if (wasPlaying) showPlaying(true);
+    } else pauseAudio();
   });
   // next and previous step by sentence, never into the middle of a cut one (#480), and with
   // Skip footnotes on never into a skipped note's text: Next from its hint goes to the first
@@ -1293,7 +1304,7 @@ function readAlong() {
       while (next > 0 && skippedHolding(next)) next--;
       next = firstOf[next];
     }
-    playFrom(next, !audio.paused, inChosen(next));
+    playFrom(next, isPlaying(), inChosen(next));
   });
   document.getElementById("previous-sentence").addEventListener("click", () => {
     const start = current >= 0 ? firstOf[current] : -1;
@@ -1301,10 +1312,11 @@ function readAlong() {
     // is that older seek's, and quick presses would restart a sentence (#2486)
     const time = pending ? pending.time : bookTime();
     const into = start >= 0 ? time - chunks[start][0] : 0;
-    let target = !audio.paused && into > RESTART_AFTER ? start : start - 1;
+    const playing = isPlaying();
+    let target = playing && into > RESTART_AFTER ? start : start - 1;
     while (target > 0 && skippedHolding(target)) target--;
     target = target >= 0 ? firstOf[target] : 0;
-    playFrom(target, !audio.paused, inChosen(target));
+    playFrom(target, playing, inChosen(target));
   });
   function chapterButton(button) {
     button.addEventListener("click", () => toChapter(Number(button.dataset.chapter), true));
@@ -1328,7 +1340,7 @@ function readAlong() {
     jumped();
     jumpedTo(-1);
     highlight(heard(chunkAt(time)), time);
-    seek(c, time, !audio.paused);
+    seek(c, time, isPlaying());
     reveal(marked);
     keep(c, time);
     showTime(time, true);
@@ -2533,7 +2545,7 @@ function readAlong() {
     if (capture.text) item.append(made("p", "cp-note", capture.text));
     const actions = made("p", "cp-actions");
     if (capture.state === "found") {
-      actions.append(action(tr("capture.go_to"), () => playFrom(firstOf[capture.chunk], !audio.paused)));
+      actions.append(action(tr("capture.go_to"), () => playFrom(firstOf[capture.chunk], isPlaying())));
     }
     if (BOXED.includes(capture.type)) {
       const edit = action(CAPTURE_BOX_WORDS[capture.type]().edit, () => openNote(capture.id));
@@ -2578,12 +2590,15 @@ function readAlong() {
   // the voice pauses while a note's or card's box is open and goes on after it closes (#397)
   function pauseForNote() {
     if (focusing) setFocus(false);
-    if (editing === null && composing === null) resumeAfterNote = !audio.paused;
-    audio.pause();
+    if (editing === null && composing === null) resumeAfterNote = isPlaying();
+    pauseAudio();
   }
 
   function resumeVoice() {
-    if (resumeAfterNote) audio.play().catch(() => {});
+    if (resumeAfterNote) {
+      holdPause = false;
+      audio.play().catch(() => {});
+    }
     resumeAfterNote = false;
   }
 
@@ -2814,7 +2829,7 @@ function readAlong() {
       if (once) play.click();
     } else if ((key === "ArrowLeft" || key === "ArrowRight") && !onControl) {
       const by = key === "ArrowRight" ? 1 : -1;
-      if (event.shiftKey) toChapter(chapterOfCurrent() + by, !audio.paused);
+      if (event.shiftKey) toChapter(chapterOfCurrent() + by, isPlaying());
       else document.getElementById(by > 0 ? "next-sentence" : "previous-sentence").click();
     } else if (key === "-") stepSpeed(-1);
     else if (key === "+" || key === "=") stepSpeed(1);
@@ -2903,6 +2918,11 @@ function readAlong() {
   }
 
   audio.addEventListener("play", () => {
+    if (holdPause) {
+      if (!audio.paused) audio.pause();
+      showPlaying(false);
+      return;
+    }
     showPlaying(true);
     if (!frame) frame = requestAnimationFrame(tick);
   });
@@ -2916,7 +2936,10 @@ function readAlong() {
     if (!ownSeek && loaded >= 0) passed = showsAt(bookTime());
     ownSeek = false;
   });
-  audio.addEventListener("seeked", update);
+  audio.addEventListener("seeked", () => {
+    if (holdPause && !audio.paused) audio.pause();
+    update();
+  });
   audio.addEventListener("timeupdate", () => {
     if (audio.paused) update();
     // a hidden window draws no frames (#2307)
