@@ -277,6 +277,8 @@ def test_the_flags_end_before_the_pane_or_the_panel_whichever_is_nearer(
         sentence = at_sentence(page, 1)
         for key in "qm":
             page.keyboard.press(key)
+        for kind in ("quote", "mark"):
+            expect(page.locator(f"#capture-{kind}")).to_have_attribute("aria-pressed", "true")
         if panel_open:
             toggle.click()  # the button, so the focus stays out of the panel's keys
             frames(page)
@@ -297,6 +299,8 @@ def test_the_flags_end_before_the_pane_or_the_panel_whichever_is_nearer(
         page.evaluate("() => document.activeElement.blur()")
         for key in "qm":  # take them back for the next width
             page.keyboard.press(key)
+        for kind in ("quote", "mark"):
+            expect(page.locator(f"#capture-{kind}")).to_have_attribute("aria-pressed", "false")
     assert not live.outside
 
 

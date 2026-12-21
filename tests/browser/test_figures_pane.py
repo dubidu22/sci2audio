@@ -367,6 +367,8 @@ def test_focus_listening_shows_no_pane_and_the_flags_end_before_it(
         sentence = at_sentence(page, 1)
         for key in "qm":
             page.keyboard.press(key)
+        for kind in ("quote", "mark"):
+            expect(page.locator(f"#capture-{kind}")).to_have_attribute("aria-pressed", "true")
         flags = flags_at(page, sentence)
         assert [flag["kind"] for flag in flags] == ["quote", "mark"]
         pane = page.locator("#figures").bounding_box()
@@ -375,6 +377,8 @@ def test_focus_listening_shows_no_pane_and_the_flags_end_before_it(
             assert flag["x"] + flag["width"] <= pane["x"], (width, flag, pane)
         for key in "qm":  # take them back for the next width
             page.keyboard.press(key)
+        for kind in ("quote", "mark"):
+            expect(page.locator(f"#capture-{kind}")).to_have_attribute("aria-pressed", "false")
     assert not live.outside
 
 
