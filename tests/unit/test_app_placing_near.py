@@ -7,6 +7,7 @@ sentence of the document fits."""
 
 from __future__ import annotations
 
+import sys
 import time
 from collections.abc import Callable, Sequence
 
@@ -233,8 +234,12 @@ def long_paper() -> tuple[Document, list[Span], list[Anchor]]:
 
 
 def timed(work: Callable[[], object]) -> float:
+    # On Windows a single clock tick (15.625 ms) can exceed a fifth of one placement
+    # (62.5 ms). Time both paths in batches so one tick is about 5% or less (#2565).
+    repeats = 5 if sys.platform == "win32" else 1
     began = time.process_time()
-    work()
+    for _ in range(repeats):
+        work()
     return time.process_time() - began
 
 
