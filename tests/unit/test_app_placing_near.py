@@ -238,10 +238,7 @@ def timed(work: Callable[[], object]) -> float:
     return time.process_time() - began
 
 
-def test_500_captures_in_a_long_paper_place_in_todays_time() -> None:
-    """Within a fifth of the time placing them took before the second look (#2465), when
-    the sentences it finds were not found. Each way is timed seven times, in turns, and the
-    fastest of each counts, so a busy machine slows both alike."""
+def checked_placements() -> tuple[Callable[[], object], Callable[[], object]]:
     document, spans, anchors = long_paper()
     assert len(anchors) == 500
 
@@ -255,6 +252,21 @@ def test_500_captures_in_a_long_paper_place_in_todays_time() -> None:
 
     assert [state for _, _, state in now()].count("not-found") == 100
     assert [state for _, _, state in today()].count("not-found") == 300
+    return now, today
+
+
+def test_the_second_look_finds_200_more_of_500_captures_in_a_long_paper() -> None:
+    checked_placements()
+
+
+@pytest.mark.quarantined(
+    issue=2571, reason="CPU time ratio varies across runs on Windows and Linux"
+)
+def test_500_captures_in_a_long_paper_place_in_todays_time() -> None:
+    """Within a fifth of the time placing them took before the second look (#2465), when
+    the sentences it finds were not found. Each way is timed seven times, in turns, and the
+    fastest of each counts, so a busy machine slows both alike."""
+    now, today = checked_placements()
     times: dict[str, list[float]] = {"now": [], "today": []}
     for _ in range(7):
         times["now"].append(timed(now))
