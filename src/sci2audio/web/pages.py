@@ -1631,6 +1631,11 @@ def _prepare(
         saved_ai=json.dumps({"ai": False, **saved_ai}) if saved_ai or made_with_ai else None,
         ai=_ai_cost(state, s, found, report) if made_with_ai else None,
         voices=_voice_options(chosen_voice, s),
+        german_choices=(
+            primary_language(report_language(report)) == "de"
+            and "de" in installed
+            and any(v.id == "qwen_f1" for v in VOICES)
+        ),
         voice_installed=bool(installed),  # some voice: the preview works
         # the voice a job on this text uses (D-469) has its files: making can start (D-468)
         job_voice_installed=voice_pack(chosen_voice) in installed,

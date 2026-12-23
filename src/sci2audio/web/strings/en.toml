@@ -238,6 +238,8 @@ tables-and-figures = "Tables and figures"
 code = "Code blocks"
 
 [voice]
+narration = "German narration"
+local_hint = "All three voices run locally. Kokoro is faster. Qwen uses the same speed for words and spelled letters."
 choose = "Voice"
 accent_female = "{name}, {accent}, female"
 accent_male = "{name}, {accent}, male"

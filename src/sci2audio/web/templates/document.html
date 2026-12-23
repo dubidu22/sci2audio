@@ -239,8 +239,21 @@
 {% elif voice_partly %}
 <div class="callout warn">{{ icon('alert', 'l') }}<div><p>{{ t('voice.missing_languages', languages=voice_partly) }} <a href="/voice">{{ t('voice.setup') }}</a></p></div></div>
 {% endif %}
+{% if german_choices %}
+<fieldset class="field" id="narration" aria-describedby="narration-hint">
+  <legend>{{ t('voice.narration') }}</legend>
+  <div class="narrators">
+    {% for option in voices if option.language == 'de-DE' %}
+    <label><input type="radio" name="narrator" value="{{ option.id }}"{% if option.selected %} checked{% endif %}>
+      <span>{% if option.id == 'dm_thorsten' %}Kokoro · {% endif %}{{ option.label }}</span>
+    </label>
+    {% endfor %}
+  </div>
+  <p class="hint" id="narration-hint">{{ t('voice.local_hint') }}</p>
+</fieldset>
+{% endif %}
 <div class="grid2">
-  <div class="field">
+  <div class="field"{% if german_choices %} hidden{% endif %}>
     <label for="voice">{{ t('voice.choose') }}</label>
     <select id="voice" name="voice" aria-describedby="{% if language_note %}text-language {% endif %}voice-language voice-licence">
       {% for option in voices %}<option value="{{ option.id }}" data-language="{{ option.language }}"{% if option.selected %} selected{% endif %}>{{ option.label }}</option>{% endfor %}

@@ -1658,6 +1658,17 @@ function documentPage() {
     return chosen ? chosen.value : "normal";
   };
   const voice = document.getElementById("voice");
+  // Preview, generation and saved settings share the same voice id.
+  const narrators = document.getElementById("narration");
+  if (narrators) {
+    function chooseNarrator() {
+      voice.value = narrators.querySelector("input:checked").value;
+      document.getElementById("letter-pace").hidden = voice.value.startsWith("qwen_");
+      voice.dispatchEvent(new Event("change"));
+    }
+    narrators.addEventListener("change", chooseNarrator);
+    chooseNarrator();
+  }
   const languageOf = (option) => ((option && option.dataset.language) || "").split("-")[0];
   // the voice to remember: the page's, unless the saved one speaks another language
   const rememberedVoice = (savedVoice) => {
@@ -1673,6 +1684,9 @@ function documentPage() {
     const sample = document.getElementById("preview-text");
     const samples = JSON.parse(sample.dataset.samples || "{}");
     voice.addEventListener("change", () => {
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.hidden = true;
       const chosen = voice.selectedOptions[0];
       const language = ((chosen && chosen.dataset.language) || "en").split("-")[0];
       const own = !Object.values(samples).includes(sample.value);
@@ -1696,6 +1710,7 @@ function documentPage() {
             say(ended.error ? failureOf(ended.error.error, ended.error.message) : tr(`job.state_${ended.state}`), true);
             return;
           }
+          if (voice.value !== body.voice) return;
           audio.src = `/api/v1/jobs/${ended.id}/files/${encodeURIComponent(ended.files[0].name)}`;
           audio.hidden = false;
           say(tr("js.preview_ready"));
