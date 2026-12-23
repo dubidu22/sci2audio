@@ -2262,22 +2262,26 @@ function makingCard() {
 
 function voicePage() {
   voiceSamples();
-  const form = document.getElementById("voice-download");
-  if (!form) return;
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const consent = document.getElementById("voice-consent");
-    if (!consent.checked) {
-      consent.focus();
-      return;
-    }
-    try {
-      const job = await send("/api/v1/voices/download", json("POST", { consent: true, plan: form.dataset.plan }));
-      location.assign(`/jobs/${job.id}`);
-    } catch (error) {
-      say(explain(error), true);
-    }
-  });
+  for (const form of document.querySelectorAll("#voice-download, #qwen-download")) {
+    const button = form.querySelector("button");
+    button.disabled = false;
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const consent = form.querySelector("#voice-consent");
+      if (consent && !consent.checked) {
+        consent.focus();
+        return;
+      }
+      button.disabled = true;
+      try {
+        const job = await send("/api/v1/voices/download", json("POST", { consent: true, plan: form.dataset.plan }));
+        location.assign(`/jobs/${job.id}`);
+      } catch (error) {
+        button.disabled = false;
+        say(explain(error), true);
+      }
+    });
+  }
 }
 
 // The voice cards' samples (#419): the document page's preview job with the sample sentence

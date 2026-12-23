@@ -61,7 +61,7 @@ from sci2audio.app.files import real_folder
 from sci2audio.app.placing import sentence_at, start_of
 from sci2audio.app.playable import ChapterRecord, read_record
 from sci2audio.app.regenerate import Refusal, Regeneration, regeneration
-from sci2audio.voices import DEFAULT_VOICE, VOICES, voice_pack
+from sci2audio.voices import DEFAULT_VOICE, available_voices, voice_pack
 from sci2audio.web.config import OUTSIDE_PREFIX
 from sci2audio.web.jobs import JobKind
 from sci2audio.web.player import (
@@ -240,7 +240,7 @@ def pack_of(again: Regeneration) -> str:
     """The voice pack `again` needs: that of the voice the book was made with. A voice this
     version does not have is in no pack, so setting one up would not help: the default's
     stands for it, and the job refuses that voice by name before it writes anything."""
-    known = any(voice.id == again.voice for voice in VOICES)
+    known = any(voice.id == again.voice for voice in available_voices())
     return voice_pack(again.voice if known else DEFAULT_VOICE)
 
 

@@ -792,6 +792,8 @@ table.papers { width: 100%; margin: 0; border: 0; min-width: 640px; }
 .pack .n { text-align: right; white-space: nowrap; }
 .pack .foot { padding: 14px 20px 18px; display: grid; gap: 10px; }
 .pack .foot p { margin: 0; }
+#qwen-setup .foot { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+#qwen-setup summary { cursor: pointer; }
 .pack .foot .stack { margin: 6px 0 0; }
 .pack .hosts { margin: 0; padding-left: 20px; font-size: 14px; color: var(--ink-2); }
 .prose { padding: 8px 28px 24px; }

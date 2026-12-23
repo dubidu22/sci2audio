@@ -71,11 +71,13 @@ from sci2audio.voices import (
     DEFAULT_VOICES,
     ENGLISH,
     PACKS,
-    VOICES,
+    available_voices,
     download_plan,
     installed_languages,
     missing_files,
     preview_text,
+    qwen,
+    qwen_setup,
     voice_pack,
 )
 from sci2audio.web.api import REDIRECTS, ai_key_view, plan_hosts
@@ -976,7 +978,8 @@ def _voice_options(chosen: str, s: Strings) -> list[dict[str, Any]]:
     default = DEFAULT_VOICE
     defaults = set(DEFAULT_VOICES.values())
     ordered = sorted(
-        VOICES, key=lambda v: (v.id != default, v.id not in defaults, v.language, v.name)
+        available_voices(),
+        key=lambda v: (v.id != default, v.id not in defaults, v.language, v.name),
     )
     options = []
     for voice in ordered:
@@ -1634,7 +1637,7 @@ def _prepare(
         german_choices=(
             primary_language(report_language(report)) == "de"
             and "de" in installed
-            and any(v.id == "qwen_f1" for v in VOICES)
+            and any(v.id == "qwen_f1" for v in available_voices())
         ),
         voice_installed=bool(installed),  # some voice: the preview works
         # the voice a job on this text uses (D-469) has its files: making can start (D-468)
@@ -2002,11 +2005,11 @@ def _made_chapters(
 
 
 def _voice_name(voice_id: str) -> str:
-    return next((v.name for v in VOICES if v.id == voice_id), voice_id)
+    return next((v.name for v in available_voices() if v.id == voice_id), voice_id)
 
 
 def _voice_language(voice_id: str) -> str:
-    return next((v.language for v in VOICES if v.id == voice_id), "en")
+    return next((v.language for v in available_voices() if v.id == voice_id), "en")
 
 
 # the player's own speeds (#152): the playback rate, separate from the voice's speed; the
@@ -2757,17 +2760,32 @@ def voice(request: Request, state: State) -> HTMLResponse:
     plan = download_plan()
     missing = missing_files(state.config.models_dir)
     there = _installed(state)
+    optional = qwen_setup.plan() if qwen_setup.offered() else None
+    local = qwen.home() is not None
+    setup = None
+    if optional:
+        new = [f for f in optional.files if f.pack != "de" or f in missing]
+        setup = {
+            "digest": plan_digest(optional),
+            "size": s.size(sum(f.size for f in new)),
+            "hosts": hosts_shown(optional.files, s),
+            "files": [(f.target, s.size(f.size), f.licence) for f in optional.files],
+        }
     return _page(
         request,
         state,
         s,
         "voice.html",
+        qwen_setup=setup,
+        qwen_installed=local,
         installed=not missing,
         # one panel per language pack with its own files (#390); one download for all (VA-03)
         packs=[
             {
                 "language": language,
-                "name": s(f"setup.pack_{language}"),
+                "name": s("setup.german_all")
+                if local and language == "de"
+                else s(f"setup.pack_{language}"),
                 "installed": language in there,
                 "voices": _voice_cards(language, s),
                 "missing": s.size(sum(f.size for f in missing if f.pack == language)),
@@ -2791,7 +2809,7 @@ def _voice_cards(pack: str, s: Strings) -> list[dict[str, Any]]:
     each with the sample sentence of its language, the one the document page previews."""
     default = DEFAULT_VOICES.get(pack)
     voices = sorted(
-        (v for v in VOICES if voice_pack(v.id) == pack),
+        (v for v in available_voices() if voice_pack(v.id) == pack),
         key=lambda v: (v.id != default, v.language, v.name),
     )
     cards = []
@@ -2830,6 +2848,7 @@ def privacy(request: Request, state: State) -> HTMLResponse:
         state,
         s,
         "privacy.html",
+        qwen_supported=qwen_setup.supported(),
         app_log=str(app_log_file()),
         hosts=hosts_shown(plan.files, s),
         update_host=urlsplit(RELEASES_URL).hostname,

@@ -27,8 +27,7 @@ def test_voice_selection_and_cache_identity(
     for name in ("F1", "M2"):
         for ext in ("wav", "txt"):
             (tmp_path / "refs" / f"{name}.{ext}").write_bytes(name.encode())
-    monkeypatch.setattr(qwen, "HOME", tmp_path)
-    monkeypatch.setattr(voice, "VOICES", voice.VOICES + qwen.QWEN)
+    monkeypatch.setattr(qwen, "home", lambda: tmp_path)
     source = voice.kokoro_voice(tmp_path)
     assert source.voice_for("qwen_f1", "de") == "qwen_f1"
     assert source.voice_for("qwen_m2", "de-DE") == "qwen_m2"

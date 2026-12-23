@@ -27,7 +27,7 @@
 {% endif %}
 
 {% if job.state == 'done' and job.kind == 'voices' %}
-<h2 id="result" tabindex="-1">{{ t('setup.installed') }}</h2>
+<h2 id="result" tabindex="-1">{{ t('setup.qwen_ready') if job.progress.qwen else t('setup.installed') }}</h2>
 {% endif %}
 
 {% if job.state == 'done' and job.kind == 'book' %}
@@ -57,6 +57,9 @@
 <h2 id="result" tabindex="-1">{{ t('job.cancelled') }}</h2>
 {% endif %}
 
+{% if job.kind == 'voices' and job.state in ('failed', 'cancelled', 'done') %}
+<p><a href="/voice">{{ t('privacy.voice_link') }}</a></p>
+{% endif %}
 {% if document and job.kind == 'book' %}<p><a href="/documents/{{ document.id }}/listen">{{ t('book.back') }}</a></p>
 {% elif document %}<p><a href="/documents/{{ document.id }}">{{ t('job.back') }}</a></p>{% endif %}
 </div>

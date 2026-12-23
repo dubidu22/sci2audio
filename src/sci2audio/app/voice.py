@@ -23,8 +23,8 @@ from sci2audio.voices import (
     DEFAULT_VOICE,
     DEFAULT_VOICES,
     GERMAN_VOICES,
-    VOICES,
     Engine,
+    available_voices,
     create_kokoro_engine,
     installed_languages,
     qwen,
@@ -139,22 +139,24 @@ def kokoro_voice(models_dir: Path) -> VoiceSource:
     """
     german = kokoro_german_version()
     versions = {voice.id: german for voice in GERMAN_VOICES}
-    root = qwen.HOME
+    root = qwen.home()
     if root:
         versions.update(qwen.versions(root))
 
     def make() -> Engine:
         if root:
-            return qwen.LocalEngine(root, lambda: create_kokoro_engine(models_dir), VOICES)
+            return qwen.LocalEngine(
+                root, lambda: create_kokoro_engine(models_dir), available_voices()
+            )
         return create_kokoro_engine(models_dir)
 
     return VoiceSource(
         engine="kokoro",
         version=kokoro_version(),
         make=make,
-        voices=tuple(voice.id for voice in VOICES),
+        voices=tuple(voice.id for voice in available_voices()),
         default_voice=DEFAULT_VOICE,
-        languages={voice.id: voice.language for voice in VOICES},
+        languages={voice.id: voice.language for voice in available_voices()},
         defaults=dict(DEFAULT_VOICES),
         versions=versions,
         installed=lambda voice_id: voice_pack(voice_id) in installed_languages(models_dir),

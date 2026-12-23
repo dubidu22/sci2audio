@@ -11,7 +11,7 @@ from sci2audio.app.cost import DEFAULT_MODEL, MODEL_NAMES
 from sci2audio.app.settings import SILENT_KINDS
 from sci2audio.output import OutputSettings
 from sci2audio.textprep import DEFAULT_SWITCHED_OFF, WORDING, Category, default_footnote_hint
-from sci2audio.voices import PACKS, VOICES
+from sci2audio.voices import PACKS, VOICES, qwen
 from sci2audio.web.i18n import Strings
 
 # Every recorded JobSettings field and OutputSettings field handled here. A unit test checks
@@ -48,7 +48,7 @@ HANDLED_OUTPUT = frozenset(
     }
 )
 
-_VOICE_NAMES = {voice.id: voice.name for voice in VOICES}
+_VOICE_NAMES = {voice.id: voice.name for voice in (*VOICES, *qwen.QWEN)}
 _OUTPUT_DEFAULTS = OutputSettings()
 _PAUSE_KEYS = {
     "chapter_pause": "making.diff_chapter_pause",

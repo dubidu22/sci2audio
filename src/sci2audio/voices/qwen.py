@@ -43,8 +43,12 @@ def discover(data: Path, system: str, machine: str) -> Path | None:
         return None
     home = os.environ.get("SCI2AUDIO_QWEN_HOME")
     root = Path(home).expanduser() if home else data / "qwen"
+    return root if complete(root) else None
+
+
+def complete(root: Path) -> bool:
     if not root.is_absolute() or not os.access(root / "venv/bin/python", os.X_OK):
-        return None
+        return False
     files = [
         "base/model.safetensors",
         "base/config.json",
@@ -59,14 +63,14 @@ def discover(data: Path, system: str, machine: str) -> Path | None:
         "base/speech_tokenizer/configuration.json",
     ]
     files.extend(f"refs/{name}.{ext}" for name in REFS.values() for ext in ("txt", "wav"))
-    if not all((root / file).is_file() for file in files):
-        return None
-    return root
+    return all((root / file).is_file() for file in files)
 
 
-HOME = discover(
-    platformdirs.user_data_path("sci2audio", appauthor=False), sys.platform, platform.machine()
-)
+DATA = platformdirs.user_data_path("sci2audio", appauthor=False)
+
+
+def home() -> Path | None:
+    return discover(DATA, sys.platform, platform.machine())
 
 
 def versions(root: Path) -> dict[str, str]:

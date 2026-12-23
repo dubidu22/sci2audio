@@ -11,6 +11,28 @@
 {% if installed %}
 <p class="callout" id="voice-installed">{{ icon('check', 'l') }}<span>{{ t('setup.installed') }}</span></p>
 {% endif %}
+{% if qwen_setup %}
+<section class="pack" aria-labelledby="qwen-heading" id="qwen-setup">
+  <header>{{ icon('voices') }}<h2 id="qwen-heading">{{ t('setup.qwen_title') }}</h2></header>
+  <div class="foot">
+    <p>{{ t('setup.qwen_intro') }}</p>
+    <p class="hint" id="qwen-hosts">{{ t('setup.qwen_hosts', hosts=qwen_setup.hosts | join(', ')) }}</p>
+    <details>
+      <summary>{{ t('setup.qwen_details') }}</summary>
+      <ul class="hosts">
+        {% for file, size, licence in qwen_setup.files %}
+        <li><code>{{ file }}</code> · {{ size }} · <span lang="en">{{ licence }}</span></li>
+        {% endfor %}
+      </ul>
+    </details>
+    <form id="qwen-download" data-plan="{{ qwen_setup.digest }}">
+      <button type="submit" class="primary" aria-describedby="qwen-hosts" disabled>{{ icon('download', 's') }}{{ t('setup.qwen_download', size=qwen_setup.size) }}</button>
+    </form>
+  </div>
+</section>
+{% elif qwen_installed %}
+<p class="callout" id="qwen-installed">{{ icon('check', 'l') }}<span>{{ t('setup.qwen_ready') }}</span></p>
+{% endif %}
 {% for pack in packs %}
 <section class="pack" id="pack-{{ pack.language }}" aria-labelledby="pack-{{ pack.language }}-name">
   <header>
