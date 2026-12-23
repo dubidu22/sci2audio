@@ -83,12 +83,18 @@ from sci2audio.voices.wav import (
     write_wav,
 )
 
-VOICES = KOKORO_VOICES + (qwen.QWEN if qwen.HOME else ())
+
+def available_voices() -> tuple[VoiceInfo, ...]:
+    """The Voices page can finish a new local install while the app stays open."""
+    return KOKORO_VOICES + (qwen.QWEN if qwen.home() else ())
+
+
+VOICES = available_voices()
 
 
 def voice_pack(voice_id: str) -> str:
     """Qwen is an optional extension to the German voice pack."""
-    if qwen.HOME and voice_id in qwen.REFS:
+    if voice_id in qwen.REFS and qwen.home():
         return GERMAN
     return kokoro_pack(voice_id)
 
@@ -137,6 +143,7 @@ __all__ = [
     "TokenTiming",
     "VoiceInfo",
     "VoiceSelection",
+    "available_voices",
     "create_kokoro_engine",
     "download_plan",
     "download_voice_files",

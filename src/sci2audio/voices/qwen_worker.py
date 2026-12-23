@@ -9,9 +9,55 @@ import time
 from pathlib import Path
 
 
+def design(root: Path) -> None:
+    import mlx.core as mx  # type: ignore[reportMissingImports]
+    import numpy as np
+    import soundfile as sf  # type: ignore[reportMissingImports]
+    from mlx_audio.tts.utils import load_model  # type: ignore[reportMissingImports]
+
+    model = load_model(str(root / "design"))
+    text = (
+        "Das Forschungsteam untersuchte, wie sich die Dauer einer Pause auf die Aufmerksamkeit "
+        "auswirkt. An drei aufeinanderfolgenden Tagen lösten die Teilnehmenden kurze Aufgaben. "
+        "Die Ergebnisse wurden anschließend miteinander verglichen."
+    )
+    styles = {
+        "F1": (
+            42,
+            "Eine erfahrene deutsche Wissenschaftlerin, etwa 45 Jahre alt, mit einer klaren, "
+            "etwas tieferen Frauenstimme. Sie liest einen Methodenteil in neutralem Hochdeutsch. "
+            "Ruhig, nüchtern und flüssig, mit sehr kleinen natürlichen Tonhöhenbewegungen, "
+            "sparsamer Betonung und weichen Satzenden.",
+        ),
+        "M2": (
+            116,
+            "A man with a very clear natural male speaking voice. He is a 38 year old "
+            "German scientist speaking standard German. Medium male register. He reads quickly "
+            "but evenly with restrained intonation and brief pauses.",
+        ),
+    }
+    refs = root / "refs"
+    refs.mkdir()
+    for name, (seed, prompt) in styles.items():
+        mx.random.seed(seed)
+        result = next(
+            model.generate_voice_design(
+                text=text, instruct=prompt, language="german", temperature=0.62, max_tokens=440
+            )
+        )
+        audio = np.asarray(result.audio).reshape(-1)
+        if result.token_count >= 440 or not np.isfinite(audio).all() or not np.any(audio):
+            raise ValueError("Invalid Qwen reference")
+        sf.write(refs / f"{name}.wav", audio, 24000, subtype="PCM_16")
+        (refs / f"{name}.txt").write_text(text, encoding="utf-8")
+
+
 def main(root: Path) -> None:
     start = time.monotonic()
     os.environ.update(HF_HUB_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1", TRANSFORMERS_OFFLINE="1")
+    if sys.argv[1] == "--design":
+        design(root)
+        return
     # MLX and mlx-audio are installed in the isolated worker environment.
     import mlx.core as mx  # type: ignore[reportMissingImports]
     import numpy as np
@@ -53,4 +99,4 @@ def main(root: Path) -> None:
 
 if __name__ == "__main__":
     with contextlib.redirect_stdout(sys.stderr):
-        main(Path(sys.argv[1]))
+        main(Path(sys.argv[-1]))

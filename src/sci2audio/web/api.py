@@ -70,10 +70,11 @@ from sci2audio.output import BookKind
 from sci2audio.textprep import Category
 from sci2audio.voices import (
     DEFAULT_VOICE,
-    VOICES,
+    available_voices,
     download_plan,
     installed_languages,
     missing_files,
+    qwen_setup,
     voice_pack,
 )
 from sci2audio.web import exports, models
@@ -1276,7 +1277,7 @@ def _folder(text: str | None) -> Path | None:
 
 
 def _voice(voice: str) -> str:
-    if voice and voice not in {info.id for info in VOICES}:
+    if voice and voice not in {info.id for info in available_voices()}:
         raise ApiError(422, "invalid", f"unknown voice {voice!r}")
     return voice
 
@@ -1297,7 +1298,8 @@ def _job_settings(saved: JobSettings, choices: dict[str, Any]) -> JobSettings:
 
 def _voice_list() -> list[models.VoiceOut]:
     return [
-        models.VoiceOut(id=v.id, name=v.name, language=v.language, gender=v.gender) for v in VOICES
+        models.VoiceOut(id=v.id, name=v.name, language=v.language, gender=v.gender)
+        for v in available_voices()
     ]
 
 
@@ -1859,9 +1861,12 @@ def get_voices(state: State) -> models.VoicesOut:
 def download_voices(state: State, body: models.DownloadIn) -> models.JobOut:
     if not body.consent:
         raise ApiError(422, "no-consent", "the voice download needs the person's consent")
-    if body.plan != plan_digest(download_plan()):
+    optional = body.plan != plan_digest(download_plan())
+    if optional and (not qwen_setup.offered() or body.plan != plan_digest(qwen_setup.plan())):
         raise ApiError(409, "stale-plan", "the download changed since it was shown; show it again")
-    work = voices_work(state.config.models_dir, state.fetch)
+    work = voices_work(
+        state.config.models_dir, state.fetch, state.kept.dispose if optional else None
+    )
     try:
         job = state.board.start(JobKind.VOICES, None, None, work, cancellable=True)
     except BoardBusyError as error:

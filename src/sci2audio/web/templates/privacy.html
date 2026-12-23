@@ -14,6 +14,7 @@
 
 <h2>{{ t('privacy.network_title') }}</h2>
 <p>{{ t('privacy.network') }}</p>
+{% if qwen_supported %}<p>{{ t('privacy.qwen') }}</p>{% endif %}
 <p id="privacy-hosts">{{ t('setup.hosts') }}</p>
 <ul aria-labelledby="privacy-hosts">
   {% for host in hosts %}<li>{{ host }}</li>{% endfor %}

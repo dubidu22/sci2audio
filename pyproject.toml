@@ -244,7 +244,7 @@ pywebview = "webview"
 
 [tool.deptry.per_rule_ignores]
 # qwen_worker.py runs only in the separate Apple Silicon voice environment.
-DEP001 = ["mlx", "mlx_audio"]
+DEP001 = ["mlx", "mlx_audio", "soundfile"]
 # jinja2 and python-multipart are loaded by Starlette for templates and uploads (web).
 DEP002 = ["jinja2", "python-multipart"]
 # httpx2 is the HTTP library of anthropic 1.x and comes with it (the `ai` extra); the AI

@@ -231,8 +231,23 @@ Fetched only when the user starts the voice download (`sci2audio.voices.download
 
 ## Optional local Qwen speech worker (Apple silicon)
 
-Installed separately by the operator. The app does not download these files or bundle them with Kokoro.
+Only the separate **Download Qwen** action fetches these files. The [manifest](src/sci2audio/voices/qwen_files.json) pins every version, URL, size, licence and SHA-256. The German Kokoro pack above is reused. No voice recordings are distributed.
 
-- [Qwen3-TTS Base 1.7B, MLX 4-bit conversion](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-Base-4bit) and [Qwen VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign), Apache-2.0. VoiceDesign generated the local synthetic F1 and M2 reference clips from original test text. The clips and transcripts are user-provided local inputs and are not distributed in this repository.
-- [MLX](https://github.com/ml-explore/mlx) and [MLX Audio](https://github.com/Blaizzy/mlx-audio), MIT. Run the quantized model in a separate Python environment.
-- [SoundFile](https://github.com/bastibe/python-soundfile), BSD-3-Clause, and [libsndfile](https://github.com/libsndfile/libsndfile), LGPL-2.1-or-later. Read reference audio in that environment.
+- [Qwen3-TTS Base 1.7B, MLX 4-bit conversion](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-Base-4bit) and [Qwen3-TTS VoiceDesign 1.7B, MLX 4-bit conversion](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-4bit) are Apache-2.0. VoiceDesign generates both synthetic voice references offline using an original German passage in this project (GPL-3.0-or-later).
+- [CPython 3.12.16](https://github.com/astral-sh/python-build-standalone/releases/tag/20261110) is PSF-2.0 with bundled library notices. Its bundled [pip](https://github.com/pypa/pip) (MIT) installs only the verified local wheels. The packages retain their own notices, including libsndfile (LGPL-2.1-or-later) and PortAudio (MIT).
+- The following licences come from the pinned PyPI wheels and their metadata.
+
+| Worker packages | Licence |
+|---|---|
+| hf-xet, huggingface-hub, kernels, requests, safetensors, sentencepiece, tokenizers, transformers | Apache-2.0 |
+| regex | Apache-2.0 AND CNRI-Python |
+| packaging | Apache-2.0 OR BSD-2-Clause |
+| pygments | BSD-2-Clause |
+| click, fsspec, httpcore2, httpx2, idna, jinja2, markupsafe, pycparser, scipy, soundfile | BSD-3-Clause |
+| numpy | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 |
+| shellingham | ISC |
+| annotated-doc, annotated-types, anyio, charset-normalizer, filelock, h11, markdown-it-py, mdurl, miniaudio, mlx, mlx-audio, mlx-metal, pydantic, pydantic-core, pyyaml, rich, sounddevice, tomlkit, truststore, typer, typing-inspection, urllib3 | MIT |
+| cffi | MIT-0 |
+| certifi | MPL-2.0 |
+| tqdm | MPL-2.0 AND MIT |
+| typing-extensions | PSF-2.0 |

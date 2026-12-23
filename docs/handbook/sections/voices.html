@@ -98,7 +98,7 @@
   <h2>Key ideas</h2>
   <div class="cards">
     <article class="card"><h4>A small voice contract</h4><p>The app talks to any voice through two interfaces, <code>Engine</code> and <code>EngineSession</code>. Kokoro is the default. On Apple silicon the optional Qwen engine also implements these interfaces.</p><p class="where"><code>voices/engine.py</code></p></article>
-    <article class="card"><h4>One pack per language</h4><p>The voices come as one download for English and one for German. A job needs only the pack of its own voice.</p><p class="where"><code>PACKS</code> in <code>voices/download.py</code></p></article>
+    <article class="card"><h4>One pack per language</h4><p>The voices come as one download for English and one for German. A job needs only the pack of its own voice. The optional Qwen download includes any missing German files and creates the two reference voices locally.</p><p class="where"><code>PACKS</code> in <code>voices/download.py</code></p></article>
     <article class="card"><h4>Chunks are cached</h4><p>Each spoken piece is a WAV named by a fingerprint of everything that shapes its sound. Same input, same file, no second synthesis.</p><p class="where"><code>app/chunks.py</code></p></article>
     <article class="card"><h4>Frames, not seconds</h4><p>All timing comes from counting WAV frames. The voice's own duration figure is never used for timing.</p><p class="where"><code>core/audio.py</code></p></article>
     <article class="card"><h4>One timeline, many files</h4><p>MP3s, M4B, subtitles and the read-along file are all drawn from the same <code>Timeline</code> object, so they can never disagree.</p><p class="where"><code>output/timeline.py</code></p></article>
@@ -614,7 +614,8 @@ lines.</code></pre>
       <tr><td><code>voices/kokoro_engine.py</code></td><td>Kokoro adapter: voice list, engine, session, pipeline factory</td></tr>
       <tr><td><code>voices/kokoro_german.py</code></td><td>German pipeline: sound mapping, splitting, checkpoint fix</td></tr>
       <tr><td><code>voices/qwen.py</code></td><td>Finds the local German F1 and M2 references, starts the worker and adjusts speech speed</td></tr>
-      <tr><td><code>voices/qwen_worker.py</code></td><td>Loads Qwen3-TTS Base once and speaks German text offline in the separate MLX environment</td></tr>
+      <tr><td><code>voices/qwen_setup.py</code></td><td>Installs the optional Apple silicon runtime and models after consent, using the checksums in <code>voices/qwen_files.json</code></td></tr>
+      <tr><td><code>voices/qwen_worker.py</code></td><td>Creates synthetic references locally during setup and runs Qwen3-TTS Base offline for narration</td></tr>
       <tr><td><code>voices/espeak.py</code></td><td>Checks espeak-ng's data path before espeak-ng can <code>exit(1)</code></td></tr>
       <tr><td><code>voices/letters.py</code></td><td>Finds spelled letters and builds the speed of each sound</td></tr>
       <tr><td><code>voices/download.py</code></td><td>The download you start: pinned URLs, sizes, sha256</td></tr>

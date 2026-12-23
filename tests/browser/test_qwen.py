@@ -7,7 +7,7 @@ from playwright.sync_api import Page, expect
 from test_flow import open_paper
 
 from conftest import Live, check_axe, small_plan
-from sci2audio.app import JobSettings, config, save_settings
+from sci2audio.app import JobSettings, save_settings
 from sci2audio.voices import download, qwen
 from sci2audio.web import api, pages
 from sci2audio.web.i18n import COOKIE
@@ -22,10 +22,7 @@ def test_local_voice_choice(
     files = (plan.files[0], replace(plan.files[1], pack="de"))
     for module in (download, api, pages):
         monkeypatch.setattr(module, "download_plan", lambda: replace(plan, files=files))
-    available = (*pages.VOICES, *qwen.QWEN)
-    for module in (api, pages, config):
-        monkeypatch.setattr(module, "VOICES", available)
-    monkeypatch.setattr(qwen, "HOME", live.config.models_dir)
+    monkeypatch.setattr(qwen, "home", lambda: live.config.models_dir)
     live.install_voice()
     live.voice.german = True
     source = live.voice.source()
@@ -69,3 +66,34 @@ def test_local_voice_choice(
     assert len(live.voice.spoken) > 1
     assert {(v, rate) for _, v, rate in live.voice.spoken} == {(key, speed)}
     assert page.request.get(live.url + "/api/v1/settings").json()["settings"]["voice"] == key
+
+
+@pytest.mark.parametrize("locale", ["en", "de"])
+def test_one_click_setup(
+    signed_in: Page, live: Live, monkeypatch: pytest.MonkeyPatch, locale: str
+) -> None:
+    from sci2audio.voices import qwen_setup
+
+    page = signed_in
+    root = live.config.models_dir.parent
+    monkeypatch.setattr(qwen, "DATA", root)
+    monkeypatch.delenv("SCI2AUDIO_QWEN_HOME", raising=False)
+    monkeypatch.setattr(qwen_setup, "supported", lambda: True)
+    monkeypatch.setattr(qwen_setup, "files", lambda: (small_plan().files[0],))
+    monkeypatch.setattr(qwen_setup, "prepare", lambda path, tick: None)
+    monkeypatch.setattr(qwen, "home", lambda: root / "qwen" if (root / "qwen").is_dir() else None)
+    page.context.add_cookies([{"name": COOKIE, "value": locale, "url": live.url}])
+    page.goto(live.url + "/voice")
+    button = page.locator("#qwen-download button")
+    expect(button).to_contain_text("Qwen")
+    check_axe(page, "Download Qwen")
+    assert not live.fetch.fetched
+    button.focus()
+    page.keyboard.press("Enter")
+    expect(page.locator("#result")).to_contain_text("Qwen")
+    assert live.fetch.fetched == [small_plan().files[0].url]
+    page.goto(live.url + "/voice")
+    expect(button).to_have_count(0)
+    expect(page.locator("#qwen-installed")).to_be_visible()
+    voices = page.request.get(live.url + "/api/v1/voices").json()["voices"]
+    assert {v["id"] for v in voices} >= {"qwen_f1", "qwen_m2"}

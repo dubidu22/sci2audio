@@ -1,32 +1,21 @@
 # Optional German narration on Apple silicon
 
-Install the German voice pack on the Voices page. With the optional Qwen runtime and two reference pairs installed, open a German text and go to **Step 2**. Choose **Kokoro · Thorsten**, **Qwen F1** or **Qwen M2**. Use **Listen** to preview a sentence and adjust the speed before making the audiobook. Arrow keys move between voices.
+## Download from sci2audio
 
-Kokoro stays the default. The letter pace setting applies only to Kokoro. Qwen uses the same speed for words and spelled letters. German text uses the chosen German voice. The existing language rules still apply to other documents.
+On an Apple silicon Mac running macOS 15 or later, open **Voices** and click **Download Qwen**. The button starts the download and grants consent for that pack only. Review **Files and licences** first if you like. No Terminal, Python installation or API key is needed.
 
-## One-time local setup
+- Allow 6 GB of free space. A clean setup downloads about 4.4 GB, including the German Kokoro pack. Existing verified German files are reused.
+- GitHub and its release servers supply the standalone Python runtime. The Python Package Index file server supplies the wheels. Hugging Face and its storage servers supply the models. Each file has a pinned SHA-256 digest. No document text, audio or voice samples are sent.
+- Setup installs the verified wheels offline, generates F1 and M2 locally from a fixed German passage, then removes the temporary VoiceDesign model. The same seeds and descriptions can produce slightly different voices on different computers.
+- Cancel on the progress page. If setup fails or is cancelled, return to **Voices** and try again. A new attempt downloads the optional files again. An existing Qwen folder or an explicit runtime override takes precedence and is never replaced.
 
-F1 and M2 are local names for synthetic reference voices. The app does not ship the model, Python runtime, recordings or transcripts. Use only a trusted runtime and audio you have permission to use. The following commands need uv and fetch the Python packages and model over the internet. Skip these downloads if you have the matching installation already.
+Open a German text and go to **Step 2**. Choose **Kokoro · Thorsten**, **Qwen F1** or **Qwen M2**. Use **Listen** to preview a sentence and adjust the speed before making the audiobook. Arrow keys move between voices.
 
-```sh
-root="$HOME/Library/Application Support/sci2audio/qwen"
-mkdir -p "$root/refs"
-uv venv --python 3.12 "$root/venv"
-uv pip install --python "$root/venv/bin/python" mlx-audio==0.6.13 soundfile==0.14.0
-"$root/venv/bin/python" - "$root" <<'PY'
-import sys
-from pathlib import Path
-from huggingface_hub import snapshot_download
-snapshot_download("mlx-community/Qwen3-TTS-12Hz-1.7B-Base-4bit",
-                  revision="37e955a1deb861c088ae5f3a67043185f3d1a60c",
-                  local_dir=Path(sys.argv[1]) / "base",
-                  allow_patterns=["*.json", "*.txt", "*.safetensors"])
-PY
-```
+Kokoro stays the default. The separate letter pace applies only to Kokoro. Qwen uses the same speed for words and spelled letters.
 
-Place F1.wav, F1.txt, M2.wav and M2.txt in the refs folder. Use short, clean 24 kHz mono PCM WAV clips with matching UTF-8 German transcripts. Keep the model revision and runtime above. For an existing installation, the qwen directory can be a symbolic link to the trusted folder containing base, venv and refs. For command-line use, SCI2AUDIO_QWEN_HOME can point to an absolute path instead.
+## Existing installations and removal
 
-Restart sci2audio normally after setup or after changing references. To turn off the add-on, quit, move the qwen folder or its link out of the app data folder, unset any override and restart. Missing files leave the standard voices available.
+The local runtime, Base model and references live under `~/Library/Application Support/sci2audio/qwen` in `venv`, `base` and `refs`. A trusted existing installation with the same layout can be linked there or selected with the absolute path in `SCI2AUDIO_QWEN_HOME`. Install the standard German pack too if using an existing runtime. To disable Qwen, quit, move the folder or link elsewhere, unset any override and restart. Keep your own references private.
 
 ## Operation
 

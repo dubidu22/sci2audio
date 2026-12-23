@@ -17,7 +17,7 @@ pytestmark = pytest.mark.slow
 
 @pytest.fixture(scope="module")
 def session(tmp_path_factory: pytest.TempPathFactory) -> Iterator[EngineSession]:
-    if not qwen.HOME:
+    if not qwen.home():
         pytest.skip("needs the local German Qwen add-on on Apple silicon")
     engine = kokoro_voice(tmp_path_factory.mktemp("models")).make()
     speaker = engine.createSession()
