@@ -27,6 +27,7 @@ from sci2audio.voices import (
     Engine,
     create_kokoro_engine,
     installed_languages,
+    qwen,
     voice_pack,
 )
 from sci2audio.voices.download import GERMAN_REVISION, KOKORO_REVISION
@@ -74,6 +75,10 @@ class VoiceSource:
         )
         if unknown:
             raise ValueError(f"voices {unknown} are not in the source's voices")
+
+    def engine_of(self, voice_id: str) -> str:
+        """Keep Kokoro cache identities unchanged when the add-on is enabled."""
+        return "qwen3-mlx" if voice_id in qwen.REFS else self.engine
 
     def version_of(self, voice_id: str) -> str:
         """What identifies the sound of one voice, for its chunk cache keys (D-155)."""
@@ -133,14 +138,24 @@ def kokoro_voice(models_dir: Path) -> VoiceSource:
     the same as before the German voice came (D-471), so no English chunk is spoken again.
     """
     german = kokoro_german_version()
+    versions = {voice.id: german for voice in GERMAN_VOICES}
+    root = qwen.HOME
+    if root:
+        versions.update(qwen.versions(root))
+
+    def make() -> Engine:
+        if root:
+            return qwen.LocalEngine(root, lambda: create_kokoro_engine(models_dir), VOICES)
+        return create_kokoro_engine(models_dir)
+
     return VoiceSource(
         engine="kokoro",
         version=kokoro_version(),
-        make=lambda: create_kokoro_engine(models_dir),
+        make=make,
         voices=tuple(voice.id for voice in VOICES),
         default_voice=DEFAULT_VOICE,
         languages={voice.id: voice.language for voice in VOICES},
         defaults=dict(DEFAULT_VOICES),
-        versions={voice.id: german for voice in GERMAN_VOICES},
+        versions=versions,
         installed=lambda voice_id: voice_pack(voice_id) in installed_languages(models_dir),
     )

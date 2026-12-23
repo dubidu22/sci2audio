@@ -16,6 +16,7 @@ Pipeline stage; may import only ``sci2audio.core`` (and no other sci2audio stage
 Nothing here imports torch or kokoro at import time.
 """
 
+from sci2audio.voices import qwen
 from sci2audio.voices.download import (
     ENGLISH,
     GERMAN,
@@ -48,11 +49,15 @@ from sci2audio.voices.kokoro_engine import (
     SAMPLE_RATE,
     SPEED_MAX,
     SPEED_MIN,
-    VOICES,
     KokoroEngine,
     KokoroSession,
     create_kokoro_engine,
-    voice_pack,
+)
+from sci2audio.voices.kokoro_engine import (
+    VOICES as KOKORO_VOICES,
+)
+from sci2audio.voices.kokoro_engine import (
+    voice_pack as kokoro_pack,
 )
 from sci2audio.voices.letters import LETTER_SPEED_MAX, LETTER_SPEED_MIN
 from sci2audio.voices.runtime import prepare_environment
@@ -77,6 +82,16 @@ from sci2audio.voices.wav import (
     speak_to_wav,
     write_wav,
 )
+
+VOICES = KOKORO_VOICES + (qwen.QWEN if qwen.HOME else ())
+
+
+def voice_pack(voice_id: str) -> str:
+    """Qwen is an optional extension to the German voice pack."""
+    if qwen.HOME and voice_id in qwen.REFS:
+        return GERMAN
+    return kokoro_pack(voice_id)
+
 
 __all__ = [
     "API_VERSION",

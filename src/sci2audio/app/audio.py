@@ -799,7 +799,7 @@ def run_audio_job(
         result = replace(result, ignored_chapters=ignored)
         plan = plan_audio(
             result,
-            engine=voice.engine,
+            engine=voice.engine_of(voice_id),
             engine_version=voice.version_of(voice_id),
             voice=voice_id,
             speed=settings.speed,
@@ -1273,7 +1273,7 @@ def _book_plan_as_made(
     order, max_chars = plan_as
     plan = plan_audio(
         result,
-        engine=voice.engine,
+        engine=voice.engine_of(voice_id),
         engine_version=voice.version_of(voice_id),
         voice=voice_id,
         speed=settings.speed,
@@ -1863,7 +1863,7 @@ def _record(
         "sci2audio": __version__,
         "source": {"name": source.name, "format": str(source.format), "sha256": source.sha256},
         "settings": record_form(settings),
-        "engine": voice.engine,
+        "engine": voice.engine_of(voice_id),
         "engine_version": voice.version_of(voice_id),
         "voice": voice_id,
         "speed": settings.speed,

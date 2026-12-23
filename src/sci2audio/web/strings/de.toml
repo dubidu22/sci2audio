@@ -243,6 +243,8 @@ tables-and-figures = "Tabellen und Abbildungen"
 code = "Codeblöcke"
 
 [voice]
+narration = "Deutsche Stimme"
+local_hint = "Alle drei Stimmen laufen lokal. Kokoro ist schneller. Qwen liest Wörter und buchstabierte Abkürzungen im selben Tempo."
 choose = "Stimme"
 accent_female = "{name}, {accent}, weiblich"
 accent_male = "{name}, {accent}, männlich"

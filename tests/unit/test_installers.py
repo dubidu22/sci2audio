@@ -2766,3 +2766,11 @@ def test_the_uninstall_check_looks_for_open_with_entries_left_behind() -> None:
     step = INSTALLERS[INSTALLERS.index("The uninstaller keeps the person's files") :]
     step = step[: step.index('echo "Uninstalled')]
     assert step.index("unins000.exe") < step.index("installer_smoke.py unregistered")
+
+
+def test_bundled_ffmpeg_can_change_qwen_speed() -> None:
+    script = (PACKAGING / "ffmpeg" / "build.sh").read_text(encoding="utf-8")
+    enabled = components(script.split())
+    assert ("filter", "atempo") in enabled
+    for kind in ("demuxer", "decoder", "encoder", "muxer"):
+        assert (kind, "pcm_f32le") in enabled

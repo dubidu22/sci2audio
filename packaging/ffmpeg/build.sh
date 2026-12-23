@@ -69,18 +69,18 @@ tar -xJf "$downloads/ffmpeg-$FFMPEG_VERSION.tar.xz" -C "$work"
     --enable-libmp3lame --enable-zlib \
     --extra-cflags="-I$prefix/include" --extra-ldflags="$extra_ldflags" \
     --enable-protocol=file,pipe \
-    --enable-demuxer=pcm_s16le,ffmetadata,image2,image_jpeg_pipe,image_png_pipe,mjpeg \
+    --enable-demuxer=pcm_s16le,pcm_f32le,ffmetadata,image2,image_jpeg_pipe,image_png_pipe,mjpeg \
     --enable-muxer=mp3,ipod,null \
-    --enable-decoder=pcm_s16le,mjpeg,png \
+    --enable-decoder=pcm_s16le,pcm_f32le,mjpeg,png \
     --enable-encoder=libmp3lame,aac,wrapped_avframe \
     --enable-parser=mjpeg,png \
-    --enable-filter=aresample,aformat,anull,null,format,scale \
+    --enable-filter=aresample,aformat,anull,null,format,scale,atempo \
     --enable-demuxer=gif,image_webp_pipe,webp_anim --enable-decoder=gif,webp,webp_anim \
     --enable-encoder=png --enable-muxer=image2 \
     --enable-demuxer=mov,mp3,srt,webvtt,wav \
-    --enable-muxer=pcm_s16le,ffmetadata,srt,wav,rawvideo \
+    --enable-muxer=pcm_s16le,pcm_f32le,ffmetadata,srt,wav,rawvideo \
     --enable-decoder=aac,mp3float,subrip,webvtt,wrapped_avframe \
-    --enable-encoder=pcm_s16le,mjpeg,srt,subrip,rawvideo \
+    --enable-encoder=pcm_s16le,pcm_f32le,mjpeg,srt,subrip,rawvideo \
     --enable-parser=aac,mpegaudio \
     --enable-indev=lavfi --enable-filter=color \
     --enable-swresample --enable-swscale

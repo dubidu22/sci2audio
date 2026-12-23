@@ -228,3 +228,11 @@ Fetched only when the user starts the voice download (`sci2audio.voices.download
 | Program | Licence | Used for |
 |---|---|---|
 | *(none yet)* | | |
+
+## Optional local Qwen speech worker (Apple silicon)
+
+Installed separately by the operator. The app does not download these files or bundle them with Kokoro.
+
+- [Qwen3-TTS Base 1.7B, MLX 4-bit conversion](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-Base-4bit) and [Qwen VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign), Apache-2.0. VoiceDesign generated the local synthetic F1 and M2 reference clips from original test text. The clips and transcripts are user-provided local inputs and are not distributed in this repository.
+- [MLX](https://github.com/ml-explore/mlx) and [MLX Audio](https://github.com/Blaizzy/mlx-audio), MIT. Run the quantized model in a separate Python environment.
+- [SoundFile](https://github.com/bastibe/python-soundfile), BSD-3-Clause, and [libsndfile](https://github.com/libsndfile/libsndfile), LGPL-2.1-or-later. Read reference audio in that environment.
