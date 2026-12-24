@@ -7,7 +7,10 @@ sentence of the document fits."""
 
 from __future__ import annotations
 
-import time
+import re
+import sys
+import threading
+from collections import Counter
 from collections.abc import Callable, Sequence
 
 import pytest
@@ -232,43 +235,155 @@ def long_paper() -> tuple[Document, list[Span], list[Anchor]]:
     return make_document(texts), [Span(*span) for span in spans], anchors[:500]
 
 
-def timed(work: Callable[[], object]) -> float:
-    began = time.process_time()
-    work()
-    return time.process_time() - began
+Place = tuple[tuple[int, int, int], tuple[int, int]] | None
+Near = Callable[[placing._Finder, str], Place]
+Paper = tuple[Document, list[Span], list[Anchor]]
+SECOND_LOOK: Near = placing._Finder._near
+
+# The second look may add a fifth to the time of placing (#2465). Its instructions are the
+# dearer ones (a regex over a block, a list compare, against the loop over characters that
+# most of the rest is), so the fifth of the time is this share of the instructions: measured
+# together, 4.3% more instructions took 14 to 16% more time on Linux, Windows and macOS alike
+# (#2571).
+MOST_MORE_INSTRUCTIONS = 0.055
 
 
-def checked_placements() -> tuple[Callable[[], object], Callable[[], object]]:
+@pytest.fixture(scope="module")
+def paper() -> Paper:
     document, spans, anchors = long_paper()
     assert len(anchors) == 500
-
-    def now() -> list[tuple[Anchor, int | None, str]]:
-        return locate(anchors, lambda a: a, document, spans)
-
-    def today() -> list[tuple[Anchor, int | None, str]]:
-        with pytest.MonkeyPatch.context() as patched:
-            patched.setattr(placing._Finder, "_near", lambda self, needle: None)
-            return now()
-
-    assert [state for _, _, state in now()].count("not-found") == 100
-    assert [state for _, _, state in today()].count("not-found") == 300
-    return now, today
+    return document, spans, anchors
 
 
-def test_the_second_look_finds_200_more_of_500_captures_in_a_long_paper() -> None:
-    checked_placements()
+def lost_with(near: Near, paper: Paper) -> int:
+    """Places the 500 captures with `near` as the second look; how many are not found."""
+    document, spans, anchors = paper
+    with pytest.MonkeyPatch.context() as patched:
+        patched.setattr(placing._Finder, "_near", near)
+        placed = locate(anchors, lambda a: a, document, spans)
+    return [state for _, _, state in placed].count("not-found")
 
 
-@pytest.mark.quarantined(
-    issue=2571, reason="CPU time ratio varies across runs on Windows and Linux"
-)
-def test_500_captures_in_a_long_paper_place_in_todays_time() -> None:
+def no_second_look(finder: placing._Finder, needle: str) -> None:
+    return None
+
+
+def instructions(work: Callable[[], object]) -> int:
+    """How many bytecode instructions this thread runs in `work`: the same number on a busy
+    machine as on an idle one, where a time is not (#2571)."""
+    monitoring, here, count = sys.monitoring, threading.get_ident(), 0
+
+    def one_more(code: object, offset: int) -> None:
+        nonlocal count
+        if threading.get_ident() == here:
+            count += 1
+
+    tool, event = monitoring.PROFILER_ID, monitoring.events.INSTRUCTION
+    monitoring.use_tool_id(tool, "instructions of a test")
+    try:
+        monitoring.register_callback(tool, event, one_more)
+        monitoring.set_events(tool, event)
+        work()
+    finally:
+        monitoring.set_events(tool, monitoring.events.NO_EVENTS)
+        monitoring.register_callback(tool, event, None)
+        monitoring.free_tool_id(tool)
+    return count
+
+
+def more_instructions(near: Near, paper: Paper) -> float:
+    """The share `near` adds to the instructions of placing with no second look."""
+    now = instructions(lambda: lost_with(near, paper))
+    before = instructions(lambda: lost_with(no_second_look, paper))
+    return now / before - 1
+
+
+def reads_words_once(near: Near, paper: Paper) -> bool:
+    """Whether the words of each block, and of each capture, are read at most once. One
+    instruction reads a whole text, however long, so `instructions` alone would miss it."""
+    keys: Counter[str] = Counter()
+    offsets: Counter[str] = Counter()
+    read_keys, read_offsets = placing._long_word_keys, placing._long_words
+
+    def counted_keys(text: str) -> list[str]:
+        keys[text] += 1
+        return read_keys(text)
+
+    def counted_offsets(text: str) -> list[tuple[str, int, int]]:
+        offsets[text] += 1
+        return read_offsets(text)
+
+    with pytest.MonkeyPatch.context() as patched:
+        patched.setattr(placing, "_long_word_keys", counted_keys)
+        patched.setattr(placing, "_long_words", counted_offsets)
+        lost_with(near, paper)
+    document, _, anchors = paper
+    blocks = Counter(block.text for block in document.blocks)
+    assert keys
+    assert offsets
+    return keys <= blocks + Counter(a.text for a in anchors) and offsets <= blocks
+
+
+def test_the_second_look_finds_200_more_of_500_captures_in_a_long_paper(paper: Paper) -> None:
+    assert lost_with(SECOND_LOOK, paper) == 100
+    assert lost_with(no_second_look, paper) == 300
+
+
+def test_500_captures_in_a_long_paper_place_in_todays_time(paper: Paper) -> None:
     """Within a fifth of the time placing them took before the second look (#2465), when
-    the sentences it finds were not found. Each way is timed seven times, in turns, and the
-    fastest of each counts, so a busy machine slows both alike."""
-    now, today = checked_placements()
-    times: dict[str, list[float]] = {"now": [], "today": []}
-    for _ in range(7):
-        times["now"].append(timed(now))
-        times["today"].append(timed(today))
-    assert min(times["now"]) <= min(times["today"]) * 1.2
+    the sentences it finds were not found, judged by the work done and not by a clock."""
+    assert more_instructions(SECOND_LOOK, paper) <= MOST_MORE_INSTRUCTIONS
+
+
+def test_500_captures_in_a_long_paper_read_its_words_once(paper: Paper) -> None:
+    assert reads_words_once(SECOND_LOOK, paper)
+
+
+def an_index_for_each_capture(finder: placing._Finder, needle: str) -> Place:
+    finder._index = None
+    return SECOND_LOOK(finder, needle)
+
+
+def the_offsets_for_each_capture(finder: placing._Finder, needle: str) -> Place:
+    finder._words.clear()
+    return SECOND_LOOK(finder, needle)
+
+
+def every_place_of_the_first_word(finder: placing._Finder, needle: str) -> Place:
+    found = SECOND_LOOK(finder, needle)
+    keys = placing._long_word_keys(needle)
+    assert finder._index is not None
+    fits = [
+        block
+        for block, at in finder._index.get(keys[0], ())
+        if finder._word_keys[block][at : at + len(keys)] == keys
+    ]
+    return found if len(fits) == 1 else None
+
+
+def a_pattern_over_every_block(finder: placing._Finder, needle: str) -> Place:
+    words = map(re.escape, placing._long_word_keys(needle))
+    pattern = re.compile(r"\W+(?:\w{1,2}\W+)*".join(words))
+    fits = [
+        (block, match)
+        for block in range(len(finder.texts))
+        for match in pattern.finditer(finder.normal(block)[0])
+    ]
+    if len(fits) != 1:
+        return None
+    ((block, match),) = fits
+    where = finder.normal(block)[1]
+    start = where[match.start()]
+    return (block, start, where[match.end() - 1] + 1), (block, start)
+
+
+@pytest.mark.parametrize("slow", [every_place_of_the_first_word, a_pattern_over_every_block])
+def test_a_second_look_that_searches_too_much_is_over_the_time(slow: Near, paper: Paper) -> None:
+    assert lost_with(slow, paper) == 100
+    assert more_instructions(slow, paper) > MOST_MORE_INSTRUCTIONS
+
+
+@pytest.mark.parametrize("slow", [an_index_for_each_capture, the_offsets_for_each_capture])
+def test_a_second_look_that_reads_words_again_is_seen(slow: Near, paper: Paper) -> None:
+    assert lost_with(slow, paper) == 100
+    assert not reads_words_once(slow, paper)
