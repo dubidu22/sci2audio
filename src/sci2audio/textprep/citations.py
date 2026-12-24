@@ -2,20 +2,23 @@
 """Citations are not read where they are asides, and read briefly where the sentence needs
 them (TP-03, TP-04, K2; D-171 to D-173).
 
-Numeric citations are square brackets of whole numbers, lists and ranges ("[12]",
-"[2–6, 16, 17]"), never glued to a word ("Tr[ρ]") and never after a maths or statistics
-sign or word ("∈ [0, 1]", "CI [1, 3]", "CI: [1, 3]"), nor joined on to such a bracket
-("CIs [1, 3] and [2, 4]", D-450). An aside is removed; a citation that is part of the
-sentence ("discussed in [26].", "Refs. [53, 58]", "[12] showed") is read as "reference 26",
-"references 53 and 58"; a bracket holding only lead words and citations ("(see also [48,
-135])") goes whole. A heading made only of citations names its section by them: each is read
-as needed ("References 1, 2 and 3", "Smith"; #1281), and so does one made only of a bracket
-of lead words around them, which go ("(see [1])" reads "Reference 1", #2152). Alphanumeric
-keys ("[MH17]", "[Knu84]", "[GKL+19]"; #254, D-646) are read the same way, a needed key as
-printed ("reference MH17", "Quelle MH17"), but only where the document prints each key of the
+Numeric citations are square brackets of whole numbers, lists and ranges ("[12]", "[2–6, 16, 17]"),
+never glued to a word ("Tr[ρ]") and never after a maths or statistics sign or word ("∈ [0, 1]", "CI
+[1, 3]", "CI: [1, 3]"), nor joined on to such a bracket ("CIs [1, 3] and [2, 4]", D-450). An aside
+is removed; a citation that is part of the sentence ("discussed in [26].", "Refs. [53, 58]", "[12]
+showed") is read as "reference 26", "references 53 and 58"; a bracket holding only lead words and
+citations ("(see also [48, 135])") goes whole. Citations side by side or joined by ",", ";" or "and"
+are one subject at a sentence start or after a ";" that an aside or no citation stands before, if a
+lower-case word follows them ("[1]; [2] showed" reads "References 1 and 2 showed", "It holds [1];
+[2] shows more" "It holds; reference 2 shows more"); after a citation that is read ";" joins the
+next one as "," does ("In [1]; [2], it", #2151). A heading made only of citations names its section
+by them: each is read as needed ("References 1, 2 and 3", "Smith"; #1281), and so does one made only
+of a bracket of lead words around them, which go ("(see [1])" reads "Reference 1", #2152).
+Alphanumeric keys ("[MH17]", "[Knu84]", "[GKL+19]"; #254, D-646) are read the same way, a needed key
+as printed ("reference MH17", "Quelle MH17"), but only where the document prints each key of the
 bracket as an entry's label at a line's start ("[MH17] Maass, M.: …"), so that names of things
-shaped like keys ("[Mn12] clusters", "[EU27]") stay as printed (#377); look-alikes ("[PM10]")
-stay as printed in any case.
+shaped like keys ("[Mn12] clusters", "[EU27]") stay as printed (#377); look-alikes ("[PM10]") stay
+as printed in any case.
 
 Author-year citations are brackets whose every ";"-part is a citation: optional lead words ("see",
 "e.g.,"), authors (names joined by ",", "and", "&", each maybe with "et al."), years ("2016a,b", "in
@@ -932,6 +935,11 @@ class _RunItem:
     whole: bool = False
 
     @property
+    def place(self) -> int:
+        """Where a second run finds it: past the removals right before it."""
+        return self.start if self.judged is None else self.judged
+
+    @property
     def keeps(self) -> bool:
         """True if the bracket keeps text of its own, which an aside run leaves standing."""
         return self.whole or bool(self.kept)
@@ -1236,6 +1244,9 @@ class _Rules:
         # each run of numeric brackets that holds a page and an "or", by its first bracket's
         # opening: its items and the join before each later one, for an aside (#2146)
         self._paged_or_runs: dict[int, tuple[list[list[_Bracket]], list[str | None]]] = {}
+        # the last bracket, by its place in `_squares`, of a run past ";" that is no subject:
+        # no later bracket of that run heads one either (#2151), this look only
+        self._no_subject_until = -1
         self._following: dict[int, _Bracket] = {}  # the next bracket of a run, this look only
         # every square bracket of this look in text order, and each one's place (#634)
         self._squares: list[_Bracket] = []
@@ -1252,6 +1263,8 @@ class _Rules:
         )
         # a phrase of `before` at the end of the words before a bracket: "z. B. [1]" (#1396)
         self.before_phrase = re.compile(rf"(?:\A|\s)(?:{phrases or '(?!)'})\Z", re.IGNORECASE)
+        # ";" between square brackets, a join of a list only where the sentence needs it (#2151)
+        self.semicolon_gap = re.compile(rf"\s*;\s*(?:(?P<join>{words.and_word})\s+)?")
         # what joins citations into one run (#111): a join, or a space or nothing (#1392);
         # "or" as "and" does (#622, #2015), and so the words that join as "or" does (#2059)
         # and "and/or" (#2139)
@@ -2707,14 +2720,7 @@ class _Rules:
                 what = "list of citation keys" if keys else "list of numeric citations"
             self._run_item(node, edge, glued_number, node.open, end, False, self._spoken(held))
             return [self._removed(text, node.open, end, what)]
-        elif (
-            (
-                word not in self.words.before
-                and self.before_phrase.search(before) is None
-                and not self._verb_object(before)
-            )
-            or any(before.lower().endswith(aside) for aside in self.words.asides)
-        ) and not self._is_subject(text, at, end):
+        elif not self._needed_after(before, word) and not self._is_subject(text, at, end):
             paged_run = self._paged_or_runs.get(node.open)
             if paged_run is not None:
                 return self._paged_or_aside(text, node, edge, noun_start, word, *paged_run)
@@ -2781,6 +2787,15 @@ class _Rules:
             # "Ref. [2]1 K" reads as "Ref. [2] 1 K" does: "Quelle 2 ein Kelvin" (#1232)
             spoken += " "
         return [(start, end, EditKind.REPLACE, spoken, reason)]
+
+    def _needed_after(self, before: str, word: str) -> bool:
+        """True if `before`, the text before a numeric citation, and `word`, its last word,
+        make the citation part of the sentence: "discussed in [26]", "extends [12]"."""
+        return (
+            word in self.words.before
+            or self.before_phrase.search(before) is not None
+            or self._verb_object(before)
+        ) and not any(before.lower().endswith(aside) for aside in self.words.asides)
 
     def _paged_or_aside(
         self,
@@ -2914,21 +2929,71 @@ class _Rules:
                     continue
             runs.append([node])
             keeps = item is not None and item.keeps
-        return runs
+        return [part for run in runs for part in self._clauses(text, run)]
+
+    def _clauses(self, text: str, run: list[_Bracket]) -> list[list[_Bracket]]:
+        """`run`, cut at its first ";" where the sentence does not need it and a lower-case
+        word follows it: the ";" then ends a clause, and the citations after it are the next
+        one's subject ("It holds [1]; (Smith, 2019) shows more", #2151)."""
+        if len(run) < 2 or self._whole_heading:
+            return [run]
+        items = [self._run_items[node.open] for node in run]
+        if self._starts_clause(text, items[0].place):
+            return [run]  # nothing of the clause stands before the ";", which would hang
+        for at, (ahead, item) in enumerate(itertools.pairwise(items), 1):
+            if text[ahead.end : item.start].strip() == ";":
+                if self._is_subject(text, item.start, items[-1].end) and not self._run_needed(
+                    text, items
+                ):
+                    return [run[:at], run[at:]]
+                break
+        return [run]
+
+    def _subject_run(self, text: str, items: list[_RunItem]) -> bool:
+        """True if a run of citations alone is the subject of its sentence or clause as a
+        whole: "[1] (Smith, 2019) showed this", whose first alone is none (#2151)."""
+        return (
+            not self._whole_heading
+            and not any(item.keeps for item in items)
+            and self._is_subject(text, items[0].place, items[-1].end)
+        )
+
+    def _run_needed(self, text: str, items: list[_RunItem]) -> bool:
+        """True if the sentence needs a run of citations, so that it is read whole."""
+        first = items[0]
+        # a later citation is the sentence's own only if it was judged on the words before
+        # the run, past the removals there ("and (Smith, 2019)[12]" as "and [12]"), not on a
+        # join of the run ("(Smith, 2019) and [12]")
+        own = any(
+            item.needed
+            and (item is first or (item.judged is not None and item.judged <= first.start))
+            for item in items
+        )
+        return (
+            own
+            or self._previous_word(text, first.start) in self.words.pair_words
+            or self._subject_run(text, items)
+        )
 
     def _one_run(self, text: str, runs: list[list[_Bracket]], number: int) -> bool:
         """True if run `number` is decided as one citation: two or more brackets, one an
         author-year one (a run of numeric ones alone is a list, D-791) or a word of
         `run_words` between two, which joins no list ("[1] sowie [2]", #1396), or a pair
-        frame's second half ("sowohl [1] als auch [3]", #1401); a bracket glued
+        frame's second half ("sowohl [1] als auch [3]", #1401), or one that only as a whole
+        is a subject ("[1]; [MH17] showed", #2151); a bracket glued
         on after it that holds no decision of its own leaves it decided bracket by bracket."""
         run = runs[number]
         if len(run) < 2:
             return False
-        if not any(self._run_items[node.open].names for node in run) and not any(
-            self.run_word_gap.fullmatch(text, self._run_items[ahead.open].end, node.open)
-            or self._frame_gap(text, run[0], self._run_items[ahead.open].end, node.open)
-            for ahead, node in itertools.pairwise(run)
+        items = [self._run_items[node.open] for node in run]
+        if (
+            not any(item.names for item in items)
+            and not any(
+                self.run_word_gap.fullmatch(text, self._run_items[ahead.open].end, node.open)
+                or self._frame_gap(text, run[0], self._run_items[ahead.open].end, node.open)
+                for ahead, node in itertools.pairwise(run)
+            )
+            and (items[0].needed or not self._subject_run(text, items))
         ):
             return False
         if number + 1 < len(runs):
@@ -2949,15 +3014,7 @@ class _Rules:
         comma, under one reason."""
         first, last = items[0], items[-1]
         printed = _printed(text[first.start : last.end])
-        # a later citation is the sentence's own only if it was judged on the words before
-        # the run, past the removals there ("and (Smith, 2019)[12]" as "and [12]"), not on a
-        # join of the run ("(Smith, 2019) and [12]")
-        own = [
-            item.needed
-            and (item is first or (item.judged is not None and item.judged <= first.start))
-            for item in items
-        ]
-        if not any(own) and self._previous_word(text, first.start) not in self.words.pair_words:
+        if not self._run_needed(text, items):
             held = next((item for item in items if item.keeps), None)
             if held is not None:
                 return self._aside_around(text, items, held)
@@ -2979,6 +3036,8 @@ class _Rules:
         ]
         # only the run's first reading may start a sentence
         readings = [item.spoken if item is first else item.plain or item.spoken for item in items]
+        if not first.names and self._starts_past_links(text, first.place):
+            readings[0] = readings[0][:1].upper() + readings[0][1:]  # judged an aside alone
         said = []
         for number, item in enumerate(items):
             if bare[number]:
@@ -2995,6 +3054,8 @@ class _Rules:
         for at, item in enumerate(items):
             start = items[at - 1].end if bare[at] else item.start
             comma = self.wording.list_comma if bare[at] else ""
+            if item is first and item.place < start and text[item.place].isspace():
+                comma = " "  # the removal before took the space: "; (see [5])[1] (Smith, 2019)"
             if item.keeps:
                 # the short form stays as printed, its citation an aside (#2016), and a
                 # bracket that stays as printed stays (#2141)
@@ -3077,7 +3138,8 @@ class _Rules:
         that cannot join it (a key, a page in an "or" run) is a list all the same, so no
         reference of it goes unheard: "See [1], [2] or [3, p. 4]" reads "references 1 and 2
         or reference 3, page 4", as "[1, 2] or [3, p. 4]" does (#1900; no list before, and
-        its second bracket went as an aside, #414). One pass over
+        its second bracket went as an aside, #414). ";" joins as "," does only in a run the
+        sentence needs (`_run_past_semicolons`, #2151). One pass over
         the square brackets in text order, each gap read once, so a block of n brackets costs
         O(n)."""
         squares: list[_Bracket] = []
@@ -3091,6 +3153,7 @@ class _Rules:
         lists: dict[int, list[_Bracket]] = {}
         self._following, self._insides, self._pair_joins = {}, {}, {}
         self._paged_or_runs = {}
+        self._no_subject_until = -1
         self._squares, self._square_at = squares, {node.open: at for at, node in enumerate(squares)}
         first = 0
         while first < len(squares):
@@ -3109,6 +3172,10 @@ class _Rules:
                 # (#2085)
                 last, items, joins = self._run(text, squares, first, pages=False)
                 paged = [False] * len(items)
+            wider = self._run_past_semicolons(text, squares, first, last)
+            if wider is not None:
+                last, items, joins = wider
+                paged = [self._paged_item(text, item) for item in items]
             if last > first:
                 lists[head.open] = squares[first + 1 : last + 1]
                 self._insides[head.open] = (
@@ -3121,12 +3188,70 @@ class _Rules:
             first = last + 1
         return lists
 
+    def _run_past_semicolons(
+        self, text: str, squares: list[_Bracket], first: int, last: int
+    ) -> tuple[int, list[list[_Bracket]], list[str | None]] | None:
+        """The run of brackets that starts at `squares[first]`, going on past `last` where
+        ";" joins the next one as "," does, or None where ";" joins nothing (#2151): only a
+        run the sentence needs goes on, by the words before it ("In [1]; [2], it") or as the
+        subject ("[1]; [2] showed"); after an aside ";" ends a clause. A run that is no
+        subject is read once for all its brackets, so a long one costs linear time."""
+        if last + 1 >= len(squares) or not self.semicolon_gap.fullmatch(
+            text, squares[last].close + 1, squares[last + 1].open
+        ):
+            return None
+        head = squares[first]
+        before = text[max(0, head.open - _LOOK_BACK) : head.open].rstrip()
+        previous = before.split()[-1] if before.split() else ""
+        word = re.sub(r"\A\W*\d*", "", previous).lower()
+        noun = previous in (self.wording.reference, self.wording.references)
+        led = (
+            self._is_ref_word(previous)
+            or (noun and self._noun_led(before[: len(before) - len(previous)].rstrip()))
+            or self._needed_after(before, word)
+        )
+        if not led and (
+            self._whole_heading
+            or first <= self._no_subject_until
+            or not self._starts_clause(text, head.open)
+        ):
+            return None
+        if (
+            text[head.open - 1 : head.open].isalnum()
+            or self._not_citations(text, head.open)
+            or self._interval_after_span(text, head, text[head.open + 1 : head.close])
+        ):
+            return None
+        wide, items, joins = self._run(text, squares, first, pages=True, semicolons=True)
+        end = squares[wide].close + 1
+        if not led and not self._is_subject(text, head.open, end):
+            self._no_subject_until = wide
+            return None
+        if (
+            wide == last
+            or _NUMBER_GLUED_AFTER.match(text, end)
+            or (led and self._before_object(text, word, end))
+            # a page in an "or" run reads as before (#2146)
+            or (
+                any(join not in (None, "and") for join in joins)
+                and any(self._paged_item(text, item) for item in items)
+            )
+        ):
+            return None
+        return wide, items, joins
+
     def _run(
-        self, text: str, squares: list[_Bracket], first: int, pages: bool
+        self,
+        text: str,
+        squares: list[_Bracket],
+        first: int,
+        pages: bool,
+        semicolons: bool = False,
     ) -> tuple[int, list[list[_Bracket]], list[str | None]]:
         """The run of brackets that starts at `squares[first]`: the index of its last bracket,
         its items and the join word before each later item; with `pages`, a numeric bracket
-        with a page is an item too ("[12, p. 3], [4] and [5]", #625)."""
+        with a page is an item too ("[12, p. 3], [4] and [5]", #625); with `semicolons`, ";"
+        joins as "," does (#2151)."""
         kind = self._item_kind(text, squares[first], pages)
         last = self._item_end(text, squares, first, kind)
         items = [squares[first : last + 1]]
@@ -3137,6 +3262,9 @@ class _Rules:
             ahead = squares[last + 1]
             gap = self.list_gap.fullmatch(text, squares[last].close + 1, ahead.open)
             join = "and" if gap is not None and gap["join"] is not None else None
+            if gap is None and semicolons:
+                gap = self.semicolon_gap.fullmatch(text, squares[last].close + 1, ahead.open)
+                join = "and" if gap is not None and gap["join"] is not None else None
             if gap is None and kind == "numbers":
                 gap = self.ampersand_gap.fullmatch(text, squares[last].close + 1, ahead.open)
                 join = "and"
@@ -3839,16 +3967,22 @@ class _Rules:
         return page.end() if page else end
 
     def _is_subject(self, text: str, start: int, end: int) -> bool:
-        """True if the citation starts a sentence (or a bracket), maybe after only links the
-        links step removes (#2017), and a lower-case word follows, not only such links
-        ("(Smith, 2019) https://x.org", #1493); or if
-        it is a whole heading, which removed would leave its section with no name (#1281)."""
+        """True if the citation starts a sentence, a bracket or a clause after ";" (#2151),
+        maybe after only links the links step removes (#2017), and a lower-case word follows,
+        not only such links ("(Smith, 2019) https://x.org", #1493); or if it is a whole
+        heading, which removed would leave its section with no name (#1281)."""
         if self._whole_heading:
             return True
-        starts = self._starts_past_links(text, start) or _before(text, start).rstrip().endswith("(")
         return (
-            starts and bool(_LOWER_NEXT.match(text, end)) and not self._only_links_after(text, end)
+            self._starts_clause(text, start)
+            and bool(_LOWER_NEXT.match(text, end))
+            and not self._only_links_after(text, end)
         )
+
+    def _starts_clause(self, text: str, position: int) -> bool:
+        """True if `position` starts a sentence, a round bracket or a clause after ";"."""
+        before = _before(text, position).rstrip()
+        return self._starts_past_links(text, position) or before.endswith(("(", ";"))
 
     def _only_brackets(self, text: str, roots: list[_Bracket]) -> bool:
         """True if `text` holds only the brackets `roots` and what joins a run of them: a

@@ -975,3 +975,78 @@ def test_a_kept_run_reads_the_same_on_a_second_run_whatever_its_brackets_hold(
     one by one in the property above missed that (c0c1844)."""
     text, language = case
     read_all(text, language)
+
+
+# ---- #2151 ";" between citations ends a clause or joins them, and loses none -----------------
+
+
+@pytest.mark.parametrize(
+    ("language", "printed", "said"),
+    [
+        # after a reference word, a page and a word that needs its citation
+        ("en", "Refs. [1]; [2] show it.", "References 1 and 2 show it."),
+        (
+            "en",
+            "In [1, p. 3]; [2], it holds.",
+            "In reference 1, page 3, and reference 2, it holds.",
+        ),
+        ("en", "Both (Smith, 2019); [2] show it.", "Both Smith; reference 2 show it."),
+        # a run whose list holds no key and no page with "or" is a subject as a whole
+        (
+            "en",
+            "[1]; [2, p. 3] or [4] show it.",
+            "Reference 1; reference 2, page 3 or reference 4 show it.",
+        ),
+        ("en", "[1]; [2] (Smith, 2019) show it.", "Reference 1; reference 2, Smith show it."),
+        # judged past the removals before it, and apart from the ";" they leave
+        ("en", "(see [1]) [2]; [3] show it.", "Reference 2; reference 3 show it."),
+        ("en", "Yes. (see [5])[1]; [2] show it.", "Yes. Reference 1; reference 2 show it."),
+        ("en", "It holds; (see [5])[1], [2] show it.", "It holds; references 1 and 2 show it."),
+        (
+            "en",
+            "It holds; (see [5])[1] (Smith, 2019) show it.",
+            "It holds; reference 1, Smith show it.",
+        ),
+        ("en", "It holds (see [1]); [2] shows more.", "It holds; reference 2 shows more."),
+        ("en", "It holds [1]; [2] https://x.org shows it.", "It holds; reference 2 shows it."),
+        # a bracket that keeps text stays with its ";"
+        ("en", "It holds [1]; (RNNGs; Lee, 2020) here.", "It holds; (RNNGs) here."),
+        # ... but none is left at the start of a sentence
+        ("en", "[1]; (RNNGs; Lee, 2020) show it.", "(RNNGs) show it."),
+        # aside to its end, a label's numbers, an interval: unchanged
+        ("en", "It holds [1]; [2]; [3], as said.", "It holds; as said."),
+        ("en", "It holds [1]; (Smith, 2019).", "It holds."),
+        ("en", "x = [1]; [2] holds.", "x equals [1]; [2] holds."),
+        ("en", "Between [1, 3]; [2], it lies.", "Between [1, 3]; it lies."),
+        (
+            "de",
+            "Zwischen [3]; [4] 5 und 7 K gilt es.",
+            "Zwischen Quelle 3; 5 und 7 Kelvin gilt es.",
+        ),
+    ],
+)
+def test_a_semicolon_between_citations_loses_no_subject(
+    language: str, printed: str, said: str
+) -> None:
+    assert read_all(printed, language) == said
+
+
+_SEMICOLON_PIECES = st.sampled_from(
+    [
+        "[1]", "[2]", "[3, 4]", "[5, p. 3]", "(Smith, 2019)", "(Lee, 2020)", "(see [6])",
+        "(RNN)", "(RNNGs; Kim, 2018)", ";", ";", ";", ",", "and", "or", "in", "it holds",
+        "shows", ". Then", "https://x.org", "both", "(", ")",
+    ]
+)  # fmt: skip
+
+
+@given(st.lists(_SEMICOLON_PIECES, min_size=2, max_size=9), st.sampled_from([" ", ""]))
+@example(["[1]", ";", "[2]", "shows"], " ")
+def test_semicolons_between_citations_read_the_same_on_a_second_run(
+    pieces: list[str], glue: str
+) -> None:
+    text = "".join(
+        piece if piece in (";", ",", ". Then") else (glue if piece[0] in "[(" else " ") + piece
+        for piece in pieces
+    ).strip()
+    read_all(text)

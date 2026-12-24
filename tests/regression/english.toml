@@ -3423,7 +3423,7 @@ expected = [
 id = "citations-a-numeric-and-an-author-year-citation-in-one-run"
 audit = 0
 issue = 111
-goal = "A numeric and an author-year citation joined by 'and', ',' or ';' are one citation run, as a run of numeric brackets is (D-791): an aside run goes whole, leaving no 'and' behind; a run the sentence needs reads the numbers and the names in printed order; after 'between' or 'both' the run is read, as the #624 ruling reads a pair there."
+goal = "A numeric and an author-year citation joined by 'and', ',' or ';' are one citation run, as a run of numeric brackets is (D-791): an aside run goes whole, leaving no 'and' behind; a run the sentence needs reads the numbers and the names in printed order; after 'between' or 'both' the run is read, as the #624 ruling reads a pair there. Since #2151 a ';' that a citation with a lower-case word after it follows ends the clause before it instead, so it stays and that citation is read."
 blocks = [
     { kind = "paragraph", text = "See [12, 13] and (Smith, 2020)." },
     { kind = "paragraph", text = "It uses self-attention [12] and (Smith, 2019) here." },
@@ -3440,7 +3440,7 @@ expected = [
     "It uses self-attention here.",
     "It holds here.",
     "It holds here.",
-    "It holds here.",
+    "It holds; reference 3 here.",
     "It lies between reference 1 and Smith.",
     "It holds for both reference 1 and Smith.",
     "It was shown by Smith and reference 12.",
@@ -9477,7 +9477,7 @@ expected = [
 id = "citations-a-short-form-brackets-aside-citation-heads-a-run"
 audit = 0
 issue = 2016
-goal = "The citation that ends a bracket whose short form stays is an aside, and the citation brackets joined after it by 'and', 'or', '&', ',', ';' or white space belong to the same aside, as if printed in one bracket (ruling of 7 Dec 2026, #2016): the run goes whole with its joins and the short form stays, 'It holds (RNNGs; Dyer et al., 2016) and (Lee, 2020) here.' reads 'It holds (RNNGs) here.' (read 'It holds (RNNGs) and here.' before), as the one bracket 'It holds (RNNGs; Dyer et al., 2016; Lee, 2020) here.' already reads; '[3]' after 'and' goes too, as a judgement on a join of the run is not the sentence's own (#1392). A run the sentence needs, after 'between' or 'both', reads as #1392 reads one, the short form kept as printed: 'It lies between (RNNGs) and Lee.'. Unchanged: a second bracket that keeps text of its own."
+goal = "The citation that ends a bracket whose short form stays is an aside, and the citation brackets joined after it by 'and', 'or', '&', ',', ';' or white space belong to the same aside, as if printed in one bracket (ruling of 7 Dec 2026, #2016): the run goes whole with its joins and the short form stays, 'It holds (RNNGs; Dyer et al., 2016) and (Lee, 2020) here.' reads 'It holds (RNNGs) here.' (read 'It holds (RNNGs) and here.' before), as the one bracket 'It holds (RNNGs; Dyer et al., 2016; Lee, 2020) here.' already reads; '[3]' after 'and' goes too, as a judgement on a join of the run is not the sentence's own (#1392). A run the sentence needs, after 'between' or 'both', reads as #1392 reads one, the short form kept as printed: 'It lies between (RNNGs) and Lee.'. Unchanged: a second bracket that keeps text of its own. Since #2151 a ';' that a citation with a lower-case word after it follows ends the clause before it instead, so it stays and that citation is read."
 blocks = [
     { kind = "paragraph", text = "It holds (RNNGs; Dyer et al., 2016) and (Lee, 2020) here." },
     { kind = "paragraph", text = "It holds (RNNGs; Dyer et al., 2016), (Lee, 2020) here." },
@@ -9502,7 +9502,7 @@ expected = [
     "It holds (RNNGs) here.",
     "It holds (RNNGs) here.",
     "It holds (RNNGs) here.",
-    "It holds (RNNGs) here.",
+    "It holds (RNNGs); Lee here.",
     "It holds (RNNGs) here.",
     "It holds (RNNGs) here.",
     "It holds (RNNGs) here.",
@@ -10052,7 +10052,7 @@ expected = [
 id = "citations-a-bracket-that-keeps-text-leaves-no-join-word-of-an-aside-citation-bracket"
 audit = 0
 issue = 2141
-goal = "A join word between a bracket that keeps text and an aside citation bracket joins the aside to it, so it goes with the aside, as the same citations printed in one bracket read (ruling of 8 Dec 2026, #2141, after #2016). A short-form bracket whose citation comes first or in the middle heads a run of the citation brackets joined after it, and citation brackets joined before a short-form bracket run into it, by the run joins of #2016: 'It holds (Smith, 2019) and (RNNGs; Dyer et al., 2016) and (Lee, 2020) here.' reads 'It holds (RNNGs) here.' (read 'It holds and (RNNGs) here.' before). A bracket that stays whole or holds no citation takes no join word of an aside citation bracket on either side, joined by a word ('and', 'or', '&', 'and/or'): 'It holds (RNN) and (Lee, 2020) here.' reads 'It holds (RNN) here.' (read 'It holds (RNN) and here.' before); a comma or semicolon alone stays, as it may be the sentence's own. A run the sentence needs ('between') reads as #2016 reads one, the kept bracket as printed. Unchanged: two brackets that both keep text."
+goal = "A join word between a bracket that keeps text and an aside citation bracket joins the aside to it, so it goes with the aside, as the same citations printed in one bracket read (ruling of 8 Dec 2026, #2141, after #2016). A short-form bracket whose citation comes first or in the middle heads a run of the citation brackets joined after it, and citation brackets joined before a short-form bracket run into it, by the run joins of #2016: 'It holds (Smith, 2019) and (RNNGs; Dyer et al., 2016) and (Lee, 2020) here.' reads 'It holds (RNNGs) here.' (read 'It holds and (RNNGs) here.' before). A bracket that stays whole or holds no citation takes no join word of an aside citation bracket on either side, joined by a word ('and', 'or', '&', 'and/or'): 'It holds (RNN) and (Lee, 2020) here.' reads 'It holds (RNN) here.' (read 'It holds (RNN) and here.' before); a comma or semicolon alone stays, as it may be the sentence's own. A run the sentence needs ('between') reads as #2016 reads one, the kept bracket as printed. Unchanged: two brackets that both keep text. Since #2151 a ';' that a citation with a lower-case word after it follows ends the clause before it instead, so it stays and that citation is read."
 blocks = [
     { kind = "paragraph", text = "It holds (Smith, 2019) and (RNNGs; Dyer et al., 2016) and (Lee, 2020) here." },
     { kind = "paragraph", text = "It holds (Smith, 2019) and (RNNGs; Dyer et al., 2016) here." },
@@ -10102,7 +10102,7 @@ expected = [
     "It holds (RNNGs) here.",
     "It holds (RNN) here.",
     "It holds (RNN), here.",
-    "It holds (RNN); here.",
+    "It holds (RNN); Lee here.",
     "It holds (RNN) and (LSTM) here.",
     "As Smith and (RNN) show, it holds.",
     "It holds (RNN) and (RNNGs) here.",
@@ -11042,4 +11042,74 @@ expected = [
     "Diluted 10 to the power of minus 3 times 3 to 3 before testing.",
     "Scaled 10 to the power of minus 3 times 3 to 3 and y to the power of 12 times 3 to 3 alike.",
     "Left y squared x3:3 and (1) x3:3 as printed.",
+]
+
+[[case]]
+id = "citations-joined-by-a-semicolon-lose-no-subject"
+audit = 0
+issue = 2151
+goal = "Nothing cited as a subject or a needed object is lost where ';' stands between citations (ruling of 8 Dec 2026, #2151). At a sentence start, citations joined by ';', ',', 'and' or a space up to a lower-case word are one subject run, read whole: '[1]; [2] showed this.' reads 'References 1 and 2 showed this.' (read 'Reference 2 showed this.' before), a run that also holds an author-year citation in printed order with its printed joins ('Reference 1; Smith showed this.'). Where the citation before ';' is read ('In [1]; [2]'), ';' joins the next one as ',' does. Where it is an aside, or no citation stands before ';', the ';' stays and the citations right after it that a lower-case word follows are that clause's subject ('It holds; reference 2 shows the opposite.')."
+blocks = [
+    { kind = "paragraph", text = "[1]; [2] showed this." },
+    { kind = "paragraph", text = "[1]; [2]; [3] showed this." },
+    { kind = "paragraph", text = "[1]; [2]; and [3] showed this." },
+    { kind = "paragraph", text = "[1]; [2] are old." },
+    { kind = "paragraph", text = "[1] (Smith, 2019) showed this." },
+    { kind = "paragraph", text = "[1], (Smith, 2019) showed this." },
+    { kind = "paragraph", text = "[1]; (Smith, 2019) showed this." },
+    { kind = "paragraph", text = "(Smith, 2019); (Lee, 2020) showed this." },
+    { kind = "paragraph", text = "In [1]; [2], it is shown." },
+    { kind = "paragraph", text = "As in [1]; [2] we see." },
+    { kind = "paragraph", text = "It holds; [2] showed it." },
+    { kind = "paragraph", text = "It holds; (Smith, 2019) showed it." },
+    { kind = "paragraph", text = "It holds [1]; [2] shows the opposite." },
+    { kind = "paragraph", text = "It holds [1]; [2]; [3] show the opposite." },
+    { kind = "paragraph", text = "It holds [1]; (Smith, 2019) shows the opposite." },
+    { kind = "paragraph", text = "It holds (Smith, 2019); [2] shows the opposite." },
+    { kind = "paragraph", text = "Prior work [1]; [2] showed this." },
+]
+expected = [
+    "References 1 and 2 showed this.",
+    "References 1, 2 and 3 showed this.",
+    "References 1, 2 and 3 showed this.",
+    "References 1 and 2 are old.",
+    "Reference 1, Smith showed this.",
+    "Reference 1, Smith showed this.",
+    "Reference 1; Smith showed this.",
+    "Smith; Lee showed this.",
+    "In references 1 and 2, it is shown.",
+    "As in references 1 and 2 we see.",
+    "It holds; reference 2 showed it.",
+    "It holds; Smith showed it.",
+    "It holds; reference 2 shows the opposite.",
+    "It holds; references 2 and 3 show the opposite.",
+    "It holds; Smith shows the opposite.",
+    "It holds; reference 2 shows the opposite.",
+    "Prior work; reference 2 showed this.",
+]
+
+[[case]]
+id = "citations-joined-by-a-semicolon-unchanged"
+audit = 0
+issue = 2151
+goal = "Unchanged by #2151: runs joined by ',' or a space, a run an author-year citation heads, aside runs, a ';' run at the sentence's end, a new sentence after an aside."
+blocks = [
+    { kind = "paragraph", text = "[1], [2] showed this." },
+    { kind = "paragraph", text = "[1] [2] showed this." },
+    { kind = "paragraph", text = "(Smith, 2019) [1] showed this." },
+    { kind = "paragraph", text = "(Smith, 2019); [1] showed this." },
+    { kind = "paragraph", text = "Prior work [1], [2] showed this." },
+    { kind = "paragraph", text = "It holds [1]; [2]." },
+    { kind = "paragraph", text = "It holds [1]. [2] showed it." },
+    { kind = "paragraph", text = "Table [1]; [2] shows it." },
+]
+expected = [
+    "References 1 and 2 showed this.",
+    "References 1 and 2 showed this.",
+    "Smith, reference 1 showed this.",
+    "Smith; reference 1 showed this.",
+    "Prior work showed this.",
+    "It holds.",
+    "It holds. Reference 2 showed it.",
+    "Table [1]; [2] shows it.",
 ]
