@@ -310,10 +310,12 @@ def test_a_record_of_today_is_drawn_by_todays_reading(old_book: tuple[Path, str]
         for line in page.lines
         if all("math" in run.tags for run in line.runs)
     }
-    assert lines == {"p1-l2": "x=ab", "p1-l4": "cd", "p2-l2": "y"}
+    # the display formula inside a sentence has a line of its own too
+    assert lines == {"p1-l2": "x=ab", "p1-l4": "E", "p1-l6": "cd", "p2-l2": "y"}
     assert extract_epub_formulas(path, sha256, lines) == {
         "p1-l2": OLD_DRAWN["p1-l2"],
-        "p1-l4": OLD_DRAWN["p1-l4"],
+        "p1-l4": '<math display="block"><mi>E</mi></math>',
+        "p1-l6": OLD_DRAWN["p1-l4"],
         "p2-l2": OLD_DRAWN["p2-l4"],
     }
 

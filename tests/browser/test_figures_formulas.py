@@ -312,3 +312,38 @@ def test_skipped_silently_its_box_draws_it_and_read_as_printed_the_text_stays(
     assert drawn(item(page, blocks[0]).locator(".math-box"))
     no_violation(page)
     assert not live.outside
+
+
+def test_a_formula_in_a_sentence_is_drawn_with_its_number_beside_it(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """The formula is cut out of its sentence, whose words are shown around its notice; its
+    number, printed beside it, names it, and "(2)" in the text brings it back (#2479)."""
+    page = signed_in
+    page.add_init_script(CSP)
+    fraction = "<mfrac><mi>a</mi><mi>b</mi></mfrac>"
+    display = f'<math display="block">{fraction}</math>'
+    body = (
+        f"<h1>One</h1><p>The law {display}, where a is the mass.</p>"
+        f"<p>{display}<span> (2).</span></p><p>These words stand between.</p>"
+        f"<p>{display}</p><p>As Equation (2) shows, it holds here.</p>"
+    )
+    data = make_epub(body, metadata=METADATA.format("Cut"))
+    open_book(page, live, tmp_path, "Cut.epub", data)
+    placed = [block for _, _, block, _ in shows(page)]
+    first, second, third, again = placed
+    assert again == second
+    text = page.locator("#text")
+    expect(text).to_contain_text("The law")
+    expect(text).to_contain_text("where a is the mass.")
+    show_all(page, [first, third, second])  # the voice named the second one last
+    for block, name in ((first, "Formula"), (second, "Formula 2")):
+        expect(item_button(page, block)).to_have_accessible_name(name)
+        assert drawn(item(page, block).locator(".math-box"))
+    page.locator("#figures .area-minimise").click()
+    assert drawn(beside(page, second).locator(".math-box"))
+    page.locator("#figures .area-restore").click()
+    enlarge(page, second).click()
+    assert drawn(dialog(page).locator(".math-box"))
+    page.keyboard.press("Escape")
+    no_violation(page)
