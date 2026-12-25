@@ -4,17 +4,126 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+See the figures while you listen. The Listen page now opens with a figures pane beside the text, where each figure, table, formula and code block appears as the voice reaches it, and a footnote strip below, which shows the note being read; "Skip footnotes" passes over the notes' texts. An audiobook an older version made can be made again with one button, and its captures and your place in it are kept. Terms a paper defines are said in full, about 280 fixes make numbers, units, citations and signs read as a person would read them, and Macs with an Apple chip can add two more German voices. Also new: cards for review and for Anki, "Open with" from the file manager, a `.deb` and an `.rpm` for Linux, and an optional AI chooser, off until you turn it on. Feedback is very welcome: [open a tester report](https://github.com/dubidu22/sci2audio/issues/new?template=tester-report.yml).
+
+### Download
+
+| Your computer | File | Size |
+|---|---|---|
+| Mac with an Apple chip, macOS 14 (Sonoma) or newer | `sci2audio-<version>-macos-arm64.dmg` | about 390 MB |
+| Windows 10 (1809 or newer) or 11, 64-bit | `sci2audio-<version>-windows-x64-setup.exe` | about 290 MB |
+| Linux x86_64 (Ubuntu 22.04, Debian 12, Fedora 36 or newer) | `sci2audio-<version>-linux-x86_64.AppImage` | about 440 MB |
+| Ubuntu 22.04, Debian 12 or newer, as a package | `sci2audio_<version>_amd64.deb` | about 480 MB |
+| Fedora 39 or newer, as a package | `sci2audio-<version>-1.x86_64.rpm` | about 490 MB |
+
+Intel Macs are not supported: PyTorch has no builds for them. `SHA256SUMS.txt` lists every file's checksum; `gh attestation verify <file> --repo dubidu22/sci2audio` checks that this repository's release workflow built it. With uv instead: `uv tool install sci2audio` (see the README).
+
+### First start
+
+The installers are not signed with a paid certificate, so the first start warns once:
+
+- **macOS:** open the app, click Done, then **System Settings → Privacy & Security → Open Anyway** (or run `xattr -dr com.apple.quarantine /Applications/sci2audio.app`). To replace an older version, quit it, drag the new sci2audio onto Applications and choose Replace.
+- **Windows:** "Windows protected your PC" → **More info → Run anyway**. The installer needs no administrator rights.
+- **Linux:** `chmod +x` the AppImage and run it, or install the package (`sudo apt install ./<file>.deb`, `sudo dnf install ./<file>.rpm`); it opens in your browser, with **Quit sci2audio** in the menu.
+
+The first audiobook asks to download the voices: English (Kokoro and a spaCy model, about 355 MB) and German (Thorsten, about 330 MB), from huggingface.co and github.com, each file shown with its size and licence first. If you used 1.5.0, they are there already. The two Qwen voices are a download of their own (about 4.4 GB) that nothing starts but its button. Apart from the update check and the AI chooser, which are off until you turn them on, these downloads are the only time sci2audio uses the internet.
+
+Audiobooks go to `Documents/sci2audio`; the voice files, library, captures and settings stay in your user folders. Uninstalling keeps all of them; [docs/installing.md](docs/installing.md) lists where they are, step by step for each system.
+
+### Coming from 1.5.0
+
+Your voices, library, captures, settings and audiobooks stay, and no command, option or exit code was removed. What is different:
+
+- **The Listen page looks different.** Figures, tables, formulas and code blocks stand in the pane beside the text, not in the text, and the side panel (Changes, Chapters, Captures) stays closed until you press P. Minimise the pane, and they are back in the text (#2300, #2302).
+- **New audiobooks sound different.** The new reading rules and the full terms ("Acronyms" on the Prepare page, on by default) apply to what is made from now on. An audiobook you have plays as before. Chapters you add to one are read by the new rules, the earlier chapters are not: "Regenerate…" makes them all alike.
+- **Making an audiobook again deletes the files the new one replaces**, once the new one is complete: only files sci2audio wrote itself and you have not changed. 1.5.0 left them in the folder (#2407, #2451).
+- **Zotero is no longer offered** where captures are saved as files. Markdown and the CSV table are (#1050).
+- **Once you have written a card**, 1.5.0 can't read that document's captures any more, should you go back to it (#1690).
+- **Starting sci2audio twice** (the app or `sci2audio ui`) shows the running one instead of a second server (#641).
+- **A settings file edited by hand** whose `output_folder` is not a full path gets the default folder and a warning (#1620).
+- **Text-step plugins** need no change: the contract is still version 1. Two things are new: a plugin whose finalizers keep making reference cycles is reported as failed, and an edit that touches a note's footnote hint is dropped (`docs/plugins.md`, #961, #2332).
+
+### Known limits
+
+- Linux opens in the browser, not a window of its own.
+- The Qwen voices need a Mac with an Apple chip and macOS 15, and read German only. Cancelling their download starts it over the next time, and there is no button to remove them ([docs/qwen-local.md](docs/qwen-local.md) says how).
+- "Skip footnotes" works in sci2audio's own player. The MP3 and M4B files read every note; to leave them out there, turn on "Footnote texts" on the Prepare page.
+- "Regenerate…" is for audiobooks made in the interface; one made with `sci2audio convert` is made again with `--overwrite`. The chapter marks for figures and tables are in the interface only too.
+- Formulas are drawn from an EPUB's MathML and from `$$…$$` in Markdown. A PDF's formulas are shown as a picture of the page.
+- A scanned PDF needs a text layer: sci2audio has no text recognition.
+- The update check is off until you turn it on in Settings; it only shows a link to the release page and never installs anything.
+- Windows: if your user name holds a letter outside ASCII, such as "ö", and Windows keeps no short name for the folder, the voices can't start; sci2audio says so.
+- Plugins can add text steps, not voices.
+
+### Source
+
+sci2audio is GPL-3.0-or-later. Each installer carries a `licenses` folder. `sci2audio-<version>.tar.gz` and `sci2audio-<version>-sources.tar` (FFmpeg, LAME, espeak-ng, the build script of the bundled ffmpeg, and the AppImage runtime with the libfuse and squashfuse it links) on this page are the complete source.
+
 ### Added
 
-- Linux: a `.deb` (Ubuntu 22.04 and later, Debian 12 and later) and an `.rpm` (Fedora 39 and later) beside the AppImage, for those who prefer their package manager. Both hold the same program as the AppImage, install it in `/opt/sci2audio` with the command `sci2audio` on the PATH and an entry in the application menu, need no other package, run no script while they install and use no network. Removing the package keeps your audiobooks, voice files and settings (#643).
-- One running sci2audio at a time: starting the app (or `sci2audio ui`) while it runs brings the running one's window forward, or opens its page in the browser again, and starts no second server on the same library. Command-line jobs and `sci2audio listen` work as before (#641).
-- Open with sci2audio: on Windows and in the Linux AppImage's desktop entry, PDF, EPUB, Markdown and text files can be opened with sci2audio from the file manager (as one more choice, never as the default). The app starts on the file's document page, or the running sci2audio opens it (#640).
-- Open with sci2audio on macOS: the Finder's "Open With" lists sci2audio for PDF, EPUB, Markdown and text files (as one more choice, never as the default). The file reaches the app as macOS hands it over, both when that starts the app and while it runs, and the window goes to the file's document page (#1728); while `sci2audio ui` runs, the app hands the file to it, or says why it could not (#1746).
-- An EPUB that marks the pages of its printed edition (`epub:type="pagebreak"`, `role="doc-pagebreak"`) keeps them: the read-along file lists where each printed page starts, and a capture saved from such a book names its printed page as printed ("p. xii"), in the toast and in the Markdown, RIS and CSV files. A marker's `aria-label` or `title` is enough, it need not hold text (#135).
-- An optional AI chooser, off by default: where a rule cannot tell from the letters which reading is meant (a citation or a date, a year or a count, a unit or a variable), a Claude model chooses among the readings the rule offers. It needs the new `ai` extra (`pip install "sci2audio[ai]"`; the installers include it, #1677), your own Anthropic API key in `ANTHROPIC_API_KEY` and a spending limit you set; it sends only the sentences around each such spot to `api.anthropic.com`, keeps the answers with the document and names every decided spot in the report. Without it everything works as before, offline (#1645).
-- A term an English paper defines as "Multi-Layer Perceptron (MLP)" is introduced with a bridge ("Multi-Layer Perceptron, abbreviated as MLP,") and said in full at each later "MLP"; the text shown stays as printed, and a term the paper does not define is read as printed. The new category "Acronyms" switches it off (#1701).
-- Acronyms, continued: "MLP (Multi-Layer Perceptron)" is read "MLP, short for Multi-Layer Perceptron,"; a use before the definition (the title, the abstract) is said in full too; "MLPs", "MLP's" and "MLP-based" are said with the long form, and "an MLP" becomes "a Multi-Layer Perceptron". German papers get ", kurz TLS," and "TLS, kurz für Transport-Layer-Security,", and a use is said in full only where no ending can change. Wherever a rule cannot be sure of a plural, an article or a German ending, the short form is read as printed (#1702).
-- Chapter marks for figures and tables in M4B downloads: the "Download the audiobook…" box offers an opt-in checkbox under M4B (off every time, disabled with MP3) that adds a chapter mark where the voice reaches each figure or table with a printed number, titled like `Figure 3 · Methods`, written as `<book> (figures).m4b` beside the plain file without speaking anything anew. Available in the interface only; the command line has no option for it (#2476).
+- The figures pane (#2297, #2298, #2300, #2303, #2304, #2472): each figure, table, formula and code block appears beside the text when the voice reaches it, the newest first and large, and comes back to the top when the text refers to it again. A click on one plays from its place, and "Enlarge" opens it over the window while the voice reads on. While the pane is shown, a one-line notice with "Shown beside" stands in the text. It works on audiobooks you already have, and on one still being made.
+- The footnote strip (#2309, #2311, #2313, #2314): the note of the sentence being read stands below the text, with arrows to earlier and later notes. Notes left out on the Prepare page show there too, marked as not read.
+- "Skip footnotes" (#2307, #2308, #2315, #2316), a switch in the strip and the key S: the voice says "Footnote 1." and goes on after the note's text. "Play this footnote" plays a single one and comes back to your place.
+- Arrange the Listen page as you like (#2299, #2301, #2310, #2312, #2317 to #2326): the pane and the strip can be resized and minimised with the pointer or the keyboard, G and B show or hide them, the View button (on macOS and Windows also the window's View menu) switches them, and "Reset layout" goes back to the default. Your choice is remembered for all documents; Settings has a Layout section.
+- Capture from the figures pane (#2470, #2471): "Capture" on an item keeps it as a note, quote, card or mark, without waiting for the voice to reach its caption.
+- Formulas are drawn as formulas (#2474, #2475): in the figures pane, in its enlarged view and in the notice in the text, from an EPUB's MathML and a Markdown file's `$$…$$`. They were shown as a line of plain letters. Older audiobooks show them too, and nothing is loaded from the internet.
+- Make an older audiobook again with this version (#2344, #2346, #2349, #2350, #2351): the library, the document page and the Listen page say which version made an audiobook, and "Regenerate…" makes it anew in its place with the same voice, speed and chapters. Your captures are kept, and you go on at the sentence you stopped at. Before it starts you see how long it will take; sentences that did not change can come from the speech cache. If you stop it, "Finish regenerating…" completes it.
+- Terms are said in full (#1701 to #1705, #1747): where a paper defines "Multi-Layer Perceptron (MLP)", you hear "Multi-Layer Perceptron, abbreviated as MLP," and after that the full term the first time in each chapter and "MLP" from then on. On the Prepare page you choose how often (the first 1 to 5 times, in each chapter or in the audiobook) or switch "Acronyms" off; the command line has `--acronym-full-uses` and `--acronym-scope`. The text on screen stays as printed. German papers get "Transport-Layer-Security, kurz TLS,", and wherever a plural, an article or a German ending is not certain, the short form is read as printed.
+- A glossary of the abbreviations a paper defines, in the Listen page's side panel; point at one in the text to see its long form (#1706).
+- Two more German voices on Macs with an Apple chip and macOS 15 (#2572, #2574): Qwen F1 (female) and Qwen M2 (male), chosen in Step 2 of a German document. "Download Qwen" on the Voices page shows the size, the sources and every file's licence before you press it, fetches about 4.4 GB (allow 6 GB of free space) and creates both voices on your Mac. They speak offline. Thorsten stays the default.
+- Cards (#1690, #1691, #703, #1727): C keeps the sentence being read as a card with your own words on its back. The Captures page goes through your cards one at a time, with "Again" and "Got it", and lets you edit a card's back or a note's text there.
+- More ways to take captures with you (#1692, #1048, #1049): an Anki file with your cards, "Copy" for the Markdown text, and "Save as…", which lets you choose the folder and name in your system's dialog. A removed capture can be put back with "Restore" while the page is open (#704).
+- Chapter marks for figures and tables in the M4B (#2476): tick "Chapter marks for figures and tables too" where you download the audiobook, and your player lists "Figure 3 · Methods" like a chapter. Nothing is spoken again, and the file stands beside the plain one.
+- Leave out without a word (#2327, #2328, #2329, #2330, #2331): for formulas, tables and figures, and code blocks, "Skip silently" is a third choice beside the spoken notice and "Read as printed". The command line has `--skip-silently`. In the player, the figures pane flashes when the voice passes such an item; Settings can make that a soft sound or nothing (#2340, #2341).
+- Your own footnote hint (#2333, #2334, #2336): Settings changes what is said before a note, "Footnote 1.", for each language, or leaves it out.
+- Prepare shows how many chapters you chose, how many changes you’ll hear, the voice and its speed. Jump straight to review changes, preview the voice or set up audiobook creation. If your choices need a fresh analysis, the summary links to it (#2603).
+- Voices shows the standard download, remaining size, sources and consent before the catalogue. Open it from a document to see the recommended voice for its language, then return to preview with your chapter selection and order intact (#2604).
+- An optional AI chooser, off by default (#1645, #1689, #1707): where a rule cannot tell from the letters which reading is meant (a citation or a date, a year or a count, a unit or a variable), one of Anthropic's Claude models chooses among the readings the rule offers. It never writes text. It needs your own Anthropic API key, which Settings can keep in the system keychain, and a spending limit for each document, proposed before anything is sent. It sends only the sentence with the spot and one either side to `api.anthropic.com`, and the report names every spot it decided. The installers include what it needs; with uv or pip install `sci2audio[ai]`. On the command line it runs only with `--ai`. Without it everything works offline as before.
+- Open with sci2audio (#640, #1728, #1746): PDF, EPUB, Markdown and text files can be opened with sci2audio from the Finder, the Windows Explorer and Linux file managers, as one more choice, never as the default. The file opens in the running sci2audio, or starts it.
+- Linux packages (#643): a `.deb` (Ubuntu 22.04, Debian 12 or later) and an `.rpm` (Fedora 39 or later) beside the AppImage, with the command `sci2audio` and an entry in the application menu. They need no other package and use no network; removing one keeps your audiobooks, voices and settings.
+- Printed page numbers (#135, #1718, #41): an EPUB that marks the pages of its printed edition keeps them, so the Listen page, the report and a capture name the page as printed ("p. xii"). A PDF page that prints no number takes the label the file gives it.
+- `sci2audio listen` plays the chapters made so far of a `convert` that was stopped or is still running (#1530).
+
+### Changed
+
+- One sci2audio runs at a time: starting it again brings the running one's window forward, or opens its page in the browser. Command-line jobs and `sci2audio listen` work as before (#641).
+- A document's language tag decides more (#114, #131): a text marked as American English reads "5 km" as "5 kilometers" and "03/12/2019" as "March 12, 2019"; one marked as British reads "5 kilometres" and "3 December 2019". A text marked only as English keeps the date as printed.
+- With "Code blocks" switched off, each line of code is read on its own, with a pause after it (#292).
+- The Prepare page shows only the kinds of change the text has and folds the rest (#1513), and offers its three choices in the same words everywhere (#2469). The library lists the document opened last first and gives each document's actions a line of their own (#1514).
+- The speech cache is marked so that Time Machine and other backup tools skip it (#531).
+- The installers bring FFmpeg 9.0.3 (#2620).
+
+### Fixed
+
+What you hear, in groups of about 280 fixes. Each example was read wrongly by 1.5.0:
+
+- **Citations that carry the sentence** are read, others go without a trace: "In 2019, [2] showed this" reads "reference 2 showed this" where the subject was missing; "See [1]–[3]" reads "references 1 to 3", not "reference 1–"; "[3] and/or [5]" loses neither reference; the German "Es gilt [2] oder [3]" reads "Quellen 2 oder 3" (#622, #623, #1396, #1426, #2015, #2139, #2151, #2580, #2591 and others). A bracket that gives a date, such as "(Spring and May 2019)", stays (#925). Raised citation numbers and the affiliation numbers after authors' names are no longer read as numbers (#100, #431).
+- **Units:** "5 µmol" and "3 nmol" read "micromoles" and "nanomoles"; "2 s^−1" reads "2 per second"; "3 m/s^2" reads "3 metres per second squared"; "°C" without a number reads "degrees Celsius"; in German "3 mM" reads "3 Millimolar" and "3 m^4" reads "3 Meter hoch 4" (#1363, #1364, #2176, #2382, #2577, #2588, #2593 and others).
+- **Numbers, powers and dates:** "1920x1080" reads "1920 by 1080", not "times"; "10⁴–10⁶ K" reads both powers; "4096 MB" reads "4,096 megabytes"; a German year such as "1998" is said as a year in more places (#1037, #822, #563, #1688 and others).
+- **Statistics:** "t (34) = 2.1" and "X2(1) = 3.84" read "t of 34 equals 2.1" and "chi-square of 1 equals 3.84"; the German "95-%-KI" reads "95-Prozent-Konfidenzintervall" (#1120, #2041 and others).
+- **Signs, arrows and slashes:** a "≤" before a citation that is left out reads "less than or equal to"; "pros/cons" reads "pros and cons" (#653, #1233, #1896 and others).
+- **Abbreviations and Roman numerals:** the German "n.s." reads "nicht signifikant" (it was "n.siehe"), "s.u." reads "siehe unten" (it was "s.und"), "m. E." reads "meines Erachtens"; "Phase I and X-rays" is no longer "10-rays" (#1343, #1992, #1993, #1300 and others).
+- **Links, accents and split words:** no empty quotes, brackets or stray full stops stay where a link was left out, more accents a PDF draws apart are read right, and more words split at a line end are joined or keep their hyphen as they should (#899, #837, #127, #423, #1870, #2123 and others).
+- Many of these came out differently when a script was read a second time; they now read the same on both runs.
+
+What sci2audio finds in a file:
+
+- Formulas in EPUBs (#2479, #1954, #1943, #2032): a display formula is announced with its number, and the words around it are read; a table that only lays out equations is announced as its formulas, not as a table; the TeX a formula carries for programs is never read aloud. In PDFs, a proof's displayed formulas are found one by one, also in more maths fonts.
+- PDFs (#1068, #1764, #1808, #1763, #1699, #1698, #1942, #1941, #2098 and others): headings over a small abstract or reference list, and IEEE headings set at body size, are found; text that wraps around a figure is read as text, and a sentence runs on past a figure, a note or a page break; plot labels, a table of contents that runs over pages, preprint and journal lines and page banners are no longer read; code listings in R papers are code blocks; more PDFs whose fonts carry no letters can be read, in Times and Arial italics too; a PDF that lost only its last line opens (#2104).
+- Pictures in EPUBs and Markdown files show in the player, GIF and WebP too, and a GIF or WebP cover reaches the MP3 and M4B (#581, #579, #134, #1121). In an EPUB, a caption above its table or listing belongs to that one (#2473).
+
+In the app:
+
+- Player: Pause holds when pressed during a jump (#2521), playback goes on when a jump lands near a chapter's end (#2524), quick presses of Previous each go one sentence back (#2486), and the text stays with the voice after a jump or a resume (#2457).
+- An audiobook with chapter files deleted, moved or renamed plays the chapters left, says what is missing and offers to make it again, on every page and in the library (#770, #1069, #1244, #1296, #1531, #1638).
+- The time left keeps moving while a long chapter's files are written (#1061), and Pause and Cancel on the making card no longer move under the pointer (#2523).
+- `convert --with-script` after a stop writes only what is missing, and never a script that does not match the audiobook (#115, #1252, #1294).
+- Windows: a user name with a letter outside ASCII, such as "ö", no longer leaves you without a voice where Windows has a short name for the folder (#755), and the window's SmartScreen checks are off also when sci2audio is started as administrator (#644).
+- Accessibility: switches and sliders are larger targets (#1588, #1611), Settings works in Windows' high-contrast colours (#2468), the focus stays where you moved it when a job ends (#1147, #2024), and a screen reader hears each sentence in the document's language (#2402).
+
+### Security
+
+- The browser opens at a start page only you can read, so the key of the running sci2audio no longer appears in a command line other users of the computer could see (#117).
 
 ## [1.5.0] - 2026-11-26
 

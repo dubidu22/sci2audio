@@ -9494,4 +9494,89 @@ expected = [
     "Die Spannung stieg bis 2000 Volt. Danach fiel sie.",
     "Am zwölften März 2019 5 Meter Regen.",
     "Es waren 2019 Kilogramm.",
+
+id = "de-citations-subject-after-a-conjunction"
+audit = 0
+issue = 2597
+language = "de"
+goal = "Eine Quelle gleich nach einer Konjunktion, die einen Teilsatz eröffnet, ist dessen Subjekt ('weil [1] Rauschen nutzt' las 'weil Rauschen nutzt'). Das Verb steht dort am Ende, also folgt oft ein Objekt; nach 'und', 'aber' und 'denn' mit Komma oder am Anfang folgt das Verb."
+blocks = [
+    { kind = "paragraph", text = "Es gilt, weil [1] Rauschen nutzt." },
+    { kind = "paragraph", text = "Es ist bekannt, dass [2] dies zeigt." },
+    { kind = "paragraph", text = "Es ist bekannt, dass (Müller, 2019) dies zeigt." },
+    { kind = "paragraph", text = "Während [1] Rauschen nutzt, gilt es." },
+    { kind = "paragraph", text = "Es gilt, wohingegen [2] die Methode ändert." },
+    { kind = "paragraph", text = "Es ist offen, ob [1] und [2] dies zeigen." },
+    { kind = "paragraph", text = "Obwohl [1, 2] auf Eis setzen, gilt es." },
+    { kind = "paragraph", text = "Da [1] nicht konvergiert, gilt es." },
+    { kind = "paragraph", text = "Wenn [1] gilt, hält es." },
+    { kind = "paragraph", text = "Der Fall, wo [1] übertrifft." },
+    { kind = "paragraph", text = "Es wächst, und (Müller, 2019) zeigt dies." },
+    { kind = "paragraph", text = "Es wächst, aber [2] zeigt weniger." },
+    { kind = "paragraph", text = "Es wächst, denn [2] zeigt dies." },
+    { kind = "paragraph", text = "Aber [2] zeigt dies." },
+]
+expected = [
+    "Es gilt, weil Quelle 1 Rauschen nutzt.",
+    "Es ist bekannt, dass Quelle 2 dies zeigt.",
+    "Es ist bekannt, dass Müller dies zeigt.",
+    "Während Quelle 1 Rauschen nutzt, gilt es.",
+    "Es gilt, wohingegen Quelle 2 die Methode ändert.",
+    "Es ist offen, ob Quellen 1 und 2 dies zeigen.",
+    "Obwohl Quellen 1 und 2 auf Eis setzen, gilt es.",
+    "Da Quelle 1 nicht konvergiert, gilt es.",
+    "Wenn Quelle 1 gilt, hält es.",
+    "Der Fall, wo Quelle 1 übertrifft.",
+    "Es wächst, und Müller zeigt dies.",
+    "Es wächst, aber Quelle 2 zeigt weniger.",
+    "Es wächst, denn Quelle 2 zeigt dies.",
+    "Aber Quelle 2 zeigt dies.",
+]
+
+[[case]]
+id = "de-citations-aside-after-a-conjunction"
+audit = 0
+issue = 2597
+language = "de"
+goal = "Unverändert durch #2597: die Quelle fällt weg, wo der Teilsatz ein eigenes Subjekt hat ('dass [2] wir', 'dass [2] der Fehler'), vor einem Genitiv ('während [1] der Messung'), einem Zeichen aus einem Buchstaben oder einem Komma, und nach 'und', 'aber', 'denn' vor einem Artikel oder Hauptwort."
+blocks = [
+    { kind = "paragraph", text = "Es gilt, dass [2] wir dies sehen." },
+    { kind = "paragraph", text = "Es gilt, dass [2] der Fehler wächst." },
+    { kind = "paragraph", text = "Während [1] der Messung sank die Güte." },
+    { kind = "paragraph", text = "Während [1] des Versuchs sank die Güte." },
+    { kind = "paragraph", text = "Der Fall, wo [4] x die Masse ist." },
+    { kind = "paragraph", text = "Es gilt, dass [2], es hält." },
+    { kind = "paragraph", text = "Es wächst, denn [2] die Güte sinkt." },
+    { kind = "paragraph", text = "Es wächst, aber [2] Eis schmilzt." },
+    { kind = "paragraph", text = "Seit 2019 [3] wächst das Feld." },
+    { kind = "paragraph", text = "Wie [1] und [2] zeigen, gilt es." },
+]
+expected = [
+    "Es gilt, dass wir dies sehen.",
+    "Es gilt, dass der Fehler wächst.",
+    "Während der Messung sank die Güte.",
+    "Während des Versuchs sank die Güte.",
+    "Der Fall, wo x die Masse ist.",
+    "Es gilt, dass, es hält.",
+    "Es wächst, denn die Güte sinkt.",
+    "Es wächst, aber Eis schmilzt.",
+    "Seit 2019 wächst das Feld.",
+    "Wie Quellen 1 und 2 zeigen, gilt es.",
+]
+
+[[case]]
+id = "de-citations-subject-after-an-aside-and-und"
+audit = 0
+issue = 2597
+language = "de"
+goal = "Nach einer Randquelle eröffnet ', und' einen neuen Teilsatz, wenn noch eine Quelle und ein Wort folgt, das ihr Verb sein kann ('Es wächst [1], und [2] zeigt dies.' las 'Es wächst zeigt dies.')."
+blocks = [
+    { kind = "paragraph", text = "Es wächst [1], und [2] zeigt dies." },
+    { kind = "paragraph", text = "Es wächst (Lee, 2020), und (Müller, 2019) zeigt dies." },
+    { kind = "paragraph", text = "Frühere Arbeiten [1], [2] und [3] zeigten dies." },
+]
+expected = [
+    "Es wächst, und Quelle 2 zeigt dies.",
+    "Es wächst, und Müller zeigt dies.",
+    "Frühere Arbeiten zeigten dies.",
 ]
