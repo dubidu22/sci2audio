@@ -1,5 +1,8 @@
-"""Optional Apple silicon voice pack (#2572). Requires the operator's own references."""
+"""Optional Apple silicon voice pack (#2572). Requires the operator's own references:
+`SCI2AUDIO_TEST_QWEN` names their folder, `qwen` in the app's data folder; no test looks there
+unasked (#2583)."""
 
+import os
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -17,15 +20,19 @@ pytestmark = pytest.mark.slow
 
 @pytest.fixture(scope="module")
 def session(tmp_path_factory: pytest.TempPathFactory) -> Iterator[EngineSession]:
-    if not qwen.home():
-        pytest.skip("needs the local German Qwen add-on on Apple silicon")
-    engine = kokoro_voice(tmp_path_factory.mktemp("models")).make()
-    speaker = engine.createSession()
-    try:
-        yield speaker
-    finally:
-        speaker.dispose()
-        engine.dispose()
+    folder = os.environ.get("SCI2AUDIO_TEST_QWEN")
+    if not folder:
+        pytest.skip("SCI2AUDIO_TEST_QWEN is not set (the folder of the local Qwen voices)")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("SCI2AUDIO_QWEN_HOME", folder)
+        assert qwen.home(), f"no complete Qwen voices for Apple silicon in {folder}"
+        engine = kokoro_voice(tmp_path_factory.mktemp("models")).make()
+        speaker = engine.createSession()
+        try:
+            yield speaker
+        finally:
+            speaker.dispose()
+            engine.dispose()
 
 
 @pytest.mark.parametrize("voice_id", ["qwen_f1", "qwen_m2"])
