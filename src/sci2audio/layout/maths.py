@@ -29,6 +29,15 @@ def number_at_end(line: TextLine) -> str | None:
     return found["number"] if found else None
 
 
+def number_in_cell(line: TextLine) -> str | None:
+    r"""The equation number a formula of an EPUB prints in a table cell of its own, last or
+    first: so KaTeX and MathJax write TeX's ``\tag{3}``, with no white space beside it."""
+    for run in (line.runs[-1], line.runs[0]) if len(line.runs) > 1 else ():
+        if {"math", "mtd", "mtext"} <= set(run.tags) and (found := _ALONE.fullmatch(run.text)):
+            return found["number"]
+    return None
+
+
 def number_tagged(line: TextLine) -> str | None:
     """The equation number a line of TeX gives with ``\\tag{3}`` (the last one), if any."""
     found = list(_TAG.finditer(line.text))

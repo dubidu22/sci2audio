@@ -5,9 +5,11 @@ Markdown to HTML first (D-340), so both give layout the same shape: one text lin
 element, made of styled runs whose tags are the markup around them (D-307), bold and italic
 from the HTML default rendering (D-308), pictures with their alternative text and `ref`,
 `Page.order` for where they stand between the lines, and the page-break markers with the
-place where each stands (#135). The HTML parser is a copy of CPython
-3.13.18's (`htmlparser`), so broken markup reads the same on every Python version (#175); it
-recovers from malformed markup and never expands custom entities or fetches anything.
+place where each stands (#135). The annotation beside a formula, which repeats it, is not
+read, and MathML with a namespace prefix is read as without (#2479). The HTML parser is a
+copy of CPython 3.13.18's (`htmlparser`), so broken markup reads the same on every Python
+version (#175); it recovers from malformed markup and never expands custom entities or
+fetches anything.
 """
 
 from __future__ import annotations
@@ -20,7 +22,7 @@ from urllib.parse import unquote, urlsplit
 
 from sci2audio.core import Page, PageMarker, Picture, TextLine, TextRun
 from sci2audio.extraction.htmlparser import HTMLParser, endtagopen, locatetagend
-from sci2audio.extraction.mathml import MAX_BOOK, Formula
+from sci2audio.extraction.mathml import ANNOTATIONS, MAX_BOOK, Formula
 
 MAX_TAGGED = 100  # nested elements that add tags; deeper ones add none
 MAX_TAGS = 200  # tags one element carries, its ancestors' included; more are left out
@@ -90,6 +92,13 @@ def resolve(base: str, href: str) -> tuple[str | None, str]:
     if not parts.path:
         return base, fragment
     return clean_path(posixpath.join(posixpath.dirname(base), unquote(parts.path))), fragment
+
+
+def maths_name(tag: str, inside: bool) -> str:
+    """The name of a MathML element without its namespace prefix ("m:mi" is "mi", #2479),
+    whatever the prefix: a <math>, and `inside` one every element. Any other as it is."""
+    name = tag.rsplit(":", 1)[-1]
+    return name if inside or name == "math" else tag
 
 
 def fold(text: str) -> str:
@@ -243,9 +252,13 @@ class Recorder:
     wanted line's text, to pair it with a record's, and for each line whose <math> elements
     can all be drawn (`mathml.Formula`), with no other text beside them, their cleaned
     markup. Shared by all pages of a book: once its markup passes `MAX_BOOK` characters,
-    its later formulas stay text."""
+    its later formulas stay text.
+
+    With `older` the reader gives the lines as it did before #2479, for a record made then:
+    annotations read as text, and prefixed MathML under the names the file writes."""
 
     wanted: frozenset[str]
+    older: bool = False
     texts: dict[str, str] = field(default_factory=dict)
     found: dict[str, str] = field(default_factory=dict)
     size: int = 0
@@ -308,6 +321,7 @@ class PageReader(TagLimitedParser):
         # the formulas of the wanted lines, once a caller sets a recorder here (#2474); None
         # records none, so reading a book builds no formula
         self.recorder: Recorder | None = None
+        self.annotation = 0  # the place on the stack, from 1, of the open annotation, or 0
         self.formula: Formula | None = None  # the <math> being read, while recording
         self.formula_depth = 0  # its place on the stack, counted from 1
         self.formulas: list[str | None] = []  # of the line being read; None: not drawable
@@ -333,19 +347,29 @@ class PageReader(TagLimitedParser):
 
     @property
     def skipping(self) -> bool:
-        return any(self.open[name] for name in _SKIPPED)
+        return self.annotation > 0 or any(self.open[name] for name in _SKIPPED)
+
+    @property
+    def older(self) -> bool:
+        return self.recorder is not None and self.recorder.older
+
+    def named(self, tag: str) -> str:
+        return tag if self.older else maths_name(tag, self.open["math"] > 0)
 
     # -- parser callbacks
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        self.start(tag, dict(attrs))
+        self.start(self.named(tag), dict(attrs))
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        tag = self.named(tag)
         self.start(tag, dict(attrs))
         if tag not in _VOID:
             self.handle_endtag(tag)
 
     def handle_endtag(self, tag: str) -> None:
+        if not self.open[tag]:  # one open under its prefix is outside maths
+            tag = self.named(tag)
         if not self.open[tag]:  # closes nothing: not paid for by a start tag
             self.budget.spend_markup()
             return
@@ -353,10 +377,13 @@ class PageReader(TagLimitedParser):
             self.flush()
             self.continues = False
         while self.stack:
-            element = self.stack.pop()
+            element, noted = self.stack.pop(), self.annotation
             self.closed(element)
             if element.name == tag:
                 return
+            if noted and not self.skipping and tag in _BLOCKS:
+                self.flush()  # it closes a block around an annotation left open
+                self.continues = False
 
     def handle_comment(self, data: str) -> None:
         self.budget.spend_markup()
@@ -399,9 +426,13 @@ class PageReader(TagLimitedParser):
     def start(self, tag: str, attrs: dict[str, str | None]) -> None:
         self.budget.spend_markup()
         parent = self.stack[-1] if self.stack else None
+        if tag in ANNOTATIONS and self.open["math"] and not self.skipping and not self.older:
+            self.annotation = len(self.stack) + 1
         if self.skipping or tag in _SKIPPED:
-            if self.formula is not None:
+            if self.formula is not None and not self.annotation:
                 self.formula.fail()  # a script, a style or a head inside it
+            elif self.formula is not None and tag not in _VOID:
+                self.formula.start(tag, attrs)  # which drops the annotation by itself
             if tag not in _VOID:
                 self.push(_Element(tag, parent.tags if parent else (), False, False, 0))
             return
@@ -486,6 +517,8 @@ class PageReader(TagLimitedParser):
             alt = fold("".join(svg.title))
             for index in svg.pictures:
                 self.pictures[index] = replace(self.pictures[index], alt=alt)
+        if len(self.stack) < self.annotation:
+            self.annotation = 0
 
     def tags(self, tag: str, attrs: dict[str, str | None]) -> tuple[str, ...]:
         found = [tag]

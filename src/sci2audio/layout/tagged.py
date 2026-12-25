@@ -83,7 +83,7 @@ from sci2audio.layout.headings import (
 )
 from sci2audio.layout.language import choose_language
 from sci2audio.layout.lists import printed_marker
-from sci2audio.layout.maths import number_at_end, number_tagged
+from sci2audio.layout.maths import number_at_end, number_in_cell, number_tagged
 from sci2audio.layout.settings import LayoutSettings
 
 # tags that are not element names: attribute tokens (D-307) and flags
@@ -380,8 +380,9 @@ def _list_marker(text: str) -> str:
 
 def _formula_number(lines: list[TextLine]) -> str:
     """A display formula's number as PDF formulas have it: "(2)" after white space at the end
-    of its last line, else the last TeX ``\\tag{2}``; "" if it has none."""
-    if lines and (found := number_at_end(lines[-1])):
+    of its last line, or in a table cell of its own there, else the last TeX ``\\tag{2}``;
+    "" if it has none."""
+    if lines and (found := number_at_end(lines[-1]) or number_in_cell(lines[-1])):
         return found
     return next((n for line in reversed(lines) if (n := number_tagged(line))), "")
 

@@ -22,6 +22,7 @@ import pytest
 from audio_fakes import FakeVoice
 from audiobook_builder import command_line
 from cli_helpers import Cli
+from epub_maker import make_epub
 from pdf_maker import Text, make_pdf
 from test_captures_pinned import entry, write_captures
 from test_web_ai import BOOK, Server
@@ -45,6 +46,7 @@ from sci2audio.app.choices import CHOICES_FILE
 from sci2audio.app.chooser import DeciderSource
 from sci2audio.app.playable import read_record, settings_key
 from sci2audio.app.playable import write_record as write_chapters
+from sci2audio.extraction.markup import PageReader
 from sci2audio.web import audiobook as web_audiobook
 from sci2audio.web import create_app, player, tasks
 from sci2audio.web.audiobook import Audiobook, audiobook_of
@@ -77,6 +79,7 @@ class Shelf:
     root: Path
     doc: str = ""  # a new server on the folders of one that had this document
     paper: bytes = field(default_factory=three_chapters)
+    name: str = "paper.pdf"
     held: str = ""
     reached: threading.Event = field(default_factory=threading.Event)
     gate: threading.Event = field(default_factory=threading.Event)
@@ -87,7 +90,7 @@ class Shelf:
         self.client = program(
             create_app(self.config, voice=lambda models_dir: self.voice.source()), self.config
         )
-        self.doc = self.doc or str(upload(self.client, self.paper)["id"])
+        self.doc = self.doc or str(upload(self.client, self.paper, self.name)["id"])
         self.work = work_of(self.config, self.doc)
 
     def _at_gate(self, text: str) -> None:
@@ -1706,3 +1709,37 @@ def test_a_place_in_a_book_whose_read_along_file_is_gone_keeps_its_chapter_and_t
     assert now is not None
     assert (now["audiobook"], now["index"], now["within"]) == (shelf.stamp(), 1, kept["within"])
     assert 'id="position-note"' in shelf.page()
+
+
+# ---- a chapter whose title holds a formula (#2479) ----------------------------------------------
+
+
+def formula_title(root: Path) -> Shelf:
+    """A book of an EPUB whose reader read a formula's annotation too, made with chosen
+    chapters and heard in the one whose title holds the formula."""
+    maths = "<math><semantics><mi>x</mi><annotation>x</annotation></semantics></math>"
+    chapters = {"Introduction": INTRODUCTION, f"Bounds on {maths}": METHODS, "Results": RESULTS}
+    paper = make_epub(*(f"<h1>{t}</h1><p>{text}</p>" for t, text in chapters.items()))
+    shelf = Shelf(root, paper=paper, name="paper.epub")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(PageReader, "older", True)
+        shelf.made(OLDER, chapters=[1, 2])
+    assert chapter_titles(shelf) == ["Bounds on xx", "Results"]
+    shelf.listened(METHODS)
+    shelf.sounds_otherwise()
+    return shelf
+
+
+@pytest.mark.parametrize("gone", [False, True])
+def test_a_chapter_whose_title_loses_its_annotation_is_made_again(
+    tmp_path: Path, gone: bool
+) -> None:
+    """Its chapters and the position stay, also where the sentence heard is another now."""
+    shelf = formula_title(tmp_path)
+    if gone:
+        without_its_sentence(shelf)
+    done = shelf.regenerated()
+    assert chapter_titles(shelf) == ["Bounds on x", "Results"]
+    assert shelf.record()["settings"]["chapters"] == [1, 2]
+    told = done["progress"]["position"]
+    assert (told["placed"], told["index"]) == ("chapter" if gone else "sentence", 1)
