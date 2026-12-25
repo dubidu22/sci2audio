@@ -784,7 +784,7 @@ def test_the_privacy_page_names_every_cookie_the_app_sets_and_no_other() -> None
     scripts = [path.read_text(encoding="utf-8") for path in (SOURCE / "static").rglob("*.js")]
     assert scripts
     assert not [script for script in scripts if "document.cookie" in script]
-    assert len(names) + 1 == 11  # the start cookie with them
+    assert len(names) + 1 == 12  # the start cookie with them
     for table, start, count in (
         (EN, "“sci2audio-” with the number of the port", "at most twelve cookies"),
         (DE, "„sci2audio-“ mit der Nummer des Ports", "höchstens zwölf Cookies"),
