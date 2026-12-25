@@ -723,11 +723,19 @@ class Step:
         self.scripts: list[object] = []
 
 
-def run_spec(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, platform: str) -> dict[str, object]:
-    """packaging/sci2audio.spec as PyInstaller runs it on `platform`, without PyInstaller."""
+def run_spec(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    platform: str,
+    collected: list[str] | None = None,
+) -> dict[str, object]:
+    """packaging/sci2audio.spec as PyInstaller runs it on `platform`, without PyInstaller;
+    `collected` takes the names of the packages it asks for whole."""
     hooks = ModuleType("PyInstaller.utils.hooks")
 
     def collect_all(package: str) -> object:
+        if collected is not None:
+            collected.append(package)
         raise ImportError(package)
 
     setattr(hooks, "collect_all", collect_all)  # noqa: B010
@@ -744,6 +752,20 @@ def run_spec(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, platform: str) -> 
     source = (PACKAGING / "sci2audio.spec").read_text(encoding="utf-8")
     exec(compile(source, "sci2audio.spec", "exec"), space)  # noqa: S102
     return space
+
+
+def test_the_frozen_app_holds_the_file_kernels_reads_at_its_import(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """transformers imports kernels, which opens a JSON file beside its code as it is
+    imported: without the file the installed app has no voice (#2630)."""
+    found = importlib.util.find_spec("kernels")
+    assert found is not None
+    assert found.origin is not None
+    assert (Path(found.origin).parent / "_internals" / "python_depends.json").is_file()
+    collected: list[str] = []
+    run_spec(monkeypatch, tmp_path, "linux", collected)
+    assert "kernels" in collected
 
 
 def test_the_mac_app_bundle_starts_the_app_not_the_command_line(
