@@ -1343,6 +1343,8 @@ class _Rules:
         ors = "|".join(map(re.escape, (words.or_word, *(word for word, _ in words.or_words))))
         ors += f"|{both}"
         self.or_gap = re.compile(rf"(?:\s*,)?\s+(?P<word>{ors})\s+")
+        # "and/or" (German "und/oder") between an interval bracket and a citation (#2236)
+        self.both_gap = re.compile(rf"(?:\s*,)?\s+{both}\s+", re.IGNORECASE)
         # how each word that joins as "or" does is read; "and/or" as printed, without spaces
         self.both_said = f"{words.and_word}/{words.or_word}"
         self.or_said = {
@@ -2865,7 +2867,11 @@ class _Rules:
                 what = "list of citation keys" if keys else "list of numeric citations"
             self._run_item(node, edge, glued_number, node.open, end, False, self._spoken(held))
             return [self._removed(text, node.open, end, what)]
-        elif not self._needed_after(before, word) and not self._is_subject(text, at, end):
+        elif (
+            not self._needed_after(before, word)
+            and not self._after_interval_both(text, node)
+            and not self._is_subject(text, at, end)
+        ):
             paged_run = self._paged_or_runs.get(node.open)
             if paged_run is not None:
                 return self._paged_or_aside(text, node, edge, noun_start, word, *paged_run)
@@ -2941,6 +2947,20 @@ class _Rules:
             or self.before_phrase.search(before) is not None
             or self._verb_object(before)
         ) and not any(before.lower().endswith(aside) for aside in self.words.asides)
+
+    def _after_interval_both(self, text: str, node: _Bracket) -> bool:
+        """True if `node` stands after "and/or" (German "und/oder", maybe spaced around "/")
+        right after a statistics/maths interval bracket ("CI [1, 3] and/or [12]", #2236): the
+        join links the citation to the sentence, not to another citation (#2139)."""
+        at = self._square_at.get(node.open)
+        if not at:
+            return False
+        prev = self._squares[at - 1]
+        return (
+            self.both_gap.fullmatch(text, prev.close + 1, node.open) is not None
+            and self._not_citations(text, prev.open)
+            and not self._after_label_or_sign(text, prev.open)
+        )
 
     def _paged_or_aside(
         self,
@@ -3310,6 +3330,12 @@ class _Rules:
         first = 0
         while first < len(squares):
             head = squares[first]
+            if self._not_citations(text, head.open):
+                # an interval, label's number or bracket after a maths sign heads no citation
+                # run: the brackets after it form a run of their own (#2212), while a label's
+                # or sign's run stays as printed through `_run_as_printed` (#634)
+                first += 1
+                continue
             last, items, joins = self._run(text, squares, first, pages=True)
             subject = self._subject_after_phrase(text, items, joins)
             if subject is None and len(items) == 2 and self._aside_then_clause(text, items):
@@ -3429,6 +3455,7 @@ class _Rules:
             self._is_ref_word(previous)
             or (noun and self._noun_led(before[: len(before) - len(previous)].rstrip()))
             or self._needed_after(before, word)
+            or self._after_interval_both(text, head)
         )
         if not led and (
             self._whole_heading
@@ -3837,8 +3864,12 @@ class _Rules:
                 joins.append(f" {ors[0]} ")
             else:
                 joins.append(self.wording.list_comma)
-        # "and" and "or", or "or" and "bzw." (#2059)
-        if len(set(joins) - {self.wording.list_comma}) < 2:
+        # "and" and "or", or "or" and "bzw." (#2059), or a join word before a comma (#2243);
+        # a single join word only at the end ("1, 2 or 3") or a run of one join word alone
+        # ("1 or 2 or 3") keeps the plain list reading
+        comma = self.wording.list_comma
+        words = set(joins) - {comma}
+        if len(words) < 2 and not (comma in joins and any(join != comma for join in joins[:-1])):
             return None
         return items[0] + "".join(join + item for join, item in zip(joins, items[1:], strict=True))
 
