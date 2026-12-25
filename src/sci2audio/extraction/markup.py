@@ -24,6 +24,7 @@ from urllib.parse import unquote, urlsplit
 from sci2audio.core import Page, PageMarker, Picture, TextLine, TextRun
 from sci2audio.extraction.htmlparser import HTMLParser, endtagopen, locatetagend
 from sci2audio.extraction.mathml import ANNOTATIONS, MAX_BOOK, Cell, Formula, table_of
+from sci2audio.extraction.mathtext import MathsText
 
 MAX_TAGGED = 100  # nested elements that add tags; deeper ones add none
 MAX_TAGS = 200  # tags one element carries, its ancestors' included; more are left out
@@ -432,6 +433,8 @@ class PageReader(TagLimitedParser):
         self.formula: Formula | None = None  # the <math> being read, while recording
         self.formula_depth = 0  # its place on the stack, counted from 1
         self.formulas: list[str | None] = []  # of the line being read; None: not drawable
+        self.maths: MathsText | None = None  # the <math> being read, to write it on its line
+        self.maths_depth = 0  # its place on the stack, counted from 1
         self.display = 0  # the place on the stack, from 1, of the open display formula, or 0
         self.opening = False  # nothing of it is read yet: the line before it is still open
         self.displayed = False  # the line being read is a display formula that has ended
@@ -579,6 +582,10 @@ class PageReader(TagLimitedParser):
             self.formula.start(tag, attrs)
         elif tag == "math" and self.recorder is not None:
             self.formula, self.formula_depth = Formula(attrs), len(self.stack)
+        if self.maths is not None:
+            self.maths.start(tag, attrs, len(self.stack))
+        elif tag == "math" and not self.older and not self.open["pre"]:
+            self.maths, self.maths_depth = MathsText(attrs, len(self.stack)), len(self.stack)
         if tag == "math" and self.displays(attrs):
             self.display, self.opening = len(self.stack), True
         if tag == "svg":
@@ -640,6 +647,11 @@ class PageReader(TagLimitedParser):
                 self.formula = None
             else:
                 self.formula.end()
+        if self.maths is not None:
+            self.maths.end(len(self.stack))
+            if len(self.stack) < self.maths_depth:
+                self.write_maths()
+                self.maths = None
         if len(self.stack) < self.display:  # the display formula ended
             self.displayed = not self.opening and bool(self.segments)
             self.display, self.opening = 0, False
@@ -730,7 +742,28 @@ class PageReader(TagLimitedParser):
         self.budget.spend()
         top = self.stack[-1] if self.stack else None
         tags = self.intern(top.tags) if top else ()
+        if self.maths is not None:
+            self.maths.text(text, len(self.segments))
         self.segments.append((text, tags, bool(top and top.bold), bool(top and top.italic)))
+
+    def write_maths(self) -> None:
+        """The pieces of the <math> being read, which end the line so far, written with their
+        parts kept apart (`mathtext`, #2479)."""
+        if self.maths is None:
+            return
+        written = self.maths.pieces()
+        first = self.maths.first
+        self.maths.cut()
+        if first is None:
+            return
+        raw = self.segments[first:]
+        self.segments[first:] = [(text, *raw[mark - first][1:]) for text, mark in written]
+        self.line_length += sum(len(text) for text, _ in written) - sum(len(s[0]) for s in raw)
+        check_line(self.line_length)
+        for marker in self.inline:  # it stands before the first piece that came after it
+            if (cut := marker.cut or 0) > first:
+                after = (n for n, (_, mark) in enumerate(written) if mark >= cut)
+                marker.cut = first + next(after, len(written))
 
     def folded_away(self, text: str) -> bool:
         """White space that `_runs` would drop: outside <pre>, at the start of a line or
@@ -769,6 +802,7 @@ class PageReader(TagLimitedParser):
 
     def flush(self, continued: bool = False) -> None:
         """End the line being read; `continued` when a <br> or a line feed in <pre> ends it."""
+        self.write_maths()
         if self.formula is not None:  # a formula cut by a line break or a block element
             self.formula.fail()
             self.formulas.append(None)
