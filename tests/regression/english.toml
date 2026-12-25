@@ -11462,12 +11462,14 @@ expected = [
 id = "units-the-year-of-a-date-carries-no-unit"
 audit = 0
 issue = 2199
-goal = "The year of a written-out date (day, month and year in either order, or month and year) carries no unit, as an ISO date's day carries none (#2057): the symbol stays as printed ('On 12 March 2019 W' read '2019 watts'). A year right after 'in', 'since' or 'until' carries no one-letter unit where the letter is an initial, a capital with a full stop before a capitalised word that opens no sentence ('In 2019 A. Smith wrote' read '2019 amperes. Smith'). A quantity after the date and a number that is no year keep their unit, and an ISO or slash date before a unit still stays as printed."
+goal = "The year of a written-out date (day, month and year in either order, or month and year) carries no unit, as an ISO date's day carries none (#2057): the symbol stays as printed ('On 12 March 2019 W' read '2019 watts'). A year right after 'in', 'since' or 'until' carries no one-letter unit where the letter is an initial, a capital with a full stop before a capitalised word that opens no sentence ('In 2019 A. Smith wrote' read '2019 amperes. Smith'). A quantity after the date and a number that is no year keep their unit, as does a number before a unit of more than one letter after a day and a comma ('On March 12, 2019 kg were delivered', which the year-or-count doubt asks about, #1682), and an ISO or slash date before a unit still stays as printed."
 blocks = [
     { kind = "paragraph", text = "On 12 March 2019 W it was." },
     { kind = "paragraph", text = "On 12 March 2019 A. Smith wrote." },
     { kind = "paragraph", text = "On March 12, 2019 A. Smith wrote." },
-    { kind = "paragraph", text = "On March 12th, 2019 kg it was." },
+    { kind = "paragraph", text = "On March 12th, 2019 W it was." },
+    { kind = "paragraph", text = "On March 12, 2019 kg were delivered." },
+    { kind = "paragraph", text = "On 12 March 2019 kg were delivered." },
     { kind = "paragraph", text = "In March 2019 h it was." },
     { kind = "paragraph", text = "On 12 Sept. 2019 W it was." },
     { kind = "paragraph", text = "In 2019 A. Smith wrote this." },
@@ -11488,7 +11490,9 @@ expected = [
     "On 12 March 2019 W it was.",
     "On 12 March 2019 A. Smith wrote.",
     "On March 12, 2019 A. Smith wrote.",
-    "On March 12th, 2019 kg it was.",
+    "On March 12th, 2019 W it was.",
+    "On March 12, 2,019 kilograms were delivered.",
+    "On 12 March 2019 kg were delivered.",
     "In March 2019 h it was.",
     "On 12 Sept. 2019 W it was.",
     "In 2019 A. Smith wrote this.",

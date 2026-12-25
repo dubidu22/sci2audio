@@ -712,7 +712,9 @@ def _numbers(pattern: re.Pattern[str], text: str, table: _Table) -> Iterator[re.
 
 # a written-out date up to its year: a month and maybe a day after it ("12 March ", "March
 # 12, ", "12. März "); whether the word is a month is asked of the citations step's list
-_MONTH_BEFORE = re.compile(r"(?<!\w)(?P<month>[^\W\d_]+)\.?(?:\s+\d{1,2}(?:st|nd|rd|th)?)?,?\s+\Z")
+_MONTH_BEFORE = re.compile(
+    r"(?<!\w)(?P<month>[^\W\d_]+)\.?(?:\s+(?P<day>\d{1,2})(?:st|nd|rd|th)?)?(?P<comma>,)?\s+\Z"
+)
 # the years each numbers step reads as years
 _YEARS = {"en": re.compile(r"1[5-9]\d\d|20\d\d"), "de": re.compile(r"1[1-9]\d\d|20\d\d")}
 # the hundreds the German numbers step reads a year with, before its last digits: "März 19
@@ -738,15 +740,18 @@ def _year_start(text: str, number: re.Match[str], language: str) -> int | None:
     return start if years is not None and years.fullmatch(number.group()) else None
 
 
-def _is_dates_year(text: str, number: re.Match[str], language: str) -> bool:
+def _is_dates_year(text: str, number: re.Match[str], unit: str, language: str) -> bool:
     """True for the year of a written-out date, which is no quantity: "12 March 2019 W" is no
-    "2019 watts" (#2199), as the day of an ISO date is none (#2057)."""
+    "2019 watts" (#2199), as the day of an ISO date is none (#2057). After a day and a comma a
+    `unit` of more than one letter is a quantity's all the same: "On March 12, 2019 kg were
+    delivered" weighs a load, and the numbers step asks which it is (#1682)."""
     year = _year_start(text, number, language)
     if year is None:
         return False
     before = _MONTH_BEFORE.search(text, max(0, year - _DATE_WINDOW), year)
     return (
         before is not None
+        and not (before["day"] and before["comma"] and len(unit) > 1)
         and before["month"][0].isupper()
         and before["month"].lower() in CITATION_WORDS[language].months
     )
@@ -795,10 +800,12 @@ def _found(text: str, table: _Table, editions: bool = False) -> Iterator[Reading
         if k < len(kept) and kept[k][0] <= match.start():
             continue  # "Az. 13 W 17/12": a court's file number, no "13 Watt" (#243)
         found = _unit_after(text, match, table, dashes, removed)
-        if found is None or _is_dates_year(text, match, table.language):
+        if found is None:
             continue
         start, end, reads, gender = found
-        if _initial_after_year(text, match, start, table.language):
+        if _is_dates_year(text, match, text[start:end], table.language) or _initial_after_year(
+            text, match, start, table.language
+        ):
             continue
         units_found.append((start, end))
         yield _reads(start, end, reads)
