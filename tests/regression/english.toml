@@ -1696,7 +1696,7 @@ blocks = [
 ]
 sections = [{ title = "References", level = 1, start = 10, end = 25 }]
 expected = [
-    "The area is 10 to the power of 2 m squared or 5 cubic centimetres, and x squared and (a+b)² grow; it spans 100 deg² and 5 Mpc³.",
+    "The area is 10 to the power of 2 square metres or 5 cubic centimetres, and x squared and (a+b)² grow; it spans 100 deg² and 5 Mpc³.",
     "The ¹⁴C and Ca²⁺ levels rose on the 1ˢᵗ day.",
     "2Then the effect (3) was small.",
     "It runs in time N3, grows as mc2, as 10 to the power of 4 and as 5 square kilometres in total.",
@@ -11042,4 +11042,54 @@ expected = [
     "Diluted 10 to the power of minus 3 times 3 to 3 before testing.",
     "Scaled 10 to the power of minus 3 times 3 to 3 and y to the power of 12 times 3 to 3 alike.",
     "Left y squared x3:3 and (1) x3:3 as printed.",
+]
+
+[[case]]
+id = "units-after-a-power-of-ten"
+audit = 0
+issue = 2577
+goal = "A unit after a power of ten reads as after a plain number (#2577), whatever its parts and however the power is printed: '3 × 10⁸ m s⁻¹' reads '3 times 10 to the power of 8 metres per second' (was '… m s to the power of minus 1'), and so after a caret, a braced or bracketed caret power and 'e-3', whose number stays as printed."
+blocks = [
+    { kind = "paragraph", text = "Light moves at 3 × 10⁸ m s⁻¹ and the flux was 2 × 10⁻³ mol m⁻² s⁻¹ there." },
+    { kind = "paragraph", text = "A bare 10⁸ m s⁻¹, an area of 3 × 10⁸ m², a field of 10⁵ V m⁻¹ and 10³ kg·m⁻³." },
+    { kind = "paragraph", text = "Printed 3 × 10^8 m s⁻¹, 3 × 10^{8} m s⁻¹, 3 × 10^(8) m s⁻¹ or 3 × 10−3 m s⁻¹." },
+    { kind = "paragraph", text = "Printed 3e-3 m s⁻¹, 3e8 m/s, 1.5E−3 kg, 2e+4 m² or 2e-6m." },
+]
+expected = [
+    "Light moves at 3 times 10 to the power of 8 metres per second and the flux was 2 times 10 to the power of minus 3 moles per square metre per second there.",
+    "A bare 10 to the power of 8 metres per second, an area of 3 times 10 to the power of 8 square metres, a field of 10 to the power of 5 volts per metre and 10 to the power of 3 kilograms per cubic metre.",
+    "Printed 3 times 10 to the power of 8 metres per second, 3 times 10 to the power of 8 metres per second, 3 times 10 to the power of 8 metres per second or 3 times 10 to the power of minus 3 metres per second.",
+    "Printed 3e-3 metres per second, 3e8 metres per second, 1.5E−3 kilograms, 2e+4 square metres or 2e-6m.",
+]
+
+[[case]]
+id = "units-after-a-power-of-ten-no-unit"
+audit = 0
+issue = 2577
+goal = "What follows a power of ten and is no unit reads as before (#2577): a variable with a power, a word, a preposition; a label's number takes no unit."
+blocks = [
+    { kind = "paragraph", text = "It needs 10⁸ x² steps, 10⁸ y x² steps and 3 × 10⁴ n² steps." },
+    { kind = "paragraph", text = "We saw 2 × 10⁵ in total, 1e5 in total and 1e3 cells." },
+    { kind = "paragraph", text = "See Table 10³ m and Table 1e3 m." },
+    { kind = "paragraph", text = "Take 10⁸ m x² or 10⁸ s⁻⁵ here." },
+]
+expected = [
+    "It needs 10 to the power of 8 x squared steps, 10 to the power of 8 y x squared steps and 3 times 10 to the power of 4 n squared steps.",
+    "We saw 2 times 10 to the power of 5 in total, 1e5 in total and 1e3 cells.",
+    "See Table 10 to the power of 3 m and Table 1e3 m.",
+    "Take 10 to the power of 8 metres x squared or 10 to the power of 8 seconds to the power of minus 5 here.",
+]
+
+[[case]]
+id = "units-a-chain-the-numbers-step-took-apart"
+audit = 0
+issue = 2577
+goal = "The numbers step leaves every power to the units step that reads it with its unit, after a plain number too (#2577): '5 mmol m⁻² s⁻¹' reads '5 millimoles per square metre per second', where the first unit has more than three letters or a removed citation stands before it; it read 'mmol m to the power of minus 2 …' first and 'millimole metres …' on a second run (D-577)."
+blocks = [
+    { kind = "paragraph", text = "A flux of 5 mmol m⁻² s⁻¹ was seen." },
+    { kind = "paragraph", text = "A speed of 5 [12] m s⁻¹ was seen." },
+]
+expected = [
+    "A flux of 5 millimoles per square metre per second was seen.",
+    "A speed of 5 metres per second was seen.",
 ]

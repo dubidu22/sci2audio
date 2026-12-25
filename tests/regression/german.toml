@@ -9241,3 +9241,26 @@ expected = [
     "Bei einem Grad Celsius, 37 Grad Celsius, 98 Grad Fahrenheit und pro Grad Celsius.",
     "Länge in m, Energie in J, Temperatur in K, Leistung in W, Masse in kg, Winkel in °.",
 ]
+
+[[case]]
+id = "de-units-after-a-power-of-ten"
+audit = 0
+issue = 2577
+language = "de"
+goal = "Eine Einheit nach einer Zehnerpotenz liest sich wie nach einer einfachen Zahl (#2577), wie auch immer die Potenz gedruckt ist: '3 × 10⁸ m s⁻¹' liest '3 mal 10 hoch 8 Meter pro Sekunde' (war '… m s hoch minus 1'), auch nach '^8', '^{8}', '^(8)' und 'e-3', dessen Zahl gedruckt bleibt; '5 mmol m⁻² s⁻¹' ebenso. Was keine Einheit ist, liest sich wie zuvor."
+blocks = [
+    { kind = "paragraph", text = "Das Licht hat 3 × 10⁸ m s⁻¹ und der Fluss war 2 × 10⁻³ mol m⁻² s⁻¹ dort." },
+    { kind = "paragraph", text = "Es sind 10⁸ m s⁻¹, 3 · 10⁸ m² und 10³ kg·m⁻³." },
+    { kind = "paragraph", text = "Gedruckt 3 × 10^8 m s⁻¹, 3 × 10^{8} m s⁻¹, 3 × 10^(8) m s⁻¹ oder 3 × 10−3 m s⁻¹." },
+    { kind = "paragraph", text = "Gedruckt 3e-3 m s⁻¹, 3e8 m/s oder 1,5E−3 kg." },
+    { kind = "paragraph", text = "Ein Fluss von 5 mmol m⁻² s⁻¹ und 5 µmol m⁻² s⁻¹." },
+    { kind = "paragraph", text = "Es braucht 10⁸ n² Schritte und 10⁸ y n² Schritte, 2 × 10⁵ in der Summe." },
+]
+expected = [
+    "Das Licht hat 3 mal 10 hoch 8 Meter pro Sekunde und der Fluss war 2 mal 10 hoch minus 3 Mol pro Quadratmeter pro Sekunde dort.",
+    "Es sind 10 hoch 8 Meter pro Sekunde, 3 · 10 hoch 8 Quadratmeter und 10 hoch 3 Kilogramm pro Kubikmeter.",
+    "Gedruckt 3 mal 10 hoch 8 Meter pro Sekunde, 3 mal 10 hoch 8 Meter pro Sekunde, 3 mal 10 hoch 8 Meter pro Sekunde oder 3 mal 10 hoch minus 3 Meter pro Sekunde.",
+    "Gedruckt 3e-3 Meter pro Sekunde, 3e8 Meter pro Sekunde oder 1,5E−3 Kilogramm.",
+    "Ein Fluss von 5 Millimol pro Quadratmeter pro Sekunde und 5 Mikromol pro Quadratmeter pro Sekunde.",
+    "Es braucht 10 hoch 8 n Quadrat Schritte und 10 hoch 8 y n Quadrat Schritte, 2 mal 10 hoch 5 in der Summe.",
+]

@@ -93,6 +93,7 @@ from sci2audio.textprep.numbers_de import (
     MONTHS,
     dash_run_read,
     find_numbers_de,
+    read_with_its_unit,
     tildes_read_after,
     unit_glued,
     unit_read_after_per,
@@ -1065,8 +1066,7 @@ def _powers(text: str, plain: str, x_read: Callable[[str, int], bool]) -> list[C
             if grouped
             else match["braced"] or match["paren"] or match["bare"]
         )
-        unit = holding(readings_of("units", text, "en"), match.start("base"))
-        if match["base"].isalpha() and unit is not None and unit.end >= end:
+        if match["base"].isalpha() and read_with_its_unit(text, match.start("base"), end, "en"):
             # "2 m^2", "per m^2", "2 m^4 s^-1": the units step's, as "2 m²" is ("2 square
             # metres", #379, #230, #2176); not a power the units step reads apart from its
             # letter, after "per" too ("per m^(5)" is "per metre" and "^(5)", #2174)
@@ -1082,6 +1082,8 @@ def _powers(text: str, plain: str, x_read: Callable[[str, int], bool]) -> list[C
             continue
         if _after_sign(text, match.start("base")):
             continue
+        if read_with_its_unit(text, match.start("base"), match.end("exp"), "en"):
+            continue  # "3 × 10⁸ m s⁻¹", "5 mmol m⁻² s⁻¹": the units step's (#2577)
         before = text_before(plain, match.start("base"))
         chain = _UNIT_CHAIN.search(before)
         if chain and _unit_reads(text, match.start("base") - len(chain[0]), match.start("base")):
