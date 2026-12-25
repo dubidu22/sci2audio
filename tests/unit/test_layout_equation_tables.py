@@ -261,6 +261,13 @@ def test_a_markdown_table_with_a_header_stays_a_table() -> None:
     assert block.kind is TABLE
 
 
+def test_a_markdown_table_with_empty_headers_is_its_equations() -> None:
+    """Markdown has no table without a header row, so a layout table leaves it empty."""
+    text = "| | |\n|---|---|\n| $a=b$ | (1) |\n| $c=d$ | (2) |\n"
+    blocks = build_document(read_markdown(text.encode(), "a.md")).blocks
+    assert [(b.kind, b.label) for b in blocks] == [(FORMULA, "1"), (FORMULA, "2")]
+
+
 # ---- no word is hidden, whatever the table holds ------------------------------------------------
 
 CELLS = st.lists(
