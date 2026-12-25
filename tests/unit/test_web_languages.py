@@ -786,8 +786,8 @@ def test_the_privacy_page_names_every_cookie_the_app_sets_and_no_other() -> None
     assert not [script for script in scripts if "document.cookie" in script]
     assert len(names) + 1 == 11  # the start cookie with them
     for table, start, count in (
-        (EN, "“sci2audio-” with the number of the port", "at most eleven cookies"),
-        (DE, "„sci2audio-“ mit der Nummer des Ports", "höchstens elf Cookies"),
+        (EN, "“sci2audio-” with the number of the port", "at most twelve cookies"),
+        (DE, "„sci2audio-“ mit der Nummer des Ports", "höchstens zwölf Cookies"),
     ):
         text = table["privacy.cookies"]
         assert set(re.findall(r"sci2audio-[a-z-]+", text)) == names
@@ -908,13 +908,14 @@ def test_what_the_privacy_page_says_is_what_the_code_does(tmp_path: Path) -> Non
     # 4: 127.0.0.1 only, no access log, nothing from outside (test_web_pages), no docs pages
     assert HOST == "127.0.0.1"
     assert uvicorn_config(FastAPI()).access_log is False
-    # 6: the cookies: the start cookie is the port's; the Settings page's six cookies hold
-    # a language, an appearance, the announcements, the keyboard shortcuts (#394), the
-    # short sounds (#397) and the cue for an item skipped silently (#2340), each one of its
-    # listed values (D-671)
+    # 6: the cookies: the start cookie is the port's; the Settings page's seven cookies hold
+    # a language, an appearance, the scrolling (#2624), the announcements, the keyboard
+    # shortcuts (#394), the short sounds (#397) and the cue for an item skipped
+    # silently (#2340), each one of its listed values (D-671)
     assert COOKIE == "sci2audio-language"
     assert set(LANGUAGES) == {"en", "de"}
     assert (i18n.THEME_COOKIE, i18n.THEMES) == ("sci2audio-theme", ("system", "light", "dark"))
+    assert (i18n.SCROLL_COOKIE, i18n.SCROLL) == ("sci2audio-scroll", ("on", "off"))
     assert (i18n.ANNOUNCE_COOKIE, i18n.ANNOUNCE) == ("sci2audio-announce", ("off", "on"))
     assert (i18n.KEYS_COOKIE, i18n.KEYS) == ("sci2audio-keys", ("on", "off"))
     assert (i18n.SOUNDS_COOKIE, i18n.SOUNDS) == ("sci2audio-sounds", ("on", "off"))
@@ -922,8 +923,8 @@ def test_what_the_privacy_page_says_is_what_the_code_does(tmp_path: Path) -> Non
         "sci2audio-silent-cue",
         ("flash", "sound", "none"),
     )
-    assert "six more are set only when you choose on the Settings page" in EN["privacy.cookies"]
-    assert "sechs weitere werden nur gesetzt, wenn Sie auf der Seite Einst" in DE["privacy.cookies"]
+    assert "seven more are set only when you choose on the Settings page" in EN["privacy.cookies"]
+    assert "sieben weitere werden nur gesetzt, wenn Sie auf der Seite" in DE["privacy.cookies"]
     assert "an item skipped silently (“flash”, “sound” or “none”)" in EN["privacy.cookies"]
     assert (
         "ein still übersprungenes Element („flash“, „sound“ oder „none“)" in DE["privacy.cookies"]
@@ -941,10 +942,10 @@ def test_what_the_privacy_page_says_is_what_the_code_does(tmp_path: Path) -> Non
     assert (i18n.SKIP_NOTES_COOKIE, i18n.SKIP_NOTES) == ("sci2audio-skip-footnotes", ("off", "on"))
     # and how the footnote strip was left, its state and height, a cookie of its own (#2318)
     assert (i18n.FOOTNOTE_STRIP_COOKIE, i18n.STRIP_MAX_SHARE) == ("sci2audio-footnote-strip", 40)
-    # and the player's speed, a number within its range (#651, #2345): eleven in all
+    # and the player's speed, a number within its range (#651, #2345): twelve in all
     assert i18n.PLAYER_SPEED_COOKIE == "sci2audio-player-speed"
-    assert "at most eleven cookies" in EN["privacy.cookies"]
-    assert "höchstens elf Cookies" in DE["privacy.cookies"]
+    assert "at most twelve cookies" in EN["privacy.cookies"]
+    assert "höchstens zwölf Cookies" in DE["privacy.cookies"]
     for table, name, values in (
         (EN, "footnote strip", "(as in “shown:25”)"),
         (DE, "Fußnotenstreifen", "(etwa „shown:25“)"),

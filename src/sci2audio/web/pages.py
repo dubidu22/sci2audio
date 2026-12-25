@@ -104,6 +104,7 @@ from sci2audio.web.i18n import (
     PANE_MAX_SHARE,
     PLAYER_MAX_SPEED,
     PLAYER_MIN_SPEED,
+    SCROLL_COOKIE,
     SILENT_CUE_COOKIE,
     SOUNDS_COOKIE,
     STRIP_MAX_SHARE,
@@ -121,11 +122,13 @@ from sci2audio.web.i18n import (
     known_announce,
     known_keys,
     known_language,
+    known_scroll,
     known_silent_cue,
     known_sounds,
     known_theme,
     local_path,
     player_speed_of,
+    scroll_of,
     silent_cue_of,
     skip_notes_of,
     sounds_of,
@@ -2258,6 +2261,7 @@ def listen(request: Request, state: State, books: Books, document_id: str) -> HT
         captures=capturing["captures"],
         captures_off=capturing["captures_off"],
         captures_file=capturing["captures_file"],
+        scroll=scroll_of(request),  # the sentence being read kept in the middle (#2624)
         sounds=sounds_of(request),  # the short sounds (#397, #2341)
         silent_cue=silent_cue_of(request),  # when an item skipped silently is passed (#2340)
         problem=None,
@@ -2922,9 +2926,9 @@ def choose_language(request: Request, language: str = "", back: str = "") -> Red
 
 @router.get("/settings", response_class=HTMLResponse)
 def settings_page(request: Request, state: State) -> HTMLResponse:
-    """Appearance, language, the Listen page's layout, announcements and the keyboard
-    shortcuts switch (cookies, D-671) and the defaults for new audiobooks (the settings
-    file, saved by the script through `PUT /api/v1/settings`).
+    """Appearance, language, the Listen page's layout, its scrolling with the reading,
+    announcements and the keyboard shortcuts switch (cookies, D-671) and the defaults for new
+    audiobooks (the settings file, saved by the script through `PUT /api/v1/settings`).
     Showing the page never writes anything."""
     s = strings_of(request)
     saved, warnings = load_settings(state.config.config_file)
@@ -2934,6 +2938,7 @@ def settings_page(request: Request, state: State) -> HTMLResponse:
         s,
         "settings.html",
         themes=THEMES,
+        scroll=scroll_of(request),
         announce=announce_of(request),
         sounds=sounds_of(request),
         silent_cue=silent_cue_of(request),
@@ -3016,21 +3021,24 @@ def _update_status(state: ServerState, s: Strings) -> dict[str, Any]:
 def choose_appearance(
     request: Request,
     theme: str = "",
+    scroll: str = "",
     announce: str = "",
     keys: str = "",
     sounds: str = "",
     silent_cue: str = "",
     back: str = "",
 ) -> RedirectResponse:
-    """Remembers the appearance (`system`, `light`, `dark`), the sentence announcements,
-    the keyboard shortcuts or the capture sounds (`on`, `off`), or the cue for an item skipped
-    silently (`flash`, `none`) in their own cookies and goes back to the page the form was on,
-    like the language switch (D-288, D-321, D-671): a GET form guarded like every page,
-    setting nothing but these choices, sending the browser only to a path on this server."""
+    """Remembers the appearance (`system`, `light`, `dark`), the scrolling with the reading,
+    the sentence announcements, the keyboard shortcuts or the capture sounds (`on`, `off`), or
+    the cue for an item skipped silently (`flash`, `none`) in their own cookies and goes back to
+    the page the form was on, like the language switch (D-288, D-321, D-671): a GET form
+    guarded like every page, setting nothing but these choices, sending the browser only to a
+    path on this server."""
     return _kept(
         back,
         {
             THEME_COOKIE: known_theme(theme),  # one of THEMES, never the request's text
+            SCROLL_COOKIE: known_scroll(scroll),  # one of SCROLL (#2624)
             ANNOUNCE_COOKIE: known_announce(announce),  # one of ANNOUNCE
             KEYS_COOKIE: known_keys(keys),  # one of KEYS
             SOUNDS_COOKIE: known_sounds(sounds),  # one of SOUNDS (#397)
