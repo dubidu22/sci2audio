@@ -9582,3 +9582,34 @@ expected = [
     "Am zwölften März 2019 5 Meter Regen.",
     "Es waren 2019 Kilogramm.",
 ]
+
+[[case]]
+id = "de-citations-a-bracket-glued-to-an-acronym-definition-is-judged-as-spaced"
+audit = 0
+issue = 2065
+language = "de"
+goal = "Eine numerische Quellenklammer, die an die schließende Klammer einer Kurzform-Definition geklebt ist ('(MLP)[3]', '(KI)[3]', '(CNN)[12, 13]'), wird wie mit Leerzeichen dazwischen beurteilt, sodass ein Einschub in beiden Läufen entfernt wird (#2065, Entscheide vom 8. und 25. Dez. 2026). Geklebte Klammern nach einem Funktionsaufruf ('f(x)[3]'), einem einzelnen Buchstaben ('(A)[3]'), Prosa ('(siehe oben)[3]'), einem einzelnen Großbuchstaben ('(Müller)[3]') oder einem Wort ('MLP[3]') bleiben wie gedruckt."
+blocks = [
+    { kind = "paragraph", text = "Ein Mehrschichtiges Perzeptron (MLP)[3] wird genutzt." },
+    { kind = "paragraph", text = "Künstliche Intelligenz (KI)[3] wird genutzt." },
+    { kind = "paragraph", text = "Künstliche Intelligenz (KI)[3][4] wird genutzt." },
+    { kind = "paragraph", text = "Künstliche Intelligenz (KI)[3], [4] wird genutzt." },
+    { kind = "paragraph", text = "Wir nutzen ein Convolutional Neural Network (CNN)[12, 13] dafür." },
+    { kind = "paragraph", text = "Der Wert f(x)[3] wird genutzt." },
+    { kind = "paragraph", text = "Die Matrix (A)[3] wird genutzt." },
+    { kind = "paragraph", text = "Es zeigt sich (siehe oben)[3] hier." },
+    { kind = "paragraph", text = "Ein Modell (Müller)[3] wird genutzt." },
+    { kind = "paragraph", text = "Das Verfahren MLP[3] wird genutzt." },
+]
+expected = [
+    "Ein Mehrschichtiges Perzeptron (MLP) wird genutzt.",
+    "Künstliche Intelligenz, kurz KI, wird genutzt.",
+    "Künstliche Intelligenz, kurz KI, wird genutzt.",
+    "Künstliche Intelligenz, kurz KI, wird genutzt.",
+    "Wir nutzen ein Convolutional Neural Network, kurz CNN, dafür.",
+    "Der Wert f(x)[3] wird genutzt.",
+    "Die Matrix (A)[3] wird genutzt.",
+    "Es zeigt sich (siehe oben)[3] hier.",
+    "Ein Modell (Müller)[3] wird genutzt.",
+    "Das Verfahren MLP[3] wird genutzt.",
+]
