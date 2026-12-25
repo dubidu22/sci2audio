@@ -44,6 +44,106 @@ def speaking(page: Page, live: Live) -> Iterator[str]:
         hold.gate.set()
 
 
+def test_prepare_summary_follows_choices_and_jumps_without_starting_a_job(
+    signed_in: Page, live: Live
+) -> None:
+    page = signed_in
+    page.set_viewport_size({"width": 1280, "height": 800})
+    live.install_voice()
+    open_paper(page, live)
+    summary = page.get_by_role("navigation", name="Your audiobook")
+    expect(summary).to_be_in_viewport(ratio=1)
+    expect(summary).to_contain_text("2 of 3")
+    expect(summary).to_contain_text("Heart")
+    page.get_by_role("button", name="Choose none").click()
+    expect(summary).to_contain_text("0 of 3")
+    expect(summary).to_contain_text("Choose at least one chapter")
+    page.get_by_role("checkbox", name="Methods").check()
+    expect(summary).to_contain_text("1 of 3")
+    expect(summary).to_contain_text("Update the analysis")
+    page.get_by_label("Voice", exact=True).select_option("bm_george")
+    page.get_by_role("spinbutton", name="Exact speed").fill("1.12")
+    page.get_by_role("spinbutton", name="Exact speed").press("Enter")
+    expect(summary).to_contain_text("George")
+    expect(summary).to_contain_text("1.12\u00d7")
+    for label, target in (
+        ("Review changes", "#changes"),
+        ("Preview voice", "#preview-text"),
+        ("Go to creation settings", "#step-make"),
+    ):
+        summary.get_by_role("link", name=label).press("Enter")
+        expect(page.locator(target)).to_be_focused()
+    expect(page.get_by_role("checkbox", name="Methods")).to_be_checked()
+    expect(page.locator("#make")).to_have_attribute("aria-disabled", "true")
+    assert live.voice.made == 0
+    summary.get_by_role("link", name="Update the analysis").click()
+    expect(page.locator("#update")).to_be_focused()
+    update(page)
+    expect(summary).to_contain_text("1 of 3")
+    expect(page.locator("#overview-heard")).to_be_visible()
+    page.get_by_role("switch", name=re.compile("^Citations")).uncheck()
+    expect(page.locator("#overview-heard")).to_be_hidden()
+    page.set_viewport_size({"width": 320, "height": 640})
+    assert not scrolls_sideways(page)
+
+
+def test_prepare_summary_precedes_a_long_chapter_list_at_zoom(signed_in: Page, live: Live) -> None:
+    page = signed_in
+    live.install_voice()
+    text = "\n\n".join(f"# Section {n}\n\nThis text is read aloud." for n in range(1, 41))
+    page.set_input_files(
+        "#file", {"name": "long.md", "mimeType": "text/markdown", "buffer": text.encode()}
+    )
+    page.get_by_role("button", name="Open and analyse").click()
+    expect(page.locator("#summary")).to_be_visible()
+    settled(page)
+    page.context.add_cookies([{"name": COOKIE, "value": "de", "url": live.url}])
+    page.set_viewport_size({"width": 320, "height": 640})
+    page.reload()
+    assert page.locator(".chapter").count() >= 40
+    assert page.locator(".overview").evaluate(
+        "el => el.getBoundingClientRect().bottom < "
+        "document.querySelector('.chapter').getBoundingClientRect().top"
+    )
+    page.locator('.overview a[href="#preview-text"]').press("Enter")
+    expect(page.locator("#preview-text")).to_be_focused()
+    expect(page.locator("#preview-text")).to_be_in_viewport()
+    assert not scrolls_sideways(page)
+
+
+def test_setup_returns_to_the_paper_with_its_chapter_draft(signed_in: Page, live: Live) -> None:
+    page = signed_in
+    page.set_viewport_size({"width": 1280, "height": 800})
+    document = open_paper(page, live)
+    page.locator(".move-down").first.click()
+    page.get_by_role("checkbox", name="Introduction").uncheck()
+    page.context.add_cookies([{"name": COOKIE, "value": "de", "url": live.url}])
+    page.locator('.overview a[href="/voice"]').click()
+    expect(page.locator("html")).to_have_attribute("lang", "de")
+    expect(page.locator(".recommendation:visible")).to_contain_text("Heart")
+    expect(page.locator("#voice-download button")).to_be_in_viewport(ratio=1)
+    consent = page.locator("#voice-consent")
+    expect(consent).not_to_be_checked()
+    page.locator('a[href="#files-en"]').click()
+    expect(page.locator("#files-en")).to_be_focused()
+    assert live.fetch.fetched == []
+    consent.check()
+    page.locator("#voice-download button").click()
+    expect(page.locator("#result")).to_be_focused()
+    page.locator("#voice-back").click()
+    expect(page.locator("#step-voice")).to_be_focused()
+    assert f"/documents/{document}" in page.url
+    expect(page.locator(".chapter .ct").first).to_contain_text("Methods")
+    expect(page.locator(".chapter input").nth(1)).not_to_be_checked()
+    expect(page.locator("#overview-chapters")).to_have_text("1 von 3")
+    expect(page.locator("#changed")).to_be_visible()
+    expect(page.locator("#preview-listen")).to_be_enabled()
+    assert live.voice.spoken == []
+    page.locator("#preview-listen").click()
+    expect(page.locator("#preview-audio")).to_be_visible()
+    assert live.voice.spoken[-1][1] == "af_heart"
+
+
 def test_axe_on_prepare_with_the_job_at_every_size_scheme_and_language(
     signed_in: Page, live: Live
 ) -> None:
