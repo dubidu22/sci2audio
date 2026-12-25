@@ -5,11 +5,12 @@ as "M two") and reads "~" as "tilde". This step proposes one `replace` edit per 
 expression, magnitude letter or symbol, with the words of `data/<language>/units.toml`:
 
 - **Units** only right after a number (digits, maybe a decimal part, a range "1–2" or an
-  exponent "10⁸"): "3.5 mg/kg" reads "3.5 milligrams per kilogram". A unit of one ASCII
-  letter needs a space after the number ("5 m", never "1990s" or "2D"); longer units may be
-  glued ("9kg" reads "9 kilograms"). No unit is read after a label word ("Figure 2 A"), nor
-  after the number of a source as the citations step reads a numeric citation ("reference 12
-  mg", "Quellen 2 bis 6 kg"; printed so too): it numbers a source and is no quantity (#405).
+  exponent "10⁸", "10^8", "3e-3"): "3.5 mg/kg" reads "3.5 milligrams per kilogram". A unit
+  of one ASCII letter needs a space after the number ("5 m", never "1990s" or "2D"); longer
+  units may be glued ("9kg" reads "9 kilograms"). No unit is read after a label word ("Figure 2
+  A"), nor after the number of a source as the citations step reads a numeric citation
+  ("reference 12 mg", "Quellen 2 bis 6 kg"; printed so too): it numbers a source and is no
+  quantity (#405).
   In English a list of labels runs on over a range ("Figs. 2–3", "Figures 2 to 3"): after a
   number in it past the range, a letter, glued or set apart, is the label's ("Figures 2–3B",
   "Figs. 1–3 s"), and a longer unit set apart is read ("Fig. 2 – 5 km", #617, #1366).
@@ -142,9 +143,11 @@ _NUMBER_START = (
     + _AFTER_STOP
     + ")"
 )
+# ... in superscripts, after a caret, maybe in braces or parentheses as the numbers step reads
+# it, or after a glued "e" ("3e-3 m s⁻¹", which stays as printed before its unit, #2577)
 _EXPONENT = (
     r"(?P<exponent>[\u207a\u207b\u2212]?[\u2070\u00b9\u00b2\u00b3\u2074-\u2079]+"
-    r"|\^[-\u2212]?\d+|\^\{[-\u2212]?\d+\})?"
+    r"|\^[-\u2212]?\d+|\^\{[-+\u2212]?\d+\}|\^\([-+\u2212]?\d+\)|[eE][-+\u2212]?\d+)?"
 )
 _NUMBER = re.compile(
     _NUMBER_START + r"(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)" + _EXPONENT
@@ -1172,7 +1175,7 @@ def _unit_after_quantity(
     # after a power printed in superscripts ("10⁴K") a glued letter reads as it does with a
     # space ("10⁴ K"), where the numbers step reads the power before it (#576; German, #815)
     exponent = number["exponent"] or ""
-    powered = exponent[:1] not in ("", "^")
+    powered = exponent[:1] not in ("", "^", "e", "E")
     parsed = _expression(text, start, table)
     if parsed is not None:
         terms, stop = parsed

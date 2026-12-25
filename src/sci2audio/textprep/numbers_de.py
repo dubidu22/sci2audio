@@ -768,6 +768,15 @@ def unit_glued(text: str, at: int, language: str) -> bool:
     return found is not None and found.start == at
 
 
+def read_with_its_unit(text: str, base: int, end: int, language: str) -> bool:
+    """True if the units step reads the letter at `base` and its power, which ends at `end`,
+    in one unit expression, whatever stands before it: "s⁻¹" in "3 × 10⁸ m s⁻¹" (#2577). It
+    is asked of what that step reads, as a pattern for "a number and units" would have to know
+    every form of number it knows. A unit read without its power ("10⁸ s⁻⁵") is none."""
+    unit = holding(readings_of("units", text, language), base)
+    return unit is not None and unit.end >= end
+
+
 def unit_read_after_per(text: str, position: int, language: str) -> bool:
     """True if `position` lies in a unit the units step reads with no number before it,
     right after "per", "pro" or "je" ("per m³" as "per cubic metre", "pro m³", #230): the
@@ -2116,8 +2125,7 @@ def _powers(text: str, plain: str) -> list[Candidate]:
         if match["unit"] is not None and not unit_glued(plain, match.end(), "de"):
             continue  # "10^2m": the letter may go on the power, so it is left as printed
         letter = match["base"].isalpha()
-        unit = holding(readings_of("units", text, "de"), match.start("base")) if letter else None
-        if unit is not None and unit.end >= match.end("exp"):
+        if letter and read_with_its_unit(text, match.start("base"), match.end("exp"), "de"):
             # "2 m^2 s^-1": the units step reads the power with its unit, in its compound
             # ("Quadratmeter pro Sekunde"), which "hoch minus 1" here would cut (#2176)
             continue
@@ -2142,6 +2150,8 @@ def _powers(text: str, plain: str) -> list[Candidate]:
     for match in _LETTER_POWER.finditer(plain):
         if match["base"] in SQUARED_STATISTICS and match["exp"] == "²":
             continue
+        if read_with_its_unit(text, match.start("base"), match.end("exp"), "de"):
+            continue  # "3 × 10⁸ m s⁻¹", "5 mmol m⁻² s⁻¹": the units step's (#2577)
         if _unit_chain(plain, match.start("base")) or unit_read_after_per(
             plain, match.start("base"), "de"
         ):

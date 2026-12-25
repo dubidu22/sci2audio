@@ -613,3 +613,40 @@ def test_standalone_degree_unit_edit_is_marked_with_reason() -> None:
         (EditKind.REPLACE, "degrees Fahrenheit"),
     ]
     assert all(e.step == "units" and e.reason for e in edits)
+
+
+# ---- #2577 a unit after a power of ten reads as after a plain number -----------------------
+
+_POWERS_OF_TEN = [
+    *("10⁸", "10⁻³", "10^8", "10^-3", "10^{8}", "10^{-3}", "10^{+8}", "10^(8)", "10^(-3)"),
+    *("3 \u00d7 10⁸", "3 \u00d7 10\u22123", "3e8", "3e-3", "3E\u22123", "3e+8"),
+]
+
+
+@st.composite
+def _compounds(draw: st.DrawFn) -> str:
+    """A unit of one to three parts, each of whose powers the units step reads."""
+    powers = st.sampled_from(["", "²", "³", "⁻¹", "⁻²", "⁻³", "^2", "^-1"])
+    names = st.sampled_from(["m", "s", "kg", "mol", "mmol", "kPa"])
+    parts = [draw(names) + draw(powers) for _ in range(draw(st.integers(1, 3)))]
+    return draw(st.sampled_from([" ", "·"])).join(parts)
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+@given(power=st.sampled_from(_POWERS_OF_TEN), unit=_compounds())
+def test_a_unit_after_a_power_of_ten_reads_as_after_a_plain_number(
+    language: str, power: str, unit: str
+) -> None:
+    after_plain = read_all(f"So 7 {unit} here.", language).removeprefix("So 7")
+    after_power = read_all(f"So {power} {unit} here.", language)
+    assert after_power.endswith(after_plain), (after_power, after_plain)
+    assert "⁻" not in after_plain
+    assert "^" not in after_plain
+
+
+@pytest.mark.parametrize("letter", ["m", "K", "M"])
+def test_a_letter_glued_to_an_e_number_is_no_unit_and_no_magnitude(letter: str) -> None:
+    """As after a plain number ("2m"), and "3e+8K" is no "8 thousand" (#2577)."""
+    for number in ("2e8", "2e-6", "3e+8"):
+        printed = f"So {number}{letter} here."
+        assert first_and_second_run(printed, "en") == (printed, printed)
