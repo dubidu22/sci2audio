@@ -118,6 +118,9 @@ def test_a_bracket_of_lead_words_and_citations_goes_whole(text: str, spoken: str
         "p: R → [0, 1] assigning",  # after a maths sign, and it holds 0
         "x ∈ [1, 2] and y = [3, 4]",
         "95% CI [1, 3] and the interval [2, 5] or range [1, 9]",
+        "The median was 2 (IQR [1, 3]) days and (range [1, 3]).",
+        "Bounds (min–max [1, 3]), (SD [1, 3]), (95% CrI [1, 3]) and (95% HDI [1, 3]).",
+        "The ranges [1, 3] and [2, 4] overlap.",
         "Tr[⟨ρ⟩ j] and x[1] and f(x)[2]",  # glued to a word or bracket
         "rates [3e-4, 1e-4] and [1.2, 3.4] and [0]",
         "[n (−1) E ] and [S (0) E ]",
