@@ -4,10 +4,11 @@
 # A unit is read in full only after a number (D-236). Every unit is listed as printed, with
 # no prefixes combined automatically, so each collision is decided here: "in" (inch), "pm"
 # (a time), "a", "y", "pt", "M" (molar or million), "kb" and "Mb" (kilobase or kilobit) and
-# "um" are left out on purpose. A unit of one ASCII letter is read only with a space after
-# the number ("5 m", not "5m"). Spelling is British, as in the issue (D-238); a document
-# tagged en-US reads the American names a unit's `region.US` gives, every other English
-# tag the British ones (#114).
+# "um" are left out on purpose; so are "GW" (gravitational wave), "pN" (the node stage "pN+"),
+# "MV" (a variable's name) and "mK" ("W/mK" is metre kelvin) (#2588). A unit of one ASCII letter
+# is read only with a space after the number ("5 m", not "5m"). Spelling is British, as in the
+# issue (D-238); a document tagged en-US reads the American names a unit's `region.US` gives,
+# every other English tag the British ones (#114).
 #
 # Each entry:
 #   printed   the forms as printed, compared exactly (case matters: "mg" is not "Mg")
@@ -72,6 +73,13 @@ singular = "kilometre"
 plural = "kilometres"
 length = true
 region.US = { singular = "kilometer", plural = "kilometers" }
+
+[[unit]]
+printed = ["dm"]
+singular = "decimetre"
+plural = "decimetres"
+length = true
+region.US = { singular = "decimeter", plural = "decimeters" }
 
 [[unit]]
 printed = ["cm"]
@@ -146,6 +154,11 @@ singular = "nanogram"
 plural = "nanograms"
 
 [[unit]]
+printed = ["pg"]
+singular = "picogram"
+plural = "picograms"
+
+[[unit]]
 printed = ["lb", "lbs"]
 singular = "pound"
 plural = "pounds"
@@ -173,6 +186,12 @@ printed = ["µL", "μL", "µl", "μl", "µℓ", "μℓ"]
 singular = "microlitre"
 plural = "microlitres"
 region.US = { singular = "microliter", plural = "microliters" }
+
+[[unit]]
+printed = ["nL", "nl"]
+singular = "nanolitre"
+plural = "nanolitres"
+region.US = { singular = "nanoliter", plural = "nanoliters" }
 
 [[unit]]
 printed = ["dL", "dl", "dℓ"]
@@ -287,6 +306,11 @@ printed = ["GHz"]
 singular = "gigahertz"
 plural = "gigahertz"
 
+[[unit]]
+printed = ["THz"]
+singular = "terahertz"
+plural = "terahertz"
+
 # electricity
 [[unit]]
 printed = ["V"]
@@ -297,6 +321,11 @@ plural = "volts"
 printed = ["mV"]
 singular = "millivolt"
 plural = "millivolts"
+
+[[unit]]
+printed = ["µV", "μV"]
+singular = "microvolt"
+plural = "microvolts"
 
 [[unit]]
 printed = ["kV"]
@@ -320,6 +349,16 @@ singular = "microampere"
 plural = "microamperes"
 
 [[unit]]
+printed = ["nA"]
+singular = "nanoampere"
+plural = "nanoamperes"
+
+[[unit]]
+printed = ["pA"]
+singular = "picoampere"
+plural = "picoamperes"
+
+[[unit]]
 printed = ["W"]
 singular = "watt"
 plural = "watts"
@@ -328,6 +367,11 @@ plural = "watts"
 printed = ["mW"]
 singular = "milliwatt"
 plural = "milliwatts"
+
+[[unit]]
+printed = ["µW", "μW"]
+singular = "microwatt"
+plural = "microwatts"
 
 [[unit]]
 printed = ["kW"]
@@ -354,6 +398,11 @@ printed = ["MΩ", "MΩ"]
 singular = "megaohm"
 plural = "megaohms"
 
+[[unit]]
+printed = ["mΩ", "mΩ"]
+singular = "milliohm"
+plural = "milliohms"
+
 # energy
 [[unit]]
 printed = ["J"]
@@ -361,9 +410,24 @@ singular = "joule"
 plural = "joules"
 
 [[unit]]
+printed = ["mJ"]
+singular = "millijoule"
+plural = "millijoules"
+
+[[unit]]
+printed = ["µJ", "μJ"]
+singular = "microjoule"
+plural = "microjoules"
+
+[[unit]]
 printed = ["kJ"]
 singular = "kilojoule"
 plural = "kilojoules"
+
+[[unit]]
+printed = ["MJ"]
+singular = "megajoule"
+plural = "megajoules"
 
 [[unit]]
 printed = ["eV"]
@@ -391,6 +455,11 @@ singular = "gigaelectronvolt"
 plural = "gigaelectronvolts"
 
 [[unit]]
+printed = ["TeV"]
+singular = "teraelectronvolt"
+plural = "teraelectronvolts"
+
+[[unit]]
 printed = ["cal"]
 singular = "calorie"
 plural = "calories"
@@ -410,6 +479,21 @@ printed = ["kWh"]
 singular = "kilowatt hour"
 plural = "kilowatt hours"
 
+[[unit]]
+printed = ["MWh"]
+singular = "megawatt hour"
+plural = "megawatt hours"
+
+[[unit]]
+printed = ["GWh"]
+singular = "gigawatt hour"
+plural = "gigawatt hours"
+
+[[unit]]
+printed = ["TWh"]
+singular = "terawatt hour"
+plural = "terawatt hours"
+
 # force and pressure
 [[unit]]
 printed = ["N"]
@@ -417,9 +501,29 @@ singular = "newton"
 plural = "newtons"
 
 [[unit]]
+printed = ["mN"]
+singular = "millinewton"
+plural = "millinewtons"
+
+[[unit]]
+printed = ["kN"]
+singular = "kilonewton"
+plural = "kilonewtons"
+
+[[unit]]
 printed = ["Pa"]
 singular = "pascal"
 plural = "pascals"
+
+[[unit]]
+printed = ["mPa"]
+singular = "millipascal"
+plural = "millipascals"
+
+[[unit]]
+printed = ["hPa"]
+singular = "hectopascal"
+plural = "hectopascals"
 
 [[unit]]
 printed = ["kPa"]
@@ -430,6 +534,11 @@ plural = "kilopascals"
 printed = ["MPa"]
 singular = "megapascal"
 plural = "megapascals"
+
+[[unit]]
+printed = ["GPa"]
+singular = "gigapascal"
+plural = "gigapascals"
 
 [[unit]]
 printed = ["bar"]
@@ -484,6 +593,26 @@ singular = "millimole"
 plural = "millimoles"
 
 [[unit]]
+printed = ["µmol", "μmol"]
+singular = "micromole"
+plural = "micromoles"
+
+[[unit]]
+printed = ["nmol"]
+singular = "nanomole"
+plural = "nanomoles"
+
+[[unit]]
+printed = ["pmol"]
+singular = "picomole"
+plural = "picomoles"
+
+[[unit]]
+printed = ["fmol"]
+singular = "femtomole"
+plural = "femtomoles"
+
+[[unit]]
 printed = ["mM"]
 singular = "millimolar"
 plural = "millimolar"
@@ -497,6 +626,11 @@ plural = "micromolar"
 printed = ["nM"]
 singular = "nanomolar"
 plural = "nanomolar"
+
+[[unit]]
+printed = ["pM"]
+singular = "picomolar"
+plural = "picomolar"
 
 # sound, data, radiation dose
 [[unit]]
@@ -550,9 +684,29 @@ singular = "millisievert"
 plural = "millisieverts"
 
 [[unit]]
+printed = ["µSv", "μSv"]
+singular = "microsievert"
+plural = "microsieverts"
+
+[[unit]]
 printed = ["Bq"]
 singular = "becquerel"
 plural = "becquerels"
+
+[[unit]]
+printed = ["kBq"]
+singular = "kilobecquerel"
+plural = "kilobecquerels"
+
+[[unit]]
+printed = ["MBq"]
+singular = "megabecquerel"
+plural = "megabecquerels"
+
+[[unit]]
+printed = ["GBq"]
+singular = "gigabecquerel"
+plural = "gigabecquerels"
 
 # per mille (D-242): read after a number like a unit
 [[unit]]

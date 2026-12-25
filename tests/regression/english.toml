@@ -11163,3 +11163,39 @@ expected = [
     "It holds. Reference 2 showed it.",
     "Table [1]; [2] shows it.",
 ]
+
+[[case]]
+id = "units-prefixed-forms-the-list-lacked"
+audit = 0
+issue = 2588
+goal = "The prefixed forms papers print daily are read as their base unit is (#2588): '5 µmol m⁻² s⁻¹' reads '5 micromoles per square metre per second' (was '5 μmol m to the power of minus 2 s to the power of minus 1'), with the micro sign and with the Greek letter."
+blocks = [
+    { kind = "paragraph", text = "A flux of 5 µmol m⁻² s⁻¹, 5 μmol m⁻² s⁻¹, 5 nmol m⁻² s⁻¹ or 3 × 10² µmol m⁻² s⁻¹." },
+    { kind = "paragraph", text = "It held 1 µmol, 5 pmol, 20 fmol/mg, 5 pM and 5 mol dm⁻³." },
+    { kind = "paragraph", text = "We gave 12 pg/mL in 50 nL or 50 nl at 370 MBq, 74 kBq, 2 GBq and 20 µSv." },
+    { kind = "paragraph", text = "Signals of 10 µV, 10 pA, 5 nA, 50 mΩ, 3 µW and 2 THz." },
+    { kind = "paragraph", text = "Pulses of 3 mJ/cm², 5 µJ and 5 MJ, collisions at 13 TeV, and 3 MWh, 5 GWh or 10 TWh a year." },
+    { kind = "paragraph", text = "A load of 2 kN, 72 mN/m, 5 GPa, 850 hPa and 1.2 mPa·s." },
+]
+expected = [
+    "A flux of 5 micromoles per square metre per second, 5 micromoles per square metre per second, 5 nanomoles per square metre per second or 3 times 10 to the power of 2 micromoles per square metre per second.",
+    "It held 1 micromole, 5 picomoles, 20 femtomoles per milligram, 5 picomolar and 5 moles per cubic decimetre.",
+    "We gave 12 picograms per millilitre in 50 nanolitres or 50 nanolitres at 370 megabecquerels, 74 kilobecquerels, 2 gigabecquerels and 20 microsieverts.",
+    "Signals of 10 microvolts, 10 picoamperes, 5 nanoamperes, 50 milliohms, 3 microwatts and 2 terahertz.",
+    "Pulses of 3 millijoules per square centimetre, 5 microjoules and 5 megajoules, collisions at 13 teraelectronvolts, and 3 megawatt hours, 5 gigawatt hours or 10 terawatt hours a year.",
+    "A load of 2 kilonewtons, 72 millinewtons per metre, 5 gigapascals, 850 hectopascals and 1.2 millipascal seconds.",
+]
+
+[[case]]
+id = "units-prefixed-forms-left-out"
+audit = 0
+issue = 2588
+goal = "A prefixed form that papers print as something else stays as printed (#2588): 'GW' (gravitational wave), 'pN' (the node stage 'pN+'), 'MV' (a variable's name) and 'mK', which in 'W/mK' is metre kelvin. A label's number takes no unit."
+blocks = [
+    { kind = "paragraph", text = "The 90 GW events, 15 pN+ patients, 6 MV models and 0.5 W/mK." },
+    { kind = "paragraph", text = "See Group 2 nmol and Table 3 pM." },
+]
+expected = [
+    "The 90 GW events, 15 pN+ patients, 6 MV models and 0.5 watts/mK.",
+    "See Group 2 nmol and Table 3 pM.",
+]

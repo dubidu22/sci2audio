@@ -19,7 +19,7 @@
 # Left out on purpose: "kB", "MB", "GB" (the voice says "ge be", as people do, and spells
 # "Gigabyte" wrong); "a" (Jahr) and "t" (Tonne), which are also words or variables; "d" (Tag)
 # is read only after "pro" or with a negative exponent, since "nach 5 Tagen" needs the
-# dative plural.
+# dative plural; "pN", "MV" and "mK", as in en/units.toml (#2588).
 
 [words]
 per = "pro"
@@ -178,6 +178,12 @@ singular = "Nanogramm"
 plural = "Nanogramm"
 gender = "n"
 
+[[unit]]
+printed = ["pg"]
+singular = "Pikogramm"
+plural = "Pikogramm"
+gender = "n"
+
 # volume
 [[unit]]
 printed = ["L", "l", "ℓ"]
@@ -195,6 +201,12 @@ gender = "m"
 printed = ["µL", "μL", "µl", "μl", "µℓ", "μℓ"]
 singular = "Mikroliter"
 plural = "Mikroliter"
+gender = "m"
+
+[[unit]]
+printed = ["nL", "nl"]
+singular = "Nanoliter"
+plural = "Nanoliter"
 gender = "m"
 
 [[unit]]
@@ -233,6 +245,18 @@ gender = "f"
 printed = ["ns"]
 singular = "Nanosekunde"
 plural = "Nanosekunden"
+gender = "f"
+
+[[unit]]
+printed = ["ps"]
+singular = "Pikosekunde"
+plural = "Pikosekunden"
+gender = "f"
+
+[[unit]]
+printed = ["fs"]
+singular = "Femtosekunde"
+plural = "Femtosekunden"
 gender = "f"
 
 [[unit]]
@@ -300,6 +324,12 @@ singular = "Gigahertz"
 plural = "Gigahertz"
 gender = "n"
 
+[[unit]]
+printed = ["THz"]
+singular = "Terahertz"
+plural = "Terahertz"
+gender = "n"
+
 # electricity
 [[unit]]
 printed = ["V"]
@@ -311,6 +341,12 @@ gender = "n"
 printed = ["mV"]
 singular = "Millivolt"
 plural = "Millivolt"
+gender = "n"
+
+[[unit]]
+printed = ["µV", "μV"]
+singular = "Mikrovolt"
+plural = "Mikrovolt"
 gender = "n"
 
 [[unit]]
@@ -333,6 +369,24 @@ plural = "Milliampere"
 gender = "n"
 
 [[unit]]
+printed = ["µA", "μA"]
+singular = "Mikroampere"
+plural = "Mikroampere"
+gender = "n"
+
+[[unit]]
+printed = ["nA"]
+singular = "Nanoampere"
+plural = "Nanoampere"
+gender = "n"
+
+[[unit]]
+printed = ["pA"]
+singular = "Pikoampere"
+plural = "Pikoampere"
+gender = "n"
+
+[[unit]]
 printed = ["W"]
 singular = "Watt"
 plural = "Watt"
@@ -342,6 +396,12 @@ gender = "n"
 printed = ["mW"]
 singular = "Milliwatt"
 plural = "Milliwatt"
+gender = "n"
+
+[[unit]]
+printed = ["µW", "μW"]
+singular = "Mikrowatt"
+plural = "Mikrowatt"
 gender = "n"
 
 [[unit]]
@@ -374,11 +434,35 @@ singular = "Kilo-Ohm"  # "Kiloohm" is read "Kilohm"
 plural = "Kilo-Ohm"
 gender = "n"
 
+[[unit]]
+printed = ["MΩ", "MΩ"]
+singular = "Megaohm"
+plural = "Megaohm"
+gender = "n"
+
+[[unit]]
+printed = ["mΩ", "mΩ"]
+singular = "Milli-Ohm"
+plural = "Milli-Ohm"
+gender = "n"
+
 # energy
 [[unit]]
 printed = ["J"]
 singular = "Joule"
 plural = "Joule"
+gender = "n"
+
+[[unit]]
+printed = ["mJ"]
+singular = "Millijoule"
+plural = "Millijoule"
+gender = "n"
+
+[[unit]]
+printed = ["µJ", "μJ"]
+singular = "Mikrojoule"
+plural = "Mikrojoule"
 gender = "n"
 
 [[unit]]
@@ -400,6 +484,12 @@ plural = "Elektronenvolt"
 gender = "n"
 
 [[unit]]
+printed = ["meV"]
+singular = "Millielektronenvolt"
+plural = "Millielektronenvolt"
+gender = "n"
+
+[[unit]]
 printed = ["keV"]
 singular = "Kiloelektronenvolt"
 plural = "Kiloelektronenvolt"
@@ -409,6 +499,18 @@ gender = "n"
 printed = ["MeV"]
 singular = "Megaelektronenvolt"
 plural = "Megaelektronenvolt"
+gender = "n"
+
+[[unit]]
+printed = ["GeV"]
+singular = "Gigaelektronenvolt"
+plural = "Gigaelektronenvolt"
+gender = "n"
+
+[[unit]]
+printed = ["TeV"]
+singular = "Teraelektronenvolt"
+plural = "Teraelektronenvolt"
 gender = "n"
 
 [[unit]]
@@ -441,6 +543,18 @@ singular = "Megawattstunde"
 plural = "Megawattstunden"
 gender = "f"
 
+[[unit]]
+printed = ["GWh"]
+singular = "Gigawattstunde"
+plural = "Gigawattstunden"
+gender = "f"
+
+[[unit]]
+printed = ["TWh"]
+singular = "Terawattstunde"
+plural = "Terawattstunden"
+gender = "f"
+
 # force and pressure
 [[unit]]
 printed = ["N"]
@@ -449,9 +563,27 @@ plural = "Newton"
 gender = "n"
 
 [[unit]]
+printed = ["mN"]
+singular = "Millinewton"
+plural = "Millinewton"
+gender = "n"
+
+[[unit]]
+printed = ["kN"]
+singular = "Kilonewton"
+plural = "Kilonewton"
+gender = "n"
+
+[[unit]]
 printed = ["Pa"]
 singular = "Pascal"
 plural = "Pascal"
+gender = "n"
+
+[[unit]]
+printed = ["mPa"]
+singular = "Millipascal"
+plural = "Millipascal"
 gender = "n"
 
 [[unit]]
@@ -470,6 +602,12 @@ gender = "n"
 printed = ["MPa"]
 singular = "Megapascal"
 plural = "Megapascal"
+gender = "n"
+
+[[unit]]
+printed = ["GPa"]
+singular = "Gigapascal"
+plural = "Gigapascal"
 gender = "n"
 
 [[unit]]
@@ -526,6 +664,24 @@ gender = "n"
 printed = ["µmol", "μmol"]
 singular = "Mikromol"
 plural = "Mikromol"
+gender = "n"
+
+[[unit]]
+printed = ["nmol"]
+singular = "Nanomol"
+plural = "Nanomol"
+gender = "n"
+
+[[unit]]
+printed = ["pmol"]
+singular = "Pikomol"
+plural = "Pikomol"
+gender = "n"
+
+[[unit]]
+printed = ["fmol"]
+singular = "Femtomol"
+plural = "Femtomol"
 gender = "n"
 
 # signs the voice reads right after most numbers, listed so "1" before them reads "ein"
