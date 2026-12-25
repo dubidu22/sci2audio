@@ -78,7 +78,9 @@ def test_the_rail_stays_in_view_while_the_page_scrolls(signed_in: Page, live: Li
     page.wait_for_function("() => window.scrollY > 300")
     top = page.evaluate("() => document.querySelector('.rail').getBoundingClientRect().top")
     assert top == 0
-    expect(page.get_by_role("link", name="Settings")).to_be_in_viewport()
+    expect(
+        page.locator(".rail").get_by_role("link", name="Settings", exact=True)
+    ).to_be_in_viewport()
 
 
 def focus_colour(page: Page, selector: str) -> str:

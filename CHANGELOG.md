@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- Prepare shows how many chapters you chose, how many changes you’ll hear, the voice and its speed. Jump straight to review changes, preview the voice or set up audiobook creation. If your choices need a fresh analysis, the summary links to it (#2603).
+- Voices shows the standard download, remaining size, sources and consent before the catalogue. Open it from a document to see the recommended voice for its language, then return to preview with your chapter selection and order intact (#2604).
 - Linux: a `.deb` (Ubuntu 22.04 and later, Debian 12 and later) and an `.rpm` (Fedora 39 and later) beside the AppImage, for those who prefer their package manager. Both hold the same program as the AppImage, install it in `/opt/sci2audio` with the command `sci2audio` on the PATH and an entry in the application menu, need no other package, run no script while they install and use no network. Removing the package keeps your audiobooks, voice files and settings (#643).
 - One running sci2audio at a time: starting the app (or `sci2audio ui`) while it runs brings the running one's window forward, or opens its page in the browser again, and starts no second server on the same library. Command-line jobs and `sci2audio listen` work as before (#641).
 - Open with sci2audio: on Windows and in the Linux AppImage's desktop entry, PDF, EPUB, Markdown and text files can be opened with sci2audio from the file manager (as one more choice, never as the default). The app starts on the file's document page, or the running sci2audio opens it (#640).

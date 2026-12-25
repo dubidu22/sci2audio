@@ -81,6 +81,7 @@ SCRIPT_KEYS = (
     "phase.",
     "error.",
     "make.needs_",
+    "overview.count",
     "ai.",  # the spending limit on Prepare (#1659)
     "job.state_",
     "voice.speed_value",

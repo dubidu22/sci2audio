@@ -144,6 +144,24 @@ def test_the_document_page_shows_the_report_with_switches_and_chapters(
     assert re.search(r'id="letter-pace-slower" name="letter-pace" value="slower">', page)
 
 
+def test_prepare_offers_the_next_steps_before_the_chapter_list(
+    server: tuple[FastAPI, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = client_of(server)
+    doc = analysed(client)
+    url = f"/documents/{doc['id']}"
+    missing = client.get(url).text.split('id="choices"')[0]
+    assert "2 of 3" in missing
+    assert "Set up the voice" in missing
+    assert 'href="#preview-text"' not in missing
+    monkeypatch.setattr(pages, "missing_files", lambda folder: [])
+    page = client.get(url).text.split('id="choices"')[0]
+    assert "Heart" in page
+    assert "1.00" in page
+    for destination in ("changes", "preview-text", "step-make"):
+        assert f'href="#{destination}"' in page
+
+
 def test_the_kinds_of_change_this_text_has_none_of_are_folded_away(
     server: tuple[FastAPI, Any],
 ) -> None:
@@ -554,6 +572,23 @@ def test_the_voice_setup_page_shows_the_whole_download(server: tuple[FastAPI, An
     assert re.search(r'data-plan="[0-9a-f]{64}"', page)
 
 
+def test_standard_setup_precedes_the_catalogue_in_both_languages(
+    server: tuple[FastAPI, Any],
+) -> None:
+    client = client_of(server)
+    for language in ("en", "de"):
+        page = client.get(f"/language?language={language}&back=/voice", follow_redirects=True).text
+        setup = page.split('id="pack-en"')[0]
+        assert 'id="voice-consent"' in setup
+        assert 'href="#pack-en"' in setup
+        assert 'href="#pack-de"' in setup
+        assert 'id="hosts-intro"' in setup
+        assert "github.com" in setup
+        assert "huggingface.co" in setup
+        assert 'name="consent" required' in setup
+        assert 'name="consent" checked' not in setup
+
+
 def test_each_voice_file_shows_once_in_its_packs_panel(server: tuple[FastAPI, Any]) -> None:
     page = client_of(server).get("/voice").text
     plan = download_plan()
@@ -599,7 +634,9 @@ def test_the_download_button_names_what_is_still_missing(server: tuple[FastAPI, 
     german = sum(f.size for f in plan.files if f.pack == "de")
     assert 0 < german < plan.total_bytes
     assert s.size(german) != s.size(plan.total_bytes)
-    assert f"Download the voice ({s.size(german)})</button>" in page
+    setup = page.split('id="pack-en"')[0]
+    assert f"{s.size(german)} left to download" in setup
+    assert f"Download the voice ({s.size(german)})</button>" in setup
     assert f"Download the voice ({s.size(plan.total_bytes)})" not in page
     english = page.split('<section class="pack" id="pack-en"')[1].split("</section>")[0]
     german_panel = page.split('<section class="pack" id="pack-de"')[1].split("</section>")[0]
@@ -611,7 +648,7 @@ def test_each_voice_has_a_card_and_a_missing_pack_shows_what_it_would_download(
     server: tuple[FastAPI, Any],
 ) -> None:
     """#419: an installed voice's card plays the document page's sample sentence of its
-    language; a voice whose pack is missing shows the pack's size and plays nothing."""
+    language. Missing voices share one pack size and play nothing (#2604)."""
     from sci2audio.voices import VOICES, preview_text
 
     _app, config = server
@@ -621,7 +658,8 @@ def test_each_voice_has_a_card_and_a_missing_pack_shows_what_it_would_download(
     for pack in ("en", "de"):
         size = strings("en").size(sum(f.size for f in plan.files if f.pack == pack))
         panel = nothing.split(f'<section class="pack" id="pack-{pack}"')[1].split("</section>")[0]
-        assert panel.count(f"Not installed: {size} to download</p>") == panel.count("<li ")
+        assert panel.count(f"Not installed: {size} to download</p>") == 1
+        assert "voice-play" not in panel
     install_pack(config, "en")
     page = client.get("/voice").text
     english = page.split('<section class="pack" id="pack-en"')[1].split("</section>")[0]
@@ -639,12 +677,13 @@ def test_each_voice_has_a_card_and_a_missing_pack_shows_what_it_would_download(
     assert 'aria-label="Play a sample of Heart"' in button[0]
     assert button[0].endswith(" disabled>")  # app.js wires it (#350, #427)
     assert english.count('class="voice-play"') == len(cards) - 1
-    # the German pack is missing: its card says so with the pack's size, no button
+    # The pack owns the download. No individual card offers a download or a sample.
     thorsten = german.split('id="voice-dm_thorsten"')[1].split("</li>")[0]
     assert 'class="voice-card missing"' in german
     assert "voice-play" not in german
     size = strings("en").size(sum(f.size for f in download_plan().files if f.pack == "de"))
-    assert f"Not installed: {size} to download</p>" in thorsten
+    assert f"Not installed: {size} to download</p>" in german
+    assert size not in thorsten
     assert page.count('<audio id="voice-sample" hidden></audio>') == 1
     client.cookies.set("sci2audio-language", "de")
     deutsch = client.get("/voice").text

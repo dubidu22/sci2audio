@@ -786,14 +786,20 @@ table.papers { width: 100%; margin: 0; border: 0; min-width: 640px; }
 .voice-card .voice-play { justify-self: start; }
 .voice-card.missing { background: var(--desk); border-style: dashed; }
 .voice-card.missing h3 { color: var(--pencil); }
-.voice-card .not-installed { margin: 0; display: flex; gap: 6px; align-items: center; font-size: 13.5px; color: var(--pencil); }
+.pack .not-installed { margin: 14px 20px 0; display: flex; gap: 6px; align-items: center; font-size: 14px; color: var(--pencil); }
+.pack-links { display: grid; gap: 6px; }
+.pack-links > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 16px; padding: 8px 12px; background: var(--desk); border-radius: var(--r); font-size: 14px; }
+.pack-links a:first-child { font-weight: 700; margin-right: auto; }
+.pack-links small { color: var(--ink-2); font-size: inherit; }
+.recommendation { flex-basis: 100%; }
+.pack.download .hosts { display: flex; gap: 2px 20px; flex-wrap: wrap; list-style: none; padding: 0; margin: 0; overflow-wrap: anywhere; }
+.pack.download .hosts li { margin: 0; }
 .pack table { width: 100%; margin: 0; border: 0; font-size: 14px; }
 .pack th { color: var(--pencil); font-size: 12.5px; padding: 8px 20px; }
 .pack td { padding: 8px 20px; border-bottom: 0; border-top: 1px solid var(--rule); }
 .pack .n { text-align: right; white-space: nowrap; }
-.pack .foot { padding: 14px 20px 18px; display: grid; gap: 10px; }
+.pack .foot { padding: 14px 20px 18px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; overflow-wrap: anywhere; }
 .pack .foot p { margin: 0; }
-#qwen-setup .foot { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
 #qwen-setup summary { cursor: pointer; }
 .pack .foot .stack { margin: 6px 0 0; }
 .pack .hosts { margin: 0; padding-left: 20px; font-size: 14px; color: var(--ink-2); }
@@ -844,6 +850,14 @@ details.book { margin: 8px 0; }
    1280 px on; below, the side column follows the steps ---------- */
 .prepare { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; align-items: start; }
 .steps { min-width: 0; }
+.overview { min-width: 0; background: var(--paper); border: 1px solid var(--rule); border-radius: var(--r); padding: 18px; overflow-wrap: anywhere; }
+.overview h2 { font-size: 17px; margin: 0 0 12px; }
+.overview dl { display: grid; grid-template-columns: minmax(0, auto) minmax(45%, 1fr); gap: 8px 12px; margin: 0; font-size: 14px; }
+.overview dt { color: var(--pencil); }
+.overview dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.overview-actions { display: grid; gap: 6px; border-top: 1px solid var(--rule); margin-top: 14px; padding-top: 10px; font-size: 15px; }
+.overview-actions a { padding-block: 5px; }
+.overview-actions .btn { margin-top: 4px; white-space: normal; text-align: center; }
 .step { background: var(--paper); border: 1px solid var(--rule); border-radius: var(--r); margin: 0 0 20px; }
 .step > header { padding: 18px 22px; border-bottom: 1px solid var(--rule); }
 .step > header h2 { margin: 0; font-size: 19px; }
@@ -999,7 +1013,9 @@ table.changes { width: 100%; font-size: 14px; }
 @media (min-width: 1280px) {
   .capview { grid-template-columns: minmax(0, 1fr) var(--panel); }
   .export { position: sticky; top: 24px; }
-  .prepare { grid-template-columns: minmax(0, 1240px) var(--panel); }
+  .prepare { grid-template-columns: minmax(0, 1240px) var(--panel); grid-template-rows: auto 1fr; row-gap: 16px; }
+  .steps { grid-column: 1; grid-row: 1 / 3; }
+  .overview, .side { grid-column: 2; }
   .side { position: sticky; top: 24px; }
 }
 /* the figures pane (#2297, spec #2294 decisions 5 and 25): right of the text, before the
