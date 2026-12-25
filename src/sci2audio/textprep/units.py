@@ -11,6 +11,8 @@ expression, magnitude letter or symbol, with the words of `data/<language>/units
   A"), nor after the number of a source as the citations step reads a numeric citation
   ("reference 12 mg", "Quellen 2 bis 6 kg"; printed so too): it numbers a source and is no
   quantity (#405).
+  Nor after the year of a written-out date ("12 March 2019 W"), nor an initial after a year
+  ("In 2019 A. Smith", #2199).
   In English a list of labels runs on over a range ("Figs. 2–3", "Figures 2 to 3"): after a
   number in it past the range, a letter, glued or set apart, is the label's ("Figures 2–3B",
   "Figs. 1–3 s"), and a longer unit set apart is read ("Fig. 2 – 5 km", #617, #1366).
@@ -130,10 +132,10 @@ _SUPERSCRIPT = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
 _MINUS = "-\u2212"
 _DASHES = "-\u2013\u2014\u2012"
 _GAP = " \u00a0\u2009\u202f\u2007\n"  # what may stand between a number and its unit
-# a number glued to a full stop, which `_numbers` keeps only where the stop ends a German
+# a number glued to a full stop, which `_numbers` keeps only where the stop ends an
 # abbreviation the abbreviations step reads in full: "Max.452,5 m" is "Maximal 452,5 m" to a
-# second run, which reads the unit, so the first run does too (#2172). Such a stop follows a
-# letter: after a digit's, "1.234.1.234" would start a number at every point (quadratic)
+# second run, which reads the unit, so the first run does too (#2172, #2221). Such a stop
+# follows a letter: after a digit's, "1.234.1.234" would start a number at every point (quadratic)
 _AFTER_STOP = r"|(?<=[^\W\d_]\.)(?=\d)(?P<stop>)"
 # a number as printed: digits with "," groups or a leading point, a decimal part, an exponent
 # not inside a power ("^-1", "^{2}", "^{-1}"), but after the x of "5x86mg" or "5 x86K"
@@ -703,13 +705,75 @@ def _as_read(text: str, table: _Table) -> str:
 
 def _numbers(pattern: re.Pattern[str], text: str, table: _Table) -> Iterator[re.Match[str]]:
     """The numbers `pattern` finds in `text`, a number glued to a full stop only where that
-    stop ends a German abbreviation the abbreviations step reads in full (`_AFTER_STOP`).
-    English keeps no number glued to a stop (#2172)."""
+    stop ends an abbreviation the abbreviations step reads in full (`_AFTER_STOP`)."""
     for match in pattern.finditer(text):
-        if match["stop"] is None or (
-            table.language == "de" and read_in_full_to(text, match.start(), table.language)
-        ):
+        if match["stop"] is None or read_in_full_to(text, match.start(), table.language):
             yield match
+
+
+# a written-out date up to its year: a month and maybe a day after it ("12 March ", "March
+# 12, ", "12. März "); whether the word is a month is asked of the citations step's list
+_MONTH_BEFORE = re.compile(
+    r"(?<!\w)(?P<month>[^\W\d_]+)\.?(?:\s+(?P<day>\d{1,2})(?:st|nd|rd|th)?)?(?P<comma>,)?\s+\Z"
+)
+# the years each numbers step reads as years
+_YEARS = {"en": re.compile(r"1[5-9]\d\d|20\d\d"), "de": re.compile(r"1[1-9]\d\d|20\d\d")}
+# the hundreds the German numbers step reads a year with, before its last digits: "März 19
+# hundert 98 W" on a second run, whose "98" is as much the year's as "1998" was
+_HUNDREDS_BEFORE = re.compile(r"(?<!\w)1[1-9] hundert \Z")
+_HUNDREDS_REST = re.compile(r"\d{1,2}")
+# the words a year follows, before a letter that may be an initial
+_YEAR_WORD_BEFORE = {
+    "en": re.compile(r"(?<!\w)(?:in|since|until)\s+\Z", re.IGNORECASE),
+    "de": re.compile(r"(?<!\w)(?:in|im(?:\s+Jahre?)?|seit|bis)\s+\Z", re.IGNORECASE),
+}
+_INITIAL = re.compile(r"[A-Z]\.(?=(?:\s+|-)(?P<name>[^\W\d_]))")
+_DATE_WINDOW = 32  # longer than a month's name and a day, or the words before a year
+
+
+def _year_start(text: str, number: re.Match[str], language: str) -> int | None:
+    """Where the year starts that `number` is or ends, or None if it is no year's number."""
+    start = number.start()
+    if language == "de" and _HUNDREDS_REST.fullmatch(number.group()):
+        hundreds = _HUNDREDS_BEFORE.search(text, max(0, start - _DATE_WINDOW), start)
+        return hundreds.start() if hundreds else None
+    years = _YEARS.get(language)
+    return start if years is not None and years.fullmatch(number.group()) else None
+
+
+def _is_dates_year(text: str, number: re.Match[str], unit: str, language: str) -> bool:
+    """True for the year of a written-out date, which is no quantity: "12 March 2019 W" is no
+    "2019 watts" (#2199), as the day of an ISO date is none (#2057). After a day and a comma a
+    `unit` of more than one letter is a quantity's all the same: "On March 12, 2019 kg were
+    delivered" weighs a load, and the numbers step asks which it is (#1682)."""
+    year = _year_start(text, number, language)
+    if year is None:
+        return False
+    before = _MONTH_BEFORE.search(text, max(0, year - _DATE_WINDOW), year)
+    return (
+        before is not None
+        and not (before["day"] and before["comma"] and len(unit) > 1)
+        and before["month"][0].isupper()
+        and before["month"].lower() in CITATION_WORDS[language].months
+    )
+
+
+def _initial_after_year(text: str, number: re.Match[str], start: int, language: str) -> bool:
+    """True if the letter at `start` is an initial after a year: "In 2019 A. Smith wrote" is no
+    "2019 amperes" (#2199). A word that opens a sentence is no name, so "bis 2000 V. Danach"
+    keeps its volts."""
+    initial = _INITIAL.match(text, start)
+    if (
+        initial is None
+        or not initial["name"].isupper()
+        or opens_sentence(text, initial.end(), language)
+    ):
+        return False
+    year = _year_start(text, number, language)
+    return (
+        year is not None
+        and _YEAR_WORD_BEFORE[language].search(text, max(0, year - _DATE_WINDOW), year) is not None
+    )
 
 
 def _found(text: str, table: _Table, editions: bool = False) -> Iterator[Reading]:
@@ -740,6 +804,10 @@ def _found(text: str, table: _Table, editions: bool = False) -> Iterator[Reading
         if found is None:
             continue
         start, end, reads, gender = found
+        if _is_dates_year(text, match, text[start:end], table.language) or _initial_after_year(
+            text, match, start, table.language
+        ):
+            continue
         units_found.append((start, end))
         yield _reads(start, end, reads)
         if gender and (one := _one(text, match, table, gender)) is not None:
