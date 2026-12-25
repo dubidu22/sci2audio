@@ -64,7 +64,8 @@ def formulas_of(lines: list[TextLine]) -> list[Formula]:
             tables.append([])
         tables[-1].append(cell)
     if len(tables) > 1 and not _maths(tables[-1]):
-        tables[-2] += tables.pop()
+        beside = tables.pop()  # popped first: an index into `tables` counts from its end
+        tables[-1] += beside
     found: list[Formula] = []
     for table in tables:
         formulas = _formulas(table)
