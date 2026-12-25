@@ -124,10 +124,12 @@ AMERICAN = {
     "mm": ("millimeter", "millimeters"),
     "µm": ("micrometer", "micrometers"),
     "nm": ("nanometer", "nanometers"),
+    "dm": ("decimeter", "decimeters"),
     "L": ("liter", "liters"),
     "mL": ("milliliter", "milliliters"),
     "µL": ("microliter", "microliters"),
     "dL": ("deciliter", "deciliters"),
+    "nL": ("nanoliter", "nanoliters"),
 }
 
 

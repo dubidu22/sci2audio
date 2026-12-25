@@ -9326,6 +9326,27 @@ expected = [
 ]
 
 [[case]]
+id = "de-units-prefixed-forms-the-list-lacked"
+audit = 0
+issue = 2588
+language = "de"
+goal = "Die Vorsatzformen, die Arbeiten täglich drucken, lesen sich wie ihre Grundeinheit (#2588): '5 nmol m⁻² s⁻¹' liest '5 Nanomol pro Quadratmeter pro Sekunde', 'µmol' mit Mikrozeichen und mit griechischem Buchstaben."
+blocks = [
+    { kind = "paragraph", text = "Ein Fluss von 5 nmol m⁻² s⁻¹, 5 µmol m⁻² s⁻¹ oder 5 μmol m⁻² s⁻¹." },
+    { kind = "paragraph", text = "Es waren 1 nmol, 5 pmol, 20 fmol/mg und 12 pg/ml in 50 nl oder 50 nL." },
+    { kind = "paragraph", text = "Ein Signal von 10 µV, 10 pA, 5 nA, 2 µA, 50 mΩ, 3 MΩ, 3 µW und 2 THz nach 2 ps und 50 fs." },
+    { kind = "paragraph", text = "Pulse von 3 mJ/cm² und 5 µJ, Stöße bei 13 TeV, 2 GeV und 5 meV, dazu 5 GWh oder 10 TWh." },
+    { kind = "paragraph", text = "Eine Last von 2 kN, 72 mN/m, 5 GPa und 3 mPa." },
+]
+expected = [
+    "Ein Fluss von 5 Nanomol pro Quadratmeter pro Sekunde, 5 Mikromol pro Quadratmeter pro Sekunde oder 5 Mikromol pro Quadratmeter pro Sekunde.",
+    "Es waren ein Nanomol, 5 Pikomol, 20 Femtomol pro Milligramm und 12 Pikogramm pro Milliliter in 50 Nanoliter oder 50 Nanoliter.",
+    "Ein Signal von 10 Mikrovolt, 10 Pikoampere, 5 Nanoampere, 2 Mikroampere, 50 Milli-Ohm, 3 Megaohm, 3 Mikrowatt und 2 Terahertz nach 2 Pikosekunden und 50 Femtosekunden.",
+    "Pulse von 3 Millijoule pro Quadratzentimeter und 5 Mikrojoule, Stöße bei 13 Teraelektronenvolt, 2 Gigaelektronenvolt und 5 Millielektronenvolt, dazu 5 Gigawattstunden oder 10 Terawattstunden.",
+    "Eine Last von 2 Kilonewton, 72 Millinewton pro Meter, 5 Gigapascal und 3 Millipascal.",
+]
+
+[[case]]
 id = "de-citations-subject-after-a-comma-word"
 audit = 0
 issue = 2580
