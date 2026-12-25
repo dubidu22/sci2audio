@@ -134,17 +134,26 @@ E_IS = row("E=m") + sup("c", "2")
         (el("msubsup", row("x"), row("1"), row("2")), "x 1^2"),
         (sub("\\log", "2") + row("x"), "log2 x"),
         # a sum and an integral keep their limits apart
-        (el("munderover", row("∑"), row("i=1"), row("n")) + sub("x", "i"), "∑ i = 1 n x i"),
-        (el("msubsup", row("∫"), row("0"), row("1")) + row("x"), "∫ 0 1 x"),
-        (el("munder", row("\\lim"), row("x→0")) + row("f(x)"), "lim x → 0 f(x)"),
+        (el("munderover", row("∑"), row("i=1"), row("n")) + sub("x", "i"), "∑ (i = 1) n x i"),
+        (el("msubsup", row("∫"), row("0"), row("1")) + row("x"), "∫ 0 (1) x"),
+        (el("msubsup", row("∫"), row("0"), row("∞")) + row("x"), "∫ 0 ∞ x"),
+        (el("munderover", row("∫"), row("0"), row("1")) + row("k d k"), "∫ 0 (1) k d k"),
+        (el("munder", row("\\lim"), row("x→0")) + row("f(x)"), "lim (x → 0) f(x)"),
         (el("mover", row("x"), "<mo>¯</mo>") + row("2"), "x ¯ 2"),
         # a root
         (el("msqrt", row("2")), "√2"),
-        (el("msqrt", row("2")) + row("x"), "√2 x"),
+        (el("msqrt", row("2")) + row("x"), "√(2) x"),
+        (el("msqrt", row("a")) + row("x"), "√a x"),
+        (el("msqrt", row("2")) + "<mo>+</mo>" + row("x"), "√2 + x"),
         (el("msqrt", row("a"), "<mo>+</mo>", row("b")), "√(a + b)"),
         (el("msqrt", row("a+b")), "√(a + b)"),
         (el("mroot", row("8"), row("3")), "∛8"),
         (el("mroot", row("x"), row("n")), "n√x"),
+        # what would be read as a unit: "2 ohms per metre", "2 thousand g"
+        (row("2") + frac("Ω", "m"), "2(Ω/m)"),
+        (row("3") + sup("Ω", "2"), "3(Ω^2)"),
+        (frac("Ω", "m"), "Ω/m"),
+        (row("2") + el("mover", row("k"), "<mo>¯</mo>") + row("g"), "2k¯g"),
         # brackets as an element
         (el("mfenced", row("x"), row("y")), "(x, y)"),
         (el("mfenced", row("x"), row("y"), row("z"), open="[", close="]", separators=";,"), None),
@@ -156,7 +165,7 @@ E_IS = row("E=m") + sup("c", "2")
         # what the page does not show
         (row("a") + el("mphantom", row("b")) + row("c"), "a c"),
         # a wide space between two statements; a thin one is none
-        (row("x=1") + '<mspace width="2em"/>' + row("y=2"), "x = 1 y = 2"),
+        (row("x=a") + '<mspace width="2em"/>' + row("y=2"), "x = a y = 2"),
         (row("5") + '<mspace width="0.167em"/>' + row("m"), "5m"),
         # a matrix
         (el("mtable", el("mtr", el("mtd", row("1")), el("mtd", row("0"))) * 2), "1 0 1 0"),

@@ -36,6 +36,8 @@ _COMMAS = (",", ";")
 _LEADING = ("(", "[", "{", "\u27e8", "|", "\u221a")
 _RAISED = "(\u2212-"  # what an exponent may start with, besides a letter or a digit
 _OPENING, _CLOSING = "([{\u27e8", ")]}\u27e9"
+# right after a number it is read "ohms": "2(\u03a9/m)" is no unit, "2\u03a9/m" is one
+_OHM = ("\u03a9", "\u2126")
 _ION = re.compile(r"\d*[+\u2212-]")  # a charge: "Ca2+"
 _ORDINALS = frozenset({"th", "st", "nd", "rd", "te", "ten", "ter", "tes"})  # "nth", "n-te"
 # a name that is a unit's after a number: joined to what follows, no unit is read
@@ -76,6 +78,9 @@ class _Part:
     fraction: bool = False
     raised: bool = False  # ends in an exponent or a root's operand
     indexed: bool = False  # ends in a digit as an index
+    # where the operand of a root or the limit of an integral that it ends in starts, of its
+    # pieces: it gets brackets where a letter follows
+    single_from: int = 0
     before: bool = False  # a space stands before it, or after it, whatever is there
     after: bool = False
 
@@ -165,8 +170,10 @@ def _line(node: _Node | _Text, depth: int, joined: bool) -> _Part:
     if name in ("msup", "msubsup", "msub") and len(elements) == (3 if name == "msubsup" else 2):
         return _scripts(name, elements, depth, joined)
     if name in ("munder", "mover", "munderover"):
-        parts = [_line(element, depth, joined and n == 0) for n, element in enumerate(elements)]
-        return _spaced(parts, before=not joined)
+        base, *beside = elements or [_Node("mrow", {}, depth)]
+        out = _limits(_line(base, depth, joined), beside, depth, "" if joined else " ")
+        out.before = out.after = not joined  # "2k \u00af g" would be read "2 thousand g"
+        return out
     if name == "mtable":
         return _spaced(_line(element, depth, False) for element in elements)
     if name in ("mtr", "mlabeledtr"):
@@ -210,7 +217,7 @@ def _token(texts: list[_Text], name: str, attrs: dict[str, str | None], joined: 
     if not text:
         return _Part()
     part.last = text[-1]
-    part.single = _ONE_WORD.fullmatch(text) is not None
+    part.single = len(text) == 1 or _ONE_WORD.fullmatch(text) is not None
     part.joined = joined and (text in _UNIT_NAMES or (len(text) == 1 and text.isalpha()))
     if name == "mtext":
         part.before, part.after = texts[0].text[:1] in _SPACES, ended
@@ -259,6 +266,10 @@ def _joins(out: _Part) -> bool:
 
 def _add(out: _Part, part: _Part) -> None:
     """`part` after `out`, with the space that keeps them apart."""
+    if out.single_from and _unit(out, part):
+        # "\u221a2 g" is read "\u221a2 grams", and "\u221a2g" is the root of both
+        out.pieces.insert(out.single_from, _Text("(", None))
+        out.write(")")
     binary = part.operator and not out.signed and not out.waiting and out.last not in _OPENING
     gap = binary or _apart(out, part)
     before = out.last
@@ -270,6 +281,7 @@ def _add(out: _Part, part: _Part) -> None:
     out.comma = before if part.comma and len(part.text) == 1 else part.comma
     out.joined = part.joined and not gap
     out.fraction, out.raised, out.indexed = part.fraction, part.raised, part.indexed
+    out.single_from = part.single_from and len(out.pieces) - len(part.pieces) + part.single_from
     out.after = part.after
 
 
@@ -278,7 +290,9 @@ def _apart(out: _Part, part: _Part) -> bool:
     a, b = out.last, part.first
     if out.signed or a in _OPENING or b in _CLOSING or part.comma == b or b in ".!":
         return False
-    if out.waiting or out.after or part.before:
+    if out.after or part.before:
+        return out.indexed or out.fraction or not _unit(out, part)
+    if out.waiting:
         return True
     if out.comma:  # "0,05" may be one number
         return not (_digit(out.comma) and _digit(b))
@@ -301,18 +315,19 @@ def _fraction(node: _Node, elements: list[_Node], depth: int, joined: bool) -> _
     over, under = _line(elements[0], depth, joined), _line(elements[1], depth, False)
     if _NO_LINE.fullmatch(node.attrs.get("linethickness") or ""):
         return _spaced([over, under])
+    ohm = joined and over.last in _OHM
     out = _grouped(over)
     out.write("/")
     out.take(_grouped(under))
     out.single, out.fraction, out.joined = False, True, False
-    return out
+    return _bracket(out) if ohm else out
 
 
 def _scripts(name: str, elements: list[_Node], depth: int, joined: bool) -> _Part:
     """An index, an exponent or both beside their base."""
     out = _line(elements[0], depth, joined)
     if _LARGE.fullmatch(out.last):  # the limits of a sum or an integral
-        return _spaced([out, *(_line(element, depth, False) for element in elements[1:])])
+        return _limits(out, elements[1:], depth, " ")
     if name != "msup":
         joined = _joins(out) if out.pieces else joined
         index = _line(elements[1], depth, joined)
@@ -324,13 +339,22 @@ def _scripts(name: str, elements: list[_Node], depth: int, joined: bool) -> _Par
             out.take(index)
         out.indexed, out.after = _digit(out.last), False
     if name != "msub":
-        _raise(out, _line(elements[-1], depth, False))
+        out = _raise(out, _line(elements[-1], depth, False))
     out.single = out.single and len(out.pieces) == 1
     out.operator = out.signed = out.waiting = False
     return out
 
 
-def _raise(out: _Part, exponent: _Part) -> None:
+def _limits(base: _Part, beside: list[_Node], depth: int, between: str) -> _Part:
+    """What stands above and below its base, after it."""
+    limits = [_grouped(_line(element, depth, False)) for element in beside]
+    out = _spaced([base, *limits], between)
+    if limits and limits[-1].single:
+        out.single_from = len(out.pieces) - len(limits[-1].pieces)
+    return out
+
+
+def _raise(out: _Part, exponent: _Part) -> _Part:
     """The exponent after its base: with "^" where it is one, and as printed for a prime, a
     star, a degree sign, a charge or the end of an ordinal."""
     first, text = exponent.first, "".join(exponent.text.split())
@@ -341,12 +365,14 @@ def _raise(out: _Part, exponent: _Part) -> None:
     if joined or not out.pieces or not (first.isalnum() or first in _RAISED):
         out.take(exponent)
         out.joined = False
-        return
+        return out
+    ohm = out.joined and out.last in _OHM
     number = _digit(out.last) and _digit(exponent.last)
     out.write("^")
     out.take(_grouped(exponent))
     out.joined = out.indexed = False
     out.raised = not number
+    return _bracket(out) if ohm else out
 
 
 def _root(index: _Part | None, operand: _Part) -> _Part:
@@ -360,6 +386,7 @@ def _root(index: _Part | None, operand: _Part) -> _Part:
             out.take(_grouped(index))
             out.before = True
         out.write("\u221a", index.pieces[0].mark if index is not None and text == "2" else None)
+    out.single_from = 0 if _bracketed(operand) or not operand.single else len(out.pieces)
     out.take(_grouped(operand))
     out.raised = True
     return out
@@ -367,8 +394,10 @@ def _root(index: _Part | None, operand: _Part) -> _Part:
 
 def _grouped(part: _Part) -> _Part:
     """`part` in brackets, unless it is one number or letter or has them already."""
-    if part.single or not part.pieces or _bracketed(part):
-        return part
+    return part if part.single or not part.pieces or _bracketed(part) else _bracket(part)
+
+
+def _bracket(part: _Part) -> _Part:
     out = _Part()
     out.write("(")
     out.take(part)
@@ -388,15 +417,22 @@ def _bracketed(part: _Part) -> bool:
     return False
 
 
-def _spaced(parts: Iterable[_Part], before: bool = True) -> _Part:
-    """Parts with a space between them, and beside them."""
-    out = _Part(before=before, after=True)
+def _spaced(parts: Iterable[_Part], between: str = " ") -> _Part:
+    """Parts with a space between them, and beside them; but not between a number and a
+    letter, which would be read as its unit."""
+    out = _Part(before=True, after=True)
     for part in parts:
         if part.pieces:
-            if out.pieces:
-                out.write(" ")
+            if out.pieces and not _unit(out, part):
+                out.write(between)
             out.take(part)
     return out
+
+
+def _unit(out: _Part, part: _Part) -> bool:
+    """True if a letter in `part` would be read as the unit of a number that ends `out`:
+    "1 m" is a metre."""
+    return _digit(out.last) and part.first.isalpha() and not part.text[1:2].isalpha()
 
 
 def _fenced(node: _Node, elements: list[_Node]) -> Iterator[_Node]:
