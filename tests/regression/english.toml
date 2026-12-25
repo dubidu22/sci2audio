@@ -11421,6 +11421,116 @@ expected = [
 ]
 
 [[case]]
+id = "citations-subject-after-a-conjunction"
+audit = 0
+issue = 2597
+goal = "A citation right after a conjunction that opens a clause is the clause's subject where a word that can be its verb follows ('While [1] uses noise, [2] uses ice.' read 'While uses noise, reference 2 uses ice.' before): 'that', 'because', 'while', 'if' and the like, and 'and' or 'but' after a comma or at a clause's start."
+blocks = [
+    { kind = "paragraph", text = "It is known that [2] shows this." },
+    { kind = "paragraph", text = "We see that (Smith, 2019) shows this." },
+    { kind = "paragraph", text = "It holds because [1] uses noise." },
+    { kind = "paragraph", text = "While [1] uses noise, [2] uses ice." },
+    { kind = "paragraph", text = "While (Smith, 2019) uses noise, (Lee, 2020) uses ice." },
+    { kind = "paragraph", text = "Whereas [1] and [2] use noise, [3] uses ice." },
+    { kind = "paragraph", text = "We ask whether [1, 2] show it, although [3] does." },
+    { kind = "paragraph", text = "It fails if [1] holds, unless [2] also holds." },
+    { kind = "paragraph", text = "It holds, though [1] in turn disagrees." },
+    { kind = "paragraph", text = "It has grown since [3] was published." },
+    { kind = "paragraph", text = "It works when [2] is used and where [3] is not." },
+    { kind = "paragraph", text = "It grows, but [2] shows less." },
+    { kind = "paragraph", text = "It grows [1], but (Smith, 2019) shows less." },
+    { kind = "paragraph", text = "It grows, and (Smith, 2019) shows less." },
+    { kind = "paragraph", text = "But [2] shows less." },
+    { kind = "paragraph", text = "It is known that [1]; [2] show this." },
+    { kind = "paragraph", text = "It is known that [1] (Smith, 2019) show this." },
+    { kind = "paragraph", text = "It is shown that [2] noise grows." },
+]
+expected = [
+    "It is known that reference 2 shows this.",
+    "We see that Smith shows this.",
+    "It holds because reference 1 uses noise.",
+    "While reference 1 uses noise, reference 2 uses ice.",
+    "While Smith uses noise, Lee uses ice.",
+    "Whereas references 1 and 2 use noise, reference 3 uses ice.",
+    "We ask whether references 1 and 2 show it, although reference 3 does.",
+    "It fails if reference 1 holds, unless reference 2 also holds.",
+    "It holds, though reference 1 in turn disagrees.",
+    "It has grown since reference 3 was published.",
+    "It works when reference 2 is used and where reference 3 is not.",
+    "It grows, but reference 2 shows less.",
+    "It grows, but Smith shows less.",
+    "It grows, and Smith shows less.",
+    "But reference 2 shows less.",
+    "It is known that references 1 and 2 show this.",
+    "It is known that reference 1, Smith show this.",
+    "It is shown that reference 2 noise grows.",
+]
+
+[[case]]
+id = "citations-aside-after-a-conjunction"
+audit = 0
+issue = 2597
+goal = "Unchanged by #2597: a citation after a conjunction goes where an article, a pronoun, a preposition, a comma or a symbol of one letter follows, after 'since' with its year, after 'that' as a pronoun ('similar to that [3] used'), and after 'but' with no comma before; 'as [1] and [2] show' and 'As [1], [2]' keep their list, 'as in [2]' its citation."
+blocks = [
+    { kind = "paragraph", text = "It is shown that [2] the noise grows." },
+    { kind = "paragraph", text = "It is shown that [2] we see it." },
+    { kind = "paragraph", text = "It is similar to that [3] of ice." },
+    { kind = "paragraph", text = "It is similar to that [3] used before." },
+    { kind = "paragraph", text = "It is known that [2], it holds." },
+    { kind = "paragraph", text = "It has grown since 2019 [3] the field." },
+    { kind = "paragraph", text = "Since 2019 [3] interest has grown." },
+    { kind = "paragraph", text = "Since [3] the field has grown." },
+    { kind = "paragraph", text = "It holds where [4] x is the mass." },
+    { kind = "paragraph", text = "Ice but [2] water melts." },
+    { kind = "paragraph", text = "As in [2] we use it." },
+    { kind = "paragraph", text = "As [1] and [2] show, it holds." },
+    { kind = "paragraph", text = "As [1], [2] we see it." },
+    { kind = "paragraph", text = "As [1], [2] show it." },
+    { kind = "paragraph", text = "As (Smith, 2019) shows, it holds." },
+]
+expected = [
+    "It is shown that the noise grows.",
+    "It is shown that we see it.",
+    "It is similar to that of ice.",
+    "It is similar to that used before.",
+    "It is known that, it holds.",
+    "It has grown since 2019 the field.",
+    "Since 2019 interest has grown.",
+    "Since the field has grown.",
+    "It holds where x is the mass.",
+    "Ice but water melts.",
+    "As in reference 2 we use it.",
+    "As references 1 and 2 show, it holds.",
+    "As references 1 and 2 we see it.",
+    "As references 1 and 2 show it.",
+    "As Smith shows, it holds.",
+]
+
+[[case]]
+id = "citations-subject-after-an-aside-and-and"
+audit = 0
+issue = 2597
+goal = "After an aside, ', and' or ', und' opens a new clause where one more citation and a word that can be its verb follow ('It grows [1], and [2] shows less.' read 'It grows shows less.' before); a list of three, a pair with no comma and a pair before a word that can be no verb go whole as before."
+blocks = [
+    { kind = "paragraph", text = "It grows [1], and [2] shows less." },
+    { kind = "paragraph", text = "It grows (Lee, 2020), and (Smith, 2019) shows less." },
+    { kind = "paragraph", text = "It grows [1], and (Smith, 2019) shows less." },
+    { kind = "paragraph", text = "Prior work [1], [2], and [3] showed this." },
+    { kind = "paragraph", text = "Prior work (Lee, 2020), (Kim, 2018), and (Smith, 2019) showed this." },
+    { kind = "paragraph", text = "Prior work [1] and [2] showed this." },
+    { kind = "paragraph", text = "It holds [1], and [2] by a margin." },
+]
+expected = [
+    "It grows, and reference 2 shows less.",
+    "It grows, and Smith shows less.",
+    "It grows, and Smith shows less.",
+    "Prior work showed this.",
+    "Prior work showed this.",
+    "Prior work showed this.",
+    "It holds by a margin.",
+]
+
+[[case]]
 id = "roman-a-lone-i-after-a-comma-is-the-pronoun"
 audit = 0
 issue = 2241
@@ -11536,112 +11646,4 @@ expected = [
     "It weighs approx.5 kg here.",
     "See Figure 5 m here.",
     "The end.5 m here.",
-
-id = "citations-subject-after-a-conjunction"
-audit = 0
-issue = 2597
-goal = "A citation right after a conjunction that opens a clause is the clause's subject where a word that can be its verb follows ('While [1] uses noise, [2] uses ice.' read 'While uses noise, reference 2 uses ice.' before): 'that', 'because', 'while', 'if' and the like, and 'and' or 'but' after a comma or at a clause's start."
-blocks = [
-    { kind = "paragraph", text = "It is known that [2] shows this." },
-    { kind = "paragraph", text = "We see that (Smith, 2019) shows this." },
-    { kind = "paragraph", text = "It holds because [1] uses noise." },
-    { kind = "paragraph", text = "While [1] uses noise, [2] uses ice." },
-    { kind = "paragraph", text = "While (Smith, 2019) uses noise, (Lee, 2020) uses ice." },
-    { kind = "paragraph", text = "Whereas [1] and [2] use noise, [3] uses ice." },
-    { kind = "paragraph", text = "We ask whether [1, 2] show it, although [3] does." },
-    { kind = "paragraph", text = "It fails if [1] holds, unless [2] also holds." },
-    { kind = "paragraph", text = "It holds, though [1] in turn disagrees." },
-    { kind = "paragraph", text = "It has grown since [3] was published." },
-    { kind = "paragraph", text = "It works when [2] is used and where [3] is not." },
-    { kind = "paragraph", text = "It grows, but [2] shows less." },
-    { kind = "paragraph", text = "It grows [1], but (Smith, 2019) shows less." },
-    { kind = "paragraph", text = "It grows, and (Smith, 2019) shows less." },
-    { kind = "paragraph", text = "But [2] shows less." },
-    { kind = "paragraph", text = "It is known that [1]; [2] show this." },
-    { kind = "paragraph", text = "It is known that [1] (Smith, 2019) show this." },
-    { kind = "paragraph", text = "It is shown that [2] noise grows." },
-]
-expected = [
-    "It is known that reference 2 shows this.",
-    "We see that Smith shows this.",
-    "It holds because reference 1 uses noise.",
-    "While reference 1 uses noise, reference 2 uses ice.",
-    "While Smith uses noise, Lee uses ice.",
-    "Whereas references 1 and 2 use noise, reference 3 uses ice.",
-    "We ask whether references 1 and 2 show it, although reference 3 does.",
-    "It fails if reference 1 holds, unless reference 2 also holds.",
-    "It holds, though reference 1 in turn disagrees.",
-    "It has grown since reference 3 was published.",
-    "It works when reference 2 is used and where reference 3 is not.",
-    "It grows, but reference 2 shows less.",
-    "It grows, but Smith shows less.",
-    "It grows, and Smith shows less.",
-    "But reference 2 shows less.",
-    "It is known that references 1 and 2 show this.",
-    "It is known that reference 1, Smith show this.",
-    "It is shown that reference 2 noise grows.",
-]
-
-[[case]]
-id = "citations-aside-after-a-conjunction"
-audit = 0
-issue = 2597
-goal = "Unchanged by #2597: a citation after a conjunction goes where an article, a pronoun, a preposition, a comma or a symbol of one letter follows, after 'since' with its year, after 'that' as a pronoun ('similar to that [3] used'), and after 'but' with no comma before; 'as [1] and [2] show' and 'As [1], [2]' keep their list, 'as in [2]' its citation."
-blocks = [
-    { kind = "paragraph", text = "It is shown that [2] the noise grows." },
-    { kind = "paragraph", text = "It is shown that [2] we see it." },
-    { kind = "paragraph", text = "It is similar to that [3] of ice." },
-    { kind = "paragraph", text = "It is similar to that [3] used before." },
-    { kind = "paragraph", text = "It is known that [2], it holds." },
-    { kind = "paragraph", text = "It has grown since 2019 [3] the field." },
-    { kind = "paragraph", text = "Since 2019 [3] interest has grown." },
-    { kind = "paragraph", text = "Since [3] the field has grown." },
-    { kind = "paragraph", text = "It holds where [4] x is the mass." },
-    { kind = "paragraph", text = "Ice but [2] water melts." },
-    { kind = "paragraph", text = "As in [2] we use it." },
-    { kind = "paragraph", text = "As [1] and [2] show, it holds." },
-    { kind = "paragraph", text = "As [1], [2] we see it." },
-    { kind = "paragraph", text = "As [1], [2] show it." },
-    { kind = "paragraph", text = "As (Smith, 2019) shows, it holds." },
-]
-expected = [
-    "It is shown that the noise grows.",
-    "It is shown that we see it.",
-    "It is similar to that of ice.",
-    "It is similar to that used before.",
-    "It is known that, it holds.",
-    "It has grown since 2019 the field.",
-    "Since 2019 interest has grown.",
-    "Since the field has grown.",
-    "It holds where x is the mass.",
-    "Ice but water melts.",
-    "As in reference 2 we use it.",
-    "As references 1 and 2 show, it holds.",
-    "As references 1 and 2 we see it.",
-    "As references 1 and 2 show it.",
-    "As Smith shows, it holds.",
-]
-
-[[case]]
-id = "citations-subject-after-an-aside-and-and"
-audit = 0
-issue = 2597
-goal = "After an aside, ', and' or ', und' opens a new clause where one more citation and a word that can be its verb follow ('It grows [1], and [2] shows less.' read 'It grows shows less.' before); a list of three, a pair with no comma and a pair before a word that can be no verb go whole as before."
-blocks = [
-    { kind = "paragraph", text = "It grows [1], and [2] shows less." },
-    { kind = "paragraph", text = "It grows (Lee, 2020), and (Smith, 2019) shows less." },
-    { kind = "paragraph", text = "It grows [1], and (Smith, 2019) shows less." },
-    { kind = "paragraph", text = "Prior work [1], [2], and [3] showed this." },
-    { kind = "paragraph", text = "Prior work (Lee, 2020), (Kim, 2018), and (Smith, 2019) showed this." },
-    { kind = "paragraph", text = "Prior work [1] and [2] showed this." },
-    { kind = "paragraph", text = "It holds [1], and [2] by a margin." },
-]
-expected = [
-    "It grows, and reference 2 shows less.",
-    "It grows, and Smith shows less.",
-    "It grows, and Smith shows less.",
-    "Prior work showed this.",
-    "Prior work showed this.",
-    "Prior work showed this.",
-    "It holds by a margin.",
 ]
