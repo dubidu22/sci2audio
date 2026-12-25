@@ -1743,3 +1743,30 @@ def test_a_chapter_whose_title_loses_its_annotation_is_made_again(
     assert shelf.record()["settings"]["chapters"] == [1, 2]
     told = done["progress"]["position"]
     assert (told["placed"], told["index"]) == ("chapter" if gone else "sentence", 1)
+
+
+@pytest.mark.parametrize("cut", [False, True])
+def test_a_book_whose_sentences_a_display_formula_cuts_now_is_made_again(
+    tmp_path: Path, cut: bool
+) -> None:
+    """A display formula has a block of its own now, so the blocks after it have other
+    numbers: the chapters and the position stay, also in the sentence that is two now."""
+    maths = '<math display="block"><mi>x</mi><annotation>x</annotation></math>'
+    chapters = {"Introduction": INTRODUCTION, f"Bounds on {maths}": METHODS, "Results": RESULTS}
+    paper = make_epub(
+        *(f"<h1>{t}</h1><p>The law {maths} holds.</p><p>{x}</p>" for t, x in chapters.items())
+    )
+    shelf = Shelf(tmp_path, paper=paper, name="paper.epub")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(PageReader, "older", True)
+        shelf.made(OLDER, chapters=[1, 2])
+    shelf.listened("The law xx holds." if cut else METHODS)
+    shelf.sounds_otherwise()
+    done = shelf.regenerated()
+    assert chapter_titles(shelf) == ["Bounds on x", "Results"]
+    told = done["progress"]["position"]
+    assert (told["placed"], told["index"]) == ("chapter" if cut else "sentence", 1)
+    now = shelf.kept()
+    assert now is not None
+    if not cut:
+        assert now["time"] == shelf.within(METHODS)[0].time

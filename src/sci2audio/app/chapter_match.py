@@ -35,7 +35,7 @@ from sci2audio.app.settings import EveryChapter
 from sci2audio.core import Document, TextRun
 
 # the tags of a run that are no element's name, and a note's mark, which no title keeps
-_TOKENS = ("#", "epub:", "role:", "lang:", "link:", "href:")
+_TOKENS = ("#", "epub:", "role:", "lang:", "link:", "href:", "display:")
 _NOTE_REF = frozenset({"role:doc-noteref", "epub:noteref"})
 
 

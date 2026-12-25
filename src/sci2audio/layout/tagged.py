@@ -8,10 +8,10 @@ D-340 to D-344). Layout reads each page in that order:
 
 - A line tagged ``br`` continues the element of the line just before it; any other line,
   a line after a picture, or a hidden line after a shown one (or the other way round)
-  starts a new element. An element's lines are joined by line
-  breaks, as a PDF paragraph's are. Its kind comes from its first line's **context**: the
-  tags all its runs share, so an emphasis or inline maths inside a paragraph does not
-  change it.
+  starts a new element, and so do words after a formula and a ``<br>``: the formula is not
+  read, and they would be lost (#2479). An element's lines are joined by line breaks, as a
+  PDF paragraph's are. Its kind comes from its first line's **context**: the tags all its
+  runs share, so an emphasis or inline maths inside a paragraph does not change it.
 - Kinds, the first that applies: a line tagged ``hidden`` or ``aria-hidden`` is furniture
   without a role, a ``nav`` (table of contents, landmarks, page list) is furniture
   ``contents``, a whole-line page
@@ -22,7 +22,10 @@ D-340 to D-344). Layout reads each page in that order:
   of them, a ``caption`` inside cut out as
   a CAPTION before it (D-412); SVG text is a FIGURE; then the innermost of ``h1``-``h6``
   (HEADING), ``figcaption`` (CAPTION), maths (FORMULA) and ``li`` (LIST_ITEM, D-415),
-  except that maths inside a heading leaves it a heading. A ``pre`` holding ``code`` (every
+  except that maths inside a heading or a ``figcaption`` leaves it one. A line of maths
+  with nothing beside it but one number "(2)" and the stop of its sentence is a FORMULA too,
+  and a line that holds only those joins the formula just before it, or just after it where
+  that has no number of its own (#2479, `_with_numbers`). A ``pre`` holding ``code`` (every
   fenced or indented Markdown code block) is CODE, a placeholder (D-542, D-544); a ``pre``
   alone (a poem, an address) keeps its lines as a PARAGRAPH, and so does everything else.
   Each picture is a FIGURE of its own with text "" (D-413), unless it stands between two
@@ -32,13 +35,13 @@ D-340 to D-344). Layout reads each page in that order:
 - A caption describes a placeholder next to it, looking before or after first as its tag asks
   (before for ``figcaption``, after for a table's ``caption``): because the content carries no
   ``<figure>`` boundaries, it takes the first neighbour not yet taken whose kind fits its
-  label's word (#2473), else the first not yet taken, else the first (so a figure with two
-  captions keeps both).
+  label's word (#2473), else the first not yet taken, a formula last, else the first (so a
+  figure with two captions keeps both).
 - Labels are printed in the text, as core asks: a heading's number as in PDF ("1.1"), a
   caption's label ("Table 2"), a display formula's number as PDF formulas have it ("(2)"
-  after white space at its end) or a TeX ``\\tag{2}``, a note's mark only where its text
-  opens with the mark its noteref links to as a word of its own ("1 Text", "1. Text"; not
-  "1984 ...") (D-406). A list item carries its marker as label where its text opens with
+  after white space at its end, or beside it) or a TeX ``\\tag{2}``, a note's mark only where
+  its text opens with the mark its noteref links to as a word of its own ("1 Text", "1.
+  Text"; not "1984 ...") (D-406). A list item carries its marker as label where its text opens with
   one, as PDF list items do (#571): the bullets and numbering `lists` reads, and the
   plain-text bullets "-" and "*"; the marker stays in the text. A list marker that HTML
   numbering adds is not text, so a Markdown or EPUB item without a printed marker carries
@@ -83,11 +86,11 @@ from sci2audio.layout.headings import (
 )
 from sci2audio.layout.language import choose_language
 from sci2audio.layout.lists import printed_marker
-from sci2audio.layout.maths import number_at_end, number_in_cell, number_tagged
+from sci2audio.layout.maths import MATHS, aside_number, display_number
 from sci2audio.layout.settings import LayoutSettings
 
 # tags that are not element names: attribute tokens (D-307) and flags
-_TOKENS = ("#", "epub:", "role:", "lang:", "link:", "href:")
+_TOKENS = ("#", "epub:", "role:", "lang:", "link:", "href:", "display:")
 _FLAGS = frozenset({"br", "hidden", "aria-hidden"})
 _HIDDEN = frozenset({"hidden", "aria-hidden"})
 _NOTE = frozenset(
@@ -100,7 +103,6 @@ _NOTES = frozenset({"role:doc-endnotes", "epub:endnotes", "epub:footnotes", "epu
 _NOTE_REF = frozenset({"role:doc-noteref", "epub:noteref"})
 _PAGE_BREAK = frozenset({"epub:pagebreak", "role:doc-pagebreak"})
 _RANKS = {f"h{rank}": rank for rank in range(1, 7)}
-_MATHS = frozenset({"math", "role:math"})
 
 # kinds whose element may hold a picture: one standing between two of their lines joins them
 _HOLD_PICTURES = frozenset({BlockKind.TABLE, BlockKind.FOOTNOTE, BlockKind.FIGURE})
@@ -208,28 +210,90 @@ class _Unit:
     rank: int = 0  # a heading's rank: 1 for h1
     looks: int = _BEFORE  # a caption: where it looks first for what it describes
     opens: bool = False  # a caption line that opens with its own label: a new caption
+    joins: bool = False  # its line continues the one before it after a <br>
+    aside: bool = False  # its line holds only a formula's number or stop
+    number: str = ""  # a formula's, or an aside's
 
 
 def _units(page: Page, items: dict[str, tuple[Page, Item]]) -> list[_Unit]:
     order = page.order or tuple(item.id for item in (*page.lines, *page.pictures, *page.drawings))
     units: list[_Unit] = []
+    near: list[_Unit] = []  # the formulas in a row before this line, with their numbers
     after_line = False
     for item_id in order:
         item = items[item_id][1]
-        if isinstance(item, TextLine):
-            if (
-                after_line
-                and "br" in item.runs[0].tags
-                and _hidden(item) == _hidden(units[-1].items[0])
-            ):
-                units[-1].items.append(item)
-            else:
-                units.append(_classified(item, page.number))
-            after_line = True
-        else:
+        if not isinstance(item, TextLine):
+            units += _with_numbers(near)
+            near = []
             units.append(_Unit(BlockKind.FIGURE, page.number, [item]))
             after_line = False
-    return units
+            continue
+        last = (near or units)[-1] if after_line else None
+        joins = (
+            last is not None
+            and "br" in item.runs[0].tags
+            and _hidden(item) == _hidden(last.items[0])
+        )
+        after_line = True
+        if joins and not near:
+            units[-1].items.append(item)
+            continue
+        unit = _classified(item, page.number)
+        unit.joins = joins
+        if unit.kind is BlockKind.FORMULA or unit.aside:
+            near.append(unit)
+            continue
+        units += _with_numbers(near)
+        near = []
+        if joins and units[-1].kind is not BlockKind.FORMULA:
+            units[-1].items.append(item)
+        else:
+            units.append(unit)
+    return units + _with_numbers(near)
+
+
+def _with_numbers(near: list[_Unit]) -> list[_Unit]:
+    """The lines `near`, one after the other, each a formula or a line that holds only a
+    number or a stop, as units: a stop joins the formula before it, and so does a number where
+    that has none yet. A number left over joins the formula right after it, if that got none.
+    Where the lines start with a number and hold several formulas, or end with one, each
+    number stands before its formula. Maths after a line break goes on with the formula
+    before it, until that has its number (#2479)."""
+    if not near:
+        return []
+    formulas = [unit.kind is BlockKind.FORMULA for unit in near]
+    leads = bool(near[0].number) and not formulas[0] and (formulas[-1] or sum(formulas) > 1)
+    units: list[_Unit] = []
+    for k, unit in enumerate(near):
+        last = units[-1] if units else None
+        if last is None:
+            joins = False
+        elif last.kind is not BlockKind.FORMULA:
+            joins = unit.joins and not formulas[k]
+        elif formulas[k]:
+            joins = unit.joins and not last.number
+        else:
+            follows = leads and formulas[min(k + 1, len(near) - 1)]
+            joins = not (unit.number and (last.number or follows))
+        if last is not None and joins:
+            last.items += unit.items
+            last.number = last.number or unit.number
+        else:
+            units.append(unit)
+    found: list[_Unit] = []
+    for unit in units:
+        last = found[-1] if found else None
+        if (
+            last is not None
+            and unit.kind is BlockKind.FORMULA
+            and not unit.number
+            and last.kind is not BlockKind.FORMULA
+            and last.number
+        ):
+            unit.items = found.pop().items + unit.items
+            unit.number = last.number
+        found.append(unit)
+    return found
 
 
 def _merged(units: list[_Unit]) -> list[_Unit]:
@@ -285,11 +349,11 @@ def _classified(line: TextLine, page: int) -> _Unit:
     elif _is_code(names):
         unit.kind = BlockKind.CODE  # D-544
     else:
-        headed = any(tag in _RANKS for tag in context)
+        titled = "figcaption" in context or any(tag in _RANKS for tag in context)
         for tag in reversed(context):
-            if tag in _MATHS and headed:
-                continue  # maths inside a heading: the heading decides
-            if tag in _MATHS:
+            if tag in MATHS and titled:
+                continue  # maths inside a heading or a caption: that decides
+            if tag in MATHS:
                 unit.kind = BlockKind.FORMULA
             elif tag in _RANKS:
                 unit.kind, unit.rank = BlockKind.HEADING, _RANKS[tag]
@@ -301,6 +365,13 @@ def _classified(line: TextLine, page: int) -> _Unit:
             else:
                 continue
             break
+        if unit.kind in (BlockKind.PARAGRAPH, BlockKind.LIST_ITEM, BlockKind.FORMULA):
+            number = display_number(line)
+            if number is not None:
+                unit.kind, unit.number = BlockKind.FORMULA, number
+            elif unit.kind is not BlockKind.FORMULA:
+                number = aside_number(line)
+                unit.aside, unit.number = number is not None, number or ""
     return unit
 
 
@@ -366,7 +437,7 @@ def _block(unit: _Unit, lines: dict[str, TextLine]) -> Block:
     if kind is BlockKind.CAPTION:
         label = caption_label(block, lines) or ""
     elif kind is BlockKind.FORMULA:
-        label = _formula_number([i for i in unit.items if isinstance(i, TextLine)])
+        label = unit.number
     elif kind is BlockKind.LIST_ITEM:
         label = _list_marker(text)
     return Block(kind, text, tuple(parts), role=unit.role, label=label) if label else block
@@ -378,22 +449,14 @@ def _list_marker(text: str) -> str:
     return found.group(0) if found else printed_marker(text)
 
 
-def _formula_number(lines: list[TextLine]) -> str:
-    """A display formula's number as PDF formulas have it: "(2)" after white space at the end
-    of its last line, or in a table cell of its own there, else the last TeX ``\\tag{2}``;
-    "" if it has none."""
-    if lines and (found := number_at_end(lines[-1]) or number_in_cell(lines[-1])):
-        return found
-    return next((n for line in reversed(lines) if (n := number_tagged(line))), "")
-
-
 def _described(blocks: list[Block], units: list[_Unit]) -> list[Block]:
     """Each caption pointed at the placeholder next to it, if there is one.
 
     Because the extracted lines carry no ``<figure>`` boundaries, two items captioned above in
     a row leave the second ``figcaption`` right after the first item (#2473): an untaken
-    neighbour whose kind fits the label's word comes first, then any untaken neighbour, then
-    the first neighbour so a single item with two captions keeps both.
+    neighbour whose kind fits the label's word comes first, then any untaken neighbour, a
+    formula last (a display formula often ends the text before a figure, #2479), then the first
+    neighbour so a single item with two captions keeps both.
     """
     out = list(blocks)
     taken: set[int] = set()
@@ -410,6 +473,7 @@ def _described(blocks: list[Block], units: list[_Unit]) -> list[Block]:
         words = block.label.split()
         kind = _LABEL_KINDS.get(words[0].lower()) if words else None
         untaken = [n for n in neighbours if n not in taken]
+        untaken.sort(key=lambda n: blocks[n].kind is BlockKind.FORMULA)
         fitting = [n for n in untaken if blocks[n].kind is kind]
         target = (fitting or untaken or neighbours)[0]
         out[index] = replace(block, describes=target)
