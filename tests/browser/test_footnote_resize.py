@@ -16,6 +16,7 @@ from typing import Any
 
 from playwright.sync_api import Page, Route, expect
 from test_figures_pane import frames, move_to
+from test_follow_voice import settle
 from test_footnote_strip import (
     layout_requests,
     notes_of,
@@ -188,9 +189,11 @@ def test_the_keys_move_the_handle_and_never_the_sentence(
     within_limits(most)
     assert most["pinned"], most
     assert abs(press(page, "ArrowUp")["strip"] - most["strip"]) < 1  # and at the maximum
+    settle(page)  # the page glides back to the sentence after the strip got its new height
     scrolled = page.evaluate("() => scrollY")
     for key in ("ArrowLeft", "ArrowRight", "ArrowLeft", "Shift+ArrowRight"):
         assert abs(press(page, key)["strip"] - most["strip"]) < 1, key
+    settle(page)
     assert page.evaluate("() => scrollY") == scrolled
     expect(page.locator("#back-to-reading")).to_be_hidden()
     assert highlighted(page) == sentence
