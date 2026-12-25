@@ -11303,3 +11303,119 @@ expected = [
     "This is shown in references 1 and 2.",
     "This is shown in references 1 and 2, as said.",
 ]
+
+[[case]]
+id = "citations-subject-after-an-opening-phrase"
+audit = 0
+issue = 2591
+goal = "A citation after a phrase that opens its sentence or clause and a comma is the subject where a word that can be its verb follows ('In 2019, [2] showed this.' read 'In 2019, showed this.' before): a phrase that a preposition, a participle or a conjunction opens, or a time ('Two years later,'). An adverb phrase may stand before the verb ('[2] in turn shows')."
+blocks = [
+    { kind = "paragraph", text = "In 2019, [2] showed this." },
+    { kind = "paragraph", text = "In their work, [2] show this." },
+    { kind = "paragraph", text = "In 2019, (Smith, 2019) showed this." },
+    { kind = "paragraph", text = "However, [2] in turn shows this." },
+    { kind = "paragraph", text = "However, in 2019, [2] showed this." },
+    { kind = "paragraph", text = "In 2019, in Berlin, Germany, [2] showed this." },
+    { kind = "paragraph", text = "It holds [1]; in Fig. 3, [2, 3] show this." },
+    { kind = "paragraph", text = "It holds.[1] In 2019, [2] and [3] showed this." },
+    { kind = "paragraph", text = "Based on this, [2] proposes a filter." },
+    { kind = "paragraph", text = "Although the noise grows, [2] keeps the filter." },
+    { kind = "paragraph", text = "Two years later, [2] showed this." },
+    { kind = "paragraph", text = "In contrast to Lee (2018), [2] shows this." },
+]
+expected = [
+    "In 2019, reference 2 showed this.",
+    "In their work, reference 2 show this.",
+    "In 2019, Smith showed this.",
+    "However, reference 2 in turn shows this.",
+    "However, in 2019, reference 2 showed this.",
+    "In 2019, in Berlin, Germany, reference 2 showed this.",
+    "It holds; in Figure 3, references 2 and 3 show this.",
+    "It holds. In 2019, references 2 and 3 showed this.",
+    "Based on this, reference 2 proposes a filter.",
+    "Although the noise grows, reference 2 keeps the filter.",
+    "Two years later, reference 2 showed this.",
+    "In contrast to Lee, reference 2 shows this.",
+]
+
+[[case]]
+id = "citations-subject-after-a-phrase-that-cites"
+audit = 0
+issue = 2591
+goal = "Where an opening phrase ends in a citation it needs, a comma and another citation that a word follows which can be its verb, the comma ends the phrase and the later citation is the subject ('In contrast to [1], [2] shows this.' read 'In contrast to references 1 and 2 shows this.' before)."
+blocks = [
+    { kind = "paragraph", text = "In contrast to [1], [2] shows this." },
+    { kind = "paragraph", text = "In contrast to [1], [2] and [3] show this." },
+    { kind = "paragraph", text = "Unlike [1], [2], [3] uses noise." },
+    { kind = "paragraph", text = "Unlike [1] and [2], [3] uses noise." },
+    { kind = "paragraph", text = "Unlike [1, 2], [3] uses noise." },
+    { kind = "paragraph", text = "It holds. Unlike Ref. [1], [2] uses noise." },
+]
+expected = [
+    "In contrast to reference 1, reference 2 shows this.",
+    "In contrast to reference 1, references 2 and 3 show this.",
+    "Unlike references 1 and 2, reference 3 uses noise.",
+    "Unlike references 1 and 2, reference 3 uses noise.",
+    "Unlike references 1 and 2, reference 3 uses noise.",
+    "It holds. Unlike reference 1, reference 2 uses noise.",
+]
+
+[[case]]
+id = "citations-aside-after-other-words-and-a-comma"
+audit = 0
+issue = 2591
+goal = "Unchanged by #2591: a citation after a comma goes where the words before are no opening phrase (a subject of their own, names in a list), where a comma, an article, a pronoun, 'and' or a word of number follows; after a citation the comma keeps its list where no verb can follow, after words that are a clause of their own, after 'In' or 'As shown in' and where the citation before is an aside."
+blocks = [
+    { kind = "paragraph", text = "As shown before, [2], it holds." },
+    { kind = "paragraph", text = "The method, [2] says, holds." },
+    { kind = "paragraph", text = "The model, [2], showed this." },
+    { kind = "paragraph", text = "In the model, the noise, [2] grows." },
+    { kind = "paragraph", text = "The noise in Rome, [2] grows." },
+    { kind = "paragraph", text = "In Italy, France, [2] and Spain it holds." },
+    { kind = "paragraph", text = "Smith, Lee, [2] and Kim agree." },
+    { kind = "paragraph", text = "In 2019, [2] we saw it." },
+    { kind = "paragraph", text = "In recent years, [2] many methods grew." },
+    { kind = "paragraph", text = "In 2019, [2]." },
+    { kind = "paragraph", text = "In [1], [2] it is shown." },
+    { kind = "paragraph", text = "In [1], [2] and [3] we see it." },
+    { kind = "paragraph", text = "It is shown in [1], [2] that noise grows." },
+    { kind = "paragraph", text = "In Refs. [1], [2] noise grows." },
+    { kind = "paragraph", text = "As shown in [1], [2] noise grows." },
+    { kind = "paragraph", text = "In [1], [2] networks are trained." },
+    { kind = "paragraph", text = "Between [1], [2] lies a gap." },
+    { kind = "paragraph", text = "In recent years [1], [2] deep learning has grown." },
+]
+expected = [
+    "As shown before, it holds.",
+    "The method, says, holds.",
+    "The model, showed this.",
+    "In the model, the noise, grows.",
+    "The noise in Rome, grows.",
+    "In Italy, France, and Spain it holds.",
+    "Smith, Lee, and Kim agree.",
+    "In 2019, we saw it.",
+    "In recent years, many methods grew.",
+    "In 2019.",
+    "In references 1 and 2 it is shown.",
+    "In references 1, 2 and 3 we see it.",
+    "It is shown in references 1 and 2 that noise grows.",
+    "In references 1 and 2 noise grows.",
+    "As shown in references 1 and 2 noise grows.",
+    "In references 1 and 2 networks are trained.",
+    "Between references 1 and 2 lies a gap.",
+    "In recent years deep learning has grown.",
+]
+
+[[case]]
+id = "citations-glued-to-a-comma-are-asides"
+audit = 0
+issue = 2591
+goal = "A citation glued to the comma before it belongs to the words before it, as papers that cite after the punctuation print it, so it goes ('Recently,[2] deep learning has grown.' read 'Recently,reference 2 deep learning has grown.' since #2580)."
+blocks = [
+    { kind = "paragraph", text = "Recently,[2] deep learning has grown." },
+    { kind = "paragraph", text = "In recent years,[2] deep learning has grown." },
+]
+expected = [
+    "Recently, deep learning has grown.",
+    "In recent years, deep learning has grown.",
+]

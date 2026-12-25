@@ -1036,7 +1036,7 @@ _SEMICOLON_PIECES = st.sampled_from(
         "[1]", "[2]", "[3, 4]", "[5, p. 3]", "(Smith, 2019)", "(Lee, 2020)", "(see [6])",
         "(RNN)", "(RNNGs; Kim, 2018)", ";", ";", ";", ",", "and", "or", "in", "it holds",
         "shows", ". Then", "https://x.org", "both", "(", ")", "However,", "in contrast,",
-        "recently,", "As in", "see", "the", "Refs.",
+        "recently,", "As in", "see", "the", "Refs.", "In 2019,", "in Rome", "unlike", "in turn",
     ]
 )  # fmt: skip
 
@@ -1045,6 +1045,8 @@ _SEMICOLON_PIECES = st.sampled_from(
 @example(["[1]", ";", "[2]", "shows"], " ")
 @example(["it holds", "in", "[1]", ";", "[2]", "shows"], " ")
 @example(["it holds", "[1]", ";", "However,", "(see [6])", "[2]", "shows"], " ")
+@example(["unlike", "[1]", ",", "[2]", "shows"], " ")
+@example(["In 2019,", "in Rome", "[1]", ",", "[2]", "in turn", "shows"], " ")
 def test_semicolons_between_citations_read_the_same_on_a_second_run(
     pieces: list[str], glue: str
 ) -> None:
@@ -1068,7 +1070,7 @@ def test_semicolons_between_citations_read_the_same_on_a_second_run(
         ("en", "However, [1, p. 3] disagrees.", "However, reference 1, page 3 disagrees."),
         ("en", "However, [1]; (Smith, 2019) disagree.", "However, reference 1; Smith disagree."),
         ("en", "However, [2].", "However."),
-        ("en", "In Italy, [2] disagrees.", "In Italy, disagrees."),
+        ("en", "In Italy, [2] disagrees.", "In Italy, reference 2 disagrees."),
         (
             "en",
             "This is shown in [1, p. 3]; [2] shows more.",
@@ -1090,6 +1092,38 @@ def test_semicolons_between_citations_read_the_same_on_a_second_run(
             "We compare it (as in references 1 and 2 for images).",
         ),
         ("de", "Allerdings, [2] wir gehen.", "Allerdings, wir gehen."),
+        # after an opening phrase (#2591)
+        ("en", "Sunny Italy, [2] disagrees.", "Sunny Italy, disagrees."),
+        ("en", "It holds (in 2019, [2] showed it).", "It holds (in 2019, reference 2 showed it)."),
+        ("en", "In 2019, [1]; [2] showed this.", "In 2019, references 1 and 2 showed this."),
+        ("en", "In 2019, [2] https://x.org showed it.", "In 2019, reference 2 showed it."),
+        ("en", "https://x.org In 2019, [2] showed it.", "In 2019, reference 2 showed it."),
+        (
+            "en",
+            "In Rome (the old town), [2] showed it.",
+            "In Rome (the old town), reference 2 showed it.",
+        ),
+        ("en", "In May, 2019, [2] showed it.", "In May, 2019, reference 2 showed it."),
+        ("en", "In 2019, Smith, [2] showed it.", "In 2019, Smith, showed it."),
+        ("en", "We live in Rome. The noise, [2] grows.", "We live in Rome. The noise, grows."),
+        ("en", "In Rome it rains. The noise, [2] grows.", "In Rome it rains. The noise, grows."),
+        ("en", "In Rome: noise, [2] grows.", "In Rome: noise, grows."),
+        ("en", "However, [2] in turn we see.", "However, in turn we see."),
+        (
+            "en",
+            "Unlike [1, p. 3], [2] shows it.",
+            "Unlike reference 1, page 3, reference 2 shows it.",
+        ),
+        (
+            "en",
+            "In contrast to [1], (Lee, 2018) shows it.",
+            "In contrast to reference 1, Lee shows it.",
+        ),
+        (
+            "en",
+            "Unlike [1] or [2], [3] shows it.",
+            "Unlike references 1 or 2, reference 3 shows it.",
+        ),
     ],
 )
 def test_a_clause_keeps_the_citation_that_is_its_subject(
