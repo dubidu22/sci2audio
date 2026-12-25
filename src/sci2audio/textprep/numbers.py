@@ -34,7 +34,8 @@ quotes the printed text.
   "03/12/2019" "March 12, 2019", en-GB "3 December 2019"; every other tag leaves it as
   printed, as do a two-digit year and an impossible date.
 - N10 (D-189): digits grouped by thin or no-break spaces ("50 000") read as one number.
-- R1 (D-185): Roman numerals after "Phase", "Type", "War" and similar read as numbers.
+- R1 (D-185): Roman numerals after "Phase", "Type", "War" and similar read as numbers. A lone
+  "I" that ends the run after a comma is the pronoun ("In Part II, I show", #2241).
 - E1 (D-812): in a document that cites two editions, a page reference "(153/150)" read
   "(page 153, or 150)": the citation step's shape (`citations.edition_readings`), read here
   so that it is read where the citations are; with citations removed, its removal wins. It
@@ -50,7 +51,7 @@ from __future__ import annotations
 import calendar
 import re
 import unicodedata
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from functools import cache
 from types import MappingProxyType
 
@@ -384,6 +385,9 @@ _LIST_JOINT = r"(?:" + RUN_SEP + r"|,\s*|\s+(?:and|or|&)\s+)"
 # numeral's reading, as before a dash (#2089). A numeral after the joint with no full stop of
 # its own is no such list: "In Chapter I., I argue" keeps its pronoun
 _STOP_LIST = r"\.(?=" + _LIST_JOINT + ROMAN + r"\.(?!\w))"
+# a comma, or a list word, between a run's last two numerals
+_COMMA_JOINT = re.compile(r",\s*")
+_WORD_JOINT = re.compile(r"\s+(?:and|or|&)\s+")
 _ROMAN_RUN = re.compile(
     r"\b(?P<keyword>[A-Za-z]+)(?P<dot>\.)?(?(dot)\s*|\s+)(?P<run>"
     + ROMAN
@@ -974,14 +978,14 @@ def _read_on_after(words: str, text: str, end: int) -> bool:
 
 
 def _unit_read_after_year(words: str, text: str, end: int) -> bool:
-    """True if the units step reads a unit after the year that `words`, a date's reading,
-    end in, once they stand where the date ending at `end` was, as a second run sees them:
-    "3 December 2019 kg" would read "kilograms" with the year as its number. Only a window
-    after `end` is read."""
-    year = len(words) - 4
-    around = words + _tail_after(text, end)
+    """True if a unit follows the date ending at `end`, as the units step reads one after the
+    year alone that `words`, the date's reading, end in. After the year of a written-out date
+    that step reads none (#2199), but the date stays as printed before a unit all the same
+    (#2057). Only a window after `end` is read."""
+    year = words[-4:]
+    around = year + _tail_after(text, end)
     return any(
-        unit.end > year and not around[len(words) : max(unit.start, len(words))].strip()
+        unit.end > len(year) and not around[len(year) : max(unit.start, len(year))].strip()
         for unit in readings_of("units", around, "en")
     )
 
@@ -993,6 +997,21 @@ def _ratio_after(words: str, text: str, end: int) -> bool:
     return any(c.start == len(words) for c in ratios(around, _x_read))
 
 
+def _ends_in_pronoun(parts: Sequence[re.Match[str]], run: str, plural: bool) -> bool:
+    """True if the lone "I" that ends a Roman run is the pronoun: after a comma ("In Part II, I
+    show"), and after a list word where the keyword is singular ("As in Chapter I and I
+    think"; "Phases II and I differ" is a list) (#2241). A falling list that ends in a comma
+    and "I" keeps its letter: a letter can be understood, a wrong number cannot (D-57)."""
+    if len(parts) < 2 or parts[-1]["numeral"] != "I" or not parts[-2]["numeral"]:
+        return False
+    if parts[-2].group().endswith("."):
+        return False  # "Chapters II., I.": a list printed with a full stop after each numeral
+    joint = run[parts[-2].end() : parts[-1].start()]
+    return _COMMA_JOINT.fullmatch(joint) is not None or (
+        not plural and _WORD_JOINT.fullmatch(joint) is not None
+    )
+
+
 def _roman_numerals(plain: str, text: str) -> list[Candidate]:
     found = []
     for match in _ROMAN_RUN.finditer(plain):
@@ -1000,11 +1019,13 @@ def _roman_numerals(plain: str, text: str) -> list[Candidate]:
         if match["dot"]:
             if keyword.lower() not in _ABBREVIATED_KEYWORDS:
                 continue  # "the end. II": a sentence end, not a short keyword
+            plural = keyword.lower().endswith("s")
             keyword += "."
         else:
             base = keyword.lower()
             base = _PLURAL_KEYWORDS.get(base, base[:-1] if base.endswith("s") else base)
-            if keyword.lower() not in _KEYWORDS and base not in _KEYWORDS:
+            plural = keyword.lower() not in _KEYWORDS
+            if plural and base not in _KEYWORDS:
                 continue
         offset = match.start("run")
         parts = list(ROMAN_PART.finditer(match["run"]))
@@ -1013,6 +1034,8 @@ def _roman_numerals(plain: str, text: str) -> list[Candidate]:
         read = dash_run_read(parts, plain, match.end("run"), "en")
         if not read:
             continue  # "Chapters III — II": no range, so the run is left as printed whole
+        if read == len(parts) and _ends_in_pronoun(parts, match["run"], plural):
+            read -= 1
         parts = parts[:read]  # "Chapter II — I argue": the run ends before the dash
         if match["run"][: parts[-1].end("numeral")] == "I" and not keyword[0].isupper():
             continue  # "the part I think": a lone "I" after a lowercase word is the pronoun
