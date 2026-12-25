@@ -1124,6 +1124,34 @@ def test_semicolons_between_citations_read_the_same_on_a_second_run(
             "Unlike [1] or [2], [3] shows it.",
             "Unlike references 1 or 2, reference 3 shows it.",
         ),
+        # after a conjunction (#2597)
+        ("en", "It holds (because [1] uses ice).", "It holds (because reference 1 uses ice)."),
+        (
+            "en",
+            "The model that [2] proposed is old.",
+            "The model that reference 2 proposed is old.",
+        ),
+        ("en", "It differs in that [2] uses ice.", "It differs in that reference 2 uses ice."),
+        ("en", "It grows for a while [2] always.", "It grows for a while always."),
+        ("en", "It holds as [1, p. 3] shows.", "It holds as reference 1, page 3 shows."),
+        ("en", "It holds if [1, p. 3] agrees.", "It holds if reference 1, page 3 agrees."),
+        ("en", "It holds if (see [1]) [2] agrees.", "It holds if reference 2 agrees."),
+        ("en", "It holds if [1]\u2013[3] agree.", "It holds if references 1 to 3 agree."),
+        (
+            "en",
+            "It holds because in [1]; [2] we see it.",
+            "It holds because in references 1 and 2 we see it.",
+        ),
+        ("en", "It grows [1, p. 3], and [2] agrees.", "It grows, and reference 2 agrees."),
+        ("en", "Table [1], and [2] show it.", "Table [1], and [2] show it."),
+        # a link that goes is not the next word
+        ("en", "It holds if [2] https://x.org agrees.", "It holds if reference 2 agrees."),
+        ("en", "It holds if [2] https://x.org the ice melts.", "It holds if the ice melts."),
+        ("en", "However, [2] https://x.org we see it.", "However, we see it."),
+        ("en", "However, [4] x is the mass.", "However, x is the mass."),
+        ("de", "Es gilt, dass [1]; [2] dies zeigen.", "Es gilt, dass Quellen 1 und 2 dies zeigen."),
+        ("de", "Es gilt, dass [2] es zeigt.", "Es gilt, dass Quelle 2 es zeigt."),
+        ("de", "Es gilt, dass [2] 3 kg wiegt.", "Es gilt, dass 3 Kilogramm wiegt."),
     ],
 )
 def test_a_clause_keeps_the_citation_that_is_its_subject(
