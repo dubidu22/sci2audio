@@ -9389,3 +9389,55 @@ expected = [
     "Nach Quellen 1 und 2 gilt es.",
     "Dies steht in Quellen 1 und 2.",
 ]
+
+[[case]]
+id = "de-citations-subject-before-an-umlaut"
+audit = 0
+issue = 2592
+language = "de"
+goal = "Ein Wort, das mit einem kleinen Umlaut beginnt, ist ein kleines Wort wie jedes andere: die Quelle davor ist das Subjekt ('[2] übertrifft dies.' las 'übertrifft dies.')."
+blocks = [
+    { kind = "paragraph", text = "[2] übertrifft dies." },
+    { kind = "paragraph", text = "Es gilt; [2] ändert dies." },
+    { kind = "paragraph", text = "(Müller, 2019) übertrifft dies." },
+    { kind = "paragraph", text = "[1]; [2] überzeugen." },
+    { kind = "paragraph", text = "Dies steht in [1]; [2] übertrifft dies." },
+    { kind = "paragraph", text = "Jedoch, [2] übertrifft dies." },
+    { kind = "paragraph", text = "Jedoch, [2] über alle Werte gilt es." },
+    { kind = "paragraph", text = "[2] Übersicht der Werte." },
+]
+expected = [
+    "Quelle 2 übertrifft dies.",
+    "Es gilt; Quelle 2 ändert dies.",
+    "Müller übertrifft dies.",
+    "Quellen 1 und 2 überzeugen.",
+    "Dies steht in Quelle 1; Quelle 2 übertrifft dies.",
+    "Jedoch, Quelle 2 übertrifft dies.",
+    "Jedoch, über alle Werte gilt es.",
+    "Übersicht der Werte.",
+]
+
+[[case]]
+id = "de-citations-subject-after-an-opening-phrase"
+audit = 0
+issue = 2591
+language = "de"
+goal = "Eine Quelle nach einer Wendung, die den Satz mit einer Präposition eröffnet, und einem Komma ist das Subjekt, wenn ein Wort folgt, das sein Verb sein kann ('Im Jahr 2019, [2] zeigte dies.' las 'Im Jahr 2019, zeigte dies.'). Nach einem Nebensatz oder einer Infinitivgruppe steht das Verb des Hauptsatzes ohnehin gleich nach dem Komma; dort fällt die Quelle weg wie bisher."
+blocks = [
+    { kind = "paragraph", text = "Im Jahr 2019, [2] zeigte dies." },
+    { kind = "paragraph", text = "Im Jahr 2019, [2] änderte dies." },
+    { kind = "paragraph", text = "Im Gegensatz zu [1], [2] zeigt dies." },
+    { kind = "paragraph", text = "Wenn das Rauschen wächst, [2] sinkt die Güte." },
+    { kind = "paragraph", text = "Um dies zu zeigen, [2] nutzen wir Eis." },
+    { kind = "paragraph", text = "Wie gezeigt, [2] gilt dies." },
+    { kind = "paragraph", text = "Das Modell, [2], zeigt dies." },
+]
+expected = [
+    "Im Jahr 2019, Quelle 2 zeigte dies.",
+    "Im Jahr 2019, Quelle 2 änderte dies.",
+    "Im Gegensatz zu Quelle 1, Quelle 2 zeigt dies.",
+    "Wenn das Rauschen wächst, sinkt die Güte.",
+    "Um dies zu zeigen, nutzen wir Eis.",
+    "Wie gezeigt, gilt dies.",
+    "Das Modell, zeigt dies.",
+]
