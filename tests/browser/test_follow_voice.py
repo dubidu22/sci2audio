@@ -22,7 +22,7 @@ from test_figures_pane import frames, many_codes, move_to
 from test_footnote_strip import chunks_of, notes_of, wait_reading
 from test_view_menu import item, open_menu
 
-from conftest import Live, at_rest, open_side_panel, settled
+from conftest import Live, at_rest, open_side_panel, settle, settled
 
 WIDE = {"width": 1440, "height": 900}
 # 0.05 s per character: a chapter's opening sentence is read for some seconds, a line of it
@@ -109,26 +109,6 @@ PLACE = """(id) => {
 def place(page: Page, element: str | None = None) -> dict[str, Any]:
     found: dict[str, Any] = page.evaluate(PLACE, element)
     return found
-
-
-def settle(page: Page, still: int = 40, selector: str | None = None) -> None:
-    """Wait until the page, or the box of `selector`, has not scrolled for `still` frames in
-    a row."""
-    page.evaluate(
-        """([wanted, selector]) => new Promise((resolve) => {
-            const box = selector ? document.querySelector(selector) : document.scrollingElement;
-            let last = box.scrollTop;
-            let count = 0;
-            const step = () => {
-                if (box.scrollTop === last) count++;
-                else { count = 0; last = box.scrollTop; }
-                if (count >= wanted) resolve();
-                else requestAnimationFrame(step);
-            };
-            requestAnimationFrame(step);
-        })""",
-        [still, selector],
-    )
 
 
 def assert_in_view(page: Page, element: str | None = None) -> dict[str, Any]:

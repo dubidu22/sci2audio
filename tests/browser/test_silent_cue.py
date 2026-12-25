@@ -19,7 +19,7 @@ from test_listen_growing import making
 from test_player import listen_to
 from test_settings import cookie
 
-from conftest import Live, at_rest, check_axe, saving
+from conftest import Live, at_rest, check_axe, saving, settle
 from sci2audio.app import JobSettings, save_settings
 from sci2audio.textprep import Category
 from sci2audio.web.i18n import SILENT_CUE_COOKIE, SOUNDS_COOKIE
@@ -221,6 +221,8 @@ def test_no_move_past_a_silent_item_gives_a_cue(
     def moved(move: Any) -> None:
         pause(page)
         move_to(page, max(at - 2.5, 0.0))
+        # a click waits for the page's scroll to end, and the voice would reach the item meanwhile
+        settle(page)
         play(page)
         move()
         page.wait_for_function(
