@@ -58,7 +58,10 @@
 {% endif %}
 
 {% if job.kind == 'voices' and job.state in ('failed', 'cancelled', 'done') %}
-<p><a href="/voice">{{ t('privacy.voice_link') }}</a></p>
+<p class="buttons">
+  <a class="btn" id="voice-back" hidden>{{ t('setup.back') }}</a>
+  <a class="btn" href="/voice">{{ t('privacy.voice_link') }}</a>
+</p>
 {% endif %}
 {% if document and job.kind == 'book' %}<p><a href="/documents/{{ document.id }}/listen">{{ t('book.back') }}</a></p>
 {% elif document %}<p><a href="/documents/{{ document.id }}">{{ t('job.back') }}</a></p>{% endif %}
