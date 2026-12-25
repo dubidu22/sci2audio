@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{#- Voices (#390, DESIGN.md "Voices"): one panel per language pack with its files, then the one
-    download with its hosts and consent (VA-03, D-252). -#}
+{#- Standard download and consent, optional voices, then the catalogue and files (#2604). -#}
 {% block title %}{{ t('setup.title') }} · {{ t('common.app') }}{% endblock %}
 {% block main %}
 <header class="view-head">
@@ -11,6 +10,37 @@
 {% if installed %}
 <p class="callout" id="voice-installed">{{ icon('check', 'l') }}<span>{{ t('setup.installed') }}</span></p>
 {% endif %}
+<section class="pack download" aria-labelledby="download-title">
+  <header>{{ icon('download') }}<h2 id="download-title">{{ t('setup.files') }}</h2></header>
+  <div class="foot">
+    {% if not installed %}<p><strong>{{ t('setup.total', missing=missing) }}</strong></p>{% endif %}
+    <div class="pack-links">
+      {% for pack in packs %}
+      <div>
+        <a href="#pack-{{ pack.language }}">{{ pack.name }}</a>
+        <small>{{ t('setup.chip_installed') if pack.installed else t('setup.chip_missing') }}</small>
+        {% if pack.files %}<a id="details-{{ pack.language }}" href="#files-{{ pack.language }}" aria-label="{{ t('setup.details') }} · {{ pack.name }}">{{ t('setup.details') }}</a>{% endif %}
+        {% if pack.default %}<strong class="recommendation" data-language="{{ pack.language }}" hidden>{{ t('setup.recommend', name=pack.default) }}</strong>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% if not installed %}
+    <p id="hosts-intro">{{ t('setup.hosts') }}</p>
+    <ul aria-labelledby="hosts-intro" class="hosts">
+      {% for host in hosts %}<li>{{ host }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+    <p><a href="/privacy">{{ t('setup.privacy') }}</a></p>
+    {% if not installed %}
+    <form id="voice-download" class="stack" data-plan="{{ digest }}">
+      <p><label class="check"><input type="checkbox" id="voice-consent" name="consent" required> {{ t('setup.consent') }}</label></p>
+      <p><button type="submit" class="primary">{{ icon('download', 's') }}{{ t('setup.download', size=missing) }}</button></p>
+    </form>
+    {% endif %}
+    <p id="message" class="message" role="status" tabindex="-1"></p>
+    <a id="voice-back" hidden>{{ t('setup.back') }}</a>
+  </div>
+</section>
 {% if qwen_setup %}
 <section class="pack" aria-labelledby="qwen-heading" id="qwen-setup">
   <header>{{ icon('voices') }}<h2 id="qwen-heading">{{ t('setup.qwen_title') }}</h2></header>
@@ -46,6 +76,9 @@
   </header>
   {#- one card per voice with a sample (#419); a pack not installed shows its cards greyed,
       with what it would download, and fetches nothing -#}
+  {% if not pack.installed %}
+  <p class="not-installed">{{ icon('download', 's') }}{{ t('setup.voice_missing', size=pack.missing) }}</p>
+  {% endif %}
   <ul class="voice-cards" aria-labelledby="pack-{{ pack.language }}-name">
     {% for voice in pack.voices %}
     <li class="voice-card{% if not pack.installed %} missing{% endif %}" id="voice-{{ voice.id }}">
@@ -53,14 +86,12 @@
       <p class="about">{{ voice.about }}</p>
       {% if pack.installed %}
       <button type="button" class="voice-play" data-voice="{{ voice.id }}" data-text="{{ voice.text }}" aria-label="{{ t('setup.play', name=voice.name) }}" data-play="{{ t('setup.play', name=voice.name) }}" data-stop="{{ t('setup.stop', name=voice.name) }}" data-play-short="{{ t('setup.play_short') }}" data-stop-short="{{ t('setup.stop_short') }}" disabled>{{ icon('play', 's') }}<span>{{ t('setup.play_short') }}</span></button>
-      {% else %}
-      <p class="not-installed">{{ icon('download', 's') }}{{ t('setup.voice_missing', size=pack.missing) }}</p>
       {% endif %}
     </li>
     {% endfor %}
   </ul>
   {% if pack.files %}
-  <div class="scroll">
+  <div class="scroll" id="files-{{ pack.language }}" tabindex="0" role="region" aria-label="{{ t('setup.files_of', name=pack.name) }}">
   <table>
     <caption class="visually-hidden">{{ t('setup.files_of', name=pack.name) }}</caption>
     <thead><tr><th scope="col">{{ t('setup.file') }}</th><th scope="col" class="n">{{ t('setup.size') }}</th><th scope="col">{{ t('setup.licence') }}</th></tr></thead>
@@ -74,23 +105,5 @@
   {% endif %}
 </section>
 {% endfor %}
-<section class="pack download" aria-labelledby="download-title">
-  <header>{{ icon('download') }}<h2 id="download-title">{{ t('setup.files') }}</h2></header>
-  <div class="foot">
-    <p>{{ t('setup.total', size=total, missing=missing) }}</p>
-    <p id="hosts-intro">{{ t('setup.hosts') }}</p>
-    <ul aria-labelledby="hosts-intro" class="hosts">
-      {% for host in hosts %}<li>{{ host }}</li>{% endfor %}
-    </ul>
-    <p><a href="/privacy">{{ t('setup.privacy') }}</a></p>
-    {% if not installed %}
-    <form id="voice-download" class="stack" data-plan="{{ digest }}">
-      <p><label class="check"><input type="checkbox" id="voice-consent" name="consent" required> {{ t('setup.consent') }}</label></p>
-      <p><button type="submit" class="primary">{{ icon('download', 's') }}{{ t('setup.download', size=missing) }}</button></p>
-    </form>
-    {% endif %}
-  </div>
-</section>
-<p id="message" class="message" role="status" tabindex="-1"></p>
 <audio id="voice-sample" hidden></audio>
 {% endblock %}

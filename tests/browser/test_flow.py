@@ -834,6 +834,53 @@ def test_the_preview_sentence_follows_the_voice_language(signed_in: Page, live: 
     expect(box).to_have_value("Mein eigener Satz.")
 
 
+def test_voice_setup_rejects_an_outdated_plan_before_fetching(signed_in: Page, live: Live) -> None:
+    page = signed_in
+    open_paper(page, live)
+    page.locator('.overview a[href="/voice"]').click()
+    page.locator("#voice-download").evaluate("form => form.dataset.plan = '0'.repeat(64)")
+    page.locator("#voice-consent").check()
+    page.locator("#voice-download button").click()
+    expect(page.locator("#message")).to_contain_text("Reload the page.")
+    expect(page.locator("#message")).to_be_focused()
+    expect(page.locator("#voice-download button")).to_be_enabled()
+    assert live.fetch.fetched == []
+    page.locator("#voice-back").click()
+    expect(page.locator("#step-voice")).to_be_focused()
+
+
+def test_german_voice_setup_from_an_english_interface_can_be_cancelled(
+    signed_in: Page, live: Live, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    page = signed_in
+    live.voice.german = True
+    live.fetch.delay = 0.4
+    plan = small_plan()
+    files = (replace(plan.files[0], pack="de"), plan.files[1])
+    for module in (download_module, api, pages):
+        monkeypatch.setattr(module, "download_plan", lambda: replace(plan, files=files))
+    live.install_voice()
+    (live.config.models_dir / files[0].target).unlink()
+    page.set_input_files("#file", GERMAN_NOTE)
+    page.get_by_role("button", name="Open and analyse").click()
+    expect(page.locator("#summary")).to_be_visible()
+    settled(page)
+    page.locator('.overview a[href="/voice"]').click()
+    expect(page.locator(".recommendation:visible")).to_contain_text("Thorsten")
+    expect(page.locator("#voice-download button")).to_contain_text("4 KB")
+    assert live.fetch.fetched == []
+    page.locator("#voice-consent").check()
+    page.locator("#voice-download button").click()
+    expect(page.locator("#job-progress")).to_contain_text("downloading")
+    page.locator("#job-cancel").click()
+    expect(page.locator("#result")).to_have_text("The job was cancelled.")
+    expect(page.locator("#result")).to_be_focused()
+    assert live.fetch.fetched == [files[0].url]
+    page.locator("#voice-back").click()
+    expect(page.locator("#step-voice")).to_be_focused()
+    expect(page.locator("#make")).to_have_attribute("aria-disabled", "true")
+
+
 def test_a_german_book_keeps_the_remembered_english_voice(
     signed_in: Page, live: Live, monkeypatch: pytest.MonkeyPatch
 ) -> None:

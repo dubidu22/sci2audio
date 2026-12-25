@@ -2787,6 +2787,10 @@ def voice(request: Request, state: State) -> HTMLResponse:
                 if local and language == "de"
                 else s(f"setup.pack_{language}"),
                 "installed": language in there,
+                "default": next(
+                    (v.name for v in available_voices() if v.id == DEFAULT_VOICES.get(language)),
+                    None,
+                ),
                 "voices": _voice_cards(language, s),
                 "missing": s.size(sum(f.size for f in missing if f.pack == language)),
                 "files": [
@@ -2797,8 +2801,8 @@ def voice(request: Request, state: State) -> HTMLResponse:
             }
             for language in PACKS
         ],
-        total=s.size(plan.total_bytes),
         missing=s.size(sum(f.size for f in missing)),
+        # Consent covers the entire plan, including files that could go missing before submit.
         hosts=hosts_shown(plan.files, s),
         digest=plan_digest(plan),
     )
