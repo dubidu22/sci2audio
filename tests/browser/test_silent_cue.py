@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 from playwright.sync_api import Page, expect
 from test_figures_pane import frames, move_to, player_data, shown, wait_shown
+from test_follow_voice import settle
 from test_listen_growing import making
 from test_player import listen_to
 from test_settings import cookie
@@ -221,6 +222,8 @@ def test_no_move_past_a_silent_item_gives_a_cue(
     def moved(move: Any) -> None:
         pause(page)
         move_to(page, max(at - 2.5, 0.0))
+        # a click waits for the page's scroll to end, and the voice would reach the item meanwhile
+        settle(page)
         play(page)
         move()
         page.wait_for_function(
