@@ -1,22 +1,23 @@
 """The figure, table or formula itself, shown in the player where its notice is read (#293,
 D-771).
 
-A PDF placeholder is shown as a crop of its page: one region a page its parts lie on, the
-union of their boxes with a small margin, rendered by extraction in the PDF reader's child
-process (`extract_pdf_regions`). An EPUB picture is read from the book by its `ref`
+A PDF placeholder is shown as a crop of its page: one region a page its parts lie on, the union
+of their boxes with a small margin, rendered by extraction in the PDF reader's child process
+(`extract_pdf_regions`). An EPUB picture is read from the book by its `ref`
 (`extract_epub_picture`, D-310); an EPUB table without a picture keeps its text view, and an
-EPUB formula of one line of maths is drawn from the MathML the book holds (#2474), rebuilt from
-allow-lists by extraction (`extract_epub_formulas`), its text kept in the fold: the book is
-read again when the page is drawn, once per book and set of formula lines (`Formulas`), and
-nothing is drawn unless the file and every line are the record's own. A Markdown file's
-display formula is handed to the page as the TeX the file holds (`extract_markdown_formulas`,
-#2475), the same way, for KaTeX to draw there. Plain text shows none, and a Markdown file
-uploaded shows none of the pictures beside it: sci2audio keeps only the text file (D-771
-Q1). A Markdown file the command line opened by its path has its pictures copied into its
-working folder (`app.pictures`, #579), and a command-line job shows those. A picture a
-Markdown file holds itself, as a `data:` address, is kept in the working folder of either,
-and both show it (#1121). Nothing here takes a path from a request: the address names a
-block and an image by number, and everything else comes from the project's own records.
+EPUB formula of one line of maths, or of several cells of an equation table (#2479), is drawn
+from the MathML the book holds (#2474), rebuilt from allow-lists by extraction
+(`extract_epub_formulas`), its text kept in the fold: the book is read again when the page is
+drawn, once per book and set of formula lines (`Formulas`), and nothing is drawn unless the
+file and every line are the record's own. A Markdown file's display formula is handed to the
+page as the TeX the file holds (`extract_markdown_formulas`, #2475), the same way, for KaTeX to
+draw there. Plain text shows none, and a Markdown file uploaded shows none of the pictures
+beside it: sci2audio keeps only the text file (D-771 Q1). A Markdown file the command line
+opened by its path has its pictures copied into its working folder (`app.pictures`, #579), and
+a command-line job shows those. A picture a Markdown file holds itself, as a `data:` address,
+is kept in the working folder of either, and both show it (#1121). Nothing here takes a path
+from a request: the address names a block and an image by number, and everything else comes
+from the project's own records.
 
 A command-line job (`sci2audio listen`, #580) has no project and its folders are read-only
 to the server: its images come from the file `listen` was given, only while that file's
@@ -55,7 +56,7 @@ from typing import TYPE_CHECKING
 from sci2audio.app.audiobook import DOCUMENT_RECORD, PlayerError, document_of, stat_version
 from sci2audio.app.config import file_id
 from sci2audio.app.pictures import has_picture, picture_key, read_picture
-from sci2audio.core import BlockKind, Box, Document, Picture, SourceFormat
+from sci2audio.core import BlockKind, Box, Document, Picture, SourceFormat, TextLine
 from sci2audio.extraction import (
     Region,
     extract_epub_formulas,
@@ -64,7 +65,7 @@ from sci2audio.extraction import (
     extract_pdf_regions,
     region_scale,
 )
-from sci2audio.layout import drawable_line
+from sci2audio.layout import drawable_cells, drawable_line
 
 if TYPE_CHECKING:
     from sci2audio.web.documents import StoredDocument
@@ -551,8 +552,21 @@ def formula_lines(document: Document) -> dict[str, str]:
     """The lines whose formulas may be drawn from MathML, by id, with their text in the
     record: the line of maths of each FORMULA block that has one, beside it only the
     formula's number or stop (`drawable_line`), in an EPUB only (MathML typed into a Markdown
-    file keeps its text; its TeX is `tex_lines`)."""
-    return _drawable(document, SourceFormat.EPUB)
+    file keeps its text; its TeX is `tex_lines`). And the lines of each formula of an equation
+    table that stands in several cells (`formula_cells`)."""
+    lines = _lines(document)
+    several = {item: lines[item].text for cells in formula_cells(document) for item in cells}
+    return _drawable(document, SourceFormat.EPUB) | several
+
+
+def formula_cells(document: Document) -> list[tuple[str, ...]]:
+    """The lines of each formula of an EPUB's equation tables that stands in several cells
+    (#2479): they are drawn as one, under the first of them."""
+    if document.content.source.format is not SourceFormat.EPUB:
+        return []
+    lines = _lines(document)
+    found = (drawable_cells(b, lines) for b in document.blocks if b.kind is BlockKind.FORMULA)
+    return [cells for cells in found if cells]
 
 
 def tex_lines(document: Document) -> dict[str, str]:
@@ -561,11 +575,14 @@ def tex_lines(document: Document) -> dict[str, str]:
     return _drawable(document, SourceFormat.MARKDOWN)
 
 
+def _lines(document: Document) -> dict[str, TextLine]:
+    return {line.id: line for page in document.content.pages for line in page.lines}
+
+
 def _drawable(document: Document, kind: SourceFormat) -> dict[str, str]:
-    content = document.content
-    if content.source.format is not kind:
+    if document.content.source.format is not kind:
         return {}
-    lines = {line.id: line for page in content.pages for line in page.lines}
+    lines = _lines(document)
     found: dict[str, str] = {}
     for block in document.blocks:
         if block.kind is BlockKind.FORMULA:
@@ -597,10 +614,10 @@ class Formulas:
         """The formulas of `document` drawn from `source`, its file, by line id; {} for a book
         without a formula, and while the file is gone or is not the document's own. `key`
         names the document among the server's."""
-        lines = formula_lines(document)
+        lines, cells = formula_lines(document), formula_cells(document)
         sha256 = document.content.source.sha256
         return self._kept_or_read(
-            key, source, lines, lambda path: extract_epub_formulas(path, sha256, lines)
+            key, source, lines, lambda path: extract_epub_formulas(path, sha256, lines, cells)
         )
 
     def tex_of(self, key: str, source: Path | None, document: Document) -> dict[str, str]:

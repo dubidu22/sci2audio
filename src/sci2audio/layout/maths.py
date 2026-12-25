@@ -59,6 +59,12 @@ def _printed(line: TextLine) -> tuple[list[TextRun], str]:
     return runs, "".join(pieces)
 
 
+def _in_list(tags: tuple[str, ...]) -> bool:
+    """True in an item of a list, but not in a table that stands in one."""
+    inside = tags[::-1].index("table") if "table" in tags else len(tags)
+    return not _LIST.isdisjoint(tags[len(tags) - inside :])
+
+
 def display_number(line: TextLine) -> str | None:
     """The number of the formula a line of an EPUB or a Markdown file is, "" for one without;
     None for a line that is no formula. A formula has nothing beside it but one number "(2)"
@@ -76,7 +82,7 @@ def display_number(line: TextLine) -> str | None:
         not display
         and not found["after"]
         and text.strip("\0")
-        and any(not _LIST.isdisjoint(run.tags) for run in runs)
+        and any(_in_list(run.tags) for run in runs)
     ):
         return None
     beside = found["before"] or found["after"] or ""

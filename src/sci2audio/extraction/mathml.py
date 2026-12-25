@@ -115,6 +115,7 @@ _CELL_CLASSES = {"left": "cell-left", "right": "cell-right"}
 _CLASS_ALIGN = {name: align for align, name in _CELL_CLASSES.items()}
 
 _WHITE = re.compile(r"[ \t\n\r\f]+")
+_OPENING = '<math display="block"'  # what the markup of every formula starts with
 
 
 class _Undrawable(Exception):
@@ -203,6 +204,63 @@ class Formula:
             return None
         attributes = _written({"display": "block", **_kept(self.root)})
         return f"<math{attributes}>{''.join(out)}</math>"
+
+
+@dataclass(frozen=True)
+class Cell:
+    """Where a formula stands in a table of its page: the table, its row there, the first
+    column, how many rows and columns the cell spans, and how it is aligned."""
+
+    table: int
+    row: int
+    column: int
+    rows: int = 1
+    columns: int = 1
+    align: str = ""
+
+
+def table_of(cells: list[tuple[Cell, str]]) -> str | None:
+    """One <math> from the formulas of several cells of one table, each as `Formula.markup`
+    wrote it: an <mtr> for each row that holds one, an <mtd> for each cell, empty where the
+    table is between them. None for cells of two tables, for two formulas in one place, and
+    past `MAX_ELEMENTS` elements (#2479)."""
+    if len({cell.table for cell, _ in cells}) != 1:
+        return None
+    ends: dict[int, int] = {}  # each row that holds a formula → its last column
+    for cell, _ in cells:
+        ends[cell.row] = 0
+    first = min(cell.column for cell, _ in cells)
+    places: dict[tuple[int, int], Cell] = {}
+    written: dict[Cell, str] = {}
+    for cell, markup in cells:
+        spanned = [row for row in range(cell.row, cell.row + cell.rows) if row in ends]
+        for row in spanned:
+            ends[row] = max(ends[row], cell.column + cell.columns - 1)
+            for column in range(cell.column, cell.column + cell.columns):
+                if places.setdefault((row, column), cell) is not cell:
+                    return None
+        attributes = {"displaystyle": "true"}
+        if len(spanned) > 1:
+            attributes["rowspan"] = str(len(spanned))
+        if cell.columns > 1:
+            attributes["columnspan"] = str(cell.columns)
+        if cell.align in _CELL_CLASSES:
+            attributes["class"] = _CELL_CLASSES[cell.align]
+        inside = markup.removeprefix(_OPENING).removesuffix("</math>")
+        written[cell] = f"<mtd{_written(attributes)}><mrow{inside}</mrow></mtd>"
+    out = [f"{_OPENING}><mtable>"]
+    for row in sorted(ends):
+        out.append("<mtr>")
+        for column in range(first, ends[row] + 1):
+            here = places.get((row, column))
+            if here is None:
+                out.append("<mtd></mtd>")
+            elif (here.row, here.column) == (row, column):
+                out.append(written[here])
+        out.append("</mtr>")
+    out.append("</mtable></math>")
+    drawn = "".join(out)
+    return drawn if drawn.count("</") <= MAX_ELEMENTS else None
 
 
 def _attributes(attrs: dict[str, str | None]) -> dict[str, str]:

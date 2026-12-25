@@ -9,6 +9,7 @@ job's setting, the file's own, or a guess from the text (`language`, #219).
 """
 
 from sci2audio.layout.build import build_document
+from sci2audio.layout.equations import drawable_cells
 from sci2audio.layout.language import COMMON_WORDS, guess_language
 from sci2audio.layout.maths import drawable_line
 from sci2audio.layout.settings import LayoutSettings
@@ -17,6 +18,7 @@ __all__ = [
     "COMMON_WORDS",
     "LayoutSettings",
     "build_document",
+    "drawable_cells",
     "drawable_line",
     "guess_language",
 ]
