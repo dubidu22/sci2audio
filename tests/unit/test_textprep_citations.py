@@ -384,7 +384,7 @@ def test_et_al_stays_for_the_abbreviation_step() -> None:
         ("en", "It holds [1] and (Smith, 2019) here.", "It holds here."),
         ("en", "It holds (Smith, 2019) and [1] here.", "It holds here."),
         ("en", "It holds [1], (Smith, 2019) here.", "It holds here."),
-        ("en", "It holds [1]; (Smith, 2019) here.", "It holds here."),
+        ("en", "It holds [1]; (Smith, 2019) here.", "It holds; Smith here."),  # #2151
         ("en", "It holds [1], (Smith, 2019) and [3] here.", "It holds here."),
         ("en", "It holds [1] and [2] and (Smith, 2019) here.", "It holds here."),
         ("en", "See [1], (Smith, 2019) and [3].", "See reference 1, Smith and reference 3."),
@@ -923,6 +923,8 @@ def test_a_deep_nest_of_brackets_does_not_crash() -> None:  # M3
         ("It holds [1], [2] and [3] here. ", 4000),
         ("[1], ", 20_000),
         ("It holds [1], [2] or [3] here. ", 4000),
+        ("[1]; ", 20_000),
+        ("[1]; (Lee, 2020); ", 4000),
         ("((Smith, 2019) (Lee, 2018)) is cited. ", 3000),
         ("(see (Smith, 2019); and (Lee, 2018)) is cited. ", 2500),
     ],
@@ -935,6 +937,8 @@ def test_a_deep_nest_of_brackets_does_not_crash() -> None:  # M3
         "lists",
         "one-list",
         "or-lists",
+        "semicolon-lists",
+        "semicolon-runs",
         "nests-side-by-side",
         "nests-after-lead",
     ],
@@ -2762,7 +2766,7 @@ _SEARCHED = [
         "de",
         "",
         "Es gilt t(siehe https://x.org; [3] o hier.",
-        "Es gilt t(siehe https://x.org; o hier.",
+        "Es gilt t(siehe https://x.org; Quelle 3 o hier.",  # the subject after ";" (#2151)
     ),
     # _clear_of_links 33, _clear_of_links 49
     ("en", "", "[4]. https://x.org S", "https://x.org S"),
@@ -2904,7 +2908,9 @@ _SEARCHED = [
     # _parts 44
     ("en", "", "It holds (;Lee 2018) here.", "It holds here."),
     # _with_space_around 21
-    ("de", "", "(siehe z.B. Maier 2019); (vgl.(Meyer, 2019)2020)[2] i", "i"),
+    # ... and the bracket is the subject before a lower-case word (#2151)
+    ("de", "", "(siehe z.B. Maier 2019); (vgl.(Meyer, 2019)2020)[2] I", "I"),
+    ("de", "", "(siehe z.B. Maier 2019); (vgl.(Meyer, 2019)2020)[2] i", "Quelle 2 i"),
     # _with_space_around 29
     ("de", "", "(Meyer o.J.). h.org/d", "h.org/d"),
     # _with_space_around 32

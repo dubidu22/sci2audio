@@ -1399,7 +1399,7 @@ expected = [
 id = "de-citations-a-numeric-and-an-author-year-citation-in-one-run"
 audit = 0
 issue = 111
-goal = "A numeric and an author-year citation joined by 'und', ',' or ';' are one citation run (D-791): an aside run goes whole, leaving no 'und' behind; a needed run reads the numbers and the names in printed order; after 'zwischen' or 'beide' it is read (#624 ruling)."
+goal = "A numeric and an author-year citation joined by 'und', ',' or ';' are one citation run (D-791): an aside run goes whole, leaving no 'und' behind; a needed run reads the numbers and the names in printed order; after 'zwischen' or 'beide' it is read (#624 ruling). Since #2151 a ';' that a citation with a lower-case word after it follows ends the clause before it instead, so it stays and that citation is read."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "Siehe [12] und (Müller, 2020)." },
@@ -1411,7 +1411,7 @@ blocks = [
 expected = [
     "Siehe Quelle 12 und Müller.",
     "Es gilt hier.",
-    "Es gilt hier.",
+    "Es gilt; Quelle 1 hier.",
     "Es liegt zwischen Quelle 1 und Müller.",
     "Es gilt für beide Quelle 1 und Müller.",
 ]
@@ -9263,4 +9263,64 @@ expected = [
     "Gedruckt 3e-3 Meter pro Sekunde, 3e8 Meter pro Sekunde oder 1,5E−3 Kilogramm.",
     "Ein Fluss von 5 Millimol pro Quadratmeter pro Sekunde und 5 Mikromol pro Quadratmeter pro Sekunde.",
     "Es braucht 10 hoch 8 n Quadrat Schritte und 10 hoch 8 y n Quadrat Schritte, 2 mal 10 hoch 5 in der Summe.",
+]
+
+[[case]]
+id = "de-citations-joined-by-a-semicolon-lose-no-subject"
+audit = 0
+issue = 2151
+language = "de"
+goal = "Nothing cited as a subject or a needed object is lost where ';' stands between citations (ruling of 8 Dec 2026, #2151). At a sentence start, citations joined by ';', ',', 'and' or a space up to a lower-case word are one subject run, read whole: '[1]; [2] showed this.' reads 'References 1 and 2 showed this.' (read 'Reference 2 showed this.' before), a run that also holds an author-year citation in printed order with its printed joins ('Reference 1; Smith showed this.'). Where the citation before ';' is read ('In [1]; [2]'), ';' joins the next one as ',' does. Where it is an aside, or no citation stands before ';', the ';' stays and the citations right after it that a lower-case word follows are that clause's subject ('It holds; reference 2 shows the opposite.'). German reads 'Quelle', 'Quellen'."
+blocks = [
+    { kind = "paragraph", text = "[1]; [2] zeigten dies." },
+    { kind = "paragraph", text = "[1]; [2]; [3] zeigten dies." },
+    { kind = "paragraph", text = "[1]; [2] sind alt." },
+    { kind = "paragraph", text = "[1] (Müller, 2019) zeigten dies." },
+    { kind = "paragraph", text = "[1], (Müller, 2019) zeigten dies." },
+    { kind = "paragraph", text = "[1]; (Müller, 2019) zeigten dies." },
+    { kind = "paragraph", text = "In [1]; [2] wird es gezeigt." },
+    { kind = "paragraph", text = "Wie in [1]; [2] sehen wir es." },
+    { kind = "paragraph", text = "Es gilt; [2] zeigte es." },
+    { kind = "paragraph", text = "Es gilt [1]; [2] zeigt das Gegenteil." },
+    { kind = "paragraph", text = "Es gilt [1]; (Müller, 2019) zeigt das Gegenteil." },
+    { kind = "paragraph", text = "Frühere Arbeit [1]; [2] zeigte dies." },
+]
+expected = [
+    "Quellen 1 und 2 zeigten dies.",
+    "Quellen 1, 2 und 3 zeigten dies.",
+    "Quellen 1 und 2 sind alt.",
+    "Quelle 1, Müller zeigten dies.",
+    "Quelle 1, Müller zeigten dies.",
+    "Quelle 1; Müller zeigten dies.",
+    "In Quellen 1 und 2 wird es gezeigt.",
+    "Wie in Quellen 1 und 2 sehen wir es.",
+    "Es gilt; Quelle 2 zeigte es.",
+    "Es gilt; Quelle 2 zeigt das Gegenteil.",
+    "Es gilt; Müller zeigt das Gegenteil.",
+    "Frühere Arbeit; Quelle 2 zeigte dies.",
+]
+
+[[case]]
+id = "de-citations-joined-by-a-semicolon-unchanged"
+audit = 0
+issue = 2151
+language = "de"
+goal = "Unchanged by #2151: runs joined by ',' or a space, a run an author-year citation heads, aside runs, a ';' run at the sentence's end, a new sentence after an aside."
+blocks = [
+    { kind = "paragraph", text = "[1], [2] zeigten dies." },
+    { kind = "paragraph", text = "[1] [2] zeigten dies." },
+    { kind = "paragraph", text = "(Müller, 2019) [1] zeigten dies." },
+    { kind = "paragraph", text = "(Müller, 2019); [1] zeigten dies." },
+    { kind = "paragraph", text = "Frühere Arbeit [1], [2] zeigte dies." },
+    { kind = "paragraph", text = "Es gilt [1]; [2]." },
+    { kind = "paragraph", text = "Es gilt [1]. [2] zeigte es." },
+]
+expected = [
+    "Quellen 1 und 2 zeigten dies.",
+    "Quellen 1 und 2 zeigten dies.",
+    "Müller, Quelle 1 zeigten dies.",
+    "Müller; Quelle 1 zeigten dies.",
+    "Frühere Arbeit zeigte dies.",
+    "Es gilt.",
+    "Es gilt. Quelle 2 zeigte es.",
 ]
