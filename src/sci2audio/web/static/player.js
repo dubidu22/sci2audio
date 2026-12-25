@@ -1032,8 +1032,10 @@ function readAlong() {
   }
 
   // Within a line of its place a sentence stands right: short sentences on one line, or on the
-  // next, leave the page still.
+  // next, leave the page still. With the page's own moves switched off, a jump to a sentence
+  // that shows already moves nothing.
   function standsRight(element) {
+    if (!scrolls) return inView(element);
     const line = parseFloat(getComputedStyle(text).lineHeight) || 30;
     return Math.abs(aimAt(element) - window.scrollY) <= line;
   }

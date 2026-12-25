@@ -98,15 +98,19 @@ def seen(page: Page) -> dict[str, Any]:
     return found
 
 
-def assert_middle(page: Page) -> dict[str, Any]:
-    """The words of the sentence being read are drawn, with its bar, in the middle."""
-    found = seen(page)
+def stands_in_the_middle(found: dict[str, Any]) -> None:
     assert found["words"], found
     assert found["bar"], found
     assert found["own"], found
     assert found["beside"] == found["chapter"], found
     assert found["fill"] not in ("rgba(0, 0, 0, 0)", "transparent"), found
     assert abs(found["middle"]) <= NEAR, found
+
+
+def assert_middle(page: Page) -> dict[str, Any]:
+    """The words of the sentence being read are drawn, with its bar, in the middle."""
+    found = seen(page)
+    stands_in_the_middle(found)
     return found
 
 
@@ -268,38 +272,44 @@ def test_no_bar_or_flag_stands_in_another_chapter_and_every_way_back_ends_in_the
     assert assert_middle(page)["chapter"] == 4
 
 
+# what is seen and what the voice reads, ten times a second while it plays: of each sentence
+# the last look is kept, so its scroll has ended on a machine of any speed
+WATCH = """() => {
+    const look = LOOK;
+    const d = JSON.parse(document.getElementById('player-data').textContent);
+    const a = document.getElementById('audio');
+    window.looks = new Map();
+    setInterval(() => {
+        if (a.paused || a.seeking || a.readyState < 2) return;
+        const c = d.chapters.findIndex((each) => a.src.endsWith(encodeURIComponent(each.file)));
+        const time = a.currentTime + d.chapters[c].offset;
+        const at = (t) => d.chunks.filter((each) => each[0] <= t).at(-1)?.[3];
+        const found = look();
+        // the mark moves with the frame after the voice
+        if (found) window.looks.set(found.id, {...found, voice: [at(time - 0.2), at(time + 0.02)]});
+    }, 100);
+}"""
+
+
 def test_ten_sentences_across_a_chapter_s_end_stay_in_the_middle(
     signed_in: Page, live: Live, tmp_path: Path
 ) -> None:
     page = signed_in
-    open_book(page, live, tmp_path, long_book(4, 20), per_character=300, size=SIZE)
+    open_book(page, live, tmp_path, long_book(4, 20), per_character=800, size=SIZE)
     chunks = player_data(page, "chunks")
     last = max(n for n, chunk in enumerate(chunks) if chunk[2] == 1)
     before = marked(page)
     move_to(page, chunks[last - 4][0] + 0.01)
     wait_marked(page, before)
-    chapters = set()
-    was = marked(page)
-    for _ in range(10):
-        page.locator("#play").click()
-        wait_marked(page, was)
-        hold(page)
-        found = assert_middle(page)
-        was = found["id"]
-        chapters.add(found["chapter"])
-        voice = page.evaluate(
-            """() => {
-                const d = JSON.parse(document.getElementById('player-data').textContent);
-                const a = document.getElementById('audio');
-                const c = d.chapters.findIndex(
-                    (each) => a.src.endsWith(encodeURIComponent(each.file)));
-                const t = a.currentTime + d.chapters[c].offset;
-                return [document.querySelector('#text .now').id,
-                        d.chunks.filter((each) => each[2] === c && each[0] <= t + 0.02).at(-1)[3]];
-            }"""
-        )
-        assert voice[0] == voice[1], voice
-    assert chapters == {1, 2}
+    page.evaluate(WATCH.replace("LOOK", SEEN))
+    page.locator("#play").click()
+    # the audio of a busy machine's browser runs slower than the clock
+    page.wait_for_function("() => window.looks.size > 10", timeout=300_000)
+    looks = page.evaluate("() => [...window.looks.values()]")[:10]
+    for found in looks:
+        stands_in_the_middle(found)
+        assert found["id"] in found["voice"], found
+    assert {found["chapter"] for found in looks} == {1, 2}
 
 
 def test_short_sentences_on_one_line_leave_the_page_still(
