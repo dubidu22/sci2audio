@@ -11419,3 +11419,117 @@ expected = [
     "Recently, deep learning has grown.",
     "In recent years, deep learning has grown.",
 ]
+
+[[case]]
+id = "roman-a-lone-i-after-a-comma-is-the-pronoun"
+audit = 0
+issue = 2241
+goal = "A lone I that ends a Roman run after a comma is the pronoun, after a singular or a plural keyword, and so is one after 'and', 'or' or '&' after a singular keyword: the run ends before the joint and the I stays as printed ('In Part II, I show this.' read 'In Part 2, 1 show this.'). An I with more of the run after it, one after a list word and a plural keyword, and one in a list printed with a full stop after each numeral stay numerals. The cost is a falling list that ends in a comma and I: a letter can be understood, a wrong number cannot (D-57)."
+blocks = [
+    { kind = "paragraph", text = "In Part II, I show this." },
+    { kind = "paragraph", text = "In Chapter I, I argue that." },
+    { kind = "paragraph", text = "In Fig. II, I show this." },
+    { kind = "paragraph", text = "In Chapters I and II, I argue this." },
+    { kind = "paragraph", text = "In Chapters I–III, I argue this." },
+    { kind = "paragraph", text = "As in Chapter I and I think so." },
+    { kind = "paragraph", text = "See Class II or I will ask." },
+    { kind = "paragraph", text = "Phases II and I differ." },
+    { kind = "paragraph", text = "Figs. II and I differ." },
+    { kind = "paragraph", text = "Studies II and I differ." },
+    { kind = "paragraph", text = "Phases II, I and III differ." },
+    { kind = "paragraph", text = "Chapters III., II., I. follow." },
+    { kind = "paragraph", text = "Types III, II, I are shown." },
+    { kind = "paragraph", text = "Phases I, II and V differ." },
+]
+expected = [
+    "In Part 2, I show this.",
+    "In Chapter 1, I argue that.",
+    "In Figure 2, I show this.",
+    "In Chapters 1 and 2, I argue this.",
+    "In Chapters 1 to 3, I argue this.",
+    "As in Chapter 1 and I think so.",
+    "See Class 2 or I will ask.",
+    "Phases 2 and 1 differ.",
+    "Figures 2 and 1 differ.",
+    "Studies 2 and 1 differ.",
+    "Phases 2, 1 and 3 differ.",
+    "Chapters 3, 2, 1. follow.",
+    "Types 3, 2, I are shown.",
+    "Phases 1, 2 and 5 differ.",
+]
+
+[[case]]
+id = "units-the-year-of-a-date-carries-no-unit"
+audit = 0
+issue = 2199
+goal = "The year of a written-out date (day, month and year in either order, or month and year) carries no unit, as an ISO date's day carries none (#2057): the symbol stays as printed ('On 12 March 2019 W' read '2019 watts'). A year right after 'in', 'since' or 'until' carries no one-letter unit where the letter is an initial, a capital with a full stop before a capitalised word that opens no sentence ('In 2019 A. Smith wrote' read '2019 amperes. Smith'). A quantity after the date and a number that is no year keep their unit, and an ISO or slash date before a unit still stays as printed."
+blocks = [
+    { kind = "paragraph", text = "On 12 March 2019 W it was." },
+    { kind = "paragraph", text = "On 12 March 2019 A. Smith wrote." },
+    { kind = "paragraph", text = "On March 12, 2019 A. Smith wrote." },
+    { kind = "paragraph", text = "On March 12th, 2019 kg it was." },
+    { kind = "paragraph", text = "In March 2019 h it was." },
+    { kind = "paragraph", text = "On 12 Sept. 2019 W it was." },
+    { kind = "paragraph", text = "In 2019 A. Smith wrote this." },
+    { kind = "paragraph", text = "In 2019 A. B. Smith wrote this." },
+    { kind = "paragraph", text = "Since 2019 V. Müller spoke." },
+    { kind = "paragraph", text = "Until 2019 J.-P. Smith wrote." },
+    { kind = "paragraph", text = "In 2019 [12] A. Smith wrote this." },
+    { kind = "paragraph", text = "On 2019-03-12 W it was." },
+    { kind = "paragraph", text = "A current of 2000 A. The fuse blew." },
+    { kind = "paragraph", text = "It ended in 2000 V. The fuse blew." },
+    { kind = "paragraph", text = "It was dug in 2000 m. Smith left." },
+    { kind = "paragraph", text = "In 2019 kg of waste it was." },
+    { kind = "paragraph", text = "It weighs 2019 kg here." },
+    { kind = "paragraph", text = "On 12 March 2019 5 m of rain fell." },
+    { kind = "paragraph", text = "It may 2019 kg weigh." },
+]
+expected = [
+    "On 12 March 2019 W it was.",
+    "On 12 March 2019 A. Smith wrote.",
+    "On March 12, 2019 A. Smith wrote.",
+    "On March 12th, 2019 kg it was.",
+    "In March 2019 h it was.",
+    "On 12 Sept. 2019 W it was.",
+    "In 2019 A. Smith wrote this.",
+    "In 2019 A. B. Smith wrote this.",
+    "Since 2019 V. Müller spoke.",
+    "Until 2019 J.-P. Smith wrote.",
+    "In 2019 A. Smith wrote this.",
+    "On 2019-03-12 W it was.",
+    "A current of 2000 amperes. The fuse blew.",
+    "It ended in 2000 volts. The fuse blew.",
+    "It was dug in 2000 metres. Smith left.",
+    "In 2019 kilograms of waste it was.",
+    "It weighs 2,019 kilograms here.",
+    "On 12 March 2019 5 metres of rain fell.",
+    "It may 2019 kilograms weigh.",
+]
+
+[[case]]
+id = "units-a-number-glued-to-an-abbreviation-read-in-full"
+audit = 0
+issue = 2221
+goal = "A number glued to the full stop of an abbreviation the abbreviations step reads in full takes its unit or its 'x' on the first run, as after the spaced abbreviation and as in German (#2172): 'ca.5 m' read 'circa 5 m', then 'circa 5 metres' on a second run. After an abbreviation that step does not read, a label or any other full stop the number stays as before."
+blocks = [
+    { kind = "paragraph", text = "The tube is ca.5 m long." },
+    { kind = "paragraph", text = "It weighs ca.50 kg here." },
+    { kind = "paragraph", text = "It is ca.12,5x here." },
+    { kind = "paragraph", text = "It is ca.5x here." },
+    { kind = "paragraph", text = "It is ca.2.5 m long." },
+    { kind = "paragraph", text = "It weighs ca.2500 kg here." },
+    { kind = "paragraph", text = "It weighs approx.5 kg here." },
+    { kind = "paragraph", text = "See Fig.5 m here." },
+    { kind = "paragraph", text = "The end.5 m here." },
+]
+expected = [
+    "The tube is circa 5 metres long.",
+    "It weighs circa 50 kilograms here.",
+    "It is circa 12,5 times here.",
+    "It is circa 5 times here.",
+    "It is circa 2.5 metres long.",
+    "It weighs circa 2500 kilograms here.",
+    "It weighs approx.5 kg here.",
+    "See Figure 5 m here.",
+    "The end.5 m here.",
+]
