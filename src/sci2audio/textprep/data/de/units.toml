@@ -684,6 +684,30 @@ singular = "Femtomol"
 plural = "Femtomol"
 gender = "n"
 
+[[unit]]
+printed = ["mM"]
+singular = "Millimolar"
+plural = "Millimolar"
+gender = "n"
+
+[[unit]]
+printed = ["µM", "μM"]
+singular = "Mikromolar"
+plural = "Mikromolar"
+gender = "n"
+
+[[unit]]
+printed = ["nM"]
+singular = "Nanomolar"
+plural = "Nanomolar"
+gender = "n"
+
+[[unit]]
+printed = ["pM"]
+singular = "Pikomolar"
+plural = "Pikomolar"
+gender = "n"
+
 # signs the voice reads right after most numbers, listed so "1" before them reads "ein"
 # ("ein Prozent", "einen Euro"; #228); "‰" it does not read at all
 [[unit]]
