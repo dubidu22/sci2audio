@@ -4221,12 +4221,14 @@ class _Rules:
         removed would leave its section with no name (#1281)."""
         if self._whole_heading:
             return True
-        if self._only_links_after(text, end):
+        lower = _LOWER_NEXT.match(text, end) is not None
+        following = self._next_word(text, end)
+        # the cheap tests first: a deep nest asks this of every bracket
+        if not (lower or following) or self._only_links_after(text, end):
             return False
-        if _LOWER_NEXT.match(text, end) and self._opens_clause(text, start):
+        if lower and self._opens_clause(text, start):
             return True
         if self.words.own_subjects and self._after_conjunction(text, start) == "opens":
-            following = self._next_word(text, end)
             return (
                 following is not None
                 and len(following[1]) > 1
@@ -4238,10 +4240,10 @@ class _Rules:
         """True if a lower-case word follows `end` that is not one of `no_verbs` nor a symbol of
         one letter ("[4] x is"), maybe after an adverb phrase: "[2] disagrees", "[2] in turn
         shows" (#2580, #2591)."""
-        if self._only_links_after(text, end):
-            return False
         following = self._next_word(text, end)
-        if following is not None and following[1] in self.words.no_verbs:
+        if following is None or self._only_links_after(text, end):
+            return False
+        if following[1] in self.words.no_verbs:
             adverb = self.adverb_next.match(text, following.start(1))
             following = None if adverb is None else _NEXT_WORD.match(text, adverb.end())
         return (
