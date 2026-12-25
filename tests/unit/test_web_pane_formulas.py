@@ -80,8 +80,8 @@ def test_only_an_epubs_formula_blocks_of_one_line_are_asked_for() -> None:
     first, second = kinds(document)[BlockKind.FORMULA]
     lines = formula_lines(document)
     assert lines == {
-        document.blocks[first].parts[0].item: "ab=x2",
-        document.blocks[second].parts[0].item: "y=1 (2)",
+        document.blocks[first].parts[0].item: "a/b = x^2",
+        document.blocks[second].parts[0].item: "y = 1 (2)",
     }
     markdown = build_document(read_markdown(b"# One\n\n$$\nx^2\n$$\n\nText.\n", "a.md"))
     assert kinds(markdown)[BlockKind.FORMULA]
@@ -94,14 +94,14 @@ def test_a_formula_is_asked_for_whose_number_or_stop_has_a_line_of_its_own() -> 
     document = epub_document(formula_epub(body))
     first, second = kinds(document)[BlockKind.FORMULA]
     lines = [document.blocks[n].parts[0].item for n in (first, second)]
-    assert formula_lines(document) == {lines[0]: "ab=x2.", lines[1]: "ab=x2"}
+    assert formula_lines(document) == {lines[0]: "a/b = x^2.", lines[1]: "a/b = x^2"}
     found = items(view_of(document, maths=dict.fromkeys(lines, DRAWN)))
     assert [found[n].maths for n in (first, second)] == [DRAWN, DRAWN]
     # the number printed before it: the formula's line is not the block's first
     leading = epub_document(formula_epub(f"<h1>One</h1><div>(2)</div><div>{maths}</div>"))
     (only,) = kinds(leading)[BlockKind.FORMULA]
     line = leading.blocks[only].parts[1].item
-    assert formula_lines(leading) == {line: "ab=x2"}
+    assert formula_lines(leading) == {line: "a/b = x^2"}
     assert items(view_of(leading, maths={line: DRAWN}))[only].maths == DRAWN
 
 
@@ -170,7 +170,7 @@ def test_an_items_formula_is_its_lines_markup() -> None:
     found = items(view_of(document, maths={line: DRAWN}))
     assert found[first].maths == DRAWN
     assert found[second].maths == ""
-    assert found[first].printed == "ab=x2"  # the text found in the file stays
+    assert found[first].printed == "a/b = x^2"  # the text found in the file stays
     assert items(view_of(document))[first].maths == ""  # none given, none drawn
 
 
@@ -335,7 +335,7 @@ def test_the_pane_item_and_the_notice_box_draw_the_formula(
             ), first
             assert f'aria-label="{names[1]}"' in second
             assert f'<summary lang="{language}">{found}</summary>' in first
-            assert "ab=x2</p></details>" in first
+            assert "a/b = x^2</p></details>" in first
         # outside the item's play button, which keeps its name alone
         assert re.search(
             r'<button type="button" class="pane-play"[^>]*>[^<]*<span[^>]*>'
@@ -385,7 +385,7 @@ def test_a_changed_project_file_draws_no_formula_and_the_page_still_opens(
         page = client.get(f"/documents/{doc}/listen")
         assert page.status_code == 200
         assert "math-box" not in page.text
-        assert "ab=x2" in page.text  # the text, as before
+        assert "a/b = x^2" in page.text  # the text, as before
         source.write_bytes(data)
         assert len(math_boxes(pane_of(client.get(f"/documents/{doc}/listen").text))) == 2
 
@@ -431,4 +431,4 @@ def test_a_command_line_job_draws_formulas_while_its_file_is_unchanged(tmp_path:
     source.write_bytes(formula_epub() + b"changed")
     page = client.get(f"/documents/{job.id}/listen").text
     assert "math-box" not in page
-    assert "ab=x2" in page
+    assert "a/b = x^2" in page
