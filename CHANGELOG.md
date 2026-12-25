@@ -86,6 +86,8 @@ sci2audio is GPL-3.0-or-later. Each installer carries a `licenses` folder. `sci2
 
 ### Changed
 
+- While an audiobook plays, the Listen page keeps the sentence being read in the middle of the window, sentence by sentence. The switch for it is in Settings, under Listening, and takes the place of "Scroll with the reading" in the side panel (#2624).
+- "Continue listening" plays on from where you stopped; it used to open the page paused (#2624).
 - One sci2audio runs at a time: starting it again brings the running one's window forward, or opens its page in the browser. Command-line jobs and `sci2audio listen` work as before (#641).
 - A document's language tag decides more (#114, #131): a text marked as American English reads "5 km" as "5 kilometers" and "03/12/2019" as "March 12, 2019"; one marked as British reads "5 kilometres" and "3 December 2019". A text marked only as English keeps the date as printed.
 - With "Code blocks" switched off, each line of code is read on its own, with a pause after it (#292).
@@ -114,7 +116,7 @@ What sci2audio finds in a file:
 
 In the app:
 
-- Player: Pause holds when pressed during a jump (#2521), playback goes on when a jump lands near a chapter's end (#2524), quick presses of Previous each go one sentence back (#2486), and the text stays with the voice after a jump or a resume (#2457).
+- Player: Pause holds when pressed during a jump (#2521), playback goes on when a jump lands near a chapter's end (#2524), quick presses of Previous each go one sentence back (#2486), and the text stays with the voice after a jump or a resume, also in a book with long chapters, where the page and the bar in the margin could stand in another chapter's text (#2457, #2624).
 - An audiobook with chapter files deleted, moved or renamed plays the chapters left, says what is missing and offers to make it again, on every page and in the library (#770, #1069, #1244, #1296, #1531, #1638).
 - The time left keeps moving while a long chapter's files are written (#1061), and Pause and Cancel on the making card no longer move under the pointer (#2523).
 - `convert --with-script` after a stop writes only what is missing, and never a script that does not match the audiobook (#115, #1252, #1294).
