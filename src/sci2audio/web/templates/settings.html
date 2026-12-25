@@ -64,6 +64,16 @@
   <h2 id="listening-head">{{ t('settings.listening') }}</h2>
   {# A checkbox sends nothing when it is off: the hidden "off" comes first and a ticked box
      after it wins (the last value of a query name counts). #}
+  <form method="get" action="/appearance" id="scroll-form" class="setting-switch">
+    <input type="hidden" name="back" value="/settings">
+    <input type="hidden" name="scroll" value="off">
+    <input type="checkbox" role="switch" class="switch" id="settings-scroll" name="scroll" value="on" aria-describedby="settings-scroll-hint"{% if scroll %} checked{% endif %}>
+    <div>
+      <label for="settings-scroll">{{ t('settings.scroll') }}</label>
+      <span class="hint" id="settings-scroll-hint">{{ t('settings.scroll_hint') }}</span>
+      <p class="buttons" id="scroll-save-line"><button type="submit" class="sm">{{ t('settings.scroll_save') }}</button></p>
+    </div>
+  </form>
   <form method="get" action="/appearance" id="announce-form" class="setting-switch">
     <input type="hidden" name="back" value="/settings">
     <input type="hidden" name="announce" value="off">

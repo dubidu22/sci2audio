@@ -85,7 +85,7 @@ def test_the_next_run_offers_to_continue_where_the_person_stopped(
         page.emulate_media(color_scheme="dark")
         check_axe(page, "player, continue offer, dark")
         page.emulate_media(color_scheme="light")
-        assert paused(page)  # nothing plays by itself (D-300)
+        assert paused(page)  # nothing plays before the offer is taken
         watch_status(page)
         # by keyboard: the offer's buttons are reached with Tab
         page.locator("#listen-title").focus()
@@ -93,10 +93,11 @@ def test_the_next_run_offers_to_continue_where_the_person_stopped(
             page.keyboard.press(tab_key(page))
         page.keyboard.press("Enter")
         expect(page.locator("#resume")).to_have_count(0)
-        expect(page.get_by_role("button", name="Play")).to_be_focused()
-        assert paused(page)
+        # it plays on from there (#2624), with the focus on the player's button
+        expect(page.get_by_role("button", name="Pause")).to_be_focused()
         assert highlighted(page) == later
-        page.wait_for_function("() => document.getElementById('audio').currentTime > 0")
+        page.keyboard.press("Space")
+        page.wait_for_function("() => document.getElementById('audio').paused")
         wait_for_seek(page)
         state = page.evaluate(
             "() => { const d = JSON.parse(document.getElementById('player-data').textContent);"
@@ -104,7 +105,7 @@ def test_the_next_run_offers_to_continue_where_the_person_stopped(
             " return {src: a.getAttribute('src'), time: a.currentTime + d.chapters[1].offset}; }"
         )
         assert state["src"].endswith("02%20Methods.mp3"), state
-        assert abs(state["time"] - stopped) < 0.6, (state, stopped)
+        assert -0.6 < state["time"] - stopped < 5.0, (state, stopped)
         assert page.evaluate("() => window.said") == ["Chapter 2 of 2: Methods"]
         page.keyboard.press("Space")
         page.wait_for_function("() => !document.getElementById('audio').paused")

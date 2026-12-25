@@ -122,7 +122,7 @@ def test_below_1700_px_the_panel_opens_over_the_pane(
         # by the button, and out of it by Tab: it closes, and the focus is under nothing
         toggle.click()
         expect(panel).to_be_visible()
-        page.locator("#follow").focus()
+        page.locator(".listen-book summary").focus()
         page.keyboard.press(tab_key(page))
         expect(panel).to_be_hidden()
         assert uncovered(page)

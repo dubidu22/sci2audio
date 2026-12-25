@@ -86,6 +86,8 @@ sci2audio is GPL-3.0-or-later. Each installer carries a `licenses` folder. `sci2
 
 ### Changed
 
+- While an audiobook plays, the Listen page keeps the sentence being read in the middle of the window, sentence by sentence. The switch for it is in Settings, under Listening, and takes the place of "Scroll with the reading" in the side panel (#2624).
+- "Continue listening" plays on from where you stopped; it used to open the page paused (#2624).
 - One sci2audio runs at a time: starting it again brings the running one's window forward, or opens its page in the browser. Command-line jobs and `sci2audio listen` work as before (#641).
 - A document's language tag decides more (#114, #131): a text marked as American English reads "5 km" as "5 kilometers" and "03/12/2019" as "March 12, 2019"; one marked as British reads "5 kilometres" and "3 December 2019". A text marked only as English keeps the date as printed.
 - With "Code blocks" switched off, each line of code is read on its own, with a pause after it (#292).
@@ -109,12 +111,13 @@ What you hear, in groups of about 280 fixes. Each example was read wrongly by 1.
 What sci2audio finds in a file:
 
 - Formulas in EPUBs (#2479, #1954, #1943, #2032): a display formula is announced with its number, and the words around it are read; a table that only lays out equations is announced as its formulas, not as a table; the TeX a formula carries for programs is never read aloud. In PDFs, a proof's displayed formulas are found one by one, also in more maths fonts.
+- Formulas inside a sentence and in Markdown (#2479, #2601): a fraction in an EPUB's text reads "1 half", no longer "12", and "mc²" reads "m c squared"; a `$$…$$` formula in a Markdown file is announced also directly under a line of text, in a list, in a quotation or inside a sentence, and its dollar signs are no longer read; an EPUB in which a table holds only the number of the equation before it can be analysed.
 - PDFs (#1068, #1764, #1808, #1763, #1699, #1698, #1942, #1941, #2098 and others): headings over a small abstract or reference list, and IEEE headings set at body size, are found; text that wraps around a figure is read as text, and a sentence runs on past a figure, a note or a page break; plot labels, a table of contents that runs over pages, preprint and journal lines and page banners are no longer read; code listings in R papers are code blocks; more PDFs whose fonts carry no letters can be read, in Times and Arial italics too; a PDF that lost only its last line opens (#2104).
 - Pictures in EPUBs and Markdown files show in the player, GIF and WebP too, and a GIF or WebP cover reaches the MP3 and M4B (#581, #579, #134, #1121). In an EPUB, a caption above its table or listing belongs to that one (#2473).
 
 In the app:
 
-- Player: Pause holds when pressed during a jump (#2521), playback goes on when a jump lands near a chapter's end (#2524), quick presses of Previous each go one sentence back (#2486), and the text stays with the voice after a jump or a resume (#2457).
+- Player: Pause holds when pressed during a jump (#2521), playback goes on when a jump lands near a chapter's end (#2524), quick presses of Previous each go one sentence back (#2486), and the text stays with the voice after a jump or a resume, also in a book with long chapters, where the page and the bar in the margin could stand in another chapter's text (#2457, #2624).
 - An audiobook with chapter files deleted, moved or renamed plays the chapters left, says what is missing and offers to make it again, on every page and in the library (#770, #1069, #1244, #1296, #1531, #1638).
 - The time left keeps moving while a long chapter's files are written (#1061), and Pause and Cancel on the making card no longer move under the pointer (#2523).
 - `convert --with-script` after a stop writes only what is missing, and never a script that does not match the audiobook (#115, #1252, #1294).
