@@ -125,7 +125,8 @@ PIECES = st.lists(
 @given(PIECES)
 @example(["@", "\n$$\n", "@", "\n\n", "@", "\n$$\n"])
 def test_no_word_is_lost_or_read_twice(pieces: list[str]) -> None:
-    parts = "".join(pieces).split("@")
+    # three backticks open a code block, and a word after them names its language
+    parts = re.sub("`{3,}", "``", "".join(pieces)).split("@")
     words = [f"w{n}w" for n in range(len(parts) - 1)]
     text = "So.\n\n" + "".join(p + w for p, w in zip(parts, [*words, ""], strict=True))
     found = [w for block in laid_out(text).blocks for w in re.findall(r"w\d+w", block.text)]
