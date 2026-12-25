@@ -14,6 +14,31 @@
 {{ paper_head(head, 'prepare', 'document-title', text_language) }}
 <div id="document" class="prepare" data-id="{{ document.id }}" data-shown="{{ shown }}"{% if saved_ai %} data-saved-ai="{{ saved_ai }}"{% endif %}
      {% if analysis_job %}data-events="/api/v1/jobs/{{ analysis_job }}/events"{% endif %}>
+{% set blocked = 'needs_analysis' if not report else ('needs_text' if report.unreadable and report.unreadable.stops else ('needs_chapters' if not chosen_chapters else ('needs_voice' if not job_voice_installed else ''))) %}
+<nav class="overview" aria-labelledby="overview-title" data-language="{{ text_language }}">
+  <h2 id="overview-title">{{ t('overview.title') }}</h2>
+  <dl>
+    {% if report %}
+    <dt>{{ t('overview.chapters') }}</dt>
+    <dd id="overview-chapters">{{ t('overview.count', chosen=chosen_chapters, total=chapters|length) }}</dd>
+    <dt>{{ t('overview.audible') }}</dt><dd><span id="overview-heard">{{ heard }}</span><a id="overview-update" href="#update" hidden>{{ t('overview.stale') }}</a></dd>
+    {% endif %}
+    <dt>{{ t('overview.voice') }}</dt>
+    <dd id="overview-voice">{% for option in voices if option.selected %}{{ option.label }}{% endfor %}</dd>
+    <dt>{{ t('overview.speed') }}</dt><dd id="overview-speed">{{ speed.shown }}×</dd>
+  </dl>
+  <div class="overview-actions">
+    {% if blocked in ('needs_text', 'needs_analysis') %}
+    <a href="#step-check">{{ t('make.' + blocked) }}</a>
+    {% else %}
+    <a id="overview-choose" href="#choose-all"{% if chosen_chapters %} hidden{% endif %}>{{ t('make.needs_chapters') }}</a>
+    {% endif %}
+    {% if report %}<a href="#changes">{{ t('overview.review') }}</a>{% endif %}
+    {% if job_voice_installed %}<a href="#preview-text">{{ t('overview.preview') }}</a>
+    {% else %}<a id="overview-setup" href="/voice">{{ t('voice.setup') }}</a>{% endif %}
+    <a class="btn" href="#step-make">{{ t('overview.create') }}</a>
+  </div>
+</nav>
 <div class="steps">
 <p id="message" class="message" role="status" tabindex="-1">{% if analysing %}{{ t('document.analysing') }}{% endif %}</p>
 {% if card %}{{ making(card, document) }}{% endif %}
@@ -111,7 +136,7 @@
   </div>
 
   <fieldset class="field">
-    <legend>{{ t('check.switches') }}</legend>
+    <legend id="changes" tabindex="-1">{{ t('check.switches') }}</legend>
     <p class="hint">{{ t('check.switches_hint') }}</p>
     {#- below the "Acronyms" switch (#1706; design section 8): what it does with the two
         settings as they stand, the settings, and the terms the analysis found. app.js shows
@@ -232,7 +257,7 @@
 </section>
 
 <section class="step" aria-labelledby="step-voice">
-<header><h2 id="step-voice"><span class="n">2</span> {{ t('document.step_voice') }}</h2></header>
+<header><h2 id="step-voice" tabindex="-1"><span class="n">2</span> {{ t('document.step_voice') }}</h2></header>
 <div class="body">
 {% if not voice_installed %}
 <div class="callout warn">{{ icon('alert', 'l') }}<div><p>{{ t('voice.missing') }} <a href="/voice">{{ t('voice.setup') }}</a></p></div></div>
@@ -292,7 +317,7 @@
 </section>
 
 <section class="step" aria-labelledby="step-make">
-<header><h2 id="step-make"><span class="n">3</span> {{ t('document.step_make') }}</h2></header>
+<header><h2 id="step-make" tabindex="-1"><span class="n">3</span> {{ t('document.step_make') }}</h2></header>
 <div class="body">
   {{ regenerate_box(regenerate, document, regenerate.said if regenerate else '') }}
   <div class="field">
@@ -327,7 +352,6 @@
     {%- endif %}
   </fieldset>
   {%- endif %}
-  {% set blocked = 'needs_analysis' if not report else ('needs_text' if report.unreadable and report.unreadable.stops else ('needs_chapters' if not chosen_chapters else ('needs_voice' if not job_voice_installed else ''))) %}
   <p class="buttons"><button type="button" class="primary" id="make" disabled data-blocked="{{ blocked }}"{% if blocked %} aria-disabled="true"{% endif %} aria-describedby="make-note">{{ t('make.start') }}</button></p>
   <p id="make-note" class="note"{% if not blocked %} hidden{% endif %}>{% if blocked %}{{ t('make.' + blocked) }}{% endif %}</p>
 </div>

@@ -148,6 +148,16 @@ def test_each_equation_is_announced_by_its_number() -> None:
             table(row("a=b")) + table(row("c=d", eqno=number("2"))) + table(row("e=f")),
             [("", "a=b"), ("2", "c=d (2)"), ("", "e=f")],
         ),
+        # the last one holds only the number of the one before it (#2601)
+        (table(row("a=b")) + table(f"<tr>{number('1')}</tr>"), [("1", "a=b (1)")]),
+        (
+            ONE + table(row("a=b")) + table(f"<tr>{number('2')}</tr>"),
+            [("1", "E=mcc (1)"), ("2", "a=b (2)")],
+        ),
+        (
+            table(row("a=b")) + ONE + table(row("c=d")) + table(f"<tr>{number('2')}</tr>"),
+            [("", "a=b"), ("1", "E=mcc (1)"), ("2", "c=d (2)")],
+        ),
         # the stop or the number inside the cell of the maths, or a stop in its own
         (f"<table><tr><td>{maths('a=b')}, (2)</td></tr></table>", [("2", "a=b, (2)")]),
         (
@@ -283,6 +293,7 @@ CELLS = st.lists(
 
 @given(CELLS)
 @example([maths("a=b"), "</td><td>", "(1)", "</table>", "#"])
+@example(["</p><table><tr><td>", maths("a=b"), "</table><p>", "(1)"])  # #2601
 def test_no_word_is_ever_in_a_formula_and_none_is_lost(pieces: list[str]) -> None:
     parts = "</td><td>".join(pieces).split("#")
     words = [f"w{n}w" for n in range(len(parts) - 1)]
