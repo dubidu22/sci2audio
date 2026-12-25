@@ -231,8 +231,11 @@ def _parser() -> MarkdownIt:
     # "$5 and $10" stays text; display maths ends at a blank line.
     parser.use(dollarmath_plugin, allow_space=False, allow_digits=False, allow_blank_lines=False)
     # as Pandoc too, a `$$` block needs no blank line before it (#2479)
-    ends = {"alt": ["paragraph", "reference", "blockquote", "list"]}
-    parser.block.ruler.at("math_block", _maths_block_rule(), ends)
+    parser.block.ruler.at(
+        "math_block",
+        _maths_block_rule(),
+        {"alt": ["paragraph", "reference", "blockquote", "list"]},
+    )
     parser.inline.ruler.at("math_inline", _maths_inline_rule())
     rules = {
         "front_matter": _nothing,
