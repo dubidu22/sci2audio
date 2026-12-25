@@ -9200,6 +9200,72 @@ expected = [
 ]
 
 [[case]]
+id = "de-abbreviations-s-u-a-stays-and-s-a-is-siehe-auch"
+audit = 0
+issue = 2268
+language = "de"
+goal = "Das mit Leerzeichen gedruckte 's. u. a.' bleibt wie gedruckt, wie das geschlossene 's.u.a.' (#1993, #2080), auch nach einer Zahl: es las sich 'siehe unten a.', und das heißt es nicht. 's. a.' vor weiterem Text ist 'siehe auch' (es las sich 'siehe a.'); am Ende eines Absatzes, wo es 'sine anno' heißen kann, bleibt es wie gedruckt. 's. u.', 'u. a.', 'z. B. u. a.', 's. auch', 'a. a. O.' und 'a. F.' werden gelesen wie bisher."
+blocks = [
+    { kind = "paragraph", text = "Das ist s. u. a. hier." },
+    { kind = "paragraph", text = "Es waren 5 s. u. a. hier." },
+    { kind = "paragraph", text = "Dies zeigt s. u. a. A. Müller." },
+    { kind = "paragraph", text = "Das ist s.u.a. hier." },
+    { kind = "paragraph", text = "Das folgt, s. a. Kapitel 3." },
+    { kind = "paragraph", text = "Das folgt (s. a. Abb. 2)." },
+    { kind = "paragraph", text = "Das folgt, s. a. A. Müller." },
+    { kind = "paragraph", text = "Das folgt, s. a. unten." },
+    { kind = "paragraph", text = "Es waren 5 s. a. Kapitel 3." },
+    { kind = "paragraph", text = "Erschienen in Berlin, s. a." },
+    { kind = "paragraph", text = "Das folgt, s. a. a. O. dazu." },
+    { kind = "paragraph", text = "Das gilt, s. a. F. des BGB." },
+    { kind = "paragraph", text = "Das ist s. u. hier." },
+    { kind = "paragraph", text = "Das folgt, s. u. Alle gehen." },
+    { kind = "paragraph", text = "Das gilt z. B. u. a. hier." },
+    { kind = "paragraph", text = "Das folgt, s. auch Kapitel 3." },
+]
+expected = [
+    "Das ist s. u. a. hier.",
+    "Es waren 5 s. u. a. hier.",
+    "Dies zeigt s. u. a. A. Müller.",
+    "Das ist s.u.a. hier.",
+    "Das folgt, siehe auch Kapitel 3.",
+    "Das folgt (siehe auch Abbildung 2).",
+    "Das folgt, siehe auch A. Müller.",
+    "Das folgt, siehe auch unten.",
+    "Es waren 5 siehe auch Kapitel 3.",
+    "Erschienen in Berlin, s. a.",
+    "Das folgt, siehe am angegebenen Ort dazu.",
+    "Das gilt, siehe alte Fassung des BGB.",
+    "Das ist siehe unten hier.",
+    "Das folgt, siehe unten. Alle gehen.",
+    "Das gilt zum Beispiel unter anderem hier.",
+    "Das folgt, siehe auch Kapitel 3.",
+]
+
+[[case]]
+id = "de-numbers-an-ordinal-after-a-point-decimal"
+audit = 0
+issue = 2273
+language = "de"
+goal = "Eine Ordnungszahl nach einem Punktdezimal, das der Zahlenschritt nach einem Zeichen als Dezimalzahl liest, wird schon im ersten Lauf gelesen, wie nach einem Dezimalkomma: 'p < 0.05. 2. Messung' hielt '0.05.' für ein Datum ohne Jahr und ließ '2.' stehen, das erst ein zweiter Lauf 'zweite' las. Ein Datum ohne Jahr und eine Zahl ohne Zeichen bleiben wie bisher."
+blocks = [
+    { kind = "paragraph", text = "Es war p < 0.05. 2. Messung folgt." },
+    { kind = "paragraph", text = "Es war r = 2.5. 2. Messung folgt." },
+    { kind = "paragraph", text = "r = 2.5. 1. Jahr" },
+    { kind = "paragraph", text = "Es war r = 0,5. 2. Messung folgt." },
+    { kind = "paragraph", text = "Es war 2.5. 1. Jahr" },
+    { kind = "paragraph", text = "Es war am 3.4. 3. Mai" },
+]
+expected = [
+    "Es war p kleiner als 0 Komma 0 5. zweite Messung folgt.",
+    "Es war r gleich 2 Komma 5. zweite Messung folgt.",
+    "r gleich 2 Komma 5. erstes Jahr",
+    "Es war r gleich 0 Komma 5. zweite Messung folgt.",
+    "Es war 2.5. 1. Jahr",
+    "Es war am 3.4. 3. Mai",
+]
+
+[[case]]
 id = "de-citations-a-sentence-end-after-an-abbreviation-heard-as-printed"
 audit = 0
 issue = 2358
@@ -9459,70 +9525,4 @@ expected = [
     "Um dies zu zeigen, nutzen wir Eis.",
     "Wie gezeigt, gilt dies.",
     "Das Modell, zeigt dies.",
-]
-
-[[case]]
-id = "de-abbreviations-s-u-a-stays-and-s-a-is-siehe-auch"
-audit = 0
-issue = 2268
-language = "de"
-goal = "Das mit Leerzeichen gedruckte 's. u. a.' bleibt wie gedruckt, wie das geschlossene 's.u.a.' (#1993, #2080), auch nach einer Zahl: es las sich 'siehe unten a.', und das heißt es nicht. 's. a.' vor weiterem Text ist 'siehe auch' (es las sich 'siehe a.'); am Ende eines Absatzes, wo es 'sine anno' heißen kann, bleibt es wie gedruckt. 's. u.', 'u. a.', 'z. B. u. a.', 's. auch', 'a. a. O.' und 'a. F.' werden gelesen wie bisher."
-blocks = [
-    { kind = "paragraph", text = "Das ist s. u. a. hier." },
-    { kind = "paragraph", text = "Es waren 5 s. u. a. hier." },
-    { kind = "paragraph", text = "Dies zeigt s. u. a. A. Müller." },
-    { kind = "paragraph", text = "Das ist s.u.a. hier." },
-    { kind = "paragraph", text = "Das folgt, s. a. Kapitel 3." },
-    { kind = "paragraph", text = "Das folgt (s. a. Abb. 2)." },
-    { kind = "paragraph", text = "Das folgt, s. a. A. Müller." },
-    { kind = "paragraph", text = "Das folgt, s. a. unten." },
-    { kind = "paragraph", text = "Es waren 5 s. a. Kapitel 3." },
-    { kind = "paragraph", text = "Erschienen in Berlin, s. a." },
-    { kind = "paragraph", text = "Das folgt, s. a. a. O. dazu." },
-    { kind = "paragraph", text = "Das gilt, s. a. F. des BGB." },
-    { kind = "paragraph", text = "Das ist s. u. hier." },
-    { kind = "paragraph", text = "Das folgt, s. u. Alle gehen." },
-    { kind = "paragraph", text = "Das gilt z. B. u. a. hier." },
-    { kind = "paragraph", text = "Das folgt, s. auch Kapitel 3." },
-]
-expected = [
-    "Das ist s. u. a. hier.",
-    "Es waren 5 s. u. a. hier.",
-    "Dies zeigt s. u. a. A. Müller.",
-    "Das ist s.u.a. hier.",
-    "Das folgt, siehe auch Kapitel 3.",
-    "Das folgt (siehe auch Abbildung 2).",
-    "Das folgt, siehe auch A. Müller.",
-    "Das folgt, siehe auch unten.",
-    "Es waren 5 siehe auch Kapitel 3.",
-    "Erschienen in Berlin, s. a.",
-    "Das folgt, siehe am angegebenen Ort dazu.",
-    "Das gilt, siehe alte Fassung des BGB.",
-    "Das ist siehe unten hier.",
-    "Das folgt, siehe unten. Alle gehen.",
-    "Das gilt zum Beispiel unter anderem hier.",
-    "Das folgt, siehe auch Kapitel 3.",
-]
-
-[[case]]
-id = "de-numbers-an-ordinal-after-a-point-decimal"
-audit = 0
-issue = 2273
-language = "de"
-goal = "Eine Ordnungszahl nach einem Punktdezimal, das der Zahlenschritt nach einem Zeichen als Dezimalzahl liest, wird schon im ersten Lauf gelesen, wie nach einem Dezimalkomma: 'p < 0.05. 2. Messung' hielt '0.05.' für ein Datum ohne Jahr und ließ '2.' stehen, das erst ein zweiter Lauf 'zweite' las. Ein Datum ohne Jahr und eine Zahl ohne Zeichen bleiben wie bisher."
-blocks = [
-    { kind = "paragraph", text = "Es war p < 0.05. 2. Messung folgt." },
-    { kind = "paragraph", text = "Es war r = 2.5. 2. Messung folgt." },
-    { kind = "paragraph", text = "r = 2.5. 1. Jahr" },
-    { kind = "paragraph", text = "Es war r = 0,5. 2. Messung folgt." },
-    { kind = "paragraph", text = "Es war 2.5. 1. Jahr" },
-    { kind = "paragraph", text = "Es war am 3.4. 3. Mai" },
-]
-expected = [
-    "Es war p kleiner als 0 Komma 0 5. zweite Messung folgt.",
-    "Es war r gleich 2 Komma 5. zweite Messung folgt.",
-    "r gleich 2 Komma 5. erstes Jahr",
-    "Es war r gleich 0 Komma 5. zweite Messung folgt.",
-    "Es war 2.5. 1. Jahr",
-    "Es war am 3.4. 3. Mai",
 ]
