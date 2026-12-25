@@ -12,16 +12,35 @@ import logging
 import os
 import re
 import sys
+import tempfile
 import threading
 from collections.abc import Callable, Generator, Iterator
 from pathlib import Path
 
+import platformdirs
 import pytest
 from hypothesis import HealthCheck, settings
 
+# --- the person's own folders (#2583) --------------------------------------------------------
+# No test may read or write the settings, voices, projects, log or audiobooks of the person
+# at this computer: with the Qwen voices installed, tests failed that pass without them. Set
+# before the app is imported, not in a fixture: `sci2audio.voices` looks for the Qwen voices at
+# import, and a module's fixture runs before a test's. The variable reaches the programs that
+# tests start, too.
+_OWN_FOLDERS = tempfile.TemporaryDirectory(prefix="sci2audio-tests-", ignore_cleanup_errors=True)
+
+
+def _stand_in(kind: str) -> Callable[..., Path]:
+    return lambda *args, **_: Path(_OWN_FOLDERS.name, kind, *args[:1])
+
+
+for _kind in ("config", "data", "cache", "log", "documents"):
+    setattr(platformdirs, f"user_{_kind}_path", _stand_in(_kind))
+os.environ["SCI2AUDIO_QWEN_HOME"] = str(Path(_OWN_FOLDERS.name, "no-qwen"))
+
 # imported here, not in the lock fixture: the first test to ask for the app would pay its
 # import (0.4 s on a CI runner) inside the time limit (#1730)
-from sci2audio.app import instance, keystore
+from sci2audio.app import instance, keystore  # noqa: E402
 
 pytest_plugins = ["pytester"]  # tests/unit/test_quarantine.py runs pytest on made-up tests
 
