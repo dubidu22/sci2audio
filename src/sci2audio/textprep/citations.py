@@ -11,14 +11,17 @@ citations ("(see also [48, 135])") goes whole. Citations side by side or joined 
 are one subject at a sentence start or after a ";" that an aside or no citation stands before, if a
 lower-case word follows them ("[1]; [2] showed" reads "References 1 and 2 showed", "It holds [1];
 [2] shows more" "It holds; reference 2 shows more"); after a citation that is read ";" joins the
-next one as "," does ("In [1]; [2], it", #2151). A heading made only of citations names its section
-by them: each is read as needed ("References 1, 2 and 3", "Smith"; #1281), and so does one made only
-of a bracket of lead words around them, which go ("(see [1])" reads "Reference 1", #2152).
-Alphanumeric keys ("[MH17]", "[Knu84]", "[GKL+19]"; #254, D-646) are read the same way, a needed key
-as printed ("reference MH17", "Quelle MH17"), but only where the document prints each key of the
-bracket as an entry's label at a line's start ("[MH17] Maass, M.: …"), so that names of things
-shaped like keys ("[Mn12] clusters", "[EU27]") stay as printed (#377); look-alikes ("[PM10]") stay
-as printed in any case.
+next one as "," does ("In [1]; [2], it", #2151), unless the words before are a clause and a
+lower-case word follows: "shown in [1]; [2] shows more" reads "shown in reference 1; reference 2
+shows more", #2581). A comma word may open the subject's clause ("however, [2] disagrees"), where
+what follows can be a verb (#2580). A heading made only of citations names its section by them: each
+is read as needed ("References 1, 2 and 3", "Smith"; #1281), and so does one made only of a bracket
+of lead words around them, which go ("(see [1])" reads "Reference 1", #2152). Alphanumeric keys
+("[MH17]", "[Knu84]", "[GKL+19]"; #254, D-646) are read the same way, a needed key as printed
+("reference MH17", "Quelle MH17"), but only where the document prints each key of the bracket as an
+entry's label at a line's start ("[MH17] Maass, M.: …"), so that names of things shaped like keys
+("[Mn12] clusters", "[EU27]") stay as printed (#377); look-alikes ("[PM10]") stay as printed in any
+case.
 
 Author-year citations are brackets whose every ";"-part is a citation: optional lead words ("see",
 "e.g.,"), authors (names joined by ",", "and", "&", each maybe with "et al."), years ("2016a,b", "in
@@ -232,6 +235,19 @@ class CitationWords:
     spans: tuple[tuple[str, str], ...] = ()
     # words that open a noun phrase, so that the object follows: "between [3] the two layers"
     determiners: frozenset[str] = frozenset()
+    # words of `before` that are a whole clause with their citation, not a phrase that only
+    # opens one: "See [1]; [2] shows more" (#2581)
+    imperatives: frozenset[str] = frozenset()
+    # a word that opens a phrase no clause ends, whatever words follow it up to a citation: "As
+    # shown in [1]; [2] we see", "According to [1]; [2] we see" (a pattern, #2581)
+    phrase_openers: str = r"(?!)"
+    # the nouns that name more than one source before a bracket: "Refs. [1]; [2] show" (#2581)
+    plural_refs: frozenset[str] = frozenset()
+    # words that open a clause with a comma after them, so that a citation next is its subject:
+    # "however, [2] disagrees" (a pattern, #2580)
+    comma_words: str = r"(?!)"
+    # ... unless one of these follows it, which can be no verb: "however, [2] we see" (#2580)
+    no_verbs: frozenset[str] = frozenset()
 
 
 # a page: digits, or Roman numerals of the front matter ("S. XV", "pp. iv–vi", #455); no "d" or
@@ -301,6 +317,27 @@ WORDS: dict[str, CitationWords] = {
         determiners=frozenset((
             "the", "a", "an", "this", "that", "these", "those", "its", "their", "our", "his",
             "her", "two", "three", "both", "each", "all",
+        )),
+        imperatives=frozenset(["see", "cf."]),
+        phrase_openers=r"as|according",
+        plural_refs=frozenset(["refs.", "references"]),
+        comma_words=(
+            r"(?:(?:more|most)\s+)?[a-z]+ly|however|moreover|furthermore|further|also|besides|"
+            r"in\s+addition|(?:in|by)\s+(?:contrast|comparison)|on\s+the\s+(?:contrary|other\s+hand|"
+            r"one\s+hand)|instead|rather|otherwise|nevertheless|nonetheless|even\s+so|still|yet|"
+            r"likewise|thus|hence|therefore|as\s+a\s+(?:result|consequence)|to\s+this\s+end|indeed|"
+            r"in\s+(?:fact|particular|general|turn|short|summary)|of\s+course|overall|for\s+"
+            r"(?:example|instance)|first|second|third|next|then|later|afterwards|meanwhile|"
+            r"at\s+the\s+same\s+time|here|again"
+        ),
+        no_verbs=frozenset((
+            "i", "we", "you", "he", "she", "it", "they", "one", "there", "who", "which", "what",
+            "a", "an", "the", "this", "that", "these", "those", "its", "their", "our", "his",
+            "her", "some", "any", "every", "no", "and", "or", "nor", "but", "if", "when", "while",
+            "because", "since", "where", "whereas", "although", "though", "whether", "than", "in",
+            "on", "at", "by", "for", "of", "from", "to", "with", "without", "within", "into",
+            "about", "against", "among", "between", "through", "during", "before", "after",
+            "over", "under", "as", "per", "via", "unlike",
         )),
         verbs=frozenset((
             "extends", "generalises", "generalizes", "confirms", "contradicts", "refutes",
@@ -443,6 +480,27 @@ WORDS: dict[str, CitationWords] = {
             "eines", "dieser", "diese", "dieses", "diesem", "diesen", "ihren", "ihrem", "ihrer",
             "seinen", "seinem", "seiner", "zwei", "drei", "beiden", "allen",
         )),
+        imperatives=frozenset(["siehe", "vgl."]),
+        phrase_openers=r"wie|entsprechend",
+        plural_refs=frozenset(["refs.", "quellen", "referenzen"]),
+        comma_words=(
+            r"jedoch|dagegen|hingegen|allerdings|im\s+gegen(?:satz\s+dazu|teil)|andererseits|"
+            r"einerseits|demgegenüber|außerdem|zudem|ferner|weiterhin|darüber\s+hinaus|überdies|"
+            r"ebenso|ebenfalls|trotzdem|dennoch|gleichwohl|nichtsdestotrotz|nichtsdestoweniger|"
+            r"stattdessen|vielmehr|somit|daher|deshalb|folglich|demnach|tatsächlich|insbesondere|"
+            r"zum\s+beispiel|beispielsweise|zunächst|schließlich|erstens|zweitens|drittens|"
+            r"kürzlich|später|gleichzeitig|insgesamt"
+        ),
+        no_verbs=frozenset((
+            "ich", "wir", "du", "er", "sie", "es", "ihr", "man", "der", "die", "das", "den",
+            "dem", "des", "ein", "eine", "einen", "einem", "einer", "eines", "dieser", "diese",
+            "dieses", "diesem", "diesen", "kein", "keine", "und", "oder", "bzw", "sowie", "aber",
+            "sondern",
+            "wenn", "weil", "da", "dass", "ob", "obwohl", "während", "wo", "wie", "als", "in",
+            "im", "an", "am", "auf", "aus", "bei", "beim", "von", "vom", "zu", "zum", "zur",
+            "nach", "mit", "ohne", "für", "gegen", "um", "durch", "über", "unter", "vor",
+            "zwischen", "seit", "laut", "gemäß",
+        )),
         verbs=frozenset(["erweitert", "bestätigt", "widerlegt", "zitiert", "verallgemeinert"]),
         auxiliaries=frozenset((
             "wird", "werden", "wurde", "wurden", "worden", "würde", "würden", "werde", "ist",
@@ -509,6 +567,7 @@ _CLAUSE = re.compile(r"(?:[^,;:!?()\[\]{}.\n]|\.(?=\d))*")
 _NUMBER_START = re.compile(r"[-−+]?\d")
 _TWO_NUMBERS = re.compile(r"\s*(?P<first>\d+)\s*(?P<mark>[,;])(?P<space>\s*)(?P<last>\d+)\s*")
 _LOWER_NEXT = re.compile(r"\s+[a-z]")
+_NEXT_WORD = re.compile(r"\s+([^\W\d_]+)")
 # what may follow a citation that makes a whole heading: "[1]", "[1]." (#1281)
 _HEADING_END = re.compile(r"[\s.:!?]*\Z")
 _AFTER_START = re.compile(r"[.!?,;:]+(?:\s+|\Z)")
@@ -1265,6 +1324,19 @@ class _Rules:
         self.before_phrase = re.compile(rf"(?:\A|\s)(?:{phrases or '(?!)'})\Z", re.IGNORECASE)
         # ";" between square brackets, a join of a list only where the sentence needs it (#2151)
         self.semicolon_gap = re.compile(rf"\s*;\s*(?:(?P<join>{words.and_word})\s+)?")
+        # a phrase that only opens its sentence or clause, up to a citation: "as in", "As shown
+        # in", never a whole clause (#2581)
+        opening = "|".join(
+            re.escape(word)
+            for word in sorted((words.before | words.refs) - words.imperatives, key=len)[::-1]
+        )
+        self.opening_phrase = re.compile(
+            rf"(?<![\w-])(?:(?:{words.phrase_openers})(?:\s+[\w-]+){{0,6}}|(?:(?:{opening})\s+)*"
+            rf"(?:{opening}))\s*\Z",
+            re.IGNORECASE,
+        )
+        # "however," right before a citation, the opening of its clause (#2580)
+        self.comma_word = re.compile(rf"(?<![\w-])(?:{words.comma_words})\s*,\s*\Z", re.IGNORECASE)
         # what joins citations into one run (#111): a join, or a space or nothing (#1392);
         # "or" as "and" does (#622, #2015), and so the words that join as "or" does (#2059)
         # and "and/or" (#2139)
@@ -3238,7 +3310,25 @@ class _Rules:
             )
         ):
             return None
+        if (
+            led
+            and previous.lower() not in self.words.plural_refs
+            and _LOWER_NEXT.match(text, end)
+            and not self._only_links_after(text, end)
+            and not self._only_opens(text, head.open)
+        ):
+            return None  # "This is shown in [1]; [2] shows more": the next clause's (#2581)
         return wide, items, joins
+
+    def _only_opens(self, text: str, position: int) -> bool:
+        """True if the words before a citation at `position` that needs them are a phrase that
+        opens its sentence or clause, or a reference word alone: "As in [1]", "Ref. [1]". Any
+        other words may be a clause of their own (#2581)."""
+        before = _before(text, position)
+        phrase = self.opening_phrase.search(before)
+        return phrase is not None and self._starts_clause(
+            text, position - len(before) + phrase.start()
+        )
 
     def _run(
         self,
@@ -3969,20 +4059,35 @@ class _Rules:
     def _is_subject(self, text: str, start: int, end: int) -> bool:
         """True if the citation starts a sentence, a bracket or a clause after ";" (#2151),
         maybe after only links the links step removes (#2017), and a lower-case word follows,
-        not only such links ("(Smith, 2019) https://x.org", #1493); or if it is a whole
-        heading, which removed would leave its section with no name (#1281)."""
+        not only such links ("(Smith, 2019) https://x.org", #1493), after a comma word one that
+        can be its verb ("however, [2] disagrees", #2580); or if it is a whole heading, which
+        removed would leave its section with no name (#1281)."""
         if self._whole_heading:
             return True
+        if not _LOWER_NEXT.match(text, end) or self._only_links_after(text, end):
+            return False
+        if self._opens_clause(text, start):
+            return True
+        following = _NEXT_WORD.match(text, end)
         return (
-            self._starts_clause(text, start)
-            and bool(_LOWER_NEXT.match(text, end))
-            and not self._only_links_after(text, end)
+            following is not None
+            and following[1] not in self.words.no_verbs
+            and self._after_comma_word(text, start)
         )
 
     def _starts_clause(self, text: str, position: int) -> bool:
-        """True if `position` starts a sentence, a round bracket or a clause after ";"."""
+        """True if `position` starts a sentence, a round bracket or a clause after ";", maybe
+        after a comma word ("however,", #2580)."""
+        return self._opens_clause(text, position) or self._after_comma_word(text, position)
+
+    def _opens_clause(self, text: str, position: int) -> bool:
         before = _before(text, position).rstrip()
         return self._starts_past_links(text, position) or before.endswith(("(", ";"))
+
+    def _after_comma_word(self, text: str, position: int) -> bool:
+        before = _before(text, position)
+        word = self.comma_word.search(before) if before.rstrip().endswith(",") else None
+        return word is not None and self._opens_clause(text, position - len(before) + word.start())
 
     def _only_brackets(self, text: str, roots: list[_Bracket]) -> bool:
         """True if `text` holds only the brackets `roots` and what joins a run of them: a

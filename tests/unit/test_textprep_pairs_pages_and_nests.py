@@ -1035,13 +1035,16 @@ _SEMICOLON_PIECES = st.sampled_from(
     [
         "[1]", "[2]", "[3, 4]", "[5, p. 3]", "(Smith, 2019)", "(Lee, 2020)", "(see [6])",
         "(RNN)", "(RNNGs; Kim, 2018)", ";", ";", ";", ",", "and", "or", "in", "it holds",
-        "shows", ". Then", "https://x.org", "both", "(", ")",
+        "shows", ". Then", "https://x.org", "both", "(", ")", "However,", "in contrast,",
+        "recently,", "As in", "see", "the", "Refs.",
     ]
 )  # fmt: skip
 
 
 @given(st.lists(_SEMICOLON_PIECES, min_size=2, max_size=9), st.sampled_from([" ", ""]))
 @example(["[1]", ";", "[2]", "shows"], " ")
+@example(["it holds", "in", "[1]", ";", "[2]", "shows"], " ")
+@example(["it holds", "[1]", ";", "However,", "(see [6])", "[2]", "shows"], " ")
 def test_semicolons_between_citations_read_the_same_on_a_second_run(
     pieces: list[str], glue: str
 ) -> None:
@@ -1050,3 +1053,46 @@ def test_semicolons_between_citations_read_the_same_on_a_second_run(
         for piece in pieces
     ).strip()
     read_all(text)
+
+
+# ---- #2580, #2581 a clause keeps its subject after a comma word and after a needed citation --
+
+
+@pytest.mark.parametrize(
+    ("language", "printed", "said"),
+    [
+        ("en", "It holds (however, [2] disagrees).", "It holds (however, reference 2 disagrees)."),
+        ("en", "Surprisingly, [2] disagrees.", "Surprisingly, reference 2 disagrees."),
+        ("en", "However, (see [1]) [2] disagrees.", "However, reference 2 disagrees."),
+        ("en", "However, [2] https://x.org disagrees.", "However, reference 2 disagrees."),
+        ("en", "However, [1, p. 3] disagrees.", "However, reference 1, page 3 disagrees."),
+        ("en", "However, [1]; (Smith, 2019) disagree.", "However, reference 1; Smith disagree."),
+        ("en", "However, [2].", "However."),
+        ("en", "In Italy, [2] disagrees.", "In Italy, disagrees."),
+        (
+            "en",
+            "This is shown in [1, p. 3]; [2] shows more.",
+            "This is shown in reference 1, page 3; reference 2 shows more.",
+        ),
+        (
+            "en",
+            "This is shown in (Smith, 2019); [2] shows more.",
+            "This is shown in Smith; reference 2 shows more.",
+        ),
+        (
+            "en",
+            "This is shown in [1]; (Smith, 2019) shows more.",
+            "This is shown in reference 1; Smith shows more.",
+        ),
+        (
+            "en",
+            "We compare it (as in [1]; [2] for images).",
+            "We compare it (as in references 1 and 2 for images).",
+        ),
+        ("de", "Allerdings, [2] wir gehen.", "Allerdings, wir gehen."),
+    ],
+)
+def test_a_clause_keeps_the_citation_that_is_its_subject(
+    language: str, printed: str, said: str
+) -> None:
+    assert read_all(printed, language) == said

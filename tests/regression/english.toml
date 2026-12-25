@@ -11199,3 +11199,107 @@ expected = [
     "The 90 GW events, 15 pN+ patients, 6 MV models and 0.5 watts/mK.",
     "See Group 2 nmol and Table 3 pM.",
 ]
+
+[[case]]
+id = "citations-subject-after-a-comma-word"
+audit = 0
+issue = 2580
+goal = "A citation right after a comma word that opens a sentence or a clause after ';' is that clause's subject where a word that can be its verb follows ('It holds [1]; however, [2] disagrees.' read 'It holds; however, disagrees.' before): 'however,', 'in contrast,', 'recently,' and the like."
+blocks = [
+    { kind = "paragraph", text = "It holds [1]; however, [2] disagrees." },
+    { kind = "paragraph", text = "However, [2] disagrees." },
+    { kind = "paragraph", text = "It holds. In contrast, [2, 3] show the opposite." },
+    { kind = "paragraph", text = "Moreover, [1], [2] and [3] also agree." },
+    { kind = "paragraph", text = "Recently, [1]; [2] showed this." },
+    { kind = "paragraph", text = "It holds; on the other hand, (Smith, 2019) disagrees." },
+    { kind = "paragraph", text = "For example, [1] (Smith, 2019) use it." },
+]
+expected = [
+    "It holds; however, reference 2 disagrees.",
+    "However, reference 2 disagrees.",
+    "It holds. In contrast, references 2 and 3 show the opposite.",
+    "Moreover, references 1, 2 and 3 also agree.",
+    "Recently, references 1 and 2 showed this.",
+    "It holds; on the other hand, Smith disagrees.",
+    "For example, reference 1, Smith use it.",
+]
+
+[[case]]
+id = "citations-aside-after-a-comma-word"
+audit = 0
+issue = 2580
+goal = "Unchanged by #2580: a citation after a comma word goes where a comma, an article, a pronoun or a preposition follows, and where the comma word opens no clause; one after a word that needs it is read."
+blocks = [
+    { kind = "paragraph", text = "It holds; however, [2], it holds." },
+    { kind = "paragraph", text = "However, [2] we see it." },
+    { kind = "paragraph", text = "However, [2] the method fails." },
+    { kind = "paragraph", text = "It holds, however, [2] by a margin." },
+    { kind = "paragraph", text = "It holds, however, [2] always." },
+    { kind = "paragraph", text = "The method, [2] says, holds." },
+    { kind = "paragraph", text = "However, in [2] it holds." },
+]
+expected = [
+    "It holds; however, it holds.",
+    "However, we see it.",
+    "However, the method fails.",
+    "It holds, however, by a margin.",
+    "It holds, however, always.",
+    "The method, says, holds.",
+    "However, in reference 2 it holds.",
+]
+
+[[case]]
+id = "citations-a-new-clause-after-a-needed-citation"
+audit = 0
+issue = 2581
+goal = "Where the words before a needed citation and ';' are a clause, and a lower-case word follows the next citation, ';' stays and that citation is the next clause's subject ('This is shown in [1]; [2] shows the opposite.' read '… in references 1 and 2 shows the opposite.' since #2151)."
+blocks = [
+    { kind = "paragraph", text = "This is shown in [1]; [2] shows the opposite." },
+    { kind = "paragraph", text = "This is shown in [1], [2]; [3] shows the opposite." },
+    { kind = "paragraph", text = "This is shown in [1]; [2]; [3] show the opposite." },
+    { kind = "paragraph", text = "This is shown in [1]; and [2] shows the opposite." },
+    { kind = "paragraph", text = "This extends [1]; [2] is older." },
+    { kind = "paragraph", text = "See [1]; [2] shows the opposite." },
+    { kind = "paragraph", text = "In this paper we follow the method of [1]; [2] uses another." },
+    { kind = "paragraph", text = "It is shown in Ref. [1]; [2] shows the opposite." },
+    { kind = "paragraph", text = "This is shown in [1]; however, [2] shows the opposite." },
+]
+expected = [
+    "This is shown in reference 1; reference 2 shows the opposite.",
+    "This is shown in references 1 and 2; reference 3 shows the opposite.",
+    "This is shown in reference 1; references 2 and 3 show the opposite.",
+    "This is shown in reference 1; and reference 2 shows the opposite.",
+    "This extends reference 1; reference 2 is older.",
+    "See reference 1; reference 2 shows the opposite.",
+    "In this paper we follow the method of reference 1; reference 2 uses another.",
+    "It is shown in reference 1; reference 2 shows the opposite.",
+    "This is shown in reference 1; however, reference 2 shows the opposite.",
+]
+
+[[case]]
+id = "citations-a-phrase-before-a-semicolon-keeps-its-list"
+audit = 0
+issue = 2581
+goal = "Unchanged by #2581: a phrase that only opens the sentence or clause, and a plural noun keep the joined list, and so does a run no lower-case word follows."
+blocks = [
+    { kind = "paragraph", text = "As in [1]; [2] we see." },
+    { kind = "paragraph", text = "As shown in [1]; [2] we see it." },
+    { kind = "paragraph", text = "However, as in [1]; [2] we see it." },
+    { kind = "paragraph", text = "It holds; in [1]; [2] we see it." },
+    { kind = "paragraph", text = "According to [1]; [2] it holds." },
+    { kind = "paragraph", text = "Refs. [1]; [2] show it." },
+    { kind = "paragraph", text = "It is shown in Refs. [1]; [2] for all cases." },
+    { kind = "paragraph", text = "This is shown in [1]; [2]." },
+    { kind = "paragraph", text = "This is shown in [1]; [2], as said." },
+]
+expected = [
+    "As in references 1 and 2 we see.",
+    "As shown in references 1 and 2 we see it.",
+    "However, as in references 1 and 2 we see it.",
+    "It holds; in references 1 and 2 we see it.",
+    "According to references 1 and 2 it holds.",
+    "References 1 and 2 show it.",
+    "It is shown in references 1 and 2 for all cases.",
+    "This is shown in references 1 and 2.",
+    "This is shown in references 1 and 2, as said.",
+]
