@@ -9345,3 +9345,22 @@ expected = [
     "Pulse von 3 Millijoule pro Quadratzentimeter und 5 Mikrojoule, Stöße bei 13 Teraelektronenvolt, 2 Gigaelektronenvolt und 5 Millielektronenvolt, dazu 5 Gigawattstunden oder 10 Terawattstunden.",
     "Eine Last von 2 Kilonewton, 72 Millinewton pro Meter, 5 Gigapascal und 3 Millipascal.",
 ]
+
+[[case]]
+id = "de-units-molar-concentrations"
+audit = 0
+issue = 2593
+language = "de"
+goal = "Die molaren Konzentrationen lesen sich als Wörter wie auf Englisch (#2593): '5 µM' liest '5 Mikromolar' (vorher '5 μM'), 'µM' mit Mikrozeichen und mit griechischem Buchstaben. Nach einem Beschriftungswort bleiben die Buchstaben, ebenso 'M' allein und 'MM'."
+blocks = [
+    { kind = "paragraph", text = "Mit 5 mM NaCl, 5 µM oder 5 μM ATP, 20 nM und 3 pM." },
+    { kind = "paragraph", text = "Es war 1 mM, danach eine 10-mM-Lösung mit 2,5 mM." },
+    { kind = "paragraph", text = "Zwischen 5 und 10 mM, 3 × 10⁻³ mM und 5 µM/min." },
+    { kind = "paragraph", text = "Tabelle 3 pM und Gruppe 2 nM, dazu 5 MM und 5 M." },
+]
+expected = [
+    "Mit 5 Millimolar NaCl, 5 Mikromolar oder 5 Mikromolar ATP, 20 Nanomolar und 3 Pikomolar.",
+    "Es war ein Millimolar, danach eine 10-Millimolar-Lösung mit 2 Komma 5 Millimolar.",
+    "Zwischen 5 und 10 Millimolar, 3 mal 10 hoch minus 3 Millimolar und 5 Mikromolar pro Minute.",
+    "Tabelle 3 pM und Gruppe 2 nM, dazu 5 MM und 5 M.",
+]
