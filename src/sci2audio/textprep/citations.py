@@ -211,9 +211,16 @@ class CitationWords:
     # beziehungsweise 150", "1988, or 2019" (#650, D-812)
     edition_join: str = ", or"
     # citing verbs: a citation right after one is the verb's object, needed as after "in"
-    # ("This extends [12]." reads "reference 12"), a closed list so that a bracket after any
-    # other verb stays an aside ("Noise grows (Smith, 2019).", #1426)
+    # ("This extends [12]." reads "reference 12", "Using [2], we show this."), a closed list
+    # so that a bracket after any other verb stays an aside ("Noise grows (Smith, 2019).",
+    # #1426, #2623)
     verbs: frozenset[str] = frozenset()
+    # verbs that also act as nouns ("in use [2]"), accepted only right after a short subject
+    # pronoun or "to" ("We use [2]") (#2623)
+    bare_verbs: frozenset[str] = frozenset()
+    # German V1 verbs that open a question or clause with nothing before them ("Zeigt [2],
+    # dass es geht?"), where the citation right after is the subject (#2623)
+    initial_verbs: frozenset[str] = frozenset()
     # German prints its participle and the verb of a dependent clause at the clause's end, in
     # the very forms of `verbs` ("wurde bestätigt (Müller, 2018)", "weil sie es erweitert
     # [12]"): a citation after such a form is an aside. A clause holding one of `auxiliaries`
@@ -377,9 +384,34 @@ WORDS: dict[str, CitationWords] = {
         ),
         clause_joins=r"and|but",
         verbs=frozenset((
-            "extends", "generalises", "generalizes", "confirms", "contradicts", "refutes",
-            "reproduces", "replicates", "revisits", "cites",
+            "extend", "extends", "extending",
+            "generalise", "generalises", "generalising",
+            "generalize", "generalizes", "generalizing",
+            "confirm", "confirms", "confirming",
+            "contradict", "contradicts", "contradicting",
+            "refute", "refutes", "refuting",
+            "reproduce", "reproduces", "reproducing",
+            "replicates", "replicating",
+            "revisit", "revisits", "revisiting",
+            "cite", "cites", "citing",
+            "using", "follow",
+            "adopt", "adopts", "adopting",
+            "adapt", "adapts", "adapting",
+            "apply", "applies", "applying",
+            "employ", "employs", "employing",
+            "compare", "compares", "comparing",
+            "combine", "combines", "combining",
+            "outperform", "outperforms", "outperforming",
+            "surpass", "surpasses", "surpassing",
+            "consult", "consults", "consulting",
+            "implement", "implements", "implementing",
+            "modify", "modifies", "modifying",
+            "simplify", "simplifies", "simplifying",
+            "refine", "refines", "refining",
+            "evaluate", "evaluates", "evaluating",
+            "benchmarking",
         )),
+        bare_verbs=frozenset(("use",)),
         noun_leads=frozenset((
             "in", "see", "also", "cf.", "e.g.", "e.g.,", "i.e.", "i.e.,", "from", "to", "than",
             "like", "unlike", "on", "via", "per", "into", "about", "against",
@@ -549,11 +581,30 @@ WORDS: dict[str, CitationWords] = {
         own_subjects=frozenset((
             "ich", "wir", "du", "er", "man", "der", "des", "dieser", "dieses", "jeder", "eines",
         )),
-        verbs=frozenset(["erweitert", "bestätigt", "widerlegt", "zitiert", "verallgemeinert"]),
+        verbs=frozenset((
+            "erweitert", "erweitern", "bestätigt", "bestätigen", "widerlegt", "widerlegen",
+            "zitiert", "zitieren", "verallgemeinert", "verallgemeinern",
+            "folgen", "folgend", "nutzt", "nutzen", "nutzend", "verwendet", "verwenden",
+            "verwendend", "übertrifft", "übertreffen", "vergleicht", "vergleichen",
+            "kombiniert", "kombinieren", "adaptiert", "adaptieren", "übernimmt", "übernehmen",
+            "reproduziert", "reproduzieren", "repliziert", "replizieren",
+        )),
+        initial_verbs=frozenset((
+            "zeigt", "zeigen", "zeigte", "zeigten", "belegt", "belegen", "beweist", "beweisen",
+            "erklärt", "erklären", "findet", "finden", "fand", "fanden", "berichtet", "berichten",
+            "untersucht", "untersuchen", "prüft", "prüfen", "stützt", "stützen", "gilt", "gelten",
+            "folgt", "folgen", "liefert", "liefern", "misst", "messen", "löst", "lösen",
+            "bietet", "bieten", "nennt", "nennen", "beschreibt", "beschreiben", "weist", "weisen",
+        )),
         auxiliaries=frozenset((
             "wird", "werden", "wurde", "wurden", "worden", "würde", "würden", "werde", "ist",
             "sind", "war", "waren", "sei", "seien", "wäre", "wären", "gewesen", "hat", "haben",
             "hatte", "hatten", "habe", "hätte", "hätten",
+            "kann", "können", "konnte", "konnten", "könnte", "könnten", "muss", "müssen",
+            "musste", "mussten", "müsste", "müssten", "soll", "sollen", "sollte", "sollten",
+            "will", "wollen", "wollte", "wollten", "darf", "dürfen", "durfte", "durften",
+            "dürfte", "dürften", "mag", "mögen", "möchte", "möchten", "lässt", "lassen", "ließ",
+            "ließen",
         )),
         dependent=frozenset((
             "dass", "daß", "weil", "da", "wenn", "ob", "obwohl", "obgleich", "als", "nachdem",
@@ -4184,16 +4235,50 @@ class _Rules:
         return word in self.words.noun_leads or self._verb_object(before)
 
     def _verb_object(self, before: str) -> bool:
-        """True if `before` ends with a citing verb whose object a citation right after it is
-        (#1426): not a German form at its clause's end, a participle or a dependent clause's
+        """True if `before` ends with a citing verb or participle whose object (or German
+        clause-initial V1 subject, "Zeigt [2], dass es geht?") a citation right after it is
+        (#1426, #2623): not a German form at its clause's end, a participle, a modal or "zu"
+        infinitive, a capitalised mid-clause noun ("Die Folgen [4]"), or a dependent clause's
         verb, after which a citation is an aside ("wurde bestätigt (Müller, 2018)")."""
         starts = [match.start() for match in _CLAUSE_START.finditer(before)]
         opener = before[starts[-1]] if starts else ""
         clause = before[starts[-1] + 1 :] if starts else before
-        words = [re.sub(r"\A\W*\d*|\W*\Z", "", word).lower() for word in clause.split()]
-        if not words or words[-1] not in self.words.verbs:
+        raw = [re.sub(r"\A\W*\d*|\W*\Z", "", word) for word in clause.split()]
+        words = [word.lower() for word in raw]
+        if not words:
             return False
         rest = words[:-1]
+        last = words[-1]
+        if last in self.words.initial_verbs and not rest:
+            return True
+        if last in self.words.bare_verbs:
+            return (
+                bool(rest)
+                and rest[-1] in ("we", "they", "i", "you", "to")
+                and (
+                    len(rest) == 1
+                    or rest[-2]
+                    in (
+                        "that",
+                        "if",
+                        "when",
+                        "while",
+                        "because",
+                        "since",
+                        "although",
+                        "though",
+                        "and",
+                        "but",
+                        "or",
+                    )
+                )
+            )
+        if last not in self.words.verbs:
+            return False
+        if self.words.auxiliaries and rest and raw[-1][:1].isupper():
+            return False  # German capitalised noun mid-clause: "Die Folgen [4]", "Der Nutzen [2]"
+        if self.words.auxiliaries and rest and rest[-1] == "zu":
+            return False  # German "zu"-infinitive at clause end: "um dies zu nutzen [2]"
         if any(word in self.words.auxiliaries for word in rest):
             return False
         if rest and rest[0] in self.words.dependent:
@@ -4228,7 +4313,10 @@ class _Rules:
             return False
         if lower and self._opens_clause(text, start):
             return True
-        if self.words.own_subjects and self._after_conjunction(text, start) == "opens":
+        if self.words.own_subjects and (
+            self._after_conjunction(text, start) == "opens"
+            or self._after_opening(text, start) == "opens"
+        ):
             return (
                 following is not None
                 and len(following[1]) > 1
@@ -4236,13 +4324,18 @@ class _Rules:
             )
         return self._can_be_verb(text, end) and self._starts_clause(text, start)
 
-    def _can_be_verb(self, text: str, end: int) -> bool:
+    def _can_be_verb(self, text: str, end: int, depth: int = 0) -> bool:
         """True if a lower-case word follows `end` that is not one of `no_verbs` nor a symbol of
-        one letter ("[4] x is"), maybe after an adverb phrase: "[2] disagrees", "[2] in turn
-        shows" (#2580, #2591)."""
+        one letter ("[4] x is"), maybe after an adverb phrase ("[2] disagrees", "[2] in turn
+        shows", #2580, #2591), or after "and"/"or" ("und"/"oder") plus a narrative citation
+        ("If [1] and Smith (2019) agree", #2617)."""
         following = self._next_word(text, end)
         if following is None or self._only_links_after(text, end):
             return False
+        if depth < 4 and following[1] in (self.words.and_word, self.words.or_word):
+            cited_end = self._narrative_citation_after(text, following.end(1))
+            if cited_end is not None:
+                return self._can_be_verb(text, cited_end, depth + 1)
         if following[1] in self.words.no_verbs:
             adverb = self.adverb_next.match(text, following.start(1))
             following = None if adverb is None else _NEXT_WORD.match(text, adverb.end())
@@ -4252,6 +4345,42 @@ class _Rules:
             and len(following[1]) > 1
             and following[1] not in self.words.no_verbs
         )
+
+    def _narrative_citation_after(self, text: str, after_join: int) -> int | None:
+        """End position of a narrative citation ("Smith (2019)", "Smith et al. (2019)",
+        "Müller (2019)") standing right after "and"/"or" at `after_join`, or None (#2617)."""
+        limit = min(len(text), after_join + 80)
+        opening = text.find("(", after_join, limit)
+        if opening < 0:
+            return None
+        between = text[after_join:opening]
+        if not between or not between[0].isspace() or re.search(r"[;!?()\[\]\n]", between):
+            return None
+        words = between.strip().split()
+        if not words or len(words) > 6:
+            return None
+        for raw_word in words:
+            bare = raw_word.rstrip(",.")
+            low = raw_word.lower().rstrip(",")
+            if (
+                _is_name(bare)
+                or re.fullmatch(r"[A-Z]{2,6}", bare)
+                or low in self.words.particles
+                or low in self.words.other_words
+                or raw_word.lower() in self.words.other_words
+                or re.fullmatch(self.words.joins, low, re.IGNORECASE)
+            ):
+                continue
+            return None
+        close = text.find(")", opening + 1, min(len(text), opening + 60))
+        if close < 0:
+            return None
+        inside = text[opening + 1 : close]
+        if "(" in inside or not self._years_only(inside) or not _no_period(inside):
+            return None
+        if not self._names_before(text, opening):
+            return None
+        return self._glued_page(text, close + 1)
 
     def _next_word(self, text: str, end: int) -> re.Match[str] | None:
         """The word after a space at `end`, past the links that the links step removes there:
@@ -4270,7 +4399,7 @@ class _Rules:
         conjunction ("while", #2597)."""
         return (
             self._opens_clause(text, position)
-            or self._after_opening(text, position)
+            or self._after_opening(text, position) is not None
             or self._after_conjunction(text, position) is not None
         )
 
@@ -4278,13 +4407,14 @@ class _Rules:
         before = _before(text, position).rstrip()
         return self._starts_past_links(text, position) or before.endswith(("(", ";"))
 
-    def _after_conjunction(self, text: str, position: int) -> str | None:
+    def _after_conjunction(self, text: str, position: int, *, spaced: bool = True) -> str | None:
         """What a conjunction right before `position` does there: "opens" for one that opens a
         clause ("While", "dass"), "joins" for one that joins it to the clause before, after a
-        comma or at a clause's start (", but", "But"); None for no such word (#2597)."""
+        comma or at a clause's start (", but", "But"); None for no such word (#2597). Without
+        `spaced`, also matches right before a comma ("that, in 2019,", #2617)."""
         before = _before(text, position)
         # the space before, or the one a removal here took along, as in `_after_opening`
-        if not (before[-1:].isspace() or text[position : position + 1].isspace()):
+        if spaced and not (before[-1:].isspace() or text[position : position + 1].isspace()):
             return None
         match = self.conjunction.search(before)
         if match is None:
@@ -4297,24 +4427,28 @@ class _Rules:
         )
         return "joins" if joins else None
 
-    def _after_opening(self, text: str, position: int) -> bool:
-        """True if a comma word or a phrase that opens its clause stands before `position`, with
-        a comma and a space: a citation glued to the comma belongs to the words before it, as
-        papers print it that cite after the punctuation ("Recently,[2] many", #2591)."""
+    def _after_opening(self, text: str, position: int) -> str | None:
+        """What a comma word or opening phrase with a comma and a space before `position` opens
+        ("opens", "clause", or None): a citation glued to the comma belongs to the words before
+        it, as papers print it that cite after the punctuation ("Recently,[2] many", #2591)."""
         before = text[max(0, position - _LOOK_BACK) : position]
         words = before.rstrip()
-        return (
+        if not (
             words.endswith(",")
             # the space before, or the one a removal here took along: "However, (see [1]) [2]"
             and (len(words) < len(before) or text[position : position + 1].isspace())
-            and self._phrase_opens(text, position - len(before) + len(words) - 1)
-        )
+        ):
+            return None
+        return self._phrase_opens(text, position - len(before) + len(words) - 1)
 
-    def _phrase_opens(self, text: str, end: int) -> bool:
-        """True if the words before `end` are a comma word or a phrase that opens its clause:
-        "However", "In their work", "In contrast to [1]" (#2591). Of a phrase with commas
-        ("However, in May, 2019") each part is one too, or the rest of a name or a date; any
-        other part may hold the clause's own subject ("In the model, the noise")."""
+    def _phrase_opens(self, text: str, end: int) -> str | None:
+        """What an opening phrase before `end` opens, or None: "opens" if it stands right after
+        a clause-opening conjunction ("We know that in 2019,", "It is known that, in 2019,",
+        #2617), "clause" if it opens a clause at a sentence start, "(", ";", after a citation or
+        after a joining conjunction ("However", "In their work", "In contrast to [1]", #2591).
+        Of a phrase with commas ("However, in May, 2019") each part is one too, or the rest of a
+        name or a date; any other part may hold the clause's own subject ("In the model, the
+        noise")."""
         before = self._hidden(_before(text, end))
         offset = end - len(before)
         for _ in range(_PHRASE_PARTS):
@@ -4330,17 +4464,24 @@ class _Rules:
                 ):
                     continue
                 if self._opens_clause(text, offset + at) or self._after_citation(before[:at]):
-                    return True
+                    return "clause"
+                conj = self._after_conjunction(text, offset + at)
+                if conj is not None:
+                    return "opens" if conj == "opens" else "clause"
                 opened = opened or not part[: match.start()].strip()
             if comma < 0:
-                return False
+                return None
+            if opened:
+                conj = self._after_conjunction(text, offset + comma, spaced=False)
+                if conj is not None:
+                    return "opens" if conj == "opens" else "clause"
             before = before[:comma]
             last = before.split()[-1:]
             if not opened and not (
                 _NAME_PART.match(part) and last and last[0][0].isupper() and "," not in last[0]
             ):
-                return False
-        return False
+                return None
+        return None
 
     def _hidden(self, before: str) -> str:
         """`before` with each run of its brackets as null characters, so that what they hold,

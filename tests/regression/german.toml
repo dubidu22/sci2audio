@@ -9582,3 +9582,73 @@ expected = [
     "Am zwölften März 2019 5 Meter Regen.",
     "Es waren 2019 Kilogramm.",
 ]
+
+[[case]]
+id = "de-citations-object-of-citing-verb-or-initial-question-verb"
+audit = 0
+issue = 2623
+language = "de"
+goal = "Eine Quelle gleich nach einem transitiven Verb oder einem satzeröffnenden Frageverb ('Zeigt [2], dass es geht?', 'Wir folgen [4] und Müller.', 'Wir nutzen [2] dafür.') wird als Subjekt oder Objekt gelesen (Ruling vom 25. Dez. 2026, #2623); nach einem Verb mit eigenem Objekt, einem Modalverb, 'zu', einem großgeschriebenen Hauptwort ('Die Folgen [4]') oder im Nebensatz fällt sie weiter weg."
+blocks = [
+    { kind = "paragraph", text = "Zeigt [2], dass es geht?" },
+    { kind = "paragraph", text = "Zeigt (Müller, 2019), dass es geht?" },
+    { kind = "paragraph", text = "Zeigen [1, 2], dass es geht?" },
+    { kind = "paragraph", text = "Wir folgen [4] und Müller." },
+    { kind = "paragraph", text = "Wir nutzen [2] für die Analyse." },
+    { kind = "paragraph", text = "Das Modell übertrifft [2] deutlich." },
+    { kind = "paragraph", text = "Die Studie zeigt [2], dass es geht." },
+    { kind = "paragraph", text = "Daraus folgt [2], dass es geht." },
+    { kind = "paragraph", text = "Die Folgen [4] sind schwer." },
+    { kind = "paragraph", text = "Der Nutzen [2] ist groß." },
+    { kind = "paragraph", text = "Wir können diese Methode nutzen [2]." },
+    { kind = "paragraph", text = "Um diese Methode zu nutzen [2], braucht es Zeit." },
+    { kind = "paragraph", text = "Wir zeigen dies [2]." },
+]
+expected = [
+    "Zeigt Quelle 2, dass es geht?",
+    "Zeigt Müller, dass es geht?",
+    "Zeigen Quellen 1 und 2, dass es geht?",
+    "Wir folgen Quelle 4 und Müller.",
+    "Wir nutzen Quelle 2 für die Analyse.",
+    "Das Modell übertrifft Quelle 2 deutlich.",
+    "Die Studie zeigt, dass es geht.",
+    "Daraus folgt, dass es geht.",
+    "Die Folgen sind schwer.",
+    "Der Nutzen ist groß.",
+    "Wir können diese Methode nutzen.",
+    "Um diese Methode zu nutzen, braucht es Zeit.",
+    "Wir zeigen dies.",
+]
+
+[[case]]
+id = "de-citations-subject-after-phrase-in-conjunction-clause-or-before-narrative"
+audit = 0
+issue = 2617
+language = "de"
+goal = "Eine einleitende Wendung gleich nach einer Konjunktion eröffnet den Teilsatz wie am Satzanfang, auch nach einem Komma hinter der Konjunktion ('Wir wissen, dass im Jahr 2019, [2] dies zeigte.', auch vor einem Hauptwort im Nebensatz); und 'und' oder 'oder' plus eine narrative Quellenangabe nach der Quelle machen beide zum Subjekt ('Jedoch, [1] und Müller (2019) zeigen dies.'), während andere Konjunktionen oder ein eigenes Subjekt sie als Randquelle belassen (Ruling vom 25. Dez. 2026, #2617)."
+blocks = [
+    { kind = "paragraph", text = "Wir wissen, dass im Jahr 2019, [2] dies zeigte." },
+    { kind = "paragraph", text = "Es ist bekannt, dass, im Jahr 2019, [2] dies zeigte." },
+    { kind = "paragraph", text = "Wir wissen, dass im Jahr 2019, [2] Rauschen nutzte." },
+    { kind = "paragraph", text = "Wir wissen, dass im Jahr 2019, (Müller, 2019) dies zeigte." },
+    { kind = "paragraph", text = "Wir wissen, dass im Jahr 2019, [2] wir dies sahen." },
+    { kind = "paragraph", text = "Wenn [1] und Müller (2019) zustimmen, gilt es." },
+    { kind = "paragraph", text = "Jedoch, [1] und Müller (2019) zeigen dies." },
+    { kind = "paragraph", text = "Im Jahr 2019, [1] oder Müller (2019) zeigten dies." },
+    { kind = "paragraph", text = "Jedoch, (Weber, 2020) und Müller (2019) zeigen dies." },
+    { kind = "paragraph", text = "Jedoch, [1] aber Müller (2019) zeigt dies." },
+    { kind = "paragraph", text = "Jedoch, [1] und wir zeigen dies." },
+]
+expected = [
+    "Wir wissen, dass im Jahr 2019, Quelle 2 dies zeigte.",
+    "Es ist bekannt, dass, im Jahr 2019, Quelle 2 dies zeigte.",
+    "Wir wissen, dass im Jahr 2019, Quelle 2 Rauschen nutzte.",
+    "Wir wissen, dass im Jahr 2019, Müller dies zeigte.",
+    "Wir wissen, dass im Jahr 2019, wir dies sahen.",
+    "Wenn Quelle 1 und Müller zustimmen, gilt es.",
+    "Jedoch, Quelle 1 und Müller zeigen dies.",
+    "Im Jahr 2019, Quelle 1 oder Müller zeigten dies.",
+    "Jedoch, Weber und Müller zeigen dies.",
+    "Jedoch, aber Müller zeigt dies.",
+    "Jedoch, und wir zeigen dies.",
+]
