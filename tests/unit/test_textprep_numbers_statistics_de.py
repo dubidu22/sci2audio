@@ -1019,6 +1019,7 @@ def test_the_numbers_step_alone_keeps_the_contract_after_a_glued_full_stop(print
     make_document([(BlockKind.PARAGRAPH, "1–1"), (BlockKind.PARAGRAPH, "1125 m^{-3}")], "de")
 )  # #1879
 @example(make_document([(BlockKind.PARAGRAPH, "am 3.4. 1.234. Mal")], "de"))  # #1890
+@example(make_document([(BlockKind.PARAGRAPH, "1\u20131r = 2.5. 1. Jahr")], "de"))  # #2273
 @example(make_document([(BlockKind.PARAGRAPH, "1\u201311115 m^2 t 1234 t")], "de"))  # #1892
 @example(make_document([(BlockKind.PARAGRAPH, "am 2019-03-12 Die 1/12")], "de"))  # #1128
 @example(make_document([(BlockKind.PARAGRAPH, "1234\u207b\u2074")], "de"))  # #2004
