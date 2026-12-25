@@ -200,9 +200,10 @@ def test_a_number_the_tex_gave_is_taken_from_the_formula() -> None:
 def test_a_label_of_the_table_of_contents_is_read_without_its_annotation() -> None:
     entries = f'<li><a href="c1.xhtml">Bounds on {X} here</a></li>'
     entries += '<li><a href="c2.xhtml">Next <math><annotation>x</a></li>'
-    entries += '<li><a href="c3.xhtml">Last</a></li>'
+    entries += '<li><a href="c3.xhtml">Last <math><mi>y</mi><annotation-xml>a<math><mi>b</mi>'
+    entries += "<annotation>c</annotation></math>d</annotation-xml></math></a></li>"
     content = read_epub(make_epub("<p>a</p>", "<p>b</p>", "<p>c</p>", nav_entries=entries), "b")
-    assert [entry.title for entry in content.outline] == ["Bounds on x here", "Next", "Last"]
+    assert [entry.title for entry in content.outline] == ["Bounds on x here", "Next", "Last y"]
 
 
 # ---- a namespace prefix (decision 2) ------------------------------------------------------------

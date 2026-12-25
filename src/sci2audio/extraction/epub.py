@@ -657,7 +657,8 @@ class _NavReader(TagLimitedParser):
         self.label_length = 0  # its characters (#329)
         self.label_tag = ""
         self.maths = 0  # open <math> elements in the label
-        self.annotated = False  # inside an annotation of one, which is not read (#2479)
+        # how many were open where the open annotation started, which is not read (#2479); or 0
+        self.annotated = 0
         self.labelled: list[bool] = []  # per open <li>: label read already
         self.done = False
         self.budget = Budget()  # only its markup count is used
@@ -700,7 +701,8 @@ class _NavReader(TagLimitedParser):
         if self.label is not None:
             name = maths_name(tag, self.maths > 0)
             self.maths += name == "math"
-            self.annotated = self.annotated or (self.maths > 0 and name in ANNOTATIONS)
+            if name in ANNOTATIONS and not self.annotated:
+                self.annotated = self.maths
         if tag in ("ol", "ul"):
             self.lists += 1
         elif tag == "li":
@@ -724,9 +726,12 @@ class _NavReader(TagLimitedParser):
         if not self.nav or self.done:
             return
         name = maths_name(tag, self.maths > 0)
-        if self.maths and (name == "math" or name in ANNOTATIONS):
-            self.maths -= name == "math"
-            self.annotated = False
+        if self.maths and name == "math":
+            self.maths -= 1
+            if self.maths < self.annotated:  # left open by its <math>
+                self.annotated = 0
+        elif name in ANNOTATIONS and self.annotated == self.maths:
+            self.annotated = 0
         if tag == "nav":
             self.nav -= 1
             self.done = self.nav == 0
@@ -737,7 +742,7 @@ class _NavReader(TagLimitedParser):
         elif tag == self.label_tag and self.label is not None:
             self.found[-1].title = fold("".join(self.label))
             self.label, self.label_tag = None, ""
-            self.maths, self.annotated = 0, False
+            self.maths = self.annotated = 0
             if self.labelled:  # its <li> may have closed first in damaged markup
                 self.labelled[-1] = True
 
