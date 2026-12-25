@@ -1015,6 +1015,9 @@ table.changes { width: 100%; font-size: 14px; }
   .prepare { grid-template-columns: minmax(0, 1240px) var(--panel); grid-template-rows: auto 1fr; row-gap: 16px; }
   .steps { grid-column: 1; grid-row: 1 / 3; }
   .overview, .side { grid-column: 2; }
+  /* Firefox aligns the step heading to the viewport after analysis. Leave room for
+     the card's top padding so the adjacent summary stays fully in view (#2603). */
+  #step-check { scroll-margin-top: 2rem; }
   .side { position: sticky; top: 24px; }
 }
 /* the figures pane (#2297, spec #2294 decisions 5 and 25): right of the text, before the
