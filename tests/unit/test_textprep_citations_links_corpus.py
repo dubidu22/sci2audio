@@ -190,8 +190,9 @@ def test_the_corpus_has_the_citations_and_links_the_plan_counted() -> None:
     # and 57 bracketed citations in its running text and appendix, none of them a name. The
     # eLife paper (#1871) adds the two e-mail addresses and five ORCID links of its author
     # notes on page 5, and 36 edits of its author-year citations in brackets, "(Popper,
-    # 1992)", none of them a name.
-    assert counts == {"links": 39, "citations": 486, "read as references": 23, "names kept": 38}
+    # 1992)", none of them a name. Two of Qiu's are read since #2580, the subjects of "For
+    # example, [28] approximates" and "In particular, [37] develop".
+    assert counts == {"links": 39, "citations": 486, "read as references": 25, "names kept": 38}
 
 
 # The superscript-citation sample (#1505): every citation as the page prints it, in reading
