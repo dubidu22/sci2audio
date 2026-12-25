@@ -15,12 +15,11 @@ from typing import Any
 import pytest
 from playwright.sync_api import Page, expect
 from test_figures_pane import frames, move_to, player_data, shown, wait_shown
-from test_follow_voice import settle
 from test_listen_growing import making
 from test_player import listen_to
 from test_settings import cookie
 
-from conftest import Live, at_rest, check_axe, saving
+from conftest import Live, at_rest, check_axe, saving, settle
 from sci2audio.app import JobSettings, save_settings
 from sci2audio.textprep import Category
 from sci2audio.web.i18n import SILENT_CUE_COOKIE, SOUNDS_COOKIE

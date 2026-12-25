@@ -19,12 +19,11 @@ from test_follow_voice import (
     marked,
     open_book,
     player_data,
-    settle,
     wait_marked,
     wheel_over,
 )
 
-from conftest import Live, at_rest
+from conftest import Live, at_rest, settle
 from sci2audio.web.i18n import SCROLL_COOKIE
 
 SIZE = {"width": 1280, "height": 800}
