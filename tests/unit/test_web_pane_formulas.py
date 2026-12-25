@@ -136,6 +136,33 @@ def test_a_formula_numbered_beside_it_is_drawn_in_the_pane_and_the_notice_box(
         assert "so it holds." in text_of(page)
 
 
+def aligned(*rows: tuple[str, str, str]) -> str:
+    """An equation table as LaTeXML writes one: two cells of maths a row, and a number."""
+    cells = "<td><math>{}</math></td><td><math><mo>=</mo>{}</math></td><td><span>{}</span></td>"
+    return f"<table><tbody>{''.join(f'<tr>{cells.format(*row)}</tr>' for row in rows)}</table>"
+
+
+def test_a_formula_of_several_cells_is_drawn_in_the_pane_and_the_notice_box(
+    tmp_path: Path,
+) -> None:
+    half = "<mfrac><mi>a</mi><mn>2</mn></mfrac>"
+    table = aligned(("<mi>y</mi>", half, "(4)"), ("<mi>z</mi>", "<mi>b</mi>", "(5)"))
+    body = f"<h1>One</h1><p>We have</p>{table}<p>so it holds.</p>"
+    client, _config = server(tmp_path)
+    with client:
+        made = make(client, formula_epub(body), "book.epub")
+        assert made["job"]["state"] == "done", made["job"]
+        page = client.get(f"/documents/{made['doc']['id']}/listen").text
+    cell = '<mtd displaystyle="true"><mrow>'
+    row = f"<mtr>{cell}<mi>y</mi></mrow></mtd>{cell}<mo>=</mo>{half}</mrow></mtd></mtr>"
+    for where in (pane_of(page), text_of(page)):
+        first, second = math_boxes(where)
+        assert 'aria-label="Formula 4"' in first
+        assert 'aria-label="Formula 5"' in second
+        assert first.count(f'<math display="block"><mtable>{row}</mtable></math>') == 1
+        assert second.count("<mtr>") == 1
+
+
 def test_an_items_formula_is_its_lines_markup() -> None:
     document = epub_document()
     first, second = kinds(document)[BlockKind.FORMULA]

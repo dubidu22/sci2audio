@@ -47,6 +47,7 @@ from sci2audio.app.chooser import DeciderSource
 from sci2audio.app.playable import read_record, settings_key
 from sci2audio.app.playable import write_record as write_chapters
 from sci2audio.extraction.markup import PageReader
+from sci2audio.layout import tagged
 from sci2audio.web import audiobook as web_audiobook
 from sci2audio.web import create_app, player, tasks
 from sci2audio.web.audiobook import Audiobook, audiobook_of
@@ -1770,3 +1771,34 @@ def test_a_book_whose_sentences_a_display_formula_cuts_now_is_made_again(
     assert now is not None
     if not cut:
         assert now["time"] == shelf.within(METHODS)[0].time
+
+
+def test_a_book_whose_equation_table_is_formulas_now_is_made_again(tmp_path: Path) -> None:
+    """One notice of a table became one a formula, so every block after it has another
+    number: the chapters stay, and the position stays at its sentence."""
+    cells = "<td><math><mi>{0}</mi></math></td><td><math><mo>=</mo><mi>b</mi></math></td>"
+    rows = "".join(
+        f"<tr>{cells.format(name)}<td>({n})</td></tr>" for n, name in enumerate("xyz", 1)
+    )
+    chapters = {"Introduction": INTRODUCTION, "Methods": METHODS, "Results": RESULTS}
+    paper = make_epub(
+        *(f"<h1>{t}</h1><p>We have</p><table>{rows}</table><p>{x}</p>" for t, x in chapters.items())
+    )
+    shelf = Shelf(tmp_path, paper=paper, name="paper.epub")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(PageReader, "older", True)
+        patch.setattr(tagged, "_equations", lambda units: units)
+        shelf.made(OLDER, chapters=[1, 2])
+    old = json.loads((shelf.work / "document.json").read_text(encoding="utf-8"))
+    assert [b["kind"] for b in old["blocks"]].count("table") == 3
+    shelf.listened(METHODS)
+    shelf.sounds_otherwise()
+    done = shelf.regenerated()
+    new = json.loads((shelf.work / "document.json").read_text(encoding="utf-8"))
+    assert [b["kind"] for b in new["blocks"]].count("formula") == 9
+    assert chapter_titles(shelf) == ["Methods", "Results"]
+    told = done["progress"]["position"]
+    assert (told["placed"], told["index"]) == ("sentence", 1)
+    now = shelf.kept()
+    assert now is not None
+    assert now["time"] == shelf.within(METHODS)[0].time

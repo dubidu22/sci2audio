@@ -4,7 +4,8 @@ Each spine document becomes a page without positions. Each block element (a para
 heading, a list item, a table cell, ...) becomes a text line made of styled runs, and each run
 keeps its markup as tags (D-306, D-307): the element names from below ``<body>`` down to the
 run, each followed by its ``#id``, ``epub:`` and ``role:`` tokens, ``lang:``, ``hidden``,
-``aria-hidden``, ``display:block`` for a display formula, and a ``link:<item id>`` or
+``aria-hidden``, ``display:block`` for a display formula, ``row:`` and ``rows:`` for the place
+of a formula or its number in a table (#2479), and a ``link:<item id>`` or
 ``href:<as stored>`` for a link. Pictures keep their alternative text and where the file
 stores them (`Picture.ref`), and `Page.order` keeps where they stand between the lines. The
 navigation document (or, failing that, the NCX) fills `Content.outline`; the package file
@@ -26,7 +27,7 @@ import re
 import xml.etree.ElementTree as ET
 import zipfile
 import zlib
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from xml.parsers import expat
@@ -186,7 +187,10 @@ def extract_epub_picture(path: Path, ref: str) -> PictureFile | None:
 
 
 def extract_epub_formulas(
-    path: Path, sha256: str, lines: Mapping[str, str]
+    path: Path,
+    sha256: str,
+    lines: Mapping[str, str],
+    cells: Sequence[tuple[str, ...]] = (),
 ) -> dict[str, str] | None:
     """The formulas of the EPUB at `path` drawn as MathML (#2474): for each line of `lines`
     (a line's id and its text in a record) whose <math> elements can be drawn, their markup
@@ -197,6 +201,9 @@ def extract_epub_formulas(
     asked for must come back with the same text; else the record was made from another file
     or by a reader that numbered lines otherwise, and None is given, as for a file that is
     gone or cannot be read. A book whose formulas can all be read but none drawn gives {}.
+
+    Each group of `cells` names lines of `lines` that are the cells of one formula, of an
+    equation table: they are drawn together, under the group's first line, or not at all.
 
     A record that this reading does not give is tried once more as the reader read before
     #2479 (`Recorder.older`), so an audiobook made then keeps its drawn formulas."""
@@ -225,6 +232,7 @@ def extract_epub_formulas(
         finally:
             book.close()
         if recorder.texts == dict(lines):
+            recorder.join(cells)
             return recorder.found
     return None
 

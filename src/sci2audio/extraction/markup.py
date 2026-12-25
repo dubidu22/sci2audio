@@ -17,12 +17,13 @@ from __future__ import annotations
 import posixpath
 import re
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from urllib.parse import unquote, urlsplit
 
 from sci2audio.core import Page, PageMarker, Picture, TextLine, TextRun
 from sci2audio.extraction.htmlparser import HTMLParser, endtagopen, locatetagend
-from sci2audio.extraction.mathml import ANNOTATIONS, MAX_BOOK, Formula
+from sci2audio.extraction.mathml import ANNOTATIONS, MAX_BOOK, Cell, Formula, table_of
 
 MAX_TAGGED = 100  # nested elements that add tags; deeper ones add none
 MAX_TAGS = 200  # tags one element carries, its ancestors' included; more are left out
@@ -86,6 +87,14 @@ _ALONE = re.compile(
     rf"\s*(?:{_NUMBER}\s*)?\0[\0\s]*(?:{_STOP}\s*)?"
     rf"|\s*\0[\0\s]*(?:{_STOP}\s*)?{_NUMBER}\s*(?:{_STOP}\s*)?"
 )
+
+# a line of a table that may hold a formula's number or stop: layout decides, from its rows
+_NO_WORDS = re.compile(rf"\W*(?:{_NUMBER}\W*)?")
+_ASIDE_LENGTH = 40  # characters
+_MAX_SPAN = 99  # rows or columns one cell is taken to span
+_MAX_COLUMNS = 40  # of a table whose cells are drawn as one formula
+_SPAN = re.compile(r"\d{1,5}")
+_CELL_ALIGN = re.compile(r"(?:^|\s)ltx_align_(left|right)(?:\s|$)")  # as LaTeXML names it
 
 
 def clean_path(path: str) -> str | None:
@@ -285,15 +294,18 @@ class Recorder:
 
     With `older` the reader gives the lines as it did before #2479, for a record made then:
     annotations read as text, prefixed MathML under the names the file writes, and a display
-    formula in the line it stands in."""
+    formula in the line it stands in.
+
+    `cells` keeps where in its table each line of `found` stands, for `join`."""
 
     wanted: frozenset[str]
     older: bool = False
     texts: dict[str, str] = field(default_factory=dict)
     found: dict[str, str] = field(default_factory=dict)
+    cells: dict[str, Cell] = field(default_factory=dict)
     size: int = 0
 
-    def keep(self, line: TextLine, formulas: list[str | None]) -> None:
+    def keep(self, line: TextLine, formulas: list[str | None], cell: Cell | None) -> None:
         if line.id not in self.wanted:
             return
         self.texts[line.id] = line.text
@@ -305,6 +317,24 @@ class Recorder:
         markup = "".join(drawn)
         self.size += len(markup)
         self.found[line.id] = markup
+        if cell is not None and len(drawn) == 1:
+            self.cells[line.id] = cell
+
+    def join(self, groups: Iterable[tuple[str, ...]]) -> None:
+        """The lines of each group, cells of one formula of an equation table, drawn as one
+        formula under the group's first line; none of them where one cannot be (#2479)."""
+        for group in groups:
+            parts = [
+                (self.cells[line], self.found[line])
+                for line in group
+                if line in self.cells and line in self.found
+            ]
+            for line in group:
+                self.found.pop(line, None)
+            markup = table_of(parts) if len(parts) == len(group) else None
+            if markup is not None and self.size <= MAX_BOOK:
+                self.size += len(markup)
+                self.found[group[0]] = markup
 
 
 @dataclass
@@ -314,6 +344,51 @@ class _Svg:
     title: list[str] = field(default_factory=list)
     pictures: list[int] = field(default_factory=list)
     length: int = 0  # characters of the title, bounded as a line is (#329)
+
+
+class _Table:
+    """An open <table>: the row and the cell being read, and the row of its last line."""
+
+    __slots__ = (
+        *("align", "column", "columns", "covered", "free", "line_row", "number", "row", "rows"),
+    )
+
+    def __init__(self, number: int) -> None:
+        self.number = number  # counted on the page, for `Cell`
+        self.row = self.line_row = 0
+        self.column = self.free = 0  # the open cell's first column, the first one after it
+        self.rows = self.columns = 1  # what the open cell spans
+        self.align = ""
+        self.covered: dict[int, int] = {}  # a column that a cell above spans → its last row
+
+    def start_row(self) -> None:
+        self.row += 1
+        self.free = 0
+
+    def start_cell(self, attrs: dict[str, str | None]) -> None:
+        self.rows, self.columns = _span(attrs, "rowspan"), _span(attrs, "colspan")
+        while self.covered.get(self.free, -1) >= self.row:
+            self.free += 1
+        self.column, self.free = self.free, min(self.free + self.columns, _MAX_COLUMNS)
+        if self.rows > 1:
+            last = self.row + self.rows - 1
+            self.covered.update(dict.fromkeys(range(self.column, self.free), last))
+        found = _CELL_ALIGN.search(attrs.get("class") or "")
+        self.align = found[1] if found else (attrs.get("align") or "").strip().lower()
+
+    def cell(self) -> Cell | None:
+        """Where the line being read stands; None in a column too far to the right."""
+        if self.column + self.columns > _MAX_COLUMNS:
+            return None
+        return Cell(self.number, self.row, self.column, self.rows, self.columns, self.align)
+
+
+def _span(attrs: dict[str, str | None], name: str) -> int:
+    """The rows or columns a cell spans; "0" is every row that follows."""
+    value = (attrs.get(name) or "").strip()
+    if not _SPAN.fullmatch(value):
+        return 1
+    return min(int(value) or _MAX_SPAN, _MAX_SPAN)
 
 
 class PageReader(TagLimitedParser):
@@ -361,6 +436,9 @@ class PageReader(TagLimitedParser):
         self.opening = False  # nothing of it is read yet: the line before it is still open
         self.displayed = False  # the line being read is a display formula that has ended
         self.anchored = 0  # the anchors in `pending` that came before the line's last words
+        self.tables: list[_Table] = []  # the open <table>s
+        self.tables_read = 0
+        self.last_table: _Table | None = None  # the one the last line stands in
 
     def read(self, text: str) -> None:
         self.feed(text)
@@ -505,6 +583,13 @@ class PageReader(TagLimitedParser):
             self.display, self.opening = len(self.stack), True
         if tag == "svg":
             self.svgs.append(_Svg())
+        if tag == "table":
+            self.tables_read += 1
+            self.tables.append(_Table(self.tables_read))
+        elif self.tables and tag == "tr":
+            self.tables[-1].start_row()
+        elif self.tables and tag in ("td", "th"):
+            self.tables[-1].start_cell(attrs)
         if marker is not None and not marker.label:
             self.holding.append((len(self.stack), marker))
 
@@ -566,6 +651,8 @@ class PageReader(TagLimitedParser):
             alt = fold("".join(svg.title))
             for index in svg.pictures:
                 self.pictures[index] = replace(self.pictures[index], alt=alt)
+        if element.name == "table" and self.tables and not self.skipping:
+            self.tables.pop()
         if len(self.stack) < self.annotation:
             self.annotation = 0
 
@@ -694,6 +781,8 @@ class PageReader(TagLimitedParser):
         self.line_length = 0
         if runs:
             self.budget.spend()
+            if place := self.in_row(runs):
+                runs[0] = replace(runs[0], tags=self.intern((*runs[0].tags, *place)))
             if self.continues:
                 runs = [replace(run, tags=self.intern((*run.tags, "br"))) for run in runs]
             line = TextLine(f"p{self.number}-l{len(self.lines) + 1}", tuple(runs))
@@ -707,7 +796,8 @@ class PageReader(TagLimitedParser):
             self.place(line.id)
             self.continues = continued
             if self.recorder is not None:
-                self.recorder.keep(line, self.formulas)
+                cell = self.tables[-1].cell() if self.tables else None
+                self.recorder.keep(line, self.formulas, cell)
         else:
             self.unplaced += inline  # a line of white space only: the next item's
             if not continued:
@@ -716,6 +806,23 @@ class PageReader(TagLimitedParser):
             self.place(picture.id)
         self.waiting = []
         self.formulas, self.displayed = [], False
+
+    def in_row(self, runs: list[TextRun]) -> tuple[str, ...]:
+        """The tags that tell layout which row of a table a line of maths, or one that may
+        hold a formula's number, stands in (#2479): `row:new` for the first line of a table,
+        else `row:<rows after the line before>`, and `rows:<n>` in a cell that spans n rows.
+        Counted from the line before, so that a long table repeats few tags."""
+        table, before = self.tables[-1] if self.tables else None, self.last_table
+        self.last_table = table
+        if table is None or self.older:
+            return ()
+        down = "new" if table is not before else str(table.row - table.line_row)
+        table.line_row = table.row
+        if not any("math" in run.tags for run in runs):
+            text = "".join(run.text for run in runs[: _ASIDE_LENGTH + 1])
+            if len(text) > _ASIDE_LENGTH or not _NO_WORDS.fullmatch(text):
+                return ()
+        return (f"row:{down}", *((f"rows:{table.rows}",) if table.rows > 1 else ()))
 
     def place(self, item: str) -> None:
         self.order.append(item)

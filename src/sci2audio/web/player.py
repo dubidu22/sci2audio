@@ -1848,7 +1848,8 @@ def _heard_moves(run: StepRun, readalong: ReadAlong) -> dict[int, int]:
 
 def _drawn(block: Block, formulas: Mapping[str, str] | None) -> str:
     """What `formulas`, by line id, holds of the formula `block`, "" for nothing: at most one
-    of its lines is asked for (`figures.formula_lines`, `figures.tex_lines`)."""
+    of its lines has it (`figures.formula_lines`, `figures.tex_lines`; cells of an equation
+    table are drawn under the first of them)."""
     if not formulas:
         return ""
     return next((formulas[p.item] for p in block.parts if p.item in formulas), "")

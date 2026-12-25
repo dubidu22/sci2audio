@@ -20,7 +20,9 @@ D-340 to D-344). Layout reads each page in that order:
   file puts it, whole, even where it holds a ``pre`` with ``code``, whose runs lose the
   ``pre`` so the text steps read them as printed, #890); table lines are one TABLE per run
   of them, a ``caption`` inside cut out as
-  a CAPTION before it (D-412); SVG text is a FIGURE; then the innermost of ``h1``-``h6``
+  a CAPTION before it (D-412), but a run without a caption that holds only maths and
+  equation numbers is FORMULAs, one a number (#2479, `equations`); SVG text is a FIGURE;
+  then the innermost of ``h1``-``h6``
   (HEADING), ``figcaption`` (CAPTION), maths (FORMULA) and ``li`` (LIST_ITEM, D-415),
   except that maths inside a heading or a ``figcaption`` leaves it one. A line of maths
   with nothing beside it but one number "(2)" and the stop of its sentence is a FORMULA too,
@@ -77,6 +79,7 @@ from sci2audio.core import (
     TextLine,
 )
 from sci2audio.layout.captions import caption_label, opens_caption
+from sci2audio.layout.equations import formulas_of
 from sci2audio.layout.headings import (
     outline_entries,
     printed_number,
@@ -90,7 +93,7 @@ from sci2audio.layout.maths import MATHS, aside_number, display_number
 from sci2audio.layout.settings import LayoutSettings
 
 # tags that are not element names: attribute tokens (D-307) and flags
-_TOKENS = ("#", "epub:", "role:", "lang:", "link:", "href:", "display:")
+_TOKENS = ("#", "epub:", "role:", "lang:", "link:", "href:", "display:", "row:", "rows:")
 _FLAGS = frozenset({"br", "hidden", "aria-hidden"})
 _HIDDEN = frozenset({"hidden", "aria-hidden"})
 _NOTE = frozenset(
@@ -141,7 +144,7 @@ def build_tagged(content: Content, settings: LayoutSettings) -> Document:
     the code notice, and the ``pre`` would keep the text steps from reading it as printed
     inline code (#890). A later comparison of the two contents must expect this."""
     items = content.items()
-    units = [unit for page in content.pages for unit in _merged(_units(page, items))]
+    units = [unit for page in content.pages for unit in _equations(_merged(_units(page, items)))]
     lines = {line.id: line for page in content.pages for line in page.lines}
     blocks = [_block(unit, lines) for unit in units]
     blocks = _described(blocks, units)
@@ -318,6 +321,27 @@ def _merged(units: list[_Unit]) -> list[_Unit]:
         else:
             out.append(unit)
         k += 1
+    return out
+
+
+def _equations(units: list[_Unit]) -> list[_Unit]:
+    """Each table that is an equation table as its formulas (#2479): no caption stands beside
+    it, and it holds nothing but maths and numbers (`equations.formulas_of`)."""
+    out: list[_Unit] = []
+    for k, unit in enumerate(units):
+        lines = [item for item in unit.items if isinstance(item, TextLine)]
+        if (
+            unit.kind is BlockKind.TABLE
+            and len(lines) == len(unit.items)
+            and all(u.kind is not BlockKind.CAPTION for u in units[max(k - 1, 0) : k + 2])
+            and (formulas := formulas_of(lines))
+        ):
+            out += [
+                _Unit(BlockKind.FORMULA, unit.page, [*formula.lines], number=formula.number)
+                for formula in formulas
+            ]
+        else:
+            out.append(unit)
     return out
 
 
