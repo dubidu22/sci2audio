@@ -9,6 +9,8 @@ documented to write it, not taken from files they made.
 from __future__ import annotations
 
 import re
+import string
+from collections.abc import Callable
 
 import pytest
 from epub_maker import make_epub, xhtml
@@ -18,6 +20,9 @@ from linear_time import assert_linear
 
 from sci2audio.extraction import read_epub
 from sci2audio.extraction.markup import Anchors, PageReader, Recorder
+from sci2audio.layout import build_document
+from sci2audio.testing import rebuilt_from_script
+from sci2audio.textprep import StepContext, run_steps, spoken_text
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -205,6 +210,113 @@ def test_pretty_printed_maths_gives_the_same_line(maths: str) -> None:
 def test_no_letter_or_digit_of_a_formula_is_lost_or_added(maths: str) -> None:
     printed = re.sub(r"<[^>]*>", "", maths)
     assert sorted(filter(str.isalnum, line(maths, "", "."))) == sorted(filter(str.isalnum, printed))
+
+
+# ---- what the listener hears after every step --------------------------------------------------
+
+SO, ALSO = "So it is {} here.", "Also ist es {} hier."
+
+
+def heard(written: str, language: str) -> str:
+    """What is heard for the formula `written` in a sentence, the same on a second run."""
+    before, after = (SO if language == "en" else ALSO).split("{}")
+    document = build_document(
+        read_epub(make_epub(f"<p>{before}<math>{written}</math>{after}</p>"), "book.epub")
+    )
+    context = StepContext(language)
+    first = run_steps(document, context, strict=True).script()
+    again = run_steps(rebuilt_from_script(document, first), context, strict=True).script()
+    assert spoken_text(again) == spoken_text(first)
+    return spoken_text(first).removeprefix(before).removesuffix(after)
+
+
+@pytest.mark.parametrize(
+    ("maths", "english", "german"),
+    [
+        (frac("1", "2"), "1 half", "ein halb"),
+        (frac("3", "4"), "3 quarters", "3 Viertel"),
+        (E_IS, "E equals m c squared", "E gleich m c Quadrat"),
+        (sup("x", "3"), "x cubed", "x hoch 3"),
+        (sup("10", "\u22123"), "10 to the power of minus 3", "10 hoch minus 3"),
+        (sup("A", "\u22121"), "A to the power of minus 1", "A hoch minus 1"),
+        (
+            row("3\u00d7") + sup("10", "8"),
+            "3 times 10 to the power of 8",
+            "3 mal 10 hoch 8",
+        ),
+        (row("f(2)"), "f(2)", "f(2)"),
+        (row("p<0.05"), "p less than 0.05", "p kleiner als 0 Komma 0 5"),
+        (el("msubsup", row("x"), row("i"), row("2")), "x i squared", "x i Quadrat"),
+        # an operand in brackets is no unit's number, and a limit no quantity
+        (el("msqrt", row("2")) + row("m"), "√(2) m", "√(2) m"),
+        (el("munderover", row("∑"), row("i=1"), row("m")), "∑ (i equals 1) m", None),
+    ],
+)
+def test_a_formula_is_heard_as_its_parts(maths: str, english: str, german: str | None) -> None:
+    assert heard(maths, "en") == english
+    if german is not None:
+        assert heard(maths, "de") == german
+
+
+@pytest.mark.parametrize(
+    ("after", "expected"),
+    [
+        (".", "So 1 half. x squared."),
+        (" of it.", "So 1 half of it. x squared of it."),
+        (" [3].", "So 1 half. x squared."),
+        (" (Smith, 2019).", "So 1 half. x squared."),
+        ("[3], so.", "So 1 half[3], so. x squared[3], so."),
+        (", so.", "So 1 half, so. x squared, so."),
+    ],
+)
+def test_what_follows_a_formula_is_read_as_after_a_word(after: str, expected: str) -> None:
+    half, square = frac("1", "2"), sup("x", "2")
+    body = f"<p>So <math>{half}</math>{after} <math>{square}</math>{after}</p>"
+    document = build_document(read_epub(make_epub(body), "book.epub"))
+    assert spoken_text(run_steps(document, StepContext("en"), strict=True).script()) == expected
+
+
+LETTERS = string.ascii_letters + "αβγδελμνπρσφωΓΔΣΩΦ"
+WORD = re.compile(r"[^\W\d_]{2,}")
+# words that say what the formula prints
+SAID = {
+    "en": WORD.findall("one half equals plus minus squared cubed to the power of less than"),
+    "de": WORD.findall("ein halb gleich plus minus Quadrat hoch"),
+}
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+@pytest.mark.parametrize(
+    "written",
+    [
+        lambda a: row(f"{a} m"),
+        lambda a: row(f"2 {a} m"),
+        lambda a: sup(a, "2") + row("m"),
+        lambda a: row("3") + sup(a, "2") + row("g"),
+        lambda a: frac("1", "2") + row(f"{a} m"),
+        lambda a: frac(a, "m"),
+        lambda a: row("2") + frac(a, "s") + row("m"),
+        lambda a: row(f"{a}=2 m"),
+        lambda a: row("2") + sub(a, "i"),
+        lambda a: sub(a, "1") + sub("m", "2"),
+        lambda a: el("msubsup", row(a), row("1"), row("2")),
+        lambda a: sup("10", "6") + row(a),
+        lambda a: el("msqrt", row("2")) + row(a),
+        lambda a: el("munderover", row("∑"), row("i=1"), row(a)) + row("m"),
+        lambda a: el("msubsup", row("∫"), row("0"), row("1")) + row(f"{a} d x"),
+        lambda a: row("2") + el("mover", row(a), "<mo>¯</mo>") + row("g"),
+    ],
+)
+def test_no_letter_becomes_a_unit_or_a_word_by_what_is_added(
+    written: Callable[[str], str], language: str
+) -> None:
+    """Written "√2 m" a formula would be heard as "√2 metres", "2x y" as "2 times y"."""
+    for letter in LETTERS:
+        formula = written(letter)
+        together = re.sub(r"<[^>]*>", "", formula)
+        now = set(WORD.findall(heard(formula, language)))
+        before = set(WORD.findall(heard(el("mtext", together), language)))
+        assert now <= before.union(SAID[language]), letter
 
 
 # ---- what stands inside the maths --------------------------------------------------------------

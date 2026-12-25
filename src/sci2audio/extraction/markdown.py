@@ -36,15 +36,18 @@ from __future__ import annotations
 import hashlib
 import re
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from markdown_it import MarkdownIt
 from markdown_it.common.utils import escapeHtml
 from markdown_it.renderer import RendererHTML
+from markdown_it.rules_block import StateBlock
+from markdown_it.rules_inline import StateInline
 from markdown_it.token import Token
 from markdown_it.utils import EnvType, OptionsDict
 from mdit_py_plugins.dollarmath import dollarmath_plugin
+from mdit_py_plugins.dollarmath.index import math_block_dollar, math_inline_dollar
 from mdit_py_plugins.footnote import footnote_plugin
 from mdit_py_plugins.front_matter import front_matter_plugin
 
@@ -75,6 +78,7 @@ _LINE = re.compile(r"[^\r\n]*(?:\r\n?|\n)?")  # one printed line and its line en
 _BLANK = re.compile(r"[ \t]*(?:\r\n?|\n)?")  # a blank line, as CommonMark has it
 _DATE = re.compile(r"^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?")
 _TYPED = "sci2audio_formulas"  # the parse's env key of the `$$` blocks recorded (#2475)
+_UNENDED = "sci2audio_unended"  # and of the lines in which no `$$` block ends (#2479)
 _MATHS_TAGS = frozenset({"math", "role:math"})  # a line of maths, as layout finds it
 
 
@@ -226,6 +230,10 @@ def _parser() -> MarkdownIt:
     # As Pandoc: no space inside the dollars and no digit right after the closing one, so
     # "$5 and $10" stays text; display maths ends at a blank line.
     parser.use(dollarmath_plugin, allow_space=False, allow_digits=False, allow_blank_lines=False)
+    # as Pandoc too, a `$$` block needs no blank line before it (#2479)
+    ends = {"alt": ["paragraph", "reference", "blockquote", "list"]}
+    parser.block.ruler.at("math_block", _maths_block_rule(), ends)
+    parser.inline.ruler.at("math_inline", _maths_inline_rule())
     rules = {
         "front_matter": _nothing,
         "footnote_ref": _note_mark,
@@ -237,13 +245,69 @@ def _parser() -> MarkdownIt:
         "html_block": _html_block,
         "image": _image,
         "math_inline": _maths_inline,
-        "math_inline_double": _maths_block,
+        "math_inline_double": _maths_in_text,
         "math_block": _maths_block,
         "math_block_label": _maths_block,
     }
     for kind, rule in rules.items():
         parser.add_render_rule(kind, rule)
     return parser
+
+
+def _maths_block_rule() -> Callable[[StateBlock, int, int, bool], bool]:
+    """The plugin's rule for a `$$` block, fit to end a paragraph: asked only whether one
+    starts here (`silent`), it leaves nothing behind; and once it has searched to the end of
+    a block in vain, it does not search again from the lines between (20,000 lines "$$a"
+    took 92 s)."""
+    rule = math_block_dollar(
+        label_normalizer=lambda label: re.sub(r"\s+", "-", label), allow_blank_lines=False
+    )
+
+    def maths_block(state: StateBlock, start: int, end: int, silent: bool) -> bool:
+        first = state.src[state.bMarks[start] + state.tShift[start] : state.eMarks[start]]
+        if not first.startswith("$$"):
+            return False
+        unended: dict[tuple[int, int], tuple[int, int]] = state.env.setdefault(_UNENDED, {})
+        since, until = unended.get((state.level, end), (0, 0))
+        if since <= start < until and "$$" not in first[2:]:
+            return False
+        line, tokens = state.line, len(state.tokens)
+        found = rule(state, start, end, False)
+        if not found and "$$" not in first[2:]:
+            until = next((n for n in range(start + 1, end) if state.isEmpty(n)), end)
+            unended[state.level, end] = (start, until)
+        if silent:
+            state.line = line
+            del state.tokens[tokens:]
+        return found
+
+    return maths_block
+
+
+def _maths_inline_rule() -> Callable[[StateInline, bool], bool]:
+    """The plugin's rule for `$...$`, and before it `$$...$$` as display maths where Pandoc
+    has it: no white space and no third dollar sign just inside, and none right after."""
+    single = math_inline_dollar(allow_space=False, allow_digits=False)
+    double = math_inline_dollar(allow_space=False, allow_digits=False, allow_double=True)
+
+    def maths_inline(state: StateInline, silent: bool) -> bool:
+        if state.src.startswith("$$", state.pos):
+            position, tokens = state.pos, len(state.tokens)
+            end = state.src.find("$$", position + 2)
+            inside = state.src[position + 2 : max(end, position + 2)]
+            if (
+                inside
+                and not (inside[0].isspace() or inside[-1].isspace() or inside[0] == "$")
+                and state.src[end + 2 : end + 3] != "$"
+                and double(state, True)
+            ):
+                state.pos = position
+                return double(state, silent)
+            state.pos = position
+            del state.tokens[tokens:]
+        return single(state, silent)
+
+    return maths_inline
 
 
 def _nothing(self: object, tokens: Sequence[Token], idx: int, *_: object) -> str:
@@ -320,10 +384,24 @@ def _maths_block(
     token = tokens[idx]
     tex = token.content.strip()
     label = f" ({token.info})" if token.type == "math_block_label" else ""
-    typed = env.get(_TYPED)
-    if typed is not None and token.type != "math_inline_double":  # a `$$` block (#2475)
-        typed.append((fold(tex + label), tex))
+    _record(env, tex + label, tex)
     return f'<div role="math">{escapeHtml(tex)}{escapeHtml(label)}</div>\n'
+
+
+def _maths_in_text(
+    self: object, tokens: Sequence[Token], idx: int, options: OptionsDict, env: EnvType
+) -> str:
+    """`$$...$$` inside a paragraph: a display formula, for which the page reader ends the
+    line, but not in a heading or a table (`markup.PageReader.displays`)."""
+    tex = tokens[idx].content.strip()
+    _record(env, tex, tex)
+    return f'<span role="math" display="block">{escapeHtml(tex)}</span>'
+
+
+def _record(env: EnvType, text: str, tex: str) -> None:
+    typed = env.get(_TYPED)
+    if typed is not None:  # (#2475)
+        typed.append((fold(text), tex))
 
 
 # ---- front matter ---------------------------------------------------------------------

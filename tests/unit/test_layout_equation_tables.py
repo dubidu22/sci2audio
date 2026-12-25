@@ -98,7 +98,7 @@ def test_each_equation_is_announced_by_its_number() -> None:
 @pytest.mark.parametrize(
     ("body", "expected"),
     [
-        (ONE, [("1", "E=mcc (1)")]),
+        (ONE, [("1", "E = m c c (1)")]),
         (TWO, [("1", "a =b (1)"), ("2", "c =d (2)")]),
         # three rows with one number, in the last row or in a cell that spans them
         (
@@ -125,46 +125,46 @@ def test_each_equation_is_announced_by_its_number() -> None:
         ),
         (
             table(row("a", "=b", left=number("1", 2)), row("", "=c"), row("d=e", left=number("2"))),
-            [("1", "(1) a =b =c"), ("2", "(2) d=e")],
+            [("1", "(1) a =b =c"), ("2", "(2) d = e")],
         ),
         # on the left, below a line without one
         (
             table(row("a=b"), row("c=d", left=number("1")), row("e=f", left=number("2"))),
-            [("", "a=b"), ("1", "(1) c=d"), ("2", "(2) e=f")],
+            [("", "a = b"), ("1", "(1) c = d"), ("2", "(2) e = f")],
         ),
         # lines after the last number are no part of its formula
-        (table(row("a=b", eqno=number("1")), row("c=d")), [("1", "a=b (1)"), ("", "c=d")]),
+        (table(row("a=b", eqno=number("1")), row("c=d")), [("1", "a = b (1)"), ("", "c = d")]),
         # two in one row
         (
             table(f"<tr><td>{maths('a=b')}</td>{number('1')}<td>{maths('c=d')}</td>{number('2')}"),
-            [("1", "a=b (1)"), ("2", "c=d (2)")],
+            [("1", "a = b (1)"), ("2", "c = d (2)")],
         ),
         # no number: one formula a table
         (table(row("a", "=b"), row("", "=c")), [("", "a =b =c")]),
         (table(row("a")), [("", "a")]),
         # two tables in a row
-        (ONE + TWO, [("1", "E=mcc (1)"), ("1", "a =b (1)"), ("2", "c =d (2)")]),
+        (ONE + TWO, [("1", "E = m c c (1)"), ("1", "a =b (1)"), ("2", "c =d (2)")]),
         (
             table(row("a=b")) + table(row("c=d", eqno=number("2"))) + table(row("e=f")),
-            [("", "a=b"), ("2", "c=d (2)"), ("", "e=f")],
+            [("", "a = b"), ("2", "c = d (2)"), ("", "e = f")],
         ),
         # the stop or the number inside the cell of the maths, or a stop in its own
-        (f"<table><tr><td>{maths('a=b')}, (2)</td></tr></table>", [("2", "a=b, (2)")]),
+        (f"<table><tr><td>{maths('a=b')}, (2)</td></tr></table>", [("2", "a = b, (2)")]),
         (
             f"<table><tr><td>{maths('a=b')}</td><td>.</td>{number('A.2')}</tr></table>",
-            [("A.2", "a=b . (A.2)")],
+            [("A.2", "a = b . (A.2)")],
         ),
         (
             f"<table><tr><td>{maths('a=b')}</td>{number('2')}<td>.</td></tr></table>",
-            [("2", "a=b (2) .")],
+            [("2", "a = b (2) .")],
         ),
         # a layout table around one formula, also in a list, a quotation or another table
         (f"<table><tr><td>{maths('E', 'block')}</td></tr></table>", [("", "E")]),
-        (f"<ul><li>{table(row('a=b', eqno=number('1')))}</li></ul>", [("1", "a=b (1)")]),
-        (f"<ul><li><table><tr><td>{maths('a=b')}.</td></tr></table></li></ul>", [("", "a=b.")]),
+        (f"<ul><li>{table(row('a=b', eqno=number('1')))}</li></ul>", [("1", "a = b (1)")]),
+        (f"<ul><li><table><tr><td>{maths('a=b')}.</td></tr></table></li></ul>", [("", "a = b.")]),
         (f"<table><tr><td>{TWO}</td></tr></table>", [("1", "a =b (1)"), ("2", "c =d (2)")]),
         # a table in the file without rows or an end
-        (f"<table><td>{maths('a=b')}<td>(1)", [("1", "a=b (1)")]),
+        (f"<table><td>{maths('a=b')}<td>(1)", [("1", "a = b (1)")]),
     ],
 )
 def test_an_equation_table_is_one_formula_a_number(
@@ -242,14 +242,14 @@ def test_a_table_with_a_caption_stays_one_table(body: str) -> None:
 
 def test_an_equation_table_in_a_note_stays_part_of_it() -> None:
     body = f'<aside epub:type="footnote"><p>So</p>{ONE}</aside>'
-    assert shape(body) == ["footnote: So E=mcc (1)"]
+    assert shape(body) == ["footnote: So E = m c c (1)"]
 
 
 def test_words_beside_an_equation_table_are_still_read() -> None:
     body = f"<p>We have</p>{ONE}where it holds (2).<p>(3)</p>"
     assert shape(body) == [
         "paragraph: We have",
-        ("1", "E=mcc (1)"),
+        ("1", "E = m c c (1)"),
         "paragraph: where it holds (2).",
         "paragraph: (3)",
     ]
@@ -294,7 +294,7 @@ def test_no_word_is_ever_in_a_formula_and_none_is_lost(pieces: list[str]) -> Non
     assert sorted(items) == sorted(document.content.items()), "every line in one block"
     for block in document.blocks:
         if block.kind is FORMULA:
-            assert set(block.text) <= set("a=bc(123).\n")
+            assert set(block.text) <= set("a = bc(123).\n")
             assert set(block.text) & set("ac"), "a formula holds maths"
 
 

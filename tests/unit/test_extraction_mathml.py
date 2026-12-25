@@ -533,7 +533,7 @@ def formula_lines(content: Content) -> dict[str, str]:
 def test_the_formulas_come_back_under_the_line_ids_read_epub_gives(tmp_path: Path) -> None:
     path, content = formula_book(tmp_path)
     lines = formula_lines(content)
-    assert list(lines.values()) == ["x=−b±b2−4ac2a", "x", "ab"]
+    assert list(lines.values()) == ["x = (−b ± √(b^2 − 4ac))/(2a)", "x", "a/b"]
     found = extract_epub_formulas(path, content.source.sha256, lines)
     first, undrawable, second = lines
     assert found == {
