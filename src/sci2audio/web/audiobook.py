@@ -56,7 +56,7 @@ from sci2audio.app.audiobook import (
     book_key,
     book_stamps,
 )
-from sci2audio.app.chapter_match import chapters_now, made_chapters
+from sci2audio.app.chapter_match import chapters_now, made_chapters, without_annotations
 from sci2audio.app.files import real_folder
 from sci2audio.app.placing import sentence_at, start_of
 from sci2audio.app.playable import ChapterRecord, read_record
@@ -530,7 +530,7 @@ def _kept_in(book: Audiobook, read: tuple[str, ...], stamps: tuple[str, ...]) ->
     if position is None:
         return Regenerating(stamps)
     listed = made_chapters(book.work, book.chapter_record)
-    chapters = None if listed is None else listed.titles
+    chapters = None if listed is None else without_annotations(listed.titles, book.laid_out)
     if current is None:
         if position.index is None or position.within is None:
             return Regenerating(stamps)

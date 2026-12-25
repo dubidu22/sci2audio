@@ -336,11 +336,6 @@ def test_a_class_of_a_cell_other_than_the_apps_alignment_is_dropped() -> None:
             "</mtext>",
             id="mutation through mtext, table, mglyph and style",
         ),
-        pytest.param(
-            "<semantics><mi>x</mi><annotation-xml encoding='text/html'><p>a</p>"
-            "</annotation-xml></semantics>",
-            id="annotation-xml holding a paragraph",
-        ),
         pytest.param('<mtext><a href="javascript:alert(1)">y</a></mtext>', id="a link in mtext"),
         pytest.param("<mi><b>x</b></mi>", id="an element in mi"),
     ],
@@ -353,6 +348,7 @@ def test_annotation_xml_with_html_inside_is_dropped_whole() -> None:
     found = drawn(
         "<math><semantics><mi>x</mi><annotation-xml encoding='application/xhtml+xml'>"
         "<b>bold</b><img src='x' onerror='alert(1)'/><span onclick='y()'>s</span>"
+        "<p>a paragraph</p><script>alert(1)</script>"  # no line break, no cut (#2479)
         "</annotation-xml></semantics></math>"
     )
     assert found == block("<mi>x</mi>")
@@ -537,7 +533,7 @@ def formula_lines(content: Content) -> dict[str, str]:
 def test_the_formulas_come_back_under_the_line_ids_read_epub_gives(tmp_path: Path) -> None:
     path, content = formula_book(tmp_path)
     lines = formula_lines(content)
-    assert list(lines.values()) == ["x=−b±b2−4ac2a", "x", "ab\\frac{a}{b}"]
+    assert list(lines.values()) == ["x=−b±b2−4ac2a", "x", "ab"]
     found = extract_epub_formulas(path, content.source.sha256, lines)
     first, undrawable, second = lines
     assert found == {

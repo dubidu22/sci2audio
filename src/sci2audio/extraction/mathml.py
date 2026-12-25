@@ -38,7 +38,8 @@ _LAYOUT = frozenset(
     }
 )
 _READ = _TOKENS | _LAYOUT | {"semantics", "mfenced"}  # read inside <math>; written: below
-_ANNOTATIONS = frozenset({"annotation", "annotation-xml"})
+# they repeat their formula in TeX, StarMath or content MathML, and are never read (#2479)
+ANNOTATIONS = frozenset({"annotation", "annotation-xml"})
 _INLINE = frozenset({"span", "b", "i", "em", "strong"})  # inside <mtext>: their text only
 _CHILDREN = {
     **dict.fromkeys(("mfrac", "mroot", "msub", "msup", "munder", "mover"), 2),
@@ -153,7 +154,7 @@ class Formula:
             self.ignoring += 1
             return
         top = self.stack[-1]
-        if name in _ANNOTATIONS and top.name == "semantics":
+        if name in ANNOTATIONS and top.name == "semantics":
             top.children.append(_DROPPED)
             self.ignoring = 1
             return

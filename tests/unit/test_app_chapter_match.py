@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 from app_helpers import document_with
+from epub_maker import make_epub
 from test_audiobook_object import chapter_record
 
 from sci2audio.app import EVERY_CHAPTER
@@ -19,10 +20,15 @@ from sci2audio.app.chapter_match import (
     chapters_now,
     chapters_to_make,
     made_chapters,
+    without_annotations,
 )
+from sci2audio.app.chapters import find_chapters
 from sci2audio.app.job import ChaptersDifferError
 from sci2audio.app.playable import ChapterRecord
 from sci2audio.core import Document, Section, to_data
+from sci2audio.extraction import read_epub
+from sci2audio.extraction.markup import PageReader
+from sci2audio.layout import build_document
 
 INTRO, METHODS, RESULTS, END = "Introduction", "Methods", "Results", "Conclusion"
 BOOK = (INTRO, METHODS, RESULTS, END)
@@ -238,3 +244,95 @@ def test_without_a_list_a_book_is_judged_by_its_indices(
         with pytest.raises(ChaptersDifferError):
             chapters_to_make(tmp_path, planned, (0, 2), document("Abstract", *BOOK))
     assert chapters_to_make(tmp_path, None, None, document(*BOOK)) is None
+
+
+# ---- a title whose formula was read with its annotation (#2479) ---------------------------------
+
+
+def maths(letter: str, white: str = "") -> str:
+    return (
+        f"<math><semantics><mi>{letter}</mi>{white}<annotation encoding='application/x-tex'>"
+        f"{letter}{white}</annotation></semantics></math>"
+    )
+
+
+def titled(*titles: str, nav: tuple[str, ...] = ()) -> bytes:
+    """A book with one chapter for each heading, or for each label of `nav` without one."""
+    if nav:
+        entries = "".join(
+            f'<li><a href="c{n}.xhtml">{label}</a></li>' for n, label in enumerate(nav, 1)
+        )
+        return make_epub(*("<p>Words.</p>" for _ in nav), nav_entries=entries)
+    return make_epub(*(f"<h1>{title}</h1><p>Words.</p>" for title in titles))
+
+
+def as_read(data: bytes, older: bool = False) -> Document:
+    """`data` laid out now, or as the reader before #2479 read it: with its annotations."""
+    with pytest.MonkeyPatch.context() as patch:
+        if older:
+            patch.setattr(PageReader, "older", True)
+            patch.setattr("sci2audio.extraction.epub.ANNOTATIONS", frozenset())
+        return build_document(read_epub(data, "book.epub"))
+
+
+def titles_of(document: Document) -> list[str]:
+    return [chapter.title for chapter in find_chapters(document)]
+
+
+def left_by(work: Path, document: Document, *, left_out: tuple[int, ...] = ()) -> None:
+    """The records of a finished book of `document`."""
+    finished(work, *titles_of(document), left_out=left_out)
+    (work / "document.json").write_text(json.dumps(to_data(document)), encoding="utf-8")
+
+
+def test_a_chapter_is_found_again_by_its_title_without_the_annotation(tmp_path: Path) -> None:
+    """Refused, the person would have to make the whole book anew from Prepare."""
+    book = titled("One", f"Bounds on {maths('x')}", f"Bounds on {maths('y')} here", "Last")
+    old, now = as_read(book, older=True), as_read(book)
+    assert titles_of(old) == ["One", "Bounds on xx", "Bounds on yy here", "Last"]
+    assert titles_of(now) == ["One", "Bounds on x", "Bounds on y here", "Last"]
+    left_by(tmp_path, old, left_out=(0,))
+    assert chapters_to_make(tmp_path, None, (2, 1), now) == (2, 1)
+    assert chapters_to_make(tmp_path, None, None, now) == (1, 2, 3)
+    # an unfinished book has the document alone
+    (tmp_path / "audio.json").unlink()
+    assert chapters_to_make(tmp_path, None, (2, 1), now) == (2, 1)
+
+
+@pytest.mark.parametrize("white", [" ", "\n  "])
+def test_white_space_around_an_annotation_hides_no_chapter(tmp_path: Path, white: str) -> None:
+    book = titled("One", f"On {maths('x', white)}, again", f"On {maths('y', white)} here")
+    left_by(tmp_path, as_read(book, older=True))
+    assert chapters_to_make(tmp_path, None, (1, 2), as_read(book)) == (1, 2)
+
+
+def test_a_chapter_named_by_the_table_of_contents_is_found_again(tmp_path: Path) -> None:
+    book = titled(nav=("One", f"On {maths('x')}", f"On {maths('y')}"))
+    old, now = as_read(book, older=True), as_read(book)
+    assert titles_of(old) == ["One", "On xx", "On yy"]
+    assert titles_of(now) == ["One", "On x", "On y"]
+    left_by(tmp_path, old)
+    assert chapters_to_make(tmp_path, None, (1, 2), now) == (1, 2)
+
+
+def test_a_title_read_otherwise_for_another_reason_still_stops_the_job(tmp_path: Path) -> None:
+    old = as_read(titled("One", f"On {maths('x')}", "Last"), older=True)
+    left_by(tmp_path, old)
+    for other in (titled("One", "On z", "Last"), titled("One", "Last")):
+        with pytest.raises(ChaptersDifferError):
+            chapters_to_make(tmp_path, None, (1,), as_read(other))
+    # two chapters that are one title now: which is which stays certain only by their places
+    twice = titled(f"On {maths('x')}", "One", "On x")
+    left_by(tmp_path, as_read(twice, older=True))
+    assert chapters_to_make(tmp_path, None, (0, 2), as_read(twice)) == (0, 2)
+
+
+def test_titles_of_another_document_are_left_as_they_are() -> None:
+    document = as_read(titled("One", f"On {maths('x')}"), older=True)
+    assert without_annotations(("One", "On xx"), document) == ("One", "On x")
+    assert without_annotations(("One", "On xy"), document) == ("One", "On xy")
+    assert without_annotations(("One",), document) == ("One",)
+    assert without_annotations(BOOK, None) == BOOK
+    # an epub:type "annotation" marks a person's note, not a formula's
+    noted = as_read(titled('One <span epub:type="annotation">note</span>'), older=True)
+    assert without_annotations(("One note",), noted) == ("One note",)

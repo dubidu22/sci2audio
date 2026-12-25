@@ -63,9 +63,11 @@ from sci2audio.extraction.markup import (
     check_line,
     clean_path,
     fold,
+    maths_name,
     resolve,
     resolve_links,
 )
+from sci2audio.extraction.mathml import ANNOTATIONS
 
 MAX_MEMBER = 64 * 1024 * 1024  # bytes one file in the zip may unpack to
 MAX_TOTAL = 512 * 1024 * 1024  # bytes all files read from one EPUB may unpack to
@@ -193,7 +195,10 @@ def extract_epub_formulas(
     Paired by proof, never by guess: the file's SHA-256 must be `sha256`, and every line
     asked for must come back with the same text; else the record was made from another file
     or by a reader that numbered lines otherwise, and None is given, as for a file that is
-    gone or cannot be read. A book whose formulas can all be read but none drawn gives {}."""
+    gone or cannot be read. A book whose formulas can all be read but none drawn gives {}.
+
+    A record that this reading does not give is tried once more as the reader read before
+    #2479 (`Recorder.older`), so an audiobook made then keeps its drawn formulas."""
     numbers: set[int] = set()
     for line in lines:
         match = _LINE_ID.fullmatch(line)
@@ -206,20 +211,21 @@ def extract_epub_formulas(
         return None
     if hashlib.sha256(data).hexdigest() != sha256:
         return None
-    recorder = Recorder(frozenset(lines))
-    try:
-        book = _open(data, path.name)
-    except ExtractionError:
-        return None
-    try:
-        book.record(book.package(), recorder, numbers)
-    except ExtractionError:
-        return None
-    finally:
-        book.close()
-    if recorder.texts != dict(lines):
-        return None
-    return recorder.found
+    for older in (False, True):
+        recorder = Recorder(frozenset(lines), older)
+        try:
+            book = _open(data, path.name)
+        except ExtractionError:
+            return None
+        try:
+            book.record(book.package(), recorder, numbers)
+        except ExtractionError:
+            return None
+        finally:
+            book.close()
+        if recorder.texts == dict(lines):
+            return recorder.found
+    return None
 
 
 # ---- the zip -------------------------------------------------------------------------
@@ -650,6 +656,8 @@ class _NavReader(TagLimitedParser):
         self.label: list[str] | None = None  # text of the label being read
         self.label_length = 0  # its characters (#329)
         self.label_tag = ""
+        self.maths = 0  # open <math> elements in the label
+        self.annotated = False  # inside an annotation of one, which is not read (#2479)
         self.labelled: list[bool] = []  # per open <li>: label read already
         self.done = False
         self.budget = Budget()  # only its markup count is used
@@ -689,6 +697,10 @@ class _NavReader(TagLimitedParser):
             return
         if not self.nav:
             return
+        if self.label is not None:
+            name = maths_name(tag, self.maths > 0)
+            self.maths += name == "math"
+            self.annotated = self.annotated or (self.maths > 0 and name in ANNOTATIONS)
         if tag in ("ol", "ul"):
             self.lists += 1
         elif tag == "li":
@@ -704,13 +716,17 @@ class _NavReader(TagLimitedParser):
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         self.handle_starttag(tag, attrs)
-        if tag in ("a", "span", "li", "ol", "ul", "nav"):
+        if self.maths or tag in ("a", "span", "li", "ol", "ul", "nav"):
             self.handle_endtag(tag)
 
     def handle_endtag(self, tag: str) -> None:
         self.spend_markup()
         if not self.nav or self.done:
             return
+        name = maths_name(tag, self.maths > 0)
+        if self.maths and (name == "math" or name in ANNOTATIONS):
+            self.maths -= name == "math"
+            self.annotated = False
         if tag == "nav":
             self.nav -= 1
             self.done = self.nav == 0
@@ -721,6 +737,7 @@ class _NavReader(TagLimitedParser):
         elif tag == self.label_tag and self.label is not None:
             self.found[-1].title = fold("".join(self.label))
             self.label, self.label_tag = None, ""
+            self.maths, self.annotated = 0, False
             if self.labelled:  # its <li> may have closed first in damaged markup
                 self.labelled[-1] = True
 
@@ -728,7 +745,8 @@ class _NavReader(TagLimitedParser):
         if self.label is not None:
             self.label_length += len(data)
             check_line(self.label_length)
-            self.label.append(data)
+            if not self.annotated:
+                self.label.append(data)
 
 
 def _ncx_entries(root: ET.Element, path: str) -> list[_Entry]:
