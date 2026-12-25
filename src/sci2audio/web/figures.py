@@ -5,7 +5,7 @@ A PDF placeholder is shown as a crop of its page: one region a page its parts li
 union of their boxes with a small margin, rendered by extraction in the PDF reader's child
 process (`extract_pdf_regions`). An EPUB picture is read from the book by its `ref`
 (`extract_epub_picture`, D-310); an EPUB table without a picture keeps its text view, and an
-EPUB formula of one line is drawn from the MathML the book holds (#2474), rebuilt from
+EPUB formula of one line of maths is drawn from the MathML the book holds (#2474), rebuilt from
 allow-lists by extraction (`extract_epub_formulas`), its text kept in the fold: the book is
 read again when the page is drawn, once per book and set of formula lines (`Formulas`), and
 nothing is drawn unless the file and every line are the record's own. A Markdown file's
@@ -64,6 +64,7 @@ from sci2audio.extraction import (
     extract_pdf_regions,
     region_scale,
 )
+from sci2audio.layout import drawable_line
 
 if TYPE_CHECKING:
     from sci2audio.web.documents import StoredDocument
@@ -548,28 +549,29 @@ def _crops_in(figures: Path) -> Iterator[tuple[Path, float, int]]:
 
 def formula_lines(document: Document) -> dict[str, str]:
     """The lines whose formulas may be drawn from MathML, by id, with their text in the
-    record: the line of each FORMULA block of exactly one line, in an EPUB only (MathML
-    typed into a Markdown file keeps its text; its TeX is `tex_lines`)."""
-    return _one_line_formulas(document, SourceFormat.EPUB)
+    record: the line of maths of each FORMULA block that has one, beside it only the
+    formula's number or stop (`drawable_line`), in an EPUB only (MathML typed into a Markdown
+    file keeps its text; its TeX is `tex_lines`)."""
+    return _drawable(document, SourceFormat.EPUB)
 
 
 def tex_lines(document: Document) -> dict[str, str]:
     """The lines whose TeX may be drawn (#2475), as `formula_lines`, in a Markdown file
     only: an EPUB's TeX stays text, since nothing there says its delimiters are TeX."""
-    return _one_line_formulas(document, SourceFormat.MARKDOWN)
+    return _drawable(document, SourceFormat.MARKDOWN)
 
 
-def _one_line_formulas(document: Document, kind: SourceFormat) -> dict[str, str]:
+def _drawable(document: Document, kind: SourceFormat) -> dict[str, str]:
     content = document.content
     if content.source.format is not kind:
         return {}
-    texts = {line.id: line.text for page in content.pages for line in page.lines}
+    lines = {line.id: line for page in content.pages for line in page.lines}
     found: dict[str, str] = {}
     for block in document.blocks:
-        if block.kind is BlockKind.FORMULA and len(block.parts) == 1:
-            item = block.parts[0].item
-            if item in texts:
-                found[item] = texts[item]
+        if block.kind is BlockKind.FORMULA:
+            item = drawable_line(block, lines)
+            if item in lines:
+                found[item] = lines[item].text
     return found
 
 

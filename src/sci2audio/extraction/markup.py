@@ -6,10 +6,10 @@ element, made of styled runs whose tags are the markup around them (D-307), bold
 from the HTML default rendering (D-308), pictures with their alternative text and `ref`,
 `Page.order` for where they stand between the lines, and the page-break markers with the
 place where each stands (#135). The annotation beside a formula, which repeats it, is not
-read, and MathML with a namespace prefix is read as without (#2479). The HTML parser is a
-copy of CPython 3.13.18's (`htmlparser`), so broken markup reads the same on every Python
-version (#175); it recovers from malformed markup and never expands custom entities or
-fetches anything.
+read, MathML with a namespace prefix is read as without, and a display formula is a line of
+its own, as a browser shows it (#2479). The HTML parser is a copy of CPython 3.13.18's
+(`htmlparser`), so broken markup reads the same on every Python version (#175); it recovers
+from malformed markup and never expands custom entities or fetches anything.
 """
 
 from __future__ import annotations
@@ -69,6 +69,24 @@ _PAGE_BREAK_TYPE, _PAGE_BREAK_ROLE = "pagebreak", "doc-pagebreak"
 _WHITE_CHARS = " \t\n\r\f"  # HTML's ASCII white space; a no-break space is text
 _WHITE = re.compile(f"[{_WHITE_CHARS}]+")
 
+# a <math display="block"> in one of these stays in its line: two lines would be two headings
+# or captions, and a <pre> keeps the lines it was typed in (#2479)
+_KEEPS_FORMULA = ("h1", "h2", "h3", "h4", "h5", "h6", "caption", "figcaption", "pre")
+_DISPLAY = "display:block"  # the tag of a display formula, for layout
+_HIDDEN = frozenset({"hidden", "aria-hidden"})
+# the end of a sentence, a clause or a bracket around a formula
+_STOP = r"(?:[)\]}\u00bb\u201d\u2019\"']+[.,;:!?\u2026]?|[.,;:!?\u2026])"
+# right after a display formula it stays on the formula's line, or the next paragraph would
+# start with ", where"
+_STOP_AFTER = re.compile(rf"\s*{_STOP}(?=\s|$)")
+_NUMBER = r"\((?:[A-Z]\.?)?\d{1,3}(?:\.\d{1,2})*[a-z]?\)"  # "(2)", "(16a)", "(A.2)"
+# maths ("\0" for each run) and beside it only one number and a stop. `layout.maths` has the
+# pattern too, as no stage may import another; a test runs both over the same lines
+_ALONE = re.compile(
+    rf"\s*(?:{_NUMBER}\s*)?\0[\0\s]*(?:{_STOP}\s*)?"
+    rf"|\s*\0[\0\s]*(?:{_STOP}\s*)?{_NUMBER}\s*(?:{_STOP}\s*)?"
+)
+
 
 def clean_path(path: str) -> str | None:
     """A path inside the zip, normalised; None if it leaves the zip's root."""
@@ -103,6 +121,17 @@ def maths_name(tag: str, inside: bool) -> str:
 
 def fold(text: str) -> str:
     return _WHITE.sub(" ", text).strip(" ")
+
+
+def formula_alone(runs: tuple[TextRun, ...]) -> bool:
+    """True if a line of these runs prints maths and nothing else but one number and a stop.
+    What the file hides (the copy of a formula that KaTeX draws) is not printed."""
+    printed = (
+        "\0" if "math" in run.tags else run.text.replace("\0", " ")
+        for run in runs
+        if _HIDDEN.isdisjoint(run.tags)
+    )
+    return _ALONE.fullmatch("".join(printed)) is not None
 
 
 # ---- the text of one HTML document -------------------------------------------------------
@@ -250,12 +279,13 @@ class Budget:
 class Recorder:
     """The formulas of the lines `wanted`, recorded while `PageReader` reads (#2474): each
     wanted line's text, to pair it with a record's, and for each line whose <math> elements
-    can all be drawn (`mathml.Formula`), with no other text beside them, their cleaned
-    markup. Shared by all pages of a book: once its markup passes `MAX_BOOK` characters,
-    its later formulas stay text.
+    can all be drawn (`mathml.Formula`), with no other text beside them than a number and a
+    stop (`formula_alone`), their cleaned markup. Shared by all pages of a book: once its
+    markup passes `MAX_BOOK` characters, its later formulas stay text.
 
     With `older` the reader gives the lines as it did before #2479, for a record made then:
-    annotations read as text, and prefixed MathML under the names the file writes."""
+    annotations read as text, prefixed MathML under the names the file writes, and a display
+    formula in the line it stands in."""
 
     wanted: frozenset[str]
     older: bool = False
@@ -263,16 +293,18 @@ class Recorder:
     found: dict[str, str] = field(default_factory=dict)
     size: int = 0
 
-    def keep(self, line: str, text: str, formulas: list[str | None], loose: bool) -> None:
-        if line not in self.wanted:
+    def keep(self, line: TextLine, formulas: list[str | None]) -> None:
+        if line.id not in self.wanted:
             return
-        self.texts[line] = text
+        self.texts[line.id] = line.text
         drawn = [markup for markup in formulas if markup is not None]
-        if not formulas or loose or len(drawn) != len(formulas) or self.size > MAX_BOOK:
+        if not formulas or len(drawn) != len(formulas) or self.size > MAX_BOOK:
+            return
+        if not formula_alone(line.runs):
             return
         markup = "".join(drawn)
         self.size += len(markup)
-        self.found[line] = markup
+        self.found[line.id] = markup
 
 
 @dataclass
@@ -325,7 +357,10 @@ class PageReader(TagLimitedParser):
         self.formula: Formula | None = None  # the <math> being read, while recording
         self.formula_depth = 0  # its place on the stack, counted from 1
         self.formulas: list[str | None] = []  # of the line being read; None: not drawable
-        self.loose = False  # text outside a <math> in the line being read
+        self.display = 0  # the place on the stack, from 1, of the open display formula, or 0
+        self.opening = False  # nothing of it is read yet: the line before it is still open
+        self.displayed = False  # the line being read is a display formula that has ended
+        self.anchored = 0  # the anchors in `pending` that came before the line's last words
 
     def read(self, text: str) -> None:
         self.feed(text)
@@ -404,8 +439,6 @@ class PageReader(TagLimitedParser):
             return
         if self.formula is not None:
             self.formula.text(data)
-        elif self.recorder is not None and _WHITE.sub("", data):
-            self.loose = True
         if self.open["title"] and self.svgs:
             svg = self.svgs[-1]  # an SVG's title is its pictures' alternative text
             svg.length += len(data)
@@ -468,10 +501,23 @@ class PageReader(TagLimitedParser):
             self.formula.start(tag, attrs)
         elif tag == "math" and self.recorder is not None:
             self.formula, self.formula_depth = Formula(attrs), len(self.stack)
+        if tag == "math" and self.displays(attrs):
+            self.display, self.opening = len(self.stack), True
         if tag == "svg":
             self.svgs.append(_Svg())
         if marker is not None and not marker.label:
             self.holding.append((len(self.stack), marker))
+
+    def displays(self, attrs: dict[str, str | None]) -> bool:
+        """True if the <math> just opened, with `attrs`, is a display formula with a line of
+        its own. One the file hides breaks no line: its sentence is read without it."""
+        return (
+            _is_block(attrs)
+            and not self.older
+            and self.open["math"] == 1  # not inside another
+            and not any(self.open[name] for name in _KEEPS_FORMULA)
+            and _HIDDEN.isdisjoint(self.stack[-1].tags)
+        )
 
     def page_break(self, attrs: dict[str, str | None]) -> _Marker | None:
         """The marker an element with a page-break token starts (#135), placed where the
@@ -509,6 +555,9 @@ class PageReader(TagLimitedParser):
                 self.formula = None
             else:
                 self.formula.end()
+        if len(self.stack) < self.display:  # the display formula ended
+            self.displayed = not self.opening and bool(self.segments)
+            self.display, self.opening = 0, False
         self.open[element.name] -= 1
         if not self.open[element.name]:  # names of closed elements are not kept
             del self.open[element.name]
@@ -522,6 +571,8 @@ class PageReader(TagLimitedParser):
 
     def tags(self, tag: str, attrs: dict[str, str | None]) -> tuple[str, ...]:
         found = [tag]
+        if tag == "math" and _is_block(attrs) and not self.older:
+            found.append(_DISPLAY)
         if anchor := attrs.get("id"):
             found.append(f"#{anchor}")
         found += [f"epub:{token}" for token in (attrs.get("epub:type") or "").split()]
@@ -555,6 +606,7 @@ class PageReader(TagLimitedParser):
         self.pictures.append(picture)
         if self.in_line:  # inside a line: placed after that line
             self.waiting.append(picture)
+            self.anchored = len(self.pending)
         else:
             self.place(picture.id)
 
@@ -565,6 +617,26 @@ class PageReader(TagLimitedParser):
             return  # goes before the line, as a browser shows it (#328)
         for _, marker in self.holding:
             marker.hold(text)
+        if (self.opening or self.displayed) and self.printed(text):
+            if not self.opening and (stop := _STOP_AFTER.match(text)):
+                self.segment(stop.group())
+                text = text[stop.end() :]
+            self.opening = False
+            self.part()
+            if not text or self.folded_away(text):
+                return
+        self.segment(text)
+
+    def printed(self, text: str) -> bool:
+        """True for text a person sees here: no white space, and nothing the file hides."""
+        return _WHITE.fullmatch(text) is None and not (
+            self.stack and _HIDDEN & set(self.stack[-1].tags)
+        )
+
+    def segment(self, text: str) -> None:
+        """Keep a piece of text of the line being read."""
+        if self.pending and _WHITE.fullmatch(text) is None:
+            self.anchored = len(self.pending)
         self.in_line = True
         self.line_length += len(text)
         check_line(self.line_length)
@@ -587,6 +659,26 @@ class PageReader(TagLimitedParser):
         otherwise each keep a copy (#158). Only tags of kept pieces are interned, so
         this holds no more tuples than the budget allows."""
         return self.interned.setdefault(tags, tags)
+
+    def part(self) -> None:
+        """End the line being read where a display formula starts or has ended. An anchor or a
+        page marker after its last words belongs to what comes next, so that a link to the
+        formula finds the formula."""
+        formula, self.formula = self.formula, None  # the one that starts is not cut
+        words = len(self.segments)
+        while words and _WHITE.fullmatch(self.segments[words - 1][0]):
+            words -= 1
+        first = len(self.inline)
+        while first and (self.inline[first - 1].cut or 0) >= words:
+            first -= 1
+        anchors, markers = self.pending[self.anchored :], self.inline[first:]
+        del self.pending[self.anchored :], self.inline[first:]
+        self.flush()
+        for marker in markers:
+            marker.cut = None
+        self.pending += anchors
+        self.unplaced += markers
+        self.formula = formula
 
     def flush(self, continued: bool = False) -> None:
         """End the line being read; `continued` when a <br> or a line feed in <pre> ends it."""
@@ -615,7 +707,7 @@ class PageReader(TagLimitedParser):
             self.place(line.id)
             self.continues = continued
             if self.recorder is not None:
-                self.recorder.keep(line.id, text, self.formulas, self.loose)
+                self.recorder.keep(line, self.formulas)
         else:
             self.unplaced += inline  # a line of white space only: the next item's
             if not continued:
@@ -623,16 +715,20 @@ class PageReader(TagLimitedParser):
         for picture in self.waiting:
             self.place(picture.id)
         self.waiting = []
-        self.formulas, self.loose = [], False
+        self.formulas, self.displayed = [], False
 
     def place(self, item: str) -> None:
         self.order.append(item)
         for anchor in self.pending:
             self.anchors.items.setdefault((self.path, anchor), item)
-        self.pending = []
+        self.pending, self.anchored = [], 0
         for marker in self.unplaced:
             marker.item = item
         self.unplaced = []
+
+
+def _is_block(attrs: dict[str, str | None]) -> bool:
+    return (attrs.get("display") or "").strip().lower() == "block"
 
 
 def _runs(

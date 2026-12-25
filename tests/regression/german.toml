@@ -9364,3 +9364,47 @@ expected = [
     "Zwischen 5 und 10 Millimolar, 3 mal 10 hoch minus 3 Millimolar und 5 Mikromolar pro Minute.",
     "Tabelle 3 pM und Gruppe 2 nM, dazu 5 MM und 5 M.",
 ]
+
+[[case]]
+id = "de-citations-subject-after-a-comma-word"
+audit = 0
+issue = 2580
+language = "de"
+goal = "Eine Quelle gleich nach einem Kommawort, das einen Satz oder einen Teilsatz nach ';' eröffnet, ist dessen Subjekt, wenn ein Wort folgt, das sein Verb sein kann ('Es gilt [1]; jedoch, [2] widerspricht.' las 'Es gilt; jedoch, widerspricht.')."
+blocks = [
+    { kind = "paragraph", text = "Es gilt [1]; jedoch, [2] widerspricht." },
+    { kind = "paragraph", text = "Dagegen, [2, 3] zeigen das Gegenteil." },
+    { kind = "paragraph", text = "Es gilt; im Gegensatz dazu, (Müller, 2019) widerspricht." },
+    { kind = "paragraph", text = "Es gilt; jedoch, [2], es hält." },
+    { kind = "paragraph", text = "Jedoch, [2] die Methode versagt." },
+]
+expected = [
+    "Es gilt; jedoch, Quelle 2 widerspricht.",
+    "Dagegen, Quellen 2 und 3 zeigen das Gegenteil.",
+    "Es gilt; im Gegensatz dazu, Müller widerspricht.",
+    "Es gilt; jedoch, es hält.",
+    "Jedoch, die Methode versagt.",
+]
+
+[[case]]
+id = "de-citations-a-new-clause-after-a-needed-citation"
+audit = 0
+issue = 2581
+language = "de"
+goal = "Sind die Wörter vor einer nötigen Quelle und ';' ein Satz und folgt der nächsten Quelle ein kleines Wort, bleibt ';' stehen und die Quelle ist das Subjekt des nächsten Teilsatzes; eine Wendung, die den Satz nur eröffnet, behält die gemeinsame Liste."
+blocks = [
+    { kind = "paragraph", text = "Dies steht in [1]; [2] zeigt das Gegenteil." },
+    { kind = "paragraph", text = "Siehe [1]; [2] zeigt das Gegenteil." },
+    { kind = "paragraph", text = "Wie in [1]; [2] sehen wir es." },
+    { kind = "paragraph", text = "Wie gezeigt in [1]; [2] gilt es." },
+    { kind = "paragraph", text = "Nach [1]; [2] gilt es." },
+    { kind = "paragraph", text = "Dies steht in [1]; [2]." },
+]
+expected = [
+    "Dies steht in Quelle 1; Quelle 2 zeigt das Gegenteil.",
+    "Siehe Quelle 1; Quelle 2 zeigt das Gegenteil.",
+    "Wie in Quellen 1 und 2 sehen wir es.",
+    "Wie gezeigt in Quellen 1 und 2 gilt es.",
+    "Nach Quellen 1 und 2 gilt es.",
+    "Dies steht in Quellen 1 und 2.",
+]

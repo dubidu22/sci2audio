@@ -4,10 +4,11 @@ Each spine document becomes a page without positions. Each block element (a para
 heading, a list item, a table cell, ...) becomes a text line made of styled runs, and each run
 keeps its markup as tags (D-306, D-307): the element names from below ``<body>`` down to the
 run, each followed by its ``#id``, ``epub:`` and ``role:`` tokens, ``lang:``, ``hidden``,
-``aria-hidden``, and a ``link:<item id>`` or ``href:<as stored>`` for a link. Pictures keep
-their alternative text and where the file stores them (`Picture.ref`), and `Page.order` keeps
-where they stand between the lines. The navigation document (or, failing that, the NCX) fills
-`Content.outline`; the package file fills `Metadata`.
+``aria-hidden``, ``display:block`` for a display formula, and a ``link:<item id>`` or
+``href:<as stored>`` for a link. Pictures keep their alternative text and where the file
+stores them (`Picture.ref`), and `Page.order` keeps where they stand between the lines. The
+navigation document (or, failing that, the NCX) fills `Content.outline`; the package file
+fills `Metadata`.
 
 Only the standard library is used (D-305): `zipfile`, `xml.etree` for the container, the
 package file and the NCX, which are refused when they declare an entity, and a copy of
