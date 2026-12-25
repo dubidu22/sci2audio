@@ -14,8 +14,10 @@ lists every chapter of the document; an unfinished one has the document its run 
 Without either, the chapter record still has the titles of the chapters made.
 
 A title that holds a formula can read otherwise now though the book prints it as before: a
-reader before #2479 read the formula's annotation too ("Bounds on xx" for "Bounds on x"). The
-document of either kind of book tells which part was the annotation (`without_annotations`).
+reader before #2479 read the formula's annotation too ("Bounds on xx" for "Bounds on x") and
+ran its parts together ("Rate 12" for "Rate 1/2"). The document of either kind of book tells
+which part was maths, and of it the annotation: such titles are compared without annotations,
+and their maths by its letters and digits alone (`comparable`).
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ import json
 from collections import defaultdict
 from collections.abc import Container, Sequence
 from dataclasses import dataclass
+from itertools import groupby
 from pathlib import Path
 from typing import Any
 
@@ -100,13 +103,13 @@ def _document(work: Path) -> Document | None:
         return None
 
 
-def without_annotations(
+def comparable(
     titles: Sequence[str], document: Document | None, now: Document | None = None
 ) -> tuple[str, ...]:
-    """`titles`, those of the chapters of a book whose laid-out document is `document`, as
-    the reader reads them since #2479: without the annotations of their formulas. As they are
-    when the document has other chapters. A title from the table of contents, which keeps no
-    tags, is the one its entry has in `now`, the same file as this version reads it."""
+    """`titles`, those of the chapters of a book whose laid-out document is `document`, so
+    that one with a formula is the same whichever version read it (#2479). As they are when
+    the document has other chapters. A title from the table of contents, which keeps no tags,
+    is the one its entry has in `now`, the same file as this version reads it."""
     if document is None:
         return tuple(titles)
     chapters = find_chapters(document)
@@ -114,6 +117,8 @@ def without_annotations(
         return tuple(titles)
     lines = {line.id: line for page in document.content.pages for line in page.lines}
     entries = {} if now is None else _entries_now(document, now)
+    titles_now = [] if now is None else [chapter.title for chapter in find_chapters(now)]
+    forms = dict(zip(titles_now, comparable(titles_now, now), strict=True))
     found = []
     for chapter in chapters:
         first = document.blocks[chapter.start : chapter.start + 1]
@@ -121,18 +126,45 @@ def without_annotations(
         runs = [run for item in items if item in lines for run in lines[item].runs]
         runs = [run for run in runs if not _NOTE_REF & set(run.tags)]
         if _key("".join(run.text for run in runs)) == _key(chapter.title):
-            found.append("".join(run.text for run in runs if not _annotation(run)))
+            found.append(_without_signs(runs))
         else:
-            found.append(entries.get(_key(chapter.title), chapter.title))
+            title = entries.get(_key(chapter.title), chapter.title)
+            found.append(forms.get(title, title))
     return tuple(found)
 
 
-def _annotation(run: TextRun) -> bool:
-    """True for text of an <annotation> inside a <math>, whatever prefix they are written with."""
+def _without_signs(runs: Sequence[TextRun]) -> str:
+    """The text of `runs`, each formula in it as its letters and digits, sorted, as a root's
+    index is written before its operand now. A formula stands between two marks, so that
+    "Rate 12" in words is another title."""
+    out = []
+    for maths, group in groupby(runs, lambda run: "math" in _elements(run)):
+        if maths:
+            text = "".join(run.text for run in group if not _unprinted(run))
+            text = text.replace("\u221b", "3")  # the cube root's sign is its index
+            out.append("\0" + "".join(sorted(filter(str.isalnum, text))) + "\0")
+        else:
+            out += [run.text for run in group]
+    return "".join(out)
+
+
+def letters_and_digits(titles: Sequence[str]) -> tuple[str, ...]:
+    """`titles` by their letters and digits alone, for those of a table of contents, which
+    does not say which part of them is maths."""
+    return tuple("".join(filter(str.isalnum, title)) for title in titles)
+
+
+def _elements(run: TextRun) -> list[str]:
+    """The elements `run` stands in from a <math> on, whatever prefix they are written with;
+    none outside maths."""
     names = [tag.rsplit(":", 1)[-1] for tag in run.tags if not tag.startswith(_TOKENS)]
-    return "math" in names and not {"annotation", "annotation-xml"}.isdisjoint(
-        names[names.index("math") :]
-    )
+    return names[names.index("math") :] if "math" in names else []
+
+
+def _unprinted(run: TextRun) -> bool:
+    """True for text of a formula that the reader leaves out now: its annotation, and what
+    the page leaves blank."""
+    return not {"annotation", "annotation-xml", "mphantom"}.isdisjoint(_elements(run))
 
 
 def _entries_now(document: Document, now: Document) -> dict[str, str]:
@@ -243,8 +275,9 @@ def chapters_to_make(
     planned = made.read if chosen is None else [i for i in chosen if i < len(made.titles)]
     now = chapters_now(planned, made.titles, titles)
     if now is None:
+        old = _document(work)
         now = chapters_now(
-            planned, without_annotations(made.titles, _document(work), document), titles
+            planned, comparable(made.titles, old, document), comparable(titles, document)
         )
     if now is None:
         raise ChaptersDifferError

@@ -534,12 +534,12 @@ def test_below_1700_px_the_focus_never_goes_under_the_panel(signed_in: Page, liv
     toggle = page.locator("#panel-toggle")
     toggle.click()
     expect(panel).to_be_visible()
-    page.locator("#follow").focus()
+    page.locator(".listen-book summary").focus()
     expect(panel).to_be_visible()
     # WebKit, like Safari, leaves buttons out of plain Tab: tab_key() moves to every item (#497)
     page.keyboard.press(tab_key(page))  # past its last control
     expect(panel).to_be_hidden()
-    expect(page.locator("#follow")).not_to_be_focused()
+    expect(page.locator(".listen-book summary")).not_to_be_focused()
     assert uncovered(page)
     toggle.click()
     expect(page.locator("#tab-outline")).to_be_focused()
@@ -608,10 +608,10 @@ def test_below_1700_px_a_press_that_never_ends_does_not_hold_the_panel_open(
     pressed = "e => e.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true}))"
     toggle.click()
     page.locator("#tab-outline").evaluate(pressed)  # down, and never up
-    page.locator("#follow").focus()
+    page.locator(".listen-book summary").focus()
     page.keyboard.press("Tab")  # the key ends the press: out of the panel
     expect(panel).to_be_hidden()
-    expect(page.locator("#follow")).not_to_be_focused()
+    expect(page.locator(".listen-book summary")).not_to_be_focused()
     assert uncovered(page)
     for ended in (
         "() => window.dispatchEvent(new MouseEvent('contextmenu', {bubbles: true}))",

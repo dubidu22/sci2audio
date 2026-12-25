@@ -249,7 +249,7 @@ def test_no_move_past_a_silent_item_gives_a_cue(
     ready(page)
     page.locator("#resume-continue").click()
     wait_shown(page, [table])
-    play(page)
+    page.wait_for_function("() => !document.getElementById('audio').paused")  # it plays on (#2624)
     page.wait_for_timeout(300)
     pause(page)
     assert flashes(page) == []

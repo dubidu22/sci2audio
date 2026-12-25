@@ -244,6 +244,9 @@ def test_the_chapter_list_and_the_resume_end_with_the_sentence_in_view(
     at_rest(page)
     page.locator("#resume-continue").click()
     wait_marked(page, None)
+    # it plays on from there (#2624): paused, so that the voice is still in this sentence
+    page.wait_for_function("() => !document.getElementById('audio').paused")
+    pause(page)
     settle(page)
     assert_in_view(page)
 
@@ -358,6 +361,9 @@ def test_while_a_hidden_note_is_read_the_page_shows_the_sentence_with_its_mark(
     at_rest(page)
     page.locator("#resume-continue").click()
     wait_marked(page, None)
+    # it plays on from there (#2624): paused, so that the voice is still in this sentence
+    page.wait_for_function("() => !document.getElementById('audio').paused")
+    pause(page)
     settle(page)
     assert_in_view(page, holder)
     # scrolled away, and back to the reading
