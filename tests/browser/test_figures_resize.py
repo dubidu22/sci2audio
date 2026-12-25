@@ -15,10 +15,9 @@ from typing import Any
 
 from playwright.sync_api import Page, Route, expect
 from test_figures_pane import TWO_CHAPTERS, frames, minimised, move_to, open_book, shows
-from test_follow_voice import settle
 from test_player import highlighted
 
-from conftest import Live, drag_by, tab_key
+from conftest import Live, drag_by, settle, tab_key
 
 HANDLE = "#figures-handle"
 

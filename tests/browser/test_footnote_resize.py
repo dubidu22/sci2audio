@@ -16,7 +16,6 @@ from typing import Any
 
 from playwright.sync_api import Page, Route, expect
 from test_figures_pane import frames, move_to
-from test_follow_voice import settle
 from test_footnote_strip import (
     layout_requests,
     notes_of,
@@ -27,7 +26,7 @@ from test_footnote_strip import (
 )
 from test_player import highlighted
 
-from conftest import Live, at_rest, check_axe, drag_by, tab_key
+from conftest import Live, at_rest, check_axe, drag_by, settle, tab_key
 
 HANDLE = "#footnotes-handle"
 
