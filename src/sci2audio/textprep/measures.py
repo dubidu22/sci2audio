@@ -59,6 +59,60 @@ _INCHES = re.compile(
 _BODY = re.compile(r"(?<=/min)(?P<all>/1[.,]73 ?m(?:\u00b2|\^?2))(?![\w^])")
 
 
+# yields and heat flows, whose "t", "a", "K" and "m" the unit list leaves out alone (#2748)
+_FLOWS = {
+    "en": {
+        "t": ("tonne", "tonnes"), "Mg": ("megagram", "megagrams"),
+        "kg": ("kilogram", "kilograms"), "g": ("gram", "grams"), "W": ("watt", "watts"),
+        "kWh": ("kilowatt hour", "kilowatt hours"), "MWh": ("megawatt hour", "megawatt hours"),
+    },
+    "de": {
+        "t": ("Tonne", "Tonnen"), "dt": ("Dezitonne", "Dezitonnen"),
+        "kg": ("Kilogramm", "Kilogramm"), "g": ("Gramm", "Gramm"), "W": ("Watt", "Watt"),
+        "kWh": ("Kilowattstunde", "Kilowattstunden"), "MWh": ("Megawattstunde", "Megawattstunden"),
+    },
+}  # fmt: skip
+_JOINT = "[ \u00a0\u00b7\u22c5*]?"
+_AREAS = {
+    "ha": r"/ha|[ \u00a0\u00b7]ha(?:\u207b\u00b9|[-\u2212]1)",
+    "a": r"/a",
+    "m2a": rf"/(?:m\u00b2{_JOINT}a|\(m\u00b2{_JOINT}a\))",
+    "m2K": rf"/(?:m\u00b2{_JOINT}K|\(m\u00b2{_JOINT}K\))",
+    "mK": rf"/(?:\(m{_JOINT}K\)|mK)",
+}
+_BEARS = {"ha": "t Mg dt kg g", "a": "t kWh MWh", "m2a": "kWh kg", "m2K": "W", "mK": "W"}
+_AREA_WORDS = {
+    "en": {
+        "ha": "per hectare", "a": "per year", "m2a": "per square {metre} per year",
+        "m2K": "per square {metre} per kelvin", "mK": "per {metre} per kelvin",
+    },
+    "de": {
+        "ha": "pro Hektar", "a": "pro Jahr", "m2a": "pro Quadratmeter und Jahr",
+        "m2K": "pro Quadratmeter und Kelvin", "mK": "pro Meter und Kelvin",
+    },
+}  # fmt: skip
+_FLOW = re.compile(
+    r"(?<![\w.,])(?P<n>\d[\d.,]*)(?P<all>[ \u00a0]?(?P<unit>t|Mg|dt|kg|g|W|kWh|MWh)"
+    rf"(?:{'|'.join(f'(?P<{name}>{area})' for name, area in _AREAS.items())}))"
+    r"(?![\w/^\u00b7\u207a\u207b\u00b2\u00b3\u00b9-])"
+)
+
+
+def rates_by_area(text: str, language: str) -> Iterator[Candidate]:
+    """ "4 t/ha", "5 kWh/m\u00b2a", "0.5 W/(m\u00b2 K)"; `language` is the job's whole tag."""
+    listed, short = units(language), language.split("-", 1)[0].lower()
+    metre = next(
+        (u.singular for u in (listed.units if listed else ()) if "m" in u.printed), "metre"
+    )
+    for match in _FLOW.finditer(text):
+        area = next(name for name in _AREAS if match[name])
+        names = _FLOWS[short].get(match["unit"])
+        if names is None or match["unit"] not in _BEARS[area].split():
+            continue
+        name = names[0] if match["n"] == "1" else names[1]
+        yield _read(match, "all", f"{name} {_AREA_WORDS[short][area].format(metre=metre)}")
+
+
 def per_body_surface(text: str, language: str) -> Iterator[Candidate]:
     """The slash and the unit of "mL/min/1.73 m\u00b2"; `language` is the job's whole tag."""
     listed = units(language)

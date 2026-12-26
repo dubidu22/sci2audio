@@ -163,6 +163,15 @@ _COUNT_PER_UNIT = re.compile(
     r"/(?P<unit>mL|ml|L|l|[µμ][Ll]|dL|dl|min|h|s|kg|mg|g"
     r"|mm|cm|km|hr|yr|wk)(?![\w/^\u207a\u207b\u00b2\u00b3\u00b9-])"
 )
+# "n=12/group", also as a second run reads its sign (#2748)
+_GROUP_SIZE = {
+    "en": re.compile(
+        r"(?<!\w)[nN][ \u00a0]?(?:=|equals)[ \u00a0]?\d+(?P<slash>/)(?P<one>[^\W\d_]+)"
+    ),
+    "de": re.compile(
+        r"(?<!\w)[nN][ \u00a0]?(?:=|gleich)[ \u00a0]?\d+(?P<slash>/)(?P<one>[^\W\d_]+)"
+    ),
+}
 # "max/min" is a pair of bounds, not a maximum per minute
 _BOUNDS = frozenset({"max"})
 # the rates a second run would read in full after "per"
@@ -236,6 +245,10 @@ def _found(index: int, text: str, words: SlashWords, language: str) -> Iterator[
         yield _said_per(index, slash, slash + 1, match.group(), words.per)
         reason = f'"{match["unit"]}" read as "{name}"'
         yield Edit(Span(index, slash + 1, end), EditKind.REPLACE, reason, SlashStep.id, name)
+    for match in _GROUP_SIZE[language].finditer(view.text):
+        start, end = view.at(match.start("slash")), view.at(match.end("slash"))
+        if start is not None and end is not None and match["one"].lower() in words.counted:
+            yield _said_per(index, start, end, match.group(), words.per)
     for match in _LIST.finditer(view.text):
         if any(match.start() < at < match.end() for at in read):
             continue

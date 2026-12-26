@@ -1,5 +1,5 @@
 """Amounts of the laboratory whose short forms the unit list cannot tell: the speed of a centrifuge
-(#2743), kinds of percent and an age in years (#2744).
+(#2743), kinds of percent and an age in years (#2744), basis points and a light cycle (#2750).
 
 "10,000 g" is a weight, unless a centrifuge ran at it: "spun at 10,000 g for 5 min" is "10,000
 times g". A lone "y" is mostly a variable, so it is "years" only where an age or a time is told."""
@@ -63,11 +63,61 @@ _YEARS = re.compile(
 )
 
 
+# basis points where the sentence tells of interest; "bps" is also bits per second (#2750)
+_POINTS = {
+    "en": re.compile(r"(?<=\d)(?P<all>[ \u00a0]?bps)(?!\w)"),
+    "de": re.compile(
+        r"(?<=\d)(?P<all>[ \u00a0]?(?:bps|Bp)(?:\.(?=[ \u00a0][a-zäöü(\u2013]|[,;)]))?)(?!\w)"
+    ),
+}
+_INTEREST = re.compile(
+    r"(?i:\b(?:rates?|yields?|spreads?|interest|inflation|bonds?|monetary|tighten\w*|the fed|ecb"
+    r"|\w*zins\w*|renditen?|geldpolitik\w*|\w*anleihen?|ezb)\b)"
+)
+_BITS = re.compile(r"(?i:\b(?:modem|baud|bits?|bit rate|network|bandwidth|throughput|datenrate)\b)")
+_CYCLE = re.compile(
+    r"(?<![\w.,:/])(?P<a>\d\d?)(?P<all>(?:[ \u00a0-]?h)?[ \u00a0]?[/:][ \u00a0]?"
+    r"(?P<b>\d\d?)[ \u00a0-]?h)"
+    r"(?=[ \u00a0-](?:light|dark|day|night|L[:/]D|photoperiod|cycle|hell|Hell|Licht|Tag|Dunkel"
+    r"|Rhythmus|Zyklus))"
+)
+_AT = re.compile(r"(?<=[^\s@][ \u00a0])(?P<all>@)(?=[ \u00a0]?\d)")
+_OVERNIGHT = re.compile(r"(?<=[ \u00a0(])(?P<all>o/n|O/N)(?=\Z|[.,;)]|[ \u00a0](?!ratio))")
+_TIME_DE = re.compile(
+    r"(?<!\w)(?:[Uu]m|[Aa]b|[Gg]egen)[ \u00a0]"
+    r"(?P<all>(?P<h>[01]?\d|2[0-3])[:.](?P<m>[0-5]\d)[ \u00a0]?h)(?!\w)"
+)
+
+
+def _short_forms(text: str, language: str) -> Iterator[Candidate]:
+    """Basis points, a light cycle, "@" before a number, "o/n" and a German time with "h"."""
+    german = language == "de"
+    for match in _POINTS[language].finditer(text):
+        if _told(_INTEREST, text, match) and not _told(_BITS, text, match):
+            yield _read(match, "all", "Basispunkte" if german else "basis points")
+    for match in _CYCLE.finditer(text):
+        if int(match["a"]) + int(match["b"]) == 24:
+            said = f"zu {match['b']} Stunden" if german else f"to {match['b']} hour"
+            yield _read(match, "all", said)
+    for match in _AT.finditer(text):
+        said = "bei" if german else "at"
+        after = "" if text[match.end()].isspace() else " "
+        yield Candidate(*match.span(), said + after, f'"@" read as "{said}"')
+    if german:
+        for match in _TIME_DE.finditer(text):
+            minutes = f" {int(match['m'])}" if int(match["m"]) else ""
+            said = f"{int(match['h'])} Uhr{minutes}"
+            yield Candidate(*match.span("all"), said, f'"{match["all"]}" read as "{said}"')
+        return
+    for match in _OVERNIGHT.finditer(text):
+        yield Candidate(*match.span(), "overnight", f'"{match[0]}" read as "overnight"')
+
+
 def lab_amounts(text: str, language: str) -> Iterator[Candidate]:
     """The amounts of this module in `text`; `language` is "en" or "de"."""
     for match in _TIMES_G.finditer(text):
         n = int(re.sub(r"\D", "", re.sub(r"[.,]\d{1,2}\Z", "", match["n"])) or 0)
-        if (n >= 1000 or (n >= 50 and match["at"])) and _in_a_centrifuge(text, match):
+        if (n >= 1000 or (n >= 50 and match["at"])) and _told(_CENTRIFUGE, text, match):
             yield _read(match, "g", "times g" if language == "en" else "mal g")
     pattern, words = _SPEED[language]
     for match in pattern.finditer(text):
@@ -79,6 +129,7 @@ def lab_amounts(text: str, language: str) -> Iterator[Candidate]:
     for match in _SHARE.finditer(text):
         said = f"{names[match['a']]} {per} {names[match['b']]}"
         yield Candidate(*match.span("all"), said, f'"{match["all"]}" read as "{said}"')
+    yield from _short_forms(text, language)
     if language != "en":
         return
     for match in _YEARS.finditer(text):
@@ -87,12 +138,12 @@ def lab_amounts(text: str, language: str) -> Iterator[Candidate]:
             yield _read(match, "y", "year" if match["n"] == "1" else "years")
 
 
-def _in_a_centrifuge(text: str, match: re.Match[str]) -> bool:
-    """True if the sentence around `match` tells of a centrifuge, its tube or what it parts."""
+def _told(pattern: re.Pattern[str], text: str, match: re.Match[str]) -> bool:
+    """True if the sentence around `match` holds the pattern's words."""
     ends = [end.end() for end in _SENTENCE_END.finditer(text)]
     start = max((end for end in ends if end <= match.start()), default=0)
     stop = min((end for end in ends if end > match.end()), default=len(text))
-    return _CENTRIFUGE.search(text, start, stop) is not None
+    return pattern.search(text, start, stop) is not None
 
 
 def _read(match: re.Match[str], group: str, said: str) -> Candidate:

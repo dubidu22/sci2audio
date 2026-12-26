@@ -66,7 +66,7 @@ from sci2audio.textprep.doubts import Doubt, Findings, Option, doubt_id
 from sci2audio.textprep.footnotes import as_superscripts, raised_exponents
 from sci2audio.textprep.fraction_units import fractions_with_units
 from sci2audio.textprep.lab_amounts import lab_amounts
-from sci2audio.textprep.measures import per_body_surface, primes_read
+from sci2audio.textprep.measures import per_body_surface, primes_read, rates_by_area
 from sci2audio.textprep.money import CURRENCIES, short_amounts_en
 from sci2audio.textprep.notation import (
     BRACKET_POWER,
@@ -677,6 +677,7 @@ def find_numbers(
                 *primes_read(text, "en"),
                 *fractions_with_units(text, language),
                 *per_body_surface(text, language),
+                *rates_by_area(text, language),
                 *lab_amounts(text, "en"),
                 *short_amounts_en(text),
                 *verse_candidates(text, "en"),

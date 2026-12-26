@@ -33,7 +33,7 @@ times = "times"
 # words before a number that make it a label, so a capital letter after it is not a unit
 # ("Figure 2 A", "Table 3 C"); compared in lower case
 labels = [
-    "figure", "fig.", "figs.", "table", "tab.", "section", "sec.", "experiment", "exp.",
+    "figure", "fig.", "figs.", "fig", "figs", "table", "tab.", "section", "sec.", "experiment", "exp.",
     "study", "group", "condition", "phase", "type", "model", "panel", "chapter", "appendix",
     "lemma", "theorem", "equation", "eq.", "line", "row", "step", "case", "part", "item",
     "page", "no.", "number", "class", "level", "stage", "version", "trial", "wave", "set",

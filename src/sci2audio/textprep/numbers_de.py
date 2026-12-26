@@ -58,9 +58,9 @@ from itertools import pairwise
 
 from sci2audio.textprep.amounts_de import amounts_de
 from sci2audio.textprep.charges import signs_read
-from sci2audio.textprep.fraction_units import fractions_with_units
+from sci2audio.textprep.fraction_units import fractions_in_compounds, fractions_with_units
 from sci2audio.textprep.lab_amounts import lab_amounts
-from sci2audio.textprep.measures import per_body_surface, primes_read
+from sci2audio.textprep.measures import per_body_surface, primes_read, rates_by_area
 from sci2audio.textprep.money import amounts_before_de
 from sci2audio.textprep.notation import (
     AFTER_A_POWER,
@@ -806,7 +806,8 @@ def mixed_with_units(text: str, language: str) -> list[Candidate]:
         if language == "de" and _power_left_after(text, number.end):
             continue
         after = text[number.end : number.end + WINDOW]
-        unit = first_from(readings_of("units", f"5{after}", language), 1)
+        count = "1" if number.replacement.endswith(" 1") else "5"  # "half to 1 hour"
+        unit = first_from(readings_of("units", f"{count}{after}", language), 1)
         if unit is not None and unit.start <= 1 + after.startswith((" ", "\u00a0")):
             end = number.end + unit.end - 1
             gap = "" if unit.words.startswith(" ") else " "
@@ -1760,8 +1761,12 @@ _PAIR_DASH = re.compile(r"(?:[\u2013-]| ?\u2014 ?| [\u2013-] )\Z")
 def _read_as_ein(text: str) -> set[int]:
     """Where the fractions start that are read in words. After a date only "1/x" is looked
     for, and the fractions read in words that start with "1/" are those read with "ein"
-    ("1/2" as "ein halb", up to "1/10"); "1/12" keeps its digits (#310)."""
-    return {c.start for c in _fractions(text)}
+    ("1/2" as "ein halb", up to "1/10"); "1/12" keeps its digits (#310), but before a unit
+    ("1/12 Liter" as "ein Zwölftel Liter", #2749)."""
+    with_units = {
+        c.start for c in fractions_with_units(text, "de") if c.replacement.startswith("ein")
+    }
+    return with_units | {c.start for c in _fractions(text)}
 
 
 def _date(match: re.Match[str], words: str) -> Candidate:
@@ -2724,7 +2729,9 @@ def find_numbers_de(
             *signs_read(text),
             *primes_read(text, "de"),
             *fractions_with_units(text, "de"),
+            *fractions_in_compounds(text),
             *per_body_surface(text, "de"),
+            *rates_by_area(text, "de"),
             *lab_amounts(text, "de"),
             *amounts_before_de(text),
             *_quarters(text),
