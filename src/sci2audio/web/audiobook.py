@@ -56,7 +56,12 @@ from sci2audio.app.audiobook import (
     book_key,
     book_stamps,
 )
-from sci2audio.app.chapter_match import chapters_now, made_chapters, without_annotations
+from sci2audio.app.chapter_match import (
+    chapters_now,
+    comparable,
+    letters_and_digits,
+    made_chapters,
+)
 from sci2audio.app.files import real_folder
 from sci2audio.app.placing import sentence_at, start_of
 from sci2audio.app.playable import ChapterRecord, read_record
@@ -530,7 +535,7 @@ def _kept_in(book: Audiobook, read: tuple[str, ...], stamps: tuple[str, ...]) ->
     if position is None:
         return Regenerating(stamps)
     listed = made_chapters(book.work, book.chapter_record)
-    chapters = None if listed is None else without_annotations(listed.titles, book.laid_out)
+    chapters = None if listed is None else comparable(listed.titles, book.laid_out)
     if current is None:
         if position.index is None or position.within is None:
             return Regenerating(stamps)
@@ -662,8 +667,14 @@ def _index_now(left: Regenerating, book: Audiobook) -> int | None:
     listed = None if left.chapters is None else made_chapters(book.work, book.chapter_record)
     if left.index is None or left.chapters is None or listed is None:
         return left.index
-    found = chapters_now((left.index,), left.chapters, listed.titles)
-    return None if found is None else found[0]
+    for old, new in (
+        (left.chapters, listed.titles),
+        (left.chapters, comparable(listed.titles, book.laid_out)),
+        (letters_and_digits(left.chapters), letters_and_digits(listed.titles)),
+    ):
+        if (found := chapters_now((left.index,), old, new)) is not None:
+            return found[0]
+    return None
 
 
 def _within(start: float, time: float) -> float:

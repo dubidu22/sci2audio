@@ -127,7 +127,7 @@ def test_the_words_around_a_display_formula_are_read_and_the_formula_is_announce
         # no stop of the sentence: it belongs to what follows
         (f"<p>We have {D}.5 of it</p>", [p("We have"), f(), p(".5 of it")]),
         # an inline formula beside it stays in its words
-        (f"<p>Let {M} be {D} for {M}.</p>", [p("Let E=mc2 be"), f(), p("for E=mc2.")]),
+        (f"<p>Let {M} be {D} for {M}.</p>", [p("Let E = m c^2 be"), f(), p("for E = m c^2.")]),
         (f"<p>{D}{D}</p>", [f(), f()]),
         (f"<p>{D}<br/>{D}</p>", [f(), f()]),
         # each breaks where a browser breaks, wherever the paragraph stands
@@ -155,18 +155,18 @@ def test_a_display_formula_is_a_line_of_its_own(body: str, expected: list[tuple[
 @pytest.mark.parametrize(
     ("body", "kind", "text"),
     [
-        (f"<h2>The law {D} of mass</h2>", BlockKind.HEADING, "The law E=mc2 of mass"),
-        (f"<h2>{D} (2)</h2>", BlockKind.HEADING, "E=mc2 (2)"),
+        (f"<h2>The law {D} of mass</h2>", BlockKind.HEADING, "The law E = m c^2 of mass"),
+        (f"<h2>{D} (2)</h2>", BlockKind.HEADING, "E = m c^2 (2)"),
         (
             f"<figure><img/><figcaption>The law {D} of mass</figcaption></figure>",
             BlockKind.CAPTION,
-            "The law E=mc2 of mass",
+            "The law E = m c^2 of mass",
         ),
-        (f"<figure><img/><figcaption>{D}</figcaption></figure>", BlockKind.CAPTION, "E=mc2"),
+        (f"<figure><img/><figcaption>{D}</figcaption></figure>", BlockKind.CAPTION, "E = m c^2"),
         (
             f"<table><caption>The law {D} of mass</caption><tr><td>a</td></tr></table>",
             BlockKind.CAPTION,
-            "The law E=mc2 of mass",
+            "The law E = m c^2 of mass",
         ),
         (f"<pre>The law {D} of mass</pre>", PARAGRAPH, "The law E=mc2 of mass"),
     ],
@@ -178,9 +178,9 @@ def test_a_heading_and_a_caption_stay_one(body: str, kind: BlockKind, text: str)
 
 def test_a_formula_in_a_note_or_a_table_stays_part_of_it() -> None:
     note = f'<aside epub:type="footnote"><p>So {D}. Then more.</p></aside>'
-    assert shape(note) == [("footnote", "So\nE=mc2.\nThen more.")]
+    assert shape(note) == [("footnote", "So\nE = m c^2.\nThen more.")]
     assert shape(f"<table><tr><td>So {D} is</td><td>b</td></tr></table>") == [
-        ("table", "So\nE=mc2\nis\nb")
+        ("table", "So\nE = m c^2\nis\nb")
     ]
 
 
@@ -368,6 +368,24 @@ def test_words_after_a_line_break_are_not_lost(body: str, expected: list[tuple[s
 
 # ---- no word is hidden, whatever the paragraph holds --------------------------------------------
 
+
+@pytest.mark.parametrize(
+    "maths",
+    [
+        # an operand in brackets, which a space precedes on the line
+        "<mi>x</mi><mo>=</mo><mo>(</mo><mn>2</mn><mo>)</mo>",
+        "<mi>x</mi><mo>=</mo><mrow><mo>(</mo><mn>2</mn><mo>)</mo></mrow>",
+        "<mi>a</mi><mo>\u2261</mo><mi>b</mi><mspace width='1em'/><mo>(</mo><mn>2</mn><mo>)</mo>",
+        "<mi>f</mi><mo>(</mo><mn>2</mn><mo>)</mo>",
+    ],
+)
+def test_an_operand_in_brackets_is_no_number(maths: str) -> None:
+    (block,) = laid_out(f'<p><math display="block">{maths}</math></p>').blocks
+    assert (block.kind, block.label) == (BlockKind.FORMULA, "")
+    (block,) = laid_out(f'<p><math display="block">{maths}</math> (7)</p>').blocks
+    assert (block.kind, block.label) == (BlockKind.FORMULA, "7")
+
+
 # each "#" is a word of its own, so that its place can be followed
 PIECES = st.lists(
     st.one_of(
@@ -394,9 +412,9 @@ def test_every_word_is_in_one_block_in_the_files_order_and_never_in_a_formula(
     for block in document.blocks:
         if block.kind is FORMULA:
             printed = block.text.replace("gone", "")
-            assert set(printed) <= set("E=mc2 (34).,;!\n"), "only maths, numbers and stops"
+            assert set(printed) <= set("E = m c^2 (34).,;!\n"), "only maths, numbers and stops"
         if D in body and M not in body:
-            assert "E=mc2" not in block.text or block.kind is FORMULA
+            assert "E = m c^2" not in block.text or block.kind is FORMULA
 
 
 # ---- a formula with its number is still drawn ---------------------------------------------------

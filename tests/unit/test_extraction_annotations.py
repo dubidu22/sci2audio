@@ -172,7 +172,7 @@ def test_a_book_reads_as_if_it_held_no_annotation(
 def test_the_same_formula_with_and_without_an_annotation_is_the_same_block() -> None:
     bare = "<mrow><mi>E</mi><mo>=</mo><mi>m</mi><msup><mi>c</mi><mn>2</mn></msup></mrow>"
     document = laid_out(f"<p>{pandoc(bare, 'E = mc^2', 'block')}</p>")
-    assert [(b.kind, b.text) for b in document.blocks] == [(BlockKind.FORMULA, "E=mc2")]
+    assert [(b.kind, b.text) for b in document.blocks] == [(BlockKind.FORMULA, "E = m c^2")]
 
 
 def test_a_number_the_tex_gave_is_taken_from_the_formula() -> None:
@@ -311,7 +311,7 @@ def test_a_record_of_today_is_drawn_by_todays_reading(old_book: tuple[Path, str]
         if all("math" in run.tags for run in line.runs)
     }
     # the display formula inside a sentence has a line of its own too
-    assert lines == {"p1-l2": "x=ab", "p1-l4": "E", "p1-l6": "cd", "p2-l2": "y"}
+    assert lines == {"p1-l2": "x = a/b", "p1-l4": "E", "p1-l6": "c/d", "p2-l2": "y"}
     assert extract_epub_formulas(path, sha256, lines) == {
         "p1-l2": OLD_DRAWN["p1-l2"],
         "p1-l4": '<math display="block"><mi>E</mi></math>',

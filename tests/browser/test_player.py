@@ -27,6 +27,7 @@ from conftest import Live, at_rest, check_axe, open_side_panel, settled, tab_key
 from sci2audio.app import JobSettings, build_book, save_settings
 from sci2audio.output import BookKind
 from sci2audio.web.audiobook import audiobook_of
+from sci2audio.web.i18n import SCROLL_COOKIE
 
 PER_CHARACTER = 2400  # samples at 24 kHz: 0.1 s per character
 
@@ -235,10 +236,12 @@ def test_scrolling_away_stops_following_until_asked(signed_in: Page, live: Live)
     back.click()
     expect(back).to_be_hidden()
     expect(page.get_by_role("button", name="Play")).to_be_focused()
-    open_side_panel(page)  # the switch is in it, closed until P or its button (#2302)
-    page.get_by_role("switch", name="Scroll with the reading").uncheck()
+    # switched off in Settings (#2624): nothing to come back to
+    page.context.add_cookies([{"name": SCROLL_COOKIE, "value": "off", "url": live.url}])
+    page.reload()
+    at_rest(page)
     page.mouse.wheel(0, 300)
-    expect(back).to_be_hidden()  # following is off: nothing to come back to
+    expect(back).to_be_hidden()
 
 
 def test_the_player_by_keyboard_only(signed_in: Page, live: Live) -> None:
@@ -286,12 +289,12 @@ def test_the_player_by_keyboard_only(signed_in: Page, live: Live) -> None:
     ], order
     # Enter on the panel's button opens the panel with the focus on its selected tab, then
     # the chapters, Generate for the chapter not generated and for all of them (#726), the
-    # whole-book download (#725) and the follow switch; the panel's other tabs are skipped
+    # whole-book download (#725); the panel's other tabs are skipped
     page.locator("#panel-toggle").focus()
     page.keyboard.press("Enter")
     expect(page.locator("#tab-outline")).to_be_focused()
     order.clear()
-    tab_until("follow", 12)
+    tab_until("SUMMARY", 12)
     assert order == [
         "panel-close",
         "BUTTON",
@@ -299,7 +302,6 @@ def test_the_player_by_keyboard_only(signed_in: Page, live: Live) -> None:
         "BUTTON",
         "generate-rest",
         "SUMMARY",
-        "follow",
     ], order
     sentences = page.evaluate(
         "() => [...document.querySelectorAll('.s')].some(s => s.tabIndex >= 0)"
@@ -1468,7 +1470,7 @@ def test_every_checkbox_and_switch_is_a_target_24_px_high(signed_in: Page, live:
         return found
 
     open_side_panel(page)  # closed until P or its button (#2302)
-    measured("listen", 1)  # "Scroll with the reading"
+    measured("listen", 0)
     page.goto(f"{live.url}/documents/{document}")
     found = measured("prepare", 4)  # the chapters, the kinds of change, the subtitles
     assert {"subtitles"} <= {target["id"] for target in found}

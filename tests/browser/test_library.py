@@ -21,7 +21,7 @@ from test_add_chapters import first_chapter_only
 from test_keyboard import press_on
 from test_making_progress import PDF as THREE_CHAPTERS
 from test_making_progress import second_chapter_fails  # noqa: F401 - fixture
-from test_player import chunk_id, make_audiobook, paused, wait_for_seek
+from test_player import chunk_id, make_audiobook, wait_for_seek
 from test_remove import opened
 from test_shell import CONTROLS, HIGHLIGHTED, WIDTHS, scrolls_sideways
 from web_helpers import pdf_bytes
@@ -139,9 +139,7 @@ def test_no_highlighter_on_the_librarys_chips(signed_in: Page, live: Live) -> No
     page.emulate_media(color_scheme="light")
 
 
-def test_continue_listening_opens_the_player_paused_at_the_saved_time(
-    signed_in: Page, live: Live
-) -> None:
+def test_continue_listening_plays_on_from_the_saved_time(signed_in: Page, live: Live) -> None:
     page = signed_in
     document = make_audiobook(page, live)
     later = chunk_id(page, "We measured it twice.")
@@ -163,16 +161,18 @@ def test_continue_listening_opens_the_player_paused_at_the_saved_time(
     item.click()
     page.wait_for_url(f"{live.url}/documents/{document}/listen")  # the #continue is taken
     expect(page.locator("#resume")).to_have_count(0)  # the offer was taken at once
-    expect(page.get_by_role("button", name="Play")).to_be_focused()
+    pause = page.get_by_role("button", name="Pause")
+    expect(pause).to_be_focused()  # it plays on (#2624)
     page.wait_for_function("() => document.getElementById('audio').currentTime > 0")
+    pause.click()
+    page.wait_for_function("() => document.getElementById('audio').paused")
     wait_for_seek(page)
-    assert paused(page)  # never plays by itself (D-300)
     time = page.evaluate(
         "() => { const d = JSON.parse(document.getElementById('player-data').textContent);"
         " const a = document.getElementById('audio');"
         " return a.currentTime + d.chapters[1].offset; }"
     )
-    assert abs(time - kept["time"]) < 1.0, (time, kept)  # within one sentence
+    assert -0.5 < time - kept["time"] < 5.0, (time, kept)  # from there, and on a little
     expect(page.locator("#shelf-continue")).to_have_attribute("aria-current", "page")
 
 
