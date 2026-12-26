@@ -854,12 +854,14 @@ def test_pause_while_a_seek_runs_holds_after_seeked(signed_in: Page, live: Live)
         }"""
     )
     page.wait_for_function("() => document.getElementById('audio').paused")
+    # WebKit sets its clock back by up to a tenth of a second once a pause takes hold, so it is
+    # read when it has settled; from then on it stands still
+    page.wait_for_timeout(250)
     stood = page.evaluate("() => document.getElementById('audio').currentTime")
     page.wait_for_timeout(250)
     assert paused(page)
-    # WebKit's audio clock can settle by a fraction of a millisecond after pause()
     assert page.evaluate("() => document.getElementById('audio').currentTime") == pytest.approx(
-        stood, abs=0.05
+        stood, abs=0.01
     )
     expect(page.locator("#play")).to_have_attribute("aria-label", "Play")
 
