@@ -509,6 +509,18 @@ reads = "und so fort"
 before = "anything"
 can_end_sentence = true
 
+[[abbreviation]]
+printed = ["Pers."]
+reads = "Personen"
+before = "anything"
+exact_case = true
+
+[[abbreviation]]
+printed = ["Stk.", "Stck."]
+reads = "Stück"
+before = "anything"
+exact_case = true
+
 # legal forms (#264): read anywhere, as German law and court decisions print them, but
 # "i. S. d." (below, before a law)
 [[abbreviation]]
@@ -832,12 +844,6 @@ reads = "Halbsatz"  # only after a sentence's number: elsewhere "Hs." may be "Ha
 before = "label"
 exact_case = true
 after_sentence = true
-
-[[abbreviation]]
-printed = ["Az."]
-reads = "Aktenzeichen"
-before = "label"
-exact_case = true
 
 [[abbreviation]]
 printed = ["Rz."]

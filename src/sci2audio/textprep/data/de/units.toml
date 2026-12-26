@@ -749,18 +749,6 @@ plural = "Monate"
 gender = "m"
 
 [[unit]]
-printed = ["Pers."]
-singular = "Person"
-plural = "Personen"
-gender = "f"
-
-[[unit]]
-printed = ["Stk.", "Stck."]
-singular = "Stück"
-plural = "Stück"
-gender = "n"
-
-[[unit]]
 printed = ["€", "EUR"]
 singular = "Euro"
 plural = "Euro"
