@@ -341,7 +341,8 @@ def test_german_ordinal_guards_and_bounds(printed: str, said: str) -> None:
         ("1.–3.4.2020 und 12.03.2015", "1.–3.4.2020 und zwölfter März 2015"),
         ("vom 3. – 5.4.2019 und am 3.5.2017", "vom 3. – 5.4.2019 und am dritten Mai 2017"),
         ("3.4.2019-5.4. 1/12 und am 3.4.", "3.4.2019-5.4. 1 von 12 und am dritten April"),
-        ("am 3.4. 1/12 Tag und am 5.4.", "am 3.4. 1/12 Tag und am fünften April"),
+        ("am 3.4. 1/12 Tag und am 5.4.", "am dritten April ein Zwölftel Tag und am fünften April"),
+        ("am 3.4. 1/12 der Tage und am 5.4.", "am 3.4. 1 von 12 der Tage und am fünften April"),
         ("%.3/4 und am 3.4. 1/2 Tag", "%.3/4 und am dritten April ein halber Tag"),
         ("12.03.2019 1 und 2", "zwölfter März 2019 1 und 2"),
         ("am 3.4. 1 und 2 und 12.03.2019", "am 3.4. 1 und 2 und zwölfter März 2019"),
@@ -677,7 +678,7 @@ def test_a_german_job_reads_numbers_and_statistics(printed: str, said: str) -> N
         ("Es sind 0,05%12.03.2019", "Es sind 0,05%zwölfter März 2019"),
         ("r = .05%3. Platz", "r gleich .05%dritter Platz"),
         ("Es sind 0,05%a.", "Es sind 0,05%a."),
-        ("Eine 2,5%ige Lösung.", "Eine 2 Komma 5%ige Lösung."),  # an adjective of it
+        ("Eine 2,5%ige Lösung.", "Eine 2 Komma 5-prozentige Lösung."),  # an adjective of it
         ("Ein 2,5‰iger Anteil.", "Ein 2 Komma 5‰iger Anteil."),
         # #273: coordinates, glued or spaced, with their direction since #2728 ...
         ("Bei 52,5°N und 13,4°O.", "Bei 52 Komma 5 Grad Nord und 13 Komma 4 Grad Ost."),
@@ -1353,7 +1354,8 @@ def test_the_sign_words_come_from_the_steps_tables() -> None:
         ("Am 3.4. 1/3 Tag.", "Am dritten April ein Drittel Tag."),
         ("Am 3.4. 1/2.", "Am dritten April ein halb."),
         ("Am 3.4. 2/3 Tag.", "Am 3.4. 2 Drittel Tag."),  # the digit stays: so does the date
-        ("Am 3.4. 1/12 Liter.", "Am 3.4. 1 von 12 Liter."),  # read with digits: date stays
+        ("Am 3.4. 1/12 der Tage.", "Am 3.4. 1 von 12 der Tage."),  # read with digits: date stays
+        ("Am 3.4. 1/12 Liter.", "Am dritten April ein Zwölftel Liter."),  # #2749
         # a range whose yearless end stands before what a yearless date may stand before: a
         # full date, or a fraction read "ein ..." (#332)
         ("Vom 3.4.2019-5.4. 1/2 Tag.", "Vom dritten April 2019 bis fünften April ein halber Tag."),
@@ -1361,7 +1363,11 @@ def test_the_sign_words_come_from_the_steps_tables() -> None:
             "Vom 3.4.2019-5.4. 12.03.2019 an.",
             "Vom dritten April 2019 bis fünften April zwölfter März 2019 an.",
         ),
-        ("Vom 3.4.2019-5.4. 1/12 Liter.", "Vom 3.4.2019-5.4. 1 von 12 Liter."),
+        ("Vom 3.4.2019-5.4. 1/12 der Tage.", "Vom 3.4.2019-5.4. 1 von 12 der Tage."),
+        (
+            "Vom 3.4.2019-5.4. 1/12 Liter.",
+            "Vom dritten April 2019 bis fünften April ein Zwölftel Liter.",
+        ),
         ("Vom 3.4.2019-31.4. 1/3.", "Vom dritten April 2019-31.4. ein Drittel."),
         ("Vom 3.4.2019-5.4. 3 Tage.", "Vom 3.4.2019-5.4. 3 Tage."),  # a plain number: as main
         ("Am 3.4. 1/2-mal.", "Am 3.4. 1/2-mal."),  # no fraction read: as before
