@@ -1899,7 +1899,7 @@ blocks = [
     { kind = "paragraph", text = "Am 3.4. 1/12 Liter." },
 ]
 expected = [
-    "Am dritten April ein halb Tag.",
+    "Am dritten April ein halber Tag.",
     "Am dritten April ein Drittel Tag.",
     "Am 3.4. 2 Drittel Tag.",
     "Am 3.4. 1 von 12 Liter.",
@@ -1944,7 +1944,7 @@ blocks = [
     { kind = "paragraph", text = "Vom 3.4.2019-5.4. 3 Tage." },
 ]
 expected = [
-    "Vom dritten April 2019 bis fünften April ein halb Tag.",
+    "Vom dritten April 2019 bis fünften April ein halber Tag.",
     "Vom dritten April 2019 bis fünften April zwölfter März 2019 an.",
     "Vom 3.4.2019-5.4. 1 von 12 Liter.",
     "Vom dritten April 2019-31.4. ein Drittel.",
@@ -4921,14 +4921,14 @@ blocks = [
 expected = [
     "am dritten ein halb N",
     "am dritten ein halb",
-    "Die zwölfte ein halb Liter",
+    "Die zwölfte ein halber Liter",
     "am dritten ein Zehntel",
     "am dritten ein halb kleiner als 5",
-    "Die 12. 3 Viertel m",
+    "Die 12. 3 Viertel Meter",
     "am 3. 1 von 12 Liter",
     "am dritten ein halb N",
-    "Die zwölfte ein halb Liter",
-    "Die 12. 3 Viertel m",
+    "Die zwölfte ein halber Liter",
+    "Die 12. 3 Viertel Meter",
 ]
 
 [[case]]
@@ -11196,4 +11196,46 @@ expected = [
     "Wir nehmen H-Dach.",
     "Wir nutzen Y-Dach. Dann endet es.",
     "Das schrieb Â. Müller.",
+]
+
+[[case]]
+id = "de-fractions-with-a-unit"
+audit = 0
+issue = 2739
+language = "de"
+goal = "Ein Bruch und seine Einheit werden als eine Menge gelesen: '1/2 mm' ist 'ein halber Millimeter'."
+blocks = [
+    { kind = "paragraph", text = "Der Spalt war 1/2 mm breit." },
+    { kind = "paragraph", text = "Nach 1/2 h und nach 3/4 h wurde gemessen." },
+    { kind = "paragraph", text = "Es fehlte ½ kg und ein 1/2 Liter." },
+    { kind = "paragraph", text = "Vor einer 1/2 Stunde lag eine 1/2 mm dicke Schicht auf, alle 1/2 h eine." },
+    { kind = "paragraph", text = "Die Schicht misst 1/100 mm, der Rand 3/4 cm." },
+    { kind = "paragraph", text = "Die Dosis war 1/2 mg/kg." },
+    { kind = "paragraph", text = "Es gilt E = 1/2 m v² hier." },
+]
+expected = [
+    "Der Spalt war einen halben Millimeter breit.",
+    "Nach einer halben Stunde und nach einer Dreiviertelstunde wurde gemessen.",
+    "Es fehlte ein halbes Kilogramm und ein halber Liter.",
+    "Vor einer halben Stunde lag eine einen halben Millimeter dicke Schicht auf, alle halbe Stunde eine.",
+    "Die Schicht misst ein Hundertstel Millimeter, der Rand 3 Viertel Zentimeter.",
+    "Die Dosis war ein halbes Milligramm pro Kilogramm.",
+    "Es gilt E gleich ein halb m v Quadrat hier.",
+]
+
+[[case]]
+id = "de-strand-directions-and-versions"
+audit = 0
+issue = 2740
+language = "de"
+goal = "Beide Striche einer Strangrichtung werden gelesen, und die Punkte einer Programmversion."
+blocks = [
+    { kind = "paragraph", text = "Die 5'-3'-Richtung und die 5'→3'-Synthese." },
+    { kind = "paragraph", text = "Sie läuft von 5' nach 3' mit 3',5'-cAMP." },
+    { kind = "paragraph", text = "Wir nutzten Python 3.11.2 und R 4.2.1." },
+]
+expected = [
+    "Die 5 Strich nach 3 Strich-Richtung und die 5 Strich nach 3 Strich-Synthese.",
+    "Sie läuft von 5 Strich nach 3 Strich mit 3 Strich, 5 Strich-cAMP.",
+    "Wir nutzten Python 3 Punkt 11 Punkt 2 und R 4 Punkt 2 Punkt 1.",
 ]

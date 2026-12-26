@@ -944,6 +944,7 @@ class SilentMarks:
 
     language: str
     prime: str
+    towards: str  # between the two ends of a strand: "5\u2032\u21923\u2032" is "5 prime to 3 prime"
     double_prime: str
     check: str
     cross: str
@@ -975,6 +976,17 @@ _STRAND_END = re.compile(
     r"(?=\s?(?:-\s?[^\W\d_]|(?:ends?|Enden?|UTRs?|cap|Cap)(?!\w)))"
     r"|(?<![\w.,'])5(?P<from>['\u2019])(?= to 3['\u2019])|(?<=5['\u2019] to )3(?P<to>['\u2019])"
     r"|(?<=[ACGTUN]{3}-)[35](?P<tail>['\u2019\u2032])(?!\w)"
+)
+# two of them: the direction of a strand ("5'\u21923'", "5\u2032-3\u2032", "5'-to-3'") or two
+# positions ("3',5'-cyclic", "the 5' and 3' ends"), which the voices skip whole (#2740)
+_STRANDS = re.compile(
+    r"(?<![\w.,'\u2018\u2019\u201a\u2032\u00b0])(?<!\u00b0 )(?P<first>[2-5])['\u2019\u2032]"
+    r"(?P<between>(?P<towards>\s?(?:\u2192|->)\s?|[-\u2010\u2011\u2013]|-to-| nach | zu )"
+    r"|, ?(?=[2-5]['\u2019\u2032]-)"
+    r"|(?P<both> (?:and|und) )(?=[2-5]['\u2019\u2032]\s?-?(?:ends?|termin\w+|UTRs?|sides?|regions?"
+    r"|positions?|carbons?|sites?|Enden?|Positionen)(?!\w)))"
+    r"(?P<last>[2-5])['\u2019\u2032](?![\w'\"\u2019\u201d\u2032\u2033]"
+    r"| ?(?:tall|high|wide|long|deep)(?!\w))"
 )
 _CHECKS = "\u2713\u2714\u2611"
 _CROSSES = "\u2717\u2718\u2612"
@@ -1151,8 +1163,15 @@ def silent_marks(plain: str, said: SilentMarks) -> list[Candidate]:
         if len(symbol) > 2 and symbol.islower() and symbol.isascii():
             continue
         add(*m.span("mark"), said.prime if m["mark"] == "\u2032" else said.double_prime)
+    pairs = [m for m in _STRANDS.finditer(plain) if m["first"] != m["last"]]
+    for m in pairs:
+        between = f" {said.towards} " if m["towards"] else m["both"] or ", "
+        words = f"{m['first']} {said.prime}{between}{m['last']} {said.prime}"
+        found.append(Candidate(*m.span(), words, f'"{m.group()}" read as "{words}"'))
     for m in _STRAND_END.finditer(plain):
-        add(*m.span(m.lastgroup or "mark"), said.prime)
+        start, end = m.span(m.lastgroup or "mark")
+        if not any(pair.start() <= start < pair.end() for pair in pairs):
+            add(start, end, said.prime)
     for m in re.finditer(f"[{_CHECKS}{_CROSSES}]", plain):
         add(*m.span(), said.check if m.group() in _CHECKS else said.cross)
     for m in _TILDE_BETWEEN.finditer(plain):
