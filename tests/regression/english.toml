@@ -12808,7 +12808,7 @@ blocks = [
     { kind = "paragraph", text = "Take ȳ, x̃ and ẋ here." },
     { kind = "paragraph", text = "Here ˆρ is ⟨ρˆ⟩ with y¯(x) now." },
     { kind = "paragraph", text = "The estimator ̂θ is new." },
-    { kind = "paragraph", text = "It is 2ŷ and 2ḡ and 3x̄ here, or 2x¯g, or 3 ¯A." },
+    { kind = "paragraph", text = "It is 2ŷ and 2ḡ and 3x̄ here, or 2x¯g, or 3 ¯A, or 2/¯x." },
     { kind = "paragraph", text = "The spin is 2ℏ and ℏω here." },
 ]
 expected = [
@@ -12817,7 +12817,7 @@ expected = [
     "Take y-bar, x-tilde and x-dot here.",
     "Here hat ρ is ⟨ρ-hat⟩ with y-bar(x) now.",
     "The estimator hat θ is new.",
-    "It is 2y-hat and 2g-bar and 3x-bar here, or 2 times bar g, or 3 A-bar.",
+    "It is 2y-hat and 2g-bar and 3x-bar here, or 2 times bar g, or 3 A-bar, or 2/x-bar.",
     "The spin is 2 h-bar and h-bar ω here.",
 ]
 

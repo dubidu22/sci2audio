@@ -1063,14 +1063,14 @@ _OVER = re.compile(
     rf"{_SYMBOL}{{1,2}}(?P<after>[\u02c6\u00af\u02dc])"
     r"(?![\u0300-\u036f]|[^\W\d_]|\s[^\W\d_](?![^\W\d_]))"
     # after the "x" of a product too, which is a word on a second run: "2x¯g" is "2 times bar g"
-    r"|(?:(?<![\w\u0300-\u036f])(?<!\d\s(?=[\u00af\u02dc]))|(?<=\d[xX])(?=[\u00af\u02dc]))"
+    r"|(?:(?<![\w\u0300-\u036f])(?<!\d\s(?=[\u00af\u02dc]))(?<!/(?=[\u00af\u02dc]))|(?<=\d[xX])(?=[\u00af\u02dc]))"
     r"(?P<ahead>[\u0302\u0303\u0304\u02c6\u00af\u02dc])"
     r"(?=[\u0370-\u03ff]|[^\W\d_](?![^\W\d_]{2}))"
 )
-# ... or loose between a number and a symbol: "3 ¯x" is no "3 bars x". A hat there may be a power
-# sign ("2ˆn")
+# ... or loose between a number or a slash and a symbol: "3 ¯x" is no "3 bars x", "2/¯x" no "2
+# per bar". A hat there may be a power sign ("2ˆn")
 _AFTER_NUMBER = re.compile(
-    r"(?<=\d)(?:(?<=\d) )?(?P<over>[\u00af\u02dc])(?P<letter>[^\W\d_])(?![\w\u0300-\u036f])"
+    r"(?<=[\d/])(?:(?<=\d) )?(?P<over>[\u00af\u02dc])(?P<letter>[^\W\d_])(?![\w\u0300-\u036f])"
 )
 # not a name's initial ("Â. Smith"), nor "ñ", which is a letter of its own
 _MARKED_LETTER = re.compile(
