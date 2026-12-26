@@ -10780,3 +10780,18 @@ expected = [
     "Ein Bild v. H. Meier.",
     "Der Maßstab war 1 zu 25000 hier.",
 ]
+
+[[case]]
+id = "de-a-molar-solution"
+audit = 0
+issue = 2694
+language = "de"
+goal = "'M' vor einem genannten Reagenz ist molar; sonst kann es Million heißen und bleibt."
+blocks = [
+    { kind = "paragraph", text = "Mit 1 M NaOH und 0,5 M HCl." },
+    { kind = "paragraph", text = "Es kostet 5 M CHF." },
+]
+expected = [
+    "Mit 1 molar NaOH und 0 Komma 5 molar HCl.",
+    "Es kostet 5 M CHF.",
+]
