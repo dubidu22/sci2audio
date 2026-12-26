@@ -29,6 +29,7 @@ bytes.other = "{n}\u00A0bytes"
 close = "Close"
 
 [library]  # the library, the start page (#389, DESIGN.md "Library")
+start_here = "Open a document to check the text without a voice. Set up a voice when you’re ready to listen."
 title = "Library"
 sub.one = "1 document on this computer"
 sub.other = "{n} documents on this computer"
@@ -133,6 +134,14 @@ file_report_md = "report to read"
 file_report_json = "JSON, report as data"  # begins with the link's own text (#1821)
 
 [check]
+effects = "What changes when you listen"
+effects_hint = "Only applied changes in the selected narration count as audible. Each change appears in one group. One example is shown per group."
+omitted = "Left out"
+announced = "Short notices"
+reworded = "Read differently"
+inactive = "Outside the audible count"
+examples = "Review this category"
+unchanged = "No changes proposed."
 switches = "Changes to make"
 switches_hint = "Choose how each kind is read. Switch a kind off, or choose Read as printed, to hear that text as printed."
 # the counts of a kind, only those that are not zero, joined with commas (#1513)
@@ -466,6 +475,7 @@ privacy = "What sci2audio does with the network and your files"
 download = "Download the voice ({size})"
 
 [listen]
+play_at = "Play from here"
 title = "Listen: {name}"
 ai_notice = "This audiobook is read by a synthetic voice ({voice}), made with sci2audio."
 link = "Listen with the text"
@@ -507,7 +517,7 @@ pane_formula_numbered = "Formula {label}"
 figures = "Figures"  # the figures pane beside the text: its figures, tables, formulas and code blocks (#2297)
 figures_minimise = "Minimise the figures pane"  # its head's button: it folds to a thin bar labelled Figures (#2299)
 figures_restore = "Show the figures pane"  # the bar's button that brings the pane back (#2299)
-figures_first = "The first figure appears here"  # the pane's one line before its first item (#2299)
+figures_first = "Figures, tables, formulas and code appear as you listen. Minimise this pane for more reading space."  # the pane's one line before its first item (#2299)
 figures_resize = "Resize the figures pane"  # the handle between the text and the pane: drag it, or move it with the arrow keys; Enter folds the pane (#2301)
 area_minimised = "Minimised"  # what an area's handle says while the area is folded to its bar (#2301)
 shown_beside = "Shown beside"  # a notice box's button while the figures pane shows its item: it brings the item to the front of the pane (#2300)
@@ -690,6 +700,7 @@ page = "p. {page}"  # in each capture's heading in the Markdown and RIS file
 cards = "Cards"  # the heading over a document's cards in the Markdown file (#1692)
 
 [player]  # the player's script (#78)
+chapter_only = "Chapter {n} of {total}"
 play = "Play"
 pause = "Pause"
 chapter = "Chapter {n} of {total}:"  # the title follows, in the text's language
@@ -899,7 +910,7 @@ voice_label = "Voice folder"
 voice = "The voice files you downloaded, with the English language model the voice needs."
 remove = "To remove one document, use “Remove this document” on its page or in the library. It also deletes the audiobook files sci2audio wrote into the document’s own audiobook folder and that are unchanged since, unless you tick “Keep the audiobook files”; any other file stays, and so does an audiobook made before each document had its own folder. To remove everything sci2audio keeps, stop it and delete the project folders, the settings file and the voice folder. Your audiobooks stay where they are until you delete them."
 cookies_title = "Cookies and tab storage"
-voice_draft = "When you open voice setup from a document, this tab temporarily keeps the document ID, language and chapter numbers so you can return with your selection and order intact. No document text is stored in the tab’s session storage."
+voice_draft = "When you open voice setup from a document, this tab temporarily keeps the document ID, language, reading options, speed and chapter numbers so you can return with your selection and order intact. No document text is stored in the tab’s session storage."
 cookies = "sci2audio sets at most twelve cookies. They belong to this computer’s own address, 127.0.0.1, so your browser never sends them elsewhere: one is named “sci2audio-” with the number of the port, holds the key of the current start and stops working when sci2audio stops; seven more are set only when you choose on the Settings page and keep that choice for one year: the language (“en” or “de”) in sci2audio-language, the appearance (“system”, “light” or “dark”) in sci2audio-theme, whether the Listen page keeps the sentence being read in the middle (“on” or “off”) in sci2audio-scroll, whether the sentence being read is announced (“on” or “off”) in sci2audio-announce, whether the keyboard shortcuts work (“on” or “off”) in sci2audio-keys, whether short sounds play, as when you capture (“on” or “off”) in sci2audio-sounds and the cue for an item skipped silently (“flash”, “sound” or “none”) in sci2audio-silent-cue. One more, sci2audio-player-speed, is set only when you change the speed on the Listen page, and keeps it for one year, for every document: a number from “0.50” to “3.00”, as in “1.25”. Another, sci2audio-figures-pane, is set only when you minimise, restore or resize the figures pane on the Listen page or on the Settings page, and keeps how you left it for one year, for every document: “shown” or “minimised”, with the pane’s width in percent of the window once you resized it (as in “shown:35”). Another, sci2audio-skip-footnotes, is set only when you switch Skip footnotes on or off on the Listen page, by its switch or the key S, and keeps that choice for one year, for every document (“on” or “off”). The last, sci2audio-footnote-strip, is set only when you minimise, restore or resize the footnote strip on the Listen page or on the Settings page, and keeps how you left it for one year, for every document: “shown” or “minimised”, with the strip’s height in percent of the window once you resized it (as in “shown:25”). Reset layout, in the Listen page’s View menu and in Settings, deletes the cookies of the figures pane and the footnote strip."
 limits_title = "What sci2audio can’t control"
 limits = "Your browser and your operating system have features of their own, such as extensions, sync or online spelling checks. sci2audio doesn’t use them, but it can’t switch them off either; their settings can."
@@ -988,6 +999,10 @@ continue = "Continue from {time}"
 continue_head = "Continue listening"
 
 [settings]  # the Settings page (#388); appearance and announcements are kept in cookies (D-671)
+jump = "Settings sections"
+advanced = "Advanced narration"
+example = "With “Footnote {number}” you hear “Footnote 3” before note 3."
+scope = "Interface and listening preferences change how you use the app. Narration defaults apply to future audiobooks. Existing recordings stay as they are."
 title = "Settings"
 appearance = "Appearance"
 theme_system = "As the system"
@@ -1136,6 +1151,10 @@ first_ready = "The new audiobook’s first chapter is ready. Reload the page to 
 reload = "Reload"
 
 [making]  # the audiobook job inline on Prepare (#391); Pause is the job's cancel, Cancel also frees the speech cache
+detail = "Sentence counts"
+overall = "Overall progress"
+check_voice = "Check the voice files"
+voice_help = "Install any missing files or preview another available voice for this language. Setup only adds missing files. If installed files are damaged, retrying alone may fail again."
 title = "Making the audiobook"
 title_paused = "The audiobook is paused"  # #1513: the card's heading says its state
 title_stopped = "The audiobook is not finished"

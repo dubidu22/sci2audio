@@ -10132,3 +10132,136 @@ expected = [
     "Es stieg pro s^-1,5-3 hier.",
     "Es sind 2 Sekunden hoch 2 Komma 5 hier.",
 ]
+
+[[case]]
+id = "de-citations-s-auch-and-s-a-lead-a-citation-in-brackets"
+audit = 0
+issue = 2621
+language = "de"
+goal = "'s. auch' und 's. a.' vor einer Quelle in Klammern gehen mit ihr schon im ersten Lauf, wie 's.' und 'siehe auch' ('(s. auch Müller, 2019)'); ein Verweis im Dokument bleibt ('(s. auch Kapitel 3)')."
+blocks = [
+    { kind = "paragraph", text = "Das gilt (s. auch Müller, 2019)." },
+    { kind = "paragraph", text = "Das gilt (s. a. Müller, 2019)." },
+    { kind = "paragraph", text = "Das gilt (s.a. Müller, 2019)." },
+    { kind = "paragraph", text = "Das gilt (s. auch [3])." },
+    { kind = "paragraph", text = "Das gilt (s. a. [3], [4])." },
+    { kind = "paragraph", text = "Das gilt (vgl. Weber, 2018; s. auch Müller, 2019)." },
+    { kind = "paragraph", text = "Das gilt (s. auch https://a.org/a)." },
+    { kind = "paragraph", text = "Das gilt (s. auch Kapitel 3)." },
+    { kind = "paragraph", text = "Das gilt (s. a. Abb. 2)." },
+    { kind = "paragraph", text = "Das gilt (s. auch Müller, 2019, und Kapitel 3)." },
+    { kind = "heading", text = "(s. auch [1])" },
+]
+expected = [
+    "Das gilt.",
+    "Das gilt.",
+    "Das gilt.",
+    "Das gilt.",
+    "Das gilt.",
+    "Das gilt.",
+    "Das gilt.",
+    "Das gilt (siehe auch Kapitel 3).",
+    "Das gilt (siehe auch Abbildung 2).",
+    "Das gilt (siehe auch Müller, 2019, und Kapitel 3).",
+    "Quelle 1",
+]
+
+[[case]]
+id = "de-citations-a-source-after-s-and-s-a-in-the-sentence-is-read"
+audit = 0
+issue = 2649
+language = "de"
+goal = "Nach 's.' und 's. a.' im laufenden Satz wird die Quelle gelesen wie nach 'siehe' und 'siehe auch' ('siehe Quelle 3'), ein Link geht mit dem Verweis; Sekunden ('5 s.'), eine Seite ('S. 12') sowie 's. o.' und 's. u.' ändern sich nicht."
+blocks = [
+    { kind = "paragraph", text = "Das gilt, s. [3]." },
+    { kind = "paragraph", text = "Das gilt, s. a. [3]." },
+    { kind = "paragraph", text = "Das gilt, s. auch [3]." },
+    { kind = "paragraph", text = "Das gilt, s. (Müller, 2019)." },
+    { kind = "paragraph", text = "Das gilt, s. a. (Müller, 2019)." },
+    { kind = "paragraph", text = "Das folgt aus Kapitel 3, s. [1]–[3]." },
+    { kind = "paragraph", text = "Das gilt, s. a. https://a.org/a." },
+    { kind = "paragraph", text = "Das gilt, s. auch https://a.org/a." },
+    { kind = "paragraph", text = "Es dauerte 5 s. [3]" },
+    { kind = "paragraph", text = "Es dauerte 5 s [3]." },
+    { kind = "paragraph", text = "S. 12 zeigt es [3]." },
+    { kind = "paragraph", text = "Das gilt, s. o. [3]." },
+    { kind = "paragraph", text = "Das gilt, s. u. [3]." },
+]
+expected = [
+    "Das gilt, siehe Quelle 3.",
+    "Das gilt, siehe auch Quelle 3.",
+    "Das gilt, siehe auch Quelle 3.",
+    "Das gilt, siehe Müller.",
+    "Das gilt, siehe auch Müller.",
+    "Das folgt aus Kapitel 3, siehe Quellen 1 bis 3.",
+    "Das gilt.",
+    "Das gilt.",
+    "Es dauerte 5 Sekunden.",
+    "Es dauerte 5 Sekunden.",
+    "Seite 12 zeigt es.",
+    "Das gilt, siehe oben.",
+    "Das gilt, siehe unten.",
+]
+
+[[case]]
+id = "de-citations-glued-to-a-definition-that-gives-the-long-form"
+audit = 0
+issue = 2640
+language = "de"
+goal = "Eine Quelle direkt nach einer Definition mit der Langform in der Klammer geht schon beim ersten Durchgang, wie nach einem Leerzeichen."
+blocks = [
+    { kind = "paragraph", text = "Ein GAN (Generatives Adversariales Netz)[3] wird genutzt." },
+]
+expected = [
+    "Ein GAN, kurz für Generatives Adversariales Netz, wird genutzt.",
+]
+
+[[case]]
+id = "de-statistics-a-named-arrow-after-a-removed-citation-is-the-symbol"
+audit = 0
+issue = 2218
+language = "de"
+goal = "Ein im Satz benannter Pfeil bleibt ein Zeichen, auch wenn eine nicht gelesene Quelle davor steht (#1411); zwischen zwei Aussagen wird er weiter als Wort gelesen."
+blocks = [
+    { kind = "paragraph", text = "Der Pfeil [5] ⇒ bezeichnet die Folgerung." },
+    { kind = "paragraph", text = "Der Pfeil (Müller, 2019) ⇒ bezeichnet die Folgerung." },
+    { kind = "paragraph", text = "Es regnet [5] ⇒ nasse Straßen." },
+    { kind = "paragraph", text = "Wir verwenden [5] ⇒ selten." },
+]
+expected = [
+    "Der Pfeil ⇒ bezeichnet die Folgerung.",
+    "Der Pfeil ⇒ bezeichnet die Folgerung.",
+    "Es regnet daraus folgt nasse Straßen.",
+    "Wir verwenden Quelle 5 daraus folgt selten.",
+]
+
+[[case]]
+id = "de-statistics-ki-is-a-confidence-interval-only-before-one"
+audit = 0
+issue = 2652
+language = "de"
+goal = "'KI' ohne Prozentangabe davor heißt nur dort 'Konfidenzintervall', wo Zahlen eines Intervalls folgen; sonst ist es die Künstliche Intelligenz, und eine Quelle danach geht wie nach jedem Wort."
+blocks = [
+    { kind = "paragraph", text = "KI (Künstliche Intelligenz) wird genutzt." },
+    { kind = "paragraph", text = "Die KI (z. B. ChatGPT) lernt." },
+    { kind = "paragraph", text = "Die KI [3] lernt." },
+    { kind = "paragraph", text = "Die KI [1]–[3] lernt." },
+    { kind = "paragraph", text = "KI (Müller, 2019) lernt." },
+    { kind = "paragraph", text = "KI: eine Einführung" },
+    { kind = "paragraph", text = "Das KI [1,2; 3,4] war breit." },
+    { kind = "paragraph", text = "Das KI (1,2–3,4) war breit." },
+    { kind = "paragraph", text = "KI: 1,2 bis 3,4" },
+    { kind = "paragraph", text = "Das 95 %-KI (Tabelle 2) war breit." },
+]
+expected = [
+    "KI, kurz für Künstliche Intelligenz, wird genutzt.",
+    "Die KI (zum Beispiel ChatGPT) lernt.",
+    "Die KI lernt.",
+    "Die KI lernt.",
+    "KI lernt.",
+    "KI: eine Einführung",
+    "Das Konfidenzintervall 1 Komma 2 bis 3 Komma 4 war breit.",
+    "Das Konfidenzintervall (1 Komma 2 bis 3 Komma 4) war breit.",
+    "Konfidenzintervall: 1 Komma 2 bis 3 Komma 4",
+    "Das 95 Prozent Konfidenzintervall (Tabelle 2) war breit.",
+]

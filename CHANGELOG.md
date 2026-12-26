@@ -86,6 +86,9 @@ sci2audio is GPL-3.0-or-later. Each installer carries a `licenses` folder. `sci2
 
 ### Changed
 
+- The Library explains how to check a first document without a voice and puts “Continue listening” beside your saved time. Prepare groups changes by what you’ll hear and shows an example of each (#2607, #2608, #2609).
+- When a voice fails to load, you can check its files or choose another voice. While the audiobook is being made, sentence counts are available on demand. When it’s ready, you can save a single M4B or MP3 directly from the completion screen (#2605, #2606, #2615).
+- Listen keeps capture labels visible on smaller screens, explains the empty Figures pane, distinguishes playing from enlarging a figure and avoids repeating the book title. Settings puts listening preferences before advanced narration options (#2610, #2611, #2612, #2613, #2614).
 - While an audiobook plays, the Listen page keeps the sentence being read in the middle of the window, sentence by sentence. The switch for it is in Settings, under Listening, and takes the place of "Scroll with the reading" in the side panel (#2624).
 - "Continue listening" plays on from where you stopped; it used to open the page paused (#2624).
 - One sci2audio runs at a time: starting it again brings the running one's window forward, or opens its page in the browser. Command-line jobs and `sci2audio listen` work as before (#641).

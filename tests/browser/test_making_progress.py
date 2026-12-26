@@ -332,7 +332,7 @@ def test_pause_and_cancel_never_move_as_lines_appear(
         step_chapter.set()
         expect(page.locator("#job-segments .job-seg")).to_have_count(2)
         expect(page.locator("#job-chapter-progress")).to_be_visible()
-        expect(page.locator("#job-progress")).to_be_visible()
+        expect(page.locator("#job-progress")).to_be_hidden()
         assert _button_places(page) == before
 
         step_ai.set()
@@ -342,6 +342,8 @@ def test_pause_and_cancel_never_move_as_lines_appear(
         step_listen.set()
         expect(page.locator("#start-listening")).to_be_visible()
         assert _button_places(page) == before
+        page.locator("#job-details summary").click()
+        expect(page.locator("#job-progress")).to_be_visible()
         check_axe(page, f"{language}: running card after every dynamic line appeared")
     finally:
         step_chapter.set()

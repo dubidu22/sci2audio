@@ -12191,6 +12191,90 @@ expected = [
 ]
 
 [[case]]
+id = "citations-glued-to-a-definition-that-gives-the-long-form"
+audit = 0
+issue = 2640
+language = "en"
+goal = "A numeric citation glued to a definition whose bracket holds the long form goes on the first run, as after a space; a function call and an ordinary bracket keep theirs."
+blocks = [
+    { kind = "paragraph", text = "An MLP (Multi-Layer Perceptron)[3] is used." },
+    { kind = "paragraph", text = "A CNN (Convolutional Neural Network)[1]–[3] is used." },
+    { kind = "paragraph", text = "It uses f(x)[3] here." },
+    { kind = "paragraph", text = "It uses the approach (a method)[3] here." },
+]
+expected = [
+    "An MLP, short for Multi-Layer Perceptron, is used.",
+    "A CNN, short for Convolutional Neural Network, is used.",
+    "It uses f(x)[3] here.",
+    "It uses the approach (a method)[3] here.",
+]
+
+[[case]]
+id = "footnote-hint-keeps-its-space-before-a-sign-that-opens-the-note"
+audit = 0
+issue = 2545
+language = "en"
+goal = "A note that opens with a comparison sign or '±' after its printed mark keeps the space between its hint and the sign's words: 'Footnote 2. plus or minus 0.5 millimetres', never 'Footnote 2.plus'."
+blocks = [
+    { kind = "paragraph", runs = ["The gap was measured.", { sup = "2" }] },
+    { kind = "footnote", text = "2 ±0.5 mm.", label = "2" },
+    { kind = "paragraph", runs = ["The error was small.", { sup = "3" }] },
+    { kind = "footnote", text = "3 <0.5 mm.", label = "3" },
+    { kind = "paragraph", runs = ["The rest was large.", { sup = "4" }] },
+    { kind = "footnote", text = "4 ≥ 5 mm.", label = "4" },
+]
+expected = [
+    "The gap was measured.",
+    "Footnote 2. plus or minus 0.5 millimetres.",
+    "The error was small.",
+    "Footnote 3. less than 0.5 millimetres.",
+    "The rest was large.",
+    "Footnote 4. greater than or equal to 5 millimetres.",
+]
+
+[[case]]
+id = "statistics-a-named-arrow-after-a-removed-citation-is-the-symbol"
+audit = 0
+issue = 2218
+language = "en"
+goal = "An arrow the prose names stays a symbol when a citation that is not read stands before it, as when none does (#1411); between two statements it still reads as words."
+blocks = [
+    { kind = "paragraph", text = "The arrow [5] ⇒ denotes implication." },
+    { kind = "paragraph", text = "The arrow (Smith, 2019) ⇒ denotes implication." },
+    { kind = "paragraph", text = "The arrow [1], [2] ⇒ denotes implication." },
+    { kind = "paragraph", text = "The arrow [12, p. 3] ⇒ denotes implication." },
+    { kind = "paragraph", text = "It rains [5] ⇒ streets are wet." },
+    { kind = "paragraph", text = "A [5] ⇒ B." },
+    { kind = "paragraph", text = "They use [5] ⇒ rarely." },
+]
+expected = [
+    "The arrow ⇒ denotes implication.",
+    "The arrow ⇒ denotes implication.",
+    "The arrow ⇒ denotes implication.",
+    "The arrow ⇒ denotes implication.",
+    "It rains implies streets are wet.",
+    "A implies B.",
+    "They use reference 5 implies rarely.",
+]
+
+[[case]]
+id = "statistics-ci-defined-as-something-else-keeps-its-letters"
+audit = 0
+issue = 2652
+language = "en"
+goal = "'CI' before a bracket that defines it is the paper's own short form, not a confidence interval; before numbers and other brackets it still reads 'confidence interval'."
+blocks = [
+    { kind = "paragraph", text = "CI (Continuous Integration) is used." },
+    { kind = "paragraph", text = "The CI (1.2, 3.4) was wide." },
+    { kind = "paragraph", text = "The CI (see Table 2) was wide." },
+]
+expected = [
+    "CI, short for Continuous Integration, is used.",
+    "The confidence interval 1.2 to 3.4 was wide.",
+    "The confidence interval (see Table 2) was wide.",
+]
+
+[[case]]
 id = "units-a-unit-after-a-ratio-by-a-borrowed-x"
 audit = 0
 issue = 2563

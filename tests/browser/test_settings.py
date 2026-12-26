@@ -270,6 +270,8 @@ def test_the_footnote_hint_group_fits_and_passes_axe(
     for wide in (1024, 1280, 1700):
         page.set_viewport_size({"width": wide, "height": 900})
         page.goto(live.url + "/settings")
+        expect(page.locator("#footnote-example")).to_contain_text("3")
+        expect(page.locator('a[href="#listening-head"]')).to_be_visible()
         for code, name in (("en", "English"), ("de", "Deutsch")):
             boxes = [
                 part.bounding_box()
@@ -464,7 +466,8 @@ def test_in_forced_colours_every_switch_shows_its_track_knob_and_state(
 def kept_in_place(page: Page, control: Locator, press: str) -> None:
     """`press` on the focused `control` saves its choice: the page is not loaded again, the
     focus stays on the control and the page where it was (#2468)."""
-    control.scroll_into_view_if_needed()
+    # Listening is near the top now. Exercise a nonzero scroll offset on purpose.
+    control.evaluate("el => el.scrollIntoView({block: 'center'})")
     control.focus()
     page.evaluate("() => { window.notReloaded = true; }")
     before = page.evaluate("() => window.scrollY")

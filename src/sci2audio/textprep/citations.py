@@ -79,6 +79,7 @@ from dataclasses import dataclass, field
 from functools import cache
 
 from sci2audio.core import BlockKind, Document, Edit, EditKind, Span
+from sci2audio.textprep.acronyms import find_definitions
 from sci2audio.textprep.characters import (
     INVISIBLE,
     SOFT_HYPHEN,
@@ -259,6 +260,10 @@ class CitationWords:
     # a word that opens a phrase no clause ends, whatever words follow it up to a citation: "As
     # shown in [1]; [2] we see", "According to [1]; [2] we see" (a pattern, #2581)
     phrase_openers: str = r"(?!)"
+    # a short pointer that makes a citation after it needed as its long form in `before` and
+    # `nouns` does: "s. [3]", "s. a. (Müller, 2019)", not the seconds of "5 s. [3]" (a pattern,
+    # #2649)
+    short_pointers: str = r"(?!)"
     # the nouns that name more than one source before a bracket: "Refs. [1]; [2] show" (#2581)
     plural_refs: frozenset[str] = frozenset()
     # words that open a clause with a comma after them, so that a citation next is its subject:
@@ -450,6 +455,7 @@ WORDS: dict[str, CitationWords] = {
             "beziehungsweise", "bzw",  # the other forms of "bzw." (#2147)
             "z. b.", "z. b.,", "z.b.", "z.b.,", "bspw.", "bspw.,",  # as "e.g." (#1396)
         )),
+        short_pointers=r"(?<![\w.%°/·-])(?<!\d\s)s\.(?:\s?a\.)?",
         refs=frozenset(["ref.", "refs.", "lit."]),
         ref_words=frozenset(["Quelle", "Quellen", "Referenz", "Referenzen", "Literatur"]),
         nouns=frozenset((
@@ -463,6 +469,9 @@ WORDS: dict[str, CitationWords] = {
             "für einen überblick vgl.",
             "zum beispiel",
             "siehe auch",
+            "s. auch",
+            "s. a.",
+            "s.a.",
             "siehe z. b.",
             "siehe z.b.",
             "siehe etwa",
@@ -762,6 +771,22 @@ _FULL_STOP_INSIDE = re.compile(r"[\d)]\s*\.\s*\Z")  # "(See Smith (2019).)", not
 
 
 _SLASHED = re.compile(r"(\d{4})[a-z]?/(\d{4})")
+
+
+# characters before a glued citation in which a definition with its long form in the bracket is
+# looked for ("MLP (Multi-Layer Perceptron)[3]")
+_LOOK_DEFINITION = 500
+
+
+def _after_long_form(text: str, edge: int, language: str) -> bool:
+    """True if `text[:edge]` ends with a definition whose bracket holds the long form, as the
+    acronyms step finds one: "MLP (Multi-Layer Perceptron)" (#2640). It is found in the text
+    alone, so no other step's readings are asked."""
+    before = text[max(0, edge - _LOOK_DEFINITION) : edge]
+    return any(
+        found.short_first and found.end == len(before)
+        for found in find_definitions(before, language)
+    )
 
 
 def _after_short_form(text: str, edge: int) -> bool:
@@ -1437,6 +1462,17 @@ def _moved(spans: Sequence[tuple[int, int]], target: Sequence[int]) -> list[tupl
     return moved
 
 
+def _last_letters(text: str) -> str:
+    """The run of letters `text` ends with, past what is no letter or digit, lower case."""
+    end = len(text)
+    while end > 0 and not text[end - 1].isalnum():
+        end -= 1
+    start = end
+    while start > 0 and text[start - 1].isalpha():
+        start -= 1
+    return text[start:end].lower()
+
+
 class _Rules:
     def __init__(
         self,
@@ -1528,6 +1564,7 @@ class _Rules:
         )
         # a phrase of `before` at the end of the words before a bracket: "z. B. [1]" (#1396)
         self.before_phrase = re.compile(rf"(?:\A|\s)(?:{phrases or '(?!)'})\Z", re.IGNORECASE)
+        self.short_pointer = re.compile(rf"(?:{words.short_pointers})\s*\Z")
         # ";" between square brackets, a join of a list only where the sentence needs it (#2151)
         self.semicolon_gap = re.compile(rf"\s*;\s*(?:(?P<join>{words.and_word})\s+)?")
         # a phrase that only opens its sentence or clause, up to a citation: "as in", "As shown
@@ -1614,6 +1651,12 @@ class _Rules:
         self.dated = re.compile(rf"\b(?:1[5-9]\d\d|20\d\d)|{words.dated}")
         self.others_end = re.compile(rf"(\S+)\s+(?:{words.others})\s*\Z")
         self.pair_end = re.compile(rf"(\S+)\s+(?:{words.joins})\s+\S+\s*\Z")
+        # what the last word of `_verb_object` ends with, for a quick "no" before most brackets
+        self.verb_ends = {
+            _last_letters(word)
+            for listed in (words.initial_verbs, words.bare_verbs, words.participles, words.verbs)
+            for word in listed
+        }
         self.not_names = {*words.other_words, *re.sub(r"\\", "", words.joins).split("|")}
         # what sets off an inner bracket as an item of the bracket's list (#372, #415)
         self.item_after = re.compile(r"\s*[;,]")
@@ -3017,10 +3060,12 @@ class _Rules:
             ):
                 return [self._removed(text, node.open, node.close + 1, "page reference")]
             return None
-        if glued == ")" and _after_short_form(text, edge):
-            # a numeric citation glued to a short-form definition ("(MLP)[3]", "(CNN)[12]")
-            # is judged as if a space stood between them, as a second run sees it once the
-            # acronyms step reads the definition (#2065)
+        if glued == ")" and (
+            _after_short_form(text, edge) or _after_long_form(text, edge, self.language)
+        ):
+            # a numeric citation glued to a definition ("(MLP)[3]", "(CNN)[12]", "MLP
+            # (Multi-Layer Perceptron)[3]", #2640) is judged as if a space stood between them,
+            # as a second run sees it once the acronyms step reads the definition (#2065)
             glued = ""
         if glued in (")", "]"):
             return None
@@ -3170,6 +3215,7 @@ class _Rules:
         return (
             word in self.words.before
             or self.before_phrase.search(before) is not None
+            or self.short_pointer.search(before) is not None
             or self._verb_object(before)
         ) and not any(before.lower().endswith(aside) for aside in self.words.asides)
 
@@ -4000,7 +4046,9 @@ class _Rules:
     def _after_ci_word(self, text: str, position: int) -> bool:
         """True if a confidence-interval word ("CI", "KI", "confidence interval",
         "Konfidenzintervall", also after a hyphen like "95 %-KI") stands right before
-        `position`, matching both printed and statistics-read forms (D-577)."""
+        `position`, matching both printed and statistics-read forms (D-577). A German "KI"
+        counts only after a percentage: alone it is Künstliche Intelligenz, whose sources
+        "KI [3]" are, unless the statistics step reads an interval there (#2652)."""
         before = self._as_said(text, position).rstrip()
         if not before:
             return False
@@ -4009,7 +4057,11 @@ class _Rules:
         previous = before.split()[-1]
         cleaned = previous.lower().lstrip("([\"'“„‘«‹").rstrip(":")
         ci_words = _CI_SINGLE_WORDS.get(self.language, frozenset())
-        return cleaned in ci_words or cleaned.rsplit("-", 1)[-1] in ci_words
+        name = cleaned.rsplit("-", 1)[-1]
+        if name in ("ki", "kis"):
+            head = before.rstrip(":")[: -len(name)].rstrip("- \u00a0")
+            return _PERCENT_TOKEN.search(head) is not None
+        return cleaned in ci_words or name in ci_words
 
     def _after_interval_word(self, text: str, position: int) -> bool:
         """True if an interval name stands right before `position`, with optional opening
@@ -4508,8 +4560,10 @@ class _Rules:
     def _noun_at(self, text: str, position: int) -> bool:
         """True if the word before a position makes an author-year citation there a noun:
         "in (Smith, 2019)", "extends (Lee, 2018)" (#1426)."""
-        noun = self._previous_word(text, position) in self.words.nouns
-        return noun or self._verb_object(_before(text, position))
+        if self._previous_word(text, position) in self.words.nouns:
+            return True
+        before = _before(text, position)
+        return self.short_pointer.search(before) is not None or self._verb_object(before)
 
     def _noun_led(self, before: str) -> bool:
         """True if `before`, the text before a lowercase "reference" that a numeric citation
@@ -4525,6 +4579,8 @@ class _Rules:
         (#1426, #2623): not a German form at its clause's end, a participle, a modal or "zu"
         infinitive, a capitalised mid-clause noun ("Die Folgen [4]"), or a dependent clause's
         verb, after which a citation is an aside ("wurde bestätigt (Müller, 2018)")."""
+        if _last_letters(before) not in self.verb_ends:
+            return False  # most text before a citation: the clause need not be looked for
         starts = [match.start() for match in _CLAUSE_START.finditer(before)]
         opener = before[starts[-1]] if starts else ""
         clause = before[starts[-1] + 1 :] if starts else before
