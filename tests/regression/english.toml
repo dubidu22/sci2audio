@@ -12700,3 +12700,45 @@ expected = [
     "Let x element of N. This is new.",
     "We have x element of [0, 1], [2] and [3] here.",
 ]
+
+[[case]]
+id = "silent-marks"
+audit = 0
+issue = 2701
+goal = "A prime, a check mark and a tilde sign, on which the voice is silent, are read as words."
+blocks = [
+    { kind = "paragraph", text = "The K and K′ points differ." },
+    { kind = "paragraph", text = "The kernel k(x, x′) is used." },
+    { kind = "paragraph", text = "Let x′ = 3 and y″ = 0 and z′′ = 1." },
+    { kind = "paragraph", text = "The 5′-end and the 3′ UTR bind." },
+    { kind = "paragraph", text = "✓ Did you cite it?" },
+    { kind = "paragraph", text = "✗ Did you ask them?" },
+    { kind = "paragraph", text = "Let X ∼ N(0, 1) hold." },
+    { kind = "paragraph", text = "We draw x ∼ D here." },
+]
+expected = [
+    "The K and K prime points differ.",
+    "The kernel k(x, x prime) is used.",
+    "Let x prime equals 3 and y double prime equals 0 and z double prime equals 1.",
+    "The 5 prime-end and the 3 prime UTR bind.",
+    "check mark Did you cite it?",
+    "cross Did you ask them?",
+    "Let X is distributed as N(0, 1) hold.",
+    "We draw x tilde D here.",
+]
+
+[[case]]
+id = "silent-marks-that-stay"
+audit = 0
+issue = 2701
+goal = "A prime used as an apostrophe, a quote, minutes or feet stays as printed."
+blocks = [
+    { kind = "paragraph", text = "They don′t know Einstein′s and the authors′ work." },
+    { kind = "paragraph", text = "He says ′a′ here." },
+    { kind = "paragraph", text = "A 6′ fence stands." },
+]
+expected = [
+    "They don′t know Einstein′s and the authors′ work.",
+    "He says ′a′ here.",
+    "A 6′ fence stands.",
+]
