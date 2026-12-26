@@ -96,21 +96,35 @@ def cutter_end(sample: Path, mark: Span) -> int:
     return end
 
 
+# 74 in all; the IEEE sample's since #1765, Jones's three since #1697, regMMD's since #1961.
+# Counted per paper: one test over all of them reads every paper on its worker.
+LABELLED_NOTES = {
+    "acl2023-chi-plue": 6,
+    "acl2023-hardt-ellipsis": 1,
+    "acl2023-nowak-prefix-probabilities": 12,
+    "arxiv2017-maass-privacyscore": 30,
+    "arxiv2021-jones-scaling-laws": 3,
+    "arxiv2024-arsiwalla-qualia-meaning": 20,
+    "computo2025-alquier-regmmd": 1,
+    "sci2audio-ieee-sample": 1,
+}
+
+
+def test_the_papers_with_labelled_notes_are_in_the_corpus() -> None:
+    assert LABELLED_NOTES.keys() <= {paper.stem for paper in PAPERS}
+
+
 @pytest.mark.parametrize("paper", PAPERS, ids=[paper.stem for paper in PAPERS])
 def test_every_note_with_a_found_mark_is_read_where_the_cutter_ends_its_sentence(
     paper: Path,
 ) -> None:
     marks = first_marks(paper)
     moved = moves(paper)
+    assert len(moved) == LABELLED_NOTES.get(paper.stem, 0)
     assert moved.keys() == marks.keys()
     for note, mark in marks.items():
         assert moved[note].block == mark.block
         assert moved[note].start == cutter_end(paper, mark), document(paper).blocks[note].text
-
-
-def test_all_74_labelled_notes_of_the_corpus_papers_move() -> None:
-    # the IEEE sample's since #1765, Jones's three since #1697, regMMD's since #1961
-    assert sum(len(moves(paper)) for paper in PAPERS) == 74
 
 
 @pytest.mark.parametrize("sample", [MARKDOWN, EPUB], ids=["markdown", "epub"])
