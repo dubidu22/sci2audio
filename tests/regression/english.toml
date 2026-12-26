@@ -13465,3 +13465,22 @@ expected = [
     "It took 1 to 1 and a half hours, then 1 and a half to 2 hours and half to 1 hour.",
     "Stir for 2 to 2 and a half hours or 1 and a half to 2 hours.",
 ]
+
+[[case]]
+id = "symbols-a-charge-before-an-equals-sign"
+audit = 0
+issue = 2736
+language = "en"
+goal = "The equals sign after a charge read in words is said, and a raised number or a product's x takes no charge (#2736)."
+blocks = [
+    { kind = "paragraph", text = "The buffer had Ca²⁺ = 5 mM and Cl⁻ = 7 mM." },
+    { kind = "paragraph", text = "We used p53-/- = 5 mice." },
+    { kind = "paragraph", text = "Here a¹²⁺ =1 holds." },
+    { kind = "paragraph", text = "Then 2 x²⁺ is left." },
+]
+expected = [
+    "The buffer had Ca 2 plus equals 5 millimolar and Cl minus equals 7 millimolar.",
+    "We used p53 minus minus equals 5 mice.",
+    "Here a¹²⁺ =1 holds.",
+    "Then 2 x²⁺ is left.",
+]

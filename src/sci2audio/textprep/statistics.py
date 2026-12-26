@@ -45,6 +45,7 @@ from types import MappingProxyType
 from sci2audio.core import Document, Edit
 from sci2audio.textprep.acronyms import defines_short_form
 from sci2audio.textprep.characters import ACCENTS, INVISIBLE, SOFT_HYPHEN
+from sci2audio.textprep.charges import signs_read
 from sci2audio.textprep.citations import WORDS as CITATION_WORDS
 from sci2audio.textprep.citations import author_year_bracket
 from sci2audio.textprep.hyphens import (
@@ -848,6 +849,8 @@ def _operand_before_equals(
         left == read_end
         or bool(left and _LEFT_OF_EQUALS.match(plain[left - 1]))
         or _read_abbreviation_before(plain, left, language, abbreviations)
+        # "Ca\u00b2\u207a = 5": a charge is read as words, so a second run sees a word there (#2736)
+        or any(sign.end == left for sign in signs_read(plain))
     )
 
 
