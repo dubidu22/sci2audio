@@ -1365,7 +1365,7 @@ def _unit_after_quantity(
     powered = exponent[:1] not in ("", "^", "e", "E")
     if (years := _years_after(text, number, start, end, table)) is not None:
         return years
-    if not apart and (rate := _rate_after(text, end, table)) is not None:
+    if not apart and (rate := _rate_after(text, number, end, table)) is not None:
         return rate
     parsed = _expression(text, start, table)
     if parsed is not None:
@@ -1447,7 +1447,22 @@ _RATE_WORDS = {
 }
 
 
-def _rate_after(text: str, end: int, table: _Table) -> tuple[int, int, str, str] | None:
+# ... and in maths a lone letter or one after a mu is a constant: "a step of 1/L",
+# "\u03ba = 1/\u03bcg"
+def _may_be_maths(text: str, number: re.Match[str], start: int) -> bool:
+    """True if the letters at `start`, after the slash, may be constants of a formula: a lone
+    letter or a mu's, unless a power stands before the slash ("10^9/L") or a number of two
+    digits or more ("24/h")."""
+    if not (text[start] in "\u00b5\u03bc" or _boundary(text, start + 1)):
+        return False
+    if number["exponent"]:
+        return False
+    return len(re.sub(r"\D", "", number.group())) < 2
+
+
+def _rate_after(
+    text: str, number: re.Match[str], end: int, table: _Table
+) -> tuple[int, int, str, str] | None:
     """A slash glued between the number ending at `end` and a unit, read "per" / "pro" with
     the unit: "72/min" is "72 per minute", as "72 min⁻¹" is (#2666)."""
     if text[end : end + 1] != "/":
@@ -1457,7 +1472,7 @@ def _rate_after(text: str, end: int, table: _Table) -> tuple[int, int, str, str]
     if words is not None and (word := words.match(text, start)) is not None:
         return end, word.end(), f" {per} {word.group()}", ""
     letters = table.pattern.match(text, start)
-    if letters is None:
+    if letters is None or _may_be_maths(text, number, start):
         return None
     if letters.group() == "L" and _boundary(text, letters.end()):
         # a litre, where "pro A" may be a letter's name (`_unit_after_per`)

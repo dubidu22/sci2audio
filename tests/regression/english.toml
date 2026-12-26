@@ -12372,6 +12372,7 @@ blocks = [
     { kind = "paragraph", text = "They trained 3-5/week." },
     { kind = "paragraph", text = "See 3/a and 1-3/b." },
     { kind = "paragraph", text = "Figure 3/min stays." },
+    { kind = "paragraph", text = "With κ = 1/μg and a step of 1/L it holds." },
 ]
 expected = [
     "The heart rate was 72 per minute.",
@@ -12381,6 +12382,7 @@ expected = [
     "They trained 3 to 5 per week.",
     "See 3/a and 1-3/b.",
     "Figure 3/min stays.",
+    "With κ equals 1/μg and a step of 1/L it holds.",
 ]
 
 [[case]]
