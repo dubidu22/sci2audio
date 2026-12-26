@@ -83,6 +83,7 @@ from sci2audio.textprep.notation import (
     Candidate,
     after_standard,
     arrows,
+    as_one_arrow,
     bracket_ranges,
     e_numbers,
     english_ranges,
@@ -641,6 +642,11 @@ def find_numbers(
     plain = fold(text)
     ranges = english_ranges(text, _unit_glued_at(text))
     dates = _iso_dates(text)
+    found_arrows = arrows(text)
+    # A slash date sees the arrow as a second run will. Its shaft in "⇐=" or
+    # "←−" is no comparison or minus sign. as_one_arrow preserves the date's offsets.
+    date_text = as_one_arrow(text, found_arrows) if found_arrows else text
+    slash_dates = _slash_dates(date_text, region_of(language))
     fractions = _fractions(text)
     # the "x" after a fraction that this step reads "times" is read by the rules that ask
     # whether the units step reads an x, as a second run finds "times" there (#1903)
@@ -664,7 +670,7 @@ def find_numbers(
         read_powers = set(powers)
         found = pick(
             [
-                *arrows(text),
+                *found_arrows,
                 *signs_read(text),
                 *primes_read(text, "en"),
                 *short_amounts_en(text),
@@ -674,7 +680,7 @@ def find_numbers(
                 *mixed_with_units(text, "en"),
                 *e_numbers(text, "en", "times", words("en").signs["^"], RANGE_TO_EN),
                 *dates,
-                *_slash_dates(text, region_of(language)),
+                *slash_dates,
                 *romans,
                 *_grouped_digits(text),
                 *powers,

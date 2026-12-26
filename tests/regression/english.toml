@@ -963,6 +963,25 @@ expected = [
 ]
 
 [[case]]
+id = "slash-dates-beside-pieced-arrows"
+audit = 0
+issue = 2119
+goal = "A date beside an arrow printed in pieces reads as it does beside the single arrow on the second run."
+language = "en-GB"
+blocks = [
+    { kind = "paragraph", text = "⇐=03/02/2019" },
+    { kind = "paragraph", text = "A ⇐= 03/02/2019 here." },
+    { kind = "paragraph", text = "03/02/2019=⇒ B" },
+    { kind = "paragraph", text = "A ←− 03/02/2019 here." },
+]
+expected = [
+    "⇐3 February 2019",
+    "A is implied by 3 February 2019 here.",
+    "3 February 2019 implies B",
+    "A ← 3 February 2019 here.",
+]
+
+[[case]]
 id = "slash-dates-en"
 audit = 0
 issue = 131
