@@ -536,8 +536,7 @@ def link_edits(
     position = 0
     while position < len(runs):
         run = runs[position]
-        start, end, repair, closer = _repair(text, run, words, claimed, sentence_at)
-        bare = start == run[0].start  # no lead word or bracket went with it
+        start, end, repair, closer, bare = _repair(text, run, words, claimed, sentence_at)
         position += 1
         # a repair that reaches over later runs takes them into the same edit
         while position < len(runs) and runs[position][0].start < end:
@@ -1088,34 +1087,76 @@ def _runs(links: list[_Link], text: str, words: LinkWords) -> list[list[_Link]]:
     return runs
 
 
+class _Wrap(NamedTuple):
+    """Marks or brackets holding one link alone: where the opening mark starts, where
+    punctuation inside a closing mark starts and ends (equal if none), where the closing mark
+    ends, whether it is a parenthetical bracket "(...)", and whether it is a bracket."""
+
+    start: int
+    punctuation: int
+    inside: int
+    end: int
+    parenthetical: bool = False
+    bracket: bool = False
+
+
+def _own_wrap(text: str, link: _Link, claimed: int = 0) -> _Wrap | None:
+    """Marks (quotes, guillemets, emphasis) or "(…)" / "<…>" brackets holding `link` alone,
+    with no lead words, or None (#2204)."""
+    low = max(claimed, link.start - _LOOK_BACK)
+    before = text[low : link.start]
+    marked = _marks_around(text, before, link.end, "(?!)")
+    if marked is not None:
+        return _Wrap(low + marked.opened, marked.punctuation, marked.inside, marked.closed)
+    opened = re.search(r"([(<])\s*\Z", before)
+    if opened is not None:
+        closing = ")" if opened.group(1) == "(" else ">"
+        closed = re.compile(rf"\s*{re.escape(closing)}").match(text, link.end)
+        if closed is not None:
+            return _Wrap(
+                low + opened.start(),
+                link.end,
+                link.end,
+                closed.end(),
+                parenthetical=opened.group(1) == "(",
+                bracket=True,
+            )
+    return None
+
+
 def _joined(text: str, first: _Link, second: _Link, words: LinkWords) -> bool:
     """True if `first` and `second` belong to one run: nothing or a join word between them,
     also after a full stop that ends no sentence, as a lower-case join word shows
-    ("https://a.org/a. and https://b.org/b"), and also where each stands in its own marks
-    ('"https://a.org/a." and "https://b.org/b."'), so no lone "and" is left (#2123)."""
+    ("https://a.org/a. and https://b.org/b"), and also where either or both stand alone in
+    their own marks or "(…)" / "<…>" brackets ('"https://a.org/a." and https://b.org/b.',
+    '(https://a.org/a) and https://b.org/b'), so no lone join word is left (#2123, #2204)."""
     gap = text[first.end : second.start]
     if _SPACE.sub(" ", gap).strip().lower() in ("", *words.joins):
         return True
     stop = re.fullmatch(r"\.\s+(\S+)\s+", gap)
     if stop and stop[1][0].islower() and stop[1] in words.joins:
         return True
-    before = text[max(0, first.start - _LOOK_BACK) : first.start]
-    opened = re.search(rf"{_MARK_BEFORE.pattern}\Z", before)
-    if opened is None:
+    w1 = _own_wrap(text, first)
+    w2 = _own_wrap(text, second)
+    if w1 is None and w2 is None:
         return False
-    mark = opened["mark"]
-    space = "" if mark in _EMPHASIS else r"\s*"  # emphasis holds a link only set close
-    between = re.fullmatch(
-        rf"[)\]]*[.,;:!?]*[)\]]*{space}{re.escape(_QUOTES[mark])}"
-        rf"\s*(?P<join>.*?)\s*{re.escape(mark)}{space}",
-        gap,
+    left_end = w1.end if w1 is not None else first.end
+    right_start = w2.start if w2 is not None else second.start
+    if left_end > right_start:
+        return False
+    between = text[left_end:right_start]
+    if w1 is None:
+        stop = re.fullmatch(r"\.\s+(\S+)\s+", between)
+        if stop and stop[1][0].islower() and stop[1] in words.joins:
+            return True
+    join_text = _SPACE.sub(" ", between).strip()
+    if not join_text or join_text.lower() not in words.joins:
+        return False
+    return not (
+        w1 is not None
+        and text[w1.punctuation : w1.inside] in (".", "!", "?")
+        and join_text[0].isupper()
     )
-    if between is None or _SPACE.sub(" ", between["join"]).lower() not in words.joins:
-        return False
-    closing = _MARK_AFTER.match(text, second.end)
-    if closing is None or (closing["gap"] and mark in _EMPHASIS):
-        return False
-    return text.startswith(_QUOTES[mark], closing.end())
 
 
 def _only_links(text: str, runs: list[list[_Link]], label: str, words: LinkWords) -> bool:
@@ -1151,12 +1192,25 @@ def _link_words(words: LinkWords) -> re.Pattern[str]:
 class _Repair(NamedTuple):
     """The span to remove for a run and what the reason says about the repair; `closer` is a
     closing mark the sentence's punctuation keeps apart from the run ('"https://a.org."'),
-    which goes in an edit of its own so that the punctuation stays."""
+    which goes in an edit of its own so that the punctuation stays. `bare` is true when no
+    lead word, preposition, label, colon or parenthetical bracket went with the run."""
 
     start: int
     end: int
     note: str
     closer: tuple[int, int] | None = None
+    bare: bool = False
+
+
+def _wrap_note(wraps: tuple[_Wrap, ...]) -> str:
+    """What the reason says for marks or brackets around the ends of a multi-link run."""
+    has_quotes = any(not wrap.bracket for wrap in wraps)
+    has_brackets = any(wrap.bracket for wrap in wraps)
+    if has_quotes and has_brackets:
+        return "; the quotation marks and brackets around it go too"
+    if has_brackets:
+        return "; the brackets around it go too"
+    return "; the quotation marks around it go too"
 
 
 def _repair(
@@ -1166,6 +1220,47 @@ def _repair(
     marks around the run also hold the sentence's punctuation, the closing mark the edit
     leaves after it, which goes in a second edit so that the punctuation stays."""
     end = run[-1].end
+    if len(run) > 1:
+        w1 = _own_wrap(text, run[0], claimed)
+        w2 = _own_wrap(text, run[-1], claimed)
+        if w1 is not None or w2 is not None:
+            wraps = tuple(wrap for wrap in (w1, w2) if wrap is not None)
+            note = _wrap_note(wraps)
+            outer_start = w1.start if w1 is not None else run[0].start
+            parenthetical = any(wrap.parenthetical for wrap in wraps)
+            if (
+                w2 is not None
+                and w2.inside > w2.punctuation
+                and not (
+                    text[w2.punctuation : w2.inside] == "."
+                    and _sentence_goes_on(text, w2.end, words)
+                )
+            ):
+                found = _repair_span(
+                    text, outer_start, w2.punctuation, words, claimed, sentence_at, marks=False
+                )
+                return _Repair(
+                    found.start,
+                    found.end,
+                    note + found.note,
+                    (w2.inside, w2.end),
+                    bare=found.bare and not parenthetical,
+                )
+            outer_end = w2.end if w2 is not None else end
+            if (
+                w2 is None
+                and text[outer_end : outer_end + 1] == "."
+                and _sentence_goes_on(text, outer_end + 1, words)
+            ):
+                outer_end += 1
+            found = _repair_span(text, outer_start, outer_end, words, claimed, sentence_at)
+            return _Repair(
+                found.start,
+                found.end,
+                note + found.note,
+                found.closer,
+                bare=found.bare and not parenthetical,
+            )
     if text[end : end + 1] == "." and _sentence_goes_on(text, end + 1, words):
         end += 1
     return _repair_span(text, run[0].start, end, words, claimed, sentence_at)
@@ -1188,13 +1283,14 @@ def _sentence_goes_on(text: str, position: int, words: LinkWords) -> bool:
 
 class _Marks(NamedTuple):
     """Marks that hold only a run: where the opening one starts in the text before the run,
-    where the sentence's punctuation inside the closing one starts and ends, and where the
-    closing one ends."""
+    where the sentence's punctuation inside the closing one starts and ends, where the closing
+    one ends, and whether no lead words stood inside the opening mark."""
 
     opened: int
     punctuation: int
     inside: int
     closed: int
+    bare: bool = False
 
 
 def _marks_around(text: str, before: str, end: int, introduced: str) -> _Marks | None:
@@ -1218,6 +1314,7 @@ def _marks_around(text: str, before: str, end: int, introduced: str) -> _Marks |
         after.start("punctuation"),
         after.end("punctuation"),
         after.end() + len(closer),
+        bare=opened.end("gap") == len(before),
     )
 
 
@@ -1266,7 +1363,10 @@ def _repair_span(
                     stop,
                     f'; the brackets around it and "{word.group(1)}" before them go too',
                 )
-            return _Repair(claimed + opened.start(), stop, "; the brackets around it go too")
+            angle_bare = opened.group(1) == "<" and not before[opened.start() + 1 :].strip()
+            return _Repair(
+                claimed + opened.start(), stop, "; the brackets around it go too", bare=angle_bare
+            )
     # ... and marks that hold only the run and lead words, set close to them, go with it:
     # '"https://a.org"Smith' reads "Smith", not '""Smith' (#629); with no word glued after
     # them the sentence is repaired as for a bare link: "available at 'https://a.org' for
@@ -1287,11 +1387,17 @@ def _repair_span(
             found = _repair_span(
                 text, opened_at, punctuation, words, first_claimed, sentence_at, marks=False
             )
-            return _Repair(found.start, found.end, note + found.note, (inside, closed_at))
+            return _Repair(
+                found.start,
+                found.end,
+                note + found.note,
+                (inside, closed_at),
+                bare=found.bare and marked.bare,
+            )
         found = _repair_span(
             text, opened_at, closed_at, words, first_claimed, sentence_at, marks=False
         )
-        return _Repair(found.start, found.end, note + found.note)
+        return _Repair(found.start, found.end, note + found.note, bare=found.bare and marked.bare)
     # 2. a label before it, maybe with a pointer: "Code: https://...", "Code: see https://..."
     labels = "|".join(re.escape(label) for label in sorted(words.labels, key=len, reverse=True))
     pointers = "|".join(re.escape(word) for word in sorted(words.pointers, key=len, reverse=True))
@@ -1330,7 +1436,7 @@ def _repair_span(
             end,
             f'; "{word.group(1)}" before it goes too, so the sentence still reads',
         )
-    return _Repair(start, end, "")
+    return _Repair(start, end, "", bare=True)
 
 
 def _pointer(
