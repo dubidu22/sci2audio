@@ -738,27 +738,60 @@ _MIXED = re.compile(
 )
 
 
+# ... and a range with such a number at an end: "1\u20131\u00bd", "\u00bd\u20131" (#2751)
+_SIGNED_END = rf"(?:\d\d?[ \u00a0]?)?[{''.join(_FRACTION_SIGNS)}]|[1-9]\d?[ \u00a0][1-7]/[2348]"
+_MIXED_RANGE = re.compile(
+    r"(?<![\w.,/:^\u2013\u2212-])(?<!\d )"
+    rf"(?:(?P<a>{_SIGNED_END})[ \u00a0]?[\u2013-][ \u00a0]?(?P<b>{_SIGNED_END}|[1-9]\d?)"
+    rf"|(?P<c>[1-9]\d?)[ \u00a0]?[\u2013-][ \u00a0]?(?P<d>{_SIGNED_END}))"
+    r"(?![\w/:\u207a\u207b^\u2013-]|[.,]\d)"
+)
+_END_PARTS = re.compile(r"(?P<whole>\d*?)[ \u00a0]?(?:(?P<sign>[^\d\s/])|(?P<n>\d)/(?P<d>\d))\Z")
+
+
+def _range_end(printed: str, language: str) -> str:
+    """One end of a range in words: "1\u00bd" is "1 and a half", "\u00bd" "half"; "2" stays."""
+    parts = _END_PARTS.fullmatch(printed)
+    if parts is None:
+        return printed
+    n, d = _FRACTION_SIGNS.get(parts["sign"] or "") or (int(parts["n"]), int(parts["d"]))
+    if parts["whole"]:
+        return _mixed_words(int(parts["whole"]), n, d, language)
+    if d == 2:
+        return "ein halb" if language == "de" else "half"
+    names, many = _FRACTION_NAMES[language]
+    if n == 1:
+        return f"{'ein' if language == 'de' else 'a'} {names[d - 2]}"
+    return f"{n} {names[d - 2]}{many}"
+
+
+def _mixed_words(whole: int, n: int, d: int, language: str) -> str:
+    names, many = _FRACTION_NAMES[language]
+    if language == "de":
+        if 2 * n == d and whole in _HALVES_DE:
+            return f"{_HALVES_DE[whole]}einhalb"
+        return f"{whole} und {'ein' if n == 1 else n} {names[d - 2]}"
+    return f"{whole} and {f'a {names[d - 2]}' if n == 1 else f'{n} {names[d - 2]}{many}'}"
+
+
 def mixed_numbers(text: str, language: str) -> list[Candidate]:
     """Each whole number with a fraction, said as one number: "2 1/2" is "2 and a half",
     "zweieinhalb" (#2685). After a label word ("Table 2 1/3 of") they are two numbers."""
-    names, many = _FRACTION_NAMES[language]
     found = []
+    for match in _MIXED_RANGE.finditer(text):
+        if "/" in match.group() and slash_labels(text, match.start(), language):
+            continue
+        ends = (match["a"] or match["c"], match["b"] or match["d"])
+        first, last = (_range_end(end, language) for end in ends)
+        words = f"{first} {'bis' if language == 'de' else 'to'} {last}"
+        reason = f'"{match.group()}" read as "{words}"'
+        found.append(Candidate(match.start(), match.end(), words, reason))
     for match in _MIXED.finditer(text):
         sign = _FRACTION_SIGNS.get(match["sign"] or "")
         n, d = sign or (int(match["n"]), int(match["d"]))
         if n >= d or (sign is None and slash_labels(text, match.start(), language)):
             continue
-        whole = match["whole"]
-        if language == "de":
-            part = f"{'ein' if n == 1 else n} {names[d - 2]}"
-            words = (
-                f"{_HALVES_DE[int(whole)]}einhalb"
-                if (2 * n == d and int(whole) in _HALVES_DE)
-                else f"{whole} und {part}"
-            )
-        else:
-            part = f"a {names[d - 2]}" if n == 1 else f"{n} {names[d - 2]}{many}"
-            words = f"{whole} and {part}"
+        words = _mixed_words(int(match["whole"]), n, d, language)
         reason = f'"{match.group()}" read as "{words}"'
         found.append(Candidate(match.start(), match.end(), words, reason))
     return found

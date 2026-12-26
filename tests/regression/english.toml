@@ -11225,13 +11225,13 @@ expected = [
 id = "units-prefixed-forms-left-out"
 audit = 0
 issue = 2588
-goal = "A prefixed form that papers print as something else stays as printed (#2588): 'GW' (gravitational wave), 'pN' (the node stage 'pN+'), 'MV' (a variable's name) and 'mK', which in 'W/mK' is metre kelvin. A label's number takes no unit."
+goal = "A prefixed form that papers print as something else stays as printed (#2588): 'GW' (gravitational wave), 'pN' (the node stage 'pN+'), 'MV' (a variable's name) and 'mK' alone; 'W/mK' is said as metre kelvin (#2748). A label's number takes no unit."
 blocks = [
     { kind = "paragraph", text = "The 90 GW events, 15 pN+ patients, 6 MV models and 0.5 W/mK." },
     { kind = "paragraph", text = "See Group 2 nmol and Table 3 pM." },
 ]
 expected = [
-    "The 90 GW events, 15 pN+ patients, 6 MV models and 0.5 watts/mK.",
+    "The 90 GW events, 15 pN+ patients, 6 MV models and 0.5 watts per metre per kelvin.",
     "See Group 2 nmol and Table 3 pM.",
 ]
 
@@ -13394,4 +13394,74 @@ expected = [
     "Adults aged 18 to 65 years were followed for 5 years.",
     "After 1 year of treatment and at 5 years follow-up they were well.",
     "We solve 5 y + 3 equals x for 5 y values, where 3 times less than 2 y.",
+]
+
+[[case]]
+id = "units-rates-by-area-and-counts-per-group"
+audit = 0
+issue = 2748
+language = "en"
+goal = "A yield and a heat flow are said with their area, 'n=12/group' as a count per group, and 'Figs 3B' is a panel."
+blocks = [
+    { kind = "paragraph", text = "Yields reached 4 t/ha and 1 t ha⁻¹ with 60 kg/ha of nitrogen." },
+    { kind = "paragraph", text = "The wall passes 5 W/m²K and 0.035 W/(m K)." },
+    { kind = "paragraph", text = "We used mice (n=12/group), shown in Figs 2A and 3B." },
+    { kind = "paragraph", text = "A model of 7B weights cost 5 t." },
+]
+expected = [
+    "Yields reached 4 tonnes per hectare and 1 tonne per hectare with 60 kilograms per hectare of nitrogen.",
+    "The wall passes 5 watts per square metre per kelvin and 0.035 watts per metre per kelvin.",
+    "We used mice (n equals 12 per group), shown in Figs 2A and 3B.",
+    "A model of 7 billion weights cost 5 t.",
+]
+
+[[case]]
+id = "fractions-with-a-larger-part"
+audit = 0
+issue = 2749
+language = "en"
+goal = "A small part of a unit is a fraction, not a count out of many."
+blocks = [
+    { kind = "paragraph", text = "The film was 1/20 mm thick after 1/60 s." },
+    { kind = "paragraph", text = "A 3/16 inch pipe and gaps of 1/2–3/4 mm." },
+    { kind = "paragraph", text = "We gave 5/15 mL." },
+]
+expected = [
+    "The film was a twentieth of a millimetre thick after a sixtieth of a second.",
+    "A 3 sixteenth inch pipe and gaps of half to 3 quarters of a millimetre.",
+    "We gave 5 out of 15 mL.",
+]
+
+[[case]]
+id = "short-forms-of-rates-cycles-and-nights"
+audit = 0
+issue = 2750
+language = "en"
+goal = "Basis points only where a rate of interest is told; a light cycle, '@' before a number and 'o/n' in words."
+blocks = [
+    { kind = "paragraph", text = "The Fed cut rates by 25 bps." },
+    { kind = "paragraph", text = "The modem ran at 9600 bps." },
+    { kind = "paragraph", text = "Mice lived in a 12 h/12 h light/dark cycle and were pulsed @ 5 Hz." },
+    { kind = "paragraph", text = "Blots were kept at 4 °C o/n." },
+]
+expected = [
+    "The Fed cut rates by 25 basis points.",
+    "The modem ran at 9600 bps.",
+    "Mice lived in a 12 to 12 hour light and dark cycle and were pulsed at 5 hertz.",
+    "Blots were kept at 4 degrees Celsius overnight.",
+]
+
+[[case]]
+id = "numbers-a-range-with-a-fraction-sign"
+audit = 0
+issue = 2751
+language = "en"
+goal = "A range whose ends carry a fraction is said whole."
+blocks = [
+    { kind = "paragraph", text = "It took 1–1½ hours, then 1½–2 hours and ½–1 hour." },
+    { kind = "paragraph", text = "Stir for 2-2½ h or 1 1/2–2 h." },
+]
+expected = [
+    "It took 1 to 1 and a half hours, then 1 and a half to 2 hours and half to 1 hour.",
+    "Stir for 2 to 2 and a half hours or 1 and a half to 2 hours.",
 ]

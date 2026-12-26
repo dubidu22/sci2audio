@@ -843,7 +843,7 @@ blocks = [
 expected = [
     "Es galt R Quadrat gleich .05%zwölfter März 2019 als Stand.",
     "Es galt 0,05%x als Wert.",
-    "Eine 2 Komma 5%ige Lösung.",
+    "Eine 2 Komma 5-prozentige Lösung.",
 ]
 
 [[case]]
@@ -1890,7 +1890,7 @@ expected = [
 id = "de-numbers-a-yearless-date-before-a-fraction"
 audit = 0
 issue = 310
-goal = "A date without its year is read before a fraction read in words that starts with 'ein' ('1/2' as 'ein halb'), as a second run reads it before a word (D-577). Before '2/3', read '2 Drittel', or '1/12', read '1 von 12', the date stays as printed on both runs."
+goal = "A date without its year is read before a fraction read in words that starts with 'ein' ('1/2' as 'ein halb'), as a second run reads it before a word (D-577). Before '2/3', read '2 Drittel', the date stays as printed on both runs; before '1/12 Liter', read 'ein Zwölftel Liter', it is read (#2749)."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "Am 3.4. 1/2 Tag." },
@@ -1902,7 +1902,7 @@ expected = [
     "Am dritten April ein halber Tag.",
     "Am dritten April ein Drittel Tag.",
     "Am 3.4. 2 Drittel Tag.",
-    "Am 3.4. 1 von 12 Liter.",
+    "Am dritten April ein Zwölftel Liter.",
 ]
 
 [[case]]
@@ -1934,7 +1934,7 @@ expected = [
 id = "de-numbers-a-range-with-a-yearless-end-before-a-fraction-or-a-date"
 audit = 0
 issue = 318
-goal = "A range from a full date to a date without its year is read when the yearless end stands before what such a date may stand before: a full date, or a fraction read 'ein ...'; before '1/12', read '1 von 12', or a plain number it stays as printed, on both runs. An invalid end ('31.4.') is not read (#332)."
+goal = "A range from a full date to a date without its year is read when the yearless end stands before what such a date may stand before: a full date, or a fraction read 'ein ...' ('1/12 Liter' too, #2749); before a plain number it stays as printed, on both runs. An invalid end ('31.4.') is not read (#332)."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "Vom 3.4.2019-5.4. 1/2 Tag." },
@@ -1946,7 +1946,7 @@ blocks = [
 expected = [
     "Vom dritten April 2019 bis fünften April ein halber Tag.",
     "Vom dritten April 2019 bis fünften April zwölfter März 2019 an.",
-    "Vom 3.4.2019-5.4. 1 von 12 Liter.",
+    "Vom dritten April 2019 bis fünften April ein Zwölftel Liter.",
     "Vom dritten April 2019-31.4. ein Drittel.",
     "Vom 3.4.2019-5.4. 3 Tage.",
 ]
@@ -4904,7 +4904,7 @@ expected = [
 id = "de-an-ordinal-before-a-fraction-read-with-ein"
 audit = 0
 issue = 1078
-goal = "An ordinal before a fraction read with 'ein' ('1/2' as 'ein halb', up to '1/10') takes 'ein' as its next word, as a second run sees it: 'am 3. 1/2 N' is 'am dritten ein halb N' on both runs, in a paragraph and a heading, as a date without its year is read before it (#310). Before a fraction that keeps its digit ('3/4' as '3 Viertel', '1/12' as '1 von 12') the ordinal stays as printed on both runs (#1078)."
+goal = "An ordinal before a fraction read with 'ein' ('1/2' as 'ein halb', up to '1/10') takes 'ein' as its next word, as a second run sees it: 'am 3. 1/2 N' is 'am dritten ein halb N' on both runs, in a paragraph and a heading, as a date without its year is read before it (#310). Before a fraction that keeps its digit ('3/4' as '3 Viertel') the ordinal stays as printed on both runs (#1078)."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "am 3. 1/2 N" },
@@ -4925,7 +4925,7 @@ expected = [
     "am dritten ein Zehntel",
     "am dritten ein halb kleiner als 5",
     "Die 12. 3 Viertel Meter",
-    "am 3. 1 von 12 Liter",
+    "am dritten ein Zwölftel Liter",
     "am dritten ein halb N",
     "Die zwölfte ein halber Liter",
     "Die 12. 3 Viertel Meter",
@@ -11287,4 +11287,70 @@ expected = [
     "Wir nahmen 10 Prozent (Volumen pro Volumen) davon.",
     "Teilnehmer waren Erwachsene im Alter von 18 bis 65 Jahre.",
     "Die Energie betrug 5 Joule.",
+]
+
+[[case]]
+id = "de-units-rates-by-area"
+audit = 0
+issue = 2748
+language = "de"
+goal = "Ein Bedarf je Fläche und Jahr und ein Ertrag je Hektar werden ausgesprochen."
+blocks = [
+    { kind = "paragraph", text = "Der Bedarf lag bei 5 kWh/m²a, davor bei 90 kWh/(m² a)." },
+    { kind = "paragraph", text = "Der Ertrag war 4 t/ha und 1 dt/ha bei 0,5 W/(m²K)." },
+]
+expected = [
+    "Der Bedarf lag bei 5 Kilowattstunden pro Quadratmeter und Jahr, davor bei 90 Kilowattstunden pro Quadratmeter und Jahr.",
+    "Der Ertrag war 4 Tonnen pro Hektar und 1 Dezitonne pro Hektar bei 0 Komma 5 Watt pro Quadratmeter und Kelvin.",
+]
+
+[[case]]
+id = "de-fractions-with-a-larger-part-and-in-compounds"
+audit = 0
+issue = 2749
+language = "de"
+goal = "Ein Bruchteil einer Einheit, ein Bruch vor einem Bindestrich und '5%ige' werden ausgesprochen."
+blocks = [
+    { kind = "paragraph", text = "Der Film war 1/20 mm dick." },
+    { kind = "paragraph", text = "Spalten von 1/2–3/4 mm." },
+    { kind = "paragraph", text = "Eine 2/3-Mehrheit im 3/4-Takt." },
+    { kind = "paragraph", text = "Eine 5%ige und eine 2,5 %ige Lösung." },
+]
+expected = [
+    "Der Film war ein Zwanzigstel Millimeter dick.",
+    "Spalten von ein halb bis 3 Viertel Millimeter.",
+    "Eine Zwei-Drittel-Mehrheit im Drei-Viertel-Takt.",
+    "Eine 5-prozentige und eine 2 Komma 5-prozentige Lösung.",
+]
+
+[[case]]
+id = "de-short-forms-of-rates-cycles-and-times"
+audit = 0
+issue = 2750
+language = "de"
+goal = "Basispunkte, ein Hell-Dunkel-Zyklus, '@' vor einer Zahl und eine Uhrzeit mit 'h'."
+blocks = [
+    { kind = "paragraph", text = "Die Zinsen stiegen um 25 Bp. auf 4 %." },
+    { kind = "paragraph", text = "Mäuse lebten im 12 h/12 h Hell-Dunkel-Zyklus." },
+    { kind = "paragraph", text = "Um 14:05 h fuhr der Zug, die Fahrt dauerte 1:30 h." },
+]
+expected = [
+    "Die Zinsen stiegen um 25 Basispunkte auf 4 Prozent.",
+    "Mäuse lebten im 12 zu 12 Stunden Hell-Dunkel-Zyklus.",
+    "Um 14 Uhr 5 fuhr der Zug, die Fahrt dauerte 1:30 h.",
+]
+
+[[case]]
+id = "de-numbers-a-range-with-a-fraction-sign"
+audit = 0
+issue = 2751
+language = "de"
+goal = "Ein Bereich mit einem Bruchzeichen wird ganz ausgesprochen."
+blocks = [
+    { kind = "paragraph", text = "Es dauerte 1–1½ Stunden, dann 1½–2 Stunden und ½–1 Stunde." },
+    { kind = "paragraph", text = "Rühren für 2-2½ h, also 1–1¼." },
+]
+expected = [
+    "Es dauerte 1 bis eineinhalb Stunden, dann eineinhalb bis 2 Stunden und ein halb bis 1 Stunde.",
+    "Rühren für 2 bis zweieinhalb Stunden, also 1 bis 1 und ein Viertel.",
 ]
