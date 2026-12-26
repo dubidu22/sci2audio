@@ -657,7 +657,10 @@ _ROWS: dict[str, Row] = {
     "numbers": Row(
         reads=(*_MARKS, _CLEAN_UP),
         # a page pair after a removed link is read as after what stands before it (D-812)
-        sets={"editions": (Read(Unread.LINKS), *_MARKS, _CLEAN_UP)},
+        sets={
+            "editions": (Read(Unread.LINKS), *_MARKS, _CLEAN_UP),
+            "minus": (*_MARKS, Read(Unread.CITATION_GUESS), _CLEAN_UP),
+        },
         # a four-digit number is a count by what follows it past a removed citation or link,
         # as the units step reads a unit there (#1735)
         rules=(Read(Unread.CITATION_GUESS, regardless=True), Read(Unread.LINKS, regardless=True)),
@@ -670,6 +673,14 @@ _ROWS: dict[str, Row] = {
         # only once it has read the abbreviation (#1742)
         sets={
             "derivation": (Read(Unread.HIDDEN_RUNS),),
+            # Links take their punctuation before lone accents disappear (#2266).
+            "operands": (
+                *_MARKS,
+                Read(Unread.LINKS),
+                Read(Unread.DROPPED_ACCENTS),
+                Read(Unread.CITATION_GUESS),
+                _CLEAN_UP,
+            ),
             "abbreviations": (*_MARKS, _CLEAN_UP),
             # "CI" after a percentage is judged past a citation the citations step removes,
             # as a second run sees it (#1423); only the step's edits do, since its readings,

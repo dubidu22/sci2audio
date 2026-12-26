@@ -487,6 +487,12 @@ class NumbersStep(TextStep):
                     )
 
                 found = _placed(view, base, self.id)
+                # A closing bracket normally rules out a unary minus. A citation
+                # removed after an arrow leaves the minus beside the arrow instead.
+                if not german and re.search(r"[])]\s*[−‒]", view.read):
+                    past = view.through("minus")
+                    if past.read != view.read:
+                        found = pick([*found, *_placed(past, _minus_signs, self.id)])
                 if signal:
                     # a page pair after a removed link is read as after what stands before it
                     found = pick([*_placed(view.through("editions"), editions, self.id), *found])

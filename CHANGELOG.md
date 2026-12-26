@@ -12,6 +12,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Fixed
 
+- Comparisons beside removed citations and links now read consistently. In English, a negative number after an arrow keeps its spoken “minus” when a citation drops out (#2255, #2265, #2266, #2272, #2290).
 - In WebKit, pausing just after a jump to a saved position now holds until you resume. Pressing Space again plays from that position (#2679).
 - Operators, the signs of sets and logic, primes and check marks are read as words ("÷", "·", "∈", "∀", "x′"); the voices used to skip them (#2698, #2701, #2703).
 - Hats, bars, tildes and dots over symbols are read ("x̄" as "x bar", "θ̂" as "theta hat"), and so is "ℏ" (#2709, #2726).

@@ -38,7 +38,7 @@ from __future__ import annotations
 
 import bisect
 import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from functools import cache, partial
 from types import MappingProxyType
 
@@ -349,12 +349,11 @@ class StatisticsStep(TextStep):
             cis = _cis_after_a_percentage(view, context.language)
             # the line-end hyphens step leaves a formula, a table or code as printed (#2153)
             line_ends = hyphens_on and view.block.kind not in SKIPPED_KINDS
+            rules = partial(find, abbreviations=said, after_percent=cis, line_ends=line_ends)
+            operands = _after_removals(view, context.language, rules)
+            candidates = rules(view.read, operands=operands)
             for pieces in view.pieces(
-                lambda read, index=index, said=said, cis=cis, line_ends=line_ends: to_edits(
-                    index,
-                    find(read, abbreviations=said, after_percent=cis, line_ends=line_ends),
-                    self.id,
-                )
+                lambda _, index=index, candidates=candidates: to_edits(index, candidates, self.id)
             ):
                 # the runner settles each piece alone: one set aside beside a link would
                 # leave the others read, where the text without the hidden run, whose match
@@ -364,6 +363,52 @@ class StatisticsStep(TextStep):
                     continue
                 edits += pieces
         return edits
+
+
+def _after_removals(
+    view: BlockView, language: str, rules: Callable[[str], list[Candidate]]
+) -> dict[int, bool]:
+    """Whether a comparison has a right operand where a removal changes its neighbour.
+
+    Use the same removals as the other steps, including nested brackets and ranges.
+    Keep the edit on the original sign. Only the step can consult the citation guess,
+    since the guess itself asks this step's standalone readings.
+    """
+    if not _OPERATOR.search(view.read):
+        return {}
+    past = view.through("operands")
+    if past.read == view.read:
+        return {}
+    plain = fold(past.read)
+    kept = past.kept
+    original = {printed: pos for pos, printed in enumerate(view.kept)}
+    result = {}
+    spoken = None
+    for sign in _SIGN.finditer(plain):
+        if sign["arrow"]:
+            continue
+        last = original.get(kept[sign.end() - 1])
+        if last is None:
+            continue
+        end = last + 1
+        at = _SPACE.match(plain, sign.end()).end()  # type: ignore[union-attr]
+        next_at = original.get(kept[at])
+        if next_at is None or not view.read[end:next_at].strip():
+            continue
+        # A join before a retained bracket counts just as in the original text.
+        if _join_word_goes(plain, sign.end(), None, language):
+            result[end] = True
+        elif plain[at : at + 1] == "/":
+            result[end] = _operand_after_slash(plain, at, language)
+        elif (arrow := _SIGN.match(plain, at)) and arrow["arrow"]:
+            # The closing bracket may be the arrow's left operand. Only an arrow
+            # actually read there leaves a word after the comparison (#2290).
+            if spoken is None:
+                spoken = rules(view.read)
+            result[end] = any(c.start <= next_at < c.end for c in spoken)
+        else:
+            result[end] = _operand_at(plain, at, language)
+    return result
 
 
 def _abbreviations_read(view: BlockView, language: str) -> tuple[Reading, ...] | None:
@@ -454,6 +499,7 @@ def _found(
     links: bool = True,
     after_percent: frozenset[int] | None = None,
     line_ends: bool = True,
+    operands: Mapping[int, bool] | None = None,
 ) -> list[Candidate]:
     """The step's edits for one block's text; with `derivation`, in a document that names a
     derivation (`names_derivation`), and with `abbreviations`, the abbreviations read in the
@@ -466,10 +512,22 @@ def _found(
     "CI" in the text as printed and a line-end hyphen as in a paragraph."""
     if _is_german(language):
         return _german(
-            text, DERIVES_DE if derivation else None, abbreviations, links, after_percent, line_ends
+            text,
+            DERIVES_DE if derivation else None,
+            abbreviations,
+            links,
+            after_percent,
+            line_ends,
+            operands,
         )
     return _english(
-        text, DERIVES if derivation else None, abbreviations, links, after_percent, line_ends
+        text,
+        DERIVES if derivation else None,
+        abbreviations,
+        links,
+        after_percent,
+        line_ends,
+        operands,
     )
 
 
@@ -480,6 +538,7 @@ def _german(
     links: bool = True,
     after_percent: frozenset[int] | None = None,
     line_ends: bool = True,
+    operands: Mapping[int, bool] | None = None,
 ) -> list[Candidate]:
     """The German statistics edits (statistics_de.py, #130) for one block's text."""
     plain = fold(text)
@@ -497,6 +556,7 @@ def _german(
                 abbreviations=abbreviations,
                 links=links,
                 line_ends=line_ends,
+                operands=operands,
             ),
         ]
     )
@@ -509,6 +569,7 @@ def _english(
     links: bool = True,
     after_percent: frozenset[int] | None = None,
     line_ends: bool = True,
+    operands: Mapping[int, bool] | None = None,
 ) -> list[Candidate]:
     """The statistics edits for one block's text, without overlap, in text order."""
     plain = fold(text)
@@ -527,6 +588,7 @@ def _english(
                 abbreviations=abbreviations,
                 links=links,
                 line_ends=line_ends,
+                operands=operands,
             ),
         ]
     )
@@ -630,6 +692,7 @@ def _operators(
     abbreviations: tuple[Reading, ...] | None = None,
     links: bool = True,
     line_ends: bool = True,
+    operands: Mapping[int, bool] | None = None,
 ) -> list[Candidate]:
     """The comparison signs and the arrows of logic (S6) read as words. With `word_stop`
     (German), "=" needs nothing on its left: after "Jh.=1" (#130), a footnote's "=1" (#212)
@@ -767,9 +830,12 @@ def _operators(
             and plain[link_end - 1].isdecimal()
             and _unit_sign(language).match(seen, operand_at) is not None
         )
-        if not (
-            joined or minus_read or unit_read or _operand_after_sign(seen, operand_at, language)
-        ):
+        if operands is not None and end in operands:
+            cut = True
+            has_operand = operands[end]
+        else:
+            has_operand = _operand_after_sign(seen, operand_at, language)
+        if not (joined or minus_read or unit_read or has_operand):
             continue
         if op in "<>=" and (
             (before in ARROW_JOINS and not LEFT_ARROW_TAIL.search(plain, max(0, start - 16), start))
@@ -1311,10 +1377,14 @@ def _operand_after_sign(plain: str, at: int, language: str) -> bool:
         return _operand_at(plain, at, language)
     at = _past_removed_citations(plain, at, language)
     if plain[at : at + 1] == "/":
-        after = _SPACE.match(plain, at + 1).end()  # type: ignore[union-attr]
-        after = _past_removed_citations(plain, after, language)
-        return _operand_at(plain, after, language) and not _WORD_START.match(plain, after)
+        return _operand_after_slash(plain, at, language)
     return _operand_at(plain, at, language)
+
+
+def _operand_after_slash(plain: str, at: int, language: str) -> bool:
+    after = _SPACE.match(plain, at + 1).end()  # type: ignore[union-attr]
+    after = _past_removed_citations(plain, after, language)
+    return _operand_at(plain, after, language) and not _WORD_START.match(plain, after)
 
 
 def _operand_at(plain: str, at: int, language: str) -> bool:
