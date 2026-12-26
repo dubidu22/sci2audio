@@ -328,7 +328,7 @@
         'switched_off': 0,
       }),
       'numbers-and-units': dict({
-        'applied': 0,
+        'applied': 15,
         'kept_short': 0,
         'label': 'Numbers, symbols, units and statistics',
         'not_spoken': 0,
@@ -1650,6 +1650,246 @@
         'start': 0,
         'status': 'accepted',
         'step': 'footnotes',
+      }),
+      dict({
+        'block': 121,
+        'category': 'numbers-and-units',
+        'chapter': 12,
+        'end': 1,
+        'kind': 'replace',
+        'original': '✓',
+        'page': 8,
+        'printed_page': '46',
+        'reason': '"✓" read as "check mark"',
+        'said': 'check mark',
+        'spoken': True,
+        'start': 0,
+        'status': 'accepted',
+        'step': 'statistics',
+      }),
+      dict({
+        'block': 123,
+        'category': 'numbers-and-units',
+        'chapter': 12,
+        'end': 1,
+        'kind': 'replace',
+        'original': '✓',
+        'page': 8,
+        'printed_page': '46',
+        'reason': '"✓" read as "check mark"',
+        'said': 'check mark',
+        'spoken': True,
+        'start': 0,
+        'status': 'accepted',
+        'step': 'statistics',
+      }),
+      dict({
+        'block': 125,
+        'category': 'numbers-and-units',
+        'chapter': 12,
+        'end': 1,
+        'kind': 'replace',
+        'original': '✓',
+        'page': 8,
+        'printed_page': '46',
+        'reason': '"✓" read as "check mark"',
+        'said': 'check mark',
+        'spoken': True,
+        'start': 0,
+        'status': 'accepted',
+        'step': 'statistics',
+      }),
+      dict({
+        'block': 127,
+        'category': 'numbers-and-units',
+        'chapter': 12,
+        'end': 1,
+        'kind': 'replace',
+        'original': '✗',
+        'page': 8,
+        'printed_page': '46',
+        'reason': '"✗" read as "cross"',
+        'said': 'cross',
+        'spoken': True,
+        'start': 0,
+        'status': 'accepted',
+        'step': 'statistics',
+      }),
+      dict({
+        'block': 129,
+        'category': 'numbers-and-units',
+        'chapter': 12,
+        'end': 3,
+        'kind': 'replace',
+        'original': '✓',
+        'page': 8,
+        'printed_page': '46',
+        'reason': '"✓" read as "check mark"',
+        'said': 'check mark',
+        'spoken': True,
+        'start': 2,
+        'status': 'accepted',
+        'step': 'statistics',
+      }),
+      dict({
+        'block': 131,
+        'category': 'numbers-and-units',
+        'chapter': 12,
+        'end': 1,
+        'kind': 'replace',
+        'original': '✓',
+        'page': 8,
+        'printed_page': '46',
+        'reason': '"✓" read as "check mark"',
+        'said': 'check mark',
+        'spoken': True,
+        'start': 0,
+        'status': 'accepted',
+        'step': 'statistics',
+      }),
+      dict({
+        'block': 133,
+        'category': 'numbers-and-units',
+        'chapter': 12,
+        'end': 1,
+        'kind': 'replace',
+        'original': '✓',
+        'page': 8,
+        'printed_page': '46',
+        'reason': '"✓" read as "check mark"',
+        'said': 'check mark',
+        'spoken': True,
+        'start': 0,
+        'status': 'accepted',
+        'step': 'statistics',
+      }),
+      dict({
+        'block': 135,
+        'category': 'numbers-and-units',
+        'chapter': 12,
+        'end': 1,
+        'kind': 'replace',
+        'original': '✗',
+        'page': 8,
+        'printed_page': '46',
+        'reason': '"✗" read as "cross"',
+        'said': 'cross',
+        'spoken': True,
+        'start': 0,
+        'status': 'accepted',
+        'step': 'statistics',
+      }),
+      dict({
+        'block': 137,
+        'category': 'numbers-and-units',
+        'chapter': 12,
+        'end': 1,
+        'kind': 'replace',
+        'original': '✗',
+        'page': 8,
+        'printed_page': '46',
+        'reason': '"✗" read as "cross"',
+        'said': 'cross',
+        'spoken': True,
+        'start': 0,
+        'status': 'accepted',
+        'step': 'statistics',
+      }),
+      dict({
+        'block': 139,
+        'category': 'numbers-and-units',
+        'chapter': 12,
+        'end': 1,
+        'kind': 'replace',
+        'original': '✓',
+        'page': 8,
+        'printed_page': '46',
+        'reason': '"✓" read as "check mark"',
+        'said': 'check mark',
+        'spoken': True,
+        'start': 0,
+        'status': 'accepted',
+        'step': 'statistics',
+      }),
+      dict({
+        'block': 143,
+        'category': 'numbers-and-units',
+        'chapter': 12,
+        'end': 3,
+        'kind': 'replace',
+        'original': '✓',
+        'page': 8,
+        'printed_page': '46',
+        'reason': '"✓" read as "check mark"',
+        'said': 'check mark',
+        'spoken': True,
+        'start': 2,
+        'status': 'accepted',
+        'step': 'statistics',
+      }),
+      dict({
+        'block': 145,
+        'category': 'numbers-and-units',
+        'chapter': 12,
+        'end': 1,
+        'kind': 'replace',
+        'original': '✗',
+        'page': 8,
+        'printed_page': '46',
+        'reason': '"✗" read as "cross"',
+        'said': 'cross',
+        'spoken': True,
+        'start': 0,
+        'status': 'accepted',
+        'step': 'statistics',
+      }),
+      dict({
+        'block': 149,
+        'category': 'numbers-and-units',
+        'chapter': 12,
+        'end': 1,
+        'kind': 'replace',
+        'original': '✗',
+        'page': 9,
+        'printed_page': '47',
+        'reason': '"✗" read as "cross"',
+        'said': 'cross',
+        'spoken': True,
+        'start': 0,
+        'status': 'accepted',
+        'step': 'statistics',
+      }),
+      dict({
+        'block': 151,
+        'category': 'numbers-and-units',
+        'chapter': 12,
+        'end': 1,
+        'kind': 'replace',
+        'original': '✓',
+        'page': 9,
+        'printed_page': '47',
+        'reason': '"✓" read as "check mark"',
+        'said': 'check mark',
+        'spoken': True,
+        'start': 0,
+        'status': 'accepted',
+        'step': 'statistics',
+      }),
+      dict({
+        'block': 155,
+        'category': 'numbers-and-units',
+        'chapter': 12,
+        'end': 3,
+        'kind': 'replace',
+        'original': '✗',
+        'page': 9,
+        'printed_page': '47',
+        'reason': '"✗" read as "cross"',
+        'said': 'cross',
+        'spoken': True,
+        'start': 2,
+        'status': 'accepted',
+        'step': 'statistics',
       }),
       dict({
         'block': 76,
@@ -4199,7 +4439,7 @@
   | Reference list | 0 | 17 | 0 | 0 | 0 |
   | Abbreviations | 10 | 0 | 0 | 0 | 0 |
   | Acronyms | 4 | 0 | 0 | 0 | 2 |
-  | Numbers, symbols, units and statistics | 0 | 0 | 12 | 0 | 0 |
+  | Numbers, symbols, units and statistics | 15 | 0 | 12 | 0 | 0 |
   
   ## Page furniture (12)
   
@@ -4410,8 +4650,23 @@
   - page 3 (printed 41), chapter 5, kept short: “VPE” → read as “VPE”. Reason: said as VPE: heard in full earlier in this chapter. Step: acronyms.
   - page 3 (printed 41), chapter 5, kept short: “VPE” → read as “VPE”. Reason: said as VPE: heard in full earlier in this chapter. Step: acronyms.
   
-  ## Numbers, symbols, units and statistics (12)
+  ## Numbers, symbols, units and statistics (27)
   
+  - page 8 (printed 46), chapter 13, applied: “✓” → read as “check mark”. Reason: "✓" read as "check mark". Step: statistics.
+  - page 8 (printed 46), chapter 13, applied: “✓” → read as “check mark”. Reason: "✓" read as "check mark". Step: statistics.
+  - page 8 (printed 46), chapter 13, applied: “✓” → read as “check mark”. Reason: "✓" read as "check mark". Step: statistics.
+  - page 8 (printed 46), chapter 13, applied: “✗” → read as “cross”. Reason: "✗" read as "cross". Step: statistics.
+  - page 8 (printed 46), chapter 13, applied: “✓” → read as “check mark”. Reason: "✓" read as "check mark". Step: statistics.
+  - page 8 (printed 46), chapter 13, applied: “✓” → read as “check mark”. Reason: "✓" read as "check mark". Step: statistics.
+  - page 8 (printed 46), chapter 13, applied: “✓” → read as “check mark”. Reason: "✓" read as "check mark". Step: statistics.
+  - page 8 (printed 46), chapter 13, applied: “✗” → read as “cross”. Reason: "✗" read as "cross". Step: statistics.
+  - page 8 (printed 46), chapter 13, applied: “✗” → read as “cross”. Reason: "✗" read as "cross". Step: statistics.
+  - page 8 (printed 46), chapter 13, applied: “✓” → read as “check mark”. Reason: "✓" read as "check mark". Step: statistics.
+  - page 8 (printed 46), chapter 13, applied: “✓” → read as “check mark”. Reason: "✓" read as "check mark". Step: statistics.
+  - page 8 (printed 46), chapter 13, applied: “✗” → read as “cross”. Reason: "✗" read as "cross". Step: statistics.
+  - page 9 (printed 47), chapter 13, applied: “✗” → read as “cross”. Reason: "✗" read as "cross". Step: statistics.
+  - page 9 (printed 47), chapter 13, applied: “✓” → read as “check mark”. Reason: "✓" read as "check mark". Step: statistics.
+  - page 9 (printed 47), chapter 13, applied: “✗” → read as “cross”. Reason: "✗" read as "cross". Step: statistics.
   - page 5 (printed 43), chapter 11, set aside: the remove edit of step reference-list (page 5 (printed 43)) won: “2023- 01-10” → read as “10 January 2023”. Reason: date "2023-
   01-10" read as "10 January 2023". Step: numbers.
   - page 6 (printed 44), chapter 11, set aside: the remove edit of step reference-list (page 6 (printed 44)) won: “–” → read as “to”. Reason: range "810–817" read with "to". Step: numbers.
@@ -4442,7 +4697,7 @@
         'references': False,
         'selected': True,
         'title': 'PrivacyScore',
-        'utterances': 21,
+        'utterances': 18,
       }),
       dict({
         'blocks': list([
@@ -4551,7 +4806,7 @@
     ]),
     'counts': dict({
       'abbreviations': dict({
-        'applied': 144,
+        'applied': 148,
         'kept_short': 0,
         'label': 'Abbreviations',
         'not_spoken': 0,
@@ -7886,6 +8141,54 @@
         'step': 'abbreviations',
       }),
       dict({
+        'block': 7,
+        'category': 'abbreviations',
+        'chapter': 0,
+        'end': 78,
+        'kind': 'replace',
+        'original': 'str.',
+        'page': 1,
+        'printed_page': '',
+        'reason': 'short form "str." read as "straße"',
+        'said': 'straße',
+        'spoken': True,
+        'start': 74,
+        'status': 'accepted',
+        'step': 'abbreviations',
+      }),
+      dict({
+        'block': 8,
+        'category': 'abbreviations',
+        'chapter': 0,
+        'end': 101,
+        'kind': 'replace',
+        'original': 'str.',
+        'page': 1,
+        'printed_page': '',
+        'reason': 'short form "str." read as "straße"',
+        'said': 'straße',
+        'spoken': True,
+        'start': 97,
+        'status': 'accepted',
+        'step': 'abbreviations',
+      }),
+      dict({
+        'block': 9,
+        'category': 'abbreviations',
+        'chapter': 0,
+        'end': 69,
+        'kind': 'replace',
+        'original': 'Str.',
+        'page': 1,
+        'printed_page': '',
+        'reason': 'short form "Str." read as "Straße"',
+        'said': 'Straße',
+        'spoken': True,
+        'start': 65,
+        'status': 'accepted',
+        'step': 'abbreviations',
+      }),
+      dict({
         'block': 22,
         'category': 'abbreviations',
         'chapter': 2,
@@ -9788,6 +10091,22 @@
         'said': 'im Sinne von',
         'spoken': True,
         'start': 1003,
+        'status': 'accepted',
+        'step': 'abbreviations',
+      }),
+      dict({
+        'block': 86,
+        'category': 'abbreviations',
+        'chapter': 6,
+        'end': 1015,
+        'kind': 'replace',
+        'original': '§§ ',
+        'page': 11,
+        'printed_page': '11',
+        'reason': 'short form "§§" read as "Paragrafen"',
+        'said': 'Paragrafen ',
+        'spoken': True,
+        'start': 1012,
         'status': 'accepted',
         'step': 'abbreviations',
       }),
@@ -11845,7 +12164,7 @@
   
   | No. | Chapter | Page | Read | Utterances |
   |---|---|---|---|---|
-  | 1 | PrivacyScore | 1 | yes | 21 |
+  | 1 | PrivacyScore | 1 | yes | 18 |
   | 2 | 1 Einleitung | 1 | yes | 20 |
   | 3 | 2 Verwandte Arbeiten | 2 | yes | 12 |
   | 4 | 3 PrivacyScore im Überblick | 3 | yes | 36 |
@@ -11869,7 +12188,7 @@
   | Tables and figures | 1 | 0 | 0 | 0 | 0 |
   | Code blocks | 0 | 0 | 0 | 0 | 0 |
   | Reference list | 0 | 9 | 0 | 0 | 0 |
-  | Abbreviations | 144 | 0 | 5 | 0 | 0 |
+  | Abbreviations | 148 | 0 | 5 | 0 | 0 |
   | Acronyms | 4 | 0 | 0 | 0 | 0 |
   | Numbers, symbols, units and statistics | 28 | 0 | 7 | 0 | 0 |
   
@@ -12112,9 +12431,12 @@
   - page 13, chapter 9, not spoken (chapter not chosen): “\[Ro17\] Roßnagel, A.: Rechtsfragen eines Smart Data-Austauschs – Datengetriebene Kooperation in der Industrie. Neue Juristische Wochenschrift (NJW), 70:10–15, 2017.” → left out. Reason: the reference list is not read. Step: reference-list.
   - page 13, chapter 9, not spoken (chapter not chosen): “\[Ze15\] Zech, H.: Industrie 4.0 – Rechtsrahmen für eine Datenwirtschaft im digitalen Binnenmarkt. GRUR, S. 1151–1160, 2015.” → left out. Reason: the reference list is not read. Step: reference-list.
   
-  ## Abbreviations (149)
+  ## Abbreviations (153)
   
   - page 2, chapter 2, applied: “z. B.” → read as “zum Beispiel”. Reason: abbreviation "z. B." read as "zum Beispiel". Step: abbreviations.
+  - page 1, chapter 1, applied: “str.” → read as “straße”. Reason: short form "str." read as "straße". Step: abbreviations.
+  - page 1, chapter 1, applied: “str.” → read as “straße”. Reason: short form "str." read as "straße". Step: abbreviations.
+  - page 1, chapter 1, applied: “Str.” → read as “Straße”. Reason: short form "Str." read as "Straße". Step: abbreviations.
   - page 2, chapter 3, set aside: the remove edit of step links (page 2) won: “z.B.” → read as “zum Beispiel”. Reason: abbreviation "z.B." read as "zum Beispiel". Step: abbreviations.
   - page 3, chapter 3, applied: “Abb.” → read as “Abbildung”. Reason: abbreviation "Abb." read as "Abbildung". Step: abbreviations.
   - page 3, chapter 4, applied: “Abb.” → read as “Abbildung”. Reason: abbreviation "Abb." read as "Abbildung". Step: abbreviations.
@@ -12233,6 +12555,7 @@
   - page 11, chapter 7, applied: “Art.” → read as “Artikel”. Reason: abbreviation "Art." read as "Artikel". Step: abbreviations.
   - page 11, chapter 7, applied: “Abs.” → read as “Absatz”. Reason: abbreviation "Abs." read as "Absatz". Step: abbreviations.
   - page 11, chapter 7, applied: “i. S. v.” → read as “im Sinne von”. Reason: abbreviation "i. S. v." read as "im Sinne von". Step: abbreviations.
+  - page 11, chapter 7, applied: “§§” → read as “Paragrafen”. Reason: short form "§§" read as "Paragrafen". Step: abbreviations.
   - page 11, chapter 7, applied: “ff.” → read as “folgende”. Reason: abbreviation "ff." read as "folgende". Step: abbreviations.
   - page 11, chapter 7, applied: “v.” → read as “vom”. Reason: abbreviation "v." read as "vom". Step: abbreviations.
   - page 11, chapter 7, applied: “v.” → read as “vom”. Reason: abbreviation "v." read as "vom". Step: abbreviations.
@@ -12480,7 +12803,7 @@
         'switched_off': 0,
       }),
       'numbers-and-units': dict({
-        'applied': 0,
+        'applied': 2,
         'kept_short': 0,
         'label': 'Numbers, symbols, units and statistics',
         'not_spoken': 0,
@@ -13580,6 +13903,38 @@
         'step': 'affiliation-marks',
       }),
       dict({
+        'block': 34,
+        'category': 'numbers-and-units',
+        'chapter': 3,
+        'end': 121,
+        'kind': 'replace',
+        'original': 'v0.11.1',
+        'page': 2,
+        'printed_page': '2',
+        'reason': '"v0.11.1" read as "version 0 point 11 point 1"',
+        'said': 'version 0 point 11 point 1',
+        'spoken': True,
+        'start': 114,
+        'status': 'accepted',
+        'step': 'numbers',
+      }),
+      dict({
+        'block': 42,
+        'category': 'numbers-and-units',
+        'chapter': 4,
+        'end': 773,
+        'kind': 'replace',
+        'original': 'v0.12',
+        'page': 3,
+        'printed_page': '3',
+        'reason': '"v0.12" read as "version 0.12"',
+        'said': 'version 0.12',
+        'spoken': True,
+        'start': 768,
+        'status': 'accepted',
+        'step': 'numbers',
+      }),
+      dict({
         'block': 53,
         'category': 'numbers-and-units',
         'chapter': 6,
@@ -14026,7 +14381,7 @@
   | Reference list | 0 | 9 | 0 | 0 | 0 |
   | Abbreviations | 1 | 0 | 0 | 0 | 0 |
   | Acronyms | 0 | 0 | 0 | 0 | 0 |
-  | Numbers, symbols, units and statistics | 0 | 0 | 6 | 0 | 0 |
+  | Numbers, symbols, units and statistics | 2 | 0 | 6 | 0 | 0 |
   
   ## Page furniture (29)
   
@@ -14126,8 +14481,10 @@
   
   - page 3, chapter 5, applied: “e.g.” → read as “for example”. Reason: abbreviation "e.g." read as "for example". Step: abbreviations.
   
-  ## Numbers, symbols, units and statistics (6)
+  ## Numbers, symbols, units and statistics (8)
   
+  - page 2, chapter 4, applied: “v0.11.1” → read as “version 0 point 11 point 1”. Reason: "v0.11.1" read as "version 0 point 11 point 1". Step: numbers.
+  - page 3, chapter 5, applied: “v0.12” → read as “version 0.12”. Reason: "v0.12" read as "version 0.12". Step: numbers.
   - page 4, chapter 7, set aside: the remove edit of step reference-list (page 4) won: “–” → read as “to”. Reason: range "170–180" read with "to". Step: numbers.
   - page 4, chapter 7, set aside: the remove edit of step reference-list (page 4) won: “–” → read as “to”. Reason: range "357–362" read with "to". Step: numbers.
   - page 4, chapter 7, set aside: the remove edit of step reference-list (page 4) won: “–” → read as “to”. Reason: range "90–95" read with "to". Step: numbers.
@@ -14437,52 +14794,52 @@
   
   A For every submission:
   
-  ✓ A1.
+  check mark A1.
   Did you describe the limitations of your work?
   
   section 8
   
-  ✓ A2.
+  check mark A2.
   Did you discuss any potential risks of your work?
   
   only in the sense of limitations – there is a risk that the conclusions will not extend beyond English, and the particular models considered here
   
-  ✓ A3.
+  check mark A3.
   Do the abstract and introduction summarize the paper’s main claims?
   
   Abstract and section 1
   
-  ✗ A4.
+  cross A4.
   Have you used AI writing assistants when working on this paper?
   
   Left blank.
   
-  B ✓ Did you use or create scientific artifacts?
+  B check mark Did you use or create scientific artifacts?
   
   section 3 and appendix
   
-  ✓ B1.
+  check mark B1.
   Did you cite the creators of artifacts you used?
   
   section 1 – GPT3 from OpenAI
   
-  ✓ B2.
+  check mark B2.
   Did you discuss the license or terms for use and / or distribution of any artifacts?
   
   GPT3 is freely available for research, we have made our data available on Github
   
-  ✗ B3.
+  cross B3.
   Did you discuss if your use of existing artifact(s) was consistent with their intended use, provided that it was specified?
   For the artifacts you create, do you specify intended use and whether that is compatible with the original access conditions (in particular, derivatives of data accessed for research purposes should not be used outside of research contexts)?
   
   research use of GPT3 is well established
   
-  ✗ B4.
+  cross B4.
   Did you discuss the steps taken to check whether the data that was collected and used contains any information that names or uniquely identifies individual people or offensive content, and the steps taken to protect and anonymize it?
   
   We created simple synthetic data and see no issues here
   
-  ✓ B5.
+  check mark B5.
   Did you provide documentation of the artifacts, for example, coverage of domains, languages, and linguistic phenomena, demographic groups represented, etc.?
   
   section 3
@@ -14495,11 +14852,11 @@
   Not applicable.
   Left blank.
   
-  C ✓ Did you run computational experiments?
+  C check mark Did you run computational experiments?
   
   section 4
   
-  ✗ C1.
+  cross C1.
   Did you report the number of parameters in the models used, the total computational budget (for example, GPU hours), and computing infrastructure used?
   
   standard access to GPT3 models
@@ -14507,12 +14864,12 @@
   Footnote.
   The Responsible NLP Checklist used at ACL 2023 is adopted from NAACL 2022, with the addition of a question on AI writing assistance.
   
-  ✗ C2.
+  cross C2.
   Did you discuss the experimental setup, including hyperparameter search and best-found hyperparameter values?
   
   no search of hyperparameters
   
-  ✓ C3.
+  check mark C3.
   Did you report descriptive statistics about your results (for example, error bars around results, summary statistics from sets of experiments), and is it transparent whether you are reporting the max, mean, etc. or just a single run?
   
   section 5
@@ -14523,7 +14880,7 @@
   Not applicable.
   Left blank.
   
-  D ✗ Did you use human annotators (for example, crowdworkers) or research with human participants?
+  D cross Did you use human annotators (for example, crowdworkers) or research with human participants?
   
   Left blank.
   
@@ -14574,16 +14931,13 @@
   Max Maass, Anne Laubach, Dominik Herrmann
   
   Fußnote 1.
-  Technische Universität Darmstadt, Secure Mobile Networking Lab, Mornewegstr.
-  32, 64293 Darmstadt, Deutschland,
+  Technische Universität Darmstadt, Secure Mobile Networking Lab, Mornewegstraße 32, 64293 Darmstadt, Deutschland,
   
   Fußnote 2.
-  Universität Kassel, Projektgruppe verfassungsverträgliche Technikgestaltung (provet), Pfannkuchstr.
-  1, 34109 Kassel, Deutschland,
+  Universität Kassel, Projektgruppe verfassungsverträgliche Technikgestaltung (provet), Pfannkuchstraße 1, 34109 Kassel, Deutschland,
   
   Fußnote 3.
-  Universität Hamburg, Sicherheit verteilter Systeme, Vogt-Kölln-Str.
-  30, 22527 Hamburg, Deutschland,
+  Universität Hamburg, Sicherheit verteilter Systeme, Vogt-Kölln-Straße 30, 22527 Hamburg, Deutschland,
   
   Abstract: PrivacyScore ist ein öffentliches Web-Portal, mit dem automatisiert überprüft werden kann, ob Webseiten gängige Mechanismen zum Schutz von Sicherheit und Privatheit korrekt implementieren.
   Im Gegensatz zu existierenden Diensten ermöglicht PrivacyScore, mehrere Webseiten in Benchmarks miteinander zu vergleichen, die Ergebnisse differenziert und im Zeitverlauf zu analysieren sowie nutzerdefinierte Kriterien für die Auswertung zu definieren.
@@ -14885,7 +15239,7 @@
   Fußnote 27.
   BGH vom neunundzwanzigsten Januar 2002, Az. VI ZR 20/01.
   
-  Juristische Personen des öffentlichen Rechts sind grundsätzlich nicht Träger von Persönlichkeitsrechten, ein zivilrechtlicher Schutz steht ihnen daher nur mittelbar zu, sofern sie Adressat strafbarer Äußerungen im Sinne von §§ 185 folgende StGB werden und die konkrete Aussage geeignet ist, die Behörde in ihrer Funktion zu beeinträchtigen.
+  Juristische Personen des öffentlichen Rechts sind grundsätzlich nicht Träger von Persönlichkeitsrechten, ein zivilrechtlicher Schutz steht ihnen daher nur mittelbar zu, sofern sie Adressat strafbarer Äußerungen im Sinne von Paragrafen 185 folgende StGB werden und die konkrete Aussage geeignet ist, die Behörde in ihrer Funktion zu beeinträchtigen.
   
   Eine Beurteilung eines rechtswidrigen Eingriffs unter Abwägung der Interessen ist grundsätzlich nur im Einzelfall möglich.
   Die Veröffentlichung einer kritischen Bewertung der Webseite kann für den Betroffenen zu einer Rufbeeinträchtigung führen und ihn nicht unerheblich belasten.
@@ -14993,7 +15347,7 @@
   Figure 1 is skipped.
   
   Figure 1: An example seaborn figure demonstrating some of its key features.
-  The image was generated using seaborn v0.11.1.
+  The image was generated using seaborn version 0 point 11 point 1.
   
   # 5. Overview
   
@@ -15021,7 +15375,7 @@
   When data are transformed in this way, seaborn automatically computes and shows error bars to provide a visual cue about the uncertainty of the estimate.
   Unlike many graphical libraries, seaborn shows 95% confidence interval error bars by default, rather than standard errors.
   The confidence intervals are computed with a bootstrap algorithm, allowing them to generalize over many different statistics, and the default level allows the user to perform “inference by eye”.
-  Historically, error bar specification has been relatively limited, but a forthcoming release (v0.12) will introduce a new configuration system that makes it possible to show nonparametric percentile intervals and scaled analytic estimates of standard error or standard deviation statistics.
+  Historically, error bar specification has been relatively limited, but a forthcoming release (version 0.12) will introduce a new configuration system that makes it possible to show nonparametric percentile intervals and scaled analytic estimates of standard error or standard deviation statistics.
   
   seaborn aims to be flexible about the format of its input data.
   The most convenient usage pattern provides a pandas dataframe with variables encoded in a long-form or “tidy” format.

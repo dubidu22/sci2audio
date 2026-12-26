@@ -138,7 +138,7 @@ class MadeWith:
         return cls(
             {
                 "settings": {k: v for k, v in settings_data(settings).items() if k != "chapters"},
-                "voice": [voice.engine, voice.version_of(voice_id), voice_id],
+                "voice": [voice.engine_of(voice_id), voice.version_of(voice_id), voice_id],
                 "output": dataclasses.asdict(output_settings),
                 "book": [book.title, list(book.authors), book.language],
             }

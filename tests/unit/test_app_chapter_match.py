@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 from app_helpers import document_with
+from epub_maker import make_epub
 from test_audiobook_object import chapter_record
 
 from sci2audio.app import EVERY_CHAPTER
@@ -18,11 +19,17 @@ from sci2audio.app.chapter_match import (
     MadeChapters,
     chapters_now,
     chapters_to_make,
+    comparable,
     made_chapters,
 )
+from sci2audio.app.chapters import find_chapters
 from sci2audio.app.job import ChaptersDifferError
 from sci2audio.app.playable import ChapterRecord
 from sci2audio.core import Document, Section, to_data
+from sci2audio.extraction import read_epub
+from sci2audio.extraction.markup import PageReader
+from sci2audio.extraction.mathtext import MathsText, _texts
+from sci2audio.layout import build_document
 
 INTRO, METHODS, RESULTS, END = "Introduction", "Methods", "Results", "Conclusion"
 BOOK = (INTRO, METHODS, RESULTS, END)
@@ -238,3 +245,145 @@ def test_without_a_list_a_book_is_judged_by_its_indices(
         with pytest.raises(ChaptersDifferError):
             chapters_to_make(tmp_path, planned, (0, 2), document("Abstract", *BOOK))
     assert chapters_to_make(tmp_path, None, None, document(*BOOK)) is None
+
+
+# ---- a title whose formula was read with its annotation (#2479) ---------------------------------
+
+
+def maths(letter: str, white: str = "") -> str:
+    return (
+        f"<math><semantics><mi>{letter}</mi>{white}<annotation encoding='application/x-tex'>"
+        f"{letter}{white}</annotation></semantics></math>"
+    )
+
+
+def titled(*titles: str, nav: tuple[str, ...] = ()) -> bytes:
+    """A book with one chapter for each heading, or for each label of `nav` without one."""
+    if nav:
+        entries = "".join(
+            f'<li><a href="c{n}.xhtml">{label}</a></li>' for n, label in enumerate(nav, 1)
+        )
+        return make_epub(*("<p>Words.</p>" for _ in nav), nav_entries=entries)
+    return make_epub(*(f"<h1>{title}</h1><p>Words.</p>" for title in titles))
+
+
+def run_together(maths: MathsText) -> list[tuple[str, int]]:
+    """The parts of a formula as they were read before they were kept apart."""
+    return [(piece.text, piece.mark or 0) for piece in _texts(maths.stack[0])]
+
+
+def as_read(data: bytes, older: bool = False) -> Document:
+    """`data` laid out now, or as the reader before #2479 read it: with its annotations."""
+    with pytest.MonkeyPatch.context() as patch:
+        if older:
+            patch.setattr(PageReader, "older", True)
+            patch.setattr("sci2audio.extraction.epub.ANNOTATIONS", frozenset())
+            patch.setattr("sci2audio.extraction.epub.MathsText.pieces", run_together)
+        return build_document(read_epub(data, "book.epub"))
+
+
+def titles_of(document: Document) -> list[str]:
+    return [chapter.title for chapter in find_chapters(document)]
+
+
+def left_by(work: Path, document: Document, *, left_out: tuple[int, ...] = ()) -> None:
+    """The records of a finished book of `document`."""
+    finished(work, *titles_of(document), left_out=left_out)
+    (work / "document.json").write_text(json.dumps(to_data(document)), encoding="utf-8")
+
+
+def test_a_chapter_is_found_again_by_its_title_without_the_annotation(tmp_path: Path) -> None:
+    """Refused, the person would have to make the whole book anew from Prepare."""
+    book = titled("One", f"Bounds on {maths('x')}", f"Bounds on {maths('y')} here", "Last")
+    old, now = as_read(book, older=True), as_read(book)
+    assert titles_of(old) == ["One", "Bounds on xx", "Bounds on yy here", "Last"]
+    assert titles_of(now) == ["One", "Bounds on x", "Bounds on y here", "Last"]
+    left_by(tmp_path, old, left_out=(0,))
+    assert chapters_to_make(tmp_path, None, (2, 1), now) == (2, 1)
+    assert chapters_to_make(tmp_path, None, None, now) == (1, 2, 3)
+    # an unfinished book has the document alone
+    (tmp_path / "audio.json").unlink()
+    assert chapters_to_make(tmp_path, None, (2, 1), now) == (2, 1)
+
+
+@pytest.mark.parametrize("white", [" ", "\n  "])
+def test_white_space_around_an_annotation_hides_no_chapter(tmp_path: Path, white: str) -> None:
+    book = titled("One", f"On {maths('x', white)}, again", f"On {maths('y', white)} here")
+    left_by(tmp_path, as_read(book, older=True))
+    assert chapters_to_make(tmp_path, None, (1, 2), as_read(book)) == (1, 2)
+
+
+def test_a_chapter_named_by_the_table_of_contents_is_found_again(tmp_path: Path) -> None:
+    book = titled(nav=("One", f"On {maths('x')}", f"On {maths('y')}"))
+    old, now = as_read(book, older=True), as_read(book)
+    assert titles_of(old) == ["One", "On xx", "On yy"]
+    assert titles_of(now) == ["One", "On x", "On y"]
+    left_by(tmp_path, old)
+    assert chapters_to_make(tmp_path, None, (1, 2), now) == (1, 2)
+
+
+def test_a_title_read_otherwise_for_another_reason_still_stops_the_job(tmp_path: Path) -> None:
+    old = as_read(titled("One", f"On {maths('x')}", "Last"), older=True)
+    left_by(tmp_path, old)
+    for other in (titled("One", "On z", "Last"), titled("One", "Last")):
+        with pytest.raises(ChaptersDifferError):
+            chapters_to_make(tmp_path, None, (1,), as_read(other))
+    # two chapters that are one title now: which is which stays certain only by their places
+    twice = titled(f"On {maths('x')}", "One", "On x")
+    left_by(tmp_path, as_read(twice, older=True))
+    assert chapters_to_make(tmp_path, None, (0, 2), as_read(twice)) == (0, 2)
+
+
+HALF = "<math><mfrac><mn>1</mn><mn>2</mn></mfrac></math>"
+ROOT = "<math><mroot><mi>x</mi><mn>3</mn></mroot></math>"
+POWER = "<math><msup><mi>c</mi><mn>2</mn></msup><mphantom><mi>q</mi></mphantom></math>"
+
+
+@pytest.mark.parametrize(
+    "inner", [HALF, ROOT, POWER, HALF.replace("</m", "</m:m").replace("<m", "<m:m")]
+)
+def test_a_chapter_is_found_again_by_the_letters_and_digits_of_its_maths(
+    tmp_path: Path, inner: str
+) -> None:
+    """The parts of a formula are kept apart now: "Rate 12" is "Rate 1/2"."""
+    book = titled("One", f"Rate {inner}", f"Rate {maths('x')} here", "Last")
+    old, now = as_read(book, older=True), as_read(book)
+    assert titles_of(old)[1] != titles_of(now)[1]
+    left_by(tmp_path, old, left_out=(0,))
+    assert chapters_to_make(tmp_path, None, (2, 1), now) == (2, 1)
+    assert chapters_to_make(tmp_path, None, None, now) == (1, 2, 3)
+
+
+def test_the_words_of_a_title_with_maths_are_compared_as_they_are(tmp_path: Path) -> None:
+    left_by(tmp_path, as_read(titled("One", f"Rate {HALF}", "Last"), older=True))
+    for other in (
+        titled("One", "Rate 1/2", "Last"),  # words now, so perhaps another chapter
+        titled("One", f"Rates {HALF}", "Last"),
+        titled("One", f"Rate {HALF.replace('2', '3')}", "Last"),
+    ):
+        with pytest.raises(ChaptersDifferError):
+            chapters_to_make(tmp_path, None, (1,), as_read(other))
+
+
+def test_a_fraction_in_the_table_of_contents_is_found_again(tmp_path: Path) -> None:
+    """Also beside a heading that prints the entry's title now."""
+    book = titled(nav=("One", f"Rate {HALF}", f"On {maths('y')}"))
+    left_by(tmp_path, as_read(book, older=True))
+    assert chapters_to_make(tmp_path, None, (1, 2), as_read(book)) == (1, 2)
+    headed = make_epub(
+        *(f"<h1>{title}</h1><p>Words.</p>" for title in ("One", f"Rate {HALF}")),
+        nav_entries='<li><a href="c1.xhtml">One</a></li><li><a href="c2.xhtml">Rate 1/2</a></li>',
+    )
+    left_by(tmp_path, as_read(headed, older=True))
+    assert chapters_to_make(tmp_path, None, (1,), as_read(headed)) == (1,)
+
+
+def test_titles_of_another_document_are_left_as_they_are() -> None:
+    document = as_read(titled("One", f"On {maths('x')}"), older=True)
+    assert comparable(("One", "On xx"), document) == ("One", "On \0x\0")
+    assert comparable(("One", "On xy"), document) == ("One", "On xy")
+    assert comparable(("One",), document) == ("One",)
+    assert comparable(BOOK, None) == BOOK
+    # an epub:type "annotation" marks a person's note, not a formula's
+    noted = as_read(titled('One <span epub:type="annotation">note</span>'), older=True)
+    assert comparable(("One note",), noted) == ("One note",)

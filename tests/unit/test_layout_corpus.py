@@ -40,18 +40,10 @@ MAX_GAPS = 2  # times a sentence may be interrupted: a float, a footnote, a page
 MAX_SKIPPED_LINES = 10  # lines in one gap (2 at most in the corpus since #34)
 # Sentences not yet inside one block, each with the Issue that brings it there. The IEEE
 # sample's are read since #1764 (its maths letters, outside the Basic Multilingual Plane);
-# regMMD's page 9, with lines holding more R than words, since #1963. The eLife paper's
-# (#1871): one where the lines beside its drop capital end (#2100); its sentence over the
-# page break, once cut by the running head read between, is one block since #2098.
-NOT_YET_ONE_BLOCK: dict[tuple[str, int, str], int] = {
-    (
-        "elife2026-fine-theory",
-        1,
-        "While this trope may apply to present-day experimental biology, we argue that a "
-        "careful consideration of the power of theory in shaping past breakthroughs in "
-        "biology offers a different perspective.",
-    ): 2100,
-}
+# regMMD's page 9, with lines holding more R than words, since #1963; the eLife paper's
+# sentence over the page break, once cut by the running head read between, since #2098.
+# Empty since #2100: the eLife paper's sentence running on below its drop capital.
+NOT_YET_ONE_BLOCK: dict[tuple[str, int, str], int] = {}
 # Sentences not yet read in order, each with the Issue that brings it there. Empty since #1764.
 NOT_YET_IN_ORDER: dict[tuple[str, int, str], int] = {}
 MIN_START = 8  # letters a sentence's start must have at a line's end to be found there

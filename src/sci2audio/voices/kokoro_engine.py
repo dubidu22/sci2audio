@@ -67,13 +67,14 @@ from sci2audio.voices.download import (
     missing_files,
 )
 from sci2audio.voices.engine import API_VERSION
+from sci2audio.voices.english_tags import no_markup, sounding_pipeline
 from sci2audio.voices.errors import EngineError, InvalidInputError, ModelNotFoundError
 from sci2audio.voices.espeak import hand_espeak_data
 from sci2audio.voices.letters import (
     english_spans,
+    known_letters,
     letter_speed,
     per_sound,
-    plain_letters,
     speed_tensor,
 )
 from sci2audio.voices.runtime import prepare_environment
@@ -236,7 +237,9 @@ def _kokoro_pipeline_factory(models_dir: Path, device: str) -> PipelineFactory:
             )
         from kokoro import KPipeline
 
-        return KPipeline(lang_code=lang_code, repo_id=KOKORO_REPO, model=english_model())
+        return sounding_pipeline(
+            KPipeline(lang_code=lang_code, repo_id=KOKORO_REPO, model=english_model())
+        )
 
     return make
 
@@ -354,12 +357,15 @@ class KokoroSession:
             raise InvalidInputError(f"unknown Kokoro voice {request.voice.key!r}")
         speed = _speed(request.parameters.values.get("speed", 1.0))
         letters = letter_speed(request.parameters.values.get("letter_speed", 1.0))
-        # a maths letter the script keeps as printed ("2 𝑚 + 1") is said as its letter (#1087)
-        text = plain_letters(request.text)
+        # a maths letter the script keeps as printed ("2 𝑚 + 1") is said as its letter (#1087),
+        # and a letter the front end does not know as the one it knows ("Nguyễn", #2707)
+        text = known_letters(request.text)
 
         try:
             code = engine_language(voice.language)
             pipeline = self._engine.pipeline_for(code)
+            if _PACK_OF_CODE[code] == ENGLISH:
+                text = no_markup(text)
             voice_file = str(self._engine.voice_file(voice.id))
             audio_parts: list[np.ndarray] = []
             segments: list[AudioSegment] = []

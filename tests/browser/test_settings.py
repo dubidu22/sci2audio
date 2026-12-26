@@ -22,6 +22,7 @@ from sci2audio.web.i18n import (
     ANNOUNCE_COOKIE,
     COOKIE,
     KEYS_COOKIE,
+    SCROLL_COOKIE,
     SILENT_CUE_COOKIE,
     SOUNDS_COOKIE,
     THEME_COOKIE,
@@ -269,6 +270,8 @@ def test_the_footnote_hint_group_fits_and_passes_axe(
     for wide in (1024, 1280, 1700):
         page.set_viewport_size({"width": wide, "height": 900})
         page.goto(live.url + "/settings")
+        expect(page.locator("#footnote-example")).to_contain_text("3")
+        expect(page.locator('a[href="#listening-head"]')).to_be_visible()
         for code, name in (("en", "English"), ("de", "Deutsch")):
             boxes = [
                 part.bounding_box()
@@ -463,7 +466,8 @@ def test_in_forced_colours_every_switch_shows_its_track_knob_and_state(
 def kept_in_place(page: Page, control: Locator, press: str) -> None:
     """`press` on the focused `control` saves its choice: the page is not loaded again, the
     focus stays on the control and the page where it was (#2468)."""
-    control.scroll_into_view_if_needed()
+    # Listening is near the top now. Exercise a nonzero scroll offset on purpose.
+    control.evaluate("el => el.scrollIntoView({block: 'center'})")
     control.focus()
     page.evaluate("() => { window.notReloaded = true; }")
     before = page.evaluate("() => window.scrollY")
@@ -482,6 +486,13 @@ def test_the_listening_switches_and_the_cue_keep_the_focus_and_the_place(
     page.set_viewport_size({"width": 1280, "height": 800})
     page.goto(live.url + "/settings")
     at_rest(page)
+    scroll = page.get_by_role("switch", name="Keep the sentence being read in the middle")
+    expect(scroll).to_be_checked()  # on until switched off (#2624)
+    kept_in_place(page, scroll, "Space")
+    expect(scroll).not_to_be_checked()
+    chosen = cookie(page, SCROLL_COOKIE) or {}
+    assert chosen.get("value") == "off"
+    assert live.url.rsplit(":", 1)[1] not in SCROLL_COOKIE  # outlasts the server run (D-671)
     announce = page.get_by_role("switch", name="Announce the sentence being read to screen readers")
     kept_in_place(page, announce, "Space")
     expect(announce).to_be_checked()

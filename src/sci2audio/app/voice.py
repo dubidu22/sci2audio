@@ -23,13 +23,16 @@ from sci2audio.voices import (
     DEFAULT_VOICE,
     DEFAULT_VOICES,
     GERMAN_VOICES,
-    VOICES,
     Engine,
+    available_voices,
     create_kokoro_engine,
     installed_languages,
+    qwen,
     voice_pack,
 )
 from sci2audio.voices.download import GERMAN_REVISION, KOKORO_REVISION
+from sci2audio.voices.english_tags import ENGLISH_TAGS
+from sci2audio.voices.letters import KNOWN_LETTERS
 
 
 def _dispose(engine: Engine) -> None:
@@ -75,6 +78,10 @@ class VoiceSource:
         if unknown:
             raise ValueError(f"voices {unknown} are not in the source's voices")
 
+    def engine_of(self, voice_id: str) -> str:
+        """Keep Kokoro cache identities unchanged when the add-on is enabled."""
+        return "qwen3-mlx" if voice_id in qwen.REFS else self.engine
+
     def version_of(self, voice_id: str) -> str:
         """What identifies the sound of one voice, for its chunk cache keys (D-155)."""
         return self.versions.get(voice_id, self.version)
@@ -107,20 +114,23 @@ def _installed(package: str) -> str:
 
 
 def kokoro_version() -> str:
-    """The pinned Kokoro model revision and the installed kokoro and misaki versions."""
+    """The pinned Kokoro model revision, the installed kokoro and misaki versions, and those
+    of the corrected tags (#2705) and the letters it is given (#2707)."""
     return (
         f"kokoro-82m@{KOKORO_REVISION[:12]};"
-        f"kokoro {_installed('kokoro')};misaki {_installed('misaki')}"
+        f"kokoro {_installed('kokoro')};misaki {_installed('misaki')};tags {ENGLISH_TAGS};"
+        f"letters {KNOWN_LETTERS}"
     )
 
 
 def kokoro_german_version() -> str:
     """The pinned German model revision and the installed kokoro, misaki and espeak-ng
-    (espeakng-loader) versions: the German voice pronounces through espeak-ng (#211)."""
+    (espeakng-loader) versions: the German voice pronounces through espeak-ng (#211). With
+    them that of the letters it is given (#2707)."""
     return (
         f"kokoro-de-thorsten@{GERMAN_REVISION[:12]};"
         f"kokoro {_installed('kokoro')};misaki {_installed('misaki')};"
-        f"espeakng-loader {_installed('espeakng-loader')}"
+        f"espeakng-loader {_installed('espeakng-loader')};letters {KNOWN_LETTERS}"
     )
 
 
@@ -133,14 +143,26 @@ def kokoro_voice(models_dir: Path) -> VoiceSource:
     the same as before the German voice came (D-471), so no English chunk is spoken again.
     """
     german = kokoro_german_version()
+    versions = {voice.id: german for voice in GERMAN_VOICES}
+    root = qwen.home()
+    if root:
+        versions.update(qwen.versions(root))
+
+    def make() -> Engine:
+        if root:
+            return qwen.LocalEngine(
+                root, lambda: create_kokoro_engine(models_dir), available_voices()
+            )
+        return create_kokoro_engine(models_dir)
+
     return VoiceSource(
         engine="kokoro",
         version=kokoro_version(),
-        make=lambda: create_kokoro_engine(models_dir),
-        voices=tuple(voice.id for voice in VOICES),
+        make=make,
+        voices=tuple(voice.id for voice in available_voices()),
         default_voice=DEFAULT_VOICE,
-        languages={voice.id: voice.language for voice in VOICES},
+        languages={voice.id: voice.language for voice in available_voices()},
         defaults=dict(DEFAULT_VOICES),
-        versions={voice.id: german for voice in GERMAN_VOICES},
+        versions=versions,
         installed=lambda voice_id: voice_pack(voice_id) in installed_languages(models_dir),
     )

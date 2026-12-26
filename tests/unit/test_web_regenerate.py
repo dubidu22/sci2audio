@@ -22,7 +22,9 @@ import pytest
 from audio_fakes import FakeVoice
 from audiobook_builder import command_line
 from cli_helpers import Cli
+from epub_maker import make_epub
 from pdf_maker import Text, make_pdf
+from test_app_chapter_match import run_together
 from test_captures_pinned import entry, write_captures
 from test_web_ai import BOOK, Server
 from test_web_listen_growing import three_chapters
@@ -45,6 +47,8 @@ from sci2audio.app.choices import CHOICES_FILE
 from sci2audio.app.chooser import DeciderSource
 from sci2audio.app.playable import read_record, settings_key
 from sci2audio.app.playable import write_record as write_chapters
+from sci2audio.extraction.markup import PageReader
+from sci2audio.layout import tagged
 from sci2audio.web import audiobook as web_audiobook
 from sci2audio.web import create_app, player, tasks
 from sci2audio.web.audiobook import Audiobook, audiobook_of
@@ -77,6 +81,7 @@ class Shelf:
     root: Path
     doc: str = ""  # a new server on the folders of one that had this document
     paper: bytes = field(default_factory=three_chapters)
+    name: str = "paper.pdf"
     held: str = ""
     reached: threading.Event = field(default_factory=threading.Event)
     gate: threading.Event = field(default_factory=threading.Event)
@@ -87,7 +92,7 @@ class Shelf:
         self.client = program(
             create_app(self.config, voice=lambda models_dir: self.voice.source()), self.config
         )
-        self.doc = self.doc or str(upload(self.client, self.paper)["id"])
+        self.doc = self.doc or str(upload(self.client, self.paper, self.name)["id"])
         self.work = work_of(self.config, self.doc)
 
     def _at_gate(self, text: str) -> None:
@@ -1187,8 +1192,8 @@ def test_an_unchanged_book_keeps_its_position_as_it_is(tmp_path: Path) -> None:
     assert shelf.waiting() is None
 
 
-def refused(answer: Any) -> None:
-    assert (answer.status_code, answer.json()["error"]) == (409, "other-audiobook"), answer.text
+def refused(answer: Any, kind: str = "other-audiobook") -> None:
+    assert (answer.status_code, answer.json()["error"]) == (409, kind), answer.text
 
 
 def capture(shelf: Shelf, stamp: str) -> Any:
@@ -1212,7 +1217,9 @@ def test_the_old_book_takes_no_save_while_it_is_made_again(tmp_path: Path, versi
     job = shelf.start(regenerate=True)
     assert shelf.reached.wait(60)
     assert (shelf.work / "audio.json").exists()  # the old book is whole yet
-    refused(shelf.save(early, old))  # a capture is kept then (#2466, test_web_captures_api)
+    # a capture is kept then (#2466, test_web_captures_api); the old book still plays, so the
+    # refusal of its place does not say that it was made again (#2556)
+    refused(shelf.save(early, old), "regenerating")
     assert 'id="resume"' not in shelf.page()
     shelf.reached.clear()
     shelf.held = METHODS
@@ -1706,3 +1713,127 @@ def test_a_place_in_a_book_whose_read_along_file_is_gone_keeps_its_chapter_and_t
     assert now is not None
     assert (now["audiobook"], now["index"], now["within"]) == (shelf.stamp(), 1, kept["within"])
     assert 'id="position-note"' in shelf.page()
+
+
+# ---- a chapter whose title holds a formula (#2479) ----------------------------------------------
+
+
+def formula_title(root: Path) -> Shelf:
+    """A book of an EPUB whose reader read a formula's annotation too, made with chosen
+    chapters and heard in the one whose title holds the formula."""
+    maths = "<math><semantics><mi>x</mi><annotation>x</annotation></semantics></math>"
+    chapters = {"Introduction": INTRODUCTION, f"Bounds on {maths}": METHODS, "Results": RESULTS}
+    paper = make_epub(*(f"<h1>{t}</h1><p>{text}</p>" for t, text in chapters.items()))
+    shelf = Shelf(root, paper=paper, name="paper.epub")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(PageReader, "older", True)
+        shelf.made(OLDER, chapters=[1, 2])
+    assert chapter_titles(shelf) == ["Bounds on xx", "Results"]
+    shelf.listened(METHODS)
+    shelf.sounds_otherwise()
+    return shelf
+
+
+@pytest.mark.parametrize("gone", [False, True])
+def test_a_chapter_whose_title_loses_its_annotation_is_made_again(
+    tmp_path: Path, gone: bool
+) -> None:
+    """Its chapters and the position stay, also where the sentence heard is another now."""
+    shelf = formula_title(tmp_path)
+    if gone:
+        without_its_sentence(shelf)
+    done = shelf.regenerated()
+    assert chapter_titles(shelf) == ["Bounds on x", "Results"]
+    assert shelf.record()["settings"]["chapters"] == [1, 2]
+    told = done["progress"]["position"]
+    assert (told["placed"], told["index"]) == ("chapter" if gone else "sentence", 1)
+
+
+@pytest.mark.parametrize("gone", [False, True])
+@pytest.mark.parametrize("contents", [False, True])
+def test_a_chapter_with_a_fraction_in_its_title_is_made_again(
+    tmp_path: Path, contents: bool, gone: bool
+) -> None:
+    """The title "Rate 12" is "Rate 1/2" now, in its heading or in the table of contents."""
+    half = "<math><mfrac><mn>1</mn><mn>2</mn></mfrac></math>"
+    chapters = {"Introduction": INTRODUCTION, f"Rate {half}": METHODS, "Results": RESULTS}
+    if contents:
+        entries = "".join(
+            f'<li><a href="c{n}.xhtml">{title}</a></li>' for n, title in enumerate(chapters, 1)
+        )
+        paper = make_epub(*(f"<p>{x}</p>" for x in chapters.values()), nav_entries=entries)
+    else:
+        paper = make_epub(*(f"<h1>{t}</h1><p>{x}</p>" for t, x in chapters.items()))
+    shelf = Shelf(tmp_path, paper=paper, name="paper.epub")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(PageReader, "older", True)
+        patch.setattr("sci2audio.extraction.epub.MathsText.pieces", run_together)
+        shelf.made(OLDER, chapters=[1, 2])
+    assert chapter_titles(shelf) == ["Rate 12", "Results"]
+    shelf.listened(METHODS)
+    shelf.sounds_otherwise()
+    if gone:
+        without_its_sentence(shelf)
+    done = shelf.regenerated()
+    assert chapter_titles(shelf) == ["Rate 1/2", "Results"]
+    assert shelf.record()["settings"]["chapters"] == [1, 2]
+    told = done["progress"]["position"]
+    assert (told["placed"], told["index"]) == ("chapter" if gone else "sentence", 1)
+
+
+@pytest.mark.parametrize("cut", [False, True])
+def test_a_book_whose_sentences_a_display_formula_cuts_now_is_made_again(
+    tmp_path: Path, cut: bool
+) -> None:
+    """A display formula has a block of its own now, so the blocks after it have other
+    numbers: the chapters and the position stay, also in the sentence that is two now."""
+    maths = '<math display="block"><mi>x</mi><annotation>x</annotation></math>'
+    chapters = {"Introduction": INTRODUCTION, f"Bounds on {maths}": METHODS, "Results": RESULTS}
+    paper = make_epub(
+        *(f"<h1>{t}</h1><p>The law {maths} holds.</p><p>{x}</p>" for t, x in chapters.items())
+    )
+    shelf = Shelf(tmp_path, paper=paper, name="paper.epub")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(PageReader, "older", True)
+        shelf.made(OLDER, chapters=[1, 2])
+    shelf.listened("The law xx holds." if cut else METHODS)
+    shelf.sounds_otherwise()
+    done = shelf.regenerated()
+    assert chapter_titles(shelf) == ["Bounds on x", "Results"]
+    told = done["progress"]["position"]
+    assert (told["placed"], told["index"]) == ("chapter" if cut else "sentence", 1)
+    now = shelf.kept()
+    assert now is not None
+    if not cut:
+        assert now["time"] == shelf.within(METHODS)[0].time
+
+
+def test_a_book_whose_equation_table_is_formulas_now_is_made_again(tmp_path: Path) -> None:
+    """One notice of a table became one a formula, so every block after it has another
+    number: the chapters stay, and the position stays at its sentence."""
+    cells = "<td><math><mi>{0}</mi></math></td><td><math><mo>=</mo><mi>b</mi></math></td>"
+    rows = "".join(
+        f"<tr>{cells.format(name)}<td>({n})</td></tr>" for n, name in enumerate("xyz", 1)
+    )
+    chapters = {"Introduction": INTRODUCTION, "Methods": METHODS, "Results": RESULTS}
+    paper = make_epub(
+        *(f"<h1>{t}</h1><p>We have</p><table>{rows}</table><p>{x}</p>" for t, x in chapters.items())
+    )
+    shelf = Shelf(tmp_path, paper=paper, name="paper.epub")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(PageReader, "older", True)
+        patch.setattr(tagged, "_equations", lambda units: units)
+        shelf.made(OLDER, chapters=[1, 2])
+    old = json.loads((shelf.work / "document.json").read_text(encoding="utf-8"))
+    assert [b["kind"] for b in old["blocks"]].count("table") == 3
+    shelf.listened(METHODS)
+    shelf.sounds_otherwise()
+    done = shelf.regenerated()
+    new = json.loads((shelf.work / "document.json").read_text(encoding="utf-8"))
+    assert [b["kind"] for b in new["blocks"]].count("formula") == 9
+    assert chapter_titles(shelf) == ["Methods", "Results"]
+    told = done["progress"]["position"]
+    assert (told["placed"], told["index"]) == ("sentence", 1)
+    now = shelf.kept()
+    assert now is not None
+    assert now["time"] == shelf.within(METHODS)[0].time

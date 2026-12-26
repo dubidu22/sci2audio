@@ -633,6 +633,7 @@ def test_every_finder_names_what_it_asks(text: str, language: str) -> None:
         pytest.param(UnitStep, id="units: the x of _xs_read_after_dates"),
         pytest.param(UnitStep, id="units: the x of _xs_read_after_fractions"),
         pytest.param(UnitStep, id="units: the x of _xs_read_after_powers"),
+        pytest.param(UnitStep, id="units: the unit of _units_after_ratios"),
     ],
 )
 def test_a_step_borrows_another_steps_reading_only_under_one_switch(lender) -> None:
@@ -725,7 +726,7 @@ def test_no_text_step_imports_the_runner_or_the_registry() -> None:
         ("Abbildung 1.2-1.4", ": Verlauf.", (UNITS,), "Abbildung 1.2-1.4"),
         # read in the caption's context: a fraction before ":" stays as printed (#368)
         ("Abb. 3/4", ": Verlauf der Werte.", (), "Abbildung 3/4"),
-        ("Abb. 3/4", " Verlauf der Werte.", (), "Abbildung 3 Viertel"),
+        ("Abb. 3/4", " Verlauf der Werte.", (), "Abbildung 3 und 4"),
     ],
 )
 def test_a_caption_s_label_is_read_in_place_with_the_job_s_switches(

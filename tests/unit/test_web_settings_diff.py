@@ -55,7 +55,8 @@ RAW_VOICE_IDS = tuple(v.id for v in VOICES)
 
 
 class _StubVoice:
-    engine = "kokoro"
+    def engine_of(self, voice_id: str) -> str:
+        return "kokoro"
 
     def version_of(self, voice_id: str) -> str:
         return "0.19"

@@ -1394,7 +1394,8 @@ def run_voices_command(args: argparse.Namespace, env: CliEnv) -> Exit:
     if args.action == "download":
         return _download(args, env, models)
     out = env.out
-    out.write("Voices (Kokoro-82M, English and German):\n")
+    engines = "Kokoro-82M + Qwen3" if any(v.id == "qwen_f1" for v in VOICES) else "Kokoro-82M"
+    out.write(f"Voices ({engines}, English and German):\n")
     out.write(f"  {'ID':<12} {'NAME':<10} {'ACCENT':<7} GENDER\n")
     language_defaults = {v: k for k, v in DEFAULT_VOICES.items() if v != DEFAULT_VOICE}
     for voice in VOICES:

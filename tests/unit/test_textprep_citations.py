@@ -118,6 +118,9 @@ def test_a_bracket_of_lead_words_and_citations_goes_whole(text: str, spoken: str
         "p: R → [0, 1] assigning",  # after a maths sign, and it holds 0
         "x ∈ [1, 2] and y = [3, 4]",
         "95% CI [1, 3] and the interval [2, 5] or range [1, 9]",
+        "The median was 2 (IQR [1, 3]) days and (range [1, 3]).",
+        "Bounds (min–max [1, 3]), (SD [1, 3]), (95% CrI [1, 3]) and (95% HDI [1, 3]).",
+        "The ranges [1, 3] and [2, 4] overlap.",
         "Tr[⟨ρ⟩ j] and x[1] and f(x)[2]",  # glued to a word or bracket
         "rates [3e-4, 1e-4] and [1.2, 3.4] and [0]",
         "[n (−1) E ] and [S (0) E ]",
@@ -384,7 +387,7 @@ def test_et_al_stays_for_the_abbreviation_step() -> None:
         ("en", "It holds [1] and (Smith, 2019) here.", "It holds here."),
         ("en", "It holds (Smith, 2019) and [1] here.", "It holds here."),
         ("en", "It holds [1], (Smith, 2019) here.", "It holds here."),
-        ("en", "It holds [1]; (Smith, 2019) here.", "It holds here."),
+        ("en", "It holds [1]; (Smith, 2019) here.", "It holds; Smith here."),  # #2151
         ("en", "It holds [1], (Smith, 2019) and [3] here.", "It holds here."),
         ("en", "It holds [1] and [2] and (Smith, 2019) here.", "It holds here."),
         ("en", "See [1], (Smith, 2019) and [3].", "See reference 1, Smith and reference 3."),
@@ -923,6 +926,8 @@ def test_a_deep_nest_of_brackets_does_not_crash() -> None:  # M3
         ("It holds [1], [2] and [3] here. ", 4000),
         ("[1], ", 20_000),
         ("It holds [1], [2] or [3] here. ", 4000),
+        ("[1]; ", 20_000),
+        ("[1]; (Lee, 2020); ", 4000),
         ("((Smith, 2019) (Lee, 2018)) is cited. ", 3000),
         ("(see (Smith, 2019); and (Lee, 2018)) is cited. ", 2500),
     ],
@@ -935,6 +940,8 @@ def test_a_deep_nest_of_brackets_does_not_crash() -> None:  # M3
         "lists",
         "one-list",
         "or-lists",
+        "semicolon-lists",
+        "semicolon-runs",
         "nests-side-by-side",
         "nests-after-lead",
     ],
@@ -1186,7 +1193,8 @@ def first_word_lost(text: str, placed: list[str], spoken: str, found: list[Edit]
     # the citation's name run, and its full stop: the filler "Smith" in "( Smith Smith
     # (2019). )" is such a word, as "Márquez" in "(García Márquez (2019))" (#2074)
     lead = r"(?:[\s,;]|see|also|e\.g\.,)*"
-    outside = re.sub(rf"\({lead}(?:\[\d[\d,;–\s-]*\]{lead})+\)", " ", outside)
+    # Keep the removed bracket's position for the hanging separator check below.
+    outside = re.sub(rf"\({lead}(?:\[\d[\d,;–\s-]*\]{lead})+\)", "\0", outside)
     names = r"(?:[A-Z][^\W\d_A-Z]+\s+)*"
     outside = re.sub(rf"\((?:\s|see|also|e\.g\.,)*{names}Smith\s\(2019\)\.?\s*\)", " ", outside)
     for citation in placed:
@@ -1253,6 +1261,13 @@ def first_word_lost(text: str, placed: list[str], spoken: str, found: list[Edit]
     (
         "[12]. ( see Smith (2019); [12]. noise [12])",
         ["[12]", "Smith (2019)", "[12]", "[12]"],
+    )
+)
+# #2228, #2699: a removed inner bracket can leave "and" at the outer bracket's edge.
+@example(
+    (
+        "[12]. [12]. ( [12]. noise and (see also [48, 135]))",
+        ["[12]", "[12]", "[12]", "(see also [48, 135])"],
     )
 )
 # #2358: the sentence's full stop after "e.g." stays for the abbreviations step, which reads
@@ -1411,6 +1426,9 @@ ASIDE_12 = [*ASIDE, "[12]"]
         ("noise and (see also [48, 135]) or [12].", ASIDE_12, "noise or reference 12.", None),
         ("noise and (see also [48, 135]) and [12].", ASIDE_12, "noise reference 12.", "and"),
         ("noise and (see also [48, 135]) and noise", ASIDE, "noise noise", "and"),
+        ("(noise and (see also [48, 135]))", ASIDE, "(noise)", None),
+        ("(noise and (see also [48, 135]))", ASIDE, "()", "noise"),
+        ("(noise and (see also [48, 135]) data)", ASIDE, "(noise data)", "and"),
         ("noise and (see also [48, 135]) and", ASIDE, "noise and", None),  # #2088: block-final
     ],
 )
@@ -1679,7 +1697,7 @@ def read_with_keys(text: str, language: str = "en", entries: tuple[str, ...] = K
         ("It was shown [MH17–MH19].", "It was shown [MH17–MH19]."),
         ("It was shown [MH17, 12].", "It was shown [MH17, 12]."),
         ("The value Tr[MH17] is small.", "The value Tr[MH17] is small."),
-        ("The set x ∈ [Ab12] is small.", "The set x ∈ [Ab12] is small."),
+        ("The set x ∈ [Ab12] is small.", "The set x element of [Ab12] is small."),
         # a bracket with one key no entry prints stays whole
         ("It was shown [MH17, Zz99].", "It was shown [MH17, Zz99]."),
         ("It holds (see [Zz99]).", "It holds (see [Zz99])."),
@@ -2636,11 +2654,12 @@ def _read_as(text: str, language: str) -> str:
 @pytest.mark.parametrize(
     ("printed", "said"),
     [
-        # a later bracket that "and" joins to a bracket the run does not read: a pair, read
-        # in one breath, its page with it
-        ("CI [1, 3], [12] and [14] here.", "CI [1, 3], references 12 and 14 here."),
-        ("CI [1, 3], [12] and [14, p. 5] here.",
-         "CI [1, 3], reference 12, and reference 14, page 5 here."),
+        # brackets after an interval form a run of their own (#2212): an aside pair after ","
+        # goes whole (#624), and a needed one after "and" reads in one breath with its page
+        ("CI [1, 3], [12] and [14] here.", "CI [1, 3], here."),
+        ("CI [1, 3], [12] and [14, p. 5] here.", "CI [1, 3], here."),
+        ("CI [1, 3] and [12] and [14, p. 5] here.",
+         "CI [1, 3] and reference 12, and reference 14, page 5 here."),
         # a one-digit source with its page heads a list
         ("As shown in [1, p. 3], [4] and [5].",
          "As shown in reference 1, page 3, and references 4 and 5."),
@@ -2762,7 +2781,7 @@ _SEARCHED = [
         "de",
         "",
         "Es gilt t(siehe https://x.org; [3] o hier.",
-        "Es gilt t(siehe https://x.org; o hier.",
+        "Es gilt t(siehe https://x.org; Quelle 3 o hier.",  # the subject after ";" (#2151)
     ),
     # _clear_of_links 33, _clear_of_links 49
     ("en", "", "[4]. https://x.org S", "https://x.org S"),
@@ -2904,7 +2923,9 @@ _SEARCHED = [
     # _parts 44
     ("en", "", "It holds (;Lee 2018) here.", "It holds here."),
     # _with_space_around 21
-    ("de", "", "(siehe z.B. Maier 2019); (vgl.(Meyer, 2019)2020)[2] i", "i"),
+    # ... and the bracket is the subject before a lower-case word (#2151)
+    ("de", "", "(siehe z.B. Maier 2019); (vgl.(Meyer, 2019)2020)[2] I", "I"),
+    ("de", "", "(siehe z.B. Maier 2019); (vgl.(Meyer, 2019)2020)[2] i", "Quelle 2 i"),
     # _with_space_around 29
     ("de", "", "(Meyer o.J.). h.org/d", "h.org/d"),
     # _with_space_around 32

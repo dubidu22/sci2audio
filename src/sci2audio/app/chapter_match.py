@@ -12,6 +12,12 @@ left out.
 What the older version found is in the book's own records. `audio.json` of a finished book
 lists every chapter of the document; an unfinished one has the document its run laid out.
 Without either, the chapter record still has the titles of the chapters made.
+
+A title that holds a formula can read otherwise now though the book prints it as before: a
+reader before #2479 read the formula's annotation too ("Bounds on xx" for "Bounds on x") and
+ran its parts together ("Rate 12" for "Rate 1/2"). The document of either kind of book tells
+which part was maths, and of it the annotation: such titles are compared without annotations,
+and their maths by its letters and digits alone (`comparable`).
 """
 
 from __future__ import annotations
@@ -20,6 +26,7 @@ import json
 from collections import defaultdict
 from collections.abc import Container, Sequence
 from dataclasses import dataclass
+from itertools import groupby
 from pathlib import Path
 from typing import Any
 
@@ -28,7 +35,11 @@ from sci2audio.app.chapters import find_chapters, selected
 from sci2audio.app.job import ChaptersDifferError
 from sci2audio.app.playable import ChapterRecord
 from sci2audio.app.settings import EveryChapter
-from sci2audio.core import Document
+from sci2audio.core import Document, TextRun
+
+# the tags of a run that are no element's name, and a note's mark, which no title keeps
+_TOKENS = ("#", "epub:", "role:", "lang:", "link:", "href:", "display:")
+_NOTE_REF = frozenset({"role:doc-noteref", "epub:noteref"})
 
 
 @dataclass(frozen=True)
@@ -79,11 +90,99 @@ def _index(value: Any) -> int:
 
 
 def _of_document(work: Path) -> MadeChapters | None:
-    try:
-        document, _ = document_of((work / DOCUMENT_RECORD).read_bytes())
-    except (OSError, PlayerError):
+    document = _document(work)
+    if document is None:
         return None
     return MadeChapters(tuple(chapter.title for chapter in find_chapters(document)))
+
+
+def _document(work: Path) -> Document | None:
+    try:
+        return document_of((work / DOCUMENT_RECORD).read_bytes())[0]
+    except (OSError, PlayerError):
+        return None
+
+
+def comparable(
+    titles: Sequence[str], document: Document | None, now: Document | None = None
+) -> tuple[str, ...]:
+    """`titles`, those of the chapters of a book whose laid-out document is `document`, so
+    that one with a formula is the same whichever version read it (#2479). As they are when
+    the document has other chapters. A title from the table of contents, which keeps no tags,
+    is the one its entry has in `now`, the same file as this version reads it."""
+    if document is None:
+        return tuple(titles)
+    chapters = find_chapters(document)
+    if [chapter.title for chapter in chapters] != list(titles):
+        return tuple(titles)
+    lines = {line.id: line for page in document.content.pages for line in page.lines}
+    entries = {} if now is None else _entries_now(document, now)
+    titles_now = [] if now is None else [chapter.title for chapter in find_chapters(now)]
+    forms = dict(zip(titles_now, comparable(titles_now, now), strict=True))
+    found = []
+    for chapter in chapters:
+        first = document.blocks[chapter.start : chapter.start + 1]
+        items = [part.item for block in first for part in block.parts]
+        runs = [run for item in items if item in lines for run in lines[item].runs]
+        runs = [run for run in runs if not _NOTE_REF & set(run.tags)]
+        if _key("".join(run.text for run in runs)) == _key(chapter.title):
+            found.append(_without_signs(runs))
+        else:
+            title = entries.get(_key(chapter.title), chapter.title)
+            found.append(forms.get(title, title))
+    return tuple(found)
+
+
+def _without_signs(runs: Sequence[TextRun]) -> str:
+    """The text of `runs`, each formula in it as its letters and digits, sorted, as a root's
+    index is written before its operand now. A formula stands between two marks, so that
+    "Rate 12" in words is another title."""
+    out = []
+    for maths, group in groupby(runs, lambda run: "math" in _elements(run)):
+        if maths:
+            text = "".join(run.text for run in group if not _unprinted(run))
+            text = text.replace("\u221b", "3")  # the cube root's sign is its index
+            out.append("\0" + "".join(sorted(filter(str.isalnum, text))) + "\0")
+        else:
+            out += [run.text for run in group]
+    return "".join(out)
+
+
+def letters_and_digits(titles: Sequence[str]) -> tuple[str, ...]:
+    """`titles` by their letters and digits alone, for those of a table of contents, which
+    does not say which part of them is maths."""
+    return tuple("".join(filter(str.isalnum, title)) for title in titles)
+
+
+def _elements(run: TextRun) -> list[str]:
+    """The elements `run` stands in from a <math> on, whatever prefix they are written with;
+    none outside maths."""
+    names = [tag.rsplit(":", 1)[-1] for tag in run.tags if not tag.startswith(_TOKENS)]
+    return names[names.index("math") :] if "math" in names else []
+
+
+def _unprinted(run: TextRun) -> bool:
+    """True for text of a formula that the reader leaves out now: its annotation, and what
+    the page leaves blank."""
+    return not {"annotation", "annotation-xml", "mphantom"}.isdisjoint(_elements(run))
+
+
+def _entries_now(document: Document, now: Document) -> dict[str, str]:
+    """Each title of the table of contents in `document`, by its key, with the one the same
+    entry has in `now`; none for two entries of one title that are two now."""
+    old, new = document.content, now.content
+    if old.source.sha256 != new.source.sha256 or len(old.outline) != len(new.outline):
+        return {}
+    found: defaultdict[str, set[str]] = defaultdict(set)
+    for was, entry in zip(old.outline, new.outline, strict=True):
+        found[_key(was.title)].add(entry.title)
+    return {key: titles.pop() for key, titles in found.items() if len(titles) == 1}
+
+
+def _key(title: str) -> str:
+    """What titles are compared by: their text without white space, which stood around an
+    annotation or in it."""
+    return "".join(title.split())
 
 
 def chapters_now(
@@ -98,7 +197,7 @@ def chapters_now(
     as far as the titles tell: with as many chapters between it and the next one found again.
     One more there is a heading found inside it, whose text the book read and would lose; one
     fewer is a heading gone, whose text the person left out and would hear."""
-    places = _found_again(old, new)
+    places = _found_again([_key(title) for title in old], [_key(title) for title in new])
     if not all(index in places for index in planned):
         return None
     printed = [places[index] for index in sorted(planned)]
@@ -175,6 +274,11 @@ def chapters_to_make(
     # an index the document did not have was left out then too (#810)
     planned = made.read if chosen is None else [i for i in chosen if i < len(made.titles)]
     now = chapters_now(planned, made.titles, titles)
+    if now is None:
+        old = _document(work)
+        now = chapters_now(
+            planned, comparable(made.titles, old, document), comparable(titles, document)
+        )
     if now is None:
         raise ChaptersDifferError
     return None if chosen is None and now == selected(found, None)[0] else now

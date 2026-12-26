@@ -24,7 +24,7 @@
       {#- every document's captures (#398); no count here, so no page reads every captures file #}
       <li><a href="/captures" id="nav-captures"{% if nav == 'captures' %} aria-current="page"{% endif %}>{{ icon('captures') }}<span>{{ t('nav.captures') }}</span></a></li>
       <li><a href="/#open-file">{{ icon('open') }}<span>{{ t('nav.open') }}</span></a></li>
-      <li><a href="/voice"{% if nav == 'voices' %} aria-current="page"{% endif %}>{{ icon('voices') }}<span>{{ t('nav.voices') }}</span></a></li>
+      <li><a href="/voice" id="nav-voices"{% if nav == 'voices' %} aria-current="page"{% endif %}>{{ icon('voices') }}<span>{{ t('nav.voices') }}</span></a></li>
     </ul>
     {#- "Reading and recent" (#389, D-664): Continue listening, the running job, recent papers #}
     {% block shelf %}
@@ -69,7 +69,7 @@
       <li><a href="{{ update_notice[1] }}" id="update-notice" target="_blank" rel="noopener noreferrer">{{ icon('info') }}<span>{{ t('nav.update', version=update_notice[0]) }}</span></a></li>
       {%- endif %}
       <li><a href="/settings"{% if nav == 'settings' %} aria-current="page"{% endif %}>{{ icon('settings') }}<span>{{ t('nav.settings') }}</span></a></li>
-      <li><a href="/privacy"{% if nav == 'privacy' %} aria-current="page"{% endif %}>{{ icon('privacy') }}<span>{{ t('nav.privacy') }}</span></a></li>
+      <li><a href="/privacy" id="nav-privacy"{% if nav == 'privacy' %} aria-current="page"{% endif %}>{{ icon('privacy') }}<span>{{ t('nav.privacy') }}</span></a></li>
       {%- if launched_as == 'browser' %}
       <li><a href="/quit" id="quit"{% if nav == 'quit' %} aria-current="page"{% endif %}>{{ icon('x') }}<span>{{ t('nav.quit') }}</span></a></li>
       {%- endif %}

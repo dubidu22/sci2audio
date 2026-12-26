@@ -28,15 +28,20 @@ import re
 from collections.abc import Iterator, Sequence
 from types import MappingProxyType
 
+from sci2audio.textprep.acronyms import defines_short_form
 from sci2audio.textprep.notation import (
     BEFORE_CI_THING,
     MAX_JOINED_INTERVALS,
+    OVER_DE,
     TEST_STATISTIC,
     THEN_OPERATOR,
     WINDOW,
     Candidate,
+    SilentMarks,
+    empty_sets,
     odds_ratios,
     padded,
+    silent_marks,
     squared,
     unit_follows,
 )
@@ -59,6 +64,16 @@ OPERATORS_DE = {
     "∓": "minus plus",
     "≪": "viel kleiner als",
     "≫": "viel größer als",
+    # sets and logic, on which both voices are silent (#2698)
+    "∈": "Element von",
+    "∉": "nicht Element von",
+    "⊂": "Teilmenge von",
+    "⊆": "Teilmenge von oder gleich",
+    "∪": "vereinigt mit",
+    "∩": "geschnitten mit",
+    "∀": "für alle",
+    "∃": "es gibt",
+    "∇": "Nabla",
 }
 
 # S-de-6 (#796): the arrows of logic between two operands, which the voice does not read
@@ -118,6 +133,48 @@ _SQUARED_NAMES = {
 _PARTIAL = "partielles "  # before "Eta-Quadrat" only
 _CI_WORDS = ("Konfidenzintervall", "Konfidenzintervalle")
 _ODDS_RATIO_WORDS = "Odds Ratio"
+_EMPTY_SET_WORDS = "die leere Menge"
+_SILENT_MARKS = SilentMarks(
+    language="de",
+    prime="Strich",
+    towards="nach",
+    double_prime="zwei Strich",
+    check="Häkchen",
+    cross="Kreuz",
+    tilde="Tilde",
+    distributed="ist verteilt wie",
+    transposed="transponiert",
+    times="mal",
+    between={
+        "∧": "und",
+        "∨": "oder",
+        "∘": "verknüpft mit",
+        "÷": "geteilt durch",
+        "≲": "kleiner als oder etwa",
+        "≳": "größer als oder etwa",
+        "≃": "ungefähr gleich",
+        "≅": "kongruent zu",
+        "⊕": "Plus im Kreis",
+        "⊗": "Mal im Kreis",
+        "⊙": "Punkt im Kreis",
+        "↦": "wird abgebildet auf",
+        "⟼": "wird abgebildet auf",
+        "≔": "ist definiert als",
+        ":=": "ist definiert als",
+        "≜": "ist definiert als",
+        "≝": "ist definiert als",
+        "≻": "kommt nach",
+        "≺": "kommt vor",
+        "⪰": "kommt nach oder ist gleich",
+        "≽": "kommt nach oder ist gleich",
+        "⪯": "kommt vor oder ist gleich",
+        "≼": "kommt vor oder ist gleich",
+    },
+    before={"¬": "nicht", "∑": "Summe", "∏": "Produkt"},
+    over=OVER_DE,
+    h_bar="h-quer",
+    powers={"²": "Quadrat", "³": "hoch 3", "^": "hoch"},
+)
 _SQUARED_WORDS = frozenset({*_SQUARED_NAMES.values(), _PARTIAL + _SQUARED_NAMES["η"]})
 WORDS_DE = Words(
     signs=MappingProxyType(OPERATORS_DE),
@@ -142,6 +199,23 @@ _INTERVAL = re.compile(
     r"\s*(?:[=:]\s*)?(?P<open>[\[(]\s*)(?P<a>" + _SIGNED + r")(?P<sep>" + _PAIR + r")"
     r"(?P<b>" + _SIGNED + r")(?P<close>\s*[\])])"
 )
+# what makes a "KI" without a percentage a confidence interval and not "Künstliche Intelligenz"
+# (#2652): an interval in brackets, "=" and a number, ":" and a range, a range of decimals in
+# brackets, the level in brackets; "KI (z. B. ChatGPT)", "KI [3]" and "KI: 5 Thesen" are none of
+# these, nor are the sources "KI [1,2–4]", so a square bracket needs a "0," or a decimal point
+_RANGE = _SIGNED + r"\s*%?\s*(?:bis|[\u2012-\u2014\u2212;-]|,\s)\s*" + _SIGNED
+_KI_INTERVAL = re.compile(
+    "|".join(
+        (
+            r"\s*(?:[=:]\s*)?[\[(]\s*" + _SIGNED + _PAIR + _SIGNED + r"\s*[\])]",
+            r"\s*(?:[=:]\s*)?\(\s*(?=[^)]*\d[.,]\d)" + _RANGE,
+            r"\s*(?:[=:]\s*)?\[\s*(?=[^\]]*(?:(?<!\d)0,|\d\.)\d)" + _RANGE,
+            r"\s*[\[(]\s*\d+(?:,\d+)?\s*%\s*[\])]",
+            r"\s*=\s*[\[(]?\s*" + _SIGNED,
+            r"\s*:\s*" + _RANGE,
+        )
+    )
+)
 _JOIN = re.compile(r"\s*(?:,\s*)?(?:und|oder|bzw\.)(?=[\s\[(])|\s*[,;]")
 # and an x the units step may read "mal" ("[1; 2] x3")
 _FULL_STOP = re.compile(r"\.(?:\s|\Z)")  # a full stop that ends a sentence
@@ -165,11 +239,30 @@ def find_statistics_de(
     `after_percent`, where given, says which "KI" stands after a percentage (as in
     statistics.py)."""
     return [
+        *_time_spans(plain),
         *_degrees_of_freedom(text, plain),
         *squared(text, plain, _SQUARED_NAMES, _PARTIAL),
         *_confidence_intervals(text, plain, after_percent),
         *odds_ratios(plain, _ODDS_RATIO_WORDS),
+        *empty_sets(plain, _EMPTY_SET_WORDS),
+        *silent_marks(plain, _SILENT_MARKS),
     ]
+
+
+# "in < 5 min", "dauerte > 3 Tage", "(< 24 h)"; "t < 5 s" stays a variable's comparison (#2772)
+_TIME_SPAN = re.compile(
+    r"(?:(?<=[a-zäöüß]{2}\s)|(?<=\())(?P<all>(?P<sign>[<>])\s?)(?=\d+(?:,\d+)?\s?"
+    r"(?:min|h|s|d|Std\.|Sekunden|Minuten|Stunden|Tagen?|Wochen?|Monaten?|Jahren?)(?![\w/]))"
+)
+
+
+def _time_spans(plain: str) -> list[Candidate]:
+    found = []
+    for match in _TIME_SPAN.finditer(plain):
+        said = "weniger als " if match["sign"] == "<" else "mehr als "
+        reason = f'sign "{match["sign"]}" read as "{said.strip()}"'
+        found.append(Candidate(*match.span("all"), said, reason))
+    return found
 
 
 def _number(printed: str) -> str:
@@ -248,7 +341,8 @@ def ci_runs_de(
         start, end = match.span()
         percent = _after_a_percentage(plain, start, after_percent)
         at = end
-        if not BEFORE_CI_THING.match(plain, end):
+        ahead = _KI_INTERVAL if match["name"] == "KI" else BEFORE_CI_THING
+        if not ahead.match(plain, end):
             # "KI unter https://x.org [1; 2]": the links step removes what stands between, so
             # a second run sees the bracket right after "KI" (#101)
             if removed is None:
@@ -256,7 +350,7 @@ def ci_runs_de(
                 removed = unread_in(Unread.LINKS, plain, "de") if found else ()
                 starts = [removal_start for removal_start, _ in removed]
             at = _past_removals(plain, end, removed, starts)
-        if not percent and not BEFORE_CI_THING.match(plain, at):
+        if not percent and (not ahead.match(plain, at) or defines_short_form(plain, start, "de")):
             continue
         intervals = []
         interval = _INTERVAL.match(plain, at)

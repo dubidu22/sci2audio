@@ -30,6 +30,7 @@ for package in (
     "curated_tokenizers",
     "num2words",
     "language_tags",
+    "kernels",  # transformers imports it, and it reads a JSON file beside its code (#2630)
     "pypdfium2",
     "pypdfium2_raw",
 ):

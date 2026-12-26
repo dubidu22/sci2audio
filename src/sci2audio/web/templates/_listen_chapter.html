@@ -135,9 +135,10 @@
     moves into the item; drawn disabled too, and it stays so while capturing is off. -#}
 {% macro pane_item(item, language) -%}
 <li class="pane-item" data-block="{{ item.block }}" hidden>
-  <h3 class="pane-name"{% if item.label %} lang="{{ language }}"{% endif %}><button type="button" class="pane-play" aria-labelledby="pane-name-{{ item.block }}" disabled><span id="pane-name-{{ item.block }}">{{ item.name(t) }}</span>
+  <h3 class="pane-name"{% if item.label %} lang="{{ language }}"{% endif %}><button type="button" class="pane-play" aria-labelledby="pane-name-{{ item.block }} play-at-{{ item.block }}" disabled><span id="pane-name-{{ item.block }}">{{ item.name(t) }}</span>
+  <small id="play-at-{{ item.block }}" lang="{{ t('common.language') }}">{{ icon('play', 's') }}{{ t('listen.play_at') }}</small>
   {%- for figure in item.images %}{{ image(figure, held=true) }}{% endfor %}</button></h3>
-  <button type="button" class="icon-btn pane-enlarge" data-block="{{ item.block }}" aria-label="{{ t('listen.enlarge_item', name=item.name(t)) }}" title="{{ t('listen.enlarge') }}" disabled>{{ icon('enlarge', 's') }}</button>
+  <button type="button" class="icon-btn pane-enlarge" data-block="{{ item.block }}" aria-label="{{ t('listen.enlarge_item', name=item.name(t)) }}" title="{{ t('listen.enlarge') }}" disabled>{{ icon('enlarge', 's') }}{{ t('listen.enlarge') }}</button>
   {%- if item.capturable %}
   <button type="button" class="icon-btn pane-capture" data-block="{{ item.block }}" aria-haspopup="menu" aria-expanded="false" aria-controls="item-capture-menu" aria-label="{{ t('capture.item', name=item.name(t)) }}" title="{{ t('capture.group') }}" disabled>{{ icon('captures', 's') }}</button>
   {%- endif %}

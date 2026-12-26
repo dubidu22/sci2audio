@@ -66,8 +66,10 @@ from sci2audio.voices import (
     DownloadPlan,
     Engine,
     EngineError,
+    ModelNotFoundError,
     NetworkError,
     download_voice_files,
+    qwen_setup,
     speak_to_wav,
 )
 from sci2audio.web.audiobook import (
@@ -571,7 +573,9 @@ def _keep_position_by_chapter(
     positions.change(document.folder, document.id, stamps[0], by_chapter, legacy=stamps[1:])
 
 
-def voices_work(models_dir: Path, fetch: Fetch | None) -> Callable[[JobRecord], Sequence[Path]]:
+def voices_work(
+    models_dir: Path, fetch: Fetch | None, before_qwen: Callable[[], None] | None = None
+) -> Callable[[JobRecord], Sequence[Path]]:
     def work(job: JobRecord) -> Sequence[Path]:
         if job.cancel.is_set():
             raise JobCancelled
@@ -584,8 +588,23 @@ def voices_work(models_dir: Path, fetch: Fetch | None) -> Callable[[JobRecord], 
                 {"phase": "downloading", "bytes_done": done, "bytes_total": total, "file": target}
             )
 
-        download_voice_files(models_dir, progress=progress, fetch=fetch)
-        job.report({"phase": "done"})
+        if before_qwen is None:
+            download_voice_files(models_dir, progress=progress, fetch=fetch)
+            job.report({"phase": "done"})
+        else:
+            before_qwen()
+            preparing = False
+
+            def tick() -> None:
+                nonlocal preparing
+                if job.cancel.is_set():
+                    raise JobCancelled
+                if not preparing:
+                    job.report({"phase": "qwen_setup"})
+                    preparing = True
+
+            qwen_setup.install(models_dir, fetch, progress, tick)
+            job.report({"phase": "done", "qwen": True})
         return []
 
     return work
@@ -654,6 +673,12 @@ def classify(error: BaseException) -> tuple[JobState, JobFailure] | None:
             "settings-changed", str(error), tuple(error.changes), (error.old, error.new)
         )
         return JobState.FAILED, failure
+    # Audio wraps startup failures in JobError. Retain the typed cause without
+    # inspecting engine messages or changing the error delivered to API clients.
+    if isinstance(error, JobError) and isinstance(
+        error.__cause__, EngineError | ModelNotFoundError
+    ):
+        return JobState.FAILED, JobFailure("job-failed", str(error), voice_load=True)
     for kind, types in _KINDS:
         if isinstance(error, types):
             return JobState.FAILED, JobFailure(kind, str(error))

@@ -410,16 +410,23 @@ def download_voice_files(
         NetworkError: The network failed; files finished so far are kept.
         DownloadError: Disk full, wrong checksum, or the folder was removed mid-run.
     """
-    fetch = fetch or _fetch_with_requests
     chosen = _languages(languages)
-    plan = download_plan()
+    files = (f for f in download_plan().files if f.pack in chosen)
+    fetch_files(files, lambda _: models_dir, progress, fetch)
+
+
+def fetch_files(
+    files: Iterable[RemoteFile],
+    folder: Callable[[RemoteFile], Path],
+    progress: Progress | None,
+    fetch: Fetch | None,
+) -> None:
+    """Download a consented set, checking each file before publishing it."""
+    fetch = fetch or _fetch_with_requests
     todo = [
         f
-        for f in plan.files
-        if f.pack in chosen
-        and not (
-            _in_place(models_dir, f) and (f.unpack or _sha256(models_dir / f.target) == f.sha256)
-        )
+        for f in files
+        if not (_in_place(folder(f), f) and (f.unpack or _sha256(folder(f) / f.target) == f.sha256))
     ]
     total = sum(f.size for f in todo)
     done = 0
@@ -433,6 +440,6 @@ def download_voice_files(
                 progress(done, total, target)
 
         try:
-            _download_one(models_dir, file, fetch, on_bytes)
+            _download_one(folder(file), file, fetch, on_bytes)
         except OSError as error:
-            raise _disk_error(error, models_dir, todo) from error
+            raise _disk_error(error, folder(file), todo) from error

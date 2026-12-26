@@ -38,13 +38,18 @@ from __future__ import annotations
 
 import re
 from bisect import bisect_left
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from functools import cache
 
 from sci2audio.core import BlockKind, Document, Edit, EditKind, Span
+from sci2audio.textprep.declension import declined
 from sci2audio.textprep.links import find_links
+from sci2audio.textprep.months import month_readings
+from sci2audio.textprep.notation import SEE_CHAIN_DE
 from sci2audio.textprep.readings import Reading, Unread, second_run, unread_in
+from sci2audio.textprep.short_forms import certain_forms, short_forms
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
+from sci2audio.textprep.verses import verses
 from sci2audio.textprep.wordlists import Abbreviation, abbreviations
 
 # what may follow an abbreviation read only before a label, a number or a word
@@ -58,7 +63,7 @@ _DATE = re.compile(
     r"|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\b)"
 )
 # a law's paragraph or article: "i. S. d. § 3", "i. S. d. Art. 4" (#264)
-_LAW = re.compile(_SPACE + r"(?:§|Art\.|Abs\.)")
+_LAW = re.compile(_SPACE + r"(?:§(?!\s?§)|Art\.|Abs\.)")
 _FOLLOWS = {"label": _LABEL, "number": _NUMBER, "word": _WORD, "date": _DATE, "law": _LAW}
 # a sentence after the full stop: white space, maybe an opening quote or bracket, a capital
 _NEXT_SENTENCE = re.compile(r"\s+[\"'(\[\u201c\u2018]?[A-Z]")
@@ -85,6 +90,9 @@ _NEXT_SENTENCE_ANY_CAPITAL = re.compile(
     rf"[\u201c\u00bb\u00ab\u203a\u2039\u2018]?\s+"
     rf"[\"'(\[\u201c\u2018\u201e\u201a\u00bb\u203a]?[{_UPPER}]"
 )
+# German chains left as printed whole: "s. u. a.", and "s. a." at the end of a block, which
+# may be "sine anno" (#2268)
+_KEPT_DE = re.compile(SEE_CHAIN_DE + r"|s\.\sa\.\s*\Z")
 # the word right before an abbreviation: "before_year" is read only after a name
 _NAME_BEFORE = re.compile(r"([^\W\d_])[^\W\d_]*[.,]?\s+\Z")
 # a year after an abbreviation, maybe in brackets or after a comma: "u. a. (2019)", "u. a., 2019"
@@ -123,8 +131,14 @@ class AbbreviationStep(TextStep):
         by_form: dict[str, tuple[Abbreviation, ...]],
         any_capital: bool = False,
         removals: _Removals | None = None,
+        kept: re.Pattern[str] | None = None,
     ) -> Iterator[Edit]:
+        kept_to = 0
         for match in pattern.finditer(text):
+            if kept is not None and (chain := kept.match(text, match.start())) is not None:
+                kept_to = max(kept_to, chain.end())
+            if match.start() < kept_to:
+                continue
             printed = match.group()
             if _in_dotted_chain(text, match.start(), printed):
                 continue
@@ -136,6 +150,10 @@ class AbbreviationStep(TextStep):
                     and (
                         not entry.after_page
                         or _stands_after(_PAGE_BEFORE, text, match.start(), removals)
+                    )
+                    and (
+                        not entry.after_number
+                        or _NUMBER_BEFORE.search(text, max(0, match.start() - 2), match.start())
                     )
                     and (
                         not entry.after_sentence
@@ -156,6 +174,8 @@ class AbbreviationStep(TextStep):
                 or _HALF_SENTENCE_AFTER.match(text, end)
             ):
                 reads = entry.after_paragraph
+            if entry.declined:
+                reads = declined(reads, text, start, end)
             if not entry.exact_case:
                 reads = _cased(reads, printed)
             if (
@@ -219,19 +239,94 @@ def _found(
     past_citations: bool = True,
     past_links: bool = True,
     editions: bool = False,
-) -> Iterator[Edit]:
+) -> Iterable[Edit]:
     """The step's one finder: its edits in one block's text. Without `past_links` no
     removal is looked past, the citations' included; `editions` is the document's edition
     signal, which only the step knows (#2094)."""
     entries = abbreviations(language)
     if not entries:
-        return iter(())
+        return ()
     pattern, by_form = _compiled(entries)
-    any_capital = language.split("-", 1)[0].lower() != "en"
+    base = language.split("-", 1)[0].lower()
+    any_capital = base != "en"
+    kept = _KEPT_DE if base == "de" else None
     removals = (
         _Removals(text, kind, label, language, past_citations, editions) if past_links else None
     )
-    return AbbreviationStep()._edits(index, text, pattern, by_form, any_capital, removals)
+    step = AbbreviationStep()
+    certain = list(_short_forms(index, text, certain_forms(text, base), any_capital))
+    first = {edit.span.start for edit in certain}
+    listed = [
+        *certain,
+        *(
+            edit
+            for edit in step._edits(index, text, pattern, by_form, any_capital, removals, kept)
+            if edit.span.start not in first
+        ),
+    ]
+    months = list(_months(index, text, base, any_capital))
+    books = list(_books(index, text, base))
+    named = {edit.span.start for edit in books}  # "1 Cor. 13:4" is no "Corollary"
+    # the table's own reading comes first: "3 Abb. A" is a label
+    taken = [(edit.span.start, edit.span.end) for edit in (*listed, *months)]
+    shorts = [
+        edit
+        for edit in _short_forms(index, text, short_forms(text, base), any_capital)
+        if not any(start < edit.span.end and edit.span.start < end for start, end in taken)
+    ]
+    others = (edit for edit in (*listed, *months, *shorts) if edit.span.start not in named)
+    return sorted((*others, *books), key=lambda edit: edit.span.start)
+
+
+def _books(index: int, text: str, language: str) -> Iterator[Edit]:
+    """The short names of biblical books before a verse, in full (`verses`)."""
+    for (start, end), name, _ in verses(text, language):
+        if name:
+            yield Edit(
+                Span(index, start, end),
+                EditKind.REPLACE,
+                reason=f'book "{text[start:end]}" read as "{name}"',
+                step=AbbreviationStep.id,
+                replacement=name,
+            )
+
+
+def _months(index: int, text: str, language: str, any_capital: bool) -> Iterator[Edit]:
+    """The shortened months beside a day or a year, in full (`month_readings`)."""
+    for start, end, words in month_readings(text, language):
+        printed = text[start:end]
+        if printed.endswith(".") and _ends_sentence(text, end, any_capital):
+            end -= 1  # the full stop stays and still ends the sentence
+        yield Edit(
+            Span(index, start, end),
+            EditKind.REPLACE,
+            reason=f'month "{printed.strip()}" read as "{words.strip()}"',
+            step=AbbreviationStep.id,
+            replacement=words,
+        )
+
+
+_ERA = re.compile(r"\s(?:BCE?|CE|AD)\b")  # "the 12th c. BC" goes on
+
+
+def _short_forms(
+    index: int, text: str, forms: Iterable[tuple[int, int, str]], any_capital: bool
+) -> Iterator[Edit]:
+    """The short forms only their surroundings make certain, in full (`short_forms`)."""
+    for start, end, words in forms:
+        printed = text[start:end]
+        ends = _ends_sentence(text, end, any_capital) and not _ERA.match(text, end)
+        if words and printed.endswith(".") and ends:
+            end -= 1  # the full stop stays and still ends the sentence
+        yield Edit(
+            Span(index, start, end),
+            EditKind.REPLACE if words else EditKind.REMOVE,
+            reason=f'short form "{printed.strip()}" read as "{words.strip()}"'
+            if words
+            else "the full stop of a unit inside a sentence",
+            step=AbbreviationStep.id,
+            replacement=words,
+        )
 
 
 _AROUND = 96  # how far a rule reads on past a citation: more than any form and what follows
@@ -454,6 +549,7 @@ def _ends_sentence(text: str, end: int, any_capital: bool = False) -> bool:
 
 
 # a page number, maybe a range, after "S." or "Seite(n)", right before "f." (#231, D-646)
+_NUMBER_BEFORE = re.compile(r"\d\s?\Z")
 _PAGE_BEFORE = re.compile(r"(?:(?<![^\W\d_])S\.|\bSeiten?)\s*\d+(?:\s*[-\u2013\u2014]\s*\d+)?\s+\Z")
 
 
@@ -474,8 +570,12 @@ def _stands_after(
 _BACK = 32  # how far back a number's label and the number stand: "Seiten 123 bis 125 "
 
 
-# a paragraph's number after "Abs." or "Absatz", right before "S." (#264)
-_PARAGRAPH_BEFORE = re.compile(r"(?:(?<![^\W\d_])Abs\.|\bAbsatz)\s*\d+[a-z]?\s+\Z")
+# a paragraph's number after "Abs." or "Absatz", right before "S." (#264), or a law's section
+# with no paragraph: "§ 6 S. 2 BGB" (#2729)
+_PARAGRAPH_BEFORE = re.compile(
+    r"(?:(?<![^\W\d_])Abs\.|\bAbsatz)\s*\d+[a-z]?\s+\Z"
+    r"|(?:§|\bParagrafen)\s*(?:\d+[a-z]?(?:,|\sund)\s+)*\d+[a-z]?\s+\Z"
+)
 
 
 # ... or before a half sentence: "S. 1 Hs. 2" is "Satz 1 Halbsatz 2"
@@ -493,7 +593,7 @@ _SENTENCE_BEFORE = re.compile(r"(?:(?<![^\W\d_])S\.|\bSatz)\s*\d+\s+\Z")
 # in a capital ("StGB", "UrhG", "BVerfG"), "§", or a part of a law and its number
 _CITATION_GOES_ON = re.compile(
     rf"\s+(?:[{_UPPER}]{{2,}}(?![{_LOWER}])|[{_UPPER}](?:[{_LOWER}]*[{_UPPER}])+"
-    rf"(?![{_LOWER}{_UPPER}])|§|(?:Satz|Absatz|Artikel|Nummer|Paragraph)\s+\d)"
+    rf"(?![{_LOWER}{_UPPER}])|§|(?:Satz|Absatz|Artikel|Nummer|Paragraph|Paragrafen)\s+\d)"
 )
 _NEXT_FORM = re.compile(r"\s+(\S+?\.)")
 

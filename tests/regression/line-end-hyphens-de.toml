@@ -74,3 +74,8 @@ spoken = "Wortteil"
 issue = 2128
 printed = "Abb.-​\n≠ 3"
 spoken = "Abb.-ungleich 3"
+
+[[case]]
+issue = 2164
+printed = "Eine 10 km-\nlange Straße."
+spoken = "Eine 10 Kilometer-lange Straße."

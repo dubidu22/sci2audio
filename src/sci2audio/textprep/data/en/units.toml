@@ -4,10 +4,11 @@
 # A unit is read in full only after a number (D-236). Every unit is listed as printed, with
 # no prefixes combined automatically, so each collision is decided here: "in" (inch), "pm"
 # (a time), "a", "y", "pt", "M" (molar or million), "kb" and "Mb" (kilobase or kilobit) and
-# "um" are left out on purpose. A unit of one ASCII letter is read only with a space after
-# the number ("5 m", not "5m"). Spelling is British, as in the issue (D-238); a document
-# tagged en-US reads the American names a unit's `region.US` gives, every other English
-# tag the British ones (#114).
+# "um" are left out on purpose; so are "GW" (gravitational wave), "pN" (the node stage "pN+"),
+# "MV" (a variable's name) and "mK" ("W/mK" is metre kelvin) (#2588). A unit of one ASCII letter
+# is read only with a space after the number ("5 m", not "5m"). Spelling is British, as in the
+# issue (D-238); a document tagged en-US reads the American names a unit's `region.US` gives,
+# every other English tag the British ones (#114).
 #
 # Each entry:
 #   printed   the forms as printed, compared exactly (case matters: "mg" is not "Mg")
@@ -32,7 +33,7 @@ times = "times"
 # words before a number that make it a label, so a capital letter after it is not a unit
 # ("Figure 2 A", "Table 3 C"); compared in lower case
 labels = [
-    "figure", "fig.", "figs.", "table", "tab.", "section", "sec.", "experiment", "exp.",
+    "figure", "fig.", "figs.", "fig", "figs", "table", "tab.", "section", "sec.", "experiment", "exp.",
     "study", "group", "condition", "phase", "type", "model", "panel", "chapter", "appendix",
     "lemma", "theorem", "equation", "eq.", "line", "row", "step", "case", "part", "item",
     "page", "no.", "number", "class", "level", "stage", "version", "trial", "wave", "set",
@@ -72,6 +73,13 @@ singular = "kilometre"
 plural = "kilometres"
 length = true
 region.US = { singular = "kilometer", plural = "kilometers" }
+
+[[unit]]
+printed = ["dm"]
+singular = "decimetre"
+plural = "decimetres"
+length = true
+region.US = { singular = "decimeter", plural = "decimeters" }
 
 [[unit]]
 printed = ["cm"]
@@ -146,6 +154,11 @@ singular = "nanogram"
 plural = "nanograms"
 
 [[unit]]
+printed = ["pg"]
+singular = "picogram"
+plural = "picograms"
+
+[[unit]]
 printed = ["lb", "lbs"]
 singular = "pound"
 plural = "pounds"
@@ -173,6 +186,12 @@ printed = ["µL", "μL", "µl", "μl", "µℓ", "μℓ"]
 singular = "microlitre"
 plural = "microlitres"
 region.US = { singular = "microliter", plural = "microliters" }
+
+[[unit]]
+printed = ["nL", "nl"]
+singular = "nanolitre"
+plural = "nanolitres"
+region.US = { singular = "nanoliter", plural = "nanoliters" }
 
 [[unit]]
 printed = ["dL", "dl", "dℓ"]
@@ -231,6 +250,33 @@ printed = ["wk", "wks"]
 singular = "week"
 plural = "weeks"
 
+# currencies by a code that means nothing else; "INR" is a clotting ratio, "CAD" and "CHF" are
+# diseases, "EUR" a population, "GBP" a drug: `money` reads those only with "million" (#2722)
+[[unit]]
+printed = ["USD"]
+singular = "US dollar"
+plural = "US dollars"
+
+[[unit]]
+printed = ["JPY"]
+singular = "yen"
+plural = "yen"
+
+[[unit]]
+printed = ["CNY", "RMB"]
+singular = "yuan"
+plural = "yuan"
+
+[[unit]]
+printed = ["KRW"]
+singular = "won"
+plural = "won"
+
+[[unit]]
+printed = ["mph"]
+singular = "mile per hour"
+plural = "miles per hour"
+
 [[unit]]
 printed = ["mo"]
 singular = "month"
@@ -287,6 +333,11 @@ printed = ["GHz"]
 singular = "gigahertz"
 plural = "gigahertz"
 
+[[unit]]
+printed = ["THz"]
+singular = "terahertz"
+plural = "terahertz"
+
 # electricity
 [[unit]]
 printed = ["V"]
@@ -294,9 +345,19 @@ singular = "volt"
 plural = "volts"
 
 [[unit]]
+printed = ["nV"]
+singular = "nanovolt"
+plural = "nanovolts"
+
+[[unit]]
 printed = ["mV"]
 singular = "millivolt"
 plural = "millivolts"
+
+[[unit]]
+printed = ["µV", "μV"]
+singular = "microvolt"
+plural = "microvolts"
 
 [[unit]]
 printed = ["kV"]
@@ -320,6 +381,16 @@ singular = "microampere"
 plural = "microamperes"
 
 [[unit]]
+printed = ["nA"]
+singular = "nanoampere"
+plural = "nanoamperes"
+
+[[unit]]
+printed = ["pA"]
+singular = "picoampere"
+plural = "picoamperes"
+
+[[unit]]
 printed = ["W"]
 singular = "watt"
 plural = "watts"
@@ -328,6 +399,11 @@ plural = "watts"
 printed = ["mW"]
 singular = "milliwatt"
 plural = "milliwatts"
+
+[[unit]]
+printed = ["µW", "μW"]
+singular = "microwatt"
+plural = "microwatts"
 
 [[unit]]
 printed = ["kW"]
@@ -354,6 +430,11 @@ printed = ["MΩ", "MΩ"]
 singular = "megaohm"
 plural = "megaohms"
 
+[[unit]]
+printed = ["mΩ", "mΩ"]
+singular = "milliohm"
+plural = "milliohms"
+
 # energy
 [[unit]]
 printed = ["J"]
@@ -361,9 +442,24 @@ singular = "joule"
 plural = "joules"
 
 [[unit]]
+printed = ["mJ"]
+singular = "millijoule"
+plural = "millijoules"
+
+[[unit]]
+printed = ["µJ", "μJ"]
+singular = "microjoule"
+plural = "microjoules"
+
+[[unit]]
 printed = ["kJ"]
 singular = "kilojoule"
 plural = "kilojoules"
+
+[[unit]]
+printed = ["MJ"]
+singular = "megajoule"
+plural = "megajoules"
 
 [[unit]]
 printed = ["eV"]
@@ -391,6 +487,11 @@ singular = "gigaelectronvolt"
 plural = "gigaelectronvolts"
 
 [[unit]]
+printed = ["TeV"]
+singular = "teraelectronvolt"
+plural = "teraelectronvolts"
+
+[[unit]]
 printed = ["cal"]
 singular = "calorie"
 plural = "calories"
@@ -406,9 +507,39 @@ singular = "watt hour"
 plural = "watt hours"
 
 [[unit]]
+printed = ["Da"]
+singular = "dalton"
+plural = "daltons"
+
+[[unit]]
+printed = ["kDa"]
+singular = "kilodalton"
+plural = "kilodaltons"
+
+[[unit]]
+printed = ["MDa"]
+singular = "megadalton"
+plural = "megadaltons"
+
+[[unit]]
 printed = ["kWh"]
 singular = "kilowatt hour"
 plural = "kilowatt hours"
+
+[[unit]]
+printed = ["MWh"]
+singular = "megawatt hour"
+plural = "megawatt hours"
+
+[[unit]]
+printed = ["GWh"]
+singular = "gigawatt hour"
+plural = "gigawatt hours"
+
+[[unit]]
+printed = ["TWh"]
+singular = "terawatt hour"
+plural = "terawatt hours"
 
 # force and pressure
 [[unit]]
@@ -417,9 +548,29 @@ singular = "newton"
 plural = "newtons"
 
 [[unit]]
+printed = ["mN"]
+singular = "millinewton"
+plural = "millinewtons"
+
+[[unit]]
+printed = ["kN"]
+singular = "kilonewton"
+plural = "kilonewtons"
+
+[[unit]]
 printed = ["Pa"]
 singular = "pascal"
 plural = "pascals"
+
+[[unit]]
+printed = ["mPa"]
+singular = "millipascal"
+plural = "millipascals"
+
+[[unit]]
+printed = ["hPa"]
+singular = "hectopascal"
+plural = "hectopascals"
 
 [[unit]]
 printed = ["kPa"]
@@ -432,9 +583,20 @@ singular = "megapascal"
 plural = "megapascals"
 
 [[unit]]
+printed = ["GPa"]
+singular = "gigapascal"
+plural = "gigapascals"
+
+[[unit]]
 printed = ["bar"]
 singular = "bar"
 plural = "bars"
+
+[[unit]]
+printed = ["mmHg", "mm Hg"]
+singular = "millimetre of mercury"
+plural = "millimetres of mercury"
+region.US = { singular = "millimeter of mercury", plural = "millimeters of mercury" }
 
 [[unit]]
 printed = ["mbar"]
@@ -484,6 +646,26 @@ singular = "millimole"
 plural = "millimoles"
 
 [[unit]]
+printed = ["µmol", "μmol"]
+singular = "micromole"
+plural = "micromoles"
+
+[[unit]]
+printed = ["nmol"]
+singular = "nanomole"
+plural = "nanomoles"
+
+[[unit]]
+printed = ["pmol"]
+singular = "picomole"
+plural = "picomoles"
+
+[[unit]]
+printed = ["fmol"]
+singular = "femtomole"
+plural = "femtomoles"
+
+[[unit]]
 printed = ["mM"]
 singular = "millimolar"
 plural = "millimolar"
@@ -497,6 +679,11 @@ plural = "micromolar"
 printed = ["nM"]
 singular = "nanomolar"
 plural = "nanomolar"
+
+[[unit]]
+printed = ["pM"]
+singular = "picomolar"
+plural = "picomolar"
 
 # sound, data, radiation dose
 [[unit]]
@@ -550,12 +737,53 @@ singular = "millisievert"
 plural = "millisieverts"
 
 [[unit]]
+printed = ["µSv", "μSv"]
+singular = "microsievert"
+plural = "microsieverts"
+
+[[unit]]
 printed = ["Bq"]
 singular = "becquerel"
 plural = "becquerels"
+
+[[unit]]
+printed = ["kBq"]
+singular = "kilobecquerel"
+plural = "kilobecquerels"
+
+[[unit]]
+printed = ["MBq"]
+singular = "megabecquerel"
+plural = "megabecquerels"
+
+[[unit]]
+printed = ["GBq"]
+singular = "gigabecquerel"
+plural = "gigabecquerels"
 
 # per mille (D-242): read after a number like a unit
 [[unit]]
 printed = ["‰"]
 singular = "per mille"
 plural = "per mille"
+
+# bit rates (#2728)
+[[unit]]
+printed = ["kbit/s", "kbps"]
+singular = "kilobit per second"
+plural = "kilobits per second"
+
+[[unit]]
+printed = ["Mbit/s", "Mbps", "Mb/s"]
+singular = "megabit per second"
+plural = "megabits per second"
+
+[[unit]]
+printed = ["Gbit/s", "Gbps", "Gb/s"]
+singular = "gigabit per second"
+plural = "gigabits per second"
+
+[[unit]]
+printed = ["Tbit/s", "Tbps"]
+singular = "terabit per second"
+plural = "terabits per second"

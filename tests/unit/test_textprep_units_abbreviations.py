@@ -124,10 +124,13 @@ AMERICAN = {
     "mm": ("millimeter", "millimeters"),
     "µm": ("micrometer", "micrometers"),
     "nm": ("nanometer", "nanometers"),
+    "dm": ("decimeter", "decimeters"),
     "L": ("liter", "liters"),
     "mL": ("milliliter", "milliliters"),
     "µL": ("microliter", "microliters"),
     "dL": ("deciliter", "deciliters"),
+    "nL": ("nanoliter", "nanoliters"),
+    "mmHg": ("millimeter of mercury", "millimeters of mercury"),
 }
 
 
@@ -1678,11 +1681,10 @@ def test_a_unit_that_starts_a_word_joined_at_a_line_end_is_no_unit() -> None:
 
 
 def test_a_unit_before_a_line_end_hyphen_the_document_keeps_is_read() -> None:
-    """#1287: the line-end hyphen step's decision is the document's: where it prints
-    "km-long", the split "km-" and "long" keeps its hyphen and "km" is a unit of the
-    compound, as in the printed "km-long"; where it does not, the word is joined."""
+    """#1287, #2164: "km" is a unit unless the document itself joins the word."""
     assert _units_read("A 10 km-\nlong road.", "It is km-long.") == [["km"], []]
-    assert _units_read("A 10 km-\nlong road.") == [[]]
+    assert _units_read("A 10 km-\nlong road.") == [["km"]]
+    assert _units_read("A 10 km-\nlong road.", "It is kmlong.") == [[], []]
 
 
 def test_a_unit_at_the_end_of_a_block_with_a_joined_word_is_read() -> None:

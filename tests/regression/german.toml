@@ -843,7 +843,7 @@ blocks = [
 expected = [
     "Es galt R Quadrat gleich .05%zwölfter März 2019 als Stand.",
     "Es galt 0,05%x als Wert.",
-    "Eine 2 Komma 5%ige Lösung.",
+    "Eine 2 Komma 5-prozentige Lösung.",
 ]
 
 [[case]]
@@ -1190,6 +1190,19 @@ expected = ["Die Arbeit ist neu.", "Anmerkung: Die Arbeit entstand am Institut."
 utterances = ["Die Arbeit ist neu.", "Anmerkung:", "Die Arbeit entstand am Institut.", "Sie dauerte ein Jahr."]
 
 [[case]]
+id = "de-footnote-hint-empty-before-the-same-number"
+audit = 0
+issue = 2377
+goal = "When the first quantity in a note repeats the printed mark, only the mark goes on either run."
+language = "de"
+footnote_hint = ""
+blocks = [
+    { kind = "paragraph", runs = ["Wir messen.", { sup = "1" }] },
+    { kind = "footnote", text = "1 1,5 m reichen.", label = "1" },
+]
+expected = ["Wir messen.", "1 Komma 5 Meter reichen."]
+
+[[case]]
 id = "de-footnote-hint-empty"
 audit = 0
 issue = 2333
@@ -1399,7 +1412,7 @@ expected = [
 id = "de-citations-a-numeric-and-an-author-year-citation-in-one-run"
 audit = 0
 issue = 111
-goal = "A numeric and an author-year citation joined by 'und', ',' or ';' are one citation run (D-791): an aside run goes whole, leaving no 'und' behind; a needed run reads the numbers and the names in printed order; after 'zwischen' or 'beide' it is read (#624 ruling)."
+goal = "A numeric and an author-year citation joined by 'und', ',' or ';' are one citation run (D-791): an aside run goes whole, leaving no 'und' behind; a needed run reads the numbers and the names in printed order; after 'zwischen' or 'beide' it is read (#624 ruling). Since #2151 a ';' that a citation with a lower-case word after it follows ends the clause before it instead, so it stays and that citation is read."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "Siehe [12] und (Müller, 2020)." },
@@ -1411,7 +1424,7 @@ blocks = [
 expected = [
     "Siehe Quelle 12 und Müller.",
     "Es gilt hier.",
-    "Es gilt hier.",
+    "Es gilt; Quelle 1 hier.",
     "Es liegt zwischen Quelle 1 und Müller.",
     "Es gilt für beide Quelle 1 und Müller.",
 ]
@@ -1621,12 +1634,12 @@ blocks = [
 ]
 expected = [
     "Er wurde 3. Sieger. Es folgt 2. Teilnehmer Gruppe B.",
-    "Am 3. 4. 2019 kam es. Es gilt o. J. als Datum. Gemessen in Tsd. Euro.",
+    "Am 3. 4. 2019 kam es. Es gilt o. J. als Datum. Gemessen in Tausend Euro.",
     "Es waren 3. Die Studie lief.",
 ]
 utterances = [
     "Er wurde 3. Sieger.", "Es folgt 2. Teilnehmer Gruppe B.",
-    "Am 3. 4. 2019 kam es.", "Es gilt o. J. als Datum.", "Gemessen in Tsd. Euro.",
+    "Am 3. 4. 2019 kam es.", "Es gilt o. J. als Datum.", "Gemessen in Tausend Euro.",
     "Es waren 3.", "Die Studie lief.",
 ]
 
@@ -1877,7 +1890,7 @@ expected = [
 id = "de-numbers-a-yearless-date-before-a-fraction"
 audit = 0
 issue = 310
-goal = "A date without its year is read before a fraction read in words that starts with 'ein' ('1/2' as 'ein halb'), as a second run reads it before a word (D-577). Before '2/3', read '2 Drittel', or '1/12', read '1 von 12', the date stays as printed on both runs."
+goal = "A date without its year is read before a fraction read in words that starts with 'ein' ('1/2' as 'ein halb'), as a second run reads it before a word (D-577). Before '2/3', read '2 Drittel', the date stays as printed on both runs; before '1/12 Liter', read 'ein Zwölftel Liter', it is read (#2749)."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "Am 3.4. 1/2 Tag." },
@@ -1886,10 +1899,10 @@ blocks = [
     { kind = "paragraph", text = "Am 3.4. 1/12 Liter." },
 ]
 expected = [
-    "Am dritten April ein halb Tag.",
+    "Am dritten April ein halber Tag.",
     "Am dritten April ein Drittel Tag.",
     "Am 3.4. 2 Drittel Tag.",
-    "Am 3.4. 1 von 12 Liter.",
+    "Am dritten April ein Zwölftel Liter.",
 ]
 
 [[case]]
@@ -1921,7 +1934,7 @@ expected = [
 id = "de-numbers-a-range-with-a-yearless-end-before-a-fraction-or-a-date"
 audit = 0
 issue = 318
-goal = "A range from a full date to a date without its year is read when the yearless end stands before what such a date may stand before: a full date, or a fraction read 'ein ...'; before '1/12', read '1 von 12', or a plain number it stays as printed, on both runs. An invalid end ('31.4.') is not read (#332)."
+goal = "A range from a full date to a date without its year is read when the yearless end stands before what such a date may stand before: a full date, or a fraction read 'ein ...' ('1/12 Liter' too, #2749); before a plain number it stays as printed, on both runs. An invalid end ('31.4.') is not read (#332)."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "Vom 3.4.2019-5.4. 1/2 Tag." },
@@ -1931,9 +1944,9 @@ blocks = [
     { kind = "paragraph", text = "Vom 3.4.2019-5.4. 3 Tage." },
 ]
 expected = [
-    "Vom dritten April 2019 bis fünften April ein halb Tag.",
+    "Vom dritten April 2019 bis fünften April ein halber Tag.",
     "Vom dritten April 2019 bis fünften April zwölfter März 2019 an.",
-    "Vom 3.4.2019-5.4. 1 von 12 Liter.",
+    "Vom dritten April 2019 bis fünften April ein Zwölftel Liter.",
     "Vom dritten April 2019-31.4. ein Drittel.",
     "Vom 3.4.2019-5.4. 3 Tage.",
 ]
@@ -2848,7 +2861,7 @@ blocks = [
     { kind = "paragraph", text = "1 Universität Hamburg 2 Universität Bremen" },
     { kind = "paragraph", text = "Eingereicht 2 Mär 2020" },
 ]
-expected = ["Jana Rot, Anna Lee", "Universität Hamburg Universität Bremen", "Eingereicht 2 Mär 2020"]
+expected = ["Jana Rot, Anna Lee", "Universität Hamburg Universität Bremen", "Eingereicht 2 März 2020"]
 
 [[case]]
 id = "de-affiliation-numbers-the-real-number-after-a-full-stop"
@@ -2929,10 +2942,10 @@ goal = "'ff.' before a law's name ('StGB', 'UrhG') ends no sentence: the citatio
 language = "de"
 blocks = [{ kind = "paragraph", text = "Siehe §§ 185 ff. StGB dazu. Es gilt § 69a ff. UrhG. Mehr steht auf S. 12 ff. Dort endet es." }]
 expected = [
-    "Siehe §§ 185 folgende StGB dazu. Es gilt § 69a folgende UrhG. Mehr steht auf Seite 12 folgende. Dort endet es.",
+    "Siehe Paragrafen 185 folgende StGB dazu. Es gilt § 69a folgende UrhG. Mehr steht auf Seite 12 folgende. Dort endet es.",
 ]
 utterances = [
-    "Siehe §§ 185 folgende StGB dazu.",
+    "Siehe Paragrafen 185 folgende StGB dazu.",
     "Es gilt § 69a folgende UrhG.",
     "Mehr steht auf Seite 12 folgende.",
     "Dort endet es.",
@@ -3265,7 +3278,7 @@ blocks = [
 ]
 expected = [
     "Die Lehrer/innen, Lehrer/-innen, ein/e und jede/r Studierende/r.",
-    "Es kostet 5 Euro/Monat und 3 Euro pro Kopf/Jahr.",
+    "Es kostet 5 Euro pro Monat und 3 Euro pro Kopf pro Jahr.",
     "Es gilt und/oder, beziehungsweise/oder und TCP/IP.",
     "Die Ausgaben 1998/2019 und 3 Viertel der Befragten.",
     "Wie Heydorn/Koneffke (1964) zeigen.",
@@ -3290,15 +3303,15 @@ expected = [
 id = "de-a-rate-after-a-slash-stays"
 audit = 0
 issue = 1237
-goal = "A rate after a slash stays as printed, as 'Euro/Monat' does: an abbreviated time word ('Wörter/min', 'Meter/Sek.') and a quantity after a number per anything ('5 Euro/Nutzer') (#1237)."
+goal = "After a number the slash of a rate is 'pro': an abbreviated time word ('Wörter/min', 'Meter/Sek.') and a quantity per what it is counted for ('5 Euro/Nutzer') (#2742, which replaces the 'stays as printed' of #1237)."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "Es liest 120 Wörter/min und läuft 3 Meter/Sek." },
     { kind = "paragraph", text = "Es kostet 5 Euro/Nutzer und 3,5 Euro/Nutzer." },
 ]
 expected = [
-    "Es liest 120 Wörter/min und läuft 3 Meter/Sek.",
-    "Es kostet 5 Euro/Nutzer und 3 Komma 5 Euro/Nutzer.",
+    "Es liest 120 Wörter pro Minute und läuft 3 Meter pro Sekunde.",
+    "Es kostet 5 Euro pro Nutzer und 3 Komma 5 Euro pro Nutzer.",
 ]
 
 [[case]]
@@ -3425,7 +3438,7 @@ issue = 527
 goal = "Ein Pfeil aus zwei Zeichen ('←−', '−→') wird als ein Pfeil gelesen ('←', '→': 'Linkspfeil', 'Rechtspfeil'), nie 'minus'. Das hochgestellte '−1' nach der Klammer bleibt wie gedruckt; die Stimme spricht es dennoch 'minus eins' (#589)."
 language = "de"
 blocks = [{ kind = "paragraph", text = "Dann gilt β(0, S, 0) ←− 0, P′ ←− (I − P)−1 und S −→ ε." }]
-expected = ["Dann gilt β(0, S, 0) ← 0, P′ ← (I − P)−1 und S → ε."]
+expected = ["Dann gilt β(0, S, 0) ← 0, P Strich ← (I − P)−1 und S → ε."]
 
 # ---- B6 sentence cutter (#479, #482) ---------------------------------------------------------
 
@@ -4132,6 +4145,7 @@ expected = [
 # added in review round 1 of PR #971: an abbreviation read as words counts as one prose word,
 # whatever its last printed piece ("z. B.", "d. h."), so the arrow before a prose word stays
 # named, as on main
+
 [[case]]
 id = "de-an-arrow-after-an-abbreviation-before-a-prose-word"
 audit = 0
@@ -4204,7 +4218,7 @@ expected = [
 id = "de-a-part-number-in-roman-numerals-before-a-full-stop"
 audit = 0
 issue = 976
-goal = "A Roman numeral after 'Kapitel', 'Teil' and other part keywords is read before a full stop too ('Kapitel I.' as 'Kapitel 1.'), in a paragraph and a heading; the full stop stays and ends the sentence. After other words ('Ludwig XIV.', 'Typ I.') and where '1.' would be an ordinal on a second run ('Kapitel I. Teil') the numeral is left as printed (#976)."
+goal = "A Roman numeral after 'Kapitel', 'Teil' and other part keywords is read before a full stop too ('Kapitel I.' as 'Kapitel 1.'), in a paragraph and a heading; the full stop stays and ends the sentence. After other words ('Typ I.') and where '1.' would be an ordinal on a second run ('Kapitel I. Teil') the numeral is left as printed (#976)."
 language = "de"
 blocks = [
     { kind = "heading", text = "Kapitel I. Einleitung" },
@@ -4219,7 +4233,7 @@ expected = [
     "Siehe Kapitel 1. Dann folgt Kapitel 4.",
     "Das zeigt Teil 2.",
     "Teil 2.",
-    "Ludwig XIV. regierte lange. Typ I. ist selten.",
+    "Ludwig der Vierzehnte regierte lange. Typ I. ist selten.",
     "Kapitel I. Teil",
 ]
 utterances = [
@@ -4229,7 +4243,7 @@ utterances = [
     "Dann folgt Kapitel 4.",
     "Das zeigt Teil 2.",
     "Teil 2.",
-    "Ludwig XIV. regierte lange.",
+    "Ludwig der Vierzehnte regierte lange.",
     "Typ I. ist selten.",
     "Kapitel I. Teil",
 ]
@@ -4811,7 +4825,7 @@ expected = [
     "am dritten April daraus folgt M",
     "am dritten April genau dann, wenn Mai",
     "am dritten April folgt aus Mai",
-    "am dritten April daraus folgt ¬B",
+    "am dritten April daraus folgt nicht B",
     "am dritten April daraus folgt x gleich 1",
     "am dritten November daraus folgt M",
     "am dritten April daraus folgt M und am fünften April",
@@ -4890,7 +4904,7 @@ expected = [
 id = "de-an-ordinal-before-a-fraction-read-with-ein"
 audit = 0
 issue = 1078
-goal = "An ordinal before a fraction read with 'ein' ('1/2' as 'ein halb', up to '1/10') takes 'ein' as its next word, as a second run sees it: 'am 3. 1/2 N' is 'am dritten ein halb N' on both runs, in a paragraph and a heading, as a date without its year is read before it (#310). Before a fraction that keeps its digit ('3/4' as '3 Viertel', '1/12' as '1 von 12') the ordinal stays as printed on both runs (#1078)."
+goal = "An ordinal before a fraction read with 'ein' ('1/2' as 'ein halb', up to '1/10') takes 'ein' as its next word, as a second run sees it: 'am 3. 1/2 N' is 'am dritten ein halb N' on both runs, in a paragraph and a heading, as a date without its year is read before it (#310). Before a fraction that keeps its digit ('3/4' as '3 Viertel') the ordinal stays as printed on both runs (#1078)."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "am 3. 1/2 N" },
@@ -4907,14 +4921,14 @@ blocks = [
 expected = [
     "am dritten ein halb N",
     "am dritten ein halb",
-    "Die zwölfte ein halb Liter",
+    "Die zwölfte ein halber Liter",
     "am dritten ein Zehntel",
     "am dritten ein halb kleiner als 5",
-    "Die 12. 3 Viertel m",
-    "am 3. 1 von 12 Liter",
+    "Die 12. 3 Viertel Meter",
+    "am dritten ein Zwölftel Liter",
     "am dritten ein halb N",
-    "Die zwölfte ein halb Liter",
-    "Die 12. 3 Viertel m",
+    "Die zwölfte ein halber Liter",
+    "Die 12. 3 Viertel Meter",
 ]
 
 [[case]]
@@ -5324,7 +5338,7 @@ expected = [
     "Also A ⇒ ¬",
     "Also A ⇒ ¬.",
     "Also A ⇔ ¬.",
-    "Also A daraus folgt ¬B.",
+    "Also A daraus folgt nicht B.",
 ]
 
 [[case]]
@@ -6333,7 +6347,7 @@ expected = [
 id = "de-ordinal-after-a-range-en-dash"
 audit = 0
 issue = 1841
-goal = "A German ordinal glued after the en dash of a range the numbers step reads 'bis' is read as the date it is on the first run, as the second run reads it after 'bis' ('5–3. Mai' is '5 bis dritten Mai'); a year read in hundreds before the dash follows it. A range whose first day has its own full stop ('vom 1.–3. Mai') stays as printed, as before, and so does one glued to a word's full stop, which is left whole for the citations step (#1807, #1841)."
+goal = "A German ordinal glued after the en dash of a range the numbers step reads 'bis' is read as the date it is on the first run, as the second run reads it after 'bis' ('5–3. Mai' is '5 bis dritten Mai'); a year read in hundreds before the dash follows it. A range whose first day has its own full stop ('vom 1.–3. Mai') reads both days (#2660); one glued to a word's full stop is left whole for the citations step (#1807, #1841)."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "Es war 5–3. Mai hier." },
@@ -6348,7 +6362,7 @@ expected = [
     "Es war 12 hundert 34 bis dritten Mai hier.",
     "Es war 5 bis dreißigsten Juni hier.",
     "Es war 5 bis 3. Kapitel hier.",
-    "Der Kurs lief vom 1.–3. Mai hier.",
+    "Der Kurs lief vom ersten bis dritten Mai hier.",
     "Sie wohnen im Haus.5–3. Mai hier.",
 ]
 
@@ -8100,8 +8114,8 @@ expected = [
     "Also A ⇒ ¬.",
     "Also A ⇒.",
     "Also A ⇒ ¬.",
-    "Also A ⇒ ¬ und B daraus folgt ¬C.",
-    "Also A daraus folgt ¬B.",
+    "Also A ⇒ ¬ und B daraus folgt nicht C.",
+    "Also A daraus folgt nicht B.",
     "Also A daraus folgt B.",
     "Und warm ⇒ ¬.",
 ]
@@ -8462,7 +8476,7 @@ expected = [
     "Es gilt (RNN) hier.",
     "Es gilt (RNN) hier.",
     "Es gilt (RNN) hier.",
-    "Es gilt (RNN) hier.",
+    "Es gilt und (RNN) hier.",
     "Siehe (RNN).",
     "Es liegt zwischen (RNN) und Lee.",
     "Es gilt (RNN), hier.",
@@ -8732,21 +8746,23 @@ expected = [
 id = "de-statistics-an-equals-sign-before-a-unit-sign-a-removed-link-took-the-number-of-is-read"
 audit = 0
 issue = 2092
-goal = "Ein Link, den der Link-Schritt entfernt, nimmt eine Zahl in der nächsten Zeile mit (D-170), doch der Einheiten-Schritt liest das Zeichen danach ('%', '‰', '€', '°C') als Wort. Ein '=' vor dem Link wird darum nach diesem Wort beurteilt und in beiden Läufen 'gleich' gelesen, wie ein zweiter Lauf es sieht; zuerst blieb es wie gedruckt und wurde erst im zweiten Lauf 'gleich' (D-577, #2092, Entscheidung vom 8. Dezember 2026). Ohne Zahl oder ohne Link bleibt das Zeichen wie bisher."
+goal = "Ursprünglich nahm der Link-Schritt eine Zahl nach Zeilenumbruch auch vor einer Einheit mit (#2092). Mit dem Entscheid vom 25. Dezember 2026 (#2260) gehört eine Zahl mit Einheit in der nächsten Zeile nicht zum Link, sodass Zahl und Punkt erhalten bleiben und in beiden Läufen wie mit Leerzeichen gelesen werden. Wo der Link selbst auf Ziffern endet ('.../daten/95 %'), greift die #2092-Regel für '=' weiter."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "Die = https://example.org/daten.\n95 %-KI" },
     { kind = "paragraph", text = "Die = https://example.org/daten.\n95 ‰ mehr" },
     { kind = "paragraph", text = "Die = https://example.org/daten.\n95 € mehr" },
     { kind = "paragraph", text = "Die = https://example.org/daten.\n95 m lang" },
+    { kind = "paragraph", text = "Die = https://example.org/daten/95 % mehr" },
     { kind = "paragraph", text = "Die = %-KI" },
     { kind = "paragraph", text = "Es gilt https://example.org/daten. = https://example.org/daten." },
 ]
 expected = [
-    "Die gleich Prozent Konfidenzintervall",
-    "Die gleich Promille mehr",
-    "Die gleich Euro mehr",
-    "Die gleich Meter lang",
+    "Die =. 95 Prozent Konfidenzintervall",
+    "Die =. 95 Promille mehr",
+    "Die =. 95 Euro mehr",
+    "Die =. 95 Meter lang",
+    "Die gleich % mehr",
     "Die = %-KI",
     "Es gilt. =.",
 ]
@@ -9200,6 +9216,72 @@ expected = [
 ]
 
 [[case]]
+id = "de-abbreviations-s-u-a-stays-and-s-a-is-siehe-auch"
+audit = 0
+issue = 2268
+language = "de"
+goal = "Das mit Leerzeichen gedruckte 's. u. a.' bleibt wie gedruckt, wie das geschlossene 's.u.a.' (#1993, #2080), auch nach einer Zahl: es las sich 'siehe unten a.', und das heißt es nicht. 's. a.' vor weiterem Text ist 'siehe auch' (es las sich 'siehe a.'); am Ende eines Absatzes, wo es 'sine anno' heißen kann, bleibt es wie gedruckt. 's. u.', 'u. a.', 'z. B. u. a.', 's. auch', 'a. a. O.' und 'a. F.' werden gelesen wie bisher."
+blocks = [
+    { kind = "paragraph", text = "Das ist s. u. a. hier." },
+    { kind = "paragraph", text = "Es waren 5 s. u. a. hier." },
+    { kind = "paragraph", text = "Dies zeigt s. u. a. A. Müller." },
+    { kind = "paragraph", text = "Das ist s.u.a. hier." },
+    { kind = "paragraph", text = "Das folgt, s. a. Kapitel 3." },
+    { kind = "paragraph", text = "Das folgt (s. a. Abb. 2)." },
+    { kind = "paragraph", text = "Das folgt, s. a. A. Müller." },
+    { kind = "paragraph", text = "Das folgt, s. a. unten." },
+    { kind = "paragraph", text = "Es waren 5 s. a. Kapitel 3." },
+    { kind = "paragraph", text = "Erschienen in Berlin, s. a." },
+    { kind = "paragraph", text = "Das folgt, s. a. a. O. dazu." },
+    { kind = "paragraph", text = "Das gilt, s. a. F. des BGB." },
+    { kind = "paragraph", text = "Das ist s. u. hier." },
+    { kind = "paragraph", text = "Das folgt, s. u. Alle gehen." },
+    { kind = "paragraph", text = "Das gilt z. B. u. a. hier." },
+    { kind = "paragraph", text = "Das folgt, s. auch Kapitel 3." },
+]
+expected = [
+    "Das ist s. u. a. hier.",
+    "Es waren 5 s. u. a. hier.",
+    "Dies zeigt s. u. a. A. Müller.",
+    "Das ist s.u.a. hier.",
+    "Das folgt, siehe auch Kapitel 3.",
+    "Das folgt (siehe auch Abbildung 2).",
+    "Das folgt, siehe auch A. Müller.",
+    "Das folgt, siehe auch unten.",
+    "Es waren 5 siehe auch Kapitel 3.",
+    "Erschienen in Berlin, s. a.",
+    "Das folgt, siehe am angegebenen Ort dazu.",
+    "Das gilt, siehe alte Fassung des BGB.",
+    "Das ist siehe unten hier.",
+    "Das folgt, siehe unten. Alle gehen.",
+    "Das gilt zum Beispiel unter anderem hier.",
+    "Das folgt, siehe auch Kapitel 3.",
+]
+
+[[case]]
+id = "de-numbers-an-ordinal-after-a-point-decimal"
+audit = 0
+issue = 2273
+language = "de"
+goal = "Eine Ordnungszahl nach einem Punktdezimal, das der Zahlenschritt nach einem Zeichen als Dezimalzahl liest, wird schon im ersten Lauf gelesen, wie nach einem Dezimalkomma: 'p < 0.05. 2. Messung' hielt '0.05.' für ein Datum ohne Jahr und ließ '2.' stehen, das erst ein zweiter Lauf 'zweite' las. Ein Datum ohne Jahr und eine Zahl ohne Zeichen bleiben wie bisher."
+blocks = [
+    { kind = "paragraph", text = "Es war p < 0.05. 2. Messung folgt." },
+    { kind = "paragraph", text = "Es war r = 2.5. 2. Messung folgt." },
+    { kind = "paragraph", text = "r = 2.5. 1. Jahr" },
+    { kind = "paragraph", text = "Es war r = 0,5. 2. Messung folgt." },
+    { kind = "paragraph", text = "Es war 2.5. 1. Jahr" },
+    { kind = "paragraph", text = "Es war am 3.4. 3. Mai" },
+]
+expected = [
+    "Es war p kleiner als 0 Komma 0 5. zweite Messung folgt.",
+    "Es war r gleich 2 Komma 5. zweite Messung folgt.",
+    "r gleich 2 Komma 5. erstes Jahr",
+    "Es war r gleich 0 Komma 5. zweite Messung folgt.",
+    "Es war 2.5. 1. Jahr",
+    "Es war am 3.4. 3. Mai",
+]
+
+[[case]]
 id = "de-citations-a-sentence-end-after-an-abbreviation-heard-as-printed"
 audit = 0
 issue = 2358
@@ -9240,4 +9322,2214 @@ expected = [
     "Gemessen in Grad Celsius, Grad Celsius, Grad Celsius, Grad Fahrenheit, Grad Fahrenheit und Grad Fahrenheit.",
     "Bei einem Grad Celsius, 37 Grad Celsius, 98 Grad Fahrenheit und pro Grad Celsius.",
     "Länge in m, Energie in J, Temperatur in K, Leistung in W, Masse in kg, Winkel in °.",
+]
+
+[[case]]
+id = "de-units-after-a-power-of-ten"
+audit = 0
+issue = 2577
+language = "de"
+goal = "Eine Einheit nach einer Zehnerpotenz liest sich wie nach einer einfachen Zahl (#2577), wie auch immer die Potenz gedruckt ist: '3 × 10⁸ m s⁻¹' liest '3 mal 10 hoch 8 Meter pro Sekunde' (war '… m s hoch minus 1'), auch nach '^8', '^{8}', '^(8)' und 'e-3', dessen Zahl gedruckt bleibt; '5 mmol m⁻² s⁻¹' ebenso. Was keine Einheit ist, liest sich wie zuvor."
+blocks = [
+    { kind = "paragraph", text = "Das Licht hat 3 × 10⁸ m s⁻¹ und der Fluss war 2 × 10⁻³ mol m⁻² s⁻¹ dort." },
+    { kind = "paragraph", text = "Es sind 10⁸ m s⁻¹, 3 · 10⁸ m² und 10³ kg·m⁻³." },
+    { kind = "paragraph", text = "Gedruckt 3 × 10^8 m s⁻¹, 3 × 10^{8} m s⁻¹, 3 × 10^(8) m s⁻¹ oder 3 × 10−3 m s⁻¹." },
+    { kind = "paragraph", text = "Gedruckt 3e-3 m s⁻¹, 3e8 m/s oder 1,5E−3 kg." },
+    { kind = "paragraph", text = "Ein Fluss von 5 mmol m⁻² s⁻¹ und 5 µmol m⁻² s⁻¹." },
+    { kind = "paragraph", text = "Es braucht 10⁸ n² Schritte und 10⁸ y n² Schritte, 2 × 10⁵ in der Summe." },
+]
+expected = [
+    "Das Licht hat 3 mal 10 hoch 8 Meter pro Sekunde und der Fluss war 2 mal 10 hoch minus 3 Mol pro Quadratmeter pro Sekunde dort.",
+    "Es sind 10 hoch 8 Meter pro Sekunde, 3 mal 10 hoch 8 Quadratmeter und 10 hoch 3 Kilogramm pro Kubikmeter.",
+    "Gedruckt 3 mal 10 hoch 8 Meter pro Sekunde, 3 mal 10 hoch 8 Meter pro Sekunde, 3 mal 10 hoch 8 Meter pro Sekunde oder 3 mal 10 hoch minus 3 Meter pro Sekunde.",
+    "Gedruckt 3 mal 10 hoch minus 3 Meter pro Sekunde, 3 mal 10 hoch 8 Meter pro Sekunde oder 1 Komma 5 mal 10 hoch minus 3 Kilogramm.",
+    "Ein Fluss von 5 Millimol pro Quadratmeter pro Sekunde und 5 Mikromol pro Quadratmeter pro Sekunde.",
+    "Es braucht 10 hoch 8 n Quadrat Schritte und 10 hoch 8 y n Quadrat Schritte, 2 mal 10 hoch 5 in der Summe.",
+]
+
+[[case]]
+id = "de-citations-joined-by-a-semicolon-lose-no-subject"
+audit = 0
+issue = 2151
+language = "de"
+goal = "Nothing cited as a subject or a needed object is lost where ';' stands between citations (ruling of 8 Dec 2026, #2151). At a sentence start, citations joined by ';', ',', 'and' or a space up to a lower-case word are one subject run, read whole: '[1]; [2] showed this.' reads 'References 1 and 2 showed this.' (read 'Reference 2 showed this.' before), a run that also holds an author-year citation in printed order with its printed joins ('Reference 1; Smith showed this.'). Where the citation before ';' is read ('In [1]; [2]'), ';' joins the next one as ',' does. Where it is an aside, or no citation stands before ';', the ';' stays and the citations right after it that a lower-case word follows are that clause's subject ('It holds; reference 2 shows the opposite.'). German reads 'Quelle', 'Quellen'."
+blocks = [
+    { kind = "paragraph", text = "[1]; [2] zeigten dies." },
+    { kind = "paragraph", text = "[1]; [2]; [3] zeigten dies." },
+    { kind = "paragraph", text = "[1]; [2] sind alt." },
+    { kind = "paragraph", text = "[1] (Müller, 2019) zeigten dies." },
+    { kind = "paragraph", text = "[1], (Müller, 2019) zeigten dies." },
+    { kind = "paragraph", text = "[1]; (Müller, 2019) zeigten dies." },
+    { kind = "paragraph", text = "In [1]; [2] wird es gezeigt." },
+    { kind = "paragraph", text = "Wie in [1]; [2] sehen wir es." },
+    { kind = "paragraph", text = "Es gilt; [2] zeigte es." },
+    { kind = "paragraph", text = "Es gilt [1]; [2] zeigt das Gegenteil." },
+    { kind = "paragraph", text = "Es gilt [1]; (Müller, 2019) zeigt das Gegenteil." },
+    { kind = "paragraph", text = "Frühere Arbeit [1]; [2] zeigte dies." },
+]
+expected = [
+    "Quellen 1 und 2 zeigten dies.",
+    "Quellen 1, 2 und 3 zeigten dies.",
+    "Quellen 1 und 2 sind alt.",
+    "Quelle 1, Müller zeigten dies.",
+    "Quelle 1, Müller zeigten dies.",
+    "Quelle 1; Müller zeigten dies.",
+    "In Quellen 1 und 2 wird es gezeigt.",
+    "Wie in Quellen 1 und 2 sehen wir es.",
+    "Es gilt; Quelle 2 zeigte es.",
+    "Es gilt; Quelle 2 zeigt das Gegenteil.",
+    "Es gilt; Müller zeigt das Gegenteil.",
+    "Frühere Arbeit; Quelle 2 zeigte dies.",
+]
+
+[[case]]
+id = "de-citations-joined-by-a-semicolon-unchanged"
+audit = 0
+issue = 2151
+language = "de"
+goal = "Unchanged by #2151: runs joined by ',' or a space, a run an author-year citation heads, aside runs, a ';' run at the sentence's end, a new sentence after an aside."
+blocks = [
+    { kind = "paragraph", text = "[1], [2] zeigten dies." },
+    { kind = "paragraph", text = "[1] [2] zeigten dies." },
+    { kind = "paragraph", text = "(Müller, 2019) [1] zeigten dies." },
+    { kind = "paragraph", text = "(Müller, 2019); [1] zeigten dies." },
+    { kind = "paragraph", text = "Frühere Arbeit [1], [2] zeigte dies." },
+    { kind = "paragraph", text = "Es gilt [1]; [2]." },
+    { kind = "paragraph", text = "Es gilt [1]. [2] zeigte es." },
+]
+expected = [
+    "Quellen 1 und 2 zeigten dies.",
+    "Quellen 1 und 2 zeigten dies.",
+    "Müller, Quelle 1 zeigten dies.",
+    "Müller; Quelle 1 zeigten dies.",
+    "Frühere Arbeit zeigte dies.",
+    "Es gilt.",
+    "Es gilt. Quelle 2 zeigte es.",
+]
+
+[[case]]
+id = "de-units-prefixed-forms-the-list-lacked"
+audit = 0
+issue = 2588
+language = "de"
+goal = "Die Vorsatzformen, die Arbeiten täglich drucken, lesen sich wie ihre Grundeinheit (#2588): '5 nmol m⁻² s⁻¹' liest '5 Nanomol pro Quadratmeter pro Sekunde', 'µmol' mit Mikrozeichen und mit griechischem Buchstaben."
+blocks = [
+    { kind = "paragraph", text = "Ein Fluss von 5 nmol m⁻² s⁻¹, 5 µmol m⁻² s⁻¹ oder 5 μmol m⁻² s⁻¹." },
+    { kind = "paragraph", text = "Es waren 1 nmol, 5 pmol, 20 fmol/mg und 12 pg/ml in 50 nl oder 50 nL." },
+    { kind = "paragraph", text = "Ein Signal von 10 µV, 10 pA, 5 nA, 2 µA, 50 mΩ, 3 MΩ, 3 µW und 2 THz nach 2 ps und 50 fs." },
+    { kind = "paragraph", text = "Pulse von 3 mJ/cm² und 5 µJ, Stöße bei 13 TeV, 2 GeV und 5 meV, dazu 5 GWh oder 10 TWh." },
+    { kind = "paragraph", text = "Eine Last von 2 kN, 72 mN/m, 5 GPa und 3 mPa." },
+]
+expected = [
+    "Ein Fluss von 5 Nanomol pro Quadratmeter pro Sekunde, 5 Mikromol pro Quadratmeter pro Sekunde oder 5 Mikromol pro Quadratmeter pro Sekunde.",
+    "Es waren ein Nanomol, 5 Pikomol, 20 Femtomol pro Milligramm und 12 Pikogramm pro Milliliter in 50 Nanoliter oder 50 Nanoliter.",
+    "Ein Signal von 10 Mikrovolt, 10 Pikoampere, 5 Nanoampere, 2 Mikroampere, 50 Milli-Ohm, 3 Megaohm, 3 Mikrowatt und 2 Terahertz nach 2 Pikosekunden und 50 Femtosekunden.",
+    "Pulse von 3 Millijoule pro Quadratzentimeter und 5 Mikrojoule, Stöße bei 13 Teraelektronenvolt, 2 Gigaelektronenvolt und 5 Millielektronenvolt, dazu 5 Gigawattstunden oder 10 Terawattstunden.",
+    "Eine Last von 2 Kilonewton, 72 Millinewton pro Meter, 5 Gigapascal und 3 Millipascal.",
+]
+
+[[case]]
+id = "de-units-molar-concentrations"
+audit = 0
+issue = 2593
+language = "de"
+goal = "Die molaren Konzentrationen lesen sich als Wörter wie auf Englisch (#2593): '5 µM' liest '5 Mikromolar' (vorher '5 μM'), 'µM' mit Mikrozeichen und mit griechischem Buchstaben. Nach einem Beschriftungswort bleiben die Buchstaben, ebenso 'M' allein und 'MM'."
+blocks = [
+    { kind = "paragraph", text = "Mit 5 mM NaCl, 5 µM oder 5 μM ATP, 20 nM und 3 pM." },
+    { kind = "paragraph", text = "Es war 1 mM, danach eine 10-mM-Lösung mit 2,5 mM." },
+    { kind = "paragraph", text = "Zwischen 5 und 10 mM, 3 × 10⁻³ mM und 5 µM/min." },
+    { kind = "paragraph", text = "Tabelle 3 pM und Gruppe 2 nM, dazu 5 MM und 5 M." },
+]
+expected = [
+    "Mit 5 Millimolar NaCl, 5 Mikromolar oder 5 Mikromolar ATP, 20 Nanomolar und 3 Pikomolar.",
+    "Es war ein Millimolar, danach eine 10-Millimolar-Lösung mit 2 Komma 5 Millimolar.",
+    "Zwischen 5 und 10 Millimolar, 3 mal 10 hoch minus 3 Millimolar und 5 Mikromolar pro Minute.",
+    "Tabelle 3 pM und Gruppe 2 nM, dazu 5 MM und 5 M.",
+]
+
+[[case]]
+id = "de-citations-subject-after-a-comma-word"
+audit = 0
+issue = 2580
+language = "de"
+goal = "Eine Quelle gleich nach einem Kommawort, das einen Satz oder einen Teilsatz nach ';' eröffnet, ist dessen Subjekt, wenn ein Wort folgt, das sein Verb sein kann ('Es gilt [1]; jedoch, [2] widerspricht.' las 'Es gilt; jedoch, widerspricht.')."
+blocks = [
+    { kind = "paragraph", text = "Es gilt [1]; jedoch, [2] widerspricht." },
+    { kind = "paragraph", text = "Dagegen, [2, 3] zeigen das Gegenteil." },
+    { kind = "paragraph", text = "Es gilt; im Gegensatz dazu, (Müller, 2019) widerspricht." },
+    { kind = "paragraph", text = "Es gilt; jedoch, [2], es hält." },
+    { kind = "paragraph", text = "Jedoch, [2] die Methode versagt." },
+]
+expected = [
+    "Es gilt; jedoch, Quelle 2 widerspricht.",
+    "Dagegen, Quellen 2 und 3 zeigen das Gegenteil.",
+    "Es gilt; im Gegensatz dazu, Müller widerspricht.",
+    "Es gilt; jedoch, es hält.",
+    "Jedoch, die Methode versagt.",
+]
+
+[[case]]
+id = "de-citations-a-new-clause-after-a-needed-citation"
+audit = 0
+issue = 2581
+language = "de"
+goal = "Sind die Wörter vor einer nötigen Quelle und ';' ein Satz und folgt der nächsten Quelle ein kleines Wort, bleibt ';' stehen und die Quelle ist das Subjekt des nächsten Teilsatzes; eine Wendung, die den Satz nur eröffnet, behält die gemeinsame Liste."
+blocks = [
+    { kind = "paragraph", text = "Dies steht in [1]; [2] zeigt das Gegenteil." },
+    { kind = "paragraph", text = "Siehe [1]; [2] zeigt das Gegenteil." },
+    { kind = "paragraph", text = "Wie in [1]; [2] sehen wir es." },
+    { kind = "paragraph", text = "Wie gezeigt in [1]; [2] gilt es." },
+    { kind = "paragraph", text = "Nach [1]; [2] gilt es." },
+    { kind = "paragraph", text = "Dies steht in [1]; [2]." },
+]
+expected = [
+    "Dies steht in Quelle 1; Quelle 2 zeigt das Gegenteil.",
+    "Siehe Quelle 1; Quelle 2 zeigt das Gegenteil.",
+    "Wie in Quellen 1 und 2 sehen wir es.",
+    "Wie gezeigt in Quellen 1 und 2 gilt es.",
+    "Nach Quellen 1 und 2 gilt es.",
+    "Dies steht in Quellen 1 und 2.",
+]
+
+[[case]]
+id = "de-citations-subject-before-an-umlaut"
+audit = 0
+issue = 2592
+language = "de"
+goal = "Ein Wort, das mit einem kleinen Umlaut beginnt, ist ein kleines Wort wie jedes andere: die Quelle davor ist das Subjekt ('[2] übertrifft dies.' las 'übertrifft dies.')."
+blocks = [
+    { kind = "paragraph", text = "[2] übertrifft dies." },
+    { kind = "paragraph", text = "Es gilt; [2] ändert dies." },
+    { kind = "paragraph", text = "(Müller, 2019) übertrifft dies." },
+    { kind = "paragraph", text = "[1]; [2] überzeugen." },
+    { kind = "paragraph", text = "Dies steht in [1]; [2] übertrifft dies." },
+    { kind = "paragraph", text = "Jedoch, [2] übertrifft dies." },
+    { kind = "paragraph", text = "Jedoch, [2] über alle Werte gilt es." },
+    { kind = "paragraph", text = "[2] Übersicht der Werte." },
+]
+expected = [
+    "Quelle 2 übertrifft dies.",
+    "Es gilt; Quelle 2 ändert dies.",
+    "Müller übertrifft dies.",
+    "Quellen 1 und 2 überzeugen.",
+    "Dies steht in Quelle 1; Quelle 2 übertrifft dies.",
+    "Jedoch, Quelle 2 übertrifft dies.",
+    "Jedoch, über alle Werte gilt es.",
+    "Übersicht der Werte.",
+]
+
+[[case]]
+id = "de-citations-subject-after-an-opening-phrase"
+audit = 0
+issue = 2591
+language = "de"
+goal = "Eine Quelle nach einer Wendung, die den Satz mit einer Präposition eröffnet, und einem Komma ist das Subjekt, wenn ein Wort folgt, das sein Verb sein kann ('Im Jahr 2019, [2] zeigte dies.' las 'Im Jahr 2019, zeigte dies.'). Nach einem Nebensatz oder einer Infinitivgruppe steht das Verb des Hauptsatzes ohnehin gleich nach dem Komma; dort fällt die Quelle weg wie bisher."
+blocks = [
+    { kind = "paragraph", text = "Im Jahr 2019, [2] zeigte dies." },
+    { kind = "paragraph", text = "Im Jahr 2019, [2] änderte dies." },
+    { kind = "paragraph", text = "Im Gegensatz zu [1], [2] zeigt dies." },
+    { kind = "paragraph", text = "Wenn das Rauschen wächst, [2] sinkt die Güte." },
+    { kind = "paragraph", text = "Um dies zu zeigen, [2] nutzen wir Eis." },
+    { kind = "paragraph", text = "Wie gezeigt, [2] gilt dies." },
+    { kind = "paragraph", text = "Das Modell, [2], zeigt dies." },
+]
+expected = [
+    "Im Jahr 2019, Quelle 2 zeigte dies.",
+    "Im Jahr 2019, Quelle 2 änderte dies.",
+    "Im Gegensatz zu Quelle 1, Quelle 2 zeigt dies.",
+    "Wenn das Rauschen wächst, sinkt die Güte.",
+    "Um dies zu zeigen, nutzen wir Eis.",
+    "Wie gezeigt, gilt dies.",
+    "Das Modell, zeigt dies.",
+]
+
+[[case]]
+id = "de-citations-subject-after-a-conjunction"
+audit = 0
+issue = 2597
+language = "de"
+goal = "Eine Quelle gleich nach einer Konjunktion, die einen Teilsatz eröffnet, ist dessen Subjekt ('weil [1] Rauschen nutzt' las 'weil Rauschen nutzt'). Das Verb steht dort am Ende, also folgt oft ein Objekt; nach 'und', 'aber' und 'denn' mit Komma oder am Anfang folgt das Verb."
+blocks = [
+    { kind = "paragraph", text = "Es gilt, weil [1] Rauschen nutzt." },
+    { kind = "paragraph", text = "Es ist bekannt, dass [2] dies zeigt." },
+    { kind = "paragraph", text = "Es ist bekannt, dass (Müller, 2019) dies zeigt." },
+    { kind = "paragraph", text = "Während [1] Rauschen nutzt, gilt es." },
+    { kind = "paragraph", text = "Es gilt, wohingegen [2] die Methode ändert." },
+    { kind = "paragraph", text = "Es ist offen, ob [1] und [2] dies zeigen." },
+    { kind = "paragraph", text = "Obwohl [1, 2] auf Eis setzen, gilt es." },
+    { kind = "paragraph", text = "Da [1] nicht konvergiert, gilt es." },
+    { kind = "paragraph", text = "Wenn [1] gilt, hält es." },
+    { kind = "paragraph", text = "Der Fall, wo [1] übertrifft." },
+    { kind = "paragraph", text = "Es wächst, und (Müller, 2019) zeigt dies." },
+    { kind = "paragraph", text = "Es wächst, aber [2] zeigt weniger." },
+    { kind = "paragraph", text = "Es wächst, denn [2] zeigt dies." },
+    { kind = "paragraph", text = "Aber [2] zeigt dies." },
+]
+expected = [
+    "Es gilt, weil Quelle 1 Rauschen nutzt.",
+    "Es ist bekannt, dass Quelle 2 dies zeigt.",
+    "Es ist bekannt, dass Müller dies zeigt.",
+    "Während Quelle 1 Rauschen nutzt, gilt es.",
+    "Es gilt, wohingegen Quelle 2 die Methode ändert.",
+    "Es ist offen, ob Quellen 1 und 2 dies zeigen.",
+    "Obwohl Quellen 1 und 2 auf Eis setzen, gilt es.",
+    "Da Quelle 1 nicht konvergiert, gilt es.",
+    "Wenn Quelle 1 gilt, hält es.",
+    "Der Fall, wo Quelle 1 übertrifft.",
+    "Es wächst, und Müller zeigt dies.",
+    "Es wächst, aber Quelle 2 zeigt weniger.",
+    "Es wächst, denn Quelle 2 zeigt dies.",
+    "Aber Quelle 2 zeigt dies.",
+]
+
+[[case]]
+id = "de-citations-aside-after-a-conjunction"
+audit = 0
+issue = 2597
+language = "de"
+goal = "Unverändert durch #2597: die Quelle fällt weg, wo der Teilsatz ein eigenes Subjekt hat ('dass [2] wir', 'dass [2] der Fehler'), vor einem Genitiv ('während [1] der Messung'), einem Zeichen aus einem Buchstaben oder einem Komma, und nach 'und', 'aber', 'denn' vor einem Artikel oder Hauptwort."
+blocks = [
+    { kind = "paragraph", text = "Es gilt, dass [2] wir dies sehen." },
+    { kind = "paragraph", text = "Es gilt, dass [2] der Fehler wächst." },
+    { kind = "paragraph", text = "Während [1] der Messung sank die Güte." },
+    { kind = "paragraph", text = "Während [1] des Versuchs sank die Güte." },
+    { kind = "paragraph", text = "Der Fall, wo [4] x die Masse ist." },
+    { kind = "paragraph", text = "Es gilt, dass [2], es hält." },
+    { kind = "paragraph", text = "Es wächst, denn [2] die Güte sinkt." },
+    { kind = "paragraph", text = "Es wächst, aber [2] Eis schmilzt." },
+    { kind = "paragraph", text = "Seit 2019 [3] wächst das Feld." },
+    { kind = "paragraph", text = "Wie [1] und [2] zeigen, gilt es." },
+]
+expected = [
+    "Es gilt, dass wir dies sehen.",
+    "Es gilt, dass der Fehler wächst.",
+    "Während der Messung sank die Güte.",
+    "Während des Versuchs sank die Güte.",
+    "Der Fall, wo x die Masse ist.",
+    "Es gilt, dass, es hält.",
+    "Es wächst, denn die Güte sinkt.",
+    "Es wächst, aber Eis schmilzt.",
+    "Seit 2019 wächst das Feld.",
+    "Wie Quellen 1 und 2 zeigen, gilt es.",
+]
+
+[[case]]
+id = "de-citations-subject-after-an-aside-and-und"
+audit = 0
+issue = 2597
+language = "de"
+goal = "Nach einer Randquelle eröffnet ', und' einen neuen Teilsatz, wenn noch eine Quelle und ein Wort folgt, das ihr Verb sein kann ('Es wächst [1], und [2] zeigt dies.' las 'Es wächst zeigt dies.')."
+blocks = [
+    { kind = "paragraph", text = "Es wächst [1], und [2] zeigt dies." },
+    { kind = "paragraph", text = "Es wächst (Lee, 2020), und (Müller, 2019) zeigt dies." },
+    { kind = "paragraph", text = "Frühere Arbeiten [1], [2] und [3] zeigten dies." },
+]
+expected = [
+    "Es wächst, und Quelle 2 zeigt dies.",
+    "Es wächst, und Müller zeigt dies.",
+    "Frühere Arbeiten zeigten dies.",
+]
+
+[[case]]
+id = "de-units-the-year-of-a-date-carries-no-unit"
+audit = 0
+issue = 2199
+language = "de"
+goal = "Das Jahr eines ausgeschriebenen Datums (Tag, Monat und Jahr oder Monat und Jahr) trägt keine Einheit, wie der Tag eines ISO-Datums (#2057): das Zeichen bleibt wie gedruckt ('Am 12. März 2019 W' las sich '2019 Watt'), auch nach einem in Hunderten gelesenen Jahr. Ein Jahr direkt nach 'in', 'im', 'im Jahr', 'seit' oder 'bis' trägt keine Einheit aus einem Buchstaben, wo dieser ein Initial ist: ein Großbuchstabe mit Punkt vor einem großgeschriebenen Wort, das keinen Satz eröffnet. Eine Größe nach dem Datum und eine Zahl, die kein Jahr ist, behalten ihre Einheit."
+blocks = [
+    { kind = "paragraph", text = "Am 12. März 2019 W war es." },
+    { kind = "paragraph", text = "Am zwölften März 2019 W war es." },
+    { kind = "paragraph", text = "Am 12. März 1998 W war es." },
+    { kind = "paragraph", text = "Im März 2019 h war es." },
+    { kind = "paragraph", text = "Am 12. März 2019 A. Müller schrieb dies." },
+    { kind = "paragraph", text = "Im Jahr 2019 V. Müller sprach." },
+    { kind = "paragraph", text = "Im Jahr 1998 A. Müller schrieb dies." },
+    { kind = "paragraph", text = "Seit 2019 A. Müller schrieb." },
+    { kind = "paragraph", text = "Am 2019-03-12 W war es." },
+    { kind = "paragraph", text = "Die Spannung stieg bis 2000 V. Danach fiel sie." },
+    { kind = "paragraph", text = "Am 12. März 2019 5 m Regen." },
+    { kind = "paragraph", text = "Es waren 2019 kg." },
+]
+expected = [
+    "Am zwölften März 2019 W war es.",
+    "Am zwölften März 2019 W war es.",
+    "Am zwölften März 19 hundert 98 W war es.",
+    "Im März 2019 h war es.",
+    "Am zwölften März 2019 A. Müller schrieb dies.",
+    "Im Jahr 2019 V. Müller sprach.",
+    "Im Jahr 19 hundert 98 A. Müller schrieb dies.",
+    "Seit 2019 A. Müller schrieb.",
+    "Am 2019-03-12 W war es.",
+    "Die Spannung stieg bis 2000 Volt. Danach fiel sie.",
+    "Am zwölften März 2019 5 Meter Regen.",
+    "Es waren 2019 Kilogramm.",
+]
+
+[[case]]
+id = "de-citations-a-heading-with-a-round-bracket-around-numeric-citations-reads-every-source"
+audit = 0
+issue = 2284
+language = "de"
+goal = "In einer Überschrift nur aus Quellenangaben (#1281) zählt jede runde Klammer um nummerierte Quellenangaben (mit oder ohne Leitwörter, neben einer weiteren Quelle oder geschachtelt) so, als stünden Klammer und Leitwörter nicht da, sodass jede Quelle in beiden Läufen gelesen wird (#2284, Entscheid vom 25. Dez. 2026). Eine Überschrift mit eigenem Wort behält die Einschubregel ('Methoden (vgl. [1]) [2]' -> 'Methoden')."
+blocks = [
+    { kind = "heading", text = "(vgl. [1]) [2]" },
+    { kind = "heading", text = "[2] (vgl. [1])" },
+    { kind = "heading", text = "(vgl. [1]) und [2]" },
+    { kind = "heading", text = "(Müller, 2019) (vgl. [1])" },
+    { kind = "heading", text = "((vgl. [1]))" },
+    { kind = "heading", text = "([1]) [2]" },
+    { kind = "heading", text = "Methoden (vgl. [1]) [2]" },
+]
+expected = [
+    "Quellen 1 und 2",
+    "Quellen 2 und 1",
+    "Quellen 1 und 2",
+    "Müller, Quelle 1",
+    "Quelle 1",
+    "Quellen 1 und 2",
+    "Methoden",
+]
+
+# ---- #2247, #2248, #2249, #2281, #2285 every printed form of a unit's power --------------------
+
+[[case]]
+id = "de-citations-a-word-an-abbreviation-reads-as-is-no-author-name"
+audit = 0
+issue = 2224
+language = "de"
+goal = "Ein Wort, zu dem der Abkürzungsschritt eine Abkürzung auflöst (deren gedruckte Form kein Autorenname ist), gilt nicht als Autorenname, sodass '(Max. 1500)', '(Max. 1998)', '(Min. 1998)', '(Nr. 1998)' und '(Abb. 1998)' in beiden Läufen erhalten bleiben (#2224, Entscheid vom 25. Dez. 2026). Echte Autoren ('(Müller 1998)') gehen wie bisher."
+blocks = [
+    { kind = "paragraph", text = "(Max. 1500)" },
+    { kind = "paragraph", text = "Es waren (Max. 1500) Punkte." },
+    { kind = "paragraph", text = "Es waren (Max.1500) Punkte." },
+    { kind = "paragraph", text = "(Max. 1998)" },
+    { kind = "paragraph", text = "(Min. 1998)" },
+    { kind = "paragraph", text = "(Nr. 1998)" },
+    { kind = "paragraph", text = "(Abb. 1998)" },
+    { kind = "paragraph", text = "Es waren (Müller 1998) Punkte." },
+]
+expected = [
+    "(Maximal 1500)",
+    "Es waren (Maximal 1500) Punkte.",
+    "Es waren (Maximal 1500) Punkte.",
+    "(Maximal 1998)",
+    "(Minimal 1998)",
+    "(Nummer 1998)",
+    "(Abbildung 1998)",
+    "Es waren Punkte.",
+]
+
+[[case]]
+id = "de-links-a-marked-link-before-and-a-name-or-beside-a-bare-link-leaves-no-stray-join"
+audit = 0
+issue = 2204
+language = "de"
+goal = "Ein Link in eigenen Zeichen (Anführungszeichen, Guillemets, Hervorhebung oder '<…>') liest sich wie sein bloßer Zwilling vor 'und' und einem Namen ('Wir danken „https://a.org/a“ und Müller hier.' -> 'Wir danken Müller hier.'), während die Bedingungen von '_join_after' und ein 'und' nach einer Klammer '(https://a.org/a)' erhalten bleiben. Ein markierter Link oder ein Link allein in '(…)' oder '<…>' neben einem bloßen Link bildet einen Lauf ohne übrig bleibendes 'und' oder 'oder' (#2204, Entscheid vom 25. Dez. 2026)."
+blocks = [
+    { kind = "paragraph", text = "Wir danken „https://a.org/a“ und Müller hier." },
+    { kind = "paragraph", text = "Wir danken »https://a.org/a« und Müller hier." },
+    { kind = "paragraph", text = "Wir danken <https://a.org/a> und Müller hier." },
+    { kind = "paragraph", text = "Wir danken Müller und „https://a.org/a“ hier." },
+    { kind = "paragraph", text = "Wir nutzen „https://a.org/a“ und das Skript hier." },
+    { kind = "paragraph", text = "Das Werkzeug (https://a.org/a) und Müller zeigen es." },
+    { kind = "paragraph", text = "Es steht unter „https://a.org/a.“ und https://b.org/b. Dann mehr." },
+    { kind = "paragraph", text = "Es steht unter https://a.org/a und „https://b.org/b.“ Dann mehr." },
+    { kind = "paragraph", text = "Die Daten liegen unter (https://a.org/a) und https://b.org/b." },
+    { kind = "paragraph", text = "Die Daten liegen unter <https://a.org/a> und https://b.org/b." },
+    { kind = "paragraph", text = "Es steht unter „https://a.org/a.“ Und https://b.org/b ist neu." },
+]
+expected = [
+    "Wir danken Müller hier.",
+    "Wir danken Müller hier.",
+    "Wir danken Müller hier.",
+    "Wir danken Müller hier.",
+    "Wir nutzen und das Skript hier.",
+    "Das Werkzeug und Müller zeigen es.",
+    "Es steht. Dann mehr.",
+    "Es steht. Dann mehr.",
+    "Die Daten liegen.",
+    "Die Daten liegen.",
+    "Es steht. Und ist neu.",
+]
+
+[[case]]
+id = "de-citations-a-bracket-glued-to-an-acronym-definition-is-judged-as-spaced"
+audit = 0
+issue = 2065
+language = "de"
+goal = "Eine numerische Quellenklammer, die an die schließende Klammer einer Kurzform-Definition geklebt ist ('(MLP)[3]', '(KI)[3]', '(CNN)[12, 13]'), wird wie mit Leerzeichen dazwischen beurteilt, sodass ein Einschub in beiden Läufen entfernt wird (#2065, Entscheide vom 8. und 25. Dez. 2026). Geklebte Klammern nach einem Funktionsaufruf ('f(x)[3]'), einem einzelnen Buchstaben ('(A)[3]'), Prosa ('(siehe oben)[3]'), einem einzelnen Großbuchstaben ('(Müller)[3]') oder einem Wort ('MLP[3]') bleiben wie gedruckt."
+blocks = [
+    { kind = "paragraph", text = "Ein Mehrschichtiges Perzeptron (MLP)[3] wird genutzt." },
+    { kind = "paragraph", text = "Künstliche Intelligenz (KI)[3] wird genutzt." },
+    { kind = "paragraph", text = "Künstliche Intelligenz (KI)[3][4] wird genutzt." },
+    { kind = "paragraph", text = "Künstliche Intelligenz (KI)[3], [4] wird genutzt." },
+    { kind = "paragraph", text = "Wir nutzen ein Convolutional Neural Network (CNN)[12, 13] dafür." },
+    { kind = "paragraph", text = "Der Wert f(x)[3] wird genutzt." },
+    { kind = "paragraph", text = "Die Matrix (A)[3] wird genutzt." },
+    { kind = "paragraph", text = "Es zeigt sich (siehe oben)[3] hier." },
+    { kind = "paragraph", text = "Ein Modell (Müller)[3] wird genutzt." },
+    { kind = "paragraph", text = "Das Verfahren MLP[3] wird genutzt." },
+]
+expected = [
+    "Ein Mehrschichtiges Perzeptron (MLP) wird genutzt.",
+    "Künstliche Intelligenz, kurz KI, wird genutzt.",
+    "Künstliche Intelligenz, kurz KI, wird genutzt.",
+    "Künstliche Intelligenz, kurz KI, wird genutzt.",
+    "Wir nutzen ein Convolutional Neural Network, kurz CNN, dafür.",
+    "Der Wert f(x)[3] wird genutzt.",
+    "Die Matrix (A)[3] wird genutzt.",
+    "Es zeigt sich (siehe oben)[3] hier.",
+    "Ein Modell (Müller)[3] wird genutzt.",
+    "Das Verfahren MLP[3] wird genutzt.",
+]
+
+[[case]]
+id = "de-citations-a-join-word-before-a-bracket-that-stays-as-printed-stays"
+audit = 0
+issue = 2579
+language = "de"
+goal = "Ein Bindewort zwischen einer Quellenklammer als Einschub und einer folgenden Klammer, die wie gedruckt bleibt ('Eis (Müller, 2019) und (in geringerem Maße) Wasser'), gehört zum Satz und bleibt in beiden Läufen erhalten, wie in #2227; nur nach einem Paarwort ('sowohl … als auch', 'zwischen', 'beide') schließt sich die Klammer an (#2579, Entscheid vom 25. Dez. 2026). Vor einer Quellenklammer als Einschub geht das Bindewort weiter mit ihr ('Es gilt (RNN) und (Lee, 2020) hier.' -> 'Es gilt (RNN) hier.'), und eine Mischklammer mit Quelle ('(RNNGs; Dyer et al., 2016)') schließt Quellenläufe weiter auf beiden Seiten an (#2016, #2141)."
+blocks = [
+    { kind = "paragraph", text = "Es gilt für Eis (Müller, 2019) und (in geringerem Maße) Wasser." },
+    { kind = "paragraph", text = "Es gilt für Eis (Müller, 2019) oder (zumindest) Schnee." },
+    { kind = "paragraph", text = "Es gilt für Eis (Müller, 2019) sowie (teilweise) Schnee." },
+    { kind = "paragraph", text = "Es gilt für CNNs (Müller, 2019) und (RNN) Modelle." },
+    { kind = "paragraph", text = "Wir testeten Eis (Müller, 2019), und (wie erwartet) schmolz es." },
+    { kind = "paragraph", text = "Es gilt für Eis (Müller, 2019), (Weber, 2020) und (in geringerem Maße) Wasser." },
+    { kind = "paragraph", text = "Sowohl (Müller, 2019) als auch (RNN) zeigen dies." },
+    { kind = "paragraph", text = "Es liegt zwischen (Müller, 2019) und (RNN)." },
+    { kind = "paragraph", text = "Wir nutzen ein LSTM (Langzeitgedächtnis), und (Müller, 2019) zeigte dies." },
+    { kind = "paragraph", text = "Es gilt (Müller, 2019) und (RNNGs; Dyer et al., 2016) hier." },
+    { kind = "paragraph", text = "Es gilt (RNN) und (Lee, 2020) hier." },
+]
+expected = [
+    "Es gilt für Eis und (in geringerem Maße) Wasser.",
+    "Es gilt für Eis oder (zumindest) Schnee.",
+    "Es gilt für Eis sowie (teilweise) Schnee.",
+    "Es gilt für CNNs und (RNN) Modelle.",
+    "Wir testeten Eis, und (wie erwartet) schmolz es.",
+    "Es gilt für Eis und (in geringerem Maße) Wasser.",
+    "Sowohl Müller als auch (RNN) zeigen dies.",
+    "Es liegt zwischen Müller und (RNN).",
+    "Wir nutzen ein LSTM (Langzeitgedächtnis), und Müller zeigte dies.",
+    "Es gilt (RNNGs) hier.",
+    "Es gilt (RNN) hier.",
+]
+
+[[case]]
+id = "de-links-a-number-starting-a-quantity-or-sentence-on-the-next-line-stays"
+audit = 0
+issue = 2260
+language = "de"
+goal = "Nach einer Adresse, die auf einen Punkt endet, gehört eine Zahl in der nächsten Zeile mit einer Einheit (auch '%', '‰', '€', '°C') oder am Anfang eines neuen Satzes ('12 Patienten wurden gesehen', '12 von ihnen waren offen') nicht zur Adresse, sondern bleibt erhalten und liest sich in beiden Läufen wie mit Leerzeichen statt Zeilenumbruch (#2260, #2261, Entscheid vom 25. Dezember 2026). Eine DOI-Fortsetzung ohne Einheit ('https://doi.org/10.1000/abc.\\n123 für Details') sowie eine Zahl vor '%x' oder '€uro' gehören weiter zur Adresse."
+blocks = [
+    { kind = "paragraph", text = "Die x < https://example.org/daten.\n95 % mehr" },
+    { kind = "paragraph", text = "Die x > https://example.org/daten.\n95 %-KI" },
+    { kind = "paragraph", text = "Die x ≤ https://example.org/daten.\n95 % mehr" },
+    { kind = "paragraph", text = "Die x ≥ https://example.org/daten.\n95 € mehr" },
+    { kind = "paragraph", text = "Die x ≠ https://example.org/daten.\n95 % mehr" },
+    { kind = "paragraph", text = "Die x ± https://example.org/daten.\n95 % mehr" },
+    { kind = "paragraph", text = "Die x https://example.org/daten.\n95 % [1] mehr" },
+    { kind = "paragraph", text = "Die Daten stehen unter https://example.org/daten.\n12 Patienten wurden gesehen." },
+    { kind = "paragraph", text = "Die Daten stehen unter https://example.org/daten.\n12 von ihnen waren offen." },
+    { kind = "paragraph", text = "Die Daten stehen unter https://doi.org/10.1000/abc.\n123 für Details." },
+    { kind = "paragraph", text = "Die = https://example.org/daten.\n95 %x mehr" },
+    { kind = "paragraph", text = "Die = https://example.org/daten.\n95 €uro mehr" },
+]
+expected = [
+    "Die x <. 95 Prozent mehr",
+    "Die x >. 95 Prozent Konfidenzintervall",
+    "Die x ≤. 95 Prozent mehr",
+    "Die x ≥. 95 Euro mehr",
+    "Die x ≠. 95 Prozent mehr",
+    "Die x ±. 95 Prozent mehr",
+    "Die x. 95 Prozent [1] mehr",
+    "Die Daten stehen. 12 Patienten wurden gesehen.",
+    "Die Daten stehen. 12 von ihnen waren offen.",
+    "Die Daten stehen für Details.",
+    "Die = %x mehr",
+    "Die = €uro mehr",
+]
+
+[[case]]
+id = "de-units-millions-before-a-unit-are-plural"
+audit = 0
+issue = 2654
+language = "de"
+goal = "'Mio.' and 'Mrd.' before a unit take the number's plural, as they do alone."
+blocks = [
+    { kind = "paragraph", text = "Es kostet 3,5 Mio. €." },
+    { kind = "paragraph", text = "Es kostet 5 Mrd. € jährlich." },
+    { kind = "paragraph", text = "Es kostet 1 Mrd. €." },
+    { kind = "paragraph", text = "Es kostet 5 Mrd €." },
+]
+expected = [
+    "Es kostet 3 Komma 5 Millionen Euro.",
+    "Es kostet 5 Milliarden Euro jährlich.",
+    "Es kostet eine Milliarde Euro.",
+    "Es kostet 5 Milliarden Euro.",
+]
+
+[[case]]
+id = "de-numbers-a-comma-decimal-without-its-zero-after-a-sign"
+audit = 0
+issue = 2656
+language = "de"
+goal = "A decimal printed without its zero is read after a comparison sign, as the form with a point is; a comma anywhere else starts no number."
+blocks = [
+    { kind = "paragraph", text = "Der Effekt war klein, p < ,05." },
+    { kind = "paragraph", text = "Es gilt p<,001, d = 0,78." },
+    { kind = "paragraph", text = "Das Modell (R² = ,45) passt." },
+    { kind = "paragraph", text = "Es gilt r = −,45." },
+    { kind = "paragraph", text = "Es gilt p < ,05/3." },
+    { kind = "paragraph", text = "Er kam ,5 Minuten zu spät." },
+]
+expected = [
+    "Der Effekt war klein, p kleiner als 0 Komma 0 5.",
+    "Es gilt p kleiner als 0 Komma 0 0 1, d gleich 0 Komma 7 8.",
+    "Das Modell (R Quadrat gleich 0 Komma 4 5) passt.",
+    "Es gilt r gleich −0 Komma 4 5.",
+    "Es gilt p kleiner als ,05/3.",
+    "Er kam ,5 Minuten zu spät.",
+]
+
+[[case]]
+id = "de-numbers-a-standard-and-its-year-are-no-ratio"
+audit = 0
+issue = 2658
+language = "de"
+goal = "Die Nummer einer Norm und ihr Jahr sind kein Verhältnis."
+blocks = [
+    { kind = "paragraph", text = "Das Verfahren gem. ISO 9001:2015 gilt." },
+    { kind = "paragraph", text = "Es steht im Verhältnis 1:2." },
+]
+expected = [
+    "Das Verfahren gemäß ISO 9001:2015 gilt.",
+    "Es steht im Verhältnis 1 zu 2.",
+]
+
+[[case]]
+id = "de-numbers-two-years-with-a-slash-are-no-fraction"
+audit = 0
+issue = 2659
+language = "de"
+goal = "Zwei dreistellige Zahlen, die aufeinander folgen, sind zwei Jahre und kein Bruch."
+blocks = [
+    { kind = "paragraph", text = "Karl der Große (747/748–814) war König." },
+    { kind = "paragraph", text = "Es kamen 345/456 Personen." },
+]
+expected = [
+    "Karl der Große (747/748 bis 814) war König.",
+    "Es kamen 345 von 456 Personen.",
+]
+
+[[case]]
+id = "de-numbers-two-days-of-one-month"
+audit = 0
+issue = 2660
+language = "de"
+goal = "Zwei Tage eines Monats lesen sich beide als Ordnungszahl, mit der Endung des Worts davor."
+blocks = [
+    { kind = "paragraph", text = "Die Studie lief vom 12.–14. März 2020." },
+    { kind = "paragraph", text = "Sie lief vom 12.-14. März." },
+    { kind = "paragraph", text = "Die Tagung (12.–14. März 2020) war gut." },
+    { kind = "paragraph", text = "Die Tagung, 3. bis 5. Mai, war gut." },
+    { kind = "paragraph", text = "Sie traf sich am 12. und 14. März." },
+    { kind = "paragraph", text = "Der 3. und 5. Mai sind frei." },
+    { kind = "paragraph", text = "Vom 14.–12. März geht nicht." },
+]
+expected = [
+    "Die Studie lief vom zwölften bis vierzehnten März 2020.",
+    "Sie lief vom zwölften bis vierzehnten März.",
+    "Die Tagung (zwölfter bis vierzehnter März 2020) war gut.",
+    "Die Tagung, dritter bis fünfter Mai, war gut.",
+    "Sie traf sich am zwölften und vierzehnten März.",
+    "Der dritte und fünfte Mai sind frei.",
+    "Vom 14.–12. März geht nicht.",
+]
+
+[[case]]
+id = "de-numbers-two-labels-with-a-slash-are-no-fraction"
+audit = 0
+issue = 2663
+language = "de"
+goal = "Zwei Zahlen, die aufeinander folgen, mit Schrägstrich nach einem Wort, das nummeriert, sind zwei Nummern und kein Bruch."
+blocks = [
+    { kind = "paragraph", text = "Es ist eine Studie der Phase 2/3." },
+    { kind = "paragraph", text = "Bei Typ 1/2 gilt das." },
+    { kind = "paragraph", text = "Kapitel 3/4 zeigen das." },
+    { kind = "paragraph", text = "Rund 3/4 davon kamen." },
+]
+expected = [
+    "Es ist eine Studie der Phase 2 und 3.",
+    "Bei Typ 1 und 2 gilt das.",
+    "Kapitel 3 und 4 zeigen das.",
+    "Rund 3 Viertel davon kamen.",
+]
+
+[[case]]
+id = "de-abbreviations-sog-takes-its-ending"
+audit = 0
+issue = 2665
+language = "de"
+goal = "'sog.', 'o. g.' und 'u. g.' nehmen die Endung, die das Wort davor, das nächste Adjektiv oder das Nomen verlangt."
+blocks = [
+    { kind = "paragraph", text = "Das war im sog. Dritten Reich." },
+    { kind = "paragraph", text = "Die Rolle der sog. Eliten war groß." },
+    { kind = "paragraph", text = "Der sog. Test war gut." },
+    { kind = "paragraph", text = "Es war ein sog. Test." },
+    { kind = "paragraph", text = "Die sog. Dunkelziffer ist hoch." },
+    { kind = "paragraph", text = "Das sind die sog. freien Berufe." },
+    { kind = "paragraph", text = "Sog. Eliten kamen." },
+    { kind = "paragraph", text = "Es steht im o. g. Text." },
+    { kind = "paragraph", text = "Mit den u. g. Punkten geht es." },
+]
+expected = [
+    "Das war im sogenannten Dritten Reich.",
+    "Die Rolle der sogenannten Eliten war groß.",
+    "Der sogenannte Test war gut.",
+    "Es war ein sogenannter Test.",
+    "Die sogenannte Dunkelziffer ist hoch.",
+    "Das sind die sogenannten freien Berufe.",
+    "Sogenannte Eliten kamen.",
+    "Es steht im oben genannten Text.",
+    "Mit den unten genannten Punkten geht es.",
+]
+
+[[case]]
+id = "de-citations-object-of-citing-verb-or-initial-question-verb"
+audit = 0
+issue = 2623
+language = "de"
+goal = "Eine Quelle gleich nach einem transitiven Verb oder einem satzeröffnenden Frageverb ('Zeigt [2], dass es geht?', 'Wir folgen [4] und Müller.', 'Wir nutzen [2] dafür.') wird als Subjekt oder Objekt gelesen (Ruling vom 25. Dez. 2026, #2623); nach einem Verb mit eigenem Objekt, einem Modalverb, 'zu', einem großgeschriebenen Hauptwort ('Die Folgen [4]') oder im Nebensatz fällt sie weiter weg."
+blocks = [
+    { kind = "paragraph", text = "Zeigt [2], dass es geht?" },
+    { kind = "paragraph", text = "Zeigt (Müller, 2019), dass es geht?" },
+    { kind = "paragraph", text = "Zeigen [1, 2], dass es geht?" },
+    { kind = "paragraph", text = "Wir folgen [4] und Müller." },
+    { kind = "paragraph", text = "Wir nutzen [2] für die Analyse." },
+    { kind = "paragraph", text = "Das Modell übertrifft [2] deutlich." },
+    { kind = "paragraph", text = "Die Studie zeigt [2], dass es geht." },
+    { kind = "paragraph", text = "Daraus folgt [2], dass es geht." },
+    { kind = "paragraph", text = "Die Folgen [4] sind schwer." },
+    { kind = "paragraph", text = "Der Nutzen [2] ist groß." },
+    { kind = "paragraph", text = "Wir können diese Methode nutzen [2]." },
+    { kind = "paragraph", text = "Um diese Methode zu nutzen [2], braucht es Zeit." },
+    { kind = "paragraph", text = "Wir zeigen dies [2]." },
+    { kind = "paragraph", text = "Da dies so ist, folgt [2]." },
+    { kind = "paragraph", text = "Wie die Studie zeigt, gilt (Müller, 2019), dass es geht." },
+    { kind = "paragraph", text = "Weitere Schritte folgen [4]." },
+    { kind = "paragraph", text = "Wir vergleichen [2] mit [3]." },
+]
+expected = [
+    "Zeigt Quelle 2, dass es geht?",
+    "Zeigt Müller, dass es geht?",
+    "Zeigen Quellen 1 und 2, dass es geht?",
+    "Wir folgen Quelle 4 und Müller.",
+    "Wir nutzen Quelle 2 für die Analyse.",
+    "Das Modell übertrifft Quelle 2 deutlich.",
+    "Die Studie zeigt, dass es geht.",
+    "Daraus folgt, dass es geht.",
+    "Die Folgen sind schwer.",
+    "Der Nutzen ist groß.",
+    "Wir können diese Methode nutzen.",
+    "Um diese Methode zu nutzen, braucht es Zeit.",
+    "Wir zeigen dies.",
+    "Da dies so ist, folgt.",
+    "Wie die Studie zeigt, gilt, dass es geht.",
+    "Weitere Schritte folgen.",
+    "Wir vergleichen Quelle 2 mit Quelle 3.",
+]
+
+[[case]]
+id = "de-citations-subject-after-phrase-in-conjunction-clause-or-before-narrative"
+audit = 0
+issue = 2617
+language = "de"
+goal = "Eine einleitende Wendung gleich nach einer Konjunktion eröffnet den Teilsatz wie am Satzanfang, auch nach einem Komma hinter der Konjunktion ('Wir wissen, dass im Jahr 2019, [2] dies zeigte.', auch vor einem Hauptwort im Nebensatz); und 'und' oder 'oder' plus eine narrative Quellenangabe nach der Quelle machen beide zum Subjekt ('Jedoch, [1] und Müller (2019) zeigen dies.'), während andere Konjunktionen oder ein eigenes Subjekt sie als Randquelle belassen (Ruling vom 25. Dez. 2026, #2617)."
+blocks = [
+    { kind = "paragraph", text = "Wir wissen, dass im Jahr 2019, [2] dies zeigte." },
+    { kind = "paragraph", text = "Es ist bekannt, dass, im Jahr 2019, [2] dies zeigte." },
+    { kind = "paragraph", text = "Wir wissen, dass im Jahr 2019, [2] Rauschen nutzte." },
+    { kind = "paragraph", text = "Wir wissen, dass im Jahr 2019, (Müller, 2019) dies zeigte." },
+    { kind = "paragraph", text = "Wir wissen, dass im Jahr 2019, [2] wir dies sahen." },
+    { kind = "paragraph", text = "Wenn [1] und Müller (2019) zustimmen, gilt es." },
+    { kind = "paragraph", text = "Jedoch, [1] und Müller (2019) zeigen dies." },
+    { kind = "paragraph", text = "Im Jahr 2019, [1] oder Müller (2019) zeigten dies." },
+    { kind = "paragraph", text = "Jedoch, (Weber, 2020) und Müller (2019) zeigen dies." },
+    { kind = "paragraph", text = "Jedoch, [1] aber Müller (2019) zeigt dies." },
+    { kind = "paragraph", text = "Jedoch, [1] und wir zeigen dies." },
+]
+expected = [
+    "Wir wissen, dass im Jahr 2019, Quelle 2 dies zeigte.",
+    "Es ist bekannt, dass, im Jahr 2019, Quelle 2 dies zeigte.",
+    "Wir wissen, dass im Jahr 2019, Quelle 2 Rauschen nutzte.",
+    "Wir wissen, dass im Jahr 2019, Müller dies zeigte.",
+    "Wir wissen, dass im Jahr 2019, wir dies sahen.",
+    "Wenn Quelle 1 und Müller zustimmen, gilt es.",
+    "Jedoch, Quelle 1 und Müller zeigen dies.",
+    "Im Jahr 2019, Quelle 1 oder Müller zeigten dies.",
+    "Jedoch, Weber und Müller zeigen dies.",
+    "Jedoch, aber Müller zeigt dies.",
+    "Jedoch, und wir zeigen dies.",
+]
+
+[[case]]
+id = "de-citations-run-after-a-confidence-interval-is-its-own-run"
+audit = 0
+issue = 2212
+language = "de"
+goal = "Quellenklammern nach einem Konfidenzintervall ('KI [1, 3]' oder nach dem letzten verbundenen Intervall) bilden eine eigene Reihe, gelesen oder entfernt wie ohne das Intervall (Ruling vom 25. Dez. 2026, #2212): 'KI [1, 3] und [4]–[6] hier.' liest 'Konfidenzintervall 1 bis 3 und Quellen 4 bis 6 hier.' (las 'Quelle 4–'), 'KI [1, 3] und [4], [5] gelten.' liest 'und Quellen 4 und 5 gelten.', und eine Randreihe ohne Bindewort fällt samt Strich weg ('KI [1, 3] [4]–[6].')."
+blocks = [
+    { kind = "paragraph", text = "KI [1, 3] und [4]–[6] hier." },
+    { kind = "paragraph", text = "KI [1, 3] und [12] [1]–[3] hier." },
+    { kind = "paragraph", text = "Das 95 %-KI [1; 3] und [4], [5] gelten." },
+    { kind = "paragraph", text = "KIs [1; 3] und [2; 4] und [5]–[7] gelten." },
+    { kind = "paragraph", text = "KI [1, 3] [4]–[6]." },
+    { kind = "paragraph", text = "Das KI [1; 3] und [12] zeigen es." },
+]
+expected = [
+    "Konfidenzintervall 1 bis 3 und Quellen 4 bis 6 hier.",
+    "Konfidenzintervall 1 bis 3 und Quellen 12 und 1 bis 3 hier.",
+    "Das 95 Prozent Konfidenzintervall 1 bis 3 und Quellen 4 und 5 gelten.",
+    "Konfidenzintervalle 1 bis 3 und 2 bis 4 und Quellen 5 bis 7 gelten.",
+    "Konfidenzintervall 1 bis 3.",
+    "Das Konfidenzintervall 1 bis 3 und Quelle 12 zeigen es.",
+]
+
+[[case]]
+id = "de-citations-und-oder-after-a-confidence-interval-keeps-the-citation"
+audit = 0
+issue = 2236
+language = "de"
+goal = "Nach einem Konfidenzintervall macht 'und/oder' die Quellenklammer oder -reihe danach nötig wie 'und' und 'oder' (Ruling vom 25. Dez. 2026, #2236): 'KI [1, 3] und/oder [12] hier.' liest 'Konfidenzintervall 1 bis 3 und/oder Quelle 12 hier.' (verlor [12] zuvor); ein Randpaar 'Es gilt [1] und/oder [3] hier.' fällt weiter ganz weg (#2139)."
+blocks = [
+    { kind = "paragraph", text = "KI [1, 3] und/oder [12] hier." },
+    { kind = "paragraph", text = "KI [1, 3] und / oder [12] hier." },
+    { kind = "paragraph", text = "KI [1, 3] und/oder [4]–[6] hier." },
+    { kind = "paragraph", text = "KIs [1; 3] und [2; 4] und/oder [12] hier." },
+    { kind = "paragraph", text = "Es gilt [1] und/oder [3] hier." },
+]
+expected = [
+    "Konfidenzintervall 1 bis 3 und/oder Quelle 12 hier.",
+    "Konfidenzintervall 1 bis 3 und / oder Quelle 12 hier.",
+    "Konfidenzintervall 1 bis 3 und/oder Quellen 4 bis 6 hier.",
+    "Konfidenzintervalle 1 bis 3 und 2 bis 4 und/oder Quelle 12 hier.",
+    "Es gilt hier.",
+]
+
+[[case]]
+id = "de-citations-oder-before-a-comma-stays-where-printed"
+audit = 0
+issue = 2243
+language = "de"
+goal = "In einer nötigen Reihe von Quellenklammern bleibt 'oder' (oder 'bzw.', 'und/oder') vor einem Komma an seiner gedruckten Stelle (Ruling vom 25. Dez. 2026, #2243): 'Siehe [1] oder [2], [3].' liest 'Siehe Quellen 1 oder 2, 3.' (las 'Quellen 1, 2 oder 3'); eine Reihe mit 'oder' vor dem letzten Punkt oder nur mit 'oder' liest weiter 'Quellen 1, 2 oder 3'."
+blocks = [
+    { kind = "paragraph", text = "Siehe [1] oder [2], [3]." },
+    { kind = "paragraph", text = "Siehe [1], [2] oder [3], [4]." },
+    { kind = "paragraph", text = "Siehe [1] bzw. [2], [3]." },
+    { kind = "paragraph", text = "Siehe [1] und/oder [2], [3]." },
+    { kind = "paragraph", text = "Siehe [1], [2] oder [3]." },
+    { kind = "paragraph", text = "Siehe [1] oder [2] oder [3]." },
+]
+expected = [
+    "Siehe Quellen 1 oder 2, 3.",
+    "Siehe Quellen 1, 2 oder 3, 4.",
+    "Siehe Quellen 1 beziehungsweise 2, 3.",
+    "Siehe Quellen 1 und/oder 2, 3.",
+    "Siehe Quellen 1, 2 oder 3.",
+    "Siehe Quellen 1, 2 oder 3.",
+]
+
+[[case]]
+id = "de-citations-interval-in-square-brackets-after-interval-word"
+audit = 0
+issue = 2578
+language = "de"
+goal = "Ein Intervall aus zwei Zahlen in eckigen Klammern nach einem Intervallwort ('Spannweite', 'IQA', 'IQR', 'Interquartilsabstand', 'Bereich', 'Intervall', 'Min–Max', 'SD', 'CrI', 'HDI', 'KI', auch in runden Klammern oder mit ':') bleibt in beiden Läufen als Intervall stehen und wird nicht als Quelle entfernt ('Der Median lag bei 2 (IQA [1, 3]) Tagen.' las '… (IQA) Tagen.'); verbundene Intervalle bleiben ebenfalls, während eine einzelne Zahl ('Spannweite [1]', 'Bereich [1]') oder drei Zahlen ('Bereich [1, 2, 3]') als Quelle gelten (#2578)."
+blocks = [
+    { kind = "paragraph", text = "Der Median lag bei 2 (IQA [1, 3]) Tagen." },
+    { kind = "paragraph", text = "Der Wert war 2 (Spannweite [1, 3])." },
+    { kind = "paragraph", text = "Der Wert lag bei 2 (Interquartilsabstand [1; 3])." },
+    { kind = "paragraph", text = "Der Wert war 2 (Min–Max [1, 3]) und (Min.–Max.: [1; 3])." },
+    { kind = "paragraph", text = "Der Wert war 2 (Min/Max [1, 3])." },
+    { kind = "paragraph", text = "Der Mittelwert war 2 (SD [1, 3])." },
+    { kind = "paragraph", text = "Der Schätzer war 2 (95 %-CrI [1; 3]) und (95 %-HDI [1; 3])." },
+    { kind = "paragraph", text = "Der Median lag bei 2 (IQA: [1–3]) Tagen." },
+    { kind = "paragraph", text = "Die Spannweiten [1; 3] und [2; 4] überlappen sich." },
+    { kind = "paragraph", text = "Die Spannweiten [1,2; 3,4] und [2; 4] überlappen sich." },
+    { kind = "paragraph", text = "Der Wert war 2 (Spannweite [1])." },
+    { kind = "paragraph", text = "Der Bereich [1] ist groß." },
+    { kind = "paragraph", text = "Der Bereich [1, 2, 3] ist groß." },
+]
+expected = [
+    "Der Median lag bei 2 (IQA [1, 3]) Tagen.",
+    "Der Wert war 2 (Spannweite [1, 3]).",
+    "Der Wert lag bei 2 (Interquartilsabstand [1; 3]).",
+    "Der Wert war 2 (Min–Max [1, 3]) und (Min.–Max.: [1; 3]).",
+    "Der Wert war 2 (Min und Max [1, 3]).",
+    "Der Mittelwert war 2 (SD [1, 3]).",
+    "Der Schätzer war 2 (95 Prozent-CrI [1; 3]) und (95 Prozent-HDI [1; 3]).",
+    "Der Median lag bei 2 (IQA: [1 bis 3]) Tagen.",
+    "Die Spannweiten [1; 3] und [2; 4] überlappen sich.",
+    "Die Spannweiten [1 Komma 2; 3 Komma 4] und [2; 4] überlappen sich.",
+    "Der Wert war 2 (Spannweite).",
+    "Der Bereich ist groß.",
+    "Der Bereich ist groß.",
+]
+
+[[case]]
+id = "de-statistics-a-named-arrow-after-a-removed-citation-is-the-symbol"
+audit = 0
+issue = 2218
+language = "de"
+goal = "Ein im Satz benannter Pfeil bleibt ein Zeichen, auch wenn eine nicht gelesene Quelle davor steht (#1411); zwischen zwei Aussagen wird er weiter als Wort gelesen."
+blocks = [
+    { kind = "paragraph", text = "Der Pfeil [5] ⇒ bezeichnet die Folgerung." },
+    { kind = "paragraph", text = "Der Pfeil (Müller, 2019) ⇒ bezeichnet die Folgerung." },
+    { kind = "paragraph", text = "Es regnet [5] ⇒ nasse Straßen." },
+    { kind = "paragraph", text = "Wir verwenden [5] ⇒ selten." },
+]
+expected = [
+    "Der Pfeil ⇒ bezeichnet die Folgerung.",
+    "Der Pfeil ⇒ bezeichnet die Folgerung.",
+    "Es regnet daraus folgt nasse Straßen.",
+    "Wir verwenden Quelle 5 daraus folgt selten.",
+]
+
+[[case]]
+id = "de-statistics-ki-is-a-confidence-interval-only-before-one"
+audit = 0
+issue = 2652
+language = "de"
+goal = "'KI' ohne Prozentangabe davor heißt nur dort 'Konfidenzintervall', wo Zahlen eines Intervalls folgen; sonst ist es die Künstliche Intelligenz, und eine Quelle danach geht wie nach jedem Wort."
+blocks = [
+    { kind = "paragraph", text = "KI (Künstliche Intelligenz) wird genutzt." },
+    { kind = "paragraph", text = "Die KI (z. B. ChatGPT) lernt." },
+    { kind = "paragraph", text = "Die KI [3] lernt." },
+    { kind = "paragraph", text = "Die KI [1]–[3] lernt." },
+    { kind = "paragraph", text = "KI (Müller, 2019) lernt." },
+    { kind = "paragraph", text = "KI: eine Einführung" },
+    { kind = "paragraph", text = "Das KI [1,2; 3,4] war breit." },
+    { kind = "paragraph", text = "Das KI (1,2–3,4) war breit." },
+    { kind = "paragraph", text = "KI: 1,2 bis 3,4" },
+    { kind = "paragraph", text = "Das 95 %-KI (Tabelle 2) war breit." },
+]
+expected = [
+    "KI, kurz für Künstliche Intelligenz, wird genutzt.",
+    "Die KI (zum Beispiel ChatGPT) lernt.",
+    "Die KI lernt.",
+    "Die KI lernt.",
+    "KI lernt.",
+    "KI: eine Einführung",
+    "Das Konfidenzintervall 1 Komma 2 bis 3 Komma 4 war breit.",
+    "Das Konfidenzintervall (1 Komma 2 bis 3 Komma 4) war breit.",
+    "Konfidenzintervall: 1 Komma 2 bis 3 Komma 4",
+    "Das 95 Prozent Konfidenzintervall (Tabelle 2) war breit.",
+]
+
+[[case]]
+id = "de-citations-s-auch-and-s-a-lead-a-citation-in-brackets"
+audit = 0
+issue = 2621
+language = "de"
+goal = "'s. auch' und 's. a.' vor einer Quelle in Klammern gehen mit ihr schon im ersten Lauf, wie 's.' und 'siehe auch' ('(s. auch Müller, 2019)'); ein Verweis im Dokument bleibt ('(s. auch Kapitel 3)')."
+blocks = [
+    { kind = "paragraph", text = "Das gilt (s. auch Müller, 2019)." },
+    { kind = "paragraph", text = "Das gilt (s. a. Müller, 2019)." },
+    { kind = "paragraph", text = "Das gilt (s.a. Müller, 2019)." },
+    { kind = "paragraph", text = "Das gilt (s. auch [3])." },
+    { kind = "paragraph", text = "Das gilt (s. a. [3], [4])." },
+    { kind = "paragraph", text = "Das gilt (vgl. Weber, 2018; s. auch Müller, 2019)." },
+    { kind = "paragraph", text = "Das gilt (s. auch https://a.org/a)." },
+    { kind = "paragraph", text = "Das gilt (s. auch Kapitel 3)." },
+    { kind = "paragraph", text = "Das gilt (s. a. Abb. 2)." },
+    { kind = "paragraph", text = "Das gilt (s. auch Müller, 2019, und Kapitel 3)." },
+    { kind = "heading", text = "(s. auch [1])" },
+]
+expected = [
+    "Das gilt.",
+    "Das gilt.",
+    "Das gilt.",
+    "Das gilt.",
+    "Das gilt.",
+    "Das gilt.",
+    "Das gilt.",
+    "Das gilt (siehe auch Kapitel 3).",
+    "Das gilt (siehe auch Abbildung 2).",
+    "Das gilt (siehe auch Müller, 2019, und Kapitel 3).",
+    "Quelle 1",
+]
+
+[[case]]
+id = "de-citations-a-source-after-s-and-s-a-in-the-sentence-is-read"
+audit = 0
+issue = 2649
+language = "de"
+goal = "Nach 's.' und 's. a.' im laufenden Satz wird die Quelle gelesen wie nach 'siehe' und 'siehe auch' ('siehe Quelle 3'), ein Link geht mit dem Verweis; Sekunden ('5 s.'), eine Seite ('S. 12') sowie 's. o.' und 's. u.' ändern sich nicht."
+blocks = [
+    { kind = "paragraph", text = "Das gilt, s. [3]." },
+    { kind = "paragraph", text = "Das gilt, s. a. [3]." },
+    { kind = "paragraph", text = "Das gilt, s. auch [3]." },
+    { kind = "paragraph", text = "Das gilt, s. (Müller, 2019)." },
+    { kind = "paragraph", text = "Das gilt, s. a. (Müller, 2019)." },
+    { kind = "paragraph", text = "Das folgt aus Kapitel 3, s. [1]–[3]." },
+    { kind = "paragraph", text = "Das gilt, s. a. https://a.org/a." },
+    { kind = "paragraph", text = "Das gilt, s. auch https://a.org/a." },
+    { kind = "paragraph", text = "Es dauerte 5 s. [3]" },
+    { kind = "paragraph", text = "Es dauerte 5 s [3]." },
+    { kind = "paragraph", text = "S. 12 zeigt es [3]." },
+    { kind = "paragraph", text = "Das gilt, s. o. [3]." },
+    { kind = "paragraph", text = "Das gilt, s. u. [3]." },
+]
+expected = [
+    "Das gilt, siehe Quelle 3.",
+    "Das gilt, siehe auch Quelle 3.",
+    "Das gilt, siehe auch Quelle 3.",
+    "Das gilt, siehe Müller.",
+    "Das gilt, siehe auch Müller.",
+    "Das folgt aus Kapitel 3, siehe Quellen 1 bis 3.",
+    "Das gilt.",
+    "Das gilt.",
+    "Es dauerte 5 Sekunden.",
+    "Es dauerte 5 Sekunden.",
+    "Seite 12 zeigt es.",
+    "Das gilt, siehe oben.",
+    "Das gilt, siehe unten.",
+]
+
+[[case]]
+id = "de-citations-glued-to-a-definition-that-gives-the-long-form"
+audit = 0
+issue = 2640
+language = "de"
+goal = "Eine Quelle direkt nach einer Definition mit der Langform in der Klammer geht schon beim ersten Durchgang, wie nach einem Leerzeichen."
+blocks = [
+    { kind = "paragraph", text = "Ein GAN (Generatives Adversariales Netz)[3] wird genutzt." },
+]
+expected = [
+    "Ein GAN, kurz für Generatives Adversariales Netz, wird genutzt.",
+]
+
+[[case]]
+id = "de-units-a-raised-negative-power-is-part-of-its-compound"
+audit = 0
+issue = 2247
+language = "de"
+goal = "Ein hochgestelltes Minus ist nie eine Fußnotenmarke, also liest sich eine hochgestellte negative Potenz einer Einheit wie ihre Caret-Form (Entscheidung vom 25. Dez. 2026, #2247): '2 s⁻⁵' ist '2 pro Sekunde hoch 5' statt '2 Sekunden⁻⁵', nach 'je' wie gedruckt 'je Sekunde hoch minus 5'. Unverändert: '2 m⁴' und eine negative Potenz mit zwei Ziffern ('cm⁻¹²'), deren letzte eine Quellennummer sein kann."
+blocks = [
+    { kind = "paragraph", text = "Es sind 2 s⁻⁵ hier." },
+    { kind = "paragraph", text = "Es sind 2 m s⁻⁵ hier." },
+    { kind = "paragraph", text = "Es sind 2 cm⁻⁴ hier." },
+    { kind = "paragraph", text = "Es stieg je s⁻⁵ hier." },
+    { kind = "paragraph", text = "Es sind 5,67 × 10⁻⁸ W m⁻² K⁻⁴ hier." },
+    { kind = "paragraph", text = "Es sind 2 s⁻¹ und 2 m⁻² hier." },
+    { kind = "paragraph", text = "Es sind 2 m⁴ hier." },
+    { kind = "paragraph", text = "Es sind 1650 cm⁻¹² hier." },
+]
+expected = [
+    "Es sind 2 pro Sekunde hoch 5 hier.",
+    "Es sind 2 Meter pro Sekunde hoch 5 hier.",
+    "Es sind 2 pro Zentimeter hoch 4 hier.",
+    "Es stieg je Sekunde hoch minus 5 hier.",
+    "Es sind 5 Komma 6 7 mal 10 hoch minus 8 Watt pro Quadratmeter pro Kelvin hoch 4 hier.",
+    "Es sind 2 pro Sekunde und 2 pro Quadratmeter hier.",
+    "Es sind 2 m⁴ hier.",
+    "Es sind 1650 cm⁻¹² hier.",
+]
+
+[[case]]
+id = "de-units-a-raised-power-after-pro-before-a-hyphen"
+audit = 0
+issue = 2249
+language = "de"
+goal = "Eine hochgestellte Potenz beendet die Einheit nach 'pro' vor einem Bindestrich und einem Wort wie eine Caret-Potenz (#2174; Entscheidung vom 25. Dez. 2026, #2249): 'pro m²-Gruppe' ist in beiden Läufen 'pro Quadratmeter-Gruppe' statt 'pro m Quadrat-Gruppe'. Unverändert: 'pro A-Gruppe'."
+blocks = [
+    { kind = "paragraph", text = "Der Preis pro m²-Wohnfläche steigt." },
+    { kind = "paragraph", text = "Es kostet mehr pro m²-Gruppe hier." },
+    { kind = "paragraph", text = "Es kostet mehr pro m³-Einheit hier." },
+    { kind = "paragraph", text = "Es stieg pro m⁻¹-Gruppe hier." },
+    { kind = "paragraph", text = "Es stieg pro m^2-Gruppe hier." },
+    { kind = "paragraph", text = "Es stieg pro A-Gruppe hier." },
+]
+expected = [
+    "Der Preis pro Quadratmeter-Wohnfläche steigt.",
+    "Es kostet mehr pro Quadratmeter-Gruppe hier.",
+    "Es kostet mehr pro Kubikmeter-Einheit hier.",
+    "Es stieg pro Meter hoch minus 1-Gruppe hier.",
+    "Es stieg pro Quadratmeter-Gruppe hier.",
+    "Es stieg pro A-Gruppe hier.",
+]
+
+[[case]]
+id = "de-units-a-chain-of-powers-stays-as-printed"
+audit = 0
+issue = 2281
+language = "de"
+goal = "Eine Kette von Caret-Potenzen nach einer Einheit bleibt samt Einheit wie gedruckt (Entscheidung vom 25. Dez. 2026, #2281): '2 m^2^3' las sich '2 Quadratmeter^3', eine falsche Potenz."
+blocks = [
+    { kind = "paragraph", text = "Es sind 2 m^2^3 hier." },
+    { kind = "paragraph", text = "Es sind 2 kg^2^3 hier." },
+    { kind = "paragraph", text = "Es stieg pro m^2^3 hier." },
+    { kind = "paragraph", text = "Es sind 2 m^2 hier." },
+]
+expected = [
+    "Es sind 2 m^2^3 hier.",
+    "Es sind 2 kg^2^3 hier.",
+    "Es stieg pro m^2^3 hier.",
+    "Es sind 2 Quadratmeter hier.",
+]
+
+[[case]]
+id = "de-units-a-decimal-power-inside-a-compound"
+audit = 0
+issue = 2285
+language = "de"
+goal = "Eine Einheit nach einer Caret-Potenz mit Nachkommastellen gehört zum selben Kompositum (Entscheidung vom 25. Dez. 2026, #2285): '2 m^-1,5/s' ist '2 pro Meter hoch 1 Komma 5 pro Sekunde' in beiden Läufen. Stünden die Wörter der Einheit vor der gedruckten Zahl ('m^-1,5 kg'), bleibt der ganze Ausdruck wie gedruckt."
+blocks = [
+    { kind = "paragraph", text = "Es sind 2 m^-1,5/s hier." },
+    { kind = "paragraph", text = "Es sind 2 kg m^-1,5 s^-1 hier." },
+    { kind = "paragraph", text = "Es sind 2 m^1,5/s hier." },
+    { kind = "paragraph", text = "Es sind 2 m^1,5 und 3 s hier." },
+    { kind = "paragraph", text = "Es sind 2 m^-1,5 kg hier." },
+]
+expected = [
+    "Es sind 2 pro Meter hoch 1 Komma 5 pro Sekunde hier.",
+    "Es sind 2 Kilogramm pro Meter hoch 1 Komma 5 pro Sekunde hier.",
+    "Es sind 2 Meter hoch 1 Komma 5 pro Sekunde hier.",
+    "Es sind 2 Meter hoch 1 Komma 5 und 3 Sekunden hier.",
+    "Es sind 2 m^-1,5 kg hier.",
+]
+
+[[case]]
+id = "de-units-a-decimal-power-with-something-glued-to-it"
+audit = 0
+issue = 2285
+language = "de"
+goal = "Klebt an der Potenz mit Nachkommastellen ein Bindestrich mit Ziffer, der Doppelpunkt eines Verhältnisses oder ein 'x', sagt der Druck nicht, was gemeint ist: Einheit, Potenz und Angeklebtes bleiben in beiden Läufen wie gedruckt (Entscheidung vom 25. Dez. 2026, #2285)."
+blocks = [
+    { kind = "paragraph", text = "Es sind 2 m^-1,5-2,5 hier." },
+    { kind = "paragraph", text = "Es sind 2 s^2,5-3 hier." },
+    { kind = "paragraph", text = "Es sind 2 s^2,5:3 hier." },
+    { kind = "paragraph", text = "Es sind 2 s^2,5x hier." },
+    { kind = "paragraph", text = "Es stieg pro s^-1,5-3 hier." },
+    { kind = "paragraph", text = "Es sind 2 s^2,5 hier." },
+]
+expected = [
+    "Es sind 2 m^-1,5-2,5 hier.",
+    "Es sind 2 s^2,5-3 hier.",
+    "Es sind 2 s^2,5:3 hier.",
+    "Es sind 2 s^2,5x hier.",
+    "Es stieg pro s^-1,5-3 hier.",
+    "Es sind 2 Sekunden hoch 2 Komma 5 hier.",
+]
+
+[[case]]
+id = "de-units-a-number-a-slash-and-a-unit-are-a-rate"
+audit = 0
+issue = 2666
+language = "de"
+goal = "Eine Zahl, ein Schrägstrich direkt daran und eine Einheit oder ein Zeitwort sind eine Rate."
+blocks = [
+    { kind = "paragraph", text = "Der Puls lag bei 72/min." },
+    { kind = "paragraph", text = "Es waren 4,5 × 10⁹/l davon." },
+    { kind = "paragraph", text = "Sie übten 3-5/Woche." },
+    { kind = "paragraph", text = "Siehe 5/a dort." },
+]
+expected = [
+    "Der Puls lag bei 72 pro Minute.",
+    "Es waren 4 Komma 5 mal 10 hoch 9 pro Liter davon.",
+    "Sie übten 3 bis 5 pro Woche.",
+    "Siehe 5/a dort.",
+]
+
+[[case]]
+id = "de-units-j-with-a-full-stop-is-years"
+audit = 0
+issue = 2664
+language = "de"
+goal = "'J.' nach einer Zahl ist 'Jahre', wo der Satz weitergeht; am Satzende bleibt es Joule."
+blocks = [
+    { kind = "paragraph", text = "Die Patienten (18–65 J., 52 % w) kamen." },
+    { kind = "paragraph", text = "Die Kohorte wurde 5 J. beobachtet." },
+    { kind = "paragraph", text = "Es war nach 1 J. vorbei." },
+    { kind = "paragraph", text = "Das ist eine Energie von 5 J." },
+    { kind = "paragraph", text = "Es braucht 5 J Energie." },
+]
+expected = [
+    "Die Patienten (18 bis 65 Jahre, 52 Prozent w) kamen.",
+    "Die Kohorte wurde 5 Jahre beobachtet.",
+    "Es war nach einem Jahr vorbei.",
+    "Das ist eine Energie von 5 Joule.",
+    "Es braucht 5 Joule Energie.",
+]
+
+[[case]]
+id = "de-units-m-beside-w-counts-men"
+audit = 0
+issue = 2667
+language = "de"
+goal = "'m' neben 'w' zählt Männer, nie Meter; 'W' allein ist Watt."
+blocks = [
+    { kind = "paragraph", text = "Die Stichprobe (60 w; 60 m) war klein." },
+    { kind = "paragraph", text = "Es kamen 20 Personen (12 m, 7 w, 1 d)." },
+    { kind = "paragraph", text = "Das Kabel hat 10 m, 5 W Verlust." },
+    { kind = "paragraph", text = "Nach 3 d, 5 m weiter war Schluss." },
+]
+expected = [
+    "Die Stichprobe (60 weiblich; 60 männlich) war klein.",
+    "Es kamen 20 Personen (12 männlich, 7 weiblich, 1 divers).",
+    "Das Kabel hat 10 Meter, 5 Watt Verlust.",
+    "Nach 3 Tagen, 5 Meter weiter war Schluss.",
+]
+
+[[case]]
+id = "de-units-a-blood-pressure-is-zu"
+audit = 0
+issue = 2670
+language = "de"
+goal = "Ein Blutdruck vor mmHg liest 'zu' und die Einheit."
+blocks = [
+    { kind = "paragraph", text = "Der Blutdruck lag bei 120/80 mmHg." },
+    { kind = "paragraph", text = "Er sank um 5 mmHg." },
+]
+expected = [
+    "Der Blutdruck lag bei 120 zu 80 Millimeter Quecksilbersäule.",
+    "Er sank um 5 Millimeter Quecksilbersäule.",
+]
+
+[[case]]
+id = "de-abbreviations-a-short-month-beside-a-day-or-a-year"
+audit = 0
+issue = 2669
+language = "de"
+goal = "Ein kurzer Monat neben Tag oder Jahr wird ausgesprochen; 'Jan' allein ist ein Name."
+blocks = [
+    { kind = "paragraph", text = "Die Studie lief Jan.–März 2020." },
+    { kind = "paragraph", text = "Am 12. Dez. begann es." },
+    { kind = "paragraph", text = "Der Stand ist Okt. 2020." },
+    { kind = "paragraph", text = "Jan Müller schrieb es." },
+]
+expected = [
+    "Die Studie lief Januar bis März 2020.",
+    "Am zwölften Dezember begann es.",
+    "Der Stand ist Oktober 2020.",
+    "Jan Müller schrieb es.",
+]
+
+[[case]]
+id = "de-numbers-ordinals-of-one-noun-share-its-case"
+audit = 0
+issue = 2672
+language = "de"
+goal = "Ordnungszahlen vor einem Wort teilen seinen Fall."
+blocks = [
+    { kind = "paragraph", text = "Im 19. und 20. Jahrhundert war das so." },
+    { kind = "paragraph", text = "Im 19./20. Jh. war das üblich." },
+    { kind = "paragraph", text = "Er kam am 3., 4. und 5. Mai." },
+    { kind = "paragraph", text = "Sie ging in die 1. und 2. Klasse." },
+    { kind = "paragraph", text = "Es waren 3. und 4. Die Studie folgt." },
+]
+expected = [
+    "Im neunzehnten und zwanzigsten Jahrhundert war das so.",
+    "Im neunzehnten und zwanzigsten Jahrhundert war das üblich.",
+    "Er kam am dritten, vierten und fünften Mai.",
+    "Sie ging in die erste und zweite Klasse.",
+    "Es waren 3. und 4. Die Studie folgt.",
+]
+
+[[case]]
+id = "de-numbers-a-bible-verse-is-no-decimal"
+audit = 0
+issue = 2668
+language = "de"
+goal = "Kapitel und Vers nach dem Namen eines Buches sind keine Dezimalzahl."
+blocks = [
+    { kind = "paragraph", text = "In Joh 3,16 steht es." },
+    { kind = "paragraph", text = "Vgl. Mt 5,3–12 und Röm 8,28." },
+    { kind = "paragraph", text = "In 1 Kor 13,4–7 auch." },
+    { kind = "paragraph", text = "Johannes 3,5 Punkte hatte er." },
+    { kind = "paragraph", text = "Das Gen 1,5 ist gemeint." },
+]
+expected = [
+    "In Johannes 3, 16 steht es.",
+    "Vergleiche Matthäus 5, 3 bis 12 und Römer 8, 28.",
+    "In 1 Korinther 13, 4 bis 7 auch.",
+    "Johannes 3 Komma 5 Punkte hatte er.",
+    "Das Gen 1 Komma 5 ist gemeint.",
+]
+
+[[case]]
+id = "de-numbers-a-dash-between-bracketed-labels-is-bis"
+audit = 0
+issue = 2671
+language = "de"
+goal = "Der Strich zwischen zwei Nummern in Klammern ist 'bis'; 'Gln.' sind Gleichungen."
+blocks = [
+    { kind = "paragraph", text = "Siehe Gln. (4)–(6) dazu." },
+]
+expected = [
+    "Siehe Gleichungen (4) bis (6) dazu.",
+]
+
+[[case]]
+id = "de-abbreviations-o-g-before-a-plural-and-its-verb"
+audit = 0
+issue = 2672
+language = "de"
+goal = "'o. g.' nimmt die Endung der Mehrzahl, wo ihr Verb folgt."
+blocks = [
+    { kind = "paragraph", text = "Die o. g. Punkte gelten nicht." },
+    { kind = "paragraph", text = "Die o. g. Studie zeigt es." },
+]
+expected = [
+    "Die oben genannten Punkte gelten nicht.",
+    "Die oben genannte Studie zeigt es.",
+]
+
+# ---- 26 Dec 2026: #2673, #2684 to #2687 -------------------------------------------------------
+
+[[case]]
+id = "de-numbers-a-caret-power-that-is-a-fraction"
+audit = 0
+issue = 2673
+goal = "Eine Potenz mit einem Bruch nach dem Dach liest sich als Bruch, auch nach einer Einheit (#2673)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es waren 3 MPa m^1/2 hier." },
+    { kind = "paragraph", text = "Mit x^(3/2) und x^{−2/3} geht es." },
+]
+expected = [
+    "Es waren 3 Megapascal Meter hoch ein halb hier.",
+    "Mit x hoch 3 Halbe und x hoch minus 2 Drittel geht es.",
+]
+
+[[case]]
+id = "de-numbers-a-fraction-before-a-caret-power-stays"
+audit = 0
+issue = 2688
+goal = "Ein Bruch vor einem Buchstaben mit einer Potenz nach dem Dach bleibt wie gedruckt, auf beiden Läufen (#2688)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Mit 1/3 R^2 und 1/3 m^2 geht es." },
+]
+expected = [
+    "Mit 1/3 R^2 und 1/3 m^2 geht es.",
+]
+
+[[case]]
+id = "de-numbers-e-notation-is-a-power-of-ten"
+audit = 0
+issue = 2684
+goal = "Eine Zahl in e-Schreibweise ist eine Zehnerpotenz, eine Spanne aus zweien liest sich mit 'bis' (#2684)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es galt p = 2,3e-5 dort." },
+    { kind = "paragraph", text = "Raten von 1e-4–1e-2 gehen." },
+]
+expected = [
+    "Es galt p gleich 2 Komma 3 mal 10 hoch minus 5 dort.",
+    "Raten von 10 hoch minus 4 bis 10 hoch minus 2 gehen.",
+]
+
+[[case]]
+id = "de-numbers-a-mixed-number-is-one-number"
+audit = 0
+issue = 2685
+goal = "Eine ganze Zahl mit einem Bruch ist eine Zahl, mit der Einheit danach (#2685)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es dauerte 2 1/2 Jahre, dann 5½ km." },
+    { kind = "paragraph", text = "Nach 3 3/4 Jahren war es so." },
+]
+expected = [
+    "Es dauerte zweieinhalb Jahre, dann fünfeinhalb Kilometer.",
+    "Nach 3 und 3 Viertel Jahren war es so.",
+]
+
+[[case]]
+id = "de-ordinals-before-a-feminine-noun-with-no-article"
+audit = 0
+issue = 2686
+goal = "Vor einem weiblichen Nomen ohne Artikel steht die Ordnungszahl nach 'in', 'ab', 'aus', 'nach', 'seit' im Dativ, 'Ordnung', 'Generation' und 'Wahl' nach einem Nomen im Genitiv; vor 'Phase 2' beendet die Zahl den Satz (#2686)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Das Buch liegt in 3. Auflage vor." },
+    { kind = "paragraph", text = "Es ist in 2. und 3. Auflage da." },
+    { kind = "paragraph", text = "Es gibt Effekte 2. Ordnung hier." },
+    { kind = "paragraph", text = "Verwandte 1. und 2. Grades kamen." },
+    { kind = "paragraph", text = "Der Wert lag in 3. Phase 2 begann." },
+]
+expected = [
+    "Das Buch liegt in dritter Auflage vor.",
+    "Es ist in zweiter und dritter Auflage da.",
+    "Es gibt Effekte zweiter Ordnung hier.",
+    "Verwandte ersten und zweiten Grades kamen.",
+    "Der Wert lag in 3. Phase 2 begann.",
+]
+
+[[case]]
+id = "de-years-of-age-and-so-on-and-whole-prices"
+audit = 0
+issue = 2687
+goal = "'J.' nach einem Wort des Alters ist 'Jahre', 'u. a. m.' ist 'und anderes mehr', ',-' ein Preis ohne Cent (#2687)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es waren Personen ü. 60 J." },
+    { kind = "paragraph", text = "Bücher, Hefte u. a. m. sind da." },
+    { kind = "paragraph", text = "Es kostet 1.250,– € im Jahr." },
+]
+expected = [
+    "Es waren Personen ü. 60 Jahre.",
+    "Bücher, Hefte und anderes mehr sind da.",
+    "Es kostet 1250 Euro im Jahr.",
+]
+
+[[case]]
+id = "de-abbreviations-an-adjective-takes-an-ending-before-a-noun-only"
+audit = 0
+issue = 2689
+language = "de"
+goal = "Ein abgekürztes Adjektiv nimmt die Endung, die sein Nomen verlangt, und bleibt ohne Nomen ungebeugt."
+blocks = [
+    { kind = "paragraph", text = "Die durchschn. Dauer betrug durchschn. drei Tage." },
+    { kind = "paragraph", text = "Im dt. und engl. Recht gilt das." },
+    { kind = "paragraph", text = "Ein hist. Beispiel aus der röm. Zeit." },
+    { kind = "paragraph", text = "Karl, geb. 1832, dt. Physiker, starb früh." },
+    { kind = "paragraph", text = "Der europ., amerik. und dt. Markt wuchs." },
+    { kind = "paragraph", text = "Der röm.-dt. Kaiser kam." },
+    { kind = "paragraph", text = "Nimm tgl. eine Tablette, die tgl. Dosis ist klein." },
+]
+expected = [
+    "Die durchschnittliche Dauer betrug durchschnittlich drei Tage.",
+    "Im deutschen und englischen Recht gilt das.",
+    "Ein historisches Beispiel aus der römischen Zeit.",
+    "Karl, geboren 18 hundert 32, deutscher Physiker, starb früh.",
+    "Der europäische, amerikanische und deutsche Markt wuchs.",
+    "Der römisch-deutsche Kaiser kam.",
+    "Nimm täglich eine Tablette, die tägliche Dosis ist klein.",
+]
+
+[[case]]
+id = "de-abbreviations-of-everyday-prose"
+audit = 0
+issue = 2689
+language = "de"
+goal = "Alltägliche Kurzformen, Geldbeträge und Zeitspannen lesen sich ausgeschrieben."
+blocks = [
+    { kind = "paragraph", text = "Es kostete mind. 5 EUR einschl. Porto, ggü. früher viel." },
+    { kind = "paragraph", text = "Der Preis lag zw. 5 und 10 EUR." },
+    { kind = "paragraph", text = "Siehe Rz. 5 und Abt. 3 dort." },
+    { kind = "paragraph", text = "Es dauerte 6 Wo. für 3 Pers. im Haus." },
+    { kind = "paragraph", text = "Das ist i. e. S. Kunst, eine Summe i. H. v. 500 EUR." },
+]
+expected = [
+    "Es kostete mindestens 5 Euro einschließlich Porto, gegenüber früher viel.",
+    "Der Preis lag zwischen 5 und 10 Euro.",
+    "Siehe Randziffer 5 und Abteilung 3 dort.",
+    "Es dauerte 6 Wochen für 3 Personen im Haus.",
+    "Das ist im engeren Sinne Kunst, eine Summe in Höhe von 500 Euro.",
+]
+
+[[case]]
+id = "de-both-times-of-a-range"
+audit = 0
+issue = 2692
+language = "de"
+goal = "Beide Uhrzeiten einer Spanne lesen sich als Uhrzeit, wenn 'Uhr' nur hinter der zweiten steht; ohne 'Uhr' bleiben es Zahlen."
+blocks = [
+    { kind = "paragraph", text = "Geöffnet von 9.00 bis 12.30 Uhr." },
+    { kind = "paragraph", text = "Geöffnet 9.00–12.30 Uhr." },
+    { kind = "paragraph", text = "Geöffnet 9.15-12.30 Uhr." },
+    { kind = "paragraph", text = "Zwischen 8.15 und 9.45 Uhr war Ruhe." },
+    { kind = "paragraph", text = "Geöffnet 9:00 bis 12:30 Uhr." },
+    { kind = "paragraph", text = "Es kostet 9.00 bis 12.30 Euro." },
+]
+expected = [
+    "Geöffnet von 9 Uhr bis 12 Uhr 30.",
+    "Geöffnet 9 Uhr bis 12 Uhr 30.",
+    "Geöffnet 9 Uhr 15 bis 12 Uhr 30.",
+    "Zwischen 8 Uhr 15 und 9 Uhr 45 war Ruhe.",
+    "Geöffnet 9 Uhr bis 12 Uhr 30.",
+    "Es kostet 9.00 bis 12.30 Euro.",
+]
+
+[[case]]
+id = "de-quarters-and-half-years"
+audit = 0
+issue = 2692
+language = "de"
+goal = "Ein Quartal mit seinem Jahr und ein Halbjahr lesen sich als Wörter."
+blocks = [
+    { kind = "paragraph", text = "Im Q2/2021 stieg der Umsatz." },
+    { kind = "paragraph", text = "Das Q3 1998 war schwach." },
+    { kind = "paragraph", text = "Umsatz Q4/2020" },
+    { kind = "paragraph", text = "Erst ab Q2/2021 stieg er, von Q1/2020 bis Q4/2020 nicht." },
+    { kind = "paragraph", text = "Im 1. Hj. 2020 sank er." },
+]
+expected = [
+    "Im zweiten Quartal 2021 stieg der Umsatz.",
+    "Das dritte Quartal 19 hundert 98 war schwach.",
+    "Umsatz viertes Quartal 2020",
+    "Erst ab zweitem Quartal 2021 stieg er, von erstem Quartal 2020 bis viertes Quartal 2020 nicht.",
+    "Im ersten Halbjahr 2020 sank er.",
+]
+
+[[case]]
+id = "de-per-hundred-and-map-scales"
+audit = 0
+issue = 2692
+language = "de"
+goal = "'v. H.' und 'v. T.' nach einer Zahl und ein Maßstab mit Tausenderpunkt lesen sich als Wörter."
+blocks = [
+    { kind = "paragraph", text = "Rund 20 v. H. der Fälle und 5 v. T. davon." },
+    { kind = "paragraph", text = "Es waren 20 v. H. Danach sank es." },
+    { kind = "paragraph", text = "Ein Bild v. H. Meier." },
+    { kind = "paragraph", text = "Der Maßstab war 1:25.000 hier." },
+]
+expected = [
+    "Rund 20 von hundert der Fälle und 5 von tausend davon.",
+    "Es waren 20 von hundert. Danach sank es.",
+    "Ein Bild v. H. Meier.",
+    "Der Maßstab war 1 zu 25000 hier.",
+]
+
+[[case]]
+id = "de-a-molar-solution"
+audit = 0
+issue = 2694
+language = "de"
+goal = "'M' vor einem genannten Reagenz ist molar; sonst kann es Million heißen und bleibt."
+blocks = [
+    { kind = "paragraph", text = "Mit 1 M NaOH und 0,5 M HCl." },
+    { kind = "paragraph", text = "Es kostet 5 M CHF." },
+]
+expected = [
+    "Mit 1 molar NaOH und 0 Komma 5 molar HCl.",
+    "Es kostet 5 M CHF.",
+]
+
+[[case]]
+id = "de-signs-of-sets-and-logic"
+audit = 0
+issue = 2698
+language = "de"
+goal = "Die Zeichen für Mengen und Logik, bei denen die Stimme schweigt, lesen sich als Wörter."
+blocks = [
+    { kind = "paragraph", text = "Es sei x ∈ A und y ∉ B." },
+    { kind = "paragraph", text = "Hier gilt A ⊂ B und C ⊆ D." },
+    { kind = "paragraph", text = "Die Mengen A ∪ B und A ∩ B." },
+    { kind = "paragraph", text = "Es gilt ∀x ∈ A, und ∃ y ∈ B." },
+    { kind = "paragraph", text = "Der Gradient ∇f ist klein." },
+    { kind = "paragraph", text = "Dann ist A = ∅ richtig." },
+]
+expected = [
+    "Es sei x Element von A und y nicht Element von B.",
+    "Hier gilt A Teilmenge von B und C Teilmenge von oder gleich D.",
+    "Die Mengen A vereinigt mit B und A geschnitten mit B.",
+    "Es gilt für alle x Element von A, und es gibt y Element von B.",
+    "Der Gradient Nabla f ist klein.",
+    "Dann ist A gleich die leere Menge richtig.",
+]
+
+[[case]]
+id = "de-silent-marks"
+audit = 0
+issue = 2701
+language = "de"
+goal = "Ein Strich, ein Häkchen und eine Tilde, bei denen die Stimme schweigt, lesen sich als Wörter."
+blocks = [
+    { kind = "paragraph", text = "Die Punkte K und K′ sind verschieden." },
+    { kind = "paragraph", text = "Der Kern k(x, x′) dient dazu." },
+    { kind = "paragraph", text = "Es sei y″ = 0 gegeben." },
+    { kind = "paragraph", text = "Das 5′-Ende bindet hier." },
+    { kind = "paragraph", text = "✓ Haben Sie es zitiert?" },
+    { kind = "paragraph", text = "✗ Haben Sie gefragt?" },
+    { kind = "paragraph", text = "Es sei X ∼ N(0, 1) gegeben." },
+    { kind = "paragraph", text = "Wir ziehen x ∼ D hier." },
+]
+expected = [
+    "Die Punkte K und K Strich sind verschieden.",
+    "Der Kern k(x, x Strich) dient dazu.",
+    "Es sei y zwei Strich gleich 0 gegeben.",
+    "Das 5 Strich-Ende bindet hier.",
+    "Häkchen Haben Sie es zitiert?",
+    "Kreuz Haben Sie gefragt?",
+    "Es sei X ist verteilt wie N(0, 1) gegeben.",
+    "Wir ziehen x Tilde D hier.",
+]
+
+[[case]]
+id = "de-silent-marks-that-stay"
+audit = 0
+issue = 2701
+language = "de"
+goal = "Ein Strich als Apostroph oder Anführung bleibt, wie er gedruckt ist."
+blocks = [
+    { kind = "paragraph", text = "Wie geht′s, sagt Grimm′s Buch." },
+    { kind = "paragraph", text = "Ich hab′ das ′a′ gesehen." },
+]
+expected = [
+    "Wie geht′s, sagt Grimm′s Buch.",
+    "Ich hab′ das ′a′ gesehen.",
+]
+
+[[case]]
+id = "de-silent-operators"
+audit = 0
+issue = 2703
+language = "de"
+goal = "Rechen- und Logikzeichen, bei denen eine Stimme schweigt, lesen sich als Wörter."
+blocks = [
+    { kind = "paragraph", text = "Hier gelten A ∧ B, A ∨ B und ¬A stets." },
+    { kind = "paragraph", text = "Nimm f ∘ g und 6 ÷ 2 dazu." },
+    { kind = "paragraph", text = "Nimm 3 · 4 und a · b dazu." },
+    { kind = "paragraph", text = "Es sei x ≲ 3 und y ≳ 4 gegeben." },
+    { kind = "paragraph", text = "Es sei a ≃ b und G ≅ H gegeben." },
+    { kind = "paragraph", text = "Nimm a ⊕ b ⊗ c ⊙ d dazu." },
+    { kind = "paragraph", text = "Die Abbildung x ↦ y ist neu." },
+    { kind = "paragraph", text = "Es sei x ≔ 3 und y := 4 gegeben." },
+    { kind = "paragraph", text = "Es sei a ≻ b und A ⪰ 0 gegeben." },
+    { kind = "paragraph", text = "Es sei θ = ∑ xi und Z = ∏ xi gegeben." },
+    { kind = "paragraph", text = "Dann ist x⊤y = 1 und X⊤ = Y richtig." },
+    { kind = "paragraph", text = "Es gelten p≲,05 und (≲5 %) hier." },
+]
+expected = [
+    "Hier gelten A und B, A oder B und nicht A stets.",
+    "Nimm f verknüpft mit g und 6 geteilt durch 2 dazu.",
+    "Nimm 3 mal 4 und a mal b dazu.",
+    "Es sei x kleiner als oder etwa 3 und y größer als oder etwa 4 gegeben.",
+    "Es sei a ungefähr gleich b und G kongruent zu H gegeben.",
+    "Nimm a Plus im Kreis b Mal im Kreis c Punkt im Kreis d dazu.",
+    "Die Abbildung x wird abgebildet auf y ist neu.",
+    "Es sei x ist definiert als 3 und y ist definiert als 4 gegeben.",
+    "Es sei a kommt nach b und A kommt nach oder ist gleich 0 gegeben.",
+    "Es sei θ gleich Summe xi und Z gleich Produkt xi gegeben.",
+    "Dann ist x transponiert y gleich 1 und X transponiert gleich Y richtig.",
+    "Es gelten p kleiner als oder etwa ,05 und (kleiner als oder etwa 5 Prozent) hier.",
+]
+
+[[case]]
+id = "de-marks-over-a-symbol"
+audit = 0
+issue = 2709
+language = "de"
+goal = "Dach, Querstrich, Tilde und Punkt über einem Symbol werden gelesen."
+blocks = [
+    { kind = "paragraph", text = "Der Schätzer θ̂ und x̄ = 4 gelten." },
+    { kind = "paragraph", text = "Es sei ŷ gegeben, dazu ẋ." },
+    { kind = "paragraph", text = "Der Spin ist 2ℏ mit ρˆ dazu." },
+]
+expected = [
+    "Der Schätzer θ-Dach und x-quer gleich 4 gelten.",
+    "Es sei y-Dach gegeben, dazu x-Punkt.",
+    "Der Spin ist 2 h-quer mit ρ-Dach dazu.",
+]
+
+[[case]]
+id = "de-weekdays-in-short"
+audit = 0
+issue = 2710
+language = "de"
+goal = "Wochentage in Kurzform werden neben einem anderen Tag, einem Datum oder 'am' ausgeschrieben."
+blocks = [
+    { kind = "paragraph", text = "Mo., 5.3., und Di. ist zu." },
+    { kind = "paragraph", text = "Mo.–Fr. ist auf, am Do. zu." },
+    { kind = "paragraph", text = "Er kam am Fr. Danach ging Fr. Müller." },
+]
+expected = [
+    "Montag, 5.3., und Dienstag ist zu.",
+    "Montag bis Freitag ist auf, am Donnerstag zu.",
+    "Er kam am Freitag. Danach ging Frau Müller.",
+]
+
+[[case]]
+id = "de-a-year-and-a-later-one-in-two-digits-is-a-range"
+audit = 0
+issue = 2711
+language = "de"
+goal = "'1990-95' mit Bindestrich wird wie '1990–95' gelesen; ein Monat, eine Norm und ein fallendes Paar bleiben."
+blocks = [
+    { kind = "paragraph", text = "Von 1990-95 stieg es, wie im Krieg 1914-18." },
+    { kind = "paragraph", text = "Die Saison 2019-20 endete." },
+    { kind = "paragraph", text = "Siehe 2010-12 und DIN 1990-95 und 1990-85." },
+]
+expected = [
+    "Von 19 hundert 90 bis 95 stieg es, wie im Krieg 1914 bis 18.",
+    "Die Saison 2019 bis 20 endete.",
+    "Siehe 2010-12 und DIN 1990-95 und 1990-85.",
+]
+
+[[case]]
+id = "de-a-rulers-number"
+audit = 0
+issue = 2713
+language = "de"
+goal = "Die Zahl eines Herrschers wird mit Artikel und im Fall des Worts vor dem Namen gelesen."
+blocks = [
+    { kind = "paragraph", text = "Ludwig XIV. regierte lange." },
+    { kind = "paragraph", text = "Unter Ludwig XIV. und Ludwig XV. blühte es." },
+    { kind = "paragraph", text = "Die Kriege Ludwigs XIV. waren teuer." },
+    { kind = "paragraph", text = "Papst Johannes Paul II. traf Königin Elisabeth II. Danach ging er." },
+    { kind = "paragraph", text = "Der Krieg gegen Kaiser Karl V. war lang, der von Katharina II. auch." },
+]
+expected = [
+    "Ludwig der Vierzehnte regierte lange.",
+    "Unter Ludwig dem Vierzehnten und Ludwig dem Fünfzehnten blühte es.",
+    "Die Kriege Ludwigs des Vierzehnten waren teuer.",
+    "Papst Johannes Paul der Zweite traf Königin Elisabeth die Zweite. Danach ging er.",
+    "Der Krieg gegen Kaiser Karl den Fünften war lang, der von Katharina der Zweiten auch.",
+]
+
+[[case]]
+id = "de-a-letter-after-a-first-name-stays"
+audit = 0
+issue = 2713
+language = "de"
+goal = "Ein abgekürzter zweiter Vorname ist keine Herrscherzahl."
+blocks = [
+    { kind = "paragraph", text = "Der Aufsatz von Karl V. Müller ist neu." },
+]
+expected = [
+    "Der Aufsatz von Karl V. Müller ist neu.",
+]
+
+[[case]]
+id = "de-numbers-short-amounts"
+audit = 0
+issue = 2721
+language = "de"
+goal = "Thousands, euros, days, hours of the day and \"3 x\" before a rhythm are read in full where their surroundings make them certain."
+blocks = [
+    { kind = "paragraph", text = "Das Modell liest 32k Token und hat 7B Parameter für 100k Nutzer." },
+    { kind = "paragraph", text = "Es kostet 30 T€ oder 5 k€ im Jahr." },
+    { kind = "paragraph", text = "Die Gabe erfolgt 3 x täglich und 2x pro Woche." },
+    { kind = "paragraph", text = "Nach 3 d und alle 5 d wurde gemessen, nach 1 d nicht." },
+    { kind = "paragraph", text = "Die Praxis hat ab 9h offen, von 14h bis 18h auch." },
+    { kind = "paragraph", text = "Der 4k-Bildschirm, 5k = 3 und der Punkt 3 d bleiben." },
+]
+expected = [
+    "Das Modell liest 32 Tausend Token und hat 7 Milliarden Parameter für 100 Tausend Nutzer.",
+    "Es kostet 30 Tausend Euro oder 5 Tausend Euro im Jahr.",
+    "Die Gabe erfolgt 3 mal täglich und 2 mal pro Woche.",
+    "Nach 3 Tagen und alle 5 Tage wurde gemessen, nach 1 Tag nicht.",
+    "Die Praxis hat ab 9 Uhr offen, von 14 Uhr bis 18 Uhr auch.",
+    "Der 4k-Bildschirm, 5k gleich 3 und der Punkt 3 d bleiben.",
+]
+
+[[case]]
+id = "de-numbers-a-world-war-and-a-ruler-in-roman-numerals"
+audit = 0
+issue = 2721
+language = "de"
+goal = "The Roman numeral before \"Weltkrieg\" is an ordinal with its ending, and a ruler's needs no full stop."
+blocks = [
+    { kind = "paragraph", text = "Der II. Weltkrieg endete." },
+    { kind = "paragraph", text = "Nach dem I. Weltkrieg und im II. Weltkrieg." },
+    { kind = "paragraph", text = "Ramses II herrschte lange." },
+    { kind = "paragraph", text = "Paul I Schmidt bleibt." },
+]
+expected = [
+    "Der zweite Weltkrieg endete.",
+    "Nach dem ersten Weltkrieg und im zweiten Weltkrieg.",
+    "Ramses der Zweite herrschte lange.",
+    "Paul I Schmidt bleibt.",
+]
+
+[[case]]
+id = "de-abbreviations-of-a-book-entry"
+audit = 0
+issue = 2721
+language = "de"
+goal = "The short forms of an edition and of a book's extent are read in full."
+blocks = [
+    { kind = "paragraph", text = "Die 2., überarb. und erw. Aufl. ist neu." },
+    { kind = "paragraph", text = "Der Band, hrsg. v. Meier, hat 300 S. m. 20 Abb. u. 5 Tab." },
+    { kind = "paragraph", text = "Siehe Tbl. 3 und Abb. 4." },
+    { kind = "paragraph", text = "Neben den 3 Abb. A und B steht mehr." },
+]
+expected = [
+    "Die 2., überarbeitete und erweiterte Auflage ist neu.",
+    "Der Band, herausgegeben von Meier, hat 300 Seiten mit 20 Abbildungen und 5 Tabellen.",
+    "Siehe Tabelle 3 und Abbildung 4.",
+    "Neben den 3 Abbildung A und B steht mehr.",
+]
+
+[[case]]
+id = "de-numbers-a-range-of-decades"
+audit = 0
+issue = 2721
+language = "de"
+goal = "Two decades joined by a dash are a range."
+blocks = [
+    { kind = "paragraph", text = "In den 1950er-60er Jahren wuchs es." },
+]
+expected = [
+    "In den 19 hundert 50er bis 60er Jahren wuchs es.",
+]
+
+[[case]]
+id = "de-numbers-a-currency-before-its-number"
+audit = 0
+issue = 2722
+language = "de"
+goal = "A currency before its number is said after it, as after the number; the voice says \"$5\" as \"Dollar fünf\"."
+blocks = [
+    { kind = "paragraph", text = "Es kostet $5 oder US$5 Mio. im Jahr." },
+    { kind = "paragraph", text = "Es kostet £5,50, €20 oder ¥500." },
+    { kind = "paragraph", text = "Er zahlte USD 5, CHF 20 und EUR 1.200." },
+    { kind = "paragraph", text = "Er zahlte 5 USD, 20 CHF und 5 Mio. $." },
+    { kind = "paragraph", text = "Es kostet $1 und US$1 Mrd. dazu." },
+    { kind = "paragraph", text = "Der Kurs EUR/USD und Preise in USD bleiben." },
+]
+expected = [
+    "Es kostet 5 Dollar oder 5 Millionen US-Dollar im Jahr.",
+    "Es kostet 5 Komma 5 0 Pfund, 20 Euro oder 500 Yen.",
+    "Er zahlte 5 US-Dollar, 20 Schweizer Franken und 1200 Euro.",
+    "Er zahlte 5 US-Dollar, 20 Schweizer Franken und 5 Millionen Dollar.",
+    "Es kostet ein Dollar und eine Milliarde US-Dollar dazu.",
+    "Der Kurs EUR/USD und Preise in USD bleiben.",
+]
+
+[[case]]
+id = "de-statistics-a-power-after-a-hat-or-a-bar"
+audit = 0
+issue = 2709
+language = "de"
+goal = "Eine Hochzahl nach Dach oder Querstrich wird mitgelesen, auch im ersten Lauf."
+blocks = [
+    { kind = "paragraph", text = "Hier stehen Σ̂⁻¹, Û⁴ und x̄²." },
+]
+expected = [
+    "Hier stehen Σ-Dach hoch minus 1, U-Dach hoch 4 und x-quer Quadrat.",
+]
+
+[[case]]
+id = "de-numbers-the-sign-of-a-cell-a-genotype-or-an-ion"
+audit = 0
+issue = 2724
+language = "de"
+goal = "Das Minus von 'CD8⁻-Zellen', 'p53−/−-Mäuse' und 'Cl⁻-Ausstrom' wird gesagt; die Stimme liest sonst 'Bindestrich' oder nichts."
+blocks = [
+    { kind = "paragraph", text = "CD8⁻-Zellen, CD8- Zellen und p53−/−-Mäuse wuchsen." },
+    { kind = "paragraph", text = "Der Ca²⁺-Einstrom und der Cl⁻-Ausstrom sanken." },
+    { kind = "paragraph", text = "Der -log10(p)-Wert und CD4- und CD8-positive Zellen." },
+]
+expected = [
+    "CD8 minus Zellen, CD8 minus Zellen und p53 minus minus Mäuse wuchsen.",
+    "Der Ca 2 plus Einstrom und der Cl minus Ausstrom sanken.",
+    "Der minus log10(p)-Wert und CD4- und CD8-positive Zellen.",
+]
+
+[[case]]
+id = "de-numbers-coordinates-bit-rates-and-pairs-with-a-unit"
+audit = 0
+issue = 2728
+language = "de"
+goal = "Koordinaten, Bitraten und Paare mit Einheit ('50/60 Hz') werden mit Wörtern gelesen, nie als Bruch."
+blocks = [
+    { kind = "paragraph", text = '''Es liegt bei 52° 31′ N, 13° 24′ O und 52,5° N.''' },
+    { kind = "paragraph", text = '''Das Netz hat 110/230 V, 50/60 Hz und 100 Mbit/s.''' },
+    { kind = "paragraph", text = '''Bei 20° C blieb 3/4 der Probe.''' },
+]
+expected = [
+    '''Es liegt bei 52 Grad 31 Minuten Nord, 13 Grad 24 Minuten Ost und 52 Komma 5 Grad Nord.''',
+    '''Das Netz hat 110/230 Volt, 50/60 Hertz und 100 Megabit pro Sekunde.''',
+    '''Bei 20 Grad C blieb 3 Viertel der Probe.''',
+]
+
+[[case]]
+id = "de-sections-of-a-law"
+audit = 0
+issue = 2729
+language = "de"
+goal = "'§§' ist 'Paragrafen', die Stimme lässt es weg; 'S.' nach einem Paragrafen ist 'Satz'."
+blocks = [
+    { kind = "paragraph", text = "Es gelten §§ 5 ff. BGB und § 6 S. 2 BGB." },
+    { kind = "paragraph", text = "Das ist ein Mangel i. S. d. §§ 5, 6 BGB, nicht i. S. d. § 7 BGB." },
+]
+expected = [
+    "Es gelten Paragrafen 5 folgende BGB und § 6 Satz 2 BGB.",
+    "Das ist ein Mangel im Sinne der Paragrafen 5, 6 BGB, nicht im Sinne des § 7 BGB.",
+]
+
+[[case]]
+id = "de-units-a-marked-letter-is-no-unit"
+audit = 0
+issue = 2726
+language = "de"
+goal = "Ein Buchstabe mit Dach nach einer Zahl bleibt ein Buchstabe, auch über einen Zeilenumbruch."
+blocks = [
+    { kind = "paragraph", text = "Es gilt 0\nÂ und 3 V̂ hier." },
+]
+expected = [
+    "Es gilt 0 A-Dach und 3 V-Dach hier.",
+]
+
+[[case]]
+id = "de-units-a-letter-that-starts-a-compound-is-no-unit"
+audit = 0
+issue = 2732
+language = "de"
+goal = "Ein Buchstabe vor 'Klasse', 'Frage' oder 'Modell' ist keine Einheit ('3 A-Klassen')."
+blocks = [
+    { kind = "paragraph", text = "Es gibt 3 A-Klassen, 2 K-Fragen und 5 V-Modelle." },
+    { kind = "paragraph", text = "Der 100 m-Lauf und die 12 V-Batterie." },
+]
+expected = [
+    "Es gibt 3 A-Klassen, 2 K-Fragen und 5 V-Modelle.",
+    "Der 100 Meter-Lauf und die 12 Volt-Batterie.",
+]
+
+[[case]]
+id = "de-symbols-a-hat-before-a-full-stop"
+audit = 0
+issue = 2733
+language = "de"
+goal = "Das Dach eines Großbuchstabens wird auch am Satzende gelesen; ein Initial bleibt."
+blocks = [
+    { kind = "paragraph", text = "Wir nehmen Ĥ." },
+    { kind = "paragraph", text = "Wir nutzen Ŷ. Dann endet es." },
+    { kind = "paragraph", text = "Das schrieb Â. Müller." },
+]
+expected = [
+    "Wir nehmen H-Dach.",
+    "Wir nutzen Y-Dach. Dann endet es.",
+    "Das schrieb Â. Müller.",
+]
+
+[[case]]
+id = "de-fractions-with-a-unit"
+audit = 0
+issue = 2739
+language = "de"
+goal = "Ein Bruch und seine Einheit werden als eine Menge gelesen: '1/2 mm' ist 'ein halber Millimeter'."
+blocks = [
+    { kind = "paragraph", text = "Der Spalt war 1/2 mm breit." },
+    { kind = "paragraph", text = "Nach 1/2 h und nach 3/4 h wurde gemessen." },
+    { kind = "paragraph", text = "Es fehlte ½ kg und ein 1/2 Liter." },
+    { kind = "paragraph", text = "Vor einer 1/2 Stunde lag eine 1/2 mm dicke Schicht auf, alle 1/2 h eine." },
+    { kind = "paragraph", text = "Die Schicht misst 1/100 mm, der Rand 3/4 cm." },
+    { kind = "paragraph", text = "Die Dosis war 1/2 mg/kg." },
+    { kind = "paragraph", text = "Es gilt E = 1/2 m v² hier." },
+]
+expected = [
+    "Der Spalt war einen halben Millimeter breit.",
+    "Nach einer halben Stunde und nach einer Dreiviertelstunde wurde gemessen.",
+    "Es fehlte ein halbes Kilogramm und ein halber Liter.",
+    "Vor einer halben Stunde lag eine einen halben Millimeter dicke Schicht auf, alle halbe Stunde eine.",
+    "Die Schicht misst ein Hundertstel Millimeter, der Rand 3 Viertel Zentimeter.",
+    "Die Dosis war ein halbes Milligramm pro Kilogramm.",
+    "Es gilt E gleich ein halb m v Quadrat hier.",
+]
+
+[[case]]
+id = "de-strand-directions-and-versions"
+audit = 0
+issue = 2740
+language = "de"
+goal = "Beide Striche einer Strangrichtung werden gelesen, und die Punkte einer Programmversion."
+blocks = [
+    { kind = "paragraph", text = "Die 5'-3'-Richtung und die 5'→3'-Synthese." },
+    { kind = "paragraph", text = "Sie läuft von 5' nach 3' mit 3',5'-cAMP." },
+    { kind = "paragraph", text = "Wir nutzten Python 3.11.2 und R 4.2.1." },
+]
+expected = [
+    "Die 5 Strich nach 3 Strich-Richtung und die 5 Strich nach 3 Strich-Synthese.",
+    "Sie läuft von 5 Strich nach 3 Strich mit 3 Strich, 5 Strich-cAMP.",
+    "Wir nutzten Python 3 Punkt 11 Punkt 2 und R 4 Punkt 2 Punkt 1.",
+]
+
+[[case]]
+id = "de-slashes-an-amount-per-something"
+audit = 0
+issue = 2742
+language = "de"
+goal = "Ein Schrägstrich zwischen einer Menge und dem, worauf sie sich bezieht, ist 'pro'."
+blocks = [
+    { kind = "paragraph", text = "Es waren 100 Zellen/Well, 10 mg/Patient, 5 Mäuse/Gruppe und 20 Patienten/Jahr." },
+    { kind = "paragraph", text = "Wir nahmen 10⁶ Zellen/ml und 30 Eltern/Lehrer, bei 60 ml/min/1,73 m² und 1 U/l." },
+]
+expected = [
+    "Es waren 100 Zellen pro Well, 10 Milligramm pro Patient, 5 Mäuse pro Gruppe und 20 Patienten pro Jahr.",
+    "Wir nahmen 10 hoch 6 Zellen pro Milliliter und 30 Eltern und Lehrer, bei 60 Milliliter pro Minute pro 1 Komma 7 3 Quadratmeter und 1 Einheit pro Liter.",
+]
+
+[[case]]
+id = "de-units-the-speed-of-a-centrifuge"
+audit = 0
+issue = 2743
+language = "de"
+goal = "In der Zentrifuge ist 'g' kein Gewicht, und 'U/min' wird ausgesprochen."
+blocks = [
+    { kind = "paragraph", text = "Die Zellen wurden bei 10.000 g zentrifugiert, dann bei 12.000 U/min." },
+    { kind = "paragraph", text = "Wir kauften 10.000 g Reis." },
+]
+expected = [
+    "Die Zellen wurden bei 10000 mal g zentrifugiert, dann bei 12000 Umdrehungen pro Minute.",
+    "Wir kauften 10000 Gramm Reis.",
+]
+
+[[case]]
+id = "de-units-kinds-of-percent-and-years"
+audit = 0
+issue = 2744
+language = "de"
+goal = "Arten von Prozent werden ausgesprochen, und 'J.' nach einer Altersspanne sind Jahre."
+blocks = [
+    { kind = "paragraph", text = "Es waren 5 Gew.-% Ni, 30 Vol.-% und 5 Mol-%." },
+    { kind = "paragraph", text = "Wir nahmen 10 % (v/v) davon." },
+    { kind = "paragraph", text = "Teilnehmer waren Erwachsene im Alter von 18–65 J." },
+    { kind = "paragraph", text = "Die Energie betrug 5 J." },
+]
+expected = [
+    "Es waren 5 Gewichtsprozent Ni, 30 Volumenprozent und 5 Molprozent.",
+    "Wir nahmen 10 Prozent (Volumen pro Volumen) davon.",
+    "Teilnehmer waren Erwachsene im Alter von 18 bis 65 Jahre.",
+    "Die Energie betrug 5 Joule.",
+]
+
+[[case]]
+id = "de-units-rates-by-area"
+audit = 0
+issue = 2748
+language = "de"
+goal = "Ein Bedarf je Fläche und Jahr und ein Ertrag je Hektar werden ausgesprochen."
+blocks = [
+    { kind = "paragraph", text = "Der Bedarf lag bei 5 kWh/m²a, davor bei 90 kWh/(m² a)." },
+    { kind = "paragraph", text = "Der Ertrag war 4 t/ha und 1 dt/ha bei 0,5 W/(m²K)." },
+]
+expected = [
+    "Der Bedarf lag bei 5 Kilowattstunden pro Quadratmeter und Jahr, davor bei 90 Kilowattstunden pro Quadratmeter und Jahr.",
+    "Der Ertrag war 4 Tonnen pro Hektar und 1 Dezitonne pro Hektar bei 0 Komma 5 Watt pro Quadratmeter und Kelvin.",
+]
+
+[[case]]
+id = "de-fractions-with-a-larger-part-and-in-compounds"
+audit = 0
+issue = 2749
+language = "de"
+goal = "Ein Bruchteil einer Einheit, ein Bruch vor einem Bindestrich und '5%ige' werden ausgesprochen."
+blocks = [
+    { kind = "paragraph", text = "Der Film war 1/20 mm dick." },
+    { kind = "paragraph", text = "Spalten von 1/2–3/4 mm." },
+    { kind = "paragraph", text = "Eine 2/3-Mehrheit im 3/4-Takt." },
+    { kind = "paragraph", text = "Eine 5%ige und eine 2,5 %ige Lösung." },
+]
+expected = [
+    "Der Film war ein Zwanzigstel Millimeter dick.",
+    "Spalten von ein halb bis 3 Viertel Millimeter.",
+    "Eine Zwei-Drittel-Mehrheit im Drei-Viertel-Takt.",
+    "Eine 5-prozentige und eine 2 Komma 5-prozentige Lösung.",
+]
+
+[[case]]
+id = "de-short-forms-of-rates-cycles-and-times"
+audit = 0
+issue = 2750
+language = "de"
+goal = "Basispunkte, ein Hell-Dunkel-Zyklus, '@' vor einer Zahl und eine Uhrzeit mit 'h'."
+blocks = [
+    { kind = "paragraph", text = "Die Zinsen stiegen um 25 Bp. auf 4 %." },
+    { kind = "paragraph", text = "Mäuse lebten im 12 h/12 h Hell-Dunkel-Zyklus." },
+    { kind = "paragraph", text = "Um 14:05 h fuhr der Zug, die Fahrt dauerte 1:30 h." },
+]
+expected = [
+    "Die Zinsen stiegen um 25 Basispunkte auf 4 Prozent.",
+    "Mäuse lebten im 12 zu 12 Stunden Hell-Dunkel-Zyklus.",
+    "Um 14 Uhr 5 fuhr der Zug, die Fahrt dauerte 1:30 h.",
+]
+
+[[case]]
+id = "de-numbers-a-range-with-a-fraction-sign"
+audit = 0
+issue = 2751
+language = "de"
+goal = "Ein Bereich mit einem Bruchzeichen wird ganz ausgesprochen."
+blocks = [
+    { kind = "paragraph", text = "Es dauerte 1–1½ Stunden, dann 1½–2 Stunden und ½–1 Stunde." },
+    { kind = "paragraph", text = "Rühren für 2-2½ h, also 1–1¼." },
+]
+expected = [
+    "Es dauerte 1 bis eineinhalb Stunden, dann eineinhalb bis 2 Stunden und ein halb bis 1 Stunde.",
+    "Rühren für 2 bis zweieinhalb Stunden, also 1 bis 1 und ein Viertel.",
+]
+
+[[case]]
+id = "de-short-forms-a-number-that-counts-no-pictures"
+audit = 0
+issue = 2735
+language = "de"
+goal = "Nach einem Exponenten oder der Nummer einer Quelle zählt die Zahl keine Abbildungen (#2735)."
+blocks = [
+    { kind = "paragraph", text = "Es gilt 1–1−t⁻⁴ Abb." },
+    { kind = "paragraph", text = "Siehe Quelle 1 Abb. und 10² Tab." },
+    { kind = "paragraph", text = "Das Buch hat 12 Abb. und 3 Tab." },
+]
+expected = [
+    "Es gilt 1 bis 1−t hoch minus 4 Abb.",
+    "Siehe Quelle 1 Abb. und 10 hoch 2 Tab.",
+    "Das Buch hat 12 Abbildungen und 3 Tabellen.",
+]
+
+[[case]]
+id = "de-links-in-a-list-with-semicolons"
+audit = 0
+issue = 2746
+language = "de"
+goal = "Links in einer Liste mit Semikolon und Bindewort fallen samt den Zeichen weg (#2746)."
+blocks = [
+    { kind = "paragraph", text = "Wir teilen die Daten https://a.org/x; und https://b.org/y; und https://c.org/z." },
+]
+expected = [
+    "Wir teilen die Daten.",
+]
+
+[[case]]
+id = "de-units-solutions-magnets-and-proteins"
+audit = 0
+issue = 2753
+language = "de"
+goal = "'N' vor einer Säure oder Lauge ist keine Kraft; 'kDa', 'T' beim Scanner und 'Ø' werden ausgesprochen."
+blocks = [
+    { kind = "paragraph", text = "Wir gaben 2 N HCl zu, bei einer Kraft von 5 N." },
+    { kind = "paragraph", text = "Die Bande bei 10 kDa stammt aus dem 3-T-Scanner und dem 7 T Magneten." },
+    { kind = "paragraph", text = "Das Rohr hat Ø 5 mm." },
+]
+expected = [
+    "Wir gaben 2 normal HCl zu, bei einer Kraft von 5 Newton.",
+    "Die Bande bei 10 Kilodalton stammt aus dem 3-Tesla-Scanner und dem 7 Tesla Magneten.",
+    "Das Rohr hat Durchmesser 5 Millimeter.",
+]
+
+[[case]]
+id = "de-short-forms-of-people-weeks-and-millions"
+audit = 0
+issue = 2753
+language = "de"
+goal = "Abkürzungen vor einem Namen, einer Jahreszahl oder einem Nomen werden ausgesprochen; 'Fr.' vor einem Datum bleibt der Freitag."
+blocks = [
+    { kind = "paragraph", text = "Es kamen mehrere Mio. Menschen und Mrd. Euro." },
+    { kind = "paragraph", text = "Hr. Meier und Fr. Müller kamen in KW 12." },
+    { kind = "paragraph", text = "Er war Jg. 1980 und ist gest. 2010, siehe lfd. Nr. 3." },
+]
+expected = [
+    "Es kamen mehrere Millionen Menschen und Milliarden Euro.",
+    "Herr Meier und Frau Müller kamen in Kalenderwoche 12.",
+    "Er war Jahrgang 19 hundert 80 und ist gestorben 2010, siehe laufende Nummer 3.",
+]
+
+[[case]]
+id = "de-fraction-ranges-and-decades"
+audit = 0
+issue = 2757
+language = "de"
+goal = "Der erste Bruch einer Spanne ist ein Bruch wie der zweite ('ein halb bis 2 Drittel'), eine Spanne voller Jahrzehnte wird mit 'bis' gelesen."
+blocks = [
+    { kind = "paragraph", text = "Bei 1/2–2/3 der Fälle half es, bei 1/3 bis 1/2 früh." },
+    { kind = "paragraph", text = "Das war in den 1990er–2000er Jahren so." },
+]
+expected = [
+    "Bei ein halb bis 2 Drittel der Fälle half es, bei ein Drittel bis ein halb früh.",
+    "Das war in den 19 hundert 90er bis 2000er Jahren so.",
+]
+
+[[case]]
+id = "de-addresses-titles-and-taxes"
+audit = 0
+issue = 2757
+language = "de"
+goal = "'St.' vor einem Namen, 'Str.' vor einer Hausnummer, Titel und Steuern werden ausgesprochen."
+blocks = [
+    { kind = "paragraph", text = "Dipl.-Ing. Schulz und Univ.-Prof. Meier zogen nach St. Gallen, Hauptstr. 5." },
+    { kind = "paragraph", text = "Der Preis von 5 ct/kWh gilt ohne USt. und steht im BGBl. I." },
+    { kind = "paragraph", text = "Angaben, z. B. Mio. Euro, sind gerundet." },
+]
+expected = [
+    "Diplom-Ingenieur Schulz und Universitäts-Professor Meier zogen nach Sankt Gallen, Hauptstraße 5.",
+    "Der Preis von 5 Cent pro Kilowattstunde gilt ohne Umsatzsteuer und steht im Bundesgesetzblatt I.",
+    "Angaben, zum Beispiel Millionen Euro, sind gerundet.",
+]
+
+[[case]]
+id = "de-round-year-before-a-power"
+audit = 0
+issue = 2758
+language = "de"
+goal = "Eine volle Hundert vor der Potenz eines Buchstabens bleibt eine Zahl, in beiden Läufen; ohne Potenz ist sie ein Jahr."
+blocks = [
+    { kind = "paragraph", text = "Es waren im Jahr 1500 n² und danach mehr." },
+    { kind = "paragraph", text = "Es war im Jahr 1500 so." },
+    { kind = "paragraph", text = "Es waren im Jahr 1500 m² bebaut." },
+]
+expected = [
+    "Es waren im Jahr 1500 n² und danach mehr.",
+    "Es war im Jahr 15 hundert so.",
+    "Es waren im Jahr 15 hundert Quadratmeter bebaut.",
+]
+
+[[case]]
+id = "de-pronoun-pairs-and-panel-ranges"
+audit = 0
+issue = 2761
+language = "de"
+goal = "'er/sie' und andere Paare, von denen nur eines gilt, werden mit 'oder' gelesen, eine Spanne von Bildteilen mit 'bis'."
+blocks = [
+    { kind = "paragraph", text = "Jede Person wählte, ob er/sie sein/ihr Kind mitbringt." },
+    { kind = "paragraph", text = "Siehe Abb. 3A–C und Abb. 4a-c; das gilt i. Allg. auch hier (Anm. d. Red.)." },
+]
+expected = [
+    "Jede Person wählte, ob er oder sie sein oder ihr Kind mitbringt.",
+    "Siehe Abbildung 3A bis C und Abbildung 4a bis c; das gilt im Allgemeinen auch hier (Anmerkung der Redaktion).",
+]
+
+[[case]]
+id = "de-places-rulings-and-terms"
+audit = 0
+issue = 2764
+language = "de"
+goal = "'Frankfurt/Main' ist ein Ort und kein Paar; Urteile, Semester und 'Typ-II' werden ausgesprochen, die SS ist kein Semester."
+blocks = [
+    { kind = "paragraph", text = "Sie zog von Frankfurt/Main nach Frankfurt/Oder und zurück nach Frankfurt a. M. im Mai." },
+    { kind = "paragraph", text = "Das Urt. v. 5.3.2020, Rdnr. 12, nennt an 5/7 Tagen einen Typ-II-Fehler der SS 1942." },
+    { kind = "paragraph", text = "Im WS 2019/20 und im SoSe 2020 waren es 40 Std./Woche, siehe Pkt. 5 und Pos. 3." },
+]
+expected = [
+    "Sie zog von Frankfurt am Main nach Frankfurt an der Oder und zurück nach Frankfurt am Main im Mai.",
+    "Das Urteil vom fünften März 2020, Randnummer 12, nennt an 5 von 7 Tagen einen Typ-2-Fehler der SS 19 hundert 42.",
+    "Im Wintersemester 2019/20 und im Sommersemester 2020 waren es 40 Stunden pro Woche, siehe Punkt 5 und Position 3.",
+]
+
+[[case]]
+id = "de-minutes-hours-issues-and-directions"
+audit = 0
+issue = 2771
+language = "de"
+goal = "'Min.' nach 'in', 'ab' oder 'bis' ist die Minute, am Satzanfang das Minimum; Hefte, Himmelsrichtungen und 'kath.' werden ausgesprochen."
+blocks = [
+    { kind = "paragraph", text = "In Min. 3 und ab Min. 10 stieg der Wert, siehe Abb. 3 A–C." },
+    { kind = "paragraph", text = "Min. 5 Personen kamen in die kath. Kirche östl. von Bonn, 50° nördl. Breite." },
+    { kind = "paragraph", text = "Der Preis inkl. MwSt. steht in Bd. 3, H. 2, für die Sek. II." },
+]
+expected = [
+    "In Minute 3 und ab Minute 10 stieg der Wert, siehe Abbildung 3 A bis C.",
+    "Minimal 5 Personen kamen in die katholische Kirche östlich von Bonn, 50 Grad nördlicher Breite.",
+    "Der Preis inklusive Mehrwertsteuer steht in Band 3, Heft 2, für die Sekundarstufe 2.",
+]
+
+[[case]]
+id = "de-dates-in-pairs-and-time-spans"
+audit = 0
+issue = 2772
+language = "de"
+goal = "Das zweite Datum nach 'und' beugt sich wie das erste, ein Datum nach 'seit' oder 'ab' wird gelesen, und vor einer Zeitspanne heißt '<' 'weniger als'."
+blocks = [
+    { kind = "paragraph", text = "Am 3.5. und 4.5.2019 fand die Tagung statt; seit 1.1.2020 ruht sie." },
+    { kind = "paragraph", text = "Es dauerte in < 5 min an, sonst (> 24 h), bei p < 0,05." },
+    { kind = "paragraph", text = "Zw. 1990 u. 2000 gab es 5,3 Mio. Einw. und 10 mg i.v. gg. 17 Uhr." },
+]
+expected = [
+    "Am dritten Mai und vierten Mai 2019 fand die Tagung statt; seit erstem Januar 2020 ruht sie.",
+    "Es dauerte in weniger als 5 Minuten an, sonst (mehr als 24 Stunden), bei p kleiner als 0 Komma 0 5.",
+    "Zwischen 19 hundert 90 und 2000 gab es 5 Komma 3 Millionen Einwohner und 10 Milligramm intravenös gegen 17 Uhr.",
 ]

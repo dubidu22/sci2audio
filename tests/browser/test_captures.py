@@ -332,7 +332,11 @@ def test_c_pauses_opens_the_card_box_with_its_front_and_saves_with_ctrl_enter(
     page = signed_in
     make_audiobook(page, live)
     # the dock's four keys in the design's order; Card opens a box, so it is never pressed
+    page.set_viewport_size({"width": 1280, "height": 800})
     keys = page.locator(".capkeys button")
+    assert page.locator(".capkey .lbl").evaluate_all(
+        "labels => labels.length === 4 && labels.every(el => el.offsetWidth > 1)"
+    )
     expect(keys).to_have_count(4)
     assert [keys.nth(n).get_attribute("id") for n in range(4)] == [
         "capture-note",
@@ -1114,7 +1118,7 @@ def test_at_1440_and_1280_px_the_keys_and_flags_fit_and_below_the_panel_overlays
 ) -> None:
     page = signed_in
     make_audiobook(page, live)
-    for width, words in ((1440, True), (1280, False)):
+    for width in (1440, 1280):
         page.set_viewport_size({"width": width, "height": 900})
         page.evaluate(
             "() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))"
@@ -1138,11 +1142,11 @@ def test_at_1440_and_1280_px_the_keys_and_flags_fit_and_below_the_panel_overlays
             box = flag.bounding_box()
             assert box is not None
             assert box["x"] + box["width"] <= end, (width, box, end)
-        # at 1399 px and below the words drop and the key caps stay (DESIGN.md)
-        label = page.locator("#capture-note .lbl").bounding_box()
-        assert label is not None
-        assert (label["width"] > 1) is words, (width, label)
-        expect(page.locator("#capture-note kbd")).to_be_visible()
+        for kind in ("note", "quote", "card", "mark"):
+            label = page.locator(f"#capture-{kind} .lbl").bounding_box()
+            assert label is not None
+            assert label["width"] > 1, (width, kind, label)
+            expect(page.locator(f"#capture-{kind} kbd")).to_be_visible()
         expect(page.locator("#capture-note")).to_have_accessible_name(re.compile("Note"))
         for key in "qm":  # clear the sentence for the next width
             page.keyboard.press(key)

@@ -34,6 +34,7 @@ bytes.other = "{n} Byte"
 close = "Schließen"
 
 [library]  # die Bibliothek, die Startseite (#389, DESIGN.md „Library“)
+start_here = "Öffnen Sie ein Dokument und prüfen Sie den Text ohne Stimme. Zum Anhören können Sie die Stimme später einrichten."
 title = "Bibliothek"
 sub.one = "1 Dokument auf diesem Computer"
 sub.other = "{n} Dokumente auf diesem Computer"
@@ -138,6 +139,14 @@ file_report_md = "Bericht zum Lesen"
 file_report_json = "JSON, Bericht als Daten"  # beginnt mit dem Text des Links selbst (#1821)
 
 [check]
+effects = "Was sich beim Hören ändert"
+effects_hint = "Nur angewandte Änderungen in der ausgewählten Lesung zählen als hörbar. Jede Änderung gehört zu einer Gruppe. Pro Gruppe sehen Sie ein Beispiel."
+omitted = "Ausgelassen"
+announced = "Kurze Hinweise"
+reworded = "Anders vorgelesen"
+inactive = "Nicht als hörbar gezählt"
+examples = "Diese Kategorie prüfen"
+unchanged = "Keine Änderungen vorgeschlagen."
 switches = "Vorzunehmende Änderungen"
 switches_hint = "Wählen Sie, wie jede Art gelesen wird. Schalten Sie eine Art aus oder wählen Sie „Wie gedruckt lesen“, um diesen Text so zu hören, wie er gedruckt ist."
 # die Zahlen einer Art, nur die über null, mit Kommas verbunden (#1513)
@@ -243,6 +252,8 @@ tables-and-figures = "Tabellen und Abbildungen"
 code = "Codeblöcke"
 
 [voice]
+narration = "Deutsche Stimme"
+local_hint = "Alle drei Stimmen laufen lokal. Kokoro ist schneller. Qwen liest Wörter und buchstabierte Abkürzungen im selben Tempo."
 choose = "Stimme"
 accent_female = "{name}, {accent}, weiblich"
 accent_male = "{name}, {accent}, männlich"
@@ -433,8 +444,17 @@ done = "{name} wurde entfernt."
 back = "Zurück zur Bibliothek"
 
 [setup]
+recommend = "Empfohlen für die Sprache dieses Dokuments: {name}"
+back = "Zurück zu den Stimmeinstellungen des Dokuments"
+qwen_title = "Weitere deutsche Stimmen · Qwen F1 und M2"
+qwen_intro = "F1 ist weiblich, M2 männlich. Die Einrichtung installiert eine eigene Python-Umgebung und erzeugt beide Stimmen auf diesem Mac. Halten Sie 6 GB frei. Das temporäre VoiceDesign-Modell wird danach entfernt."
+qwen_hosts = "Mit „Qwen herunterladen“ stimmen Sie dem Download der Modelle, der Software und der fehlenden deutschen Stimmdateien von {hosts} und release-assets.githubusercontent.com zu. Ihre Dokumente und Aufnahmen bleiben auf diesem Mac."
+qwen_details = "Dateien und Lizenzen"
+qwen_download = "Qwen herunterladen ({size})"
+qwen_ready = "Qwen F1 und M2 sind installiert. Wählen Sie bei einem deutschen Dokument in Schritt 2 eine Stimme aus."
+german_all = "Deutsche Stimmen · Thorsten, F1 und M2"
 title = "Stimme einrichten"
-intro = "sci2audio spricht mit Kokoro-Stimmen: englischen Stimmen und der deutschen Stimme Thorsten. Ihre Dateien gehören nicht zu sci2audio und werden einmal heruntergeladen, nur wenn Sie das hier starten. Danach braucht sci2audio kein Netz; nur die Suche nach Updates und die KI-Auswahl nutzen es, und nur, wenn Sie sie einschalten."
+intro = "Der Standarddownload enthält englische Stimmen und die deutsche Stimme Thorsten. Die Stimmen eines Pakets nutzen gemeinsame Dateien. Nach der Installation funktionieren sie offline."
 installed = "Die Stimme ist installiert. Es muss nichts heruntergeladen werden."
 pack_en = "Englische Stimmen (Kokoro)"
 pack_de = "Deutsche Stimme Thorsten (Kokoro, von Thorsten-Voice)"
@@ -447,18 +467,20 @@ stop = "Hörprobe anhalten: {name}"
 play_short = "Hörprobe abspielen"
 stop_short = "Hörprobe anhalten"
 voice_missing = "Nicht installiert: {size} herunterzuladen"
-files = "Herunterzuladende Dateien"
+files = "Standard-Sprachpakete"
+details = "Dateien und Lizenzen"
 files_of = "Dateien von {name}"
 file = "Datei"
 size = "Größe"
 licence = "Lizenz"
-total = "Insgesamt etwa {size}, davon fehlen noch {missing}."
+total = "Noch {missing} herunterzuladen"
 hosts = "Der Download verbindet sich mit diesen Hosts:"
 consent = "Ich bin einverstanden, diese Dateien von diesen Hosts herunterzuladen."
 privacy = "Was sci2audio mit dem Netz und Ihren Dateien macht"
 download = "Stimme herunterladen ({size})"
 
 [listen]
+play_at = "Ab hier abspielen"
 title = "Anhören: {name}"
 ai_notice = "Dieses Hörbuch liest eine synthetische Stimme ({voice}), erstellt mit sci2audio."
 link = "Mit dem Text anhören"
@@ -466,7 +488,6 @@ player = "Wiedergabe"
 previous_sentence = "Vorheriger Satz"
 next_sentence = "Nächster Satz"
 back_to_reading = "Zurück zur Lesestelle"
-follow = "Beim Lesen mitscrollen"
 speed = "Tempo"  # die Abspielgeschwindigkeit des Players (#152)
 speed_value = "{value}×"
 resume = "Sie haben in Kapitel {n} bei {time} aufgehört:"  # der Titel des Kapitels folgt (#153)
@@ -501,7 +522,7 @@ pane_formula_numbered = "Formel {label}"
 figures = "Abbildungen"  # der Abbildungsbereich neben dem Text: seine Abbildungen, Tabellen, Formeln und Codeblöcke (#2297)
 figures_minimise = "Abbildungsbereich minimieren"  # der Knopf in seinem Kopf: er faltet ihn zu einer schmalen Leiste "Abbildungen" (#2299)
 figures_restore = "Abbildungsbereich zeigen"  # der Knopf der Leiste, der den Bereich zurückholt (#2299)
-figures_first = "Die erste Abbildung erscheint hier"  # die eine Zeile des Bereichs vor seinem ersten Eintrag (#2299)
+figures_first = "Abbildungen, Tabellen, Formeln und Code erscheinen beim Hören. Minimieren Sie den Bereich für mehr Platz zum Lesen."  # die eine Zeile des Bereichs vor seinem ersten Eintrag (#2299)
 figures_resize = "Breite des Abbildungsbereichs ändern"  # der Griff zwischen Text und Bereich: ziehen oder mit den Pfeiltasten bewegen; Eingabe faltet den Bereich (#2301)
 area_minimised = "Minimiert"  # was der Griff eines Bereichs sagt, solange der Bereich zu seiner Leiste gefaltet ist (#2301)
 shown_beside = "Daneben gezeigt"  # der Knopf eines Hinweises, solange der Abbildungsbereich seinen Eintrag zeigt: er holt den Eintrag im Bereich nach oben (#2300)
@@ -684,6 +705,7 @@ page = "S. {page}"  # in der Überschrift jedes Fundstücks in der Markdown- und
 cards = "Lernkarten"
 
 [player]  # das Skript des Players (#78)
+chapter_only = "Kapitel {n} von {total}"
 play = "Abspielen"
 pause = "Anhalten"
 chapter = "Kapitel {n} von {total}:"  # der Titel folgt, in der Sprache des Texts
@@ -759,6 +781,7 @@ book_saving = "{name} wird gespeichert."
 not_stopped = "Die Stimme hat nicht innerhalb von zwei Minuten angehalten, darum wurde nichts gelöscht. Versuchen Sie es erneut mit „Abbrechen“, oder warten Sie, bis der Auftrag endet."
 
 [phase]
+qwen_setup = "Qwen wird eingerichtet und beide Stimmen werden erzeugt"
 reading = "die Datei wird gelesen"
 layout = "der Text wird gesucht"
 text-steps = "der Text wird vorbereitet"
@@ -854,6 +877,7 @@ title = "Datenschutz: Was auf diesem Computer bleibt"
 intro = "sci2audio ist ein Programm auf Ihrem Computer, kein Onlinedienst. Diese Seite sagt, was es mit Ihren Dateien macht und wann es das Netz nutzt. Solange Sie nichts einschalten, erhält niemand Ihre Daten: weder die Entwickler von sci2audio noch sonst jemand. Die eine Funktion, die Text eines Dokuments irgendwohin sendet, die KI-Auswahl, ist aus, bis Sie sie einschalten."
 local_title = "Nichts verlässt diesen Computer, außer Sie schalten es ein"
 local = "Solange Sie nichts einschalten, sendet sci2audio nichts irgendwohin: keine Telemetrie, keine Nutzungsstatistik, keine Absturzberichte, keine Suche nach Updates und keinen Text Ihrer Dokumente. Es braucht kein Konto und keinen Onlinedienst. Die Datei lesen, den Text vorbereiten und ihn sprechen geschieht alles auf diesem Computer; auch die Stimme Kokoro läuft hier, und ihren Bibliotheken ist vorgegeben, offline zu bleiben. Zwei Dinge nutzen das Netz erst, wenn Sie sie einschalten, beide sind unten beschrieben: die Suche nach Updates und die KI-Auswahl. Installierte Textschritt-Plugins sind Code anderer Leute: siehe unten."
+qwen = "Über „Qwen herunterladen“ laden Sie die optionalen Modelle und die Laufzeitumgebung von Hugging Face, GitHub, release-assets.githubusercontent.com und files.pythonhosted.org. Die Stimmen und das Hörbuch entstehen offline auf diesem Mac."
 network_title = "Der Download der Stimme, den Sie starten"
 network = "sci2audio lädt die Stimmdateien erst herunter, nachdem Sie auf der Seite der Stimme das Kästchen für Ihr Einverständnis angekreuzt und „Stimme herunterladen“ gedrückt haben. Diese Seite nennt jede Datei mit Größe und Lizenz, bevor etwas geladen wird. Nach dem Download braucht sci2audio kein Netz, außer Sie schalten die Suche nach Updates oder die KI-Auswahl ein."
 voice_link = "Zur Seite der Stimme"
@@ -889,8 +913,9 @@ settings = "Ihre Auswahl für das nächste Dokument: Änderungen, Stimme, Tempo 
 voice_label = "Stimmordner"
 voice = "Die Stimmdateien, die Sie heruntergeladen haben, mit dem englischen Sprachmodell, das die Stimme braucht."
 remove = "Um ein Dokument zu entfernen, nutzen Sie „Dieses Dokument entfernen“ auf seiner Seite oder in der Bibliothek. Dabei werden auch die Hörbuchdateien gelöscht, die sci2audio in den eigenen Hörbuchordner des Dokuments geschrieben hat und die seitdem unverändert sind, außer Sie kreuzen „Hörbuchdateien behalten“ an; jede andere Datei bleibt, ebenso ein Hörbuch, das erstellt wurde, bevor jedes Dokument einen eigenen Ordner hatte. Um alles zu entfernen, was sci2audio behält, beenden Sie es und löschen Sie die Projektordner, die Einstellungsdatei und den Stimmordner. Ihre Hörbücher bleiben, wo sie sind, bis Sie sie löschen."
-cookies_title = "Cookies"
-cookies = "sci2audio setzt höchstens elf Cookies. Sie gehören zur eigenen Adresse dieses Computers, 127.0.0.1, also sendet Ihr Browser sie nie anderswohin: Eines heißt „sci2audio-“ mit der Nummer des Ports, enthält den Schlüssel des aktuellen Starts und gilt nicht mehr, sobald sci2audio beendet ist; sechs weitere werden nur gesetzt, wenn Sie auf der Seite Einstellungen etwas wählen, und behalten diese Wahl für ein Jahr: die Sprache („en“ oder „de“) in sci2audio-language, die Darstellung („system“, „light“ oder „dark“) in sci2audio-theme, ob der gelesene Satz angesagt wird („on“ oder „off“) in sci2audio-announce, ob die Tastenkürzel wirken („on“ oder „off“) in sci2audio-keys, ob kurze Töne erklingen, etwa beim Festhalten („on“ oder „off“) in sci2audio-sounds und das Zeichen für ein still übersprungenes Element („flash“, „sound“ oder „none“) in sci2audio-silent-cue. Ein weiteres, sci2audio-player-speed, wird nur gesetzt, wenn Sie das Tempo auf der Seite „Anhören“ ändern, und behält es für ein Jahr und für jedes Dokument: eine Zahl von „0.50“ bis „3.00“, etwa „1.25“. Ein weiteres, sci2audio-figures-pane, wird nur gesetzt, wenn Sie den Abbildungsbereich auf der Seite „Anhören“ oder auf der Seite Einstellungen minimieren, wieder zeigen oder in der Breite ändern, und behält für ein Jahr und für jedes Dokument, wie Sie ihn verlassen haben: „shown“ oder „minimised“, mit der Breite des Bereichs in Prozent des Fensters, sobald Sie sie geändert haben (etwa „shown:35“). Ein weiteres, sci2audio-skip-footnotes, wird nur gesetzt, wenn Sie „Fußnoten überspringen“ auf der Seite „Anhören“ an- oder ausschalten, mit dem Schalter oder der Taste S, und behält diese Wahl für ein Jahr und für jedes Dokument („on“ oder „off“). Das letzte, sci2audio-footnote-strip, wird nur gesetzt, wenn Sie den Fußnotenstreifen auf der Seite „Anhören“ oder auf der Seite Einstellungen minimieren, wieder zeigen oder in der Höhe ändern, und behält für ein Jahr und für jedes Dokument, wie Sie ihn verlassen haben: „shown“ oder „minimised“, mit der Höhe des Streifens in Prozent des Fensters, sobald Sie sie geändert haben (etwa „shown:25“). „Layout zurücksetzen“ im Menü „Ansicht“ der Seite „Anhören“ und in den Einstellungen löscht die Cookies des Abbildungsbereichs und des Fußnotenstreifens."
+cookies_title = "Cookies und Speicher des Tabs"
+voice_draft = "Wenn Sie die Stimmen aus einem Dokument heraus einrichten, merkt sich dieser Tab vorübergehend die Dokument-ID, die Sprache, die Leseoptionen, das Tempo und die Kapitelnummern. So bleiben Ihre Auswahl und die Reihenfolge bei der Rückkehr erhalten. Der Sitzungsspeicher des Tabs enthält keinen Dokumenttext."
+cookies = "sci2audio setzt höchstens zwölf Cookies. Sie gehören zur eigenen Adresse dieses Computers, 127.0.0.1, also sendet Ihr Browser sie nie anderswohin: Eines heißt „sci2audio-“ mit der Nummer des Ports, enthält den Schlüssel des aktuellen Starts und gilt nicht mehr, sobald sci2audio beendet ist; sieben weitere werden nur gesetzt, wenn Sie auf der Seite Einstellungen etwas wählen, und behalten diese Wahl für ein Jahr: die Sprache („en“ oder „de“) in sci2audio-language, die Darstellung („system“, „light“ oder „dark“) in sci2audio-theme, ob die Seite „Anhören“ den gelesenen Satz in der Mitte hält („on“ oder „off“) in sci2audio-scroll, ob der gelesene Satz angesagt wird („on“ oder „off“) in sci2audio-announce, ob die Tastenkürzel wirken („on“ oder „off“) in sci2audio-keys, ob kurze Töne erklingen, etwa beim Festhalten („on“ oder „off“) in sci2audio-sounds und das Zeichen für ein still übersprungenes Element („flash“, „sound“ oder „none“) in sci2audio-silent-cue. Ein weiteres, sci2audio-player-speed, wird nur gesetzt, wenn Sie das Tempo auf der Seite „Anhören“ ändern, und behält es für ein Jahr und für jedes Dokument: eine Zahl von „0.50“ bis „3.00“, etwa „1.25“. Ein weiteres, sci2audio-figures-pane, wird nur gesetzt, wenn Sie den Abbildungsbereich auf der Seite „Anhören“ oder auf der Seite Einstellungen minimieren, wieder zeigen oder in der Breite ändern, und behält für ein Jahr und für jedes Dokument, wie Sie ihn verlassen haben: „shown“ oder „minimised“, mit der Breite des Bereichs in Prozent des Fensters, sobald Sie sie geändert haben (etwa „shown:35“). Ein weiteres, sci2audio-skip-footnotes, wird nur gesetzt, wenn Sie „Fußnoten überspringen“ auf der Seite „Anhören“ an- oder ausschalten, mit dem Schalter oder der Taste S, und behält diese Wahl für ein Jahr und für jedes Dokument („on“ oder „off“). Das letzte, sci2audio-footnote-strip, wird nur gesetzt, wenn Sie den Fußnotenstreifen auf der Seite „Anhören“ oder auf der Seite Einstellungen minimieren, wieder zeigen oder in der Höhe ändern, und behält für ein Jahr und für jedes Dokument, wie Sie ihn verlassen haben: „shown“ oder „minimised“, mit der Höhe des Streifens in Prozent des Fensters, sobald Sie sie geändert haben (etwa „shown:25“). „Layout zurücksetzen“ im Menü „Ansicht“ der Seite „Anhören“ und in den Einstellungen löscht die Cookies des Abbildungsbereichs und des Fußnotenstreifens."
 limits_title = "Was sci2audio nicht in der Hand hat"
 limits = "Ihr Browser und Ihr Betriebssystem haben eigene Funktionen, etwa Erweiterungen, Synchronisierung oder Rechtschreibprüfung im Netz. sci2audio nutzt sie nicht, kann sie aber auch nicht ausschalten; das geht in deren Einstellungen."
 licence_title = "Freie Software"
@@ -978,6 +1003,10 @@ continue = "Bei {time} weiterhören"
 continue_head = "Weiterhören"
 
 [settings]  # die Seite Einstellungen (#388); Darstellung und Ansagen stehen in Cookies (D-671)
+jump = "Bereiche der Einstellungen"
+advanced = "Erweiterte Vorleseoptionen"
+example = "Bei „Fußnote {number}“ hören Sie vor der dritten Fußnote „Fußnote 3“."
+scope = "Oberfläche und Wiedergabe ändern die Bedienung. Die Voreinstellungen für das Vorlesen gelten für neue Hörbücher. Vorhandene Aufnahmen bleiben unverändert."
 title = "Einstellungen"
 appearance = "Darstellung"
 theme_system = "Wie das System"
@@ -998,6 +1027,9 @@ saving = "Wird gespeichert …"
 saved = "Gespeichert. Neue Hörbücher verwenden diese Vorgaben."
 file_warning = "Einige gespeicherte Einstellungen konnten nicht gelesen werden und erscheinen mit ihren Vorgaben."
 listening = "Hören"
+scroll = "Den gelesenen Satz in der Mitte des Fensters halten"
+scroll_hint = "Die Seite „Anhören“ scrollt mit, während das Hörbuch läuft. Ausgeschaltet bewegt sie sich nur, wenn Sie selbst irgendwohin gehen, etwa zu einem Kapitel, einem Satz oder einer Stelle auf der Zeitleiste."
+scroll_save = "Speichern"
 announce = "Gelesenen Satz für Screenreader ansagen"
 announce_hint = "Standardmäßig aus, damit Screenreader beim Hören nicht überflutet werden."
 announce_save = "Speichern"
@@ -1070,6 +1102,18 @@ language_file = "{language}, laut Datei"
 language_text = "{language}, aus dem Text erkannt"
 language_fallback = "{language}, angenommen"
 
+[overview]
+stale = "Analyse aktualisieren"
+title = "Ihr Hörbuch"
+chapters = "Kapitel"
+count = "{chosen} von {total}"
+audible = "Hörbare Änderungen"
+voice = "Stimme"
+speed = "Tempo"
+review = "Änderungen prüfen"
+preview = "Stimme anhören"
+create = "Zur Hörbucherstellung"
+
 [side]  # die Seitenspalte von Vorbereiten (#391)
 label = "Zu diesem Dokument"
 document = "Dieses Dokument"
@@ -1109,6 +1153,10 @@ first_ready = "Das erste Kapitel des neuen Hörbuchs ist fertig. Laden Sie die S
 reload = "Neu laden"
 
 [making]  # der Auftrag des Hörbuchs auf Vorbereiten (#391); Pausieren bricht den Auftrag ab, Abbrechen leert auch den Sprachzwischenspeicher
+detail = "Satzanzahl"
+overall = "Gesamtfortschritt"
+check_voice = "Stimmdateien prüfen"
+voice_help = "Installieren Sie fehlende Dateien oder testen Sie eine andere verfügbare Stimme dieser Sprache. Die Einrichtung ergänzt nur fehlende Dateien. Bei beschädigten Dateien kann der nächste Versuch wieder scheitern."
 title = "Das Hörbuch wird erstellt"
 title_paused = "Das Hörbuch ist pausiert"  # #1513
 title_stopped = "Das Hörbuch ist nicht fertig"

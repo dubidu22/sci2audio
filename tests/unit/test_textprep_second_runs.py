@@ -108,7 +108,7 @@ def _both_runs(text: str, language: str, kind: BlockKind = BlockKind.PARAGRAPH) 
         ("Kap. I. Einleitung", "de", "Kapitel 1. Einleitung"),
         ("Teil II und III. Dann", "de", "Teil II und III. Dann"),  # a run: left whole
         # ... but not after another keyword or word, nor where "1." is an ordinal next time
-        ("Ludwig XIV.", "de", "Ludwig XIV."),
+        ("Ludwig XIV.", "de", "Ludwig der Vierzehnte."),  # a ruler's, in words (#2713)
         ("Typ I.", "de", "Typ I."),
         ("Phase II. Dann", "de", "Phase II. Dann"),
         ("Kapitel I. Teil", "de", "Kapitel I. Teil"),

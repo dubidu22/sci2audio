@@ -431,6 +431,8 @@ def _accent(text: str, i: int, language: str | None, editions: bool = False) -> 
     before = text[k : k + 1] if k >= 0 else ""
     if after in ACCENTS:
         return _before_an_accent(text, i, j, language, editions)
+    if after in ("\u00aa", "\u00ba"):
+        return _Run("stray", i, i + 1, "")  # no letter: an ordinal's sign, "2\u00aa" (#2758)
     # the letter as it will be read: a ligature or math letter after the accent is folded too
     folded = _unit(text, j, language, editions) if after and after not in ACCENTS else None
     letters = folded.replacement if folded and folded.kind in ("ligature", "math") else after
