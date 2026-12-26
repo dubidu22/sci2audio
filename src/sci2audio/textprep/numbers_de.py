@@ -2070,7 +2070,8 @@ _LETTER_POWER_AFTER = re.compile(r"\s[^\W\d_](?:[⁺⁻]?[⁰¹²³⁴⁵⁶⁷�
 # powers rule leaves that power to the units step after the printed number (`_unit_chain`):
 # after the fraction's words it would read it (#359)
 _CHAIN_POWER_AFTER = re.compile(
-    r"\s(?:[^\W\d_]{1,3}[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]*[\s·⋅]+)+(?P<base>[^\W\d_])[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]"
+    r"\s(?:[^\W\d_]{1,3}[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]*[\s·⋅]+)+(?P<base>[^\W\d_])"
+    r"(?:[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]|\^[+\u2212({-]?\d)"
 )
 
 
