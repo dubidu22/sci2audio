@@ -43,6 +43,7 @@ from functools import cache, partial
 from types import MappingProxyType
 
 from sci2audio.core import Document, Edit
+from sci2audio.textprep.acronyms import defines_short_form
 from sci2audio.textprep.characters import ACCENTS, INVISIBLE, SOFT_HYPHEN
 from sci2audio.textprep.citations import WORDS as CITATION_WORDS
 from sci2audio.textprep.citations import author_year_bracket
@@ -527,7 +528,9 @@ def _ci_runs(
             percent = bool(_AFTER_PERCENT.search(plain, max(0, start - WINDOW), start))
         else:
             percent = start in after_percent
-        if not percent and not BEFORE_CI_THING.match(plain, end):
+        if not percent and (
+            not BEFORE_CI_THING.match(plain, end) or defines_short_form(plain, start, "en")
+        ):
             continue
         intervals = []
         interval = _INTERVAL.match(plain, end)
@@ -864,15 +867,20 @@ def _span(
     bracket after the sign stays too, as the citations step takes it along with a citation
     it removes there ("3x > (Smith, 2019) 2x", #1233), and so does the white space a removal
     right after the sign takes along with the words before its citation or link (`cut`,
-    `_join_word_goes`, `_seen_after_sign`, #1853)."""
+    `_join_word_goes`, `_seen_after_sign`, #1853). White space that opens the text stays: a
+    note's opens it once its printed mark is left out, and its hint needs that space ("2 <0.5
+    mm" is "Footnote 2. less than 0.5 millimetres", #2545)."""
     span_start, span_end = max(left, taken), right_start
     if word_stop:
         if left < start:
             span_start = max(start, taken)
         if right_start > end:
             span_end = end
-    elif cut or plain[right_start : right_start + 1] in _BRACKETS:
-        span_end = end
+    else:
+        if not left:
+            span_start = max(start, taken)
+        if cut or plain[right_start : right_start + 1] in _BRACKETS:
+            span_end = end
     return span_start, span_end
 
 
@@ -1109,7 +1117,9 @@ def _named_in_prose(
         words = said_before.split()
         word_before = words[-1] if words else ""
     else:
-        before = left
+        # the citations that go before the arrow are looked past too ("the arrow [5] ⇒
+        # denotes", #2218)
+        left = before = _before_removed_citations(plain, left, language)
         while before > 0 and left - before < _PROSE_REACH and _in_word(plain[before - 1]):
             before -= 1
         word_before = plain[before:left]
@@ -1263,6 +1273,32 @@ def _past_removed_citations(plain: str, at: int, language: str) -> int:
     while (run := _citations_end(plain, at, language)) is not None and not run[1]:
         at = _SPACE.match(plain, run[0]).end()  # type: ignore[union-attr]
     return at
+
+
+def _before_removed_citations(plain: str, end: int, language: str) -> int:
+    """Where the text before `end` ends as a second run sees it: before the citations there
+    that the citations step removes, or `end` itself where that step reads them, as a pair
+    joined by "or" or after a word that may need its citation ("denoted by [5] ⇒", "They
+    use [5] ⇒")."""
+    at = start = end
+    while at and plain[at - 1] in ")]":
+        opener = "(" if plain[at - 1] == ")" else "["
+        opening = plain.rfind(opener, max(0, at - _LOOK_CITATION), at)
+        if opening < 0 or _citation_end(plain, opening, language) != at:
+            break
+        start, at = opening, _left_end(plain, opening)
+        # a list: on to the citation before the comma or the join word between them
+        reach = max(0, at - _PROSE_REACH)
+        previous = max(plain.rfind(")", reach, start), plain.rfind("]", reach, start))
+        gap = _citation_shapes(_language_of(language))[1]
+        if previous >= 0 and gap.fullmatch(plain, previous + 1, start):
+            at = previous + 1
+    if start == end or _past_removed_citations(plain, start, language) < end:
+        return end
+    word = plain[max(0, at - _PROSE_REACH) : at].split()[-1:]
+    words = CITATION_WORDS[_language_of(language)]
+    needed = words.before | words.verbs | words.bare_verbs | words.participles
+    return end if word and word[0].lower() in needed else _left_end(plain, start)
 
 
 @cache

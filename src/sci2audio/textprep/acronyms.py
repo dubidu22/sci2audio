@@ -293,6 +293,15 @@ def find_definitions(text: str, language: str) -> list[Definition]:
     return sorted(found, key=lambda definition: definition.start)
 
 
+def defines_short_form(text: str, start: int, language: str) -> bool:
+    """True if the short form at `start` is defined there by the bracket after it: "CI
+    (Continuous Integration)" (#2652)."""
+    return any(
+        found.short_first and found.start == 0
+        for found in find_definitions(text[start : start + _WINDOW], language)
+    )
+
+
 def find_loose_definitions(
     text: str, language: str, strict: Sequence[Definition] | None = None
 ) -> list[Definition]:
