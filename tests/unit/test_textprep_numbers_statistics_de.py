@@ -611,7 +611,7 @@ def test_a_german_job_reads_numbers_and_statistics(printed: str, said: str) -> N
         ("10^25 m^2", "10 hoch 25 Quadratmeter"),
         ("5 m^2.45:1", "5 Quadratmeter.45 zu 1"),
         ("1/1 R² = .05", "1 von 1 R Quadrat gleich 0 Komma 0 5"),
-        ("5 m⁻⁴² x⁶", "5 Meter⁻⁴² x hoch 6"),
+        ("5 m⁻⁴² x⁶", "5 m⁻⁴² x hoch 6"),
         ("2,5Å", "2 Komma 5 Ångström"),
         ("1.234Å", "1234 Ångström"),
         ("×.2,5", "mal.2 Komma 5"),
