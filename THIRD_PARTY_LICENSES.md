@@ -28,6 +28,7 @@ Not allowed: AGPL code, non-commercial or "research only" licences, models or vo
 | [weasel](https://github.com/explosion/weasel) (through spaCy) with [cloudpathlib](https://github.com/drivendataorg/cloudpathlib) (MIT) and [smart-open](https://github.com/piskvorky/smart_open) (MIT) with [wrapt](https://github.com/GrahamDumpleton/wrapt) (BSD-2-Clause) | MIT, © 2022 ExplosionAI GmbH (PyPI metadata `License: MIT`; the wheel's LICENSE) | spaCy's project tool; sci2audio never calls it (#1485) |
 | [httpx](https://github.com/encode/httpx) with httpcore (through spaCy, then weasel; also in the dev group for `scripts/zap_scan.py`) | BSD-3-Clause, © 2019 Encode OSS Ltd (PyPI metadata `License-Expression: BSD-3-Clause`, httpx and httpcore) | weasel's HTTP library; sci2audio never imports it. Starlette's `TestClient` runs on httpx2 (below), which it imports first, not on httpx (#7, #1485) |
 | [transformers](https://github.com/huggingface/transformers), [huggingface_hub](https://github.com/huggingface/huggingface_hub), tokenizers, safetensors, hf-xet | Apache-2.0 | Pulled in by kokoro. huggingface_hub is never used to download: `HF_HUB_OFFLINE=1` is always set (VA-04) |
+| [kernels](https://pypi.org/project/kernels/) with [tomlkit](https://pypi.org/project/tomlkit/) (through transformers) | kernels Apache-2.0, tomlkit MIT | Kernel loading support for transformers and its TOML configuration reader |
 | [espeakng-loader](https://github.com/thewh1teagle/espeakng-loader) (through misaki) | MIT for the loader (licence file in its repository; **its package metadata states no licence**, so CI lists it as checked by hand); it bundles the [espeak-ng](https://github.com/espeak-ng/espeak-ng) library and data, GPL-3.0-or-later | Pronounces words misaki does not know (fallback), and all German text for the German voice (#211); no system install needed |
 | [phonemizer-fork](https://github.com/bootphon/phonemizer) (through misaki) | GPL-3.0-or-later | Calls espeak-ng for the fallback and for German |
 | [num2words](https://github.com/savoirfairelinux/num2words) (through misaki) | LGPL-2.1 | Numbers as words inside misaki |
@@ -98,14 +99,14 @@ The macOS, Windows and Linux installers bundle sci2audio with the run-time depen
 
 | Component | Licence | Why |
 |---|---|---|
-| [FFmpeg](https://ffmpeg.org) 9.0.2, built from the pinned source archive by `packaging/ffmpeg/build.sh` without `--enable-gpl` or `--enable-nonfree`: audio and the few formats sci2audio and its tests use (PCM, MP3, AAC in M4B, ffmetadata, JPEG/PNG covers, GIF/WebP covers read and turned into PNG with its own decoders, SRT/WebVTT read back), files and pipes only, no network protocol | LGPL-2.1-or-later | Writes the MP3 and M4B files (output); the installers point `IMAGEIO_FFMPEG_EXE` at it |
+| [FFmpeg](https://ffmpeg.org) 9.0.3, built from the pinned source archive by `packaging/ffmpeg/build.sh` without `--enable-gpl` or `--enable-nonfree`: audio and the few formats sci2audio and its tests use (PCM, MP3, AAC in M4B, ffmetadata, JPEG/PNG covers, GIF/WebP covers read and turned into PNG with its own decoders, SRT/WebVTT read back), files and pipes only, no network protocol | LGPL-2.1-or-later | Writes the MP3 and M4B files (output); the installers point `IMAGEIO_FFMPEG_EXE` at it |
 | [LAME](https://lame.sourceforge.io) 3.100, linked into that FFmpeg | LGPL-2.0-or-later | The MP3 encoder |
 | zlib (linked into FFmpeg for PNG covers; on Windows statically, with the MinGW-w64 GCC runtime and winpthreads) | Zlib; GCC runtime: GPL-3.0-or-later WITH GCC-exception-3.1; winpthreads: MIT and BSD-3-Clause | Built in, nothing to install |
 | [CPython](https://www.python.org) 3.12 (python-build-standalone, as uv installs it), frozen with the program | PSF-2.0 (with the licences of its bundled libraries, in Python's LICENSE.txt) | Runs sci2audio |
 | [PyInstaller](https://pyinstaller.org) and pyinstaller-hooks-contrib (dependency group `installer`; with altgraph, macholib, pefile, pywin32-ctypes as its own dependencies, build time only) | GPL-2.0-or-later with the PyInstaller bootloader exception (hooks-contrib: GPL-2.0-or-later or Apache-2.0); altgraph, macholib MIT; pefile MIT; pywin32-ctypes BSD-3-Clause | Freezes Python and sci2audio into one folder. Its bootloader starts the programs; the exception allows any licence for the bundled program, and sci2audio is GPL anyway |
 | [Inno Setup](https://jrsoftware.org/isinfo.php) 7.1.1 (Windows, 64-bit edition; download pinned by the SHA-256 in the publisher's signed `.issig` file) | Inno Setup License (permissive, zlib-style; commercial use and redistribution allowed with the copyright notice kept) | Makes `setup.exe`; its installer and uninstaller stub becomes part of that file |
 | [appimagetool](https://github.com/AppImage/appimagetool) 1.9.1 and the [type-2 runtime](https://github.com/AppImage/type2-runtime) `20251108` (Linux; both pinned by SHA-256) | MIT (the static runtime links [libfuse](https://github.com/libfuse/libfuse) 3.15.0, LGPL-2.1, patched by the runtime, and [squashfuse](https://github.com/vasi/squashfuse) 0.5.2, BSD-2-Clause; the source of all three is in `sci2audio-<version>-sources.tar` on the release page) | Makes the AppImage; the runtime is the AppImage's first part and mounts it |
-| [nFPM](https://github.com/goreleaser/nfpm) 2.49.0 (Linux; the release's `nfpm_2.49.0_Linux_x86_64.tar.gz`, pinned by the SHA-256 in its `checksums.txt`) | MIT | Packs the frozen folder into the `.deb` and the `.rpm` (#643); build time only, nothing of it becomes part of a package, and the packages run no script at install or removal |
+| [nFPM](https://github.com/goreleaser/nfpm) 2.49.2 (Linux; the release's `nfpm_2.49.2_Linux_x86_64.tar.gz`, pinned by the SHA-256 in its `checksums.txt`) | MIT | Packs the frozen folder into the `.deb` and the `.rpm` (#643); build time only, nothing of it becomes part of a package, and the packages run no script at install or removal |
 | The app icon (`packaging/icons`, drawn by `make_icons.py` in this repository) | GPL-3.0-or-later, as sci2audio | The app's icon |
 
 ## Bundled fonts (shipped in the wheel, served only by the local server)
@@ -212,7 +213,7 @@ Fetched only when the user starts the voice download (`sci2audio.voices.download
 | [faster-whisper](https://github.com/SYSTRAN/faster-whisper) with ctranslate2, onnxruntime, PyAV (dependency group `asr`) | MIT (PyAV: BSD-3-Clause; its bundled FFmpeg includes x264 and x265, so GPL-2.0-or-later) | Nightly speech-recognition round trip (#9) |
 | Whisper `small` for CTranslate2, revision `536b0662742c02347bc0e980a01041f333bce120` | [Systran/faster-whisper-small](https://huggingface.co/Systran/faster-whisper-small), MIT | Same; downloaded by the nightly workflow only |
 | [OWASP ZAP](https://github.com/zaproxy/zaproxy) 2.17.0, Docker image `ghcr.io/zaproxy/zaproxy` pinned by digest in `scripts/zap_scan.py` | Apache-2.0 (the image also holds a Java runtime and other programs under their own licences; it is pulled and run, never redistributed) | The baseline scan of the local server (#12, AQ-03, D-364 to D-372). Pulled by the ZAP workflow, or by a developer who runs the script; never by sci2audio or its tests |
-| [hatchling](https://github.com/pypa/hatch) with pathspec, tomlkit, trove-classifiers (dependency group `dev`; also the build backend) | MIT (pathspec: MPL-2.0; tomlkit: MIT; trove-classifiers: Apache-2.0) | Test that the wheel ships the package data files (#68) |
+| [hatchling](https://github.com/pypa/hatch) with pathspec, trove-classifiers (dependency group `dev`; also the build backend) | MIT (pathspec: MPL-2.0; trove-classifiers: Apache-2.0) | Test that the wheel ships the package data files (#68) |
 | Subsets of [Tinos](https://commondatastorage.googleapis.com/chromeos-localmirror/distfiles/croscorefonts-1.31.0.tar.bz2) 1.31, Arimo 1.31 and Cousine 1.21 Regular (`tests/fixtures/fonts/tinos-regular-subset.ttf`, `arimo-regular-subset.ttf`, `cousine-regular-subset.ttf`, printable ASCII and German's letters and marks, made by `scripts/letter_shapes.py fixtures`; the copyright and licence name records kept in each file) | Apache-2.0, © 2010-2014 Google Inc. (Cousine © 2010) | The PDFs whose fonts have no Unicode source that letter recognition is tested on (#618) |
 | Subsets of [Tinos](https://commondatastorage.googleapis.com/chromeos-localmirror/distfiles/croscorefonts-1.31.0.tar.bz2) 1.31 and Arimo 1.31 Italic (`tests/fixtures/fonts/tinos-italic-subset.ttf`, `arimo-italic-subset.ttf`, the same characters, made by `scripts/letter_shapes.py fixtures`; the copyright and licence name records kept in each file) | Apache-2.0, © 2010-2014 Google Inc. | The italic fonts letter recognition is tested on (#1068) |
 | Subset of [Caladea](https://commondatastorage.googleapis.com/chromeos-localmirror/distfiles/crosextrafonts-20130214.tar.gz) 1.002 Regular (`tests/fixtures/fonts/caladea-regular-subset.ttf`, the same characters, made by `scripts/letter_shapes.py fixtures`; the copyright and licence name records kept in the file) | Apache-2.0, © 2012 Huerta Tipográfica | The Cambria-like font letter recognition is tested on (#1068) |
@@ -227,3 +228,26 @@ Fetched only when the user starts the voice download (`sci2audio.voices.download
 | Program | Licence | Used for |
 |---|---|---|
 | *(none yet)* | | |
+
+## Optional local Qwen speech worker (Apple silicon)
+
+Only the separate **Download Qwen** action fetches these files. The [manifest](src/sci2audio/voices/qwen_files.json) pins every version, URL, size, licence and SHA-256. The German Kokoro pack above is reused. No voice recordings are distributed.
+
+- [Qwen3-TTS Base 1.7B, MLX 4-bit conversion](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-Base-4bit) and [Qwen3-TTS VoiceDesign 1.7B, MLX 4-bit conversion](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-4bit) are Apache-2.0. VoiceDesign generates both synthetic voice references offline using an original German passage in this project (GPL-3.0-or-later).
+- [CPython 3.12.16](https://github.com/astral-sh/python-build-standalone/releases/tag/20261110) is PSF-2.0 with bundled library notices. Its bundled [pip](https://github.com/pypa/pip) (MIT) installs only the verified local wheels. The packages retain their own notices, including libsndfile (LGPL-2.1-or-later) and PortAudio (MIT).
+- The following licences come from the pinned PyPI wheels and their metadata.
+
+| Worker packages | Licence |
+|---|---|
+| hf-xet, huggingface-hub, kernels, requests, safetensors, sentencepiece, tokenizers, transformers | Apache-2.0 |
+| regex | Apache-2.0 AND CNRI-Python |
+| packaging | Apache-2.0 OR BSD-2-Clause |
+| pygments | BSD-2-Clause |
+| click, fsspec, httpcore2, httpx2, idna, jinja2, markupsafe, pycparser, scipy, soundfile | BSD-3-Clause |
+| numpy | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 |
+| shellingham | ISC |
+| annotated-doc, annotated-types, anyio, charset-normalizer, filelock, h11, markdown-it-py, mdurl, miniaudio, mlx, mlx-audio, mlx-metal, pydantic, pydantic-core, pyyaml, rich, sounddevice, tomlkit, truststore, typer, typing-inspection, urllib3 | MIT |
+| cffi | MIT-0 |
+| certifi | MPL-2.0 |
+| tqdm | MPL-2.0 AND MIT |
+| typing-extensions | PSF-2.0 |

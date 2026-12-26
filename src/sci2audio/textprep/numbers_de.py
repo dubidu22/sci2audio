@@ -52,9 +52,16 @@ from __future__ import annotations
 
 import calendar
 import re
-from collections.abc import Container, Iterator, Mapping, Sequence
+from collections.abc import Callable, Container, Iterator, Mapping, Sequence
 from functools import cache
+from itertools import pairwise
 
+from sci2audio.textprep.amounts_de import amounts_de
+from sci2audio.textprep.charges import signs_read
+from sci2audio.textprep.fraction_units import fractions_in_compounds, fractions_with_units
+from sci2audio.textprep.lab_amounts import lab_amounts
+from sci2audio.textprep.measures import per_body_surface, primes_read, rates_by_area
+from sci2audio.textprep.money import amounts_before_de
 from sci2audio.textprep.notation import (
     AFTER_A_POWER,
     AFTER_A_POWER_OF_TEN,
@@ -71,26 +78,37 @@ from sci2audio.textprep.notation import (
     SUPER,
     SUPER_DIGIT,
     SUPERSCRIPTS,
+    UNIT_LETTERS_BEFORE,
+    UNSAID_UNIT_POWER,
     WINDOW,
     Candidate,
     arrows,
     as_one_arrow,
+    bracket_ranges,
+    e_numbers,
     exponent_words,
     fold,
+    fraction_powers,
     glued_to_a_word,
     in_a_glued_run,
     iso_dates,
+    mixed_numbers,
     pick,
     range_reason,
     roman_candidates,
     roman_value,
+    short_year_range,
+    slash_labels,
+    standard_year,
     text_before,
     unit_follows,
     unit_starts_at,
+    verse_candidates,
 )
 from sci2audio.textprep.readings import (
     Reading,
     Removed,
+    ending_at,
     first_from,
     holding,
     last_before,
@@ -98,8 +116,10 @@ from sci2audio.textprep.readings import (
     readings_of,
     words_of,
 )
+from sci2audio.textprep.rulers import rulers_de
+from sci2audio.textprep.slash_pairs import pair_unit_de
 from sci2audio.textprep.wording import wording_for
-from sci2audio.textprep.wordlists import abbreviations, opens_sentence
+from sci2audio.textprep.wordlists import abbreviations, opens_sentence, units
 
 # --- number words ----------------------------------------------------------------------------
 _ONES = ("", "ein", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun")
@@ -198,13 +218,13 @@ YEAR_WORDS = frozenset(
 # words before a number that make it a year unless a noun follows ("seit 1998 gibt es", but
 # "um 1500 Teilnehmer")
 _MAYBE_YEAR_WORDS = frozenset(
-    {"seit", "bis", "ab", "um", "von", "zwischen", "im", "anfang", "mitte", "ende"}
+    {"seit", "bis", "ab", "um", "von", "zwischen", "zw", "im", "anfang", "mitte", "ende"}
 )
 # nouns before a number that make it a year as the words above do, printed with a capital
 # ("Ausgabe 1998", but "er stand 1998"; "Stand 1500 Punkte" is a count, #591). Not in
 # YEAR_WORDS, which the citations step reads too. "Version" is none: "Version 1909" and
 # "(Version 1234)" are software's version numbers
-_EDITION_WORDS = frozenset({"ausgabe", "stand", "fassung", "jahrgang"})
+_EDITION_WORDS = frozenset({"ausgabe", "stand", "fassung", "jahrgang", "jg"})
 # ... and "Auflage" only when the number ends the phrase ("(Auflage 1985)"): "Die Auflage
 # 1500 wurde verkauft" is a print run (#591)
 _PRINT_RUN = "auflage"
@@ -256,7 +276,11 @@ def _is_year(
         return False
     if word in YEAR_WORDS:
         return True
-    if not (edition or word in _MAYBE_YEAR_WORDS) or (colon is None and previous["dot"]):
+    if not (edition or word in _MAYBE_YEAR_WORDS) or (
+        colon is None
+        and previous["dot"]
+        and word not in ("jg", "zw")  # read "Jahrgang 1980", "zwischen 1990"
+    ):
         return False
     range_before = _RANGE_BEFORE.search(before, 0, previous.start()) if word == "bis" else None
     if range_before is not None:
@@ -628,6 +652,9 @@ _POINT_DECIMAL = re.compile(
     # a letter after it is checked in code: a unit the units step reads ("2.5Å") is fine
     r"(?![\d_]|[⁺⁻^]|[.,:/]\d|-\n?\d)"
 )
+# the same printed with a comma, only right after a comparison sign: "p < ,05", "r = −,45"
+# (#2656); a comma anywhere else is no decimal's
+_LEADING_COMMA = re.compile(r"(?<![\w.,/:^×]),(?P<fraction>\d+)(?![\d_]|[⁺⁻^]|[.,:/]\d|-\n?\d)")
 _X_AFTER = re.compile(r" ?[xX]")
 _LINE_END_HYPHEN = re.compile(r"[-\u2010\u2011]\n\Z")
 _COUNT_LETTER = r"(?<![\w′'])[Nn]\s*(?:=|{equals})\s*\Z"
@@ -710,6 +737,12 @@ def _decimals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
             continue  # "N = 1.234": a count with a thousands point (N-de-2)
         words = f"{whole or '0'} {_DECIMAL_WORD} {' '.join(fraction)}"
         found.append(Candidate(*match.span(), words, _decimal_reason(match.group(), words)))
+    for match in _LEADING_COMMA.finditer(text):
+        if _x_left_alone(text, match.end()) or _unit_left_alone(text, match.end()):
+            continue
+        if _sign_before().search(text_before(text, match.start())):
+            words = f"0 {_DECIMAL_WORD} {' '.join(match['fraction'])}"
+            found.append(Candidate(*match.span(), words, _decimal_reason(match.group(), words)))
     return found
 
 
@@ -766,6 +799,53 @@ def unit_glued(text: str, at: int, language: str) -> bool:
     it: "10^2kg" is "10^2 kilograms" after a first run, whose power a second run reads (#1032)."""
     found = first_from(readings_of("units", text, language), at)
     return found is not None and found.start == at
+
+
+def mixed_with_units(text: str, language: str) -> list[Candidate]:
+    """The mixed numbers, each with the unit after it, which the units step reads after a plain
+    number only: "5 1/2 h" is "5 and a half hours" (#2685). Borrowing that step's words is bound
+    by "A step that proposes another step's reading" in `readings.py`."""
+    found = []
+    for number in mixed_numbers(text, language):
+        if language == "de" and _power_left_after(text, number.end):
+            continue
+        after = text[number.end : number.end + WINDOW]
+        count = "1" if number.replacement.endswith(" 1") else "5"  # "half to 1 hour"
+        unit = first_from(readings_of("units", f"{count}{after}", language), 1)
+        if unit is not None and unit.start <= 1 + after.startswith((" ", "\u00a0")):
+            end = number.end + unit.end - 1
+            gap = "" if unit.words.startswith(" ") else " "
+            words = f"{number.replacement}{gap}{unit.words}"
+            reason = f'"{text[number.start : end]}" read as "{words}"'
+            found.append(Candidate(number.start, end, words, reason))
+        else:
+            found.append(number)
+    return found
+
+
+def read_with_its_unit(text: str, base: int, end: int, language: str) -> bool:
+    """True if the units step reads the letter at `base` and its power, which ends at `end`,
+    in one unit expression, whatever stands before it: "s⁻¹" in "3 × 10⁸ m s⁻¹" (#2577). It
+    is asked of what that step reads, as a pattern for "a number and units" would have to know
+    every form of number it knows. A unit read without its power ("2 m^(5)") is none."""
+    unit = holding(readings_of("units", text, language), base)
+    return unit is not None and unit.end >= end
+
+
+def unsaid_unit_powers(text: str, language: str) -> list[tuple[int, int]]:
+    """Where a power stands that the units step leaves as printed with its unit, a chain or a
+    decimal power with a number, colon or "x" glued to it ("2 m^2^3", "2 s^2,5-3"): no part of
+    it is read here either (#2281, #2285). Whether a unit stands before it is asked of its
+    letters after a "1", as the units step reads nothing there with the power in place."""
+    found = []
+    for power in UNSAID_UNIT_POWER["," if language == "de" else "."].finditer(text):
+        letters = UNIT_LETTERS_BEFORE.search(text, max(0, power.start() - WINDOW), power.start())
+        if letters is None:
+            continue
+        alone = f"1 {letters.group()}"
+        if ending_at(readings_of("units", alone, language), len(alone)) is not None:
+            found.append(power.span())
+    return found
 
 
 def unit_read_after_per(text: str, position: int, language: str) -> bool:
@@ -838,7 +918,7 @@ def _hyphen_range_at(text: str, start: int) -> bool:
     hundreds = _HUNDRED_BEFORE.search(text, max(0, start - 16), start)
     if hundreds and match["a"].isdigit() and len(match["a"]) <= 2:
         left += 100 * int(hundreds[1])  # "12 hundert 34-1234" is the year 1234 read (#253)
-    return left < _value(match["b"])
+    return left < _value(match["b"]) or short_year_range(text, start, left, match["b"])
 
 
 _HUNDRED_BEFORE = re.compile(r"(?<![\d.,])(1[1-9]) hundert \Z")
@@ -991,6 +1071,10 @@ _DECADE = re.compile(
 )
 
 
+# "1990er–2000er Jahre" (#2757)
+_DECADES_DASH = re.compile(r"\s?[\u2013\u2014-]\s?(?=(?:1\d|20)\d0er)")
+
+
 def _years(
     text: str,
     worded: Container[int] = (),
@@ -1013,10 +1097,16 @@ def _years(
         words = year_words(int(match["year"]))
         found.append(Candidate(start, end, words, f'decade "{match.group()}" read as "{words}er"'))
         spans.append((start, end))
+        dash = _DECADES_DASH.match(text, match.end())
+        if dash is not None:
+            found.append(Candidate(*dash.span(), " bis ", "a range of decades"))
     for match in _YEAR.finditer(text):
         if match["er"]:
             continue  # a decade, above
         start, end = match.span("year")
+        round_year = end - start == 4 and text[end - 2 : end] == "00"
+        if round_year and _power_left_after(text, end) and not _unit_follows(text, end):
+            continue  # "1500 n²": after "15 hundert " a second run would read the power (#2758)
         year = _is_year(text, start, end, spans, worded, removed) or _bare_year(
             text, start, end, removed, after, worded
         )
@@ -1359,11 +1449,17 @@ def _before_read(text: str, start: int) -> str:
     return text_before(text, read[0]) + read[1] + " "
 
 
+# "am 3.5. und 4.5.2019": the second date takes the case of the first (#2772)
+_DATE_AND = re.compile(r"(?<![\w.,/:\u2013-])\d{1,2}\.(?:\d{1,2}\.(?:\d{4})?)?\s(?:und|oder)\s\Z")
+
+
 def _ending(text: str, start: int, *, day: bool = False) -> str | None:
     """The ending an ordinal at `start` takes from the word before it, if one decides it."""
     before = _before_read(text, start)
     if day and _RANGE_DASH_BEFORE.search(before):
         return "en"  # "1.3.2020–11.3.2020": the dash is read "bis", as in "bis 11.3.2020"
+    if day and (first := _DATE_AND.search(before)):
+        return _ending(before, first.start(), day=True)
     previous = _PREVIOUS_WORD.search(before)
     if previous is not None and previous["dot"] and previous["word"] == "v":
         return "en"  # "BGH v. 22.06.2011": "v." is "vom"
@@ -1384,6 +1480,74 @@ def _ending(text: str, start: int, *, day: bool = False) -> str | None:
     return "er" if day else None
 
 
+# the prepositions that give a feminine noun with no article its dative ("in dritter Auflage");
+# not those that mostly stand before a measured number ("lag bei 3. Phase 2 begann"), nor those
+# that may ask for the accusative ("auf 2. Stelle")
+_BARE_DATIVE = frozenset({"in", "ab", "aus", "nach", "seit"})
+# nouns that say of what kind the noun before them is: "Effekte zweiter Ordnung"
+_KINDS = frozenset({"Ordnung", "Generation", "Wahl"})
+
+
+def _bare_ending(text: str, start: int, noun: str, after: str) -> str | None:
+    """The ending of an ordinal with no article before a feminine noun whose case the word
+    before tells ("in dritter Auflage", "Effekte zweiter Ordnung"), or before "Grades" (#2686);
+    `after` is what follows the noun: a number there makes it a label ("Phase 2")."""
+    if noun == "Grades":
+        return "en"
+    previous = _PREVIOUS_WORD.search(_before_read(text, start))
+    if previous is None or previous["dot"] or _NOUN_ENDINGS.get(noun) != "e":
+        return None
+    if re.match(r"\s*\d", after):
+        return None
+    word = previous["word"]
+    listed = units("de")
+    labels = listed.labels if listed else frozenset()
+    kind = noun in _KINDS and word[0].isupper() and word.lower() not in labels
+    return "er" if word.lower() in _BARE_DATIVE or kind else None
+
+
+# "25,- \u20ac": a price with no cents, the dash in their place
+_WHOLE_PRICE = re.compile(
+    r"(?<![\w.,/:-])(?P<euros>\d{1,3}(?:\.\d{3})*|\d+),[-\u2013\u2014]{1,2}\s?(?:\u20ac|EUR(?!\w)|Euro(?!\w))"
+)
+
+
+def _whole_prices(text: str) -> list[Candidate]:
+    """The prices with a dash for their cents: "25,- \u20ac" is "25 Euro" (#2687)."""
+    return [
+        Candidate(*m.span(), words, f'price "{m.group()}" read as "{words}"')
+        for m in _WHOLE_PRICE.finditer(text)
+        for words in [f"{m['euros'].replace('.', '')} Euro"]
+    ]
+
+
+# "Q2/2021", "Q3 1998"; not one end of a range ("Q1\u2013Q3/2021")
+_QUARTER = re.compile(
+    r"(?<![\w.,/:\u2013\u2014-])Q(?P<n>[1-4])(?:/|[ \u00a0])(?P<year>(?:19|20)\d\d)"
+    r"(?![\w/:\u2013\u2014-]|[.,]\d)"
+)
+
+
+def _quarter_ending(text: str, start: int) -> str:
+    """The ending with no article: "ab zweitem Quartal", else "zweites Quartal"."""
+    previous = _PREVIOUS_WORD.search(_before_read(text, start))
+    return (
+        "em"
+        if previous and previous["word"].lower() in {*_BARE_DATIVE, "von", "mit", "bei"}
+        else "es"
+    )
+
+
+def _quarters(text: str) -> list[Candidate]:
+    """A quarter with its year: "im Q2/2021" is "im zweiten Quartal 2021" (#2692)."""
+    return [
+        Candidate(*m.span(), words, f'quarter "{m.group()}" read as "{words}"')
+        for m in _QUARTER.finditer(text)
+        for ending in [_ending(text, m.start()) or _quarter_ending(text, m.start())]
+        for words in [f"{ordinal(int(m['n']), ending)} Quartal {year_words(int(m['year']))}"]
+    ]
+
+
 def _after_preposition(text: str, start: int) -> bool:
     previous = _PREVIOUS_WORD.search(_before_read(text, start))
     return previous is not None and previous["word"].lower() in _PREPOSITIONS
@@ -1394,6 +1558,11 @@ def _date_words(
 ) -> str | None:
     # the second date of a range is read as after "bis": "bis fünften April" (#318, #334)
     ending = "en" if paired else _ending(text, start, day=True)
+    if ending is None and year:
+        # "seit 1.1.2020" is "seit erstem Januar 2020"; "in 1.1.2020" is a version
+        previous = _PREVIOUS_WORD.search(_before_read(text, start))
+        if previous and previous["word"].lower() in ("seit", "ab", "nach"):
+            ending = "em"
     if ending is None:
         return None
     words = f"{ordinal(day, ending)} {MONTHS[month - 1]}"
@@ -1617,8 +1786,12 @@ _PAIR_DASH = re.compile(r"(?:[\u2013-]| ?\u2014 ?| [\u2013-] )\Z")
 def _read_as_ein(text: str) -> set[int]:
     """Where the fractions start that are read in words. After a date only "1/x" is looked
     for, and the fractions read in words that start with "1/" are those read with "ein"
-    ("1/2" as "ein halb", up to "1/10"); "1/12" keeps its digits (#310)."""
-    return {c.start for c in _fractions(text)}
+    ("1/2" as "ein halb", up to "1/10"); "1/12" keeps its digits (#310), but before a unit
+    ("1/12 Liter" as "ein Zwölftel Liter", #2749)."""
+    with_units = {
+        c.start for c in fractions_with_units(text, "de") if c.replacement.startswith("ein")
+    }
+    return with_units | {c.start for c in _fractions(text)}
 
 
 def _date(match: re.Match[str], words: str) -> Candidate:
@@ -1723,7 +1896,12 @@ def _ordinals(
             continue  # "0 Komma 0 5. Jahr": the decimal ".05" read, not an ordinal
         # a run of white space reads as one space, as a second run sees it (#1319)
         gap = _start_of_white_space(text, match.start())
-        if "." not in match["n"] and _DATE_BEFORE.search(text, max(0, gap - 16), gap):
+        date = _DATE_BEFORE.search(text, max(0, gap - 16), gap)
+        if (
+            date is not None
+            and "." not in match["n"]
+            and not _decimal_after_sign(text, date.start())
+        ):
             # "am 3.4. 3. Mai": the date before is left as printed, and so is this; "am 3.4.
             # 1.234. Mal" is read, and the date with it, as a second run reads both (#1890)
             continue
@@ -1772,6 +1950,8 @@ def _ordinals(
             # ("Kap. drei") it is the same label on both runs alike (#1082)
             continue
         ending = set_by_word = _ending(seen, at, day=month)
+        if ending is None and following is not None:
+            ending = _bare_ending(seen, at, _label(noun, noun_dot), text[following.end() :][:3])
         if (
             ending is None
             and not _after_preposition(seen, at)
@@ -1806,6 +1986,56 @@ def _ordinals(
     return found[::-1]
 
 
+# ordinals before one word that share its case: "vom 12.\u201314. M\u00e4rz", "am 3., 4. und 5. Mai"
+# (#2660), "im 19. und 20. Jahrhundert", "im 18./19. Jh." (#2672)
+_ORDINAL_LIST = re.compile(
+    r"(?<![\w.,/:\u2013-])(?P<list>\d{1,3}\.(?:,\s\d{1,3}\.)*)"
+    r"(?P<join>\s?[\u2013/-]\s?|,?\s(?:bis|und|oder|u\.)\s)"
+    r"(?P<last>\d{1,3})\.(?=\s(?P<word>[^\W\d_]+)(?P<dot>\.)?(?![\w-]))"
+)
+_JOINS = {"/": "und", "u.": "und", "-": "bis", "\u2013": "bis"}
+_NUMBER_LIST_BEFORE = re.compile(r"\d[.,]*\s+\Z")  # "am 3.4. 3.\u20135. Mai"
+
+
+def _ordinal_lists(text: str, footnote: str | None = None) -> list[Candidate]:
+    """Rising ordinals before one word, joined by commas and a dash, a slash, "bis", "und" or
+    "oder", with the ending the word before them sets for all: "vom zw\u00f6lften bis vierzehnten
+    M\u00e4rz", "im neunzehnten und zwanzigsten Jahrhundert". Where no word before sets it, a noun
+    after them does as for one ordinal. Otherwise they stay with `_ordinals`, as they do after
+    a month ("M\u00e4rz 3. bis 5. Mai"), a number or the word of a footnote, whose number the
+    first is."""
+    not_before = _MONTH_FORMS | {_FOOTNOTE_WORD, footnote or _FOOTNOTE_WORD}
+    found = []
+    for match in _ORDINAL_LIST.finditer(text):
+        word, dot = match["word"], bool(match["dot"])
+        month = word in _MONTH_FORMS and (word in MONTHS or dot)
+        numbers = [int(n) for n in re.findall(r"\d+", match["list"])] + [int(match["last"])]
+        if numbers[0] == 0 or any(a >= b for a, b in pairwise(numbers)):
+            continue
+        if (month and numbers[-1] > 31) or opens_sentence(text, match.end(), "de"):
+            continue
+        before = text_before(text, match.start())
+        previous = _PREVIOUS_WORD.search(before)
+        if (previous and previous["word"] in not_before) or _NUMBER_LIST_BEFORE.search(before):
+            continue
+        ending = _ending(text, match.start(), day=month) or _bare_ending(
+            text, match.start(), _label(word, dot), text[match.end("word") + dot :][:3]
+        )
+        if ending is None and (previous is None or previous["word"].islower()):
+            if _after_preposition(text, match.start()):
+                continue
+            noun = _ABBREVIATED_NOUNS.get(word, word) if dot else word
+            ending = _NOUN_ENDINGS.get(noun) if noun != "Jh" else None
+        if ending is None:
+            continue
+        *first, last = (ordinal(n, ending) for n in numbers)
+        join = match["join"].strip(", ")
+        words = f"{', '.join(first)} {_JOINS.get(join, join)} {last}"
+        reason = f'ordinals "{match.group()}" read as "{words}"'
+        found.append(Candidate(*match.span(), words, reason))
+    return found
+
+
 def _thousands_number(text: str, span: tuple[int, int]) -> bool:
     """True if the thousands rule reads the number at `span` as one number (`_thousands`)."""
     match = _THOUSANDS.match(text, span[0])
@@ -1824,6 +2054,16 @@ def _point_decimal(text: str, start: int, number: str) -> bool:
         number.count(".") == 1
         and _sign_before().search(before) is not None
         and not _count_letter().search(before)
+    )
+
+
+def _decimal_after_sign(text: str, start: int) -> bool:
+    """True if the number at `start`, two short parts and a full stop, is a point decimal after
+    a sign and no date without its year: "p < 0.05. 2. Messung" is "0 Komma 0 5. zweite
+    Messung" on both runs, as after "0,05" (#2273)."""
+    return (
+        _POINT_DECIMAL.match(text, start) is not None
+        and _sign_before().search(text_before(text, start)) is not None
     )
 
 
@@ -1846,7 +2086,7 @@ def _ordinal_ahead(text: str, end: int, read_at: Container[int]) -> int | None:
 
 # --- N-de-7 fractions, N-de-8 ratios and times ----------------------------------------------
 _FRACTION = re.compile(
-    r"(?<![^\WxX])(?<![,/:\u2212-])"
+    r"(?<![^\WxX])(?<![,/:^\u2212-])"
     + _STOP_OR_SYMBOL
     + r"(?<!-\n)(?P<n>\d{1,3})/(?P<d>\d{1,3})(?![^\WxX]|[/:⁺⁻^-]|[.,]\d)"
 )
@@ -1876,9 +2116,10 @@ _RATIO = re.compile(
     + _STOP_OR_SYMBOL
     + r"(?<!-\n)(?P<a>"
     + _UNSIGNED
-    + r"):(?P<b>"
+    # a map's scale too, its thousands grouped: "1:25.000" (#2692)
+    + r"):(?P<b>(?:(?<=(?<!\d)1:)\d{1,3}(?:\.\d{3})+|"
     + _UNSIGNED
-    + r")"
+    + r"))"
     r"(?![^\WxX]|[:/^⁺⁻]|[.,]\d|-\n?\d|\s+Uhr\b)"
 )
 _TIME = re.compile(
@@ -1886,17 +2127,23 @@ _TIME = re.compile(
     + STOP_DE
     + r"(?P<h>[01]?\d|2[0-4])[:.](?P<m>[0-5]\d)(?P<uhr>\s+Uhr\b)?(?![^\WxX]|[:/^⁺⁻]|[.,]\d)"
 )
+# the first time of a range whose "Uhr" stands after the second: "von 9.00 bis 12.30 Uhr" (#2692)
+_CLOCK = r"(?:[01]?\d|2[0-4])[:.][0-5]\d"
+_TIME_AHEAD = re.compile(
+    r"(?:\s*[\u2013\u2014]\s*|\s+(?:bis|und|oder)\s+|(?P<hyphen>-))" + _CLOCK + r"\s+Uhr\b"
+)
 _TIME_BEFORE = re.compile(r"\b(?:um|ab|gegen|von|bis|zwischen|seit|und)\s+\Z", re.IGNORECASE)
 
 
 # a letter power after the number: "1/5 m⁶" is left as printed, since "m⁶" after "5 " is
-# (`_LETTER_POWER`), after "Fünftel " it is not
-_LETTER_POWER_AFTER = re.compile(r"\s[^\W\d_][⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]")
+# (`_LETTER_POWER`), after "Fünftel " it is not; a caret power too ("1/3 R^2", #2688)
+_LETTER_POWER_AFTER = re.compile(r"\s[^\W\d_](?:[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]|\^[+\u2212({-]?\d)")
 # ... and a letter power that ends a unit chain after it ("2/3 m s⁻²", "3/4 kg m²"), if the
 # powers rule leaves that power to the units step after the printed number (`_unit_chain`):
 # after the fraction's words it would read it (#359)
 _CHAIN_POWER_AFTER = re.compile(
-    r"\s(?:[^\W\d_]{1,3}[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]*[\s·⋅]+)+(?P<base>[^\W\d_])[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]"
+    r"\s(?:[^\W\d_]{1,3}[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]*[\s·⋅]+)+(?P<base>[^\W\d_])"
+    r"(?:[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]|\^[+\u2212({-]?\d)"
 )
 
 
@@ -1909,6 +2156,22 @@ def _power_left_after(text: str, end: int) -> bool:
     return chain is not None and _unit_chain(text, chain.start("base"))
 
 
+# the last fraction of a range, which has a word itself: "1/2–2/3 der Fälle" (#2757)
+_RANGE_TO_FRACTION = re.compile(
+    r"(?:\s?[\u2013\u2014]\s?|\sbis\s)(?P<n>\d)/(?P<d>\d\d?)(?![\w/:\u207a\u207b^-]|[.,]\d|\s?\d)"
+)
+
+
+def _range_to_fraction(text: str, end: int) -> bool:
+    """True if the fraction that ends at `end` is the first of a range of two fractions."""
+    last = _RANGE_TO_FRACTION.match(text, end)
+    return (
+        last is not None
+        and int(last["d"]) in _FRACTION_WORDS
+        and 0 < int(last["n"]) < int(last["d"])
+    )
+
+
 def _fractions(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
     found = []
     for match in _FRACTION.finditer(text):
@@ -1919,7 +2182,24 @@ def _fractions(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
         n, d = int(match["n"]), int(match["d"])
         if n > d or d == 0:
             continue  # "24/7", "3/2": no reading that is right everywhere
-        if d in _FRACTION_WORDS and 0 < n < d and not _JOINED_AFTER.match(text, match.end()):
+        if n >= 100 and d == n + 1:
+            continue  # "Karl (747/748–814)": two years, one or the other (#2659)
+        if d == n + 1 and slash_labels(text, match.start(), "de"):
+            start, words = match.end("n"), " und "
+            reason = f'two labels "{match.group()}" read as "{n}{words}{d}"'
+            found.append(Candidate(start, start + 1, words, reason))
+            continue
+        pair = pair_unit_de(text, match)
+        if pair is not None:
+            found += pair
+            continue
+        if (
+            d in _FRACTION_WORDS
+            and 0 < n < d
+            and (
+                not _JOINED_AFTER.match(text, match.end()) or _range_to_fraction(text, match.end())
+            )
+        ):
             if n == 1:  # "ein halb", "ein Drittel": the voice says "eins" for a lone "1"
                 words = f"ein {_FRACTION_WORDS[d]}"
                 start = match.start()
@@ -1947,18 +2227,38 @@ def _fractions(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
 def _times(text: str) -> list[Candidate]:
     found = []
     for match in _TIME.finditer(text):
+        ahead = None if match["uhr"] else _TIME_AHEAD.match(text, match.end())
+        if ahead is not None:
+            if _unit_left_alone(text, ahead.end()) or _x_left_alone(text, ahead.end()):
+                continue  # "9.00 bis 12.30 Uhr N": the second time is left, so the first is too
+            words = _time_words(match)
+            reason = f'time "{match.group()}" read as "{words}"'
+            found.append(Candidate(*match.span(), words, reason))
+            after_dash = text[match.end() + 1 : match.end() + 1 + WINDOW]
+            second = _TIME.match(after_dash) if ahead["hyphen"] else None
+            if second is not None:
+                start, end = match.end(), match.end() + 1 + second.end()
+                words = f" bis {_time_words(second)}"
+                reason = f'time "{text[start:end]}" read as "{words.strip()}"'
+                found.append(Candidate(start, end, words, reason))
+            continue
         if not (
             match["uhr"] or (match.group()[len(match["h"])] == ":" and _time_before(text, match))
         ):
             continue
         if _unit_left_alone(text, match.end()) or _x_left_alone(text, match.end()):
             continue  # "um 13:30 N": read "13 Uhr 30 N", a second run would read "30 N"
-        hours, minutes = int(match["h"]), int(match["m"])
-        words = f"{hours} Uhr {minutes}" if minutes else f"{hours} Uhr"
+        minutes = int(match["m"])
+        words = _time_words(match)
         if minutes and _hyphen_range_after(words, text, match.end(), len(str(minutes))):
             continue  # "um 13:30-1500": "13 Uhr 30-1500" would be a range on a second run
         found.append(Candidate(*match.span(), words, f'time "{match.group()}" read as "{words}"'))
     return found
+
+
+def _time_words(match: re.Match[str]) -> str:
+    hours, minutes = int(match["h"]), int(match["m"])
+    return f"{hours} Uhr {minutes}" if minutes else f"{hours} Uhr"
 
 
 def _hyphen_range_after(words: str, text: str, end: int, digits: int) -> bool:
@@ -1989,11 +2289,15 @@ def _ratios(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
         # skipped it before "bis 12.03.2019" would read it on a second run, after the date
         if _unit_left_alone(text, match.end()) or _x_left_alone(text, match.end()):
             continue  # "3:1 N": "1 N" would be the units step's on a second run
+        if standard_year(text, match):
+            continue
         start = match.end("a")
-        words = f"{match['a']} zu {match['b']}"
-        found.append(
-            Candidate(start, start + 1, " zu ", f'ratio "{match.group()}" read as "{words}"')
-        )
+        words = f"{match['a']} zu {match['b'].replace('.', '')}"
+        reason = f'ratio "{match.group()}" read as "{words}"'
+        if "." in match["b"]:  # a scale: joined, as the thousands rule joins it on a second run
+            found.append(Candidate(start, match.end(), words[len(match["a"]) :], reason))
+        else:
+            found.append(Candidate(start, start + 1, " zu ", reason))
     return found
 
 
@@ -2077,9 +2381,13 @@ _UNIT_POWER = re.compile(
 )
 
 
-def _unit_powers(text: str, plain: str) -> list[Candidate]:
+def unit_powers(
+    text: str, plain: str, language: str, words_for: Callable[[str], str]
+) -> list[Candidate]:
+    """A power printed as the units step does not read it, in parentheses or with a plus sign
+    ("2 kg^(5)", "2 kg^+5"), right after a unit it reads (#1364; English, #2248)."""
     found = []
-    for unit in readings_of("units", text, "de"):
+    for unit in readings_of("units", text, language):
         if not text[unit.start : unit.end][-1:].isalpha():
             continue  # "2 %^5", "2 Mio.^5": no unit symbol takes the power
         match = _UNIT_POWER.match(plain, unit.end)
@@ -2087,7 +2395,7 @@ def _unit_powers(text: str, plain: str) -> list[Candidate]:
             continue
         exponent = match["braced"] or match["paren"] or match["bare"]
         printed = text[unit.start : match.end()]
-        words = f" hoch {exponent_words(exponent)}"
+        words = words_for(exponent)
         reason = f'power "{printed}" of a unit read with "{words.strip()}"'
         found.append(Candidate(match.start(), match.end(), words, reason))
     return found
@@ -2116,8 +2424,7 @@ def _powers(text: str, plain: str) -> list[Candidate]:
         if match["unit"] is not None and not unit_glued(plain, match.end(), "de"):
             continue  # "10^2m": the letter may go on the power, so it is left as printed
         letter = match["base"].isalpha()
-        unit = holding(readings_of("units", text, "de"), match.start("base")) if letter else None
-        if unit is not None and unit.end >= match.end("exp"):
+        if letter and read_with_its_unit(text, match.start("base"), match.end("exp"), "de"):
             # "2 m^2 s^-1": the units step reads the power with its unit, in its compound
             # ("Quadratmeter pro Sekunde"), which "hoch minus 1" here would cut (#2176)
             continue
@@ -2138,10 +2445,13 @@ def _powers(text: str, plain: str) -> list[Candidate]:
         )
         found.append((_power(text, match, words), None if letter else match.start("base")))
     caret = {c.start for c, _base in found}
-    found += [(c, None) for c in _unit_powers(text, plain) if c.start not in caret]
+    of_units = unit_powers(text, plain, "de", lambda exponent: f" hoch {exponent_words(exponent)}")
+    found += [(c, None) for c in of_units if c.start not in caret]
     for match in _LETTER_POWER.finditer(plain):
         if match["base"] in SQUARED_STATISTICS and match["exp"] == "²":
             continue
+        if read_with_its_unit(text, match.start("base"), match.end("exp"), "de"):
+            continue  # "3 × 10⁸ m s⁻¹", "5 mmol m⁻² s⁻¹": the units step's (#2577)
         if _unit_chain(plain, match.start("base")) or unit_read_after_per(
             plain, match.start("base"), "de"
         ):
@@ -2451,14 +2761,34 @@ def find_numbers_de(
     worded = _WordedPowers(after, powers)
     labelled, kept = _labelled(text)
     # a range glued to a word's full stop is left whole too, for the citations step (#1807)
-    kept = sorted(kept + _file_numbers(text) + glued_to_a_word(text, "de"))
+    kept = sorted(
+        kept + _file_numbers(text) + glued_to_a_word(text, "de") + unsaid_unit_powers(text, "de")
+    )
     dates = _dates(text, after)
     found = pick(
         [
             *found_arrows,
+            *verse_candidates(text, "de"),
+            *bracket_ranges(text, "bis"),
+            *fraction_powers(text, "de", "hoch"),
+            *mixed_with_units(text, "de"),
+            *_whole_prices(text),
+            *signs_read(text),
+            *primes_read(text, "de"),
+            *fractions_with_units(text, "de"),
+            *fractions_in_compounds(text),
+            *per_body_surface(text, "de"),
+            *rates_by_area(text, "de"),
+            *lab_amounts(text, "de"),
+            *amounts_before_de(text),
+            *_quarters(text),
+            *e_numbers(text, "de", "mal", "hoch", "bis"),
             *dates,
+            *_ordinal_lists(text, footnote),
             *_ordinals(text, after, footnote),
             *_roman_numerals(plain),
+            *rulers_de(plain, ordinal),
+            *amounts_de(text, _ordinals),
             *labelled,
             *powers,
             *_times(text),

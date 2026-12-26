@@ -129,12 +129,12 @@ def test_the_pane_the_notice_box_and_the_enlarge_window_draw_the_formula(
     assert BOLD_V in (box.text_content() or "")
     # outside the play button, which keeps its name alone
     expect(one.locator(".pane-play .math-box")).to_have_count(0)
-    expect(item_button(page, first)).to_have_accessible_name("Formula")
+    expect(item_button(page, first)).to_have_accessible_name("Formula Play from here")
     # the text found in the file, folded away
     fold = one.locator("details")
     expect(fold).not_to_have_attribute("open", "")
     expect(fold.locator("summary")).to_have_text("Text found in the file")
-    expect(fold.locator(".printed")).to_have_text("ab=v")
+    expect(fold.locator(".printed")).to_have_text("a/b = v")
     expect(fold.locator(".printed")).to_be_hidden()
     # a group named after the item holds the engine's own maths node
     for block, name in ((first, "Formula"), (second, "Formula 2")):
@@ -310,5 +310,79 @@ def test_skipped_silently_its_box_draws_it_and_read_as_printed_the_text_stays(
     expect(page.locator("#text .math-box")).to_have_count(0)
     show_all(page, blocks)
     assert drawn(item(page, blocks[0]).locator(".math-box"))
+    no_violation(page)
+    assert not live.outside
+
+
+def test_a_formula_in_a_sentence_is_drawn_with_its_number_beside_it(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """The formula is cut out of its sentence, whose words are shown around its notice; its
+    number, printed beside it, names it, and "(2)" in the text brings it back (#2479)."""
+    page = signed_in
+    page.add_init_script(CSP)
+    fraction = "<mfrac><mi>a</mi><mi>b</mi></mfrac>"
+    display = f'<math display="block">{fraction}</math>'
+    body = (
+        f"<h1>One</h1><p>The law {display}, where a is the mass.</p>"
+        f"<p>{display}<span> (2).</span></p><p>These words stand between.</p>"
+        f"<p>{display}</p><p>As Equation (2) shows, it holds here.</p>"
+    )
+    data = make_epub(body, metadata=METADATA.format("Cut"))
+    open_book(page, live, tmp_path, "Cut.epub", data)
+    placed = [block for _, _, block, _ in shows(page)]
+    first, second, third, again = placed
+    assert again == second
+    text = page.locator("#text")
+    expect(text).to_contain_text("The law")
+    expect(text).to_contain_text("where a is the mass.")
+    show_all(page, [first, third, second])  # the voice named the second one last
+    for block, name in ((first, "Formula"), (second, "Formula 2")):
+        expect(item_button(page, block)).to_have_accessible_name(f"{name} Play from here")
+        assert drawn(item(page, block).locator(".math-box"))
+    page.locator("#figures .area-minimise").click()
+    assert drawn(beside(page, second).locator(".math-box"))
+    page.locator("#figures .area-restore").click()
+    enlarge(page, second).click()
+    assert drawn(dialog(page).locator(".math-box"))
+    page.keyboard.press("Escape")
+    no_violation(page)
+
+
+def test_the_cells_of_an_equation_table_are_drawn_in_their_rows_and_columns(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """Two aligned lines with one number are one formula (#2479): the second "=" stands under
+    the first, both sides close to it, and each fraction has its display size."""
+    page = signed_in
+    page.add_init_script(CSP)
+    fraction = "<math><mo>=</mo><mfrac><mi>a</mi><mi>b</mi></mfrac></math>"
+    left = "<math><mi>x</mi><mo>+</mo><mi>y</mi></math>"
+    row = (
+        "<tr><td></td><td class='ltx_align_right'>{}</td><td class='ltx_align_left'>{}</td>"
+        "<td></td>{}</tr>"
+    )
+    rows = row.format(left, fraction, "<td rowspan='2'>(7)</td>") + row.format("", fraction, "")
+    body = f"<h1>One</h1><p>We have</p><table>{rows}</table><p>These words end it.</p>"
+    data = make_epub(body, metadata=METADATA.format("Aligned"))
+    open_book(page, live, tmp_path, "Aligned.epub", data)
+    ((_, _, block, _),) = shows(page)
+    show_all(page, [block])
+    expect(item_button(page, block)).to_have_accessible_name("Formula 7 Play from here")
+    box = item(page, block).locator(".math-box")
+    assert drawn(box)
+    sum_, first, second = box.evaluate(
+        """(box) => ['mtr:nth-child(1) mtd:nth-child(1) mrow', 'mtr:nth-child(1) mfrac',
+                     'mtr:nth-child(2) mfrac'].map((at) => {
+            const {left, right, top, bottom} = box.querySelector(at).getBoundingClientRect();
+            return {left, right, top, bottom};
+        })"""
+    )
+    assert abs(first["left"] - second["left"]) < 1
+    assert first["bottom"] <= second["top"] + 1
+    assert 0 < first["left"] - sum_["right"] < 60
+    enlarge(page, block).click()
+    assert drawn(dialog(page).locator(".math-box"))
+    page.keyboard.press("Escape")
     no_violation(page)
     assert not live.outside

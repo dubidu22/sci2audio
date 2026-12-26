@@ -71,11 +71,13 @@ from sci2audio.voices import (
     DEFAULT_VOICES,
     ENGLISH,
     PACKS,
-    VOICES,
+    available_voices,
     download_plan,
     installed_languages,
     missing_files,
     preview_text,
+    qwen,
+    qwen_setup,
     voice_pack,
 )
 from sci2audio.web.api import REDIRECTS, ai_key_view, plan_hosts
@@ -102,6 +104,7 @@ from sci2audio.web.i18n import (
     PANE_MAX_SHARE,
     PLAYER_MAX_SPEED,
     PLAYER_MIN_SPEED,
+    SCROLL_COOKIE,
     SILENT_CUE_COOKIE,
     SOUNDS_COOKIE,
     STRIP_MAX_SHARE,
@@ -119,11 +122,13 @@ from sci2audio.web.i18n import (
     known_announce,
     known_keys,
     known_language,
+    known_scroll,
     known_silent_cue,
     known_sounds,
     known_theme,
     local_path,
     player_speed_of,
+    scroll_of,
     silent_cue_of,
     skip_notes_of,
     sounds_of,
@@ -918,6 +923,38 @@ def _fold_open(empty: Iterable[CategoryView]) -> bool:
     return any(view.on == (view.id in usual_off) or view.choice == "silent" for view in empty)
 
 
+def _effects(
+    edits: list[dict[str, Any]], chapters: list[dict[str, Any]], s: Strings
+) -> list[dict[str, Any]]:
+    """One example per effect. Only accepted edits marked spoken contribute to heard."""
+    titles = {c.get("index"): c.get("title", "") for c in chapters}
+    groups: dict[str, dict[str, Any]] = {}
+    for edit in edits:
+        category = edit.get("category")
+        if not _audible(edit):
+            label = s("check.inactive")
+        elif edit.get("kind") == "remove":
+            label = s("check.omitted")
+        elif category in SILENT_KINDS and edit.get("kind") == "replace":
+            label = s("check.announced")
+        else:
+            label = s("check.reworded")
+        if label not in groups:
+            groups[label] = {
+                "label": label,
+                "count": 0,
+                "category": category,
+                "example": _row(edit, titles, s),
+                "active": _audible(edit),
+            }
+        groups[label]["count"] += 1
+    return list(groups.values())
+
+
+def _audible(edit: Mapping[str, Any]) -> bool:
+    return edit.get("status") == "accepted" and bool(edit.get("spoken"))
+
+
 def _categories(
     report: Mapping[str, Any] | None,
     switched_off: Iterable[str],
@@ -976,7 +1013,8 @@ def _voice_options(chosen: str, s: Strings) -> list[dict[str, Any]]:
     default = DEFAULT_VOICE
     defaults = set(DEFAULT_VOICES.values())
     ordered = sorted(
-        VOICES, key=lambda v: (v.id != default, v.id not in defaults, v.language, v.name)
+        available_voices(),
+        key=lambda v: (v.id != default, v.id not in defaults, v.language, v.name),
     )
     options = []
     for voice in ordered:
@@ -1353,6 +1391,7 @@ def making_card(
         "changed": error.get("error") == "settings-changed",
         "changes": changed_lines,
         "stop_wait": STOP_WAIT_MS,
+        "voice_load": False,
         "resume": False,  # the again button reads Resume: a paused job
         # a Regenerate whose chapters this version can't find (#2396) ends the same way
         # each time: the person makes the audiobook anew from the step below
@@ -1401,6 +1440,7 @@ def making_card(
         else:
             kept = s("making.kept_none")
         card.update(
+            voice_load=bool(where == "before" and failure and failure.voice_load),
             title=titles[where](),
             kept=kept if card["again"] else "",
             segments=_segments(chapters, chapters + 1 if where == "writing" else number),
@@ -1516,7 +1556,7 @@ def _prepare(
     )
     chapters = (report or {}).get("chapters", [])
     edits = (report or {}).get("edits", [])
-    spoken = sum(1 for e in edits if e.get("status") == "accepted" and e.get("spoken"))
+    spoken = sum(_audible(e) for e in edits)
     current = state.board.current
     analysing = (
         current is not None and current.kind is JobKind.SCRIPT and current.document == found.id
@@ -1624,6 +1664,7 @@ def _prepare(
         made=made,
         edit_count=len(edits),
         heard=spoken,
+        effects=_effects(edits, chapters, s),
         shown=json.dumps(shown),
         # the saved switch and model are choices the report is compared with, like the
         # controls of step 1 (#1659); left out while neither side has the chooser on, so
@@ -1631,6 +1672,11 @@ def _prepare(
         saved_ai=json.dumps({"ai": False, **saved_ai}) if saved_ai or made_with_ai else None,
         ai=_ai_cost(state, s, found, report) if made_with_ai else None,
         voices=_voice_options(chosen_voice, s),
+        german_choices=(
+            primary_language(report_language(report)) == "de"
+            and "de" in installed
+            and any(v.id == "qwen_f1" for v in available_voices())
+        ),
         voice_installed=bool(installed),  # some voice: the preview works
         # the voice a job on this text uses (D-469) has its files: making can start (D-468)
         job_voice_installed=voice_pack(chosen_voice) in installed,
@@ -1997,11 +2043,11 @@ def _made_chapters(
 
 
 def _voice_name(voice_id: str) -> str:
-    return next((v.name for v in VOICES if v.id == voice_id), voice_id)
+    return next((v.name for v in available_voices() if v.id == voice_id), voice_id)
 
 
 def _voice_language(voice_id: str) -> str:
-    return next((v.language for v in VOICES if v.id == voice_id), "en")
+    return next((v.language for v in available_voices() if v.id == voice_id), "en")
 
 
 # the player's own speeds (#152): the playback rate, separate from the voice's speed; the
@@ -2250,6 +2296,7 @@ def listen(request: Request, state: State, books: Books, document_id: str) -> HT
         captures=capturing["captures"],
         captures_off=capturing["captures_off"],
         captures_file=capturing["captures_file"],
+        scroll=scroll_of(request),  # the sentence being read kept in the middle (#2624)
         sounds=sounds_of(request),  # the short sounds (#397, #2341)
         silent_cue=silent_cue_of(request),  # when an item skipped silently is passed (#2340)
         problem=None,
@@ -2752,18 +2799,37 @@ def voice(request: Request, state: State) -> HTMLResponse:
     plan = download_plan()
     missing = missing_files(state.config.models_dir)
     there = _installed(state)
+    optional = qwen_setup.plan() if qwen_setup.offered() else None
+    local = qwen.home() is not None
+    setup = None
+    if optional:
+        new = [f for f in optional.files if f.pack != "de" or f in missing]
+        setup = {
+            "digest": plan_digest(optional),
+            "size": s.size(sum(f.size for f in new)),
+            "hosts": hosts_shown(optional.files, s),
+            "files": [(f.target, s.size(f.size), f.licence) for f in optional.files],
+        }
     return _page(
         request,
         state,
         s,
         "voice.html",
+        qwen_setup=setup,
+        qwen_installed=local,
         installed=not missing,
         # one panel per language pack with its own files (#390); one download for all (VA-03)
         packs=[
             {
                 "language": language,
-                "name": s(f"setup.pack_{language}"),
+                "name": s("setup.german_all")
+                if local and language == "de"
+                else s(f"setup.pack_{language}"),
                 "installed": language in there,
+                "default": next(
+                    (v.name for v in available_voices() if v.id == DEFAULT_VOICES.get(language)),
+                    None,
+                ),
                 "voices": _voice_cards(language, s),
                 "missing": s.size(sum(f.size for f in missing if f.pack == language)),
                 "files": [
@@ -2774,8 +2840,8 @@ def voice(request: Request, state: State) -> HTMLResponse:
             }
             for language in PACKS
         ],
-        total=s.size(plan.total_bytes),
         missing=s.size(sum(f.size for f in missing)),
+        # Consent covers the entire plan, including files that could go missing before submit.
         hosts=hosts_shown(plan.files, s),
         digest=plan_digest(plan),
     )
@@ -2786,7 +2852,7 @@ def _voice_cards(pack: str, s: Strings) -> list[dict[str, Any]]:
     each with the sample sentence of its language, the one the document page previews."""
     default = DEFAULT_VOICES.get(pack)
     voices = sorted(
-        (v for v in VOICES if voice_pack(v.id) == pack),
+        (v for v in available_voices() if voice_pack(v.id) == pack),
         key=lambda v: (v.id != default, v.language, v.name),
     )
     cards = []
@@ -2825,6 +2891,7 @@ def privacy(request: Request, state: State) -> HTMLResponse:
         state,
         s,
         "privacy.html",
+        qwen_supported=qwen_setup.supported(),
         app_log=str(app_log_file()),
         hosts=hosts_shown(plan.files, s),
         update_host=urlsplit(RELEASES_URL).hostname,
@@ -2898,9 +2965,9 @@ def choose_language(request: Request, language: str = "", back: str = "") -> Red
 
 @router.get("/settings", response_class=HTMLResponse)
 def settings_page(request: Request, state: State) -> HTMLResponse:
-    """Appearance, language, the Listen page's layout, announcements and the keyboard
-    shortcuts switch (cookies, D-671) and the defaults for new audiobooks (the settings
-    file, saved by the script through `PUT /api/v1/settings`).
+    """Appearance, language, the Listen page's layout, its scrolling with the reading,
+    announcements and the keyboard shortcuts switch (cookies, D-671) and the defaults for new
+    audiobooks (the settings file, saved by the script through `PUT /api/v1/settings`).
     Showing the page never writes anything."""
     s = strings_of(request)
     saved, warnings = load_settings(state.config.config_file)
@@ -2910,6 +2977,7 @@ def settings_page(request: Request, state: State) -> HTMLResponse:
         s,
         "settings.html",
         themes=THEMES,
+        scroll=scroll_of(request),
         announce=announce_of(request),
         sounds=sounds_of(request),
         silent_cue=silent_cue_of(request),
@@ -2992,21 +3060,24 @@ def _update_status(state: ServerState, s: Strings) -> dict[str, Any]:
 def choose_appearance(
     request: Request,
     theme: str = "",
+    scroll: str = "",
     announce: str = "",
     keys: str = "",
     sounds: str = "",
     silent_cue: str = "",
     back: str = "",
 ) -> RedirectResponse:
-    """Remembers the appearance (`system`, `light`, `dark`), the sentence announcements,
-    the keyboard shortcuts or the capture sounds (`on`, `off`), or the cue for an item skipped
-    silently (`flash`, `none`) in their own cookies and goes back to the page the form was on,
-    like the language switch (D-288, D-321, D-671): a GET form guarded like every page,
-    setting nothing but these choices, sending the browser only to a path on this server."""
+    """Remembers the appearance (`system`, `light`, `dark`), the scrolling with the reading,
+    the sentence announcements, the keyboard shortcuts or the capture sounds (`on`, `off`), or
+    the cue for an item skipped silently (`flash`, `none`) in their own cookies and goes back to
+    the page the form was on, like the language switch (D-288, D-321, D-671): a GET form
+    guarded like every page, setting nothing but these choices, sending the browser only to a
+    path on this server."""
     return _kept(
         back,
         {
             THEME_COOKIE: known_theme(theme),  # one of THEMES, never the request's text
+            SCROLL_COOKIE: known_scroll(scroll),  # one of SCROLL (#2624)
             ANNOUNCE_COOKIE: known_announce(announce),  # one of ANNOUNCE
             KEYS_COOKIE: known_keys(keys),  # one of KEYS
             SOUNDS_COOKIE: known_sounds(sounds),  # one of SOUNDS (#397)

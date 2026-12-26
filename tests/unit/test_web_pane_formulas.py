@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 import threading
 import time
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -22,7 +23,7 @@ from test_web_listen_growing import fragment, start_growing
 from test_web_player import make, readalong, record, server
 from web_helpers import offline, wait  # noqa: F401 - fixture
 
-from sci2audio.core import BlockKind, Document
+from sci2audio.core import Block, BlockKind, Document, Part
 from sci2audio.extraction import read_epub, read_markdown
 from sci2audio.layout import build_document
 from sci2audio.web import figures as figures_module
@@ -79,12 +80,87 @@ def test_only_an_epubs_formula_blocks_of_one_line_are_asked_for() -> None:
     first, second = kinds(document)[BlockKind.FORMULA]
     lines = formula_lines(document)
     assert lines == {
-        document.blocks[first].parts[0].item: "ab=x2",
-        document.blocks[second].parts[0].item: "y=1 (2)",
+        document.blocks[first].parts[0].item: "a/b = x^2",
+        document.blocks[second].parts[0].item: "y = 1 (2)",
     }
     markdown = build_document(read_markdown(b"# One\n\n$$\nx^2\n$$\n\nText.\n", "a.md"))
     assert kinds(markdown)[BlockKind.FORMULA]
     assert formula_lines(markdown) == {}  # MathML or TeX typed into Markdown keeps its text
+
+
+def test_a_formula_is_asked_for_whose_number_or_stop_has_a_line_of_its_own() -> None:
+    maths = f'<math display="block">{FRACTION}</math>'
+    body = f"<h1>One</h1><p>So {maths}. By</p><div>{maths}</div><div>(2)</div><p>it holds.</p>"
+    document = epub_document(formula_epub(body))
+    first, second = kinds(document)[BlockKind.FORMULA]
+    lines = [document.blocks[n].parts[0].item for n in (first, second)]
+    assert formula_lines(document) == {lines[0]: "a/b = x^2.", lines[1]: "a/b = x^2"}
+    found = items(view_of(document, maths=dict.fromkeys(lines, DRAWN)))
+    assert [found[n].maths for n in (first, second)] == [DRAWN, DRAWN]
+    # the number printed before it: the formula's line is not the block's first
+    leading = epub_document(formula_epub(f"<h1>One</h1><div>(2)</div><div>{maths}</div>"))
+    (only,) = kinds(leading)[BlockKind.FORMULA]
+    line = leading.blocks[only].parts[1].item
+    assert formula_lines(leading) == {line: "a/b = x^2"}
+    assert items(view_of(leading, maths={line: DRAWN}))[only].maths == DRAWN
+
+
+def test_a_record_with_words_beside_its_formula_asks_for_nothing() -> None:
+    """As layout kept the words after a line break before #2479: they would not be shown."""
+    body = f"<h1>One</h1><p><math>{FRACTION}</math><br/>so it is</p>"
+    document = epub_document(formula_epub(body))
+    (n,) = kinds(document)[BlockKind.FORMULA]
+    formula, words = document.blocks[n : n + 2]
+    text = f"{formula.text}\n"
+    parts = (*formula.parts, Part(words.parts[0].item, len(text)))
+    joined = Block(BlockKind.FORMULA, text + words.text, parts)
+    older = replace(document, blocks=(*document.blocks[:n], joined), sections=())
+    assert formula_lines(older) == {}
+
+
+def test_a_formula_numbered_beside_it_is_drawn_in_the_pane_and_the_notice_box(
+    tmp_path: Path,
+) -> None:
+    maths = f'<math display="block">{FRACTION}</math>'
+    body = f"<h1>One</h1><p>We have {maths} (2), so it holds.</p><p>{maths} (3).</p>"
+    client, _config = server(tmp_path)
+    with client:
+        made = make(client, formula_epub(body), "book.epub")
+        assert made["job"]["state"] == "done", made["job"]
+        page = client.get(f"/documents/{made['doc']['id']}/listen").text
+        for where in (pane_of(page), text_of(page)):
+            first, second = math_boxes(where)
+            assert 'aria-label="Formula"' in first  # "(2), so it holds" is no number alone
+            assert 'aria-label="Formula 3"' in second
+            assert first.count(DRAWN) == second.count(DRAWN) == 1
+        assert "so it holds." in text_of(page)
+
+
+def aligned(*rows: tuple[str, str, str]) -> str:
+    """An equation table as LaTeXML writes one: two cells of maths a row, and a number."""
+    cells = "<td><math>{}</math></td><td><math><mo>=</mo>{}</math></td><td><span>{}</span></td>"
+    return f"<table><tbody>{''.join(f'<tr>{cells.format(*row)}</tr>' for row in rows)}</table>"
+
+
+def test_a_formula_of_several_cells_is_drawn_in_the_pane_and_the_notice_box(
+    tmp_path: Path,
+) -> None:
+    half = "<mfrac><mi>a</mi><mn>2</mn></mfrac>"
+    table = aligned(("<mi>y</mi>", half, "(4)"), ("<mi>z</mi>", "<mi>b</mi>", "(5)"))
+    body = f"<h1>One</h1><p>We have</p>{table}<p>so it holds.</p>"
+    client, _config = server(tmp_path)
+    with client:
+        made = make(client, formula_epub(body), "book.epub")
+        assert made["job"]["state"] == "done", made["job"]
+        page = client.get(f"/documents/{made['doc']['id']}/listen").text
+    cell = '<mtd displaystyle="true"><mrow>'
+    row = f"<mtr>{cell}<mi>y</mi></mrow></mtd>{cell}<mo>=</mo>{half}</mrow></mtd></mtr>"
+    for where in (pane_of(page), text_of(page)):
+        first, second = math_boxes(where)
+        assert 'aria-label="Formula 4"' in first
+        assert 'aria-label="Formula 5"' in second
+        assert first.count(f'<math display="block"><mtable>{row}</mtable></math>') == 1
+        assert second.count("<mtr>") == 1
 
 
 def test_an_items_formula_is_its_lines_markup() -> None:
@@ -94,7 +170,7 @@ def test_an_items_formula_is_its_lines_markup() -> None:
     found = items(view_of(document, maths={line: DRAWN}))
     assert found[first].maths == DRAWN
     assert found[second].maths == ""
-    assert found[first].printed == "ab=x2"  # the text found in the file stays
+    assert found[first].printed == "a/b = x^2"  # the text found in the file stays
     assert items(view_of(document))[first].maths == ""  # none given, none drawn
 
 
@@ -259,11 +335,12 @@ def test_the_pane_item_and_the_notice_box_draw_the_formula(
             ), first
             assert f'aria-label="{names[1]}"' in second
             assert f'<summary lang="{language}">{found}</summary>' in first
-            assert "ab=x2</p></details>" in first
-        # outside the item's play button, which keeps its name alone
+            assert "a/b = x^2</p></details>" in first
+        # The formula stays outside the play button, which names the item and the action.
+        action = "Play from here" if language == "en" else "Ab hier abspielen"
         assert re.search(
             r'<button type="button" class="pane-play"[^>]*>[^<]*<span[^>]*>'
-            r"[^<]*</span></button>",
+            rf"{names[0]}</span>\s*<small[^>]*><svg[^>]*>.*?</svg>{action}</small></button>",
             pane,
         )
         assert pane.count('class="math-box"') == 2
@@ -309,7 +386,7 @@ def test_a_changed_project_file_draws_no_formula_and_the_page_still_opens(
         page = client.get(f"/documents/{doc}/listen")
         assert page.status_code == 200
         assert "math-box" not in page.text
-        assert "ab=x2" in page.text  # the text, as before
+        assert "a/b = x^2" in page.text  # the text, as before
         source.write_bytes(data)
         assert len(math_boxes(pane_of(client.get(f"/documents/{doc}/listen").text))) == 2
 
@@ -355,4 +432,4 @@ def test_a_command_line_job_draws_formulas_while_its_file_is_unchanged(tmp_path:
     source.write_bytes(formula_epub() + b"changed")
     page = client.get(f"/documents/{job.id}/listen").text
     assert "math-box" not in page
-    assert "ab=x2" in page
+    assert "a/b = x^2" in page

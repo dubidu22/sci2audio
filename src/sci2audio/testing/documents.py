@@ -130,8 +130,9 @@ def rebuilt_from_script(
     """The document as it reads after the edits: same blocks and kinds, the script's text.
 
     Each block's text is its pieces' text joined (line breaks kept); pauses carry no text.
-    A label stays while the new text prints it; a caption label a step rewrote becomes what
-    the script reads over its printed words (`textprep.read_over`: "Abb. 1" spelled out
+    A label stays while the new text prints it, except for a removed footnote mark.
+    A rewritten caption label becomes what the script reads over its printed words
+    (`textprep.read_over`: "Abb. 1" spelled out
     reads "Abbildung 1", #324); any other label is dropped. A placeholder (formula, table,
     figure, code) comes back as printed, with its label, not as its notice: a notice is made
     from the printed placeholder and its captions only, so the second run makes it again,
@@ -258,8 +259,9 @@ def _run_tags(
 def _rebuilt_label(block: Block, pieces: Sequence[ScriptPiece], text: str) -> str:
     """The block's label as the rebuilt text prints it, or "" if its words went (#324).
 
-    A label the new text still prints stays. Otherwise only a caption's label is mapped
-    through the script: kept characters of its printed span stay, and a replacement lying
+    A label the new text still prints stays unless its footnote mark was removed.
+    Only caption labels are mapped through the script. Kept characters of the printed
+    span stay, and a replacement lying
     inside the span stands for its part ("Abb. 1" spelled out becomes "Abbildung 1"). A
     replacement running past the label's edge cannot be mapped, and the label goes. Other
     labels are not mapped: a step replaces a footnote's mark with its introduction or a
@@ -267,9 +269,17 @@ def _rebuilt_label(block: Block, pieces: Sequence[ScriptPiece], text: str) -> st
     """
     if not block.label:
         return ""
-    if block.label in text:
-        return block.label
     start = block.text.find(block.label)
+    if block.label in text:
+        # A note may open with the same number as its removed mark ("1 1 kg").
+        # Only the original mark's span tells us whether it survived (#2377).
+        if (
+            block.kind is BlockKind.FOOTNOTE
+            and start >= 0
+            and read_over(block.text, pieces, start, start + len(block.label)) == ""
+        ):
+            return ""
+        return block.label
     if block.kind is not BlockKind.CAPTION or start < 0:
         return ""
     label = read_over(block.text, pieces, start, start + len(block.label))

@@ -882,3 +882,40 @@ spoken = "develop- ment"
 issue = 2128
 printed = "x <-​\n3 y"
 spoken = "x less than -3 y"
+
+# A unit compound reads as it does away from the line end.
+[[case]]
+issue = 2164
+printed = "A 10 km-\nlong road."
+spoken = "A 10 kilometre-long road."
+
+[[case]]
+issue = 2164
+printed = "A 5 nm-\nthick film."
+spoken = "A 5 nanometre-thick film."
+
+[[case]]
+issue = 2164
+printed = "A 20 ft-\nhigh wall."
+spoken = "A 20 foot-high wall."
+
+[[case]]
+issue = 2164
+printed = "A 10 min-\nlong break."
+spoken = "A 10 minute-long break."
+
+# A split word can start like a unit after a number (#1287).
+[[case]]
+issue = 1287
+printed = "1234 mi-\nce"
+spoken = "1,234 mice"
+
+[[case]]
+issue = 1287
+printed = "5 min-\nutes"
+spoken = "5 minutes"
+
+[[case]]
+issue = 1287
+printed = "1234 fe-\net"
+spoken = "1,234 feet"

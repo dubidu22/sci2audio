@@ -19,6 +19,7 @@ from sci2audio.core import Block, BlockKind, Document, EditKind, Span, apply_edi
 from sci2audio.testing import check_text_step, make_document, rebuilt_from_script
 from sci2audio.textprep import NumbersStep, StepContext, run_steps, spoken_text
 from sci2audio.textprep.characters import _shown as read_by_a_second_run
+from sci2audio.textprep.numbers import find_numbers
 
 EN = StepContext("en")
 STEP = NumbersStep()
@@ -219,6 +220,8 @@ def read(text: str, kind: BlockKind = BlockKind.PARAGRAPH) -> str:
         ("Types I and II", "Types 1 and 2"),
         ("Chapter XII, Part IV", "Chapter 12, Part 4"),
         ("Studies XXXIX", "Studies 39"),
+        # a ruler's number is an ordinal (#2713)
+        ("Henry VIII and Pope John Paul II", "Henry the Eighth and Pope John Paul the Second"),
     ],
 )
 def test_numbers_read_as_said(printed: str, said: str) -> None:
@@ -241,7 +244,7 @@ def test_numbers_read_as_said(printed: str, said: str) -> None:
         "the team won 3-1",
         "COVID-19 and 978-0-201 and 2019-13-45 and 2019-02-30",
         "X → α and x−1",  # a two-glyph arrow is one arrow now (#527): read as said, above
-        "arXiv:2401.17620 and v1.2.0",
+        "arXiv:2401.17620 and v1.2.0-beta",  # "v1.2.0" is "version 1 point 2 ..." (#2729)
         # times, chains, dates and fractions that have no reading right everywhere
         "at 10:30 and 9:05 am and 14:00 h",
         "12/03/2019 and 2019/2020 and 24/7 and 3/2",
@@ -257,7 +260,6 @@ def test_numbers_read_as_said(printed: str, said: str) -> None:
         "aged 3-\n33:3 and 1-\n2/3",  # chains broken by a line end
         "3:1999-02-01 and 1/2019-03-12",  # a date joined to a number before it
         # Roman numerals elsewhere
-        "Henry VIII and Pope John Paul II",
         "the part I think",
         "Type IIX",
         "Chapters III–II and Parts IV — II",  # a falling pair is no range (#1231)
@@ -762,6 +764,32 @@ def test_characters_not_read_do_not_hide_a_number(printed: str, said: str) -> No
     assert spoken_text(run.script()) == said
 
 
+@pytest.mark.parametrize(
+    "printed",
+    [
+        "3 × 10−45 m^2",
+        "3 × 10^-45 m^2",
+        "3 × 10⁻⁴⁵ m^2",
+        "10^2 m^2",
+        "2^4 m^2",
+        "3 × 10−4 s^2",
+        "3–33 × 10−45 m^2−",
+    ],
+)
+def test_a_units_caret_power_after_a_power_is_left_to_the_units_step_on_both_runs(
+    printed: str,
+) -> None:
+    """ "10 to the power of 2 m^2" keeps its "m^2" as "10^2 m^2" does: the units step reads it
+    after the printed power (#2155)."""
+    check_text_step(STEP, [make_document([(BlockKind.PARAGRAPH, printed)])], allow_ask=False)
+    assert "squared" not in "".join(c.replacement for c in find_numbers(printed))
+
+
+@pytest.mark.parametrize("printed", ["2 x^2", "10^2 x^2", "2 to the power of 2 x^2"])
+def test_a_letter_that_is_no_unit_keeps_its_power_after_a_number(printed: str) -> None:
+    assert [c.replacement for c in find_numbers(printed)][-1:] == [" squared"]
+
+
 # ---- properties ------------------------------------------------------------------------------
 
 
@@ -780,6 +808,10 @@ def test_characters_not_read_do_not_hide_a_number(printed: str, said: str) -> No
 @example(make_document([(BlockKind.PARAGRAPH, "1999-02-01 x3:3")]))  # #2519
 @example(make_document([(BlockKind.PARAGRAPH, "Phase I x3:3")]))  # #2532
 @example(make_document([(BlockKind.PARAGRAPH, "10^{-3} x3:3")]))  # #2560
+@example(make_document([(BlockKind.PARAGRAPH, "3–33 × 10−45 m^2−")]))  # #2155
+@example(
+    make_document([(BlockKind.PARAGRAPH, "3–3"), (BlockKind.PARAGRAPH, "⇐=03/02/2019")], "en-GB")
+)
 def test_the_step_keeps_the_contract_on_any_document(document: Document) -> None:
     check_text_step(STEP, [document], allow_ask=False)
 
@@ -927,9 +959,13 @@ def digits(text: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFKC", text) if c.isdigit())
 
 
+_MIXED = re.compile(r"(\d+)[ \u00a0]?([\u00bc-\u00be\u2153-\u215e]|\d+/\d+)")
+
+
 @given(notation_documents())
 @example(make_document([(BlockKind.PARAGRAPH, "03/02/19\u00ad18")], "en-GB"))  # #1810
 @example(make_document([(BlockKind.PARAGRAPH, "1\u00ad999-02-0\u200b1")]))  # #1810
+@example(make_document([(BlockKind.PARAGRAPH, "t(3)=3\u00bc and 3\u2154 and 2 1/2")]))  # #2673
 def test_the_step_keeps_every_digit_except_where_it_says_why(document: Document) -> None:
     for edit in STEP.find(document, StepContext(document.language)):
         printed = document.text_of(edit.span)
@@ -954,6 +990,11 @@ def test_the_step_keeps_every_digit_except_where_it_says_why(document: Document)
             day = first if edit.replacement[0].isdigit() else second
             assert str(int(day)) in edit.replacement.split(",")[0].split()
             assert edit.replacement.endswith(f" {year}")
+        elif mixed := _MIXED.fullmatch(printed):  # "3¼": the denominator is a word (#2673)
+            whole, fraction = mixed[1], unicodedata.normalize("NFKC", mixed[2])
+            over = re.split("[/\u2044]", fraction)[0]
+            assert edit.replacement.startswith(f"{whole} and "), edit
+            assert digits(edit.replacement) == whole + ("" if over == "1" else over), edit
         else:
             assert digits(printed) == digits(edit.replacement), edit
 
@@ -1272,6 +1313,31 @@ def test_a_slash_date_reads_by_the_region_of_the_tag(
     printed: str, language: str, said: str
 ) -> None:
     assert _both_runs(printed, language) == (said, said)
+
+
+@pytest.mark.parametrize(
+    "printed",
+    ["⇐=03/02/2019", "A ⇐= 03/02/2019 here.", "03/02/2019=⇒ B", "A ←− 03/02/2019 here."],
+)
+def test_a_slash_date_beside_an_arrow_in_pieces_keeps_the_contract(printed: str) -> None:
+    document = make_document([(BlockKind.PARAGRAPH, printed)], "en-GB")
+    check_text_step(STEP, [document], allow_ask=False)
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        ("⇐=03/02/2019", "⇐March 2, 2019"),
+        ("03/02/2019==⇒ B", "March 2, 2019 implies B"),
+        ("A ⇐ = 03/02/2019 here.", "A is implied by equals 03/02/2019 here."),
+        ("A ⇐ 03/02/2019 here.", "A is implied by March 2, 2019 here."),
+        ("A ⇐=⇒ 03/02/2019 here.", "A if and only if March 2, 2019 here."),
+        ("A = 03/02/2019 here.", "A equals 03/02/2019 here."),
+        ("A <= 03/02/2019 here.", "A <= 03/02/2019 here."),
+    ],
+)
+def test_a_slash_date_distinguishes_arrow_pieces_from_signs(printed: str, said: str) -> None:
+    assert _both_runs(printed, "en-US") == (said, said)
 
 
 # whether a date reads must come out the same on the printed text and on a first run's

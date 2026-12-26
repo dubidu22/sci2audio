@@ -70,10 +70,11 @@ from sci2audio.output import BookKind
 from sci2audio.textprep import Category
 from sci2audio.voices import (
     DEFAULT_VOICE,
-    VOICES,
+    available_voices,
     download_plan,
     installed_languages,
     missing_files,
+    qwen_setup,
     voice_pack,
 )
 from sci2audio.web import exports, models
@@ -594,11 +595,12 @@ def save_position(state: State, lookup: Lookup, document_id: str, given: models.
     file it is a time in. A position the audiobook does not have is refused (422), except
     one a frame's padding past a chapter's end, which is kept as that end (#779); one sent
     by a page drawn for another audiobook than the one there now is refused too (409: the
-    audio job ran again while the page stayed open, or a Regenerate is replacing that
-    audiobook, #2350). An audiobook `sci2audio listen` opened keeps its position in its
-    working folder too (#154): with the default folders that is the file's cache folder,
-    shared with the interface's document of the same file, whose Listen page offers the
-    position only for the same read-along file (#381)."""
+    audio job ran again while the page stayed open, or a Regenerate is replacing that audiobook,
+    #2350), as `regenerating` while that Regenerate has written no file of the new audiobook and
+    this one still plays (#2556). An audiobook `sci2audio listen` opened keeps its position in
+    its working folder too (#154): with the default folders that is the file's cache folder,
+    shared with the interface's document of the same file, whose Listen page offers the position
+    only for the same read-along file (#381)."""
     book = lookup(document_id)
     if book is None:
         raise ApiError(404, "not-found", f"no document {document_id}")
@@ -611,6 +613,13 @@ def save_position(state: State, lookup: Lookup, document_id: str, given: models.
         raise ApiError(404, "not-found", f"{book.name} has no audiobook") from error
     located = current.located
     made_again = ApiError(409, "other-audiobook", "the audiobook was made again since this page")
+    regenerating = ApiError(
+        409,
+        "regenerating",
+        "the audiobook is being regenerated: the place in it was read as that began",
+    )
+    if given.audiobook == stamp and book.replacing and stamp in book.old_stamps:
+        raise regenerating
     if given.audiobook != stamp or stamp in book.old_stamps:
         raise made_again
     bounds = Bounds.of(located.readalong)
@@ -635,7 +644,7 @@ def save_position(state: State, lookup: Lookup, document_id: str, given: models.
     try:
         # a Regenerate can have started since the book was looked at, and read the position
         if not state.positions.save(book.work, book.document, stamp, position):
-            raise made_again
+            raise regenerating
     except OSError as error:
         raise ApiError(
             503, "not-saved", f"the listening position could not be saved: {error.strerror}"
@@ -1276,7 +1285,7 @@ def _folder(text: str | None) -> Path | None:
 
 
 def _voice(voice: str) -> str:
-    if voice and voice not in {info.id for info in VOICES}:
+    if voice and voice not in {info.id for info in available_voices()}:
         raise ApiError(422, "invalid", f"unknown voice {voice!r}")
     return voice
 
@@ -1297,7 +1306,8 @@ def _job_settings(saved: JobSettings, choices: dict[str, Any]) -> JobSettings:
 
 def _voice_list() -> list[models.VoiceOut]:
     return [
-        models.VoiceOut(id=v.id, name=v.name, language=v.language, gender=v.gender) for v in VOICES
+        models.VoiceOut(id=v.id, name=v.name, language=v.language, gender=v.gender)
+        for v in available_voices()
     ]
 
 
@@ -1859,9 +1869,12 @@ def get_voices(state: State) -> models.VoicesOut:
 def download_voices(state: State, body: models.DownloadIn) -> models.JobOut:
     if not body.consent:
         raise ApiError(422, "no-consent", "the voice download needs the person's consent")
-    if body.plan != plan_digest(download_plan()):
+    optional = body.plan != plan_digest(download_plan())
+    if optional and (not qwen_setup.offered() or body.plan != plan_digest(qwen_setup.plan())):
         raise ApiError(409, "stale-plan", "the download changed since it was shown; show it again")
-    work = voices_work(state.config.models_dir, state.fetch)
+    work = voices_work(
+        state.config.models_dir, state.fetch, state.kept.dispose if optional else None
+    )
     try:
         job = state.board.start(JobKind.VOICES, None, None, work, cancellable=True)
     except BoardBusyError as error:

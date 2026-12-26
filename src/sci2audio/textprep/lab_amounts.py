@@ -1,0 +1,295 @@
+"""Amounts of the laboratory whose short forms the unit list cannot tell: the speed of a centrifuge
+(#2743), kinds of percent and an age in years (#2744), basis points and a light cycle (#2750).
+
+"10,000 g" is a weight, unless a centrifuge ran at it: "spun at 10,000 g for 5 min" is "10,000
+times g". A lone "y" is mostly a variable, so it is "years" only where an age or a time is told."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterator
+
+from sci2audio.textprep.notation import Candidate
+
+_CENTRIFUGE = re.compile(
+    r"(?i:centrifug|zentrifug|supernatant|überstand|\bpellet|\bspun\b|\bspin\b)|\bRCF\b"
+)
+_TIMES_G = re.compile(
+    r"(?<![\w.,/])(?P<at>(?:at|bei|mit|with|@)[ \u00a0])?(?P<n>\d[\d.,]*)(?P<g>[ \u00a0]?g)"
+    r"(?![\w/^\u00b7\u207a\u207b\u00b2\u00b3\u00b9-])(?![ \u00a0](?:of|\d))"
+)
+_SENTENCE_END = re.compile(r"[.!?][ \u00a0\n]+(?=[^\W\d_a-z])")
+_SPEED = {
+    "en": (re.compile(r"(?<=\d)(?P<speed>[ \u00a0]?rpm)(?!\w)"), "revolutions per minute"),
+    "de": (
+        re.compile(r"(?<=\d)(?P<speed>[ \u00a0]?(?:rpm|U/[Mm]in))(?!\w)"),
+        "Umdrehungen pro Minute",
+    ),
+}
+_KINDS = {
+    "en": {"wt": "weight", "vol": "volume", "mol": "mole", "at": "atomic"},
+    "de": {
+        "wt": "Gewichts", "gew": "Gewichts", "vol": "Volumen", "mol": "Mol", "at": "Atom",
+        "ma": "Massen", "m": "Massen",
+    },
+}  # fmt: skip
+_PERCENT = {
+    "en": re.compile(r"(?<=\d)(?P<all>[ \u00a0]?(?P<kind>wt|vol|mol|at)\.?[ \u00a0-]?%)(?!\w)"),
+    "de": re.compile(
+        r"(?<=\d)(?P<all>[ \u00a0]?(?P<kind>wt|[Gg]ew|[Vv]ol|[Mm]ol|[Aa]t|Ma|M)"
+        r"(?:\.?-[ \u00a0]?|\.[ \u00a0]?|(?<!M)(?<!Ma))%)(?!\w)"
+    ),
+}
+_PARTS = {
+    "en": {"v": "volume", "vol": "volume", "w": "weight", "wt": "weight", "m": "mass"},
+    "de": {"v": "Volumen", "vol": "Volumen", "w": "Gewicht", "wt": "Gewicht", "m": "Masse"},
+}
+# "(v/v)" in brackets, or after a percent or a ratio: "10% w/w", "1:1 v/v"
+_SHARE = re.compile(
+    r"(?:(?<=\()|(?<=%[ \u00a0])|(?<=:\d[ \u00a0]))(?P<all>(?P<a>v|vol|w|wt|m)/(?P<b>v|vol|w|wt|m))"
+    r"(?![\w/])"
+)
+# no bare "than" and no sign: "3x < 2y" is "3 times less than 2y" on a second run
+_AGE_WORD = (
+    r"(?:[Aa]ged?(?: of| range| between)?|for|after|within|over|under|every|last|past|least"
+    r"|(?:older|younger|longer|more) than|about|by|median|mean|of)"
+)
+_YEARS = re.compile(
+    rf"(?:(?<!\w)(?P<before>{_AGE_WORD}(?:[ \u00a0](?:was|is))?)[ \u00a0]?)?"
+    r"(?<![\w.,])(?:\d+(?:\.\d+)?(?P<to> ?[\u2013-] ?"
+    r"| to | and | or ))?(?P<n>\d+(?:\.\d+)?)(?P<y>[ \u00a0]?y)(?![\w/^\u00b2\u00b3\u207a\u207b-])"
+    r"(?P<after> (?:old|follow|of (?:age|follow|treatment)|later|ago|earlier|duration|survival)"
+    r"|(?=\Z|[.,;:)](?!\w)"
+    r"| (?:and|or|in|with|were|was|had|after|before|at|from|on|to|the|who)(?!\w)))?"
+)
+
+
+# basis points where the sentence tells of interest; "bps" is also bits per second (#2750)
+_POINTS = {
+    "en": re.compile(r"(?<=\d)(?P<all>[ \u00a0]?bps)(?!\w)"),
+    "de": re.compile(
+        r"(?<=\d)(?P<all>[ \u00a0]?(?:bps|Bp)(?:\.(?=[ \u00a0][a-zäöü(\u2013]|[,;)]))?)(?!\w)"
+    ),
+}
+_INTEREST = re.compile(
+    r"(?i:\b(?:rates?|yields?|spreads?|interest|inflation|bonds?|monetary|tighten\w*|the fed|ecb"
+    r"|\w*zins\w*|renditen?|geldpolitik\w*|\w*anleihen?|ezb)\b)"
+)
+_BITS = re.compile(r"(?i:\b(?:modem|baud|bits?|bit rate|network|bandwidth|throughput|datenrate)\b)")
+_CYCLE = re.compile(
+    r"(?<![\w.,:/])(?P<a>\d\d?)(?P<all>(?:[ \u00a0-]?h)?[ \u00a0]?[/:][ \u00a0]?"
+    r"(?P<b>\d\d?)[ \u00a0-]?h)"
+    r"(?=[ \u00a0-](?:light|dark|day|night|L[:/]D|photoperiod|cycle|hell|Hell|Licht|Tag|Dunkel"
+    r"|Rhythmus|Zyklus))"
+)
+_AT = re.compile(r"(?<=[^\s@][ \u00a0])(?P<all>@)(?=[ \u00a0]?\d)")
+_OVERNIGHT = re.compile(r"(?<=[ \u00a0(])(?P<all>o/n|O/N)(?=\Z|[.,;)]|[ \u00a0](?!ratio))")
+_TIME_DE = re.compile(
+    r"(?<!\w)(?:[Uu]m|[Aa]b|[Gg]egen)[ \u00a0]"
+    r"(?P<all>(?P<h>[01]?\d|2[0-3])[:.](?P<m>[0-5]\d)[ \u00a0]?h)(?!\w)"
+)
+
+
+# "2 N HCl": the strength of an acid or a base, no force (#2753)
+_NORMAL = re.compile(
+    r"(?<=\d)(?P<all>[ \u00a0]N)(?=[ \u00a0](?:HCl|NaOH|KOH|LiOH|H[2\u2082]SO[4\u2084]|HNO[3\u2083]"
+    r"|HClO[4\u2084]|NH[4\u2084]OH|TFA|[Aa]cetic|[Hh]ydrochloric|[Ss]ulfuric|[Nn]itric|[Pp]erchloric"
+    r"|[Ss]odium|[Pp]otassium|Salz|Schwefel|Salpeter|Essig|Natronlauge|Kalilauge))"
+)
+_SCANNER = r"(?:scanner|MR|magnet|Magnet|Scanner|field|system|whole|head|Feld|Tomograph|Ganzkörper)"
+_TESLA = re.compile(
+    rf"(?<=\d)(?:(?P<beside>[ \u00a0]?-?T)(?=[ \u00a0-]{_SCANNER})"
+    r"|(?P<alone>[ \u00a0]T)(?=\Z|[.,;)](?!\w)|[ \u00a0](?!cells?|lymph|Zell|regul|help)[a-z]{2}))"
+)
+_MAGNET = re.compile(r"(?i:\b(?:f?MRI|MRT|MRS|NMR|magnet\w*|scanners?|tomogra\w*)\b)")
+_DIAMETER = re.compile(
+    r"(?<![\w])(?P<all>[\u00d8\u00f8\u2300\u2205][ \u00a0]?)"
+    r"(?=\d+(?:[.,]\d+)?[ \u00a0]?(?:mm|cm|m|nm|[\u00b5\u03bc]m|km|in)(?!\w))"
+)
+_POINT_TIME = re.compile(
+    r"(?<![\w.,])(?:1[0-2]|[1-9])(?P<all>\.)"
+    r"(?=[0-5]\d[ \u00a0]?(?:[ap](?:\.m\.|m(?!\w))|[AP]M(?!\w)))"
+)
+
+
+def _lab_words(text: str, language: str) -> Iterator[Candidate]:
+    """A solution's strength, a magnet's field, a diameter and an English time with a point."""
+    german = language == "de"
+    for match in _NORMAL.finditer(text):
+        yield _read(match, "all", "normal")
+    for match in _TESLA.finditer(text):
+        group = "beside" if match["beside"] else "alone"
+        if group == "beside" or _told(_MAGNET, text, match):
+            joint = "-" if "-" in match[group] else " "
+            yield Candidate(
+                *match.span(group), f"{joint}{'Tesla' if german else 'tesla'}", '"T" read'
+            )
+    for match in _DIAMETER.finditer(text):
+        said = "Durchmesser" if german else "diameter"
+        yield Candidate(*match.span(), f"{said} ", f'"{match[0].strip()}" read as "{said}"')
+    if not german:
+        for match in _POINT_TIME.finditer(text):
+            yield Candidate(*match.span("all"), ":", "a time, no decimal")
+
+
+# how often and by which way a dose is given (#2757); the capitals without full stops only
+# right after a dose, where "BID" and "QD" are no names
+_UNIT_OF_DOSE = (
+    r"(?:(?:mg|g|mL|ml|L|IU|U|[\u00b5\u03bcm]g)(?:/(?:kg|m\u00b2|m2|day|d|h)){0,2}|units?|tablets?)"
+)
+_OFTEN = {"q.d.": "once daily", "b.i.d.": "twice daily", "t.i.d.": "three times daily"}
+_OFTEN |= {"q.i.d.": "four times daily"}
+_ROUTES = {"i.v.": "intravenous", "i.m.": "intramuscular", "s.c.": "subcutaneous"}
+_ROUTES |= {"i.p.": "intraperitoneal", "i.t.": "intrathecal"}
+_DOTTED = "|".join(re.escape(form) for form in (*_OFTEN, *_ROUTES, "p.o."))
+_DOSING = re.compile(rf"(?<![\w.])(?P<all>{_DOTTED})(?!\w)")
+_DOSING_CAPITALS = re.compile(
+    rf"(?<=\d)[ \u00a0]?{_UNIT_OF_DOSE}[ \u00a0](?P<all>BID|TID|QID|QD|bid|tid|qid|qd)(?!\w)"
+)
+_DOSE_BEFORE = re.compile(rf"\d[ \u00a0]?{_UNIT_OF_DOSE}(?:[ \u00a0]\w+)?[ \u00a0]\Z")
+_GIVEN = re.compile(
+    r"[ \u00a0](?:injections?|infusions?|administration|bolus|doses?|dosing|route|treatment"
+    r"|therapy|fluids?|antibiotics?|catheters?|access|line)(?!\w)"
+)
+_STOPS = re.compile(r"\Z|[ \u00a0](?!(?:BID|TID|QID|QD)\b)[A-Z]")
+_TWO_VALUES = re.compile(
+    r"(?<![\w.,/])(?P<a>\d+)/(?P<b>\d+)[ \u00a0](?P<unit>ms|V|mg|kHz|MHz|Hz)"
+    r"(?![\w/\u00b2\u207b^]|[ \u00b7]\w[\u207b^])"
+)
+_VALUES = {"ms": ("milliseconds", "Millisekunden"), "V": ("volts", "Volt")}
+_VALUES |= {"mg": ("milligrams", "Milligramm"), "Hz": ("hertz", "Hertz")}
+_VALUES |= {"kHz": ("kilohertz", "Kilohertz"), "MHz": ("megahertz", "Megahertz")}
+
+
+def _doses(text: str, language: str) -> Iterator[Candidate]:
+    """English words for how a dose is given, and the unit after two values with a slash."""
+    german = language == "de"
+    for match in _TWO_VALUES.finditer(text):
+        if int(match["a"]) > int(match["b"]):  # "1/2 mg" is a fraction
+            said = _VALUES[match["unit"]][german]
+            yield Candidate(*match.span("unit"), said, f'"{match["unit"]}" read as "{said}"')
+    if german:
+        return
+    for match in _DOSING_CAPITALS.finditer(text):
+        yield Candidate(*match.span("all"), _OFTEN[".".join(match["all"].lower()) + "."], "a dose")
+    for match in _DOSING.finditer(text):
+        form, given = match["all"], _GIVEN.match(text, match.end())
+        dose = _DOSE_BEFORE.search(text, max(0, match.start() - 40), match.start())
+        if form not in _OFTEN and dose is None and given is None:
+            continue
+        said = _OFTEN.get(form) or (
+            ("oral" if given else "by mouth")
+            if form == "p.o."
+            else _ROUTES[form] + ("" if given else "ly")
+        )
+        end = match.end() - (_STOPS.match(text, match.end()) is not None)
+        yield Candidate(match.start(), end, said, f'"{form}" read as "{said}"')
+
+
+# the panels of a figure: "Figs. 2A-C and 3d-f", "panels A-C", no chain "3a-b-c" (#2761)
+_PANELS = re.compile(
+    r"(?<!\w)(?:(?:[Ff]igs?\.|[Ff]igures?|[Tt]ables?|Abb\.|Abbildung(?:en)?|Tab\.|Tabellen?)"
+    r"[ \u00a0]S?\d+(?:[A-Za-z]|[ \u00a0][A-Ha-h](?=[\u2013\u2014-]))"
+    r"|(?:[Pp]anels?|Teil(?:e|en)?|Bildteile?n?)[ \u00a0][A-Za-z])"
+    r"(?:[\u2013\u2014-]\d*[A-Za-z]"
+    r"(?![^\W\u00b2\u00b3\u00b9\u2070-\u2079]|\.\w|[\u2013\u2014-])"
+    r"|(?:,|,?[ \u00a0](?:and|und|&))[ \u00a0]?"
+    r"S?\d*[A-Za-z](?!\w))*"
+)
+_PANEL_RANGE = re.compile(
+    r"(?<![A-RT-Za-z])(?P<n>\d*)(?P<a>[A-Za-z])(?P<all>[\u2013\u2014-])"
+    r"(?P<m>\d*)(?P<b>[A-Za-z])(?!\w)"
+)
+
+
+def _panels(text: str, language: str) -> Iterator[Candidate]:
+    """The dash of a range of a figure's panels, one letter to a later one of its case."""
+    said = " bis " if language == "de" else " to "
+    for label in _PANELS.finditer(text):
+        for match in _PANEL_RANGE.finditer(text, label.start(), label.end()):
+            a, b = match["a"], match["b"]
+            if a < b and a.isupper() == b.isupper() and match["m"] in ("", match["n"]):
+                yield Candidate(*match.span("all"), said, f'"{match[0]}": a range of panels')
+
+
+# "10 a.m. to 5 p.m." and vertebrae, "L4 to L5", printed with a dash; "the C3-C4 bond" joins atoms
+_CLOCK_RANGE = re.compile(
+    r"(?<=[ap]\.m\.)(?P<all>[ \u00a0]?[\u2013\u2014-][ \u00a0]?)"
+    r"(?=\d\d?(?::\d\d)?[ \u00a0]?[ap]\.m\.|noon|midnight)"
+)
+_LEVELS = re.compile(
+    r"(?<![\w\u2013-])(?:C|Th?|L|S)\d\d?(?P<all>\u2013)(?:C|Th?|L|S)\d\d?"
+    r"(?![\w\u2013-]|[.,]\d|[ \u00a0](?:bonds?|linkages?|Bindung))"
+)
+
+
+def _levels(text: str, language: str) -> Iterator[Candidate]:
+    said = " bis " if language == "de" else " to "
+    for pattern in (_LEVELS, _CLOCK_RANGE) if language == "en" else (_LEVELS,):
+        for match in pattern.finditer(text):
+            yield Candidate(*match.span("all"), said, "a range")
+
+
+def _short_forms(text: str, language: str) -> Iterator[Candidate]:
+    """Basis points, a light cycle, "@" before a number, "o/n" and a German time with "h"."""
+    german = language == "de"
+    for match in _POINTS[language].finditer(text):
+        if _told(_INTEREST, text, match) and not _told(_BITS, text, match):
+            yield _read(match, "all", "Basispunkte" if german else "basis points")
+    for match in _CYCLE.finditer(text):
+        if int(match["a"]) + int(match["b"]) == 24:
+            said = f"zu {match['b']} Stunden" if german else f"to {match['b']} hour"
+            yield _read(match, "all", said)
+    for match in _AT.finditer(text):
+        said = "bei" if german else "at"
+        after = "" if text[match.end()].isspace() else " "
+        yield Candidate(*match.span(), said + after, f'"@" read as "{said}"')
+    if german:
+        for match in _TIME_DE.finditer(text):
+            minutes = f" {int(match['m'])}" if int(match["m"]) else ""
+            said = f"{int(match['h'])} Uhr{minutes}"
+            yield Candidate(*match.span("all"), said, f'"{match["all"]}" read as "{said}"')
+        return
+    for match in _OVERNIGHT.finditer(text):
+        yield Candidate(*match.span(), "overnight", f'"{match[0]}" read as "overnight"')
+
+
+def lab_amounts(text: str, language: str) -> Iterator[Candidate]:
+    """The amounts of this module in `text`; `language` is "en" or "de"."""
+    for match in _TIMES_G.finditer(text):
+        n = int(re.sub(r"\D", "", re.sub(r"[.,]\d{1,2}\Z", "", match["n"])) or 0)
+        if (n >= 1000 or (n >= 50 and match["at"])) and _told(_CENTRIFUGE, text, match):
+            yield _read(match, "g", "times g" if language == "en" else "mal g")
+    pattern, words = _SPEED[language]
+    for match in pattern.finditer(text):
+        yield _read(match, "speed", words)
+    for match in _PERCENT[language].finditer(text):
+        kind = _KINDS[language][match["kind"].lower()]
+        yield _read(match, "all", f"{kind} percent" if language == "en" else f"{kind}prozent")
+    names, per = _PARTS[language], "per" if language == "en" else "pro"
+    for match in _SHARE.finditer(text):
+        said = f"{names[match['a']]} {per} {names[match['b']]}"
+        yield Candidate(*match.span("all"), said, f'"{match["all"]}" read as "{said}"')
+    yield from _short_forms(text, language)
+    yield from _lab_words(text, language)
+    yield from _doses(text, language)
+    yield from _panels(text, language)
+    yield from _levels(text, language)
+    if language != "en":
+        return
+    for match in _YEARS.finditer(text):
+        # "for 5 y", "5 y old", "18 to 65 y"; not "5 y + 3", nor "for 5 y values"
+        if match["after"] or (match["after"] is not None and (match["before"] or match["to"])):
+            yield _read(match, "y", "year" if match["n"] == "1" else "years")
+
+
+def _told(pattern: re.Pattern[str], text: str, match: re.Match[str]) -> bool:
+    """True if the sentence around `match` holds the pattern's words."""
+    ends = [end.end() for end in _SENTENCE_END.finditer(text)]
+    start = max((end for end in ends if end <= match.start()), default=0)
+    stop = min((end for end in ends if end > match.end()), default=len(text))
+    return pattern.search(text, start, stop) is not None
+
+
+def _read(match: re.Match[str], group: str, said: str) -> Candidate:
+    return Candidate(*match.span(group), f" {said}", f'"{match[group].strip()}" read as "{said}"')

@@ -1218,10 +1218,8 @@ def build_view(
                         item = replace(item, code=indented(block, code_lines, code_pages))
                     else:
                         item = replace(item, printed=shown(block.text).strip())
-                    if maths and block.kind is BlockKind.FORMULA and len(block.parts) == 1:
-                        item = replace(item, maths=maths.get(block.parts[0].item, ""))
-                    if tex and block.kind is BlockKind.FORMULA and len(block.parts) == 1:
-                        item = replace(item, tex=tex.get(block.parts[0].item, ""))
+                    if block.kind is BlockKind.FORMULA:
+                        item = replace(item, maths=_drawn(block, maths), tex=_drawn(block, tex))
                     items[shown_here] = item
                     if shown_here in silenced:
                         view.silent = item
@@ -1846,6 +1844,15 @@ def _heard_moves(run: StepRun, readalong: ReadAlong) -> dict[int, int]:
         if (before >= 0 and row[before] == target) or first.get(target, -1) == after:
             heard[block] = target
     return heard
+
+
+def _drawn(block: Block, formulas: Mapping[str, str] | None) -> str:
+    """What `formulas`, by line id, holds of the formula `block`, "" for nothing: at most one
+    of its lines has it (`figures.formula_lines`, `figures.tex_lines`; cells of an equation
+    table are drawn under the first of them)."""
+    if not formulas:
+        return ""
+    return next((formulas[p.item] for p in block.parts if p.item in formulas), "")
 
 
 def _chapter_of(chapters: Sequence[Chapter], block: int) -> Chapter:

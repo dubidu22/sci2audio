@@ -5,9 +5,11 @@ Markdown to HTML first (D-340), so both give layout the same shape: one text lin
 element, made of styled runs whose tags are the markup around them (D-307), bold and italic
 from the HTML default rendering (D-308), pictures with their alternative text and `ref`,
 `Page.order` for where they stand between the lines, and the page-break markers with the
-place where each stands (#135). The HTML parser is a copy of CPython
-3.13.18's (`htmlparser`), so broken markup reads the same on every Python version (#175); it
-recovers from malformed markup and never expands custom entities or fetches anything.
+place where each stands (#135). The annotation beside a formula, which repeats it, is not
+read, MathML with a namespace prefix is read as without, and a display formula is a line of
+its own, as a browser shows it (#2479). The HTML parser is a copy of CPython 3.13.18's
+(`htmlparser`), so broken markup reads the same on every Python version (#175); it recovers
+from malformed markup and never expands custom entities or fetches anything.
 """
 
 from __future__ import annotations
@@ -15,12 +17,14 @@ from __future__ import annotations
 import posixpath
 import re
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from urllib.parse import unquote, urlsplit
 
 from sci2audio.core import Page, PageMarker, Picture, TextLine, TextRun
 from sci2audio.extraction.htmlparser import HTMLParser, endtagopen, locatetagend
-from sci2audio.extraction.mathml import MAX_BOOK, Formula
+from sci2audio.extraction.mathml import ANNOTATIONS, MAX_BOOK, Cell, Formula, table_of
+from sci2audio.extraction.mathtext import MathsText
 
 MAX_TAGGED = 100  # nested elements that add tags; deeper ones add none
 MAX_TAGS = 200  # tags one element carries, its ancestors' included; more are left out
@@ -67,6 +71,32 @@ _PAGE_BREAK_TYPE, _PAGE_BREAK_ROLE = "pagebreak", "doc-pagebreak"
 _WHITE_CHARS = " \t\n\r\f"  # HTML's ASCII white space; a no-break space is text
 _WHITE = re.compile(f"[{_WHITE_CHARS}]+")
 
+# a <math display="block"> in one of these stays in its line: two lines would be two headings
+# or captions, and a <pre> keeps the lines it was typed in (#2479)
+_KEEPS_FORMULA = ("h1", "h2", "h3", "h4", "h5", "h6", "caption", "figcaption", "pre")
+_DISPLAY = "display:block"  # the tag of a display formula, for layout
+_HIDDEN = frozenset({"hidden", "aria-hidden"})
+# the end of a sentence, a clause or a bracket around a formula
+_STOP = r"(?:[)\]}\u00bb\u201d\u2019\"']+[.,;:!?\u2026]?|[.,;:!?\u2026])"
+# right after a display formula it stays on the formula's line, or the next paragraph would
+# start with ", where"
+_STOP_AFTER = re.compile(rf"\s*{_STOP}(?=\s|$)")
+_NUMBER = r"\((?:[A-Z]\.?)?\d{1,3}(?:\.\d{1,2})*[a-z]?\)"  # "(2)", "(16a)", "(A.2)"
+# maths ("\0" for each run) and beside it only one number and a stop. `layout.maths` has the
+# pattern too, as no stage may import another; a test runs both over the same lines
+_ALONE = re.compile(
+    rf"\s*(?:{_NUMBER}\s*)?\0[\0\s]*(?:{_STOP}\s*)?"
+    rf"|\s*\0[\0\s]*(?:{_STOP}\s*)?{_NUMBER}\s*(?:{_STOP}\s*)?"
+)
+
+# a line of a table that may hold a formula's number or stop: layout decides, from its rows
+_NO_WORDS = re.compile(rf"\W*(?:{_NUMBER}\W*)?")
+_ASIDE_LENGTH = 40  # characters
+_MAX_SPAN = 99  # rows or columns one cell is taken to span
+_MAX_COLUMNS = 40  # of a table whose cells are drawn as one formula
+_SPAN = re.compile(r"\d{1,5}")
+_CELL_ALIGN = re.compile(r"(?:^|\s)ltx_align_(left|right)(?:\s|$)")  # as LaTeXML names it
+
 
 def clean_path(path: str) -> str | None:
     """A path inside the zip, normalised; None if it leaves the zip's root."""
@@ -92,8 +122,26 @@ def resolve(base: str, href: str) -> tuple[str | None, str]:
     return clean_path(posixpath.join(posixpath.dirname(base), unquote(parts.path))), fragment
 
 
+def maths_name(tag: str, inside: bool) -> str:
+    """The name of a MathML element without its namespace prefix ("m:mi" is "mi", #2479),
+    whatever the prefix: a <math>, and `inside` one every element. Any other as it is."""
+    name = tag.rsplit(":", 1)[-1]
+    return name if inside or name == "math" else tag
+
+
 def fold(text: str) -> str:
     return _WHITE.sub(" ", text).strip(" ")
+
+
+def formula_alone(runs: tuple[TextRun, ...]) -> bool:
+    """True if a line of these runs prints maths and nothing else but one number and a stop.
+    What the file hides (the copy of a formula that KaTeX draws) is not printed."""
+    printed = (
+        "\0" if "math" in run.tags else run.text.replace("\0", " ")
+        for run in runs
+        if _HIDDEN.isdisjoint(run.tags)
+    )
+    return _ALONE.fullmatch("".join(printed)) is not None
 
 
 # ---- the text of one HTML document -------------------------------------------------------
@@ -241,25 +289,53 @@ class Budget:
 class Recorder:
     """The formulas of the lines `wanted`, recorded while `PageReader` reads (#2474): each
     wanted line's text, to pair it with a record's, and for each line whose <math> elements
-    can all be drawn (`mathml.Formula`), with no other text beside them, their cleaned
-    markup. Shared by all pages of a book: once its markup passes `MAX_BOOK` characters,
-    its later formulas stay text."""
+    can all be drawn (`mathml.Formula`), with no other text beside them than a number and a
+    stop (`formula_alone`), their cleaned markup. Shared by all pages of a book: once its
+    markup passes `MAX_BOOK` characters, its later formulas stay text.
+
+    With `older` the reader gives the lines as it did before #2479, for a record made then:
+    annotations read as text, prefixed MathML under the names the file writes, and a display
+    formula in the line it stands in.
+
+    `cells` keeps where in its table each line of `found` stands, for `join`."""
 
     wanted: frozenset[str]
+    older: bool = False
     texts: dict[str, str] = field(default_factory=dict)
     found: dict[str, str] = field(default_factory=dict)
+    cells: dict[str, Cell] = field(default_factory=dict)
     size: int = 0
 
-    def keep(self, line: str, text: str, formulas: list[str | None], loose: bool) -> None:
-        if line not in self.wanted:
+    def keep(self, line: TextLine, formulas: list[str | None], cell: Cell | None) -> None:
+        if line.id not in self.wanted:
             return
-        self.texts[line] = text
+        self.texts[line.id] = line.text
         drawn = [markup for markup in formulas if markup is not None]
-        if not formulas or loose or len(drawn) != len(formulas) or self.size > MAX_BOOK:
+        if not formulas or len(drawn) != len(formulas) or self.size > MAX_BOOK:
+            return
+        if not formula_alone(line.runs):
             return
         markup = "".join(drawn)
         self.size += len(markup)
-        self.found[line] = markup
+        self.found[line.id] = markup
+        if cell is not None and len(drawn) == 1:
+            self.cells[line.id] = cell
+
+    def join(self, groups: Iterable[tuple[str, ...]]) -> None:
+        """The lines of each group, cells of one formula of an equation table, drawn as one
+        formula under the group's first line; none of them where one cannot be (#2479)."""
+        for group in groups:
+            parts = [
+                (self.cells[line], self.found[line])
+                for line in group
+                if line in self.cells and line in self.found
+            ]
+            for line in group:
+                self.found.pop(line, None)
+            markup = table_of(parts) if len(parts) == len(group) else None
+            if markup is not None and self.size <= MAX_BOOK:
+                self.size += len(markup)
+                self.found[group[0]] = markup
 
 
 @dataclass
@@ -269,6 +345,51 @@ class _Svg:
     title: list[str] = field(default_factory=list)
     pictures: list[int] = field(default_factory=list)
     length: int = 0  # characters of the title, bounded as a line is (#329)
+
+
+class _Table:
+    """An open <table>: the row and the cell being read, and the row of its last line."""
+
+    __slots__ = (
+        *("align", "column", "columns", "covered", "free", "line_row", "number", "row", "rows"),
+    )
+
+    def __init__(self, number: int) -> None:
+        self.number = number  # counted on the page, for `Cell`
+        self.row = self.line_row = 0
+        self.column = self.free = 0  # the open cell's first column, the first one after it
+        self.rows = self.columns = 1  # what the open cell spans
+        self.align = ""
+        self.covered: dict[int, int] = {}  # a column that a cell above spans → its last row
+
+    def start_row(self) -> None:
+        self.row += 1
+        self.free = 0
+
+    def start_cell(self, attrs: dict[str, str | None]) -> None:
+        self.rows, self.columns = _span(attrs, "rowspan"), _span(attrs, "colspan")
+        while self.covered.get(self.free, -1) >= self.row:
+            self.free += 1
+        self.column, self.free = self.free, min(self.free + self.columns, _MAX_COLUMNS)
+        if self.rows > 1:
+            last = self.row + self.rows - 1
+            self.covered.update(dict.fromkeys(range(self.column, self.free), last))
+        found = _CELL_ALIGN.search(attrs.get("class") or "")
+        self.align = found[1] if found else (attrs.get("align") or "").strip().lower()
+
+    def cell(self) -> Cell | None:
+        """Where the line being read stands; None in a column too far to the right."""
+        if self.column + self.columns > _MAX_COLUMNS:
+            return None
+        return Cell(self.number, self.row, self.column, self.rows, self.columns, self.align)
+
+
+def _span(attrs: dict[str, str | None], name: str) -> int:
+    """The rows or columns a cell spans; "0" is every row that follows."""
+    value = (attrs.get(name) or "").strip()
+    if not _SPAN.fullmatch(value):
+        return 1
+    return min(int(value) or _MAX_SPAN, _MAX_SPAN)
 
 
 class PageReader(TagLimitedParser):
@@ -308,10 +429,20 @@ class PageReader(TagLimitedParser):
         # the formulas of the wanted lines, once a caller sets a recorder here (#2474); None
         # records none, so reading a book builds no formula
         self.recorder: Recorder | None = None
+        self.annotation = 0  # the place on the stack, from 1, of the open annotation, or 0
         self.formula: Formula | None = None  # the <math> being read, while recording
         self.formula_depth = 0  # its place on the stack, counted from 1
         self.formulas: list[str | None] = []  # of the line being read; None: not drawable
-        self.loose = False  # text outside a <math> in the line being read
+        self.maths: MathsText | None = None  # the <math> being read, to write it on its line
+        self.maths_depth = 0  # its place on the stack, counted from 1
+        self.display = 0  # the place on the stack, from 1, of the open display formula, or 0
+        self.typed = False  # it is TeX, not a <math>
+        self.opening = False  # nothing of it is read yet: the line before it is still open
+        self.displayed = False  # the line being read is a display formula that has ended
+        self.anchored = 0  # the anchors in `pending` that came before the line's last words
+        self.tables: list[_Table] = []  # the open <table>s
+        self.tables_read = 0
+        self.last_table: _Table | None = None  # the one the last line stands in
 
     def read(self, text: str) -> None:
         self.feed(text)
@@ -333,19 +464,29 @@ class PageReader(TagLimitedParser):
 
     @property
     def skipping(self) -> bool:
-        return any(self.open[name] for name in _SKIPPED)
+        return self.annotation > 0 or any(self.open[name] for name in _SKIPPED)
+
+    @property
+    def older(self) -> bool:
+        return self.recorder is not None and self.recorder.older
+
+    def named(self, tag: str) -> str:
+        return tag if self.older else maths_name(tag, self.open["math"] > 0)
 
     # -- parser callbacks
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        self.start(tag, dict(attrs))
+        self.start(self.named(tag), dict(attrs))
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        tag = self.named(tag)
         self.start(tag, dict(attrs))
         if tag not in _VOID:
             self.handle_endtag(tag)
 
     def handle_endtag(self, tag: str) -> None:
+        if not self.open[tag]:  # one open under its prefix is outside maths
+            tag = self.named(tag)
         if not self.open[tag]:  # closes nothing: not paid for by a start tag
             self.budget.spend_markup()
             return
@@ -353,10 +494,13 @@ class PageReader(TagLimitedParser):
             self.flush()
             self.continues = False
         while self.stack:
-            element = self.stack.pop()
+            element, noted = self.stack.pop(), self.annotation
             self.closed(element)
             if element.name == tag:
                 return
+            if noted and not self.skipping and tag in _BLOCKS:
+                self.flush()  # it closes a block around an annotation left open
+                self.continues = False
 
     def handle_comment(self, data: str) -> None:
         self.budget.spend_markup()
@@ -377,8 +521,6 @@ class PageReader(TagLimitedParser):
             return
         if self.formula is not None:
             self.formula.text(data)
-        elif self.recorder is not None and _WHITE.sub("", data):
-            self.loose = True
         if self.open["title"] and self.svgs:
             svg = self.svgs[-1]  # an SVG's title is its pictures' alternative text
             svg.length += len(data)
@@ -399,9 +541,13 @@ class PageReader(TagLimitedParser):
     def start(self, tag: str, attrs: dict[str, str | None]) -> None:
         self.budget.spend_markup()
         parent = self.stack[-1] if self.stack else None
+        if tag in ANNOTATIONS and self.open["math"] and not self.skipping and not self.older:
+            self.annotation = len(self.stack) + 1
         if self.skipping or tag in _SKIPPED:
-            if self.formula is not None:
+            if self.formula is not None and not self.annotation:
                 self.formula.fail()  # a script, a style or a head inside it
+            elif self.formula is not None and tag not in _VOID:
+                self.formula.start(tag, attrs)  # which drops the annotation by itself
             if tag not in _VOID:
                 self.push(_Element(tag, parent.tags if parent else (), False, False, 0))
             return
@@ -437,10 +583,36 @@ class PageReader(TagLimitedParser):
             self.formula.start(tag, attrs)
         elif tag == "math" and self.recorder is not None:
             self.formula, self.formula_depth = Formula(attrs), len(self.stack)
+        if self.maths is not None:
+            self.maths.start(tag, attrs, len(self.stack))
+        elif tag == "math" and not self.older and not self.open["pre"]:
+            self.maths, self.maths_depth = MathsText(attrs, len(self.stack)), len(self.stack)
+        if self.displays(tag, attrs):
+            self.display, self.opening, self.typed = len(self.stack), True, tag != "math"
         if tag == "svg":
             self.svgs.append(_Svg())
+        if tag == "table":
+            self.tables_read += 1
+            self.tables.append(_Table(self.tables_read))
+        elif self.tables and tag == "tr":
+            self.tables[-1].start_row()
+        elif self.tables and tag in ("td", "th"):
+            self.tables[-1].start_cell(attrs)
         if marker is not None and not marker.label:
             self.holding.append((len(self.stack), marker))
+
+    def displays(self, tag: str, attrs: dict[str, str | None]) -> bool:
+        """True if the element just opened is a display formula with a line of its own: a
+        <math>, or the TeX of a Markdown file, which stays in its cell in a table. One the
+        file hides breaks no line: its sentence is read without it."""
+        return (
+            _is_block(tag, attrs)
+            and not self.older
+            and self.open["math"] == (tag == "math")  # not inside another
+            and (tag == "math" or not (self.open["td"] or self.open["th"]))
+            and not any(self.open[name] for name in _KEEPS_FORMULA)
+            and _HIDDEN.isdisjoint(self.stack[-1].tags)
+        )
 
     def page_break(self, attrs: dict[str, str | None]) -> _Marker | None:
         """The marker an element with a page-break token starts (#135), placed where the
@@ -478,6 +650,14 @@ class PageReader(TagLimitedParser):
                 self.formula = None
             else:
                 self.formula.end()
+        if self.maths is not None:
+            self.maths.end(len(self.stack))
+            if len(self.stack) < self.maths_depth:
+                self.write_maths()
+                self.maths = None
+        if len(self.stack) < self.display:  # the display formula ended
+            self.displayed = not self.opening and bool(self.segments)
+            self.display, self.opening = 0, False
         self.open[element.name] -= 1
         if not self.open[element.name]:  # names of closed elements are not kept
             del self.open[element.name]
@@ -486,9 +666,15 @@ class PageReader(TagLimitedParser):
             alt = fold("".join(svg.title))
             for index in svg.pictures:
                 self.pictures[index] = replace(self.pictures[index], alt=alt)
+        if element.name == "table" and self.tables and not self.skipping:
+            self.tables.pop()
+        if len(self.stack) < self.annotation:
+            self.annotation = 0
 
     def tags(self, tag: str, attrs: dict[str, str | None]) -> tuple[str, ...]:
         found = [tag]
+        if _is_block(tag, attrs) and not self.older:
+            found.append(_DISPLAY)
         if anchor := attrs.get("id"):
             found.append(f"#{anchor}")
         found += [f"epub:{token}" for token in (attrs.get("epub:type") or "").split()]
@@ -522,6 +708,7 @@ class PageReader(TagLimitedParser):
         self.pictures.append(picture)
         if self.in_line:  # inside a line: placed after that line
             self.waiting.append(picture)
+            self.anchored = len(self.pending)
         else:
             self.place(picture.id)
 
@@ -532,13 +719,56 @@ class PageReader(TagLimitedParser):
             return  # goes before the line, as a browser shows it (#328)
         for _, marker in self.holding:
             marker.hold(text)
+        if (self.opening or self.displayed) and self.printed(text):
+            if not self.opening and (stop := _STOP_AFTER.match(text)):
+                if self.typed:  # its line holds the TeX alone, by which it is drawn
+                    self.part()
+                self.segment(stop.group())
+                text = text[stop.end() :]
+            self.opening = False
+            self.part()
+            if not text or self.folded_away(text):
+                return
+        self.segment(text)
+
+    def printed(self, text: str) -> bool:
+        """True for text a person sees here: no white space, and nothing the file hides."""
+        return _WHITE.fullmatch(text) is None and not (
+            self.stack and _HIDDEN & set(self.stack[-1].tags)
+        )
+
+    def segment(self, text: str) -> None:
+        """Keep a piece of text of the line being read."""
+        if self.pending and _WHITE.fullmatch(text) is None:
+            self.anchored = len(self.pending)
         self.in_line = True
         self.line_length += len(text)
         check_line(self.line_length)
         self.budget.spend()
         top = self.stack[-1] if self.stack else None
         tags = self.intern(top.tags) if top else ()
+        if self.maths is not None:
+            self.maths.text(text, len(self.segments))
         self.segments.append((text, tags, bool(top and top.bold), bool(top and top.italic)))
+
+    def write_maths(self) -> None:
+        """The pieces of the <math> being read, which end the line so far, written with their
+        parts kept apart (`mathtext`, #2479)."""
+        if self.maths is None:
+            return
+        written = self.maths.pieces()
+        first = self.maths.first
+        self.maths.cut()
+        if first is None:
+            return
+        raw = self.segments[first:]
+        self.segments[first:] = [(text, *raw[mark - first][1:]) for text, mark in written]
+        self.line_length += sum(len(text) for text, _ in written) - sum(len(s[0]) for s in raw)
+        check_line(self.line_length)
+        for marker in self.inline:  # it stands before the first piece that came after it
+            if (cut := marker.cut or 0) > first:
+                after = (n for n, (_, mark) in enumerate(written) if mark >= cut)
+                marker.cut = first + next(after, len(written))
 
     def folded_away(self, text: str) -> bool:
         """White space that `_runs` would drop: outside <pre>, at the start of a line or
@@ -555,8 +785,29 @@ class PageReader(TagLimitedParser):
         this holds no more tuples than the budget allows."""
         return self.interned.setdefault(tags, tags)
 
+    def part(self) -> None:
+        """End the line being read where a display formula starts or has ended. An anchor or a
+        page marker after its last words belongs to what comes next, so that a link to the
+        formula finds the formula."""
+        formula, self.formula = self.formula, None  # the one that starts is not cut
+        words = len(self.segments)
+        while words and _WHITE.fullmatch(self.segments[words - 1][0]):
+            words -= 1
+        first = len(self.inline)
+        while first and (self.inline[first - 1].cut or 0) >= words:
+            first -= 1
+        anchors, markers = self.pending[self.anchored :], self.inline[first:]
+        del self.pending[self.anchored :], self.inline[first:]
+        self.flush()
+        for marker in markers:
+            marker.cut = None
+        self.pending += anchors
+        self.unplaced += markers
+        self.formula = formula
+
     def flush(self, continued: bool = False) -> None:
         """End the line being read; `continued` when a <br> or a line feed in <pre> ends it."""
+        self.write_maths()
         if self.formula is not None:  # a formula cut by a line break or a block element
             self.formula.fail()
             self.formulas.append(None)
@@ -569,6 +820,8 @@ class PageReader(TagLimitedParser):
         self.line_length = 0
         if runs:
             self.budget.spend()
+            if place := self.in_row(runs):
+                runs[0] = replace(runs[0], tags=self.intern((*runs[0].tags, *place)))
             if self.continues:
                 runs = [replace(run, tags=self.intern((*run.tags, "br"))) for run in runs]
             line = TextLine(f"p{self.number}-l{len(self.lines) + 1}", tuple(runs))
@@ -582,7 +835,8 @@ class PageReader(TagLimitedParser):
             self.place(line.id)
             self.continues = continued
             if self.recorder is not None:
-                self.recorder.keep(line.id, text, self.formulas, self.loose)
+                cell = self.tables[-1].cell() if self.tables else None
+                self.recorder.keep(line, self.formulas, cell)
         else:
             self.unplaced += inline  # a line of white space only: the next item's
             if not continued:
@@ -590,16 +844,40 @@ class PageReader(TagLimitedParser):
         for picture in self.waiting:
             self.place(picture.id)
         self.waiting = []
-        self.formulas, self.loose = [], False
+        self.formulas, self.displayed = [], False
+
+    def in_row(self, runs: list[TextRun]) -> tuple[str, ...]:
+        """The tags that tell layout which row of a table a line of maths, or one that may
+        hold a formula's number, stands in (#2479): `row:new` for the first line of a table,
+        else `row:<rows after the line before>`, and `rows:<n>` in a cell that spans n rows.
+        Counted from the line before, so that a long table repeats few tags."""
+        table, before = self.tables[-1] if self.tables else None, self.last_table
+        self.last_table = table
+        if table is None or self.older:
+            return ()
+        down = "new" if table is not before else str(table.row - table.line_row)
+        table.line_row = table.row
+        if not any("math" in run.tags for run in runs):
+            text = "".join(run.text for run in runs[: _ASIDE_LENGTH + 1])
+            if len(text) > _ASIDE_LENGTH or not _NO_WORDS.fullmatch(text):
+                return ()
+        return (f"row:{down}", *((f"rows:{table.rows}",) if table.rows > 1 else ()))
 
     def place(self, item: str) -> None:
         self.order.append(item)
         for anchor in self.pending:
             self.anchors.items.setdefault((self.path, anchor), item)
-        self.pending = []
+        self.pending, self.anchored = [], 0
         for marker in self.unplaced:
             marker.item = item
         self.unplaced = []
+
+
+def _is_block(tag: str, attrs: dict[str, str | None]) -> bool:
+    """True for a display formula: a <math>, or an element that `markdown` marks as one."""
+    if (attrs.get("display") or "").strip().lower() != "block":
+        return False
+    return tag == "math" or "math" in (attrs.get("role") or "").split()
 
 
 def _runs(

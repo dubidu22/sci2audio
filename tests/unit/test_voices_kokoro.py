@@ -43,7 +43,7 @@ from sci2audio.voices import espeak as espeak_module
 from sci2audio.voices import kokoro_engine as kokoro_module
 from sci2audio.voices.download import german_dir
 from sci2audio.voices.kokoro_german import GermanPipeline
-from sci2audio.voices.letters import plain_letters
+from sci2audio.voices.letters import known_letters, plain_letters
 
 
 def request(text: str, voice: str = DEFAULT_VOICE, **parameters: object) -> SynthesisRequest:
@@ -158,6 +158,26 @@ def test_a_mathematical_letter_is_spoken_as_its_plain_letter(printed: str, spoke
     assert plain_letters(printed) == spoken
     assert len(spoken) == len(printed)
     assert plain_letters(spoken) == spoken
+
+
+@pytest.mark.parametrize(
+    ("printed", "spoken"),
+    [
+        ("Nguyễn and Phạm", "Nguyen and Pham"),
+        ("Ḥusain, Kṛṣṇa, Țepeș", "Husain, Krsna, Tepes"),
+        ("Qur\u02bean by \u02bfAl\u012b", "Qur'an by 'Al\u012b"),
+        ("ϵ, ϕ, ϑ, ϱ, ϰ, ϖ", "ε, φ, θ, ρ, κ, π"),
+        ("ẋ and ɇ and ƒ and ı", "x and e and f and i"),
+        ("where 2 𝑚 holds", "where 2 m holds"),
+        ("Müller, Dvořák, Łukasz, Erdoğan, Şen", "Müller, Dvořák, Łukasz, Erdoğan, Şen"),
+        ("ε φ Σ ℏ ˆ → 5 % ß", "ε φ Σ ℏ ˆ → 5 % ß"),
+    ],
+)
+def test_a_letter_no_voice_knows_is_spoken_as_the_one_it_knows(printed: str, spoken: str) -> None:
+    """#2707: "ễ" was spoken "letter 1 E C 5", and its word letter by letter."""
+    assert known_letters(printed) == spoken
+    assert len(spoken) == len(printed)
+    assert known_letters(spoken) == spoken
 
 
 @pytest.mark.parametrize(

@@ -213,6 +213,8 @@ def test_a_character_the_unicode_step_keeps_still_hides_the_hyphen(char: str) ->
         ("the OH-\nconductance", "the OH-conductance"),
         ("one-to-\none map", "one-to-one map"),  # already holds a hyphen
         ("non-\nEnglish texts", "non-English texts"),  # a capital after
+        ("the µm-\nrange", "the µm-range"),  # no vowel, even without a number
+        ("10min-\nlong", "10min-long"),  # the number can touch the unit
     ],
 )
 def test_rule_4_a_compound_by_its_look_keeps_the_hyphen(printed: str, spoken: str) -> None:
@@ -221,6 +223,15 @@ def test_rule_4_a_compound_by_its_look_keeps_the_hyphen(printed: str, spoken: st
 
 def test_rule_4_a_hyphen_inside_the_word_after_does_not_count() -> None:
     assert read("ter-\nror-related") == ["terror-related"]
+
+
+def test_rule_4_measure_words_need_a_number_and_english() -> None:
+    assert read("They be-\nlong here.") == ["They belong here."]
+    assert read_de("10 min-\nlong") == ["10 minlong"]
+
+
+def test_rule_3_the_documents_spelling_beats_a_unit_compound() -> None:
+    assert read("10 km-\nlong", "kmlong")[0] == "10 kmlong"
 
 
 @pytest.mark.parametrize("second", sorted(SECOND_WORDS))
@@ -643,14 +654,15 @@ def test_german_these_are_no_adjective_pair(printed: str, spoken: str) -> None:
 def test_german_each_ending_and_inflection_with_its_stem_minimums(
     ending: str, inflection: str
 ) -> None:
-    assert read_de(f"bcd{ending}-\nfghk{ending}{inflection}") == [
-        f"bcd{ending}-fghk{ending}{inflection}"
+    # A vowel keeps rule 4 from deciding before the stem lengths matter, even for "sch".
+    assert read_de(f"bad{ending}-\nfghk{ending}{inflection}") == [
+        f"bad{ending}-fghk{ending}{inflection}"
     ]
-    assert read_de(f"bc{ending}-\nfghk{ending}{inflection}") == [
-        f"bc{ending}fghk{ending}{inflection}"
+    assert read_de(f"ba{ending}-\nfghk{ending}{inflection}") == [
+        f"ba{ending}fghk{ending}{inflection}"
     ]
-    assert read_de(f"bcd{ending}-\nfgh{ending}{inflection}") == [
-        f"bcd{ending}fgh{ending}{inflection}"
+    assert read_de(f"bad{ending}-\nfgh{ending}{inflection}") == [
+        f"bad{ending}fgh{ending}{inflection}"
     ]
 
 
@@ -966,7 +978,9 @@ def test_german_an_adjective_pair_keeps_its_hyphen_on_any_stems(
     """#223: both parts lower case, the stems at least 3 and 4 letters long."""
     before, after = stem + ending, stem_after + ending_after + inflection
     assert read_de(f"die {before}-\n{after} Sache") == [f"die {before}-{after} Sache"]
-    assert read(f"the {before}-\n{after} thing") == [f"the {before}{after} thing"]
+    # English keeps only the compounds already decided by rule 4, such as "bbbsch".
+    hyphen = "" if any(c in "aeiouyäöü" for c in before) else "-"
+    assert read(f"the {before}-\n{after} thing") == [f"the {before}{hyphen}{after} thing"]
 
 
 @given(st.lists(texts, min_size=1, max_size=3))

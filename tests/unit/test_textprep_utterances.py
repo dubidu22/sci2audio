@@ -787,7 +787,7 @@ def cut_read(text: str, language: str = "de") -> list[str]:
         ("Er war 2. Vorsitzender.", ["Er war 2. Vorsitzender."]),
         ("Siehe abb. 3 dazu.", ["Siehe abb. 3 dazu."]),
         ("Es gilt o. J. als Datum.", ["Es gilt o. J. als Datum."]),
-        ("Gemessen in Tsd. Euro.", ["Gemessen in Tsd. Euro."]),
+        ("Gemessen in Tsd. Euro.", ["Gemessen in Tausend Euro."]),  # read since #2753
         # listed since #264, so read in full: still one utterance each
         ("Werk i. S. v. § 2 UrhG.", ["Werk im Sinne von § 2 UrhG."]),
         (
