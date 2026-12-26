@@ -296,6 +296,12 @@ before = "anything"
 declined = true
 
 [[abbreviation]]
+printed = ["stündl."]
+reads = "stündlich"
+before = "anything"
+declined = true
+
+[[abbreviation]]
 printed = ["wöchentl."]
 reads = "wöchentlich"
 before = "anything"

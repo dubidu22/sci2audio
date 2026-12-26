@@ -11630,3 +11630,30 @@ expected = [
     "Die Telefonnummer steht unten.",
     "Karl Meier, deutscher und französischer Autor, starb früh.",
 ]
+
+[[case]]
+id = "de-lichtjahre-vorjahr-und-versuchspersonen"
+audit = 0
+issue = 2785
+language = "de"
+goal = "\"3 x wöchentl.\" liest sich in beiden Läufen gleich, und \"AE\", \"Lj.\", \"Vj.\", \"Gj.\", \"Pkt.\", \"Vpn\" und \"der MW lag\" werden in Worten gelesen; \"5 MW\" bleiben Megawatt (#2785)."
+blocks = [
+    { kind = "paragraph", text = "Man soll 3 x wöchentl. üben." },
+    { kind = "paragraph", text = "Der Planet kreist in 1,5 AE um die Sonne." },
+    { kind = "paragraph", text = "Die Galaxie ist 2,5 Mio. Lj. entfernt." },
+    { kind = "paragraph", text = "Das BIP stieg um 2 % ggü. Vj. im Mai." },
+    { kind = "paragraph", text = "Im Gj. 2021/22 stieg der Kurs um 0,3 Pkt. an." },
+    { kind = "paragraph", text = "Alle Vpn waren rechtshändig." },
+    { kind = "paragraph", text = "Der MW lag bei 5,2." },
+    { kind = "paragraph", text = "Die Leistung von 5 MW lag an." },
+]
+expected = [
+    "Man soll 3 mal wöchentlich üben.",
+    "Der Planet kreist in 1 Komma 5 Astronomische Einheiten um die Sonne.",
+    "Die Galaxie ist 2 Komma 5 Millionen Lichtjahre entfernt.",
+    "Das BIP stieg um 2 Prozent gegenüber Vorjahr im Mai.",
+    "Im Geschäftsjahr 2021/22 stieg der Kurs um 0 Komma 3 Punkte an.",
+    "Alle Versuchspersonen waren rechtshändig.",
+    "Der Mittelwert lag bei 5 Komma 2.",
+    "Die Leistung von 5 Megawatt lag an.",
+]

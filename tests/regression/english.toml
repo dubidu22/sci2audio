@@ -13732,3 +13732,32 @@ expected = [
     "She was a temp. worker.",
     "It has 35 newton metres of torque.",
 ]
+
+[[case]]
+id = "light-years-mountains-and-years-before"
+audit = 0
+issue = 2785
+language = "en"
+goal = "Distances in space, \"yoy\", \"Mt.\", \"Ave.\", \"pop.\", \"est.\" and \"cont'd\" are read in words where their surroundings make them certain; an absorbance of \"1.5 AU\" stays (#2785)."
+blocks = [
+    { kind = "paragraph", text = "The planet orbits at 1.5 AU from its star." },
+    { kind = "paragraph", text = "The absorbance was 1.5 AU at noon." },
+    { kind = "paragraph", text = "The galaxy lies 2.5 Mly away." },
+    { kind = "paragraph", text = "It is 4.2 ly away." },
+    { kind = "paragraph", text = "Inflation hit 9.1% yoy in May." },
+    { kind = "paragraph", text = "They climbed Mt. Everest from 5th Ave. in New York." },
+    { kind = "paragraph", text = "The USA (pop. 331M) voted." },
+    { kind = "paragraph", text = "The WHO (est. 1948) agreed." },
+    { kind = "paragraph", text = "These are the results (cont'd) of it." },
+]
+expected = [
+    "The planet orbits at 1.5 astronomical units from its star.",
+    "The absorbance was 1.5 AU at noon.",
+    "The galaxy lies 2.5 million light years away.",
+    "It is 4.2 light years away.",
+    "Inflation hit 9.1% year over year in May.",
+    "They climbed Mount Everest from 5th Avenue in New York.",
+    "The USA (population 331 million) voted.",
+    "The WHO (established 1948) agreed.",
+    "These are the results (continued) of it.",
+]
