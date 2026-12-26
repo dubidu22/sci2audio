@@ -12273,3 +12273,70 @@ expected = [
     "The confidence interval 1.2 to 3.4 was wide.",
     "The confidence interval (see Table 2) was wide.",
 ]
+
+[[case]]
+id = "units-a-unit-after-a-ratio-by-a-borrowed-x"
+audit = 0
+issue = 2563
+language = "en"
+goal = "A ratio glued to an 'x' that the numbers step reads 'times' after a fraction, an ISO date, a Roman numeral or a power takes its unit on the first run too (#2563): '3/3 x3:3 mg' read '3 to 3 mg' on the first run and '3 to 3 milligrams' on the second."
+blocks = [
+    { kind = "paragraph", text = "Take 3/3 x3:3 mg here." },
+    { kind = "paragraph", text = "Take 1999-02-01 x3:3 mg here." },
+    { kind = "paragraph", text = "Take Phase I x3:3 mg here." },
+    { kind = "paragraph", text = "Take x¹ x3:3 mg here." },
+    { kind = "paragraph", text = "Take 10^{-3} x3:3 mg here." },
+    { kind = "paragraph", text = "Take 3/3 x3:3 m^2 here." },
+    { kind = "paragraph", text = "Take 3/3 x3:3 patients here." },
+]
+expected = [
+    "Take 3 out of 3 times 3 to 3 milligrams here.",
+    "Take 1 February 1999 times 3 to 3 milligrams here.",
+    "Take Phase 1 times 3 to 3 milligrams here.",
+    "Take x to the power of 1 times 3 to 3 milligrams here.",
+    "Take 10 to the power of minus 3 times 3 to 3 milligrams here.",
+    "Take 3 out of 3 times 3 to 3 square metres here.",
+    "Take 3 out of 3 times 3 to 3 patients here.",
+]
+
+[[case]]
+id = "units-a-caret-power-after-a-power-of-ten"
+audit = 0
+issue = 2155
+language = "en"
+goal = "A unit's caret power after a printed power is the units step's: the numbers step alone leaves 'm^2' as printed on its second run too, after 'to the power of minus 45' (ruling of 8 Dec 2026, #2155); the script reads as before."
+blocks = [
+    { kind = "paragraph", text = "Take 3 × 10−45 m^2 here." },
+    { kind = "paragraph", text = "Take 10^2 x^2 here." },
+]
+expected = [
+    "Take 3 times 10 to the power of minus 45 square metres here.",
+    "Take 10 to the power of 2 x squared here.",
+]
+
+[[case]]
+id = "numbers-glued-to-an-abbreviation"
+audit = 0
+issue = 2626
+language = "en"
+goal = "A number glued to the full stop of an abbreviation read in full reads on the first run as after a space (#2626, D-577): 'ca.10⁸ m' read 'circa 10⁸ metres' on the first run and 'circa 10 to the power of 8 metres' on the second. Unchanged: a number glued to another word's full stop."
+blocks = [
+    { kind = "paragraph", text = "It is ca.2.50 m here." },
+    { kind = "paragraph", text = "It is ca.10⁸ m s⁻¹ here." },
+    { kind = "paragraph", text = "It is ca.10^3 m here." },
+    { kind = "paragraph", text = "It is ca.1/2 here." },
+    { kind = "paragraph", text = "It is ca.3:1 here." },
+    { kind = "paragraph", text = "It is Fig.2.50 here." },
+    { kind = "paragraph", text = "It is ca. 10⁸ m here." },
+    { kind = "paragraph", text = "It is foo.10⁸ here." },
+]
+expected = [
+    "It is circa 2 point 5 0 metres here.",
+    "It is circa 10 to the power of 8 metres per second here.",
+    "It is circa 10 to the power of 3 metres here.",
+    "It is circa 1 half here.",
+    "It is circa 3 to 1 here.",
+    "It is Figure 2 point 50 here.",
+    "It is circa 10 to the power of 8 metres here.",
+    "It is foo.10⁸ here.",
+]
