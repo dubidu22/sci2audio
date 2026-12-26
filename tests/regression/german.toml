@@ -6334,7 +6334,7 @@ expected = [
 id = "de-ordinal-after-a-range-en-dash"
 audit = 0
 issue = 1841
-goal = "A German ordinal glued after the en dash of a range the numbers step reads 'bis' is read as the date it is on the first run, as the second run reads it after 'bis' ('5–3. Mai' is '5 bis dritten Mai'); a year read in hundreds before the dash follows it. A range whose first day has its own full stop ('vom 1.–3. Mai') stays as printed, as before, and so does one glued to a word's full stop, which is left whole for the citations step (#1807, #1841)."
+goal = "A German ordinal glued after the en dash of a range the numbers step reads 'bis' is read as the date it is on the first run, as the second run reads it after 'bis' ('5–3. Mai' is '5 bis dritten Mai'); a year read in hundreds before the dash follows it. A range whose first day has its own full stop ('vom 1.–3. Mai') reads both days (#2660); one glued to a word's full stop is left whole for the citations step (#1807, #1841)."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "Es war 5–3. Mai hier." },
@@ -6349,7 +6349,7 @@ expected = [
     "Es war 12 hundert 34 bis dritten Mai hier.",
     "Es war 5 bis dreißigsten Juni hier.",
     "Es war 5 bis 3. Kapitel hier.",
-    "Der Kurs lief vom 1.–3. Mai hier.",
+    "Der Kurs lief vom ersten bis dritten Mai hier.",
     "Sie wohnen im Haus.5–3. Mai hier.",
 ]
 
@@ -9909,4 +9909,59 @@ expected = [
     "Es gilt r gleich −0 Komma 4 5.",
     "Es gilt p kleiner als ,05/3.",
     "Er kam ,5 Minuten zu spät.",
+]
+
+[[case]]
+id = "de-numbers-a-standard-and-its-year-are-no-ratio"
+audit = 0
+issue = 2658
+language = "de"
+goal = "Die Nummer einer Norm und ihr Jahr sind kein Verhältnis."
+blocks = [
+    { kind = "paragraph", text = "Das Verfahren gem. ISO 9001:2015 gilt." },
+    { kind = "paragraph", text = "Es steht im Verhältnis 1:2." },
+]
+expected = [
+    "Das Verfahren gemäß ISO 9001:2015 gilt.",
+    "Es steht im Verhältnis 1 zu 2.",
+]
+
+[[case]]
+id = "de-numbers-two-years-with-a-slash-are-no-fraction"
+audit = 0
+issue = 2659
+language = "de"
+goal = "Zwei dreistellige Zahlen, die aufeinander folgen, sind zwei Jahre und kein Bruch."
+blocks = [
+    { kind = "paragraph", text = "Karl der Große (747/748–814) war König." },
+    { kind = "paragraph", text = "Es kamen 345/456 Personen." },
+]
+expected = [
+    "Karl der Große (747/748 bis 814) war König.",
+    "Es kamen 345 von 456 Personen.",
+]
+
+[[case]]
+id = "de-numbers-two-days-of-one-month"
+audit = 0
+issue = 2660
+language = "de"
+goal = "Zwei Tage eines Monats lesen sich beide als Ordnungszahl, mit der Endung des Worts davor."
+blocks = [
+    { kind = "paragraph", text = "Die Studie lief vom 12.–14. März 2020." },
+    { kind = "paragraph", text = "Sie lief vom 12.-14. März." },
+    { kind = "paragraph", text = "Die Tagung (12.–14. März 2020) war gut." },
+    { kind = "paragraph", text = "Die Tagung, 3. bis 5. Mai, war gut." },
+    { kind = "paragraph", text = "Sie traf sich am 12. und 14. März." },
+    { kind = "paragraph", text = "Der 3. und 5. Mai sind frei." },
+    { kind = "paragraph", text = "Vom 14.–12. März geht nicht." },
+]
+expected = [
+    "Die Studie lief vom zwölften bis vierzehnten März 2020.",
+    "Sie lief vom zwölften bis vierzehnten März.",
+    "Die Tagung (zwölfter bis vierzehnter März 2020) war gut.",
+    "Die Tagung, dritter bis fünfter Mai, war gut.",
+    "Sie traf sich am zwölften und vierzehnten März.",
+    "Der dritte und fünfte Mai sind frei.",
+    "Vom 14.–12. März geht nicht.",
 ]

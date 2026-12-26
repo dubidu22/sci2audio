@@ -84,6 +84,7 @@ from sci2audio.textprep.notation import (
     range_reason,
     roman_candidates,
     roman_value,
+    standard_year,
     text_before,
     unit_follows,
     unit_starts_at,
@@ -1829,6 +1830,43 @@ def _ordinals(
     return found[::-1]
 
 
+# two days of one month: "vom 12.–14. März", "am 3. und 5. Mai" (#2660)
+_TWO_DAYS = re.compile(
+    r"(?<![\w.,/:\u2013-])(?P<a>[1-9]|[12]\d|3[01])\."
+    r"(?P<join>\s?[\u2013-]\s?|\s(?:bis|und|oder)\s)"
+    r"(?P<b>[1-9]|[12]\d|3[01])\.(?=\s(?P<month>[^\W\d_]+)(?P<dot>\.)?(?![\w-]))"
+)
+
+
+_NUMBER_LIST_BEFORE = re.compile(r"\d[.,]*\s+\Z")  # "am 3., 4. und 5. Mai", "am 3.4. 3.–5. Mai"
+
+
+def _two_days(text: str, footnote: str | None = None) -> list[Candidate]:
+    """Two days before one month, joined by a dash, "bis", "und" or "oder", as ordinals with
+    the ending the word before them sets for both: "vom zwölften bis vierzehnten März", "der
+    dritte und fünfte Mai". Where that word leaves the case open the days stay with
+    `_ordinals`, as they do after another month ("März 3. bis 5. Mai"), a number or the word
+    of a footnote, whose number the first is."""
+    not_before = _MONTH_FORMS | {_FOOTNOTE_WORD, footnote or _FOOTNOTE_WORD}
+    found = []
+    for match in _TWO_DAYS.finditer(text):
+        month = match["month"]
+        if month not in _MONTH_FORMS or not (month in MONTHS or match["dot"]):
+            continue
+        a, b = int(match["a"]), int(match["b"])
+        before = text_before(text, match.start())
+        previous = _PREVIOUS_WORD.search(before)
+        ending = _ending(text, match.start(), day=True)
+        if a >= b or ending is None or (previous and previous["word"] in not_before):
+            continue
+        if _NUMBER_LIST_BEFORE.search(before):
+            continue
+        join = match["join"].strip()
+        words = f"{ordinal(a, ending)} {join if join.isalpha() else 'bis'} {ordinal(b, ending)}"
+        found.append(Candidate(*match.span(), words, f'days "{match.group()}" read as "{words}"'))
+    return found
+
+
 def _thousands_number(text: str, span: tuple[int, int]) -> bool:
     """True if the thousands rule reads the number at `span` as one number (`_thousands`)."""
     match = _THOUSANDS.match(text, span[0])
@@ -1952,6 +1990,8 @@ def _fractions(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
         n, d = int(match["n"]), int(match["d"])
         if n > d or d == 0:
             continue  # "24/7", "3/2": no reading that is right everywhere
+        if n >= 100 and d == n + 1:
+            continue  # "Karl (747/748–814)": two years, one or the other (#2659)
         if d in _FRACTION_WORDS and 0 < n < d and not _JOINED_AFTER.match(text, match.end()):
             if n == 1:  # "ein halb", "ein Drittel": the voice says "eins" for a lone "1"
                 words = f"ein {_FRACTION_WORDS[d]}"
@@ -2022,6 +2062,8 @@ def _ratios(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
         # skipped it before "bis 12.03.2019" would read it on a second run, after the date
         if _unit_left_alone(text, match.end()) or _x_left_alone(text, match.end()):
             continue  # "3:1 N": "1 N" would be the units step's on a second run
+        if standard_year(text, match):
+            continue
         start = match.end("a")
         words = f"{match['a']} zu {match['b']}"
         found.append(
@@ -2491,6 +2533,7 @@ def find_numbers_de(
         [
             *found_arrows,
             *dates,
+            *_two_days(text, footnote),
             *_ordinals(text, after, footnote),
             *_roman_numerals(plain),
             *labelled,

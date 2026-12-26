@@ -74,6 +74,7 @@ from sci2audio.textprep.notation import (
     SUPERSCRIPTS,
     WINDOW,
     Candidate,
+    after_standard,
     arrows,
     english_ranges,
     exponent_words,
@@ -196,6 +197,8 @@ _PLACE_WORDS = frozenset({"in", "at", "across", "throughout", "within", "near"})
 # and not over a slash ("2.50/3" has no fraction reading, so it is left as printed) or in an
 # exponent ("10^22.50", "10−42.50"); after a hyphen ("10-42.50") it is joined, and only a
 # label's range reads it (`_trailing_zeros`)
+_MONEY = tuple("$£€¥")
+_MONEY_AFTER = re.compile(r"\s?[$£€¥]")  # "$12.50", "12.50 €": the voice says a price (#2657)
 _TRAILING_ZERO = re.compile(
     r"(?<![\w.,/^])(?<![^\W\d_]:)(?<!\d\u2212)(?P<whole>\d{1,3}(?:,\d{3})*|\d+)\.(?P<fraction>\d{0,3}0)"
     r"(?![\w]|[.,/]\d)"
@@ -1414,7 +1417,7 @@ def _counted(text: str, end: int, before: str, value: int) -> tuple[bool, bool]:
             return False, False
     if not 1500 <= value <= 2099:
         return True, False
-    if _PERIOD_BEFORE.search(before):
+    if _PERIOD_BEFORE.search(before) or after_standard(before):
         return False, False
     previous = _PREVIOUS_WORD.search(before)
     if previous is None:
@@ -1483,6 +1486,10 @@ def _trailing_zeros(text: str, joins: frozenset[tuple[int, int]]) -> list[Candid
     found = []
     for match in _TRAILING_ZERO.finditer(text):
         start, end = match.span()
+        if len(match["fraction"]) == 2 and (
+            text[start - 1 : start] in _MONEY or _MONEY_AFTER.match(text, end)
+        ):
+            continue
         labelled = _labelled(text, start, joins)
         if (_JOINED_AFTER.match(text, end) and not (labelled and end in starts)) or (
             _joined_before(text, start) and not (labelled and start in ends)

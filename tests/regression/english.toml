@@ -11912,3 +11912,43 @@ expected = [
     "It had 2,020 samples.",
     "Q3 1,234 samples were lost.",
 ]
+
+[[case]]
+id = "numbers-a-price-keeps-its-two-decimals"
+audit = 0
+issue = 2657
+language = "en"
+goal = "A number with two decimals beside a currency sign is a price, which the voice says; other trailing zeros are still read."
+blocks = [
+    { kind = "paragraph", text = "It costs $12.50 today." },
+    { kind = "paragraph", text = "It fell to £9.90." },
+    { kind = "paragraph", text = "It costs 12.50 €." },
+    { kind = "paragraph", text = "It cost US$1,200.50 then." },
+    { kind = "paragraph", text = "It weighs 12.50 kg." },
+    { kind = "paragraph", text = "The rate is $1.500." },
+]
+expected = [
+    "It costs $12.50 today.",
+    "It fell to £9.90.",
+    "It costs 12.50 €.",
+    "It cost US$1,200.50 then.",
+    "It weighs 12 point 5 0 kilograms.",
+    "The rate is $1 point 5 0 0.",
+]
+
+[[case]]
+id = "numbers-a-standard-and-its-year-are-no-ratio"
+audit = 0
+issue = 2658
+language = "en"
+goal = "The number of a standard and its year are no ratio, and the year is no count."
+blocks = [
+    { kind = "paragraph", text = "ISO 9001:2015 applies." },
+    { kind = "paragraph", text = "We follow ISO/IEC 27001:2022." },
+    { kind = "paragraph", text = "We found a ratio of 9001:2015." },
+]
+expected = [
+    "ISO 9001:2015 applies.",
+    "We follow ISO/IEC 27001:2022.",
+    "We found a ratio of 9001 to 2015.",
+]

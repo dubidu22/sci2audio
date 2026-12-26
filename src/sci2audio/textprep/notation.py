@@ -783,7 +783,7 @@ def ratios(text: str, x_read: Callable[[str, int], bool] | None = None) -> list[
             continue  # "0x2:1": likewise
         if _RANGE_AFTER.match(text, match.end()):
             continue  # "8:64–77": a volume and its pages
-        if _is_time(text, match):
+        if _is_time(text, match) or standard_year(text, match):
             continue
         start = match.start() + len(match["a"])
         words = f"{match['a']} to {match['b']}"
@@ -791,6 +791,29 @@ def ratios(text: str, x_read: Callable[[str, int], bool] | None = None) -> list[
             Candidate(start, start + 1, " to ", f'ratio "{match.group()}" read as "{words}"')
         )
     return found
+
+
+# "ISO 9001:2015", "DIN EN ISO 13485:2016", "ISO/IEC 27001:2022": a standard's number and its
+# year, which are no ratio (#2658)
+_STANDARD_BODY = r"(?:ISO|IEC|DIN|EN|IEEE|ASTM|ANSI|BS|NF|VDE|ÖNORM)"
+_STANDARD_BEFORE = re.compile(rf"(?<![\w-]){_STANDARD_BODY}(?:[ /-]{_STANDARD_BODY})*[ \n]\Z")
+_STANDARD_NUMBER = re.compile(
+    rf"(?<![\w-]){_STANDARD_BODY}(?:[ /-]{_STANDARD_BODY})*[ \n]{UNSIGNED}:\Z"
+)
+_STANDARD_YEAR = re.compile(r"(?:19|20)\d\d")
+
+
+def standard_year(text: str, match: re.Match[str]) -> bool:
+    """True if the ratio matched is the number of a standard and its year."""
+    return bool(
+        _STANDARD_YEAR.fullmatch(match["b"])
+        and _STANDARD_BEFORE.search(text_before(text, match.start()))
+    )
+
+
+def after_standard(before: str) -> bool:
+    """True if `before` ends in a standard's number and the colon before its year."""
+    return _STANDARD_NUMBER.search(before) is not None
 
 
 def _number_before_x(text: str, start: int) -> int | None:
