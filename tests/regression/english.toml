@@ -13639,3 +13639,42 @@ expected = [
     "The risk fell from 1 in 1,000 to 1 in 10,000, see footnote 5.",
     "Mean age was 45.3 years and the heart rate 72 beats per minute.",
 ]
+
+[[case]]
+id = "addresses-diameters-and-everyday-short-forms"
+audit = 0
+issue = 2776
+language = "en"
+goal = "A house or room number keeps its letter, \"∅\" before a length is a diameter, and \"c.\", \"r.\", \"bp\", \"y/y\", \"a.s.l.\", \"y/o\" and \"q8h\" are read in words where their surroundings make them certain (#2776)."
+blocks = [
+    { kind = "paragraph", text = "He lived at 221B Baker St." },
+    { kind = "paragraph", text = "Meet in Room 12B at noon." },
+    { kind = "paragraph", text = "They trained a 7B model." },
+    { kind = "paragraph", text = "The wire (∅ 0.5 mm) broke." },
+    { kind = "paragraph", text = "Then H0 = 70 km/s/Mpc holds." },
+    { kind = "paragraph", text = "The Fed cut rates by 25–50 bp." },
+    { kind = "paragraph", text = "The yield of 300 bp fragments fell." },
+    { kind = "paragraph", text = "The patient was 45 y/o, a 50 y/o man was not." },
+    { kind = "paragraph", text = "Give 500 mg q8h for 7 d." },
+    { kind = "paragraph", text = "In c. 500 BC, c. 30% of men could read." },
+    { kind = "paragraph", text = "Louis XIV (r. 1643–1715) ruled." },
+    { kind = "paragraph", text = "Prices fell 5–10% y/y in May." },
+    { kind = "paragraph", text = "It grows at 1,200 m a.s.l. in May." },
+    { kind = "paragraph", text = "Exps. 2–3 used it." },
+]
+expected = [
+    "He lived at 221B Baker St.",
+    "Meet in Room 12B at noon.",
+    "They trained a 7 billion model.",
+    "The wire (diameter 0.5 millimetres) broke.",
+    "Then H0 equals 70 kilometres per second per megaparsec holds.",
+    "The Fed cut rates by 25 to 50 basis points.",
+    "The yield of 300 bp fragments fell.",
+    "The patient was 45 years old, a 50-year-old man was not.",
+    "Give 500 milligrams every 8 hours for 7 days.",
+    "In circa 500 BC, circa 30% of men could read.",
+    "Louis the Fourteenth (reigned 1643 to 1715) ruled.",
+    "Prices fell 5 to 10% year over year in May.",
+    "It grows at 1,200 metres above sea level in May.",
+    "Experiments 2 to 3 used it.",
+]

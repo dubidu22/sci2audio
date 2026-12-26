@@ -1436,6 +1436,7 @@ def _unit_after_quantity(
             magnitude
             and _boundary(text, magnitude.end())
             and not _starts_with_joint(text, magnitude.end())
+            and not _in_address(text, number.start(), magnitude.end())
         ):
             words = table.words.magnitudes[magnitude.group()]
             return end, magnitude.end(), f" {words}", ""
@@ -1619,6 +1620,22 @@ def _starts_chain(text: str, start: int, stop: int, language: str) -> bool:
     if language == "de" and _SEE_CHAIN.match(text, start):
         return True
     return stop - start == 1 and _CHAIN_LINK.match(text, stop) is not None
+
+
+# "221B Baker St.", "Room 12B": the letter is part of the house's or room's number (#2776)
+_ROOM = re.compile(
+    r"(?<!\w)(?:Room|Rooms|Rm\.|Apt\.|Apartment|Flat|Suite|Gate|Seat|Building|Block|Route|Highway"
+    r"|Exhibit|Raum|Zimmer|Haus|Hausnummer|Gebäude|Block|Platz)\s\Z"
+)
+_STREET = re.compile(
+    r"\s(?:[A-Z][a-z]+\s){1,3}(?:St|Street|Rd|Road|Ave|Avenue|Lane|Drive|Square|Boulevard|Blvd|Court"
+    r"|Terrace|Place)(?!\w)"
+)
+
+
+def _in_address(text: str, start: int, end: int) -> bool:
+    """True for a number and its letter in an address, no "thousand" or "billion"."""
+    return bool(_ROOM.search(text, max(0, start - 16), start) or _STREET.match(text, end))
 
 
 def _starts_with_joint(text: str, at: int) -> bool:

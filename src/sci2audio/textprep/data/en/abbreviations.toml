@@ -207,6 +207,11 @@ reads = "Experiment"
 before = "label"
 
 [[abbreviation]]
+printed = ["Exps."]
+reads = "Experiments"
+before = "label"
+
+[[abbreviation]]
 printed = ["Suppl."]
 reads = "Supplementary"
 before = "word"

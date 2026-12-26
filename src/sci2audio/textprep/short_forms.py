@@ -58,6 +58,20 @@ _ENGLISH = (
         re.compile(r"(?<![\w/])\d+(?:st|nd|rd|th)(?P<short>/)(?=\d+(?:st|nd|rd|th)(?![\w/]))"),
         " and ",
     ),
+    # "c. 30% of men", "c. 500 BC", "Louis XIV (r. 1643-1715)", "5% y/y", "800 m a.s.l." (#2776)
+    (
+        re.compile(
+            r"(?<![\w.])(?<!\d[a-z]{2}\s)(?P<short>c\.\s?)"
+            r"(?=\d[\d,.]*(?:\s?%|\s(?:percent|per cent|BCE?|AD|CE|years|people)(?!\w)))"
+        ),
+        "circa ",
+    ),
+    (re.compile(r"(?<=\()(?P<short>r\.\s)(?=[1-9]\d{2,3}(?!\d|[.,]\d))"), "reigned "),
+    (
+        re.compile(r"(?:(?<=\d%\s)|(?<=percent\s)|(?<=per\scent\s))(?P<short>y/y)(?!\w)"),
+        "year over year",
+    ),
+    (re.compile(r"(?<=[a-z]\s)(?P<short>a\.\s?s\.\s?l\.)(?!\w)"), "above sea level"),
     # "a risk of 1/1,000", "72 bpm", "fn. 5" (#2772)
     (
         re.compile(
@@ -118,6 +132,18 @@ _GERMAN = (
     (re.compile(r"(?<![\w.])(?<!\d\s)(?P<short>Sek\.\sII)(?!\w|\.\w)"), "Sekundarstufe 2"),
     (re.compile(r"(?<![\w.])(?<!\d\s)(?P<short>Sek\.\sI)(?!\w|\.\w)"), "Sekundarstufe 1"),
     (re.compile(r"(?<!\w)(?P<short>MwSt\.?)(?!\w)"), "Mehrwertsteuer"),
+    # a height, a ruler's years, a poem's verse (#2776)
+    (
+        re.compile(
+            r"(?:(?<=Meter\s)|(?<=Metern\s)|(?<=\d\sm\s))(?P<short>ü\.\s?(?:d\.\s?)?M\.)(?!\w)"
+        ),
+        "über dem Meer",
+    ),
+    (
+        re.compile(r"(?:(?<=Meter\s)|(?<=Metern\s)|(?<=\d\sm\s))(?P<short>ü\.\s?)(?=NN|NHN)"),
+        "über ",
+    ),
+    (re.compile(r"(?<=\()(?P<short>reg\.\s)(?=(?:(?:von|ab|seit)\s)?\d{3})"), "regierte "),
     # people counted, a time, and how a drug is given (#2772)
     (re.compile(r"(?:(?<=\d\s)|(?<=Mio\.\s)|(?<=Millionen\s))(?P<short>Einw\.)"), "Einwohner"),
     (re.compile(r"(?<![\w.])(?P<short>gg\.)(?=\s\d{1,2}(?:[:.]\d\d)?\sUhr)"), "gegen"),

@@ -11533,3 +11533,28 @@ expected = [
     "Es dauerte in weniger als 5 Minuten an, sonst (mehr als 24 Stunden), bei p kleiner als 0 Komma 0 5.",
     "Zwischen 19 hundert 90 und 2000 gab es 5 Komma 3 Millionen Einwohner und 10 Milligramm intravenös gegen 17 Uhr.",
 ]
+
+[[case]]
+id = "hoehen-herrscher-und-dosen"
+audit = 0
+issue = 2776
+language = "de"
+goal = "\"3 x tgl.\" liest sich in beiden Läufen gleich, \"∅\" vor einer Länge ist ein Durchmesser, und \"ü. M.\", \"mm/a\" und \"reg.\" werden in Worten gelesen (#2776)."
+blocks = [
+    { kind = "paragraph", text = "Man nimmt 3 x tgl. 500 mg davon." },
+    { kind = "paragraph", text = "Der Draht (∅ 0,5 mm) riss." },
+    { kind = "paragraph", text = "Es fielen 800 mm/a Regen." },
+    { kind = "paragraph", text = "Der Ort liegt 1.200 m ü. M. im Süden." },
+    { kind = "paragraph", text = "Der See liegt 500 m ü. NN." },
+    { kind = "paragraph", text = "Ludwig XIV. (reg. 1643–1715) herrschte." },
+    { kind = "paragraph", text = "Wir trafen uns in Raum 12B dort." },
+]
+expected = [
+    "Man nimmt 3 mal täglich 500 Milligramm davon.",
+    "Der Draht (Durchmesser 0 Komma 5 Millimeter) riss.",
+    "Es fielen 800 Millimeter pro Jahr Regen.",
+    "Der Ort liegt 1200 Meter über dem Meer im Süden.",
+    "Der See liegt 500 Meter über NN.",
+    "Ludwig der Vierzehnte (regierte 16 hundert 43 bis 17 hundert 15) herrschte.",
+    "Wir trafen uns in Raum 12B dort.",
+]
