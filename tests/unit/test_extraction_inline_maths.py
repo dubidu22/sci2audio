@@ -249,7 +249,7 @@ def heard(written: str, language: str) -> str:
         (el("msubsup", row("x"), row("i"), row("2")), "x i squared", "x i Quadrat"),
         # an operand in brackets is no unit's number, and a limit no quantity
         (el("msqrt", row("2")) + row("m"), "√(2) m", "√(2) m"),
-        (el("munderover", row("∑"), row("i=1"), row("m")), "∑ (i equals 1) m", None),
+        (el("munderover", row("∑"), row("i=1"), row("m")), "sum (i equals 1) m", None),
     ],
 )
 def test_a_formula_is_heard_as_its_parts(maths: str, english: str, german: str | None) -> None:
@@ -280,8 +280,8 @@ LETTERS = string.ascii_letters + "αβγδελμνπρσφωΓΔΣΩΦ"
 WORD = re.compile(r"[^\W\d_]{2,}")
 # words that say what the formula prints
 SAID = {
-    "en": WORD.findall("one half equals plus minus squared cubed to the power of less than"),
-    "de": WORD.findall("ein halb gleich plus minus Quadrat hoch"),
+    "en": WORD.findall("one half equals plus minus squared cubed to the power of less than bar"),
+    "de": WORD.findall("ein halb gleich plus minus Quadrat hoch quer"),
 }
 
 
