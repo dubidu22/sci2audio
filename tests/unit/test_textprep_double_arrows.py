@@ -49,11 +49,11 @@ def test_a_pieced_double_arrow_is_one_arrow_on_both_runs(
     [
         ("en", "If A ⇒ B, then B ⇐ A and A ⇔ A.",
          "If A implies B, then B is implied by A and A if and only if A."),
-        ("en", "So f(x)⇒g(x) and [a]⇔¬b.", "So f(x) implies g(x) and [a] if and only if ¬b."),
+        ("en", "So f(x)⇒g(x) and [a]⇔¬b.", "So f(x) implies g(x) and [a] if and only if not b."),
         ("en", "Also p => q, p <=> q and p =>\nq.",
          "Also p implies q, p if and only if q and p implies q."),
         ("en", "A ⇒ B ⇒ C", "A implies B implies C"),
-        ("en", "1234 ⇒ A and A ⇒ ¬B", "1234 implies A and A implies ¬B"),  # no count "1,234"
+        ("en", "1234 ⇒ A and A ⇒ ¬B", "1234 implies A and A implies not B"),  # no count "1,234"
         ("en", "A ⇒\n=> B", "A implies implies B"),  # the reading takes the line break along
         ("de", "Wenn A ⇒ B, dann B ⇐ A und A ⇔ A.",
          "Wenn A daraus folgt B, dann B folgt aus A und A genau dann, wenn A."),

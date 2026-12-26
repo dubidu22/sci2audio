@@ -357,7 +357,7 @@ def test_a_minus_after_a_sign_is_a_negative_number_not_an_arrow() -> None:
         ("So A ⇒ ¬[3–5a].", "So A ⇒ ¬[3–5a]."),
         ("So A ⇒ ¬[1][2]", "So A ⇒ ¬[1][2]"),
         # ... and what follows it is the operand, as a second run sees it
-        ("So A ⇒ ¬[1]B.", "So A implies ¬[1]B."),
+        ("So A ⇒ ¬[1]B.", "So A implies not [1]B."),
         # ... and a bracket the citations step keeps is an operand: a number glued after it,
         # a letter that is no suffix of a number (#1246)
         ("So A ⇒ ¬[1; 3],1.", "So A implies ¬[1; 3],1."),
@@ -405,7 +405,7 @@ def test_a_citation_after_a_negation_sign_is_no_operand(printed: str, said: str)
         ("So A ⇒ ¬[1] or [2].", "So A implies ¬[1] or [2]."),
         ("So A ⇒ ¬ B.", "So A implies ¬ B."),
         ("So A ⇒ ¬and B", "So A implies ¬and B"),
-        ("So A ⇒ (B ∨ C).", "So A implies (B ∨ C)."),
+        ("So A ⇒ (B ∨ C).", "So A implies (B or C)."),
         ("So A ⇒ (RNNGs; Dyer et al., 2016).", "So A implies (RNNGs; Dyer et al., 2016)."),
         ("So A ⇒ [1] ⇒ B.", "So A implies [1] implies B."),
         ("So A ⇒ ¬[1] ⇒ B.", "So A implies ¬[1] implies B."),
@@ -430,7 +430,7 @@ def test_an_arrow_before_only_a_citation_or_a_spaced_negation_and_a_word_is_not_
         ("Also A ⇒ [1] beziehungsweise [2].", "Also A daraus folgt [1] beziehungsweise [2]."),
         ("Also A ⇒ [1] bzw [2].", "Also A daraus folgt [1] bzw [2]."),
         ("Also A ⇒ ¬ und B", "Also A ⇒ ¬ und B"),
-        ("Also A ⇒ ¬B.", "Also A daraus folgt ¬B."),
+        ("Also A ⇒ ¬B.", "Also A daraus folgt nicht B."),
     ],
 )
 def test_a_german_arrow_before_only_a_citation_is_not_read(printed: str, said: str) -> None:
@@ -747,8 +747,8 @@ def test_angle_brackets_are_paired_within_their_reach(printed: str, said: str) -
         # a numeric citation after a negation sign: only a German one with "," for decimals
         # and ";" between numbers is kept (#1246)
         ("So A ⇒ ¬[1,2].", "So A ⇒ ¬[1,2]."),
-        ("¬A and B ⇒ ¬[1].", "¬A and B ⇒ ¬[1]."),
-        ("So A ⇒ ¬[1] ¬B.", "So A implies ¬[1] ¬B."),
+        ("¬A and B ⇒ ¬[1].", "not A and B ⇒ ¬[1]."),
+        ("So A ⇒ ¬[1] ¬B.", "So A implies ¬[1] not B."),
     ],
 )
 def test_an_arrow_is_read_between_operands_and_named_between_prose_words(

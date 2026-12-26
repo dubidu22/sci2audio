@@ -5386,7 +5386,7 @@ audit = 0
 issue = 796
 goal = "Between two operands '⇒' is read 'implies', '⇐' 'is implied by' and '⇔' 'if and only if'; the ASCII forms '=>' and '<=>' likewise. The voice says nothing for the arrows (#796)."
 blocks = [{ kind = "paragraph", text = "If A ⇒ B and B ⇐ C, then A ⇔ C; also p => q and (p ∧ q) <=> r." }]
-expected = ["If A implies B and B is implied by C, then A if and only if C; also p implies q and (p ∧ q) if and only if r."]
+expected = ["If A implies B and B is implied by C, then A if and only if C; also p implies q and (p and q) if and only if r."]
 
 [[case]]
 id = "implication-arrows-standing-alone"
@@ -6574,8 +6574,8 @@ expected = [
     "So A ⇒ ¬ .",
     "So A ⇐ ¬.",
     "So A ⇔ ¬",
-    "So A implies ¬B.",
-    "So A implies ¬¬B.",
+    "So A implies not B.",
+    "So A implies not not B.",
 ]
 
 [[case]]
@@ -6597,7 +6597,7 @@ expected = [
     "So A ⇒ ¬.",
     "So A ⇔ ¬.",
     "So A implies ¬[B].",
-    "So A implies ¬B.",
+    "So A implies not B.",
     "So A implies ¬[1; 3],1.",
     "So A implies ¬[1a-2].",
 ]
@@ -9698,10 +9698,10 @@ expected = [
     "So A ⇒.",
     "So A ⇒.",
     "So A ⇔.",
-    "So A ⇒ ¬ and B implies ¬C.",
-    "So A ⇒ ¬ and B implies ¬C.",
+    "So A ⇒ ¬ and B implies not C.",
+    "So A ⇒ ¬ and B implies not C.",
     "So A implies ¬ B.",
-    "So A implies ¬B.",
+    "So A implies not B.",
     "So A implies B.",
     "So A implies B here.",
     "And warm ⇒ ¬.",
@@ -12762,6 +12762,8 @@ blocks = [
     { kind = "paragraph", text = "Let a ≻ b and A ⪰ 0 and c ≺ d and B ⪯ 0 hold." },
     { kind = "paragraph", text = "Let θ = ∑ xi and Z = ∏ xi hold." },
     { kind = "paragraph", text = "Then x⊤y = 1 and X⊤ = Y hold." },
+    { kind = "paragraph", text = "Here a ∧ ¬b and x ≅ 3 and p≲.05 hold." },
+    { kind = "paragraph", text = "Take x ⊕ [3] and y." },
 ]
 expected = [
     "Here A and B, A or B and not A hold.",
@@ -12775,6 +12777,8 @@ expected = [
     "Let a succeeds b and A succeeds or equals 0 and c precedes d and B precedes or equals 0 hold.",
     "Let θ equals sum xi and Z equals product xi hold.",
     "Then x transposed y equals 1 and X transposed equals Y hold.",
+    "Here a and not b and x approximately equal to 3 and p less than or about .05 hold.",
+    "Take x circled plus and y.",
 ]
 
 [[case]]
@@ -12785,8 +12789,10 @@ goal = "A dot that is no product and a sign of several meanings stay as printed.
 blocks = [
     { kind = "paragraph", text = "A value of 3·4 was seen in Nature · Science papers." },
     { kind = "paragraph", text = "Take x1, · · · , xn and V⊥ and |A| now." },
+    { kind = "paragraph", text = "A torque of 5 N · m was seen by A · B. Smith." },
 ]
 expected = [
     "A value of 3·4 was seen in Nature · Science papers.",
     "Take x1, · · · , xn and V⊥ and |A| now.",
+    "A torque of 5 newtons · m was seen by A · B. Smith.",
 ]
