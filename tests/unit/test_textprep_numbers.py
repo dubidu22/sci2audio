@@ -809,6 +809,9 @@ def test_a_letter_that_is_no_unit_keeps_its_power_after_a_number(printed: str) -
 @example(make_document([(BlockKind.PARAGRAPH, "Phase I x3:3")]))  # #2532
 @example(make_document([(BlockKind.PARAGRAPH, "10^{-3} x3:3")]))  # #2560
 @example(make_document([(BlockKind.PARAGRAPH, "3–33 × 10−45 m^2−")]))  # #2155
+@example(
+    make_document([(BlockKind.PARAGRAPH, "3–3"), (BlockKind.PARAGRAPH, "⇐=03/02/2019")], "en-GB")
+)
 def test_the_step_keeps_the_contract_on_any_document(document: Document) -> None:
     check_text_step(STEP, [document], allow_ask=False)
 
@@ -1310,6 +1313,31 @@ def test_a_slash_date_reads_by_the_region_of_the_tag(
     printed: str, language: str, said: str
 ) -> None:
     assert _both_runs(printed, language) == (said, said)
+
+
+@pytest.mark.parametrize(
+    "printed",
+    ["⇐=03/02/2019", "A ⇐= 03/02/2019 here.", "03/02/2019=⇒ B", "A ←− 03/02/2019 here."],
+)
+def test_a_slash_date_beside_an_arrow_in_pieces_keeps_the_contract(printed: str) -> None:
+    document = make_document([(BlockKind.PARAGRAPH, printed)], "en-GB")
+    check_text_step(STEP, [document], allow_ask=False)
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        ("⇐=03/02/2019", "⇐March 2, 2019"),
+        ("03/02/2019==⇒ B", "March 2, 2019 implies B"),
+        ("A ⇐ = 03/02/2019 here.", "A is implied by equals 03/02/2019 here."),
+        ("A ⇐ 03/02/2019 here.", "A is implied by March 2, 2019 here."),
+        ("A ⇐=⇒ 03/02/2019 here.", "A if and only if March 2, 2019 here."),
+        ("A = 03/02/2019 here.", "A equals 03/02/2019 here."),
+        ("A <= 03/02/2019 here.", "A <= 03/02/2019 here."),
+    ],
+)
+def test_a_slash_date_distinguishes_arrow_pieces_from_signs(printed: str, said: str) -> None:
+    assert _both_runs(printed, "en-US") == (said, said)
 
 
 # whether a date reads must come out the same on the printed text and on a first run's
