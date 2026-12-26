@@ -1,0 +1,77 @@
+"""English pairs of numbers with a slash that are no fraction (#2725): "50/60 Hz", "after 9/11",
+"a 50/50 mix", and counts that take "out of" where the fraction rule has a word ("5/10 patients").
+
+"110 220 V" would be read as one grouped number, so a pair before a unit keeps its slash, which
+the voice passes over, and only the unit is read."""
+
+from __future__ import annotations
+
+import re
+
+from sci2audio.textprep.notation import Candidate
+
+_UNITS = {
+    "Hz": "hertz",
+    "kHz": "kilohertz",
+    "MHz": "megahertz",
+    "GHz": "gigahertz",
+    "V": "volts",
+    "kV": "kilovolts",
+    "W": "watts",
+    "kW": "kilowatts",
+    "Mbit/s": "megabits per second",
+    "Mbps": "megabits per second",
+    "Gbit/s": "gigabits per second",
+    "Gbps": "gigabits per second",
+    "GB": "gigabytes",
+    "TB": "terabytes",
+}
+_UNIT = re.compile(
+    rf" ?(?:(?P<unit>{'|'.join(sorted(map(re.escape, _UNITS), key=len, reverse=True))})"
+    rf"|(?:{'|'.join(sorted(set(_UNITS.values())))}|volt|kilovolt|watt|kilowatt))(?![\w/^\u00b2\u00b3\u207a\u207b-])"
+)
+# "a 12/24 volt supply"
+_DEVICE = re.compile(
+    r" (?:suppl(?:y|ies)|batter(?:y|ies)|systems?|adapters?|mains|outlets?|circuits?|motors?"
+    r"|transformers?|lines?|grids?)(?!\w)"
+)
+_NINE_ELEVEN = re.compile(
+    r" (?:attacks?|Commission|terror\w*|hijack\w*|victims?|Memorial|era|Truth|conspirac\w+)(?!\w)"
+)
+_SINCE = re.compile(r"(?<!\w)(?:after|since|before|on|post|pre)[ -]\Z", re.IGNORECASE)
+_STANDS_ALONE = re.compile(r"\Z|[.,;:!?)]|,? (?:and|the|in|that|was|is|has|had|as|when)(?!\w)")
+_EVEN = re.compile(
+    r" (?:mix(?:ture)?|split|chance|odds|ratio|blend|partnership|bet|vision|hindsight|acuity)(?!\w)"
+)
+_COUNTED = re.compile(
+    r" (?:patients?|participants?|subjects?|children|women|men|animals?|mice|rats|cases?|trials?"
+    r"|studies|samples?|respondents|students|cells|eyes|runs|questions|items|points)(?!\w)"
+    r"| \(\d{1,3}(?:\.\d+)? ?%\)"
+)
+_SCORED = re.compile(
+    r"(?<!\w)(?:scor(?:e|es|ed|ing)(?: of)?|rat(?:ed|ing)(?: of)?)(?: only)? \Z", re.IGNORECASE
+)
+
+
+def slash_pair(text: str, match: re.Match[str]) -> list[Candidate] | None:
+    """What to read for the pair `match` ("n" and "d"), or None if it is a fraction."""
+    n, d, slash = int(match["n"]), int(match["d"]), match.end("n")
+    before = text[max(0, match.start() - 24) : match.start()]
+    unit = _UNIT.match(text, match.end())
+    if unit and n != d and (d >= 10 or (n > 1 and "GHz" in unit[0]) or unit[0] == " gigahertz"):
+        if not unit["unit"]:
+            return []  # read on a first run
+        said = _UNITS[unit["unit"]]
+        if _DEVICE.match(text, unit.end()):
+            said = said.removesuffix("s")
+        return [Candidate(*unit.span(), f" {said}", f'"{unit["unit"]}" read as "{said}"')]
+    if (n, d) == (9, 11) and (
+        _NINE_ELEVEN.match(text, match.end())
+        or (_SINCE.search(before) and _STANDS_ALONE.match(text, match.end()))
+    ):
+        return [Candidate(slash, slash + 1, " ", '"9/11" read as "9 11"')]
+    if n == d and _EVEN.match(text, match.end()):
+        return [Candidate(slash, slash + 1, " ", f'"{match[0]}" read as "{n} {d}"')]
+    if _COUNTED.match(text, match.end()) or _SCORED.search(before):
+        return [Candidate(slash, slash + 1, " out of ", f'"{match[0]}" read as "{n} out of {d}"')]
+    return None

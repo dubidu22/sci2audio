@@ -11921,7 +11921,7 @@ expected = [
     "It runs on Windows 10 and 11.",
     "See Figures 1 and 2.",
     "The number 1 half is small.",
-    "About 9 tenths patients came.",
+    "About 9 out of 10 patients came.",
 ]
 
 [[case]]
@@ -13078,4 +13078,27 @@ expected = [
     "The Cl minus efflux follows Ca 2 plus dependent currents.",
     "An ER+/PR+/HER2 minus tumour, by its minus log10(p) value.",
     "CD4- and CD8-positive cells, Cl-containing salts and a mean of 5 +/- 2 stay.",
+]
+
+[[case]]
+id = "numbers-a-pair-with-a-slash-that-is-no-fraction"
+audit = 0
+issue = 2725
+language = "en"
+goal = "'50/60 Hz' and '9/11' are pairs, never '50 out of 60'; a count before a noun or a percentage is '5 out of 10'."
+blocks = [
+    { kind = "paragraph", text = "It runs on 110/220 V, 50/60 Hz or a 12/24 V supply." },
+    { kind = "paragraph", text = "It sends in the 5/6 GHz bands at 10/100 Mbit/s." },
+    { kind = "paragraph", text = "After 9/11, the 9/11 Commission met." },
+    { kind = "paragraph", text = "They want 20/20 vision and a 50/50 mix." },
+    { kind = "paragraph", text = "It helped 5/10 patients and 3/4 (75%), with a score of 7/10." },
+    { kind = "paragraph", text = "Then 9/11 trials, 50/50 patients, 3/4 mile and 1/2 of the sample." },
+]
+expected = [
+    "It runs on 110/220 volts, 50/60 hertz or a 12/24 volt supply.",
+    "It sends in the 5/6 gigahertz bands at 10/100 megabits per second.",
+    "After 9 11, the 9 11 Commission met.",
+    "They want 20 20 vision and a 50 50 mix.",
+    "It helped 5 out of 10 patients and 3 out of 4 (75%), with a score of 7 out of 10.",
+    "Then 9 out of 11 trials, 50 out of 50 patients, 3 quarters mile and 1 half of the sample.",
 ]
