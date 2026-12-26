@@ -13571,3 +13571,22 @@ blocks = [
 expected = [
     "The mark ª and the mark º are misprints.",
 ]
+
+[[case]]
+id = "pronoun-pairs-and-panel-ranges"
+audit = 0
+issue = 2761
+language = "en"
+goal = "'his/her' and other pairs of which only one holds are read with 'or', a range of a figure's panels with 'to', and 'w/o' at a sentence's end in full."
+blocks = [
+    { kind = "paragraph", text = "Each patient chose his/her dose, and he/she could stop." },
+    { kind = "paragraph", text = "The mother/father answered a pass/fail item." },
+    { kind = "paragraph", text = "See Figs. 2A–C and 3d-f, Fig. S1A–1C and panels A–C." },
+    { kind = "paragraph", text = "Vitamins A–C were given with sugar and w/o." },
+]
+expected = [
+    "Each patient chose his or her dose, and he or she could stop.",
+    "The mother and father answered a pass or fail item.",
+    "See Figures 2A to C and 3d to f, Figure S1A to 1C and panels A to C.",
+    "Vitamins A–C were given with sugar and without.",
+]

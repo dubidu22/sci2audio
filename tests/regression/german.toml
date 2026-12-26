@@ -11467,3 +11467,18 @@ expected = [
     "Es war im Jahr 15 hundert so.",
     "Es waren im Jahr 15 hundert Quadratmeter bebaut.",
 ]
+
+[[case]]
+id = "de-pronoun-pairs-and-panel-ranges"
+audit = 0
+issue = 2761
+language = "de"
+goal = "'er/sie' und andere Paare, von denen nur eines gilt, werden mit 'oder' gelesen, eine Spanne von Bildteilen mit 'bis'."
+blocks = [
+    { kind = "paragraph", text = "Jede Person wählte, ob er/sie sein/ihr Kind mitbringt." },
+    { kind = "paragraph", text = "Siehe Abb. 3A–C und Abb. 4a-c; das gilt i. Allg. auch hier (Anm. d. Red.)." },
+]
+expected = [
+    "Jede Person wählte, ob er oder sie sein oder ihr Kind mitbringt.",
+    "Siehe Abbildung 3A bis C und Abbildung 4a bis c; das gilt im Allgemeinen auch hier (Anmerkung der Redaktion).",
+]

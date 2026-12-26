@@ -185,6 +185,31 @@ def _doses(text: str, language: str) -> Iterator[Candidate]:
         yield Candidate(match.start(), end, said, f'"{form}" read as "{said}"')
 
 
+# the panels of a figure: "Figs. 2A-C and 3d-f", "panels A-C", no chain "3a-b-c" (#2761)
+_PANELS = re.compile(
+    r"(?<!\w)(?:(?:[Ff]igs?\.|[Ff]igures?|[Tt]ables?|Abb\.|Abbildung(?:en)?|Tab\.|Tabellen?)"
+    r"[ \u00a0]S?\d+[A-Za-z]|(?:[Pp]anels?|Teil(?:e|en)?|Bildteile?n?)[ \u00a0][A-Za-z])"
+    r"(?:[\u2013\u2014-]\d*[A-Za-z]"
+    r"(?![^\W\u00b2\u00b3\u00b9\u2070-\u2079]|\.\w|[\u2013\u2014-])"
+    r"|(?:,|,?[ \u00a0](?:and|und|&))[ \u00a0]?"
+    r"S?\d*[A-Za-z](?!\w))*"
+)
+_PANEL_RANGE = re.compile(
+    r"(?<![A-RT-Za-z])(?P<n>\d*)(?P<a>[A-Za-z])(?P<all>[\u2013\u2014-])"
+    r"(?P<m>\d*)(?P<b>[A-Za-z])(?!\w)"
+)
+
+
+def _panels(text: str, language: str) -> Iterator[Candidate]:
+    """The dash of a range of a figure's panels, one letter to a later one of its case."""
+    said = " bis " if language == "de" else " to "
+    for label in _PANELS.finditer(text):
+        for match in _PANEL_RANGE.finditer(text, label.start(), label.end()):
+            a, b = match["a"], match["b"]
+            if a < b and a.isupper() == b.isupper() and match["m"] in ("", match["n"]):
+                yield Candidate(*match.span("all"), said, f'"{match[0]}": a range of panels')
+
+
 def _short_forms(text: str, language: str) -> Iterator[Candidate]:
     """Basis points, a light cycle, "@" before a number, "o/n" and a German time with "h"."""
     german = language == "de"
@@ -228,6 +253,7 @@ def lab_amounts(text: str, language: str) -> Iterator[Candidate]:
     yield from _short_forms(text, language)
     yield from _lab_words(text, language)
     yield from _doses(text, language)
+    yield from _panels(text, language)
     if language != "en":
         return
     for match in _YEARS.finditer(text):
