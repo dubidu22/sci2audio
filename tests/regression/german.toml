@@ -11033,11 +11033,13 @@ blocks = [
     { kind = "paragraph", text = "Die 2., überarb. und erw. Aufl. ist neu." },
     { kind = "paragraph", text = "Der Band, hrsg. v. Meier, hat 300 S. m. 20 Abb. u. 5 Tab." },
     { kind = "paragraph", text = "Siehe Tbl. 3 und Abb. 4." },
+    { kind = "paragraph", text = "Neben den 3 Abb. A und B steht mehr." },
 ]
 expected = [
     "Die 2., überarbeitete und erweiterte Auflage ist neu.",
     "Der Band, herausgegeben von Meier, hat 300 Seiten mit 20 Abbildungen und 5 Tabellen.",
     "Siehe Tabelle 3 und Abbildung 4.",
+    "Neben den 3 Abbildung A und B steht mehr.",
 ]
 
 [[case]]

@@ -77,7 +77,7 @@ _BORN = {"b": "born ", "d": "died "}
 _BOOK = {"S.": "Seiten", "m.": "mit", "Abb.": "Abbildungen", "Tab.": "Tabellen"}
 _COUNTED = r"(?:zahlr\. |\d+ )(?:farb\. )?(?:Abb|Tab)\."
 _EXTENT = re.compile(
-    r"(?<=\d )(?P<short>(?:Abb|Tab)\.)(?!\s?\d)"
+    r"(?<=[\d\]] )(?P<short>(?:Abb|Tab)\.)(?!\s?\d)"
     rf"|(?<=\d )(?P<pages>S\.)(?=,? (?:(?:m\.|mit|u\.|und) )?{_COUNTED})"
     rf"|(?<=\d S\. )(?P<with>m\.)(?= {_COUNTED})"
 )

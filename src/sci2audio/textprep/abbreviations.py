@@ -253,11 +253,18 @@ def _found(
     removals = (
         _Removals(text, kind, label, language, past_citations, editions) if past_links else None
     )
-    listed = AbbreviationStep()._edits(index, text, pattern, by_form, any_capital, removals, kept)
-    months = _months(index, text, base, any_capital)
+    step = AbbreviationStep()
+    listed = list(step._edits(index, text, pattern, by_form, any_capital, removals, kept))
+    months = list(_months(index, text, base, any_capital))
     books = list(_books(index, text, base))
     named = {edit.span.start for edit in books}  # "1 Cor. 13:4" is no "Corollary"
-    shorts = _short_forms(index, text, base, any_capital)
+    # the table's own reading comes first: "3 Abb. A" is a label
+    taken = [(edit.span.start, edit.span.end) for edit in (*listed, *months)]
+    shorts = [
+        edit
+        for edit in _short_forms(index, text, base, any_capital)
+        if not any(start < edit.span.end and edit.span.start < end for start, end in taken)
+    ]
     others = (edit for edit in (*listed, *months, *shorts) if edit.span.start not in named)
     return sorted((*others, *books), key=lambda edit: edit.span.start)
 
