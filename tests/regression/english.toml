@@ -11879,7 +11879,7 @@ expected = [
     "It costs $12.50 today.",
     "It fell to £9.90.",
     "It costs 12.50 €.",
-    "It cost US$1,200.50 then.",
+    "It cost 1,200 US dollars and 50 cents then.",
     "It weighs 12 point 5 0 kilograms.",
     "The rate is $1 point 5 0 0.",
 ]
@@ -12931,4 +12931,86 @@ blocks = [
 expected = [
     "As George I think so.",
     "The paper by Charles V. Smith and Paul I. Brown is new.",
+]
+
+[[case]]
+id = "numbers-dollars-with-a-country"
+audit = 0
+issue = 2720
+language = "en"
+goal = "A dollar amount with its country before the sign names both after the number; the voice says \"US$5\" as \"us five dollars\"."
+blocks = [
+    { kind = "paragraph", text = "It cost US$5m and US$1.5bn." },
+    { kind = "paragraph", text = "They paid US$ 5 million or A$20." },
+    { kind = "paragraph", text = "It rose from US$1200 to US$1,200.50." },
+    { kind = "paragraph", text = "The range is US$5–10 million." },
+    { kind = "paragraph", text = "They won a US$5 million grant and paid a US$1.50 toll." },
+    { kind = "paragraph", text = "Power costs US$0.05/kWh here." },
+    { kind = "paragraph", text = "Prices (in 2010 US$) fell by US$1." },
+    { kind = "paragraph", text = "It cost $5m and €3 billion." },
+    { kind = "paragraph", text = "The field df$5 and the text $A$20 stay." },
+]
+expected = [
+    "It cost 5 million US dollars and 1.5 billion US dollars.",
+    "They paid 5 million US dollars or 20 Australian dollars.",
+    "It rose from 1,200 US dollars to 1,200 US dollars and 50 cents.",
+    "The range is 5 to 10 million US dollars.",
+    "They won a 5 million US dollar grant and paid a 1 US dollar and 50 cent toll.",
+    "Power costs 5 US cents per kilowatt hour here.",
+    "Prices (in 2010 US dollars) fell by 1 US dollar.",
+    "It cost $5 million and €3 billion.",
+    "The field df$5 and the text $A$20 stay.",
+]
+
+[[case]]
+id = "numbers-percentage-points"
+audit = 0
+issue = 2720
+language = "en"
+goal = "\"pp\" after a change is percentage points; pages and a bare count stay."
+blocks = [
+    { kind = "paragraph", text = "Turnout rose by 5pp in May." },
+    { kind = "paragraph", text = "A gain of 2.5 pp was seen." },
+    { kind = "paragraph", text = "We saw a 3 pp increase." },
+    { kind = "paragraph", text = "The book has 120 pp. in all." },
+]
+expected = [
+    "Turnout rose by 5 percentage points in May.",
+    "A gain of 2.5 percentage points was seen.",
+    "We saw a 3 percentage point increase.",
+    "The book has 120 pp. in all.",
+]
+
+[[case]]
+id = "numbers-a-range-of-decades"
+audit = 0
+issue = 2720
+language = "en"
+goal = "Two decades joined by a dash are a range."
+blocks = [
+    { kind = "paragraph", text = "In the 1950-60s it grew." },
+    { kind = "paragraph", text = "In the 1950s–60s it grew." },
+    { kind = "paragraph", text = "The 1990s-based index stays." },
+]
+expected = [
+    "In the 1950s to 60s it grew.",
+    "In the 1950s to 60s it grew.",
+    "The 1990s-based index stays.",
+]
+
+[[case]]
+id = "numbers-the-ends-of-a-strand"
+audit = 0
+issue = 2720
+language = "en"
+goal = "The ends of a DNA or RNA strand are \"5 prime\" and \"3 prime\"; feet and minutes stay."
+blocks = [
+    { kind = "paragraph", text = "The 5' end and the 3'-UTR differ." },
+    { kind = "paragraph", text = "The primer 5'-ACGT-3' binds." },
+    { kind = "paragraph", text = "He is 6'2 tall." },
+]
+expected = [
+    "The 5 prime end and the 3 prime-UTR differ.",
+    "The primer 5 prime-ACGT-3 prime binds.",
+    "He is 6'2 tall.",
 ]

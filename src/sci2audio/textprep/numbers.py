@@ -63,6 +63,7 @@ from sci2audio.textprep.characters import ACCENTS
 from sci2audio.textprep.citations import edition_readings, edition_signal
 from sci2audio.textprep.doubts import Doubt, Findings, Option, doubt_id
 from sci2audio.textprep.footnotes import as_superscripts, raised_exponents
+from sci2audio.textprep.money import short_amounts_en
 from sci2audio.textprep.notation import (
     BRACKET_POWER,
     GLUED_MINUS,
@@ -661,6 +662,7 @@ def find_numbers(
         found = pick(
             [
                 *arrows(text),
+                *short_amounts_en(text),
                 *verse_candidates(text, "en"),
                 *bracket_ranges(text, RANGE_TO_EN),
                 *fraction_powers(text, "en", words("en").signs["^"]),

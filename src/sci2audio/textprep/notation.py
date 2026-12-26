@@ -969,6 +969,11 @@ _STRAND_END = re.compile(
     r"(?<![\w.,\u00b0])(?<!\u00b0 )[2-5](?P<mark>\u2032)"
     r"(?=\s?(?:-\s?[^\W\d_]|\u2192|(?:ends?|Enden?|UTRs?|cap|Cap|(?:to|nach|zu)\s[2-5]\u2032)(?!\w)))"
     r"|(?<=[2-5]\u2032 to )[2-5](?P<last>\u2032)|(?<=[2-5]\u2032\u2192)[2-5](?P<after>\u2032)"
+    # typed with an apostrophe (#2720), where neither feet nor a quoted number can stand
+    r"|(?<![\w.,'\u2018\u201a])[35](?P<typed>['\u2019])"
+    r"(?=\s?(?:-\s?[^\W\d_]|(?:ends?|Enden?|UTRs?|cap|Cap)(?!\w)))"
+    r"|(?<![\w.,'])5(?P<from>['\u2019])(?= to 3['\u2019])|(?<=5['\u2019] to )3(?P<to>['\u2019])"
+    r"|(?<=[ACGTUN]{3}-)[35](?P<tail>['\u2019\u2032])(?!\w)"
 )
 _CHECKS = "\u2713\u2714\u2611"
 _CROSSES = "\u2717\u2718\u2612"
