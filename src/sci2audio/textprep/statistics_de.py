@@ -36,6 +36,7 @@ from sci2audio.textprep.notation import (
     THEN_OPERATOR,
     WINDOW,
     Candidate,
+    empty_sets,
     odds_ratios,
     padded,
     squared,
@@ -60,6 +61,16 @@ OPERATORS_DE = {
     "∓": "minus plus",
     "≪": "viel kleiner als",
     "≫": "viel größer als",
+    # sets and logic, on which both voices are silent (#2698)
+    "∈": "Element von",
+    "∉": "nicht Element von",
+    "⊂": "Teilmenge von",
+    "⊆": "Teilmenge von oder gleich",
+    "∪": "vereinigt mit",
+    "∩": "geschnitten mit",
+    "∀": "für alle",
+    "∃": "es gibt",
+    "∇": "Nabla",
 }
 
 # S-de-6 (#796): the arrows of logic between two operands, which the voice does not read
@@ -119,6 +130,7 @@ _SQUARED_NAMES = {
 _PARTIAL = "partielles "  # before "Eta-Quadrat" only
 _CI_WORDS = ("Konfidenzintervall", "Konfidenzintervalle")
 _ODDS_RATIO_WORDS = "Odds Ratio"
+_EMPTY_SET_WORDS = "die leere Menge"
 _SQUARED_WORDS = frozenset({*_SQUARED_NAMES.values(), _PARTIAL + _SQUARED_NAMES["η"]})
 WORDS_DE = Words(
     signs=MappingProxyType(OPERATORS_DE),
@@ -187,6 +199,7 @@ def find_statistics_de(
         *squared(text, plain, _SQUARED_NAMES, _PARTIAL),
         *_confidence_intervals(text, plain, after_percent),
         *odds_ratios(plain, _ODDS_RATIO_WORDS),
+        *empty_sets(plain, _EMPTY_SET_WORDS),
     ]
 
 

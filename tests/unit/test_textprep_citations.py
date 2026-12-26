@@ -1686,7 +1686,7 @@ def read_with_keys(text: str, language: str = "en", entries: tuple[str, ...] = K
         ("It was shown [MH17–MH19].", "It was shown [MH17–MH19]."),
         ("It was shown [MH17, 12].", "It was shown [MH17, 12]."),
         ("The value Tr[MH17] is small.", "The value Tr[MH17] is small."),
-        ("The set x ∈ [Ab12] is small.", "The set x ∈ [Ab12] is small."),
+        ("The set x ∈ [Ab12] is small.", "The set x element of [Ab12] is small."),
         # a bracket with one key no entry prints stays whole
         ("It was shown [MH17, Zz99].", "It was shown [MH17, Zz99]."),
         ("It holds (see [Zz99]).", "It holds (see [Zz99])."),

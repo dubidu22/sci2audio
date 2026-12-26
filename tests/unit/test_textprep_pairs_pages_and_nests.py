@@ -290,14 +290,14 @@ def test_no_two_full_stops_after_an_abbreviation(language: str, printed: str, sa
         ("en", "It holds [1], [2] and [3]x here.", "It holds x here."),
         # after a sign the run stays as printed whatever its first bracket holds, an interval
         # with a 0 too (#634; went as an aside list before, #1425)
-        ("en", "x \u2208 [0, 1], [2] and [3] here.", "x \u2208 [0, 1], [2] and [3] here."),
+        ("en", "x \u2208 [0, 1], [2] and [3] here.", "x element of [0, 1], [2] and [3] here."),
         (
             "en",
             "x \u2208 [0, 1], [2], [3] and [4] here.",
-            "x \u2208 [0, 1], [2], [3] and [4] here.",
+            "x element of [0, 1], [2], [3] and [4] here.",
         ),
         # the brackets may be values as well as citations: removing them would guess (#1425)
-        ("de", "x \u2208 [0, 1], [2] und [3] hier.", "x \u2208 [0, 1], [2] und [3] hier."),
+        ("de", "x \u2208 [0, 1], [2] und [3] hier.", "x Element von [0, 1], [2] und [3] hier."),
         (
             "en",
             "CIs [1, 3], [2, 4] and [5, 6] hold.",
