@@ -150,6 +150,7 @@ class AbbreviationStep(TextStep):
                         not entry.after_page
                         or _stands_after(_PAGE_BEFORE, text, match.start(), removals)
                     )
+                    and (not entry.after_number or _NUMBER_BEFORE.search(text, 0, match.start()))
                     and (
                         not entry.after_sentence
                         or _stands_after(_SENTENCE_BEFORE, text, match.start(), removals)
@@ -504,6 +505,7 @@ def _ends_sentence(text: str, end: int, any_capital: bool = False) -> bool:
 
 
 # a page number, maybe a range, after "S." or "Seite(n)", right before "f." (#231, D-646)
+_NUMBER_BEFORE = re.compile(r"\d\s?\Z")
 _PAGE_BEFORE = re.compile(r"(?:(?<![^\W\d_])S\.|\bSeiten?)\s*\d+(?:\s*[-\u2013\u2014]\s*\d+)?\s+\Z")
 
 

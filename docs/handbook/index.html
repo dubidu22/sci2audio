@@ -3888,7 +3888,7 @@ Utterance(text, span, pause=False, continues=False)</code></pre>
   <p>The app writes each outcome into the report as JSON (<code>_edit_data</code> in <code>app/report.py</code>). The fields are <code>category</code>, <code>step</code>, <code>kind</code>, <code>reason</code>, <code>status</code>, <code>spoken</code>, <code>original</code>, <code>said</code>, <code>chapter</code>, <code>block</code>, <code>start</code>, <code>end</code>, <code>page</code> and <code>printed_page</code>, plus <code>won_by</code> (its step, kind and place) and <code>to</code> when they apply.</p>
   <details class="more"><summary>Word lists and plugin records</summary>
     <ul>
-      <li><code>Abbreviation(printed, reads, before, can_end_sentence, exact_case, before_year, after_page, after_paragraph, after_sentence, inside_citation)</code> and <code>Unit(printed, singular, plural, length, per_only, not_before_word, gender, square_after_per)</code> in <code>textprep/wordlists.py</code>, loaded from the TOML files.</li>
+      <li><code>Abbreviation(printed, reads, before, can_end_sentence, exact_case, before_year, after_page, after_number, after_paragraph, after_sentence, inside_citation)</code> and <code>Unit(printed, singular, plural, length, per_only, not_before_word, gender, square_after_per)</code> in <code>textprep/wordlists.py</code>, loaded from the TOML files.</li>
       <li><code>Wording(skipped_one, skipped_many, list_comma, list_and, unnamed, formula, footnote, footnote_unnamed, reference, references, range_to, shows, label_words)</code> in <code>textprep/wording.py</code>.</li>
       <li><code>PluginInfo</code>, <code>PluginProblem</code> and <code>LoadedPlugins</code> in <code>textprep/plugins.py</code>.</li>
     </ul>
@@ -4767,7 +4767,7 @@ before_year = "und andere"</code></pre>
         <tr><td>Unit entry</td><td><code>printed</code>, <code>singular</code>, <code>plural</code>, <code>length</code>, <code>per_only</code>, <code>not_before_word</code>, <code>region</code>; German entries add <code>gender</code>, and one carries <code>square_after_per</code>; English <code>[[magnitude]]</code> entries use <code>reads</code></td></tr>
         <tr><td>English <code>[words]</code></td><td>per, square, cubic, squared, cubed, approximately, about, times, <code>labels</code>, <code>articles</code></td></tr>
         <tr><td>German <code>[words]</code></td><td>adds decimal, joined_powers, hyphen_singular, dative, accusative, label_joins and one; has no articles</td></tr>
-        <tr><td>Abbreviation entry</td><td><code>printed</code>, <code>reads</code>, <code>before</code>, sometimes <code>can_end_sentence</code>; German may add <code>exact_case</code>, <code>before_year</code>, <code>inside_citation</code>, <code>after_page</code>, <code>after_paragraph</code>, <code>after_sentence</code></td></tr>
+        <tr><td>Abbreviation entry</td><td><code>printed</code>, <code>reads</code>, <code>before</code>, sometimes <code>can_end_sentence</code>; German may add <code>exact_case</code>, <code>before_year</code>, <code>inside_citation</code>, <code>after_page</code>, <code>after_number</code>, <code>after_paragraph</code>, <code>after_sentence</code></td></tr>
         <tr><td><code>before</code> values</td><td><code>anything</code>, <code>number</code>, <code>label</code>, <code>word</code>, <code>date</code>, <code>law</code>; the last two occur only in German <span class="chip">#264</span></td></tr>
       </tbody>
     </table></div>

@@ -1491,6 +1491,23 @@ def _whole_prices(text: str) -> list[Candidate]:
     ]
 
 
+# "Q2/2021", "Q3 1998"; not one end of a range ("Q1\u2013Q3/2021")
+_QUARTER = re.compile(
+    r"(?<![\w.,/:\u2013\u2014-])Q(?P<n>[1-4])(?:/|[ \u00a0])(?P<year>(?:19|20)\d\d)"
+    r"(?![\w/:\u2013\u2014-]|[.,]\d)"
+)
+
+
+def _quarters(text: str) -> list[Candidate]:
+    """A quarter with its year: "im Q2/2021" is "im zweiten Quartal 2021" (#2692)."""
+    return [
+        Candidate(*m.span(), words, f'quarter "{m.group()}" read as "{words}"')
+        for m in _QUARTER.finditer(text)
+        for ending in [_ending(text, m.start()) or "es"]
+        for words in [f"{ordinal(int(m['n']), ending)} Quartal {year_words(int(m['year']))}"]
+    ]
+
+
 def _after_preposition(text: str, start: int) -> bool:
     previous = _PREVIOUS_WORD.search(_before_read(text, start))
     return previous is not None and previous["word"].lower() in _PREPOSITIONS
@@ -2050,15 +2067,21 @@ _RATIO = re.compile(
     + _STOP_OR_SYMBOL
     + r"(?<!-\n)(?P<a>"
     + _UNSIGNED
-    + r"):(?P<b>"
+    # a map's scale too, its thousands grouped: "1:25.000" (#2692)
+    + r"):(?P<b>(?:(?<=(?<!\d)1:)\d{1,3}(?:\.\d{3})+|"
     + _UNSIGNED
-    + r")"
+    + r"))"
     r"(?![^\WxX]|[:/^⁺⁻]|[.,]\d|-\n?\d|\s+Uhr\b)"
 )
 _TIME = re.compile(
     r"(?<![^\WxX])(?<![:/,-])"
     + STOP_DE
     + r"(?P<h>[01]?\d|2[0-4])[:.](?P<m>[0-5]\d)(?P<uhr>\s+Uhr\b)?(?![^\WxX]|[:/^⁺⁻]|[.,]\d)"
+)
+# the first time of a range whose "Uhr" stands after the second: "von 9.00 bis 12.30 Uhr" (#2692)
+_CLOCK = r"(?:[01]?\d|2[0-4])[:.][0-5]\d"
+_TIME_AHEAD = re.compile(
+    r"(?:\s*[\u2013\u2014]\s*|\s+(?:bis|und|oder)\s+|(?P<hyphen>-))" + _CLOCK + r"\s+Uhr\b"
 )
 _TIME_BEFORE = re.compile(r"\b(?:um|ab|gegen|von|bis|zwischen|seit|und)\s+\Z", re.IGNORECASE)
 
@@ -2129,18 +2152,36 @@ def _fractions(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
 def _times(text: str) -> list[Candidate]:
     found = []
     for match in _TIME.finditer(text):
+        ahead = None if match["uhr"] else _TIME_AHEAD.match(text, match.end())
+        if ahead is not None:
+            first = _time_words(match)
+            found.append(
+                Candidate(*match.span(), first, f'time "{match.group()}" read as "{first}"')
+            )
+            second = _TIME.match(text[match.end() + 1 :]) if ahead["hyphen"] else None
+            if second is not None:
+                start, end = match.end(), match.end() + 1 + second.end()
+                words = f" bis {_time_words(second)}"
+                reason = f'time "{text[start:end]}" read as "{words.strip()}"'
+                found.append(Candidate(start, end, words, reason))
+            continue
         if not (
             match["uhr"] or (match.group()[len(match["h"])] == ":" and _time_before(text, match))
         ):
             continue
         if _unit_left_alone(text, match.end()) or _x_left_alone(text, match.end()):
             continue  # "um 13:30 N": read "13 Uhr 30 N", a second run would read "30 N"
-        hours, minutes = int(match["h"]), int(match["m"])
-        words = f"{hours} Uhr {minutes}" if minutes else f"{hours} Uhr"
+        minutes = int(match["m"])
+        words = _time_words(match)
         if minutes and _hyphen_range_after(words, text, match.end(), len(str(minutes))):
             continue  # "um 13:30-1500": "13 Uhr 30-1500" would be a range on a second run
         found.append(Candidate(*match.span(), words, f'time "{match.group()}" read as "{words}"'))
     return found
+
+
+def _time_words(match: re.Match[str]) -> str:
+    hours, minutes = int(match["h"]), int(match["m"])
+    return f"{hours} Uhr {minutes}" if minutes else f"{hours} Uhr"
 
 
 def _hyphen_range_after(words: str, text: str, end: int, digits: int) -> bool:
@@ -2653,6 +2694,7 @@ def find_numbers_de(
             *fraction_powers(text, "de", "hoch"),
             *mixed_with_units(text, "de"),
             *_whole_prices(text),
+            *_quarters(text),
             *e_numbers(text, "de", "mal", "hoch", "bis"),
             *dates,
             *_ordinal_lists(text, footnote),

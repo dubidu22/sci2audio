@@ -10717,3 +10717,64 @@ expected = [
     "Es dauerte 6 Wochen für 3 Personen im Haus.",
     "Das ist im engeren Sinne Kunst, eine Summe in Höhe von 500 Euro.",
 ]
+
+[[case]]
+id = "de-both-times-of-a-range"
+audit = 0
+issue = 2692
+language = "de"
+goal = "Beide Uhrzeiten einer Spanne lesen sich als Uhrzeit, wenn 'Uhr' nur hinter der zweiten steht; ohne 'Uhr' bleiben es Zahlen."
+blocks = [
+    { kind = "paragraph", text = "Geöffnet von 9.00 bis 12.30 Uhr." },
+    { kind = "paragraph", text = "Geöffnet 9.00–12.30 Uhr." },
+    { kind = "paragraph", text = "Geöffnet 9.15-12.30 Uhr." },
+    { kind = "paragraph", text = "Zwischen 8.15 und 9.45 Uhr war Ruhe." },
+    { kind = "paragraph", text = "Geöffnet 9:00 bis 12:30 Uhr." },
+    { kind = "paragraph", text = "Es kostet 9.00 bis 12.30 Euro." },
+]
+expected = [
+    "Geöffnet von 9 Uhr bis 12 Uhr 30.",
+    "Geöffnet 9 Uhr bis 12 Uhr 30.",
+    "Geöffnet 9 Uhr 15 bis 12 Uhr 30.",
+    "Zwischen 8 Uhr 15 und 9 Uhr 45 war Ruhe.",
+    "Geöffnet 9 Uhr bis 12 Uhr 30.",
+    "Es kostet 9.00 bis 12.30 Euro.",
+]
+
+[[case]]
+id = "de-quarters-and-half-years"
+audit = 0
+issue = 2692
+language = "de"
+goal = "Ein Quartal mit seinem Jahr und ein Halbjahr lesen sich als Wörter."
+blocks = [
+    { kind = "paragraph", text = "Im Q2/2021 stieg der Umsatz." },
+    { kind = "paragraph", text = "Das Q3 1998 war schwach." },
+    { kind = "paragraph", text = "Umsatz Q4/2020" },
+    { kind = "paragraph", text = "Im 1. Hj. 2020 sank er." },
+]
+expected = [
+    "Im zweiten Quartal 2021 stieg der Umsatz.",
+    "Das dritte Quartal 19 hundert 98 war schwach.",
+    "Umsatz viertes Quartal 2020",
+    "Im ersten Halbjahr 2020 sank er.",
+]
+
+[[case]]
+id = "de-per-hundred-and-map-scales"
+audit = 0
+issue = 2692
+language = "de"
+goal = "'v. H.' und 'v. T.' nach einer Zahl und ein Maßstab mit Tausenderpunkt lesen sich als Wörter."
+blocks = [
+    { kind = "paragraph", text = "Rund 20 v. H. der Fälle und 5 v. T. davon." },
+    { kind = "paragraph", text = "Es waren 20 v. H. Danach sank es." },
+    { kind = "paragraph", text = "Ein Bild v. H. Meier." },
+    { kind = "paragraph", text = "Der Maßstab war 1:25.000 hier." },
+]
+expected = [
+    "Rund 20 von hundert der Fälle und 5 von tausend davon.",
+    "Es waren 20 von hundert. Danach sank es.",
+    "Ein Bild v. H. Meier.",
+    "Der Maßstab war 1 zu 25.000 hier.",
+]
