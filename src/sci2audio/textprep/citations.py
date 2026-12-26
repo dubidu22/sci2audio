@@ -1462,6 +1462,17 @@ def _moved(spans: Sequence[tuple[int, int]], target: Sequence[int]) -> list[tupl
     return moved
 
 
+def _last_letters(text: str) -> str:
+    """The run of letters `text` ends with, past what is no letter or digit, lower case."""
+    end = len(text)
+    while end > 0 and not text[end - 1].isalnum():
+        end -= 1
+    start = end
+    while start > 0 and text[start - 1].isalpha():
+        start -= 1
+    return text[start:end].lower()
+
+
 class _Rules:
     def __init__(
         self,
@@ -1640,6 +1651,12 @@ class _Rules:
         self.dated = re.compile(rf"\b(?:1[5-9]\d\d|20\d\d)|{words.dated}")
         self.others_end = re.compile(rf"(\S+)\s+(?:{words.others})\s*\Z")
         self.pair_end = re.compile(rf"(\S+)\s+(?:{words.joins})\s+\S+\s*\Z")
+        # what the last word of `_verb_object` ends with, for a quick "no" before most brackets
+        self.verb_ends = {
+            _last_letters(word)
+            for listed in (words.initial_verbs, words.bare_verbs, words.participles, words.verbs)
+            for word in listed
+        }
         self.not_names = {*words.other_words, *re.sub(r"\\", "", words.joins).split("|")}
         # what sets off an inner bracket as an item of the bracket's list (#372, #415)
         self.item_after = re.compile(r"\s*[;,]")
@@ -4562,6 +4579,8 @@ class _Rules:
         (#1426, #2623): not a German form at its clause's end, a participle, a modal or "zu"
         infinitive, a capitalised mid-clause noun ("Die Folgen [4]"), or a dependent clause's
         verb, after which a citation is an aside ("wurde bestätigt (Müller, 2018)")."""
+        if _last_letters(before) not in self.verb_ends:
+            return False  # most text before a citation: the clause need not be looked for
         starts = [match.start() for match in _CLAUSE_START.finditer(before)]
         opener = before[starts[-1]] if starts else ""
         clause = before[starts[-1] + 1 :] if starts else before
