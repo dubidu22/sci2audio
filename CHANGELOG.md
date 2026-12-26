@@ -12,6 +12,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Fixed
 
+- In WebKit, pausing just after a jump to a saved position now holds until you resume. Pressing Space again plays from that position (#2679).
 - Operators, the signs of sets and logic, primes and check marks are read as words ("÷", "·", "∈", "∀", "x′"); the voices used to skip them (#2698, #2701, #2703).
 - Hats, bars, tildes and dots over symbols are read ("x̄" as "x bar", "θ̂" as "theta hat"), and so is "ℏ" (#2709, #2726).
 - The English voice no longer skips some negative numbers ("-3") and signs between symbols (#2705). The minus of "CD8- cells" and "Cl⁻" and the equals sign after "Ca²⁺" are said (#2724, #2735).
