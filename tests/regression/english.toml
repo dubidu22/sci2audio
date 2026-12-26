@@ -11653,6 +11653,34 @@ expected = [
 ]
 
 [[case]]
+id = "links-a-number-starting-a-quantity-or-sentence-on-the-next-line-stays"
+audit = 0
+issue = 2260
+goal = "After a link ending in a full stop, a number on the next line followed by a unit (or '%'), or starting a new sentence ('12 patients were seen', '12 of them were open'), stays out of the link instead of being swallowed by D-170's line-break join, so it reads as with a space in place of the line break on both runs (#2260, ruling of 25 Dec 2026). A DOI continuation with no unit ('https://doi.org/10.1000/abc.\\n123 for more') and a number before '%x' or '€uro' still belong to the address."
+blocks = [
+    { kind = "paragraph", text = "The data are at https://example.org/data.\n95 % of them are open." },
+    { kind = "paragraph", text = "The data are at https://example.org/data.\n5 mg were given." },
+    { kind = "paragraph", text = "The data are at https://example.org/data.\n12 patients were seen." },
+    { kind = "paragraph", text = "The data are at https://example.org/data.\n12 of them were open." },
+    { kind = "paragraph", text = "The x = https://example.org/data.\n5 °C more" },
+    { kind = "paragraph", text = "x < https://example.org/data.\n5 °C more" },
+    { kind = "paragraph", text = "The data are at https://doi.org/10.1000/abc.\n123 for more." },
+    { kind = "paragraph", text = "The data are at https://example.org/data.\n95 %x more." },
+    { kind = "paragraph", text = "The data are at https://example.org/data.\n95 €uro more." },
+]
+expected = [
+    "The data are. 95 % of them are open.",
+    "The data are. 5 milligrams were given.",
+    "The data are. 12 patients were seen.",
+    "The data are. 12 of them were open.",
+    "The x =. 5 degrees Celsius more",
+    "x <. 5 degrees Celsius more",
+    "The data are for more.",
+    "The data are %x more.",
+    "The data are €uro more.",
+]
+
+[[case]]
 id = "citations-object-of-participle-or-citing-verb"
 audit = 0
 issue = 2623
