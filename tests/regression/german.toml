@@ -10929,3 +10929,20 @@ expected = [
     "Montag bis Freitag ist auf, am Donnerstag zu.",
     "Er kam am Freitag. Danach ging Fr. Müller.",
 ]
+
+[[case]]
+id = "de-a-year-and-a-later-one-in-two-digits-is-a-range"
+audit = 0
+issue = 2711
+language = "de"
+goal = "'1990-95' mit Bindestrich wird wie '1990–95' gelesen; ein Monat, eine Norm und ein fallendes Paar bleiben."
+blocks = [
+    { kind = "paragraph", text = "Von 1990-95 stieg es, wie im Krieg 1914-18." },
+    { kind = "paragraph", text = "Die Saison 2019-20 endete." },
+    { kind = "paragraph", text = "Siehe 2010-12 und DIN 1990-95 und 1990-85." },
+]
+expected = [
+    "Von 19 hundert 90 bis 95 stieg es, wie im Krieg 1914 bis 18.",
+    "Die Saison 2019 bis 20 endete.",
+    "Siehe 2010-12 und DIN 1990-95 und 1990-85.",
+]

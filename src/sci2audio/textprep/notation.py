@@ -495,6 +495,22 @@ _HYPHEN_RANGE = re.compile(
     r"(?<![\w,/:-])(?<!-\n)(?P<a>\d{1,4}(?:\.\d+)?)(?P<dash>-\n?)(?P<b>\d{1,4}(?:\.\d+)?)"
     r"(?:(?![\w/:-]|[.,]\d)|(?=" + GLUED_LETTER.pattern + "))"
 )
+# a year and the last two digits of a later one ("the 2019-20 season", "1914-18"). "2010-12" may
+# be a month, and after a name in capitals ("ISO 1990-95") it is a number of its own
+_NAME_IN_CAPITALS = re.compile(r"(?<![^\W\d_])[A-Z]{2,}[ \u00a0]\Z")
+
+
+def short_year_range(text: str, start: int, first: float, second: str) -> bool:
+    """True if a hyphen range of the numbers `first` and `second` that starts at `start` is one
+    of years, the second in its last two digits."""
+    return (
+        1500 <= first < 2100
+        and re.fullmatch(r"\d\d", second) is not None
+        and int(second) > max(12, first % 100)
+        and _NAME_IN_CAPITALS.search(text, max(0, start - 16), start) is None
+    )
+
+
 # ... which a comma glued to it stops, as "1,000-2,000" holds grouped digits; but a comma list
 # of small whole numbers after a label ("Figures 1-3,5-8", "Fig.1-3,5–8") is read as the en
 # dash list is (#1867): a leading zero ("000"), a decimal, a number of four digits or a letter
@@ -606,7 +622,10 @@ def english_ranges(text: str, unit_at: Callable[[int], bool] = lambda _: False) 
             Candidate(start, end, f" {RANGE_TO_EN} ", range_reason(text, start, end, RANGE_TO_EN))
         )
     for match in _HYPHEN_RANGE.finditer(text):
-        if float(match["a"]) >= float(match["b"]):
+        first = float(match["a"])
+        if first >= float(match["b"]) and not short_year_range(
+            text, match.start(), first, match["b"]
+        ):
             continue  # "3-1" is a score or a code, not a range
         if GLUED_LETTER.match(text, match.end()) and not unit_at(match.end()):
             # "1-3a" is a label's or a code's; but "1-3cm" is a range, as a second run reads

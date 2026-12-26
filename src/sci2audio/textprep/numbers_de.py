@@ -91,6 +91,7 @@ from sci2audio.textprep.notation import (
     range_reason,
     roman_candidates,
     roman_value,
+    short_year_range,
     slash_labels,
     standard_year,
     text_before,
@@ -904,7 +905,7 @@ def _hyphen_range_at(text: str, start: int) -> bool:
     hundreds = _HUNDRED_BEFORE.search(text, max(0, start - 16), start)
     if hundreds and match["a"].isdigit() and len(match["a"]) <= 2:
         left += 100 * int(hundreds[1])  # "12 hundert 34-1234" is the year 1234 read (#253)
-    return left < _value(match["b"])
+    return left < _value(match["b"]) or short_year_range(text, start, left, match["b"])
 
 
 _HUNDRED_BEFORE = re.compile(r"(?<![\d.,])(1[1-9]) hundert \Z")

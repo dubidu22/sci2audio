@@ -12884,3 +12884,19 @@ expected = [
     "A mix of 10% w/w and 5 w/v.",
     "They saw 200 pts. in all.",
 ]
+
+[[case]]
+id = "a-year-and-a-later-one-in-two-digits-is-a-range"
+audit = 0
+issue = 2711
+goal = "'1990-95' with a hyphen reads as '1990–95' with a dash does; a month, a code and a falling pair stay."
+blocks = [
+    { kind = "paragraph", text = "In 1990-95 it rose, as in the 2019-20 season." },
+    { kind = "paragraph", text = "The 1914-18 war (1939-45) ended." },
+    { kind = "paragraph", text = "See 2010-12 and ISO 1990-95 and 1990-85 and 1990-95-3." },
+]
+expected = [
+    "In 1990 to 95 it rose, as in the 2019 to 20 season.",
+    "The 1914 to 18 war (1939 to 45) ended.",
+    "See 2010-12 and ISO 1990-95 and 1990-85 and 1990-95-3.",
+]
