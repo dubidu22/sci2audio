@@ -11107,3 +11107,20 @@ expected = [
     "Der Ca 2 plus Einstrom und der Cl minus Ausstrom sanken.",
     "Der minus log10(p)-Wert und CD4- und CD8-positive Zellen.",
 ]
+
+[[case]]
+id = "de-numbers-coordinates-bit-rates-and-pairs-with-a-unit"
+audit = 0
+issue = 2728
+language = "de"
+goal = "Koordinaten, Bitraten und Paare mit Einheit ('50/60 Hz') werden mit Wörtern gelesen, nie als Bruch."
+blocks = [
+    { kind = "paragraph", text = '''Es liegt bei 52° 31′ N, 13° 24′ O und 52,5° N.''' },
+    { kind = "paragraph", text = '''Das Netz hat 110/230 V, 50/60 Hz und 100 Mbit/s.''' },
+    { kind = "paragraph", text = '''Bei 20° C blieb 3/4 der Probe.''' },
+]
+expected = [
+    '''Es liegt bei 52 Grad 31 Minuten Nord, 13 Grad 24 Minuten Ost und 52 Komma 5 Grad Nord.''',
+    '''Das Netz hat 110/230 Volt, 50/60 Hertz und 100 Megabit pro Sekunde.''',
+    '''Bei 20 Grad C blieb 3 Viertel der Probe.''',
+]

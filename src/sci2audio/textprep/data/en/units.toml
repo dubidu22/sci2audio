@@ -751,3 +751,24 @@ plural = "gigabecquerels"
 printed = ["‰"]
 singular = "per mille"
 plural = "per mille"
+
+# bit rates (#2728)
+[[unit]]
+printed = ["kbit/s", "kbps"]
+singular = "kilobit per second"
+plural = "kilobits per second"
+
+[[unit]]
+printed = ["Mbit/s", "Mbps", "Mb/s"]
+singular = "megabit per second"
+plural = "megabits per second"
+
+[[unit]]
+printed = ["Gbit/s", "Gbps", "Gb/s"]
+singular = "gigabit per second"
+plural = "gigabits per second"
+
+[[unit]]
+printed = ["Tbit/s", "Tbps"]
+singular = "terabit per second"
+plural = "terabits per second"

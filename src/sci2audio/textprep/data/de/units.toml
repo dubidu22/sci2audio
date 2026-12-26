@@ -797,3 +797,34 @@ printed = ["€", "EUR"]
 singular = "Euro"
 plural = "Euro"
 gender = "m"
+
+# bit rates and pixels (#2728)
+[[unit]]
+printed = ["kbit/s", "kbps"]
+singular = "Kilobit pro Sekunde"
+plural = "Kilobit pro Sekunde"
+gender = "n"
+
+[[unit]]
+printed = ["Mbit/s", "Mbps", "Mb/s"]
+singular = "Megabit pro Sekunde"
+plural = "Megabit pro Sekunde"
+gender = "n"
+
+[[unit]]
+printed = ["Gbit/s", "Gbps", "Gb/s"]
+singular = "Gigabit pro Sekunde"
+plural = "Gigabit pro Sekunde"
+gender = "n"
+
+[[unit]]
+printed = ["Tbit/s", "Tbps"]
+singular = "Terabit pro Sekunde"
+plural = "Terabit pro Sekunde"
+gender = "n"
+
+[[unit]]
+printed = ["px"]
+singular = "Pixel"
+plural = "Pixel"
+gender = "n"

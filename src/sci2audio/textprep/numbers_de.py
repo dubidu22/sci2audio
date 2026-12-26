@@ -58,6 +58,7 @@ from itertools import pairwise
 
 from sci2audio.textprep.amounts_de import amounts_de
 from sci2audio.textprep.charges import signs_read
+from sci2audio.textprep.measures import primes_read
 from sci2audio.textprep.money import amounts_before_de
 from sci2audio.textprep.notation import (
     AFTER_A_POWER,
@@ -114,6 +115,7 @@ from sci2audio.textprep.readings import (
     words_of,
 )
 from sci2audio.textprep.rulers import rulers_de
+from sci2audio.textprep.slash_pairs import pair_unit_de
 from sci2audio.textprep.wording import wording_for
 from sci2audio.textprep.wordlists import abbreviations, opens_sentence, units
 
@@ -2139,6 +2141,10 @@ def _fractions(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
             reason = f'two labels "{match.group()}" read as "{n}{words}{d}"'
             found.append(Candidate(start, start + 1, words, reason))
             continue
+        pair = pair_unit_de(text, match)
+        if pair is not None:
+            found += pair
+            continue
         if d in _FRACTION_WORDS and 0 < n < d and not _JOINED_AFTER.match(text, match.end()):
             if n == 1:  # "ein halb", "ein Drittel": the voice says "eins" for a lone "1"
                 words = f"ein {_FRACTION_WORDS[d]}"
@@ -2714,6 +2720,7 @@ def find_numbers_de(
             *mixed_with_units(text, "de"),
             *_whole_prices(text),
             *signs_read(text),
+            *primes_read(text, "de"),
             *amounts_before_de(text),
             *_quarters(text),
             *e_numbers(text, "de", "mal", "hoch", "bis"),

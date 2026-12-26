@@ -13102,3 +13102,22 @@ expected = [
     "It helped 5 out of 10 patients and 3 out of 4 (75%), with a score of 7 out of 10.",
     "Then 9 out of 11 trials, 50 out of 50 patients, 3 quarters mile and 1 half of the sample.",
 ]
+
+[[case]]
+id = "numbers-coordinates-feet-inches-and-pixels"
+audit = 0
+issue = 2728
+language = "en"
+goal = "The primes of a height, an inch size and a coordinate are said; the voice reads 6'2 as sixty-two."
+blocks = [
+    { kind = "paragraph", text = '''He is 6'2" tall, or 6 ft 2 in tall, with a 3.5" disk 5" long.''' },
+    { kind = "paragraph", text = '''It lies at 52°31′N, 13°24′E, near 52.5° N and 1°1′ S.''' },
+    { kind = "paragraph", text = '''The line has 10 Gbit/s or 100 Mbps for 1920×1080 px.''' },
+    { kind = "paragraph", text = '''He said "in 1995" that f'(x) at 20° C and the 45° N-terminal stay.''' },
+]
+expected = [
+    '''He is 6 feet 2 inches tall, or 6 feet 2 inches tall, with a 3.5 inch disk 5 inches long.''',
+    '''It lies at 52 degrees 31 minutes north, 13 degrees 24 minutes east, near 52.5 degrees north and 1 degree 1 minute south.''',
+    '''The line has 10 gigabits per second or 100 megabits per second for 1920 by 1080 pixels.''',
+    '''He said "in 1995" that f'(x) at 20 degrees C and the 45 degrees N-terminal stay.''',
+]
