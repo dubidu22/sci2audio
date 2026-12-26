@@ -11923,3 +11923,39 @@ expected = [
     "It holds (RNNGs) here.",
     "It holds (RNN) here.",
 ]
+
+[[case]]
+id = "citations-a-bracket-glued-to-an-acronym-definition-is-judged-as-spaced"
+audit = 0
+issue = 2065
+goal = "A numeric citation bracket glued to the closing bracket of a short-form definition ('(MLP)[3]', '(CNN)[12, 13]', '(RNNGs)[3]') is judged as if a space stood between them, so an aside citation goes on both runs instead of being left as ',[3]' on the first run and removed on the second (#2065, rulings of 8 Dec and 25 Dec 2026). Glued brackets after a maths call ('f(x)[3]'), a one-letter bracket ('(A)[3]'), prose ('(see above)[3]'), a single-capital name ('(Smith)[3]'), or a word ('MLP[3]') stay as printed, and the author-year rule of #1392 ('See (Smith, 2019)[12]') is unchanged."
+blocks = [
+    { kind = "paragraph", text = "A Multi-Layer Perceptron (MLP)[3] is used." },
+    { kind = "paragraph", text = "A Multi-Layer Perceptron (MLP)[3][4] is used." },
+    { kind = "paragraph", text = "A Multi-Layer Perceptron (MLP)[3], [4] is used." },
+    { kind = "paragraph", text = "We use a Convolutional Neural Network (CNN)[12] for this." },
+    { kind = "paragraph", text = "We use a Convolutional Neural Network (CNN)[12, 13] for this." },
+    { kind = "paragraph", text = "Recurrent Neural Network Grammars (RNNGs)[3] are used." },
+    { kind = "paragraph", text = "We use a Long Short-Term Memory (LSTM)[3]." },
+    { kind = "paragraph", text = "The value f(x)[3] is used." },
+    { kind = "paragraph", text = "The matrix (A)[3] is used." },
+    { kind = "paragraph", text = "It is shown (see above)[3] here." },
+    { kind = "paragraph", text = "A model (Smith)[3] is used." },
+    { kind = "paragraph", text = "The tool BERT[3] is used." },
+    { kind = "paragraph", text = "See (Smith, 2019)[12]." },
+]
+expected = [
+    "A Multi-Layer Perceptron, abbreviated as MLP, is used.",
+    "A Multi-Layer Perceptron, abbreviated as MLP, is used.",
+    "A Multi-Layer Perceptron, abbreviated as MLP, is used.",
+    "We use a Convolutional Neural Network, abbreviated as CNN, for this.",
+    "We use a Convolutional Neural Network, abbreviated as CNN, for this.",
+    "Recurrent Neural Network Grammars, abbreviated as RNNGs, are used.",
+    "We use a Long Short-Term Memory, abbreviated as LSTM.",
+    "The value f(x)[3] is used.",
+    "The matrix (A)[3] is used.",
+    "It is shown (see above)[3] here.",
+    "A model (Smith)[3] is used.",
+    "The tool Bert[3] is used.",
+    "See Smith, reference 12.",
+]
