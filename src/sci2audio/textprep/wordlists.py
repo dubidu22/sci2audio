@@ -44,6 +44,7 @@ class Abbreviation:
     after_paragraph: str = ""  # read instead after "Abs. 1": "Abs. 1 S. 2" is "Satz" (#264)
     after_sentence: bool = False  # read only after a sentence's number: "S. 1 Hs. 2" (#264)
     inside_citation: bool = False  # no sentence end before "BDSG", "§", "Abs." (#264)
+    declined: bool = False  # an adjective, its ending set by the words around it (#2665)
 
 
 @dataclass(frozen=True)
@@ -305,6 +306,7 @@ def parse_abbreviations(where: str, text: str) -> tuple[Abbreviation, ...]:
                 "after_paragraph",
                 "after_sentence",
                 "inside_citation",
+                "declined",
             },
         )
         printed = _strings(at, entry, "printed")
@@ -327,6 +329,7 @@ def parse_abbreviations(where: str, text: str) -> tuple[Abbreviation, ...]:
                 after_paragraph,
                 _flag(at, entry, "after_sentence"),
                 _flag(at, entry, "inside_citation"),
+                _flag(at, entry, "declined"),
             )
         )
     # a form found in any case may not share its letters with another form; forms found only

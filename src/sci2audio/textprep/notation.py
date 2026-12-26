@@ -811,6 +811,32 @@ def standard_year(text: str, match: re.Match[str]) -> bool:
     )
 
 
+# words that number things beside the units step's own labels, and those of its labels that
+# take a fraction ("the number 1/2", "in 1/2 of the cases", "Satz 1/2" is one)
+_MORE_LABELS = {
+    "en": frozenset({"grade", "grades", "class", "category", "categories", "day", "days", "week"})
+    | {"weeks", "windows", "macos", "ios", "android", "question", "questions", "volume", "vol."}
+    | {"issue", "vols.", "january", "february", "march", "april", "june", "july"}
+    | {"august", "september", "october", "november", "december"},
+    "de": frozenset({"grad", "grade", "kategorie", "kategorien", "tag", "tage", "woche"})
+    | {"wochen", "windows", "macos", "ios", "android", "stadium", "stadien", "note", "ausgabe"}
+    | {"punkt", "punkte", "studienphase"},
+}
+_NO_SLASH_LABELS = frozenset({"number", "numbers", "set", "sets", "case", "cases", "fall"})
+_LABEL_BEFORE_SLASH = re.compile(r"(?<![\w-])(?P<word>[^\W\d_]+\.?)[ \n]\Z")
+
+
+def slash_labels(text: str, start: int, language: str) -> bool:
+    """True if the two numbers with a slash at `start` stand after a word that numbers things:
+    "grade 3/4 toxicity", "Windows 10/11", "Phase 2/3" (#2663)."""
+    word = _LABEL_BEFORE_SLASH.search(text_before(text, start))
+    if word is None:
+        return False
+    label, listed = word["word"].lower(), units(language)
+    known = _MORE_LABELS[language] | (listed.labels if listed else frozenset())
+    return label in known and label not in _NO_SLASH_LABELS
+
+
 def after_standard(before: str) -> bool:
     """True if `before` ends in a standard's number and the colon before its year."""
     return _STANDARD_NUMBER.search(before) is not None

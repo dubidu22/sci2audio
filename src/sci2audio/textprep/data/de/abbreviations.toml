@@ -21,6 +21,8 @@
 #   inside_citation  true if it mostly stands inside a law citation: its full stop ends no
 #                sentence before a word in capitals ("BDSG"), "§", a label abbreviation
 #                ("Abs.") or "Satz", "Absatz", "Artikel", "Nummer" and a number (#264)
+#   declined     true for an adjective, listed with the ending "-e": it takes the ending the
+#                words around it ask for: "im sog. Dritten Reich" (#2665)
 #   before_year  read instead when a year follows, bracketed or after a comma, and the word
 #                before starts with a capital (a name): "Müller u. a. (2019)" is "Müller und
 #                andere", "gilt u. a. 2019" "unter anderem"
@@ -238,6 +240,7 @@ before = "anything"
 printed = ["sog."]
 reads = "sogenannte"
 before = "anything"
+declined = true
 
 # legal forms (#264): read anywhere, as German law and court decisions print them, but
 # "i. S. d." (below, before a law)
@@ -304,6 +307,13 @@ before = "anything"
 printed = ["o. g.", "o.g."]
 reads = "oben genannte"
 before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["u. g.", "u.g."]
+reads = "unten genannte"
+before = "anything"
+declined = true
 
 [[abbreviation]]
 printed = ["lt."]

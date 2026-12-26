@@ -84,6 +84,7 @@ from sci2audio.textprep.notation import (
     range_reason,
     roman_candidates,
     roman_value,
+    slash_labels,
     standard_year,
     text_before,
     unit_follows,
@@ -1992,6 +1993,11 @@ def _fractions(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
             continue  # "24/7", "3/2": no reading that is right everywhere
         if n >= 100 and d == n + 1:
             continue  # "Karl (747/748–814)": two years, one or the other (#2659)
+        if d == n + 1 and slash_labels(text, match.start(), "de"):
+            start, words = match.end("n"), " und "
+            reason = f'two labels "{match.group()}" read as "{n}{words}{d}"'
+            found.append(Candidate(start, start + 1, words, reason))
+            continue
         if d in _FRACTION_WORDS and 0 < n < d and not _JOINED_AFTER.match(text, match.end()):
             if n == 1:  # "ein halb", "ein Drittel": the voice says "eins" for a lone "1"
                 words = f"ein {_FRACTION_WORDS[d]}"

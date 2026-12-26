@@ -86,6 +86,7 @@ from sci2audio.textprep.notation import (
     ratios,
     roman_candidates,
     roman_value,
+    slash_labels,
     text_before,
     to_edits,
     unit_follows,
@@ -1552,6 +1553,11 @@ def _fractions(text: str) -> list[Candidate]:
         if n > d or d == 0:
             continue  # "24/7", "3/2": no reading that is right everywhere
         start = match.start("n") + len(match["n"])
+        if d == n + 1 and slash_labels(text, match.start(), "en"):
+            words = " and "
+            reason = f'two labels "{match.group()}" read as "{n}{words}{d}"'
+            found.append(Candidate(start, start + 1, words, reason))
+            continue
         # a word for the denominator would part it from a number joined to it ("3/5 2.50")
         if d in _FRACTION_WORDS and 0 < n < d and not _JOINED_AFTER.match(text, match.end()):
             one, many = _FRACTION_WORDS[d]

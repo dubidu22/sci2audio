@@ -9965,3 +9965,51 @@ expected = [
     "Der dritte und fünfte Mai sind frei.",
     "Vom 14.–12. März geht nicht.",
 ]
+
+[[case]]
+id = "de-numbers-two-labels-with-a-slash-are-no-fraction"
+audit = 0
+issue = 2663
+language = "de"
+goal = "Zwei Zahlen, die aufeinander folgen, mit Schrägstrich nach einem Wort, das nummeriert, sind zwei Nummern und kein Bruch."
+blocks = [
+    { kind = "paragraph", text = "Es ist eine Studie der Phase 2/3." },
+    { kind = "paragraph", text = "Bei Typ 1/2 gilt das." },
+    { kind = "paragraph", text = "Kapitel 3/4 zeigen das." },
+    { kind = "paragraph", text = "Rund 3/4 davon kamen." },
+]
+expected = [
+    "Es ist eine Studie der Phase 2 und 3.",
+    "Bei Typ 1 und 2 gilt das.",
+    "Kapitel 3 und 4 zeigen das.",
+    "Rund 3 Viertel davon kamen.",
+]
+
+[[case]]
+id = "de-abbreviations-sog-takes-its-ending"
+audit = 0
+issue = 2665
+language = "de"
+goal = "'sog.', 'o. g.' und 'u. g.' nehmen die Endung, die das Wort davor, das nächste Adjektiv oder das Nomen verlangt."
+blocks = [
+    { kind = "paragraph", text = "Das war im sog. Dritten Reich." },
+    { kind = "paragraph", text = "Die Rolle der sog. Eliten war groß." },
+    { kind = "paragraph", text = "Der sog. Test war gut." },
+    { kind = "paragraph", text = "Es war ein sog. Test." },
+    { kind = "paragraph", text = "Die sog. Dunkelziffer ist hoch." },
+    { kind = "paragraph", text = "Das sind die sog. freien Berufe." },
+    { kind = "paragraph", text = "Sog. Eliten kamen." },
+    { kind = "paragraph", text = "Es steht im o. g. Text." },
+    { kind = "paragraph", text = "Mit den u. g. Punkten geht es." },
+]
+expected = [
+    "Das war im sogenannten Dritten Reich.",
+    "Die Rolle der sogenannten Eliten war groß.",
+    "Der sogenannte Test war gut.",
+    "Es war ein sogenannter Test.",
+    "Die sogenannte Dunkelziffer ist hoch.",
+    "Das sind die sogenannten freien Berufe.",
+    "Sogenannte Eliten kamen.",
+    "Es steht im oben genannten Text.",
+    "Mit den unten genannten Punkten geht es.",
+]
