@@ -679,9 +679,9 @@ def test_a_german_job_reads_numbers_and_statistics(printed: str, said: str) -> N
         ("Es sind 0,05%a.", "Es sind 0,05%a."),
         ("Eine 2,5%ige Lösung.", "Eine 2 Komma 5%ige Lösung."),  # an adjective of it
         ("Ein 2,5‰iger Anteil.", "Ein 2 Komma 5‰iger Anteil."),
-        # #273: coordinates read as before, glued or spaced ...
-        ("Bei 52,5°N und 13,4°O.", "Bei 52 Komma 5°N und 13 Komma 4°O."),
-        ("Bei 52,5 °N gemessen.", "Bei 52 Komma 5 °N gemessen."),
+        # #273: coordinates, glued or spaced, with their direction since #2728 ...
+        ("Bei 52,5°N und 13,4°O.", "Bei 52 Komma 5 Grad Nord und 13 Komma 4 Grad Ost."),
+        ("Bei 52,5 °N gemessen.", "Bei 52 Komma 5 Grad Nord gemessen."),
         ("Bei 52,5°NNE.", "Bei 52 Komma 5°NNE."),
         # ... and a dotted unit keeps the rule of a word (F2), as on main
         ("Es dauerte 1,5 Min.Pause.", "Es dauerte 1 Komma 5 Min.Pause."),

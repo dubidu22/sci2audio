@@ -57,7 +57,7 @@
 # ---
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[arxiv2017-maass-privacyscore]
   dict({
-    'abbreviations: accepted': 144,
+    'abbreviations: accepted': 145,
     'abbreviations: set-aside': 5,
     'acronyms: accepted': 4,
     'characters: accepted': 38,
@@ -90,7 +90,7 @@
     'links: accepted': 2,
     'links: set-aside': 36,
     'numbers-and-units: accepted': 43,
-    'numbers-and-units: set-aside': 19,
+    'numbers-and-units: set-aside': 21,
     'page-furniture: accepted': 1,
     'references: accepted': 52,
     'tables-and-figures: accepted': 18,
@@ -198,6 +198,7 @@
     'footnotes: accepted': 2,
     'links: accepted': 1,
     'links: set-aside': 6,
+    'numbers-and-units: accepted': 2,
     'numbers-and-units: set-aside': 6,
     'page-furniture: accepted': 29,
     'references: accepted': 9,

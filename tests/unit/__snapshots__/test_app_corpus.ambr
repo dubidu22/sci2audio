@@ -4806,7 +4806,7 @@
     ]),
     'counts': dict({
       'abbreviations': dict({
-        'applied': 144,
+        'applied': 145,
         'kept_short': 0,
         'label': 'Abbreviations',
         'not_spoken': 0,
@@ -10050,6 +10050,22 @@
         'block': 86,
         'category': 'abbreviations',
         'chapter': 6,
+        'end': 1015,
+        'kind': 'replace',
+        'original': '§§ ',
+        'page': 11,
+        'printed_page': '11',
+        'reason': 'short form "§§" read as "Paragrafen"',
+        'said': 'Paragrafen ',
+        'spoken': True,
+        'start': 1012,
+        'status': 'accepted',
+        'step': 'abbreviations',
+      }),
+      dict({
+        'block': 86,
+        'category': 'abbreviations',
+        'chapter': 6,
         'end': 1022,
         'kind': 'replace',
         'original': 'ff.',
@@ -12124,7 +12140,7 @@
   | Tables and figures | 1 | 0 | 0 | 0 | 0 |
   | Code blocks | 0 | 0 | 0 | 0 | 0 |
   | Reference list | 0 | 9 | 0 | 0 | 0 |
-  | Abbreviations | 144 | 0 | 5 | 0 | 0 |
+  | Abbreviations | 145 | 0 | 5 | 0 | 0 |
   | Acronyms | 4 | 0 | 0 | 0 | 0 |
   | Numbers, symbols, units and statistics | 28 | 0 | 7 | 0 | 0 |
   
@@ -12367,7 +12383,7 @@
   - page 13, chapter 9, not spoken (chapter not chosen): “\[Ro17\] Roßnagel, A.: Rechtsfragen eines Smart Data-Austauschs – Datengetriebene Kooperation in der Industrie. Neue Juristische Wochenschrift (NJW), 70:10–15, 2017.” → left out. Reason: the reference list is not read. Step: reference-list.
   - page 13, chapter 9, not spoken (chapter not chosen): “\[Ze15\] Zech, H.: Industrie 4.0 – Rechtsrahmen für eine Datenwirtschaft im digitalen Binnenmarkt. GRUR, S. 1151–1160, 2015.” → left out. Reason: the reference list is not read. Step: reference-list.
   
-  ## Abbreviations (149)
+  ## Abbreviations (150)
   
   - page 2, chapter 2, applied: “z. B.” → read as “zum Beispiel”. Reason: abbreviation "z. B." read as "zum Beispiel". Step: abbreviations.
   - page 2, chapter 3, set aside: the remove edit of step links (page 2) won: “z.B.” → read as “zum Beispiel”. Reason: abbreviation "z.B." read as "zum Beispiel". Step: abbreviations.
@@ -12488,6 +12504,7 @@
   - page 11, chapter 7, applied: “Art.” → read as “Artikel”. Reason: abbreviation "Art." read as "Artikel". Step: abbreviations.
   - page 11, chapter 7, applied: “Abs.” → read as “Absatz”. Reason: abbreviation "Abs." read as "Absatz". Step: abbreviations.
   - page 11, chapter 7, applied: “i. S. v.” → read as “im Sinne von”. Reason: abbreviation "i. S. v." read as "im Sinne von". Step: abbreviations.
+  - page 11, chapter 7, applied: “§§” → read as “Paragrafen”. Reason: short form "§§" read as "Paragrafen". Step: abbreviations.
   - page 11, chapter 7, applied: “ff.” → read as “folgende”. Reason: abbreviation "ff." read as "folgende". Step: abbreviations.
   - page 11, chapter 7, applied: “v.” → read as “vom”. Reason: abbreviation "v." read as "vom". Step: abbreviations.
   - page 11, chapter 7, applied: “v.” → read as “vom”. Reason: abbreviation "v." read as "vom". Step: abbreviations.
@@ -12735,7 +12752,7 @@
         'switched_off': 0,
       }),
       'numbers-and-units': dict({
-        'applied': 0,
+        'applied': 2,
         'kept_short': 0,
         'label': 'Numbers, symbols, units and statistics',
         'not_spoken': 0,
@@ -13835,6 +13852,38 @@
         'step': 'affiliation-marks',
       }),
       dict({
+        'block': 34,
+        'category': 'numbers-and-units',
+        'chapter': 3,
+        'end': 121,
+        'kind': 'replace',
+        'original': 'v0.11.1',
+        'page': 2,
+        'printed_page': '2',
+        'reason': '"v0.11.1" read as "version 0 point 11 point 1"',
+        'said': 'version 0 point 11 point 1',
+        'spoken': True,
+        'start': 114,
+        'status': 'accepted',
+        'step': 'numbers',
+      }),
+      dict({
+        'block': 42,
+        'category': 'numbers-and-units',
+        'chapter': 4,
+        'end': 773,
+        'kind': 'replace',
+        'original': 'v0.12',
+        'page': 3,
+        'printed_page': '3',
+        'reason': '"v0.12" read as "version 0.12"',
+        'said': 'version 0.12',
+        'spoken': True,
+        'start': 768,
+        'status': 'accepted',
+        'step': 'numbers',
+      }),
+      dict({
         'block': 53,
         'category': 'numbers-and-units',
         'chapter': 6,
@@ -14281,7 +14330,7 @@
   | Reference list | 0 | 9 | 0 | 0 | 0 |
   | Abbreviations | 1 | 0 | 0 | 0 | 0 |
   | Acronyms | 0 | 0 | 0 | 0 | 0 |
-  | Numbers, symbols, units and statistics | 0 | 0 | 6 | 0 | 0 |
+  | Numbers, symbols, units and statistics | 2 | 0 | 6 | 0 | 0 |
   
   ## Page furniture (29)
   
@@ -14381,8 +14430,10 @@
   
   - page 3, chapter 5, applied: “e.g.” → read as “for example”. Reason: abbreviation "e.g." read as "for example". Step: abbreviations.
   
-  ## Numbers, symbols, units and statistics (6)
+  ## Numbers, symbols, units and statistics (8)
   
+  - page 2, chapter 4, applied: “v0.11.1” → read as “version 0 point 11 point 1”. Reason: "v0.11.1" read as "version 0 point 11 point 1". Step: numbers.
+  - page 3, chapter 5, applied: “v0.12” → read as “version 0.12”. Reason: "v0.12" read as "version 0.12". Step: numbers.
   - page 4, chapter 7, set aside: the remove edit of step reference-list (page 4) won: “–” → read as “to”. Reason: range "170–180" read with "to". Step: numbers.
   - page 4, chapter 7, set aside: the remove edit of step reference-list (page 4) won: “–” → read as “to”. Reason: range "357–362" read with "to". Step: numbers.
   - page 4, chapter 7, set aside: the remove edit of step reference-list (page 4) won: “–” → read as “to”. Reason: range "90–95" read with "to". Step: numbers.
@@ -15140,7 +15191,7 @@
   Fußnote 27.
   BGH vom neunundzwanzigsten Januar 2002, Az. VI ZR 20/01.
   
-  Juristische Personen des öffentlichen Rechts sind grundsätzlich nicht Träger von Persönlichkeitsrechten, ein zivilrechtlicher Schutz steht ihnen daher nur mittelbar zu, sofern sie Adressat strafbarer Äußerungen im Sinne von §§ 185 folgende StGB werden und die konkrete Aussage geeignet ist, die Behörde in ihrer Funktion zu beeinträchtigen.
+  Juristische Personen des öffentlichen Rechts sind grundsätzlich nicht Träger von Persönlichkeitsrechten, ein zivilrechtlicher Schutz steht ihnen daher nur mittelbar zu, sofern sie Adressat strafbarer Äußerungen im Sinne von Paragrafen 185 folgende StGB werden und die konkrete Aussage geeignet ist, die Behörde in ihrer Funktion zu beeinträchtigen.
   
   Eine Beurteilung eines rechtswidrigen Eingriffs unter Abwägung der Interessen ist grundsätzlich nur im Einzelfall möglich.
   Die Veröffentlichung einer kritischen Bewertung der Webseite kann für den Betroffenen zu einer Rufbeeinträchtigung führen und ihn nicht unerheblich belasten.
@@ -15248,7 +15299,7 @@
   Figure 1 is skipped.
   
   Figure 1: An example seaborn figure demonstrating some of its key features.
-  The image was generated using seaborn v0.11.1.
+  The image was generated using seaborn version 0 point 11 point 1.
   
   # 5. Overview
   
@@ -15276,7 +15327,7 @@
   When data are transformed in this way, seaborn automatically computes and shows error bars to provide a visual cue about the uncertainty of the estimate.
   Unlike many graphical libraries, seaborn shows 95% confidence interval error bars by default, rather than standard errors.
   The confidence intervals are computed with a bootstrap algorithm, allowing them to generalize over many different statistics, and the default level allows the user to perform “inference by eye”.
-  Historically, error bar specification has been relatively limited, but a forthcoming release (v0.12) will introduce a new configuration system that makes it possible to show nonparametric percentile intervals and scaled analytic estimates of standard error or standard deviation statistics.
+  Historically, error bar specification has been relatively limited, but a forthcoming release (version 0.12) will introduce a new configuration system that makes it possible to show nonparametric percentile intervals and scaled analytic estimates of standard error or standard deviation statistics.
   
   seaborn aims to be flexible about the format of its input data.
   The most convenient usage pattern provides a pandas dataframe with variables encoded in a long-form or “tidy” format.

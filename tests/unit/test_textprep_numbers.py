@@ -244,7 +244,7 @@ def test_numbers_read_as_said(printed: str, said: str) -> None:
         "the team won 3-1",
         "COVID-19 and 978-0-201 and 2019-13-45 and 2019-02-30",
         "X → α and x−1",  # a two-glyph arrow is one arrow now (#527): read as said, above
-        "arXiv:2401.17620 and v1.2.0",
+        "arXiv:2401.17620 and v1.2.0-beta",  # "v1.2.0" is "version 1 point 2 ..." (#2729)
         # times, chains, dates and fractions that have no reading right everywhere
         "at 10:30 and 9:05 am and 14:00 h",
         "12/03/2019 and 2019/2020 and 24/7 and 3/2",
