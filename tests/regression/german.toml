@@ -10016,3 +10016,43 @@ expected = [
     "Es stieg pro s^-1,5-3 hier.",
     "Es sind 2 Sekunden hoch 2 Komma 5 hier.",
 ]
+
+[[case]]
+id = "de-units-a-number-a-slash-and-a-unit-are-a-rate"
+audit = 0
+issue = 2666
+language = "de"
+goal = "Eine Zahl, ein Schrägstrich direkt daran und eine Einheit oder ein Zeitwort sind eine Rate."
+blocks = [
+    { kind = "paragraph", text = "Der Puls lag bei 72/min." },
+    { kind = "paragraph", text = "Es waren 4,5 × 10⁹/l davon." },
+    { kind = "paragraph", text = "Sie übten 3-5/Woche." },
+    { kind = "paragraph", text = "Siehe 5/a dort." },
+]
+expected = [
+    "Der Puls lag bei 72 pro Minute.",
+    "Es waren 4 Komma 5 mal 10 hoch 9 pro Liter davon.",
+    "Sie übten 3 bis 5 pro Woche.",
+    "Siehe 5/a dort.",
+]
+
+[[case]]
+id = "de-units-j-with-a-full-stop-is-years"
+audit = 0
+issue = 2664
+language = "de"
+goal = "'J.' nach einer Zahl ist 'Jahre', wo der Satz weitergeht; am Satzende bleibt es Joule."
+blocks = [
+    { kind = "paragraph", text = "Die Patienten (18–65 J., 52 % w) kamen." },
+    { kind = "paragraph", text = "Die Kohorte wurde 5 J. beobachtet." },
+    { kind = "paragraph", text = "Es war nach 1 J. vorbei." },
+    { kind = "paragraph", text = "Das ist eine Energie von 5 J." },
+    { kind = "paragraph", text = "Es braucht 5 J Energie." },
+]
+expected = [
+    "Die Patienten (18 bis 65 Jahre, 52 Prozent w) kamen.",
+    "Die Kohorte wurde 5 Jahre beobachtet.",
+    "Es war nach einem Jahr vorbei.",
+    "Das ist eine Energie von 5 Joule.",
+    "Es braucht 5 Joule Energie.",
+]

@@ -12063,3 +12063,28 @@ expected = [
     "It rose per m^-1.5:3 here.",
     "It is 2 seconds to the power of 2.5 here.",
 ]
+
+[[case]]
+id = "units-a-number-a-slash-and-a-unit-are-a-rate"
+audit = 0
+issue = 2666
+language = "en"
+goal = "A number, a glued slash and a unit or a word of time are a rate; a lone letter or anything else after the slash stays as printed."
+blocks = [
+    { kind = "paragraph", text = "The heart rate was 72/min." },
+    { kind = "paragraph", text = "It held 4500/mm³ of them." },
+    { kind = "paragraph", text = "The count was 4.5 × 10^9/L." },
+    { kind = "paragraph", text = "Breathing slowed to 20-30/min." },
+    { kind = "paragraph", text = "They trained 3-5/week." },
+    { kind = "paragraph", text = "See 3/a and 1-3/b." },
+    { kind = "paragraph", text = "Figure 3/min stays." },
+]
+expected = [
+    "The heart rate was 72 per minute.",
+    "It held 4500 per cubic millimetre of them.",
+    "The count was 4.5 times 10 to the power of 9 per litre.",
+    "Breathing slowed to 20 to 30 per minute.",
+    "They trained 3 to 5 per week.",
+    "See 3/a and 1-3/b.",
+    "Figure 3/min stays.",
+]

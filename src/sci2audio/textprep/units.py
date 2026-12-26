@@ -1299,6 +1299,10 @@ def _unit_after_quantity(
     # space ("10⁴ K"), where the numbers step reads the power before it (#576; German, #815)
     exponent = number["exponent"] or ""
     powered = exponent[:1] not in ("", "^", "e", "E")
+    if (years := _years_after(text, number, start, end, table)) is not None:
+        return years
+    if not apart and (rate := _rate_after(text, end, table)) is not None:
+        return rate
     parsed = _expression(text, start, table)
     if parsed is not None:
         terms, stop = parsed
@@ -1351,6 +1355,56 @@ def _unit_after_quantity(
             words = table.words.magnitudes[magnitude.group()]
             return end, magnitude.end(), f" {words}", ""
     return None
+
+
+# "J." with its full stop where the sentence goes on is "Jahre", no joule: "12 J., 52 % w",
+# "5 J. beobachtet" (#2664)
+_YEARS_DE = re.compile(r"J\.(?=\s*[,;:)\]]|\s+[(\u2013a-zäöüß])")
+
+
+def _years_after(
+    text: str, number: re.Match[str], start: int, end: int, table: _Table
+) -> tuple[int, int, str, str] | None:
+    """The German "J." at `start`, after the number ending at `end`, read "Jahre"."""
+    if table.language != "de" or (years := _YEARS_DE.match(text, start)) is None:
+        return None
+    one = _exactly_one(text, number)
+    words = "Jahr" if one else "Jahre"
+    return start, years.end(), (" " if start == end else "") + words, "n" if one else ""
+
+
+# what a number's glued slash may stand before to make a rate, beside a unit of two letters or
+# more or with a power: a letter alone may name a part ("3/a", "5/m"), and a word of time is no
+# unit after a number ("5 day")
+_RATE_LETTERS = frozenset({"s", "h", "l", "L"})
+_RATE_WORDS = {
+    "en": re.compile(r"(?:day|week|month|year|hour|minute|second)(?![\w-])"),
+    "de": re.compile(r"(?:Tag|Woche|Monat|Jahr|Stunde|Minute|Sekunde)(?![\w-])"),
+}
+
+
+def _rate_after(text: str, end: int, table: _Table) -> tuple[int, int, str, str] | None:
+    """A slash glued between the number ending at `end` and a unit, read "per" / "pro" with
+    the unit: "72/min" is "72 per minute", as "72 min⁻¹" is (#2666)."""
+    if text[end : end + 1] != "/":
+        return None
+    per, start = table.words.words["per"], end + 1
+    words = _RATE_WORDS.get(table.language)
+    if words is not None and (word := words.match(text, start)) is not None:
+        return end, word.end(), f" {per} {word.group()}", ""
+    letters = table.pattern.match(text, start)
+    if letters is None:
+        return None
+    if letters.group() == "L" and _boundary(text, letters.end()):
+        # a litre, where "pro A" may be a letter's name (`_unit_after_per`)
+        return end, letters.end(), f" {per} {table.by_form['L'].singular}", ""
+    found = _unit_after_per(text, start, table)
+    if found is None:
+        return None
+    _, stop, reads = found
+    if stop - start == 1 and letters.group() not in _RATE_LETTERS:
+        return None
+    return end, stop, f" {per} {reads}", ""
 
 
 def _unit_after_per(text: str, start: int, table: _Table) -> tuple[int, int, str] | None:

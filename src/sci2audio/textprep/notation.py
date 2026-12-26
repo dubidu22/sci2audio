@@ -485,7 +485,8 @@ POWER_RANGE = re.compile(
 )
 # a letter (no digit) glued to a number; the hyphen ranges of both languages read their range
 # before one only where the units step reads a unit there (#1932)
-GLUED_LETTER = re.compile(r"[^\W\d_]")
+# ... or a slash and a unit, a rate ("20-30/min", #2666)
+GLUED_LETTER = re.compile(r"/?[^\W\d_]")
 # a hyphen between two plain numbers that are not part of a longer chain; after a full stop
 # only an abbreviation's (`english_ranges`). A letter glued to the second number ends the
 # chain too, but `english_ranges` reads the range only where a unit is glued there
