@@ -13558,3 +13558,16 @@ expected = [
     "We gave 20 milligrams once daily. The rest got 5 milligrams three times daily.",
     "Images used TR/TE equals 2000/30 milliseconds.",
 ]
+
+[[case]]
+id = "accent-before-an-ordinal-sign"
+audit = 0
+issue = 2758
+language = "en"
+goal = "A spacing accent before an ordinal's raised letter stands on no letter and is not read, on both runs."
+blocks = [
+    { kind = "paragraph", text = "The mark ¯ª and the mark ¯º are misprints." },
+]
+expected = [
+    "The mark ª and the mark º are misprints.",
+]
