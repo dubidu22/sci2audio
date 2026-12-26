@@ -19,6 +19,7 @@ from sci2audio.core import Block, BlockKind, Document, EditKind, Span, apply_edi
 from sci2audio.testing import check_text_step, make_document, rebuilt_from_script
 from sci2audio.textprep import NumbersStep, StepContext, run_steps, spoken_text
 from sci2audio.textprep.characters import _shown as read_by_a_second_run
+from sci2audio.textprep.numbers import find_numbers
 
 EN = StepContext("en")
 STEP = NumbersStep()
@@ -762,6 +763,32 @@ def test_characters_not_read_do_not_hide_a_number(printed: str, said: str) -> No
     assert spoken_text(run.script()) == said
 
 
+@pytest.mark.parametrize(
+    "printed",
+    [
+        "3 × 10−45 m^2",
+        "3 × 10^-45 m^2",
+        "3 × 10⁻⁴⁵ m^2",
+        "10^2 m^2",
+        "2^4 m^2",
+        "3 × 10−4 s^2",
+        "3–33 × 10−45 m^2−",
+    ],
+)
+def test_a_units_caret_power_after_a_power_is_left_to_the_units_step_on_both_runs(
+    printed: str,
+) -> None:
+    """ "10 to the power of 2 m^2" keeps its "m^2" as "10^2 m^2" does: the units step reads it
+    after the printed power (#2155)."""
+    check_text_step(STEP, [make_document([(BlockKind.PARAGRAPH, printed)])], allow_ask=False)
+    assert "squared" not in "".join(c.replacement for c in find_numbers(printed))
+
+
+@pytest.mark.parametrize("printed", ["2 x^2", "10^2 x^2", "2 to the power of 2 x^2"])
+def test_a_letter_that_is_no_unit_keeps_its_power_after_a_number(printed: str) -> None:
+    assert [c.replacement for c in find_numbers(printed)][-1:] == [" squared"]
+
+
 # ---- properties ------------------------------------------------------------------------------
 
 
@@ -780,6 +807,7 @@ def test_characters_not_read_do_not_hide_a_number(printed: str, said: str) -> No
 @example(make_document([(BlockKind.PARAGRAPH, "1999-02-01 x3:3")]))  # #2519
 @example(make_document([(BlockKind.PARAGRAPH, "Phase I x3:3")]))  # #2532
 @example(make_document([(BlockKind.PARAGRAPH, "10^{-3} x3:3")]))  # #2560
+@example(make_document([(BlockKind.PARAGRAPH, "3–33 × 10−45 m^2−")]))  # #2155
 def test_the_step_keeps_the_contract_on_any_document(document: Document) -> None:
     check_text_step(STEP, [document], allow_ask=False)
 

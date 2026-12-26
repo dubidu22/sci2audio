@@ -64,8 +64,9 @@ hold.
    `numbers._xs_read_after_dates` (the units step's "times" for an "x" after an ISO date it
    reads in words, #1500), `numbers._xs_read_after_fractions` (the same "times" for an "x"
    after a fraction it reads in words, #1903) and `numbers._xs_read_after_powers` (the same
-   "times" for an "x" after a power it reads in words ending in a number, #1906). A new case
-   is added to this list, and to the category test, in the pull request that makes it.
+   "times" for an "x" after a power it reads in words ending in a number, #1906) and
+   `numbers._units_after_ratios` (that step's unit after a ratio by such an "x", #2563). A
+   new case is added to this list, and to the category test, in the pull request that makes it.
 
 This module is internal to text preparation; it is no part of the public text-step interface
 (`sci2audio.textprep.api`).

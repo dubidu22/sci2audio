@@ -633,6 +633,7 @@ def test_every_finder_names_what_it_asks(text: str, language: str) -> None:
         pytest.param(UnitStep, id="units: the x of _xs_read_after_dates"),
         pytest.param(UnitStep, id="units: the x of _xs_read_after_fractions"),
         pytest.param(UnitStep, id="units: the x of _xs_read_after_powers"),
+        pytest.param(UnitStep, id="units: the unit of _units_after_ratios"),
     ],
 )
 def test_a_step_borrows_another_steps_reading_only_under_one_switch(lender) -> None:
