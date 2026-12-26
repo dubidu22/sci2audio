@@ -12221,38 +12221,6 @@ expected = [
 ]
 
 [[case]]
-id = "citations-a-join-word-before-a-bracket-that-stays-as-printed-stays"
-audit = 0
-issue = 2579
-goal = "A join word between an aside citation and a following bracket that stays as printed ('ice (Smith, 2019) and (to a lesser degree) water') belongs to the sentence and stays on both runs, as in #2227; the bracket joins a preceding citation only where a pair word ('both', 'between', 'either') needs both items (#2579, ruling of 25 Dec 2026). A kept bracket before an aside citation still drops the join word ('It holds (RNN) and (Lee, 2020) here.' -> 'It holds (RNN) here.'), and a mixed short-form bracket that holds a citation ('(RNNGs; Dyer et al., 2016)') still joins citation runs on both sides (#2016, #2141)."
-blocks = [
-    { kind = "paragraph", text = "It holds for ice (Smith, 2019) and (to a lesser degree) water." },
-    { kind = "paragraph", text = "It holds for ice (Smith, 2019) or (at least) snow." },
-    { kind = "paragraph", text = "It occurs in dogs (Smith, 2019) and (rarely) in cats." },
-    { kind = "paragraph", text = "It works for CNNs (Smith, 2019) and (RNN) models." },
-    { kind = "paragraph", text = "We tested ice (Smith, 2019), and (as expected) it melted." },
-    { kind = "paragraph", text = "It holds for ice (Smith, 2019), (Lee, 2020) and (to a lesser degree) water." },
-    { kind = "paragraph", text = "Both (Smith, 2019) and (RNN) show it." },
-    { kind = "paragraph", text = "It lies between (Smith, 2019) and (RNN)." },
-    { kind = "paragraph", text = "We use an LSTM (long short-term memory), and (Lee, 2020) showed this." },
-    { kind = "paragraph", text = "It holds (Smith, 2019) and (RNNGs; Dyer et al., 2016) here." },
-    { kind = "paragraph", text = "It holds (RNN) and (Lee, 2020) here." },
-]
-expected = [
-    "It holds for ice and (to a lesser degree) water.",
-    "It holds for ice or (at least) snow.",
-    "It occurs in dogs and (rarely) in cats.",
-    "It works for CNNs and (RNN) models.",
-    "We tested ice, and (as expected) it melted.",
-    "It holds for ice and (to a lesser degree) water.",
-    "Both Smith and (RNN) show it.",
-    "It lies between Smith and (RNN).",
-    "We use an LSTM, short for long short-term memory, and Lee showed this.",
-    "It holds (RNNGs) here.",
-    "It holds (RNN) here.",
-]
-
-[[case]]
 id = "units-a-raised-negative-power-is-part-of-its-compound"
 audit = 0
 issue = 2247

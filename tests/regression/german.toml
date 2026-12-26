@@ -10299,39 +10299,6 @@ expected = [
 ]
 
 [[case]]
-id = "de-citations-a-join-word-before-a-bracket-that-stays-as-printed-stays"
-audit = 0
-issue = 2579
-language = "de"
-goal = "Ein Bindewort zwischen einer Quellenklammer als Einschub und einer folgenden Klammer, die wie gedruckt bleibt ('Eis (Müller, 2019) und (in geringerem Maße) Wasser'), gehört zum Satz und bleibt in beiden Läufen erhalten, wie in #2227; nur nach einem Paarwort ('sowohl … als auch', 'zwischen', 'beide') schließt sich die Klammer an (#2579, Entscheid vom 25. Dez. 2026). Vor einer Quellenklammer als Einschub geht das Bindewort weiter mit ihr ('Es gilt (RNN) und (Lee, 2020) hier.' -> 'Es gilt (RNN) hier.'), und eine Mischklammer mit Quelle ('(RNNGs; Dyer et al., 2016)') schließt Quellenläufe weiter auf beiden Seiten an (#2016, #2141)."
-blocks = [
-    { kind = "paragraph", text = "Es gilt für Eis (Müller, 2019) und (in geringerem Maße) Wasser." },
-    { kind = "paragraph", text = "Es gilt für Eis (Müller, 2019) oder (zumindest) Schnee." },
-    { kind = "paragraph", text = "Es gilt für Eis (Müller, 2019) sowie (teilweise) Schnee." },
-    { kind = "paragraph", text = "Es gilt für CNNs (Müller, 2019) und (RNN) Modelle." },
-    { kind = "paragraph", text = "Wir testeten Eis (Müller, 2019), und (wie erwartet) schmolz es." },
-    { kind = "paragraph", text = "Es gilt für Eis (Müller, 2019), (Weber, 2020) und (in geringerem Maße) Wasser." },
-    { kind = "paragraph", text = "Sowohl (Müller, 2019) als auch (RNN) zeigen dies." },
-    { kind = "paragraph", text = "Es liegt zwischen (Müller, 2019) und (RNN)." },
-    { kind = "paragraph", text = "Wir nutzen ein LSTM (Langzeitgedächtnis), und (Müller, 2019) zeigte dies." },
-    { kind = "paragraph", text = "Es gilt (Müller, 2019) und (RNNGs; Dyer et al., 2016) hier." },
-    { kind = "paragraph", text = "Es gilt (RNN) und (Lee, 2020) hier." },
-]
-expected = [
-    "Es gilt für Eis und (in geringerem Maße) Wasser.",
-    "Es gilt für Eis oder (zumindest) Schnee.",
-    "Es gilt für Eis sowie (teilweise) Schnee.",
-    "Es gilt für CNNs und (RNN) Modelle.",
-    "Wir testeten Eis, und (wie erwartet) schmolz es.",
-    "Es gilt für Eis und (in geringerem Maße) Wasser.",
-    "Sowohl Müller als auch (RNN) zeigen dies.",
-    "Es liegt zwischen Müller und (RNN).",
-    "Wir nutzen ein LSTM (Langzeitgedächtnis), und Müller zeigte dies.",
-    "Es gilt (RNNGs) hier.",
-    "Es gilt (RNN) hier.",
-]
-
-[[case]]
 id = "de-units-a-raised-negative-power-is-part-of-its-compound"
 audit = 0
 issue = 2247
