@@ -11063,7 +11063,7 @@ expected = [
     "Light moves at 3 times 10 to the power of 8 metres per second and the flux was 2 times 10 to the power of minus 3 moles per square metre per second there.",
     "A bare 10 to the power of 8 metres per second, an area of 3 times 10 to the power of 8 square metres, a field of 10 to the power of 5 volts per metre and 10 to the power of 3 kilograms per cubic metre.",
     "Printed 3 times 10 to the power of 8 metres per second, 3 times 10 to the power of 8 metres per second, 3 times 10 to the power of 8 metres per second or 3 times 10 to the power of minus 3 metres per second.",
-    "Printed 3e-3 metres per second, 3e8 metres per second, 1.5E−3 kilograms, 2e+4 square metres or 2e-6m.",
+    "Printed 3 times 10 to the power of minus 3 metres per second, 3 times 10 to the power of 8 metres per second, 1.5 times 10 to the power of minus 3 kilograms, 2 times 10 to the power of 4 square metres or 2e-6m.",
 ]
 
 [[case]]
@@ -11079,7 +11079,7 @@ blocks = [
 ]
 expected = [
     "It needs 10 to the power of 8 x squared steps, 10 to the power of 8 y x squared steps and 3 times 10 to the power of 4 n squared steps.",
-    "We saw 2 times 10 to the power of 5 in total, 1e5 in total and 1e3 cells.",
+    "We saw 2 times 10 to the power of 5 in total, 10 to the power of 5 in total and 10 to the power of 3 cells.",
     "See Table 10 to the power of 3 m and Table 1e3 m.",
     "Take 10 to the power of 8 metres x squared or 10 to the power of 8 per second to the power of 5 here.",
 ]
@@ -12545,4 +12545,70 @@ expected = [
     "It is Figure 2 point 50 here.",
     "It is circa 10 to the power of 8 metres here.",
     "It is foo.10⁸ here.",
+]
+
+# ---- 26 Dec 2026: #2673, #2684 to #2687 -------------------------------------------------------
+
+[[case]]
+id = "numbers-a-caret-power-that-is-a-fraction"
+audit = 0
+issue = 2673
+goal = "A caret power that is a fraction is said as one, after a unit too; a bare '^3/2' stays with the other rules (#2673)."
+blocks = [
+    { kind = "paragraph", text = "It was 3 MPa m^1/2 here." },
+    { kind = "paragraph", text = "Use x^(1/2) and x^{-2/3} here." },
+    { kind = "paragraph", text = "The n^1/2-consistent one holds." },
+    { kind = "paragraph", text = "Take x^2^(1/2) here." },
+    { kind = "paragraph", text = "Here 3 MPa m^2/3 and x^2/3 stay apart." },
+]
+expected = [
+    "It was 3 megapascal metres to the power of 1 half here.",
+    "Use x to the power of 1 half and x to the power of minus 2 thirds here.",
+    "The n to the power of 1 half-consistent one holds.",
+    "Take x^2^(1 half) here.",
+    "Here 3 megapascal square metres/3 and x^2/3 stay apart.",
+]
+
+[[case]]
+id = "numbers-e-notation-is-a-power-of-ten"
+audit = 0
+issue = 2684
+goal = "A number in 'e' notation is said as a power of ten, a range of two with 'to'; a figure's part and a capital E with neither sign nor decimal part stay (#2684)."
+blocks = [
+    { kind = "paragraph", text = "We had p = 2.3e-5 there." },
+    { kind = "paragraph", text = "Rates of 1e-4–1e-2 and 2.50E-03 work." },
+    { kind = "paragraph", text = "See Fig. 1e-4 for cell 3E8 there." },
+]
+expected = [
+    "We had p equals 2.3 times 10 to the power of minus 5 there.",
+    "Rates of 10 to the power of minus 4 to 10 to the power of minus 2 and 2 point 5 0 times 10 to the power of minus 3 work.",
+    "See Figure 1e-4 for cell 3E8 there.",
+]
+
+[[case]]
+id = "numbers-a-mixed-number-is-one-number"
+audit = 0
+issue = 2685
+goal = "A whole number with a fraction is said as one number, with the unit after it; after a label word they are two (#2685)."
+blocks = [
+    { kind = "paragraph", text = "It took 2 1/2 years, then 5½ km." },
+    { kind = "paragraph", text = "It is 3 3/4 inches wide." },
+    { kind = "paragraph", text = "In Table 2 1/3 of it is new." },
+]
+expected = [
+    "It took 2 and a half years, then 5 and a half kilometres.",
+    "It is 3 and 3 quarters inches wide.",
+    "In Table 2 1 third of it is new.",
+]
+
+[[case]]
+id = "units-nanovolts"
+audit = 0
+issue = 2687
+goal = "'nV' is a listed unit (#2687)."
+blocks = [
+    { kind = "paragraph", text = "The noise was 5 nV here." },
+]
+expected = [
+    "The noise was 5 nanovolts here.",
 ]

@@ -320,7 +320,8 @@ def test_the_soft_sound_plays_once_for_each_silent_item_the_voice_passes(
     play_to(page, second + 0.6)
     pause(page)
     at_first, at_second = (tone["voice"] for tone in tones(page))
-    assert first <= at_first < second <= at_second
+    # the audio clock may stand some microseconds short of the item's time (#2681)
+    assert first - 0.001 <= at_first < second - 0.001 <= at_second
     assert flashes(page) == []
     # a page at rest holds no audio output open, which would keep the computer awake
     page.wait_for_function("() => window.output.state === 'suspended'")

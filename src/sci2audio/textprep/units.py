@@ -95,6 +95,7 @@ from sci2audio.textprep.notation import (
     ARROW_JOINS,
     DOUBLE_ARROW,
     FILE_NUMBER_DE,
+    FRACTION_POWER,
     LEFT_ARROW_TAIL,
     RANGE_TO_EN,
     SEE_CHAIN_DE,
@@ -1424,13 +1425,22 @@ def _unit_after_quantity(
 # "J." with its full stop where the sentence goes on is "Jahre", no joule: "12 J., 52 % w",
 # "5 J. beobachtet" (#2664)
 _YEARS_DE = re.compile(r"J\.(?=\s*[,;:)\]]|\s+[(\u2013a-zäöüß])")
+# ... and anywhere after a word that tells an age: "ü. 60 J.", "Alter 60 J." (#2687)
+_AGE_BEFORE = re.compile(
+    r"(?:(?<!\w)[üÜ]\.|(?<!\w)(?:Alter|Altersgruppe|[Ää]lter als|[Jj]ünger als)"
+    r"(?:\s+(?:von|ab|über|unter|bis))?)\s+\Z"
+)
 
 
 def _years_after(
     text: str, number: re.Match[str], start: int, end: int, table: _Table
 ) -> tuple[int, int, str, str] | None:
     """The German "J." at `start`, after the number ending at `end`, read "Jahre"."""
-    if table.language != "de" or (years := _YEARS_DE.match(text, start)) is None:
+    if table.language != "de":
+        return None
+    aged = _AGE_BEFORE.search(text, max(0, number.start() - 24), number.start())
+    years = _YEARS_DE.match(text, start) or (aged and re.compile(r"J(?=\.)").match(text, start))
+    if not years:
         return None
     one = _exactly_one(text, number)
     words = "Jahr" if one else "Jahre"
@@ -1715,6 +1725,8 @@ def _term(
     mark = table.words.decimal
     if UNSAID_UNIT_POWER[mark].match(text, end):
         raise _UnsaidPower
+    if FRACTION_POWER.match(text, end):
+        return _Term(unit, 1, per=per), end  # its power is the numbers step's (#2673)
     if (decimal := _DECIMAL_POWER[mark].match(text, end)) is not None:
         under = not per if decimal.group()[1] in _MINUS else per
         return _Term(unit, 0, per=under), decimal.end()

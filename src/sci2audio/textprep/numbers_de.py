@@ -79,11 +79,14 @@ from sci2audio.textprep.notation import (
     arrows,
     as_one_arrow,
     bracket_ranges,
+    e_numbers,
     exponent_words,
     fold,
+    fraction_powers,
     glued_to_a_word,
     in_a_glued_run,
     iso_dates,
+    mixed_numbers,
     pick,
     range_reason,
     roman_candidates,
@@ -107,7 +110,7 @@ from sci2audio.textprep.readings import (
     words_of,
 )
 from sci2audio.textprep.wording import wording_for
-from sci2audio.textprep.wordlists import abbreviations, opens_sentence
+from sci2audio.textprep.wordlists import abbreviations, opens_sentence, units
 
 # --- number words ----------------------------------------------------------------------------
 _ONES = ("", "ein", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun")
@@ -785,6 +788,27 @@ def unit_glued(text: str, at: int, language: str) -> bool:
     return found is not None and found.start == at
 
 
+def mixed_with_units(text: str, language: str) -> list[Candidate]:
+    """The mixed numbers, each with the unit after it, which the units step reads after a plain
+    number only: "5 1/2 h" is "5 and a half hours" (#2685). Borrowing that step's words is bound
+    by "A step that proposes another step's reading" in `readings.py`."""
+    found = []
+    for number in mixed_numbers(text, language):
+        if language == "de" and _power_left_after(text, number.end):
+            continue
+        after = text[number.end : number.end + WINDOW]
+        unit = first_from(readings_of("units", f"5{after}", language), 1)
+        if unit is not None and unit.start <= 1 + after.startswith((" ", "\u00a0")):
+            end = number.end + unit.end - 1
+            gap = "" if unit.words.startswith(" ") else " "
+            words = f"{number.replacement}{gap}{unit.words}"
+            reason = f'"{text[number.start : end]}" read as "{words}"'
+            found.append(Candidate(number.start, end, words, reason))
+        else:
+            found.append(number)
+    return found
+
+
 def read_with_its_unit(text: str, base: int, end: int, language: str) -> bool:
     """True if the units step reads the letter at `base` and its power, which ends at `end`,
     in one unit expression, whatever stands before it: "s⁻¹" in "3 × 10⁸ m s⁻¹" (#2577). It
@@ -1426,6 +1450,47 @@ def _ending(text: str, start: int, *, day: bool = False) -> str | None:
     return "er" if day else None
 
 
+# the prepositions that give a feminine noun with no article its dative ("in dritter Auflage");
+# not those that mostly stand before a measured number ("lag bei 3. Phase 2 begann"), nor those
+# that may ask for the accusative ("auf 2. Stelle")
+_BARE_DATIVE = frozenset({"in", "ab", "aus", "nach", "seit"})
+# nouns that say of what kind the noun before them is: "Effekte zweiter Ordnung"
+_KINDS = frozenset({"Ordnung", "Generation", "Wahl"})
+
+
+def _bare_ending(text: str, start: int, noun: str, after: str) -> str | None:
+    """The ending of an ordinal with no article before a feminine noun whose case the word
+    before tells ("in dritter Auflage", "Effekte zweiter Ordnung"), or before "Grades" (#2686);
+    `after` is what follows the noun: a number there makes it a label ("Phase 2")."""
+    if noun == "Grades":
+        return "en"
+    previous = _PREVIOUS_WORD.search(_before_read(text, start))
+    if previous is None or previous["dot"] or _NOUN_ENDINGS.get(noun) != "e":
+        return None
+    if re.match(r"\s*\d", after):
+        return None
+    word = previous["word"]
+    listed = units("de")
+    labels = listed.labels if listed else frozenset()
+    kind = noun in _KINDS and word[0].isupper() and word.lower() not in labels
+    return "er" if word.lower() in _BARE_DATIVE or kind else None
+
+
+# "25,- \u20ac": a price with no cents, the dash in their place
+_WHOLE_PRICE = re.compile(
+    r"(?<![\w.,/:-])(?P<euros>\d{1,3}(?:\.\d{3})*|\d+),[-\u2013\u2014]{1,2}\s?(?:\u20ac|EUR(?!\w)|Euro(?!\w))"
+)
+
+
+def _whole_prices(text: str) -> list[Candidate]:
+    """The prices with a dash for their cents: "25,- \u20ac" is "25 Euro" (#2687)."""
+    return [
+        Candidate(*m.span(), words, f'price "{m.group()}" read as "{words}"')
+        for m in _WHOLE_PRICE.finditer(text)
+        for words in [f"{m['euros'].replace('.', '')} Euro"]
+    ]
+
+
 def _after_preposition(text: str, start: int) -> bool:
     previous = _PREVIOUS_WORD.search(_before_read(text, start))
     return previous is not None and previous["word"].lower() in _PREPOSITIONS
@@ -1819,6 +1884,8 @@ def _ordinals(
             # ("Kap. drei") it is the same label on both runs alike (#1082)
             continue
         ending = set_by_word = _ending(seen, at, day=month)
+        if ending is None and following is not None:
+            ending = _bare_ending(seen, at, _label(noun, noun_dot), text[following.end() :][:3])
         if (
             ending is None
             and not _after_preposition(seen, at)
@@ -1885,7 +1952,9 @@ def _ordinal_lists(text: str, footnote: str | None = None) -> list[Candidate]:
         previous = _PREVIOUS_WORD.search(before)
         if (previous and previous["word"] in not_before) or _NUMBER_LIST_BEFORE.search(before):
             continue
-        ending = _ending(text, match.start(), day=month)
+        ending = _ending(text, match.start(), day=month) or _bare_ending(
+            text, match.start(), _label(word, dot), text[match.end("word") + dot :][:3]
+        )
         if ending is None and (previous is None or previous["word"].islower()):
             if _after_preposition(text, match.start()):
                 continue
@@ -1951,7 +2020,7 @@ def _ordinal_ahead(text: str, end: int, read_at: Container[int]) -> int | None:
 
 # --- N-de-7 fractions, N-de-8 ratios and times ----------------------------------------------
 _FRACTION = re.compile(
-    r"(?<![^\WxX])(?<![,/:\u2212-])"
+    r"(?<![^\WxX])(?<![,/:^\u2212-])"
     + _STOP_OR_SYMBOL
     + r"(?<!-\n)(?P<n>\d{1,3})/(?P<d>\d{1,3})(?![^\WxX]|[/:⁺⁻^-]|[.,]\d)"
 )
@@ -1995,13 +2064,14 @@ _TIME_BEFORE = re.compile(r"\b(?:um|ab|gegen|von|bis|zwischen|seit|und)\s+\Z", r
 
 
 # a letter power after the number: "1/5 m⁶" is left as printed, since "m⁶" after "5 " is
-# (`_LETTER_POWER`), after "Fünftel " it is not
-_LETTER_POWER_AFTER = re.compile(r"\s[^\W\d_][⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]")
+# (`_LETTER_POWER`), after "Fünftel " it is not; a caret power too ("1/3 R^2", #2688)
+_LETTER_POWER_AFTER = re.compile(r"\s[^\W\d_](?:[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]|\^[+\u2212({-]?\d)")
 # ... and a letter power that ends a unit chain after it ("2/3 m s⁻²", "3/4 kg m²"), if the
 # powers rule leaves that power to the units step after the printed number (`_unit_chain`):
 # after the fraction's words it would read it (#359)
 _CHAIN_POWER_AFTER = re.compile(
-    r"\s(?:[^\W\d_]{1,3}[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]*[\s·⋅]+)+(?P<base>[^\W\d_])[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]"
+    r"\s(?:[^\W\d_]{1,3}[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]*[\s·⋅]+)+(?P<base>[^\W\d_])"
+    r"(?:[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]|\^[+\u2212({-]?\d)"
 )
 
 
@@ -2580,6 +2650,10 @@ def find_numbers_de(
             *found_arrows,
             *verse_candidates(text, "de"),
             *bracket_ranges(text, "bis"),
+            *fraction_powers(text, "de", "hoch"),
+            *mixed_with_units(text, "de"),
+            *_whole_prices(text),
+            *e_numbers(text, "de", "mal", "hoch", "bis"),
             *dates,
             *_ordinal_lists(text, footnote),
             *_ordinals(text, after, footnote),

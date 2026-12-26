@@ -340,6 +340,12 @@ plural = "Volt"
 gender = "n"
 
 [[unit]]
+printed = ["nV"]
+singular = "Nanovolt"
+plural = "Nanovolt"
+gender = "n"
+
+[[unit]]
 printed = ["mV"]
 singular = "Millivolt"
 plural = "Millivolt"

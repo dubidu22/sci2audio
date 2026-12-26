@@ -666,6 +666,131 @@ def bracket_ranges(text: str, word: str) -> list[Candidate]:
     return found
 
 
+# a caret power that is a fraction: in brackets ("x^(1/2)", "x^{-2/3}"), or a bare "^1/2",
+# since nobody prints a power of 1; "x^3/2" may be the cube over two and stays the other rules'
+# (#2673). Not after a power, whose chain is left as printed, nor before what may go on it.
+FRACTION_POWER = re.compile(
+    r"\^(?:(?P<open>[({])(?P<sign>[\u2212-]?)(?P<n>[1-9])/(?P<d>[2-9])[)}]"
+    r"|(?P<minus>[\u2212-]?)1/(?P<root>[2-9])(?![:/]|-(?![^\W\d_])|[.,]\d))"
+    r"(?![\w\u207a\u207b^" + SUPERSCRIPTS + "])"
+)
+_FRACTION_NAMES = {
+    "en": (["half", "third", "quarter", "fifth", "sixth", "seventh", "eighth", "ninth"], "s"),
+    "de": (
+        ["halb", "Drittel", "Viertel", "Fünftel", "Sechstel", "Siebtel", "Achtel", "Neuntel"],
+        "",
+    ),
+}
+
+
+def fraction_powers(text: str, language: str, power: str) -> list[Candidate]:
+    """Each caret power that is a fraction, said after the `power` words: "x^(1/2)" is "x to
+    the power of 1 half", "x hoch ein halb" (#2673)."""
+    names, many = _FRACTION_NAMES[language]
+    found = []
+    for match in FRACTION_POWER.finditer(text):
+        base = text[max(0, match.start() - 2) : match.start()]
+        if not base or not (base[-1].isalnum() or base[-1] in ")]}") or base[0] == "^":
+            continue
+        n, d = int(match["n"] or 1), int(match["d"] or match["root"])
+        name = names[d - 2]
+        if n > 1:
+            name = {"half": "halves", "halb": "Halbe"}.get(name, name + many)
+        count = "ein" if n == 1 and language == "de" else str(n)
+        minus = "minus " if match["sign"] or match["minus"] else ""
+        words = f" {power} {minus}{count} {name}"
+        reason = f'power "{match.group()}" read as "{words.strip()}"'
+        found.append(Candidate(match.start(), match.end(), words, reason))
+    return found
+
+
+# a whole number and a fraction printed after it: "2 1/2", "2\u00bd" (#2685)
+_FRACTION_SIGNS = {
+    "\u00bd": (1, 2),
+    "\u00bc": (1, 4),
+    "\u00be": (3, 4),
+    "\u2153": (1, 3),
+    "\u2154": (2, 3),
+}
+_MIXED = re.compile(
+    r"(?<![\w.,/:^\u2013\u2212-])(?<!\d )(?P<whole>[1-9]\d?)"
+    rf"(?:[ \u00a0]?(?P<sign>[{''.join(_FRACTION_SIGNS)}])|[ \u00a0](?P<n>[1-7])/(?P<d>[2348]))"
+    r"(?![\w/:\u207a\u207b^-]|[.,]\d)"
+)
+
+
+def mixed_numbers(text: str, language: str) -> list[Candidate]:
+    """Each whole number with a fraction, said as one number: "2 1/2" is "2 and a half",
+    "zweieinhalb" (#2685). After a label word ("Table 2 1/3 of") they are two numbers."""
+    names, many = _FRACTION_NAMES[language]
+    found = []
+    for match in _MIXED.finditer(text):
+        sign = _FRACTION_SIGNS.get(match["sign"] or "")
+        n, d = sign or (int(match["n"]), int(match["d"]))
+        if n >= d or (sign is None and slash_labels(text, match.start(), language)):
+            continue
+        whole = match["whole"]
+        if language == "de":
+            part = f"{'ein' if n == 1 else n} {names[d - 2]}"
+            words = (
+                f"{_HALVES_DE[int(whole)]}einhalb"
+                if (2 * n == d and int(whole) in _HALVES_DE)
+                else f"{whole} und {part}"
+            )
+        else:
+            part = f"a {names[d - 2]}" if n == 1 else f"{n} {names[d - 2]}{many}"
+            words = f"{whole} and {part}"
+        reason = f'"{match.group()}" read as "{words}"'
+        found.append(Candidate(match.start(), match.end(), words, reason))
+    return found
+
+
+_HALVES_DE = dict(
+    enumerate("ein zwei drei vier fünf sechs sieben acht neun zehn elf zwölf".split(), 1)  # noqa: SIM905
+)
+
+
+# a number in a computer's notation for powers of ten: "2.3e-5", "1e-4", "1.5E6", "1e6"; a
+# capital "E" with neither a sign nor a decimal part may be a name ("3E8")
+_E_NUMBER = (
+    r"(?:\d{1,3}(?:[.,]\d{1,6})?(?:e|E(?=[+\u2212-]))|\d{1,3}[.,]\d{1,6}E)[+\u2212-]?0{0,2}\d{1,3}"
+)
+_E_NUMBERS = re.compile(
+    rf"(?<![\w.,/:^\u2013-])(?P<first>{_E_NUMBER})(?:\s?[\u2013-]\s?(?P<last>{_E_NUMBER}))?"
+    r"(?![\w\u207a\u207b^/:\u2013\u2212-]|[.,]\w)"
+)
+
+
+def e_numbers(text: str, language: str, times: str, power: str, to: str) -> list[Candidate]:
+    """Each number in "e" notation, or a range of two, said as a power of ten: "2.3e-5" is
+    "2.3 times 10 to the power of minus 5" (#2684)."""
+    found = []
+    for match in _E_NUMBERS.finditer(text):
+        if slash_labels(text, match.start(), language):
+            continue  # "Fig. 1e-4": the figure's part
+        ends = [
+            _e_words(end, language, times, power) for end in (match["first"], match["last"]) if end
+        ]
+        words = f" {to} ".join(ends)
+        reason = f'"{match.group()}" read as "{words}"'
+        found.append(Candidate(match.start(), match.end(), words, reason))
+    return found
+
+
+def _e_words(number: str, language: str, times: str, power: str) -> str:
+    mantissa, exponent = re.split("[eE]", number)
+    whole, _, fraction = mantissa.replace(",", ".").partition(".")
+    if fraction and language == "de":
+        said = f"{whole} Komma {' '.join(fraction)}"
+    elif fraction.endswith("0"):  # as a decimal with trailing zeros reads (N4)
+        said = f"{whole} point {' '.join(fraction)}"
+    else:
+        said = mantissa
+    minus = "minus " if exponent[0] in "\u2212-" else ""
+    ten = f"10 {power} {minus}{int(exponent.lstrip('+\u2212-'))}"
+    return ten if said == "1" else f"{said} {times} {ten}"
+
+
 def verse_candidates(text: str, language: str) -> list[Candidate]:
     """The chapter and verse of each Bible verse, set apart by a comma (#2668)."""
     return [
