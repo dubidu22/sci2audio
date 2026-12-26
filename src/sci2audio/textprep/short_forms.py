@@ -58,6 +58,17 @@ _ENGLISH = (
         re.compile(r"(?<![\w/])\d+(?:st|nd|rd|th)(?P<short>/)(?=\d+(?:st|nd|rd|th)(?![\w/]))"),
         " and ",
     ),
+    # "a risk of 1/1,000", "72 bpm", "fn. 5" (#2772)
+    (
+        re.compile(
+            r"(?<![\w/.,])1(?P<short>/)(?=\d{1,3}(?:,\d{3})+(?!\w|[,./]\d|/|\s(?:scale|sec|mm|s\b)"
+            r"|\sof\s(?:the|an?|its)\b))"
+        ),
+        " in ",
+    ),
+    (re.compile(r"(?<=\d\s)(?P<short>bpm)(?!\w)"), "beats per minute"),
+    (re.compile(r"(?<![\w.])(?P<short>fn\.)(?=\s\d)"), "footnote"),
+    (re.compile(r"(?<![\w.])(?P<short>fns\.)(?=\s\d)"), "footnotes"),
     (re.compile(r"(?<![\w/])(?P<short>w/o(?:ut)?)(?=\s[^\W_])"), "without"),
     (re.compile(r"(?:(?<=\sand\s)|(?<=\sor\s))(?P<short>w/o)(?=\Z|[.,;)](?!\w))"), "without"),
     # not "w/w", "w/v" (by weight) nor "5 w/ 3"
@@ -107,6 +118,11 @@ _GERMAN = (
     (re.compile(r"(?<![\w.])(?<!\d\s)(?P<short>Sek\.\sII)(?!\w|\.\w)"), "Sekundarstufe 2"),
     (re.compile(r"(?<![\w.])(?<!\d\s)(?P<short>Sek\.\sI)(?!\w|\.\w)"), "Sekundarstufe 1"),
     (re.compile(r"(?<!\w)(?P<short>MwSt\.?)(?!\w)"), "Mehrwertsteuer"),
+    # people counted, a time, and how a drug is given (#2772)
+    (re.compile(r"(?:(?<=\d\s)|(?<=Mio\.\s)|(?<=Millionen\s))(?P<short>Einw\.)"), "Einwohner"),
+    (re.compile(r"(?<![\w.])(?P<short>gg\.)(?=\s\d{1,2}(?:[:.]\d\d)?\sUhr)"), "gegen"),
+    (re.compile(r"(?<![\w.])(?P<short>i\.\s?v\.)(?!\s?\w\.)"), "intravenös"),
+    (re.compile(r"(?<![\w.])(?P<short>s\.c\.)(?!\s?\w\.)"), "subkutan"),
     # a town by its river, a ruling, a semester, a type's Roman number (#2764)
     (re.compile(r"(?<=\bFrankfurt)(?P<short>/(?:Main(?!\w)|M\.)|\sa\.\s?M\.)"), " am Main"),
     (

@@ -51,11 +51,12 @@ _SHARE = re.compile(
 )
 # no bare "than" and no sign: "3x < 2y" is "3 times less than 2y" on a second run
 _AGE_WORD = (
-    r"(?:aged?(?: of| range| between)?|for|after|within|over|under|every|last|past|least"
+    r"(?:[Aa]ged?(?: of| range| between)?|for|after|within|over|under|every|last|past|least"
     r"|(?:older|younger|longer|more) than|about|by|median|mean|of)"
 )
 _YEARS = re.compile(
-    rf"(?:(?<!\w)(?P<before>{_AGE_WORD})[ \u00a0]?)?(?<![\w.,])(?:\d+(?:\.\d+)?(?P<to> ?[\u2013-] ?"
+    rf"(?:(?<!\w)(?P<before>{_AGE_WORD}(?:[ \u00a0](?:was|is))?)[ \u00a0]?)?"
+    r"(?<![\w.,])(?:\d+(?:\.\d+)?(?P<to> ?[\u2013-] ?"
     r"| to | and | or ))?(?P<n>\d+(?:\.\d+)?)(?P<y>[ \u00a0]?y)(?![\w/^\u00b2\u00b3\u207a\u207b-])"
     r"(?P<after> (?:old|follow|of (?:age|follow|treatment)|later|ago|earlier|duration|survival)"
     r"|(?=\Z|[.,;:)](?!\w)"

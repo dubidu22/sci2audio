@@ -218,7 +218,7 @@ YEAR_WORDS = frozenset(
 # words before a number that make it a year unless a noun follows ("seit 1998 gibt es", but
 # "um 1500 Teilnehmer")
 _MAYBE_YEAR_WORDS = frozenset(
-    {"seit", "bis", "ab", "um", "von", "zwischen", "im", "anfang", "mitte", "ende"}
+    {"seit", "bis", "ab", "um", "von", "zwischen", "zw", "im", "anfang", "mitte", "ende"}
 )
 # nouns before a number that make it a year as the words above do, printed with a capital
 # ("Ausgabe 1998", but "er stand 1998"; "Stand 1500 Punkte" is a count, #591). Not in
@@ -277,7 +277,9 @@ def _is_year(
     if word in YEAR_WORDS:
         return True
     if not (edition or word in _MAYBE_YEAR_WORDS) or (
-        colon is None and previous["dot"] and word != "jg"  # "Jg. 1980", read "Jahrgang 1980"
+        colon is None
+        and previous["dot"]
+        and word not in ("jg", "zw")  # read "Jahrgang 1980", "zwischen 1990"
     ):
         return False
     range_before = _RANGE_BEFORE.search(before, 0, previous.start()) if word == "bis" else None
@@ -1447,11 +1449,17 @@ def _before_read(text: str, start: int) -> str:
     return text_before(text, read[0]) + read[1] + " "
 
 
+# "am 3.5. und 4.5.2019": the second date takes the case of the first (#2772)
+_DATE_AND = re.compile(r"(?<![\w.,/:\u2013-])\d{1,2}\.(?:\d{1,2}\.(?:\d{4})?)?\s(?:und|oder)\s\Z")
+
+
 def _ending(text: str, start: int, *, day: bool = False) -> str | None:
     """The ending an ordinal at `start` takes from the word before it, if one decides it."""
     before = _before_read(text, start)
     if day and _RANGE_DASH_BEFORE.search(before):
         return "en"  # "1.3.2020–11.3.2020": the dash is read "bis", as in "bis 11.3.2020"
+    if day and (first := _DATE_AND.search(before)):
+        return _ending(before, first.start(), day=True)
     previous = _PREVIOUS_WORD.search(before)
     if previous is not None and previous["dot"] and previous["word"] == "v":
         return "en"  # "BGH v. 22.06.2011": "v." is "vom"
@@ -1550,6 +1558,11 @@ def _date_words(
 ) -> str | None:
     # the second date of a range is read as after "bis": "bis fünften April" (#318, #334)
     ending = "en" if paired else _ending(text, start, day=True)
+    if ending is None and year:
+        # "seit 1.1.2020" is "seit erstem Januar 2020"; "in 1.1.2020" is a version
+        previous = _PREVIOUS_WORD.search(_before_read(text, start))
+        if previous and previous["word"].lower() in ("seit", "ab", "nach"):
+            ending = "em"
     if ending is None:
         return None
     words = f"{ordinal(day, ending)} {MONTHS[month - 1]}"

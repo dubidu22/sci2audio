@@ -11516,3 +11516,20 @@ expected = [
     "Minimal 5 Personen kamen in die katholische Kirche östlich von Bonn, 50 Grad nördlicher Breite.",
     "Der Preis inklusive Mehrwertsteuer steht in Band 3, Heft 2, für die Sekundarstufe 2.",
 ]
+
+[[case]]
+id = "de-dates-in-pairs-and-time-spans"
+audit = 0
+issue = 2772
+language = "de"
+goal = "Das zweite Datum nach 'und' beugt sich wie das erste, ein Datum nach 'seit' oder 'ab' wird gelesen, und vor einer Zeitspanne heißt '<' 'weniger als'."
+blocks = [
+    { kind = "paragraph", text = "Am 3.5. und 4.5.2019 fand die Tagung statt; seit 1.1.2020 ruht sie." },
+    { kind = "paragraph", text = "Es dauerte in < 5 min an, sonst (> 24 h), bei p < 0,05." },
+    { kind = "paragraph", text = "Zw. 1990 u. 2000 gab es 5,3 Mio. Einw. und 10 mg i.v. gg. 17 Uhr." },
+]
+expected = [
+    "Am dritten Mai und vierten Mai 2019 fand die Tagung statt; seit erstem Januar 2020 ruht sie.",
+    "Es dauerte in weniger als 5 Minuten an, sonst (mehr als 24 Stunden), bei p kleiner als 0 Komma 0 5.",
+    "Zwischen 19 hundert 90 und 2000 gab es 5 Komma 3 Millionen Einwohner und 10 Milligramm intravenös gegen 17 Uhr.",
+]

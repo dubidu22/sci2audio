@@ -13624,3 +13624,18 @@ expected = [
     "At 09:30 hours she left.",
     "Figure 3 B-cell counts rose.",
 ]
+
+[[case]]
+id = "risks-heartbeats-and-ages-in-sentences"
+audit = 0
+issue = 2772
+language = "en"
+goal = "A risk of one in a thousand and more is said with 'in', heartbeats and footnotes in words, and an age told in 'y' with 'was' before it in years."
+blocks = [
+    { kind = "paragraph", text = "The risk fell from 1/1,000 to 1/10,000, see fn. 5." },
+    { kind = "paragraph", text = "Mean age was 45.3 y and the heart rate 72 bpm." },
+]
+expected = [
+    "The risk fell from 1 in 1,000 to 1 in 10,000, see footnote 5.",
+    "Mean age was 45.3 years and the heart rate 72 beats per minute.",
+]
