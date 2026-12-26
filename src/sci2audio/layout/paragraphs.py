@@ -53,6 +53,7 @@ from __future__ import annotations
 
 import itertools
 import re
+from collections.abc import Sequence
 
 from sci2audio.core import Block, BlockKind, Box, Part, TextLine, TextRun
 from sci2audio.layout.captions import opens_caption
@@ -262,7 +263,7 @@ def _band(pieces: list[Element], settings: LayoutSettings) -> Box:
             continue
         runs = [
             (r.size, r.box, len(r.text.strip()))
-            for r in piece.line.runs
+            for r in _past_drop_capital(piece.line.runs, settings)
             if r.box is not None and r.text.strip()
         ]
         if runs:
@@ -276,6 +277,18 @@ def _band(pieces: list[Element], settings: LayoutSettings) -> Box:
     top = _weighted_median([box.y0 for box, _ in base], weights)
     bottom = _weighted_median([box.y1 for box, _ in base], weights)
     return Box(min(p.box.x0 for p in pieces), top, max(p.box.x1 for p in pieces), bottom)
+
+
+def _past_drop_capital(runs: Sequence[TextRun], settings: LayoutSettings) -> Sequence[TextRun]:
+    """A line's runs without the drop capital that opens it: the capital reaches down over the
+    next lines, its own line's other letters do not (#2650)."""
+    if not runs:
+        return runs
+    letter, rest = runs[0], runs[1:]
+    capital = len(letter.text.strip()) == 1 and letter.text.strip().isalpha()
+    if not capital or not any(r.box is not None and r.text.strip() for r in rest):
+        return runs
+    return rest if letter.size >= settings.drop_capital * letter_size(rest) else runs
 
 
 def _weighted_median(values: list[float], weights: list[int]) -> float:

@@ -1929,7 +1929,7 @@ def _opened_by(letter: str, size: float, height: float, beside: int, under: int)
 
 
 def _words(*blocks: str) -> list[str]:
-    """The blocks' words: the line beside the capital's own, whose boxes overlap, is read
+    """The blocks' words: without the runs' own boxes, the line beside the capital's is read
     with it as one printed line, joined by a space and no line break."""
     return [" ".join(block.split()) for block in blocks]
 
@@ -1940,6 +1940,25 @@ def test_the_line_under_a_drop_capital_goes_on_in_its_paragraph(beside: int) -> 
     back at the column's edge, is no new entry of a list with hanging indents."""
     text = _opened_by("B", 15.0 * beside, PITCH * beside, beside, 3)
     assert _words(*paragraphs(build_document(content(text)))) == _words(joined(text))
+
+
+@pytest.mark.parametrize("beside", [2, 3, 4])
+def test_a_word_split_at_the_end_of_a_drop_capitals_line_is_mended(beside: int) -> None:
+    """#2650: the capital's box reaches down over the next line, but the two are two printed
+    lines, so a line break stands between them and the hyphens step mends the word."""
+    size, height = 15.0 * beside, PITCH * beside
+    text = _opened_by("B", size, height, beside, 3)
+    letter, own = text[0].runs
+    boxes = (Box(LEFT, 100, LEFT + 20, 100 + height), Box(LEFT + 20, 100, RIGHT, 110))
+    runs = (
+        replace(letter, box=boxes[0]),
+        replace(own, text="iology is said to lack experi-", box=boxes[1]),
+    )
+    text[0] = replace(text[0], runs=runs)
+    text[1] = line("ments of its own", LEFT + 25, 100 + PITCH, RIGHT)
+    found = paragraphs(build_document(content(text)))
+    assert len(found) == 1
+    assert found[0].startswith("Biology is said to lack experi-\nments of its own\n")
 
 
 def test_a_paragraph_after_one_with_a_drop_capital_starts_afresh() -> None:
