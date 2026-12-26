@@ -3186,19 +3186,29 @@ class _Rules:
         """`heads` cut into runs: brackets one after another, each with a decision kept by
         `_run_item` or `_decided` and set apart only by a join or white space (#111, #1392).
         A run holds at most one bracket that keeps text of its own (#2016), and one that
-        stays as printed only where a join word sets it apart (#2141)."""
+        stays as printed only where a join word sets it apart (#2141) — before an aside
+        citation, or after one only where a pair word needs both (#2579)."""
         runs: list[list[_Bracket]] = []
         keeps = False  # the last run holds a bracket that keeps text of its own
         for node in heads:
             item = self._run_items.get(node.open)
             if runs and item is not None:
                 ahead = self._run_items.get(runs[-1][-1].open)
+                first = self._run_items.get(runs[-1][0].open)
                 whole = item.whole or (ahead is not None and ahead.whole)
                 gap = self.run_word_join if whole else self.run_gap
+                # a bracket that stays as printed after a citation ("ice (Smith, 2019) and
+                # (to a lesser degree) water") may have its join word needed by the sentence,
+                # so it joins the run only where a pair word needs both (#2579, #2227)
+                after_pair = not item.whole or (
+                    first is not None
+                    and self._previous_word(text, first.start) in self.words.pair_words
+                )
                 if (
                     ahead is not None
                     and item.start == node.open
                     and not (item.keeps and keeps)
+                    and after_pair
                     and (
                         gap.fullmatch(text, ahead.end, node.open)
                         or self._frame_gap(text, runs[-1][0], ahead.end, node.open)
