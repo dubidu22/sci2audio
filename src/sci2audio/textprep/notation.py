@@ -783,7 +783,7 @@ def ratios(text: str, x_read: Callable[[str, int], bool] | None = None) -> list[
             continue  # "0x2:1": likewise
         if _RANGE_AFTER.match(text, match.end()):
             continue  # "8:64–77": a volume and its pages
-        if _is_time(text, match):
+        if _is_time(text, match) or standard_year(text, match):
             continue
         start = match.start() + len(match["a"])
         words = f"{match['a']} to {match['b']}"
@@ -791,6 +791,55 @@ def ratios(text: str, x_read: Callable[[str, int], bool] | None = None) -> list[
             Candidate(start, start + 1, " to ", f'ratio "{match.group()}" read as "{words}"')
         )
     return found
+
+
+# "ISO 9001:2015", "DIN EN ISO 13485:2016", "ISO/IEC 27001:2022": a standard's number and its
+# year, which are no ratio (#2658)
+_STANDARD_BODY = r"(?:ISO|IEC|DIN|EN|IEEE|ASTM|ANSI|BS|NF|VDE|ÖNORM)"
+_STANDARD_BEFORE = re.compile(rf"(?<![\w-]){_STANDARD_BODY}(?:[ /-]{_STANDARD_BODY})*[ \n]\Z")
+_STANDARD_NUMBER = re.compile(
+    rf"(?<![\w-]){_STANDARD_BODY}(?:[ /-]{_STANDARD_BODY})*[ \n]{UNSIGNED}:\Z"
+)
+_STANDARD_YEAR = re.compile(r"(?:19|20)\d\d")
+
+
+def standard_year(text: str, match: re.Match[str]) -> bool:
+    """True if the ratio matched is the number of a standard and its year."""
+    return bool(
+        _STANDARD_YEAR.fullmatch(match["b"])
+        and _STANDARD_BEFORE.search(text_before(text, match.start()))
+    )
+
+
+# words that number things beside the units step's own labels, and those of its labels that
+# take a fraction ("the number 1/2", "in 1/2 of the cases", "Satz 1/2" is one)
+_MORE_LABELS = {
+    "en": frozenset({"grade", "grades", "class", "category", "categories", "day", "days", "week"})
+    | {"weeks", "windows", "macos", "ios", "android", "question", "questions", "volume", "vol."}
+    | {"issue", "vols.", "january", "february", "march", "april", "june", "july"}
+    | {"august", "september", "october", "november", "december"},
+    "de": frozenset({"grad", "grade", "kategorie", "kategorien", "tag", "tage", "woche"})
+    | {"wochen", "windows", "macos", "ios", "android", "stadium", "stadien", "note", "ausgabe"}
+    | {"punkt", "punkte", "studienphase"},
+}
+_NO_SLASH_LABELS = frozenset({"number", "numbers", "set", "sets", "case", "cases", "fall"})
+_LABEL_BEFORE_SLASH = re.compile(r"(?<![\w-])(?P<word>[^\W\d_]+\.?)[ \n]\Z")
+
+
+def slash_labels(text: str, start: int, language: str) -> bool:
+    """True if the two numbers with a slash at `start` stand after a word that numbers things:
+    "grade 3/4 toxicity", "Windows 10/11", "Phase 2/3" (#2663)."""
+    word = _LABEL_BEFORE_SLASH.search(text_before(text, start))
+    if word is None:
+        return False
+    label, listed = word["word"].lower(), units(language)
+    known = _MORE_LABELS[language] | (listed.labels if listed else frozenset())
+    return label in known and label not in _NO_SLASH_LABELS
+
+
+def after_standard(before: str) -> bool:
+    """True if `before` ends in a standard's number and the colon before its year."""
+    return _STANDARD_NUMBER.search(before) is not None
 
 
 def _number_before_x(text: str, start: int) -> int | None:

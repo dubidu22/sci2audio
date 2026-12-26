@@ -4876,8 +4876,8 @@ expected = [
     "Table 1 to 2: Means.",
     "Figures 2 to 4 is skipped.",
     "Figures 2 to 4. Values.",
-    "Figure 1 half is skipped.",
-    "Figure 1 half shows x.",
+    "Figure 1 and 2 is skipped.",
+    "Figure 1 and 2 shows x.",
     "Figure 10 to the power of 6 is skipped.",
     "Figure 10 to the power of 6 shows x.",
     "Figure 3 times is skipped.",
@@ -11836,6 +11836,90 @@ expected = [
     "The data are for more.",
     "The data are %x more.",
     "The data are €uro more.",
+]
+
+[[case]]
+id = "numbers-a-year-after-a-quarter-or-half"
+audit = 0
+issue = 2655
+language = "en"
+goal = "A four-digit year right after a quarter, a half or a financial year is no count."
+blocks = [
+    { kind = "paragraph", text = "Sales grew in Q3 2020 vs. Q2." },
+    { kind = "paragraph", text = "In H1 2019 sales rose." },
+    { kind = "paragraph", text = "The FY 2020 results were good." },
+    { kind = "paragraph", text = "It had 2020 samples." },
+    { kind = "paragraph", text = "Q3 1234 samples were lost." },
+]
+expected = [
+    "Sales grew in Q3 2020 vs. Q2.",
+    "In H1 2019 sales rose.",
+    "The FY 2020 results were good.",
+    "It had 2,020 samples.",
+    "Q3 1,234 samples were lost.",
+]
+
+[[case]]
+id = "numbers-a-price-keeps-its-two-decimals"
+audit = 0
+issue = 2657
+language = "en"
+goal = "A number with two decimals beside a currency sign is a price, which the voice says; other trailing zeros are still read."
+blocks = [
+    { kind = "paragraph", text = "It costs $12.50 today." },
+    { kind = "paragraph", text = "It fell to £9.90." },
+    { kind = "paragraph", text = "It costs 12.50 €." },
+    { kind = "paragraph", text = "It cost US$1,200.50 then." },
+    { kind = "paragraph", text = "It weighs 12.50 kg." },
+    { kind = "paragraph", text = "The rate is $1.500." },
+]
+expected = [
+    "It costs $12.50 today.",
+    "It fell to £9.90.",
+    "It costs 12.50 €.",
+    "It cost US$1,200.50 then.",
+    "It weighs 12 point 5 0 kilograms.",
+    "The rate is $1 point 5 0 0.",
+]
+
+[[case]]
+id = "numbers-a-standard-and-its-year-are-no-ratio"
+audit = 0
+issue = 2658
+language = "en"
+goal = "The number of a standard and its year are no ratio, and the year is no count."
+blocks = [
+    { kind = "paragraph", text = "ISO 9001:2015 applies." },
+    { kind = "paragraph", text = "We follow ISO/IEC 27001:2022." },
+    { kind = "paragraph", text = "We found a ratio of 9001:2015." },
+]
+expected = [
+    "ISO 9001:2015 applies.",
+    "We follow ISO/IEC 27001:2022.",
+    "We found a ratio of 9001 to 2015.",
+]
+
+[[case]]
+id = "numbers-two-labels-with-a-slash-are-no-fraction"
+audit = 0
+issue = 2663
+language = "en"
+goal = "Two numbers that follow each other with a slash after a word that numbers things are two labels, joined by 'and'; elsewhere they are a fraction."
+blocks = [
+    { kind = "paragraph", text = "Grade 3/4 toxicity was rare." },
+    { kind = "paragraph", text = "It is a phase 1/2 trial." },
+    { kind = "paragraph", text = "It runs on Windows 10/11." },
+    { kind = "paragraph", text = "See Figs. 1/2." },
+    { kind = "paragraph", text = "The number 1/2 is small." },
+    { kind = "paragraph", text = "About 9/10 patients came." },
+]
+expected = [
+    "Grade 3 and 4 toxicity was rare.",
+    "It is a phase 1 and 2 trial.",
+    "It runs on Windows 10 and 11.",
+    "See Figures 1 and 2.",
+    "The number 1 half is small.",
+    "About 9 tenths patients came.",
 ]
 
 [[case]]

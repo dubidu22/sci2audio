@@ -6334,7 +6334,7 @@ expected = [
 id = "de-ordinal-after-a-range-en-dash"
 audit = 0
 issue = 1841
-goal = "A German ordinal glued after the en dash of a range the numbers step reads 'bis' is read as the date it is on the first run, as the second run reads it after 'bis' ('5–3. Mai' is '5 bis dritten Mai'); a year read in hundreds before the dash follows it. A range whose first day has its own full stop ('vom 1.–3. Mai') stays as printed, as before, and so does one glued to a word's full stop, which is left whole for the citations step (#1807, #1841)."
+goal = "A German ordinal glued after the en dash of a range the numbers step reads 'bis' is read as the date it is on the first run, as the second run reads it after 'bis' ('5–3. Mai' is '5 bis dritten Mai'); a year read in hundreds before the dash follows it. A range whose first day has its own full stop ('vom 1.–3. Mai') reads both days (#2660); one glued to a word's full stop is left whole for the citations step (#1807, #1841)."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "Es war 5–3. Mai hier." },
@@ -6349,7 +6349,7 @@ expected = [
     "Es war 12 hundert 34 bis dritten Mai hier.",
     "Es war 5 bis dreißigsten Juni hier.",
     "Es war 5 bis 3. Kapitel hier.",
-    "Der Kurs lief vom 1.–3. Mai hier.",
+    "Der Kurs lief vom ersten bis dritten Mai hier.",
     "Sie wohnen im Haus.5–3. Mai hier.",
 ]
 
@@ -9834,6 +9834,151 @@ expected = [
     "Die Daten stehen für Details.",
     "Die = %x mehr",
     "Die = €uro mehr",
+]
+
+[[case]]
+id = "de-units-millions-before-a-unit-are-plural"
+audit = 0
+issue = 2654
+language = "de"
+goal = "'Mio.' and 'Mrd.' before a unit take the number's plural, as they do alone."
+blocks = [
+    { kind = "paragraph", text = "Es kostet 3,5 Mio. €." },
+    { kind = "paragraph", text = "Es kostet 5 Mrd. € jährlich." },
+    { kind = "paragraph", text = "Es kostet 1 Mrd. €." },
+    { kind = "paragraph", text = "Es kostet 5 Mrd €." },
+]
+expected = [
+    "Es kostet 3 Komma 5 Millionen Euro.",
+    "Es kostet 5 Milliarden Euro jährlich.",
+    "Es kostet eine Milliarde Euro.",
+    "Es kostet 5 Milliarden Euro.",
+]
+
+[[case]]
+id = "de-numbers-a-comma-decimal-without-its-zero-after-a-sign"
+audit = 0
+issue = 2656
+language = "de"
+goal = "A decimal printed without its zero is read after a comparison sign, as the form with a point is; a comma anywhere else starts no number."
+blocks = [
+    { kind = "paragraph", text = "Der Effekt war klein, p < ,05." },
+    { kind = "paragraph", text = "Es gilt p<,001, d = 0,78." },
+    { kind = "paragraph", text = "Das Modell (R² = ,45) passt." },
+    { kind = "paragraph", text = "Es gilt r = −,45." },
+    { kind = "paragraph", text = "Es gilt p < ,05/3." },
+    { kind = "paragraph", text = "Er kam ,5 Minuten zu spät." },
+]
+expected = [
+    "Der Effekt war klein, p kleiner als 0 Komma 0 5.",
+    "Es gilt p kleiner als 0 Komma 0 0 1, d gleich 0 Komma 7 8.",
+    "Das Modell (R Quadrat gleich 0 Komma 4 5) passt.",
+    "Es gilt r gleich −0 Komma 4 5.",
+    "Es gilt p kleiner als ,05/3.",
+    "Er kam ,5 Minuten zu spät.",
+]
+
+[[case]]
+id = "de-numbers-a-standard-and-its-year-are-no-ratio"
+audit = 0
+issue = 2658
+language = "de"
+goal = "Die Nummer einer Norm und ihr Jahr sind kein Verhältnis."
+blocks = [
+    { kind = "paragraph", text = "Das Verfahren gem. ISO 9001:2015 gilt." },
+    { kind = "paragraph", text = "Es steht im Verhältnis 1:2." },
+]
+expected = [
+    "Das Verfahren gemäß ISO 9001:2015 gilt.",
+    "Es steht im Verhältnis 1 zu 2.",
+]
+
+[[case]]
+id = "de-numbers-two-years-with-a-slash-are-no-fraction"
+audit = 0
+issue = 2659
+language = "de"
+goal = "Zwei dreistellige Zahlen, die aufeinander folgen, sind zwei Jahre und kein Bruch."
+blocks = [
+    { kind = "paragraph", text = "Karl der Große (747/748–814) war König." },
+    { kind = "paragraph", text = "Es kamen 345/456 Personen." },
+]
+expected = [
+    "Karl der Große (747/748 bis 814) war König.",
+    "Es kamen 345 von 456 Personen.",
+]
+
+[[case]]
+id = "de-numbers-two-days-of-one-month"
+audit = 0
+issue = 2660
+language = "de"
+goal = "Zwei Tage eines Monats lesen sich beide als Ordnungszahl, mit der Endung des Worts davor."
+blocks = [
+    { kind = "paragraph", text = "Die Studie lief vom 12.–14. März 2020." },
+    { kind = "paragraph", text = "Sie lief vom 12.-14. März." },
+    { kind = "paragraph", text = "Die Tagung (12.–14. März 2020) war gut." },
+    { kind = "paragraph", text = "Die Tagung, 3. bis 5. Mai, war gut." },
+    { kind = "paragraph", text = "Sie traf sich am 12. und 14. März." },
+    { kind = "paragraph", text = "Der 3. und 5. Mai sind frei." },
+    { kind = "paragraph", text = "Vom 14.–12. März geht nicht." },
+]
+expected = [
+    "Die Studie lief vom zwölften bis vierzehnten März 2020.",
+    "Sie lief vom zwölften bis vierzehnten März.",
+    "Die Tagung (zwölfter bis vierzehnter März 2020) war gut.",
+    "Die Tagung, dritter bis fünfter Mai, war gut.",
+    "Sie traf sich am zwölften und vierzehnten März.",
+    "Der dritte und fünfte Mai sind frei.",
+    "Vom 14.–12. März geht nicht.",
+]
+
+[[case]]
+id = "de-numbers-two-labels-with-a-slash-are-no-fraction"
+audit = 0
+issue = 2663
+language = "de"
+goal = "Zwei Zahlen, die aufeinander folgen, mit Schrägstrich nach einem Wort, das nummeriert, sind zwei Nummern und kein Bruch."
+blocks = [
+    { kind = "paragraph", text = "Es ist eine Studie der Phase 2/3." },
+    { kind = "paragraph", text = "Bei Typ 1/2 gilt das." },
+    { kind = "paragraph", text = "Kapitel 3/4 zeigen das." },
+    { kind = "paragraph", text = "Rund 3/4 davon kamen." },
+]
+expected = [
+    "Es ist eine Studie der Phase 2 und 3.",
+    "Bei Typ 1 und 2 gilt das.",
+    "Kapitel 3 und 4 zeigen das.",
+    "Rund 3 Viertel davon kamen.",
+]
+
+[[case]]
+id = "de-abbreviations-sog-takes-its-ending"
+audit = 0
+issue = 2665
+language = "de"
+goal = "'sog.', 'o. g.' und 'u. g.' nehmen die Endung, die das Wort davor, das nächste Adjektiv oder das Nomen verlangt."
+blocks = [
+    { kind = "paragraph", text = "Das war im sog. Dritten Reich." },
+    { kind = "paragraph", text = "Die Rolle der sog. Eliten war groß." },
+    { kind = "paragraph", text = "Der sog. Test war gut." },
+    { kind = "paragraph", text = "Es war ein sog. Test." },
+    { kind = "paragraph", text = "Die sog. Dunkelziffer ist hoch." },
+    { kind = "paragraph", text = "Das sind die sog. freien Berufe." },
+    { kind = "paragraph", text = "Sog. Eliten kamen." },
+    { kind = "paragraph", text = "Es steht im o. g. Text." },
+    { kind = "paragraph", text = "Mit den u. g. Punkten geht es." },
+]
+expected = [
+    "Das war im sogenannten Dritten Reich.",
+    "Die Rolle der sogenannten Eliten war groß.",
+    "Der sogenannte Test war gut.",
+    "Es war ein sogenannter Test.",
+    "Die sogenannte Dunkelziffer ist hoch.",
+    "Das sind die sogenannten freien Berufe.",
+    "Sogenannte Eliten kamen.",
+    "Es steht im oben genannten Text.",
+    "Mit den unten genannten Punkten geht es.",
 ]
 
 [[case]]

@@ -42,6 +42,7 @@ from collections.abc import Iterator
 from functools import cache
 
 from sci2audio.core import BlockKind, Document, Edit, EditKind, Span
+from sci2audio.textprep.declension import declined
 from sci2audio.textprep.links import find_links
 from sci2audio.textprep.notation import SEE_CHAIN_DE
 from sci2audio.textprep.readings import Reading, Unread, second_run, unread_in
@@ -166,6 +167,8 @@ class AbbreviationStep(TextStep):
                 or _HALF_SENTENCE_AFTER.match(text, end)
             ):
                 reads = entry.after_paragraph
+            if entry.declined:
+                reads = declined(reads, text, start, end)
             if not entry.exact_case:
                 reads = _cased(reads, printed)
             if (

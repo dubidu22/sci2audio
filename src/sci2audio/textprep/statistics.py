@@ -206,6 +206,7 @@ _LEFT_OF_ARROW = re.compile(
 _LINE_BREAKS = frozenset("\n\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029")
 _SPACE = re.compile(r"\s*")
 _NUMBER_START = re.compile(r"[−+-]?\.?\d")
+_COMMA_START = re.compile(r"[−+-]?,\d")  # a German number after a sign: "p < ,05" (#2656)
 # a minus sign the numbers step reads "minus" with a space or line break before its number
 # (its N1, `numbers._MINUS`); glued to the number it starts one (`_NUMBER_START`)
 _MINUS_READ = re.compile(r"[\u2212\u2012](?: |\n)\.?\d")
@@ -736,6 +737,7 @@ def _operators(
             after.isspace()
             or after in _SIGNS + _UNIT_SIGNS + _BRACKETS
             or _starts_number(seen, past)
+            or (word_stop and _COMMA_START.match(seen, past))
             or _number_past_line_end(seen, past, line_ends)
         ):
             continue  # "a<b" or "<i>": not a comparison anyone reads aloud
@@ -744,11 +746,13 @@ def _operators(
         span_start, span_end = _span(plain, left, start, end, right_start, taken, word_stop, cut)
         taken, read_end = span_end, end
         words = said[op]
+        # no space goes before a comma but one that starts a number: "p<,05" (#2656)
+        apart = " " if word_stop and plain[span_end : span_end + 1] == "," else ""
         found.append(
             Candidate(
                 span_start,
                 span_end,
-                padded(text, span_start, span_end, words),
+                padded(text, span_start, span_end, words) + apart,
                 f'"{text[start:end]}" read as "{words}"',
             )
         )
@@ -1238,13 +1242,21 @@ def _operand_after_sign(plain: str, at: int, language: str) -> bool:
         or _NUMERIC_CITATION.match(plain, at)
         or _citation_shapes(_language_of(language))[0].match(plain, at)
     ):
-        return _OPERAND.match(plain, at) is not None
+        return _operand_at(plain, at, language)
     at = _past_removed_citations(plain, at, language)
     if plain[at : at + 1] == "/":
         after = _SPACE.match(plain, at + 1).end()  # type: ignore[union-attr]
         after = _past_removed_citations(plain, after, language)
-        return _OPERAND.match(plain, after) is not None and not _WORD_START.match(plain, after)
-    return _OPERAND.match(plain, at) is not None
+        return _operand_at(plain, after, language) and not _WORD_START.match(plain, after)
+    return _operand_at(plain, at, language)
+
+
+def _operand_at(plain: str, at: int, language: str) -> bool:
+    """True if an operand starts at `at`; in German a decimal printed without its zero is one
+    ("p < ,05", #2656)."""
+    return bool(
+        _OPERAND.match(plain, at) or (_is_german(language) and _COMMA_START.match(plain, at))
+    )
 
 
 def _citations_end(plain: str, at: int, language: str) -> tuple[int, bool] | None:
