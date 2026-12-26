@@ -28,6 +28,7 @@ import re
 from collections.abc import Iterator, Sequence
 from types import MappingProxyType
 
+from sci2audio.textprep.acronyms import defines_short_form
 from sci2audio.textprep.notation import (
     BEFORE_CI_THING,
     MAX_JOINED_INTERVALS,
@@ -142,6 +143,23 @@ _INTERVAL = re.compile(
     r"\s*(?:[=:]\s*)?(?P<open>[\[(]\s*)(?P<a>" + _SIGNED + r")(?P<sep>" + _PAIR + r")"
     r"(?P<b>" + _SIGNED + r")(?P<close>\s*[\])])"
 )
+# what makes a "KI" without a percentage a confidence interval and not "Künstliche Intelligenz"
+# (#2652): an interval in brackets, "=" and a number, ":" and a range, a range of decimals in
+# brackets, the level in brackets; "KI (z. B. ChatGPT)", "KI [3]" and "KI: 5 Thesen" are none of
+# these, nor are the sources "KI [1,2–4]", so a square bracket needs a "0," or a decimal point
+_RANGE = _SIGNED + r"\s*%?\s*(?:bis|[\u2012-\u2014\u2212;-]|,\s)\s*" + _SIGNED
+_KI_INTERVAL = re.compile(
+    "|".join(
+        (
+            r"\s*(?:[=:]\s*)?[\[(]\s*" + _SIGNED + _PAIR + _SIGNED + r"\s*[\])]",
+            r"\s*(?:[=:]\s*)?\(\s*(?=[^)]*\d[.,]\d)" + _RANGE,
+            r"\s*(?:[=:]\s*)?\[\s*(?=[^\]]*(?:(?<!\d)0,|\d\.)\d)" + _RANGE,
+            r"\s*[\[(]\s*\d+(?:,\d+)?\s*%\s*[\])]",
+            r"\s*=\s*[\[(]?\s*" + _SIGNED,
+            r"\s*:\s*" + _RANGE,
+        )
+    )
+)
 _JOIN = re.compile(r"\s*(?:,\s*)?(?:und|oder|bzw\.)(?=[\s\[(])|\s*[,;]")
 # and an x the units step may read "mal" ("[1; 2] x3")
 _FULL_STOP = re.compile(r"\.(?:\s|\Z)")  # a full stop that ends a sentence
@@ -248,7 +266,8 @@ def ci_runs_de(
         start, end = match.span()
         percent = _after_a_percentage(plain, start, after_percent)
         at = end
-        if not BEFORE_CI_THING.match(plain, end):
+        ahead = _KI_INTERVAL if match["name"] == "KI" else BEFORE_CI_THING
+        if not ahead.match(plain, end):
             # "KI unter https://x.org [1; 2]": the links step removes what stands between, so
             # a second run sees the bracket right after "KI" (#101)
             if removed is None:
@@ -256,7 +275,7 @@ def ci_runs_de(
                 removed = unread_in(Unread.LINKS, plain, "de") if found else ()
                 starts = [removal_start for removal_start, _ in removed]
             at = _past_removals(plain, end, removed, starts)
-        if not percent and not BEFORE_CI_THING.match(plain, at):
+        if not percent and (not ahead.match(plain, at) or defines_short_form(plain, start, "de")):
             continue
         intervals = []
         interval = _INTERVAL.match(plain, at)
