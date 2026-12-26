@@ -13299,3 +13299,18 @@ expected = [
     "We used Python 3 point 11 point 2, R 4 point 2 point 1 and SPSS 25 point 0 point 1.",
     "See Section 3.1.2 for details.",
 ]
+
+[[case]]
+id = "symbols-not-before-a-letter-with-a-hat-and-a-number"
+audit = 0
+issue = 2740
+language = "en"
+goal = "The sign for 'not' is said before a letter with a hat that a number follows, on both runs."
+blocks = [
+    { kind = "paragraph", text = "We take ¬Î0 here." },
+    { kind = "paragraph", text = "We take ¬B2 here." },
+]
+expected = [
+    "We take not I-hat 0 here.",
+    "We take ¬B2 here.",
+]

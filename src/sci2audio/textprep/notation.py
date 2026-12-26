@@ -1020,9 +1020,16 @@ _NUMBER_AHEAD = re.compile(r"[+\u2212-]?[.,]?\d")
 # negate, which the arrows' rule judges (#853, #1302), and so may one after "<", which stays
 # before a sign. A citation between goes ("¬[1]B", "¬(Smith, 2019)B")
 _CITED = r"(?:\[\d[\d\s,;.\u2013A-Za-z-]*\]|\([^()]{0,80}\d{4}[a-z]?\))"
+# a letter with its mark in one character, which is read "I-hat" before a number too
+_HATTED = "".join(
+    letter
+    for letter in map(chr, range(0xC0, 0x1EFA))
+    if letter not in "\u00f1\u00d1"
+    and re.fullmatch("[A-Za-z][\u0302\u0303\u0304\u0307]", unicodedata.normalize("NFD", letter))
+)
 _BEFORE = re.compile(
-    rf"(?<!(?<![-=])[<>])(?P<sign>\u00ac)(?=\u00ac{{0,9}}{_CITED}*[^\W\d_]"
-    r"(?![^\W\u00b2\u00b3\u00b9\u2070-\u209c]))"
+    rf"(?<!(?<![-=])[<>])(?P<sign>\u00ac)(?=\u00ac{{0,9}}{_CITED}*(?:[{_HATTED}](?=\d)|[^\W\d_]"
+    r"(?![^\W\u00b2\u00b3\u00b9\u2070-\u209c])))"
     r"|(?P<large>[\u2211\u220f])(?:(?=\s?=)|\s?(?=[\w(\[{\u27e8|\u2200\u2203]))"
 )
 # a dot is a product between two numbers or single letters with a space on each side: "3·4" is a
