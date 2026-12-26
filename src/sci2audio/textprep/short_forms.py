@@ -93,6 +93,29 @@ _GERMAN = (
     (re.compile(r"(?<![\w.])(?P<short>Fr\.\s)(?=[A-ZÄÖÜ][a-zäöüß]{2}|Dr\.|Prof\.)"), "Frau "),
     (re.compile(r"(?<![\w.])(?P<short>Hr\.\s)(?=[A-ZÄÖÜ][a-zäöüß]{2}|Dr\.|Prof\.)"), "Herr "),
     (re.compile(r"(?<![\w.])(?P<short>Hrn\.\s)(?=[A-ZÄÖÜ][a-zäöüß]{2}|Dr\.|Prof\.)"), "Herrn "),
+    # a town by its river, a ruling, a semester, a type's Roman number (#2764)
+    (re.compile(r"(?<=\bFrankfurt)(?P<short>/(?:Main(?!\w)|M\.)|\sa\.\s?M\.)"), " am Main"),
+    (
+        re.compile(r"(?<=\bFrankfurt)(?P<short>/(?:Oder(?!\w)|O\.)|\sa\.\s?d\.\s?O\.)"),
+        " an der Oder",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Urt\.)(?=\s(?:v\.|vom)\s)"), "Urteil"),
+    (re.compile(r"(?<![\w.])(?P<short>Rdnr\.|Rdn\.)(?=\s\d)"), "Randnummer"),
+    (re.compile(r"(?<![\w.])(?P<short>Pkt\.)(?=\s\d)"), "Punkt"),
+    (re.compile(r"(?<![\w.])(?P<short>Pos\.)(?=\s\d)"), "Position"),
+    (re.compile(r"(?<![\w.])(?P<short>Std\./)(?=(?:Woche|Tag|Monat)(?!\w))"), "Stunden pro "),
+    (
+        re.compile(r"(?P<short>(?<=\b[Ii]m\s)WS|(?<![\w.])WiSe)(?=\s(?:19|20)\d\d)"),
+        "Wintersemester",
+    ),
+    (
+        re.compile(r"(?P<short>(?<=\b[Ii]m\s)SS|(?<![\w.])SoSe)(?=\s(?:19|20)\d\d)"),
+        "Sommersemester",
+    ),
+    (re.compile(r"(?<=\bTyp-)(?P<short>I)(?=-[A-ZÄÖÜ])"), "1"),
+    (re.compile(r"(?<=\bTyp-)(?P<short>II)(?=-[A-ZÄÖÜ])"), "2"),
+    (re.compile(r"(?<=\bTyp-)(?P<short>III)(?=-[A-ZÄÖÜ])"), "3"),
+    (re.compile(r"(?<=\bTyp-)(?P<short>IV)(?=-[A-ZÄÖÜ])"), "4"),
     # a place, a street and its number, titles and taxes (#2757); "5 St." are pieces
     (re.compile(r"(?<![\w.])(?<!\d\s)(?P<short>St\.\s)(?=[A-ZÄÖÜ][a-zäöüß]{2})"), "Sankt "),
     (re.compile(r"(?<![\w.])(?P<short>Str\.)(?=\s\d)"), "Straße"),

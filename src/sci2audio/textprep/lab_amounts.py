@@ -210,6 +210,24 @@ def _panels(text: str, language: str) -> Iterator[Candidate]:
                 yield Candidate(*match.span("all"), said, f'"{match[0]}": a range of panels')
 
 
+# "10 a.m. to 5 p.m." and vertebrae, "L4 to L5", printed with a dash; "the C3-C4 bond" joins atoms
+_CLOCK_RANGE = re.compile(
+    r"(?<=[ap]\.m\.)(?P<all>[ \u00a0]?[\u2013\u2014-][ \u00a0]?)"
+    r"(?=\d\d?(?::\d\d)?[ \u00a0]?[ap]\.m\.|noon|midnight)"
+)
+_LEVELS = re.compile(
+    r"(?<![\w\u2013-])(?:C|Th?|L|S)\d\d?(?P<all>\u2013)(?:C|Th?|L|S)\d\d?"
+    r"(?![\w\u2013-]|[.,]\d|[ \u00a0](?:bonds?|linkages?|Bindung))"
+)
+
+
+def _levels(text: str, language: str) -> Iterator[Candidate]:
+    said = " bis " if language == "de" else " to "
+    for pattern in (_LEVELS, _CLOCK_RANGE) if language == "en" else (_LEVELS,):
+        for match in pattern.finditer(text):
+            yield Candidate(*match.span("all"), said, "a range")
+
+
 def _short_forms(text: str, language: str) -> Iterator[Candidate]:
     """Basis points, a light cycle, "@" before a number, "o/n" and a German time with "h"."""
     german = language == "de"
@@ -254,6 +272,7 @@ def lab_amounts(text: str, language: str) -> Iterator[Candidate]:
     yield from _lab_words(text, language)
     yield from _doses(text, language)
     yield from _panels(text, language)
+    yield from _levels(text, language)
     if language != "en":
         return
     for match in _YEARS.finditer(text):
