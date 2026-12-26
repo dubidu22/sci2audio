@@ -134,7 +134,7 @@ def test_the_pane_the_notice_box_and_the_enlarge_window_draw_the_formula(
     fold = one.locator("details")
     expect(fold).not_to_have_attribute("open", "")
     expect(fold.locator("summary")).to_have_text("Text found in the file")
-    expect(fold.locator(".printed")).to_have_text("ab=v")
+    expect(fold.locator(".printed")).to_have_text("a/b = v")
     expect(fold.locator(".printed")).to_be_hidden()
     # a group named after the item holds the engine's own maths node
     for block, name in ((first, "Formula"), (second, "Formula 2")):

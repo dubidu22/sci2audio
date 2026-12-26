@@ -554,6 +554,7 @@ tags: [a, b]
       <tr><td><code>extraction/epub.py</code></td><td>Zip, container, OPF, spine, outline, DRM check, cover and picture lookup.</td></tr>
       <tr><td><code>extraction/markup.py</code></td><td><code>PageReader</code> (HTML to lines and pictures), <code>Budget</code>, <code>Anchors</code>, <code>resolve_links</code>, <code>fold</code>.</td></tr>
       <tr><td><code>extraction/mathml.py</code></td><td>Rebuilds EPUB MathML formulas from strict allow-lists so the player can draw them safely.</td></tr>
+      <tr><td><code>extraction/mathtext.py</code></td><td>Writes the text of an EPUB formula with its parts apart: <code>1/2</code>, <code>c^2</code>, <code>√2</code>.</td></tr>
       <tr><td><code>extraction/markdown.py</code></td><td>Markdown to HTML to <code>PageReader</code>; front matter to <code>Metadata</code>.</td></tr>
       <tr class="group"><th colspan="2">Plain text and shared</th></tr>
       <tr><td><code>extraction/text.py</code></td><td>Plain-text reading, the shared <code>decode_text</code>, lists, titles and headings.</td></tr>

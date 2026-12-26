@@ -70,6 +70,7 @@ from sci2audio.extraction.markup import (
     resolve_links,
 )
 from sci2audio.extraction.mathml import ANNOTATIONS
+from sci2audio.extraction.mathtext import MathsText
 
 MAX_MEMBER = 64 * 1024 * 1024  # bytes one file in the zip may unpack to
 MAX_TOTAL = 512 * 1024 * 1024  # bytes all files read from one EPUB may unpack to
@@ -666,6 +667,7 @@ class _NavReader(TagLimitedParser):
         self.label_length = 0  # its characters (#329)
         self.label_tag = ""
         self.maths = 0  # open <math> elements in the label
+        self.written: MathsText | None = None  # the one being read, to write it (`mathtext`)
         # how many were open where the open annotation started, which is not read (#2479); or 0
         self.annotated = 0
         self.labelled: list[bool] = []  # per open <li>: label read already
@@ -712,6 +714,10 @@ class _NavReader(TagLimitedParser):
             self.maths += name == "math"
             if name in ANNOTATIONS and not self.annotated:
                 self.annotated = self.maths
+            if self.written is not None and not self.annotated:
+                self.written.start(name, values, len(self.written.stack) + 1)
+            elif name == "math" and self.maths == 1:
+                self.written = MathsText(values, 1)
         if tag in ("ol", "ul"):
             self.lists += 1
         elif tag == "li":
@@ -735,10 +741,14 @@ class _NavReader(TagLimitedParser):
         if not self.nav or self.done:
             return
         name = maths_name(tag, self.maths > 0)
+        if self.written is not None and not self.annotated:
+            self.written.close(name)
         if self.maths and name == "math":
             self.maths -= 1
             if self.maths < self.annotated:  # left open by its <math>
                 self.annotated = 0
+            if not self.maths:
+                self.write_maths()
         elif name in ANNOTATIONS and self.annotated == self.maths:
             self.annotated = 0
         if tag == "nav":
@@ -749,6 +759,7 @@ class _NavReader(TagLimitedParser):
         elif tag == "li" and self.labelled:
             self.labelled.pop()
         elif tag == self.label_tag and self.label is not None:
+            self.write_maths()
             self.found[-1].title = fold("".join(self.label))
             self.label, self.label_tag = None, ""
             self.maths = self.annotated = 0
@@ -760,7 +771,15 @@ class _NavReader(TagLimitedParser):
             self.label_length += len(data)
             check_line(self.label_length)
             if not self.annotated:
+                if self.written is not None:
+                    self.written.text(data, len(self.label))
                 self.label.append(data)
+
+    def write_maths(self) -> None:
+        """The <math> that ends the label so far, its parts kept apart as in a chapter."""
+        if self.written is not None and self.label is not None and self.written.first is not None:
+            self.label[self.written.first :] = [text for text, _ in self.written.pieces()]
+        self.written = None
 
 
 def _ncx_entries(root: ET.Element, path: str) -> list[_Entry]:

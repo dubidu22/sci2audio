@@ -478,6 +478,7 @@ expected = ["It runs in time N3 on dense grammars.", "Footnote 3. Sparse ones ar
 # Footnotes read at their mark (#213, D-558, plan Q4/Q5): a note is read right after the
 # sentence that holds its mark, found by the utterance cutter's own sentence rule; when the
 # sentence runs to the end of the block, after the block. Texts written for sci2audio.
+
 [[case]]
 id = "footnote-mark-mid-sentence"
 audit = 0
@@ -543,6 +544,7 @@ expected = ["2 Methods", "Footnote. Revised in 2024.", "(a) the short form", "Fo
 # the corpus Markdown sample's text (CC0, written for sci2audio); the second is The Time
 # Machine's one endnote and the sentence that marks it, from the corpus EPUB (public domain,
 # tests/corpus/LICENSES.md), with the tags extraction gives them.
+
 [[case]]
 id = "linked-marks-markdown"
 audit = 0
@@ -638,6 +640,7 @@ utterances = [
 # A footnote's hint is a sentence of its own, whatever follows it (#2305, spec decision 11 of
 # #2294): the player can then skip the note's text and keep the hint. Texts written for
 # sci2audio.
+
 [[case]]
 id = "footnote-hint-before-a-lower-case-word"
 audit = 0
@@ -5720,6 +5723,7 @@ expected = [
 
 # added in review round 1 of PR #971: the English counterpart of the German row
 # "de-an-arrow-after-an-abbreviation-before-a-prose-word"
+
 [[case]]
 id = "an-arrow-after-an-abbreviation-before-a-prose-word"
 audit = 0
@@ -11646,6 +11650,48 @@ expected = [
     "It weighs approx.5 kg here.",
     "See Figure 5 m here.",
     "The end.5 m here.",
+]
+
+[[case]]
+id = "citations-interval-in-square-brackets-after-interval-word"
+audit = 0
+issue = 2578
+goal = "A two-number interval in square brackets after an interval name ('IQR', 'interquartile range', 'range', 'min–max', 'SD', 'CrI', 'HDI', 'CI', 'interval', also inside round brackets or with ':') is kept as an interval on both runs, not removed as a citation ('The median was 2 (IQR [1, 3]) days.' read 'The median was 2 (IQR) days.' before, and '(range [1, 3])' read '(range)'); joined intervals after one stay too, while a single number ('range [1]') or a list of three ('range [1, 2, 3]') stays a citation (#2578)."
+blocks = [
+    { kind = "paragraph", text = "The median was 2 (IQR [1, 3]) days." },
+    { kind = "paragraph", text = "The score was 2 (range [1, 3])." },
+    { kind = "paragraph", text = "The median was 2 (interquartile range [1, 3]) days." },
+    { kind = "paragraph", text = "The score was 2 (min–max [1, 3]) and (min-max: [1, 3])." },
+    { kind = "paragraph", text = "The score was 2 (min/max [1, 3])." },
+    { kind = "paragraph", text = "The mean was 2 (SD [1, 3])." },
+    { kind = "paragraph", text = "The estimate was 2 (95% CrI [1, 3]) and (95% HDI [1, 3])." },
+    { kind = "paragraph", text = "The estimate was 2 (95% UI [1, 3]) and (95% PI [1, 3])." },
+    { kind = "paragraph", text = "The median was 2 (IQR: [1–3]) days." },
+    { kind = "paragraph", text = "The ranges [1, 3] and [2, 4] overlap." },
+    { kind = "paragraph", text = "The IQRs [1.0, 3.0] and [2, 4] overlap." },
+    { kind = "paragraph", text = "The score was 2 (range [1])." },
+    { kind = "paragraph", text = "The range [1] is wide." },
+    { kind = "paragraph", text = "The range [1, 2, 3] is wide." },
+    { kind = "paragraph", text = "Interactions are long-range [1, 3]." },
+    { kind = "paragraph", text = "The UI [1, 3] and PI [1, 3] were tested." },
+]
+expected = [
+    "The median was 2 (IQR [1, 3]) days.",
+    "The score was 2 (range [1, 3]).",
+    "The median was 2 (interquartile range [1, 3]) days.",
+    "The score was 2 (min–max [1, 3]) and (min-max: [1, 3]).",
+    "The score was 2 (min and max [1, 3]).",
+    "The mean was 2 (SD [1, 3]).",
+    "The estimate was 2 (95% CrI [1, 3]) and (95% HDI [1, 3]).",
+    "The estimate was 2 (95% UI [1, 3]) and (95% PI [1, 3]).",
+    "The median was 2 (IQR: [1 to 3]) days.",
+    "The ranges [1, 3] and [2, 4] overlap.",
+    "The IQRs [1 point 0, 3 point 0] and [2, 4] overlap.",
+    "The score was 2 (range).",
+    "The range is wide.",
+    "The range is wide.",
+    "Interactions are long-range.",
+    "The UI and PI were tested.",
 ]
 
 [[case]]

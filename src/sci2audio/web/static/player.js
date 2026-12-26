@@ -30,7 +30,9 @@ function readAlong() {
   const text = document.getElementById("text");
   const play = document.getElementById("play");
   const now = document.getElementById("now");
-  const follow = document.getElementById("follow");
+  // Settings' "Keep the sentence being read in the middle" (#2624): off, the page moves only
+  // for a jump the listener makes
+  const scrolls = document.getElementById("listen").dataset.scroll !== "off";
   const back = document.getElementById("back-to-reading");
   const speed = document.getElementById("speed");
   const bar = document.getElementById("dock");
@@ -45,6 +47,7 @@ function readAlong() {
   let marked = null; // its element
   let markTold = false; // its words were told to screen readers (#2462)
   let following = true; // false after the person scrolled away by hand (D-301)
+  let selecting = false; // the pointer is held down on the text (#2624)
   // set before the layout can first change (#2457): the sentence reveal() brings into view,
   // the frame that watches its scroll end, the frame keepInView() waits for
   let aim = null;
@@ -972,35 +975,55 @@ function readAlong() {
     return Math.min(foot, stripArea.getBoundingClientRect().top);
   }
 
-  function visible(element) {
-    const box = element.getBoundingClientRect();
-    return box.top >= 0 && box.bottom <= dockTop();
+  // ---- keeping the sentence being read in the middle (D-301, #2457, #2624) ---------------
+  // While the page follows the voice, the sentence being read stands in the middle of the free
+  // height. Every move goes through reveal(), and every change of the layout through
+  // keepInView().
+
+  // A chapter far from the window is not laid out (content-visibility, app.css): it stands as
+  // a box of a guessed height, and a sentence in it still answers with a place counted from
+  // the chapter's top, which lies in a later chapter's text (#2624). So nothing is measured
+  // there: a move lays the chapter it goes to out first, one at a time, and a bar or a flag
+  // in a chapter that is not laid out is hidden (linesOf).
+  let laidOutChapter = null;
+  function layOut(element) {
+    const chapter = element.closest(".sheet-chapter");
+    if (chapter === laidOutChapter) return;
+    laidOutChapter?.classList.remove("laid-out");
+    chapter?.classList.add("laid-out");
+    laidOutChapter = chapter;
   }
 
-  // ---- keeping the sentence being read in view (D-301, #2457) ----------------------------
-  // While the page follows the voice, the sentence being read is in view. Every move goes
-  // through reveal(), and every change of the layout through keepInView().
+  function isLaidOut(element) {
+    return element.checkVisibility?.({ contentVisibilityAuto: true }) ?? true;
+  }
 
   // where the sentence being read is seen: a note's sentence the footnote strip took out of
-  // the text has no box (#2311), and the sentence holding the note's mark stands for it
+  // the text has no box (#2311), and the sentence holding the note's mark stands for it. Its
+  // chapter is laid out here, before anyone measures it.
   function seenAt(element) {
-    if (!element || element.getClientRects().length) return element;
-    const note = noteRead(current);
-    const mark = note ? chunks[note.show[1]] : null;
-    const holder = mark ? document.getElementById(mark[3]) : null;
-    return holder?.getClientRects().length ? holder : null;
+    let seen = element;
+    if (element && !element.getClientRects().length) {
+      const note = noteRead(current);
+      const mark = note ? chunks[note.show[1]] : null;
+      const holder = mark ? document.getElementById(mark[3]) : null;
+      seen = holder?.getClientRects().length ? holder : null;
+    }
+    if (seen) layOut(seen);
+    return seen;
   }
 
   // an element taller than the window above the dock (a long code listing, #280) stands right
   // when its start shows, where the spoken notice is; any other when all of it shows
-  function standsRight(element) {
+  function inView(element) {
     const box = element.getBoundingClientRect();
     if (box.height > dockTop()) return box.top >= 0 && box.top < dockTop();
     return box.top >= 0 && box.bottom <= dockTop();
   }
 
-  // the page's scroll that brings `element` into view: its middle to the middle of the window
-  // above the dock, or a tall one's start to the window's top
+  // the page's scroll that brings `element` to its place: its middle to the middle of the
+  // window above the dock, as near as the page's ends allow, or a tall one's start to the
+  // window's top
   function aimAt(element) {
     const box = element.getBoundingClientRect();
     const by = box.height > dockTop() ? box.top - 8 : box.top + box.height / 2 - dockTop() / 2;
@@ -1008,26 +1031,43 @@ function readAlong() {
     return Math.round(Math.max(0, Math.min(window.scrollY + by, most)));
   }
 
-  // A scroll aims by the chapters' heights as the browser knows them, and those of chapters it
-  // has not laid out yet are guesses (content-visibility, app.css) that come true on the way:
-  // a far jump ends thousands of pixels off. So once the scroll has ended and the page has
-  // laid itself out, the place is checked and, where the sentence is not in view, set again
-  // at once, a few times at most. A near step lands right and scrolls once.
+  // Within a line of its place a sentence stands right: short sentences on one line, or on the
+  // next, leave the page still. With the page's own moves switched off, a jump to a sentence
+  // that shows already moves nothing.
+  function standsRight(element) {
+    if (!scrolls) return inView(element);
+    const line = parseFloat(getComputedStyle(text).lineHeight) || 30;
+    return Math.abs(aimAt(element) - window.scrollY) <= line;
+  }
+
+  // The chapters around the one a move goes to are laid out as they come near, and their
+  // guessed heights come true: the page may shift under the aim. So once the scroll has ended
+  // and the page has laid itself out, the place is checked and, where the sentence does not
+  // stand right, set again at once, a few times at most. A near step lands right and scrolls
+  // once. A far one goes there at once: a smooth scroll would lay out every chapter on the way.
   const STILL = 3; // frames without a scroll: the layout has had its frame
   const ENDED = 12; // frames without a scroll short of the aim: the scroll stopped there
   const CORRECTIONS = 5;
+  const FAR = 2; // windows
   function reveal(element, instant = false) {
-    if (!element || !follow.checked || !following) return;
+    if (!element || !following) return;
     if (element === aim && settling && !instant) return; // on its way already
     aim = element;
     const seen = seenAt(element);
     if (!seen) return;
     let target = window.scrollY;
-    if (!visible(seen)) {
+    if (!standsRight(seen)) {
       target = aimAt(seen);
-      window.scrollTo({ top: target, behavior: instant || reduced.matches ? "auto" : "smooth" });
+      const far = Math.abs(target - window.scrollY) > FAR * window.innerHeight;
+      window.scrollTo({ top: target, behavior: instant || far || reduced.matches ? "auto" : "smooth" });
     }
     settle(target);
+  }
+
+  function stopSettling() {
+    cancelAnimationFrame(settling);
+    settling = 0;
+    aim = null;
   }
 
   function settle(target) {
@@ -1037,7 +1077,8 @@ function readAlong() {
     let corrections = 0;
     const step = () => {
       settling = 0;
-      if (aim !== marked || !following || !follow.checked) return;
+      // a jump with the page's own moves switched off ends at its place, whatever is read since
+      if (!following || (scrolls && aim !== marked)) return;
       if (window.scrollY !== last) {
         last = window.scrollY;
         still = 0;
@@ -1066,12 +1107,13 @@ function readAlong() {
   // above the dock changes, and the sentence being read may leave the window. It comes back at
   // once, also while paused; a listener who scrolled away keeps their place.
   function keepInView() {
-    if (keeping) return;
+    if (keeping || !scrolls) return;
     keeping = requestAnimationFrame(() => {
       keeping = 0;
       if (focusing || !marked || settling) return; // a reveal under way checks its own end
+      if (!following) return;
       const seen = seenAt(marked);
-      if (seen && !standsRight(seen)) reveal(marked, true);
+      if (seen && !inView(seen)) reveal(marked, true);
     });
   }
 
@@ -1179,7 +1221,7 @@ function readAlong() {
       marked.classList.add("now");
       marked.setAttribute("aria-current", "true");
       if (!hintOfSkipped(index)) announce(marked);
-      reveal(marked);
+      if (scrolls && !selecting) reveal(marked);
     }
     placeBars();
     captureState();
@@ -1289,10 +1331,7 @@ function readAlong() {
   function playFrom(index, start, chosen = false, to = null) {
     if (index < 0 || index >= chunks.length) return;
     jumped();
-    if (!to) {
-      following = true;
-      back.hidden = true;
-    }
+    if (!to) followAgain();
     const [time, , c] = chunks[index];
     jumpedTo(index, chosen, to);
     highlight(heard(index));
@@ -1370,6 +1409,7 @@ function readAlong() {
 
   play.addEventListener("click", () => {
     touched = true;
+    const starts = !isPlaying() && !saysPause;
     if (loaded < 0) seek(0, chapters[0].start, true);
     else if (pending?.start) {
       // a jump that starts the voice once its file is in, or the seek before it has ended: a
@@ -1386,6 +1426,11 @@ function readAlong() {
       audio.play().catch(() => {});
       if (wasPlaying) showPlaying(true);
     } else pauseAudio();
+    // a start brings a listener who scrolled away back to the reading (#2624)
+    if (starts && scrolls) {
+      followAgain();
+      reveal(marked);
+    }
   });
   // next and previous step by sentence, never into the middle of a cut one (#480), and with
   // Skip footnotes on never into a skipped note's text: Next from its hint goes to the first
@@ -1430,8 +1475,7 @@ function readAlong() {
     const time = Math.min(Math.max(to, 0), Number(timeline.max));
     timeline.value = String(time);
     const c = chapterAt(time);
-    following = true;
-    back.hidden = true;
+    followAgain();
     jumped();
     jumpedTo(-1);
     highlight(heard(chunkAt(time)), time);
@@ -1508,13 +1552,22 @@ function readAlong() {
   // KaTeX's fonts, asked for all at once when the first formula is drawn: a formula's item
   // is hidden until the voice reaches it, and fonts asked for only then would reflow the
   // pane under a listener who scrolled it. They come from this server, 296 KB in all.
+  // WebKit runs this deferred script without waiting for a stylesheet still on its way, and
+  // until it applies the page has none of its faces: then they are asked for at its load
+  // (#2646).
   let texFonts = false;
   function loadTexFonts() {
     if (texFonts || !document.fonts) return;
     texFonts = true;
-    for (const face of document.fonts) {
-      if (face.family.replace(/["']/g, "").startsWith("KaTeX_")) face.load().catch(() => {});
-    }
+    const ask = () => {
+      const faces = [...document.fonts].filter((face) =>
+        face.family.replace(/["']/g, "").startsWith("KaTeX_")
+      );
+      for (const face of faces) face.load().catch(() => {});
+      return faces.length > 0;
+    };
+    if (ask()) return;
+    document.querySelector('link[href$="/katex.min.css"]')?.addEventListener("load", ask, { once: true });
   }
   function drawTex(root) {
     if (!root || !window.katex) return;
@@ -1830,9 +1883,11 @@ function readAlong() {
   const sheetBar = document.getElementById("now-bar");
   const focusBar = document.getElementById("focus-bar");
 
-  // the line boxes an element stands on, as drawn
+  // the line boxes an element stands on, as drawn; none in a chapter not laid out, whose
+  // return to the window draws the bar and the flags again
   function linesOf(element) {
-    return element ? [...element.getClientRects()].filter((r) => r.width && r.height) : [];
+    if (!element || !isLaidOut(element)) return [];
+    return [...element.getClientRects()].filter((r) => r.width && r.height);
   }
 
   function placeBar(bar, element, box, left) {
@@ -2832,8 +2887,7 @@ function readAlong() {
     pad();
     // Focus shows the reading itself, and leaving it comes back to the reading: either way
     // the page follows the reading again, and Back to the reading has nothing to offer
-    following = true;
-    back.hidden = true;
+    followAgain();
     if (on) {
       focusView.focus(); // a panel open over the page closes, as the focus leaves it (#447)
       return;
@@ -2956,6 +3010,11 @@ function readAlong() {
 
   // ---- following the reading (D-301) -----------------------------------------------------
 
+  function followAgain() {
+    following = true;
+    back.hidden = true;
+  }
+
   // the list a scroll from `target` moves instead of the page: the nearest box inside the page
   // that scrolls, has more than it shows and keeps a scroll to itself also at its end, as the
   // pane's and the strip's lists do (app.css). Any other box may hand a scroll on to the page.
@@ -2980,8 +3039,12 @@ function readAlong() {
       if (inside === stripList) stripScrolled = true;
       return;
     }
-    if (focusing || !following || !follow.checked) return;
+    if (focusing || !following) return;
     if (document.querySelector("dialog[open]")) return; // what scrolls is the dialog (#2303)
+    if (!scrolls) {
+      stopSettling(); // a jump still on its way gives way to the hand
+      return;
+    }
     following = false;
     back.hidden = false;
   }
@@ -2993,16 +3056,17 @@ function readAlong() {
     scrolledByHand(event);
   });
   back.addEventListener("click", () => {
-    following = true;
-    reveal(marked);
     play.focus(); // the button hides itself: the focus goes to the player, not the page
-    back.hidden = true;
-  });
-  follow.addEventListener("change", () => {
-    following = true;
-    back.hidden = true;
+    followAgain();
     reveal(marked);
   });
+
+  // while the pointer is held down on the text, a passage is being selected: the page does not
+  // move under it, and goes on with the next sentence after
+  text.addEventListener("pointerdown", (event) => { selecting = event.button === 0; });
+  for (const type of ["pointerup", "pointercancel", "blur"]) {
+    window.addEventListener(type, () => { selecting = false; });
+  }
 
   // ---- the audio element -----------------------------------------------------------------
 
@@ -3337,7 +3401,6 @@ function readAlong() {
       });
     }
     if (running) {
-      // app.js's `follow`: this function's `follow` is the "scroll with the reading" switch
       window.follow(
         data.growing.events,
         (progress) => {
@@ -3410,7 +3473,8 @@ function readAlong() {
     window.addEventListener("pagehide", stop, { once: true });
   }
 
-  // the offer to continue: it moves there and never plays by itself (D-300)
+  // the offer to continue: it moves there and plays on (#2624). A browser that refuses to
+  // start sound by itself leaves the page there, paused, with the focus on Play.
   const resume = document.getElementById("resume");
   if (resume) {
     const done = (message) => {
@@ -3422,12 +3486,11 @@ function readAlong() {
       const c = Number(event.currentTarget.dataset.chapter);
       const time = Number(event.currentTarget.dataset.time);
       if (!(c >= 0 && c < chapters.length) || !Number.isFinite(time)) return;
-      following = true;
-      back.hidden = true;
+      followAgain();
       jumped();
       jumpedTo(-1);
       highlight(heard(chunkAt(time)), time);
-      seek(c, time, false);
+      seek(c, time, true);
       reveal(marked);
       const title = chapters[c].title;
       done(`${tr("player.chapter", { n: c + 1, total: chapters.length })} ${title}`);
@@ -3443,13 +3506,23 @@ function readAlong() {
     for (const id of ["resume-continue", "resume-start"]) {
       document.getElementById(id).disabled = false;
     }
-    // "Continue listening" on the rail's shelf (#389, D-664) comes as #continue: the offer is
-    // taken at once, so the page opens at the saved time, paused as ever (D-300)
-    if (location.hash === "#continue") {
-      history.replaceState(null, "", location.pathname + location.search);
-      document.getElementById("resume-continue").click();
+  }
+  // "Continue listening" on the rail's shelf (#389, D-664) comes as #continue: the offer is
+  // taken at once, so the page opens at the saved time and plays on. Pressed on this page
+  // itself, where nothing loads, it plays on from the page's own place (#2624).
+  function continued(here) {
+    if (location.hash !== "#continue") return;
+    history.replaceState(null, "", location.pathname + location.search);
+    if (resume?.isConnected) document.getElementById("resume-continue").click();
+    else if (here) {
+      if (!isPlaying()) play.click();
+      followAgain();
+      reveal(marked);
+      play.focus();
     }
   }
+  continued(false);
+  window.addEventListener("hashchange", () => continued(true));
 
   // "Listen from here" on the Captures page (#398) comes as #capture-<id>: the page opens at
   // that capture's sentence, paused as ever (D-300); one this audiobook does not read moves
