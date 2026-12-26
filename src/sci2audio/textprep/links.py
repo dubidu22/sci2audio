@@ -1145,9 +1145,11 @@ def _joined(text: str, first: _Link, second: _Link, words: LinkWords) -> bool:
     ("https://a.org/a. and https://b.org/b"), and also where either or both stand alone in
     their own marks or "(…)" / "<…>" brackets ('"https://a.org/a." and https://b.org/b.',
     '(https://a.org/a) and https://b.org/b'), so no lone join word is left (#2123, #2204)."""
-    gap = text[first.end : second.start]
-    if _SPACE.sub(" ", gap).strip().lower() in ("", *words.joins):
+    gap = _SPACE.sub(" ", text[first.end : second.start]).strip().lower()
+    # "https://a.org/a; and https://b.org/b": the mark goes with the join word (#2746)
+    if gap in ("", *words.joins) or (gap[:2] in (", ", "; ") and gap[2:] in words.joins):
         return True
+    gap = text[first.end : second.start]
     stop = re.fullmatch(r"\.\s+(\S+)\s+", gap)
     if stop and stop[1][0].islower() and stop[1] in words.joins:
         return True

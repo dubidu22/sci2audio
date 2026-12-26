@@ -13484,3 +13484,18 @@ expected = [
     "Here a¹²⁺ =1 holds.",
     "Then 2 x²⁺ is left.",
 ]
+
+[[case]]
+id = "links-in-a-list-with-semicolons"
+audit = 0
+issue = 2746
+language = "en"
+goal = "Links listed with a comma or a semicolon and a join word go with those marks, so none stays alone (#2746)."
+blocks = [
+    { kind = "paragraph", text = "We share the data https://a.org/x; and https://b.org/y; and https://c.org/z." },
+    { kind = "paragraph", text = "The data https://a.org/x; and https://b.org/y; and https://c.org/z are open." },
+]
+expected = [
+    "We share the data.",
+    "The data are open.",
+]

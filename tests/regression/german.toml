@@ -11371,3 +11371,16 @@ expected = [
     "Siehe Quelle 1 Abb. und 10 hoch 2 Tab.",
     "Das Buch hat 12 Abbildungen und 3 Tabellen.",
 ]
+
+[[case]]
+id = "de-links-in-a-list-with-semicolons"
+audit = 0
+issue = 2746
+language = "de"
+goal = "Links in einer Liste mit Semikolon und Bindewort fallen samt den Zeichen weg (#2746)."
+blocks = [
+    { kind = "paragraph", text = "Wir teilen die Daten https://a.org/x; und https://b.org/y; und https://c.org/z." },
+]
+expected = [
+    "Wir teilen die Daten.",
+]
