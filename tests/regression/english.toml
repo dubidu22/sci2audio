@@ -1273,9 +1273,9 @@ expected = ["About 50,000 cells and 1,000,000 reads."]
 id = "roman-numerals-in-statistics"
 audit = 0
 issue = 67
-goal = "'Type I' and 'Phase I/II' read with numbers; a king's name and the pronoun 'I' left (TP-13, D-185)."
+goal = "'Type I' and 'Phase I/II' read with numbers; the pronoun 'I' left (TP-13, D-185); a king's name is read in words since #2713."
 blocks = [{ kind = "paragraph", text = "A Type I error in the Phase I/II trial of Henry VIII, the part I think matters." }]
-expected = ["A Type 1 error in the Phase 1 and 2 trial of Henry VIII, the part I think matters."]
+expected = ["A Type 1 error in the Phase 1 and 2 trial of Henry the Eighth, the part I think matters."]
 
 [[case]]
 id = "roman-numerals-after-short-keywords"
@@ -6251,7 +6251,7 @@ expected = [
     "2,019 kilowatt hours were used.",
     "In 2019 kilowatt hours were saved.",
     "Smith 2019 kilowatt hours.",
-    "They used 2019 % here, 2019 € and 2019 USD.",
+    "They used 2019 % here, 2019 € and 2019 US dollars.",
     "Table 2019 kWh.",
     "It weighs 2,019 kilograms here.",
 ]
@@ -11879,7 +11879,7 @@ expected = [
     "It costs $12.50 today.",
     "It fell to £9.90.",
     "It costs 12.50 €.",
-    "It cost US$1,200.50 then.",
+    "It cost 1,200 US dollars and 50 cents then.",
     "It weighs 12 point 5 0 kilograms.",
     "The rate is $1 point 5 0 0.",
 ]
@@ -12672,7 +12672,7 @@ blocks = [
 ]
 expected = [
     "We used 1 molar NaOH and 0.5 molar Tris-HCl.",
-    "It cost 5 M USD, a 2 M loss.",
+    "It cost 5 million US dollars, a 2 M loss.",
 ]
 
 [[case]]
@@ -12808,7 +12808,7 @@ blocks = [
     { kind = "paragraph", text = "Take ȳ, x̃ and ẋ here." },
     { kind = "paragraph", text = "Here ˆρ is ⟨ρˆ⟩ with y¯(x) now." },
     { kind = "paragraph", text = "The estimator ̂θ is new." },
-    { kind = "paragraph", text = "It is 2ŷ and 2ḡ and 3x̄ here, or 2x¯g." },
+    { kind = "paragraph", text = "It is 2ŷ and 2ḡ and 3x̄ here, or 2x¯g, or 3 ¯A, or 2/¯x." },
     { kind = "paragraph", text = "The spin is 2ℏ and ℏω here." },
 ]
 expected = [
@@ -12817,7 +12817,7 @@ expected = [
     "Take y-bar, x-tilde and x-dot here.",
     "Here hat ρ is ⟨ρ-hat⟩ with y-bar(x) now.",
     "The estimator hat θ is new.",
-    "It is 2y-hat and 2g-bar and 3x-bar here, or 2 times bar g.",
+    "It is 2y-hat and 2g-bar and 3x-bar here, or 2 times bar g, or 3 A-bar, or 2/x-bar.",
     "The spin is 2 h-bar and h-bar ω here.",
 ]
 
@@ -12837,4 +12837,222 @@ expected = [
     "The letter ñ and à la carte stay.",
     "The code 00¨Â and the power R²ˆ stay.",
     "Rules such as castling, ko¯ or nifu are minor.",
+]
+
+[[case]]
+id = "short-forms-their-surroundings-make-certain"
+audit = 0
+issue = 2710
+goal = "Weekdays, 'w/o', 'mos.', 'p.a.', 'b.', 'd.', 'c.' and a unit's full stop are read in full."
+blocks = [
+    { kind = "paragraph", text = "It works w/o labels and w/ noise." },
+    { kind = "paragraph", text = "Open Mon. to Fri. and on Tue., Wed. and Thurs. The end." },
+    { kind = "paragraph", text = "Mon–Fri only, or on Fri., 5 May 2020." },
+    { kind = "paragraph", text = "After 6 mos. it took 6 mos. The end." },
+    { kind = "paragraph", text = "A gain of 3% p.a. was seen." },
+    { kind = "paragraph", text = "Bach (b. 1685, d. 1750) met Bo (d. c. 1700)." },
+    { kind = "paragraph", text = "In the 20th c. and the 12th c. BC it grew." },
+    { kind = "paragraph", text = "He drove at 62 mph." },
+    { kind = "paragraph", text = "Heat for 5 min. at 90 °C, 10 sec. or 3 hr. until it is 5 cm. long." },
+    { kind = "paragraph", text = "It took 5 min. The end." },
+]
+expected = [
+    "It works without labels and with noise.",
+    "Open Monday to Friday and on Tuesday, Wednesday and Thursday. The end.",
+    "Monday to Friday only, or on Friday, 5 May 2020.",
+    "After 6 months it took 6 months. The end.",
+    "A gain of 3% per year was seen.",
+    "Bach (born 1685, died 1750) met Bo (died circa 1700).",
+    "In the 20th century and the 12th century BC it grew.",
+    "He drove at 62 miles per hour.",
+    "Heat for 5 minutes at 90 degrees Celsius, 10 seconds or 3 hours until it is 5 centimetres long.",
+    "It took 5 minutes. The end.",
+]
+
+[[case]]
+id = "short-forms-that-may-be-something-else-stay"
+audit = 0
+issue = 2710
+goal = "A word, a name, a mix by weight and 'pts.' (points or patients) stay as printed."
+blocks = [
+    { kind = "paragraph", text = "The Sun and Sat. b. Smith came." },
+    { kind = "paragraph", text = "A mix of 10% w/w and 5 w/v." },
+    { kind = "paragraph", text = "They saw 200 pts. in all." },
+]
+expected = [
+    "The Sun and Sat. b. Smith came.",
+    "A mix of 10% w/w and 5 w/v.",
+    "They saw 200 pts. in all.",
+]
+
+[[case]]
+id = "a-year-and-a-later-one-in-two-digits-is-a-range"
+audit = 0
+issue = 2711
+goal = "'1990-95' with a hyphen reads as '1990–95' with a dash does; a month, a code and a falling pair stay."
+blocks = [
+    { kind = "paragraph", text = "In 1990-95 it rose, as in the 2019-20 season." },
+    { kind = "paragraph", text = "The 1914-18 war (1939-45) ended." },
+    { kind = "paragraph", text = "See 2010-12 and ISO 1990-95 and 1990-85 and 1990-95-3." },
+]
+expected = [
+    "In 1990 to 95 it rose, as in the 2019 to 20 season.",
+    "The 1914 to 18 war (1939 to 45) ended.",
+    "See 2010-12 and ISO 1990-95 and 1990-85 and 1990-95-3.",
+]
+
+[[case]]
+id = "a-rulers-number"
+audit = 0
+issue = 2713
+goal = "A ruler's or pope's number after the first name reads 'the Eighth'."
+blocks = [
+    { kind = "paragraph", text = "King Henry VIII and Louis XIV ruled." },
+    { kind = "paragraph", text = "Elizabeth II met Pope John Paul II." },
+    { kind = "paragraph", text = "Napoleon III's war came after King George I." },
+    { kind = "paragraph", text = "The empire of Charles V, not of James." },
+]
+expected = [
+    "King Henry the Eighth and Louis the Fourteenth ruled.",
+    "Elizabeth the Second met Pope John Paul the Second.",
+    "Napoleon the Third's war came after King George the First.",
+    "The empire of Charles the Fifth, not of James.",
+]
+
+[[case]]
+id = "a-letter-after-a-first-name-stays"
+audit = 0
+issue = 2713
+goal = "An initial and the pronoun after a first name are no ruler's number."
+blocks = [
+    { kind = "paragraph", text = "As George I think so." },
+    { kind = "paragraph", text = "The paper by Charles V. Smith and Paul I. Brown is new." },
+]
+expected = [
+    "As George I think so.",
+    "The paper by Charles V. Smith and Paul I. Brown is new.",
+]
+
+[[case]]
+id = "numbers-dollars-with-a-country"
+audit = 0
+issue = 2720
+language = "en"
+goal = "A dollar amount with its country before the sign names both after the number; the voice says \"US$5\" as \"us five dollars\"."
+blocks = [
+    { kind = "paragraph", text = "It cost US$5m and US$1.5bn." },
+    { kind = "paragraph", text = "They paid US$ 5 million or A$20." },
+    { kind = "paragraph", text = "It rose from US$1200 to US$1,200.50." },
+    { kind = "paragraph", text = "The range is US$5–10 million." },
+    { kind = "paragraph", text = "They won a US$5 million grant and paid a US$1.50 toll." },
+    { kind = "paragraph", text = "Power costs US$0.05/kWh here." },
+    { kind = "paragraph", text = "Prices (in 2010 US$) fell by US$1." },
+    { kind = "paragraph", text = "It cost $5m and €3 billion." },
+    { kind = "paragraph", text = "The field df$5 and the text $A$20 stay." },
+]
+expected = [
+    "It cost 5 million US dollars and 1.5 billion US dollars.",
+    "They paid 5 million US dollars or 20 Australian dollars.",
+    "It rose from 1,200 US dollars to 1,200 US dollars and 50 cents.",
+    "The range is 5 to 10 million US dollars.",
+    "They won a 5 million US dollar grant and paid a 1 US dollar and 50 cent toll.",
+    "Power costs 5 US cents per kilowatt hour here.",
+    "Prices (in 2010 US dollars) fell by 1 US dollar.",
+    "It cost $5 million and €3 billion.",
+    "The field df$5 and the text $A$20 stay.",
+]
+
+[[case]]
+id = "numbers-percentage-points"
+audit = 0
+issue = 2720
+language = "en"
+goal = "\"pp\" after a change is percentage points; pages and a bare count stay."
+blocks = [
+    { kind = "paragraph", text = "Turnout rose by 5pp in May." },
+    { kind = "paragraph", text = "A gain of 2.5 pp was seen." },
+    { kind = "paragraph", text = "We saw a 3 pp increase." },
+    { kind = "paragraph", text = "The book has 120 pp. in all." },
+]
+expected = [
+    "Turnout rose by 5 percentage points in May.",
+    "A gain of 2.5 percentage points was seen.",
+    "We saw a 3 percentage point increase.",
+    "The book has 120 pp. in all.",
+]
+
+[[case]]
+id = "numbers-a-range-of-decades"
+audit = 0
+issue = 2720
+language = "en"
+goal = "Two decades joined by a dash are a range."
+blocks = [
+    { kind = "paragraph", text = "In the 1950-60s it grew." },
+    { kind = "paragraph", text = "In the 1950s–60s it grew." },
+    { kind = "paragraph", text = "The 1990s-based index stays." },
+]
+expected = [
+    "In the 1950s to 60s it grew.",
+    "In the 1950s to 60s it grew.",
+    "The 1990s-based index stays.",
+]
+
+[[case]]
+id = "numbers-the-ends-of-a-strand"
+audit = 0
+issue = 2720
+language = "en"
+goal = "The ends of a DNA or RNA strand are \"5 prime\" and \"3 prime\"; feet and minutes stay."
+blocks = [
+    { kind = "paragraph", text = "The 5' end and the 3'-UTR differ." },
+    { kind = "paragraph", text = "The primer 5'-ACGT-3' binds." },
+    { kind = "paragraph", text = "He is 6'2 tall." },
+]
+expected = [
+    "The 5 prime end and the 3 prime-UTR differ.",
+    "The primer 5 prime-ACGT-3 prime binds.",
+    "He is 6'2 tall.",
+]
+
+[[case]]
+id = "numbers-currencies-the-voice-drops-or-spells"
+audit = 0
+issue = 2722
+language = "en"
+goal = "A currency beside a number is named after it; the voice drops the yen sign and spells the codes."
+blocks = [
+    { kind = "paragraph", text = "It cost ¥500 or ¥5–10 billion." },
+    { kind = "paragraph", text = "It cost ₹500 in India and R$20 in Brazil." },
+    { kind = "paragraph", text = "They paid USD 5 million, EUR 2,000 and 5m EUR." },
+    { kind = "paragraph", text = "They paid 5 USD, 500 JPY and 7 million CHF." },
+    { kind = "paragraph", text = "Costs are given in constant 2015 USD (2015 USD)." },
+    { kind = "paragraph", text = "At INR 2.5, 3 CAD patients and 20 CHF cases; CHF 20% and 503 EUR genomes stay." },
+    { kind = "paragraph", text = "The EUR/USD rate and all prices in USD stay." },
+    { kind = "paragraph", text = "It cost $5, €20 or £3 million." },
+]
+expected = [
+    "It cost 500 yen or 5 to 10 billion yen.",
+    "It cost 500 rupees in India and 20 reais in Brazil.",
+    "They paid 5 million US dollars, 2,000 euros and 5 million euros.",
+    "They paid 5 US dollars, 500 yen and 7 million Swiss francs.",
+    "Costs are given in constant 2015 US dollars (2015 US dollars).",
+    "At INR 2.5, 3 CAD patients and 20 CHF cases; CHF 20% and 503 EUR genomes stay.",
+    "The EUR/USD rate and all prices in USD stay.",
+    "It cost $5, €20 or £3 million.",
+]
+
+[[case]]
+id = "statistics-a-power-after-a-hat-or-a-bar"
+audit = 0
+issue = 2709
+language = "en"
+goal = "A raised number after a hat or a bar goes with it, on the first run too; the voice skips it otherwise."
+blocks = [
+    { kind = "paragraph", text = "We need Σ̂⁻¹, Û⁴ and x̄¹⁰ here." },
+    { kind = "paragraph", text = "It is X̂⁻¹Y and x̄² here." },
+]
+expected = [
+    "We need Σ-hat to the power of minus 1, U-hat to the power of 4 and x-bar to the power of 10 here.",
+    "It is X-hat to the power of minus 1 Y and x-bar squared here.",
 ]

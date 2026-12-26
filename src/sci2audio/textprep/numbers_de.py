@@ -56,6 +56,8 @@ from collections.abc import Callable, Container, Iterator, Mapping, Sequence
 from functools import cache
 from itertools import pairwise
 
+from sci2audio.textprep.amounts_de import amounts_de
+from sci2audio.textprep.money import amounts_before_de
 from sci2audio.textprep.notation import (
     AFTER_A_POWER,
     AFTER_A_POWER_OF_TEN,
@@ -91,6 +93,7 @@ from sci2audio.textprep.notation import (
     range_reason,
     roman_candidates,
     roman_value,
+    short_year_range,
     slash_labels,
     standard_year,
     text_before,
@@ -109,6 +112,7 @@ from sci2audio.textprep.readings import (
     readings_of,
     words_of,
 )
+from sci2audio.textprep.rulers import rulers_de
 from sci2audio.textprep.wording import wording_for
 from sci2audio.textprep.wordlists import abbreviations, opens_sentence, units
 
@@ -904,7 +908,7 @@ def _hyphen_range_at(text: str, start: int) -> bool:
     hundreds = _HUNDRED_BEFORE.search(text, max(0, start - 16), start)
     if hundreds and match["a"].isdigit() and len(match["a"]) <= 2:
         left += 100 * int(hundreds[1])  # "12 hundert 34-1234" is the year 1234 read (#253)
-    return left < _value(match["b"])
+    return left < _value(match["b"]) or short_year_range(text, start, left, match["b"])
 
 
 _HUNDRED_BEFORE = re.compile(r"(?<![\d.,])(1[1-9]) hundert \Z")
@@ -2708,12 +2712,15 @@ def find_numbers_de(
             *fraction_powers(text, "de", "hoch"),
             *mixed_with_units(text, "de"),
             *_whole_prices(text),
+            *amounts_before_de(text),
             *_quarters(text),
             *e_numbers(text, "de", "mal", "hoch", "bis"),
             *dates,
             *_ordinal_lists(text, footnote),
             *_ordinals(text, after, footnote),
             *_roman_numerals(plain),
+            *rulers_de(plain, ordinal),
+            *amounts_de(text, _ordinals),
             *labelled,
             *powers,
             *_times(text),

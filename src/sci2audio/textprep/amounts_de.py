@@ -1,0 +1,74 @@
+"""German amounts in short forms that the voice spells (#2721): "32k Token", "30 T€", "3 x
+täglich", "nach 3 d", "ab 9h", "1950er-60er" and the Roman numeral of a world war.
+
+A letter after a number may name a part or a variable, so each is read only beside a word that
+makes it certain."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable, Iterator
+
+from sci2audio.textprep.notation import ROMAN, Candidate, roman_value
+
+_EUROS = {
+    "T€": "Tausend Euro",
+    "k€": "Tausend Euro",
+    "TEUR": "Tausend Euro",
+    "M€": "Millionen Euro",
+}
+_NUMBER = r"(?<![\w.,])\d+(?:[.,]\d+)?"
+_SIZE = r"(?= (?:Parametern?|Tokens?|Wörtern?)(?!\w))"
+_HOUR = r"(?:1?\d|2[0-4])"
+_RHYTHM = (
+    r"(?:täglich|wöchentlich|monatlich|jährlich|stündlich|pro|am Tag|im (?:Jahr|Monat)"
+    r"|in der Woche|je)"
+)
+_SHORT = [
+    (re.compile(rf"{_NUMBER}(?P<short> ?k)(?= [A-ZÄÖÜ][a-zäöüß])"), " Tausend"),
+    (re.compile(rf"{_NUMBER}(?P<short> ?B){_SIZE}"), " Milliarden"),
+    (re.compile(rf"{_NUMBER}(?P<short> ?M){_SIZE}"), " Millionen"),
+    (re.compile(rf"\d(?P<short> x)(?= {_RHYTHM}(?!\w))"), " mal"),
+    # "2k" alone is algebra, and "um 3 h" may be a length ("um 3 h verlängert")
+    (re.compile(rf"(?<!\w)(?:[Aa]b|[Gg]egen) {_HOUR}(?P<short> ?h)(?![\w/]|\.\w)"), " Uhr"),
+    (re.compile(rf"(?<!\w)[Vv]on {_HOUR}(?P<short> ?h)(?= bis {_HOUR} ?h(?![\w/]))"), " Uhr"),
+    (re.compile(rf"(?<=\dh bis ){_HOUR}(?P<short> ?h)(?![\w/])"), " Uhr"),
+    (re.compile(r"(?<![\w.])(?:1\d|20)\d0er(?P<short> ?[-\u2013] ?)(?=\d0er(?!\w))"), " bis "),
+]
+_EURO = re.compile(r"(?<=\d)(?P<short> ?(?:T€|k€|M€|TEUR))(?!\w)")
+_DAYS = re.compile(
+    r"(?<!\w)(?:(?P<dative>nach|seit|vor|in|binnen|innerhalb von|von)|alle|für|über|etwa|ca\.)"
+    r" (?P<n>\d+(?:,\d+)?(?: ?(?:bis|und|[-\u2013]) ?\d+)?)(?P<short> d)(?!\w|\. ?\w)",
+    re.IGNORECASE,
+)
+# a Roman ordinal before one of the few nouns that are numbered so in running text
+_NUMBERED = re.compile(
+    rf"(?<![\w.])(?P<number>{ROMAN})\.(?= (?:Weltkriege?s?|Vatikanische[nsr]? Konzils?"
+    r"|Republik|Punische[nrs]? Krieg)(?!\w))"
+)
+
+
+def amounts_de(text: str, ordinals: Callable[[str], list[Candidate]]) -> Iterator[Candidate]:
+    """The readings of this module in `text`; `ordinals` finds the ordinals of a text that
+    writes them in digits, whose endings a Roman one takes."""
+    for pattern, words in _SHORT:
+        for match in pattern.finditer(text):
+            yield _short(match, words)
+    for match in _EURO.finditer(text):
+        yield _short(match, f" {_EUROS[match['short'].strip()]}")
+    for match in _DAYS.finditer(text):
+        days = "Tag" if match["n"] == "1" else "Tagen" if match["dative"] else "Tage"
+        yield _short(match, f" {days}")
+    for match in _NUMBERED.finditer(text):
+        value = roman_value(match["number"])
+        at = max(0, match.start() - 40)
+        window = f"{text[at : match.start()]}{value}.{text[match.end() : match.end() + 40]}"
+        for read in ordinals(window):
+            if read.start == match.start() - at:
+                said = read.replacement
+                yield Candidate(*match.span(), said, f'"{match[0]}" read as "{said}"')
+
+
+def _short(match: re.Match[str], words: str) -> Candidate:
+    printed = match["short"].strip()
+    return Candidate(*match.span("short"), words, f'"{printed}" read as "{words.strip()}"')

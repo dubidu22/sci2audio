@@ -171,7 +171,7 @@ _SILENT_MARKS = SilentMarks(
     before={"¬": "nicht", "∑": "Summe", "∏": "Produkt"},
     over=OVER_DE,
     h_bar="h-quer",
-    powers={"²": "Quadrat", "³": "hoch 3"},
+    powers={"²": "Quadrat", "³": "hoch 3", "^": "hoch"},
 )
 _SQUARED_WORDS = frozenset({*_SQUARED_NAMES.values(), _PARTIAL + _SQUARED_NAMES["η"]})
 WORDS_DE = Words(

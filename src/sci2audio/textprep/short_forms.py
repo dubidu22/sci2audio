@@ -1,0 +1,158 @@
+"""Short forms that only their surroundings make certain (#2710): weekdays beside another
+weekday, a date or "on" ("Mon. to Fri.", "Mo., 5.3., und Di."), and in English "w/o", "w/ noise",
+"6 mos.", "3% p.a.", "(b. 1685, d. 1750)" and "the 20th c.". The full stop of an English
+unit goes where the sentence goes on ("5 min. at 90 °C"): the voice would end it there.
+
+Alone such a form stays as printed: "Sun" and "Sat" are words, "b. Smith" is a name. So does
+"200 pts.", which may be points or patients."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterator
+from functools import cache
+from itertools import pairwise
+from typing import NamedTuple
+
+from sci2audio.textprep.wordlists import units
+
+_DAYS = {
+    "en": {
+        **{"Mon": "Monday", "Tue": "Tuesday", "Tues": "Tuesday", "Wed": "Wednesday"},
+        **{"Thu": "Thursday", "Thur": "Thursday", "Thurs": "Thursday", "Fri": "Friday"},
+        **{"Sat": "Saturday", "Sun": "Sunday"},
+    },
+    "de": {
+        **{"Mo": "Montag", "Di": "Dienstag", "Mi": "Mittwoch", "Do": "Donnerstag"},
+        **{"Fr": "Freitag", "Sa": "Samstag", "So": "Sonntag"},
+    },
+}
+_TO = {"en": " to ", "de": " bis "}
+_AND = {"en": "to|and|or|through|until", "de": "bis|und|oder"}
+# a date between two days of a list: "Mo., 5.3., und Di."
+_DATE = {
+    "en": r"\d{1,2}(?:/\d{1,2})?",
+    "de": r"(?:[12]\d|3[01]|0?[1-9])\.\s?(?:1[0-2]|0?[1-9])\.(?:\d{4}|\d{2})?",
+}
+_BEFORE = {
+    "en": re.compile(r"(?i:\b(?:on|every|each|until|by|next|last|this|from))\s\Z"),
+    "de": re.compile(r"(?i:\b(?:am|jeden|bis|ab|vom|seit|nächsten|letzten|diesen))\s\Z"),
+}
+_DATE_AFTER = {
+    "en": re.compile(r",?\s(?:\d{1,2}(?:st|nd|rd|th)?\s[A-Z][a-z]|[A-Z][a-z]{2,8}\.?\s\d)"),
+    "de": re.compile(r",?\s(?:den\s)?(?:[12]\d|3[01]|0?[1-9])\.\s?(?:\d|[A-ZÄÖÜ][a-zä])"),
+}
+
+
+class ShortForm(NamedTuple):
+    start: int
+    end: int
+    words: str
+
+
+# (what is found, the words read for its group "short"); the group ends with the form's full stop
+_ENGLISH = (
+    (re.compile(r"(?<![\w/])(?P<short>w/o(?:ut)?)(?=\s[^\W_])"), "without"),
+    # not "w/w", "w/v" (by weight) nor "5 w/ 3"
+    (re.compile(r"(?<![\w/])(?<!\d\s)(?P<short>w/\s)(?=[^\W\d_]{2}|\d)"), "with "),
+    (re.compile(r"(?<![\w/])(?<!\d\s)(?P<short>w/)(?=[^\W\d_]{4})(?!out\b)"), "with "),
+    (re.compile(r"(?<=\d\s)(?P<short>mos\.)"), "months"),
+    (re.compile(r"(?<=\b1\s)(?P<short>sec\.)(?=\s[a-z])"), "second"),
+    (re.compile(r"(?<=\d\s)(?<!\b1\s)(?P<short>secs?\.)(?=\s[a-z])"), "seconds"),
+    (
+        re.compile(r"(?:(?<=[%\d]\s)|(?<=percent\s)|(?<=per\scent\s))(?P<short>p\.\s?a\.)"),
+        "per year",
+    ),
+    (re.compile(r"(?<![\w.])(?<!\d[a-z]{2}\s)(?P<short>c\.\s?)(?=(?:1\d|20)\d\d\b)"), "circa "),
+    (re.compile(r"(?<=\d(?:st|nd|rd|th)[\s-])(?P<short>c(?:ent)?\.)(?!\s?\d)"), "century"),
+)
+_LIFE_YEAR = (
+    r"(?:c\.\s?|ca\.\s?|circa\s)?(?:\d{1,2}\s[A-Z][a-z]+\s|[A-Z][a-z]+\s\d{1,2},\s)?"
+    r"(?:1\d|20)\d\d\b"
+)
+_LIFE = re.compile(rf"(?P<lead>[(;,]\s?)(?P<short>[bd]\.\s?)(?={_LIFE_YEAR})")
+_BORN = {"b": "born ", "d": "died "}
+
+# a book's extent: "300 S. m. 20 Abb. u. 5 Tab."; a label has its number after it ("Abb. 3")
+_BOOK = {"S.": "Seiten", "m.": "mit", "Abb.": "Abbildungen", "Tab.": "Tabellen"}
+_COUNTED = r"(?:zahlr\. |\d+ )(?:farb\. )?(?:Abb|Tab)\."
+_EXTENT = re.compile(
+    r"(?<=[\d\]] )(?P<short>(?:Abb|Tab)\.)(?!\s?\d)"
+    rf"|(?<=\d )(?P<pages>S\.)(?=,? (?:(?:m\.|mit|u\.|und) )?{_COUNTED})"
+    rf"|(?<=\d S\. )(?P<with>m\.)(?= {_COUNTED})"
+)
+
+
+def short_forms(text: str, language: str) -> Iterator[ShortForm]:
+    """The short forms of `text` whose surroundings make them certain, each with its full stop
+    and the words read, in text order."""
+    found = list(_weekdays(text, language)) if language in _DAYS else []
+    if language == "en":
+        found += [
+            ShortForm(*match.span("short"), words)
+            for pattern, words in _ENGLISH
+            for match in pattern.finditer(text)
+        ]
+        found += [
+            ShortForm(*match.span("short"), _BORN[match["short"][0]])
+            for match in _LIFE.finditer(text)
+            if text.rfind("(", max(0, match.start() - 80), match.start() + 1) >= 0
+        ]
+        found += [ShortForm(*match.span("stop"), "") for match in _unit_stop().finditer(text)]
+    if language == "de":
+        found += [ShortForm(*match.span(), _BOOK[match[0]]) for match in _EXTENT.finditer(text)]
+    yield from sorted(found)
+
+
+@cache
+def _unit_stop() -> re.Pattern[str]:
+    """The full stop of a unit after a number, before a word that goes on with the sentence.
+    A single letter may name a part of a figure ("Fig. 3 h. the")."""
+    listed = units("en")
+    forms = {
+        form
+        for unit in (listed.units if listed else ())
+        for form in unit.printed
+        if form.isalpha() and len(form) > 1 and not unit.per_only
+    }
+    names = "|".join(sorted(forms, key=len, reverse=True))
+    return re.compile(rf"(?<=\d)[\s-]?(?:{names})(?P<stop>\.)(?=\s[a-z])")
+
+
+@cache
+def _day(language: str) -> re.Pattern[str]:
+    names = "|".join(sorted(_DAYS[language], key=len, reverse=True))
+    return re.compile(rf"(?<![\w.])(?P<day>{names})(?P<stop>\.)?(?!\w)")
+
+
+@cache
+def _join(language: str) -> re.Pattern[str]:
+    """What stands between two weekdays of a list or a range."""
+    date = rf"(?:,?\s{_DATE[language]})?"
+    return re.compile(
+        rf"(?P<dash>\s?[-\u2013\u2014]\s?)|{date}(?:,?\s(?:{_AND[language]})\s|,\s|\s?[/&]\s?)"
+    )
+
+
+def _weekdays(text: str, language: str) -> Iterator[ShortForm]:
+    names, join = _DAYS[language], _join(language)
+    days = list(_day(language).finditer(text))
+    together: set[int] = set()
+    for first, second in pairwise(days):
+        between = join.fullmatch(text, first.end(), second.start())
+        if between is None:
+            continue
+        dash = between["dash"] is not None
+        # "Do, so" and "Sat and Sun" may be words: two full stops, or a dash, make days of them
+        if not (dash or (first["stop"] and second["stop"])):
+            continue
+        together |= {first.start(), second.start()}
+        if dash:
+            yield ShortForm(first.end(), second.start(), _TO[language])
+    for match in days:
+        alone = match["stop"] and (
+            _BEFORE[language].search(text, max(0, match.start() - 12), match.start())
+            or _DATE_AFTER[language].match(text, match.end())
+        )
+        if match.start() in together or alone:
+            yield ShortForm(*match.span(), names[match["day"]])

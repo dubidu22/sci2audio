@@ -157,6 +157,7 @@ def test_say_decimal(number: str, words: str) -> None:
         # N-de-10 Roman numerals
         ("Kapitel IV", "Kapitel 4"),
         ("Kapitel IV.", "Kapitel 4."),  # a part's one numeral before a full stop too (#976)
+        ("Ludwig XIV.", "Ludwig der Vierzehnte."),  # a ruler's, in words (#2713)
         ("Phase II und III, Typ I–III", "Phase 2 und 3, Typ 1 bis 3"),
         # every dash joins a rising range alike; a lone letter after a dash that falls, that
         # is glued to a word or that a spaced dash and a copula set off is a word (#1231)
@@ -189,7 +190,6 @@ def test_german_numbers_read_as_said(printed: str, said: str) -> None:
         "2.5 Mio",  # a point between digits in running text is ambiguous
         "Es waren 3. Die Studie",  # no article and no known noun
         "bei 3. Auflage",  # "bei" mostly stands before a number that ends its sentence (#2686)
-        "Ludwig XIV.",  # no keyword
         "Kapitel III–II und Teile IV — II",  # a falling pair is no range (#1231)
         "Typ IV.",  # a full stop after a keyword that numbers no part: left as printed (#976)
         "Kapitel IV. Teil",  # "4. Teil" would be an ordinal on a second run (#976)

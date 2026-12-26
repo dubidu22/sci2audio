@@ -495,6 +495,22 @@ _HYPHEN_RANGE = re.compile(
     r"(?<![\w,/:-])(?<!-\n)(?P<a>\d{1,4}(?:\.\d+)?)(?P<dash>-\n?)(?P<b>\d{1,4}(?:\.\d+)?)"
     r"(?:(?![\w/:-]|[.,]\d)|(?=" + GLUED_LETTER.pattern + "))"
 )
+# a year and the last two digits of a later one ("the 2019-20 season", "1914-18"). "2010-12" may
+# be a month, and after a name in capitals ("ISO 1990-95") it is a number of its own
+_NAME_IN_CAPITALS = re.compile(r"(?<![^\W\d_])[A-Z]{2,}[ \u00a0]\Z")
+
+
+def short_year_range(text: str, start: int, first: float, second: str) -> bool:
+    """True if a hyphen range of the numbers `first` and `second` that starts at `start` is one
+    of years, the second in its last two digits."""
+    return (
+        1500 <= first < 2100
+        and re.fullmatch(r"\d\d", second) is not None
+        and int(second) > max(12, first % 100)
+        and _NAME_IN_CAPITALS.search(text, max(0, start - 16), start) is None
+    )
+
+
 # ... which a comma glued to it stops, as "1,000-2,000" holds grouped digits; but a comma list
 # of small whole numbers after a label ("Figures 1-3,5-8", "Fig.1-3,5–8") is read as the en
 # dash list is (#1867): a leading zero ("000"), a decimal, a number of four digits or a letter
@@ -606,7 +622,10 @@ def english_ranges(text: str, unit_at: Callable[[int], bool] = lambda _: False) 
             Candidate(start, end, f" {RANGE_TO_EN} ", range_reason(text, start, end, RANGE_TO_EN))
         )
     for match in _HYPHEN_RANGE.finditer(text):
-        if float(match["a"]) >= float(match["b"]):
+        first = float(match["a"])
+        if first >= float(match["b"]) and not short_year_range(
+            text, match.start(), first, match["b"]
+        ):
             continue  # "3-1" is a score or a code, not a range
         if GLUED_LETTER.match(text, match.end()) and not unit_at(match.end()):
             # "1-3a" is a label's or a code's; but "1-3cm" is a range, as a second run reads
@@ -950,6 +969,11 @@ _STRAND_END = re.compile(
     r"(?<![\w.,\u00b0])(?<!\u00b0 )[2-5](?P<mark>\u2032)"
     r"(?=\s?(?:-\s?[^\W\d_]|\u2192|(?:ends?|Enden?|UTRs?|cap|Cap|(?:to|nach|zu)\s[2-5]\u2032)(?!\w)))"
     r"|(?<=[2-5]\u2032 to )[2-5](?P<last>\u2032)|(?<=[2-5]\u2032\u2192)[2-5](?P<after>\u2032)"
+    # typed with an apostrophe (#2720), where neither feet nor a quoted number can stand
+    r"|(?<![\w.,'\u2018\u201a])[35](?P<typed>['\u2019])"
+    r"(?=\s?(?:-\s?[^\W\d_]|(?:ends?|Enden?|UTRs?|cap|Cap)(?!\w)))"
+    r"|(?<![\w.,'])5(?P<from>['\u2019])(?= to 3['\u2019])|(?<=5['\u2019] to )3(?P<to>['\u2019])"
+    r"|(?<=[ACGTUN]{3}-)[35](?P<tail>['\u2019\u2032])(?!\w)"
 )
 _CHECKS = "\u2713\u2714\u2611"
 _CROSSES = "\u2717\u2718\u2612"
@@ -1034,30 +1058,41 @@ _LOOSE = {"\u02c6": "\u0302", "\u00af": "\u0304", "\u02dc": "\u0303"}
 _SYMBOL = r"[^\W\d_\u00b2\u00b3\u00b9\u2070-\u209c]"
 _OVER = re.compile(
     rf"(?<![^\W\d_]){_SYMBOL}(?P<over>[\u0302\u0303\u0304\u0305\u0307\u20d7])"
-    r"(?![\u0300-\u036f]|[^\W\d_]{2})"
+    rf"(?![\u0300-\u036f]|{_SYMBOL}{{2}})"
     r"|(?<![\w\u00b0])(?<!\d\s)(?![A-Za-z][aeiou][\u02c6\u00af\u02dc])"
     rf"{_SYMBOL}{{1,2}}(?P<after>[\u02c6\u00af\u02dc])"
     r"(?![\u0300-\u036f]|[^\W\d_]|\s[^\W\d_](?![^\W\d_]))"
     # after the "x" of a product too, which is a word on a second run: "2x¯g" is "2 times bar g"
-    r"|(?:(?<![\w\u0300-\u036f])|(?<=\d[xX])(?=[\u00af\u02dc]))"
+    r"|(?:(?<![\w\u0300-\u036f])(?<!\d\s(?=[\u00af\u02dc]))(?<!/(?=[\u00af\u02dc]))|(?<=\d[xX])(?=[\u00af\u02dc]))"
     r"(?P<ahead>[\u0302\u0303\u0304\u02c6\u00af\u02dc])"
-    r"(?=[\u0370-\u03ff]|[^\W\d_](?![^\W\d_]{2}))"
+    r"(?=[\u0370-\u03ff]|[A-Za-z](?![^\W\d_]{2}))"
+)
+# ... or loose between a number or a slash and a symbol: "3 ¯x" is no "3 bars x", "2/¯x" no "2
+# per bar". A hat there may be a power sign ("2ˆn")
+_AFTER_NUMBER = re.compile(
+    r"(?<=[\d/])(?:(?<=\d) )?(?P<over>[\u00af\u02dc])(?P<letter>[A-Za-z\u0391-\u03c9])"
+    r"(?![\w\u0300-\u036f])"
 )
 # not a name's initial ("Â. Smith"), nor "ñ", which is a letter of its own
 _MARKED_LETTER = re.compile(
-    r"(?<![^\W\d_])(?<![\u00a8\u00af\u00b4\u00b8\u02c6\u02c7\u02d8-\u02dd])(?![\u00f1\u00d1])[^\x00-\x7f\W\d_](?![^\W\d_\u00b2\u00b3]|[\u0300-\u036f'\u2019])"
+    r"(?<![^\W\d_])(?<![\u00a8\u00af\u00b4\u00b8\u02c6\u02c7\u02d8-\u02dd])(?![\u00f1\u00d1])[^\x00-\x7f\W\d_](?![^\W\d_\u00b2\u00b3\u00b9\u2070\u2074-\u2079]|[\u0300-\u036f'\u2019])"
 )
-_POWER_AFTER = re.compile(r"[\u00b2\u00b3](?![\w\u2070-\u207f])")
+_POWER_AFTER = re.compile(
+    r"[\u207a\u207b]?[\u00b2\u00b3\u00b9\u2070\u2074-\u2079]+(?![\d_\u2070-\u207f])"
+)
 
 
 def _marks_over(plain: str, said: SilentMarks) -> Iterator[tuple[int, int, str]]:
-    """The marks over a symbol, each with the words that replace it. A square or a cube after
-    one goes with it: no other rule sees a power of a word."""
+    """The marks over a symbol, each with the words that replace it. A raised number after
+    one goes with it: no other rule sees a power of a word ("\u03a3\u0302\u207b\u00b9")."""
 
     def after(at: int, words: str) -> tuple[int, str]:
         power = _POWER_AFTER.match(plain, at)
         if power:
-            return power.end(), f"{words} {said.powers[power.group()]}"
+            raised = power.group()
+            read = said.powers.get(raised) or f"{said.powers['^']} {exponent_words(raised)}"
+            apart = " " if plain[power.end() : power.end() + 1].isalpha() else ""
+            return power.end(), f"{words} {read}{apart}"
         return at, f"{words} " if plain[at : at + 1].isalnum() else words
 
     for m in _OVER.finditer(plain):
@@ -1067,6 +1102,8 @@ def _marks_over(plain: str, said: SilentMarks) -> Iterator[tuple[int, int, str]]
             yield *m.span(kind), f"{word} "
         else:
             yield m.start(kind), *after(m.end(kind), f"-{word}")
+    for m in _AFTER_NUMBER.finditer(plain):
+        yield m.start("over"), *after(m.end(), f"{m['letter']}-{said.over[_LOOSE[m['over']]]}")
     for m in _MARKED_LETTER.finditer(plain):
         letter, *marks = unicodedata.normalize("NFD", m.group())
         initial = letter.isupper() and plain[m.end() : m.end() + 1] == "."

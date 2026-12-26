@@ -63,6 +63,7 @@ from sci2audio.textprep.characters import ACCENTS
 from sci2audio.textprep.citations import edition_readings, edition_signal
 from sci2audio.textprep.doubts import Doubt, Findings, Option, doubt_id
 from sci2audio.textprep.footnotes import as_superscripts, raised_exponents
+from sci2audio.textprep.money import CURRENCIES, short_amounts_en
 from sci2audio.textprep.notation import (
     BRACKET_POWER,
     GLUED_MINUS,
@@ -126,6 +127,7 @@ from sci2audio.textprep.readings import (
     second_run,
     words_of,
 )
+from sci2audio.textprep.rulers import rulers_en
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 from sci2audio.textprep.wording import footnote_word
 from sci2audio.textprep.wordlists import region_of, sentence_openers
@@ -644,7 +646,7 @@ def find_numbers(
     date_xs = _xs_read_after_dates(text, dates)
     # ... and the "x" after a Roman numeral it reads as a number (#2532), whose ratio or power
     # glued after it those rules find only with a number before the x, as a second run has it
-    romans = _unjoined(text, _roman_numerals(plain, text))
+    romans = _unjoined(text, [*_roman_numerals(plain, text), *rulers_en(plain)])
     roman_xs = _xs_read_after_romans(text, romans)
     numbered = _numbers_for_numerals(text, [numeral for numeral, _ in roman_xs])
     numbered_plain = plain if numbered == text else fold(numbered)
@@ -660,6 +662,7 @@ def find_numbers(
         found = pick(
             [
                 *arrows(text),
+                *short_amounts_en(text),
                 *verse_candidates(text, "en"),
                 *bracket_ranges(text, RANGE_TO_EN),
                 *fraction_powers(text, "en", words("en").signs["^"]),
@@ -1537,6 +1540,9 @@ def _counted(text: str, end: int, before: str, value: int) -> tuple[bool, bool]:
     unit = _unit_after(text, end)
     if unit is not None:
         if not unit.words.split():
+            return False, False
+        # "constant 2015 USD": prices of a year, or a sum the voice says the same way (#2722)
+        if 1500 <= value <= 2099 and unit.words.strip() in CURRENCIES:
             return False, False
     else:
         following = _NEXT_WORD.match(text, end)

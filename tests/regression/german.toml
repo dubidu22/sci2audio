@@ -4205,7 +4205,7 @@ expected = [
 id = "de-a-part-number-in-roman-numerals-before-a-full-stop"
 audit = 0
 issue = 976
-goal = "A Roman numeral after 'Kapitel', 'Teil' and other part keywords is read before a full stop too ('Kapitel I.' as 'Kapitel 1.'), in a paragraph and a heading; the full stop stays and ends the sentence. After other words ('Ludwig XIV.', 'Typ I.') and where '1.' would be an ordinal on a second run ('Kapitel I. Teil') the numeral is left as printed (#976)."
+goal = "A Roman numeral after 'Kapitel', 'Teil' and other part keywords is read before a full stop too ('Kapitel I.' as 'Kapitel 1.'), in a paragraph and a heading; the full stop stays and ends the sentence. After other words ('Typ I.') and where '1.' would be an ordinal on a second run ('Kapitel I. Teil') the numeral is left as printed (#976)."
 language = "de"
 blocks = [
     { kind = "heading", text = "Kapitel I. Einleitung" },
@@ -4220,7 +4220,7 @@ expected = [
     "Siehe Kapitel 1. Dann folgt Kapitel 4.",
     "Das zeigt Teil 2.",
     "Teil 2.",
-    "Ludwig XIV. regierte lange. Typ I. ist selten.",
+    "Ludwig der Vierzehnte regierte lange. Typ I. ist selten.",
     "Kapitel I. Teil",
 ]
 utterances = [
@@ -4230,7 +4230,7 @@ utterances = [
     "Dann folgt Kapitel 4.",
     "Das zeigt Teil 2.",
     "Teil 2.",
-    "Ludwig XIV. regierte lange.",
+    "Ludwig der Vierzehnte regierte lange.",
     "Typ I. ist selten.",
     "Kapitel I. Teil",
 ]
@@ -10467,7 +10467,7 @@ expected = [
     "Die Stichprobe (60 weiblich; 60 männlich) war klein.",
     "Es kamen 20 Personen (12 männlich, 7 weiblich, 1 divers).",
     "Das Kabel hat 10 Meter, 5 Watt Verlust.",
-    "Nach 3 d, 5 Meter weiter war Schluss.",
+    "Nach 3 Tagen, 5 Meter weiter war Schluss.",
 ]
 
 [[case]]
@@ -10911,4 +10911,182 @@ expected = [
     "Der Schätzer θ-Dach und x-quer gleich 4 gelten.",
     "Es sei y-Dach gegeben, dazu x-Punkt.",
     "Der Spin ist 2 h-quer mit ρ-Dach dazu.",
+]
+
+[[case]]
+id = "de-weekdays-in-short"
+audit = 0
+issue = 2710
+language = "de"
+goal = "Wochentage in Kurzform werden neben einem anderen Tag, einem Datum oder 'am' ausgeschrieben."
+blocks = [
+    { kind = "paragraph", text = "Mo., 5.3., und Di. ist zu." },
+    { kind = "paragraph", text = "Mo.–Fr. ist auf, am Do. zu." },
+    { kind = "paragraph", text = "Er kam am Fr. Danach ging Fr. Müller." },
+]
+expected = [
+    "Montag, 5.3., und Dienstag ist zu.",
+    "Montag bis Freitag ist auf, am Donnerstag zu.",
+    "Er kam am Freitag. Danach ging Fr. Müller.",
+]
+
+[[case]]
+id = "de-a-year-and-a-later-one-in-two-digits-is-a-range"
+audit = 0
+issue = 2711
+language = "de"
+goal = "'1990-95' mit Bindestrich wird wie '1990–95' gelesen; ein Monat, eine Norm und ein fallendes Paar bleiben."
+blocks = [
+    { kind = "paragraph", text = "Von 1990-95 stieg es, wie im Krieg 1914-18." },
+    { kind = "paragraph", text = "Die Saison 2019-20 endete." },
+    { kind = "paragraph", text = "Siehe 2010-12 und DIN 1990-95 und 1990-85." },
+]
+expected = [
+    "Von 19 hundert 90 bis 95 stieg es, wie im Krieg 1914 bis 18.",
+    "Die Saison 2019 bis 20 endete.",
+    "Siehe 2010-12 und DIN 1990-95 und 1990-85.",
+]
+
+[[case]]
+id = "de-a-rulers-number"
+audit = 0
+issue = 2713
+language = "de"
+goal = "Die Zahl eines Herrschers wird mit Artikel und im Fall des Worts vor dem Namen gelesen."
+blocks = [
+    { kind = "paragraph", text = "Ludwig XIV. regierte lange." },
+    { kind = "paragraph", text = "Unter Ludwig XIV. und Ludwig XV. blühte es." },
+    { kind = "paragraph", text = "Die Kriege Ludwigs XIV. waren teuer." },
+    { kind = "paragraph", text = "Papst Johannes Paul II. traf Königin Elisabeth II. Danach ging er." },
+    { kind = "paragraph", text = "Der Krieg gegen Kaiser Karl V. war lang, der von Katharina II. auch." },
+]
+expected = [
+    "Ludwig der Vierzehnte regierte lange.",
+    "Unter Ludwig dem Vierzehnten und Ludwig dem Fünfzehnten blühte es.",
+    "Die Kriege Ludwigs des Vierzehnten waren teuer.",
+    "Papst Johannes Paul der Zweite traf Königin Elisabeth die Zweite. Danach ging er.",
+    "Der Krieg gegen Kaiser Karl den Fünften war lang, der von Katharina der Zweiten auch.",
+]
+
+[[case]]
+id = "de-a-letter-after-a-first-name-stays"
+audit = 0
+issue = 2713
+language = "de"
+goal = "Ein abgekürzter zweiter Vorname ist keine Herrscherzahl."
+blocks = [
+    { kind = "paragraph", text = "Der Aufsatz von Karl V. Müller ist neu." },
+]
+expected = [
+    "Der Aufsatz von Karl V. Müller ist neu.",
+]
+
+[[case]]
+id = "de-numbers-short-amounts"
+audit = 0
+issue = 2721
+language = "de"
+goal = "Thousands, euros, days, hours of the day and \"3 x\" before a rhythm are read in full where their surroundings make them certain."
+blocks = [
+    { kind = "paragraph", text = "Das Modell liest 32k Token und hat 7B Parameter für 100k Nutzer." },
+    { kind = "paragraph", text = "Es kostet 30 T€ oder 5 k€ im Jahr." },
+    { kind = "paragraph", text = "Die Gabe erfolgt 3 x täglich und 2x pro Woche." },
+    { kind = "paragraph", text = "Nach 3 d und alle 5 d wurde gemessen, nach 1 d nicht." },
+    { kind = "paragraph", text = "Die Praxis hat ab 9h offen, von 14h bis 18h auch." },
+    { kind = "paragraph", text = "Der 4k-Bildschirm, 5k = 3 und der Punkt 3 d bleiben." },
+]
+expected = [
+    "Das Modell liest 32 Tausend Token und hat 7 Milliarden Parameter für 100 Tausend Nutzer.",
+    "Es kostet 30 Tausend Euro oder 5 Tausend Euro im Jahr.",
+    "Die Gabe erfolgt 3 mal täglich und 2 mal pro Woche.",
+    "Nach 3 Tagen und alle 5 Tage wurde gemessen, nach 1 Tag nicht.",
+    "Die Praxis hat ab 9 Uhr offen, von 14 Uhr bis 18 Uhr auch.",
+    "Der 4k-Bildschirm, 5k gleich 3 und der Punkt 3 d bleiben.",
+]
+
+[[case]]
+id = "de-numbers-a-world-war-and-a-ruler-in-roman-numerals"
+audit = 0
+issue = 2721
+language = "de"
+goal = "The Roman numeral before \"Weltkrieg\" is an ordinal with its ending, and a ruler's needs no full stop."
+blocks = [
+    { kind = "paragraph", text = "Der II. Weltkrieg endete." },
+    { kind = "paragraph", text = "Nach dem I. Weltkrieg und im II. Weltkrieg." },
+    { kind = "paragraph", text = "Ramses II herrschte lange." },
+    { kind = "paragraph", text = "Paul I Schmidt bleibt." },
+]
+expected = [
+    "Der zweite Weltkrieg endete.",
+    "Nach dem ersten Weltkrieg und im zweiten Weltkrieg.",
+    "Ramses der Zweite herrschte lange.",
+    "Paul I Schmidt bleibt.",
+]
+
+[[case]]
+id = "de-abbreviations-of-a-book-entry"
+audit = 0
+issue = 2721
+language = "de"
+goal = "The short forms of an edition and of a book's extent are read in full."
+blocks = [
+    { kind = "paragraph", text = "Die 2., überarb. und erw. Aufl. ist neu." },
+    { kind = "paragraph", text = "Der Band, hrsg. v. Meier, hat 300 S. m. 20 Abb. u. 5 Tab." },
+    { kind = "paragraph", text = "Siehe Tbl. 3 und Abb. 4." },
+    { kind = "paragraph", text = "Neben den 3 Abb. A und B steht mehr." },
+]
+expected = [
+    "Die 2., überarbeitete und erweiterte Auflage ist neu.",
+    "Der Band, herausgegeben von Meier, hat 300 Seiten mit 20 Abbildungen und 5 Tabellen.",
+    "Siehe Tabelle 3 und Abbildung 4.",
+    "Neben den 3 Abbildung A und B steht mehr.",
+]
+
+[[case]]
+id = "de-numbers-a-range-of-decades"
+audit = 0
+issue = 2721
+language = "de"
+goal = "Two decades joined by a dash are a range."
+blocks = [
+    { kind = "paragraph", text = "In den 1950er-60er Jahren wuchs es." },
+]
+expected = [
+    "In den 19 hundert 50er bis 60er Jahren wuchs es.",
+]
+
+[[case]]
+id = "de-numbers-a-currency-before-its-number"
+audit = 0
+issue = 2722
+language = "de"
+goal = "A currency before its number is said after it, as after the number; the voice says \"$5\" as \"Dollar fünf\"."
+blocks = [
+    { kind = "paragraph", text = "Es kostet $5 oder US$5 Mio. im Jahr." },
+    { kind = "paragraph", text = "Es kostet £5,50, €20 oder ¥500." },
+    { kind = "paragraph", text = "Er zahlte USD 5, CHF 20 und EUR 1.200." },
+    { kind = "paragraph", text = "Er zahlte 5 USD, 20 CHF und 5 Mio. $." },
+    { kind = "paragraph", text = "Es kostet $1 und US$1 Mrd. dazu." },
+    { kind = "paragraph", text = "Der Kurs EUR/USD und Preise in USD bleiben." },
+]
+expected = [
+    "Es kostet 5 Dollar oder 5 Millionen US-Dollar im Jahr.",
+    "Es kostet 5 Komma 5 0 Pfund, 20 Euro oder 500 Yen.",
+    "Er zahlte 5 US-Dollar, 20 Schweizer Franken und 1200 Euro.",
+    "Er zahlte 5 US-Dollar, 20 Schweizer Franken und 5 Millionen Dollar.",
+    "Es kostet ein Dollar und eine Milliarde US-Dollar dazu.",
+    "Der Kurs EUR/USD und Preise in USD bleiben.",
+]
+
+[[case]]
+id = "de-statistics-a-power-after-a-hat-or-a-bar"
+audit = 0
+issue = 2709
+language = "de"
+goal = "Eine Hochzahl nach Dach oder Querstrich wird mitgelesen, auch im ersten Lauf."
+blocks = [
+    { kind = "paragraph", text = "Hier stehen Σ̂⁻¹, Û⁴ und x̄²." },
+]
+expected = [
+    "Hier stehen Σ-Dach hoch minus 1, U-Dach hoch 4 und x-quer Quadrat.",
 ]
