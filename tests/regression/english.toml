@@ -11647,3 +11647,45 @@ expected = [
     "See Figure 5 m here.",
     "The end.5 m here.",
 ]
+
+[[case]]
+id = "citations-interval-in-square-brackets-after-interval-word"
+audit = 0
+issue = 2578
+goal = "A two-number interval in square brackets after an interval name ('IQR', 'interquartile range', 'range', 'min–max', 'SD', 'CrI', 'HDI', 'CI', 'interval', also inside round brackets or with ':') is kept as an interval on both runs, not removed as a citation ('The median was 2 (IQR [1, 3]) days.' read 'The median was 2 (IQR) days.' before, and '(range [1, 3])' read '(range)'); joined intervals after one stay too, while a single number ('range [1]') or a list of three ('range [1, 2, 3]') stays a citation (#2578)."
+blocks = [
+    { kind = "paragraph", text = "The median was 2 (IQR [1, 3]) days." },
+    { kind = "paragraph", text = "The score was 2 (range [1, 3])." },
+    { kind = "paragraph", text = "The median was 2 (interquartile range [1, 3]) days." },
+    { kind = "paragraph", text = "The score was 2 (min–max [1, 3]) and (min-max: [1, 3])." },
+    { kind = "paragraph", text = "The score was 2 (min/max [1, 3])." },
+    { kind = "paragraph", text = "The mean was 2 (SD [1, 3])." },
+    { kind = "paragraph", text = "The estimate was 2 (95% CrI [1, 3]) and (95% HDI [1, 3])." },
+    { kind = "paragraph", text = "The estimate was 2 (95% UI [1, 3]) and (95% PI [1, 3])." },
+    { kind = "paragraph", text = "The median was 2 (IQR: [1–3]) days." },
+    { kind = "paragraph", text = "The ranges [1, 3] and [2, 4] overlap." },
+    { kind = "paragraph", text = "The IQRs [1.0, 3.0] and [2, 4] overlap." },
+    { kind = "paragraph", text = "The score was 2 (range [1])." },
+    { kind = "paragraph", text = "The range [1] is wide." },
+    { kind = "paragraph", text = "The range [1, 2, 3] is wide." },
+    { kind = "paragraph", text = "Interactions are long-range [1, 3]." },
+    { kind = "paragraph", text = "The UI [1, 3] and PI [1, 3] were tested." },
+]
+expected = [
+    "The median was 2 (IQR [1, 3]) days.",
+    "The score was 2 (range [1, 3]).",
+    "The median was 2 (interquartile range [1, 3]) days.",
+    "The score was 2 (min–max [1, 3]) and (min-max: [1, 3]).",
+    "The score was 2 (min and max [1, 3]).",
+    "The mean was 2 (SD [1, 3]).",
+    "The estimate was 2 (95% CrI [1, 3]) and (95% HDI [1, 3]).",
+    "The estimate was 2 (95% UI [1, 3]) and (95% PI [1, 3]).",
+    "The median was 2 (IQR: [1 to 3]) days.",
+    "The ranges [1, 3] and [2, 4] overlap.",
+    "The IQRs [1 point 0, 3 point 0] and [2, 4] overlap.",
+    "The score was 2 (range).",
+    "The range is wide.",
+    "The range is wide.",
+    "Interactions are long-range.",
+    "The UI and PI were tested.",
+]

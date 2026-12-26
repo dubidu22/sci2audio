@@ -9648,3 +9648,40 @@ expected = [
     "Am zwölften März 2019 5 Meter Regen.",
     "Es waren 2019 Kilogramm.",
 ]
+
+[[case]]
+id = "de-citations-interval-in-square-brackets-after-interval-word"
+audit = 0
+issue = 2578
+language = "de"
+goal = "Ein Intervall aus zwei Zahlen in eckigen Klammern nach einem Intervallwort ('Spannweite', 'IQA', 'IQR', 'Interquartilsabstand', 'Bereich', 'Intervall', 'Min–Max', 'SD', 'CrI', 'HDI', 'KI', auch in runden Klammern oder mit ':') bleibt in beiden Läufen als Intervall stehen und wird nicht als Quelle entfernt ('Der Median lag bei 2 (IQA [1, 3]) Tagen.' las '… (IQA) Tagen.'); verbundene Intervalle bleiben ebenfalls, während eine einzelne Zahl ('Spannweite [1]', 'Bereich [1]') oder drei Zahlen ('Bereich [1, 2, 3]') als Quelle gelten (#2578)."
+blocks = [
+    { kind = "paragraph", text = "Der Median lag bei 2 (IQA [1, 3]) Tagen." },
+    { kind = "paragraph", text = "Der Wert war 2 (Spannweite [1, 3])." },
+    { kind = "paragraph", text = "Der Wert lag bei 2 (Interquartilsabstand [1; 3])." },
+    { kind = "paragraph", text = "Der Wert war 2 (Min–Max [1, 3]) und (Min.–Max.: [1; 3])." },
+    { kind = "paragraph", text = "Der Wert war 2 (Min/Max [1, 3])." },
+    { kind = "paragraph", text = "Der Mittelwert war 2 (SD [1, 3])." },
+    { kind = "paragraph", text = "Der Schätzer war 2 (95 %-CrI [1; 3]) und (95 %-HDI [1; 3])." },
+    { kind = "paragraph", text = "Der Median lag bei 2 (IQA: [1–3]) Tagen." },
+    { kind = "paragraph", text = "Die Spannweiten [1; 3] und [2; 4] überlappen sich." },
+    { kind = "paragraph", text = "Die Spannweiten [1,2; 3,4] und [2; 4] überlappen sich." },
+    { kind = "paragraph", text = "Der Wert war 2 (Spannweite [1])." },
+    { kind = "paragraph", text = "Der Bereich [1] ist groß." },
+    { kind = "paragraph", text = "Der Bereich [1, 2, 3] ist groß." },
+]
+expected = [
+    "Der Median lag bei 2 (IQA [1, 3]) Tagen.",
+    "Der Wert war 2 (Spannweite [1, 3]).",
+    "Der Wert lag bei 2 (Interquartilsabstand [1; 3]).",
+    "Der Wert war 2 (Min–Max [1, 3]) und (Min.–Max.: [1; 3]).",
+    "Der Wert war 2 (Min und Max [1, 3]).",
+    "Der Mittelwert war 2 (SD [1, 3]).",
+    "Der Schätzer war 2 (95 Prozent-CrI [1; 3]) und (95 Prozent-HDI [1; 3]).",
+    "Der Median lag bei 2 (IQA: [1 bis 3]) Tagen.",
+    "Die Spannweiten [1; 3] und [2; 4] überlappen sich.",
+    "Die Spannweiten [1 Komma 2; 3 Komma 4] und [2; 4] überlappen sich.",
+    "Der Wert war 2 (Spannweite).",
+    "Der Bereich ist groß.",
+    "Der Bereich ist groß.",
+]
