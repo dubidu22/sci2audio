@@ -9932,3 +9932,36 @@ expected = [
     "Ein Modell (Müller)[3] wird genutzt.",
     "Das Verfahren MLP[3] wird genutzt.",
 ]
+
+[[case]]
+id = "de-links-a-marked-link-before-and-a-name-or-beside-a-bare-link-leaves-no-stray-join"
+audit = 0
+issue = 2204
+language = "de"
+goal = "Ein Link in eigenen Zeichen (Anführungszeichen, Guillemets, Hervorhebung oder '<…>') liest sich wie sein bloßer Zwilling vor 'und' und einem Namen ('Wir danken „https://a.org/a“ und Müller hier.' -> 'Wir danken Müller hier.'), während die Bedingungen von '_join_after' und ein 'und' nach einer Klammer '(https://a.org/a)' erhalten bleiben. Ein markierter Link oder ein Link allein in '(…)' oder '<…>' neben einem bloßen Link bildet einen Lauf ohne übrig bleibendes 'und' oder 'oder' (#2204, Entscheid vom 25. Dez. 2026)."
+blocks = [
+    { kind = "paragraph", text = "Wir danken „https://a.org/a“ und Müller hier." },
+    { kind = "paragraph", text = "Wir danken »https://a.org/a« und Müller hier." },
+    { kind = "paragraph", text = "Wir danken <https://a.org/a> und Müller hier." },
+    { kind = "paragraph", text = "Wir danken Müller und „https://a.org/a“ hier." },
+    { kind = "paragraph", text = "Wir nutzen „https://a.org/a“ und das Skript hier." },
+    { kind = "paragraph", text = "Das Werkzeug (https://a.org/a) und Müller zeigen es." },
+    { kind = "paragraph", text = "Es steht unter „https://a.org/a.“ und https://b.org/b. Dann mehr." },
+    { kind = "paragraph", text = "Es steht unter https://a.org/a und „https://b.org/b.“ Dann mehr." },
+    { kind = "paragraph", text = "Die Daten liegen unter (https://a.org/a) und https://b.org/b." },
+    { kind = "paragraph", text = "Die Daten liegen unter <https://a.org/a> und https://b.org/b." },
+    { kind = "paragraph", text = "Es steht unter „https://a.org/a.“ Und https://b.org/b ist neu." },
+]
+expected = [
+    "Wir danken Müller hier.",
+    "Wir danken Müller hier.",
+    "Wir danken Müller hier.",
+    "Wir danken Müller hier.",
+    "Wir nutzen und das Skript hier.",
+    "Das Werkzeug und Müller zeigen es.",
+    "Es steht. Dann mehr.",
+    "Es steht. Dann mehr.",
+    "Die Daten liegen.",
+    "Die Daten liegen.",
+    "Es steht. Und ist neu.",
+]

@@ -11959,3 +11959,49 @@ expected = [
     "The tool Bert[3] is used.",
     "See Smith, reference 12.",
 ]
+
+[[case]]
+id = "links-a-marked-link-before-and-a-name-or-beside-a-bare-link-leaves-no-stray-join"
+audit = 0
+issue = 2204
+goal = "A link in its own marks (quotes, guillemets, emphasis, or '<…>') reads as its bare twin does before 'and' and a name ('We thank \"https://a.org/a\" and Smith here.' -> 'We thank Smith here.'), while keeping '_join_after' conditions ('We use \"https://a.org/a\" and the code here.' keeps 'and') and keeping 'and' after a parenthetical '(https://a.org/a)' before a name. A marked link or one alone in '(…)' or '<…>' joined to a bare link (or another marked/bracketed link) by a join word forms one run so no join word is left (#2204, ruling of 25 Dec 2026, replacing the last clause of #2123)."
+blocks = [
+    { kind = "paragraph", text = "We thank \"https://a.org/a\" and Smith here." },
+    { kind = "paragraph", text = "We thank \"https://a.org/a.\" and Smith here." },
+    { kind = "paragraph", text = "We thank “https://a.org/a” and Smith here." },
+    { kind = "paragraph", text = "We thank «https://a.org/a» and Smith here." },
+    { kind = "paragraph", text = "We thank *https://a.org/a* and Smith here." },
+    { kind = "paragraph", text = "We thank <https://a.org/a> and Smith here." },
+    { kind = "paragraph", text = "We thank Smith and \"https://a.org/a\" here." },
+    { kind = "paragraph", text = "We use \"https://a.org/a\" and the code here." },
+    { kind = "paragraph", text = "The tool (https://a.org/a) and Smith show it." },
+    { kind = "paragraph", text = "It is at \"https://a.org/a.\" and https://b.org/b. Then more." },
+    { kind = "paragraph", text = "It is at https://a.org/a and \"https://b.org/b.\" Then more." },
+    { kind = "paragraph", text = "It is at https://a.org/a. and \"https://b.org/b\". Then more." },
+    { kind = "paragraph", text = "It is at \"https://a.org/a\" or https://b.org/b. Then more." },
+    { kind = "paragraph", text = "The data are at (https://a.org/a) and https://b.org/b." },
+    { kind = "paragraph", text = "The data are at https://a.org/a and (https://b.org/b)." },
+    { kind = "paragraph", text = "The data are at <https://a.org/a> and https://b.org/b." },
+    { kind = "paragraph", text = "The data are at (https://a.org/a) and (https://b.org/b)." },
+    { kind = "paragraph", text = "It is at \"https://a.org/a.\" And https://b.org/b is new." },
+]
+expected = [
+    "We thank Smith here.",
+    "We thank Smith here.",
+    "We thank Smith here.",
+    "We thank Smith here.",
+    "We thank Smith here.",
+    "We thank Smith here.",
+    "We thank Smith here.",
+    "We use and the code here.",
+    "The tool and Smith show it.",
+    "It is. Then more.",
+    "It is. Then more.",
+    "It is. Then more.",
+    "It is. Then more.",
+    "The data are.",
+    "The data are.",
+    "The data are.",
+    "The data are.",
+    "It is. And is new.",
+]
