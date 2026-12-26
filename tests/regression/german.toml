@@ -1190,6 +1190,19 @@ expected = ["Die Arbeit ist neu.", "Anmerkung: Die Arbeit entstand am Institut."
 utterances = ["Die Arbeit ist neu.", "Anmerkung:", "Die Arbeit entstand am Institut.", "Sie dauerte ein Jahr."]
 
 [[case]]
+id = "de-footnote-hint-empty-before-the-same-number"
+audit = 0
+issue = 2377
+goal = "When the first quantity in a note repeats the printed mark, only the mark goes on either run."
+language = "de"
+footnote_hint = ""
+blocks = [
+    { kind = "paragraph", runs = ["Wir messen.", { sup = "1" }] },
+    { kind = "footnote", text = "1 1,5 m reichen.", label = "1" },
+]
+expected = ["Wir messen.", "1 Komma 5 Meter reichen."]
+
+[[case]]
 id = "de-footnote-hint-empty"
 audit = 0
 issue = 2333

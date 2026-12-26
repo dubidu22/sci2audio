@@ -1193,7 +1193,8 @@ def first_word_lost(text: str, placed: list[str], spoken: str, found: list[Edit]
     # the citation's name run, and its full stop: the filler "Smith" in "( Smith Smith
     # (2019). )" is such a word, as "Márquez" in "(García Márquez (2019))" (#2074)
     lead = r"(?:[\s,;]|see|also|e\.g\.,)*"
-    outside = re.sub(rf"\({lead}(?:\[\d[\d,;–\s-]*\]{lead})+\)", " ", outside)
+    # Keep the removed bracket's position for the hanging separator check below.
+    outside = re.sub(rf"\({lead}(?:\[\d[\d,;–\s-]*\]{lead})+\)", "\0", outside)
     names = r"(?:[A-Z][^\W\d_A-Z]+\s+)*"
     outside = re.sub(rf"\((?:\s|see|also|e\.g\.,)*{names}Smith\s\(2019\)\.?\s*\)", " ", outside)
     for citation in placed:
@@ -1260,6 +1261,13 @@ def first_word_lost(text: str, placed: list[str], spoken: str, found: list[Edit]
     (
         "[12]. ( see Smith (2019); [12]. noise [12])",
         ["[12]", "Smith (2019)", "[12]", "[12]"],
+    )
+)
+# #2228, #2699: a removed inner bracket can leave "and" at the outer bracket's edge.
+@example(
+    (
+        "[12]. [12]. ( [12]. noise and (see also [48, 135]))",
+        ["[12]", "[12]", "[12]", "(see also [48, 135])"],
     )
 )
 # #2358: the sentence's full stop after "e.g." stays for the abbreviations step, which reads
@@ -1418,6 +1426,9 @@ ASIDE_12 = [*ASIDE, "[12]"]
         ("noise and (see also [48, 135]) or [12].", ASIDE_12, "noise or reference 12.", None),
         ("noise and (see also [48, 135]) and [12].", ASIDE_12, "noise reference 12.", "and"),
         ("noise and (see also [48, 135]) and noise", ASIDE, "noise noise", "and"),
+        ("(noise and (see also [48, 135]))", ASIDE, "(noise)", None),
+        ("(noise and (see also [48, 135]))", ASIDE, "()", "noise"),
+        ("(noise and (see also [48, 135]) data)", ASIDE, "(noise data)", "and"),
         ("noise and (see also [48, 135]) and", ASIDE, "noise and", None),  # #2088: block-final
     ],
 )

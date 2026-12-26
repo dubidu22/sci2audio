@@ -100,6 +100,8 @@ sci2audio is GPL-3.0-or-later. Each installer carries a `licenses` folder. `sci2
 
 ### Fixed
 
+- A unit compound split across lines keeps its hyphen. For example, “10 km-” followed by “long” now reads “10 kilometre-long”. Split words such as “minutes” still join (#2164).
+
 What you hear, in groups of about 280 fixes. Each example was read wrongly by 1.5.0:
 
 - **Citations that carry the sentence** are read, others go without a trace: "In 2019, [2] showed this" reads "reference 2 showed this" where the subject was missing; "See [1]–[3]" reads "references 1 to 3", not "reference 1–"; "[3] and/or [5]" loses neither reference; the German "Es gilt [2] oder [3]" reads "Quellen 2 oder 3" (#622, #623, #1396, #1426, #2015, #2139, #2151, #2580, #2591 and others). A bracket that gives a date, such as "(Spring and May 2019)", stays (#925). Raised citation numbers and the affiliation numbers after authors' names are no longer read as numbers (#100, #431).
