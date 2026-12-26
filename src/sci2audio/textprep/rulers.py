@@ -148,7 +148,7 @@ _RULER_DE = re.compile(
     rf"(?:(?P<title>\b{_TITLE_DE})\s)?(?<![\w.])"
     rf"(?P<name>(?:(?:Johannes|Franz|Friedrich|Karl) )?(?:{'|'.join(_NAMES_DE)})"
     rf"|(?P<queen>{'|'.join(_QUEENS_DE)}))(?P<genitive>s|['\u2019])?"
-    rf"\s(?P<number>{ROMAN})\.{_END}"
+    rf"\s(?P<number>{ROMAN})(?P<stop>\.|(?<=[IVX][IVX])(?=\s[a-zäöü]|[,;)])){_END}"
 )
 # where a single letter is no initial and no word: before a comma, a bracket, a genitive, or a
 # word that neither "I" nor a name's initial comes before
@@ -215,14 +215,14 @@ def rulers_de(plain: str, ordinal: Callable[[int, str], str]) -> Iterator[Candid
     for match in _RULER_DE.finditer(plain):
         value, end = roman_value(match["number"]), match.end()
         starts = _AN_INITIAL.match(plain, end) is not None
-        if not value or (len(match["number"]) == 1 and not match["title"] and starts):
+        if not 0 < value <= 30 or (len(match["number"]) == 1 and not match["title"] and starts):
             continue
         joined = last_end >= 0 and _AND_BEFORE.match(plain[last_end : match.start()][:12])
         case = last_case if joined else _case(plain, match)
         if match["genitive"]:
             case = "genitive"
         article, ending = _ARTICLES["queen" if match["queen"] else "king"][case]
-        stop = starts or not plain[end:].strip()
+        stop = match["stop"] and (starts or not plain[end:].strip())
         words = f"{article} {ordinal(value, ending).capitalize()}"
         yield _ruler(match, end - 1 if stop else end, words)
         last_end, last_case = end, case

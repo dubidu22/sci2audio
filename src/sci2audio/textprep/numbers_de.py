@@ -56,6 +56,7 @@ from collections.abc import Callable, Container, Iterator, Mapping, Sequence
 from functools import cache
 from itertools import pairwise
 
+from sci2audio.textprep.amounts_de import amounts_de
 from sci2audio.textprep.notation import (
     AFTER_A_POWER,
     AFTER_A_POWER_OF_TEN,
@@ -2717,6 +2718,7 @@ def find_numbers_de(
             *_ordinals(text, after, footnote),
             *_roman_numerals(plain),
             *rulers_de(plain, ordinal),
+            *amounts_de(text, _ordinals),
             *labelled,
             *powers,
             *_times(text),

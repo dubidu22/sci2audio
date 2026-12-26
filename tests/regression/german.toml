@@ -10467,7 +10467,7 @@ expected = [
     "Die Stichprobe (60 weiblich; 60 männlich) war klein.",
     "Es kamen 20 Personen (12 männlich, 7 weiblich, 1 divers).",
     "Das Kabel hat 10 Meter, 5 Watt Verlust.",
-    "Nach 3 d, 5 Meter weiter war Schluss.",
+    "Nach 3 Tagen, 5 Meter weiter war Schluss.",
 ]
 
 [[case]]
@@ -10979,4 +10979,76 @@ blocks = [
 ]
 expected = [
     "Der Aufsatz von Karl V. Müller ist neu.",
+]
+
+[[case]]
+id = "de-numbers-short-amounts"
+audit = 0
+issue = 2721
+language = "de"
+goal = "Thousands, euros, days, hours of the day and \"3 x\" before a rhythm are read in full where their surroundings make them certain."
+blocks = [
+    { kind = "paragraph", text = "Das Modell liest 32k Token und hat 7B Parameter für 100k Nutzer." },
+    { kind = "paragraph", text = "Es kostet 30 T€ oder 5 k€ im Jahr." },
+    { kind = "paragraph", text = "Die Gabe erfolgt 3 x täglich und 2x pro Woche." },
+    { kind = "paragraph", text = "Nach 3 d und alle 5 d wurde gemessen, nach 1 d nicht." },
+    { kind = "paragraph", text = "Die Praxis hat ab 9h offen, von 14h bis 18h auch." },
+    { kind = "paragraph", text = "Der 4k-Bildschirm, 5k = 3 und der Punkt 3 d bleiben." },
+]
+expected = [
+    "Das Modell liest 32 Tausend Token und hat 7 Milliarden Parameter für 100 Tausend Nutzer.",
+    "Es kostet 30 Tausend Euro oder 5 Tausend Euro im Jahr.",
+    "Die Gabe erfolgt 3 mal täglich und 2 mal pro Woche.",
+    "Nach 3 Tagen und alle 5 Tage wurde gemessen, nach 1 Tag nicht.",
+    "Die Praxis hat ab 9 Uhr offen, von 14 Uhr bis 18 Uhr auch.",
+    "Der 4k-Bildschirm, 5k gleich 3 und der Punkt 3 d bleiben.",
+]
+
+[[case]]
+id = "de-numbers-a-world-war-and-a-ruler-in-roman-numerals"
+audit = 0
+issue = 2721
+language = "de"
+goal = "The Roman numeral before \"Weltkrieg\" is an ordinal with its ending, and a ruler's needs no full stop."
+blocks = [
+    { kind = "paragraph", text = "Der II. Weltkrieg endete." },
+    { kind = "paragraph", text = "Nach dem I. Weltkrieg und im II. Weltkrieg." },
+    { kind = "paragraph", text = "Ramses II herrschte lange." },
+    { kind = "paragraph", text = "Paul I Schmidt bleibt." },
+]
+expected = [
+    "Der zweite Weltkrieg endete.",
+    "Nach dem ersten Weltkrieg und im zweiten Weltkrieg.",
+    "Ramses der Zweite herrschte lange.",
+    "Paul I Schmidt bleibt.",
+]
+
+[[case]]
+id = "de-abbreviations-of-a-book-entry"
+audit = 0
+issue = 2721
+language = "de"
+goal = "The short forms of an edition and of a book's extent are read in full."
+blocks = [
+    { kind = "paragraph", text = "Die 2., überarb. und erw. Aufl. ist neu." },
+    { kind = "paragraph", text = "Der Band, hrsg. v. Meier, hat 300 S. m. 20 Abb. u. 5 Tab." },
+    { kind = "paragraph", text = "Siehe Tbl. 3 und Abb. 4." },
+]
+expected = [
+    "Die 2., überarbeitete und erweiterte Auflage ist neu.",
+    "Der Band, herausgegeben von Meier, hat 300 Seiten mit 20 Abbildungen und 5 Tabellen.",
+    "Siehe Tabelle 3 und Abbildung 4.",
+]
+
+[[case]]
+id = "de-numbers-a-range-of-decades"
+audit = 0
+issue = 2721
+language = "de"
+goal = "Two decades joined by a dash are a range."
+blocks = [
+    { kind = "paragraph", text = "In den 1950er-60er Jahren wuchs es." },
+]
+expected = [
+    "In den 19 hundert 50er bis 60er Jahren wuchs es.",
 ]

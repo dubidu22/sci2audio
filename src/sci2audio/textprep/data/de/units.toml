@@ -19,7 +19,8 @@
 # Left out on purpose: "kB", "MB", "GB" (the voice says "ge be", as people do, and spells
 # "Gigabyte" wrong); "a" (Jahr) and "t" (Tonne), which are also words or variables; "d" (Tag)
 # is read only after "pro" or with a negative exponent, since "nach 5 Tagen" needs the
-# dative plural; "pN", "MV" and "mK", as in en/units.toml (#2588).
+# dative plural (`amounts_de` reads it after such a word, #2721); "pN", "MV" and "mK", as in
+# en/units.toml (#2588).
 
 [words]
 per = "pro"

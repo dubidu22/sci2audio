@@ -73,6 +73,15 @@ _LIFE_YEAR = (
 _LIFE = re.compile(rf"(?P<lead>[(;,]\s?)(?P<short>[bd]\.\s?)(?={_LIFE_YEAR})")
 _BORN = {"b": "born ", "d": "died "}
 
+# a book's extent: "300 S. m. 20 Abb. u. 5 Tab."; a label has its number after it ("Abb. 3")
+_BOOK = {"S.": "Seiten", "m.": "mit", "Abb.": "Abbildungen", "Tab.": "Tabellen"}
+_COUNTED = r"(?:zahlr\. |\d+ )(?:farb\. )?(?:Abb|Tab)\."
+_EXTENT = re.compile(
+    r"(?<=\d )(?P<short>(?:Abb|Tab)\.)(?!\s?\d)"
+    rf"|(?<=\d )(?P<pages>S\.)(?=,? (?:(?:m\.|mit|u\.|und) )?{_COUNTED})"
+    rf"|(?<=\d S\. )(?P<with>m\.)(?= {_COUNTED})"
+)
+
 
 def short_forms(text: str, language: str) -> Iterator[ShortForm]:
     """The short forms of `text` whose surroundings make them certain, each with its full stop
@@ -90,6 +99,8 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
             if text.rfind("(", max(0, match.start() - 80), match.start() + 1) >= 0
         ]
         found += [ShortForm(*match.span("stop"), "") for match in _unit_stop().finditer(text)]
+    if language == "de":
+        found += [ShortForm(*match.span(), _BOOK[match[0]]) for match in _EXTENT.finditer(text)]
     yield from sorted(found)
 
 

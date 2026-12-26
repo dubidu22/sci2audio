@@ -251,6 +251,36 @@ reads = "sogenannte"
 before = "anything"
 declined = true
 
+# an edition and its editor (#2721)
+[[abbreviation]]
+printed = ["überarb."]
+reads = "überarbeitete"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["erw."]
+reads = "erweiterte"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["aktual."]
+reads = "aktualisierte"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["unveränd."]
+reads = "unveränderte"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["hrsg. v.", "hg. v."]
+reads = "herausgegeben von"
+before = "anything"
+
 # everyday short forms; an adjective listed with no ending takes one before a noun only (#2689)
 [[abbreviation]]
 printed = ["tgl."]
@@ -772,7 +802,7 @@ before = "label"
 exact_case = true
 
 [[abbreviation]]
-printed = ["Tab."]
+printed = ["Tab.", "Tbl."]
 reads = "Tabelle"
 before = "label"
 exact_case = true
