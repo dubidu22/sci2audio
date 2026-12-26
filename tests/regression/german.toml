@@ -11482,3 +11482,20 @@ expected = [
     "Jede Person wählte, ob er oder sie sein oder ihr Kind mitbringt.",
     "Siehe Abbildung 3A bis C und Abbildung 4a bis c; das gilt im Allgemeinen auch hier (Anmerkung der Redaktion).",
 ]
+
+[[case]]
+id = "de-places-rulings-and-terms"
+audit = 0
+issue = 2764
+language = "de"
+goal = "'Frankfurt/Main' ist ein Ort und kein Paar; Urteile, Semester und 'Typ-II' werden ausgesprochen, die SS ist kein Semester."
+blocks = [
+    { kind = "paragraph", text = "Sie zog von Frankfurt/Main nach Frankfurt/Oder und zurück nach Frankfurt a. M. im Mai." },
+    { kind = "paragraph", text = "Das Urt. v. 5.3.2020, Rdnr. 12, nennt an 5/7 Tagen einen Typ-II-Fehler der SS 1942." },
+    { kind = "paragraph", text = "Im WS 2019/20 und im SoSe 2020 waren es 40 Std./Woche, siehe Pkt. 5 und Pos. 3." },
+]
+expected = [
+    "Sie zog von Frankfurt am Main nach Frankfurt an der Oder und zurück nach Frankfurt am Main im Mai.",
+    "Das Urteil vom fünften März 2020, Randnummer 12, nennt an 5 von 7 Tagen einen Typ-2-Fehler der SS 19 hundert 42.",
+    "Im Wintersemester 2019/20 und im Sommersemester 2020 waren es 40 Stunden pro Woche, siehe Punkt 5 und Position 3.",
+]

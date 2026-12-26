@@ -45,7 +45,8 @@ _EVEN = re.compile(
 )
 _COUNTED = re.compile(
     r" (?:patients?|participants?|subjects?|children|women|men|animals?|mice|rats|cases?|trials?"
-    r"|studies|samples?|respondents|students|cells|eyes|runs|questions|items|points)(?!\w)"
+    r"|studies|samples?|respondents|students|cells|eyes|runs|questions|items|points|days|nights|sessions|visits)(?!\w)"
+    r"| on (?:the|a|an|this) (?:[\w-]+ ){0,2}scale(?!\w)| score(?!\w)"
     r"| \(\d{1,3}(?:\.\d+)? ?%\)"
 )
 _SCORED = re.compile(
@@ -95,8 +96,16 @@ _UNIT_DE = re.compile(
 )
 
 
+# "an 5/7 Tagen" (#2764)
+_DAYS_DE = re.compile(r" (?:Tagen?|Nächten?|Sitzungen|Terminen?)(?!\w)")
+
+
 def pair_unit_de(text: str, match: re.Match[str]) -> list[Candidate] | None:
     """The unit after the German pair `match`, "110/230 V", or None if it is a fraction."""
+    if _DAYS_DE.match(text, match.end()) and match[0] != "1/2":
+        slash = match.end("n")
+        said = f'"{match[0]}" read as "{match["n"]} von {match["d"]}"'
+        return [Candidate(slash, slash + 1, " von ", said)]
     unit = _UNIT_DE.match(text, match.end())
     if unit is None or int(match["n"]) == int(match["d"]) or int(match["d"]) < 10:
         return None

@@ -13590,3 +13590,20 @@ expected = [
     "See Figures 2A to C and 3d to f, Figure S1A to 1C and panels A to C.",
     "Vitamins A–C were given with sugar and without.",
 ]
+
+[[case]]
+id = "days-scores-times-and-vertebrae"
+audit = 0
+issue = 2764
+language = "en"
+goal = "Days of a week and points of a scale are counts, no fractions; a range of times with 'a.m.' and of numbered vertebrae is said with 'to', a bond between two atoms is not."
+blocks = [
+    { kind = "paragraph", text = "They trained on 5/7 days and gave it 3/10 on the pain scale." },
+    { kind = "paragraph", text = "It is open 10 a.m.–5 p.m. for scans of L4–L5 and L5–S1." },
+    { kind = "paragraph", text = "The C3–C4 bond broke in 2/3 of the runs." },
+]
+expected = [
+    "They trained on 5 out of 7 days and gave it 3 out of 10 on the pain scale.",
+    "It is open 10 a.m. to 5 p.m. for scans of L4 to L5 and L5 to S1.",
+    "The C3–C4 bond broke in 2 thirds of the runs.",
+]
