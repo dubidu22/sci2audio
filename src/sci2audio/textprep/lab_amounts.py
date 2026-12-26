@@ -158,6 +158,19 @@ _MEGATONNES = re.compile(
 )
 
 
+# distances in space (#2785); "AU" is also a unit of absorbance
+_LIGHT_YEARS = re.compile(r"(?<=\d)(?P<all>[ \u00a0](?P<many>[kMG]?)ly)(?![\w/^\u00b2\u00b3])")
+_MANY = {"": "", "k": "thousand ", "M": "million ", "G": "billion "}
+_SUN_DISTANCE = {
+    "en": re.compile(r"(?<=\d)(?P<all>[ \u00a0]AU)(?![\w/^])"),
+    "de": re.compile(r"(?<=\d)(?P<all>[ \u00a0]AE)(?![\w/^])"),
+}
+_SPACE = re.compile(
+    r"(?i:\b(?:\w*planet\w*|orbit\w*|stars?|sun|solar|comets?|asteroids?|earth|jupiter|\w*disks?"
+    r"|kreist|umlauf\w*|\w*bahn|sterne?n?|sonne|\w*systems?|kometen?|erde|umkreis\w*)\b)"
+)
+
+
 def _amounts_told(text: str, language: str) -> Iterator[Candidate]:
     """What only the words around it tell: shares and megatonnes (#2779)."""
     german = language == "de"
@@ -166,6 +179,11 @@ def _amounts_told(text: str, language: str) -> Iterator[Candidate]:
             for colon in re.finditer(":", match[0]):
                 at = match.start() + colon.start()
                 yield Candidate(at, at + 1, " zu " if german else " to ", f'"{match[0]}": shares')
+    for match in () if german else _LIGHT_YEARS.finditer(text):
+        yield _read(match, "all", f"{_MANY[match['many']]}light years")
+    for match in _SUN_DISTANCE[language].finditer(text):
+        if _told(_SPACE, text, match):
+            yield _read(match, "all", "Astronomische Einheiten" if german else "astronomical units")
     for match in _MEGATONNES.finditer(text):
         yield _read(match, "all", "Megatonnen" if german else "megatonnes")
 

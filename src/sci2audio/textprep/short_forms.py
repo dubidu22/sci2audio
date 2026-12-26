@@ -69,7 +69,7 @@ _ENGLISH = (
     ),
     (re.compile(r"(?<=\()(?P<short>r\.\s)(?=[1-9]\d{2,3}(?!\d|[.,]\d))"), "reigned "),
     (
-        re.compile(r"(?:(?<=\d%\s)|(?<=percent\s)|(?<=per\scent\s))(?P<short>y/y)(?!\w)"),
+        re.compile(r"(?:(?<=\d%\s)|(?<=percent\s)|(?<=per\scent\s))(?P<short>y/y|yoy|YoY)(?!\w)"),
         "year over year",
     ),
     (re.compile(r"(?<=[a-z]\s)(?P<short>a\.\s?s\.\s?l\.)(?!\w)"), "above sea level"),
@@ -86,6 +86,12 @@ _ENGLISH = (
         re.compile(r"(?<![\w.])(?P<short>[Tt]emp\.)(?=\s(?:of|was|is|were|at|range|in)(?!\w))"),
         "temperature",
     ),
+    # a mountain, a street, a country's people, a founding year (#2785)
+    (re.compile(r"(?<![\w.])(?P<short>Mt\.\s)(?=[A-Z][a-z])"), "Mount "),
+    (re.compile(r"(?<=\d(?:st|nd|rd|th)\s)(?P<short>Ave\.)(?!\w)"), "Avenue"),
+    (re.compile(r"(?<=\()(?P<short>[Pp]op\.\s)(?=\d)"), "population "),
+    (re.compile(r"(?<=\()(?P<short>[Ee]st\.\s)(?=(?:1\d|20)\d\d(?!\d))"), "established "),
+    (re.compile(r"(?<=\()(?P<short>[Cc]ont['\u2019]d\.?)(?=\))"), "continued"),
     # "60% RH", "3 Gt CO2-eq" (#2779)
     (re.compile(r"(?:(?<=\d%\s)|(?<=percent\s))(?P<short>RH|rh)(?!\w)"), "relative humidity"),
     (re.compile(r"(?<=\bCO[2₂])(?P<short>[-\s]?eq\.?|e)(?!\w)"), " equivalent"),
@@ -170,6 +176,24 @@ _GERMAN = (
     (re.compile(r"(?<![\w.])(?P<short>Schmp\.|Smp\.)(?!\w)"), "Schmelzpunkt"),
     (re.compile(r"(?<![\w.])(?P<short>Sdp\.)(?!\w)"), "Siedepunkt"),
     (re.compile(r"(?<![\w.])(?P<short>Temp\.)(?=\s(?:[a-zäöü]|\d))"), "Temperatur"),
+    # light years, the year before, points, people of a study and their mean (#2785)
+    (
+        re.compile(
+            r"(?:(?<=\d\s)|(?<=Mio\.\s)|(?<=Mrd\.\s)|(?<=Millionen\s)|(?<=Milliarden\s))"
+            r"(?P<short>Lj\.)(?!\w)"
+        ),
+        "Lichtjahre",
+    ),
+    (re.compile(r"(?:(?<=ggü\.\s)|(?<=gegenüber\s)|(?<=\())(?P<short>Vj\.)(?!\w)"), "Vorjahr"),
+    (re.compile(r"(?<![\w.])(?P<short>Gj\.|GJ)(?=\s(?:19|20)\d\d(?!\d))"), "Geschäftsjahr"),
+    (re.compile(r"(?<=\d\s)(?P<short>Pkt\.)(?!\s?\d|\w)"), "Punkte"),
+    (re.compile(r"(?<![\w.])(?P<short>Vpn)(?!\w)"), "Versuchspersonen"),
+    (
+        re.compile(
+            r"\b[DdIi](?:er|em|en|m)\s(?P<short>MW)(?=\s(?:lag|liegt|war|ist|betrug|von|der)\b)"
+        ),
+        "Mittelwert",
+    ),
     # the air's moisture, the greenhouse gases (#2779)
     (
         re.compile(r"(?:(?<=\d\s%\s)|(?<=\d%\s)|(?<=Prozent\s))(?P<short>r\.\s?F\.|rF|rH)(?!\w)"),
