@@ -220,6 +220,8 @@ def read(text: str, kind: BlockKind = BlockKind.PARAGRAPH) -> str:
         ("Types I and II", "Types 1 and 2"),
         ("Chapter XII, Part IV", "Chapter 12, Part 4"),
         ("Studies XXXIX", "Studies 39"),
+        # a ruler's number is an ordinal (#2713)
+        ("Henry VIII and Pope John Paul II", "Henry the Eighth and Pope John Paul the Second"),
     ],
 )
 def test_numbers_read_as_said(printed: str, said: str) -> None:
@@ -258,7 +260,6 @@ def test_numbers_read_as_said(printed: str, said: str) -> None:
         "aged 3-\n33:3 and 1-\n2/3",  # chains broken by a line end
         "3:1999-02-01 and 1/2019-03-12",  # a date joined to a number before it
         # Roman numerals elsewhere
-        "Henry VIII and Pope John Paul II",
         "the part I think",
         "Type IIX",
         "Chapters III–II and Parts IV — II",  # a falling pair is no range (#1231)
