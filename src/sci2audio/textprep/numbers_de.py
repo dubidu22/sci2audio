@@ -57,6 +57,7 @@ from functools import cache
 from itertools import pairwise
 
 from sci2audio.textprep.amounts_de import amounts_de
+from sci2audio.textprep.charges import signs_read
 from sci2audio.textprep.money import amounts_before_de
 from sci2audio.textprep.notation import (
     AFTER_A_POWER,
@@ -2712,6 +2713,7 @@ def find_numbers_de(
             *fraction_powers(text, "de", "hoch"),
             *mixed_with_units(text, "de"),
             *_whole_prices(text),
+            *signs_read(text),
             *amounts_before_de(text),
             *_quarters(text),
             *e_numbers(text, "de", "mal", "hoch", "bis"),

@@ -60,6 +60,7 @@ from types import MappingProxyType
 
 from sci2audio.core import Document, Edit, Span
 from sci2audio.textprep.characters import ACCENTS
+from sci2audio.textprep.charges import signs_read
 from sci2audio.textprep.citations import edition_readings, edition_signal
 from sci2audio.textprep.doubts import Doubt, Findings, Option, doubt_id
 from sci2audio.textprep.footnotes import as_superscripts, raised_exponents
@@ -128,6 +129,7 @@ from sci2audio.textprep.readings import (
     words_of,
 )
 from sci2audio.textprep.rulers import rulers_en
+from sci2audio.textprep.slash_pairs import slash_pair
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 from sci2audio.textprep.wording import footnote_word
 from sci2audio.textprep.wordlists import region_of, sentence_openers
@@ -662,6 +664,7 @@ def find_numbers(
         found = pick(
             [
                 *arrows(text),
+                *signs_read(text),
                 *short_amounts_en(text),
                 *verse_candidates(text, "en"),
                 *bracket_ranges(text, RANGE_TO_EN),
@@ -1691,6 +1694,10 @@ def _fractions(text: str) -> list[Candidate]:
             words = " and "
             reason = f'two labels "{match.group()}" read as "{n}{words}{d}"'
             found.append(Candidate(start, start + 1, words, reason))
+            continue
+        pair = slash_pair(text, match)
+        if pair is not None:
+            found += pair
             continue
         # a word for the denominator would part it from a number joined to it ("3/5 2.50")
         if d in _FRACTION_WORDS and 0 < n < d and not _JOINED_AFTER.match(text, match.end()):
