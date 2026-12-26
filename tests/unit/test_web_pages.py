@@ -68,6 +68,8 @@ def test_the_start_page_lists_documents_and_the_voice(server: tuple[FastAPI, Any
     assert index.status_code == 200
     assert index.headers["content-type"].startswith("text/html")
     assert "<h1>Library</h1>" in index.text
+    assert index.text.index('id="open-file"') < index.text.index('id="voice-notice"')
+    assert "without a voice" in index.text
     assert "0 documents on this computer" in index.text
     assert "Your library is empty" in index.text  # the empty panel with its specimen (#389)
     assert '<span class="cut">(Smith et al., 2020)</span>' in index.text
@@ -113,6 +115,9 @@ def test_the_document_page_shows_the_report_with_switches_and_chapters(
     client = client_of(server)
     doc = analysed(client)
     page = client.get(f"/documents/{doc['id']}").text
+    assert 'id="effects"' in page
+    assert 'href="#examples-citations"' in page
+    assert 'id="examples-citations"' in page
     for n, heading in enumerate(
         ("Check what will be read", "Choose a voice", "Make the audiobook"), start=1
     ):
@@ -142,6 +147,24 @@ def test_the_document_page_shows_the_report_with_switches_and_chapters(
     assert "Spelled-out abbreviations" in page
     assert 'id="letter-pace-normal" name="letter-pace" value="normal" checked' in page
     assert re.search(r'id="letter-pace-slower" name="letter-pace" value="slower">', page)
+
+
+def test_each_edit_has_one_effect_and_only_applied_edits_count_as_heard() -> None:
+    base = {"status": "accepted", "spoken": True, "category": "citations", "original": "A"}
+    edits = [
+        dict(base, kind="remove"),
+        dict(base, kind="replace", category="formulas", said="Formula skipped."),
+        dict(base, kind="replace", said="B"),
+        dict(base, kind="replace", said="C"),
+        dict(base, kind="remove", spoken=False),
+        dict(base, kind="remove", status="switched-off", spoken=False),
+    ]
+    groups = pages._effects(edits, [], strings("en"))
+    assert [g["count"] for g in groups] == [1, 1, 2, 2]
+    assert sum(g["count"] for g in groups if g["active"]) == 4
+    assert groups[0]["example"].said == "not read"
+    assert groups[1]["example"].said == "Formula skipped."
+    assert groups[2]["example"].said == "B"
 
 
 def test_prepare_offers_the_next_steps_before_the_chapter_list(

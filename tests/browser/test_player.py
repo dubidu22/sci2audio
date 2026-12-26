@@ -128,6 +128,25 @@ def watch_status(page: Page) -> None:
     )
 
 
+def test_matching_book_and_chapter_titles_appear_once(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    page = signed_in
+    listen_to(
+        page,
+        live,
+        tmp_path / "Matching.md",
+        b"---\ntitle: Matching\n---\n\n# Matching\n\nOne sentence.\n\n# Next\n\nTwo more.",
+    )
+    expect(page.locator(".nowplaying b")).to_have_text("Matching")
+    expect(page.locator("#now")).to_have_text("Chapter 1 of 2")
+    expect(page.locator("#focus-chapter")).to_have_text("Chapter 1 of 2")
+    open_side_panel(page)
+    page.locator(".chapter-button").nth(1).click()
+    expect(page.locator("#now")).to_have_text("Chapter 2 of 2: Next")
+    expect(page.locator("#focus-chapter")).to_have_text("Next")
+
+
 def test_the_highlight_follows_the_voice_into_the_next_chapter(signed_in: Page, live: Live) -> None:
     page = signed_in
     make_audiobook(page, live)

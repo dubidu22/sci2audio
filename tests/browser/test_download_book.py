@@ -11,7 +11,7 @@ from collections.abc import Iterable, Iterator
 from typing import Any
 
 from playwright.sync_api import Page, expect
-from test_flow import until
+from test_flow import open_paper, until
 from test_listen_growing import FIRST_READY, making
 from test_player import make_audiobook
 
@@ -40,6 +40,23 @@ def save_link_answers(page: Page, live: Live) -> str:
         or "filename*" in answer.headers["content-disposition"]
     )
     return name
+
+
+def test_download_from_the_completed_job(signed_in: Page, live: Live) -> None:
+    page = signed_in
+    live.install_voice()
+    open_paper(page, live)
+    page.locator("#make").click()
+    expect(page.locator("#result")).to_have_text("Your audiobook is ready", timeout=60_000)
+    at_rest(page)
+    box = page.locator("#making details.book")
+    box.locator("summary").press("Enter")
+    box.get_by_role("radio", name="MP3").check()
+    expect(box.locator(".book-figure-marks")).to_be_disabled()
+    box.get_by_role("button", name="Download", exact=True).click()
+    page.wait_for_url(JOB_PAGE)
+    expect(page.locator("#result")).to_have_text("Your audiobook file is ready", timeout=60_000)
+    assert save_link_answers(page, live).endswith(".mp3")
 
 
 def test_download_the_audiobook_from_the_library_row(signed_in: Page, live: Live) -> None:

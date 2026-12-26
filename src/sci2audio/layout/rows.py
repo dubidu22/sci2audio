@@ -314,10 +314,28 @@ class RowRules:
 
     def _outdented(self, rows: list[Row], row: Row) -> bool:
         """True if the row starts further out than the paragraph's last row, and that row is
-        not its first: a new entry of a list with hanging indents (as references)."""
+        not its first: a new entry of a list with hanging indents (as references). The first
+        row under a drop capital, back at the column's edge, is none (#2100)."""
         last = rows[-1]
         step = self.settings.indent * row.size
-        return len(rows) > 1 and (last.box.x0 - last.left) - (row.box.x0 - row.left) >= step
+        return (
+            len(rows) > 1
+            and (last.box.x0 - last.left) - (row.box.x0 - row.left) >= step
+            and not self._beside_capital(rows[0], last)
+        )
+
+    def _beside_capital(self, first: Row, row: Row) -> bool:
+        """True if the first row opens with a drop capital that indents the row: a single
+        letter much larger than the row's, its box reaching down past the row's middle."""
+        opening = first.pieces[0]
+        letter = opening.runs[0]
+        return (
+            len(letter.text.strip()) == 1
+            and letter.text.strip().isalpha()
+            and letter.size >= self.settings.drop_capital * row.size
+            and first.page == row.page
+            and boxed(opening).y1 > (row.box.y0 + row.box.y1) / 2
+        )
 
     def _indented(self, rows: list[Row], row: Row) -> bool:
         """True if the row is the indented first line of a paragraph: it starts further in

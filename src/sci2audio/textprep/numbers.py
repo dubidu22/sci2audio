@@ -48,11 +48,14 @@ Units, %, ≈, ×, ° and µ are the units step's (#68, D-178).
 
 from __future__ import annotations
 
+import bisect
 import calendar
 import re
 import unicodedata
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from functools import cache
+from itertools import pairwise
 from types import MappingProxyType
 
 from sci2audio.core import Document, Edit, Span
@@ -110,6 +113,7 @@ from sci2audio.textprep.readings import (
     ending_at,
     first_from,
     holding,
+    read_in_full_to,
     readings_of,
     second_run,
     words_of,
@@ -612,6 +616,9 @@ def find_numbers(
     Rules come most specific first, so a date is not also read as a range and a power's
     minus is not also read as a minus sign.
     """
+    stops = _glued_stops(text)
+    if stops:
+        return _as_after_a_space(text, stops, language, forced, spots, editions)
     plain = fold(text)
     ranges = english_ranges(text, _unit_glued_at(text))
     dates = _iso_dates(text)
@@ -665,16 +672,88 @@ def find_numbers(
     glued = sorted(glued_to_a_word(text, "en") + unsaid_unit_powers(text, "en"))
     found = outside_glued_runs(found, glued)
     kept = set(found)
+    xs = [x for c, x in (*date_xs, *roman_xs, *fraction_xs, *power_xs) if c in kept]
     return pick(
         [
+            # first: such a unit's power is read with it ("x3:3 m^2"), not by the rules above
+            *_units_after_ratios(text, found, xs),
             *found,
             *tildes_read_after(text, found, "en"),
-            *(x for date, x in date_xs if date in found),
-            *(x for numeral, x in roman_xs if numeral in found),
-            *(x for fraction, x in fraction_xs if fraction in found),
-            *(x for power, x in power_xs if power in kept),
+            *xs,
         ]
     )
+
+
+_STOP_BEFORE_NUMBER = re.compile(r"(?<=[^\W\d_]\.)(?=\d)")
+
+
+def _glued_stops(text: str) -> list[int]:
+    """Where a number stands glued to the full stop of an abbreviation the abbreviations step
+    reads in full: "ca.10⁸" is "circa 10⁸" to a second run, as "ca. 10⁸" is."""
+    return [
+        found.start()
+        for found in _STOP_BEFORE_NUMBER.finditer(text)
+        if read_in_full_to(text, found.start(), "en")
+    ]
+
+
+def _as_after_a_space(
+    text: str,
+    stops: list[int],
+    language: str,
+    forced: Mapping[tuple[int, int], bool] | None,
+    spots: dict[tuple[int, int], bool] | None,
+    editions: bool,
+) -> list[Candidate]:
+    """The number edits of `text` as if a space stood at each of `stops`, so that a number
+    glued to an abbreviation reads as after "ca. " on the first run too (#2626)."""
+    pieces = [text[start:end] for start, end in pairwise([0, *stops, len(text)])]
+    spaces = [stop + before for before, stop in enumerate(stops)]  # where they stand then
+
+    def there(at: int) -> int:
+        return at + bisect.bisect_right(stops, at)
+
+    def back(at: int) -> int:
+        return at - bisect.bisect_left(spaces, at)
+
+    moved = {(there(a), there(b - 1) + 1): said for (a, b), said in (forced or {}).items()}
+    seen: dict[tuple[int, int], bool] = {}
+    found = find_numbers(" ".join(pieces), language, forced=moved, spots=seen, editions=editions)
+    if spots is not None:
+        spots.update({(back(a), back(b)): said for (a, b), said in seen.items()})
+    return [replace(c, start=back(c.start), end=back(c.end)) for c in found]
+
+
+# a ratio right after an "x", glued or after one space, up to its second number's end
+_RATIO_AFTER_X = re.compile(r" ?\d[\d.,]*(?P<colon>:)\d+(?:[.,]\d+)*")
+
+
+def _units_after_ratios(
+    printed: str, found: Sequence[Candidate], xs: Sequence[Candidate]
+) -> list[Candidate]:
+    """The units step's reading of a unit after a ratio by an "x" that this step reads with
+    that step's words (`xs`), where that step leaves the unit since it reads no such x: a
+    second run finds "3 out of 3 times 3 to 3 mg" and reads the unit there, so this run does
+    too (#2563). Only a window after each x is looked at. Borrowing the units step's words is
+    bound by "A step that proposes another step's reading" in `readings.py`."""
+    colons = {c.start for c in found if printed[c.start : c.end] == ":"}
+    units = []
+    for x in xs:
+        ratio = _RATIO_AFTER_X.match(printed, x.end)
+        if ratio is None or ratio.start("colon") not in colons:
+            continue
+        lead = f"1 {x.replacement.strip()} "
+        after = printed[x.end : x.end + WINDOW]
+        shift = x.end + len(after) - len(after.lstrip(" ")) - len(lead)
+        read = first_from(readings_of("units", lead + after.lstrip(" "), "en"), ratio.end() - shift)
+        if read is None or read.start + shift > ratio.end() + 1:
+            continue
+        start, end = read.start + shift, read.end + shift
+        if holding(readings_of("units", printed, "en"), start) is not None:
+            continue
+        reason = f'"{printed[start:end]}" after a ratio read in words read as "{read.words}"'
+        units.append(Candidate(start, end, read.words, reason))
+    return units
 
 
 # a number joined to the next or the last one by a dash, colon or slash, by a space, or by
@@ -1097,6 +1176,8 @@ def _powers(text: str, plain: str, x_read: Callable[[str, int], bool]) -> list[C
             # metres", #379, #230, #2176); not a power the units step reads apart from its
             # letter, after "per" too ("per m^(5)" is "per metre" and "^(5)", #2174)
             continue
+        if match["base"].isalpha() and _unit_after_a_power_read(text, match.start("base"), end):
+            continue
         if match["unit"] is not None and not unit_glued(plain, match.end(), "en"):
             continue  # "10^2m": the letter may go on the power, so it is left as printed
         words = (
@@ -1190,6 +1271,26 @@ def _unit_reads(text: str, chain: int, base: int) -> bool:
     if holding(found, base) is not None:
         return True
     return not any(r.start < base and chain < r.end for r in found)
+
+
+def _unit_after_a_power_read(text: str, base: int, end: int) -> bool:
+    """True if the letter at `base`, whose caret power ends at `end`, stands right after a
+    power this step has read in words, and the units step reads it with its power after that
+    power's number alone: "m^2" in "10 to the power of 2 m^2". The first run left it to the
+    units step after the printed power ("10^2 m^2"), so this one does too (#2155)."""
+    low = max(0, base - WINDOW)
+    said = _power_said_before().search(text, low, base)
+    if said is None:
+        return False
+    number = said.start("number")
+    return read_with_its_unit(text[number : end + WINDOW], base - number, end - number, "en")
+
+
+@cache
+def _power_said_before() -> re.Pattern[str]:
+    signs = words("en").signs
+    power, minus = re.escape(signs["^"]), re.escape(signs["\u2212"])
+    return re.compile(rf"(?<!\w){power} (?:{minus} )?(?P<number>\d+)[ \u00a0]\Z")
 
 
 def _letter_power(exponent: str) -> str | None:

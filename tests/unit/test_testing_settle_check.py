@@ -28,12 +28,12 @@ AGREEING = make_document(
     ]
 )
 
-# #2626, open: the numbers step leaves the "2.50" glued to "ca." as printed, but after the words
-# the abbreviations step reads there ("circa 2.50") it reads its digits, as a second run does
-DECIMAL_AFTER_ABBREVIATION = make_document(
+# #2673, open: the numbers step reads the fraction after the caret, but after the words the units
+# step reads for the unit before it ("megapascal metres") it leaves the fraction as printed
+FRACTION_AFTER_A_UNIT = make_document(
     [
         (BlockKind.PARAGRAPH, "The first block stays as printed."),
-        (BlockKind.PARAGRAPH, "See ca.2.50 here."),
+        (BlockKind.PARAGRAPH, "See 3 MPa m^1/2 here."),
     ]
 )
 
@@ -50,18 +50,18 @@ def test_a_document_whose_views_already_agree_reports_nothing() -> None:
 
 
 def test_a_known_second_run_issue_is_reported_with_its_block_span_and_two_steps() -> None:
-    report = settle_check(DECIMAL_AFTER_ABBREVIATION, EN)
+    report = settle_check(FRACTION_AFTER_A_UNIT, EN)
 
     (found,) = report.disagreements
     assert found.block == 1
     assert found.step == "numbers"
-    assert found.others == ("abbreviations",)
-    # the numbers step would read the decimal after the abbreviation the other step reads
-    assert found.span == Span(1, 7, 11)
-    assert DECIMAL_AFTER_ABBREVIATION.text_of(found.span) == "2.50"
-    assert (found.was, found.would_be) == ("2.50", "2 point 5 0")
+    assert found.others == ("units",)
+    # the numbers step would leave the fraction after the unit the other step reads
+    assert found.span == Span(1, 13, 15)
+    assert FRACTION_AFTER_A_UNIT.text_of(found.span) == "/2"
+    assert (found.was, found.would_be) == (" half", "/2")
     assert report.changed_blocks == frozenset({1})
-    assert report.pairs() == {("numbers", "abbreviations"): 1}
+    assert report.pairs() == {("numbers", "units"): 1}
 
 
 def test_the_other_step_is_named_where_its_edit_stands_in_another_block() -> None:
@@ -82,24 +82,24 @@ def test_the_other_step_is_named_where_its_edit_stands_in_another_block() -> Non
 
 
 def test_the_check_times_both_rounds() -> None:
-    report = settle_check(DECIMAL_AFTER_ABBREVIATION, EN)
+    report = settle_check(FRACTION_AFTER_A_UNIT, EN)
 
     assert report.first_round > 0
     assert report.extra_round > 0
 
 
 def test_the_check_changes_neither_the_document_nor_the_first_round() -> None:
-    before = run_steps(DECIMAL_AFTER_ABBREVIATION, EN)
+    before = run_steps(FRACTION_AFTER_A_UNIT, EN)
 
-    settle_check(DECIMAL_AFTER_ABBREVIATION, EN)
+    settle_check(FRACTION_AFTER_A_UNIT, EN)
 
-    assert run_steps(DECIMAL_AFTER_ABBREVIATION, EN) == before
+    assert run_steps(FRACTION_AFTER_A_UNIT, EN) == before
 
 
 def test_a_step_of_a_switched_off_category_is_not_checked() -> None:
-    off = {step.category for step in BUILT_IN_STEPS if step.id == "abbreviations"}
+    off = {step.category for step in BUILT_IN_STEPS if step.id == "units"}
 
-    report = settle_check(DECIMAL_AFTER_ABBREVIATION, EN, switched_off=off)
+    report = settle_check(FRACTION_AFTER_A_UNIT, EN, switched_off=off)
 
     assert report.disagreements == ()
 
@@ -119,14 +119,14 @@ def test_the_script_prints_the_report_for_a_text(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     script = load_script()
-    monkeypatch.setattr(sys, "argv", ["settle_check.py", "en", "See ca.2.50 here."])
+    monkeypatch.setattr(sys, "argv", ["settle_check.py", "en", "See 3 MPa m^1/2 here."])
 
     assert script.main() == 1
 
     printed = capsys.readouterr().out
-    assert "abbreviations" in printed
+    assert "units" in printed
     assert "numbers" in printed
-    assert "'2.50' -> '2 point 5 0'" in printed
+    assert "' half' -> '/2'" in printed
 
 
 def test_the_script_says_so_when_a_text_settles(

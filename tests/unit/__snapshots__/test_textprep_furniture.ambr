@@ -177,7 +177,7 @@
     'acronyms: accepted': 1,
     'characters: accepted': 64,
     'characters: set-aside': 1,
-    'citations: accepted': 36,
+    'citations: accepted': 37,
     'footnotes: accepted': 3,
     'links: accepted': 7,
     'links: set-aside': 32,

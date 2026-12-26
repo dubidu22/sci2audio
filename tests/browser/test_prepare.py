@@ -111,10 +111,25 @@ def test_prepare_summary_precedes_a_long_chapter_list_at_zoom(signed_in: Page, l
     assert not scrolls_sideways(page)
 
 
+def test_setup_ignores_a_non_string_document_id(signed_in: Page, live: Live) -> None:
+    page = signed_in
+    page.goto(live.url + "/")
+    page.evaluate(
+        """() => sessionStorage.setItem("voice-draft", JSON.stringify({
+            path: "/voice", id: ["0123456789abcdef"], language: "en"
+        }))"""
+    )
+    page.goto(live.url + "/voice")
+    expect(page.locator("#voice-back")).to_be_hidden()
+
+
 def test_setup_returns_to_the_paper_with_its_chapter_draft(signed_in: Page, live: Live) -> None:
     page = signed_in
     page.set_viewport_size({"width": 1280, "height": 800})
     document = open_paper(page, live)
+    page.locator("#category-citations").uncheck()
+    page.locator("#speed-exact").fill("1.12")
+    page.locator("#speed-exact").press("Enter")
     page.locator(".move-down").first.click()
     page.get_by_role("checkbox", name="Introduction").uncheck()
     page.context.add_cookies([{"name": COOKIE, "value": "de", "url": live.url}])
@@ -136,6 +151,8 @@ def test_setup_returns_to_the_paper_with_its_chapter_draft(signed_in: Page, live
     expect(page.locator(".chapter .ct").first).to_contain_text("Methods")
     expect(page.locator(".chapter input").nth(1)).not_to_be_checked()
     expect(page.locator("#overview-chapters")).to_have_text("1 von 3")
+    expect(page.locator("#category-citations")).not_to_be_checked()
+    expect(page.locator("#speed")).to_have_value("1.12")
     expect(page.locator("#changed")).to_be_visible()
     expect(page.locator("#preview-listen")).to_be_enabled()
     assert live.voice.spoken == []

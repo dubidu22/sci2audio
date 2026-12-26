@@ -129,7 +129,7 @@ def test_the_pane_the_notice_box_and_the_enlarge_window_draw_the_formula(
     assert BOLD_V in (box.text_content() or "")
     # outside the play button, which keeps its name alone
     expect(one.locator(".pane-play .math-box")).to_have_count(0)
-    expect(item_button(page, first)).to_have_accessible_name("Formula")
+    expect(item_button(page, first)).to_have_accessible_name("Formula Play from here")
     # the text found in the file, folded away
     fold = one.locator("details")
     expect(fold).not_to_have_attribute("open", "")
@@ -338,7 +338,7 @@ def test_a_formula_in_a_sentence_is_drawn_with_its_number_beside_it(
     expect(text).to_contain_text("where a is the mass.")
     show_all(page, [first, third, second])  # the voice named the second one last
     for block, name in ((first, "Formula"), (second, "Formula 2")):
-        expect(item_button(page, block)).to_have_accessible_name(name)
+        expect(item_button(page, block)).to_have_accessible_name(f"{name} Play from here")
         assert drawn(item(page, block).locator(".math-box"))
     page.locator("#figures .area-minimise").click()
     assert drawn(beside(page, second).locator(".math-box"))
@@ -368,7 +368,7 @@ def test_the_cells_of_an_equation_table_are_drawn_in_their_rows_and_columns(
     open_book(page, live, tmp_path, "Aligned.epub", data)
     ((_, _, block, _),) = shows(page)
     show_all(page, [block])
-    expect(item_button(page, block)).to_have_accessible_name("Formula 7")
+    expect(item_button(page, block)).to_have_accessible_name("Formula 7 Play from here")
     box = item(page, block).locator(".math-box")
     assert drawn(box)
     sum_, first, second = box.evaluate(
