@@ -48,11 +48,14 @@ Units, %, ≈, ×, ° and µ are the units step's (#68, D-178).
 
 from __future__ import annotations
 
+import bisect
 import calendar
 import re
 import unicodedata
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from functools import cache
+from itertools import pairwise
 from types import MappingProxyType
 
 from sci2audio.core import Document, Edit, Span
@@ -108,6 +111,7 @@ from sci2audio.textprep.readings import (
     ending_at,
     first_from,
     holding,
+    read_in_full_to,
     readings_of,
     second_run,
     words_of,
@@ -610,6 +614,9 @@ def find_numbers(
     Rules come most specific first, so a date is not also read as a range and a power's
     minus is not also read as a minus sign.
     """
+    stops = _glued_stops(text)
+    if stops:
+        return _as_after_a_space(text, stops, language, forced, spots, editions)
     plain = fold(text)
     ranges = english_ranges(text, _unit_glued_at(text))
     dates = _iso_dates(text)
@@ -672,6 +679,46 @@ def find_numbers(
             *xs,
         ]
     )
+
+
+_STOP_BEFORE_NUMBER = re.compile(r"(?<=[^\W\d_]\.)(?=\d)")
+
+
+def _glued_stops(text: str) -> list[int]:
+    """Where a number stands glued to the full stop of an abbreviation the abbreviations step
+    reads in full: "ca.10⁸" is "circa 10⁸" to a second run, as "ca. 10⁸" is."""
+    return [
+        found.start()
+        for found in _STOP_BEFORE_NUMBER.finditer(text)
+        if read_in_full_to(text, found.start(), "en")
+    ]
+
+
+def _as_after_a_space(
+    text: str,
+    stops: list[int],
+    language: str,
+    forced: Mapping[tuple[int, int], bool] | None,
+    spots: dict[tuple[int, int], bool] | None,
+    editions: bool,
+) -> list[Candidate]:
+    """The number edits of `text` as if a space stood at each of `stops`, so that a number
+    glued to an abbreviation reads as after "ca. " on the first run too (#2626)."""
+    pieces = [text[start:end] for start, end in pairwise([0, *stops, len(text)])]
+    spaces = [stop + before for before, stop in enumerate(stops)]  # where they stand then
+
+    def there(at: int) -> int:
+        return at + bisect.bisect_right(stops, at)
+
+    def back(at: int) -> int:
+        return at - bisect.bisect_left(spaces, at)
+
+    moved = {(there(a), there(b - 1) + 1): said for (a, b), said in (forced or {}).items()}
+    seen: dict[tuple[int, int], bool] = {}
+    found = find_numbers(" ".join(pieces), language, forced=moved, spots=seen, editions=editions)
+    if spots is not None:
+        spots.update({(back(a), back(b)): said for (a, b), said in seen.items()})
+    return [replace(c, start=back(c.start), end=back(c.end)) for c in found]
 
 
 # a ratio right after an "x", glued or after one space, up to its second number's end

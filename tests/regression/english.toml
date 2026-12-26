@@ -11729,3 +11729,30 @@ expected = [
     "Take 3 times 10 to the power of minus 45 square metres here.",
     "Take 10 to the power of 2 x squared here.",
 ]
+
+[[case]]
+id = "numbers-glued-to-an-abbreviation"
+audit = 0
+issue = 2626
+language = "en"
+goal = "A number glued to the full stop of an abbreviation read in full reads on the first run as after a space (#2626, D-577): 'ca.10⁸ m' read 'circa 10⁸ metres' on the first run and 'circa 10 to the power of 8 metres' on the second. Unchanged: a number glued to another word's full stop."
+blocks = [
+    { kind = "paragraph", text = "It is ca.2.50 m here." },
+    { kind = "paragraph", text = "It is ca.10⁸ m s⁻¹ here." },
+    { kind = "paragraph", text = "It is ca.10^3 m here." },
+    { kind = "paragraph", text = "It is ca.1/2 here." },
+    { kind = "paragraph", text = "It is ca.3:1 here." },
+    { kind = "paragraph", text = "It is Fig.2.50 here." },
+    { kind = "paragraph", text = "It is ca. 10⁸ m here." },
+    { kind = "paragraph", text = "It is foo.10⁸ here." },
+]
+expected = [
+    "It is circa 2 point 5 0 metres here.",
+    "It is circa 10 to the power of 8 metres per second here.",
+    "It is circa 10 to the power of 3 metres here.",
+    "It is circa 1 half here.",
+    "It is circa 3 to 1 here.",
+    "It is Figure 2 point 50 here.",
+    "It is circa 10 to the power of 8 metres here.",
+    "It is foo.10⁸ here.",
+]
