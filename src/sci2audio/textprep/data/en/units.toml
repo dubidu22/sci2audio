@@ -507,6 +507,21 @@ singular = "watt hour"
 plural = "watt hours"
 
 [[unit]]
+printed = ["Da"]
+singular = "dalton"
+plural = "daltons"
+
+[[unit]]
+printed = ["kDa"]
+singular = "kilodalton"
+plural = "kilodaltons"
+
+[[unit]]
+printed = ["MDa"]
+singular = "megadalton"
+plural = "megadaltons"
+
+[[unit]]
 printed = ["kWh"]
 singular = "kilowatt hour"
 plural = "kilowatt hours"

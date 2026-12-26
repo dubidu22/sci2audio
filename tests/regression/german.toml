@@ -1634,12 +1634,12 @@ blocks = [
 ]
 expected = [
     "Er wurde 3. Sieger. Es folgt 2. Teilnehmer Gruppe B.",
-    "Am 3. 4. 2019 kam es. Es gilt o. J. als Datum. Gemessen in Tsd. Euro.",
+    "Am 3. 4. 2019 kam es. Es gilt o. J. als Datum. Gemessen in Tausend Euro.",
     "Es waren 3. Die Studie lief.",
 ]
 utterances = [
     "Er wurde 3. Sieger.", "Es folgt 2. Teilnehmer Gruppe B.",
-    "Am 3. 4. 2019 kam es.", "Es gilt o. J. als Datum.", "Gemessen in Tsd. Euro.",
+    "Am 3. 4. 2019 kam es.", "Es gilt o. J. als Datum.", "Gemessen in Tausend Euro.",
     "Es waren 3.", "Die Studie lief.",
 ]
 
@@ -10940,7 +10940,7 @@ blocks = [
 expected = [
     "Montag, 5.3., und Dienstag ist zu.",
     "Montag bis Freitag ist auf, am Donnerstag zu.",
-    "Er kam am Freitag. Danach ging Fr. Müller.",
+    "Er kam am Freitag. Danach ging Frau Müller.",
 ]
 
 [[case]]
@@ -11383,4 +11383,38 @@ blocks = [
 ]
 expected = [
     "Wir teilen die Daten.",
+]
+
+[[case]]
+id = "de-units-solutions-magnets-and-proteins"
+audit = 0
+issue = 2753
+language = "de"
+goal = "'N' vor einer Säure oder Lauge ist keine Kraft; 'kDa', 'T' beim Scanner und 'Ø' werden ausgesprochen."
+blocks = [
+    { kind = "paragraph", text = "Wir gaben 2 N HCl zu, bei einer Kraft von 5 N." },
+    { kind = "paragraph", text = "Die Bande bei 10 kDa stammt aus dem 3-T-Scanner und dem 7 T Magneten." },
+    { kind = "paragraph", text = "Das Rohr hat Ø 5 mm." },
+]
+expected = [
+    "Wir gaben 2 normal HCl zu, bei einer Kraft von 5 Newton.",
+    "Die Bande bei 10 Kilodalton stammt aus dem 3-Tesla-Scanner und dem 7 Tesla Magneten.",
+    "Das Rohr hat Durchmesser 5 Millimeter.",
+]
+
+[[case]]
+id = "de-short-forms-of-people-weeks-and-millions"
+audit = 0
+issue = 2753
+language = "de"
+goal = "Abkürzungen vor einem Namen, einer Jahreszahl oder einem Nomen werden ausgesprochen; 'Fr.' vor einem Datum bleibt der Freitag."
+blocks = [
+    { kind = "paragraph", text = "Es kamen mehrere Mio. Menschen und Mrd. Euro." },
+    { kind = "paragraph", text = "Hr. Meier und Fr. Müller kamen in KW 12." },
+    { kind = "paragraph", text = "Er war Jg. 1980 und ist gest. 2010, siehe lfd. Nr. 3." },
+]
+expected = [
+    "Es kamen mehrere Millionen Menschen und Milliarden Euro.",
+    "Herr Meier und Frau Müller kamen in Kalenderwoche 12.",
+    "Er war Jahrgang 19 hundert 80 und ist gestorben 2010, siehe laufende Nummer 3.",
 ]

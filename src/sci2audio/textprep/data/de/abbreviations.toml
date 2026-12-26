@@ -870,7 +870,7 @@ exact_case = true
 [[abbreviation]]
 printed = ["Jg."]
 reads = "Jahrgang"
-before = "label"
+before = "anything"
 exact_case = true
 
 [[abbreviation]]

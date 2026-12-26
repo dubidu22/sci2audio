@@ -86,6 +86,26 @@ _EXTENT = re.compile(
 _NO_COUNT = re.compile(r"\b(?:hoch|Quellen?)(?:,? (?:\d+|minus|Komma|bis|und))+ \Z")
 
 
+# a person's title, a week, a death and a count with no number before it (#2753); "Fr., 5.3."
+# and "Fr. 5.3." are the day
+_GERMAN = (
+    (re.compile(r"(?<![\w.])(?P<short>Fr\.\s)(?=[A-ZÄÖÜ][a-zäöüß]{2}|Dr\.|Prof\.)"), "Frau "),
+    (re.compile(r"(?<![\w.])(?P<short>Hr\.\s)(?=[A-ZÄÖÜ][a-zäöüß]{2}|Dr\.|Prof\.)"), "Herr "),
+    (re.compile(r"(?<![\w.])(?P<short>Hrn\.\s)(?=[A-ZÄÖÜ][a-zäöüß]{2}|Dr\.|Prof\.)"), "Herrn "),
+    (re.compile(r"(?<![\w.])(?P<short>gest\.)(?=\s(?:am\s)?\d)"), "gestorben"),
+    (re.compile(r"(?<![\w.])(?P<short>lfd\.\s?)(?=Nr\.|Nummer)"), "laufende "),
+    (
+        re.compile(r"(?<![\w.])(?P<short>KW)(?=\s?(?:[1-9]|[1-4]\d|5[0-3])(?![\w.,]\w))"),
+        "Kalenderwoche",
+    ),
+    (re.compile(r"(?<=[a-zäöüß] )(?P<short>Mio\.\s)(?=[A-ZÄÖÜ][a-zäöüß]|US-|€|EUR)"), "Millionen "),
+    (
+        re.compile(r"(?<=[a-zäöüß] )(?P<short>Mrd\.\s)(?=[A-ZÄÖÜ][a-zäöüß]|US-|€|EUR)"),
+        "Milliarden ",
+    ),
+    (re.compile(r"(?<=[a-zäöüß] )(?P<short>Tsd\.\s)(?=[A-ZÄÖÜ][a-zäöüß]|US-|€|EUR)"), "Tausend "),
+)
+
 # "§§ 5-7": English says "section section", German nothing (#2729)
 _SECTIONS = re.compile(r"(?P<short>§\s?§\s?)(?=\d)")
 # the list reads "im Sinne des" before one paragraph
@@ -123,6 +143,13 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
             words = "Paragrafen " if language == "de" else "Sections " if starts else "sections "
             found.append(ShortForm(*match.span("short"), words))
     if language == "de":
+        days = tuple(found)  # "am Fr. Danach": the day, no person
+        found += [
+            ShortForm(*match.span("short"), words)
+            for pattern, words in _GERMAN
+            for match in pattern.finditer(text)
+            if not any(day.start < match.end() and match.start() < day.end for day in days)
+        ]
         found += [
             ShortForm(*match.span(), _BOOK[match[0]])
             for match in _EXTENT.finditer(text)
