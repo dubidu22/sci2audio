@@ -328,7 +328,11 @@ WORDS: dict[str, CitationWords] = {
             "i.e.,",
             "i.e.",
         ),
-        maths=frozenset(["ci", "cis", "interval", "intervals", "range", "ranges"]),
+        maths=frozenset((
+            "ci", "cis", "interval", "intervals", "range", "ranges",
+            "iqr", "iqrs", "cri", "cris", "hdi", "hdis", "hpdi", "hpdis",
+            "hpd", "hpds", "bci", "bcis", "eti", "etis", "sd", "sds",
+        )),
         numbered=frozenset((
             "eq.", "eqs.", "equation", "equations", "fig.", "figs.", "figure", "figures",
             "tab.", "table", "tables", "sec.", "section", "sections", "step", "steps", "line",
@@ -478,7 +482,19 @@ WORDS: dict[str, CitationWords] = {
         ),
         maths=frozenset((
             "ki", "kis", "ci", "cis", "intervall", "intervalle", "konfidenzintervall",
-            "konfidenzintervalle", "bereich", "bereiche", "wertebereich", "spanne",
+            "konfidenzintervalle", "vertrauensintervall", "vertrauensintervalle",
+            "kredibilitätsintervall", "kredibilitätsintervalle", "glaubwürdigkeitsintervall",
+            "glaubwürdigkeitsintervalle", "prädiktionsintervall", "prädiktionsintervalle",
+            "vorhersageintervall", "vorhersageintervalle", "toleranzintervall",
+            "toleranzintervalle", "unsicherheitsintervall", "unsicherheitsintervalle",
+            "bereich", "bereiche", "wertebereich", "wertebereiche", "streubereich",
+            "streubereiche", "schwankungsbereich", "schwankungsbereiche", "vertrauensbereich",
+            "vertrauensbereiche", "interquartilsbereich", "interquartilbereich",
+            "spanne", "spannen", "spannweite", "spannweiten", "streuungsbreite",
+            "variationsbreite", "iqa", "iqas", "iqb", "iqr", "iqrs",
+            "interquartilsabstand", "interquartilabstand", "quartilsabstand",
+            "cri", "cris", "hdi", "hdis", "hpdi", "hpdis", "hpd", "hpds",
+            "bci", "bcis", "eti", "etis", "sd", "sds",
         )),
         numbered=frozenset((
             "gl.", "gleichung", "gleichungen", "abb.", "abbildung", "abbildungen", "tab.",
@@ -672,6 +688,42 @@ _LIST_SEPARATOR = re.compile(r"\s*[,;]\s*")  # between the numbers of one bracke
 _CLAUSE = re.compile(r"(?:[^,;:!?()\[\]{}.\n]|\.(?=\d))*")
 _NUMBER_START = re.compile(r"[-−+]?\d")
 _TWO_NUMBERS = re.compile(r"\s*(?P<first>\d+)\s*(?P<mark>[,;])(?P<space>\s*)(?P<last>\d+)\s*")
+# a square bracket of two whole numbers separated by ",", ";" or a dash: an interval after
+# an interval word ("IQR [1, 3]", "range [1–3]"), never a single number ("range [1]") or a
+# list of three ("range [1, 2, 3]") (#2578)
+_INTERVAL_PAIR = re.compile(r"\s*\d+\s*(?:[,;]|[-–—])\s*\d+\s*\Z")
+# ... and any two-number interval in an earlier bracket of a joined chain, including decimals,
+# signed bounds, or numbers already read as words on a second run ("1 Komma 2", "1 point 0",
+# "minus 1", "1 to 3", "1 bis 3")
+_CHAIN_BOUND = r"(?:[−-]|minus\s+)?(?:\d+(?:[.,]\d+|\s+(?:point|komma)(?:\s+\d)+)?|[.,]\d+)"
+_CHAIN_INTERVAL = re.compile(
+    rf"\s*{_CHAIN_BOUND}\s*(?:[,;]|[-–—]|to|bis)\s*{_CHAIN_BOUND}\s*\Z",
+    re.IGNORECASE,
+)
+# a two-word or hyphenated bounds name before an interval bracket: "min–max", "min/max" (read
+# "min and max" / "min und max" on a second run), "Min.–Max.", "min, max", "Q1–Q3" (#2578)
+_BOUNDS_NAME = re.compile(
+    r"(?<![^\W\d_])(?:"
+    r"min(?:imum)?\.?\s*(?:[-–—−/,]|to|and|or|bis|und|oder)\s*max(?:imum)?\.?"
+    r"|q1\s*(?:[-–—−/,;]|to|and|or|bis|und|oder)\s*q3"
+    r")\s*:?\Z",
+    re.IGNORECASE,
+)
+# confidence-interval words that already protect any bracket after them (pinned by existing
+# tests, and matched by the statistics step's spoken form "confidence interval(s)" /
+# "Konfidenzintervall(e)" so a second run decides the same, D-577)
+_CI_SINGLE_WORDS = {
+    "en": frozenset(("ci", "cis")),
+    "de": frozenset(("ki", "kis", "ci", "cis", "konfidenzintervall", "konfidenzintervalle")),
+}
+_CONFIDENCE_INTERVAL_EN = re.compile(r"(?<![^\W\d_])confidence\s+intervals?\s*:?\Z", re.IGNORECASE)
+# interval abbreviations ambiguous on their own ("UI" = user interface, "PI" = policy
+# iteration), accepted as intervals only right after a percentage ("95% UI [1, 3]")
+_PERCENT_INTERVAL_WORDS = frozenset(("pi", "pis", "ui", "uis"))
+_PERCENT_TOKEN = re.compile(r"(?:%|percent|prozent)\Z", re.IGNORECASE)
+# hyphenated English adjectives ("long-range", "short-range") are never interval labels
+_NO_HYPHEN_TAIL = frozenset(("range", "ranges"))
+_MAX_JOINED_INTERVALS = 8
 _LOWER_NEXT = re.compile(r"\s+[a-zß-öø-ÿ]")  # "übertrifft" too (#2592), no Greek symbol
 _LOWER = re.compile(r"[a-zß-öø-ÿ]")
 _NEXT_WORD = re.compile(r"\s+([^\W\d_]+)")
@@ -1401,6 +1453,8 @@ class _Rules:
         ors = "|".join(map(re.escape, (words.or_word, *(word for word, _ in words.or_words))))
         ors += f"|{both}"
         self.or_gap = re.compile(rf"(?:\s*,)?\s+(?P<word>{ors})\s+")
+        # "and/or" (German "und/oder") between an interval bracket and a citation (#2236)
+        self.both_gap = re.compile(rf"(?:\s*,)?\s+{both}\s+", re.IGNORECASE)
         # how each word that joins as "or" does is read; "and/or" as printed, without spaces
         self.both_said = f"{words.and_word}/{words.or_word}"
         self.or_said = {
@@ -1472,6 +1526,11 @@ class _Rules:
         # "or" as "and" does (#622, #2015), and so the words that join as "or" does (#2059)
         # and "and/or" (#2139)
         run_words = "|".join(map(re.escape, (words.and_word, *words.run_words)))
+        # what joins two intervals in a chain after an interval word ("ranges [1, 3] and [2, 4]",
+        # #2578); ";" is excluded so a new clause's subject after ";" still reads
+        self.interval_join = re.compile(
+            rf"\s*,\s*|(?:\s*,)?\s+(?:{run_words}|{ors})\s+|(?:\s*,)?\s*&\s*"
+        )
         self.run_gap = re.compile(
             rf"\s*[,;]\s*|(?:\s*,)?\s+(?:{run_words}|{ors})\s+|(?:\s*,)?\s*&\s*|\s*"
         )
@@ -2882,7 +2941,7 @@ class _Rules:
             return None  # "[1; 3],1": read "3,1" would be a decimal on a second run
         if self._decimal_interval(inside):
             return None  # "[1,2; 3,4]": two German decimals, an interval, not sources
-        if self._not_citations(text, node.open):
+        if self._not_citations(text, node):
             return None
         if node.open in self._paired:
             return []  # a later bracket of a list: decided with the first (#257, #414)
@@ -2923,7 +2982,11 @@ class _Rules:
                 what = "list of citation keys" if keys else "list of numeric citations"
             self._run_item(node, edge, glued_number, node.open, end, False, self._spoken(held))
             return [self._removed(text, node.open, end, what)]
-        elif not self._needed_after(before, word) and not self._is_subject(text, at, end):
+        elif (
+            not self._needed_after(before, word)
+            and not self._after_interval_both(text, node)
+            and not self._is_subject(text, at, end)
+        ):
             paged_run = self._paged_or_runs.get(node.open)
             if paged_run is not None:
                 return self._paged_or_aside(text, node, edge, noun_start, word, *paged_run)
@@ -2999,6 +3062,20 @@ class _Rules:
             or self.before_phrase.search(before) is not None
             or self._verb_object(before)
         ) and not any(before.lower().endswith(aside) for aside in self.words.asides)
+
+    def _after_interval_both(self, text: str, node: _Bracket) -> bool:
+        """True if `node` stands after "and/or" (German "und/oder", maybe spaced around "/")
+        right after a statistics/maths interval bracket ("CI [1, 3] and/or [12]", #2236): the
+        join links the citation to the sentence, not to another citation (#2139)."""
+        at = self._square_at.get(node.open)
+        if not at:
+            return False
+        prev = self._squares[at - 1]
+        return (
+            self.both_gap.fullmatch(text, prev.close + 1, node.open) is not None
+            and self._not_citations(text, prev)
+            and not self._after_label_or_sign(text, prev.open)
+        )
 
     def _paged_or_aside(
         self,
@@ -3368,6 +3445,12 @@ class _Rules:
         first = 0
         while first < len(squares):
             head = squares[first]
+            if self._not_citations(text, head):
+                # an interval, label's number or bracket after a maths sign heads no citation
+                # run: the brackets after it form a run of their own (#2212), while a label's
+                # or sign's run stays as printed through `_run_as_printed` (#634)
+                first += 1
+                continue
             last, items, joins = self._run(text, squares, first, pages=True)
             subject = self._subject_after_phrase(text, items, joins)
             if subject is None and len(items) == 2 and self._aside_then_clause(text, items):
@@ -3457,7 +3540,7 @@ class _Rules:
             or self._needed_after(before, word)
             or word in self.words.pair_words
             or text[head.open - 1 : head.open].isalnum()
-            or self._not_citations(text, head.open)
+            or self._not_citations(text, head)
             or self._starts_clause(text, head.open)
         )
 
@@ -3487,6 +3570,7 @@ class _Rules:
             self._is_ref_word(previous)
             or (noun and self._noun_led(before[: len(before) - len(previous)].rstrip()))
             or self._needed_after(before, word)
+            or self._after_interval_both(text, head)
         )
         if not led and (
             self._whole_heading
@@ -3496,7 +3580,7 @@ class _Rules:
             return None
         if (
             text[head.open - 1 : head.open].isalnum()
-            or self._not_citations(text, head.open)
+            or self._not_citations(text, head)
             or self._interval_after_span(text, head, text[head.open + 1 : head.close])
         ):
             return None
@@ -3773,23 +3857,93 @@ class _Rules:
         ("1,2; 3,4"), not sources (#101)."""
         return self.language == "de" and ";" in inside and bool(_DECIMAL_COMMA.search(inside))
 
-    def _not_citations(self, text: str, position: int) -> bool:
-        """True if the square bracket at `position` holds an interval or a label's number, not
-        citations: after a maths sign, a maths word ("CI", "CI:", "CIs", D-450), a label word
-        ("Eq.") or a percentage, or where the statistics step reads a confidence interval
-        joined on to one ("CIs [1, 3] and [2, 4]", #151): only a pair it reads, so "CI [1, 3]
-        and [12]" still cites reference 12."""
+    def _not_citations(self, text: str, node: _Bracket) -> bool:
+        """True if the square bracket `node` holds an interval or a label's number, not
+        citations: after a maths sign, a label word ("Eq."), a percentage, or a confidence
+        interval word ("CI", "KI", "Konfidenzintervall", D-450), or holding a two-number
+        interval after an interval name ("IQR", "range", "min–max", "SD", "CrI", "HDI",
+        "Spannweite", "IQA", #2578) or joined on to one ("ranges [1, 3] and [2, 4]"), or where
+        the statistics step reads a confidence interval ("CIs [1, 3] and [2, 4]", #151). A
+        single number after an interval word ("range [1]") stays a citation."""
+        position = node.open
         if self._after_label_or_sign(text, position):
             return True
-        before = self._as_said(text, position).rstrip()
-        previous = before.split()[-1] if before.split() else ""
-        if previous and (
-            previous.lower().rstrip(":") in self.words.maths
-            # "95 %-KI [1; 3]": the word after a hyphen
-            or previous.lower().rstrip(":").rsplit("-", 1)[-1] in self.words.maths
+        if self._after_ci_word(text, position):
+            return True
+        inside = text[node.open + 1 : node.close]
+        if _INTERVAL_PAIR.fullmatch(inside) and (
+            self._after_interval_word(text, position) or self._joined_to_interval(text, node)
         ):
             return True
         return position in self._intervals(text)
+
+    def _after_ci_word(self, text: str, position: int) -> bool:
+        """True if a confidence-interval word ("CI", "KI", "confidence interval",
+        "Konfidenzintervall", also after a hyphen like "95 %-KI") stands right before
+        `position`, matching both printed and statistics-read forms (D-577)."""
+        before = self._as_said(text, position).rstrip()
+        if not before:
+            return False
+        if self.language == "en" and _CONFIDENCE_INTERVAL_EN.search(before):
+            return True
+        previous = before.split()[-1]
+        cleaned = previous.lower().lstrip("([\"'“„‘«‹").rstrip(":")
+        ci_words = _CI_SINGLE_WORDS.get(self.language, frozenset())
+        return cleaned in ci_words or cleaned.rsplit("-", 1)[-1] in ci_words
+
+    def _after_interval_word(self, text: str, position: int) -> bool:
+        """True if an interval name stands right before `position`, with optional opening
+        punctuation or a trailing colon ("(IQR [1, 3])", "(range: [1, 3])", "(min–max [1, 3])",
+        "95 %-CrI [1; 3]", #2578)."""
+        before = self._as_said(text, position).rstrip()
+        if not before:
+            return False
+        if _BOUNDS_NAME.search(before):
+            return True
+        tokens = before.split()
+        previous = tokens[-1]
+        cleaned = previous.lower().lstrip("([\"'“„‘«‹").rstrip(":")
+        if cleaned in self.words.maths:
+            return True
+        if "-" in cleaned:
+            prefix, tail = cleaned.rsplit("-", 1)
+            if (
+                tail in self.words.maths
+                and (tail not in _NO_HYPHEN_TAIL or _PERCENT_TOKEN.search(prefix) is not None)
+            ) or (tail in _PERCENT_INTERVAL_WORDS and _PERCENT_TOKEN.search(prefix) is not None):
+                return True
+        if "%" in cleaned:
+            tail = cleaned.rsplit("%", 1)[-1]
+            if tail in self.words.maths or tail in _PERCENT_INTERVAL_WORDS:
+                return True
+        return (
+            cleaned in _PERCENT_INTERVAL_WORDS
+            and len(tokens) >= 2
+            and _PERCENT_TOKEN.search(tokens[-2]) is not None
+        )
+
+    def _joined_to_interval(self, text: str, node: _Bracket) -> bool:
+        """True if `node` is joined by ",", "and", "or" or "&" to an interval bracket after an
+        interval word, within `_MAX_JOINED_INTERVALS` brackets in all ("ranges [1, 3] and
+        [2, 4]", "IQRs [1.2, 3.4] and [2, 4]", #2578). Confidence-interval chains after "CI"
+        or "KI" stay governed by `_intervals` so both steps agree on every bracket (#151)."""
+        at = self._square_at.get(node.open)
+        if at is None:
+            return False
+        steps = 0
+        while at > 0 and steps < _MAX_JOINED_INTERVALS - 1:
+            prev = self._squares[at - 1]
+            if not self.interval_join.fullmatch(text, prev.close + 1, self._squares[at].open):
+                return False
+            if not _CHAIN_INTERVAL.fullmatch(text[prev.open + 1 : prev.close]):
+                return False
+            if self._after_ci_word(text, prev.open):
+                return False
+            if self._after_interval_word(text, prev.open):
+                return True
+            at -= 1
+            steps += 1
+        return False
 
     def _after_label_or_sign(self, text: str, position: int) -> bool:
         """True if the square bracket at `position` stands after a maths sign (as printed, as
@@ -3895,8 +4049,12 @@ class _Rules:
                 joins.append(f" {ors[0]} ")
             else:
                 joins.append(self.wording.list_comma)
-        # "and" and "or", or "or" and "bzw." (#2059)
-        if len(set(joins) - {self.wording.list_comma}) < 2:
+        # "and" and "or", or "or" and "bzw." (#2059), or a join word before a comma (#2243);
+        # a single join word only at the end ("1, 2 or 3") or a run of one join word alone
+        # ("1 or 2 or 3") keeps the plain list reading
+        comma = self.wording.list_comma
+        words = set(joins) - {comma}
+        if len(words) < 2 and not (comma in joins and any(join != comma for join in joins[:-1])):
             return None
         return items[0] + "".join(join + item for join, item in zip(joins, items[1:], strict=True))
 
