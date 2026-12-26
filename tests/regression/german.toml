@@ -11443,8 +11443,10 @@ goal = "'St.' vor einem Namen, 'Str.' vor einer Hausnummer, Titel und Steuern we
 blocks = [
     { kind = "paragraph", text = "Dipl.-Ing. Schulz und Univ.-Prof. Meier zogen nach St. Gallen, Hauptstr. 5." },
     { kind = "paragraph", text = "Der Preis von 5 ct/kWh gilt ohne USt. und steht im BGBl. I." },
+    { kind = "paragraph", text = "Angaben, z. B. Mio. Euro, sind gerundet." },
 ]
 expected = [
     "Diplom-Ingenieur Schulz und Universitäts-Professor Meier zogen nach Sankt Gallen, Hauptstraße 5.",
     "Der Preis von 5 Cent pro Kilowattstunde gilt ohne Umsatzsteuer und steht im Bundesgesetzblatt I.",
+    "Angaben, zum Beispiel Millionen Euro, sind gerundet.",
 ]

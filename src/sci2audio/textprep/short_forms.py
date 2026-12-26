@@ -106,12 +106,18 @@ _GERMAN = (
         re.compile(r"(?<![\w.])(?P<short>KW)(?=\s?(?:[1-9]|[1-4]\d|5[0-3])(?![\w.,]\w))"),
         "Kalenderwoche",
     ),
-    (re.compile(r"(?<=[a-zäöüß] )(?P<short>Mio\.\s)(?=[A-ZÄÖÜ][a-zäöüß]|US-|€|EUR)"), "Millionen "),
     (
-        re.compile(r"(?<=[a-zäöüß] )(?P<short>Mrd\.\s)(?=[A-ZÄÖÜ][a-zäöüß]|US-|€|EUR)"),
+        re.compile(r"(?<![\w.])(?<![\d½¼¾]\s)(?P<short>Mio\.\s)(?=[A-ZÄÖÜ][a-zäöüß]|US-|€|EUR)"),
+        "Millionen ",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?<![\d½¼¾]\s)(?P<short>Mrd\.\s)(?=[A-ZÄÖÜ][a-zäöüß]|US-|€|EUR)"),
         "Milliarden ",
     ),
-    (re.compile(r"(?<=[a-zäöüß] )(?P<short>Tsd\.\s)(?=[A-ZÄÖÜ][a-zäöüß]|US-|€|EUR)"), "Tausend "),
+    (
+        re.compile(r"(?<![\w.])(?<![\d½¼¾]\s)(?P<short>Tsd\.\s)(?=[A-ZÄÖÜ][a-zäöüß]|US-|€|EUR)"),
+        "Tausend ",
+    ),
 )
 
 # "§§ 5-7": English says "section section", German nothing (#2729)
