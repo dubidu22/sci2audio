@@ -47,6 +47,7 @@ from sci2audio.textprep.links import find_links
 from sci2audio.textprep.months import month_readings
 from sci2audio.textprep.notation import SEE_CHAIN_DE
 from sci2audio.textprep.readings import Reading, Unread, second_run, unread_in
+from sci2audio.textprep.short_forms import short_forms
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 from sci2audio.textprep.verses import verses
 from sci2audio.textprep.wordlists import Abbreviation, abbreviations
@@ -256,7 +257,8 @@ def _found(
     months = _months(index, text, base, any_capital)
     books = list(_books(index, text, base))
     named = {edit.span.start for edit in books}  # "1 Cor. 13:4" is no "Corollary"
-    others = (edit for edit in (*listed, *months) if edit.span.start not in named)
+    shorts = _short_forms(index, text, base, any_capital)
+    others = (edit for edit in (*listed, *months, *shorts) if edit.span.start not in named)
     return sorted((*others, *books), key=lambda edit: edit.span.start)
 
 
@@ -283,6 +285,27 @@ def _months(index: int, text: str, language: str, any_capital: bool) -> Iterator
             Span(index, start, end),
             EditKind.REPLACE,
             reason=f'month "{printed.strip()}" read as "{words.strip()}"',
+            step=AbbreviationStep.id,
+            replacement=words,
+        )
+
+
+_ERA = re.compile(r"\s(?:BCE?|CE|AD)\b")  # "the 12th c. BC" goes on
+
+
+def _short_forms(index: int, text: str, language: str, any_capital: bool) -> Iterator[Edit]:
+    """The short forms only their surroundings make certain, in full (`short_forms`)."""
+    for start, end, words in short_forms(text, language):
+        printed = text[start:end]
+        ends = _ends_sentence(text, end, any_capital) and not _ERA.match(text, end)
+        if words and printed.endswith(".") and ends:
+            end -= 1  # the full stop stays and still ends the sentence
+        yield Edit(
+            Span(index, start, end),
+            EditKind.REPLACE if words else EditKind.REMOVE,
+            reason=f'short form "{printed.strip()}" read as "{words.strip()}"'
+            if words
+            else "the full stop of a unit inside a sentence",
             step=AbbreviationStep.id,
             replacement=words,
         )

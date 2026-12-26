@@ -251,6 +251,11 @@ singular = "week"
 plural = "weeks"
 
 [[unit]]
+printed = ["mph"]
+singular = "mile per hour"
+plural = "miles per hour"
+
+[[unit]]
 printed = ["mo"]
 singular = "month"
 plural = "months"

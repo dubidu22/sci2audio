@@ -12838,3 +12838,49 @@ expected = [
     "The code 00¨Â and the power R²ˆ stay.",
     "Rules such as castling, ko¯ or nifu are minor.",
 ]
+
+[[case]]
+id = "short-forms-their-surroundings-make-certain"
+audit = 0
+issue = 2710
+goal = "Weekdays, 'w/o', 'mos.', 'p.a.', 'b.', 'd.', 'c.' and a unit's full stop are read in full."
+blocks = [
+    { kind = "paragraph", text = "It works w/o labels and w/ noise." },
+    { kind = "paragraph", text = "Open Mon. to Fri. and on Tue., Wed. and Thurs. The end." },
+    { kind = "paragraph", text = "Mon–Fri only, or on Fri., 5 May 2020." },
+    { kind = "paragraph", text = "After 6 mos. it took 6 mos. The end." },
+    { kind = "paragraph", text = "A gain of 3% p.a. was seen." },
+    { kind = "paragraph", text = "Bach (b. 1685, d. 1750) met Bo (d. c. 1700)." },
+    { kind = "paragraph", text = "In the 20th c. and the 12th c. BC it grew." },
+    { kind = "paragraph", text = "He drove at 62 mph." },
+    { kind = "paragraph", text = "Heat for 5 min. at 90 °C, 10 sec. or 3 hr. until it is 5 cm. long." },
+    { kind = "paragraph", text = "It took 5 min. The end." },
+]
+expected = [
+    "It works without labels and with noise.",
+    "Open Monday to Friday and on Tuesday, Wednesday and Thursday. The end.",
+    "Monday to Friday only, or on Friday, 5 May 2020.",
+    "After 6 months it took 6 months. The end.",
+    "A gain of 3% per year was seen.",
+    "Bach (born 1685, died 1750) met Bo (died circa 1700).",
+    "In the 20th century and the 12th century BC it grew.",
+    "He drove at 62 miles per hour.",
+    "Heat for 5 minutes at 90 degrees Celsius, 10 seconds or 3 hours until it is 5 centimetres long.",
+    "It took 5 minutes. The end.",
+]
+
+[[case]]
+id = "short-forms-that-may-be-something-else-stay"
+audit = 0
+issue = 2710
+goal = "A word, a name, a mix by weight and 'pts.' (points or patients) stay as printed."
+blocks = [
+    { kind = "paragraph", text = "The Sun and Sat. b. Smith came." },
+    { kind = "paragraph", text = "A mix of 10% w/w and 5 w/v." },
+    { kind = "paragraph", text = "They saw 200 pts. in all." },
+]
+expected = [
+    "The Sun and Sat. b. Smith came.",
+    "A mix of 10% w/w and 5 w/v.",
+    "They saw 200 pts. in all.",
+]

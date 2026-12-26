@@ -10912,3 +10912,20 @@ expected = [
     "Es sei y-Dach gegeben, dazu x-Punkt.",
     "Der Spin ist 2 h-quer mit ρ-Dach dazu.",
 ]
+
+[[case]]
+id = "de-weekdays-in-short"
+audit = 0
+issue = 2710
+language = "de"
+goal = "Wochentage in Kurzform werden neben einem anderen Tag, einem Datum oder 'am' ausgeschrieben."
+blocks = [
+    { kind = "paragraph", text = "Mo., 5.3., und Di. ist zu." },
+    { kind = "paragraph", text = "Mo.–Fr. ist auf, am Do. zu." },
+    { kind = "paragraph", text = "Er kam am Fr. Danach ging Fr. Müller." },
+]
+expected = [
+    "Montag, 5.3., und Dienstag ist zu.",
+    "Montag bis Freitag ist auf, am Donnerstag zu.",
+    "Er kam am Freitag. Danach ging Fr. Müller.",
+]
