@@ -10671,3 +10671,49 @@ expected = [
     "Bücher, Hefte und anderes mehr sind da.",
     "Es kostet 1250 Euro im Jahr.",
 ]
+
+[[case]]
+id = "de-abbreviations-an-adjective-takes-an-ending-before-a-noun-only"
+audit = 0
+issue = 2689
+language = "de"
+goal = "Ein abgekürztes Adjektiv nimmt die Endung, die sein Nomen verlangt, und bleibt ohne Nomen ungebeugt."
+blocks = [
+    { kind = "paragraph", text = "Die durchschn. Dauer betrug durchschn. drei Tage." },
+    { kind = "paragraph", text = "Im dt. und engl. Recht gilt das." },
+    { kind = "paragraph", text = "Ein hist. Beispiel aus der röm. Zeit." },
+    { kind = "paragraph", text = "Karl, geb. 1832, dt. Physiker, starb früh." },
+    { kind = "paragraph", text = "Der europ., amerik. und dt. Markt wuchs." },
+    { kind = "paragraph", text = "Der röm.-dt. Kaiser kam." },
+    { kind = "paragraph", text = "Nimm tgl. eine Tablette, die tgl. Dosis ist klein." },
+]
+expected = [
+    "Die durchschnittliche Dauer betrug durchschnittlich drei Tage.",
+    "Im deutschen und englischen Recht gilt das.",
+    "Ein historisches Beispiel aus der römischen Zeit.",
+    "Karl, geboren 18 hundert 32, deutscher Physiker, starb früh.",
+    "Der europäische, amerikanische und deutsche Markt wuchs.",
+    "Der römisch-deutsche Kaiser kam.",
+    "Nimm täglich eine Tablette, die tägliche Dosis ist klein.",
+]
+
+[[case]]
+id = "de-abbreviations-of-everyday-prose"
+audit = 0
+issue = 2689
+language = "de"
+goal = "Alltägliche Kurzformen, Geldbeträge und Zeitspannen lesen sich ausgeschrieben."
+blocks = [
+    { kind = "paragraph", text = "Es kostete mind. 5 EUR einschl. Porto, ggü. früher viel." },
+    { kind = "paragraph", text = "Der Preis lag zw. 5 und 10 EUR." },
+    { kind = "paragraph", text = "Siehe Rz. 5 und Abt. 3 dort." },
+    { kind = "paragraph", text = "Es dauerte 6 Wo. für 3 Pers. im Haus." },
+    { kind = "paragraph", text = "Das ist i. e. S. Kunst, eine Summe i. H. v. 500 EUR." },
+]
+expected = [
+    "Es kostete mindestens 5 Euro einschließlich Porto, gegenüber früher viel.",
+    "Der Preis lag zwischen 5 und 10 Euro.",
+    "Siehe Randziffer 5 und Abteilung 3 dort.",
+    "Es dauerte 6 Wochen für 3 Personen im Haus.",
+    "Das ist im engeren Sinne Kunst, eine Summe in Höhe von 500 Euro.",
+]
