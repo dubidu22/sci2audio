@@ -1,12 +1,12 @@
 # Installing sci2audio
 
-sci2audio 1.5.0 comes as an installer for each system, with everything it needs inside: Python, sci2audio and an audio-only ffmpeg. Download the file for your system from the [release page](https://github.com/dubidu22/sci2audio/releases/latest).
+sci2audio 1.6.0 comes as an installer for each system, with everything it needs inside: Python, sci2audio and an audio-only ffmpeg. Download the file for your system from the [release page](https://github.com/dubidu22/sci2audio/releases/latest).
 
 | Your computer | File | Size |
 |---|---|---|
-| Mac with an Apple chip (M1 or newer), macOS 14 (Sonoma) or newer | `sci2audio-1.5.0-macos-arm64.dmg` | about 380 MB |
-| Windows 10 (version 1809 or newer) or Windows 11, 64-bit | `sci2audio-1.5.0-windows-x64-setup.exe` | about 280 MB |
-| Linux, 64-bit (x86_64), glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 and later) | `sci2audio-1.5.0-linux-x86_64.AppImage` | about 430 MB |
+| Mac with an Apple chip (M1 or newer), macOS 14 (Sonoma) or newer | `sci2audio-1.6.0-macos-arm64.dmg` | about 400 MB |
+| Windows 10 (version 1809 or newer) or Windows 11, 64-bit | `sci2audio-1.6.0-windows-x64-setup.exe` | about 290 MB |
+| Linux, 64-bit (x86_64), glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 and later) | `sci2audio-1.6.0-linux-x86_64.AppImage` | about 440 MB |
 
 Intel Macs are not supported: PyTorch, which runs the voice, no longer publishes builds for them.
 
@@ -29,7 +29,7 @@ To replace an older version, quit it, drag the new sci2audio onto **Applications
 
 ## Windows
 
-1. Run `sci2audio-1.5.0-windows-x64-setup.exe`. If Windows says "Windows protected your PC", click **More info**, then **Run anyway**.
+1. Run `sci2audio-1.6.0-windows-x64-setup.exe`. If Windows says "Windows protected your PC", click **More info**, then **Run anyway**.
 2. The installer needs no administrator rights: it installs sci2audio for you alone, in `%LOCALAPPDATA%\Programs\sci2audio`, and adds it to the Start menu.
 3. Start **sci2audio** from the Start menu. It opens in a window of its own (Microsoft Edge WebView2, part of Windows 11 and current Windows 10). Where WebView2 is missing, sci2audio opens in your default browser instead, with a **Quit sci2audio** item in its menu.
 
@@ -41,25 +41,25 @@ To remove it: **Settings → Apps → Installed apps → sci2audio → Uninstall
 
 ## Linux
 
-1. Make the file executable: `chmod +x sci2audio-1.5.0-linux-x86_64.AppImage` (or tick "Allow executing file as program" in its properties).
-2. Run it: `./sci2audio-1.5.0-linux-x86_64.AppImage`. It needs FUSE, which most desktops have. Without FUSE, run it with `--appimage-extract-and-run` as the first argument.
+1. Make the file executable: `chmod +x sci2audio-1.6.0-linux-x86_64.AppImage` (or tick "Allow executing file as program" in its properties).
+2. Run it: `./sci2audio-1.6.0-linux-x86_64.AppImage`. It needs FUSE, which most desktops have. Without FUSE, run it with `--appimage-extract-and-run` as the first argument.
 
 On Linux sci2audio opens in your default browser. The menu has **Quit sci2audio**; sci2audio also stops by itself after 15 minutes in which nothing asked for anything while no audiobook is being made.
 
-With arguments, the same file is the command line: `./sci2audio-1.5.0-linux-x86_64.AppImage --help`.
+With arguments, the same file is the command line: `./sci2audio-1.6.0-linux-x86_64.AppImage --help`.
 
-### With your package manager (from the release after 1.5.0)
+### With your package manager
 
 The release page also holds a `.deb` (Ubuntu 22.04 and later, Debian 12 and later) and an `.rpm` (Fedora 39 and later) of the same program:
 
-- Ubuntu, Debian: `sudo apt install ./sci2audio_<version>_amd64.deb`
-- Fedora: `sudo dnf install ./sci2audio-<version>-1.x86_64.rpm`
+- Ubuntu, Debian: `sudo apt install ./sci2audio_1.6.0_amd64.deb`
+- Fedora: `sudo dnf install ./sci2audio-1.6.0-1.x86_64.rpm`
 
 The package puts sci2audio in `/opt/sci2audio`, the command `sci2audio` on your PATH and an entry in your desktop's application menu. It needs no other package, runs no script while it installs, and uses no network. `sci2audio` alone opens the app in your browser; with arguments it is the command line (`sci2audio --help`). To remove it: `sudo apt remove sci2audio` or `sudo dnf remove sci2audio`; your audiobooks, voice files, library and settings stay.
 
 ## The AI chooser's key
 
-The AI chooser is off unless you turn it on (see Privacy in the README). The installers after 1.5.0 include Anthropic's client library, which it needs; the key of your own Anthropic account they cannot include. There are two ways to give it.
+The AI chooser is off unless you turn it on (see Privacy in the README). The installers include Anthropic's client library, which it needs; the key of your own Anthropic account they cannot include. There are two ways to give it.
 
 **1. In Settings (every system).** Turn the AI chooser on in Settings; a field for the key appears under the switch. Paste the key and press "Store the key". sci2audio keeps it in the operating system's keychain: the Keychain on macOS, the Credential Manager on Windows, and a Secret Service such as GNOME Keyring or KWallet on Linux. It is never written to a file of sci2audio's, never shown again, and "Remove the stored key" takes it out. sci2audio looks in the keychain only while the chooser is on, and the command line only for a command given `--ai`. On macOS the system may ask once whether sci2audio may use the keychain, and again after each update of sci2audio, since every build is signed anew; choose "Always Allow". On Linux the field is greyed out when no Secret Service runs; then use the variable below.
 
@@ -67,7 +67,7 @@ The AI chooser is off unless you turn it on (see Privacy in the README). The ins
 
 - **macOS:** an app opened from Finder, the Dock or Launchpad does not see variables set in a shell profile such as `~/.zshrc`. Either run `launchctl setenv ANTHROPIC_API_KEY your-key` in Terminal and then open sci2audio (quit it first if it is open; the setting lasts until you log out or restart), or set the variable in Terminal and start the command line inside the app from there: `/Applications/sci2audio.app/Contents/MacOS/sci2audio convert paper.pdf --ai`.
 - **Windows:** set a user environment variable: search the Start menu for "Edit environment variables for your account" and add `ANTHROPIC_API_KEY`, or run `setx ANTHROPIC_API_KEY "your-key"` in a terminal. Then start sci2audio again; programs that were already open do not see the new variable.
-- **Linux:** it depends on how your session starts programs. Started from a terminal, the AppImage sees the variables of that shell (`export ANTHROPIC_API_KEY=your-key`, then `./sci2audio-1.5.0-linux-x86_64.AppImage`). Started from a desktop launcher or file manager, it sees only what the desktop session was given, which a shell profile often is not; on a systemd desktop, a line `ANTHROPIC_API_KEY=your-key` in a file under `~/.config/environment.d/` reaches it after you log in again.
+- **Linux:** it depends on how your session starts programs. Started from a terminal, the AppImage sees the variables of that shell (`export ANTHROPIC_API_KEY=your-key`, then `./sci2audio-1.6.0-linux-x86_64.AppImage`). Started from a desktop launcher or file manager, it sees only what the desktop session was given, which a shell profile often is not; on a systemd desktop, a line `ANTHROPIC_API_KEY=your-key` in a file under `~/.config/environment.d/` reaches it after you log in again.
 
 A command typed in a terminal can stay in the shell's history, and a variable set for your whole session can be read by every program you start; the keychain avoids both.
 
@@ -106,7 +106,7 @@ With the GitHub command line you can also check that the release workflow built 
 
 ## The source
 
-sci2audio is free software under the GNU General Public License, version 3 or later. Each installer has a `licenses` folder with the licence of every part. The release page holds the complete source: `sci2audio-1.5.0.tar.gz`, and `sci2audio-1.5.0-sources.tar` with FFmpeg, LAME and espeak-ng, the script that builds the bundled ffmpeg, and the Linux AppImage's runtime with the libfuse and squashfuse it links.
+sci2audio is free software under the GNU General Public License, version 3 or later. Each installer has a `licenses` folder with the licence of every part. The release page holds the complete source: `sci2audio-1.6.0.tar.gz`, and `sci2audio-1.6.0-sources.tar` with FFmpeg, LAME and espeak-ng, the script that builds the bundled ffmpeg, and the Linux AppImage's runtime with the libfuse and squashfuse it links.
 
 ## With uv instead
 

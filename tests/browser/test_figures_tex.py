@@ -10,9 +10,12 @@ and so does the page when KaTeX's script does not load.
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 from typing import Any
 
+import pytest
+from fastapi.staticfiles import StaticFiles
 from playwright.sync_api import Page, Route, expect
 from test_announce_notes import LISTEN, announcing, said
 from test_figures_enlarge import dialog, enlarge
@@ -383,19 +386,45 @@ def test_a_chapter_added_while_the_book_grows_has_its_tex_drawn(
     assert not live.outside
 
 
+# WebKit on Linux can list a stylesheet's faces in `document.fonts` only after its load event
+FACES_LISTED_LATE = """(() => {
+  const fonts = document.fonts, listed = fonts[Symbol.iterator].bind(fonts);
+  let ready = false;
+  addEventListener('load', () => setTimeout(() => { ready = true; }, 300));
+  fonts[Symbol.iterator] = () => (ready ? listed() : [][Symbol.iterator]());
+})()"""
+
+
+@pytest.mark.parametrize(("late", "listed_late"), [(0, False), (0.3, False), (0, True)])  # s
 def test_katex_fonts_are_in_before_any_formula_is_shown(
-    signed_in: Page, live: Live, tmp_path: Path
+    signed_in: Page,
+    live: Live,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    late: float,
+    listed_late: bool,
 ) -> None:
     """A formula's item waits hidden for the voice; its fonts asked for only then reflowed
-    the pane under a listener who had scrolled it (the 2 px of the CI run of PR 2530)."""
+    the pane under a listener who had scrolled it (the 2 px of the CI run of PR 2530). Also
+    when KaTeX's stylesheet comes late: WebKit then runs player.js before it (#2646)."""
     page = signed_in
+    serve = StaticFiles.get_response
+
+    async def late_sheet(self: StaticFiles, path: str, scope: Any) -> Any:
+        if path.endswith("katex.min.css"):
+            await asyncio.sleep(late)
+        return await serve(self, path, scope)
+
+    monkeypatch.setattr(StaticFiles, "get_response", late_sheet)
+    if listed_late:
+        page.add_init_script(FACES_LISTED_LATE)
     opened(page, live, tmp_path, "Fonts", FORMULAS[:1])
-    expect(page.locator("#figures-list > li:not([hidden])")).to_have_count(0)
-    faces = page.evaluate(
-        """() => [...document.fonts]
-            .filter((face) => face.family.replace(/["']/g, '').startsWith('KaTeX_'))
-            .map((face) => face.status)"""
+    page.wait_for_function(
+        """() => {
+            const faces = [...document.fonts]
+                .filter((face) => face.family.replace(/["']/g, '').startsWith('KaTeX_'));
+            return faces.length === 20 && faces.every((face) => face.status === 'loaded');
+        }"""
     )
-    assert len(faces) == 20
-    assert set(faces) == {"loaded"}, faces
+    expect(page.locator("#figures-list > li:not([hidden])")).to_have_count(0)
     assert not live.outside

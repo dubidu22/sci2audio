@@ -439,6 +439,26 @@ def navigations_at_rest(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(Page, name, resting(getattr(Page, name)))
 
 
+def settle(page: Page, still: int = 40, selector: str | None = None) -> None:
+    """Wait until the page, or the box of `selector`, has not scrolled for `still` frames in
+    a row."""
+    page.evaluate(
+        """([wanted, selector]) => new Promise((resolve) => {
+            const box = selector ? document.querySelector(selector) : document.scrollingElement;
+            let last = box.scrollTop;
+            let count = 0;
+            const step = () => {
+                if (box.scrollTop === last) count++;
+                else { count = 0; last = box.scrollTop; }
+                if (count >= wanted) resolve();
+                else requestAnimationFrame(step);
+            };
+            requestAnimationFrame(step);
+        })""",
+        [still, selector],
+    )
+
+
 def settled(page: Page) -> None:
     """Wait until the document page no longer follows the analysis and is fully loaded.
     The report can be on disk while the job is still the running one; a page drawn in that
