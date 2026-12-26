@@ -10087,3 +10087,16 @@ expected = [
     "Das gilt, siehe oben.",
     "Das gilt, siehe unten.",
 ]
+
+[[case]]
+id = "de-citations-glued-to-a-definition-that-gives-the-long-form"
+audit = 0
+issue = 2640
+language = "de"
+goal = "Eine Quelle direkt nach einer Definition mit der Langform in der Klammer geht schon beim ersten Durchgang, wie nach einem Leerzeichen."
+blocks = [
+    { kind = "paragraph", text = "Ein GAN (Generatives Adversariales Netz)[3] wird genutzt." },
+]
+expected = [
+    "Ein GAN, kurz für Generatives Adversariales Netz, wird genutzt.",
+]

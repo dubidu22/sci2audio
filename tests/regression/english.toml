@@ -12049,3 +12049,22 @@ expected = [
     "It shows (Chapter 1998) here.",
     "It shows here.",
 ]
+
+[[case]]
+id = "citations-glued-to-a-definition-that-gives-the-long-form"
+audit = 0
+issue = 2640
+language = "en"
+goal = "A numeric citation glued to a definition whose bracket holds the long form goes on the first run, as after a space; a function call and an ordinary bracket keep theirs."
+blocks = [
+    { kind = "paragraph", text = "An MLP (Multi-Layer Perceptron)[3] is used." },
+    { kind = "paragraph", text = "A CNN (Convolutional Neural Network)[1]–[3] is used." },
+    { kind = "paragraph", text = "It uses f(x)[3] here." },
+    { kind = "paragraph", text = "It uses the approach (a method)[3] here." },
+]
+expected = [
+    "An MLP, short for Multi-Layer Perceptron, is used.",
+    "A CNN, short for Convolutional Neural Network, is used.",
+    "It uses f(x)[3] here.",
+    "It uses the approach (a method)[3] here.",
+]

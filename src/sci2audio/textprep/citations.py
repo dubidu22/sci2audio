@@ -79,6 +79,7 @@ from dataclasses import dataclass, field
 from functools import cache
 
 from sci2audio.core import BlockKind, Document, Edit, EditKind, Span
+from sci2audio.textprep.acronyms import find_definitions
 from sci2audio.textprep.characters import (
     INVISIBLE,
     SOFT_HYPHEN,
@@ -770,6 +771,22 @@ _FULL_STOP_INSIDE = re.compile(r"[\d)]\s*\.\s*\Z")  # "(See Smith (2019).)", not
 
 
 _SLASHED = re.compile(r"(\d{4})[a-z]?/(\d{4})")
+
+
+# characters before a glued citation in which a definition with its long form in the bracket is
+# looked for ("MLP (Multi-Layer Perceptron)[3]")
+_LOOK_DEFINITION = 500
+
+
+def _after_long_form(text: str, edge: int, language: str) -> bool:
+    """True if `text[:edge]` ends with a definition whose bracket holds the long form, as the
+    acronyms step finds one: "MLP (Multi-Layer Perceptron)" (#2640). It is found in the text
+    alone, so no other step's readings are asked."""
+    before = text[max(0, edge - _LOOK_DEFINITION) : edge]
+    return any(
+        found.short_first and found.end == len(before)
+        for found in find_definitions(before, language)
+    )
 
 
 def _after_short_form(text: str, edge: int) -> bool:
@@ -3026,10 +3043,12 @@ class _Rules:
             ):
                 return [self._removed(text, node.open, node.close + 1, "page reference")]
             return None
-        if glued == ")" and _after_short_form(text, edge):
-            # a numeric citation glued to a short-form definition ("(MLP)[3]", "(CNN)[12]")
-            # is judged as if a space stood between them, as a second run sees it once the
-            # acronyms step reads the definition (#2065)
+        if glued == ")" and (
+            _after_short_form(text, edge) or _after_long_form(text, edge, self.language)
+        ):
+            # a numeric citation glued to a definition ("(MLP)[3]", "(CNN)[12]", "MLP
+            # (Multi-Layer Perceptron)[3]", #2640) is judged as if a space stood between them,
+            # as a second run sees it once the acronyms step reads the definition (#2065)
             glued = ""
         if glued in (")", "]"):
             return None
