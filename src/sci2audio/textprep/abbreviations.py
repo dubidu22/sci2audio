@@ -43,6 +43,7 @@ from functools import cache
 
 from sci2audio.core import BlockKind, Document, Edit, EditKind, Span
 from sci2audio.textprep.links import find_links
+from sci2audio.textprep.notation import SEE_CHAIN_DE
 from sci2audio.textprep.readings import Reading, Unread, second_run, unread_in
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 from sci2audio.textprep.wordlists import Abbreviation, abbreviations
@@ -85,6 +86,9 @@ _NEXT_SENTENCE_ANY_CAPITAL = re.compile(
     rf"[\u201c\u00bb\u00ab\u203a\u2039\u2018]?\s+"
     rf"[\"'(\[\u201c\u2018\u201e\u201a\u00bb\u203a]?[{_UPPER}]"
 )
+# German chains left as printed whole: "s. u. a.", and "s. a." at the end of a block, which
+# may be "sine anno" (#2268)
+_KEPT_DE = re.compile(SEE_CHAIN_DE + r"|s\.\sa\.\s*\Z")
 # the word right before an abbreviation: "before_year" is read only after a name
 _NAME_BEFORE = re.compile(r"([^\W\d_])[^\W\d_]*[.,]?\s+\Z")
 # a year after an abbreviation, maybe in brackets or after a comma: "u. a. (2019)", "u. a., 2019"
@@ -123,8 +127,14 @@ class AbbreviationStep(TextStep):
         by_form: dict[str, tuple[Abbreviation, ...]],
         any_capital: bool = False,
         removals: _Removals | None = None,
+        kept: re.Pattern[str] | None = None,
     ) -> Iterator[Edit]:
+        kept_to = 0
         for match in pattern.finditer(text):
+            if kept is not None and (chain := kept.match(text, match.start())) is not None:
+                kept_to = max(kept_to, chain.end())
+            if match.start() < kept_to:
+                continue
             printed = match.group()
             if _in_dotted_chain(text, match.start(), printed):
                 continue
@@ -227,11 +237,13 @@ def _found(
     if not entries:
         return iter(())
     pattern, by_form = _compiled(entries)
-    any_capital = language.split("-", 1)[0].lower() != "en"
+    base = language.split("-", 1)[0].lower()
+    any_capital = base != "en"
+    kept = _KEPT_DE if base == "de" else None
     removals = (
         _Removals(text, kind, label, language, past_citations, editions) if past_links else None
     )
-    return AbbreviationStep()._edits(index, text, pattern, by_form, any_capital, removals)
+    return AbbreviationStep()._edits(index, text, pattern, by_form, any_capital, removals, kept)
 
 
 _AROUND = 96  # how far a rule reads on past a citation: more than any form and what follows

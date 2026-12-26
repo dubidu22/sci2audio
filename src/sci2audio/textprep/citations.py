@@ -212,9 +212,24 @@ class CitationWords:
     # beziehungsweise 150", "1988, or 2019" (#650, D-812)
     edition_join: str = ", or"
     # citing verbs: a citation right after one is the verb's object, needed as after "in"
-    # ("This extends [12]." reads "reference 12"), a closed list so that a bracket after any
-    # other verb stays an aside ("Noise grows (Smith, 2019).", #1426)
+    # ("This extends [12]." reads "reference 12", "Using [2], we show this."), a closed list
+    # so that a bracket after any other verb stays an aside ("Noise grows (Smith, 2019).",
+    # #1426, #2623)
     verbs: frozenset[str] = frozenset()
+    # forms that also stand with no object ("Species adapt [2]", "easy to use [2]") or as a
+    # noun ("in use [2]"), accepted only as the clause's first words ("Consult [2]") or right
+    # after one of `verb_subjects` that opens the clause, maybe after one of `clause_leads`
+    # ("We use [2]", "and we follow [4]") (#2623)
+    bare_verbs: frozenset[str] = frozenset()
+    verb_subjects: frozenset[str] = frozenset()
+    clause_leads: frozenset[str] = frozenset()
+    # participles that also stand with no object ("Species are adapting [2]"), accepted only as
+    # the clause's first word or after one of `participle_leads` ("by adapting [2]") (#2623)
+    participles: frozenset[str] = frozenset()
+    participle_leads: frozenset[str] = frozenset()
+    # German V1 verbs that open a question or clause with nothing before them ("Zeigt [2],
+    # dass es geht?"), where the citation right after is the subject (#2623)
+    initial_verbs: frozenset[str] = frozenset()
     # German prints its participle and the verb of a dependent clause at the clause's end, in
     # the very forms of `verbs` ("wurde bestätigt (Müller, 2018)", "weil sie es erweitert
     # [12]"): a citation after such a form is an aside. A clause holding one of `auxiliaries`
@@ -314,7 +329,11 @@ WORDS: dict[str, CitationWords] = {
             "i.e.,",
             "i.e.",
         ),
-        maths=frozenset(["ci", "cis", "interval", "intervals", "range", "ranges"]),
+        maths=frozenset((
+            "ci", "cis", "interval", "intervals", "range", "ranges",
+            "iqr", "iqrs", "cri", "cris", "hdi", "hdis", "hpdi", "hpdis",
+            "hpd", "hpds", "bci", "bcis", "eti", "etis", "sd", "sds",
+        )),
         numbered=frozenset((
             "eq.", "eqs.", "equation", "equations", "fig.", "figs.", "figure", "figures",
             "tab.", "table", "tables", "sec.", "section", "sections", "step", "steps", "line",
@@ -379,8 +398,29 @@ WORDS: dict[str, CitationWords] = {
         clause_joins=r"and|but",
         verbs=frozenset((
             "extends", "generalises", "generalizes", "confirms", "contradicts", "refutes",
-            "reproduces", "replicates", "revisits", "cites",
+            "reproduces", "replicates", "revisits", "cites", "adopts", "employs", "compares",
+            "combines", "outperform", "outperforms", "surpass", "surpasses", "consults",
+            "implements", "modifies", "refines", "evaluates", "using",
         )),
+        bare_verbs=frozenset((
+            "use", "follow", "extend", "generalise", "generalize", "confirm", "contradict",
+            "refute", "reproduce", "replicate", "revisit", "cite", "adopt", "adapt", "apply",
+            "employ", "compare", "combine", "consult", "implement", "modify", "simplify",
+            "refine", "evaluate",
+        )),
+        verb_subjects=frozenset(("we", "they", "i", "you", "to")),
+        clause_leads=frozenset((
+            "that", "if", "when", "while", "because", "since", "although", "though", "and",
+            "but", "or", "here", "now", "then", "thus", "hence", "therefore",
+        )),
+        participles=frozenset((
+            "extending", "generalising", "generalizing", "confirming", "contradicting",
+            "refuting", "reproducing", "replicating", "revisiting", "citing", "adopting",
+            "adapting", "applying", "employing", "comparing", "combining", "outperforming",
+            "surpassing", "consulting", "implementing", "modifying", "simplifying", "refining",
+            "evaluating", "benchmarking",
+        )),
+        participle_leads=frozenset(("by", "when", "while", "after", "before", "without")),
         noun_leads=frozenset((
             "in", "see", "also", "cf.", "e.g.", "e.g.,", "i.e.", "i.e.,", "from", "to", "than",
             "like", "unlike", "on", "via", "per", "into", "about", "against",
@@ -443,7 +483,19 @@ WORDS: dict[str, CitationWords] = {
         ),
         maths=frozenset((
             "ki", "kis", "ci", "cis", "intervall", "intervalle", "konfidenzintervall",
-            "konfidenzintervalle", "bereich", "bereiche", "wertebereich", "spanne",
+            "konfidenzintervalle", "vertrauensintervall", "vertrauensintervalle",
+            "kredibilitätsintervall", "kredibilitätsintervalle", "glaubwürdigkeitsintervall",
+            "glaubwürdigkeitsintervalle", "prädiktionsintervall", "prädiktionsintervalle",
+            "vorhersageintervall", "vorhersageintervalle", "toleranzintervall",
+            "toleranzintervalle", "unsicherheitsintervall", "unsicherheitsintervalle",
+            "bereich", "bereiche", "wertebereich", "wertebereiche", "streubereich",
+            "streubereiche", "schwankungsbereich", "schwankungsbereiche", "vertrauensbereich",
+            "vertrauensbereiche", "interquartilsbereich", "interquartilbereich",
+            "spanne", "spannen", "spannweite", "spannweiten", "streuungsbreite",
+            "variationsbreite", "iqa", "iqas", "iqb", "iqr", "iqrs",
+            "interquartilsabstand", "interquartilabstand", "quartilsabstand",
+            "cri", "cris", "hdi", "hdis", "hpdi", "hpdis", "hpd", "hpds",
+            "bci", "bcis", "eti", "etis", "sd", "sds",
         )),
         numbered=frozenset((
             "gl.", "gleichung", "gleichungen", "abb.", "abbildung", "abbildungen", "tab.",
@@ -550,11 +602,33 @@ WORDS: dict[str, CitationWords] = {
         own_subjects=frozenset((
             "ich", "wir", "du", "er", "man", "der", "des", "dieser", "dieses", "jeder", "eines",
         )),
-        verbs=frozenset(["erweitert", "bestätigt", "widerlegt", "zitiert", "verallgemeinert"]),
+        verbs=frozenset((
+            "erweitert", "erweitern", "bestätigt", "bestätigen", "widerlegt", "widerlegen",
+            "zitiert", "zitieren", "verallgemeinert", "verallgemeinern",
+            "nutzt", "nutzen", "nutzend", "verwendet", "verwenden",
+            "verwendend", "übertrifft", "übertreffen", "vergleicht", "vergleichen",
+            "kombiniert", "kombinieren", "adaptiert", "adaptieren", "übernimmt", "übernehmen",
+            "reproduziert", "reproduzieren", "repliziert", "replizieren",
+        )),
+        bare_verbs=frozenset(["folgen"]),
+        verb_subjects=frozenset(["wir"]),
+        clause_leads=frozenset(("und", "aber", "denn", "oder")),
+        initial_verbs=frozenset((
+            "zeigt", "zeigen", "zeigte", "zeigten", "belegt", "belegen", "beweist", "beweisen",
+            "erklärt", "erklären", "findet", "finden", "fand", "fanden", "berichtet", "berichten",
+            "untersucht", "untersuchen", "prüft", "prüfen", "stützt", "stützen", "gilt", "gelten",
+            "folgt", "folgen", "liefert", "liefern", "misst", "messen", "löst", "lösen",
+            "bietet", "bieten", "nennt", "nennen", "beschreibt", "beschreiben", "weist", "weisen",
+        )),
         auxiliaries=frozenset((
             "wird", "werden", "wurde", "wurden", "worden", "würde", "würden", "werde", "ist",
             "sind", "war", "waren", "sei", "seien", "wäre", "wären", "gewesen", "hat", "haben",
             "hatte", "hatten", "habe", "hätte", "hätten",
+            "kann", "können", "konnte", "konnten", "könnte", "könnten", "muss", "müssen",
+            "musste", "mussten", "müsste", "müssten", "soll", "sollen", "sollte", "sollten",
+            "will", "wollen", "wollte", "wollten", "darf", "dürfen", "durfte", "durften",
+            "dürfte", "dürften", "mag", "mögen", "möchte", "möchten", "lässt", "lassen", "ließ",
+            "ließen",
         )),
         dependent=frozenset((
             "dass", "daß", "weil", "da", "wenn", "ob", "obwohl", "obgleich", "als", "nachdem",
@@ -606,6 +680,11 @@ _DECIMAL_COMMA = re.compile(r"\d,\d")
 _SQUARE = re.compile(r"\[([^\[\]]*)\]")  # what a square bracket holds
 _UNREAD = re.compile(r"[\s.,;:!?]*")  # what a removal may leave to a link's
 _NUMBER_GLUED_AFTER = re.compile(r"[.,]?\d")  # a number glued to a bracket's end
+# a round bracket right after a word holding only a short form as the acronyms step defines
+# one ("(MLP)", "(RNNGs)", "(LeGo-BiO)"), never a one-letter function call "f(XY)" (#2065)
+_SHORT_FORM_BRACKET = re.compile(
+    r"(?:[^\W\d_][ \u00a0\n]|[^\W\d_]{2,})\(([^\W\d_]{2,11}|[^\W\d_]+[-\u2010][^\W\d_]+)\)\Z"
+)
 # between "[1]" and "[3]" of a range; PDF text often carries a figure dash, a minus sign or a
 # Unicode hyphen there, which the units and numbers steps read as dashes too (#1254)
 _RANGE_GAP = re.compile(r"\s*[\u2010-\u2014\u2212-]\s*")
@@ -615,6 +694,42 @@ _LIST_SEPARATOR = re.compile(r"\s*[,;]\s*")  # between the numbers of one bracke
 _CLAUSE = re.compile(r"(?:[^,;:!?()\[\]{}.\n]|\.(?=\d))*")
 _NUMBER_START = re.compile(r"[-−+]?\d")
 _TWO_NUMBERS = re.compile(r"\s*(?P<first>\d+)\s*(?P<mark>[,;])(?P<space>\s*)(?P<last>\d+)\s*")
+# a square bracket of two whole numbers separated by ",", ";" or a dash: an interval after
+# an interval word ("IQR [1, 3]", "range [1–3]"), never a single number ("range [1]") or a
+# list of three ("range [1, 2, 3]") (#2578)
+_INTERVAL_PAIR = re.compile(r"\s*\d+\s*(?:[,;]|[-–—])\s*\d+\s*\Z")
+# ... and any two-number interval in an earlier bracket of a joined chain, including decimals,
+# signed bounds, or numbers already read as words on a second run ("1 Komma 2", "1 point 0",
+# "minus 1", "1 to 3", "1 bis 3")
+_CHAIN_BOUND = r"(?:[−-]|minus\s+)?(?:\d+(?:[.,]\d+|\s+(?:point|komma)(?:\s+\d)+)?|[.,]\d+)"
+_CHAIN_INTERVAL = re.compile(
+    rf"\s*{_CHAIN_BOUND}\s*(?:[,;]|[-–—]|to|bis)\s*{_CHAIN_BOUND}\s*\Z",
+    re.IGNORECASE,
+)
+# a two-word or hyphenated bounds name before an interval bracket: "min–max", "min/max" (read
+# "min and max" / "min und max" on a second run), "Min.–Max.", "min, max", "Q1–Q3" (#2578)
+_BOUNDS_NAME = re.compile(
+    r"(?<![^\W\d_])(?:"
+    r"min(?:imum)?\.?\s*(?:[-–—−/,]|to|and|or|bis|und|oder)\s*max(?:imum)?\.?"
+    r"|q1\s*(?:[-–—−/,;]|to|and|or|bis|und|oder)\s*q3"
+    r")\s*:?\Z",
+    re.IGNORECASE,
+)
+# confidence-interval words that already protect any bracket after them (pinned by existing
+# tests, and matched by the statistics step's spoken form "confidence interval(s)" /
+# "Konfidenzintervall(e)" so a second run decides the same, D-577)
+_CI_SINGLE_WORDS = {
+    "en": frozenset(("ci", "cis")),
+    "de": frozenset(("ki", "kis", "ci", "cis", "konfidenzintervall", "konfidenzintervalle")),
+}
+_CONFIDENCE_INTERVAL_EN = re.compile(r"(?<![^\W\d_])confidence\s+intervals?\s*:?\Z", re.IGNORECASE)
+# interval abbreviations ambiguous on their own ("UI" = user interface, "PI" = policy
+# iteration), accepted as intervals only right after a percentage ("95% UI [1, 3]")
+_PERCENT_INTERVAL_WORDS = frozenset(("pi", "pis", "ui", "uis"))
+_PERCENT_TOKEN = re.compile(r"(?:%|percent|prozent)\Z", re.IGNORECASE)
+# hyphenated English adjectives ("long-range", "short-range") are never interval labels
+_NO_HYPHEN_TAIL = frozenset(("range", "ranges"))
+_MAX_JOINED_INTERVALS = 8
 _LOWER_NEXT = re.compile(r"\s+[a-zß-öø-ÿ]")  # "übertrifft" too (#2592), no Greek symbol
 _LOWER = re.compile(r"[a-zß-öø-ÿ]")
 _NEXT_WORD = re.compile(r"\s+([^\W\d_]+)")
@@ -647,6 +762,19 @@ _FULL_STOP_INSIDE = re.compile(r"[\d)]\s*\.\s*\Z")  # "(See Smith (2019).)", not
 
 
 _SLASHED = re.compile(r"(\d{4})[a-z]?/(\d{4})")
+
+
+def _after_short_form(text: str, edge: int) -> bool:
+    """True if `text[:edge]` ends with a round bracket right after a word, holding only a short
+    form of the shape the acronyms step defines: 2 to 10 letters (not counting one hyphen or a
+    plural "s" after an uppercase letter), with at least two uppercase letters (#2065)."""
+    match = _SHORT_FORM_BRACKET.search(text[max(0, edge - 24) : edge])
+    if match is None:
+        return False
+    held = match.group(1)
+    stem = held[:-1] if held.endswith("s") and held[-2].isupper() else held
+    letters = stem.replace("-", "").replace("\u2010", "")
+    return 2 <= len(letters) <= 10 and sum(map(str.isupper, stem)) >= 2
 
 
 def _no_period(text: str) -> bool:
@@ -978,7 +1106,7 @@ def author_year_bracket(inside: str, language: str) -> bool:
             return False
         after = piece[match.end("authors") :]
         acronym = after.lstrip().startswith(",") or page_after.search(after) is not None
-        if not _names_cite(match["authors"], words, not_names, acronym):
+        if not _names_cite(match["authors"], words, not_names, acronym, language):
             return False
     return True
 
@@ -1000,20 +1128,17 @@ def _abbreviation_words(language: str) -> frozenset[str]:
 def _part_rules(language: str) -> tuple[re.Pattern[str], frozenset[str], re.Pattern[str]]:
     """What `author_year_bracket` judges a part with, as `_Rules` does."""
     words = WORDS[language]
-    not_names = frozenset(
-        {
-            *words.other_words,
-            *re.sub(r"\\", "", words.joins).split("|"),
-            *_abbreviation_words(language),
-        }
-    )
+    not_names = frozenset({*words.other_words, *re.sub(r"\\", "", words.joins).split("|")})
     page_after = re.compile(rf"\d\s*,\s*(?:{words.page_lead})\s*\S")
     return _part_pattern(words), not_names, page_after
 
 
-def _names_cite(authors: str, words: CitationWords, not_names: Set[str], acronym: bool) -> bool:
+def _names_cite(
+    authors: str, words: CitationWords, not_names: Set[str], acronym: bool, language: str
+) -> bool:
     """True if the authors of a part are names: no month first, each a name or a particle,
-    or an acronym where `acronym` allows one ("(WHO, 2020)", #455)."""
+    or an acronym where `acronym` allows one ("(WHO, 2020)", #455); not where all of them are
+    what an abbreviation is read as ("(Maximal 1500)", #2224)."""
     tokens = [
         token.rstrip(",")
         for token in re.split(r"\s+|(?<=,)|/", authors.replace("-\n", "-"))
@@ -1021,6 +1146,8 @@ def _names_cite(authors: str, words: CitationWords, not_names: Set[str], acronym
     ]
     names = [t for t in tokens if t.lower() not in not_names]
     if not names or names[0].lower().rstrip(".") in words.months:
+        return False
+    if _abbreviation_words(language).issuperset(name.lower() for name in names):
         return False
     for name in names:
         if name.lower() in words.particles:
@@ -1363,6 +1490,8 @@ class _Rules:
         ors = "|".join(map(re.escape, (words.or_word, *(word for word, _ in words.or_words))))
         ors += f"|{both}"
         self.or_gap = re.compile(rf"(?:\s*,)?\s+(?P<word>{ors})\s+")
+        # "and/or" (German "und/oder") between an interval bracket and a citation (#2236)
+        self.both_gap = re.compile(rf"(?:\s*,)?\s+{both}\s+", re.IGNORECASE)
         # how each word that joins as "or" does is read; "and/or" as printed, without spaces
         self.both_said = f"{words.and_word}/{words.or_word}"
         self.or_said = {
@@ -1434,6 +1563,11 @@ class _Rules:
         # "or" as "and" does (#622, #2015), and so the words that join as "or" does (#2059)
         # and "and/or" (#2139)
         run_words = "|".join(map(re.escape, (words.and_word, *words.run_words)))
+        # what joins two intervals in a chain after an interval word ("ranges [1, 3] and [2, 4]",
+        # #2578); ";" is excluded so a new clause's subject after ";" still reads
+        self.interval_join = re.compile(
+            rf"\s*,\s*|(?:\s*,)?\s+(?:{run_words}|{ors})\s+|(?:\s*,)?\s*&\s*"
+        )
         self.run_gap = re.compile(
             rf"\s*[,;]\s*|(?:\s*,)?\s+(?:{run_words}|{ors})\s+|(?:\s*,)?\s*&\s*|\s*"
         )
@@ -1480,11 +1614,7 @@ class _Rules:
         self.dated = re.compile(rf"\b(?:1[5-9]\d\d|20\d\d)|{words.dated}")
         self.others_end = re.compile(rf"(\S+)\s+(?:{words.others})\s*\Z")
         self.pair_end = re.compile(rf"(\S+)\s+(?:{words.joins})\s+\S+\s*\Z")
-        self.not_names = {
-            *words.other_words,
-            *re.sub(r"\\", "", words.joins).split("|"),
-            *_abbreviation_words(language),
-        }
+        self.not_names = {*words.other_words, *re.sub(r"\\", "", words.joins).split("|")}
         # what sets off an inner bracket as an item of the bracket's list (#372, #415)
         self.item_after = re.compile(r"\s*[;,]")
         self.joined_part = re.compile(
@@ -2887,6 +3017,11 @@ class _Rules:
             ):
                 return [self._removed(text, node.open, node.close + 1, "page reference")]
             return None
+        if glued == ")" and _after_short_form(text, edge):
+            # a numeric citation glued to a short-form definition ("(MLP)[3]", "(CNN)[12]")
+            # is judged as if a space stood between them, as a second run sees it once the
+            # acronyms step reads the definition (#2065)
+            glued = ""
         if glued in (")", "]"):
             return None
         window = max(0, node.open - _LOOK_BACK)
@@ -2916,7 +3051,7 @@ class _Rules:
             return None  # "[1; 3],1": read "3,1" would be a decimal on a second run
         if self._decimal_interval(inside):
             return None  # "[1,2; 3,4]": two German decimals, an interval, not sources
-        if self._not_citations(text, node.open):
+        if self._not_citations(text, node):
             return None
         if node.open in self._paired:
             return []  # a later bracket of a list: decided with the first (#257, #414)
@@ -2957,7 +3092,11 @@ class _Rules:
                 what = "list of citation keys" if keys else "list of numeric citations"
             self._run_item(node, edge, glued_number, node.open, end, False, self._spoken(held))
             return [self._removed(text, node.open, end, what)]
-        elif not self._needed_after(before, word) and not self._is_subject(text, at, end):
+        elif (
+            not self._needed_after(before, word)
+            and not self._after_interval_both(text, node)
+            and not self._is_subject(text, at, end)
+        ):
             paged_run = self._paged_or_runs.get(node.open)
             if paged_run is not None:
                 return self._paged_or_aside(text, node, edge, noun_start, word, *paged_run)
@@ -3033,6 +3172,20 @@ class _Rules:
             or self.before_phrase.search(before) is not None
             or self._verb_object(before)
         ) and not any(before.lower().endswith(aside) for aside in self.words.asides)
+
+    def _after_interval_both(self, text: str, node: _Bracket) -> bool:
+        """True if `node` stands after "and/or" (German "und/oder", maybe spaced around "/")
+        right after a statistics/maths interval bracket ("CI [1, 3] and/or [12]", #2236): the
+        join links the citation to the sentence, not to another citation (#2139)."""
+        at = self._square_at.get(node.open)
+        if not at:
+            return False
+        prev = self._squares[at - 1]
+        return (
+            self.both_gap.fullmatch(text, prev.close + 1, node.open) is not None
+            and self._not_citations(text, prev)
+            and not self._after_label_or_sign(text, prev.open)
+        )
 
     def _paged_or_aside(
         self,
@@ -3143,19 +3296,29 @@ class _Rules:
         """`heads` cut into runs: brackets one after another, each with a decision kept by
         `_run_item` or `_decided` and set apart only by a join or white space (#111, #1392).
         A run holds at most one bracket that keeps text of its own (#2016), and one that
-        stays as printed only where a join word sets it apart (#2141)."""
+        stays as printed only where a join word sets it apart (#2141) — before an aside
+        citation, or after one only where a pair word needs both (#2579)."""
         runs: list[list[_Bracket]] = []
         keeps = False  # the last run holds a bracket that keeps text of its own
         for node in heads:
             item = self._run_items.get(node.open)
             if runs and item is not None:
                 ahead = self._run_items.get(runs[-1][-1].open)
+                first = self._run_items.get(runs[-1][0].open)
                 whole = item.whole or (ahead is not None and ahead.whole)
                 gap = self.run_word_join if whole else self.run_gap
+                # a bracket that stays as printed after a citation ("ice (Smith, 2019) and
+                # (to a lesser degree) water") may have its join word needed by the sentence,
+                # so it joins the run only where a pair word needs both (#2579, #2227)
+                after_pair = not item.whole or (
+                    first is not None
+                    and self._previous_word(text, first.start) in self.words.pair_words
+                )
                 if (
                     ahead is not None
                     and item.start == node.open
                     and not (item.keeps and keeps)
+                    and after_pair
                     and (
                         gap.fullmatch(text, ahead.end, node.open)
                         or self._frame_gap(text, runs[-1][0], ahead.end, node.open)
@@ -3402,6 +3565,12 @@ class _Rules:
         first = 0
         while first < len(squares):
             head = squares[first]
+            if self._not_citations(text, head):
+                # an interval, label's number or bracket after a maths sign heads no citation
+                # run: the brackets after it form a run of their own (#2212), while a label's
+                # or sign's run stays as printed through `_run_as_printed` (#634)
+                first += 1
+                continue
             last, items, joins = self._run(text, squares, first, pages=True)
             subject = self._subject_after_phrase(text, items, joins)
             if subject is None and len(items) == 2 and self._aside_then_clause(text, items):
@@ -3491,7 +3660,7 @@ class _Rules:
             or self._needed_after(before, word)
             or word in self.words.pair_words
             or text[head.open - 1 : head.open].isalnum()
-            or self._not_citations(text, head.open)
+            or self._not_citations(text, head)
             or self._starts_clause(text, head.open)
         )
 
@@ -3521,6 +3690,7 @@ class _Rules:
             self._is_ref_word(previous)
             or (noun and self._noun_led(before[: len(before) - len(previous)].rstrip()))
             or self._needed_after(before, word)
+            or self._after_interval_both(text, head)
         )
         if not led and (
             self._whole_heading
@@ -3530,7 +3700,7 @@ class _Rules:
             return None
         if (
             text[head.open - 1 : head.open].isalnum()
-            or self._not_citations(text, head.open)
+            or self._not_citations(text, head)
             or self._interval_after_span(text, head, text[head.open + 1 : head.close])
         ):
             return None
@@ -3807,23 +3977,93 @@ class _Rules:
         ("1,2; 3,4"), not sources (#101)."""
         return self.language == "de" and ";" in inside and bool(_DECIMAL_COMMA.search(inside))
 
-    def _not_citations(self, text: str, position: int) -> bool:
-        """True if the square bracket at `position` holds an interval or a label's number, not
-        citations: after a maths sign, a maths word ("CI", "CI:", "CIs", D-450), a label word
-        ("Eq.") or a percentage, or where the statistics step reads a confidence interval
-        joined on to one ("CIs [1, 3] and [2, 4]", #151): only a pair it reads, so "CI [1, 3]
-        and [12]" still cites reference 12."""
+    def _not_citations(self, text: str, node: _Bracket) -> bool:
+        """True if the square bracket `node` holds an interval or a label's number, not
+        citations: after a maths sign, a label word ("Eq."), a percentage, or a confidence
+        interval word ("CI", "KI", "Konfidenzintervall", D-450), or holding a two-number
+        interval after an interval name ("IQR", "range", "min–max", "SD", "CrI", "HDI",
+        "Spannweite", "IQA", #2578) or joined on to one ("ranges [1, 3] and [2, 4]"), or where
+        the statistics step reads a confidence interval ("CIs [1, 3] and [2, 4]", #151). A
+        single number after an interval word ("range [1]") stays a citation."""
+        position = node.open
         if self._after_label_or_sign(text, position):
             return True
-        before = self._as_said(text, position).rstrip()
-        previous = before.split()[-1] if before.split() else ""
-        if previous and (
-            previous.lower().rstrip(":") in self.words.maths
-            # "95 %-KI [1; 3]": the word after a hyphen
-            or previous.lower().rstrip(":").rsplit("-", 1)[-1] in self.words.maths
+        if self._after_ci_word(text, position):
+            return True
+        inside = text[node.open + 1 : node.close]
+        if _INTERVAL_PAIR.fullmatch(inside) and (
+            self._after_interval_word(text, position) or self._joined_to_interval(text, node)
         ):
             return True
         return position in self._intervals(text)
+
+    def _after_ci_word(self, text: str, position: int) -> bool:
+        """True if a confidence-interval word ("CI", "KI", "confidence interval",
+        "Konfidenzintervall", also after a hyphen like "95 %-KI") stands right before
+        `position`, matching both printed and statistics-read forms (D-577)."""
+        before = self._as_said(text, position).rstrip()
+        if not before:
+            return False
+        if self.language == "en" and _CONFIDENCE_INTERVAL_EN.search(before):
+            return True
+        previous = before.split()[-1]
+        cleaned = previous.lower().lstrip("([\"'“„‘«‹").rstrip(":")
+        ci_words = _CI_SINGLE_WORDS.get(self.language, frozenset())
+        return cleaned in ci_words or cleaned.rsplit("-", 1)[-1] in ci_words
+
+    def _after_interval_word(self, text: str, position: int) -> bool:
+        """True if an interval name stands right before `position`, with optional opening
+        punctuation or a trailing colon ("(IQR [1, 3])", "(range: [1, 3])", "(min–max [1, 3])",
+        "95 %-CrI [1; 3]", #2578)."""
+        before = self._as_said(text, position).rstrip()
+        if not before:
+            return False
+        if _BOUNDS_NAME.search(before):
+            return True
+        tokens = before.split()
+        previous = tokens[-1]
+        cleaned = previous.lower().lstrip("([\"'“„‘«‹").rstrip(":")
+        if cleaned in self.words.maths:
+            return True
+        if "-" in cleaned:
+            prefix, tail = cleaned.rsplit("-", 1)
+            if (
+                tail in self.words.maths
+                and (tail not in _NO_HYPHEN_TAIL or _PERCENT_TOKEN.search(prefix) is not None)
+            ) or (tail in _PERCENT_INTERVAL_WORDS and _PERCENT_TOKEN.search(prefix) is not None):
+                return True
+        if "%" in cleaned:
+            tail = cleaned.rsplit("%", 1)[-1]
+            if tail in self.words.maths or tail in _PERCENT_INTERVAL_WORDS:
+                return True
+        return (
+            cleaned in _PERCENT_INTERVAL_WORDS
+            and len(tokens) >= 2
+            and _PERCENT_TOKEN.search(tokens[-2]) is not None
+        )
+
+    def _joined_to_interval(self, text: str, node: _Bracket) -> bool:
+        """True if `node` is joined by ",", "and", "or" or "&" to an interval bracket after an
+        interval word, within `_MAX_JOINED_INTERVALS` brackets in all ("ranges [1, 3] and
+        [2, 4]", "IQRs [1.2, 3.4] and [2, 4]", #2578). Confidence-interval chains after "CI"
+        or "KI" stay governed by `_intervals` so both steps agree on every bracket (#151)."""
+        at = self._square_at.get(node.open)
+        if at is None:
+            return False
+        steps = 0
+        while at > 0 and steps < _MAX_JOINED_INTERVALS - 1:
+            prev = self._squares[at - 1]
+            if not self.interval_join.fullmatch(text, prev.close + 1, self._squares[at].open):
+                return False
+            if not _CHAIN_INTERVAL.fullmatch(text[prev.open + 1 : prev.close]):
+                return False
+            if self._after_ci_word(text, prev.open):
+                return False
+            if self._after_interval_word(text, prev.open):
+                return True
+            at -= 1
+            steps += 1
+        return False
 
     def _after_label_or_sign(self, text: str, position: int) -> bool:
         """True if the square bracket at `position` stands after a maths sign (as printed, as
@@ -3929,8 +4169,12 @@ class _Rules:
                 joins.append(f" {ors[0]} ")
             else:
                 joins.append(self.wording.list_comma)
-        # "and" and "or", or "or" and "bzw." (#2059)
-        if len(set(joins) - {self.wording.list_comma}) < 2:
+        # "and" and "or", or "or" and "bzw." (#2059), or a join word before a comma (#2243);
+        # a single join word only at the end ("1, 2 or 3") or a run of one join word alone
+        # ("1 or 2 or 3") keeps the plain list reading
+        comma = self.wording.list_comma
+        words = set(joins) - {comma}
+        if len(words) < 2 and not (comma in joins and any(join != comma for join in joins[:-1])):
             return None
         return items[0] + "".join(join + item for join, item in zip(joins, items[1:], strict=True))
 
@@ -4092,7 +4336,7 @@ class _Rules:
         return []
 
     def _names_ok(self, authors: str, acronym: bool) -> bool:
-        return _names_cite(authors, self.words, self.not_names, acronym)
+        return _names_cite(authors, self.words, self.not_names, acronym, self.language)
 
     def _part_authors(self, text: str, part: tuple[int, int]) -> tuple[int, int]:
         match = self.part.match(text[part[0] : part[1]])
@@ -4276,16 +4520,37 @@ class _Rules:
         return word in self.words.noun_leads or self._verb_object(before)
 
     def _verb_object(self, before: str) -> bool:
-        """True if `before` ends with a citing verb whose object a citation right after it is
-        (#1426): not a German form at its clause's end, a participle or a dependent clause's
+        """True if `before` ends with a citing verb or participle whose object (or German
+        clause-initial V1 subject, "Zeigt [2], dass es geht?") a citation right after it is
+        (#1426, #2623): not a German form at its clause's end, a participle, a modal or "zu"
+        infinitive, a capitalised mid-clause noun ("Die Folgen [4]"), or a dependent clause's
         verb, after which a citation is an aside ("wurde bestätigt (Müller, 2018)")."""
         starts = [match.start() for match in _CLAUSE_START.finditer(before)]
         opener = before[starts[-1]] if starts else ""
         clause = before[starts[-1] + 1 :] if starts else before
-        words = [re.sub(r"\A\W*\d*|\W*\Z", "", word).lower() for word in clause.split()]
-        if not words or words[-1] not in self.words.verbs:
+        raw = [re.sub(r"\A\W*\d*|\W*\Z", "", word) for word in clause.split()]
+        words = [word.lower() for word in raw]
+        if not words:
             return False
         rest = words[:-1]
+        last = words[-1]
+        # a German main clause after a dependent one opens with its verb too: "Da dies so ist,
+        # folgt [2]" is no question
+        if last in self.words.initial_verbs and not rest and opener != ",":
+            return True
+        subject = rest[-1:] and rest[-1] in self.words.verb_subjects
+        if last in self.words.bare_verbs:
+            if not rest:
+                return opener != ","
+            return bool(subject) and (len(rest) == 1 or rest[-2] in self.words.clause_leads)
+        if last in self.words.participles:
+            return not rest or rest[-1] in self.words.participle_leads
+        if last not in self.words.verbs:
+            return False
+        if self.words.auxiliaries and rest and raw[-1][:1].isupper():
+            return False  # German capitalised noun mid-clause: "Die Folgen [4]", "Der Nutzen [2]"
+        if self.words.auxiliaries and rest and rest[-1] == "zu":
+            return False  # German "zu"-infinitive at clause end: "um dies zu nutzen [2]"
         if any(word in self.words.auxiliaries for word in rest):
             return False
         if rest and rest[0] in self.words.dependent:
@@ -4320,7 +4585,10 @@ class _Rules:
             return False
         if lower and self._opens_clause(text, start):
             return True
-        if self.words.own_subjects and self._after_conjunction(text, start) == "opens":
+        if self.words.own_subjects and (
+            self._after_conjunction(text, start) == "opens"
+            or self._after_opening(text, start) == "opens"
+        ):
             return (
                 following is not None
                 and len(following[1]) > 1
@@ -4328,13 +4596,18 @@ class _Rules:
             )
         return self._can_be_verb(text, end) and self._starts_clause(text, start)
 
-    def _can_be_verb(self, text: str, end: int) -> bool:
+    def _can_be_verb(self, text: str, end: int, depth: int = 0) -> bool:
         """True if a lower-case word follows `end` that is not one of `no_verbs` nor a symbol of
-        one letter ("[4] x is"), maybe after an adverb phrase: "[2] disagrees", "[2] in turn
-        shows" (#2580, #2591)."""
+        one letter ("[4] x is"), maybe after an adverb phrase ("[2] disagrees", "[2] in turn
+        shows", #2580, #2591), or after "and"/"or" ("und"/"oder") plus a narrative citation
+        ("If [1] and Smith (2019) agree", #2617)."""
         following = self._next_word(text, end)
         if following is None or self._only_links_after(text, end):
             return False
+        if depth < 4 and following[1] in (self.words.and_word, self.words.or_word):
+            cited_end = self._narrative_citation_after(text, following.end(1))
+            if cited_end is not None:
+                return self._can_be_verb(text, cited_end, depth + 1)
         if following[1] in self.words.no_verbs:
             adverb = self.adverb_next.match(text, following.start(1))
             following = None if adverb is None else _NEXT_WORD.match(text, adverb.end())
@@ -4344,6 +4617,42 @@ class _Rules:
             and len(following[1]) > 1
             and following[1] not in self.words.no_verbs
         )
+
+    def _narrative_citation_after(self, text: str, after_join: int) -> int | None:
+        """End position of a narrative citation ("Smith (2019)", "Smith et al. (2019)",
+        "Müller (2019)") standing right after "and"/"or" at `after_join`, or None (#2617)."""
+        limit = min(len(text), after_join + 80)
+        opening = text.find("(", after_join, limit)
+        if opening < 0:
+            return None
+        between = text[after_join:opening]
+        if not between or not between[0].isspace() or re.search(r"[;!?()\[\]\n]", between):
+            return None
+        words = between.strip().split()
+        if not words or len(words) > 6:
+            return None
+        for raw_word in words:
+            bare = raw_word.rstrip(",.")
+            low = raw_word.lower().rstrip(",")
+            if (
+                _is_name(bare)
+                or re.fullmatch(r"[A-Z]{2,6}", bare)
+                or low in self.words.particles
+                or low in self.words.other_words
+                or raw_word.lower() in self.words.other_words
+                or re.fullmatch(self.words.joins, low, re.IGNORECASE)
+            ):
+                continue
+            return None
+        close = text.find(")", opening + 1, min(len(text), opening + 60))
+        if close < 0:
+            return None
+        inside = text[opening + 1 : close]
+        if "(" in inside or not self._years_only(inside) or not _no_period(inside):
+            return None
+        if not self._names_before(text, opening):
+            return None
+        return self._glued_page(text, close + 1)
 
     def _next_word(self, text: str, end: int) -> re.Match[str] | None:
         """The word after a space at `end`, past the links that the links step removes there:
@@ -4362,7 +4671,7 @@ class _Rules:
         conjunction ("while", #2597)."""
         return (
             self._opens_clause(text, position)
-            or self._after_opening(text, position)
+            or self._after_opening(text, position) is not None
             or self._after_conjunction(text, position) is not None
         )
 
@@ -4370,13 +4679,14 @@ class _Rules:
         before = _before(text, position).rstrip()
         return self._starts_past_links(text, position) or before.endswith(("(", ";"))
 
-    def _after_conjunction(self, text: str, position: int) -> str | None:
+    def _after_conjunction(self, text: str, position: int, *, spaced: bool = True) -> str | None:
         """What a conjunction right before `position` does there: "opens" for one that opens a
         clause ("While", "dass"), "joins" for one that joins it to the clause before, after a
-        comma or at a clause's start (", but", "But"); None for no such word (#2597)."""
+        comma or at a clause's start (", but", "But"); None for no such word (#2597). Without
+        `spaced`, also matches right before a comma ("that, in 2019,", #2617)."""
         before = _before(text, position)
         # the space before, or the one a removal here took along, as in `_after_opening`
-        if not (before[-1:].isspace() or text[position : position + 1].isspace()):
+        if spaced and not (before[-1:].isspace() or text[position : position + 1].isspace()):
             return None
         match = self.conjunction.search(before)
         if match is None:
@@ -4389,24 +4699,28 @@ class _Rules:
         )
         return "joins" if joins else None
 
-    def _after_opening(self, text: str, position: int) -> bool:
-        """True if a comma word or a phrase that opens its clause stands before `position`, with
-        a comma and a space: a citation glued to the comma belongs to the words before it, as
-        papers print it that cite after the punctuation ("Recently,[2] many", #2591)."""
+    def _after_opening(self, text: str, position: int) -> str | None:
+        """What a comma word or opening phrase with a comma and a space before `position` opens
+        ("opens", "clause", or None): a citation glued to the comma belongs to the words before
+        it, as papers print it that cite after the punctuation ("Recently,[2] many", #2591)."""
         before = text[max(0, position - _LOOK_BACK) : position]
         words = before.rstrip()
-        return (
+        if not (
             words.endswith(",")
             # the space before, or the one a removal here took along: "However, (see [1]) [2]"
             and (len(words) < len(before) or text[position : position + 1].isspace())
-            and self._phrase_opens(text, position - len(before) + len(words) - 1)
-        )
+        ):
+            return None
+        return self._phrase_opens(text, position - len(before) + len(words) - 1)
 
-    def _phrase_opens(self, text: str, end: int) -> bool:
-        """True if the words before `end` are a comma word or a phrase that opens its clause:
-        "However", "In their work", "In contrast to [1]" (#2591). Of a phrase with commas
-        ("However, in May, 2019") each part is one too, or the rest of a name or a date; any
-        other part may hold the clause's own subject ("In the model, the noise")."""
+    def _phrase_opens(self, text: str, end: int) -> str | None:
+        """What an opening phrase before `end` opens, or None: "opens" if it stands right after
+        a clause-opening conjunction ("We know that in 2019,", "It is known that, in 2019,",
+        #2617), "clause" if it opens a clause at a sentence start, "(", ";", after a citation or
+        after a joining conjunction ("However", "In their work", "In contrast to [1]", #2591).
+        Of a phrase with commas ("However, in May, 2019") each part is one too, or the rest of a
+        name or a date; any other part may hold the clause's own subject ("In the model, the
+        noise")."""
         before = self._hidden(_before(text, end))
         offset = end - len(before)
         for _ in range(_PHRASE_PARTS):
@@ -4422,17 +4736,24 @@ class _Rules:
                 ):
                     continue
                 if self._opens_clause(text, offset + at) or self._after_citation(before[:at]):
-                    return True
+                    return "clause"
+                conj = self._after_conjunction(text, offset + at)
+                if conj is not None:
+                    return "opens" if conj == "opens" else "clause"
                 opened = opened or not part[: match.start()].strip()
             if comma < 0:
-                return False
+                return None
+            if opened:
+                conj = self._after_conjunction(text, offset + comma, spaced=False)
+                if conj is not None:
+                    return "opens" if conj == "opens" else "clause"
             before = before[:comma]
             last = before.split()[-1:]
             if not opened and not (
                 _NAME_PART.match(part) and last and last[0][0].isupper() and "," not in last[0]
             ):
-                return False
-        return False
+                return None
+        return None
 
     def _hidden(self, before: str) -> str:
         """`before` with each run of its brackets as null characters, so that what they hold,

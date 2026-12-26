@@ -44,6 +44,7 @@ from sci2audio.textprep.readings import BEFORE_LINKS, ending_at, readings_of, se
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 from sci2audio.textprep.utterances import ABBREVIATIONS
 from sci2audio.textprep.wordlists import abbreviations
+from sci2audio.textprep.wordlists import units as unit_list
 
 
 @dataclass(frozen=True)
@@ -69,6 +70,9 @@ class LinkWords:
     # words, and "nor" and "&", which join no run of links, as the citations step's
     # `join_words` (#628, #1286)
     doubled: tuple[str, ...] = ()
+    # units of this language (plus signs left to the voice, such as "%" in English), matched
+    # after a next-line number so "…/data.\n95 %" stays out of the link (#2260)
+    units: re.Pattern[str] = re.compile(r"(?!)")
 
 
 # Common English words that start the rest of a sentence, never a path segment (#109,
@@ -358,8 +362,25 @@ def _abbreviation_stops(language: str) -> frozenset[str]:
     return frozenset(stops)
 
 
+_EXTRA_UNIT_SIGNS = ("%", "€", "£", "$")
+
+
+def _unit_pattern(language: str) -> re.Pattern[str]:
+    """The unit forms of `wordlists.units(language)` (plus signs left to the voice, such as
+    "%" in English), matched only where no letter, decimal digit or underscore follows so
+    "95 %" and "5 m²" match while "95 %x" and "95 €uro" do not (#2260)."""
+    listed = unit_list(language)
+    forms: set[str] = set(_EXTRA_UNIT_SIGNS)
+    if listed:
+        forms.update(form for unit in listed.units if not unit.per_only for form in unit.printed)
+    ordered = sorted(forms, key=len, reverse=True)
+    return re.compile(rf"(?:{'|'.join(map(re.escape, ordered))})(?![^\W\d_]|[\d_])")
+
+
 WORDS = {
-    language: replace(row, abbreviations=_abbreviation_stops(language))
+    language: replace(
+        row, abbreviations=_abbreviation_stops(language), units=_unit_pattern(language)
+    )
     for language, row in WORDS.items()
 }
 
@@ -402,6 +423,11 @@ _KIND_NAMES = {
 }
 _ENDS_NOTHING = "/-_~=&?#%"  # a URL cut after one of these goes on in the next line
 _PATH_LIKE = re.compile(r"[/._\-=?#&%~\d]")  # a next-line word with one of these is address
+_GAP_LINE_BREAK = re.compile(r"[ \t]*\n\s*")
+_URL_TOKEN = re.compile(rf"{_URL_CHARS}+")
+_SAME_LINE_SPACE = re.compile(r"[^\S\n]+")
+_NEXT_WORD = re.compile(r"[^\W\d_]+")
+_HAS_DOI = re.compile(r"10\.\d{4,9}/")
 _TRAILING = ".,;:!?'\"’”*"  # punctuation at a URL's end belongs to the sentence
 _PAIRS = {")": "(", "]": "[", ">": "<"}
 _OPENERS = {opener: closer for closer, opener in _PAIRS.items()}
@@ -510,8 +536,7 @@ def link_edits(
     position = 0
     while position < len(runs):
         run = runs[position]
-        start, end, repair, closer = _repair(text, run, words, claimed, sentence_at)
-        bare = start == run[0].start  # no lead word or bracket went with it
+        start, end, repair, closer, bare = _repair(text, run, words, claimed, sentence_at)
         position += 1
         # a repair that reaches over later runs takes them into the same edit
         while position < len(runs) and runs[position][0].start < end:
@@ -816,10 +841,10 @@ def _after_label(text: str, kind: BlockKind, label: str) -> int:
 def find_links(text: str, after: int = 0, words: LinkWords | None = None) -> list[_Link]:
     """The links in a text, in order, never overlapping; the first `after` characters
     (a footnote's mark) are read as white space, so they hold no link and don't hide one.
-    `words` gives the language's sentence words for a URL cut at a line end (English if
-    none)."""
-    sentence_words = (words or WORDS["en"]).sentence_words
-    stops = (words or WORDS["en"]).abbreviations
+    `words` gives the language's sentence words and unit forms for a URL cut at a line end
+    (English if none)."""
+    active = words or WORDS["en"]
+    stops = active.abbreviations
     text = " " * after + text[after:]
     links: list[_Link] = []
     for match in _START.finditer(text):
@@ -831,7 +856,7 @@ def find_links(text: str, after: int = 0, words: LinkWords | None = None) -> lis
         elif kind == "arxiv":
             end = _trimmed(text, match.start(), match.end())
         else:
-            end = _token_end(text, match.end(), sentence_words)
+            end = _token_end(text, match.start(), match.end(), active)
             end = _trimmed(text, match.start(), _closed_before(text, match.start(), end))
             end = _trimmed(text, match.start(), _guillemet_closed(text, match.start(), end))
             cut = _trimmed(text, match.start(), _opened_inside(text, match.start(), end, stops))
@@ -854,37 +879,72 @@ def _plausible(text: str, link: _Link) -> bool:
     return True
 
 
-def _token_end(text: str, position: int, sentence_words: frozenset[str]) -> int:
-    """Where the address starting before `position` ends, line breaks inside it joined."""
+def _token_end(text: str, start: int, position: int, words: LinkWords) -> int:
+    """Where the address starting at `start` ends, line breaks inside it joined."""
     end = position
     while True:
-        while end < len(text) and re.match(_URL_CHARS, text[end]):
-            end += 1
-        gap = re.match(r"[ \t]*\n\s*", text[end:])
+        token = _URL_TOKEN.match(text, end)
+        if token:
+            end = token.end()
+        gap = _GAP_LINE_BREAK.match(text, end)
         if not gap:
             return end
-        rest = re.match(rf"{_URL_CHARS}+", text[end + gap.end() :])
-        if not rest or not _continues(text[max(0, end - 8) : end], rest.group(), sentence_words):
+        rest = _URL_TOKEN.match(text, gap.end())
+        if not rest or not _continues(text, start, end, rest.group(), rest.end(), words):
             return end
-        end += gap.end() + rest.end()
+        end = rest.end()
 
 
-def _continues(before: str, word: str, sentence_words: frozenset[str]) -> bool:
-    """True if a URL ending at a line break with `before` goes on with `word` (D-170)."""
+def _continues(text: str, start: int, end: int, word: str, word_end: int, words: LinkWords) -> bool:
+    """True if a URL ending at `end` before a line break goes on with `word` (D-170)."""
+    before = text[max(start, end - 8) : end]
     last = before[-1:]
     if last in _ENDS_NOTHING:
         # the rest of the address, unless a plain word that goes on the sentence (#109)
-        plain = not _PATH_LIKE.search(word) and word.lower() in sentence_words
+        plain = not _PATH_LIKE.search(word) and word.lower() in words.sentence_words
         return bool(re.match(r"[\w/.~%-]", word)) and not plain
     if last == ":":
         return bool(re.search(r"(?:https?|ftp):\Z", before, re.IGNORECASE)) and word.startswith(
             "//"
         )
     if last == ".":
-        return bool(re.match(r"[a-z0-9]", word)) and (
-            "/" in word or bool(re.fullmatch(r"\d+[.,;:)\]]*", word))
-        )
+        if not re.match(r"[a-z0-9]", word):
+            return False
+        if "/" in word:
+            return True
+        if not re.fullmatch(r"\d+[.,;:)\]]*", word):
+            return False
+        return _numeric_continuation(text, start, end, word, word_end, words)
     return False
+
+
+def _numeric_continuation(
+    text: str, start: int, end: int, word: str, word_end: int, words: LinkWords
+) -> bool:
+    """True if digits `word` on the line after an address ending in "." continue the address,
+    not a quantity or a new sentence starting with a number (#2260, #2261)."""
+    space = _SAME_LINE_SPACE.match(text, word_end)
+    if not space:
+        return True
+    after = space.end()
+    if word.isdigit() and words.units.match(text, after) is not None:
+        return False  # "95 %", "5 mg", "95 €": a quantity, not the rest of the address
+    following = _NEXT_WORD.match(text, after)
+    if following is None:
+        return True  # "95 %x", "95 €uro": no unit and no word starting a sentence
+    numeric_address = _HAS_DOI.search(text, start, end) is not None or (
+        end - start >= 2 and text[end - 2].isdigit()
+    )
+    if word.isdigit():
+        # "12 patients were seen": a counted noun starts a sentence even after a DOI; after a
+        # plain URL (".../data.\n12 of them") any word starts a new sentence, while a DOI or
+        # numeric address ("doi.org/10.1000/abc.\n123 for more") joins before a sentence word
+        return numeric_address and following.group().lower() in words.sentence_words
+    # digits with trailing "." or "," ("12. Januar", "12, however", "2. See ..."): continue
+    # only a DOI or numeric address, not a plain URL ending a sentence
+    if word[-1] in ".,":
+        return numeric_address
+    return True
 
 
 def _guillemet_closed(text: str, start: int, end: int) -> int:
@@ -1027,34 +1087,76 @@ def _runs(links: list[_Link], text: str, words: LinkWords) -> list[list[_Link]]:
     return runs
 
 
+class _Wrap(NamedTuple):
+    """Marks or brackets holding one link alone: where the opening mark starts, where
+    punctuation inside a closing mark starts and ends (equal if none), where the closing mark
+    ends, whether it is a parenthetical bracket "(...)", and whether it is a bracket."""
+
+    start: int
+    punctuation: int
+    inside: int
+    end: int
+    parenthetical: bool = False
+    bracket: bool = False
+
+
+def _own_wrap(text: str, link: _Link, claimed: int = 0) -> _Wrap | None:
+    """Marks (quotes, guillemets, emphasis) or "(…)" / "<…>" brackets holding `link` alone,
+    with no lead words, or None (#2204)."""
+    low = max(claimed, link.start - _LOOK_BACK)
+    before = text[low : link.start]
+    marked = _marks_around(text, before, link.end, "(?!)")
+    if marked is not None:
+        return _Wrap(low + marked.opened, marked.punctuation, marked.inside, marked.closed)
+    opened = re.search(r"([(<])\s*\Z", before)
+    if opened is not None:
+        closing = ")" if opened.group(1) == "(" else ">"
+        closed = re.compile(rf"\s*{re.escape(closing)}").match(text, link.end)
+        if closed is not None:
+            return _Wrap(
+                low + opened.start(),
+                link.end,
+                link.end,
+                closed.end(),
+                parenthetical=opened.group(1) == "(",
+                bracket=True,
+            )
+    return None
+
+
 def _joined(text: str, first: _Link, second: _Link, words: LinkWords) -> bool:
     """True if `first` and `second` belong to one run: nothing or a join word between them,
     also after a full stop that ends no sentence, as a lower-case join word shows
-    ("https://a.org/a. and https://b.org/b"), and also where each stands in its own marks
-    ('"https://a.org/a." and "https://b.org/b."'), so no lone "and" is left (#2123)."""
+    ("https://a.org/a. and https://b.org/b"), and also where either or both stand alone in
+    their own marks or "(…)" / "<…>" brackets ('"https://a.org/a." and https://b.org/b.',
+    '(https://a.org/a) and https://b.org/b'), so no lone join word is left (#2123, #2204)."""
     gap = text[first.end : second.start]
     if _SPACE.sub(" ", gap).strip().lower() in ("", *words.joins):
         return True
     stop = re.fullmatch(r"\.\s+(\S+)\s+", gap)
     if stop and stop[1][0].islower() and stop[1] in words.joins:
         return True
-    before = text[max(0, first.start - _LOOK_BACK) : first.start]
-    opened = re.search(rf"{_MARK_BEFORE.pattern}\Z", before)
-    if opened is None:
+    w1 = _own_wrap(text, first)
+    w2 = _own_wrap(text, second)
+    if w1 is None and w2 is None:
         return False
-    mark = opened["mark"]
-    space = "" if mark in _EMPHASIS else r"\s*"  # emphasis holds a link only set close
-    between = re.fullmatch(
-        rf"[)\]]*[.,;:!?]*[)\]]*{space}{re.escape(_QUOTES[mark])}"
-        rf"\s*(?P<join>.*?)\s*{re.escape(mark)}{space}",
-        gap,
+    left_end = w1.end if w1 is not None else first.end
+    right_start = w2.start if w2 is not None else second.start
+    if left_end > right_start:
+        return False
+    between = text[left_end:right_start]
+    if w1 is None:
+        stop = re.fullmatch(r"\.\s+(\S+)\s+", between)
+        if stop and stop[1][0].islower() and stop[1] in words.joins:
+            return True
+    join_text = _SPACE.sub(" ", between).strip()
+    if not join_text or join_text.lower() not in words.joins:
+        return False
+    return not (
+        w1 is not None
+        and text[w1.punctuation : w1.inside] in (".", "!", "?")
+        and join_text[0].isupper()
     )
-    if between is None or _SPACE.sub(" ", between["join"]).lower() not in words.joins:
-        return False
-    closing = _MARK_AFTER.match(text, second.end)
-    if closing is None or (closing["gap"] and mark in _EMPHASIS):
-        return False
-    return text.startswith(_QUOTES[mark], closing.end())
 
 
 def _only_links(text: str, runs: list[list[_Link]], label: str, words: LinkWords) -> bool:
@@ -1090,12 +1192,25 @@ def _link_words(words: LinkWords) -> re.Pattern[str]:
 class _Repair(NamedTuple):
     """The span to remove for a run and what the reason says about the repair; `closer` is a
     closing mark the sentence's punctuation keeps apart from the run ('"https://a.org."'),
-    which goes in an edit of its own so that the punctuation stays."""
+    which goes in an edit of its own so that the punctuation stays. `bare` is true when no
+    lead word, preposition, label, colon or parenthetical bracket went with the run."""
 
     start: int
     end: int
     note: str
     closer: tuple[int, int] | None = None
+    bare: bool = False
+
+
+def _wrap_note(wraps: tuple[_Wrap, ...]) -> str:
+    """What the reason says for marks or brackets around the ends of a multi-link run."""
+    has_quotes = any(not wrap.bracket for wrap in wraps)
+    has_brackets = any(wrap.bracket for wrap in wraps)
+    if has_quotes and has_brackets:
+        return "; the quotation marks and brackets around it go too"
+    if has_brackets:
+        return "; the brackets around it go too"
+    return "; the quotation marks around it go too"
 
 
 def _repair(
@@ -1105,6 +1220,47 @@ def _repair(
     marks around the run also hold the sentence's punctuation, the closing mark the edit
     leaves after it, which goes in a second edit so that the punctuation stays."""
     end = run[-1].end
+    if len(run) > 1:
+        w1 = _own_wrap(text, run[0], claimed)
+        w2 = _own_wrap(text, run[-1], claimed)
+        if w1 is not None or w2 is not None:
+            wraps = tuple(wrap for wrap in (w1, w2) if wrap is not None)
+            note = _wrap_note(wraps)
+            outer_start = w1.start if w1 is not None else run[0].start
+            parenthetical = any(wrap.parenthetical for wrap in wraps)
+            if (
+                w2 is not None
+                and w2.inside > w2.punctuation
+                and not (
+                    text[w2.punctuation : w2.inside] == "."
+                    and _sentence_goes_on(text, w2.end, words)
+                )
+            ):
+                found = _repair_span(
+                    text, outer_start, w2.punctuation, words, claimed, sentence_at, marks=False
+                )
+                return _Repair(
+                    found.start,
+                    found.end,
+                    note + found.note,
+                    (w2.inside, w2.end),
+                    bare=found.bare and not parenthetical,
+                )
+            outer_end = w2.end if w2 is not None else end
+            if (
+                w2 is None
+                and text[outer_end : outer_end + 1] == "."
+                and _sentence_goes_on(text, outer_end + 1, words)
+            ):
+                outer_end += 1
+            found = _repair_span(text, outer_start, outer_end, words, claimed, sentence_at)
+            return _Repair(
+                found.start,
+                found.end,
+                note + found.note,
+                found.closer,
+                bare=found.bare and not parenthetical,
+            )
     if text[end : end + 1] == "." and _sentence_goes_on(text, end + 1, words):
         end += 1
     return _repair_span(text, run[0].start, end, words, claimed, sentence_at)
@@ -1127,13 +1283,14 @@ def _sentence_goes_on(text: str, position: int, words: LinkWords) -> bool:
 
 class _Marks(NamedTuple):
     """Marks that hold only a run: where the opening one starts in the text before the run,
-    where the sentence's punctuation inside the closing one starts and ends, and where the
-    closing one ends."""
+    where the sentence's punctuation inside the closing one starts and ends, where the closing
+    one ends, and whether no lead words stood inside the opening mark."""
 
     opened: int
     punctuation: int
     inside: int
     closed: int
+    bare: bool = False
 
 
 def _marks_around(text: str, before: str, end: int, introduced: str) -> _Marks | None:
@@ -1157,6 +1314,7 @@ def _marks_around(text: str, before: str, end: int, introduced: str) -> _Marks |
         after.start("punctuation"),
         after.end("punctuation"),
         after.end() + len(closer),
+        bare=opened.end("gap") == len(before),
     )
 
 
@@ -1205,7 +1363,10 @@ def _repair_span(
                     stop,
                     f'; the brackets around it and "{word.group(1)}" before them go too',
                 )
-            return _Repair(claimed + opened.start(), stop, "; the brackets around it go too")
+            angle_bare = opened.group(1) == "<" and not before[opened.start() + 1 :].strip()
+            return _Repair(
+                claimed + opened.start(), stop, "; the brackets around it go too", bare=angle_bare
+            )
     # ... and marks that hold only the run and lead words, set close to them, go with it:
     # '"https://a.org"Smith' reads "Smith", not '""Smith' (#629); with no word glued after
     # them the sentence is repaired as for a bare link: "available at 'https://a.org' for
@@ -1226,11 +1387,17 @@ def _repair_span(
             found = _repair_span(
                 text, opened_at, punctuation, words, first_claimed, sentence_at, marks=False
             )
-            return _Repair(found.start, found.end, note + found.note, (inside, closed_at))
+            return _Repair(
+                found.start,
+                found.end,
+                note + found.note,
+                (inside, closed_at),
+                bare=found.bare and marked.bare,
+            )
         found = _repair_span(
             text, opened_at, closed_at, words, first_claimed, sentence_at, marks=False
         )
-        return _Repair(found.start, found.end, note + found.note)
+        return _Repair(found.start, found.end, note + found.note, bare=found.bare and marked.bare)
     # 2. a label before it, maybe with a pointer: "Code: https://...", "Code: see https://..."
     labels = "|".join(re.escape(label) for label in sorted(words.labels, key=len, reverse=True))
     pointers = "|".join(re.escape(word) for word in sorted(words.pointers, key=len, reverse=True))
@@ -1269,7 +1436,7 @@ def _repair_span(
             end,
             f'; "{word.group(1)}" before it goes too, so the sentence still reads',
         )
-    return _Repair(start, end, "")
+    return _Repair(start, end, "", bare=True)
 
 
 def _pointer(

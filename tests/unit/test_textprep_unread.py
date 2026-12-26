@@ -1010,6 +1010,8 @@ def test_the_abbreviations_step_assembles_no_unread_spans_and_maps_no_positions(
         - {
             # whether a link starts close by, before the links step is asked (#253)
             "sci2audio.textprep.links.find_links",
+            # the printed shape of "s. u. a.", which the units step leaves alone too (#2268)
+            "sci2audio.textprep.notation.SEE_CHAIN_DE",
             "sci2audio.textprep.readings.Reading",
             "sci2audio.textprep.readings.Unread",  # #405: the citation guess, asked in a text
             "sci2audio.textprep.readings.second_run",

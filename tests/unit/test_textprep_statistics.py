@@ -593,25 +593,30 @@ def test_an_equals_sign_after_a_removed_link_is_judged_before_the_link(printed: 
 @pytest.mark.parametrize(
     ("printed", "language", "said"),
     [
+        # #2260 (ruling of 25 Dec 2026): a number on the next line followed by a unit is no
+        # longer swallowed into a link ending in ".", so both runs keep the full stop and number
         (
             "Die = https://example.org/daten.\n95 %-KI",
             "de",
-            "Die gleich Prozent Konfidenzintervall",
+            "Die =. 95 Prozent Konfidenzintervall",
         ),
-        ("Die = https://example.org/daten.\n95 % mehr", "de", "Die gleich Prozent mehr"),
-        ("Die = https://example.org/daten.\n95 ‰ mehr", "de", "Die gleich Promille mehr"),
-        ("Die = https://example.org/daten.\n95 € mehr", "de", "Die gleich Euro mehr"),
-        ("Die = https://example.org/daten.\n95 °C mehr", "de", "Die gleich Grad Celsius mehr"),
-        ("Die = https://example.org/daten.\n95 %", "de", "Die gleich Prozent"),
-        # as before: a letter unit is an operand anyway, a number left after the link too,
-        # and a sign the units step does not read (no number, a letter glued) stays a sign
-        ("Die = https://example.org/daten.\n95 m lang", "de", "Die gleich Meter lang"),
+        ("Die = https://example.org/daten.\n95 % mehr", "de", "Die =. 95 Prozent mehr"),
+        ("Die = https://example.org/daten.\n95 ‰ mehr", "de", "Die =. 95 Promille mehr"),
+        ("Die = https://example.org/daten.\n95 € mehr", "de", "Die =. 95 Euro mehr"),
+        ("Die = https://example.org/daten.\n95 °C mehr", "de", "Die =. 95 Grad Celsius mehr"),
+        ("Die = https://example.org/daten.\n95 %", "de", "Die =. 95 Prozent"),
+        ("Die = https://example.org/daten.\n95 m lang", "de", "Die =. 95 Meter lang"),
+        # #2092 still applies where the link itself ends in digits right before a unit sign
+        ("Die = https://example.org/daten/95 % mehr", "de", "Die gleich % mehr"),
+        ("Die = https://example.org/daten/95 °C mehr", "de", "Die gleich Grad Celsius mehr"),
+        # as before: a number left after the link is an operand, and a sign the units step
+        # does not read (no number, a letter glued) stays a sign
         ("Die = https://example.org/x 95 %", "de", "Die gleich 95 Prozent"),
         ("Die = https://example.org/daten.\n95 %x mehr", "de", "Die = %x mehr"),
         ("Die = %-KI", "de", "Die = %-KI"),
         ("a = %", "de", "a = %"),
         ("Es gilt https://example.org/daten. = https://example.org/daten.", "de", "Es gilt. =."),
-        ("The = https://example.org/data.\n95 % more", "en", "The = % more"),
+        ("The = https://example.org/data.\n95 % more", "en", "The =. 95 % more"),
     ],
 )
 def test_a_german_equals_sign_before_a_unit_sign_a_removed_link_took_the_number_of_is_read(

@@ -478,6 +478,7 @@ expected = ["It runs in time N3 on dense grammars.", "Footnote 3. Sparse ones ar
 # Footnotes read at their mark (#213, D-558, plan Q4/Q5): a note is read right after the
 # sentence that holds its mark, found by the utterance cutter's own sentence rule; when the
 # sentence runs to the end of the block, after the block. Texts written for sci2audio.
+
 [[case]]
 id = "footnote-mark-mid-sentence"
 audit = 0
@@ -543,6 +544,7 @@ expected = ["2 Methods", "Footnote. Revised in 2024.", "(a) the short form", "Fo
 # the corpus Markdown sample's text (CC0, written for sci2audio); the second is The Time
 # Machine's one endnote and the sentence that marks it, from the corpus EPUB (public domain,
 # tests/corpus/LICENSES.md), with the tags extraction gives them.
+
 [[case]]
 id = "linked-marks-markdown"
 audit = 0
@@ -638,6 +640,7 @@ utterances = [
 # A footnote's hint is a sentence of its own, whatever follows it (#2305, spec decision 11 of
 # #2294): the player can then skip the note's text and keep the hint. Texts written for
 # sci2audio.
+
 [[case]]
 id = "footnote-hint-before-a-lower-case-word"
 audit = 0
@@ -5720,6 +5723,7 @@ expected = [
 
 # added in review round 1 of PR #971: the English counterpart of the German row
 # "de-an-arrow-after-an-abbreviation-before-a-prose-word"
+
 [[case]]
 id = "an-arrow-after-an-abbreviation-before-a-prose-word"
 audit = 0
@@ -10093,9 +10097,9 @@ expected = [
     "It holds (RNN) here.",
     "It holds (RNN) here.",
     "It holds (RNN) here.",
-    "It holds (RNN) here.",
-    "It holds (RNN) here.",
-    "It holds (RNN) here.",
+    "It holds and (RNN) here.",
+    "It holds and (RNN) here.",
+    "It holds and (RNN) here.",
     "It holds (RNN) here.",
     "See (RNN).",
     "It lies between (RNN) and Lee.",
@@ -11646,6 +11650,360 @@ expected = [
     "It weighs approx.5 kg here.",
     "See Figure 5 m here.",
     "The end.5 m here.",
+]
+
+[[case]]
+id = "citations-interval-in-square-brackets-after-interval-word"
+audit = 0
+issue = 2578
+goal = "A two-number interval in square brackets after an interval name ('IQR', 'interquartile range', 'range', 'min–max', 'SD', 'CrI', 'HDI', 'CI', 'interval', also inside round brackets or with ':') is kept as an interval on both runs, not removed as a citation ('The median was 2 (IQR [1, 3]) days.' read 'The median was 2 (IQR) days.' before, and '(range [1, 3])' read '(range)'); joined intervals after one stay too, while a single number ('range [1]') or a list of three ('range [1, 2, 3]') stays a citation (#2578)."
+blocks = [
+    { kind = "paragraph", text = "The median was 2 (IQR [1, 3]) days." },
+    { kind = "paragraph", text = "The score was 2 (range [1, 3])." },
+    { kind = "paragraph", text = "The median was 2 (interquartile range [1, 3]) days." },
+    { kind = "paragraph", text = "The score was 2 (min–max [1, 3]) and (min-max: [1, 3])." },
+    { kind = "paragraph", text = "The score was 2 (min/max [1, 3])." },
+    { kind = "paragraph", text = "The mean was 2 (SD [1, 3])." },
+    { kind = "paragraph", text = "The estimate was 2 (95% CrI [1, 3]) and (95% HDI [1, 3])." },
+    { kind = "paragraph", text = "The estimate was 2 (95% UI [1, 3]) and (95% PI [1, 3])." },
+    { kind = "paragraph", text = "The median was 2 (IQR: [1–3]) days." },
+    { kind = "paragraph", text = "The ranges [1, 3] and [2, 4] overlap." },
+    { kind = "paragraph", text = "The IQRs [1.0, 3.0] and [2, 4] overlap." },
+    { kind = "paragraph", text = "The score was 2 (range [1])." },
+    { kind = "paragraph", text = "The range [1] is wide." },
+    { kind = "paragraph", text = "The range [1, 2, 3] is wide." },
+    { kind = "paragraph", text = "Interactions are long-range [1, 3]." },
+    { kind = "paragraph", text = "The UI [1, 3] and PI [1, 3] were tested." },
+]
+expected = [
+    "The median was 2 (IQR [1, 3]) days.",
+    "The score was 2 (range [1, 3]).",
+    "The median was 2 (interquartile range [1, 3]) days.",
+    "The score was 2 (min–max [1, 3]) and (min-max: [1, 3]).",
+    "The score was 2 (min and max [1, 3]).",
+    "The mean was 2 (SD [1, 3]).",
+    "The estimate was 2 (95% CrI [1, 3]) and (95% HDI [1, 3]).",
+    "The estimate was 2 (95% UI [1, 3]) and (95% PI [1, 3]).",
+    "The median was 2 (IQR: [1 to 3]) days.",
+    "The ranges [1, 3] and [2, 4] overlap.",
+    "The IQRs [1 point 0, 3 point 0] and [2, 4] overlap.",
+    "The score was 2 (range).",
+    "The range is wide.",
+    "The range is wide.",
+    "Interactions are long-range.",
+    "The UI and PI were tested.",
+]
+
+[[case]]
+id = "citations-run-after-a-confidence-interval-is-its-own-run"
+audit = 0
+issue = 2212
+goal = "Numeric citation brackets after a statistics interval ('CI [1, 3]', or after the last joined interval) form a run of their own, read or removed as the same run without the interval (ruling of 25 Dec 2026, #2212): 'CI [1, 3] and [1]–[3] here.' reads 'confidence interval 1 to 3 and references 1 to 3 here.' (read 'reference 1–' before), 'CI [1, 3] and [4], [5] agree.' reads 'and references 4 and 5 agree.' (dropped 5 before), and an aside run with no join word goes whole, dash included ('CI [1, 3] [4]–[6].' reads 'confidence interval 1 to 3.')."
+blocks = [
+    { kind = "paragraph", text = "CI [1, 3] and [1]–[3] here." },
+    { kind = "paragraph", text = "CI [1, 3] and [12] [1]–[3] here." },
+    { kind = "paragraph", text = "CI [1, 3] and [12] [1]–[3] 50 %." },
+    { kind = "paragraph", text = "The score had a 95% CI [1, 3] and [4]–[6] agree." },
+    { kind = "paragraph", text = "The score had a 95% CI [1, 3] and [4], [5] agree." },
+    { kind = "paragraph", text = "CIs [1, 3] and [2, 4] and [5]–[7] agree." },
+    { kind = "paragraph", text = "CI [1, 3] [4]–[6]." },
+    { kind = "paragraph", text = "CI [1, 3] and [12] here." },
+]
+expected = [
+    "confidence interval 1 to 3 and references 1 to 3 here.",
+    "confidence interval 1 to 3 and references 12 and 1 to 3 here.",
+    "confidence interval 1 to 3 and references 12 and 1 to 3 50 %.",
+    "The score had a 95% confidence interval 1 to 3 and references 4 to 6 agree.",
+    "The score had a 95% confidence interval 1 to 3 and references 4 and 5 agree.",
+    "confidence intervals 1 to 3 and 2 to 4 and references 5 to 7 agree.",
+    "confidence interval 1 to 3.",
+    "confidence interval 1 to 3 and reference 12 here.",
+]
+
+[[case]]
+id = "citations-and-or-after-a-confidence-interval-keeps-the-citation"
+audit = 0
+issue = 2236
+goal = "After a statistics interval, 'and/or' makes the citation bracket or run after it needed, as 'and' and 'or' do (#151), since it links the source to the sentence rather than to another citation (ruling of 25 Dec 2026, #2236): 'CI [1, 3] and/or [12] here.' reads 'confidence interval 1 to 3 and/or reference 12 here.' (dropped [12] before); an aside pair of citations 'It holds [1] and/or [3] here.' still goes whole (#2139)."
+blocks = [
+    { kind = "paragraph", text = "CI [1, 3] and/or [12] here." },
+    { kind = "paragraph", text = "CI [1, 3] and / or [12] here." },
+    { kind = "paragraph", text = "CI [1, 3] and/or [4]–[6] here." },
+    { kind = "paragraph", text = "CIs [1, 3] and [2, 4] and/or [12] here." },
+    { kind = "paragraph", text = "It holds [1] and/or [3] here." },
+]
+expected = [
+    "confidence interval 1 to 3 and/or reference 12 here.",
+    "confidence interval 1 to 3 and / or reference 12 here.",
+    "confidence interval 1 to 3 and/or references 4 to 6 here.",
+    "confidence intervals 1 to 3 and 2 to 4 and/or reference 12 here.",
+    "It holds here.",
+]
+
+[[case]]
+id = "citations-or-before-a-comma-stays-where-printed"
+audit = 0
+issue = 2243
+goal = "In a needed run of numeric citation brackets, 'or' (or 'and/or') printed before a comma stays where it is printed instead of moving before the last item (ruling of 25 Dec 2026, #2243): 'See [1] or [2], [3].' reads 'See references 1 or 2, 3.' (read 'references 1, 2 or 3' before); a run whose 'or' stands before the last item or a run of 'or' alone reads 'references 1, 2 or 3' as before."
+blocks = [
+    { kind = "paragraph", text = "See [1] or [2], [3]." },
+    { kind = "paragraph", text = "See [1], [2] or [3], [4]." },
+    { kind = "paragraph", text = "See [1] or [2], [3] or [4]." },
+    { kind = "paragraph", text = "See [1] and/or [2], [3]." },
+    { kind = "paragraph", text = "See [1], [2] or [3]." },
+    { kind = "paragraph", text = "See [1] or [2] or [3]." },
+]
+expected = [
+    "See references 1 or 2, 3.",
+    "See references 1, 2 or 3, 4.",
+    "See references 1 or 2, 3 or 4.",
+    "See references 1 and/or 2, 3.",
+    "See references 1, 2 or 3.",
+    "See references 1, 2 or 3.",
+]
+
+[[case]]
+id = "citations-object-of-participle-or-citing-verb"
+audit = 0
+issue = 2623
+goal = "A citation right after a transitive citing verb or participle that needs an object ('Using [2]', 'We follow [4] and Jones.', 'Applying [2]', 'We adopt [2]', 'We use [2]') is read as that object (ruling of 25 Dec 2026, #2623); a citation after a verb that already has its object, a noun homograph ('in use [2]'), a passive participle ('was used [2]') or a complete clause ('We show this [2].') still goes."
+blocks = [
+    { kind = "paragraph", text = "Using [2], we show this." },
+    { kind = "paragraph", text = "Using [2] we show this." },
+    { kind = "paragraph", text = "Using (Smith, 2019), we show this." },
+    { kind = "paragraph", text = "We follow [4] and Jones." },
+    { kind = "paragraph", text = "We follow (Smith, 2019) and Jones." },
+    { kind = "paragraph", text = "Applying [2], we obtain the bound." },
+    { kind = "paragraph", text = "We adopt [3] for the baseline." },
+    { kind = "paragraph", text = "We use [2] to compute the score." },
+    { kind = "paragraph", text = "Our model outperforms [2] and [3]." },
+    { kind = "paragraph", text = "We show this [2]." },
+    { kind = "paragraph", text = "The method was used [2] in prior work." },
+    { kind = "paragraph", text = "This tool is in use [2] today." },
+    { kind = "paragraph", text = "The approach we use [2] is fast." },
+    { kind = "paragraph", text = "It follows [2] that the bound holds." },
+    { kind = "paragraph", text = "Consult [2] for details." },
+    { kind = "paragraph", text = "By adapting [2], we show this." },
+    { kind = "paragraph", text = "Here we apply [2] to the data." },
+    { kind = "paragraph", text = "This work combines [2] and [3]." },
+    { kind = "paragraph", text = "Species adapt (Smith, 2019)." },
+    { kind = "paragraph", text = "Species are adapting (Smith, 2019)." },
+    { kind = "paragraph", text = "Neural networks generalize (Zhang et al., 2017)." },
+    { kind = "paragraph", text = "The theorem applies [2]." },
+    { kind = "paragraph", text = "Different constraints apply [3]." },
+    { kind = "paragraph", text = "Several consequences follow [2]." },
+    { kind = "paragraph", text = "The equations simplify [2]." },
+    { kind = "paragraph", text = "The tool is easy to apply [2]." },
+    { kind = "paragraph", text = "Models fail to generalize [2]." },
+    { kind = "paragraph", text = "The method we follow [2] is old." },
+]
+expected = [
+    "Using reference 2, we show this.",
+    "Using reference 2 we show this.",
+    "Using Smith, we show this.",
+    "We follow reference 4 and Jones.",
+    "We follow Smith and Jones.",
+    "Applying reference 2, we obtain the bound.",
+    "We adopt reference 3 for the baseline.",
+    "We use reference 2 to compute the score.",
+    "Our model outperforms references 2 and 3.",
+    "We show this.",
+    "The method was used in prior work.",
+    "This tool is in use today.",
+    "The approach we use is fast.",
+    "It follows that the bound holds.",
+    "Consult reference 2 for details.",
+    "By adapting reference 2, we show this.",
+    "Here we apply reference 2 to the data.",
+    "This work combines references 2 and 3.",
+    "Species adapt.",
+    "Species are adapting.",
+    "Neural networks generalize.",
+    "The theorem applies.",
+    "Different constraints apply.",
+    "Several consequences follow.",
+    "The equations simplify.",
+    "The tool is easy to apply.",
+    "Models fail to generalize.",
+    "The method we follow is old.",
+]
+
+[[case]]
+id = "citations-subject-after-phrase-in-conjunction-clause-or-before-narrative"
+audit = 0
+issue = 2617
+goal = "An opening phrase right after a conjunction opens the clause as at a sentence start, with or without a comma after the conjunction ('We know that in 2019, [2] showed this.' and 'It is known that, in 2019, [2] showed this.'); and 'and' or 'or' plus a narrative citation after a clause-initial citation makes both the subject ('If [1] and Smith (2019) agree, it holds.'), while any other conjunction or non-narrative words leave it an aside (ruling of 25 Dec 2026, #2617)."
+blocks = [
+    { kind = "paragraph", text = "We know that in 2019, [2] showed this." },
+    { kind = "paragraph", text = "It is known that, in 2019, [2] showed this." },
+    { kind = "paragraph", text = "We know that in 2019, (Smith, 2019) showed this." },
+    { kind = "paragraph", text = "Although in 2019, [2] showed this, it failed." },
+    { kind = "paragraph", text = "We know that in 2019, [2] we saw this." },
+    { kind = "paragraph", text = "If [1] and Smith (2019) agree, it holds." },
+    { kind = "paragraph", text = "If [1] or Smith et al. (2019) agree, it holds." },
+    { kind = "paragraph", text = "If (Lee, 2020) and Smith (2019) agree, it holds." },
+    { kind = "paragraph", text = "However, [1] and Smith (2019) agree." },
+    { kind = "paragraph", text = "We know that in 2019, [1] and Smith (2019) showed this." },
+    { kind = "paragraph", text = "If [1] but Smith (2019) agrees, it holds." },
+    { kind = "paragraph", text = "If [1] and we agree, it holds." },
+    { kind = "paragraph", text = "If [1] and the Olympics (2016) agree, it holds." },
+]
+expected = [
+    "We know that in 2019, reference 2 showed this.",
+    "It is known that, in 2019, reference 2 showed this.",
+    "We know that in 2019, Smith showed this.",
+    "Although in 2019, reference 2 showed this, it failed.",
+    "We know that in 2019, we saw this.",
+    "If reference 1 and Smith agree, it holds.",
+    "If reference 1 or Smith et al. agree, it holds.",
+    "If Lee and Smith agree, it holds.",
+    "However, reference 1 and Smith agree.",
+    "We know that in 2019, reference 1 and Smith showed this.",
+    "If but Smith agrees, it holds.",
+    "If and we agree, it holds.",
+    "If and the Olympics (2016) agree, it holds.",
+]
+
+[[case]]
+id = "links-a-number-starting-a-quantity-or-sentence-on-the-next-line-stays"
+audit = 0
+issue = 2260
+goal = "After a link ending in a full stop, a number on the next line followed by a unit (or '%'), or starting a new sentence ('12 patients were seen', '12 of them were open'), stays out of the link instead of being swallowed by D-170's line-break join, so it reads as with a space in place of the line break on both runs (#2260, ruling of 25 Dec 2026). A DOI continuation with no unit ('https://doi.org/10.1000/abc.\\n123 for more') and a number before '%x' or '€uro' still belong to the address."
+blocks = [
+    { kind = "paragraph", text = "The data are at https://example.org/data.\n95 % of them are open." },
+    { kind = "paragraph", text = "The data are at https://example.org/data.\n5 mg were given." },
+    { kind = "paragraph", text = "The data are at https://example.org/data.\n12 patients were seen." },
+    { kind = "paragraph", text = "The data are at https://example.org/data.\n12 of them were open." },
+    { kind = "paragraph", text = "The x = https://example.org/data.\n5 °C more" },
+    { kind = "paragraph", text = "x < https://example.org/data.\n5 °C more" },
+    { kind = "paragraph", text = "The data are at https://doi.org/10.1000/abc.\n123 for more." },
+    { kind = "paragraph", text = "The data are at https://example.org/data.\n95 %x more." },
+    { kind = "paragraph", text = "The data are at https://example.org/data.\n95 €uro more." },
+]
+expected = [
+    "The data are. 95 % of them are open.",
+    "The data are. 5 milligrams were given.",
+    "The data are. 12 patients were seen.",
+    "The data are. 12 of them were open.",
+    "The x =. 5 degrees Celsius more",
+    "x <. 5 degrees Celsius more",
+    "The data are for more.",
+    "The data are %x more.",
+    "The data are €uro more.",
+]
+
+[[case]]
+id = "citations-a-join-word-before-a-bracket-that-stays-as-printed-stays"
+audit = 0
+issue = 2579
+goal = "A join word between an aside citation and a following bracket that stays as printed ('ice (Smith, 2019) and (to a lesser degree) water') belongs to the sentence and stays on both runs, as in #2227; the bracket joins a preceding citation only where a pair word ('both', 'between', 'either') needs both items (#2579, ruling of 25 Dec 2026). A kept bracket before an aside citation still drops the join word ('It holds (RNN) and (Lee, 2020) here.' -> 'It holds (RNN) here.'), and a mixed short-form bracket that holds a citation ('(RNNGs; Dyer et al., 2016)') still joins citation runs on both sides (#2016, #2141)."
+blocks = [
+    { kind = "paragraph", text = "It holds for ice (Smith, 2019) and (to a lesser degree) water." },
+    { kind = "paragraph", text = "It holds for ice (Smith, 2019) or (at least) snow." },
+    { kind = "paragraph", text = "It occurs in dogs (Smith, 2019) and (rarely) in cats." },
+    { kind = "paragraph", text = "It works for CNNs (Smith, 2019) and (RNN) models." },
+    { kind = "paragraph", text = "We tested ice (Smith, 2019), and (as expected) it melted." },
+    { kind = "paragraph", text = "It holds for ice (Smith, 2019), (Lee, 2020) and (to a lesser degree) water." },
+    { kind = "paragraph", text = "Both (Smith, 2019) and (RNN) show it." },
+    { kind = "paragraph", text = "It lies between (Smith, 2019) and (RNN)." },
+    { kind = "paragraph", text = "We use an LSTM (long short-term memory), and (Lee, 2020) showed this." },
+    { kind = "paragraph", text = "It holds (Smith, 2019) and (RNNGs; Dyer et al., 2016) here." },
+    { kind = "paragraph", text = "It holds (RNN) and (Lee, 2020) here." },
+]
+expected = [
+    "It holds for ice and (to a lesser degree) water.",
+    "It holds for ice or (at least) snow.",
+    "It occurs in dogs and (rarely) in cats.",
+    "It works for CNNs and (RNN) models.",
+    "We tested ice, and (as expected) it melted.",
+    "It holds for ice and (to a lesser degree) water.",
+    "Both Smith and (RNN) show it.",
+    "It lies between Smith and (RNN).",
+    "We use an LSTM, short for long short-term memory, and Lee showed this.",
+    "It holds (RNNGs) here.",
+    "It holds (RNN) here.",
+]
+
+[[case]]
+id = "citations-a-bracket-glued-to-an-acronym-definition-is-judged-as-spaced"
+audit = 0
+issue = 2065
+goal = "A numeric citation bracket glued to the closing bracket of a short-form definition ('(MLP)[3]', '(CNN)[12, 13]', '(RNNGs)[3]') is judged as if a space stood between them, so an aside citation goes on both runs instead of being left as ',[3]' on the first run and removed on the second (#2065, rulings of 8 Dec and 25 Dec 2026). Glued brackets after a maths call ('f(x)[3]'), a one-letter bracket ('(A)[3]'), prose ('(see above)[3]'), a single-capital name ('(Smith)[3]'), or a word ('MLP[3]') stay as printed, and the author-year rule of #1392 ('See (Smith, 2019)[12]') is unchanged."
+blocks = [
+    { kind = "paragraph", text = "A Multi-Layer Perceptron (MLP)[3] is used." },
+    { kind = "paragraph", text = "A Multi-Layer Perceptron (MLP)[3][4] is used." },
+    { kind = "paragraph", text = "A Multi-Layer Perceptron (MLP)[3], [4] is used." },
+    { kind = "paragraph", text = "We use a Convolutional Neural Network (CNN)[12] for this." },
+    { kind = "paragraph", text = "We use a Convolutional Neural Network (CNN)[12, 13] for this." },
+    { kind = "paragraph", text = "Recurrent Neural Network Grammars (RNNGs)[3] are used." },
+    { kind = "paragraph", text = "We use a Long Short-Term Memory (LSTM)[3]." },
+    { kind = "paragraph", text = "The value f(x)[3] is used." },
+    { kind = "paragraph", text = "The matrix (A)[3] is used." },
+    { kind = "paragraph", text = "It is shown (see above)[3] here." },
+    { kind = "paragraph", text = "A model (Smith)[3] is used." },
+    { kind = "paragraph", text = "The tool BERT[3] is used." },
+    { kind = "paragraph", text = "See (Smith, 2019)[12]." },
+]
+expected = [
+    "A Multi-Layer Perceptron, abbreviated as MLP, is used.",
+    "A Multi-Layer Perceptron, abbreviated as MLP, is used.",
+    "A Multi-Layer Perceptron, abbreviated as MLP, is used.",
+    "We use a Convolutional Neural Network, abbreviated as CNN, for this.",
+    "We use a Convolutional Neural Network, abbreviated as CNN, for this.",
+    "Recurrent Neural Network Grammars, abbreviated as RNNGs, are used.",
+    "We use a Long Short-Term Memory, abbreviated as LSTM.",
+    "The value f(x)[3] is used.",
+    "The matrix (A)[3] is used.",
+    "It is shown (see above)[3] here.",
+    "A model (Smith)[3] is used.",
+    "The tool Bert[3] is used.",
+    "See Smith, reference 12.",
+]
+
+[[case]]
+id = "links-a-marked-link-before-and-a-name-or-beside-a-bare-link-leaves-no-stray-join"
+audit = 0
+issue = 2204
+goal = "A link in its own marks (quotes, guillemets, emphasis, or '<…>') reads as its bare twin does before 'and' and a name ('We thank \"https://a.org/a\" and Smith here.' -> 'We thank Smith here.'), while keeping '_join_after' conditions ('We use \"https://a.org/a\" and the code here.' keeps 'and') and keeping 'and' after a parenthetical '(https://a.org/a)' before a name. A marked link or one alone in '(…)' or '<…>' joined to a bare link (or another marked/bracketed link) by a join word forms one run so no join word is left (#2204, ruling of 25 Dec 2026, replacing the last clause of #2123)."
+blocks = [
+    { kind = "paragraph", text = "We thank \"https://a.org/a\" and Smith here." },
+    { kind = "paragraph", text = "We thank \"https://a.org/a.\" and Smith here." },
+    { kind = "paragraph", text = "We thank “https://a.org/a” and Smith here." },
+    { kind = "paragraph", text = "We thank «https://a.org/a» and Smith here." },
+    { kind = "paragraph", text = "We thank *https://a.org/a* and Smith here." },
+    { kind = "paragraph", text = "We thank <https://a.org/a> and Smith here." },
+    { kind = "paragraph", text = "We thank Smith and \"https://a.org/a\" here." },
+    { kind = "paragraph", text = "We use \"https://a.org/a\" and the code here." },
+    { kind = "paragraph", text = "The tool (https://a.org/a) and Smith show it." },
+    { kind = "paragraph", text = "It is at \"https://a.org/a.\" and https://b.org/b. Then more." },
+    { kind = "paragraph", text = "It is at https://a.org/a and \"https://b.org/b.\" Then more." },
+    { kind = "paragraph", text = "It is at https://a.org/a. and \"https://b.org/b\". Then more." },
+    { kind = "paragraph", text = "It is at \"https://a.org/a\" or https://b.org/b. Then more." },
+    { kind = "paragraph", text = "The data are at (https://a.org/a) and https://b.org/b." },
+    { kind = "paragraph", text = "The data are at https://a.org/a and (https://b.org/b)." },
+    { kind = "paragraph", text = "The data are at <https://a.org/a> and https://b.org/b." },
+    { kind = "paragraph", text = "The data are at (https://a.org/a) and (https://b.org/b)." },
+    { kind = "paragraph", text = "It is at \"https://a.org/a.\" And https://b.org/b is new." },
+]
+expected = [
+    "We thank Smith here.",
+    "We thank Smith here.",
+    "We thank Smith here.",
+    "We thank Smith here.",
+    "We thank Smith here.",
+    "We thank Smith here.",
+    "We thank Smith here.",
+    "We use and the code here.",
+    "The tool and Smith show it.",
+    "It is. Then more.",
+    "It is. Then more.",
+    "It is. Then more.",
+    "It is. Then more.",
+    "The data are.",
+    "The data are.",
+    "The data are.",
+    "The data are.",
+    "It is. And is new.",
 ]
 
 [[case]]
