@@ -139,7 +139,7 @@ def test_the_pane_the_notice_box_and_the_enlarge_window_draw_the_tex(
         group = item(page, block).get_by_role("group", name=name, exact=True)
         expect(group).to_have_count(1)
         expect(group.get_by_role("math")).to_have_count(1)
-    expect(item_button(page, blocks[0])).to_have_accessible_name("Formula")
+    expect(item_button(page, blocks[0])).to_have_accessible_name("Formula Play from here")
     # while the pane is visible the notice box keeps its words alone; minimised, it draws it
     notice = beside(page, blocks[0])
     expect(notice.locator(".math-box")).to_be_hidden()

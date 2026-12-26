@@ -923,6 +923,38 @@ def _fold_open(empty: Iterable[CategoryView]) -> bool:
     return any(view.on == (view.id in usual_off) or view.choice == "silent" for view in empty)
 
 
+def _effects(
+    edits: list[dict[str, Any]], chapters: list[dict[str, Any]], s: Strings
+) -> list[dict[str, Any]]:
+    """One example per effect. Only accepted edits marked spoken contribute to heard."""
+    titles = {c.get("index"): c.get("title", "") for c in chapters}
+    groups: dict[str, dict[str, Any]] = {}
+    for edit in edits:
+        category = edit.get("category")
+        if not _audible(edit):
+            label = s("check.inactive")
+        elif edit.get("kind") == "remove":
+            label = s("check.omitted")
+        elif category in SILENT_KINDS and edit.get("kind") == "replace":
+            label = s("check.announced")
+        else:
+            label = s("check.reworded")
+        if label not in groups:
+            groups[label] = {
+                "label": label,
+                "count": 0,
+                "category": category,
+                "example": _row(edit, titles, s),
+                "active": _audible(edit),
+            }
+        groups[label]["count"] += 1
+    return list(groups.values())
+
+
+def _audible(edit: Mapping[str, Any]) -> bool:
+    return edit.get("status") == "accepted" and bool(edit.get("spoken"))
+
+
 def _categories(
     report: Mapping[str, Any] | None,
     switched_off: Iterable[str],
@@ -1359,6 +1391,7 @@ def making_card(
         "changed": error.get("error") == "settings-changed",
         "changes": changed_lines,
         "stop_wait": STOP_WAIT_MS,
+        "voice_load": False,
         "resume": False,  # the again button reads Resume: a paused job
         # a Regenerate whose chapters this version can't find (#2396) ends the same way
         # each time: the person makes the audiobook anew from the step below
@@ -1407,6 +1440,7 @@ def making_card(
         else:
             kept = s("making.kept_none")
         card.update(
+            voice_load=bool(where == "before" and failure and failure.voice_load),
             title=titles[where](),
             kept=kept if card["again"] else "",
             segments=_segments(chapters, chapters + 1 if where == "writing" else number),
@@ -1522,7 +1556,7 @@ def _prepare(
     )
     chapters = (report or {}).get("chapters", [])
     edits = (report or {}).get("edits", [])
-    spoken = sum(1 for e in edits if e.get("status") == "accepted" and e.get("spoken"))
+    spoken = sum(_audible(e) for e in edits)
     current = state.board.current
     analysing = (
         current is not None and current.kind is JobKind.SCRIPT and current.document == found.id
@@ -1630,6 +1664,7 @@ def _prepare(
         made=made,
         edit_count=len(edits),
         heard=spoken,
+        effects=_effects(edits, chapters, s),
         shown=json.dumps(shown),
         # the saved switch and model are choices the report is compared with, like the
         # controls of step 1 (#1659); left out while neither side has the chooser on, so

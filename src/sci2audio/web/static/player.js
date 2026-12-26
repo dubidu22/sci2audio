@@ -957,8 +957,14 @@ function readAlong() {
     const title = document.createElement("span");
     title.lang = text.lang;
     title.textContent = chapters[c].title;
-    now.replaceChildren(tr("player.chapter", { n: c + 1, total: chapters.length }), " ", title);
-    focusChapter.textContent = chapters[c].title;
+    const number = { n: c + 1, total: chapters.length };
+    const book = document.querySelector(".nowplaying b").textContent;
+    const same = !title.textContent.trim() || title.textContent.trim() === book.trim();
+    const position = tr("player.chapter_only", number);
+    if (same) now.replaceChildren(position);
+    else now.replaceChildren(tr("player.chapter", number), " ", title);
+    focusChapter.lang = same ? document.documentElement.lang : text.lang;
+    focusChapter.textContent = same ? position : title.textContent;
     for (const button of chapterButtons) {
       if (Number(button.dataset.chapter) === c) button.setAttribute("aria-current", "true");
       else button.removeAttribute("aria-current");

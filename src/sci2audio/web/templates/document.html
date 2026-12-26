@@ -137,6 +137,19 @@
 
   <fieldset class="field">
     <legend id="changes" tabindex="-1">{{ t('check.switches') }}</legend>
+    <details id="effects">
+      <summary>{{ t('check.effects') }}</summary>
+      {% if effects %}<p>{{ t('check.effects_hint') }}</p>{% endif %}
+      {% for group in effects %}
+      {% set row = group.example %}
+      <p><strong>{{ group.label }} · {{ group.count }}</strong><br>
+        <span{% if row.printed_is_text %} lang="{{ text_language }}"{% endif %}>{{ row.printed|truncate(160) }}</span>
+        → {% if group.active %}<span{% if row.said_is_text %} lang="{{ text_language }}"{% endif %}>{{ row.said|truncate(160) }}</span>{% else %}{{ row.status }}{% endif %}
+        {% if row.page %} · {{ t('check.page') }} {{ row.page }}{% elif row.chapter %} · <span lang="{{ text_language }}">{{ row.chapter }}</span>{% endif %}<br>
+        <a href="#examples-{{ group.category }}">{{ t('check.examples') }} · {{ group.label }}</a>
+      </p>
+      {% else %}<p>{{ t('check.unchanged') }}</p>{% endfor %}
+    </details>
     <p class="hint">{{ t('check.switches_hint') }}</p>
     {#- below the "Acronyms" switch (#1706; design section 8): what it does with the two
         settings as they stand, the settings, and the terms the analysis found. app.js shows
@@ -188,7 +201,7 @@
         <details class="examples">
           {#- the kind's name stands on the switch above: here it is for a screen reader only,
               so each line still says whose changes it opens (#1587) #}
-          <summary>{{ icon('chev', 's') }}<span>{{ t('check.category_show', n=category.total) }}<span class="name-sr">: {{ category.label }}</span></span></summary>
+          <summary id="examples-{{ category.id }}">{{ icon('chev', 's') }}<span>{{ t('check.category_show', n=category.total) }}<span class="name-sr">: {{ category.label }}</span></span></summary>
           {% if category.total > category.rows|length %}<p class="hint">{{ t('check.more', shown=category.rows|length, total=category.total) }}</p>{% endif %}
           {#- each step's reason is its own English sentence and mostly repeats the two text
               columns: the report has it, the table names the report (#1512) #}

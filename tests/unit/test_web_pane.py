@@ -285,7 +285,8 @@ def played_name(pane: str, block: int) -> tuple[str, str]:
     """The `lang` attribute of item `block`'s heading and the name on its button (#2298)."""
     found = re.search(
         rf'<h3 class="pane-name"( lang="[^"]+")?><button type="button" class="pane-play"'
-        rf' aria-labelledby="pane-name-{block}" disabled><span id="pane-name-{block}">'
+        rf' aria-labelledby="pane-name-{block} play-at-{block}"'
+        rf' disabled><span id="pane-name-{block}">'
         r"([^<]*)</span>",
         pane,
     )
@@ -408,12 +409,14 @@ def test_the_pane_has_both_buttons_drawn_disabled_and_the_first_figures_line(
         "en": (
             "Minimise the figures pane",
             "Show the figures pane",
-            "The first figure appears here",
+            "Figures, tables, formulas and code appear as you listen. "
+            "Minimise this pane for more reading space.",
         ),
         "de": (
             "Abbildungsbereich minimieren",
             "Abbildungsbereich zeigen",
-            "Die erste Abbildung erscheint hier",
+            "Abbildungen, Tabellen, Formeln und Code erscheinen beim Hören. "
+            "Minimieren Sie den Bereich für mehr Platz zum Lesen.",
         ),
     }[language]
     minimise, restore, first = words
@@ -530,8 +533,8 @@ def test_each_item_is_one_button_named_by_its_name_and_drawn_disabled(tmp_path: 
                 buttons = re.findall(r"<button[^>]*>", html)
                 assert len(buttons) == 3, html
                 assert buttons[0] == (
-                    f'<button type="button" class="pane-play" aria-labelledby="pane-name-{block}"'
-                    " disabled>"
+                    f'<button type="button" class="pane-play" aria-labelledby="pane-name-{block} '
+                    f'play-at-{block}" disabled>'
                 ), html
                 assert 'class="icon-btn pane-enlarge"' in buttons[1], html
                 assert 'class="icon-btn pane-capture"' in buttons[2], html
@@ -579,7 +582,7 @@ def test_each_item_has_an_enlarge_button_beside_its_own_named_after_it(
                 f'<button type="button" class="icon-btn pane-enlarge" data-block="{block}"'
                 f' aria-label="{name}" title="{named[2]}" disabled>'
                 '<svg class="i s" aria-hidden="true" focusable="false">'
-                '<use href="#i-enlarge"></use></svg></button>'
+                f'<use href="#i-enlarge"></use></svg>{named[2]}</button>'
             ), after
 
 

@@ -113,7 +113,8 @@
   </div>
   <p class="nowplaying">
     <b{% if head.titled %} lang="{{ view.language }}"{% endif %}>{{ head.title }}</b>
-    <span id="now">{{ t('player.chapter', n=1, total=view.chapters|length) }} <span lang="{{ view.language }}">{{ view.chapters[0].title }}</span></span>
+    {% set same_title = not view.chapters[0].title|trim or view.chapters[0].title|trim == head.title|trim %}
+    <span id="now">{% if same_title %}{{ t('player.chapter_only', n=1, total=view.chapters|length) }}{% else %}{{ t('player.chapter', n=1, total=view.chapters|length) }} <span lang="{{ view.language }}">{{ view.chapters[0].title }}</span>{% endif %}</span>
     <span id="clock" class="clock">{{ t('player.time_of', time='0:00', total=total) }}</span>
   </p>
   {% if planned %}<p id="waiting" class="waiting" role="status" hidden>{{ t('player.waiting_next') }}</p>{% endif %}
@@ -233,7 +234,7 @@
     stage with the sentence being read and its neighbours, copied from the sheet. -#}
 <section class="focus-view" id="focus-view" aria-label="{{ t('listen.focus') }}" tabindex="-1" hidden>
   <div class="focus-top">
-    <h2 id="focus-title" class="focus-title"><b{% if head.titled %} lang="{{ view.language }}"{% endif %}>{{ head.title }}</b> · <span id="focus-chapter" lang="{{ view.language }}">{{ view.chapters[0].title }}</span></h2>
+    <h2 id="focus-title" class="focus-title"><b{% if head.titled %} lang="{{ view.language }}"{% endif %}>{{ head.title }}</b> · <span id="focus-chapter" lang="{{ t('common.language') if same_title else view.language }}">{{ t('player.chapter_only', n=1, total=view.chapters|length) if same_title else view.chapters[0].title }}</span></h2>
     {#- its own View button (#2323, spec #2294 decision 21), since the sheet's is hidden here:
         not at the stage's foot, which is drawn only while the keys are on. The switches change
         what the page shows after Focus, and the side panel is left out, as P does nothing
