@@ -302,7 +302,7 @@ def test_after_page_is_read_from_the_abbreviation_list() -> None:
         # S1: "i. S. d." only before a law's paragraph, article or subsection
         ("Daten i. S. d. § 3 BDSG.", "Daten im Sinne des § 3 BDSG."),
         ("Daten i.S.d. § 3 BDSG.", "Daten im Sinne des § 3 BDSG."),
-        ("Daten i. S. d. §§ 3 und 4.", "Daten im Sinne des §§ 3 und 4."),
+        ("Daten i. S. d. §§ 3 und 4.", "Daten im Sinne der Paragrafen 3 und 4."),
         ("Daten i. S. d. Art. 4 DSGVO.", "Daten im Sinne des Artikel 4 DSGVO."),
         ("Daten i. S. d. Abs. 2 hier.", "Daten im Sinne des Absatz 2 hier."),
         ("Daten i. S. d. DSGVO.", "Daten i. S. d. DSGVO."),

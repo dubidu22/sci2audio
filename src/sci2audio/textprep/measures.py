@@ -2,7 +2,9 @@
 # (primes and degree signs are what these rules are about)
 """Measures written with primes (#2728): coordinates ("52°31′N"), a height in feet and inches
 ("6'2\" tall") and an inch size ("a 3.5\" disk"). The voices skip the primes, so "6'2\"" was heard
-as "sixty-two". The numbers themselves are left to the other rules of the numbers step."""
+as "sixty-two". English versions are here too: "v1.2", "version 2.0.1" (#2729).
+
+The numbers themselves are left to the other rules of the numbers step."""
 
 from __future__ import annotations
 
@@ -13,6 +15,9 @@ from sci2audio.textprep.notation import Candidate
 
 # not in the unit list, whose amounts get a comma: "1920 by 1,080 pixels"
 _PIXELS = re.compile(r"(?P<n>\d+)(?P<i> ?px)(?!\w)")
+# the voice says "two zero one"; "1.2.3-4" is left, its parts are no plain numbers
+_VERSION = re.compile(r"(?i:\bversion|\brelease) (?P<n>\d+(?:\.\d+){2,3})(?![\w-]|\.\w)")
+_V = re.compile(r"(?<![\w.\-/])v(?P<n>\d+(?:\.\d+){1,3})(?![\w-]|\.\w)")
 _ONE, _TWO = "['′’]", "(?:[\"″”]|''|′′|’’)"
 _N = r"\d{1,2}(?:[.,]\d+)?"
 _COORDINATE = re.compile(
@@ -59,6 +64,22 @@ def primes_read(text: str, language: str) -> Iterator[Candidate]:
             yield _read(match, "to", towards[to], "", "")
     if language != "en":
         return
+    for match in _V.finditer(text):
+        parts = match["n"].split(".")
+        # as a second run reads "version 2.0" and "version 0.10", with its zeros
+        if len(parts) > 2 or (parts[0] != "0" and parts[-1].endswith("0")):
+            number = " point ".join(parts)
+        elif parts[-1].endswith("0"):
+            number = f"{parts[0]} point {' '.join(parts[1])}"
+        else:
+            number = match["n"]
+        yield Candidate(
+            *match.span(), f"version {number}", f'"{match[0]}" read as "version {number}"'
+        )
+    for match in _VERSION.finditer(text):
+        for dot in re.finditer(r"\.", match["n"]):
+            at = match.start("n") + dot.start()
+            yield Candidate(at, at + 1, " point ", f'"." in "{match["n"]}" read as "point"')
     for match in _PIXELS.finditer(text):
         yield _read(match, "i", "pixel" if match["n"] == "1" else "pixels")
     for match in _FEET.finditer(text):

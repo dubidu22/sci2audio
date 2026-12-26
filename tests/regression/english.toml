@@ -13121,3 +13121,20 @@ expected = [
     '''The line has 10 gigabits per second or 100 megabits per second for 1920 by 1080 pixels.''',
     '''He said "in 1995" that f'(x) at 20 degrees C and the 45 degrees N-terminal stay.''',
 ]
+
+[[case]]
+id = "sections-articles-and-versions"
+audit = 0
+issue = 2729
+language = "en"
+goal = "'§§' is 'sections', the voice says 'section section'; 'Art. 5' and 'v1.2' are read in full."
+blocks = [
+    { kind = "paragraph", text = "§§ 5-7 and Art. 5(1) apply, as do §§ 9 and 10." },
+    { kind = "paragraph", text = "It runs on v1.2, v2.0.1 and version 3.0.4." },
+    { kind = "paragraph", text = "Art. history, Modern Art. 5 people, Smith v. 2.5 and § 5 stay." },
+]
+expected = [
+    "Sections 5 to 7 and Article 5(1) apply, as do sections 9 and 10.",
+    "It runs on version 1.2, version 2 point 0 point 1 and version 3 point 0 point 4.",
+    "Art. history, Modern Art. 5 people, Smith v. 2.5 and § 5 stay.",
+]

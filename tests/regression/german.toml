@@ -2929,10 +2929,10 @@ goal = "'ff.' before a law's name ('StGB', 'UrhG') ends no sentence: the citatio
 language = "de"
 blocks = [{ kind = "paragraph", text = "Siehe §§ 185 ff. StGB dazu. Es gilt § 69a ff. UrhG. Mehr steht auf S. 12 ff. Dort endet es." }]
 expected = [
-    "Siehe §§ 185 folgende StGB dazu. Es gilt § 69a folgende UrhG. Mehr steht auf Seite 12 folgende. Dort endet es.",
+    "Siehe Paragrafen 185 folgende StGB dazu. Es gilt § 69a folgende UrhG. Mehr steht auf Seite 12 folgende. Dort endet es.",
 ]
 utterances = [
-    "Siehe §§ 185 folgende StGB dazu.",
+    "Siehe Paragrafen 185 folgende StGB dazu.",
     "Es gilt § 69a folgende UrhG.",
     "Mehr steht auf Seite 12 folgende.",
     "Dort endet es.",
@@ -11123,4 +11123,19 @@ expected = [
     '''Es liegt bei 52 Grad 31 Minuten Nord, 13 Grad 24 Minuten Ost und 52 Komma 5 Grad Nord.''',
     '''Das Netz hat 110/230 Volt, 50/60 Hertz und 100 Megabit pro Sekunde.''',
     '''Bei 20 Grad C blieb 3 Viertel der Probe.''',
+]
+
+[[case]]
+id = "de-sections-of-a-law"
+audit = 0
+issue = 2729
+language = "de"
+goal = "'§§' ist 'Paragrafen', die Stimme lässt es weg; 'S.' nach einem Paragrafen ist 'Satz'."
+blocks = [
+    { kind = "paragraph", text = "Es gelten §§ 5 ff. BGB und § 6 S. 2 BGB." },
+    { kind = "paragraph", text = "Das ist ein Mangel i. S. d. §§ 5, 6 BGB, nicht i. S. d. § 7 BGB." },
+]
+expected = [
+    "Es gelten Paragrafen 5 folgende BGB und § 6 Satz 2 BGB.",
+    "Das ist ein Mangel im Sinne der Paragrafen 5, 6 BGB, nicht im Sinne des § 7 BGB.",
 ]

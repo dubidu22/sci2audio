@@ -83,6 +83,17 @@ _EXTENT = re.compile(
 )
 
 
+# "§§ 5-7": English says "section section", German nothing (#2729)
+_SECTIONS = re.compile(r"(?P<short>§\s?§\s?)(?=\d)")
+# the list reads "im Sinne des" before one paragraph
+_IN_THE_SENSE = re.compile(r"(?<![\w.])i\.\s?S\.\s?d\.(?=\s?\u00a7\s?\u00a7)")
+_SENTENCE_START = re.compile(r"(?:\A|[.!?]\s)\Z")
+_ARTICLE = re.compile(
+    r"(?<![\w.])(?<!\b[Mm]odern )(?<!\b[Ff]ine )(?P<short>(?:Art|art|Arts|arts)\.\s?)"
+    r"(?=\d+(?:\(|[a-z]?(?!\w)))"
+)
+
+
 def short_forms(text: str, language: str) -> Iterator[ShortForm]:
     """The short forms of `text` whose surroundings make them certain, each with its full stop
     and the words read, in text order."""
@@ -99,8 +110,18 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
             if text.rfind("(", max(0, match.start() - 80), match.start() + 1) >= 0
         ]
         found += [ShortForm(*match.span("stop"), "") for match in _unit_stop().finditer(text)]
+        for match in _ARTICLE.finditer(text):
+            words = "articles " if "s" in match[0] else "article "
+            capital = match[0][0].isupper()
+            found.append(ShortForm(*match.span("short"), words.capitalize() if capital else words))
+    if language in ("en", "de"):
+        for match in _SECTIONS.finditer(text):
+            starts = _SENTENCE_START.search(text[max(0, match.start() - 2) : match.start()])
+            words = "Paragrafen " if language == "de" else "Sections " if starts else "sections "
+            found.append(ShortForm(*match.span("short"), words))
     if language == "de":
         found += [ShortForm(*match.span(), _BOOK[match[0]]) for match in _EXTENT.finditer(text)]
+        found += [ShortForm(*m.span(), "im Sinne der") for m in _IN_THE_SENSE.finditer(text)]
     yield from sorted(found)
 
 
