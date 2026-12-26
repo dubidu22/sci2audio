@@ -334,7 +334,7 @@ class RowRules:
             and letter.text.strip().isalpha()
             and letter.size >= self.settings.drop_capital * row.size
             and first.page == row.page
-            and opening.box.y1 > (row.box.y0 + row.box.y1) / 2
+            and boxed(opening).y1 > (row.box.y0 + row.box.y1) / 2
         )
 
     def _indented(self, rows: list[Row], row: Row) -> bool:
