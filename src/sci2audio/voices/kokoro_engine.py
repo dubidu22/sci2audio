@@ -72,9 +72,9 @@ from sci2audio.voices.errors import EngineError, InvalidInputError, ModelNotFoun
 from sci2audio.voices.espeak import hand_espeak_data
 from sci2audio.voices.letters import (
     english_spans,
+    known_letters,
     letter_speed,
     per_sound,
-    plain_letters,
     speed_tensor,
 )
 from sci2audio.voices.runtime import prepare_environment
@@ -357,8 +357,9 @@ class KokoroSession:
             raise InvalidInputError(f"unknown Kokoro voice {request.voice.key!r}")
         speed = _speed(request.parameters.values.get("speed", 1.0))
         letters = letter_speed(request.parameters.values.get("letter_speed", 1.0))
-        # a maths letter the script keeps as printed ("2 𝑚 + 1") is said as its letter (#1087)
-        text = plain_letters(request.text)
+        # a maths letter the script keeps as printed ("2 𝑚 + 1") is said as its letter (#1087),
+        # and a letter the front end does not know as the one it knows ("Nguyễn", #2707)
+        text = known_letters(request.text)
 
         try:
             code = engine_language(voice.language)
