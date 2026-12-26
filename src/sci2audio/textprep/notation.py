@@ -1024,13 +1024,14 @@ def marked_symbols(language: str) -> str:
 
 # A mark over a symbol tells an estimate or a mean from the value itself (#2709): over a single
 # letter ("θ̂", "P̂n", "ŷ"), or loose beside a short symbol, as a PDF gives it ("ρˆ", "ˆg0",
-# "y¯(x)"). A word's accent has more letters around it ("rôle", "Muˆller"); a loose mark between
+# "y¯(x)"). A word's accent has more letters around it ("rôle", "Muˆller") or stands on the vowel
+# that ends a short one ("ko¯", the rule of Go); a loose mark between
 # two symbols may belong to either ("x˜ y"), and one after a quantity is no symbol's ("10 kHzˆ")
 _LOOSE = {"\u02c6": "\u0302", "\u00af": "\u0304", "\u02dc": "\u0303"}
 _OVER = re.compile(
     r"(?<![^\W\d_])[^\W\d_](?P<over>[\u0302\u0303\u0304\u0305\u0307\u20d7])"
     r"(?![\u0300-\u036f]|[^\W\d_]{2})"
-    r"|(?<!\w)(?<!\d\s)[^\W\d_]{1,2}(?P<after>[\u02c6\u00af\u02dc])"
+    r"|(?<!\w)(?<!\d\s)(?![A-Za-z][aeiou][\u02c6\u00af\u02dc])[^\W\d_]{1,2}(?P<after>[\u02c6\u00af\u02dc])"
     r"(?![\u0300-\u036f]|[^\W\d_]|\s[^\W\d_](?![^\W\d_]))"
     r"|(?<![\w\u0300-\u036f])(?P<ahead>[\u0302\u0303\u0304\u02c6\u00af\u02dc])"
     r"(?=[\u0370-\u03ff]|[^\W\d_](?![^\W\d_]{2}))"
