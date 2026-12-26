@@ -1501,7 +1501,11 @@ _QUARTER = re.compile(
 def _quarter_ending(text: str, start: int) -> str:
     """The ending with no article: "ab zweitem Quartal", else "zweites Quartal"."""
     previous = _PREVIOUS_WORD.search(_before_read(text, start))
-    return "em" if previous and previous["word"].lower() in {*_BARE_DATIVE, "ab", "seit"} else "es"
+    return (
+        "em"
+        if previous and previous["word"].lower() in {*_BARE_DATIVE, "von", "mit", "bei"}
+        else "es"
+    )
 
 
 def _quarters(text: str) -> list[Candidate]:
