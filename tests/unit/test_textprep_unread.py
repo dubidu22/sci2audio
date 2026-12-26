@@ -1012,6 +1012,8 @@ def test_the_abbreviations_step_assembles_no_unread_spans_and_maps_no_positions(
             "sci2audio.textprep.declension.declined",
             "sci2audio.textprep.months.month_readings",
             "sci2audio.textprep.verses.verses",
+            # words only: "in Min. 3", read before the word list (#2771)
+            "sci2audio.textprep.short_forms.certain_forms",
             # words only: weekdays, "w/o", "b. 1685" (#2710)
             "sci2audio.textprep.short_forms.short_forms",
             # whether a link starts close by, before the links step is asked (#253)

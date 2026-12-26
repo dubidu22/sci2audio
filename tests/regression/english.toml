@@ -13607,3 +13607,20 @@ expected = [
     "It is open 10 a.m. to 5 p.m. for scans of L4 to L5 and L5 to S1.",
     "The C3–C4 bond broke in 2 thirds of the runs.",
 ]
+
+[[case]]
+id = "spaced-panels-ordinals-and-hours"
+audit = 0
+issue = 2771
+language = "en"
+goal = "A range of panels printed with a space after the figure's number is said with 'to'; two ordinals with a slash are joined with 'and', and 'h' after a clock time is said."
+blocks = [
+    { kind = "paragraph", text = "Fig. 3 A–C shows the 2nd/3rd grade." },
+    { kind = "paragraph", text = "At 09:30 h she left." },
+    { kind = "paragraph", text = "Fig. 3 B-cell counts rose." },
+]
+expected = [
+    "Figure 3 A to C shows the 2nd and 3rd grade.",
+    "At 09:30 hours she left.",
+    "Figure 3 B-cell counts rose.",
+]

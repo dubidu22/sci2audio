@@ -11499,3 +11499,20 @@ expected = [
     "Das Urteil vom fünften März 2020, Randnummer 12, nennt an 5 von 7 Tagen einen Typ-2-Fehler der SS 19 hundert 42.",
     "Im Wintersemester 2019/20 und im Sommersemester 2020 waren es 40 Stunden pro Woche, siehe Punkt 5 und Position 3.",
 ]
+
+[[case]]
+id = "de-minutes-hours-issues-and-directions"
+audit = 0
+issue = 2771
+language = "de"
+goal = "'Min.' nach 'in', 'ab' oder 'bis' ist die Minute, am Satzanfang das Minimum; Hefte, Himmelsrichtungen und 'kath.' werden ausgesprochen."
+blocks = [
+    { kind = "paragraph", text = "In Min. 3 und ab Min. 10 stieg der Wert, siehe Abb. 3 A–C." },
+    { kind = "paragraph", text = "Min. 5 Personen kamen in die kath. Kirche östl. von Bonn, 50° nördl. Breite." },
+    { kind = "paragraph", text = "Der Preis inkl. MwSt. steht in Bd. 3, H. 2, für die Sek. II." },
+]
+expected = [
+    "In Minute 3 und ab Minute 10 stieg der Wert, siehe Abbildung 3 A bis C.",
+    "Minimal 5 Personen kamen in die katholische Kirche östlich von Bonn, 50 Grad nördlicher Breite.",
+    "Der Preis inklusive Mehrwertsteuer steht in Band 3, Heft 2, für die Sekundarstufe 2.",
+]
