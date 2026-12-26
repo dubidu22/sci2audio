@@ -11077,3 +11077,16 @@ expected = [
     "Es kostet ein Dollar und eine Milliarde US-Dollar dazu.",
     "Der Kurs EUR/USD und Preise in USD bleiben.",
 ]
+
+[[case]]
+id = "de-statistics-a-power-after-a-hat-or-a-bar"
+audit = 0
+issue = 2709
+language = "de"
+goal = "Eine Hochzahl nach Dach oder Querstrich wird mitgelesen, auch im ersten Lauf."
+blocks = [
+    { kind = "paragraph", text = "Hier stehen Σ̂⁻¹, Û⁴ und x̄²." },
+]
+expected = [
+    "Hier stehen Σ-Dach hoch minus 1, U-Dach hoch 4 und x-quer Quadrat.",
+]

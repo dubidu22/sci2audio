@@ -293,7 +293,7 @@ _SILENT_MARKS = SilentMarks(
     before={"¬": "not", "∑": "sum", "∏": "product"},
     over=OVER_EN,
     h_bar="h-bar",
-    powers={"²": "squared", "³": "cubed"},
+    powers={"²": "squared", "³": "cubed", "^": "to the power of"},
 )
 _SQUARED_WORDS = frozenset({*_SQUARED_NAMES.values(), _PARTIAL + _SQUARED_NAMES["η"]})
 _WORDS = Words(

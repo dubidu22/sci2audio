@@ -13041,3 +13041,18 @@ expected = [
     "The EUR/USD rate and all prices in USD stay.",
     "It cost $5, €20 or £3 million.",
 ]
+
+[[case]]
+id = "statistics-a-power-after-a-hat-or-a-bar"
+audit = 0
+issue = 2709
+language = "en"
+goal = "A raised number after a hat or a bar goes with it, on the first run too; the voice skips it otherwise."
+blocks = [
+    { kind = "paragraph", text = "We need Σ̂⁻¹, Û⁴ and x̄¹⁰ here." },
+    { kind = "paragraph", text = "It is X̂⁻¹Y and x̄² here." },
+]
+expected = [
+    "We need Σ-hat to the power of minus 1, U-hat to the power of 4 and x-bar to the power of 10 here.",
+    "It is X-hat to the power of minus 1 Y and x-bar squared here.",
+]

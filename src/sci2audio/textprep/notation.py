@@ -1058,14 +1058,14 @@ _LOOSE = {"\u02c6": "\u0302", "\u00af": "\u0304", "\u02dc": "\u0303"}
 _SYMBOL = r"[^\W\d_\u00b2\u00b3\u00b9\u2070-\u209c]"
 _OVER = re.compile(
     rf"(?<![^\W\d_]){_SYMBOL}(?P<over>[\u0302\u0303\u0304\u0305\u0307\u20d7])"
-    r"(?![\u0300-\u036f]|[^\W\d_]{2})"
+    rf"(?![\u0300-\u036f]|{_SYMBOL}{{2}})"
     r"|(?<![\w\u00b0])(?<!\d\s)(?![A-Za-z][aeiou][\u02c6\u00af\u02dc])"
     rf"{_SYMBOL}{{1,2}}(?P<after>[\u02c6\u00af\u02dc])"
     r"(?![\u0300-\u036f]|[^\W\d_]|\s[^\W\d_](?![^\W\d_]))"
     # after the "x" of a product too, which is a word on a second run: "2x¯g" is "2 times bar g"
     r"|(?:(?<![\w\u0300-\u036f])(?<!\d\s(?=[\u00af\u02dc]))(?<!/(?=[\u00af\u02dc]))|(?<=\d[xX])(?=[\u00af\u02dc]))"
     r"(?P<ahead>[\u0302\u0303\u0304\u02c6\u00af\u02dc])"
-    r"(?=[\u0370-\u03ff]|[^\W\d_](?![^\W\d_]{2}))"
+    r"(?=[\u0370-\u03ff]|[A-Za-z](?![^\W\d_]{2}))"
 )
 # ... or loose between a number or a slash and a symbol: "3 ¯x" is no "3 bars x", "2/¯x" no "2
 # per bar". A hat there may be a power sign ("2ˆn")
@@ -1075,19 +1075,24 @@ _AFTER_NUMBER = re.compile(
 )
 # not a name's initial ("Â. Smith"), nor "ñ", which is a letter of its own
 _MARKED_LETTER = re.compile(
-    r"(?<![^\W\d_])(?<![\u00a8\u00af\u00b4\u00b8\u02c6\u02c7\u02d8-\u02dd])(?![\u00f1\u00d1])[^\x00-\x7f\W\d_](?![^\W\d_\u00b2\u00b3]|[\u0300-\u036f'\u2019])"
+    r"(?<![^\W\d_])(?<![\u00a8\u00af\u00b4\u00b8\u02c6\u02c7\u02d8-\u02dd])(?![\u00f1\u00d1])[^\x00-\x7f\W\d_](?![^\W\d_\u00b2\u00b3\u00b9\u2070\u2074-\u2079]|[\u0300-\u036f'\u2019])"
 )
-_POWER_AFTER = re.compile(r"[\u00b2\u00b3](?![\w\u2070-\u207f])")
+_POWER_AFTER = re.compile(
+    r"[\u207a\u207b]?[\u00b2\u00b3\u00b9\u2070\u2074-\u2079]+(?![\d_\u2070-\u207f])"
+)
 
 
 def _marks_over(plain: str, said: SilentMarks) -> Iterator[tuple[int, int, str]]:
-    """The marks over a symbol, each with the words that replace it. A square or a cube after
-    one goes with it: no other rule sees a power of a word."""
+    """The marks over a symbol, each with the words that replace it. A raised number after
+    one goes with it: no other rule sees a power of a word ("\u03a3\u0302\u207b\u00b9")."""
 
     def after(at: int, words: str) -> tuple[int, str]:
         power = _POWER_AFTER.match(plain, at)
         if power:
-            return power.end(), f"{words} {said.powers[power.group()]}"
+            raised = power.group()
+            read = said.powers.get(raised) or f"{said.powers['^']} {exponent_words(raised)}"
+            apart = " " if plain[power.end() : power.end() + 1].isalpha() else ""
+            return power.end(), f"{words} {read}{apart}"
         return at, f"{words} " if plain[at : at + 1].isalnum() else words
 
     for m in _OVER.finditer(plain):
