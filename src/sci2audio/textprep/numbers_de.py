@@ -1102,6 +1102,12 @@ def _years(
         if match["er"]:
             continue  # a decade, above
         start, end = match.span("year")
+        if (
+            end - start == 4
+            and text[end - 2 : end] == "00"
+            and _LETTER_POWER_AFTER.match(text, end)
+        ):
+            continue  # "1500 n²": after "15 hundert " a second run would read the power (#2758)
         year = _is_year(text, start, end, spans, worded, removed) or _bare_year(
             text, start, end, removed, after, worded
         )
