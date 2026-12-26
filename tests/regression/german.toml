@@ -11535,7 +11535,7 @@ expected = [
 ]
 
 [[case]]
-id = "hoehen-herrscher-und-dosen"
+id = "de-hoehen-herrscher-und-dosen"
 audit = 0
 issue = 2776
 language = "de"
