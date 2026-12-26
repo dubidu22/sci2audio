@@ -11354,3 +11354,33 @@ expected = [
     "Es dauerte 1 bis eineinhalb Stunden, dann eineinhalb bis 2 Stunden und ein halb bis 1 Stunde.",
     "Rühren für 2 bis zweieinhalb Stunden, also 1 bis 1 und ein Viertel.",
 ]
+
+[[case]]
+id = "de-short-forms-a-number-that-counts-no-pictures"
+audit = 0
+issue = 2735
+language = "de"
+goal = "Nach einem Exponenten oder der Nummer einer Quelle zählt die Zahl keine Abbildungen (#2735)."
+blocks = [
+    { kind = "paragraph", text = "Es gilt 1–1−t⁻⁴ Abb." },
+    { kind = "paragraph", text = "Siehe Quelle 1 Abb. und 10² Tab." },
+    { kind = "paragraph", text = "Das Buch hat 12 Abb. und 3 Tab." },
+]
+expected = [
+    "Es gilt 1 bis 1−t hoch minus 4 Abb.",
+    "Siehe Quelle 1 Abb. und 10 hoch 2 Tab.",
+    "Das Buch hat 12 Abbildungen und 3 Tabellen.",
+]
+
+[[case]]
+id = "de-links-in-a-list-with-semicolons"
+audit = 0
+issue = 2746
+language = "de"
+goal = "Links in einer Liste mit Semikolon und Bindewort fallen samt den Zeichen weg (#2746)."
+blocks = [
+    { kind = "paragraph", text = "Wir teilen die Daten https://a.org/x; und https://b.org/y; und https://c.org/z." },
+]
+expected = [
+    "Wir teilen die Daten.",
+]

@@ -82,6 +82,9 @@ _EXTENT = re.compile(
     rf"|(?<=\d S\. )(?P<with>m\.)(?= {_COUNTED})"
 )
 
+# ... but the number of a power or of a source counts nothing: "10 hoch 2 Abb.", "Quelle 1 Abb."
+_NO_COUNT = re.compile(r"\b(?:hoch|Quellen?)(?:,? (?:\d+|minus|Komma|bis|und))+ \Z")
+
 
 # "§§ 5-7": English says "section section", German nothing (#2729)
 _SECTIONS = re.compile(r"(?P<short>§\s?§\s?)(?=\d)")
@@ -120,7 +123,11 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
             words = "Paragrafen " if language == "de" else "Sections " if starts else "sections "
             found.append(ShortForm(*match.span("short"), words))
     if language == "de":
-        found += [ShortForm(*match.span(), _BOOK[match[0]]) for match in _EXTENT.finditer(text)]
+        found += [
+            ShortForm(*match.span(), _BOOK[match[0]])
+            for match in _EXTENT.finditer(text)
+            if not _NO_COUNT.search(text, max(0, match.start() - 40), match.start())
+        ]
         found += [ShortForm(*m.span(), "im Sinne der") for m in _IN_THE_SENSE.finditer(text)]
     yield from sorted(found)
 

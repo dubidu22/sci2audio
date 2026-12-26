@@ -34,12 +34,17 @@ _GENOTYPE = re.compile(
 _COMPOUND = re.compile(
     rf"(?<=[^\W_])(?P<one>{_SIGN})/(?P<two>{_SIGN})-(?=[^\W\d_])",
 )
-# raised signs: a charge with its number, and a minus, which the voices call "dash"
+# raised signs: a charge with its number, and a minus, which the voices call "dash". Not after a
+# raised number ("a¹²⁺") or the "x" of a product, which a second run reads "times" ("2 x²⁺")
 _CHARGE = re.compile(
-    rf"(?<=[^\W\d_])(?P<count>[²³⁴])(?P<sign>[⁺⁻])(?![\w{_RAISED}])(?P<hyphen>{_HYPHEN})"
+    rf"(?<=[^\W\d_{_RAISED}])(?<!\d[xX])(?<!\d [xX])"
+    rf"(?P<count>[²³⁴])(?P<sign>[⁺⁻])(?![\w{_RAISED}])(?P<hyphen>{_HYPHEN})"
     rf"|(?<=[₀-₉])(?P<count2>[²³⁴])(?P<sign2>[⁺⁻])(?![\w{_RAISED}])(?P<hyphen2>{_HYPHEN})"
 )
-_RAISED_MINUS = re.compile(rf"(?<=[^\W_]|[₀-₉])⁻(?![{_RAISED}])(?P<hyphen>{_HYPHEN})")
+_RAISED_MINUS = re.compile(
+    rf"(?:(?<=[^\W_{_RAISED}])|(?<=[₀-₉]))(?<!\d[xX])(?<!\d [xX])"
+    rf"⁻(?![{_RAISED}])(?P<hyphen>{_HYPHEN})"
+)
 _MARKER = (
     r"(?:CD\d+[a-zA-Z]?|HER2|ER|PR|HR|HIV|HPV|HBV|HCV|EBV|PD-?L?1|HLA-DR|F[Oo][Xx][Pp]3|Ly6[CG]"
     r"|Sca-?1|GFP|B220|EpCAM|IgM|IgD|[Ll]in)"
