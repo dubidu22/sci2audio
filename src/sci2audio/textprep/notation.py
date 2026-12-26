@@ -884,10 +884,10 @@ def roman_candidates(
 OPERATOR_AHEAD = r"\s*(?:\u0338=|=\u0338|[=<>≤⩽≦≥⩾≧≠≪≫])"
 THEN_OPERATOR = f"(?={OPERATOR_AHEAD})"
 # a test statistic that a df bracket may follow ("t(34)", "χ2(1, N = 100)")
-TEST_STATISTIC = r"(?<![\w′'])(?:[tFrHUWzG]|χ[2²]?|X2)"
-# a Latin "X2" before a df bracket and "=" is a chi-square, as "χ2" is, in either language
-# (#1120)
-LATIN_CHI = re.compile(r"(?<![\w′'])X2(?= ?\(\s*\d[^()]*\)\s*=)")
+TEST_STATISTIC = r"(?<![\w′'])(?:[tFrHUWzG]|χ[2²]?|X2|[Cc]hi2)"
+# a Latin "X2" or "chi2" before a df bracket and "=" is a chi-square, as "χ2" is, in either
+# language (#1120, #2694)
+LATIN_CHI = re.compile(r"(?<![\w′'])(?:X2|[Cc]hi2)(?= ?\(\s*\d[^()]*\)\s*=)")
 # the letter may carry a "p" for partial (ηp², η²p)
 _SQUARED = re.compile(
     r"(?<![\w′'])(?P<name>[Rrηωεχ])(?P<p1>p)?(?:(?P<sup>²)|(?P<two>2))(?P<p2>p)?(?![\w²])"
@@ -931,6 +931,8 @@ def odds_ratios(plain: str, words: str) -> list[Candidate]:
 # the numbers step reads the colon "to", and the units step reads a unit after the number
 # behind it, as a second run reads it after "3 to 4" (#565): one rule for both
 UNSIGNED = r"\d+(?:\.\d+)?"
+# the grouped number of a scale or dilution, after "1:" only: "1:10,000" (#2694)
+SCALE = r"\d{1,3}(?:,\d{3})+"
 # a ratio not after a hyphen: "10-23:3" is a hyphenated pair, left as printed; before or after
 # a number's glued "x" only where the caller says the units step reads it (`x_read`). A
 # braced or bracketed exponent's closing bracket counts as such a number, as `_AFTER_X` in
@@ -938,16 +940,20 @@ UNSIGNED = r"\d+(?:\.\d+)?"
 _RATIO = re.compile(
     r"(?:(?<![\w.:/,-])(?<!-\n)"
     r"|(?<=[\d" + SUPERSCRIPTS + r"})][xX])|(?<=[\d" + SUPERSCRIPTS + r"})] [xX]))"
-    r"(?P<a>" + UNSIGNED + r"):(?P<b>" + UNSIGNED + r")"
+    r"(?P<a>" + UNSIGNED + r"):(?P<b>(?<=(?<!\d)1:)" + SCALE + "|" + UNSIGNED + r")"
     r"(?:(?![\w:/^]|[.,]\d)|(?P<x>(?=[xX])))"
 )
 _TIME_BEFORE = re.compile(
     r"(?i:\b(?:at|from|until|till|by|before|after|around|between|and|to)\s+)\Z"
 )
 _TIME_AFTER = re.compile(r"\s*(?:[ap]\.?m\b\.?|h\b|hrs?\b|hours?\b|o'clock)", re.IGNORECASE)
+# the start of a range of clock times: "9:15\u201317:30" (#2694)
+_TIME_RANGE_BEFORE = re.compile(r"(?<![\w.:,/-])(?:[01]?\d|2[0-4]):[0-5]\d\s*[\u2013\u2014]\s*\Z")
 # a range after "8:64" makes it a volume and its pages; "to" is how the numbers step reads
 # that range
 _RANGE_AFTER = re.compile(r"\s*(?:[\u2013\u2012\u2014-]|\s+to\s)\s*\d")
+# ... but "1:1,000\u20131:5,000" is a range of scales, both read
+_SCALE_RANGE_AFTER = re.compile(r"\s*[\u2013\u2014]\s*1:(?:\d{3}|\d{1,3},\d{3})")
 
 
 def ratios(text: str, x_read: Callable[[str, int], bool] | None = None) -> list[Candidate]:
@@ -965,7 +971,8 @@ def ratios(text: str, x_read: Callable[[str, int], bool] | None = None) -> list[
         number_end = _number_before_x(text, match.start())
         if number_end is not None and (x_read is None or not x_read(text, number_end)):
             continue  # "0x2:1": likewise
-        if _RANGE_AFTER.match(text, match.end()):
+        scales = match["a"] == "1" and _SCALE_RANGE_AFTER.match(text, match.end())
+        if _RANGE_AFTER.match(text, match.end()) and not scales:
             continue  # "8:64–77": a volume and its pages
         if _is_time(text, match) or standard_year(text, match):
             continue
@@ -1040,7 +1047,10 @@ def _is_time(text: str, match: re.Match[str]) -> bool:
         return False
     if int(hours) > 24 or int(minutes) > 59:
         return False
+    if minutes.startswith("0"):
+        return True  # "14:00", "8:05": no ratio is printed so
     return bool(
         _TIME_BEFORE.search(text_before(text, match.start()))
+        or _TIME_RANGE_BEFORE.search(text_before(text, match.start()))
         or _TIME_AFTER.match(text, match.end())
     )

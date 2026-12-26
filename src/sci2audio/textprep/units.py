@@ -98,6 +98,7 @@ from sci2audio.textprep.notation import (
     FRACTION_POWER,
     LEFT_ARROW_TAIL,
     RANGE_TO_EN,
+    SCALE,
     SEE_CHAIN_DE,
     SLANTED_LETTERLIKE,
     SUPER,
@@ -168,7 +169,7 @@ _NUMBER_DECIMAL_COMMA = re.compile(
     _NUMBER_START + r"(?:\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?|[.,]\d+)" + _EXPONENT
 )
 # the number after a ratio's colon, which `_NUMBER_START` leaves for a clock time ("10:30")
-_RATIO_SECOND = re.compile(UNSIGNED + _EXPONENT)
+_RATIO_SECOND = re.compile(f"(?:{SCALE}|{UNSIGNED})" + _EXPONENT)
 _SIGNS = "+-\u2212\u00b1"  # a sign before "1": "-1 °C" is "minus 1", not "minus ein"
 _POWERS = {
     "\u00b2": 2,
@@ -857,8 +858,23 @@ def _pressures(text: str, table: _Table) -> Iterator[Reading]:
         yield _reads(*found.span("unit"), f" {table.by_form['mmHg'].plural}")
 
 
+# "M" alone is molar or million (#2588); before a reagent it is molar, in both languages
+_REAGENT = (
+    r"(?:NaOH|KOH|LiOH|HCl|HNO3|HNO₃|H2SO4|H₂SO₄|NaCl|KCl|LiCl|NH4Cl|NH₄Cl|MgCl2|MgCl₂"
+    r"|CaCl2|CaCl₂|NaHCO3|NaHCO₃|Na2CO3|Na₂CO₃|Tris|HEPES|EDTA|urea|guanidine|sucrose|glucose"
+    r"|sorbitol|imidazole|sodium|potassium|Harnstoff|Natronlauge|Salzsäure|Schwefelsäure)"
+)
+_MOLAR = re.compile(rf"(?<=\d)[ \u00a0](?P<unit>M)(?=[ \u00a0]{_REAGENT}(?![^\W\d_]))")
+
+
+def _molar(text: str) -> Iterator[Reading]:
+    """Each "M" after a number and before a reagent: "1 M NaOH" is "1 molar NaOH" (#2694)."""
+    for found in _MOLAR.finditer(text):
+        yield _reads(*found.span("unit"), "molar")
+
+
 def _found(text: str, table: _Table, editions: bool = False) -> Iterator[Reading]:
-    listed = [*_sexes(text, table.language), *_pressures(text, table)]
+    listed = [*_sexes(text, table.language), *_pressures(text, table), *_molar(text)]
     yield from listed
     units_found: list[tuple[int, int]] = [(reading.start, reading.end) for reading in listed]
     listed_starts = {reading.start for reading in listed}
