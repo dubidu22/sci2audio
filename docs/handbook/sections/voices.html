@@ -616,6 +616,7 @@ lines.</code></pre>
       <tr><td><code>voices/qwen.py</code></td><td>Finds the local German F1 and M2 references, starts the worker and adjusts speech speed</td></tr>
       <tr><td><code>voices/qwen_setup.py</code></td><td>Installs the optional Apple silicon runtime and models after consent, using the checksums in <code>voices/qwen_files.json</code></td></tr>
       <tr><td><code>voices/qwen_worker.py</code></td><td>Creates synthetic references locally during setup and runs Qwen3-TTS Base offline for narration</td></tr>
+      <tr><td><code>voices/english_tags.py</code></td><td>Corrects the tags that would leave a number like “-3” unsaid in English</td></tr>
       <tr><td><code>voices/espeak.py</code></td><td>Checks espeak-ng's data path before espeak-ng can <code>exit(1)</code></td></tr>
       <tr><td><code>voices/letters.py</code></td><td>Finds spelled letters and builds the speed of each sound</td></tr>
       <tr><td><code>voices/download.py</code></td><td>The download you start: pinned URLs, sizes, sha256</td></tr>

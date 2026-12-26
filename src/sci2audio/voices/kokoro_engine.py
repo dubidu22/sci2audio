@@ -67,6 +67,7 @@ from sci2audio.voices.download import (
     missing_files,
 )
 from sci2audio.voices.engine import API_VERSION
+from sci2audio.voices.english_tags import no_markup, sounding_pipeline
 from sci2audio.voices.errors import EngineError, InvalidInputError, ModelNotFoundError
 from sci2audio.voices.espeak import hand_espeak_data
 from sci2audio.voices.letters import (
@@ -236,7 +237,9 @@ def _kokoro_pipeline_factory(models_dir: Path, device: str) -> PipelineFactory:
             )
         from kokoro import KPipeline
 
-        return KPipeline(lang_code=lang_code, repo_id=KOKORO_REPO, model=english_model())
+        return sounding_pipeline(
+            KPipeline(lang_code=lang_code, repo_id=KOKORO_REPO, model=english_model())
+        )
 
     return make
 
@@ -360,6 +363,8 @@ class KokoroSession:
         try:
             code = engine_language(voice.language)
             pipeline = self._engine.pipeline_for(code)
+            if _PACK_OF_CODE[code] == ENGLISH:
+                text = no_markup(text)
             voice_file = str(self._engine.voice_file(voice.id))
             audio_parts: list[np.ndarray] = []
             segments: list[AudioSegment] = []
