@@ -11090,3 +11090,20 @@ blocks = [
 expected = [
     "Hier stehen Σ-Dach hoch minus 1, U-Dach hoch 4 und x-quer Quadrat.",
 ]
+
+[[case]]
+id = "de-numbers-the-sign-of-a-cell-a-genotype-or-an-ion"
+audit = 0
+issue = 2724
+language = "de"
+goal = "Das Minus von 'CD8⁻-Zellen', 'p53−/−-Mäuse' und 'Cl⁻-Ausstrom' wird gesagt; die Stimme liest sonst 'Bindestrich' oder nichts."
+blocks = [
+    { kind = "paragraph", text = "CD8⁻-Zellen, CD8- Zellen und p53−/−-Mäuse wuchsen." },
+    { kind = "paragraph", text = "Der Ca²⁺-Einstrom und der Cl⁻-Ausstrom sanken." },
+    { kind = "paragraph", text = "Der -log10(p)-Wert und CD4- und CD8-positive Zellen." },
+]
+expected = [
+    "CD8 minus Zellen, CD8 minus Zellen und p53 minus minus Mäuse wuchsen.",
+    "Der Ca 2 plus Einstrom und der Cl minus Ausstrom sanken.",
+    "Der minus log10(p)-Wert und CD4- und CD8-positive Zellen.",
+]

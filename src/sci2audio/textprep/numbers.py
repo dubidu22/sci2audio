@@ -60,6 +60,7 @@ from types import MappingProxyType
 
 from sci2audio.core import Document, Edit, Span
 from sci2audio.textprep.characters import ACCENTS
+from sci2audio.textprep.charges import signs_read
 from sci2audio.textprep.citations import edition_readings, edition_signal
 from sci2audio.textprep.doubts import Doubt, Findings, Option, doubt_id
 from sci2audio.textprep.footnotes import as_superscripts, raised_exponents
@@ -662,6 +663,7 @@ def find_numbers(
         found = pick(
             [
                 *arrows(text),
+                *signs_read(text),
                 *short_amounts_en(text),
                 *verse_candidates(text, "en"),
                 *bracket_ranges(text, RANGE_TO_EN),

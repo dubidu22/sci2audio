@@ -1700,7 +1700,7 @@ blocks = [
 sections = [{ title = "References", level = 1, start = 10, end = 25 }]
 expected = [
     "The area is 10 to the power of 2 square metres or 5 cubic centimetres, and x squared and (a+b)² grow; it spans 100 deg² and 5 Mpc³.",
-    "The ¹⁴C and Ca²⁺ levels rose on the 1ˢᵗ day.",
+    "The ¹⁴C and Ca 2 plus levels rose on the 1ˢᵗ day.",
     "2Then the effect (3) was small.",
     "It runs in time N3, grows as mc2, as 10 to the power of 4 and as 5 square kilometres in total.",
     "It grows with size2 + 1 and as time3x in total.",
@@ -13055,4 +13055,27 @@ blocks = [
 expected = [
     "We need Σ-hat to the power of minus 1, U-hat to the power of 4 and x-bar to the power of 10 here.",
     "It is X-hat to the power of minus 1 Y and x-bar squared here.",
+]
+
+[[case]]
+id = "numbers-the-sign-of-a-cell-a-genotype-or-an-ion"
+audit = 0
+issue = 2724
+language = "en"
+goal = "The minus of 'CD8- cells', 'p53-/- mice' and 'Cl- efflux' is said; the voice skips the hyphen, which reverses the meaning."
+blocks = [
+    { kind = "paragraph", text = "The CD8- and CD4+CD25- cells of p53-/- and Trp53+/- mice grew." },
+    { kind = "paragraph", text = "The CD8- cells and the CD4-CD8- thymocytes grew." },
+    { kind = "paragraph", text = "In CD8⁻ cells and knock-out (−/−) mice, Cl⁻ and SO₄²⁻ fell." },
+    { kind = "paragraph", text = "The Cl- efflux follows Ca²⁺-dependent currents." },
+    { kind = "paragraph", text = "An ER+/PR+/HER2- tumour, by its -log10(p) value." },
+    { kind = "paragraph", text = "CD4- and CD8-positive cells, Cl-containing salts and a mean of 5 +/- 2 stay." },
+]
+expected = [
+    "The CD8- and CD4+CD25 minus cells of p53 minus minus and Trp53 plus minus mice grew.",
+    "The CD8 minus cells and the CD4 minus CD8 minus thymocytes grew.",
+    "In CD8 minus cells and knock-out (minus minus) mice, Cl minus and SO₄ 2 minus fell.",
+    "The Cl minus efflux follows Ca 2 plus dependent currents.",
+    "An ER+/PR+/HER2 minus tumour, by its minus log10(p) value.",
+    "CD4- and CD8-positive cells, Cl-containing salts and a mean of 5 +/- 2 stay.",
 ]
