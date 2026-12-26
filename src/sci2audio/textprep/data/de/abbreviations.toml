@@ -23,6 +23,8 @@
 #                ("Abs.") or "Satz", "Absatz", "Artikel", "Nummer" and a number (#264)
 #   declined     true for an adjective, listed with the ending "-e": it takes the ending the
 #                words around it ask for: "im sog. Dritten Reich" (#2665)
+#                One listed without an ending ("durchschnittlich") takes one before a noun
+#                only: "die durchschn. Dauer", "durchschn. drei Tage" (#2689)
 #   before_year  read instead when a year follows, bracketed or after a comma, and the word
 #                before starts with a capital (a name): "Müller u. a. (2019)" is "Müller und
 #                andere", "gilt u. a. 2019" "unter anderem"
@@ -248,6 +250,265 @@ reads = "sogenannte"
 before = "anything"
 declined = true
 
+# everyday short forms; an adjective listed with no ending takes one before a noun only (#2689)
+[[abbreviation]]
+printed = ["tgl."]
+reads = "täglich"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["wöchentl."]
+reads = "wöchentlich"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["monatl."]
+reads = "monatlich"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["jährl."]
+reads = "jährlich"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["durchschn."]
+reads = "durchschnittlich"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["urspr."]
+reads = "ursprünglich"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["entspr."]
+reads = "entsprechend"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["versch."]
+reads = "verschieden"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["wiss."]
+reads = "wissenschaftlich"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["hist."]
+reads = "historisch"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["dt."]
+reads = "deutsch"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["engl."]
+reads = "englisch"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["griech."]
+reads = "griechisch"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["lat."]
+reads = "lateinisch"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["röm."]
+reads = "römisch"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["europ."]
+reads = "europäisch"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["ital."]
+reads = "italienisch"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["österr."]
+reads = "österreichisch"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["amerik."]
+reads = "amerikanisch"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["internat."]
+reads = "international"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["gesetzl."]
+reads = "gesetzlich"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["öffentl."]
+reads = "öffentlich"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["staatl."]
+reads = "staatlich"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["wirtschaftl."]
+reads = "wirtschaftlich"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["gesellschaftl."]
+reads = "gesellschaftlich"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["erhebl."]
+reads = "erheblich"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["wesentl."]
+reads = "wesentlich"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["zusätzl."]
+reads = "zusätzlich"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["unterschiedl."]
+reads = "unterschiedlich"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["vorauss."]
+reads = "voraussichtlich"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["frz.", "franz."]
+reads = "französisch"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["ehem."]
+reads = "ehemalige"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["ggü."]
+reads = "gegenüber"
+before = "anything"
+
+[[abbreviation]]
+printed = ["zw."]
+reads = "zwischen"
+before = "anything"
+
+[[abbreviation]]
+printed = ["ggfs."]
+reads = "gegebenenfalls"
+before = "anything"
+
+[[abbreviation]]
+printed = ["einschl."]
+reads = "einschließlich"
+before = "anything"
+
+[[abbreviation]]
+printed = ["ausschl."]
+reads = "ausschließlich"
+before = "anything"
+
+[[abbreviation]]
+printed = ["abzgl."]
+reads = "abzüglich"
+before = "anything"
+
+[[abbreviation]]
+printed = ["mind."]
+reads = "mindestens"
+before = "anything"
+
+[[abbreviation]]
+printed = ["i. H. v.", "i.H.v."]
+reads = "in Höhe von"
+before = "anything"
+
+[[abbreviation]]
+printed = ["m. a. W.", "m.a.W."]
+reads = "mit anderen Worten"
+before = "anything"
+
+[[abbreviation]]
+printed = ["z. Z.", "z.Z."]
+reads = "zurzeit"
+before = "anything"
+
+[[abbreviation]]
+printed = ["i. e. S.", "i.e.S."]
+reads = "im engeren Sinne"
+before = "anything"
+
+[[abbreviation]]
+printed = ["i. w. S.", "i.w.S."]
+reads = "im weiteren Sinne"
+before = "anything"
+
+[[abbreviation]]
+printed = ["usf."]
+reads = "und so fort"
+before = "anything"
+can_end_sentence = true
+
 # legal forms (#264): read anywhere, as German law and court decisions print them, but
 # "i. S. d." (below, before a law)
 [[abbreviation]]
@@ -443,6 +704,12 @@ printed = ["rd."]
 reads = "rund"
 before = "number"
 
+[[abbreviation]]
+printed = ["geb."]
+reads = "geboren"
+before = "anything"
+declined = true
+
 # ---- before a date ---------------------------------------------------------------------------
 
 [[abbreviation]]
@@ -565,6 +832,42 @@ reads = "Halbsatz"  # only after a sentence's number: elsewhere "Hs." may be "Ha
 before = "label"
 exact_case = true
 after_sentence = true
+
+[[abbreviation]]
+printed = ["Az."]
+reads = "Aktenzeichen"
+before = "label"
+exact_case = true
+
+[[abbreviation]]
+printed = ["Rz."]
+reads = "Randziffer"
+before = "label"
+exact_case = true
+
+[[abbreviation]]
+printed = ["Ausg."]
+reads = "Ausgabe"
+before = "label"
+exact_case = true
+
+[[abbreviation]]
+printed = ["Abt."]
+reads = "Abteilung"
+before = "label"
+exact_case = true
+
+[[abbreviation]]
+printed = ["Def."]
+reads = "Definition"
+before = "label"
+exact_case = true
+
+[[abbreviation]]
+printed = ["Sp."]
+reads = "Spalte"
+before = "label"
+exact_case = true
 
 # ---- before a word ---------------------------------------------------------------------------
 
