@@ -12829,10 +12829,12 @@ goal = "An accent of a word stays as printed."
 blocks = [
     { kind = "paragraph", text = "The rôle of 10ˆ6 señor words stays." },
     { kind = "paragraph", text = "The letter ñ and à la carte stay." },
+    { kind = "paragraph", text = "The code 00¨Â and the power R²ˆ stay." },
     { kind = "paragraph", text = "Rules such as castling, ko¯ or nifu are minor." },
 ]
 expected = [
     "The rôle of 10ˆ6 señor words stays.",
     "The letter ñ and à la carte stay.",
+    "The code 00¨Â and the power R²ˆ stay.",
     "Rules such as castling, ko¯ or nifu are minor.",
 ]

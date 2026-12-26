@@ -135,6 +135,9 @@ def arrow_texts(draw: st.DrawFn) -> str:
 @example("AA\u00a8cf. \u21d2 marks", "en")  # #1742: "AA\u00a8compare" is no prose word
 @example("A\u21d2\u00a8\u00a8A", "en")  # #1913: a doubled accent is no end of the operand
 @example("A\u21d2\u00a8\u00a8A", "de")  # #1913
+@example("A=>\u00acb", "en")  # #2703
+@example("\u00acA\u00b9", "en")  # #2703
+@example("<\u00acb", "en")  # #2703: "<" stays before a sign, and so does the sign
 def test_arrows_and_signs_read_the_same_on_a_second_run(text: str, language: str) -> None:
     """D-577 for #796: whether an arrow is read depends on nothing a first run changes."""
     first, second = first_and_second_run(text, language)
@@ -163,6 +166,9 @@ def cited_arrow_texts(draw: st.DrawFn) -> str:
 @example("A ⇒ ¬[1] bzw. [2].", "de")
 @example("B ⇒ (Müller 2019), or [2] here", "en")  # a join word before a comma joins the list
 @example("B ⇐ [Smith et al. 2019]\n& [B] here", "de")  # "&" with a bracket after it (#1896)
+@example("\u00ac[12, p. 3]A", "en")  # #2703
+@example("\u00ac[1, S. 3]A", "de")  # #2703
+@example("\u00ac(Smith, 2019)A", "en")  # #2703
 def test_an_arrow_before_citations_reads_the_same_on_a_second_run(text: str, language: str) -> None:
     """D-577 for #1302: whether the citations after an arrow leave it an operand depends on
     nothing a first run changes."""
@@ -709,6 +715,7 @@ def derivation_texts(draw: st.DrawFn) -> str:
 @example("AA¨e.g. ∗⇒A", "en")  # #1742: the word glued before the abbreviation is its first
 @example("A⇒[1]∗⇒A", "en")  # #1595: the arrow read before the citation is a word then
 @example("So S cf. ∗⇒ NP.", "en")  # #1742: one word read, the word before it is the second
+@example("A ∗⇒[1]\u00acb", "en")  # #2703: the "not" is a word then
 def test_arrows_in_a_derivation_read_the_same_on_a_second_run(text: str, language: str) -> None:
     """D-577 for #845: the signal and the symbol strings depend on nothing a first run
     changes."""
