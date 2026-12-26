@@ -919,6 +919,73 @@ def squared(text: str, plain: str, names: Mapping[str, str], partial: str) -> li
     return found
 
 
+@dataclass(frozen=True)
+class SilentMarks:
+    """The words of the marks both voices skip (#2701)."""
+
+    prime: str
+    double_prime: str
+    check: str
+    cross: str
+    tilde: str
+    distributed: str
+
+
+# a prime is a symbol's: after one or two letters, or up to four characters with a capital, a
+# Greek letter or a digit among them ("Eq′", "um′q", "x1′"), before no word. It is an apostrophe
+# in "don′t", "Einstein′s", "authors′" and "l′homme", a quote in "′a′"
+_PRIME = re.compile(
+    r"(?<![\w\u2032\u2033])(?P<symbol>[^\W\d_][^\W_]{0,3})(?P<mark>\u2032{1,2}|\u2033)"
+    r"(?![\u2032\u2033])(?!(?:[a-z]{2}|[A-Z][a-z]|[stmd]\b))"
+)
+# the ends of a strand of DNA: "5′-end", "3′ UTR", "5′ to 3′"; "6′" alone is feet or minutes
+_STRAND_END = re.compile(
+    r"(?<![\w.,\u00b0])(?<!\u00b0 )[2-5](?P<mark>\u2032)"
+    r"(?=\s?(?:-\s?[^\W\d_]|\u2192|(?:ends?|Enden?|UTRs?|cap|Cap|(?:to|nach|zu)\s[2-5]\u2032)(?!\w)))"
+    r"|(?<=[2-5]\u2032 to )[2-5](?P<last>\u2032)|(?<=[2-5]\u2032\u2192)[2-5](?P<after>\u2032)"
+)
+_CHECKS = "\u2713\u2714\u2611"
+_CROSSES = "\u2717\u2718\u2612"
+# "X ∼ N(0, 1)": a capital with a round bracket is a distribution, but not under an expectation
+# ("EX∼P(...)") nor before a bracket of prose ("A ∼ B (see Fig. 2)"); any other "∼" between two
+# operands may mean "of the order of" or an equivalence, so it keeps its name
+_TILDE_BETWEEN = re.compile(
+    r"(?<=[^\W\d_)\]}])(?P<space>\s?)(?P<sign>[\u223c~])\s?"
+    r"(?=(?P<drawn>[^\W\d_a-z][^\W\d_]{0,11}\s?\((?![A-Za-z]{2,}[\s.]))|[^\W\d_])"
+)
+
+
+_EXPECTATION = re.compile(r"(?<!\w)[E\U0001d53c][^\W_]{1,5}\Z")
+
+
+def silent_marks(plain: str, said: SilentMarks) -> list[Candidate]:
+    """The marks both voices skip read as words (#2701): the prime of a symbol and of a strand's
+    end, a check mark and a cross, and "\u223c" between two operands."""
+    found = []
+
+    def add(start: int, end: int, words: str) -> None:
+        reason = f'"{plain[start:end].strip()}" read as "{words}"'
+        lead = " " if re.match(r"[^\s(\[{]", plain[max(0, start - 1) : start]) else ""
+        trail = " " if re.match(r"[\w(\[{]", plain[end : end + 1]) else ""
+        found.append(Candidate(start, end, f"{lead}{words}{trail}", reason))
+
+    for m in _PRIME.finditer(plain):
+        symbol = m["symbol"]
+        if len(symbol) > 2 and symbol.islower() and symbol.isascii():
+            continue
+        add(*m.span("mark"), said.prime if m["mark"] == "\u2032" else said.double_prime)
+    for m in _STRAND_END.finditer(plain):
+        add(*m.span(m.lastgroup or "mark"), said.prime)
+    for m in re.finditer(f"[{_CHECKS}{_CROSSES}]", plain):
+        add(*m.span(), said.check if m.group() in _CHECKS else said.cross)
+    for m in _TILDE_BETWEEN.finditer(plain):
+        if m["sign"] == "~" and not (m["drawn"] and m["space"]):
+            continue
+        expected = _EXPECTATION.search(plain, max(0, m.start() - 8), m.start())
+        add(*m.span(), said.distributed if m["drawn"] and not expected else said.tilde)
+    return found
+
+
 def empty_sets(plain: str, words: str) -> list[Candidate]:
     """Each "\u2205" read as `words`: it is a thing, not a relation, so it needs nothing beside it
     (#2698). A sign beside it brings its own space."""

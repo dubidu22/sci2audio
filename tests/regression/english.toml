@@ -2588,7 +2588,7 @@ audit = 0
 issue = 68
 goal = "'≈' reads 'approximately' and '~' before a number 'about'; '~' between operands stays (D-242)."
 blocks = [{ kind = "paragraph", text = "It gave ≈ 95% of the effect, x ≈ 3, ~5 runs, τ ∼ 0.1 ps, and X ~ N(0, 1)." }]
-expected = ["It gave approximately 95% of the effect, x approximately 3, about 5 runs, τ about 0.1 picoseconds, and X ~ N(0, 1)."]
+expected = ["It gave approximately 95% of the effect, x approximately 3, about 5 runs, τ about 0.1 picoseconds, and X is distributed as N(0, 1)."]
 
 [[case]]
 id = "symbols-times"
@@ -2947,8 +2947,8 @@ blocks = [
 ]
 expected = [
     "with g-factor gL equals 1 and Bohr-magneton μB equals eℏ 2me . The Berry connection is defined as above.",
-    "is ⟨umq |vˆ|um′q⟩ equals 1 ℏ ∂Emq ∂q δm,m′ + i ℏ Emq. Only the z-component of OAM survives.",
-    "the intrinsic driving term Dmm′Eq equals eE ℏ · iRmm′q with f(0) the Fermi function.",
+    "is ⟨umq |vˆ|um prime q⟩ equals 1 ℏ ∂Emq ∂q δm,m prime + i ℏ Emq. Only the z-component of OAM survives.",
+    "the intrinsic driving term Dmm′Eq equals eE ℏ · iRmm prime q with f(0) the Fermi function.",
 ]
 
 # ---- v1.2 second-run batch: brackets next to or around a removal (D-577) ---------------------
@@ -5368,7 +5368,7 @@ audit = 0
 issue = 527
 goal = "An arrow printed as two glyphs ('←−', '−→') is read as one arrow ('left arrow', 'right arrow'), never 'minus'. A raised '−1' glued to a closing bracket is left as printed, since without the raise it may be 'f(x) minus 1'; the voice still says 'minus one' there (#589)."
 blocks = [{ kind = "paragraph", text = "Then β(0, S, 0) ←− 0 and P′ ←− (I − P)−1 and S −→ ε hold." }]
-expected = ["Then β(0, S, 0) ← 0 and P′ ← (I − P)−1 and S → ε hold."]
+expected = ["Then β(0, S, 0) ← 0 and P prime ← (I − P)−1 and S → ε hold."]
 
 [[case]]
 id = "a-double-arrow-printed-as-an-equals-sign-and-an-arrow"
@@ -12715,6 +12715,7 @@ blocks = [
     { kind = "paragraph", text = "✗ Did you ask them?" },
     { kind = "paragraph", text = "Let X ∼ N(0, 1) hold." },
     { kind = "paragraph", text = "We draw x ∼ D here." },
+    { kind = "paragraph", text = "Take EX∼P(x) and Y ∼ Bin(n, p) and A ∼ B (see above)." },
 ]
 expected = [
     "The K and K prime points differ.",
@@ -12725,6 +12726,7 @@ expected = [
     "cross Did you ask them?",
     "Let X is distributed as N(0, 1) hold.",
     "We draw x tilde D here.",
+    "Take EX tilde P(x) and Y is distributed as Bin(n, p) and A tilde B (see above).",
 ]
 
 [[case]]

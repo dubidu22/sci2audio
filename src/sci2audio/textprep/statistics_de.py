@@ -36,9 +36,11 @@ from sci2audio.textprep.notation import (
     THEN_OPERATOR,
     WINDOW,
     Candidate,
+    SilentMarks,
     empty_sets,
     odds_ratios,
     padded,
+    silent_marks,
     squared,
     unit_follows,
 )
@@ -131,6 +133,14 @@ _PARTIAL = "partielles "  # before "Eta-Quadrat" only
 _CI_WORDS = ("Konfidenzintervall", "Konfidenzintervalle")
 _ODDS_RATIO_WORDS = "Odds Ratio"
 _EMPTY_SET_WORDS = "die leere Menge"
+_SILENT_MARKS = SilentMarks(
+    prime="Strich",
+    double_prime="zwei Strich",
+    check="Häkchen",
+    cross="Kreuz",
+    tilde="Tilde",
+    distributed="ist verteilt wie",
+)
 _SQUARED_WORDS = frozenset({*_SQUARED_NAMES.values(), _PARTIAL + _SQUARED_NAMES["η"]})
 WORDS_DE = Words(
     signs=MappingProxyType(OPERATORS_DE),
@@ -200,6 +210,7 @@ def find_statistics_de(
         *_confidence_intervals(text, plain, after_percent),
         *odds_ratios(plain, _ODDS_RATIO_WORDS),
         *empty_sets(plain, _EMPTY_SET_WORDS),
+        *silent_marks(plain, _SILENT_MARKS),
     ]
 
 

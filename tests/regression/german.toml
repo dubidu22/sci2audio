@@ -3425,7 +3425,7 @@ issue = 527
 goal = "Ein Pfeil aus zwei Zeichen ('←−', '−→') wird als ein Pfeil gelesen ('←', '→': 'Linkspfeil', 'Rechtspfeil'), nie 'minus'. Das hochgestellte '−1' nach der Klammer bleibt wie gedruckt; die Stimme spricht es dennoch 'minus eins' (#589)."
 language = "de"
 blocks = [{ kind = "paragraph", text = "Dann gilt β(0, S, 0) ←− 0, P′ ←− (I − P)−1 und S −→ ε." }]
-expected = ["Dann gilt β(0, S, 0) ← 0, P′ ← (I − P)−1 und S → ε."]
+expected = ["Dann gilt β(0, S, 0) ← 0, P Strich ← (I − P)−1 und S → ε."]
 
 # ---- B6 sentence cutter (#479, #482) ---------------------------------------------------------
 

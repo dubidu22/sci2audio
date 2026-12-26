@@ -710,7 +710,7 @@ def test_a_german_job_reads_numbers_and_statistics(printed: str, said: str) -> N
         # #527: an arrow printed as two glyphs is one arrow; a raised "−1" stays as printed
         ("S −→ ε und X−→α", "S → ε und X→α"),
         ("β ←− 0 und a ←−→ b", "β ← 0 und a ↔ b"),
-        ("P′ ←− (I − P)−1", "P′ ← (I − P)−1"),
+        ("P′ ←− (I − P)−1", "P Strich ← (I − P)−1"),
         # #593: a long arrow with more than one minus sign is one arrow too
         ("X −−→ α und Y ←−− β", "X → α und Y ← β"),
         ("X ←−−→ Y", "X ↔ Y"),
