@@ -864,15 +864,20 @@ def _span(
     bracket after the sign stays too, as the citations step takes it along with a citation
     it removes there ("3x > (Smith, 2019) 2x", #1233), and so does the white space a removal
     right after the sign takes along with the words before its citation or link (`cut`,
-    `_join_word_goes`, `_seen_after_sign`, #1853)."""
+    `_join_word_goes`, `_seen_after_sign`, #1853). White space that opens the text stays: a
+    note's opens it once its printed mark is left out, and its hint needs that space ("2 <0.5
+    mm" is "Footnote 2. less than 0.5 millimetres", #2545)."""
     span_start, span_end = max(left, taken), right_start
     if word_stop:
         if left < start:
             span_start = max(start, taken)
         if right_start > end:
             span_end = end
-    elif cut or plain[right_start : right_start + 1] in _BRACKETS:
-        span_end = end
+    else:
+        if not left:
+            span_start = max(start, taken)
+        if cut or plain[right_start : right_start + 1] in _BRACKETS:
+            span_end = end
     return span_start, span_end
 
 

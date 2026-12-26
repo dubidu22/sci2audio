@@ -12068,3 +12068,26 @@ expected = [
     "It uses f(x)[3] here.",
     "It uses the approach (a method)[3] here.",
 ]
+
+[[case]]
+id = "footnote-hint-keeps-its-space-before-a-sign-that-opens-the-note"
+audit = 0
+issue = 2545
+language = "en"
+goal = "A note that opens with a comparison sign or '±' after its printed mark keeps the space between its hint and the sign's words: 'Footnote 2. plus or minus 0.5 millimetres', never 'Footnote 2.plus'."
+blocks = [
+    { kind = "paragraph", runs = ["The gap was measured.", { sup = "2" }] },
+    { kind = "footnote", text = "2 ±0.5 mm.", label = "2" },
+    { kind = "paragraph", runs = ["The error was small.", { sup = "3" }] },
+    { kind = "footnote", text = "3 <0.5 mm.", label = "3" },
+    { kind = "paragraph", runs = ["The rest was large.", { sup = "4" }] },
+    { kind = "footnote", text = "4 ≥ 5 mm.", label = "4" },
+]
+expected = [
+    "The gap was measured.",
+    "Footnote 2. plus or minus 0.5 millimetres.",
+    "The error was small.",
+    "Footnote 3. less than 0.5 millimetres.",
+    "The rest was large.",
+    "Footnote 4. greater than or equal to 5 millimetres.",
+]
