@@ -4,6 +4,29 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Changed
+
+- The Library explains how to check a first document without a voice and puts “Continue listening” beside your saved time. Prepare groups changes by what you’ll hear and shows an example of each (#2607, #2608, #2609).
+- When a voice fails to load, you can check its files or choose another voice. While the audiobook is being made, sentence counts are available on demand. When it’s ready, you can save a single M4B or MP3 directly from the completion screen (#2605, #2606, #2615).
+- Listen keeps capture labels visible on smaller screens, explains the empty Figures pane, distinguishes playing from enlarging a figure and avoids repeating the book title. Settings puts listening preferences before advanced narration options (#2610, #2611, #2612, #2613, #2614).
+
+### Fixed
+
+- Operators, the signs of sets and logic, primes and check marks are read as words ("÷", "·", "∈", "∀", "x′"); the voices used to skip them (#2698, #2701, #2703).
+- Hats, bars, tildes and dots over symbols are read ("x̄" as "x bar", "θ̂" as "theta hat"), and so is "ℏ" (#2709, #2726).
+- The English voice no longer skips some negative numbers ("-3") and signs between symbols (#2705). The minus of "CD8- cells" and "Cl⁻" and the equals sign after "Ca²⁺" are said (#2724, #2735).
+- Names such as "Nguyễn" and the letters "ϵ" and "ϕ" are spoken, no longer spelled out as code numbers (#2707).
+- Amounts are read with their currency: "US$5m" as "5 million US dollars", "¥500" as "500 yen", German "$5" as "5 Dollar" (#2710).
+- "9:00–17:00" is no longer read as a ratio, "50/60 Hz" and "5/10 patients" no longer as fractions; "5/7 days" is "5 out of 7 days" (#2694, #2725, #2764).
+- Doses, concentrations and yields are read as rates ("10 mg/patient", "4 t/ha"), "10,000 g" as "times g", "1/2 mm" as "half a millimetre", and "2 N HCl", "3 T scanner" and "10 kDa" with the right unit.
+- A letter that starts a name after a number is no longer read as a unit ("2 K-means runs") (#2732).
+- Heights, coordinates, bit rates, "5′→3′", program versions, "§§", "Henry VIII", "Fig. 3A–C" and "L4–L5" are read in words, and "his/her" is "his or her" (#2728, #2761, #2764).
+- German: about 45 more short forms, addresses ("Hauptstr. 5", "Frankfurt/Main"), quarters, time ranges and ordinals ("im 19. und 20. Jahrhundert") are read in full, and "KI" is no longer "Konfidenzintervall" in texts about artificial intelligence.
+- A word split at the end of a line that opens with a drop capital is read as one word (#2650).
+- A text-step plugin that is refused can no longer run code on the job's own thread (#2431).
+- A unit compound split across lines keeps its hyphen. For example, “10 km-” followed by “long” now reads “10 kilometre-long”. Split words such as “minutes” still join (#2164).
+- A date next to an arrow printed in pieces now reads in the document’s regional order on the first pass. For example, “⇐=03/02/2019” gives “3 February 2019” in British English (#2119).
+
 ## [1.6.0] - 2026-12-26
 
 See the figures while you listen. The Listen page now opens with a figures pane beside the text, where each figure, table, formula and code block appears as the voice reaches it, and a footnote strip below, which shows the note being read; "Skip footnotes" passes over the notes' texts. An audiobook an older version made can be made again with one button, and its captures and your place in it are kept. Terms a paper defines are said in full, about 280 fixes make numbers, units, citations and signs read as a person would read them, and Macs with an Apple chip can add two more German voices. Also new: cards for review and for Anki, "Open with" from the file manager, a `.deb` and an `.rpm` for Linux, and an optional AI chooser, off until you turn it on. Feedback is very welcome: [open a tester report](https://github.com/dubidu22/sci2audio/issues/new?template=tester-report.yml).
@@ -88,9 +111,6 @@ sci2audio is GPL-3.0-or-later. Each installer carries a `licenses` folder. `sci2
 
 ### Changed
 
-- The Library explains how to check a first document without a voice and puts “Continue listening” beside your saved time. Prepare groups changes by what you’ll hear and shows an example of each (#2607, #2608, #2609).
-- When a voice fails to load, you can check its files or choose another voice. While the audiobook is being made, sentence counts are available on demand. When it’s ready, you can save a single M4B or MP3 directly from the completion screen (#2605, #2606, #2615).
-- Listen keeps capture labels visible on smaller screens, explains the empty Figures pane, distinguishes playing from enlarging a figure and avoids repeating the book title. Settings puts listening preferences before advanced narration options (#2610, #2611, #2612, #2613, #2614).
 - While an audiobook plays, the Listen page keeps the sentence being read in the middle of the window, sentence by sentence. The switch for it is in Settings, under Listening, and takes the place of "Scroll with the reading" in the side panel (#2624).
 - "Continue listening" plays on from where you stopped; it used to open the page paused (#2624).
 - One sci2audio runs at a time: starting it again brings the running one's window forward, or opens its page in the browser. Command-line jobs and `sci2audio listen` work as before (#641).
@@ -102,14 +122,11 @@ sci2audio is GPL-3.0-or-later. Each installer carries a `licenses` folder. `sci2
 
 ### Fixed
 
-- A unit compound split across lines keeps its hyphen. For example, “10 km-” followed by “long” now reads “10 kilometre-long”. Split words such as “minutes” still join (#2164).
-
 What you hear, in groups of about 280 fixes. Each example was read wrongly by 1.5.0:
 
 - **Citations that carry the sentence** are read, others go without a trace: "In 2019, [2] showed this" reads "reference 2 showed this" where the subject was missing; "See [1]–[3]" reads "references 1 to 3", not "reference 1–"; "[3] and/or [5]" loses neither reference; the German "Es gilt [2] oder [3]" reads "Quellen 2 oder 3" (#622, #623, #1396, #1426, #2015, #2139, #2151, #2580, #2591 and others). A bracket that gives a date, such as "(Spring and May 2019)", stays (#925). Raised citation numbers and the affiliation numbers after authors' names are no longer read as numbers (#100, #431).
 - **Units:** "5 µmol" and "3 nmol" read "micromoles" and "nanomoles"; "2 s^−1" reads "2 per second"; "3 m/s^2" reads "3 metres per second squared"; "°C" without a number reads "degrees Celsius"; in German "3 mM" reads "3 Millimolar" and "3 m^4" reads "3 Meter hoch 4" (#1363, #1364, #2176, #2382, #2577, #2588, #2593 and others).
 - **Numbers, powers and dates:** "1920x1080" reads "1920 by 1080", not "times"; "10⁴–10⁶ K" reads both powers; "4096 MB" reads "4,096 megabytes"; a German year such as "1998" is said as a year in more places (#1037, #822, #563, #1688 and others).
-- A date next to an arrow printed in pieces now reads in the document’s regional order on the first pass. For example, “⇐=03/02/2019” gives “3 February 2019” in British English (#2119).
 - **Statistics:** "t (34) = 2.1" and "X2(1) = 3.84" read "t of 34 equals 2.1" and "chi-square of 1 equals 3.84"; the German "95-%-KI" reads "95-Prozent-Konfidenzintervall" (#1120, #2041 and others).
 - **Signs, arrows and slashes:** a "≤" before a citation that is left out reads "less than or equal to"; "pros/cons" reads "pros and cons" (#653, #1233, #1896 and others).
 - **Abbreviations and Roman numerals:** the German "n.s." reads "nicht signifikant" (it was "n.siehe"), "s.u." reads "siehe unten" (it was "s.und"), "m. E." reads "meines Erachtens"; "Phase I and X-rays" is no longer "10-rays" (#1343, #1992, #1993, #1300 and others).
