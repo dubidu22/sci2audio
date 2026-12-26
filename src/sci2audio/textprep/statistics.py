@@ -64,12 +64,14 @@ from sci2audio.textprep.notation import (
     THEN_OPERATOR,
     WINDOW,
     Candidate,
+    SilentMarks,
     empty_sets,
     fold,
     in_ascii_run,
     odds_ratios,
     padded,
     pick,
+    silent_marks,
     squared,
     to_edits,
 )
@@ -173,7 +175,7 @@ _WORD_START = re.compile(r"[^\W\d_]{2}")
 _ARROW_AHEAD = re.compile(DOUBLE_ARROW)
 _STARRED_ARROW_AHEAD = re.compile(f"[∗*]?(?:{DOUBLE_ARROW})")
 _LEFT_OF_EQUALS = re.compile(
-    r"[\w)\]}%'′|⟩" + _QUANTITY_SIGNS + _UNIT_SIGNS + re.escape(_SIGNS) + "]"
+    r"[\w)\]}%'′″|⟩" + _QUANTITY_SIGNS + _UNIT_SIGNS + re.escape(_SIGNS) + "]"
 )
 
 # S6 (#796): the double arrows of logic (`DOUBLE_ARROW`); an ASCII one after "<", ">" or "="
@@ -253,6 +255,14 @@ _PARTIAL = "partial "  # before "eta squared" only
 _CI_WORDS = ("confidence interval", "confidence intervals")
 _ODDS_RATIO_WORDS = "odds ratio"
 _EMPTY_SET_WORDS = "the empty set"
+_SILENT_MARKS = SilentMarks(
+    prime="prime",
+    double_prime="double prime",
+    check="check mark",
+    cross="cross",
+    tilde="tilde",
+    distributed="is distributed as",
+)
 _SQUARED_WORDS = frozenset({*_SQUARED_NAMES.values(), _PARTIAL + _SQUARED_NAMES["η"]})
 _WORDS = Words(
     signs=MappingProxyType(OPERATORS),
@@ -474,6 +484,7 @@ def _english(
             *_confidence_intervals(text, plain, after_percent),
             *odds_ratios(plain, _ODDS_RATIO_WORDS),
             *empty_sets(plain, _EMPTY_SET_WORDS),
+            *silent_marks(plain, _SILENT_MARKS),
             *_operators(
                 text,
                 plain,

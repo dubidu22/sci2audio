@@ -3425,7 +3425,7 @@ issue = 527
 goal = "Ein Pfeil aus zwei Zeichen ('←−', '−→') wird als ein Pfeil gelesen ('←', '→': 'Linkspfeil', 'Rechtspfeil'), nie 'minus'. Das hochgestellte '−1' nach der Klammer bleibt wie gedruckt; die Stimme spricht es dennoch 'minus eins' (#589)."
 language = "de"
 blocks = [{ kind = "paragraph", text = "Dann gilt β(0, S, 0) ←− 0, P′ ←− (I − P)−1 und S −→ ε." }]
-expected = ["Dann gilt β(0, S, 0) ← 0, P′ ← (I − P)−1 und S → ε."]
+expected = ["Dann gilt β(0, S, 0) ← 0, P Strich ← (I − P)−1 und S → ε."]
 
 # ---- B6 sentence cutter (#479, #482) ---------------------------------------------------------
 
@@ -10817,4 +10817,46 @@ expected = [
     "Es gilt für alle x Element von A, und es gibt y Element von B.",
     "Der Gradient Nabla f ist klein.",
     "Dann ist A gleich die leere Menge richtig.",
+]
+
+[[case]]
+id = "de-silent-marks"
+audit = 0
+issue = 2701
+language = "de"
+goal = "Ein Strich, ein Häkchen und eine Tilde, bei denen die Stimme schweigt, lesen sich als Wörter."
+blocks = [
+    { kind = "paragraph", text = "Die Punkte K und K′ sind verschieden." },
+    { kind = "paragraph", text = "Der Kern k(x, x′) dient dazu." },
+    { kind = "paragraph", text = "Es sei y″ = 0 gegeben." },
+    { kind = "paragraph", text = "Das 5′-Ende bindet hier." },
+    { kind = "paragraph", text = "✓ Haben Sie es zitiert?" },
+    { kind = "paragraph", text = "✗ Haben Sie gefragt?" },
+    { kind = "paragraph", text = "Es sei X ∼ N(0, 1) gegeben." },
+    { kind = "paragraph", text = "Wir ziehen x ∼ D hier." },
+]
+expected = [
+    "Die Punkte K und K Strich sind verschieden.",
+    "Der Kern k(x, x Strich) dient dazu.",
+    "Es sei y zwei Strich gleich 0 gegeben.",
+    "Das 5 Strich-Ende bindet hier.",
+    "Häkchen Haben Sie es zitiert?",
+    "Kreuz Haben Sie gefragt?",
+    "Es sei X ist verteilt wie N(0, 1) gegeben.",
+    "Wir ziehen x Tilde D hier.",
+]
+
+[[case]]
+id = "de-silent-marks-that-stay"
+audit = 0
+issue = 2701
+language = "de"
+goal = "Ein Strich als Apostroph oder Anführung bleibt, wie er gedruckt ist."
+blocks = [
+    { kind = "paragraph", text = "Wie geht′s, sagt Grimm′s Buch." },
+    { kind = "paragraph", text = "Ich hab′ das ′a′ gesehen." },
+]
+expected = [
+    "Wie geht′s, sagt Grimm′s Buch.",
+    "Ich hab′ das ′a′ gesehen.",
 ]
