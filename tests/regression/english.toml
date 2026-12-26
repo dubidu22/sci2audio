@@ -13703,3 +13703,32 @@ expected = [
     "That is 5 megatonnes CO2 more.",
     "They were kept at 60% relative humidity.",
 ]
+
+[[case]]
+id = "school-music-and-lab-short-forms"
+audit = 0
+issue = 2783
+language = "en"
+goal = "A key, a work, a school year, a clock time and a melting point are read in words where their surroundings make them certain; \"C#\" alone and \"a temp. worker\" stay (#2783)."
+blocks = [
+    { kind = "paragraph", text = "The Sonata in C# minor is his Op. 27 No. 2." },
+    { kind = "paragraph", text = "Programs in C# are fast." },
+    { kind = "paragraph", text = "Pupils in Yr 5 and Yr 6 took part." },
+    { kind = "paragraph", text = "It was open from 08:00 to 17:00 hrs in May." },
+    { kind = "paragraph", text = "The no. of cases rose." },
+    { kind = "paragraph", text = "The m.p. was 122 °C." },
+    { kind = "paragraph", text = "They kept a temp. of 5 °C." },
+    { kind = "paragraph", text = "She was a temp. worker." },
+    { kind = "paragraph", text = "It has 35 Nm of torque." },
+]
+expected = [
+    "The Sonata in C sharp minor is his opus 27 number 2.",
+    "Programs in C# are fast.",
+    "Pupils in Year 5 and Year 6 took part.",
+    "It was open from 08:00 to 17:00 hours in May.",
+    "The number of cases rose.",
+    "The melting point was 122 degrees Celsius.",
+    "They kept a temperature of 5 degrees Celsius.",
+    "She was a temp. worker.",
+    "It has 35 newton metres of torque.",
+]

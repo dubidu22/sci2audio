@@ -73,6 +73,19 @@ _ENGLISH = (
         "year over year",
     ),
     (re.compile(r"(?<=[a-z]\s)(?P<short>a\.\s?s\.\s?l\.)(?!\w)"), "above sea level"),
+    # a key, a work, a school year, a clock time, a compound's constants (#2783)
+    (re.compile(r"(?<=\b[A-G])(?P<short>[#♯])(?=[\s-](?:minor|major)(?!\w))"), " sharp"),
+    (re.compile(r"(?<![\w.])(?P<short>[Oo]p\.)(?=\s?\d)"), "opus"),
+    (re.compile(r"\b[Oo]p\.\s?\d+,?\s(?P<short>[Nn]o\.)(?=\s?\d)"), "number"),
+    (re.compile(r"(?<!\w)(?P<short>Yr)(?=\s(?:[1-9]|1[0-3])(?![\w.,]\w))"), "Year"),
+    (re.compile(r"(?<=\d:\d\d\s)(?P<short>hrs\.?)(?!\w)"), "hours"),
+    (re.compile(r"(?<=\b[Tt]he\s)(?P<short>no\.)(?=\sof\s)"), "number"),
+    (re.compile(r"(?<=\b[Tt]he\s)(?P<short>m\.\s?p\.)(?=\s[a-z\d])"), "melting point"),
+    (re.compile(r"(?<=\b[Tt]he\s)(?P<short>b\.\s?p\.)(?=\s[a-z\d])"), "boiling point"),
+    (
+        re.compile(r"(?<![\w.])(?P<short>[Tt]emp\.)(?=\s(?:of|was|is|were|at|range|in)(?!\w))"),
+        "temperature",
+    ),
     # "60% RH", "3 Gt CO2-eq" (#2779)
     (re.compile(r"(?:(?<=\d%\s)|(?<=percent\s))(?P<short>RH|rh)(?!\w)"), "relative humidity"),
     (re.compile(r"(?<=\bCO[2₂])(?P<short>[-\s]?eq\.?|e)(?!\w)"), " equivalent"),
@@ -148,6 +161,15 @@ _GERMAN = (
         "über ",
     ),
     (re.compile(r"(?<=\()(?P<short>reg\.\s)(?=(?:(?:von|ab|seit)\s)?\d{3})"), "regierte "),
+    # a work, a class, a school year, a match, a telephone, a compound's constants (#2783)
+    (re.compile(r"(?<![\w.])(?P<short>[Oo]p\.)(?=\s?\d)"), "Opus"),
+    (re.compile(r"(?<![\w.])(?P<short>Kl\.)(?=\s(?:[1-9]|1[0-3])(?![\d.,]\d))"), "Klasse"),
+    (re.compile(r"(?<![\w.])(?P<short>SJ|Schulj\.)(?=\s(?:19|20)\d\d/)"), "Schuljahr"),
+    (re.compile(r"(?<=\d:\d\s)(?P<short>n\.\s?V\.)(?!\w)"), "nach Verlängerung"),
+    (re.compile(r"(?<=\d:\d\s)(?P<short>n\.\s?E\.)(?!\w)"), "nach Elfmeterschießen"),
+    (re.compile(r"(?<![\w.])(?P<short>Schmp\.|Smp\.)(?!\w)"), "Schmelzpunkt"),
+    (re.compile(r"(?<![\w.])(?P<short>Sdp\.)(?!\w)"), "Siedepunkt"),
+    (re.compile(r"(?<![\w.])(?P<short>Temp\.)(?=\s(?:[a-zäöü]|\d))"), "Temperatur"),
     # the air's moisture, the greenhouse gases (#2779)
     (
         re.compile(r"(?:(?<=\d\s%\s)|(?<=\d%\s)|(?<=Prozent\s))(?P<short>r\.\s?F\.|rF|rH)(?!\w)"),
@@ -241,6 +263,7 @@ _ARTICLE = re.compile(
 # read before the word list, whose reading is the usual one: "in Min. 3" is a minute, "Min. 3
 # Personen" a minimum, and "52\u00b0 n\u00f6rdl. Breite" has the ending of "n\u00f6rdlicher" (#2771)
 _BEFORE_THE_LIST = (
+    (re.compile(r"\b(?:pro|je)\s(?P<short>Pers\.)"), "Person"),  # the list reads "Personen" (#2783)
     (re.compile(r"(?<![\w.])(?P<short>Lsg\.\s)(?=(?:[A-Z]|\d+)(?!\w))"), "Lösung "),  # "Lsg. A"
     (
         re.compile(

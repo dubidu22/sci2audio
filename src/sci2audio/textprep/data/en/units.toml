@@ -553,6 +553,12 @@ singular = "newton"
 plural = "newtons"
 
 [[unit]]
+printed = ["Nm"]
+singular = "newton metre"
+plural = "newton metres"
+region.US = { singular = "newton meter", plural = "newton meters" }
+
+[[unit]]
 printed = ["mN"]
 singular = "millinewton"
 plural = "millinewtons"

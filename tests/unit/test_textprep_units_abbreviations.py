@@ -120,6 +120,7 @@ def test_the_label_words_of_the_notices_read_as_the_abbreviation_list() -> None:
 AMERICAN = {
     "m": ("meter", "meters"),
     "km": ("kilometer", "kilometers"),
+    "Nm": ("newton meter", "newton meters"),
     "cm": ("centimeter", "centimeters"),
     "mm": ("millimeter", "millimeters"),
     "µm": ("micrometer", "micrometers"),

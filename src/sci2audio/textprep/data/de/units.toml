@@ -597,6 +597,12 @@ plural = "Newton"
 gender = "n"
 
 [[unit]]
+printed = ["Nm"]
+singular = "Newtonmeter"
+plural = "Newtonmeter"
+gender = "n"
+
+[[unit]]
 printed = ["mN"]
 singular = "Millinewton"
 plural = "Millinewton"

@@ -14,6 +14,13 @@ _AFTER = re.compile(
     r"\s*[\"'\u201e\u201a\u00bb(]?(?P<word>[^\W\d_]+)"
     r"(?P<goes_on>\s+[\u201e\u201a\u00bb]?[^\W\d_])?"
 )
+# ... past the adjectives joined to this one: "die dt. und frz. Texte" (#2783)
+_PAST_JOINED = re.compile(
+    r"(?:(?:,|\s+(?:und|oder|u\.|bzw\.))\s+(?:(?:d(?:er|ie|as|en|em|es)|eine?[nrms]?)\s+)?"
+    r"[a-z\u00e4\u00f6\u00fc\u00df]{2,}\.?){1,3}"
+    r"\s+[\"'\u201e\u201a\u00bb(]?(?P<word>[A-Z\u00c4\u00d6\u00dc][^\W\d_]+)"
+    r"(?P<goes_on>\s+[\u201e\u201a\u00bb]?[^\W\d_])?"
+)
 _ADJECTIVE = re.compile(r"[^\W\d_]{2,}(?P<ending>e[nrsm]?)")
 _ALWAYS_EN = frozenset(
     {"alle", "aller", "den", "dem", "des", "im", "am", "vom", "zum", "zur", "beim"}
@@ -37,6 +44,30 @@ _WITH_DER = (
         "hinsichtlich",
         "aufgrund",
     }
+)
+# plurals in "-e" and "-er" that no singular shares: "die dt. Texte" (#2783)
+_PLURALS = (
+    *("texte", "werte", "effekte", "ergebnisse", "punkte", "staaten", "f\u00e4lle", "l\u00e4nder"),
+    *("modelle", "probleme", "systeme", "projekte", "konzepte", "begriffe", "gesetze", "briefe"),
+    *(
+        "romane",
+        "prozesse",
+        "unterschiede",
+        "gr\u00fcnde",
+        "schritte",
+        "kr\u00e4fte",
+        "verb\u00e4nde",
+    ),
+    *(
+        "betriebe",
+        "produkte",
+        "m\u00e4rkte",
+        "st\u00e4dte",
+        "b\u00fccher",
+        "bilder",
+        "w\u00f6rter",
+        "worte",
+    ),
 )
 _VERB_AFTER = re.compile(r"\s(?P<verb>[a-z\u00e4\u00f6\u00fc\u00df]+en|sind)(?![\w-])")
 _NO_VERBS = frozenset(
@@ -66,7 +97,8 @@ _JOINED_ADJECTIVE = re.compile(
 
 # a noun ahead, past a second adjective ("dt. und engl. Recht") and those with an ending
 _NOUN_AHEAD = re.compile(
-    r"(?:(?:,|\s+(?:und|oder|u\.|bzw\.))\s+[^\W\d_]+\.?){0,3}"
+    r"(?:(?:,|\s+(?:und|oder|u\.|bzw\.))\s+(?:(?:d(?:er|ie|as|en|em|es)|eine?[nrms]?)\s+)?"
+    r"[^\W\d_]+\.?){0,3}"
     r"(?:\s+(?!(?:[kdsm]?ein|unser|ihr|dies|jen|jed|viel|all|wenig|mehrer)e)"
     r"[a-z\u00e4\u00f6\u00fc\u00df]{2,}e[nrsm]?)*"
     r"\s+[\"'\u201e\u201a\u00bb]?[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df]"
@@ -87,7 +119,7 @@ def declined(reads: str, text: str, start: int, end: int) -> str:
 
 
 def _ending(text: str, start: int, end: int) -> str:
-    following = _AFTER.match(text, end)
+    following = _PAST_JOINED.match(text, end) or _AFTER.match(text, end)
     noun = following["word"] if following else ""
     if following and (following["goes_on"] or noun[:1].islower()):
         # "die sog. freien Berufe", "im sog. Dritten Reich": the next adjective has it already
@@ -101,7 +133,9 @@ def _ending(text: str, start: int, end: int) -> str:
         ending = _ADJECTIVE.fullmatch(joined["word"])
         if ending is not None:
             return ending["ending"]
-    if text[:start].rstrip().endswith((",", "(")) and _PERSON_BESIDE.match(text, end):
+    if text[:start].rstrip().endswith((",", "(")) and _PERSON_BESIDE.match(
+        text, following.start("word") - 1 if following else end
+    ):
         return "er"
     if text[:start].endswith(("ist ", "war ", "wurde ")) and _PERSON.search(noun):
         return "er"  # "er war \u00f6sterr. Staatsb\u00fcrger"
@@ -117,6 +151,8 @@ def _ending(text: str, start: int, end: int) -> str:
         return "en" if genitive or noun.endswith(_FEMININE) else "e"
     if _EITHER.fullmatch(word):
         if noun.endswith(("en", "ln", "rn", "s")) and not noun.endswith("is"):
+            return "en"
+        if noun.lower().endswith(_PLURALS):
             return "en"
         # "die o. g. Punkte gelten": a verb of many right after a noun in "-e" (#2672)
         plural = following if following and noun.endswith(("e", "er")) else None
