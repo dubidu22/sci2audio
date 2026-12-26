@@ -1584,7 +1584,7 @@ function readAlong() {
       return faces.length > 0;
     };
     if (ask()) return;
-    document.querySelector('link[href$="/katex.min.css"]')?.addEventListener("load", ask, { once: true });
+    document.querySelector('link[href$="katex.min.css"]')?.addEventListener("load", ask, { once: true });
   }
   function drawTex(root) {
     if (!root || !window.katex) return;
