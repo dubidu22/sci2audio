@@ -11927,6 +11927,88 @@ expected = [
 ]
 
 [[case]]
+id = "citations-a-bracket-glued-to-an-acronym-definition-is-judged-as-spaced"
+audit = 0
+issue = 2065
+goal = "A numeric citation bracket glued to the closing bracket of a short-form definition ('(MLP)[3]', '(CNN)[12, 13]', '(RNNGs)[3]') is judged as if a space stood between them, so an aside citation goes on both runs instead of being left as ',[3]' on the first run and removed on the second (#2065, rulings of 8 Dec and 25 Dec 2026). Glued brackets after a maths call ('f(x)[3]'), a one-letter bracket ('(A)[3]'), prose ('(see above)[3]'), a single-capital name ('(Smith)[3]'), or a word ('MLP[3]') stay as printed, and the author-year rule of #1392 ('See (Smith, 2019)[12]') is unchanged."
+blocks = [
+    { kind = "paragraph", text = "A Multi-Layer Perceptron (MLP)[3] is used." },
+    { kind = "paragraph", text = "A Multi-Layer Perceptron (MLP)[3][4] is used." },
+    { kind = "paragraph", text = "A Multi-Layer Perceptron (MLP)[3], [4] is used." },
+    { kind = "paragraph", text = "We use a Convolutional Neural Network (CNN)[12] for this." },
+    { kind = "paragraph", text = "We use a Convolutional Neural Network (CNN)[12, 13] for this." },
+    { kind = "paragraph", text = "Recurrent Neural Network Grammars (RNNGs)[3] are used." },
+    { kind = "paragraph", text = "We use a Long Short-Term Memory (LSTM)[3]." },
+    { kind = "paragraph", text = "The value f(x)[3] is used." },
+    { kind = "paragraph", text = "The matrix (A)[3] is used." },
+    { kind = "paragraph", text = "It is shown (see above)[3] here." },
+    { kind = "paragraph", text = "A model (Smith)[3] is used." },
+    { kind = "paragraph", text = "The tool BERT[3] is used." },
+    { kind = "paragraph", text = "See (Smith, 2019)[12]." },
+]
+expected = [
+    "A Multi-Layer Perceptron, abbreviated as MLP, is used.",
+    "A Multi-Layer Perceptron, abbreviated as MLP, is used.",
+    "A Multi-Layer Perceptron, abbreviated as MLP, is used.",
+    "We use a Convolutional Neural Network, abbreviated as CNN, for this.",
+    "We use a Convolutional Neural Network, abbreviated as CNN, for this.",
+    "Recurrent Neural Network Grammars, abbreviated as RNNGs, are used.",
+    "We use a Long Short-Term Memory, abbreviated as LSTM.",
+    "The value f(x)[3] is used.",
+    "The matrix (A)[3] is used.",
+    "It is shown (see above)[3] here.",
+    "A model (Smith)[3] is used.",
+    "The tool Bert[3] is used.",
+    "See Smith, reference 12.",
+]
+
+[[case]]
+id = "links-a-marked-link-before-and-a-name-or-beside-a-bare-link-leaves-no-stray-join"
+audit = 0
+issue = 2204
+goal = "A link in its own marks (quotes, guillemets, emphasis, or '<…>') reads as its bare twin does before 'and' and a name ('We thank \"https://a.org/a\" and Smith here.' -> 'We thank Smith here.'), while keeping '_join_after' conditions ('We use \"https://a.org/a\" and the code here.' keeps 'and') and keeping 'and' after a parenthetical '(https://a.org/a)' before a name. A marked link or one alone in '(…)' or '<…>' joined to a bare link (or another marked/bracketed link) by a join word forms one run so no join word is left (#2204, ruling of 25 Dec 2026, replacing the last clause of #2123)."
+blocks = [
+    { kind = "paragraph", text = "We thank \"https://a.org/a\" and Smith here." },
+    { kind = "paragraph", text = "We thank \"https://a.org/a.\" and Smith here." },
+    { kind = "paragraph", text = "We thank “https://a.org/a” and Smith here." },
+    { kind = "paragraph", text = "We thank «https://a.org/a» and Smith here." },
+    { kind = "paragraph", text = "We thank *https://a.org/a* and Smith here." },
+    { kind = "paragraph", text = "We thank <https://a.org/a> and Smith here." },
+    { kind = "paragraph", text = "We thank Smith and \"https://a.org/a\" here." },
+    { kind = "paragraph", text = "We use \"https://a.org/a\" and the code here." },
+    { kind = "paragraph", text = "The tool (https://a.org/a) and Smith show it." },
+    { kind = "paragraph", text = "It is at \"https://a.org/a.\" and https://b.org/b. Then more." },
+    { kind = "paragraph", text = "It is at https://a.org/a and \"https://b.org/b.\" Then more." },
+    { kind = "paragraph", text = "It is at https://a.org/a. and \"https://b.org/b\". Then more." },
+    { kind = "paragraph", text = "It is at \"https://a.org/a\" or https://b.org/b. Then more." },
+    { kind = "paragraph", text = "The data are at (https://a.org/a) and https://b.org/b." },
+    { kind = "paragraph", text = "The data are at https://a.org/a and (https://b.org/b)." },
+    { kind = "paragraph", text = "The data are at <https://a.org/a> and https://b.org/b." },
+    { kind = "paragraph", text = "The data are at (https://a.org/a) and (https://b.org/b)." },
+    { kind = "paragraph", text = "It is at \"https://a.org/a.\" And https://b.org/b is new." },
+]
+expected = [
+    "We thank Smith here.",
+    "We thank Smith here.",
+    "We thank Smith here.",
+    "We thank Smith here.",
+    "We thank Smith here.",
+    "We thank Smith here.",
+    "We thank Smith here.",
+    "We use and the code here.",
+    "The tool and Smith show it.",
+    "It is. Then more.",
+    "It is. Then more.",
+    "It is. Then more.",
+    "It is. Then more.",
+    "The data are.",
+    "The data are.",
+    "The data are.",
+    "The data are.",
+    "It is. And is new.",
+]
+
+[[case]]
 id = "units-a-raised-negative-power-is-part-of-its-compound"
 audit = 0
 issue = 2247
