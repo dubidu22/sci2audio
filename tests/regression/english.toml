@@ -4939,12 +4939,12 @@ issue = 141
 goal = "A single capital after a maths symbol ends the sentence ('x ∈ N. This'); an initial before a name does not ('J. Smith')."
 blocks = [{ kind = "paragraph", text = "Let x ∈ N. This yields a bound. We write A ⊂ B. Then B is larger. The method of J. Smith is used here." }]
 expected = [
-    "Let x ∈ N. This yields a bound. We write A ⊂ B. Then B is larger. The method of J. Smith is used here.",
+    "Let x element of N. This yields a bound. We write A subset of B. Then B is larger. The method of J. Smith is used here.",
 ]
 utterances = [
-    "Let x ∈ N.",
+    "Let x element of N.",
     "This yields a bound.",
-    "We write A ⊂ B.",
+    "We write A subset of B.",
     "Then B is larger.",
     "The method of J. Smith is used here.",
 ]
@@ -8916,7 +8916,7 @@ expected = [
     "This extends Lee.",
     "See Smith, reference 12.",
     "It holds 3 greater than [1] 2 here.",
-    "It holds for x ∈ [0, 1] here.",
+    "It holds for x element of [0, 1] here.",
     "As shown [sic], it holds.",
     "Data [Summer 2019] grew.",
     "Noise [RNNGs; Dyer et al., 2016] grows.",
@@ -10306,7 +10306,7 @@ expected = [
     "Phase 1 and X equals 3 holds.",
     "Phase 1, X equals 3 holds.",
     "Phase 1 and X squared holds.",
-    "Phase 1 or V ∈ W holds.",
+    "Phase 1 or V element of W holds.",
     "Chapters 1 and 5's themes differ.",
     "Phases 1 and 5 are short.",
     "Phase 1 — X equals 3 holds.",

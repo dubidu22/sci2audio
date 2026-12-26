@@ -64,7 +64,7 @@ def read(text: str, kind: BlockKind = BlockKind.PARAGRAPH) -> str:
         ("r = −.32", "r equals −.32"),  # the minus sign is the numbers step's
         ("x≥-3", "x greater than or equal to -3"),
         ("w =\nw1", "w equals w1"),
-        ("∆ = 0.883 and ∇ = 0", "∆ equals 0.883 and ∇ equals 0"),  # #132
+        ("∆ = 0.883 and ∇ = 0", "∆ equals 0.883 and nabla equals 0"),  # #132
         ("W = ⟨A, B⟩ and ⟨x⟩ = 1", "W equals ⟨A, B⟩ and ⟨x⟩ equals 1"),
         # S2 degrees of freedom
         ("t(34) = 2.45", "t of 34 equals 2.45"),
