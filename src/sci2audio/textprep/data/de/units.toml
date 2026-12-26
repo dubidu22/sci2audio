@@ -76,12 +76,14 @@ printed = ["Mio.", "Mio"]
 singular = "Million"
 plural = "Millionen"
 gender = "f"
+magnitude = true
 
 [[unit]]
 printed = ["Mrd.", "Mrd"]
 singular = "Milliarde"
 plural = "Milliarden"
 gender = "f"
+magnitude = true
 
 # length
 [[unit]]
@@ -615,6 +617,12 @@ printed = ["bar"]
 singular = "Bar"
 plural = "Bar"
 gender = "n"
+
+[[unit]]
+printed = ["mmHg", "mm Hg"]
+singular = "Millimeter Quecksilbersäule"
+plural = "Millimeter Quecksilbersäule"
+gender = "m"
 
 [[unit]]
 printed = ["mbar"]

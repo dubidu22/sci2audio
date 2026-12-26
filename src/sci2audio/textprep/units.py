@@ -797,8 +797,70 @@ def _initial_after_year(text: str, number: re.Match[str], start: int, language: 
     )
 
 
+# counts of men and women side by side: "(12 f, 12 m)", "60 w; 60 m", "12 m/8 w" (#2667). All
+# their letters are small or all capital, and "m" stands with "f" or "w"; "5 W"
+# alone is watts and "5 m" alone metres
+_COUNT = r"\d{1,3}(?:[.,]\d{3})+|\d+"
+_SEXES = {
+    "en": {"m": "male", "f": "female"},
+    "de": {"m": "m\u00e4nnlich", "w": "weiblich", "f": "weiblich", "d": "divers"},
+}
+_SEX_JOIN = {"en": r"\s?[,;/]\s?|,?\s(?:and|&)\s", "de": r"\s?[,;/]\s?|\s(?:und|u\.)\s"}
+_SEX_LISTS = {
+    language: re.compile(
+        rf"(?<![\w.,/\u2013-])(?:{_COUNT})\s?(?P<first>[{letters}])"
+        rf"(?:(?:{_SEX_JOIN[language]})(?:{_COUNT})\s?[{letters}])+"
+        r"(?![\w\u00b0-\u00b3\u00b7\u207a-\u207f/^*-]|\.\w)"
+    )
+    for language, letters in (("en", "mfMF"), ("de", "mwfdMWFD"))
+}
+_SEX_LETTER = re.compile(r"(?<=[\d\s])(?P<letter>[A-Za-z])(?P<slash>\s?/\s?)?(?![A-Za-z])")
+
+
+def _sexes(text: str, language: str) -> Iterator[Reading]:
+    """The letters of a list of men and women, read as words (`_SEX_LISTS`)."""
+    words = _SEXES.get(language)
+    if words is None:
+        return
+    for found in _SEX_LISTS[language].finditer(text):
+        letters = list(_SEX_LETTER.finditer(text, *found.span()))
+        printed = {match["letter"] for match in letters}
+        small = {letter.lower() for letter in printed}
+        if not ("m" in small and small & {"f", "w"} and (small == printed or not small & printed)):
+            continue
+        for match in letters:
+            lead = "" if text[match.start() - 1].isspace() else " "
+            after = ", " if match["slash"] else ""
+            yield _reads(match.start(), match.end(), lead + words[match["letter"].lower()] + after)
+
+
+# a blood pressure's slash: "120/80 mmHg", and those before it in a list that ends in the unit,
+# "from 142/91 to 128/82 mmHg" (#2670)
+_PRESSURE = r"\d{2,3}\s?/\s?\d{2,3}"
+_PRESSURES = re.compile(
+    rf"(?<![\w.,/-]){_PRESSURE}(?:[^\w.;:]{{1,3}}(?:(?:to|and|or|vs\.|bis|auf|und|oder)\s)?"
+    rf"{_PRESSURE})*(?P<unit>\s?mm ?Hg)(?!\w|\s?/)"
+)
+_SLASH = re.compile(r"\s?/\s?")
+_OVER = {"en": " over ", "de": " zu "}
+
+
+def _pressures(text: str, table: _Table) -> Iterator[Reading]:
+    """Each slash of the blood pressures before "mmHg" (`_PRESSURES`), and the unit."""
+    over = _OVER.get(table.language)
+    if over is None:
+        return
+    for found in _PRESSURES.finditer(text):
+        for slash in _SLASH.finditer(text, *found.span()):
+            yield _reads(*slash.span(), over)
+        yield _reads(*found.span("unit"), f" {table.by_form['mmHg'].plural}")
+
+
 def _found(text: str, table: _Table, editions: bool = False) -> Iterator[Reading]:
-    units_found: list[tuple[int, int]] = []
+    listed = [*_sexes(text, table.language), *_pressures(text, table)]
+    yield from listed
+    units_found: list[tuple[int, int]] = [(reading.start, reading.end) for reading in listed]
+    listed_starts = {reading.start for reading in listed}
     kept = _kept(text, table)
     k = 0
     dashes = sorted(c.start for c in english_ranges(text)) if table.language == "en" else []
@@ -825,8 +887,10 @@ def _found(text: str, table: _Table, editions: bool = False) -> Iterator[Reading
         if found is None:
             continue
         start, end, reads, gender = found
-        if _is_dates_year(text, match, text[start:end], table.language) or _initial_after_year(
-            text, match, start, table.language
+        if (
+            start in listed_starts
+            or _is_dates_year(text, match, text[start:end], table.language)
+            or _initial_after_year(text, match, start, table.language)
         ):
             continue
         units_found.append((start, end))
@@ -1299,6 +1363,10 @@ def _unit_after_quantity(
     # space ("10⁴ K"), where the numbers step reads the power before it (#576; German, #815)
     exponent = number["exponent"] or ""
     powered = exponent[:1] not in ("", "^", "e", "E")
+    if (years := _years_after(text, number, start, end, table)) is not None:
+        return years
+    if not apart and (rate := _rate_after(text, number, end, table)) is not None:
+        return rate
     parsed = _expression(text, start, table)
     if parsed is not None:
         terms, stop = parsed
@@ -1351,6 +1419,71 @@ def _unit_after_quantity(
             words = table.words.magnitudes[magnitude.group()]
             return end, magnitude.end(), f" {words}", ""
     return None
+
+
+# "J." with its full stop where the sentence goes on is "Jahre", no joule: "12 J., 52 % w",
+# "5 J. beobachtet" (#2664)
+_YEARS_DE = re.compile(r"J\.(?=\s*[,;:)\]]|\s+[(\u2013a-zäöüß])")
+
+
+def _years_after(
+    text: str, number: re.Match[str], start: int, end: int, table: _Table
+) -> tuple[int, int, str, str] | None:
+    """The German "J." at `start`, after the number ending at `end`, read "Jahre"."""
+    if table.language != "de" or (years := _YEARS_DE.match(text, start)) is None:
+        return None
+    one = _exactly_one(text, number)
+    words = "Jahr" if one else "Jahre"
+    return start, years.end(), (" " if start == end else "") + words, "n" if one else ""
+
+
+# what a number's glued slash may stand before to make a rate, beside a unit of two letters or
+# more or with a power: a letter alone may name a part ("3/a", "5/m"), and a word of time is no
+# unit after a number ("5 day")
+_RATE_LETTERS = frozenset({"s", "h", "l", "L"})
+_RATE_WORDS = {
+    "en": re.compile(r"(?:day|week|month|year|hour|minute|second)(?![\w-])"),
+    "de": re.compile(r"(?:Tag|Woche|Monat|Jahr|Stunde|Minute|Sekunde)(?![\w-])"),
+}
+
+
+# ... and in maths a lone letter or one after a mu is a constant: "a step of 1/L",
+# "\u03ba = 1/\u03bcg"
+def _may_be_maths(text: str, number: re.Match[str], start: int) -> bool:
+    """True if the letters at `start`, after the slash, may be constants of a formula: a lone
+    letter or a mu's, unless a power stands before the slash ("10^9/L") or a number of two
+    digits or more ("24/h")."""
+    if not (text[start] in "\u00b5\u03bc" or _boundary(text, start + 1)):
+        return False
+    if number["exponent"]:
+        return False
+    return len(re.sub(r"\D", "", number.group())) < 2
+
+
+def _rate_after(
+    text: str, number: re.Match[str], end: int, table: _Table
+) -> tuple[int, int, str, str] | None:
+    """A slash glued between the number ending at `end` and a unit, read "per" / "pro" with
+    the unit: "72/min" is "72 per minute", as "72 min⁻¹" is (#2666)."""
+    if text[end : end + 1] != "/":
+        return None
+    per, start = table.words.words["per"], end + 1
+    words = _RATE_WORDS.get(table.language)
+    if words is not None and (word := words.match(text, start)) is not None:
+        return end, word.end(), f" {per} {word.group()}", ""
+    letters = table.pattern.match(text, start)
+    if letters is None or _may_be_maths(text, number, start):
+        return None
+    if letters.group() == "L" and _boundary(text, letters.end()):
+        # a litre, where "pro A" may be a letter's name (`_unit_after_per`)
+        return end, letters.end(), f" {per} {table.by_form['L'].singular}", ""
+    found = _unit_after_per(text, start, table)
+    if found is None:
+        return None
+    _, stop, reads = found
+    if stop - start == 1 and letters.group() not in _RATE_LETTERS:
+        return None
+    return end, stop, f" {per} {reads}", ""
 
 
 def _unit_after_per(text: str, start: int, table: _Table) -> tuple[int, int, str] | None:
@@ -1710,10 +1843,12 @@ def _reading(terms: list[_Term], plural: bool, table: _Table, after_per: bool = 
         terms, after_per = terms[1:], False
     above = [term for term in terms if not term.per]
     below = [term for term in terms if term.per]
+    counted = bool(above) and above[0].unit.magnitude and len(above) > 1
     said = printed + [
         _said(
             term,
-            plural and position == len(above) - 1,
+            (plural or (counted and position > 0))
+            and (position == len(above) - 1 or term.unit.magnitude),
             words,
             raised,
             joined,

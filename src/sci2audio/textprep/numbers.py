@@ -67,6 +67,7 @@ from sci2audio.textprep.notation import (
     BRACKET_POWER,
     GLUED_MINUS,
     POWER_RANGE,
+    RANGE_TO_EN,
     ROMAN,
     ROMAN_PART,
     RUN_SEP,
@@ -77,7 +78,9 @@ from sci2audio.textprep.notation import (
     SUPERSCRIPTS,
     WINDOW,
     Candidate,
+    after_standard,
     arrows,
+    bracket_ranges,
     english_ranges,
     exponent_words,
     fold,
@@ -88,9 +91,11 @@ from sci2audio.textprep.notation import (
     ratios,
     roman_candidates,
     roman_value,
+    slash_labels,
     text_before,
     to_edits,
     unit_follows,
+    verse_candidates,
 )
 from sci2audio.textprep.numbers_de import (
     FRACTIONS_OF_ONE,
@@ -167,6 +172,9 @@ _YEAR_LIKE = range(1500, 2100)
 # the line-end hyphen step joins with or without each hyphen before a second run sees it
 # (#1218, #1238)
 _NEXT_WORD = re.compile(r"\s+(?P<word>[a-z][a-z'-]*(?:(?<=-)\n[a-z][a-z'-]*)*)")
+# a quarter, a half or a financial year, which a year follows: "Q3 2020 vs.", "H1 2019 sales"
+# (#2655)
+_PERIOD_BEFORE = re.compile(r"(?<![\w-])(?:Q[1-4]|[1-4]Q|H[12]|FY)\s+\Z")
 _PREVIOUS_WORD = re.compile(r"(?P<word>[A-Za-z]+)\.?\s+\Z")
 # words ending in "s" that are not plural nouns: "ACL 2023 is", "in 2019 was"
 _NOT_PLURAL = frozenset(
@@ -199,6 +207,8 @@ _PLACE_WORDS = frozenset({"in", "at", "across", "throughout", "within", "near"})
 # and not over a slash ("2.50/3" has no fraction reading, so it is left as printed) or in an
 # exponent ("10^22.50", "10−42.50"); after a hyphen ("10-42.50") it is joined, and only a
 # label's range reads it (`_trailing_zeros`)
+_MONEY = tuple("$£€¥")
+_MONEY_AFTER = re.compile(r"\s?[$£€¥]")  # "$12.50", "12.50 €": the voice says a price (#2657)
 _TRAILING_ZERO = re.compile(
     r"(?<![\w.,/^])(?<![^\W\d_]:)(?<!\d\u2212)(?P<whole>\d{1,3}(?:,\d{3})*|\d+)\.(?P<fraction>\d{0,3}0)"
     r"(?![\w]|[.,/]\d)"
@@ -646,6 +656,8 @@ def find_numbers(
         found = pick(
             [
                 *arrows(text),
+                *verse_candidates(text, "en"),
+                *bracket_ranges(text, RANGE_TO_EN),
                 *dates,
                 *_slash_dates(text, region_of(language)),
                 *romans,
@@ -1527,6 +1539,8 @@ def _counted(text: str, end: int, before: str, value: int) -> tuple[bool, bool]:
             return False, False
     if not 1500 <= value <= 2099:
         return True, False
+    if _PERIOD_BEFORE.search(before) or after_standard(before):
+        return False, False
     previous = _PREVIOUS_WORD.search(before)
     if previous is None:
         return not _after_an_author(before), True
@@ -1594,6 +1608,10 @@ def _trailing_zeros(text: str, joins: frozenset[tuple[int, int]]) -> list[Candid
     found = []
     for match in _TRAILING_ZERO.finditer(text):
         start, end = match.span()
+        if len(match["fraction"]) == 2 and (
+            text[start - 1 : start] in _MONEY or _MONEY_AFTER.match(text, end)
+        ):
+            continue
         labelled = _labelled(text, start, joins)
         if (_JOINED_AFTER.match(text, end) and not (labelled and end in starts)) or (
             _joined_before(text, start) and not (labelled and start in ends)
@@ -1656,6 +1674,11 @@ def _fractions(text: str) -> list[Candidate]:
         if n > d or d == 0:
             continue  # "24/7", "3/2": no reading that is right everywhere
         start = match.start("n") + len(match["n"])
+        if d == n + 1 and slash_labels(text, match.start(), "en"):
+            words = " and "
+            reason = f'two labels "{match.group()}" read as "{n}{words}{d}"'
+            found.append(Candidate(start, start + 1, words, reason))
+            continue
         # a word for the denominator would part it from a number joined to it ("3/5 2.50")
         if d in _FRACTION_WORDS and 0 < n < d and not _JOINED_AFTER.match(text, match.end()):
             one, many = _FRACTION_WORDS[d]

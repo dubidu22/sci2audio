@@ -703,8 +703,8 @@ def test_a_german_notice_names_the_figure_as_its_caption_reads(printed: str, rea
         ("Abb. 2/3", ": Verlauf der Werte.", "Abbildung 2/3"),
         ("Abb. 12/13", ": Verlauf der Werte.", "Abbildung 12/13"),
         # ... and is read where the caption reads it
-        ("Abb. 3/4", " Verlauf der Werte.", "Abbildung 3 Viertel"),
-        ("Abbildung 3/4", ". Verlauf der Werte.", "Abbildung 3 Viertel"),
+        ("Abb. 3/4", " Verlauf der Werte.", "Abbildung 3 und 4"),
+        ("Abbildung 3/4", ". Verlauf der Werte.", "Abbildung 3 und 4"),
     ],
 )
 def test_a_german_notice_reads_its_label_in_the_captions_context(

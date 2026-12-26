@@ -44,6 +44,7 @@ class Abbreviation:
     after_paragraph: str = ""  # read instead after "Abs. 1": "Abs. 1 S. 2" is "Satz" (#264)
     after_sentence: bool = False  # read only after a sentence's number: "S. 1 Hs. 2" (#264)
     inside_citation: bool = False  # no sentence end before "BDSG", "§", "Abs." (#264)
+    declined: bool = False  # an adjective, its ending set by the words around it (#2665)
 
 
 @dataclass(frozen=True)
@@ -60,6 +61,10 @@ class Unit:
     # a power 2 after "per" is joined as a square, as a length's is: German "pro Quadratsekunde"
     # for "s⁻²" (#250, D-646); needs `joined_powers`
     square_after_per: bool = False
+    # a number word before what it counts, which takes the number's plural and leaves the unit
+    # after it a plural of its own: "5 Mrd. €" is "5 Milliarden Euro", "1 Mio. t" "eine
+    # Million Tonnen" (#2654)
+    magnitude: bool = False
 
 
 @dataclass(frozen=True)
@@ -301,6 +306,7 @@ def parse_abbreviations(where: str, text: str) -> tuple[Abbreviation, ...]:
                 "after_paragraph",
                 "after_sentence",
                 "inside_citation",
+                "declined",
             },
         )
         printed = _strings(at, entry, "printed")
@@ -323,6 +329,7 @@ def parse_abbreviations(where: str, text: str) -> tuple[Abbreviation, ...]:
                 after_paragraph,
                 _flag(at, entry, "after_sentence"),
                 _flag(at, entry, "inside_citation"),
+                _flag(at, entry, "declined"),
             )
         )
     # a form found in any case may not share its letters with another form; forms found only
@@ -396,6 +403,7 @@ def parse_units(where: str, text: str, region: str = "") -> UnitList:
                 "not_before_word",
                 "gender",
                 "square_after_per",
+                "magnitude",
                 "region",
             },
         )
@@ -416,6 +424,7 @@ def parse_units(where: str, text: str, region: str = "") -> UnitList:
                 _flag(at, entry, "not_before_word"),
                 gender,
                 _flag(at, entry, "square_after_per"),
+                _flag(at, entry, "magnitude"),
             )
         )
     _once(where, [form for unit in result for form in unit.printed])

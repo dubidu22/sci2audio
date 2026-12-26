@@ -726,7 +726,7 @@ def test_no_text_step_imports_the_runner_or_the_registry() -> None:
         ("Abbildung 1.2-1.4", ": Verlauf.", (UNITS,), "Abbildung 1.2-1.4"),
         # read in the caption's context: a fraction before ":" stays as printed (#368)
         ("Abb. 3/4", ": Verlauf der Werte.", (), "Abbildung 3/4"),
-        ("Abb. 3/4", " Verlauf der Werte.", (), "Abbildung 3 Viertel"),
+        ("Abb. 3/4", " Verlauf der Werte.", (), "Abbildung 3 und 4"),
     ],
 )
 def test_a_caption_s_label_is_read_in_place_with_the_job_s_switches(

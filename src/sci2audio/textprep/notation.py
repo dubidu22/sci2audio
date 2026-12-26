@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from functools import cache
 
 from sci2audio.core import Edit, EditKind, Span
+from sci2audio.textprep.verses import read_pair, verses
 from sci2audio.textprep.wordlists import abbreviations, units
 
 
@@ -485,7 +486,8 @@ POWER_RANGE = re.compile(
 )
 # a letter (no digit) glued to a number; the hyphen ranges of both languages read their range
 # before one only where the units step reads a unit there (#1932)
-GLUED_LETTER = re.compile(r"[^\W\d_]")
+# ... or a slash and a unit, a rate ("20-30/min", #2666)
+GLUED_LETTER = re.compile(r"/?[^\W\d_]")
 # a hyphen between two plain numbers that are not part of a longer chain; after a full stop
 # only an abbreviation's (`english_ranges`). A letter glued to the second number ends the
 # chain too, but `english_ranges` reads the range only where a unit is glued there
@@ -633,6 +635,45 @@ def english_ranges(text: str, unit_at: Callable[[int], bool] = lambda _: False) 
                 )
             )
     return found
+
+
+# "(4)\u2013(6)", "(a)\u2013(c)", "(i)-(iii)": two bracketed labels of one kind, the second later
+_BRACKET_RANGE = re.compile(
+    r"(?<![\w)\]])\((?:(?P<a>\d{1,3})|(?P<c>[a-z])|(?P<e>[ivx]{1,5}))\)"
+    r"(?P<dash>\s?[\u2013\u2014-]\s?)"
+    r"\((?:(?P<b>\d{1,3})|(?P<d>[a-z])|(?P<f>[ivx]{1,5}))\)(?![\w(\[])"
+)
+
+
+def bracket_ranges(text: str, word: str) -> list[Candidate]:
+    """The dash between two bracketed labels read as `word`: "Equations (4) to (6)" (#2671)."""
+    found = []
+    for match in _BRACKET_RANGE.finditer(text):
+        first, second = match["a"] or match["c"] or match["e"], match["b"] or match["d"]
+        second = second or match["f"]
+        numbers = match["a"] is not None and match["b"] is not None
+        romans = all(set(label) <= set("ivx") for label in (first, second))
+        letters = match["c"] is not None and match["d"] is not None
+        if (
+            (numbers and int(first) < int(second))
+            or (letters and first < second)
+            or (romans and roman_value(first.upper()) < roman_value(second.upper()))
+        ):
+            start, end = match.span("dash")
+            printed = f"({first}){match['dash']}({second})"
+            reason = f'range "{printed}" read with "{word}"'
+            found.append(Candidate(start, end, f" {word} ", reason))
+    return found
+
+
+def verse_candidates(text: str, language: str) -> list[Candidate]:
+    """The chapter and verse of each Bible verse, set apart by a comma (#2668)."""
+    return [
+        Candidate(start, end, words, f'verse "{text[start:end]}" read as "{words}"')
+        for verse in verses(text, language)
+        for start, end in verse.pairs
+        if (words := read_pair(text[start:end]))
+    ]
 
 
 def _label_list_hyphens(text: str) -> list[int]:
@@ -801,7 +842,7 @@ def ratios(text: str, x_read: Callable[[str, int], bool] | None = None) -> list[
             continue  # "0x2:1": likewise
         if _RANGE_AFTER.match(text, match.end()):
             continue  # "8:64–77": a volume and its pages
-        if _is_time(text, match):
+        if _is_time(text, match) or standard_year(text, match):
             continue
         start = match.start() + len(match["a"])
         words = f"{match['a']} to {match['b']}"
@@ -809,6 +850,55 @@ def ratios(text: str, x_read: Callable[[str, int], bool] | None = None) -> list[
             Candidate(start, start + 1, " to ", f'ratio "{match.group()}" read as "{words}"')
         )
     return found
+
+
+# "ISO 9001:2015", "DIN EN ISO 13485:2016", "ISO/IEC 27001:2022": a standard's number and its
+# year, which are no ratio (#2658)
+_STANDARD_BODY = r"(?:ISO|IEC|DIN|EN|IEEE|ASTM|ANSI|BS|NF|VDE|ÖNORM)"
+_STANDARD_BEFORE = re.compile(rf"(?<![\w-]){_STANDARD_BODY}(?:[ /-]{_STANDARD_BODY})*[ \n]\Z")
+_STANDARD_NUMBER = re.compile(
+    rf"(?<![\w-]){_STANDARD_BODY}(?:[ /-]{_STANDARD_BODY})*[ \n]{UNSIGNED}:\Z"
+)
+_STANDARD_YEAR = re.compile(r"(?:19|20)\d\d")
+
+
+def standard_year(text: str, match: re.Match[str]) -> bool:
+    """True if the ratio matched is the number of a standard and its year."""
+    return bool(
+        _STANDARD_YEAR.fullmatch(match["b"])
+        and _STANDARD_BEFORE.search(text_before(text, match.start()))
+    )
+
+
+# words that number things beside the units step's own labels, and those of its labels that
+# take a fraction ("the number 1/2", "in 1/2 of the cases", "Satz 1/2" is one)
+_MORE_LABELS = {
+    "en": frozenset({"grade", "grades", "class", "category", "categories", "day", "days", "week"})
+    | {"weeks", "windows", "macos", "ios", "android", "question", "questions", "volume", "vol."}
+    | {"issue", "vols.", "january", "february", "march", "april", "june", "july"}
+    | {"august", "september", "october", "november", "december"},
+    "de": frozenset({"grad", "grade", "kategorie", "kategorien", "tag", "tage", "woche"})
+    | {"wochen", "windows", "macos", "ios", "android", "stadium", "stadien", "note", "ausgabe"}
+    | {"punkt", "punkte", "studienphase"},
+}
+_NO_SLASH_LABELS = frozenset({"number", "numbers", "set", "sets", "case", "cases", "fall"})
+_LABEL_BEFORE_SLASH = re.compile(r"(?<![\w-])(?P<word>[^\W\d_]+\.?)[ \n]\Z")
+
+
+def slash_labels(text: str, start: int, language: str) -> bool:
+    """True if the two numbers with a slash at `start` stand after a word that numbers things:
+    "grade 3/4 toxicity", "Windows 10/11", "Phase 2/3" (#2663)."""
+    word = _LABEL_BEFORE_SLASH.search(text_before(text, start))
+    if word is None:
+        return False
+    label, listed = word["word"].lower(), units(language)
+    known = _MORE_LABELS[language] | (listed.labels if listed else frozenset())
+    return label in known and label not in _NO_SLASH_LABELS
+
+
+def after_standard(before: str) -> bool:
+    """True if `before` ends in a standard's number and the colon before its year."""
+    return _STANDARD_NUMBER.search(before) is not None
 
 
 def _number_before_x(text: str, start: int) -> int | None:

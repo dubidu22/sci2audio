@@ -546,6 +546,12 @@ singular = "bar"
 plural = "bars"
 
 [[unit]]
+printed = ["mmHg", "mm Hg"]
+singular = "millimetre of mercury"
+plural = "millimetres of mercury"
+region.US = { singular = "millimeter of mercury", plural = "millimeters of mercury" }
+
+[[unit]]
 printed = ["mbar"]
 singular = "millibar"
 plural = "millibars"

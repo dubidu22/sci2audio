@@ -2848,7 +2848,7 @@ blocks = [
     { kind = "paragraph", text = "1 Universität Hamburg 2 Universität Bremen" },
     { kind = "paragraph", text = "Eingereicht 2 Mär 2020" },
 ]
-expected = ["Jana Rot, Anna Lee", "Universität Hamburg Universität Bremen", "Eingereicht 2 Mär 2020"]
+expected = ["Jana Rot, Anna Lee", "Universität Hamburg Universität Bremen", "Eingereicht 2 März 2020"]
 
 [[case]]
 id = "de-affiliation-numbers-the-real-number-after-a-full-stop"
@@ -6334,7 +6334,7 @@ expected = [
 id = "de-ordinal-after-a-range-en-dash"
 audit = 0
 issue = 1841
-goal = "A German ordinal glued after the en dash of a range the numbers step reads 'bis' is read as the date it is on the first run, as the second run reads it after 'bis' ('5–3. Mai' is '5 bis dritten Mai'); a year read in hundreds before the dash follows it. A range whose first day has its own full stop ('vom 1.–3. Mai') stays as printed, as before, and so does one glued to a word's full stop, which is left whole for the citations step (#1807, #1841)."
+goal = "A German ordinal glued after the en dash of a range the numbers step reads 'bis' is read as the date it is on the first run, as the second run reads it after 'bis' ('5–3. Mai' is '5 bis dritten Mai'); a year read in hundreds before the dash follows it. A range whose first day has its own full stop ('vom 1.–3. Mai') reads both days (#2660); one glued to a word's full stop is left whole for the citations step (#1807, #1841)."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "Es war 5–3. Mai hier." },
@@ -6349,7 +6349,7 @@ expected = [
     "Es war 12 hundert 34 bis dritten Mai hier.",
     "Es war 5 bis dreißigsten Juni hier.",
     "Es war 5 bis 3. Kapitel hier.",
-    "Der Kurs lief vom 1.–3. Mai hier.",
+    "Der Kurs lief vom ersten bis dritten Mai hier.",
     "Sie wohnen im Haus.5–3. Mai hier.",
 ]
 
@@ -9653,109 +9653,334 @@ expected = [
 ]
 
 [[case]]
-id = "de-citations-interval-in-square-brackets-after-interval-word"
+id = "de-citations-a-heading-with-a-round-bracket-around-numeric-citations-reads-every-source"
 audit = 0
-issue = 2578
+issue = 2284
 language = "de"
-goal = "Ein Intervall aus zwei Zahlen in eckigen Klammern nach einem Intervallwort ('Spannweite', 'IQA', 'IQR', 'Interquartilsabstand', 'Bereich', 'Intervall', 'Min–Max', 'SD', 'CrI', 'HDI', 'KI', auch in runden Klammern oder mit ':') bleibt in beiden Läufen als Intervall stehen und wird nicht als Quelle entfernt ('Der Median lag bei 2 (IQA [1, 3]) Tagen.' las '… (IQA) Tagen.'); verbundene Intervalle bleiben ebenfalls, während eine einzelne Zahl ('Spannweite [1]', 'Bereich [1]') oder drei Zahlen ('Bereich [1, 2, 3]') als Quelle gelten (#2578)."
+goal = "In einer Überschrift nur aus Quellenangaben (#1281) zählt jede runde Klammer um nummerierte Quellenangaben (mit oder ohne Leitwörter, neben einer weiteren Quelle oder geschachtelt) so, als stünden Klammer und Leitwörter nicht da, sodass jede Quelle in beiden Läufen gelesen wird (#2284, Entscheid vom 25. Dez. 2026). Eine Überschrift mit eigenem Wort behält die Einschubregel ('Methoden (vgl. [1]) [2]' -> 'Methoden')."
 blocks = [
-    { kind = "paragraph", text = "Der Median lag bei 2 (IQA [1, 3]) Tagen." },
-    { kind = "paragraph", text = "Der Wert war 2 (Spannweite [1, 3])." },
-    { kind = "paragraph", text = "Der Wert lag bei 2 (Interquartilsabstand [1; 3])." },
-    { kind = "paragraph", text = "Der Wert war 2 (Min–Max [1, 3]) und (Min.–Max.: [1; 3])." },
-    { kind = "paragraph", text = "Der Wert war 2 (Min/Max [1, 3])." },
-    { kind = "paragraph", text = "Der Mittelwert war 2 (SD [1, 3])." },
-    { kind = "paragraph", text = "Der Schätzer war 2 (95 %-CrI [1; 3]) und (95 %-HDI [1; 3])." },
-    { kind = "paragraph", text = "Der Median lag bei 2 (IQA: [1–3]) Tagen." },
-    { kind = "paragraph", text = "Die Spannweiten [1; 3] und [2; 4] überlappen sich." },
-    { kind = "paragraph", text = "Die Spannweiten [1,2; 3,4] und [2; 4] überlappen sich." },
-    { kind = "paragraph", text = "Der Wert war 2 (Spannweite [1])." },
-    { kind = "paragraph", text = "Der Bereich [1] ist groß." },
-    { kind = "paragraph", text = "Der Bereich [1, 2, 3] ist groß." },
+    { kind = "heading", text = "(vgl. [1]) [2]" },
+    { kind = "heading", text = "[2] (vgl. [1])" },
+    { kind = "heading", text = "(vgl. [1]) und [2]" },
+    { kind = "heading", text = "(Müller, 2019) (vgl. [1])" },
+    { kind = "heading", text = "((vgl. [1]))" },
+    { kind = "heading", text = "([1]) [2]" },
+    { kind = "heading", text = "Methoden (vgl. [1]) [2]" },
 ]
 expected = [
-    "Der Median lag bei 2 (IQA [1, 3]) Tagen.",
-    "Der Wert war 2 (Spannweite [1, 3]).",
-    "Der Wert lag bei 2 (Interquartilsabstand [1; 3]).",
-    "Der Wert war 2 (Min–Max [1, 3]) und (Min.–Max.: [1; 3]).",
-    "Der Wert war 2 (Min und Max [1, 3]).",
-    "Der Mittelwert war 2 (SD [1, 3]).",
-    "Der Schätzer war 2 (95 Prozent-CrI [1; 3]) und (95 Prozent-HDI [1; 3]).",
-    "Der Median lag bei 2 (IQA: [1 bis 3]) Tagen.",
-    "Die Spannweiten [1; 3] und [2; 4] überlappen sich.",
-    "Die Spannweiten [1 Komma 2; 3 Komma 4] und [2; 4] überlappen sich.",
-    "Der Wert war 2 (Spannweite).",
-    "Der Bereich ist groß.",
-    "Der Bereich ist groß.",
+    "Quellen 1 und 2",
+    "Quellen 2 und 1",
+    "Quellen 1 und 2",
+    "Müller, Quelle 1",
+    "Quelle 1",
+    "Quellen 1 und 2",
+    "Methoden",
 ]
 
 # ---- #2247, #2248, #2249, #2281, #2285 every printed form of a unit's power --------------------
 
 [[case]]
-id = "de-citations-run-after-a-confidence-interval-is-its-own-run"
+id = "de-citations-a-word-an-abbreviation-reads-as-is-no-author-name"
 audit = 0
-issue = 2212
+issue = 2224
 language = "de"
-goal = "Quellenklammern nach einem Konfidenzintervall ('KI [1, 3]' oder nach dem letzten verbundenen Intervall) bilden eine eigene Reihe, gelesen oder entfernt wie ohne das Intervall (Ruling vom 25. Dez. 2026, #2212): 'KI [1, 3] und [4]–[6] hier.' liest 'Konfidenzintervall 1 bis 3 und Quellen 4 bis 6 hier.' (las 'Quelle 4–'), 'KI [1, 3] und [4], [5] gelten.' liest 'und Quellen 4 und 5 gelten.', und eine Randreihe ohne Bindewort fällt samt Strich weg ('KI [1, 3] [4]–[6].')."
+goal = "Ein Wort, zu dem der Abkürzungsschritt eine Abkürzung auflöst (deren gedruckte Form kein Autorenname ist), gilt nicht als Autorenname, sodass '(Max. 1500)', '(Max. 1998)', '(Min. 1998)', '(Nr. 1998)' und '(Abb. 1998)' in beiden Läufen erhalten bleiben (#2224, Entscheid vom 25. Dez. 2026). Echte Autoren ('(Müller 1998)') gehen wie bisher."
 blocks = [
-    { kind = "paragraph", text = "KI [1, 3] und [4]–[6] hier." },
-    { kind = "paragraph", text = "KI [1, 3] und [12] [1]–[3] hier." },
-    { kind = "paragraph", text = "Das 95 %-KI [1; 3] und [4], [5] gelten." },
-    { kind = "paragraph", text = "KIs [1; 3] und [2; 4] und [5]–[7] gelten." },
-    { kind = "paragraph", text = "KI [1, 3] [4]–[6]." },
-    { kind = "paragraph", text = "Das KI [1; 3] und [12] zeigen es." },
+    { kind = "paragraph", text = "(Max. 1500)" },
+    { kind = "paragraph", text = "Es waren (Max. 1500) Punkte." },
+    { kind = "paragraph", text = "Es waren (Max.1500) Punkte." },
+    { kind = "paragraph", text = "(Max. 1998)" },
+    { kind = "paragraph", text = "(Min. 1998)" },
+    { kind = "paragraph", text = "(Nr. 1998)" },
+    { kind = "paragraph", text = "(Abb. 1998)" },
+    { kind = "paragraph", text = "Es waren (Müller 1998) Punkte." },
 ]
 expected = [
-    "Konfidenzintervall 1 bis 3 und Quellen 4 bis 6 hier.",
-    "Konfidenzintervall 1 bis 3 und Quellen 12 und 1 bis 3 hier.",
-    "Das 95 Prozent Konfidenzintervall 1 bis 3 und Quellen 4 und 5 gelten.",
-    "Konfidenzintervalle 1 bis 3 und 2 bis 4 und Quellen 5 bis 7 gelten.",
-    "Konfidenzintervall 1 bis 3.",
-    "Das Konfidenzintervall 1 bis 3 und Quelle 12 zeigen es.",
+    "(Maximal 1500)",
+    "Es waren (Maximal 1500) Punkte.",
+    "Es waren (Maximal 1500) Punkte.",
+    "(Maximal 1998)",
+    "(Minimal 1998)",
+    "(Nummer 1998)",
+    "(Abbildung 1998)",
+    "Es waren Punkte.",
 ]
 
 [[case]]
-id = "de-citations-und-oder-after-a-confidence-interval-keeps-the-citation"
+id = "de-links-a-marked-link-before-and-a-name-or-beside-a-bare-link-leaves-no-stray-join"
 audit = 0
-issue = 2236
+issue = 2204
 language = "de"
-goal = "Nach einem Konfidenzintervall macht 'und/oder' die Quellenklammer oder -reihe danach nötig wie 'und' und 'oder' (Ruling vom 25. Dez. 2026, #2236): 'KI [1, 3] und/oder [12] hier.' liest 'Konfidenzintervall 1 bis 3 und/oder Quelle 12 hier.' (verlor [12] zuvor); ein Randpaar 'Es gilt [1] und/oder [3] hier.' fällt weiter ganz weg (#2139)."
+goal = "Ein Link in eigenen Zeichen (Anführungszeichen, Guillemets, Hervorhebung oder '<…>') liest sich wie sein bloßer Zwilling vor 'und' und einem Namen ('Wir danken „https://a.org/a“ und Müller hier.' -> 'Wir danken Müller hier.'), während die Bedingungen von '_join_after' und ein 'und' nach einer Klammer '(https://a.org/a)' erhalten bleiben. Ein markierter Link oder ein Link allein in '(…)' oder '<…>' neben einem bloßen Link bildet einen Lauf ohne übrig bleibendes 'und' oder 'oder' (#2204, Entscheid vom 25. Dez. 2026)."
 blocks = [
-    { kind = "paragraph", text = "KI [1, 3] und/oder [12] hier." },
-    { kind = "paragraph", text = "KI [1, 3] und / oder [12] hier." },
-    { kind = "paragraph", text = "KI [1, 3] und/oder [4]–[6] hier." },
-    { kind = "paragraph", text = "KIs [1; 3] und [2; 4] und/oder [12] hier." },
-    { kind = "paragraph", text = "Es gilt [1] und/oder [3] hier." },
+    { kind = "paragraph", text = "Wir danken „https://a.org/a“ und Müller hier." },
+    { kind = "paragraph", text = "Wir danken »https://a.org/a« und Müller hier." },
+    { kind = "paragraph", text = "Wir danken <https://a.org/a> und Müller hier." },
+    { kind = "paragraph", text = "Wir danken Müller und „https://a.org/a“ hier." },
+    { kind = "paragraph", text = "Wir nutzen „https://a.org/a“ und das Skript hier." },
+    { kind = "paragraph", text = "Das Werkzeug (https://a.org/a) und Müller zeigen es." },
+    { kind = "paragraph", text = "Es steht unter „https://a.org/a.“ und https://b.org/b. Dann mehr." },
+    { kind = "paragraph", text = "Es steht unter https://a.org/a und „https://b.org/b.“ Dann mehr." },
+    { kind = "paragraph", text = "Die Daten liegen unter (https://a.org/a) und https://b.org/b." },
+    { kind = "paragraph", text = "Die Daten liegen unter <https://a.org/a> und https://b.org/b." },
+    { kind = "paragraph", text = "Es steht unter „https://a.org/a.“ Und https://b.org/b ist neu." },
 ]
 expected = [
-    "Konfidenzintervall 1 bis 3 und/oder Quelle 12 hier.",
-    "Konfidenzintervall 1 bis 3 und / oder Quelle 12 hier.",
-    "Konfidenzintervall 1 bis 3 und/oder Quellen 4 bis 6 hier.",
-    "Konfidenzintervalle 1 bis 3 und 2 bis 4 und/oder Quelle 12 hier.",
-    "Es gilt hier.",
+    "Wir danken Müller hier.",
+    "Wir danken Müller hier.",
+    "Wir danken Müller hier.",
+    "Wir danken Müller hier.",
+    "Wir nutzen und das Skript hier.",
+    "Das Werkzeug und Müller zeigen es.",
+    "Es steht. Dann mehr.",
+    "Es steht. Dann mehr.",
+    "Die Daten liegen.",
+    "Die Daten liegen.",
+    "Es steht. Und ist neu.",
 ]
 
 [[case]]
-id = "de-citations-oder-before-a-comma-stays-where-printed"
+id = "de-citations-a-bracket-glued-to-an-acronym-definition-is-judged-as-spaced"
 audit = 0
-issue = 2243
+issue = 2065
 language = "de"
-goal = "In einer nötigen Reihe von Quellenklammern bleibt 'oder' (oder 'bzw.', 'und/oder') vor einem Komma an seiner gedruckten Stelle (Ruling vom 25. Dez. 2026, #2243): 'Siehe [1] oder [2], [3].' liest 'Siehe Quellen 1 oder 2, 3.' (las 'Quellen 1, 2 oder 3'); eine Reihe mit 'oder' vor dem letzten Punkt oder nur mit 'oder' liest weiter 'Quellen 1, 2 oder 3'."
+goal = "Eine numerische Quellenklammer, die an die schließende Klammer einer Kurzform-Definition geklebt ist ('(MLP)[3]', '(KI)[3]', '(CNN)[12, 13]'), wird wie mit Leerzeichen dazwischen beurteilt, sodass ein Einschub in beiden Läufen entfernt wird (#2065, Entscheide vom 8. und 25. Dez. 2026). Geklebte Klammern nach einem Funktionsaufruf ('f(x)[3]'), einem einzelnen Buchstaben ('(A)[3]'), Prosa ('(siehe oben)[3]'), einem einzelnen Großbuchstaben ('(Müller)[3]') oder einem Wort ('MLP[3]') bleiben wie gedruckt."
 blocks = [
-    { kind = "paragraph", text = "Siehe [1] oder [2], [3]." },
-    { kind = "paragraph", text = "Siehe [1], [2] oder [3], [4]." },
-    { kind = "paragraph", text = "Siehe [1] bzw. [2], [3]." },
-    { kind = "paragraph", text = "Siehe [1] und/oder [2], [3]." },
-    { kind = "paragraph", text = "Siehe [1], [2] oder [3]." },
-    { kind = "paragraph", text = "Siehe [1] oder [2] oder [3]." },
+    { kind = "paragraph", text = "Ein Mehrschichtiges Perzeptron (MLP)[3] wird genutzt." },
+    { kind = "paragraph", text = "Künstliche Intelligenz (KI)[3] wird genutzt." },
+    { kind = "paragraph", text = "Künstliche Intelligenz (KI)[3][4] wird genutzt." },
+    { kind = "paragraph", text = "Künstliche Intelligenz (KI)[3], [4] wird genutzt." },
+    { kind = "paragraph", text = "Wir nutzen ein Convolutional Neural Network (CNN)[12, 13] dafür." },
+    { kind = "paragraph", text = "Der Wert f(x)[3] wird genutzt." },
+    { kind = "paragraph", text = "Die Matrix (A)[3] wird genutzt." },
+    { kind = "paragraph", text = "Es zeigt sich (siehe oben)[3] hier." },
+    { kind = "paragraph", text = "Ein Modell (Müller)[3] wird genutzt." },
+    { kind = "paragraph", text = "Das Verfahren MLP[3] wird genutzt." },
 ]
 expected = [
-    "Siehe Quellen 1 oder 2, 3.",
-    "Siehe Quellen 1, 2 oder 3, 4.",
-    "Siehe Quellen 1 beziehungsweise 2, 3.",
-    "Siehe Quellen 1 und/oder 2, 3.",
-    "Siehe Quellen 1, 2 oder 3.",
-    "Siehe Quellen 1, 2 oder 3.",
+    "Ein Mehrschichtiges Perzeptron (MLP) wird genutzt.",
+    "Künstliche Intelligenz, kurz KI, wird genutzt.",
+    "Künstliche Intelligenz, kurz KI, wird genutzt.",
+    "Künstliche Intelligenz, kurz KI, wird genutzt.",
+    "Wir nutzen ein Convolutional Neural Network, kurz CNN, dafür.",
+    "Der Wert f(x)[3] wird genutzt.",
+    "Die Matrix (A)[3] wird genutzt.",
+    "Es zeigt sich (siehe oben)[3] hier.",
+    "Ein Modell (Müller)[3] wird genutzt.",
+    "Das Verfahren MLP[3] wird genutzt.",
+]
+
+[[case]]
+id = "de-citations-a-join-word-before-a-bracket-that-stays-as-printed-stays"
+audit = 0
+issue = 2579
+language = "de"
+goal = "Ein Bindewort zwischen einer Quellenklammer als Einschub und einer folgenden Klammer, die wie gedruckt bleibt ('Eis (Müller, 2019) und (in geringerem Maße) Wasser'), gehört zum Satz und bleibt in beiden Läufen erhalten, wie in #2227; nur nach einem Paarwort ('sowohl … als auch', 'zwischen', 'beide') schließt sich die Klammer an (#2579, Entscheid vom 25. Dez. 2026). Vor einer Quellenklammer als Einschub geht das Bindewort weiter mit ihr ('Es gilt (RNN) und (Lee, 2020) hier.' -> 'Es gilt (RNN) hier.'), und eine Mischklammer mit Quelle ('(RNNGs; Dyer et al., 2016)') schließt Quellenläufe weiter auf beiden Seiten an (#2016, #2141)."
+blocks = [
+    { kind = "paragraph", text = "Es gilt für Eis (Müller, 2019) und (in geringerem Maße) Wasser." },
+    { kind = "paragraph", text = "Es gilt für Eis (Müller, 2019) oder (zumindest) Schnee." },
+    { kind = "paragraph", text = "Es gilt für Eis (Müller, 2019) sowie (teilweise) Schnee." },
+    { kind = "paragraph", text = "Es gilt für CNNs (Müller, 2019) und (RNN) Modelle." },
+    { kind = "paragraph", text = "Wir testeten Eis (Müller, 2019), und (wie erwartet) schmolz es." },
+    { kind = "paragraph", text = "Es gilt für Eis (Müller, 2019), (Weber, 2020) und (in geringerem Maße) Wasser." },
+    { kind = "paragraph", text = "Sowohl (Müller, 2019) als auch (RNN) zeigen dies." },
+    { kind = "paragraph", text = "Es liegt zwischen (Müller, 2019) und (RNN)." },
+    { kind = "paragraph", text = "Wir nutzen ein LSTM (Langzeitgedächtnis), und (Müller, 2019) zeigte dies." },
+    { kind = "paragraph", text = "Es gilt (Müller, 2019) und (RNNGs; Dyer et al., 2016) hier." },
+    { kind = "paragraph", text = "Es gilt (RNN) und (Lee, 2020) hier." },
+]
+expected = [
+    "Es gilt für Eis und (in geringerem Maße) Wasser.",
+    "Es gilt für Eis oder (zumindest) Schnee.",
+    "Es gilt für Eis sowie (teilweise) Schnee.",
+    "Es gilt für CNNs und (RNN) Modelle.",
+    "Wir testeten Eis, und (wie erwartet) schmolz es.",
+    "Es gilt für Eis und (in geringerem Maße) Wasser.",
+    "Sowohl Müller als auch (RNN) zeigen dies.",
+    "Es liegt zwischen Müller und (RNN).",
+    "Wir nutzen ein LSTM (Langzeitgedächtnis), und Müller zeigte dies.",
+    "Es gilt (RNNGs) hier.",
+    "Es gilt (RNN) hier.",
+]
+
+[[case]]
+id = "de-links-a-number-starting-a-quantity-or-sentence-on-the-next-line-stays"
+audit = 0
+issue = 2260
+language = "de"
+goal = "Nach einer Adresse, die auf einen Punkt endet, gehört eine Zahl in der nächsten Zeile mit einer Einheit (auch '%', '‰', '€', '°C') oder am Anfang eines neuen Satzes ('12 Patienten wurden gesehen', '12 von ihnen waren offen') nicht zur Adresse, sondern bleibt erhalten und liest sich in beiden Läufen wie mit Leerzeichen statt Zeilenumbruch (#2260, #2261, Entscheid vom 25. Dezember 2026). Eine DOI-Fortsetzung ohne Einheit ('https://doi.org/10.1000/abc.\\n123 für Details') sowie eine Zahl vor '%x' oder '€uro' gehören weiter zur Adresse."
+blocks = [
+    { kind = "paragraph", text = "Die x < https://example.org/daten.\n95 % mehr" },
+    { kind = "paragraph", text = "Die x > https://example.org/daten.\n95 %-KI" },
+    { kind = "paragraph", text = "Die x ≤ https://example.org/daten.\n95 % mehr" },
+    { kind = "paragraph", text = "Die x ≥ https://example.org/daten.\n95 € mehr" },
+    { kind = "paragraph", text = "Die x ≠ https://example.org/daten.\n95 % mehr" },
+    { kind = "paragraph", text = "Die x ± https://example.org/daten.\n95 % mehr" },
+    { kind = "paragraph", text = "Die x https://example.org/daten.\n95 % [1] mehr" },
+    { kind = "paragraph", text = "Die Daten stehen unter https://example.org/daten.\n12 Patienten wurden gesehen." },
+    { kind = "paragraph", text = "Die Daten stehen unter https://example.org/daten.\n12 von ihnen waren offen." },
+    { kind = "paragraph", text = "Die Daten stehen unter https://doi.org/10.1000/abc.\n123 für Details." },
+    { kind = "paragraph", text = "Die = https://example.org/daten.\n95 %x mehr" },
+    { kind = "paragraph", text = "Die = https://example.org/daten.\n95 €uro mehr" },
+]
+expected = [
+    "Die x <. 95 Prozent mehr",
+    "Die x >. 95 Prozent Konfidenzintervall",
+    "Die x ≤. 95 Prozent mehr",
+    "Die x ≥. 95 Euro mehr",
+    "Die x ≠. 95 Prozent mehr",
+    "Die x ±. 95 Prozent mehr",
+    "Die x. 95 Prozent [1] mehr",
+    "Die Daten stehen. 12 Patienten wurden gesehen.",
+    "Die Daten stehen. 12 von ihnen waren offen.",
+    "Die Daten stehen für Details.",
+    "Die = %x mehr",
+    "Die = €uro mehr",
+]
+
+[[case]]
+id = "de-units-millions-before-a-unit-are-plural"
+audit = 0
+issue = 2654
+language = "de"
+goal = "'Mio.' and 'Mrd.' before a unit take the number's plural, as they do alone."
+blocks = [
+    { kind = "paragraph", text = "Es kostet 3,5 Mio. €." },
+    { kind = "paragraph", text = "Es kostet 5 Mrd. € jährlich." },
+    { kind = "paragraph", text = "Es kostet 1 Mrd. €." },
+    { kind = "paragraph", text = "Es kostet 5 Mrd €." },
+]
+expected = [
+    "Es kostet 3 Komma 5 Millionen Euro.",
+    "Es kostet 5 Milliarden Euro jährlich.",
+    "Es kostet eine Milliarde Euro.",
+    "Es kostet 5 Milliarden Euro.",
+]
+
+[[case]]
+id = "de-numbers-a-comma-decimal-without-its-zero-after-a-sign"
+audit = 0
+issue = 2656
+language = "de"
+goal = "A decimal printed without its zero is read after a comparison sign, as the form with a point is; a comma anywhere else starts no number."
+blocks = [
+    { kind = "paragraph", text = "Der Effekt war klein, p < ,05." },
+    { kind = "paragraph", text = "Es gilt p<,001, d = 0,78." },
+    { kind = "paragraph", text = "Das Modell (R² = ,45) passt." },
+    { kind = "paragraph", text = "Es gilt r = −,45." },
+    { kind = "paragraph", text = "Es gilt p < ,05/3." },
+    { kind = "paragraph", text = "Er kam ,5 Minuten zu spät." },
+]
+expected = [
+    "Der Effekt war klein, p kleiner als 0 Komma 0 5.",
+    "Es gilt p kleiner als 0 Komma 0 0 1, d gleich 0 Komma 7 8.",
+    "Das Modell (R Quadrat gleich 0 Komma 4 5) passt.",
+    "Es gilt r gleich −0 Komma 4 5.",
+    "Es gilt p kleiner als ,05/3.",
+    "Er kam ,5 Minuten zu spät.",
+]
+
+[[case]]
+id = "de-numbers-a-standard-and-its-year-are-no-ratio"
+audit = 0
+issue = 2658
+language = "de"
+goal = "Die Nummer einer Norm und ihr Jahr sind kein Verhältnis."
+blocks = [
+    { kind = "paragraph", text = "Das Verfahren gem. ISO 9001:2015 gilt." },
+    { kind = "paragraph", text = "Es steht im Verhältnis 1:2." },
+]
+expected = [
+    "Das Verfahren gemäß ISO 9001:2015 gilt.",
+    "Es steht im Verhältnis 1 zu 2.",
+]
+
+[[case]]
+id = "de-numbers-two-years-with-a-slash-are-no-fraction"
+audit = 0
+issue = 2659
+language = "de"
+goal = "Zwei dreistellige Zahlen, die aufeinander folgen, sind zwei Jahre und kein Bruch."
+blocks = [
+    { kind = "paragraph", text = "Karl der Große (747/748–814) war König." },
+    { kind = "paragraph", text = "Es kamen 345/456 Personen." },
+]
+expected = [
+    "Karl der Große (747/748 bis 814) war König.",
+    "Es kamen 345 von 456 Personen.",
+]
+
+[[case]]
+id = "de-numbers-two-days-of-one-month"
+audit = 0
+issue = 2660
+language = "de"
+goal = "Zwei Tage eines Monats lesen sich beide als Ordnungszahl, mit der Endung des Worts davor."
+blocks = [
+    { kind = "paragraph", text = "Die Studie lief vom 12.–14. März 2020." },
+    { kind = "paragraph", text = "Sie lief vom 12.-14. März." },
+    { kind = "paragraph", text = "Die Tagung (12.–14. März 2020) war gut." },
+    { kind = "paragraph", text = "Die Tagung, 3. bis 5. Mai, war gut." },
+    { kind = "paragraph", text = "Sie traf sich am 12. und 14. März." },
+    { kind = "paragraph", text = "Der 3. und 5. Mai sind frei." },
+    { kind = "paragraph", text = "Vom 14.–12. März geht nicht." },
+]
+expected = [
+    "Die Studie lief vom zwölften bis vierzehnten März 2020.",
+    "Sie lief vom zwölften bis vierzehnten März.",
+    "Die Tagung (zwölfter bis vierzehnter März 2020) war gut.",
+    "Die Tagung, dritter bis fünfter Mai, war gut.",
+    "Sie traf sich am zwölften und vierzehnten März.",
+    "Der dritte und fünfte Mai sind frei.",
+    "Vom 14.–12. März geht nicht.",
+]
+
+[[case]]
+id = "de-numbers-two-labels-with-a-slash-are-no-fraction"
+audit = 0
+issue = 2663
+language = "de"
+goal = "Zwei Zahlen, die aufeinander folgen, mit Schrägstrich nach einem Wort, das nummeriert, sind zwei Nummern und kein Bruch."
+blocks = [
+    { kind = "paragraph", text = "Es ist eine Studie der Phase 2/3." },
+    { kind = "paragraph", text = "Bei Typ 1/2 gilt das." },
+    { kind = "paragraph", text = "Kapitel 3/4 zeigen das." },
+    { kind = "paragraph", text = "Rund 3/4 davon kamen." },
+]
+expected = [
+    "Es ist eine Studie der Phase 2 und 3.",
+    "Bei Typ 1 und 2 gilt das.",
+    "Kapitel 3 und 4 zeigen das.",
+    "Rund 3 Viertel davon kamen.",
+]
+
+[[case]]
+id = "de-abbreviations-sog-takes-its-ending"
+audit = 0
+issue = 2665
+language = "de"
+goal = "'sog.', 'o. g.' und 'u. g.' nehmen die Endung, die das Wort davor, das nächste Adjektiv oder das Nomen verlangt."
+blocks = [
+    { kind = "paragraph", text = "Das war im sog. Dritten Reich." },
+    { kind = "paragraph", text = "Die Rolle der sog. Eliten war groß." },
+    { kind = "paragraph", text = "Der sog. Test war gut." },
+    { kind = "paragraph", text = "Es war ein sog. Test." },
+    { kind = "paragraph", text = "Die sog. Dunkelziffer ist hoch." },
+    { kind = "paragraph", text = "Das sind die sog. freien Berufe." },
+    { kind = "paragraph", text = "Sog. Eliten kamen." },
+    { kind = "paragraph", text = "Es steht im o. g. Text." },
+    { kind = "paragraph", text = "Mit den u. g. Punkten geht es." },
+]
+expected = [
+    "Das war im sogenannten Dritten Reich.",
+    "Die Rolle der sogenannten Eliten war groß.",
+    "Der sogenannte Test war gut.",
+    "Es war ein sogenannter Test.",
+    "Die sogenannte Dunkelziffer ist hoch.",
+    "Das sind die sogenannten freien Berufe.",
+    "Sogenannte Eliten kamen.",
+    "Es steht im oben genannten Text.",
+    "Mit den unten genannten Punkten geht es.",
 ]
 
 [[case]]
@@ -9837,187 +10062,240 @@ expected = [
 ]
 
 [[case]]
-id = "de-links-a-number-starting-a-quantity-or-sentence-on-the-next-line-stays"
+id = "de-citations-run-after-a-confidence-interval-is-its-own-run"
 audit = 0
-issue = 2260
+issue = 2212
 language = "de"
-goal = "Nach einer Adresse, die auf einen Punkt endet, gehört eine Zahl in der nächsten Zeile mit einer Einheit (auch '%', '‰', '€', '°C') oder am Anfang eines neuen Satzes ('12 Patienten wurden gesehen', '12 von ihnen waren offen') nicht zur Adresse, sondern bleibt erhalten und liest sich in beiden Läufen wie mit Leerzeichen statt Zeilenumbruch (#2260, #2261, Entscheid vom 25. Dezember 2026). Eine DOI-Fortsetzung ohne Einheit ('https://doi.org/10.1000/abc.\\n123 für Details') sowie eine Zahl vor '%x' oder '€uro' gehören weiter zur Adresse."
+goal = "Quellenklammern nach einem Konfidenzintervall ('KI [1, 3]' oder nach dem letzten verbundenen Intervall) bilden eine eigene Reihe, gelesen oder entfernt wie ohne das Intervall (Ruling vom 25. Dez. 2026, #2212): 'KI [1, 3] und [4]–[6] hier.' liest 'Konfidenzintervall 1 bis 3 und Quellen 4 bis 6 hier.' (las 'Quelle 4–'), 'KI [1, 3] und [4], [5] gelten.' liest 'und Quellen 4 und 5 gelten.', und eine Randreihe ohne Bindewort fällt samt Strich weg ('KI [1, 3] [4]–[6].')."
 blocks = [
-    { kind = "paragraph", text = "Die x < https://example.org/daten.\n95 % mehr" },
-    { kind = "paragraph", text = "Die x > https://example.org/daten.\n95 %-KI" },
-    { kind = "paragraph", text = "Die x ≤ https://example.org/daten.\n95 % mehr" },
-    { kind = "paragraph", text = "Die x ≥ https://example.org/daten.\n95 € mehr" },
-    { kind = "paragraph", text = "Die x ≠ https://example.org/daten.\n95 % mehr" },
-    { kind = "paragraph", text = "Die x ± https://example.org/daten.\n95 % mehr" },
-    { kind = "paragraph", text = "Die x https://example.org/daten.\n95 % [1] mehr" },
-    { kind = "paragraph", text = "Die Daten stehen unter https://example.org/daten.\n12 Patienten wurden gesehen." },
-    { kind = "paragraph", text = "Die Daten stehen unter https://example.org/daten.\n12 von ihnen waren offen." },
-    { kind = "paragraph", text = "Die Daten stehen unter https://doi.org/10.1000/abc.\n123 für Details." },
-    { kind = "paragraph", text = "Die = https://example.org/daten.\n95 %x mehr" },
-    { kind = "paragraph", text = "Die = https://example.org/daten.\n95 €uro mehr" },
+    { kind = "paragraph", text = "KI [1, 3] und [4]–[6] hier." },
+    { kind = "paragraph", text = "KI [1, 3] und [12] [1]–[3] hier." },
+    { kind = "paragraph", text = "Das 95 %-KI [1; 3] und [4], [5] gelten." },
+    { kind = "paragraph", text = "KIs [1; 3] und [2; 4] und [5]–[7] gelten." },
+    { kind = "paragraph", text = "KI [1, 3] [4]–[6]." },
+    { kind = "paragraph", text = "Das KI [1; 3] und [12] zeigen es." },
 ]
 expected = [
-    "Die x <. 95 Prozent mehr",
-    "Die x >. 95 Prozent Konfidenzintervall",
-    "Die x ≤. 95 Prozent mehr",
-    "Die x ≥. 95 Euro mehr",
-    "Die x ≠. 95 Prozent mehr",
-    "Die x ±. 95 Prozent mehr",
-    "Die x. 95 Prozent [1] mehr",
-    "Die Daten stehen. 12 Patienten wurden gesehen.",
-    "Die Daten stehen. 12 von ihnen waren offen.",
-    "Die Daten stehen für Details.",
-    "Die = %x mehr",
-    "Die = €uro mehr",
+    "Konfidenzintervall 1 bis 3 und Quellen 4 bis 6 hier.",
+    "Konfidenzintervall 1 bis 3 und Quellen 12 und 1 bis 3 hier.",
+    "Das 95 Prozent Konfidenzintervall 1 bis 3 und Quellen 4 und 5 gelten.",
+    "Konfidenzintervalle 1 bis 3 und 2 bis 4 und Quellen 5 bis 7 gelten.",
+    "Konfidenzintervall 1 bis 3.",
+    "Das Konfidenzintervall 1 bis 3 und Quelle 12 zeigen es.",
 ]
 
 [[case]]
-id = "de-citations-a-join-word-before-a-bracket-that-stays-as-printed-stays"
+id = "de-citations-und-oder-after-a-confidence-interval-keeps-the-citation"
 audit = 0
-issue = 2579
+issue = 2236
 language = "de"
-goal = "Ein Bindewort zwischen einer Quellenklammer als Einschub und einer folgenden Klammer, die wie gedruckt bleibt ('Eis (Müller, 2019) und (in geringerem Maße) Wasser'), gehört zum Satz und bleibt in beiden Läufen erhalten, wie in #2227; nur nach einem Paarwort ('sowohl … als auch', 'zwischen', 'beide') schließt sich die Klammer an (#2579, Entscheid vom 25. Dez. 2026). Vor einer Quellenklammer als Einschub geht das Bindewort weiter mit ihr ('Es gilt (RNN) und (Lee, 2020) hier.' -> 'Es gilt (RNN) hier.'), und eine Mischklammer mit Quelle ('(RNNGs; Dyer et al., 2016)') schließt Quellenläufe weiter auf beiden Seiten an (#2016, #2141)."
+goal = "Nach einem Konfidenzintervall macht 'und/oder' die Quellenklammer oder -reihe danach nötig wie 'und' und 'oder' (Ruling vom 25. Dez. 2026, #2236): 'KI [1, 3] und/oder [12] hier.' liest 'Konfidenzintervall 1 bis 3 und/oder Quelle 12 hier.' (verlor [12] zuvor); ein Randpaar 'Es gilt [1] und/oder [3] hier.' fällt weiter ganz weg (#2139)."
 blocks = [
-    { kind = "paragraph", text = "Es gilt für Eis (Müller, 2019) und (in geringerem Maße) Wasser." },
-    { kind = "paragraph", text = "Es gilt für Eis (Müller, 2019) oder (zumindest) Schnee." },
-    { kind = "paragraph", text = "Es gilt für Eis (Müller, 2019) sowie (teilweise) Schnee." },
-    { kind = "paragraph", text = "Es gilt für CNNs (Müller, 2019) und (RNN) Modelle." },
-    { kind = "paragraph", text = "Wir testeten Eis (Müller, 2019), und (wie erwartet) schmolz es." },
-    { kind = "paragraph", text = "Es gilt für Eis (Müller, 2019), (Weber, 2020) und (in geringerem Maße) Wasser." },
-    { kind = "paragraph", text = "Sowohl (Müller, 2019) als auch (RNN) zeigen dies." },
-    { kind = "paragraph", text = "Es liegt zwischen (Müller, 2019) und (RNN)." },
-    { kind = "paragraph", text = "Wir nutzen ein LSTM (Langzeitgedächtnis), und (Müller, 2019) zeigte dies." },
-    { kind = "paragraph", text = "Es gilt (Müller, 2019) und (RNNGs; Dyer et al., 2016) hier." },
-    { kind = "paragraph", text = "Es gilt (RNN) und (Lee, 2020) hier." },
+    { kind = "paragraph", text = "KI [1, 3] und/oder [12] hier." },
+    { kind = "paragraph", text = "KI [1, 3] und / oder [12] hier." },
+    { kind = "paragraph", text = "KI [1, 3] und/oder [4]–[6] hier." },
+    { kind = "paragraph", text = "KIs [1; 3] und [2; 4] und/oder [12] hier." },
+    { kind = "paragraph", text = "Es gilt [1] und/oder [3] hier." },
 ]
 expected = [
-    "Es gilt für Eis und (in geringerem Maße) Wasser.",
-    "Es gilt für Eis oder (zumindest) Schnee.",
-    "Es gilt für Eis sowie (teilweise) Schnee.",
-    "Es gilt für CNNs und (RNN) Modelle.",
-    "Wir testeten Eis, und (wie erwartet) schmolz es.",
-    "Es gilt für Eis und (in geringerem Maße) Wasser.",
-    "Sowohl Müller als auch (RNN) zeigen dies.",
-    "Es liegt zwischen Müller und (RNN).",
-    "Wir nutzen ein LSTM (Langzeitgedächtnis), und Müller zeigte dies.",
-    "Es gilt (RNNGs) hier.",
-    "Es gilt (RNN) hier.",
+    "Konfidenzintervall 1 bis 3 und/oder Quelle 12 hier.",
+    "Konfidenzintervall 1 bis 3 und / oder Quelle 12 hier.",
+    "Konfidenzintervall 1 bis 3 und/oder Quellen 4 bis 6 hier.",
+    "Konfidenzintervalle 1 bis 3 und 2 bis 4 und/oder Quelle 12 hier.",
+    "Es gilt hier.",
 ]
 
 [[case]]
-id = "de-citations-a-bracket-glued-to-an-acronym-definition-is-judged-as-spaced"
+id = "de-citations-oder-before-a-comma-stays-where-printed"
 audit = 0
-issue = 2065
+issue = 2243
 language = "de"
-goal = "Eine numerische Quellenklammer, die an die schließende Klammer einer Kurzform-Definition geklebt ist ('(MLP)[3]', '(KI)[3]', '(CNN)[12, 13]'), wird wie mit Leerzeichen dazwischen beurteilt, sodass ein Einschub in beiden Läufen entfernt wird (#2065, Entscheide vom 8. und 25. Dez. 2026). Geklebte Klammern nach einem Funktionsaufruf ('f(x)[3]'), einem einzelnen Buchstaben ('(A)[3]'), Prosa ('(siehe oben)[3]'), einem einzelnen Großbuchstaben ('(Müller)[3]') oder einem Wort ('MLP[3]') bleiben wie gedruckt."
+goal = "In einer nötigen Reihe von Quellenklammern bleibt 'oder' (oder 'bzw.', 'und/oder') vor einem Komma an seiner gedruckten Stelle (Ruling vom 25. Dez. 2026, #2243): 'Siehe [1] oder [2], [3].' liest 'Siehe Quellen 1 oder 2, 3.' (las 'Quellen 1, 2 oder 3'); eine Reihe mit 'oder' vor dem letzten Punkt oder nur mit 'oder' liest weiter 'Quellen 1, 2 oder 3'."
 blocks = [
-    { kind = "paragraph", text = "Ein Mehrschichtiges Perzeptron (MLP)[3] wird genutzt." },
-    { kind = "paragraph", text = "Künstliche Intelligenz (KI)[3] wird genutzt." },
-    { kind = "paragraph", text = "Künstliche Intelligenz (KI)[3][4] wird genutzt." },
-    { kind = "paragraph", text = "Künstliche Intelligenz (KI)[3], [4] wird genutzt." },
-    { kind = "paragraph", text = "Wir nutzen ein Convolutional Neural Network (CNN)[12, 13] dafür." },
-    { kind = "paragraph", text = "Der Wert f(x)[3] wird genutzt." },
-    { kind = "paragraph", text = "Die Matrix (A)[3] wird genutzt." },
-    { kind = "paragraph", text = "Es zeigt sich (siehe oben)[3] hier." },
-    { kind = "paragraph", text = "Ein Modell (Müller)[3] wird genutzt." },
-    { kind = "paragraph", text = "Das Verfahren MLP[3] wird genutzt." },
+    { kind = "paragraph", text = "Siehe [1] oder [2], [3]." },
+    { kind = "paragraph", text = "Siehe [1], [2] oder [3], [4]." },
+    { kind = "paragraph", text = "Siehe [1] bzw. [2], [3]." },
+    { kind = "paragraph", text = "Siehe [1] und/oder [2], [3]." },
+    { kind = "paragraph", text = "Siehe [1], [2] oder [3]." },
+    { kind = "paragraph", text = "Siehe [1] oder [2] oder [3]." },
 ]
 expected = [
-    "Ein Mehrschichtiges Perzeptron (MLP) wird genutzt.",
-    "Künstliche Intelligenz, kurz KI, wird genutzt.",
-    "Künstliche Intelligenz, kurz KI, wird genutzt.",
-    "Künstliche Intelligenz, kurz KI, wird genutzt.",
-    "Wir nutzen ein Convolutional Neural Network, kurz CNN, dafür.",
-    "Der Wert f(x)[3] wird genutzt.",
-    "Die Matrix (A)[3] wird genutzt.",
-    "Es zeigt sich (siehe oben)[3] hier.",
-    "Ein Modell (Müller)[3] wird genutzt.",
-    "Das Verfahren MLP[3] wird genutzt.",
+    "Siehe Quellen 1 oder 2, 3.",
+    "Siehe Quellen 1, 2 oder 3, 4.",
+    "Siehe Quellen 1 beziehungsweise 2, 3.",
+    "Siehe Quellen 1 und/oder 2, 3.",
+    "Siehe Quellen 1, 2 oder 3.",
+    "Siehe Quellen 1, 2 oder 3.",
 ]
 
 [[case]]
-id = "de-links-a-marked-link-before-and-a-name-or-beside-a-bare-link-leaves-no-stray-join"
+id = "de-citations-interval-in-square-brackets-after-interval-word"
 audit = 0
-issue = 2204
+issue = 2578
 language = "de"
-goal = "Ein Link in eigenen Zeichen (Anführungszeichen, Guillemets, Hervorhebung oder '<…>') liest sich wie sein bloßer Zwilling vor 'und' und einem Namen ('Wir danken „https://a.org/a“ und Müller hier.' -> 'Wir danken Müller hier.'), während die Bedingungen von '_join_after' und ein 'und' nach einer Klammer '(https://a.org/a)' erhalten bleiben. Ein markierter Link oder ein Link allein in '(…)' oder '<…>' neben einem bloßen Link bildet einen Lauf ohne übrig bleibendes 'und' oder 'oder' (#2204, Entscheid vom 25. Dez. 2026)."
+goal = "Ein Intervall aus zwei Zahlen in eckigen Klammern nach einem Intervallwort ('Spannweite', 'IQA', 'IQR', 'Interquartilsabstand', 'Bereich', 'Intervall', 'Min–Max', 'SD', 'CrI', 'HDI', 'KI', auch in runden Klammern oder mit ':') bleibt in beiden Läufen als Intervall stehen und wird nicht als Quelle entfernt ('Der Median lag bei 2 (IQA [1, 3]) Tagen.' las '… (IQA) Tagen.'); verbundene Intervalle bleiben ebenfalls, während eine einzelne Zahl ('Spannweite [1]', 'Bereich [1]') oder drei Zahlen ('Bereich [1, 2, 3]') als Quelle gelten (#2578)."
 blocks = [
-    { kind = "paragraph", text = "Wir danken „https://a.org/a“ und Müller hier." },
-    { kind = "paragraph", text = "Wir danken »https://a.org/a« und Müller hier." },
-    { kind = "paragraph", text = "Wir danken <https://a.org/a> und Müller hier." },
-    { kind = "paragraph", text = "Wir danken Müller und „https://a.org/a“ hier." },
-    { kind = "paragraph", text = "Wir nutzen „https://a.org/a“ und das Skript hier." },
-    { kind = "paragraph", text = "Das Werkzeug (https://a.org/a) und Müller zeigen es." },
-    { kind = "paragraph", text = "Es steht unter „https://a.org/a.“ und https://b.org/b. Dann mehr." },
-    { kind = "paragraph", text = "Es steht unter https://a.org/a und „https://b.org/b.“ Dann mehr." },
-    { kind = "paragraph", text = "Die Daten liegen unter (https://a.org/a) und https://b.org/b." },
-    { kind = "paragraph", text = "Die Daten liegen unter <https://a.org/a> und https://b.org/b." },
-    { kind = "paragraph", text = "Es steht unter „https://a.org/a.“ Und https://b.org/b ist neu." },
+    { kind = "paragraph", text = "Der Median lag bei 2 (IQA [1, 3]) Tagen." },
+    { kind = "paragraph", text = "Der Wert war 2 (Spannweite [1, 3])." },
+    { kind = "paragraph", text = "Der Wert lag bei 2 (Interquartilsabstand [1; 3])." },
+    { kind = "paragraph", text = "Der Wert war 2 (Min–Max [1, 3]) und (Min.–Max.: [1; 3])." },
+    { kind = "paragraph", text = "Der Wert war 2 (Min/Max [1, 3])." },
+    { kind = "paragraph", text = "Der Mittelwert war 2 (SD [1, 3])." },
+    { kind = "paragraph", text = "Der Schätzer war 2 (95 %-CrI [1; 3]) und (95 %-HDI [1; 3])." },
+    { kind = "paragraph", text = "Der Median lag bei 2 (IQA: [1–3]) Tagen." },
+    { kind = "paragraph", text = "Die Spannweiten [1; 3] und [2; 4] überlappen sich." },
+    { kind = "paragraph", text = "Die Spannweiten [1,2; 3,4] und [2; 4] überlappen sich." },
+    { kind = "paragraph", text = "Der Wert war 2 (Spannweite [1])." },
+    { kind = "paragraph", text = "Der Bereich [1] ist groß." },
+    { kind = "paragraph", text = "Der Bereich [1, 2, 3] ist groß." },
 ]
 expected = [
-    "Wir danken Müller hier.",
-    "Wir danken Müller hier.",
-    "Wir danken Müller hier.",
-    "Wir danken Müller hier.",
-    "Wir nutzen und das Skript hier.",
-    "Das Werkzeug und Müller zeigen es.",
-    "Es steht. Dann mehr.",
-    "Es steht. Dann mehr.",
-    "Die Daten liegen.",
-    "Die Daten liegen.",
-    "Es steht. Und ist neu.",
+    "Der Median lag bei 2 (IQA [1, 3]) Tagen.",
+    "Der Wert war 2 (Spannweite [1, 3]).",
+    "Der Wert lag bei 2 (Interquartilsabstand [1; 3]).",
+    "Der Wert war 2 (Min–Max [1, 3]) und (Min.–Max.: [1; 3]).",
+    "Der Wert war 2 (Min und Max [1, 3]).",
+    "Der Mittelwert war 2 (SD [1, 3]).",
+    "Der Schätzer war 2 (95 Prozent-CrI [1; 3]) und (95 Prozent-HDI [1; 3]).",
+    "Der Median lag bei 2 (IQA: [1 bis 3]) Tagen.",
+    "Die Spannweiten [1; 3] und [2; 4] überlappen sich.",
+    "Die Spannweiten [1 Komma 2; 3 Komma 4] und [2; 4] überlappen sich.",
+    "Der Wert war 2 (Spannweite).",
+    "Der Bereich ist groß.",
+    "Der Bereich ist groß.",
 ]
 
 [[case]]
-id = "de-citations-a-heading-with-a-round-bracket-around-numeric-citations-reads-every-source"
+id = "de-statistics-a-named-arrow-after-a-removed-citation-is-the-symbol"
 audit = 0
-issue = 2284
+issue = 2218
 language = "de"
-goal = "In einer Überschrift nur aus Quellenangaben (#1281) zählt jede runde Klammer um nummerierte Quellenangaben (mit oder ohne Leitwörter, neben einer weiteren Quelle oder geschachtelt) so, als stünden Klammer und Leitwörter nicht da, sodass jede Quelle in beiden Läufen gelesen wird (#2284, Entscheid vom 25. Dez. 2026). Eine Überschrift mit eigenem Wort behält die Einschubregel ('Methoden (vgl. [1]) [2]' -> 'Methoden')."
+goal = "Ein im Satz benannter Pfeil bleibt ein Zeichen, auch wenn eine nicht gelesene Quelle davor steht (#1411); zwischen zwei Aussagen wird er weiter als Wort gelesen."
 blocks = [
-    { kind = "heading", text = "(vgl. [1]) [2]" },
-    { kind = "heading", text = "[2] (vgl. [1])" },
-    { kind = "heading", text = "(vgl. [1]) und [2]" },
-    { kind = "heading", text = "(Müller, 2019) (vgl. [1])" },
-    { kind = "heading", text = "((vgl. [1]))" },
-    { kind = "heading", text = "([1]) [2]" },
-    { kind = "heading", text = "Methoden (vgl. [1]) [2]" },
+    { kind = "paragraph", text = "Der Pfeil [5] ⇒ bezeichnet die Folgerung." },
+    { kind = "paragraph", text = "Der Pfeil (Müller, 2019) ⇒ bezeichnet die Folgerung." },
+    { kind = "paragraph", text = "Es regnet [5] ⇒ nasse Straßen." },
+    { kind = "paragraph", text = "Wir verwenden [5] ⇒ selten." },
 ]
 expected = [
-    "Quellen 1 und 2",
-    "Quellen 2 und 1",
-    "Quellen 1 und 2",
-    "Müller, Quelle 1",
+    "Der Pfeil ⇒ bezeichnet die Folgerung.",
+    "Der Pfeil ⇒ bezeichnet die Folgerung.",
+    "Es regnet daraus folgt nasse Straßen.",
+    "Wir verwenden Quelle 5 daraus folgt selten.",
+]
+
+[[case]]
+id = "de-statistics-ki-is-a-confidence-interval-only-before-one"
+audit = 0
+issue = 2652
+language = "de"
+goal = "'KI' ohne Prozentangabe davor heißt nur dort 'Konfidenzintervall', wo Zahlen eines Intervalls folgen; sonst ist es die Künstliche Intelligenz, und eine Quelle danach geht wie nach jedem Wort."
+blocks = [
+    { kind = "paragraph", text = "KI (Künstliche Intelligenz) wird genutzt." },
+    { kind = "paragraph", text = "Die KI (z. B. ChatGPT) lernt." },
+    { kind = "paragraph", text = "Die KI [3] lernt." },
+    { kind = "paragraph", text = "Die KI [1]–[3] lernt." },
+    { kind = "paragraph", text = "KI (Müller, 2019) lernt." },
+    { kind = "paragraph", text = "KI: eine Einführung" },
+    { kind = "paragraph", text = "Das KI [1,2; 3,4] war breit." },
+    { kind = "paragraph", text = "Das KI (1,2–3,4) war breit." },
+    { kind = "paragraph", text = "KI: 1,2 bis 3,4" },
+    { kind = "paragraph", text = "Das 95 %-KI (Tabelle 2) war breit." },
+]
+expected = [
+    "KI, kurz für Künstliche Intelligenz, wird genutzt.",
+    "Die KI (zum Beispiel ChatGPT) lernt.",
+    "Die KI lernt.",
+    "Die KI lernt.",
+    "KI lernt.",
+    "KI: eine Einführung",
+    "Das Konfidenzintervall 1 Komma 2 bis 3 Komma 4 war breit.",
+    "Das Konfidenzintervall (1 Komma 2 bis 3 Komma 4) war breit.",
+    "Konfidenzintervall: 1 Komma 2 bis 3 Komma 4",
+    "Das 95 Prozent Konfidenzintervall (Tabelle 2) war breit.",
+]
+
+[[case]]
+id = "de-citations-s-auch-and-s-a-lead-a-citation-in-brackets"
+audit = 0
+issue = 2621
+language = "de"
+goal = "'s. auch' und 's. a.' vor einer Quelle in Klammern gehen mit ihr schon im ersten Lauf, wie 's.' und 'siehe auch' ('(s. auch Müller, 2019)'); ein Verweis im Dokument bleibt ('(s. auch Kapitel 3)')."
+blocks = [
+    { kind = "paragraph", text = "Das gilt (s. auch Müller, 2019)." },
+    { kind = "paragraph", text = "Das gilt (s. a. Müller, 2019)." },
+    { kind = "paragraph", text = "Das gilt (s.a. Müller, 2019)." },
+    { kind = "paragraph", text = "Das gilt (s. auch [3])." },
+    { kind = "paragraph", text = "Das gilt (s. a. [3], [4])." },
+    { kind = "paragraph", text = "Das gilt (vgl. Weber, 2018; s. auch Müller, 2019)." },
+    { kind = "paragraph", text = "Das gilt (s. auch https://a.org/a)." },
+    { kind = "paragraph", text = "Das gilt (s. auch Kapitel 3)." },
+    { kind = "paragraph", text = "Das gilt (s. a. Abb. 2)." },
+    { kind = "paragraph", text = "Das gilt (s. auch Müller, 2019, und Kapitel 3)." },
+    { kind = "heading", text = "(s. auch [1])" },
+]
+expected = [
+    "Das gilt.",
+    "Das gilt.",
+    "Das gilt.",
+    "Das gilt.",
+    "Das gilt.",
+    "Das gilt.",
+    "Das gilt.",
+    "Das gilt (siehe auch Kapitel 3).",
+    "Das gilt (siehe auch Abbildung 2).",
+    "Das gilt (siehe auch Müller, 2019, und Kapitel 3).",
     "Quelle 1",
-    "Quellen 1 und 2",
-    "Methoden",
 ]
 
 [[case]]
-id = "de-citations-a-word-an-abbreviation-reads-as-is-no-author-name"
+id = "de-citations-a-source-after-s-and-s-a-in-the-sentence-is-read"
 audit = 0
-issue = 2224
+issue = 2649
 language = "de"
-goal = "Ein Wort, zu dem der Abkürzungsschritt eine Abkürzung auflöst (deren gedruckte Form kein Autorenname ist), gilt nicht als Autorenname, sodass '(Max. 1500)', '(Max. 1998)', '(Min. 1998)', '(Nr. 1998)' und '(Abb. 1998)' in beiden Läufen erhalten bleiben (#2224, Entscheid vom 25. Dez. 2026). Echte Autoren ('(Müller 1998)') gehen wie bisher."
+goal = "Nach 's.' und 's. a.' im laufenden Satz wird die Quelle gelesen wie nach 'siehe' und 'siehe auch' ('siehe Quelle 3'), ein Link geht mit dem Verweis; Sekunden ('5 s.'), eine Seite ('S. 12') sowie 's. o.' und 's. u.' ändern sich nicht."
 blocks = [
-    { kind = "paragraph", text = "(Max. 1500)" },
-    { kind = "paragraph", text = "Es waren (Max. 1500) Punkte." },
-    { kind = "paragraph", text = "Es waren (Max.1500) Punkte." },
-    { kind = "paragraph", text = "(Max. 1998)" },
-    { kind = "paragraph", text = "(Min. 1998)" },
-    { kind = "paragraph", text = "(Nr. 1998)" },
-    { kind = "paragraph", text = "(Abb. 1998)" },
-    { kind = "paragraph", text = "Es waren (Müller 1998) Punkte." },
+    { kind = "paragraph", text = "Das gilt, s. [3]." },
+    { kind = "paragraph", text = "Das gilt, s. a. [3]." },
+    { kind = "paragraph", text = "Das gilt, s. auch [3]." },
+    { kind = "paragraph", text = "Das gilt, s. (Müller, 2019)." },
+    { kind = "paragraph", text = "Das gilt, s. a. (Müller, 2019)." },
+    { kind = "paragraph", text = "Das folgt aus Kapitel 3, s. [1]–[3]." },
+    { kind = "paragraph", text = "Das gilt, s. a. https://a.org/a." },
+    { kind = "paragraph", text = "Das gilt, s. auch https://a.org/a." },
+    { kind = "paragraph", text = "Es dauerte 5 s. [3]" },
+    { kind = "paragraph", text = "Es dauerte 5 s [3]." },
+    { kind = "paragraph", text = "S. 12 zeigt es [3]." },
+    { kind = "paragraph", text = "Das gilt, s. o. [3]." },
+    { kind = "paragraph", text = "Das gilt, s. u. [3]." },
 ]
 expected = [
-    "(Maximal 1500)",
-    "Es waren (Maximal 1500) Punkte.",
-    "Es waren (Maximal 1500) Punkte.",
-    "(Maximal 1998)",
-    "(Minimal 1998)",
-    "(Nummer 1998)",
-    "(Abbildung 1998)",
-    "Es waren Punkte.",
+    "Das gilt, siehe Quelle 3.",
+    "Das gilt, siehe auch Quelle 3.",
+    "Das gilt, siehe auch Quelle 3.",
+    "Das gilt, siehe Müller.",
+    "Das gilt, siehe auch Müller.",
+    "Das folgt aus Kapitel 3, siehe Quellen 1 bis 3.",
+    "Das gilt.",
+    "Das gilt.",
+    "Es dauerte 5 Sekunden.",
+    "Es dauerte 5 Sekunden.",
+    "Seite 12 zeigt es.",
+    "Das gilt, siehe oben.",
+    "Das gilt, siehe unten.",
+]
+
+[[case]]
+id = "de-citations-glued-to-a-definition-that-gives-the-long-form"
+audit = 0
+issue = 2640
+language = "de"
+goal = "Eine Quelle direkt nach einer Definition mit der Langform in der Klammer geht schon beim ersten Durchgang, wie nach einem Leerzeichen."
+blocks = [
+    { kind = "paragraph", text = "Ein GAN (Generatives Adversariales Netz)[3] wird genutzt." },
+]
+expected = [
+    "Ein GAN, kurz für Generatives Adversariales Netz, wird genutzt.",
 ]
 
 [[case]]
@@ -10134,134 +10412,164 @@ expected = [
 ]
 
 [[case]]
-id = "de-citations-s-auch-and-s-a-lead-a-citation-in-brackets"
+id = "de-units-a-number-a-slash-and-a-unit-are-a-rate"
 audit = 0
-issue = 2621
+issue = 2666
 language = "de"
-goal = "'s. auch' und 's. a.' vor einer Quelle in Klammern gehen mit ihr schon im ersten Lauf, wie 's.' und 'siehe auch' ('(s. auch Müller, 2019)'); ein Verweis im Dokument bleibt ('(s. auch Kapitel 3)')."
+goal = "Eine Zahl, ein Schrägstrich direkt daran und eine Einheit oder ein Zeitwort sind eine Rate."
 blocks = [
-    { kind = "paragraph", text = "Das gilt (s. auch Müller, 2019)." },
-    { kind = "paragraph", text = "Das gilt (s. a. Müller, 2019)." },
-    { kind = "paragraph", text = "Das gilt (s.a. Müller, 2019)." },
-    { kind = "paragraph", text = "Das gilt (s. auch [3])." },
-    { kind = "paragraph", text = "Das gilt (s. a. [3], [4])." },
-    { kind = "paragraph", text = "Das gilt (vgl. Weber, 2018; s. auch Müller, 2019)." },
-    { kind = "paragraph", text = "Das gilt (s. auch https://a.org/a)." },
-    { kind = "paragraph", text = "Das gilt (s. auch Kapitel 3)." },
-    { kind = "paragraph", text = "Das gilt (s. a. Abb. 2)." },
-    { kind = "paragraph", text = "Das gilt (s. auch Müller, 2019, und Kapitel 3)." },
-    { kind = "heading", text = "(s. auch [1])" },
+    { kind = "paragraph", text = "Der Puls lag bei 72/min." },
+    { kind = "paragraph", text = "Es waren 4,5 × 10⁹/l davon." },
+    { kind = "paragraph", text = "Sie übten 3-5/Woche." },
+    { kind = "paragraph", text = "Siehe 5/a dort." },
 ]
 expected = [
-    "Das gilt.",
-    "Das gilt.",
-    "Das gilt.",
-    "Das gilt.",
-    "Das gilt.",
-    "Das gilt.",
-    "Das gilt.",
-    "Das gilt (siehe auch Kapitel 3).",
-    "Das gilt (siehe auch Abbildung 2).",
-    "Das gilt (siehe auch Müller, 2019, und Kapitel 3).",
-    "Quelle 1",
+    "Der Puls lag bei 72 pro Minute.",
+    "Es waren 4 Komma 5 mal 10 hoch 9 pro Liter davon.",
+    "Sie übten 3 bis 5 pro Woche.",
+    "Siehe 5/a dort.",
 ]
 
 [[case]]
-id = "de-citations-a-source-after-s-and-s-a-in-the-sentence-is-read"
+id = "de-units-j-with-a-full-stop-is-years"
 audit = 0
-issue = 2649
+issue = 2664
 language = "de"
-goal = "Nach 's.' und 's. a.' im laufenden Satz wird die Quelle gelesen wie nach 'siehe' und 'siehe auch' ('siehe Quelle 3'), ein Link geht mit dem Verweis; Sekunden ('5 s.'), eine Seite ('S. 12') sowie 's. o.' und 's. u.' ändern sich nicht."
+goal = "'J.' nach einer Zahl ist 'Jahre', wo der Satz weitergeht; am Satzende bleibt es Joule."
 blocks = [
-    { kind = "paragraph", text = "Das gilt, s. [3]." },
-    { kind = "paragraph", text = "Das gilt, s. a. [3]." },
-    { kind = "paragraph", text = "Das gilt, s. auch [3]." },
-    { kind = "paragraph", text = "Das gilt, s. (Müller, 2019)." },
-    { kind = "paragraph", text = "Das gilt, s. a. (Müller, 2019)." },
-    { kind = "paragraph", text = "Das folgt aus Kapitel 3, s. [1]–[3]." },
-    { kind = "paragraph", text = "Das gilt, s. a. https://a.org/a." },
-    { kind = "paragraph", text = "Das gilt, s. auch https://a.org/a." },
-    { kind = "paragraph", text = "Es dauerte 5 s. [3]" },
-    { kind = "paragraph", text = "Es dauerte 5 s [3]." },
-    { kind = "paragraph", text = "S. 12 zeigt es [3]." },
-    { kind = "paragraph", text = "Das gilt, s. o. [3]." },
-    { kind = "paragraph", text = "Das gilt, s. u. [3]." },
+    { kind = "paragraph", text = "Die Patienten (18–65 J., 52 % w) kamen." },
+    { kind = "paragraph", text = "Die Kohorte wurde 5 J. beobachtet." },
+    { kind = "paragraph", text = "Es war nach 1 J. vorbei." },
+    { kind = "paragraph", text = "Das ist eine Energie von 5 J." },
+    { kind = "paragraph", text = "Es braucht 5 J Energie." },
 ]
 expected = [
-    "Das gilt, siehe Quelle 3.",
-    "Das gilt, siehe auch Quelle 3.",
-    "Das gilt, siehe auch Quelle 3.",
-    "Das gilt, siehe Müller.",
-    "Das gilt, siehe auch Müller.",
-    "Das folgt aus Kapitel 3, siehe Quellen 1 bis 3.",
-    "Das gilt.",
-    "Das gilt.",
-    "Es dauerte 5 Sekunden.",
-    "Es dauerte 5 Sekunden.",
-    "Seite 12 zeigt es.",
-    "Das gilt, siehe oben.",
-    "Das gilt, siehe unten.",
+    "Die Patienten (18 bis 65 Jahre, 52 Prozent w) kamen.",
+    "Die Kohorte wurde 5 Jahre beobachtet.",
+    "Es war nach einem Jahr vorbei.",
+    "Das ist eine Energie von 5 Joule.",
+    "Es braucht 5 Joule Energie.",
 ]
 
 [[case]]
-id = "de-citations-glued-to-a-definition-that-gives-the-long-form"
+id = "de-units-m-beside-w-counts-men"
 audit = 0
-issue = 2640
+issue = 2667
 language = "de"
-goal = "Eine Quelle direkt nach einer Definition mit der Langform in der Klammer geht schon beim ersten Durchgang, wie nach einem Leerzeichen."
+goal = "'m' neben 'w' zählt Männer, nie Meter; 'W' allein ist Watt."
 blocks = [
-    { kind = "paragraph", text = "Ein GAN (Generatives Adversariales Netz)[3] wird genutzt." },
+    { kind = "paragraph", text = "Die Stichprobe (60 w; 60 m) war klein." },
+    { kind = "paragraph", text = "Es kamen 20 Personen (12 m, 7 w, 1 d)." },
+    { kind = "paragraph", text = "Das Kabel hat 10 m, 5 W Verlust." },
+    { kind = "paragraph", text = "Nach 3 d, 5 m weiter war Schluss." },
 ]
 expected = [
-    "Ein GAN, kurz für Generatives Adversariales Netz, wird genutzt.",
+    "Die Stichprobe (60 weiblich; 60 männlich) war klein.",
+    "Es kamen 20 Personen (12 männlich, 7 weiblich, 1 divers).",
+    "Das Kabel hat 10 Meter, 5 Watt Verlust.",
+    "Nach 3 d, 5 Meter weiter war Schluss.",
 ]
 
 [[case]]
-id = "de-statistics-a-named-arrow-after-a-removed-citation-is-the-symbol"
+id = "de-units-a-blood-pressure-is-zu"
 audit = 0
-issue = 2218
+issue = 2670
 language = "de"
-goal = "Ein im Satz benannter Pfeil bleibt ein Zeichen, auch wenn eine nicht gelesene Quelle davor steht (#1411); zwischen zwei Aussagen wird er weiter als Wort gelesen."
+goal = "Ein Blutdruck vor mmHg liest 'zu' und die Einheit."
 blocks = [
-    { kind = "paragraph", text = "Der Pfeil [5] ⇒ bezeichnet die Folgerung." },
-    { kind = "paragraph", text = "Der Pfeil (Müller, 2019) ⇒ bezeichnet die Folgerung." },
-    { kind = "paragraph", text = "Es regnet [5] ⇒ nasse Straßen." },
-    { kind = "paragraph", text = "Wir verwenden [5] ⇒ selten." },
+    { kind = "paragraph", text = "Der Blutdruck lag bei 120/80 mmHg." },
+    { kind = "paragraph", text = "Er sank um 5 mmHg." },
 ]
 expected = [
-    "Der Pfeil ⇒ bezeichnet die Folgerung.",
-    "Der Pfeil ⇒ bezeichnet die Folgerung.",
-    "Es regnet daraus folgt nasse Straßen.",
-    "Wir verwenden Quelle 5 daraus folgt selten.",
+    "Der Blutdruck lag bei 120 zu 80 Millimeter Quecksilbersäule.",
+    "Er sank um 5 Millimeter Quecksilbersäule.",
 ]
 
 [[case]]
-id = "de-statistics-ki-is-a-confidence-interval-only-before-one"
+id = "de-abbreviations-a-short-month-beside-a-day-or-a-year"
 audit = 0
-issue = 2652
+issue = 2669
 language = "de"
-goal = "'KI' ohne Prozentangabe davor heißt nur dort 'Konfidenzintervall', wo Zahlen eines Intervalls folgen; sonst ist es die Künstliche Intelligenz, und eine Quelle danach geht wie nach jedem Wort."
+goal = "Ein kurzer Monat neben Tag oder Jahr wird ausgesprochen; 'Jan' allein ist ein Name."
 blocks = [
-    { kind = "paragraph", text = "KI (Künstliche Intelligenz) wird genutzt." },
-    { kind = "paragraph", text = "Die KI (z. B. ChatGPT) lernt." },
-    { kind = "paragraph", text = "Die KI [3] lernt." },
-    { kind = "paragraph", text = "Die KI [1]–[3] lernt." },
-    { kind = "paragraph", text = "KI (Müller, 2019) lernt." },
-    { kind = "paragraph", text = "KI: eine Einführung" },
-    { kind = "paragraph", text = "Das KI [1,2; 3,4] war breit." },
-    { kind = "paragraph", text = "Das KI (1,2–3,4) war breit." },
-    { kind = "paragraph", text = "KI: 1,2 bis 3,4" },
-    { kind = "paragraph", text = "Das 95 %-KI (Tabelle 2) war breit." },
+    { kind = "paragraph", text = "Die Studie lief Jan.–März 2020." },
+    { kind = "paragraph", text = "Am 12. Dez. begann es." },
+    { kind = "paragraph", text = "Der Stand ist Okt. 2020." },
+    { kind = "paragraph", text = "Jan Müller schrieb es." },
 ]
 expected = [
-    "KI, kurz für Künstliche Intelligenz, wird genutzt.",
-    "Die KI (zum Beispiel ChatGPT) lernt.",
-    "Die KI lernt.",
-    "Die KI lernt.",
-    "KI lernt.",
-    "KI: eine Einführung",
-    "Das Konfidenzintervall 1 Komma 2 bis 3 Komma 4 war breit.",
-    "Das Konfidenzintervall (1 Komma 2 bis 3 Komma 4) war breit.",
-    "Konfidenzintervall: 1 Komma 2 bis 3 Komma 4",
-    "Das 95 Prozent Konfidenzintervall (Tabelle 2) war breit.",
+    "Die Studie lief Januar bis März 2020.",
+    "Am zwölften Dezember begann es.",
+    "Der Stand ist Oktober 2020.",
+    "Jan Müller schrieb es.",
+]
+
+[[case]]
+id = "de-numbers-ordinals-of-one-noun-share-its-case"
+audit = 0
+issue = 2672
+language = "de"
+goal = "Ordnungszahlen vor einem Wort teilen seinen Fall."
+blocks = [
+    { kind = "paragraph", text = "Im 19. und 20. Jahrhundert war das so." },
+    { kind = "paragraph", text = "Im 19./20. Jh. war das üblich." },
+    { kind = "paragraph", text = "Er kam am 3., 4. und 5. Mai." },
+    { kind = "paragraph", text = "Sie ging in die 1. und 2. Klasse." },
+    { kind = "paragraph", text = "Es waren 3. und 4. Die Studie folgt." },
+]
+expected = [
+    "Im neunzehnten und zwanzigsten Jahrhundert war das so.",
+    "Im neunzehnten und zwanzigsten Jahrhundert war das üblich.",
+    "Er kam am dritten, vierten und fünften Mai.",
+    "Sie ging in die erste und zweite Klasse.",
+    "Es waren 3. und 4. Die Studie folgt.",
+]
+
+[[case]]
+id = "de-numbers-a-bible-verse-is-no-decimal"
+audit = 0
+issue = 2668
+language = "de"
+goal = "Kapitel und Vers nach dem Namen eines Buches sind keine Dezimalzahl."
+blocks = [
+    { kind = "paragraph", text = "In Joh 3,16 steht es." },
+    { kind = "paragraph", text = "Vgl. Mt 5,3–12 und Röm 8,28." },
+    { kind = "paragraph", text = "In 1 Kor 13,4–7 auch." },
+    { kind = "paragraph", text = "Johannes 3,5 Punkte hatte er." },
+    { kind = "paragraph", text = "Das Gen 1,5 ist gemeint." },
+]
+expected = [
+    "In Johannes 3, 16 steht es.",
+    "Vergleiche Matthäus 5, 3 bis 12 und Römer 8, 28.",
+    "In 1 Korinther 13, 4 bis 7 auch.",
+    "Johannes 3 Komma 5 Punkte hatte er.",
+    "Das Gen 1 Komma 5 ist gemeint.",
+]
+
+[[case]]
+id = "de-numbers-a-dash-between-bracketed-labels-is-bis"
+audit = 0
+issue = 2671
+language = "de"
+goal = "Der Strich zwischen zwei Nummern in Klammern ist 'bis'; 'Gln.' sind Gleichungen."
+blocks = [
+    { kind = "paragraph", text = "Siehe Gln. (4)–(6) dazu." },
+]
+expected = [
+    "Siehe Gleichungen (4) bis (6) dazu.",
+]
+
+[[case]]
+id = "de-abbreviations-o-g-before-a-plural-and-its-verb"
+audit = 0
+issue = 2672
+language = "de"
+goal = "'o. g.' nimmt die Endung der Mehrzahl, wo ihr Verb folgt."
+blocks = [
+    { kind = "paragraph", text = "Die o. g. Punkte gelten nicht." },
+    { kind = "paragraph", text = "Die o. g. Studie zeigt es." },
+]
+expected = [
+    "Die oben genannten Punkte gelten nicht.",
+    "Die oben genannte Studie zeigt es.",
 ]

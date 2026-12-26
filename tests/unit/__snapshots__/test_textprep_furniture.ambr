@@ -77,6 +77,7 @@
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[arxiv2021-jones-scaling-laws]
   dict({
     'abbreviations: accepted': 18,
+    'abbreviations: set-aside': 5,
     'characters: accepted': 23,
     'characters: set-aside': 13,
     'citations: accepted': 46,
@@ -97,6 +98,7 @@
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[arxiv2024-arsiwalla-qualia-meaning]
   dict({
     'abbreviations: accepted': 15,
+    'abbreviations: set-aside': 1,
     'acronyms: accepted': 1,
     'characters: accepted': 62,
     'characters: set-aside': 27,
@@ -144,7 +146,7 @@
     'formulas: accepted': 87,
     'links: accepted': 3,
     'links: set-aside': 5,
-    'numbers-and-units: accepted': 172,
+    'numbers-and-units: accepted': 173,
     'numbers-and-units: set-aside': 42,
     'page-furniture: accepted': 28,
     'references: accepted': 49,
@@ -216,6 +218,7 @@
 # ---
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[sci2audio-ieee-sample]
   dict({
+    'abbreviations: set-aside': 1,
     'characters: accepted': 4,
     'characters: set-aside': 5,
     'citations: accepted': 3,
