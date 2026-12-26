@@ -105,3 +105,9 @@ text = "Both Kitcher and Godfrey-Smith saw theories as systems that organized ex
 where = "column-break"
 page = 3
 text = "And yet, despite such a capability to describe cells, we lack a fundamental account of how molecular interactions generate cellular identity and function."
+
+[[verbatim]]
+# The line "(Cheong et al., 2011; Tang and Hoffmann," is set in bold italic but for its marks.
+where = "plain"
+page = 3
+text = "This framework has since been applied to molecular biology via the quantification of information encoded within DNA-binding motifs (Schneider, 2006; Schneider et al., 1986) and the measurement of information flow through cellular signalling networks (Cheong et al., 2011; Tang and Hoffmann, 2022; Uda, 2020)."

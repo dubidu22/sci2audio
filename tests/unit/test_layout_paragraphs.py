@@ -1908,3 +1908,128 @@ def test_a_table_whose_last_column_holds_bracketed_numbers_keeps_its_cells(
         for r, row in enumerate(rows)
     ]
     assert _cells(*printed) == [[text] for row in rows for text in row]
+
+
+# A drop capital, and citations set in bold (#2100, eLife)
+
+
+def _opened_by(letter: str, size: float, height: float, beside: int, under: int) -> list[TextLine]:
+    """A paragraph opened by a letter of this size, its box this high: `beside` lines start
+    beside it, the first of them its own, and `under` lines at the column's edge."""
+    first = line("opening", LEFT, 100, RIGHT, height=height)
+    runs = (TextRun(letter, "Times", size), TextRun("iology is often said to lack", "Times", 10.0))
+    rest = [
+        line(f"beside {k} of the text", LEFT + 25, 100 + PITCH * k, RIGHT) for k in range(1, beside)
+    ]
+    rest += [
+        line(f"under {k} of the text", LEFT, 100 + PITCH * k, RIGHT)
+        for k in range(beside, beside + under)
+    ]
+    return [replace(first, runs=runs), *rest]
+
+
+def _words(*blocks: str) -> list[str]:
+    """The blocks' words: the line beside the capital's own, whose boxes overlap, is read
+    with it as one printed line, joined by a space and no line break."""
+    return [" ".join(block.split()) for block in blocks]
+
+
+@pytest.mark.parametrize("beside", [2, 3, 4])
+def test_the_line_under_a_drop_capital_goes_on_in_its_paragraph(beside: int) -> None:
+    """#2100 (eLife p1): the capital indents the lines beside it, so the first line under it,
+    back at the column's edge, is no new entry of a list with hanging indents."""
+    text = _opened_by("B", 15.0 * beside, PITCH * beside, beside, 3)
+    assert _words(*paragraphs(build_document(content(text)))) == _words(joined(text))
+
+
+def test_a_paragraph_after_one_with_a_drop_capital_starts_afresh() -> None:
+    first = _opened_by("B", 45.0, 3 * PITCH, 3, 3)
+    second = lines("b", LEFT, RIGHT, 100 + 6 * PITCH, 4, indent=15)
+    found = paragraphs(build_document(content(first + second)))
+    assert _words(*found) == _words(joined(first), joined(second))
+
+
+@pytest.mark.parametrize(
+    ("letter", "size", "height"),
+    [
+        ("B", 10.0, 10.0),  # the text's own size
+        ("B", 45.0, 10.0),  # a raised capital: it does not reach the lines under its own
+        ("12", 45.0, 3 * PITCH),  # a number is no drop capital
+    ],
+)
+def test_an_entry_opened_by_no_drop_capital_ends_at_an_outdent(
+    letter: str, size: float, height: float
+) -> None:
+    """#2100's guard: a list's entry with a hanging indent still ends where the next starts."""
+    text = _opened_by(letter, size, height, 3, 3)
+    found = paragraphs(build_document(content(text)))
+    assert _words(*found) == _words(joined(text[:3]), joined(text[3:]))
+
+
+def _set(top: float, x1: float, *runs: tuple[str, bool]) -> TextLine:
+    """A line from the column's edge of runs in bold italic (True) or regular (False)."""
+    return replace(
+        line("set in runs", LEFT, top, x1),
+        runs=tuple(
+            TextRun(text, "Times-BoldItalic" if b else "Times", 10.0, bold=b, italic=b)
+            for text, b in runs
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    "runs",
+    [
+        # eLife p1, p3 and p4, as extraction gives their runs
+        [
+            ("(", False),
+            ("Hempel, 1966", True),
+            (";", False),
+            (" Nagel, 1961", True),
+            (";", False),
+            (" Popper, 1992", True),
+            (").", False),
+        ],
+        [("(", False), ("Cheong et al., 2011", True), (";", False), (" Tang and Hoffmann,", True)],
+        [
+            ("et al., 2025", True),
+            (";", False),
+            (" Chuai et al., 2026", True),
+            (";", False),
+            (" Svensson et al.,", True),
+        ],
+    ],
+    ids=["whole", "opening", "within"],
+)
+def test_a_line_of_bold_citations_stays_in_its_paragraph(runs: list[tuple[str, bool]]) -> None:
+    """#2100: the ";" between bold citations is the paragraph's own, in its weight, so the line
+    is no bold one: the paragraph goes on into it and out of it."""
+    before = lines("a", LEFT, RIGHT, 100, 3, last=1.0)
+    cited = _set(100 + 3 * PITCH, RIGHT, *runs)
+    after = lines("b", LEFT, RIGHT, 100 + 4 * PITCH, 3)
+    doc = build_document(content([*before, cited, *after]))
+    assert paragraphs(doc) == [joined(before, [cited], after)]
+
+
+@pytest.mark.parametrize(
+    "runs",
+    [
+        [("Theory; models; and data", True)],  # its own punctuation in its weight
+        [("Theory and models", True), (";", False)],  # at its end
+        [("Theory ", True), ("(", False), ("n", False), (")", False), (" and its models", True)],
+        [("Theory", True), (" \u2013 ", False), ("a history of models", True)],  # a dash
+    ],
+    ids=["bold", "end", "maths", "dash"],
+)
+def test_a_bold_heading_with_regular_marks_is_still_bold(runs: list[tuple[str, bool]]) -> None:
+    """#2100's guard: a heading that fills its column stays apart from the text under it."""
+    heading = _set(100, RIGHT, *runs)
+    body = lines("a", LEFT, RIGHT, 100 + PITCH, 4)
+    assert paragraphs(build_document(content([heading, *body]))) == [heading.text, joined(body)]
+
+
+def test_a_line_of_bold_names_stays_apart_from_the_affiliation_under_it() -> None:
+    """#2100's guard: a title page may set its authors in bold and the commas between them not."""
+    names = _set(100, RIGHT, ("Ada Lovelace", True), (", ", False), ("Emmy Noether", True))
+    body = lines("a", LEFT, RIGHT, 100 + PITCH, 4)
+    assert paragraphs(build_document(content([names, *body]))) == [names.text, joined(body)]

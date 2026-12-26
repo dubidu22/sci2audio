@@ -92,6 +92,8 @@ class LayoutSettings:
     #                           fills it (running text)
     align: float = 0.3  # em: lines ending this close together share an edge
     indent: float = 0.7  # em: a line starting this much further in than the lines before it
+    drop_capital: float = 2.0  # em: a single letter this large at a paragraph's start is a
+    #                            drop capital if its box reaches down beside the next lines
     paragraph_space: float = 0.4  # em: this much more white than the usual line spacing
     #                                between two lines ends a paragraph
     line_pitch: float = 1.2  # sizes: the line pitch to assume when no two lines show it
