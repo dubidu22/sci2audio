@@ -1025,12 +1025,15 @@ def _removed_citation(cited: re.Match[str] | None, language: str) -> bool:
     )
 
 
+_NOT_SIGN = re.compile("\u00ac")  # read "not" before a symbol ("A ∗⇒ ¬b", #2703)
+
+
 def _past_signs(plain: str, position: int, language: str) -> int:
     """Where the words after `position` start past the numeric citations and the signs this
     step may read there (a few, so the step stays linear)."""
     for _ in range(_SYMBOL_REACH + 1):
         position = _past_citations(plain, position, language)
-        sign = _SIGN.match(plain, position)
+        sign = _SIGN.match(plain, position) or _NOT_SIGN.match(plain, position)
         if sign is None:
             break
         position = _SPACE.match(plain, sign.end()).end()  # type: ignore[union-attr]

@@ -980,9 +980,12 @@ _BETWEEN = re.compile(
 )
 _NUMBER_AHEAD = re.compile(r"[+\u2212-]?[.,]?\d")
 # "¬B": glued to a letter alone; before a bracket or a word it may have nothing to
-# negate, which the arrows' rule judges (#853, #1302). A numeric citation between goes ("¬[1]B")
+# negate, which the arrows' rule judges (#853, #1302), and so may one after "<", which stays
+# before a sign. A citation between goes ("¬[1]B", "¬(Smith, 2019)B")
+_CITED = r"(?:\[\d[\d\s,;.\u2013A-Za-z-]*\]|\([^()]{0,80}\d{4}[a-z]?\))"
 _BEFORE = re.compile(
-    r"(?P<sign>\u00ac)(?=\u00ac*(?:\[\d[\d\s,;\u2013a-z-]*\])*[^\W\d_](?!\w))"
+    rf"(?<!(?<![-=])[<>])(?P<sign>\u00ac)(?=\u00ac{{0,9}}{_CITED}*[^\W\d_]"
+    r"(?![^\W\u00b2\u00b3\u00b9\u2070-\u209c]))"
     r"|(?P<large>[\u2211\u220f])(?:(?=\s?=)|\s?(?=[\w(\[{\u27e8|\u2200\u2203]))"
 )
 # a dot is a product between two numbers or single letters with a space on each side: "3·4" is a
@@ -1025,21 +1028,24 @@ def marked_symbols(language: str) -> str:
 # A mark over a symbol tells an estimate or a mean from the value itself (#2709): over a single
 # letter ("θ̂", "P̂n", "ŷ"), or loose beside a short symbol, as a PDF gives it ("ρˆ", "ˆg0",
 # "y¯(x)"). A word's accent has more letters around it ("rôle", "Muˆller") or stands on the vowel
-# that ends a short one ("ko¯", the rule of Go); a loose mark between
-# two symbols may belong to either ("x˜ y"), and one after a quantity is no symbol's ("10 kHzˆ")
+# that ends a short one ("ko¯", the rule of Go). A loose mark between two symbols may belong to
+# either ("x˜ y"), and one after a quantity or a power is no symbol's ("5 °Cˆ", "R²ˆ")
 _LOOSE = {"\u02c6": "\u0302", "\u00af": "\u0304", "\u02dc": "\u0303"}
+_SYMBOL = r"[^\W\d_\u00b2\u00b3\u00b9\u2070-\u209c]"
 _OVER = re.compile(
-    r"(?<![^\W\d_])[^\W\d_](?P<over>[\u0302\u0303\u0304\u0305\u0307\u20d7])"
+    rf"(?<![^\W\d_]){_SYMBOL}(?P<over>[\u0302\u0303\u0304\u0305\u0307\u20d7])"
     r"(?![\u0300-\u036f]|[^\W\d_]{2})"
-    r"|(?<!\w)(?<!\d\s)(?![A-Za-z][aeiou][\u02c6\u00af\u02dc])[^\W\d_]{1,2}(?P<after>[\u02c6\u00af\u02dc])"
+    r"|(?<![\w\u00b0])(?<!\d\s)(?![A-Za-z][aeiou][\u02c6\u00af\u02dc])"
+    rf"{_SYMBOL}{{1,2}}(?P<after>[\u02c6\u00af\u02dc])"
     r"(?![\u0300-\u036f]|[^\W\d_]|\s[^\W\d_](?![^\W\d_]))"
     # after the "x" of a product too, which is a word on a second run: "2x¯g" is "2 times bar g"
-    r"|(?:(?<![\w\u0300-\u036f])|(?<=\d[xX])(?=[\u00af\u02dc]))(?P<ahead>[\u0302\u0303\u0304\u02c6\u00af\u02dc])"
+    r"|(?:(?<![\w\u0300-\u036f])|(?<=\d[xX])(?=[\u00af\u02dc]))"
+    r"(?P<ahead>[\u0302\u0303\u0304\u02c6\u00af\u02dc])"
     r"(?=[\u0370-\u03ff]|[^\W\d_](?![^\W\d_]{2}))"
 )
 # not a name's initial ("Â. Smith"), nor "ñ", which is a letter of its own
 _MARKED_LETTER = re.compile(
-    r"(?<![^\W\d_])(?![\u00f1\u00d1])[^\x00-\x7f\W\d_](?![^\W\d_\u00b2\u00b3]|[\u0300-\u036f'\u2019])"
+    r"(?<![^\W\d_])(?<![\u00a8\u00af\u00b4\u00b8\u02c6\u02c7\u02d8-\u02dd])(?![\u00f1\u00d1])[^\x00-\x7f\W\d_](?![^\W\d_\u00b2\u00b3]|[\u0300-\u036f'\u2019])"
 )
 _POWER_AFTER = re.compile(r"[\u00b2\u00b3](?![\w\u2070-\u207f])")
 

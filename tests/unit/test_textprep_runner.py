@@ -670,6 +670,8 @@ _SIGNS = ["=", "<", ">", "\u2264", "\u2265", "\u2248", "\u00b1", "~", "\u00d7", 
     st.sampled_from(["en", "de"]),
 )
 @example("00X\u00a8/here", "en")  # #1390
+@example("R\u00b2\u02c6=3", "en")  # #2709: nor does a power end in one
+@example("5 \u00b0C\u02c6=3", "en")  # #2709: the "C" of a unit is no symbol
 @settings(deadline=None)  # two full runs of every step per example
 def test_a_sign_after_a_dropped_accent_reads_the_same_twice(text: str, language: str):
     first, second = _two_runs(text, language)
