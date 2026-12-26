@@ -11254,3 +11254,37 @@ expected = [
     "Es waren 100 Zellen pro Well, 10 Milligramm pro Patient, 5 Mäuse pro Gruppe und 20 Patienten pro Jahr.",
     "Wir nahmen 10 hoch 6 Zellen pro Milliliter und 30 Eltern und Lehrer, bei 60 Milliliter pro Minute pro 1 Komma 7 3 Quadratmeter und 1 Einheit pro Liter.",
 ]
+
+[[case]]
+id = "de-units-the-speed-of-a-centrifuge"
+audit = 0
+issue = 2743
+language = "de"
+goal = "In der Zentrifuge ist 'g' kein Gewicht, und 'U/min' wird ausgesprochen."
+blocks = [
+    { kind = "paragraph", text = "Die Zellen wurden bei 10.000 g zentrifugiert, dann bei 12.000 U/min." },
+    { kind = "paragraph", text = "Wir kauften 10.000 g Reis." },
+]
+expected = [
+    "Die Zellen wurden bei 10000 mal g zentrifugiert, dann bei 12000 Umdrehungen pro Minute.",
+    "Wir kauften 10000 Gramm Reis.",
+]
+
+[[case]]
+id = "de-units-kinds-of-percent-and-years"
+audit = 0
+issue = 2744
+language = "de"
+goal = "Arten von Prozent werden ausgesprochen, und 'J.' nach einer Altersspanne sind Jahre."
+blocks = [
+    { kind = "paragraph", text = "Es waren 5 Gew.-% Ni, 30 Vol.-% und 5 Mol-%." },
+    { kind = "paragraph", text = "Wir nahmen 10 % (v/v) davon." },
+    { kind = "paragraph", text = "Teilnehmer waren Erwachsene im Alter von 18–65 J." },
+    { kind = "paragraph", text = "Die Energie betrug 5 J." },
+]
+expected = [
+    "Es waren 5 Gewichtsprozent Ni, 30 Volumenprozent und 5 Molprozent.",
+    "Wir nahmen 10 Prozent (Volumen pro Volumen) davon.",
+    "Teilnehmer waren Erwachsene im Alter von 18 bis 65 Jahre.",
+    "Die Energie betrug 5 Joule.",
+]

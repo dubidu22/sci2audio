@@ -1448,7 +1448,7 @@ _YEARS_DE = re.compile(r"J\.(?=\s*[,;:)\]]|\s+[(\u2013a-zäöüß])")
 # ... and anywhere after a word that tells an age: "ü. 60 J.", "Alter 60 J." (#2687)
 _AGE_BEFORE = re.compile(
     r"(?:(?<!\w)[üÜ]\.|(?<!\w)(?:Alter|Altersgruppe|[Ää]lter als|[Jj]ünger als)"
-    r"(?:\s+(?:von|ab|über|unter|bis))?)\s+\Z"
+    r"(?:\s+(?:von|ab|über|unter|bis))?)\s+(?:\d{1,2}\s?(?:[\u2013-]|bis)\s?)?\Z"
 )
 
 
