@@ -13499,3 +13499,26 @@ expected = [
     "We share the data.",
     "The data are open.",
 ]
+
+[[case]]
+id = "units-solutions-magnets-and-proteins"
+audit = 0
+issue = 2753
+language = "en"
+goal = "'N' before an acid or a base is no force, 'T' beside a scanner is tesla, and 'kDa', 'Ø' and '8.30am' are said in full."
+blocks = [
+    { kind = "paragraph", text = "We added 2 N HCl with a force of 5 N." },
+    { kind = "paragraph", text = "Images came from a 3 T scanner and, in later MRI, at 7 T." },
+    { kind = "paragraph", text = "We counted 3 T cells." },
+    { kind = "paragraph", text = "The band at 10 kDa held 1 kDa more than 500 Da." },
+    { kind = "paragraph", text = "A foam of 0.5 W/m·K in a tube (Ø 5 mm)." },
+    { kind = "paragraph", text = "It began at 8.30am and ended at 9.15 p.m." },
+]
+expected = [
+    "We added 2 normal HCl with a force of 5 newtons.",
+    "Images came from a 3 tesla scanner and, in later MRI, at 7 tesla.",
+    "We counted 3 T cells.",
+    "The band at 10 kilodaltons held 1 kilodalton more than 500 daltons.",
+    "A foam of 0.5 watts per metre per kelvin in a tube (diameter 5 millimetres).",
+    "It began at 8:30am and ended at 9:15 p.m.",
+]

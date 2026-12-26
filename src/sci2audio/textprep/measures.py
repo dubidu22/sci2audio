@@ -78,7 +78,7 @@ _AREAS = {
     "a": r"/a",
     "m2a": rf"/(?:m\u00b2{_JOINT}a|\(m\u00b2{_JOINT}a\))",
     "m2K": rf"/(?:m\u00b2{_JOINT}K|\(m\u00b2{_JOINT}K\))",
-    "mK": rf"/(?:\(m{_JOINT}K\)|mK)",
+    "mK": rf"/(?:\(m{_JOINT}K\)|m{_JOINT}K)",
 }
 _BEARS = {"ha": "t Mg dt kg g", "a": "t kWh MWh", "m2a": "kWh kg", "m2K": "W", "mK": "W"}
 _AREA_WORDS = {

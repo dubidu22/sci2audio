@@ -540,6 +540,19 @@ singular = "Wattstunde"
 plural = "Wattstunden"
 gender = "f"
 
+# not "Da", which is also a word: "Es waren 5. Da kam ..."
+[[unit]]
+printed = ["kDa"]
+singular = "Kilodalton"
+plural = "Kilodalton"
+gender = "n"
+
+[[unit]]
+printed = ["MDa"]
+singular = "Megadalton"
+plural = "Megadalton"
+gender = "n"
+
 [[unit]]
 printed = ["kWh"]
 singular = "Kilowattstunde"

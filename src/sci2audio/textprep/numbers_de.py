@@ -224,7 +224,7 @@ _MAYBE_YEAR_WORDS = frozenset(
 # ("Ausgabe 1998", but "er stand 1998"; "Stand 1500 Punkte" is a count, #591). Not in
 # YEAR_WORDS, which the citations step reads too. "Version" is none: "Version 1909" and
 # "(Version 1234)" are software's version numbers
-_EDITION_WORDS = frozenset({"ausgabe", "stand", "fassung", "jahrgang"})
+_EDITION_WORDS = frozenset({"ausgabe", "stand", "fassung", "jahrgang", "jg"})
 # ... and "Auflage" only when the number ends the phrase ("(Auflage 1985)"): "Die Auflage
 # 1500 wurde verkauft" is a print run (#591)
 _PRINT_RUN = "auflage"
@@ -276,7 +276,9 @@ def _is_year(
         return False
     if word in YEAR_WORDS:
         return True
-    if not (edition or word in _MAYBE_YEAR_WORDS) or (colon is None and previous["dot"]):
+    if not (edition or word in _MAYBE_YEAR_WORDS) or (
+        colon is None and previous["dot"] and word != "jg"  # "Jg. 1980", read "Jahrgang 1980"
+    ):
         return False
     range_before = _RANGE_BEFORE.search(before, 0, previous.start()) if word == "bis" else None
     if range_before is not None:

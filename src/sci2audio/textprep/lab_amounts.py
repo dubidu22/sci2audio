@@ -89,6 +89,48 @@ _TIME_DE = re.compile(
 )
 
 
+# "2 N HCl": the strength of an acid or a base, no force (#2753)
+_NORMAL = re.compile(
+    r"(?<=\d)(?P<all>[ \u00a0]N)(?=[ \u00a0](?:HCl|NaOH|KOH|LiOH|H[2\u2082]SO[4\u2084]|HNO[3\u2083]"
+    r"|HClO[4\u2084]|NH[4\u2084]OH|TFA|[Aa]cetic|[Hh]ydrochloric|[Ss]ulfuric|[Nn]itric|[Pp]erchloric"
+    r"|[Ss]odium|[Pp]otassium|Salz|Schwefel|Salpeter|Essig|Natronlauge|Kalilauge))"
+)
+_SCANNER = r"(?:scanner|MR|magnet|Magnet|Scanner|field|system|whole|head|Feld|Tomograph|Ganzkörper)"
+_TESLA = re.compile(
+    rf"(?<=\d)(?:(?P<beside>[ \u00a0]?-?T)(?=[ \u00a0-]{_SCANNER})"
+    r"|(?P<alone>[ \u00a0]T)(?=\Z|[.,;)](?!\w)|[ \u00a0](?!cells?|lymph|Zell|regul|help)[a-z]{2}))"
+)
+_MAGNET = re.compile(r"(?i:\b(?:f?MRI|MRT|MRS|NMR|magnet\w*|scanners?|tomogra\w*)\b)")
+_DIAMETER = re.compile(
+    r"(?<![\w])(?P<all>[\u00d8\u00f8\u2300\u2205][ \u00a0]?)"
+    r"(?=\d+(?:[.,]\d+)?[ \u00a0]?(?:mm|cm|m|nm|[\u00b5\u03bc]m|km|in)(?!\w))"
+)
+_POINT_TIME = re.compile(
+    r"(?<![\w.,])(?:1[0-2]|[1-9])(?P<all>\.)"
+    r"(?=[0-5]\d[ \u00a0]?(?:[ap](?:\.m\.|m(?!\w))|[AP]M(?!\w)))"
+)
+
+
+def _lab_words(text: str, language: str) -> Iterator[Candidate]:
+    """A solution's strength, a magnet's field, a diameter and an English time with a point."""
+    german = language == "de"
+    for match in _NORMAL.finditer(text):
+        yield _read(match, "all", "normal")
+    for match in _TESLA.finditer(text):
+        group = "beside" if match["beside"] else "alone"
+        if group == "beside" or _told(_MAGNET, text, match):
+            joint = "-" if "-" in match[group] else " "
+            yield Candidate(
+                *match.span(group), f"{joint}{'Tesla' if german else 'tesla'}", '"T" read'
+            )
+    for match in _DIAMETER.finditer(text):
+        said = "Durchmesser" if german else "diameter"
+        yield Candidate(*match.span(), f"{said} ", f'"{match[0].strip()}" read as "{said}"')
+    if not german:
+        for match in _POINT_TIME.finditer(text):
+            yield Candidate(*match.span("all"), ":", "a time, no decimal")
+
+
 def _short_forms(text: str, language: str) -> Iterator[Candidate]:
     """Basis points, a light cycle, "@" before a number, "o/n" and a German time with "h"."""
     german = language == "de"
@@ -130,6 +172,7 @@ def lab_amounts(text: str, language: str) -> Iterator[Candidate]:
         said = f"{names[match['a']]} {per} {names[match['b']]}"
         yield Candidate(*match.span("all"), said, f'"{match["all"]}" read as "{said}"')
     yield from _short_forms(text, language)
+    yield from _lab_words(text, language)
     if language != "en":
         return
     for match in _YEARS.finditer(text):
