@@ -11593,3 +11593,40 @@ expected = [
     "Wir lagerten es bei 60 Prozent relativer Feuchte im Schrank.",
     "Die Lösung A wurde klar.",
 ]
+
+[[case]]
+id = "de-mehrere-adjektive-schule-und-labor"
+audit = 0
+issue = 2783
+language = "de"
+goal = "Zwei gekürzte Adjektive vor einem Plural haben beide seine Endung, \"pro Pers.\" ist eine Person, und Kürzel aus Schule, Musik, Sport und Labor werden in Worten gelesen (#2783)."
+blocks = [
+    { kind = "paragraph", text = "Die dt. und frz. Texte liegen vor." },
+    { kind = "paragraph", text = "Die dt. Sprache ist schwer." },
+    { kind = "paragraph", text = "Der dt. und der frz. Text liegen vor." },
+    { kind = "paragraph", text = "Es kostet 5 € pro Pers. und Tag." },
+    { kind = "paragraph", text = "Es kamen 5 Pers. zu uns." },
+    { kind = "paragraph", text = "Das Drehmoment betrug 35 Nm bei Last." },
+    { kind = "paragraph", text = "Beethovens op. 27 Nr. 2 ist bekannt." },
+    { kind = "paragraph", text = "Die Kl. 5 war im SJ 2019/20 klein." },
+    { kind = "paragraph", text = "Köln gewann 2:1 n. V. im Pokal." },
+    { kind = "paragraph", text = "Der Schmp. lag bei 122 °C." },
+    { kind = "paragraph", text = "Die Temp. betrug 5 °C." },
+    { kind = "paragraph", text = "Die Tel.-Nr. steht unten." },
+    { kind = "paragraph", text = "Karl Meier, dt. und frz. Autor, starb früh." },
+]
+expected = [
+    "Die deutschen und französischen Texte liegen vor.",
+    "Die deutsche Sprache ist schwer.",
+    "Der deutsche und der französische Text liegen vor.",
+    "Es kostet 5 Euro pro Person und Tag.",
+    "Es kamen 5 Personen zu uns.",
+    "Das Drehmoment betrug 35 Newtonmeter bei Last.",
+    "Beethovens Opus 27 Nummer 2 ist bekannt.",
+    "Die Klasse 5 war im Schuljahr 2019/20 klein.",
+    "Köln gewann 2 zu 1 nach Verlängerung im Pokal.",
+    "Der Schmelzpunkt lag bei 122 Grad Celsius.",
+    "Die Temperatur betrug 5 Grad Celsius.",
+    "Die Telefonnummer steht unten.",
+    "Karl Meier, deutscher und französischer Autor, starb früh.",
+]
