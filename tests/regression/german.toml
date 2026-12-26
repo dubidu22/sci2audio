@@ -10017,3 +10017,36 @@ expected = [
     "(Abbildung 1998)",
     "Es waren Punkte.",
 ]
+
+[[case]]
+id = "de-citations-s-auch-and-s-a-lead-a-citation-in-brackets"
+audit = 0
+issue = 2621
+language = "de"
+goal = "'s. auch' und 's. a.' vor einer Quelle in Klammern gehen mit ihr schon im ersten Lauf, wie 's.' und 'siehe auch' ('(s. auch Müller, 2019)'); ein Verweis im Dokument bleibt ('(s. auch Kapitel 3)')."
+blocks = [
+    { kind = "paragraph", text = "Das gilt (s. auch Müller, 2019)." },
+    { kind = "paragraph", text = "Das gilt (s. a. Müller, 2019)." },
+    { kind = "paragraph", text = "Das gilt (s.a. Müller, 2019)." },
+    { kind = "paragraph", text = "Das gilt (s. auch [3])." },
+    { kind = "paragraph", text = "Das gilt (s. a. [3], [4])." },
+    { kind = "paragraph", text = "Das gilt (vgl. Weber, 2018; s. auch Müller, 2019)." },
+    { kind = "paragraph", text = "Das gilt (s. auch https://a.org/a)." },
+    { kind = "paragraph", text = "Das gilt (s. auch Kapitel 3)." },
+    { kind = "paragraph", text = "Das gilt (s. a. Abb. 2)." },
+    { kind = "paragraph", text = "Das gilt (s. auch Müller, 2019, und Kapitel 3)." },
+    { kind = "heading", text = "(s. auch [1])" },
+]
+expected = [
+    "Das gilt.",
+    "Das gilt.",
+    "Das gilt.",
+    "Das gilt.",
+    "Das gilt.",
+    "Das gilt.",
+    "Das gilt.",
+    "Das gilt (siehe auch Kapitel 3).",
+    "Das gilt (siehe auch Abbildung 2).",
+    "Das gilt (siehe auch Müller, 2019, und Kapitel 3).",
+    "Quelle 1",
+]
