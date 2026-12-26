@@ -679,6 +679,11 @@ _DECIMAL_COMMA = re.compile(r"\d,\d")
 _SQUARE = re.compile(r"\[([^\[\]]*)\]")  # what a square bracket holds
 _UNREAD = re.compile(r"[\s.,;:!?]*")  # what a removal may leave to a link's
 _NUMBER_GLUED_AFTER = re.compile(r"[.,]?\d")  # a number glued to a bracket's end
+# a round bracket right after a word holding only a short form as the acronyms step defines
+# one ("(MLP)", "(RNNGs)", "(LeGo-BiO)"), never a one-letter function call "f(XY)" (#2065)
+_SHORT_FORM_BRACKET = re.compile(
+    r"(?:[^\W\d_][ \u00a0\n]|[^\W\d_]{2,})\(([^\W\d_]{2,11}|[^\W\d_]+[-\u2010][^\W\d_]+)\)\Z"
+)
 # between "[1]" and "[3]" of a range; PDF text often carries a figure dash, a minus sign or a
 # Unicode hyphen there, which the units and numbers steps read as dashes too (#1254)
 _RANGE_GAP = re.compile(r"\s*[\u2010-\u2014\u2212-]\s*")
@@ -756,6 +761,19 @@ _FULL_STOP_INSIDE = re.compile(r"[\d)]\s*\.\s*\Z")  # "(See Smith (2019).)", not
 
 
 _SLASHED = re.compile(r"(\d{4})[a-z]?/(\d{4})")
+
+
+def _after_short_form(text: str, edge: int) -> bool:
+    """True if `text[:edge]` ends with a round bracket right after a word, holding only a short
+    form of the shape the acronyms step defines: 2 to 10 letters (not counting one hyphen or a
+    plural "s" after an uppercase letter), with at least two uppercase letters (#2065)."""
+    match = _SHORT_FORM_BRACKET.search(text[max(0, edge - 24) : edge])
+    if match is None:
+        return False
+    held = match.group(1)
+    stem = held[:-1] if held.endswith("s") and held[-2].isupper() else held
+    letters = stem.replace("-", "").replace("\u2010", "")
+    return 2 <= len(letters) <= 10 and sum(map(str.isupper, stem)) >= 2
 
 
 def _no_period(text: str) -> bool:
@@ -2912,6 +2930,11 @@ class _Rules:
             ):
                 return [self._removed(text, node.open, node.close + 1, "page reference")]
             return None
+        if glued == ")" and _after_short_form(text, edge):
+            # a numeric citation glued to a short-form definition ("(MLP)[3]", "(CNN)[12]")
+            # is judged as if a space stood between them, as a second run sees it once the
+            # acronyms step reads the definition (#2065)
+            glued = ""
         if glued in (")", "]"):
             return None
         window = max(0, node.open - _LOOK_BACK)
