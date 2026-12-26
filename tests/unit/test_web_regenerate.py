@@ -1192,8 +1192,8 @@ def test_an_unchanged_book_keeps_its_position_as_it_is(tmp_path: Path) -> None:
     assert shelf.waiting() is None
 
 
-def refused(answer: Any) -> None:
-    assert (answer.status_code, answer.json()["error"]) == (409, "other-audiobook"), answer.text
+def refused(answer: Any, kind: str = "other-audiobook") -> None:
+    assert (answer.status_code, answer.json()["error"]) == (409, kind), answer.text
 
 
 def capture(shelf: Shelf, stamp: str) -> Any:
@@ -1217,7 +1217,9 @@ def test_the_old_book_takes_no_save_while_it_is_made_again(tmp_path: Path, versi
     job = shelf.start(regenerate=True)
     assert shelf.reached.wait(60)
     assert (shelf.work / "audio.json").exists()  # the old book is whole yet
-    refused(shelf.save(early, old))  # a capture is kept then (#2466, test_web_captures_api)
+    # a capture is kept then (#2466, test_web_captures_api); the old book still plays, so the
+    # refusal of its place does not say that it was made again (#2556)
+    refused(shelf.save(early, old), "regenerating")
     assert 'id="resume"' not in shelf.page()
     shelf.reached.clear()
     shelf.held = METHODS
