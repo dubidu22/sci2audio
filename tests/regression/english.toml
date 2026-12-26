@@ -5142,7 +5142,7 @@ expected = [
     "It is and/or, w/o, c/o, n/a and s/he.",
     "It is TCP/IP, I/O and an A/B test.",
     "It was plus/minus 3 here.",
-    "It costs 5 dollars/month at 5 kilometres per hour.",
+    "It costs 5 dollars per month at 5 kilometres per hour.",
     "See docs/kb and /usr/bin.",
 ]
 
@@ -5150,15 +5150,15 @@ expected = [
 id = "a-rate-after-a-slash-stays"
 audit = 0
 issue = 1237
-goal = "A rate after a slash stays as printed, as 'dollars/month' does: an abbreviated time word ('words/min', 'requests/sec') and a quantity after a number per anything ('3 dollars/user') (#653's exclusion of unit-like pairs; #1237)."
+goal = "After a number the slash of a rate is 'per': an abbreviated time word ('words/min', 'requests/sec') and a quantity per what it is counted for ('3 dollars/user') (#2742, which replaces the 'stays as printed' of #1237); without a number it stays."
 blocks = [
     { kind = "paragraph", text = "It reads 120 words/min and serves 50 requests/sec." },
     { kind = "paragraph", text = "It costs 3 dollars/user." },
     { kind = "paragraph", text = "The rate in words/min is the people/groups measure." },
 ]
 expected = [
-    "It reads 120 words/min and serves 50 requests/sec.",
-    "It costs 3 dollars/user.",
+    "It reads 120 words per minute and serves 50 requests per second.",
+    "It costs 3 dollars per user.",
     "The rate in words/min is the people and groups measure.",
 ]
 
@@ -8428,7 +8428,7 @@ expected = [
     "We compare cats, dogs and mice.",
     "We compare schools and clubs.",
     "The answer is yes or no.",
-    "It costs 3 dollars/ month.",
+    "It costs 3 dollars per month.",
     "We use TCP/ IP.",
 ]
 
@@ -13313,4 +13313,36 @@ blocks = [
 expected = [
     "We take not I-hat 0 here.",
     "We take ¬B2 here.",
+]
+
+[[case]]
+id = "slashes-an-amount-per-something"
+audit = 0
+issue = 2742
+language = "en"
+goal = "A slash between an amount and what it is counted for is 'per'."
+blocks = [
+    { kind = "paragraph", text = "Each got 10 mg/patient or 3 mg/dose, 10 mg/day/patient at most." },
+    { kind = "paragraph", text = "We plated two cells/well, 1 U/L, later 2 × 10⁵ cells/well, and kept 5 mice/group." },
+    { kind = "paragraph", text = "There were 10⁶ cells/mL, 100 U/mL, 20 patients/year and 2 events/s." },
+    { kind = "paragraph", text = "A rate of 60 mL/min/1.73 m² is normal." },
+]
+expected = [
+    "Each got 10 milligrams per patient or 3 milligrams per dose, 10 milligrams per day per patient at most.",
+    "We plated two cells per well, 1 unit per litre, later 2 times 10 to the power of 5 cells per well, and kept 5 mice per group.",
+    "There were 10 to the power of 6 cells per millilitre, 100 units per millilitre, 20 patients per year and 2 events per second.",
+    "A rate of 60 millilitres per minute per 1.73 square metres is normal.",
+]
+
+[[case]]
+id = "slashes-alternatives-after-a-number"
+audit = 0
+issue = 2742
+language = "en"
+goal = "A slash between two alternatives after a number stays 'and'."
+blocks = [
+    { kind = "paragraph", text = "The 30 parents/teachers and 5 men/women saw light/dark phases." },
+]
+expected = [
+    "The 30 parents and teachers and 5 men and women saw light and dark phases.",
 ]

@@ -12,7 +12,9 @@ one a vowel, glued to no other sign, no join word itself ("und/oder", "and/or",
 "bzw./oder"), and no rate: no word of one after the first part ("Euro/Monat", "pro
 Kopf/Jahr", "words/min", but "max/min" is a pair), and no pair of a currency or measure word
 after a number ("3 dollars/user", "5 Euro/Nutzer": a quantity per something; "30
-parents/teachers" and "2 Theory/Practice" read "and"). An abbreviation or a unit the steps
+parents/teachers" and "2 Theory/Practice" read "and"). Such a quantity after a number, and a
+count of things before what they are counted for, reads "per" ("5 Euro pro Nutzer", "100 cells per
+well", #2742). An abbreviation or a unit the steps
 before this one read counts by its words ("z. B./u. a." is "zum Beispiel/unter anderem"
 then, so "Beispiel" and "unter"; "€/Monat" is "Euro/Monat"). German gender forms stay as
 printed, in any case and doubled ("Lehrer/innen", "Lehrer/Innen", "Kolleg/inn/en"; "ein/e"
@@ -36,11 +38,13 @@ import bisect
 import re
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
+from functools import cache
 
 from sci2audio.core import Document, Edit, EditKind, Span
 from sci2audio.textprep.citations import WORDS as CITATION_WORDS
 from sci2audio.textprep.readings import Reading, Unread, readings_of, second_run, unread_in
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
+from sci2audio.textprep.wordlists import units
 
 
 @dataclass(frozen=True)
@@ -55,6 +59,9 @@ class SlashWords:
     rates: frozenset[str]  # a rate's word after a slash is no part: "Euro/Monat" stays
     # a currency or measure word after a number starts a rate whatever follows: "3 dollars/user"
     quantities: frozenset[str]
+    per: str  # what the slash of an amount per something reads as (#2742)
+    counted: frozenset[str]  # what amounts are given per, besides `rates`: "10 mg/patient"
+    plurals: re.Pattern[str]  # the things counted before it: "100 cells/well"
     suffixes: frozenset[str] = frozenset()  # gender forms after a capital word: "Lehrer/innen"
 
 
@@ -76,6 +83,15 @@ WORDS = {
             "kilometer", "kilometers", "mile", "miles", "litre", "litres", "liter", "liters",
             "gram", "grams", "kilogram", "kilograms", "calories", "kilocalories",
         }),
+        per="per",
+        counted=frozenset({
+            "well", "lane", "tube", "plate", "dish", "flask", "vial", "reaction", "patient",
+            "participant", "subject", "animal", "mouse", "rat", "group", "dose", "plant", "cell",
+            "sample", "site", "visit", "session", "trial", "block", "user", "household", "slide",
+            "field", "eye", "cage", "litter", "injection", "tablet", "serving", "meal", "arm",
+            "condition", "class", "node", "image", "sentence", "document", "query", "student",
+        }),
+        plurals=re.compile(r"[a-z]{2,}s|mice|people|children|men|women|bacteria|larvae"),
     ),
     "de": SlashWords(
         joined="und",
@@ -96,6 +112,14 @@ WORDS = {
             "euro", "dollar", "cent", "franken", "pfund", "meter", "kilometer", "liter",
             "gramm", "kilogramm", "kalorien", "kilokalorien",
         }),
+        per="pro",
+        counted=frozenset({
+            "well", "platte", "röhrchen", "reaktion", "patient", "patientin", "teilnehmer",
+            "proband", "tier", "maus", "ratte", "gruppe", "dosis", "pflanze", "zelle", "probe",
+            "besuch", "sitzung", "nutzer", "haushalt", "käfig", "auge", "injektion", "tablette",
+            "portion", "mahlzeit", "klasse", "bild", "satz", "dokument", "anfrage",
+        }),
+        plurals=re.compile(r"[A-ZÄÖÜ][a-zäöüß]+"),  # any noun: "5 Mäuse/Gruppe"
         suffixes=frozenset({"innen", "in", "inn"}),  # "inn" of a double form: "Kolleg/inn/en"
     ),
 }  # fmt: skip
@@ -123,8 +147,44 @@ _CITED_AFTER = {
 # "3 dollars/user"; a section number, a label's number, a year or a count of people is no
 # quantity ("2 Theory/Practice", "Table 2 inputs/outputs", "30 parents/teachers")
 _NUMBER_BEFORE = re.compile(r"\d[ \u00a0]+\Z")
+# "100 cells/well", "100 viable cells/well"; a label's number counts nothing
+_COUNT_BEFORE = re.compile(
+    r"(?<![\w.])(?:\d[\d.,]*[\u00b2\u00b3\u00b9\u2070\u2074-\u2079]*"
+    r"|[Tt]wo|[Tt]hree|[Ff]our|[Ff]ive|[Ss]ix|[Ee]ight|[Tt]en|[Zz]wei|[Dd]rei|[Vv]ier|[Ff]ünf|[Zz]ehn)"
+    r"[ \u00a0](?:[a-zäöüß]+[ \u00a0])?\Z"
+)
+_LABEL = re.compile(
+    r"(?<!\w)(?:Tab(?:le|elle|\.)|Fig(?:ure|\.)|Abb(?:ildung|\.)|Section|Abschnitt|Chapter|Kapitel"
+    r"|Study|Studie|Experiment|Group|Gruppe)[ \u00a0]\S+[ \u00a0](?:[a-zäöüß]+[ \u00a0])?\Z"
+)
+# "10\u2076 cells/mL": a unit after the slash of a count, which the units step reads after a number
+_COUNT_PER_UNIT = re.compile(
+    r"(?<=[\d\u00b2\u00b3\u00b9\u2070\u2074-\u2079][ \u00a0])(?P<noun>[^\W\d_]{3,}|I?U|IE|[CP]FU)"
+    r"/(?P<unit>mL|ml|L|l|[µμ][Ll]|dL|dl|min|h|s|kg|mg|g"
+    r"|mm|cm|km|hr|yr|wk)(?![\w/^\u207a\u207b\u00b2\u00b3\u00b9-])"
+)
 # "max/min" is a pair of bounds, not a maximum per minute
 _BOUNDS = frozenset({"max"})
+# the rates a second run would read in full after "per"
+_RATES_IN_FULL = {
+    **dict.fromkeys(("sec", "secs"), "second"),
+    **dict.fromkeys(("min", "mins"), "minute"),
+    **dict.fromkeys(("hr", "hrs"), "hour"),
+    **dict.fromkeys(("wk", "wks"), "week"),
+    "mo": "month",
+    **dict.fromkeys(("yr", "yrs"), "year"),
+    "Sek": "Sekunde",
+}
+# "100 U/mL": units of an enzyme or a drug. German "U/min" is the speed of a motor (#2743)
+_DOSES = {
+    "en": {
+        "U": "units", "IU": "international units", "CFU": "colony-forming units",
+        "PFU": "plaque-forming units",
+    },
+    "de": {"U": "Einheiten", "IE": "internationale Einheiten"},
+}  # fmt: skip
+_ONE_DE = {"U": "Einheit", "IE": "internationale Einheit"}
+_ONE_BEFORE = re.compile(r"(?<![\d.,])1[ \u00a0]\Z")
 _VOWELS = frozenset("aeiouäöüàáâãåæèéêëìíîïòóôõøùúûœ")  # not "y": "jzy/Ex" is maths
 
 
@@ -152,9 +212,50 @@ class SlashStep(TextStep):
 def _found(index: int, text: str, words: SlashWords, language: str) -> Iterator[Edit]:
     """The step's edits in one block's text, read past the readings before the slashes."""
     view = _View(text, language)
+    read = set()
+    for match in _COUNT_PER_UNIT.finditer(view.text):
+        noun = match["noun"]
+        doses = _DOSES[language].get(noun)
+        if doses and _ONE_BEFORE.search(view.text, max(0, match.start() - 4), match.start()):
+            doses = doses.removesuffix("s") if language == "en" else _ONE_DE[noun]
+        if doses is None and (
+            not words.plurals.fullmatch(noun)
+            or noun.lower() in words.quantities | _measures(language)
+        ):
+            continue
+        if _LABEL.search(view.text, max(0, match.start() - 40), match.start()):
+            continue
+        first, slash, end = (view.at(at) for at in (match.start(), match.end("noun"), match.end()))
+        name = _unit_name(match["unit"], language)
+        if first is None or slash is None or end is None or not name:
+            continue
+        read.add(match.end("noun"))
+        if doses:
+            reason = f'"{noun}" read as "{doses}"'
+            yield Edit(Span(index, first, slash), EditKind.REPLACE, reason, SlashStep.id, doses)
+        yield _said_per(index, slash, slash + 1, match.group(), words.per)
+        reason = f'"{match["unit"]}" read as "{name}"'
+        yield Edit(Span(index, slash + 1, end), EditKind.REPLACE, reason, SlashStep.id, name)
     for match in _LIST.finditer(view.text):
+        if any(match.start() < at < match.end() for at in read):
+            continue
         shown = re.split(_SLASH, match.group())  # "Sozial-", "Kulturpädagogik"
         parts = [part.removesuffix("-") for part in shown]
+        per = _per(view.text, match.start(), parts, words, language)
+        if view.text[match.end() : match.end() + 1] == "." and view.text[match.end() + 1 :].strip():
+            # "3 Meter/Sek. schnell": the full stop may be the short form's
+            per = "" if parts[1] in _RATES_IN_FULL else per
+        if per:
+            start = view.at(match.start() + len(shown[0]))
+            end = view.at(match.end() - len(shown[1]))
+            last, per_word = view.at(match.end()), _RATES_IN_FULL.get(parts[1])
+            if start is None or end is None or (per_word and last is None):
+                continue
+            yield _said_per(index, start, end, view.printed(match.start(), match.end()), per)
+            if per_word and last is not None:
+                reason = f'"{parts[1]}" read as "{per_word}"'
+                yield Edit(Span(index, end, last), EditKind.REPLACE, reason, SlashStep.id, per_word)
+            continue
         if not _a_list(parts, words) or _a_rate(view.text, match.start(), parts, words):
             continue
         # spaced ("Smith / Jones (2019)"), the name before the bracket stands alone, so the
@@ -178,6 +279,44 @@ def _found(index: int, text: str, words: SlashWords, language: str) -> Iterator[
             if start is None or end is None:
                 continue
             yield Edit(Span(index, start, end), EditKind.REPLACE, reason, SlashStep.id, replacement)
+
+
+def _said_per(index: int, start: int, end: int, printed: str, per: str) -> Edit:
+    reason = f'slash of an amount "{printed}" read as "{per}"'
+    return Edit(Span(index, start, end), EditKind.REPLACE, reason, SlashStep.id, f" {per} ")
+
+
+def _per(text: str, start: int, parts: Sequence[str], words: SlashWords, language: str) -> str:
+    """The word for the slash of a pair that is an amount per something, or "" for none: "10
+    milligrams/patient", "100 cells/well", "per day/patient"."""
+    if len(parts) != 2:
+        return ""
+    first, second = parts[0], parts[1].lower()
+    before = text[max(0, start - 40) : start]
+    if before.endswith((f" {words.per} ", f" {words.per}\u00a0")):
+        return words.per if second in words.counted | words.rates else ""
+    if second not in words.counted | words.rates or _LABEL.search(before):
+        return ""
+    if first.lower() in words.quantities | _measures(language):
+        return words.per if _NUMBER_BEFORE.search(before) else ""
+    counts = words.plurals.fullmatch(first) and first.lower() not in _BOUNDS
+    return words.per if counts and _COUNT_BEFORE.search(before) else ""
+
+
+@cache
+def _unit_name(printed: str, language: str) -> str:
+    listed = units(language)
+    return next((u.singular for u in (listed.units if listed else ()) if printed in u.printed), "")
+
+
+@cache
+def _measures(language: str) -> frozenset[str]:
+    """The unit list's names, lower case: "milligrams", "Mikroliter"."""
+    listed = units(language)
+    names = (
+        name for unit in (listed.units if listed else ()) for name in (unit.singular, unit.plural)
+    )
+    return frozenset(name.lower() for name in names)
 
 
 def _a_list(parts: Sequence[str], words: SlashWords) -> bool:

@@ -12,6 +12,7 @@ import re
 from collections.abc import Iterator
 
 from sci2audio.textprep.notation import Candidate
+from sci2audio.textprep.wordlists import units
 
 # not in the unit list, whose amounts get a comma: "1920 by 1,080 pixels"
 _PIXELS = re.compile(r"(?P<n>\d+)(?P<i> ?px)(?!\w)")
@@ -52,6 +53,21 @@ _INCHES = re.compile(
     r"| (?:disks?|disc|floppy|screens?|displays?|monitors?|pipes?|wafers?|tablets?|laptops?|TVs?"
     r"|nails?|plates?|telescopes?|tubes?|drives?|wheels?|diameter)(?!\w))"
 )
+
+
+# the rate of the kidneys, given per the surface of a body: "60 mL/min/1.73 m\u00b2" (#2742)
+_BODY = re.compile(r"(?<=/min)(?P<all>/1[.,]73 ?m(?:\u00b2|\^?2))(?![\w^])")
+
+
+def per_body_surface(text: str, language: str) -> Iterator[Candidate]:
+    """The slash and the unit of "mL/min/1.73 m\u00b2"; `language` is the job's whole tag."""
+    listed = units(language)
+    metre = next((u.plural for u in (listed.units if listed else ()) if "m" in u.printed), None)
+    if listed is None or metre is None:
+        return
+    area = f"1.73 square {metre}" if language.startswith("en") else "1 Komma 7 3 Quadratmeter"
+    for match in _BODY.finditer(text):
+        yield _read(match, "all", f"{listed.words['per']} {area}")
 
 
 def primes_read(text: str, language: str) -> Iterator[Candidate]:

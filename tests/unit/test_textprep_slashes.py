@@ -97,17 +97,21 @@ def test_a_slash_between_words_is_read(language: str, printed: str, said: str) -
         # units and rates
         ("de", "mit 5 km/h", "mit 5 Kilometer pro Stunde"),
         ("en", "3 mg/kg", "3 milligrams per kilogram"),
-        ("de", "5 €/Monat", "5 Euro/Monat"),
-        ("de", "5 Euro/Monat", "5 Euro/Monat"),
-        ("de", "3 pro Kopf/Jahr", "3 pro Kopf/Jahr"),
-        ("en", "5 dollars/month", "5 dollars/month"),
+        ("de", "5 €/Monat", "5 Euro pro Monat"),
+        ("de", "5 Euro/Monat", "5 Euro pro Monat"),
+        ("de", "3 pro Kopf/Jahr", "3 pro Kopf pro Jahr"),
+        ("en", "5 dollars/month", "5 dollars per month"),
         # a rate's abbreviated time word, and a quantity after a number per anything (#1237)
-        ("en", "120 words/min and 50 requests/sec", "120 words/min and 50 requests/sec"),
+        (
+            "en",
+            "120 words/min and 50 requests/sec",
+            "120 words per minute and 50 requests per second",
+        ),
         ("en", "the rate in words/min", "the rate in words/min"),
-        ("en", "It costs 3 dollars/user.", "It costs 3 dollars/user."),
-        ("de", "120 Wörter/min", "120 Wörter/min"),
-        ("de", "Es kostet 5 Euro/Nutzer.", "Es kostet 5 Euro/Nutzer."),
-        ("de", "Er läuft 3 Meter/Sek.", "Er läuft 3 Meter/Sek."),
+        ("en", "It costs 3 dollars/user.", "It costs 3 dollars per user."),
+        ("de", "120 Wörter/min", "120 Wörter pro Minute"),
+        ("de", "Es kostet 5 Euro/Nutzer.", "Es kostet 5 Euro pro Nutzer."),
+        ("de", "Er läuft 3 Meter/Sek.", "Er läuft 3 Meter pro Sekunde."),
         # links, addresses and paths
         ("en", "It is at https://a.org/b/c for all.", "It is for all."),
         ("en", "the files in docs/kb and /usr/bin", "the files in docs/kb and /usr/bin"),
@@ -156,7 +160,7 @@ def test_a_slash_between_words_is_read(language: str, printed: str, said: str) -
         ("en", "value/=1", "value/=1"),
     ],
 )
-def test_a_slash_the_rule_leaves(language: str, printed: str, said: str) -> None:
+def test_a_slash_that_is_not_read_and(language: str, printed: str, said: str) -> None:
     assert read(printed, language) == said
 
 
