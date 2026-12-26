@@ -1089,6 +1089,19 @@ def scripts(draw: st.DrawFn) -> tuple[Document, tuple[ScriptPiece, ...]]:
     max_chars=5,
     language="en",
 )
+# ... and one that opens with a comma, after which it may be cut (#1701, #2780)
+@example(
+    case=(
+        make_document([(BlockKind.PARAGRAPH, "0000 0")]),
+        (
+            ScriptPiece("0000", Span(0, 0, 4)),
+            ScriptPiece(",0", Span(0, 4, 4)),
+            ScriptPiece(" 0", Span(0, 4, 6)),
+        ),
+    ),
+    max_chars=5,
+    language="en",
+)
 def test_utterances_cover_the_script_inside_their_blocks_in_order(
     case: tuple[Document, tuple[ScriptPiece, ...]], max_chars: int, language: str
 ) -> None:
@@ -1130,7 +1143,12 @@ def test_utterances_cover_the_script_inside_their_blocks_in_order(
                 and not unspoken(words)
                 and not reading_space_inside(pieces, piece, language)
             ):
-                assert any(words in text for text in said), (words, said)
+                whole_in_one = any(words in text for text in said)
+                if not whole_in_one and piece.text[0] in ",;:":
+                    # the cut after the clause mark it opens with stays (#1701)
+                    rest = words[1:].strip()
+                    whole_in_one = any(text.startswith(rest) for text in said)
+                assert whole_in_one, (words, said)
     pauses = [p.span for p in script if p.pause]
     assert [u.span for u in utterances if u.pause] == pauses
 
