@@ -9868,3 +9868,45 @@ expected = [
     "Die = %x mehr",
     "Die = €uro mehr",
 ]
+
+[[case]]
+id = "de-units-millions-before-a-unit-are-plural"
+audit = 0
+issue = 2654
+language = "de"
+goal = "'Mio.' and 'Mrd.' before a unit take the number's plural, as they do alone."
+blocks = [
+    { kind = "paragraph", text = "Es kostet 3,5 Mio. €." },
+    { kind = "paragraph", text = "Es kostet 5 Mrd. € jährlich." },
+    { kind = "paragraph", text = "Es kostet 1 Mrd. €." },
+    { kind = "paragraph", text = "Es kostet 5 Mrd €." },
+]
+expected = [
+    "Es kostet 3 Komma 5 Millionen Euro.",
+    "Es kostet 5 Milliarden Euro jährlich.",
+    "Es kostet eine Milliarde Euro.",
+    "Es kostet 5 Milliarden Euro.",
+]
+
+[[case]]
+id = "de-numbers-a-comma-decimal-without-its-zero-after-a-sign"
+audit = 0
+issue = 2656
+language = "de"
+goal = "A decimal printed without its zero is read after a comparison sign, as the form with a point is; a comma anywhere else starts no number."
+blocks = [
+    { kind = "paragraph", text = "Der Effekt war klein, p < ,05." },
+    { kind = "paragraph", text = "Es gilt p<,001, d = 0,78." },
+    { kind = "paragraph", text = "Das Modell (R² = ,45) passt." },
+    { kind = "paragraph", text = "Es gilt r = −,45." },
+    { kind = "paragraph", text = "Es gilt p < ,05/3." },
+    { kind = "paragraph", text = "Er kam ,5 Minuten zu spät." },
+]
+expected = [
+    "Der Effekt war klein, p kleiner als 0 Komma 0 5.",
+    "Es gilt p kleiner als 0 Komma 0 0 1, d gleich 0 Komma 7 8.",
+    "Das Modell (R Quadrat gleich 0 Komma 4 5) passt.",
+    "Es gilt r gleich −0 Komma 4 5.",
+    "Es gilt p kleiner als ,05/3.",
+    "Er kam ,5 Minuten zu spät.",
+]

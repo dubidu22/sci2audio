@@ -11891,3 +11891,24 @@ expected = [
     "The data are %x more.",
     "The data are €uro more.",
 ]
+
+[[case]]
+id = "numbers-a-year-after-a-quarter-or-half"
+audit = 0
+issue = 2655
+language = "en"
+goal = "A four-digit year right after a quarter, a half or a financial year is no count."
+blocks = [
+    { kind = "paragraph", text = "Sales grew in Q3 2020 vs. Q2." },
+    { kind = "paragraph", text = "In H1 2019 sales rose." },
+    { kind = "paragraph", text = "The FY 2020 results were good." },
+    { kind = "paragraph", text = "It had 2020 samples." },
+    { kind = "paragraph", text = "Q3 1234 samples were lost." },
+]
+expected = [
+    "Sales grew in Q3 2020 vs. Q2.",
+    "In H1 2019 sales rose.",
+    "The FY 2020 results were good.",
+    "It had 2,020 samples.",
+    "Q3 1,234 samples were lost.",
+]

@@ -628,6 +628,9 @@ _POINT_DECIMAL = re.compile(
     # a letter after it is checked in code: a unit the units step reads ("2.5Å") is fine
     r"(?![\d_]|[⁺⁻^]|[.,:/]\d|-\n?\d)"
 )
+# the same printed with a comma, only right after a comparison sign: "p < ,05", "r = −,45"
+# (#2656); a comma anywhere else is no decimal's
+_LEADING_COMMA = re.compile(r"(?<![\w.,/:^×]),(?P<fraction>\d+)(?![\d_]|[⁺⁻^]|[.,:/]\d|-\n?\d)")
 _X_AFTER = re.compile(r" ?[xX]")
 _LINE_END_HYPHEN = re.compile(r"[-\u2010\u2011]\n\Z")
 _COUNT_LETTER = r"(?<![\w′'])[Nn]\s*(?:=|{equals})\s*\Z"
@@ -710,6 +713,12 @@ def _decimals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
             continue  # "N = 1.234": a count with a thousands point (N-de-2)
         words = f"{whole or '0'} {_DECIMAL_WORD} {' '.join(fraction)}"
         found.append(Candidate(*match.span(), words, _decimal_reason(match.group(), words)))
+    for match in _LEADING_COMMA.finditer(text):
+        if _x_left_alone(text, match.end()) or _unit_left_alone(text, match.end()):
+            continue
+        if _sign_before().search(text_before(text, match.start())):
+            words = f"0 {_DECIMAL_WORD} {' '.join(match['fraction'])}"
+            found.append(Candidate(*match.span(), words, _decimal_reason(match.group(), words)))
     return found
 
 

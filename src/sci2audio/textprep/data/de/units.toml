@@ -76,12 +76,14 @@ printed = ["Mio.", "Mio"]
 singular = "Million"
 plural = "Millionen"
 gender = "f"
+magnitude = true
 
 [[unit]]
 printed = ["Mrd.", "Mrd"]
 singular = "Milliarde"
 plural = "Milliarden"
 gender = "f"
+magnitude = true
 
 # length
 [[unit]]

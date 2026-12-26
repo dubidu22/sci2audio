@@ -1644,10 +1644,12 @@ def _reading(terms: list[_Term], plural: bool, table: _Table, after_per: bool = 
         terms, after_per = terms[1:], False
     above = [term for term in terms if not term.per]
     below = [term for term in terms if term.per]
+    counted = bool(above) and above[0].unit.magnitude and len(above) > 1
     said = printed + [
         _said(
             term,
-            plural and position == len(above) - 1,
+            (plural or (counted and position > 0))
+            and (position == len(above) - 1 or term.unit.magnitude),
             words,
             raised,
             joined,

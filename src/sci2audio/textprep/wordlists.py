@@ -60,6 +60,10 @@ class Unit:
     # a power 2 after "per" is joined as a square, as a length's is: German "pro Quadratsekunde"
     # for "s⁻²" (#250, D-646); needs `joined_powers`
     square_after_per: bool = False
+    # a number word before what it counts, which takes the number's plural and leaves the unit
+    # after it a plural of its own: "5 Mrd. €" is "5 Milliarden Euro", "1 Mio. t" "eine
+    # Million Tonnen" (#2654)
+    magnitude: bool = False
 
 
 @dataclass(frozen=True)
@@ -396,6 +400,7 @@ def parse_units(where: str, text: str, region: str = "") -> UnitList:
                 "not_before_word",
                 "gender",
                 "square_after_per",
+                "magnitude",
                 "region",
             },
         )
@@ -416,6 +421,7 @@ def parse_units(where: str, text: str, region: str = "") -> UnitList:
                 _flag(at, entry, "not_before_word"),
                 gender,
                 _flag(at, entry, "square_after_per"),
+                _flag(at, entry, "magnitude"),
             )
         )
     _once(where, [form for unit in result for form in unit.printed])
