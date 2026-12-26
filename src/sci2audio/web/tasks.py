@@ -66,6 +66,7 @@ from sci2audio.voices import (
     DownloadPlan,
     Engine,
     EngineError,
+    ModelNotFoundError,
     NetworkError,
     download_voice_files,
     qwen_setup,
@@ -672,6 +673,12 @@ def classify(error: BaseException) -> tuple[JobState, JobFailure] | None:
             "settings-changed", str(error), tuple(error.changes), (error.old, error.new)
         )
         return JobState.FAILED, failure
+    # Audio wraps startup failures in JobError. Retain the typed cause without
+    # inspecting engine messages or changing the error delivered to API clients.
+    if isinstance(error, JobError) and isinstance(
+        error.__cause__, EngineError | ModelNotFoundError
+    ):
+        return JobState.FAILED, JobFailure("job-failed", str(error), voice_load=True)
     for kind, types in _KINDS:
         if isinstance(error, types):
             return JobState.FAILED, JobFailure(kind, str(error))

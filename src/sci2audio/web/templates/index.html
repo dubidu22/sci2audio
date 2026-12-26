@@ -9,20 +9,13 @@
   <h1>{{ t('library.title') }}</h1>
   <p class="sub" id="library-count">{{ t('library.sub', n=rows|length) }}</p>
 </header>
-{% if not voice_installed %}
-<div class="callout warn" id="voice-notice">
-  {{ icon('alert', 'l') }}
-  <div>
-    {% if voice_partly %}
-    <p><strong>{{ t('library.partly_title') }}</strong> {{ t('library.partly_body', languages=voice_partly) }}</p>
-    {% else %}
-    <p><strong>{{ t('library.notice_title') }}</strong> {{ t('library.notice_body', size=voice_size) }}</p>
-    {% endif %}
-  </div>
-  <a class="btn" href="/voice">{{ t('library.notice_cta') }}</a>
-</div>
+{% if shelf.continue %}
+<a id="library-continue" href="{{ shelf.continue.href }}" data-document="{{ shelf.continue.id }}"{% if query %} hidden{% endif %}>
+  <strong>{{ icon('play', 's') }} {{ t('shelf.continue_head') }}</strong>
+  <span>{{ shelf.continue.title }}</span><span>{{ shelf.continue.text }}</span>
+</a>
 {% endif %}
-
+{% if not rows and not voice_installed %}<p class="hint">{{ t('library.start_here') }}</p>{% endif %}
 <section class="opener" aria-labelledby="open-h">
   <form id="open-file" class="drop" data-api="/api/v1/documents">
     <span class="slot" aria-hidden="true">{{ icon('open', 'l') }}</span>
@@ -46,6 +39,20 @@
   </details>
   {% endif %}
 </section>
+{% if not voice_installed %}
+<div class="callout{% if rows %} warn{% endif %}" id="voice-notice">
+  {{ icon('alert' if rows else 'info', 'l') }}
+  <div>
+    {% if voice_partly %}
+    <p><strong>{{ t('library.partly_title') }}</strong> {{ t('library.partly_body', languages=voice_partly) }}</p>
+    {% else %}
+    <p><strong>{{ t('library.notice_title') }}</strong> {{ t('library.notice_body', size=voice_size) }}</p>
+    {% endif %}
+  </div>
+  <a class="btn" href="/voice">{{ t('library.notice_cta') }}</a>
+</div>
+{% endif %}
+
 <p id="message" class="message" role="status" tabindex="-1"></p>
 
 {% if rows %}

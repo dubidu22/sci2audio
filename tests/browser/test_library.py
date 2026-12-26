@@ -151,6 +151,18 @@ def test_continue_listening_plays_on_from_the_saved_time(signed_in: Page, live: 
     page.wait_for_timeout(300)  # the save on pause reaches the server
     kept = json.loads((live.config.work_root / document / "position.json").read_text("utf-8"))
 
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.goto(live.url + "/")
+    shortcut = page.locator("#library-continue")
+    expect(shortcut).to_be_in_viewport(ratio=1)
+    expect(shortcut).to_have_attribute("href", f"/documents/{document}/listen#continue")
+    expect(shortcut).to_contain_text("Continue from 0:")
+    page.locator("#q").fill("no matching document")
+    expect(shortcut).to_be_hidden()
+    page.locator("#q").fill("")
+    expect(shortcut).to_be_visible()
+    check_axe(page, "Library with the Continue listening shortcut")
+
     page.goto(live.url + "/settings")  # any page: the shelf leads with it (D-664)
     item = page.locator("#shelf-continue")
     expect(item).to_contain_text("Continue listening")

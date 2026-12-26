@@ -253,7 +253,7 @@ A three-part desk: cobalt rail (264px), a centre that scrolls, and a full-width 
 
 App views sit in a centred column up to 1160px with 32px/40px padding; the paper header and prepare view widen to 1240px with a 340px sticky side column. Spacing runs on a 4px base, chiefly 4 / 8 / 12 / 16 / 24 / 32 / 40.
 
-Breakpoints: at 1399px and below the rail narrows to 232px, the panel to 320px, sheet padding to 48px, and capture keys drop their labels (keeping key caps). At 1699px and below the listen screen's context panel opens as a fixed overlay from the right, over the figures pane; at 1279px and below side columns stack below the main column. At 1099px and below the figures pane starts minimised to its bar, and at 1023px and below it leaves the page. Focus listening collapses the rail to zero width.
+Breakpoints: at 1399px and below the rail narrows to 232px, the panel to 320px, sheet padding to 48px, and capture buttons keep their labels with tighter spacing and optional key caps. At 1699px and below the listen screen's context panel opens as a fixed overlay from the right, over the figures pane; at 1279px and below side columns stack below the main column. At 1099px and below the figures pane starts minimised to its bar, and at 1023px and below it leaves the page. Focus listening collapses the rail to zero width.
 
 **The Column Wins Rule.** The reading column never collapses. Panels collapse first, then labels, then the rail narrows.
 

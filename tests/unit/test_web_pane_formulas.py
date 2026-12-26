@@ -336,10 +336,11 @@ def test_the_pane_item_and_the_notice_box_draw_the_formula(
             assert f'aria-label="{names[1]}"' in second
             assert f'<summary lang="{language}">{found}</summary>' in first
             assert "a/b = x^2</p></details>" in first
-        # outside the item's play button, which keeps its name alone
+        # The formula stays outside the play button, which names the item and the action.
+        action = "Play from here" if language == "en" else "Ab hier abspielen"
         assert re.search(
             r'<button type="button" class="pane-play"[^>]*>[^<]*<span[^>]*>'
-            r"[^<]*</span></button>",
+            rf"{names[0]}</span>\s*<small[^>]*><svg[^>]*>.*?</svg>{action}</small></button>",
             pane,
         )
         assert pane.count('class="math-box"') == 2
