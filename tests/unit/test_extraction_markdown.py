@@ -294,12 +294,14 @@ def test_an_indented_unclosed_comment_is_dropped_as_well() -> None:
     )
 
 
-def test_double_dollars_inside_a_paragraph_are_two_single_maths_marks() -> None:
-    """markdown-it's `double_inline` is off: `$$a$$` in a paragraph is `$` + `$a$` + `$`,
-    so the renderer's rule for `math_inline_double` is never reached (#632)."""
-    (line,) = read("Text $$a$$ more.\n").pages[0].lines
-    assert line.text == "Text $a$ more."
-    assert [run.text for run in line.runs if "role:math" in run.tags] == ["a"]
+def test_double_dollars_inside_a_paragraph_are_a_display_formula() -> None:
+    """As Pandoc and GitHub show them. The plugin's `double_inline` is off by default, which
+    read `$$a$$` as `$`, the maths `a` and `$`, the dollar signs aloud (#632, #2479)."""
+    assert lines(read("Text $$a$$ more.\n")) == [
+        ("Text", ("p",)),
+        ("a", ("p", "span", "display:block", "role:math")),
+        ("more.", ("p",)),
+    ]
 
 
 def test_maths_is_tagged_and_keeps_the_tex_as_typed() -> None:
@@ -320,6 +322,10 @@ def test_maths_is_tagged_and_keeps_the_tex_as_typed() -> None:
         "Between $ 1 and 2 $ here.",
         "Costs $x$5 each.",
         "A lone $ sign.",
+        "It costs $$ or $$$ and $$ more.",
+        "$$5 and $$6 here.",
+        "Costs $$5 and $$6 here.",
+        "We have $$ and no end",
     ],
 )
 def test_dollars_that_are_not_maths_stay_text(text: str) -> None:

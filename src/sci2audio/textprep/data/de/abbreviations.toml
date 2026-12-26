@@ -146,6 +146,29 @@ reads = "siehe"
 before = "anything"
 exact_case = true
 
+# only with a space, and not at the end of a block, where it may be "sine anno" (#2268)
+[[abbreviation]]
+printed = ["s. a."]
+reads = "siehe auch"
+before = "anything"
+exact_case = true
+
+# "s." before "a. a. O." and "a. F.", listed whole so that "s. a." is not found at the start
+[[abbreviation]]
+printed = ["s. a. a. O.", "s. a.a.O."]
+reads = "siehe am angegebenen Ort"
+before = "anything"
+exact_case = true
+can_end_sentence = true
+
+[[abbreviation]]
+printed = ["s. a. F.", "s. a.F."]
+reads = "siehe alte Fassung"
+before = "anything"
+can_end_sentence = true
+exact_case = true
+inside_citation = true
+
 [[abbreviation]]
 printed = ["s. o.", "s.o."]
 reads = "siehe oben"
