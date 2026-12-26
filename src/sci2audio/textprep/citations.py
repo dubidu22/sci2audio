@@ -1131,7 +1131,7 @@ def author_year_bracket(inside: str, language: str) -> bool:
             return False
         after = piece[match.end("authors") :]
         acronym = after.lstrip().startswith(",") or page_after.search(after) is not None
-        if not _names_cite(match["authors"], words, not_names, acronym):
+        if not _names_cite(match["authors"], words, not_names, acronym, language):
             return False
     return True
 
@@ -1153,20 +1153,17 @@ def _abbreviation_words(language: str) -> frozenset[str]:
 def _part_rules(language: str) -> tuple[re.Pattern[str], frozenset[str], re.Pattern[str]]:
     """What `author_year_bracket` judges a part with, as `_Rules` does."""
     words = WORDS[language]
-    not_names = frozenset(
-        {
-            *words.other_words,
-            *re.sub(r"\\", "", words.joins).split("|"),
-            *_abbreviation_words(language),
-        }
-    )
+    not_names = frozenset({*words.other_words, *re.sub(r"\\", "", words.joins).split("|")})
     page_after = re.compile(rf"\d\s*,\s*(?:{words.page_lead})\s*\S")
     return _part_pattern(words), not_names, page_after
 
 
-def _names_cite(authors: str, words: CitationWords, not_names: Set[str], acronym: bool) -> bool:
+def _names_cite(
+    authors: str, words: CitationWords, not_names: Set[str], acronym: bool, language: str
+) -> bool:
     """True if the authors of a part are names: no month first, each a name or a particle,
-    or an acronym where `acronym` allows one ("(WHO, 2020)", #455)."""
+    or an acronym where `acronym` allows one ("(WHO, 2020)", #455); not where all of them are
+    what an abbreviation is read as ("(Maximal 1500)", #2224)."""
     tokens = [
         token.rstrip(",")
         for token in re.split(r"\s+|(?<=,)|/", authors.replace("-\n", "-"))
@@ -1174,6 +1171,8 @@ def _names_cite(authors: str, words: CitationWords, not_names: Set[str], acronym
     ]
     names = [t for t in tokens if t.lower() not in not_names]
     if not names or names[0].lower().rstrip(".") in words.months:
+        return False
+    if _abbreviation_words(language).issuperset(name.lower() for name in names):
         return False
     for name in names:
         if name.lower() in words.particles:
@@ -1641,11 +1640,7 @@ class _Rules:
         self.dated = re.compile(rf"\b(?:1[5-9]\d\d|20\d\d)|{words.dated}")
         self.others_end = re.compile(rf"(\S+)\s+(?:{words.others})\s*\Z")
         self.pair_end = re.compile(rf"(\S+)\s+(?:{words.joins})\s+\S+\s*\Z")
-        self.not_names = {
-            *words.other_words,
-            *re.sub(r"\\", "", words.joins).split("|"),
-            *_abbreviation_words(language),
-        }
+        self.not_names = {*words.other_words, *re.sub(r"\\", "", words.joins).split("|")}
         # what sets off an inner bracket as an item of the bracket's list (#372, #415)
         self.item_after = re.compile(r"\s*[;,]")
         self.joined_part = re.compile(
@@ -4376,7 +4371,7 @@ class _Rules:
         return []
 
     def _names_ok(self, authors: str, acronym: bool) -> bool:
-        return _names_cite(authors, self.words, self.not_names, acronym)
+        return _names_cite(authors, self.words, self.not_names, acronym, self.language)
 
     def _part_authors(self, text: str, part: tuple[int, int]) -> tuple[int, int]:
         match = self.part.match(text[part[0] : part[1]])
