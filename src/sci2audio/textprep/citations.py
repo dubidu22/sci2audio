@@ -4029,7 +4029,9 @@ class _Rules:
     def _after_ci_word(self, text: str, position: int) -> bool:
         """True if a confidence-interval word ("CI", "KI", "confidence interval",
         "Konfidenzintervall", also after a hyphen like "95 %-KI") stands right before
-        `position`, matching both printed and statistics-read forms (D-577)."""
+        `position`, matching both printed and statistics-read forms (D-577). A German "KI"
+        counts only after a percentage: alone it is Künstliche Intelligenz, whose sources
+        "KI [3]" are, unless the statistics step reads an interval there (#2652)."""
         before = self._as_said(text, position).rstrip()
         if not before:
             return False
@@ -4038,7 +4040,11 @@ class _Rules:
         previous = before.split()[-1]
         cleaned = previous.lower().lstrip("([\"'“„‘«‹").rstrip(":")
         ci_words = _CI_SINGLE_WORDS.get(self.language, frozenset())
-        return cleaned in ci_words or cleaned.rsplit("-", 1)[-1] in ci_words
+        name = cleaned.rsplit("-", 1)[-1]
+        if name in ("ki", "kis"):
+            head = before.rstrip(":")[: -len(name)].rstrip("- \u00a0")
+            return _PERCENT_TOKEN.search(head) is not None
+        return cleaned in ci_words or name in ci_words
 
     def _after_interval_word(self, text: str, position: int) -> bool:
         """True if an interval name stands right before `position`, with optional opening

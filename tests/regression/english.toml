@@ -12116,3 +12116,20 @@ expected = [
     "A implies B.",
     "They use reference 5 implies rarely.",
 ]
+
+[[case]]
+id = "statistics-ci-defined-as-something-else-keeps-its-letters"
+audit = 0
+issue = 2652
+language = "en"
+goal = "'CI' before a bracket that defines it is the paper's own short form, not a confidence interval; before numbers and other brackets it still reads 'confidence interval'."
+blocks = [
+    { kind = "paragraph", text = "CI (Continuous Integration) is used." },
+    { kind = "paragraph", text = "The CI (1.2, 3.4) was wide." },
+    { kind = "paragraph", text = "The CI (see Table 2) was wide." },
+]
+expected = [
+    "CI, short for Continuous Integration, is used.",
+    "The confidence interval 1.2 to 3.4 was wide.",
+    "The confidence interval (see Table 2) was wide.",
+]

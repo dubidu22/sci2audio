@@ -43,6 +43,7 @@ from functools import cache, partial
 from types import MappingProxyType
 
 from sci2audio.core import Document, Edit
+from sci2audio.textprep.acronyms import defines_short_form
 from sci2audio.textprep.characters import ACCENTS, INVISIBLE, SOFT_HYPHEN
 from sci2audio.textprep.citations import WORDS as CITATION_WORDS
 from sci2audio.textprep.citations import author_year_bracket
@@ -527,7 +528,9 @@ def _ci_runs(
             percent = bool(_AFTER_PERCENT.search(plain, max(0, start - WINDOW), start))
         else:
             percent = start in after_percent
-        if not percent and not BEFORE_CI_THING.match(plain, end):
+        if not percent and (
+            not BEFORE_CI_THING.match(plain, end) or defines_short_form(plain, start, "en")
+        ):
             continue
         intervals = []
         interval = _INTERVAL.match(plain, end)
