@@ -11180,3 +11180,20 @@ expected = [
     "Es gibt 3 A-Klassen, 2 K-Fragen und 5 V-Modelle.",
     "Der 100 Meter-Lauf und die 12 Volt-Batterie.",
 ]
+
+[[case]]
+id = "de-symbols-a-hat-before-a-full-stop"
+audit = 0
+issue = 2733
+language = "de"
+goal = "Das Dach eines Großbuchstabens wird auch am Satzende gelesen; ein Initial bleibt."
+blocks = [
+    { kind = "paragraph", text = "Wir nehmen Ĥ." },
+    { kind = "paragraph", text = "Wir nutzen Ŷ. Dann endet es." },
+    { kind = "paragraph", text = "Das schrieb Â. Müller." },
+]
+expected = [
+    "Wir nehmen H-Dach.",
+    "Wir nutzen Y-Dach. Dann endet es.",
+    "Das schrieb Â. Müller.",
+]

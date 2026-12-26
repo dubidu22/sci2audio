@@ -28,7 +28,7 @@ from functools import cache
 
 from sci2audio.core import Edit, EditKind, Span
 from sci2audio.textprep.verses import read_pair, verses
-from sci2audio.textprep.wordlists import abbreviations, units
+from sci2audio.textprep.wordlists import abbreviations, opens_sentence, units
 
 
 @dataclass(frozen=True)
@@ -942,6 +942,7 @@ def squared(text: str, plain: str, names: Mapping[str, str], partial: str) -> li
 class SilentMarks:
     """The words of the marks both voices skip (#2701)."""
 
+    language: str
     prime: str
     double_prime: str
     check: str
@@ -1082,6 +1083,20 @@ _POWER_AFTER = re.compile(
 )
 
 
+# a surname before its initial, at the end of a block: "Müller, Â."
+_SURNAME_BEFORE = re.compile(r"[^\W\d_a-z][^\W\d_]+,? \Z")
+
+
+def _is_initial(plain: str, start: int, end: int, language: str) -> bool:
+    """True for a capital whose full stop is a name's initial ("Â. Müller") and not the end of a
+    sentence ("We take Ĥ.", "We use Ŷ. Then ...", #2733)."""
+    if plain[end : end + 1] != ".":
+        return False
+    if not plain[end + 1 :].strip():
+        return _SURNAME_BEFORE.search(plain, max(0, start - 40), start) is not None
+    return not opens_sentence(plain, end + 1, language)
+
+
 def _marks_over(plain: str, said: SilentMarks) -> Iterator[tuple[int, int, str]]:
     """The marks over a symbol, each with the words that replace it. A raised number after
     one goes with it: no other rule sees a power of a word ("\u03a3\u0302\u207b\u00b9")."""
@@ -1106,7 +1121,7 @@ def _marks_over(plain: str, said: SilentMarks) -> Iterator[tuple[int, int, str]]
         yield m.start("over"), *after(m.end(), f"{m['letter']}-{said.over[_LOOSE[m['over']]]}")
     for m in _MARKED_LETTER.finditer(plain):
         letter, *marks = unicodedata.normalize("NFD", m.group())
-        initial = letter.isupper() and plain[m.end() : m.end() + 1] == "."
+        initial = letter.isupper() and _is_initial(plain, *m.span(), said.language)
         if letter.isascii() and len(marks) == 1 and marks[0] in said.over and not initial:
             yield m.start(), *after(m.end(), f"{letter}-{said.over[marks[0]]}")
 

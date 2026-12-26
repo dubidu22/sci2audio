@@ -257,6 +257,7 @@ _CI_WORDS = ("confidence interval", "confidence intervals")
 _ODDS_RATIO_WORDS = "odds ratio"
 _EMPTY_SET_WORDS = "the empty set"
 _SILENT_MARKS = SilentMarks(
+    language="en",
     prime="prime",
     double_prime="double prime",
     check="check mark",
