@@ -3278,7 +3278,7 @@ blocks = [
 ]
 expected = [
     "Die Lehrer/innen, Lehrer/-innen, ein/e und jede/r Studierende/r.",
-    "Es kostet 5 Euro/Monat und 3 Euro pro Kopf/Jahr.",
+    "Es kostet 5 Euro pro Monat und 3 Euro pro Kopf pro Jahr.",
     "Es gilt und/oder, beziehungsweise/oder und TCP/IP.",
     "Die Ausgaben 1998/2019 und 3 Viertel der Befragten.",
     "Wie Heydorn/Koneffke (1964) zeigen.",
@@ -3303,15 +3303,15 @@ expected = [
 id = "de-a-rate-after-a-slash-stays"
 audit = 0
 issue = 1237
-goal = "A rate after a slash stays as printed, as 'Euro/Monat' does: an abbreviated time word ('Wörter/min', 'Meter/Sek.') and a quantity after a number per anything ('5 Euro/Nutzer') (#1237)."
+goal = "After a number the slash of a rate is 'pro': an abbreviated time word ('Wörter/min', 'Meter/Sek.') and a quantity per what it is counted for ('5 Euro/Nutzer') (#2742, which replaces the 'stays as printed' of #1237)."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "Es liest 120 Wörter/min und läuft 3 Meter/Sek." },
     { kind = "paragraph", text = "Es kostet 5 Euro/Nutzer und 3,5 Euro/Nutzer." },
 ]
 expected = [
-    "Es liest 120 Wörter/min und läuft 3 Meter/Sek.",
-    "Es kostet 5 Euro/Nutzer und 3 Komma 5 Euro/Nutzer.",
+    "Es liest 120 Wörter pro Minute und läuft 3 Meter pro Sekunde.",
+    "Es kostet 5 Euro pro Nutzer und 3 Komma 5 Euro pro Nutzer.",
 ]
 
 [[case]]
@@ -11238,4 +11238,53 @@ expected = [
     "Die 5 Strich nach 3 Strich-Richtung und die 5 Strich nach 3 Strich-Synthese.",
     "Sie läuft von 5 Strich nach 3 Strich mit 3 Strich, 5 Strich-cAMP.",
     "Wir nutzten Python 3 Punkt 11 Punkt 2 und R 4 Punkt 2 Punkt 1.",
+]
+
+[[case]]
+id = "de-slashes-an-amount-per-something"
+audit = 0
+issue = 2742
+language = "de"
+goal = "Ein Schrägstrich zwischen einer Menge und dem, worauf sie sich bezieht, ist 'pro'."
+blocks = [
+    { kind = "paragraph", text = "Es waren 100 Zellen/Well, 10 mg/Patient, 5 Mäuse/Gruppe und 20 Patienten/Jahr." },
+    { kind = "paragraph", text = "Wir nahmen 10⁶ Zellen/ml und 30 Eltern/Lehrer, bei 60 ml/min/1,73 m² und 1 U/l." },
+]
+expected = [
+    "Es waren 100 Zellen pro Well, 10 Milligramm pro Patient, 5 Mäuse pro Gruppe und 20 Patienten pro Jahr.",
+    "Wir nahmen 10 hoch 6 Zellen pro Milliliter und 30 Eltern und Lehrer, bei 60 Milliliter pro Minute pro 1 Komma 7 3 Quadratmeter und 1 Einheit pro Liter.",
+]
+
+[[case]]
+id = "de-units-the-speed-of-a-centrifuge"
+audit = 0
+issue = 2743
+language = "de"
+goal = "In der Zentrifuge ist 'g' kein Gewicht, und 'U/min' wird ausgesprochen."
+blocks = [
+    { kind = "paragraph", text = "Die Zellen wurden bei 10.000 g zentrifugiert, dann bei 12.000 U/min." },
+    { kind = "paragraph", text = "Wir kauften 10.000 g Reis." },
+]
+expected = [
+    "Die Zellen wurden bei 10000 mal g zentrifugiert, dann bei 12000 Umdrehungen pro Minute.",
+    "Wir kauften 10000 Gramm Reis.",
+]
+
+[[case]]
+id = "de-units-kinds-of-percent-and-years"
+audit = 0
+issue = 2744
+language = "de"
+goal = "Arten von Prozent werden ausgesprochen, und 'J.' nach einer Altersspanne sind Jahre."
+blocks = [
+    { kind = "paragraph", text = "Es waren 5 Gew.-% Ni, 30 Vol.-% und 5 Mol-%." },
+    { kind = "paragraph", text = "Wir nahmen 10 % (v/v) davon." },
+    { kind = "paragraph", text = "Teilnehmer waren Erwachsene im Alter von 18–65 J." },
+    { kind = "paragraph", text = "Die Energie betrug 5 J." },
+]
+expected = [
+    "Es waren 5 Gewichtsprozent Ni, 30 Volumenprozent und 5 Molprozent.",
+    "Wir nahmen 10 Prozent (Volumen pro Volumen) davon.",
+    "Teilnehmer waren Erwachsene im Alter von 18 bis 65 Jahre.",
+    "Die Energie betrug 5 Joule.",
 ]

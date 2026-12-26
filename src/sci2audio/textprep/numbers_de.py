@@ -59,7 +59,8 @@ from itertools import pairwise
 from sci2audio.textprep.amounts_de import amounts_de
 from sci2audio.textprep.charges import signs_read
 from sci2audio.textprep.fraction_units import fractions_with_units
-from sci2audio.textprep.measures import primes_read
+from sci2audio.textprep.lab_amounts import lab_amounts
+from sci2audio.textprep.measures import per_body_surface, primes_read
 from sci2audio.textprep.money import amounts_before_de
 from sci2audio.textprep.notation import (
     AFTER_A_POWER,
@@ -2723,6 +2724,8 @@ def find_numbers_de(
             *signs_read(text),
             *primes_read(text, "de"),
             *fractions_with_units(text, "de"),
+            *per_body_surface(text, "de"),
+            *lab_amounts(text, "de"),
             *amounts_before_de(text),
             *_quarters(text),
             *e_numbers(text, "de", "mal", "hoch", "bis"),
