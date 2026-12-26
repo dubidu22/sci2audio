@@ -478,6 +478,7 @@ expected = ["It runs in time N3 on dense grammars.", "Footnote 3. Sparse ones ar
 # Footnotes read at their mark (#213, D-558, plan Q4/Q5): a note is read right after the
 # sentence that holds its mark, found by the utterance cutter's own sentence rule; when the
 # sentence runs to the end of the block, after the block. Texts written for sci2audio.
+
 [[case]]
 id = "footnote-mark-mid-sentence"
 audit = 0
@@ -543,6 +544,7 @@ expected = ["2 Methods", "Footnote. Revised in 2024.", "(a) the short form", "Fo
 # the corpus Markdown sample's text (CC0, written for sci2audio); the second is The Time
 # Machine's one endnote and the sentence that marks it, from the corpus EPUB (public domain,
 # tests/corpus/LICENSES.md), with the tags extraction gives them.
+
 [[case]]
 id = "linked-marks-markdown"
 audit = 0
@@ -638,6 +640,7 @@ utterances = [
 # A footnote's hint is a sentence of its own, whatever follows it (#2305, spec decision 11 of
 # #2294): the player can then skip the note's text and keep the hint. Texts written for
 # sci2audio.
+
 [[case]]
 id = "footnote-hint-before-a-lower-case-word"
 audit = 0
@@ -5720,6 +5723,7 @@ expected = [
 
 # added in review round 1 of PR #971: the English counterpart of the German row
 # "de-an-arrow-after-an-abbreviation-before-a-prose-word"
+
 [[case]]
 id = "an-arrow-after-an-abbreviation-before-a-prose-word"
 audit = 0
@@ -11688,4 +11692,72 @@ expected = [
     "The range is wide.",
     "Interactions are long-range.",
     "The UI and PI were tested.",
+]
+
+[[case]]
+id = "citations-run-after-a-confidence-interval-is-its-own-run"
+audit = 0
+issue = 2212
+goal = "Numeric citation brackets after a statistics interval ('CI [1, 3]', or after the last joined interval) form a run of their own, read or removed as the same run without the interval (ruling of 25 Dec 2026, #2212): 'CI [1, 3] and [1]–[3] here.' reads 'confidence interval 1 to 3 and references 1 to 3 here.' (read 'reference 1–' before), 'CI [1, 3] and [4], [5] agree.' reads 'and references 4 and 5 agree.' (dropped 5 before), and an aside run with no join word goes whole, dash included ('CI [1, 3] [4]–[6].' reads 'confidence interval 1 to 3.')."
+blocks = [
+    { kind = "paragraph", text = "CI [1, 3] and [1]–[3] here." },
+    { kind = "paragraph", text = "CI [1, 3] and [12] [1]–[3] here." },
+    { kind = "paragraph", text = "CI [1, 3] and [12] [1]–[3] 50 %." },
+    { kind = "paragraph", text = "The score had a 95% CI [1, 3] and [4]–[6] agree." },
+    { kind = "paragraph", text = "The score had a 95% CI [1, 3] and [4], [5] agree." },
+    { kind = "paragraph", text = "CIs [1, 3] and [2, 4] and [5]–[7] agree." },
+    { kind = "paragraph", text = "CI [1, 3] [4]–[6]." },
+    { kind = "paragraph", text = "CI [1, 3] and [12] here." },
+]
+expected = [
+    "confidence interval 1 to 3 and references 1 to 3 here.",
+    "confidence interval 1 to 3 and references 12 and 1 to 3 here.",
+    "confidence interval 1 to 3 and references 12 and 1 to 3 50 %.",
+    "The score had a 95% confidence interval 1 to 3 and references 4 to 6 agree.",
+    "The score had a 95% confidence interval 1 to 3 and references 4 and 5 agree.",
+    "confidence intervals 1 to 3 and 2 to 4 and references 5 to 7 agree.",
+    "confidence interval 1 to 3.",
+    "confidence interval 1 to 3 and reference 12 here.",
+]
+
+[[case]]
+id = "citations-and-or-after-a-confidence-interval-keeps-the-citation"
+audit = 0
+issue = 2236
+goal = "After a statistics interval, 'and/or' makes the citation bracket or run after it needed, as 'and' and 'or' do (#151), since it links the source to the sentence rather than to another citation (ruling of 25 Dec 2026, #2236): 'CI [1, 3] and/or [12] here.' reads 'confidence interval 1 to 3 and/or reference 12 here.' (dropped [12] before); an aside pair of citations 'It holds [1] and/or [3] here.' still goes whole (#2139)."
+blocks = [
+    { kind = "paragraph", text = "CI [1, 3] and/or [12] here." },
+    { kind = "paragraph", text = "CI [1, 3] and / or [12] here." },
+    { kind = "paragraph", text = "CI [1, 3] and/or [4]–[6] here." },
+    { kind = "paragraph", text = "CIs [1, 3] and [2, 4] and/or [12] here." },
+    { kind = "paragraph", text = "It holds [1] and/or [3] here." },
+]
+expected = [
+    "confidence interval 1 to 3 and/or reference 12 here.",
+    "confidence interval 1 to 3 and / or reference 12 here.",
+    "confidence interval 1 to 3 and/or references 4 to 6 here.",
+    "confidence intervals 1 to 3 and 2 to 4 and/or reference 12 here.",
+    "It holds here.",
+]
+
+[[case]]
+id = "citations-or-before-a-comma-stays-where-printed"
+audit = 0
+issue = 2243
+goal = "In a needed run of numeric citation brackets, 'or' (or 'and/or') printed before a comma stays where it is printed instead of moving before the last item (ruling of 25 Dec 2026, #2243): 'See [1] or [2], [3].' reads 'See references 1 or 2, 3.' (read 'references 1, 2 or 3' before); a run whose 'or' stands before the last item or a run of 'or' alone reads 'references 1, 2 or 3' as before."
+blocks = [
+    { kind = "paragraph", text = "See [1] or [2], [3]." },
+    { kind = "paragraph", text = "See [1], [2] or [3], [4]." },
+    { kind = "paragraph", text = "See [1] or [2], [3] or [4]." },
+    { kind = "paragraph", text = "See [1] and/or [2], [3]." },
+    { kind = "paragraph", text = "See [1], [2] or [3]." },
+    { kind = "paragraph", text = "See [1] or [2] or [3]." },
+]
+expected = [
+    "See references 1 or 2, 3.",
+    "See references 1, 2 or 3, 4.",
+    "See references 1 or 2, 3 or 4.",
+    "See references 1 and/or 2, 3.",
+    "See references 1, 2 or 3.",
+    "See references 1, 2 or 3.",
 ]
