@@ -112,6 +112,7 @@ from sci2audio.textprep.notation import (
     in_ascii_run,
     iso_dates,
     italic,
+    marked_symbols,
     ratios,
     slanted_letter,
     upright,
@@ -358,7 +359,8 @@ class _Table:
     # the comparison signs as the statistics step reads them, which count as signs around
     # "2x" ("gleich 2x" as "=2x"; English "equals 4x" as "= 4x", #320)
     said_operators: re.Pattern[str] = re.compile(r"(?!)")
-    # text the step leaves as printed: a German court's file number ("13 W 17/12", #243)
+    # text the step leaves as printed: a German court's file number ("13 W 17/12", #243) and a
+    # symbol with the mark over it said ("5 m-hat", #2709)
     kept: re.Pattern[str] = re.compile(r"(?!)")
     language: str = "en"
     # a bare comparison word after a variable, which counts as the sign before "2x" (#358)
@@ -1142,7 +1144,8 @@ def _compiled(language: str) -> _Table | None:
         else _said_operators_en()
     )
     said = re.compile("|".join(map(re.escape, said_words)))
-    kept = re.compile(FILE_NUMBER_DE if german else r"(?!)")
+    marked = marked_symbols("de" if german else "en")
+    kept = re.compile(f"{FILE_NUMBER_DE}|{marked}" if german else marked)
     per_words = _PER_WORDS.get(language.split("-", 1)[0].lower(), ())
     per_word = re.compile(rf"(?<![\w-])(?:{'|'.join(per_words)}) " if per_words else r"(?!)")
     standalone_forms = sorted(

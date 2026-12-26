@@ -933,6 +933,9 @@ class SilentMarks:
     times: str
     between: Mapping[str, str]  # an operator between two operands, with its words
     before: Mapping[str, str]  # a sign before its operand, with its word
+    over: Mapping[str, str]  # a combining mark over a symbol, with its word
+    h_bar: str
+    powers: Mapping[str, str]  # after a mark: "x̄²"
 
 
 # a prime is a symbol's: after one or two letters, or up to four characters with a capital, a
@@ -993,6 +996,81 @@ _DOT = re.compile(
 _TRANSPOSED = re.compile(r"(?<=[^\W_)\]])\u22a4")
 
 
+# the words of a mark over a symbol (#2709). The units step knows them: the "m" of "5 m-hat" is
+# no metre on a second run
+OVER_EN = {
+    "\u0302": "hat",
+    "\u0303": "tilde",
+    "\u0304": "bar",
+    "\u0305": "bar",
+    "\u0307": "dot",
+    "\u20d7": "vector",
+}
+OVER_DE = {
+    "\u0302": "Dach",
+    "\u0303": "Tilde",
+    "\u0304": "quer",
+    "\u0305": "quer",
+    "\u0307": "Punkt",
+    "\u20d7": "Vektor",
+}
+
+
+def marked_symbols(language: str) -> str:
+    """A pattern of a number and a symbol with the mark over it said ("5 m-hat")."""
+    words = "|".join(sorted({*(OVER_DE if language == "de" else OVER_EN).values()}))
+    return rf"(?<![\d.,])\d+(?:[.,]\d+)*[ \u00a0]?[^\W\d_]-(?:{words})(?!\w)"
+
+
+# A mark over a symbol tells an estimate or a mean from the value itself (#2709): over a single
+# letter ("θ̂", "P̂n", "ŷ"), or loose beside a short symbol, as a PDF gives it ("ρˆ", "ˆg0",
+# "y¯(x)"). A word's accent has more letters around it ("rôle", "Muˆller") or stands on the vowel
+# that ends a short one ("ko¯", the rule of Go); a loose mark between
+# two symbols may belong to either ("x˜ y"), and one after a quantity is no symbol's ("10 kHzˆ")
+_LOOSE = {"\u02c6": "\u0302", "\u00af": "\u0304", "\u02dc": "\u0303"}
+_OVER = re.compile(
+    r"(?<![^\W\d_])[^\W\d_](?P<over>[\u0302\u0303\u0304\u0305\u0307\u20d7])"
+    r"(?![\u0300-\u036f]|[^\W\d_]{2})"
+    r"|(?<!\w)(?<!\d\s)(?![A-Za-z][aeiou][\u02c6\u00af\u02dc])[^\W\d_]{1,2}(?P<after>[\u02c6\u00af\u02dc])"
+    r"(?![\u0300-\u036f]|[^\W\d_]|\s[^\W\d_](?![^\W\d_]))"
+    r"|(?<![\w\u0300-\u036f])(?P<ahead>[\u0302\u0303\u0304\u02c6\u00af\u02dc])"
+    r"(?=[\u0370-\u03ff]|[^\W\d_](?![^\W\d_]{2}))"
+)
+# not a name's initial ("Â. Smith"), nor "ñ", which is a letter of its own
+_MARKED_LETTER = re.compile(
+    r"(?<!\w)(?![\u00f1\u00d1])[^\x00-\x7f\W\d_](?![^\W\d_\u00b2\u00b3]|[\u0300-\u036f'\u2019])"
+)
+_POWER_AFTER = re.compile(r"[\u00b2\u00b3](?![\w\u2070-\u207f])")
+
+
+def _marks_over(plain: str, said: SilentMarks) -> Iterator[tuple[int, int, str]]:
+    """The marks over a symbol, each with the words that replace it. A square or a cube after
+    one goes with it: no other rule sees a power of a word."""
+
+    def after(at: int, words: str) -> tuple[int, str]:
+        power = _POWER_AFTER.match(plain, at)
+        if power:
+            return power.end(), f"{words} {said.powers[power.group()]}"
+        return at, f"{words} " if plain[at : at + 1].isalnum() else words
+
+    for m in _OVER.finditer(plain):
+        kind = m.lastgroup or "over"
+        word = said.over[_LOOSE.get(m[kind], m[kind])]
+        if kind == "ahead":
+            yield *m.span(kind), f"{word} "
+        else:
+            yield m.start(kind), *after(m.end(kind), f"-{word}")
+    for m in _MARKED_LETTER.finditer(plain):
+        letter, *marks = unicodedata.normalize("NFD", m.group())
+        initial = letter.isupper() and plain[m.end() : m.end() + 1] == "."
+        if letter.isascii() and len(marks) == 1 and marks[0] in said.over and not initial:
+            yield m.start(), *after(m.end(), f"{letter}-{said.over[marks[0]]}")
+
+
+# "ℏ", which `fold` makes "ħ": alone or beside a symbol ("eℏ", "ℏω"), not in a Maltese word
+_H_BAR = re.compile(r"(?<![^\W\d_]{2})\u0127(?![^\W\d_]{2})")
+
+
 def silent_marks(plain: str, said: SilentMarks) -> list[Candidate]:
     """The marks both voices skip read as words (#2701): the prime of a symbol and of a strand's
     end, a check mark and a cross, and "\u223c" between two operands."""
@@ -1032,6 +1110,14 @@ def silent_marks(plain: str, said: SilentMarks) -> list[Candidate]:
         add(*m.span(), said.before[m["sign"] or m["large"]], operator=True)
     for m in _DOT.finditer(plain):
         add(*m.span(), said.times, operator=True)
+    for m in _H_BAR.finditer(plain):
+        lead = " " if plain[max(0, m.start() - 1) : m.start()].isalnum() else ""
+        trail = " " if re.match(r"[\w(\[{]", plain[m.end() : m.end() + 1]) else ""
+        words = f"{lead}{said.h_bar}{trail}"
+        found.append(Candidate(*m.span(), words, f'"\u210f" read as "{said.h_bar}"'))
+    for start, end, words in _marks_over(plain, said):
+        reason = f'"{plain[start:end]}" read as "{words.strip(" -")}"'
+        found.append(Candidate(start, end, words, reason))
     for m in _TRANSPOSED.finditer(plain):
         add(*m.span(), said.transposed)
     return found

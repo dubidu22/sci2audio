@@ -2946,9 +2946,9 @@ blocks = [
     { kind = "paragraph", text = "the intrinsic driving\nterm Dmm′Eq = eE ℏ · iRmm′q with f(0) the Fermi function." },
 ]
 expected = [
-    "with g-factor gL equals 1 and Bohr-magneton μB equals eℏ 2me . The Berry connection is defined as above.",
-    "is ⟨umq |vˆ|um prime q⟩ equals 1 ℏ ∂Emq ∂q δm,m prime + i ℏ Emq. Only the z-component of OAM survives.",
-    "the intrinsic driving term Dmm′Eq equals eE ℏ · iRmm prime q with f(0) the Fermi function.",
+    "with g-factor gL equals 1 and Bohr-magneton μB equals e h-bar 2me . The Berry connection is defined as above.",
+    "is ⟨umq |v-hat|um prime q⟩ equals 1 h-bar ∂Emq ∂q δm,m prime + i h-bar Emq. Only the z-component of OAM survives.",
+    "the intrinsic driving term Dmm′Eq equals eE h-bar · iRmm prime q with f(0) the Fermi function.",
 ]
 
 # ---- v1.2 second-run batch: brackets next to or around a removal (D-577) ---------------------
@@ -6672,7 +6672,7 @@ expected = [
 id = "an-apostrophe-a-hat-or-a-maths-mark-after-a-letter-stays"
 audit = 0
 issue = 127
-goal = "After a letter an acute used as an apostrophe ('it´s'), a hat in maths ('iˆ', as decided for #98) and a diaeresis, tilde, circumflex or macron that may decorate a symbol stay as printed."
+goal = "After a letter an acute used as an apostrophe ('it´s'), a diaeresis, and a tilde or macron that may belong to the symbol before or after it, stay as printed; a hat on a symbol ('iˆ') is read since #2709."
 blocks = [
     { kind = "paragraph", text = "it´s" },
     { kind = "paragraph", text = "iˆ acts on ρˆ" },
@@ -6682,7 +6682,7 @@ blocks = [
 ]
 expected = [
     "it´s",
-    "iˆ acts on ρˆ",
+    "i-hat acts on ρ-hat",
     "x˜ y",
     "Marasovic¨ Swabha",
     "x¯ y",
@@ -12795,4 +12795,42 @@ expected = [
     "A value of 3·4 was seen in Nature · Science papers.",
     "Take x1, · · · , xn and V⊥ and |A| now.",
     "A torque of 5 newtons · m was seen by A · B. Smith.",
+]
+
+[[case]]
+id = "marks-over-a-symbol"
+audit = 0
+issue = 2709
+goal = "A hat, bar, tilde or dot over a symbol is read."
+blocks = [
+    { kind = "paragraph", text = "The estimate θ̂ and P̂n are close." },
+    { kind = "paragraph", text = "Let ŷ = 3 and x̄ = 4 hold." },
+    { kind = "paragraph", text = "Take ȳ, x̃ and ẋ here." },
+    { kind = "paragraph", text = "Here ˆρ is ⟨ρˆ⟩ with y¯(x) now." },
+    { kind = "paragraph", text = "The estimator ̂θ is new." },
+    { kind = "paragraph", text = "The spin is 2ℏ and ℏω here." },
+]
+expected = [
+    "The estimate θ-hat and P-hat n are close.",
+    "Let y-hat equals 3 and x-bar equals 4 hold.",
+    "Take y-bar, x-tilde and x-dot here.",
+    "Here hat ρ is ⟨ρ-hat⟩ with y-bar(x) now.",
+    "The estimator hat θ is new.",
+    "The spin is 2 h-bar and h-bar ω here.",
+]
+
+[[case]]
+id = "marks-over-a-word-stay"
+audit = 0
+issue = 2709
+goal = "An accent of a word stays as printed."
+blocks = [
+    { kind = "paragraph", text = "The rôle of 10ˆ6 señor words stays." },
+    { kind = "paragraph", text = "The letter ñ and à la carte stay." },
+    { kind = "paragraph", text = "Rules such as castling, ko¯ or nifu are minor." },
+]
+expected = [
+    "The rôle of 10ˆ6 señor words stays.",
+    "The letter ñ and à la carte stay.",
+    "Rules such as castling, ko¯ or nifu are minor.",
 ]
