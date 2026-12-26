@@ -11761,3 +11761,105 @@ expected = [
     "See references 1, 2 or 3.",
     "See references 1, 2 or 3.",
 ]
+
+[[case]]
+id = "citations-object-of-participle-or-citing-verb"
+audit = 0
+issue = 2623
+goal = "A citation right after a transitive citing verb or participle that needs an object ('Using [2]', 'We follow [4] and Jones.', 'Applying [2]', 'We adopt [2]', 'We use [2]') is read as that object (ruling of 25 Dec 2026, #2623); a citation after a verb that already has its object, a noun homograph ('in use [2]'), a passive participle ('was used [2]') or a complete clause ('We show this [2].') still goes."
+blocks = [
+    { kind = "paragraph", text = "Using [2], we show this." },
+    { kind = "paragraph", text = "Using [2] we show this." },
+    { kind = "paragraph", text = "Using (Smith, 2019), we show this." },
+    { kind = "paragraph", text = "We follow [4] and Jones." },
+    { kind = "paragraph", text = "We follow (Smith, 2019) and Jones." },
+    { kind = "paragraph", text = "Applying [2], we obtain the bound." },
+    { kind = "paragraph", text = "We adopt [3] for the baseline." },
+    { kind = "paragraph", text = "We use [2] to compute the score." },
+    { kind = "paragraph", text = "Our model outperforms [2] and [3]." },
+    { kind = "paragraph", text = "We show this [2]." },
+    { kind = "paragraph", text = "The method was used [2] in prior work." },
+    { kind = "paragraph", text = "This tool is in use [2] today." },
+    { kind = "paragraph", text = "The approach we use [2] is fast." },
+    { kind = "paragraph", text = "It follows [2] that the bound holds." },
+    { kind = "paragraph", text = "Consult [2] for details." },
+    { kind = "paragraph", text = "By adapting [2], we show this." },
+    { kind = "paragraph", text = "Here we apply [2] to the data." },
+    { kind = "paragraph", text = "This work combines [2] and [3]." },
+    { kind = "paragraph", text = "Species adapt (Smith, 2019)." },
+    { kind = "paragraph", text = "Species are adapting (Smith, 2019)." },
+    { kind = "paragraph", text = "Neural networks generalize (Zhang et al., 2017)." },
+    { kind = "paragraph", text = "The theorem applies [2]." },
+    { kind = "paragraph", text = "Different constraints apply [3]." },
+    { kind = "paragraph", text = "Several consequences follow [2]." },
+    { kind = "paragraph", text = "The equations simplify [2]." },
+    { kind = "paragraph", text = "The tool is easy to apply [2]." },
+    { kind = "paragraph", text = "Models fail to generalize [2]." },
+    { kind = "paragraph", text = "The method we follow [2] is old." },
+]
+expected = [
+    "Using reference 2, we show this.",
+    "Using reference 2 we show this.",
+    "Using Smith, we show this.",
+    "We follow reference 4 and Jones.",
+    "We follow Smith and Jones.",
+    "Applying reference 2, we obtain the bound.",
+    "We adopt reference 3 for the baseline.",
+    "We use reference 2 to compute the score.",
+    "Our model outperforms references 2 and 3.",
+    "We show this.",
+    "The method was used in prior work.",
+    "This tool is in use today.",
+    "The approach we use is fast.",
+    "It follows that the bound holds.",
+    "Consult reference 2 for details.",
+    "By adapting reference 2, we show this.",
+    "Here we apply reference 2 to the data.",
+    "This work combines references 2 and 3.",
+    "Species adapt.",
+    "Species are adapting.",
+    "Neural networks generalize.",
+    "The theorem applies.",
+    "Different constraints apply.",
+    "Several consequences follow.",
+    "The equations simplify.",
+    "The tool is easy to apply.",
+    "Models fail to generalize.",
+    "The method we follow is old.",
+]
+
+[[case]]
+id = "citations-subject-after-phrase-in-conjunction-clause-or-before-narrative"
+audit = 0
+issue = 2617
+goal = "An opening phrase right after a conjunction opens the clause as at a sentence start, with or without a comma after the conjunction ('We know that in 2019, [2] showed this.' and 'It is known that, in 2019, [2] showed this.'); and 'and' or 'or' plus a narrative citation after a clause-initial citation makes both the subject ('If [1] and Smith (2019) agree, it holds.'), while any other conjunction or non-narrative words leave it an aside (ruling of 25 Dec 2026, #2617)."
+blocks = [
+    { kind = "paragraph", text = "We know that in 2019, [2] showed this." },
+    { kind = "paragraph", text = "It is known that, in 2019, [2] showed this." },
+    { kind = "paragraph", text = "We know that in 2019, (Smith, 2019) showed this." },
+    { kind = "paragraph", text = "Although in 2019, [2] showed this, it failed." },
+    { kind = "paragraph", text = "We know that in 2019, [2] we saw this." },
+    { kind = "paragraph", text = "If [1] and Smith (2019) agree, it holds." },
+    { kind = "paragraph", text = "If [1] or Smith et al. (2019) agree, it holds." },
+    { kind = "paragraph", text = "If (Lee, 2020) and Smith (2019) agree, it holds." },
+    { kind = "paragraph", text = "However, [1] and Smith (2019) agree." },
+    { kind = "paragraph", text = "We know that in 2019, [1] and Smith (2019) showed this." },
+    { kind = "paragraph", text = "If [1] but Smith (2019) agrees, it holds." },
+    { kind = "paragraph", text = "If [1] and we agree, it holds." },
+    { kind = "paragraph", text = "If [1] and the Olympics (2016) agree, it holds." },
+]
+expected = [
+    "We know that in 2019, reference 2 showed this.",
+    "It is known that, in 2019, reference 2 showed this.",
+    "We know that in 2019, Smith showed this.",
+    "Although in 2019, reference 2 showed this, it failed.",
+    "We know that in 2019, we saw this.",
+    "If reference 1 and Smith agree, it holds.",
+    "If reference 1 or Smith et al. agree, it holds.",
+    "If Lee and Smith agree, it holds.",
+    "However, reference 1 and Smith agree.",
+    "We know that in 2019, reference 1 and Smith showed this.",
+    "If but Smith agrees, it holds.",
+    "If and we agree, it holds.",
+    "If and the Olympics (2016) agree, it holds.",
+]
