@@ -204,11 +204,24 @@ def decades_en(text: str) -> Iterator[Candidate]:
             yield Candidate(*match.span(), said, f'"{match[0]}" read as "{said}"')
 
 
+# two full decades: "the 1990s" to "2000s" (#2757)
+_FULL_DECADES = re.compile(
+    r"(?<![\w.,-])(?P<first>(?:1\d|20)\d0)s(?P<all>\s?[\u2013\u2014-]\s?)(?=(?P<last>(?:1\d|20)\d0)s(?!\w))"
+)
+
+
+def _full_decades_en(text: str) -> Iterator[Candidate]:
+    for match in _FULL_DECADES.finditer(text):
+        if int(match["first"]) < int(match["last"]):
+            yield Candidate(*match.span("all"), " to ", "a range of decades")
+
+
 def short_amounts_en(text: str) -> Iterator[Candidate]:
     """Every reading of this module in `text`."""
     yield from amounts_en(text)
     yield from points_en(text)
     yield from decades_en(text)
+    yield from _full_decades_en(text)
 
 
 _BEFORE_DE = {

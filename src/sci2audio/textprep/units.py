@@ -1846,6 +1846,8 @@ def _joined_terms(text: str, first: _Term, end: int, table: _Table) -> tuple[lis
         term, after = found
         if joint == " " and term.power == 1 and not term.per and _capital(text, end + 1, after):
             break  # "5 m A": a capital letter after a space is not joined
+        if joint == " " and _starts_chain(text, end + 1, after, table.language):
+            break  # "10 mg s.c.": a short form's letter, no unit (#2757)
         terms.append(term)
         end = after
     return terms, end

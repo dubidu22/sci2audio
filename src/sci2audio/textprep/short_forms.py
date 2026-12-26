@@ -92,6 +92,14 @@ _GERMAN = (
     (re.compile(r"(?<![\w.])(?P<short>Fr\.\s)(?=[A-ZÄÖÜ][a-zäöüß]{2}|Dr\.|Prof\.)"), "Frau "),
     (re.compile(r"(?<![\w.])(?P<short>Hr\.\s)(?=[A-ZÄÖÜ][a-zäöüß]{2}|Dr\.|Prof\.)"), "Herr "),
     (re.compile(r"(?<![\w.])(?P<short>Hrn\.\s)(?=[A-ZÄÖÜ][a-zäöüß]{2}|Dr\.|Prof\.)"), "Herrn "),
+    # a place, a street and its number, titles and taxes (#2757); "5 St." are pieces
+    (re.compile(r"(?<![\w.])(?<!\d\s)(?P<short>St\.\s)(?=[A-ZÄÖÜ][a-zäöüß]{2})"), "Sankt "),
+    (re.compile(r"(?<![\w.])(?P<short>Str\.)(?=\s\d)"), "Straße"),
+    (re.compile(r"(?<=[a-zäöüß])(?P<short>str\.)(?=\s\d)"), "straße"),
+    (re.compile(r"(?<![\w.])(?P<short>Dipl\.-Ing\.\s)(?=[A-ZÄÖÜ][a-zäöüß])"), "Diplom-Ingenieur "),
+    (re.compile(r"(?<![\w.])(?P<short>Univ\.-)(?=Prof\.)"), "Universitäts-"),
+    (re.compile(r"(?<![\w.])(?P<short>USt\.)(?!-|\w)"), "Umsatzsteuer"),
+    (re.compile(r"(?<![\w.])(?P<short>BGBl\.\s)(?=I|\d)"), "Bundesgesetzblatt "),
     (re.compile(r"(?<![\w.])(?P<short>gest\.)(?=\s(?:am\s)?\d)"), "gestorben"),
     (re.compile(r"(?<![\w.])(?P<short>lfd\.\s?)(?=Nr\.|Nummer)"), "laufende "),
     (

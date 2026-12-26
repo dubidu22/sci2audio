@@ -1704,6 +1704,22 @@ def _structural_labels() -> frozenset[str]:
     return _STRUCTURAL & words_of("units", "en").labels
 
 
+# the last fraction of a range, which has a word itself: "1/2–2/3 of cases" (#2757)
+_RANGE_TO_FRACTION = re.compile(
+    r"(?:\s?[\u2013\u2014]\s?|\sto\s)(?P<n>\d)/(?P<d>\d\d?)(?![\w/:\u207a\u207b^-]|[.,]\d|\s?\d)"
+)
+
+
+def _range_to_fraction(text: str, end: int) -> bool:
+    """True if the fraction that ends at `end` is the first of a range of two fractions."""
+    last = _RANGE_TO_FRACTION.match(text, end)
+    return (
+        last is not None
+        and int(last["d"]) in _FRACTION_WORDS
+        and 0 < int(last["n"]) < int(last["d"])
+    )
+
+
 def _fractions(text: str) -> list[Candidate]:
     found = []
     for match in _FRACTION.finditer(text):
@@ -1721,7 +1737,13 @@ def _fractions(text: str) -> list[Candidate]:
             found += pair
             continue
         # a word for the denominator would part it from a number joined to it ("3/5 2.50")
-        if d in _FRACTION_WORDS and 0 < n < d and not _JOINED_AFTER.match(text, match.end()):
+        if (
+            d in _FRACTION_WORDS
+            and 0 < n < d
+            and (
+                not _JOINED_AFTER.match(text, match.end()) or _range_to_fraction(text, match.end())
+            )
+        ):
             one, many = _FRACTION_WORDS[d]
             words = f" {one if n == 1 else many}"
         else:
