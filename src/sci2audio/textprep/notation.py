@@ -291,6 +291,11 @@ STOP_DE = (
     r"|(?<=×\.))"
 )
 
+# "s. u. a.": a chain that means neither "siehe unten" nor anything a rule could say, so the
+# abbreviations step reads no part of it and the units step no "s" after a number (#2268);
+# "s. u. a. a. O." is "siehe unten am angegebenen Ort"
+SEE_CHAIN_DE = r"s\.\s?u\.\s?a\.(?!\w|\s?a\.\s?O\.)"
+
 # --- N9 ISO dates ----------------------------------------------------------------------------
 # One shape per language, shared by the numbers step that reads the date and the units step
 # that reads no unit after its day ("2019-03-12 W" is no "12 Watt", #2057), so the two never

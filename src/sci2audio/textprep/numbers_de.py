@@ -1732,7 +1732,12 @@ def _ordinals(
             continue  # "0 Komma 0 5. Jahr": the decimal ".05" read, not an ordinal
         # a run of white space reads as one space, as a second run sees it (#1319)
         gap = _start_of_white_space(text, match.start())
-        if "." not in match["n"] and _DATE_BEFORE.search(text, max(0, gap - 16), gap):
+        date = _DATE_BEFORE.search(text, max(0, gap - 16), gap)
+        if (
+            date is not None
+            and "." not in match["n"]
+            and not _decimal_after_sign(text, date.start())
+        ):
             # "am 3.4. 3. Mai": the date before is left as printed, and so is this; "am 3.4.
             # 1.234. Mal" is read, and the date with it, as a second run reads both (#1890)
             continue
@@ -1833,6 +1838,16 @@ def _point_decimal(text: str, start: int, number: str) -> bool:
         number.count(".") == 1
         and _sign_before().search(before) is not None
         and not _count_letter().search(before)
+    )
+
+
+def _decimal_after_sign(text: str, start: int) -> bool:
+    """True if the number at `start`, two short parts and a full stop, is a point decimal after
+    a sign and no date without its year: "p < 0.05. 2. Messung" is "0 Komma 0 5. zweite
+    Messung" on both runs, as after "0,05" (#2273)."""
+    return (
+        _POINT_DECIMAL.match(text, start) is not None
+        and _sign_before().search(text_before(text, start)) is not None
     )
 
 

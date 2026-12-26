@@ -93,6 +93,7 @@ from sci2audio.textprep.notation import (
     FILE_NUMBER_DE,
     LEFT_ARROW_TAIL,
     RANGE_TO_EN,
+    SEE_CHAIN_DE,
     SLANTED_LETTERLIKE,
     SUPER,
     SUPERSCRIPTS,
@@ -1254,7 +1255,7 @@ def _unit_after_quantity(
             (single and glued and not powered)
             or _word_not_unit(text, terms, stop)
             or _starts_abbreviation(text, start, stop, table.language)
-            or _starts_chain(text, start, stop)
+            or _starts_chain(text, start, stop, table.language)
         ):
             parsed = None
         else:
@@ -1389,13 +1390,17 @@ def _starts_abbreviation(text: str, start: int, stop: int, language: str) -> boo
 
 # a full stop, one letter and a full stop: the next link of a dotted chain ("s.u.a.")
 _CHAIN_LINK = re.compile(r"\.[^\W\d_]\.")
+_SEE_CHAIN = re.compile(SEE_CHAIN_DE)
 
 
-def _starts_chain(text: str, start: int, stop: int) -> bool:
+def _starts_chain(text: str, start: int, stop: int, language: str) -> bool:
     """True if a unit of one letter starts a dotted chain of letters: "5 s.u.a." and "5 m.w.N."
     are no "Sekunden" or "Meter", whether the abbreviations step knows the chain or not, since
     a second run reads a chain it knows after the unit's words, and an expansion it does not
-    know would be a guess (#2080, D-57, D-577). "5 s.Und" is no chain and keeps its unit."""
+    know would be a guess (#2080, D-57, D-577). "5 s.Und" is no chain and keeps its unit. The
+    German "s. u. a." is one printed with spaces too (#2268)."""
+    if language == "de" and _SEE_CHAIN.match(text, start):
+        return True
     return stop - start == 1 and _CHAIN_LINK.match(text, stop) is not None
 
 

@@ -44,6 +44,7 @@ from sci2audio.textprep.readings import BEFORE_LINKS, ending_at, readings_of, se
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 from sci2audio.textprep.utterances import ABBREVIATIONS
 from sci2audio.textprep.wordlists import abbreviations
+from sci2audio.textprep.wordlists import units as unit_list
 
 
 @dataclass(frozen=True)
@@ -69,6 +70,9 @@ class LinkWords:
     # words, and "nor" and "&", which join no run of links, as the citations step's
     # `join_words` (#628, #1286)
     doubled: tuple[str, ...] = ()
+    # units of this language (plus signs left to the voice, such as "%" in English), matched
+    # after a next-line number so "…/data.\n95 %" stays out of the link (#2260)
+    units: re.Pattern[str] = re.compile(r"(?!)")
 
 
 # Common English words that start the rest of a sentence, never a path segment (#109,
@@ -358,8 +362,25 @@ def _abbreviation_stops(language: str) -> frozenset[str]:
     return frozenset(stops)
 
 
+_EXTRA_UNIT_SIGNS = ("%", "€", "£", "$")
+
+
+def _unit_pattern(language: str) -> re.Pattern[str]:
+    """The unit forms of `wordlists.units(language)` (plus signs left to the voice, such as
+    "%" in English), matched only where no letter, decimal digit or underscore follows so
+    "95 %" and "5 m²" match while "95 %x" and "95 €uro" do not (#2260)."""
+    listed = unit_list(language)
+    forms: set[str] = set(_EXTRA_UNIT_SIGNS)
+    if listed:
+        forms.update(form for unit in listed.units if not unit.per_only for form in unit.printed)
+    ordered = sorted(forms, key=len, reverse=True)
+    return re.compile(rf"(?:{'|'.join(map(re.escape, ordered))})(?![^\W\d_]|[\d_])")
+
+
 WORDS = {
-    language: replace(row, abbreviations=_abbreviation_stops(language))
+    language: replace(
+        row, abbreviations=_abbreviation_stops(language), units=_unit_pattern(language)
+    )
     for language, row in WORDS.items()
 }
 
@@ -402,6 +423,11 @@ _KIND_NAMES = {
 }
 _ENDS_NOTHING = "/-_~=&?#%"  # a URL cut after one of these goes on in the next line
 _PATH_LIKE = re.compile(r"[/._\-=?#&%~\d]")  # a next-line word with one of these is address
+_GAP_LINE_BREAK = re.compile(r"[ \t]*\n\s*")
+_URL_TOKEN = re.compile(rf"{_URL_CHARS}+")
+_SAME_LINE_SPACE = re.compile(r"[^\S\n]+")
+_NEXT_WORD = re.compile(r"[^\W\d_]+")
+_HAS_DOI = re.compile(r"10\.\d{4,9}/")
 _TRAILING = ".,;:!?'\"’”*"  # punctuation at a URL's end belongs to the sentence
 _PAIRS = {")": "(", "]": "[", ">": "<"}
 _OPENERS = {opener: closer for closer, opener in _PAIRS.items()}
@@ -815,10 +841,10 @@ def _after_label(text: str, kind: BlockKind, label: str) -> int:
 def find_links(text: str, after: int = 0, words: LinkWords | None = None) -> list[_Link]:
     """The links in a text, in order, never overlapping; the first `after` characters
     (a footnote's mark) are read as white space, so they hold no link and don't hide one.
-    `words` gives the language's sentence words for a URL cut at a line end (English if
-    none)."""
-    sentence_words = (words or WORDS["en"]).sentence_words
-    stops = (words or WORDS["en"]).abbreviations
+    `words` gives the language's sentence words and unit forms for a URL cut at a line end
+    (English if none)."""
+    active = words or WORDS["en"]
+    stops = active.abbreviations
     text = " " * after + text[after:]
     links: list[_Link] = []
     for match in _START.finditer(text):
@@ -830,7 +856,7 @@ def find_links(text: str, after: int = 0, words: LinkWords | None = None) -> lis
         elif kind == "arxiv":
             end = _trimmed(text, match.start(), match.end())
         else:
-            end = _token_end(text, match.end(), sentence_words)
+            end = _token_end(text, match.start(), match.end(), active)
             end = _trimmed(text, match.start(), _closed_before(text, match.start(), end))
             end = _trimmed(text, match.start(), _guillemet_closed(text, match.start(), end))
             cut = _trimmed(text, match.start(), _opened_inside(text, match.start(), end, stops))
@@ -853,37 +879,72 @@ def _plausible(text: str, link: _Link) -> bool:
     return True
 
 
-def _token_end(text: str, position: int, sentence_words: frozenset[str]) -> int:
-    """Where the address starting before `position` ends, line breaks inside it joined."""
+def _token_end(text: str, start: int, position: int, words: LinkWords) -> int:
+    """Where the address starting at `start` ends, line breaks inside it joined."""
     end = position
     while True:
-        while end < len(text) and re.match(_URL_CHARS, text[end]):
-            end += 1
-        gap = re.match(r"[ \t]*\n\s*", text[end:])
+        token = _URL_TOKEN.match(text, end)
+        if token:
+            end = token.end()
+        gap = _GAP_LINE_BREAK.match(text, end)
         if not gap:
             return end
-        rest = re.match(rf"{_URL_CHARS}+", text[end + gap.end() :])
-        if not rest or not _continues(text[max(0, end - 8) : end], rest.group(), sentence_words):
+        rest = _URL_TOKEN.match(text, gap.end())
+        if not rest or not _continues(text, start, end, rest.group(), rest.end(), words):
             return end
-        end += gap.end() + rest.end()
+        end = rest.end()
 
 
-def _continues(before: str, word: str, sentence_words: frozenset[str]) -> bool:
-    """True if a URL ending at a line break with `before` goes on with `word` (D-170)."""
+def _continues(text: str, start: int, end: int, word: str, word_end: int, words: LinkWords) -> bool:
+    """True if a URL ending at `end` before a line break goes on with `word` (D-170)."""
+    before = text[max(start, end - 8) : end]
     last = before[-1:]
     if last in _ENDS_NOTHING:
         # the rest of the address, unless a plain word that goes on the sentence (#109)
-        plain = not _PATH_LIKE.search(word) and word.lower() in sentence_words
+        plain = not _PATH_LIKE.search(word) and word.lower() in words.sentence_words
         return bool(re.match(r"[\w/.~%-]", word)) and not plain
     if last == ":":
         return bool(re.search(r"(?:https?|ftp):\Z", before, re.IGNORECASE)) and word.startswith(
             "//"
         )
     if last == ".":
-        return bool(re.match(r"[a-z0-9]", word)) and (
-            "/" in word or bool(re.fullmatch(r"\d+[.,;:)\]]*", word))
-        )
+        if not re.match(r"[a-z0-9]", word):
+            return False
+        if "/" in word:
+            return True
+        if not re.fullmatch(r"\d+[.,;:)\]]*", word):
+            return False
+        return _numeric_continuation(text, start, end, word, word_end, words)
     return False
+
+
+def _numeric_continuation(
+    text: str, start: int, end: int, word: str, word_end: int, words: LinkWords
+) -> bool:
+    """True if digits `word` on the line after an address ending in "." continue the address,
+    not a quantity or a new sentence starting with a number (#2260, #2261)."""
+    space = _SAME_LINE_SPACE.match(text, word_end)
+    if not space:
+        return True
+    after = space.end()
+    if word.isdigit() and words.units.match(text, after) is not None:
+        return False  # "95 %", "5 mg", "95 €": a quantity, not the rest of the address
+    following = _NEXT_WORD.match(text, after)
+    if following is None:
+        return True  # "95 %x", "95 €uro": no unit and no word starting a sentence
+    numeric_address = _HAS_DOI.search(text, start, end) is not None or (
+        end - start >= 2 and text[end - 2].isdigit()
+    )
+    if word.isdigit():
+        # "12 patients were seen": a counted noun starts a sentence even after a DOI; after a
+        # plain URL (".../data.\n12 of them") any word starts a new sentence, while a DOI or
+        # numeric address ("doi.org/10.1000/abc.\n123 for more") joins before a sentence word
+        return numeric_address and following.group().lower() in words.sentence_words
+    # digits with trailing "." or "," ("12. Januar", "12, however", "2. See ..."): continue
+    # only a DOI or numeric address, not a plain URL ending a sentence
+    if word[-1] in ".,":
+        return numeric_address
+    return True
 
 
 def _guillemet_closed(text: str, start: int, end: int) -> int:

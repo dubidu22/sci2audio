@@ -17,7 +17,7 @@ from playwright.sync_api import Page, Route, expect
 from test_figures_pane import TWO_CHAPTERS, frames, minimised, move_to, open_book, shows
 from test_player import highlighted
 
-from conftest import Live, drag_by, tab_key
+from conftest import Live, drag_by, settle, tab_key
 
 HANDLE = "#figures-handle"
 
@@ -153,9 +153,11 @@ def test_the_keys_move_the_handle_and_never_the_sentence(
     within_limits(most)
     assert abs(most["text"] - 40 * most["ch"]) < 2, most  # the text's 40ch came first
     assert abs(press(page, "ArrowLeft")["pane"] - most["pane"]) < 1  # and at the maximum
+    settle(page)  # the page glides back to the sentence after the text got its new width
     scrolled = page.evaluate("() => scrollY")
     for key in ("ArrowUp", "ArrowDown", "ArrowUp"):
         assert abs(press(page, key)["pane"] - most["pane"]) < 1
+    settle(page)
     assert page.evaluate("() => scrollY") == scrolled
     expect(page.locator("#back-to-reading")).to_be_hidden()
     assert highlighted(page) == sentence

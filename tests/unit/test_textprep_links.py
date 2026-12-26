@@ -155,6 +155,18 @@ def test_an_address_ends_before_a_glued_bracket_closed_later_in_the_sentence(
         ),
         ("https://doi.org/10.1002/acm2.\n13207", "https://doi.org/10.1002/acm2.\n13207"),
         (
+            "https://doi.org/10.1000/abc.\n123 for more",
+            "https://doi.org/10.1000/abc.\n123",
+        ),
+        (
+            "https://example.org/data.\n95 %x more",
+            "https://example.org/data.\n95",
+        ),
+        (
+            "https://example.org/data.\n95 €uro more",
+            "https://example.org/data.\n95",
+        ),
+        (
             "http://www.x.se/files/Whitepaper_\nTFE_202106.pdf",
             "http://www.x.se/files/Whitepaper_\nTFE_202106.pdf",
         ),
@@ -185,6 +197,13 @@ def test_a_link_broken_at_a_line_end_goes_on_in_the_next_line(text: str, found: 
         "Data at https://x.org/\nand more text follows.",
         "Data at https://x.org/a_\nThe end.",
         "See https://x.org/code-\nfor details.",
+        # #2260: a quantity or a sentence starting with a number on the next line stays
+        "The data are at https://example.org/data.\n95 % of them are open.",
+        "The data are at https://example.org/data.\n5 mg were given.",
+        "The data are at https://example.org/data.\n12 patients were seen.",
+        "The data are at https://example.org/data.\n12 of them were open.",
+        "The data are at https://doi.org/10.1000/abc.\n5 mg were given.",
+        "The data are at https://doi.org/10.1000/abc.\n12 patients were seen.",
     ],
 )
 def test_a_link_that_ends_at_a_line_end_does_not_take_the_next_line(text: str) -> None:
