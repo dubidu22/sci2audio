@@ -12559,12 +12559,14 @@ blocks = [
     { kind = "paragraph", text = "Use x^(1/2) and x^{-2/3} here." },
     { kind = "paragraph", text = "The n^1/2-consistent one holds." },
     { kind = "paragraph", text = "Take x^2^(1/2) here." },
+    { kind = "paragraph", text = "Here 3 MPa m^2/3 and x^2/3 stay apart." },
 ]
 expected = [
     "It was 3 megapascal metres to the power of 1 half here.",
     "Use x to the power of 1 half and x to the power of minus 2 thirds here.",
     "The n to the power of 1 half-consistent one holds.",
     "Take x^2^(1 half) here.",
+    "Here 3 megapascal square metres/3 and x^2/3 stay apart.",
 ]
 
 [[case]]

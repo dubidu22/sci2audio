@@ -306,9 +306,10 @@ _UNIT_CHAIN = re.compile(
 # not before a signed power, colon or hyphen ("3/3⁻⁴", "3/33:3", "3/33-53": no plain denominator);
 # after a minus sign only where N1 reads it "minus" ("−1/2", "x/−1/2", not "5−1/2" or
 # "(a)−1/2", #527), as a second run reads the fraction after "minus " (#304); after an arrow
-# printed as two glyphs it is read, as a second run reads it after the one arrow ("←1/2")
+# printed as two glyphs it is read, as a second run reads it after the one arrow ("←1/2");
+# never after a caret, whose number is a power: "x^2/3" is "x squared/3" (#2673)
 _FRACTION = re.compile(
-    r"(?<![\w.,/:-])(?<![\w.,)\]}]\u2212)(?<!-\n)(?P<n>\d{1,3})/(?P<d>\d{1,3})"
+    r"(?<![\w.,/:^-])(?<!\^[\u2212-])(?<![\w.,)\]}]\u2212)(?<!-\n)(?P<n>\d{1,3})/(?P<d>\d{1,3})"
     r"(?![\w/:⁺⁻^-]|[.,]\d)"
 )
 _FRACTION_WORDS = {

@@ -17,6 +17,7 @@ from sci2audio.textprep import BUILT_IN_STEPS, StepContext, run_steps
 ROOT = Path(__file__).resolve().parents[2]
 CORPUS = ROOT / "tests" / "corpus"
 EN = StepContext("en")
+DE = StepContext("de")
 
 # Every block keeps steps busy side by side, each reading the same with or without what the
 # others did: a link and a citation removed, units, an abbreviation and a number spelled out.
@@ -28,13 +29,14 @@ AGREEING = make_document(
     ]
 )
 
-# #2673, open: the numbers step reads the fraction after the caret, but after the words the units
-# step reads for the unit before it ("megapascal metres") it leaves the fraction as printed
-FRACTION_AFTER_A_UNIT = make_document(
+# #2278, open: the numbers step reads the dash "bis", but beside the words the units step reads
+# for the unit after it ("ein Newton") it leaves the dash as printed
+DASH_BEFORE_A_UNIT = make_document(
     [
-        (BlockKind.PARAGRAPH, "The first block stays as printed."),
-        (BlockKind.PARAGRAPH, "See 3 MPa m^1/2 here."),
-    ]
+        (BlockKind.PARAGRAPH, "Der erste Block bleibt, wie er ist."),
+        (BlockKind.PARAGRAPH, "Es sind 1234 \u2013 1 N hier."),
+    ],
+    "de",
 )
 
 
@@ -50,16 +52,16 @@ def test_a_document_whose_views_already_agree_reports_nothing() -> None:
 
 
 def test_a_known_second_run_issue_is_reported_with_its_block_span_and_two_steps() -> None:
-    report = settle_check(FRACTION_AFTER_A_UNIT, EN)
+    report = settle_check(DASH_BEFORE_A_UNIT, DE)
 
     (found,) = report.disagreements
     assert found.block == 1
     assert found.step == "numbers"
     assert found.others == ("units",)
-    # the numbers step would leave the fraction after the unit the other step reads
-    assert found.span == Span(1, 13, 15)
-    assert FRACTION_AFTER_A_UNIT.text_of(found.span) == "/2"
-    assert (found.was, found.would_be) == (" half", "/2")
+    # the numbers step would leave the dash before the unit the other step reads
+    assert found.span == Span(1, 12, 15)
+    assert DASH_BEFORE_A_UNIT.text_of(found.span) == " \u2013 "
+    assert (found.was, found.would_be) == (" bis ", " \u2013 ")
     assert report.changed_blocks == frozenset({1})
     assert report.pairs() == {("numbers", "units"): 1}
 
@@ -82,24 +84,24 @@ def test_the_other_step_is_named_where_its_edit_stands_in_another_block() -> Non
 
 
 def test_the_check_times_both_rounds() -> None:
-    report = settle_check(FRACTION_AFTER_A_UNIT, EN)
+    report = settle_check(DASH_BEFORE_A_UNIT, DE)
 
     assert report.first_round > 0
     assert report.extra_round > 0
 
 
 def test_the_check_changes_neither_the_document_nor_the_first_round() -> None:
-    before = run_steps(FRACTION_AFTER_A_UNIT, EN)
+    before = run_steps(DASH_BEFORE_A_UNIT, DE)
 
-    settle_check(FRACTION_AFTER_A_UNIT, EN)
+    settle_check(DASH_BEFORE_A_UNIT, DE)
 
-    assert run_steps(FRACTION_AFTER_A_UNIT, EN) == before
+    assert run_steps(DASH_BEFORE_A_UNIT, DE) == before
 
 
 def test_a_step_of_a_switched_off_category_is_not_checked() -> None:
     off = {step.category for step in BUILT_IN_STEPS if step.id == "units"}
 
-    report = settle_check(FRACTION_AFTER_A_UNIT, EN, switched_off=off)
+    report = settle_check(DASH_BEFORE_A_UNIT, DE, switched_off=off)
 
     assert report.disagreements == ()
 
@@ -119,14 +121,14 @@ def test_the_script_prints_the_report_for_a_text(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     script = load_script()
-    monkeypatch.setattr(sys, "argv", ["settle_check.py", "en", "See 3 MPa m^1/2 here."])
+    monkeypatch.setattr(sys, "argv", ["settle_check.py", "de", "Es sind 1234 \u2013 1 N hier."])
 
     assert script.main() == 1
 
     printed = capsys.readouterr().out
     assert "units" in printed
     assert "numbers" in printed
-    assert "' half' -> '/2'" in printed
+    assert "' bis ' -> ' \u2013 '" in printed
 
 
 def test_the_script_says_so_when_a_text_settles(

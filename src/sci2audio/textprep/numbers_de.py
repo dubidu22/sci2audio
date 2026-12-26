@@ -2020,7 +2020,7 @@ def _ordinal_ahead(text: str, end: int, read_at: Container[int]) -> int | None:
 
 # --- N-de-7 fractions, N-de-8 ratios and times ----------------------------------------------
 _FRACTION = re.compile(
-    r"(?<![^\WxX])(?<![,/:\u2212-])"
+    r"(?<![^\WxX])(?<![,/:^\u2212-])"
     + _STOP_OR_SYMBOL
     + r"(?<!-\n)(?P<n>\d{1,3})/(?P<d>\d{1,3})(?![^\WxX]|[/:⁺⁻^-]|[.,]\d)"
 )

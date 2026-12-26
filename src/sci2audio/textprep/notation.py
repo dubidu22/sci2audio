@@ -671,7 +671,7 @@ def bracket_ranges(text: str, word: str) -> list[Candidate]:
 # (#2673). Not after a power, whose chain is left as printed, nor before what may go on it.
 FRACTION_POWER = re.compile(
     r"\^(?:(?P<open>[({])(?P<sign>[\u2212-]?)(?P<n>[1-9])/(?P<d>[2-9])[)}]"
-    r"|(?P<minus>[\u2212-]?)1/(?P<root>[2-4])(?![:/]|-(?![^\W\d_])|[.,]\d))"
+    r"|(?P<minus>[\u2212-]?)1/(?P<root>[2-9])(?![:/]|-(?![^\W\d_])|[.,]\d))"
     r"(?![\w\u207a\u207b^" + SUPERSCRIPTS + "])"
 )
 _FRACTION_NAMES = {
