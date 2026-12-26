@@ -1241,11 +1241,18 @@ def silent_marks(plain: str, said: SilentMarks) -> list[Candidate]:
     return found
 
 
+_EMPTY_SET = re.compile(
+    r"\u2205(?!(?<!\w\u2205)[ \u00a0]?\d+(?:[.,]\d+)?[ \u00a0]?"
+    r"(?:mm|cm|m|nm|[\u00b5\u03bc]m|km|in)(?!\w))"
+)
+
+
 def empty_sets(plain: str, words: str) -> list[Candidate]:
     """Each "\u2205" read as `words`: it is a thing, not a relation, so it needs nothing beside it
-    (#2698). A sign beside it brings its own space."""
+    (#2698). A sign beside it brings its own space. Before a length it is a diameter, which the
+    numbers step reads (#2776)."""
     found = []
-    for m in re.finditer("\u2205", plain):
+    for m in _EMPTY_SET.finditer(plain):
         lead = " " if plain[max(0, m.start() - 1) : m.start()].isalnum() else ""
         trail = " " if plain[m.end() : m.end() + 1].isalnum() else ""
         reason = f'"{m.group()}" read as "{words}"'

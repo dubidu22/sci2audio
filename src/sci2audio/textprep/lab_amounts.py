@@ -54,6 +54,11 @@ _AGE_WORD = (
     r"(?:[Aa]ged?(?: of| range| between)?|for|after|within|over|under|every|last|past|least"
     r"|(?:older|younger|longer|more) than|about|by|median|mean|of)"
 )
+# "45 y/o", "a 45 y/o man" (#2776)
+_YEARS_OLD = re.compile(
+    r"(?<![\w.,/])\d{1,3}(?P<all>[ \u00a0-]?y/o)(?!\w)"
+    r"(?P<noun>(?=[ \u00a0](?:man|woman|male|female|boy|girl|child|patient|infant)(?!\w)))?"
+)
 _YEARS = re.compile(
     rf"(?:(?<!\w)(?P<before>{_AGE_WORD}(?:[ \u00a0](?:was|is))?)[ \u00a0]?)?"
     r"(?<![\w.,])(?:\d+(?:\.\d+)?(?P<to> ?[\u2013-] ?"
@@ -74,6 +79,13 @@ _POINTS = {
 _INTEREST = re.compile(
     r"(?i:\b(?:rates?|yields?|spreads?|interest|inflation|bonds?|monetary|tighten\w*|the fed|ecb"
     r"|\w*zins\w*|renditen?|geldpolitik\w*|\w*anleihen?|ezb)\b)"
+)
+# "raised rates by 25 bp"; a length of DNA is in base pairs (#2776)
+_BP = re.compile(r"(?<=\d)(?P<all>[ \u00a0]?bp)(?!\w)")
+_CHANGED_BY = re.compile(r"\bby[ \u00a0](?:\d+(?:[ \u00a0]?[\u2013-][ \u00a0]?| to | or ))?\d+\Z")
+_GENES = re.compile(
+    r"(?i:\b(?:\w*dna|rna|pcr|genes?|genom\w*|sequenc\w*|primers?|polymerase|bases?|amplicons?"
+    r"|reads?|fragments?|exons?|introns?|deletions?|insertions?|mutation\w*)\b)"
 )
 _BITS = re.compile(r"(?i:\b(?:modem|baud|bits?|bit rate|network|bandwidth|throughput|datenrate)\b)")
 _CYCLE = re.compile(
@@ -146,6 +158,7 @@ _DOSING = re.compile(rf"(?<![\w.])(?P<all>{_DOTTED})(?!\w)")
 _DOSING_CAPITALS = re.compile(
     rf"(?<=\d)[ \u00a0]?{_UNIT_OF_DOSE}[ \u00a0](?P<all>BID|TID|QID|QD|bid|tid|qid|qd)(?!\w)"
 )
+_EVERY = re.compile(r"(?<![\w.])(?P<all>q(?P<n>[2-9]|[1-9]\d)h)(?!\w)")  # "q8h" (#2776)
 _DOSE_BEFORE = re.compile(rf"\d[ \u00a0]?{_UNIT_OF_DOSE}(?:[ \u00a0]\w+)?[ \u00a0]\Z")
 _GIVEN = re.compile(
     r"[ \u00a0](?:injections?|infusions?|administration|bolus|doses?|dosing|route|treatment"
@@ -170,6 +183,9 @@ def _doses(text: str, language: str) -> Iterator[Candidate]:
             yield Candidate(*match.span("unit"), said, f'"{match["unit"]}" read as "{said}"')
     if german:
         return
+    for match in _EVERY.finditer(text):
+        said = f"every {match['n']} hours"
+        yield Candidate(*match.span("all"), said, f'"{match["all"]}" read as "{said}"')
     for match in _DOSING_CAPITALS.finditer(text):
         yield Candidate(*match.span("all"), _OFTEN[".".join(match["all"].lower()) + "."], "a dose")
     for match in _DOSING.finditer(text):
@@ -236,6 +252,10 @@ def _short_forms(text: str, language: str) -> Iterator[Candidate]:
     for match in _POINTS[language].finditer(text):
         if _told(_INTEREST, text, match) and not _told(_BITS, text, match):
             yield _read(match, "all", "Basispunkte" if german else "basis points")
+    for match in () if german else _BP.finditer(text):
+        by = _CHANGED_BY.search(text, max(0, match.start() - 24), match.start())
+        if by and _told(_INTEREST, text, match) and not _told(_GENES, text, match):
+            yield _read(match, "all", "basis points")
     for match in _CYCLE.finditer(text):
         if int(match["a"]) + int(match["b"]) == 24:
             said = f"zu {match['b']} Stunden" if german else f"to {match['b']} hour"
@@ -277,6 +297,9 @@ def lab_amounts(text: str, language: str) -> Iterator[Candidate]:
     yield from _levels(text, language)
     if language != "en":
         return
+    for match in _YEARS_OLD.finditer(text):
+        said = "-year-old" if match["noun"] is not None else " years old"
+        yield Candidate(*match.span("all"), said, f'"y/o" read as "{said.strip(" -")}"')
     for match in _YEARS.finditer(text):
         # "for 5 y", "5 y old", "18 to 65 y"; not "5 y + 3", nor "for 5 y values"
         if match["after"] or (match["after"] is not None and (match["before"] or match["to"])):

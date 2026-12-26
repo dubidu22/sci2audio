@@ -65,11 +65,13 @@ _FLOWS = {
         "t": ("tonne", "tonnes"), "Mg": ("megagram", "megagrams"),
         "kg": ("kilogram", "kilograms"), "g": ("gram", "grams"), "W": ("watt", "watts"),
         "kWh": ("kilowatt hour", "kilowatt hours"), "MWh": ("megawatt hour", "megawatt hours"),
+        "mm": ("milli{metre}", "milli{metre}s"),
     },
     "de": {
         "t": ("Tonne", "Tonnen"), "dt": ("Dezitonne", "Dezitonnen"),
         "kg": ("Kilogramm", "Kilogramm"), "g": ("Gramm", "Gramm"), "W": ("Watt", "Watt"),
         "kWh": ("Kilowattstunde", "Kilowattstunden"), "MWh": ("Megawattstunde", "Megawattstunden"),
+        "mm": ("Millimeter", "Millimeter"),
     },
 }  # fmt: skip
 _JOINT = "[ \u00a0\u00b7\u22c5*]?"
@@ -80,7 +82,7 @@ _AREAS = {
     "m2K": rf"/(?:m\u00b2{_JOINT}K|\(m\u00b2{_JOINT}K\))",
     "mK": rf"/(?:\(m{_JOINT}K\)|m{_JOINT}K)",
 }
-_BEARS = {"ha": "t Mg dt kg g", "a": "t kWh MWh", "m2a": "kWh kg", "m2K": "W", "mK": "W"}
+_BEARS = {"ha": "t Mg dt kg g", "a": "t kWh MWh mm", "m2a": "kWh kg", "m2K": "W", "mK": "W"}
 _AREA_WORDS = {
     "en": {
         "ha": "per hectare", "a": "per year", "m2a": "per square {metre} per year",
@@ -92,10 +94,21 @@ _AREA_WORDS = {
     },
 }  # fmt: skip
 _FLOW = re.compile(
-    r"(?<![\w.,])(?P<n>\d[\d.,]*)(?P<all>[ \u00a0]?(?P<unit>t|Mg|dt|kg|g|W|kWh|MWh)"
+    r"(?<![\w.,])(?P<n>\d[\d.,]*)(?P<all>[ \u00a0]?(?P<unit>t|Mg|dt|kg|g|W|kWh|MWh|mm)"
     rf"(?:{'|'.join(f'(?P<{name}>{area})' for name, area in _AREAS.items())}))"
     r"(?![\w/^\u00b7\u207a\u207b\u00b2\u00b3\u00b9-])"
 )
+
+
+_HUBBLE = re.compile(
+    r"(?<=\d)(?P<all>[ \u00a0]?km(?:/s/Mpc"
+    r"|[ \u00a0]?s(?P<m>\u207b\u00b9|[-\u2212]1)[ \u00a0]?Mpc(?P=m)))"
+    r"(?![\w/^])"
+)
+_HUBBLE_WORDS = {
+    "en": "kilo{metre}s per second per megaparsec",
+    "de": "Kilometer pro Sekunde pro Megaparsec",
+}
 
 
 def rates_by_area(text: str, language: str) -> Iterator[Candidate]:
@@ -110,7 +123,11 @@ def rates_by_area(text: str, language: str) -> Iterator[Candidate]:
         if names is None or match["unit"] not in _BEARS[area].split():
             continue
         name = names[0] if match["n"] == "1" else names[1]
-        yield _read(match, "all", f"{name} {_AREA_WORDS[short][area].format(metre=metre)}")
+        said = f"{name} {_AREA_WORDS[short][area]}".format(metre=metre)
+        yield _read(match, "all", said)
+    # how fast the universe expands: "70 km/s/Mpc", "70 km s\u207b\u00b9 Mpc\u207b\u00b9" (#2776)
+    for match in _HUBBLE.finditer(text):
+        yield _read(match, "all", _HUBBLE_WORDS[short].format(metre=metre))
 
 
 def per_body_surface(text: str, language: str) -> Iterator[Candidate]:

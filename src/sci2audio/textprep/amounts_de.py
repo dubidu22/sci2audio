@@ -21,7 +21,7 @@ _NUMBER = r"(?<![\w.,])\d+(?:[.,]\d+)?"
 _SIZE = r"(?= (?:Parametern?|Tokens?|Wörtern?)(?!\w))"
 _HOUR = r"(?:1?\d|2[0-4])"
 _RHYTHM = (
-    r"(?:täglich|wöchentlich|monatlich|jährlich|stündlich|pro|am Tag|im (?:Jahr|Monat)"
+    r"(?:täglich|tgl\.|wöchentlich|monatlich|jährlich|stündlich|pro|am Tag|im (?:Jahr|Monat)"
     r"|in der Woche|je)"
 )
 _SHORT = [
