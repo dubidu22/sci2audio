@@ -9329,7 +9329,7 @@ expected = [
     "Das Licht hat 3 mal 10 hoch 8 Meter pro Sekunde und der Fluss war 2 mal 10 hoch minus 3 Mol pro Quadratmeter pro Sekunde dort.",
     "Es sind 10 hoch 8 Meter pro Sekunde, 3 · 10 hoch 8 Quadratmeter und 10 hoch 3 Kilogramm pro Kubikmeter.",
     "Gedruckt 3 mal 10 hoch 8 Meter pro Sekunde, 3 mal 10 hoch 8 Meter pro Sekunde, 3 mal 10 hoch 8 Meter pro Sekunde oder 3 mal 10 hoch minus 3 Meter pro Sekunde.",
-    "Gedruckt 3e-3 Meter pro Sekunde, 3e8 Meter pro Sekunde oder 1,5E−3 Kilogramm.",
+    "Gedruckt 3 mal 10 hoch minus 3 Meter pro Sekunde, 3 mal 10 hoch 8 Meter pro Sekunde oder 1 Komma 5 mal 10 hoch minus 3 Kilogramm.",
     "Ein Fluss von 5 Millimol pro Quadratmeter pro Sekunde und 5 Mikromol pro Quadratmeter pro Sekunde.",
     "Es braucht 10 hoch 8 n Quadrat Schritte und 10 hoch 8 y n Quadrat Schritte, 2 mal 10 hoch 5 in der Summe.",
 ]
@@ -10572,4 +10572,102 @@ blocks = [
 expected = [
     "Die oben genannten Punkte gelten nicht.",
     "Die oben genannte Studie zeigt es.",
+]
+
+# ---- 26 Dec 2026: #2673, #2684 to #2687 -------------------------------------------------------
+
+[[case]]
+id = "de-numbers-a-caret-power-that-is-a-fraction"
+audit = 0
+issue = 2673
+goal = "Eine Potenz mit einem Bruch nach dem Dach liest sich als Bruch, auch nach einer Einheit (#2673)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es waren 3 MPa m^1/2 hier." },
+    { kind = "paragraph", text = "Mit x^(3/2) und x^{−2/3} geht es." },
+]
+expected = [
+    "Es waren 3 Megapascal Meter hoch ein halb hier.",
+    "Mit x hoch 3 Halbe und x hoch minus 2 Drittel geht es.",
+]
+
+[[case]]
+id = "de-numbers-a-fraction-before-a-caret-power-stays"
+audit = 0
+issue = 2688
+goal = "Ein Bruch vor einem Buchstaben mit einer Potenz nach dem Dach bleibt wie gedruckt, auf beiden Läufen (#2688)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Mit 1/3 R^2 und 1/3 m^2 geht es." },
+]
+expected = [
+    "Mit 1/3 R^2 und 1/3 m^2 geht es.",
+]
+
+[[case]]
+id = "de-numbers-e-notation-is-a-power-of-ten"
+audit = 0
+issue = 2684
+goal = "Eine Zahl in e-Schreibweise ist eine Zehnerpotenz, eine Spanne aus zweien liest sich mit 'bis' (#2684)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es galt p = 2,3e-5 dort." },
+    { kind = "paragraph", text = "Raten von 1e-4–1e-2 gehen." },
+]
+expected = [
+    "Es galt p gleich 2 Komma 3 mal 10 hoch minus 5 dort.",
+    "Raten von 10 hoch minus 4 bis 10 hoch minus 2 gehen.",
+]
+
+[[case]]
+id = "de-numbers-a-mixed-number-is-one-number"
+audit = 0
+issue = 2685
+goal = "Eine ganze Zahl mit einem Bruch ist eine Zahl, mit der Einheit danach (#2685)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es dauerte 2 1/2 Jahre, dann 5½ km." },
+    { kind = "paragraph", text = "Nach 3 3/4 Jahren war es so." },
+]
+expected = [
+    "Es dauerte zweieinhalb Jahre, dann fünfeinhalb Kilometer.",
+    "Nach 3 und 3 Viertel Jahren war es so.",
+]
+
+[[case]]
+id = "de-ordinals-before-a-feminine-noun-with-no-article"
+audit = 0
+issue = 2686
+goal = "Vor einem weiblichen Nomen ohne Artikel steht die Ordnungszahl nach 'in', 'ab', 'aus', 'nach', 'seit' im Dativ, 'Ordnung', 'Generation' und 'Wahl' nach einem Nomen im Genitiv; vor 'Phase 2' beendet die Zahl den Satz (#2686)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Das Buch liegt in 3. Auflage vor." },
+    { kind = "paragraph", text = "Es ist in 2. und 3. Auflage da." },
+    { kind = "paragraph", text = "Es gibt Effekte 2. Ordnung hier." },
+    { kind = "paragraph", text = "Verwandte 1. und 2. Grades kamen." },
+    { kind = "paragraph", text = "Der Wert lag in 3. Phase 2 begann." },
+]
+expected = [
+    "Das Buch liegt in dritter Auflage vor.",
+    "Es ist in zweiter und dritter Auflage da.",
+    "Es gibt Effekte zweiter Ordnung hier.",
+    "Verwandte ersten und zweiten Grades kamen.",
+    "Der Wert lag in 3. Phase 2 begann.",
+]
+
+[[case]]
+id = "de-years-of-age-and-so-on-and-whole-prices"
+audit = 0
+issue = 2687
+goal = "'J.' nach einem Wort des Alters ist 'Jahre', 'u. a. m.' ist 'und anderes mehr', ',-' ein Preis ohne Cent (#2687)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es waren Personen ü. 60 J." },
+    { kind = "paragraph", text = "Bücher, Hefte u. a. m. sind da." },
+    { kind = "paragraph", text = "Es kostet 1.250,– € im Jahr." },
+]
+expected = [
+    "Es waren Personen ü. 60 Jahre.",
+    "Bücher, Hefte und anderes mehr sind da.",
+    "Es kostet 1250 Euro im Jahr.",
 ]

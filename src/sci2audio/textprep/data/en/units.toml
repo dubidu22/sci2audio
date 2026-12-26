@@ -318,6 +318,11 @@ singular = "volt"
 plural = "volts"
 
 [[unit]]
+printed = ["nV"]
+singular = "nanovolt"
+plural = "nanovolts"
+
+[[unit]]
 printed = ["mV"]
 singular = "millivolt"
 plural = "millivolts"

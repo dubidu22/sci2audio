@@ -188,7 +188,7 @@ def test_german_numbers_read_as_said(printed: str, said: str) -> None:
         "nach 1500 Versuchen",
         "2.5 Mio",  # a point between digits in running text is ambiguous
         "Es waren 3. Die Studie",  # no article and no known noun
-        "in 3. Auflage",  # a preposition alone does not tell the case
+        "bei 3. Auflage",  # "bei" mostly stands before a number that ends its sentence (#2686)
         "Ludwig XIV.",  # no keyword
         "Kapitel III–II und Teile IV — II",  # a falling pair is no range (#1231)
         "Typ IV.",  # a full stop after a keyword that numbers no part: left as printed (#976)

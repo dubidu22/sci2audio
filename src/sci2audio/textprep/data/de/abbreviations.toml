@@ -43,6 +43,12 @@ reads = "das heißt"
 before = "anything"
 
 [[abbreviation]]
+printed = ["u. a. m.", "u.a.m."]
+reads = "und anderes mehr"
+before = "anything"
+can_end_sentence = true
+
+[[abbreviation]]
 printed = ["u. a.", "u.a."]
 reads = "unter anderem"
 before = "anything"
