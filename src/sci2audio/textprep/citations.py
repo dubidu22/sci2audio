@@ -259,6 +259,10 @@ class CitationWords:
     # a word that opens a phrase no clause ends, whatever words follow it up to a citation: "As
     # shown in [1]; [2] we see", "According to [1]; [2] we see" (a pattern, #2581)
     phrase_openers: str = r"(?!)"
+    # a short pointer that makes a citation after it needed as its long form in `before` and
+    # `nouns` does: "s. [3]", "s. a. (Müller, 2019)", not the seconds of "5 s. [3]" (a pattern,
+    # #2649)
+    short_pointers: str = r"(?!)"
     # the nouns that name more than one source before a bracket: "Refs. [1]; [2] show" (#2581)
     plural_refs: frozenset[str] = frozenset()
     # words that open a clause with a comma after them, so that a citation next is its subject:
@@ -450,6 +454,7 @@ WORDS: dict[str, CitationWords] = {
             "beziehungsweise", "bzw",  # the other forms of "bzw." (#2147)
             "z. b.", "z. b.,", "z.b.", "z.b.,", "bspw.", "bspw.,",  # as "e.g." (#1396)
         )),
+        short_pointers=r"(?<![\w.%°/·-])(?<!\d\s)s\.(?:\s?a\.)?",
         refs=frozenset(["ref.", "refs.", "lit."]),
         ref_words=frozenset(["Quelle", "Quellen", "Referenz", "Referenzen", "Literatur"]),
         nouns=frozenset((
@@ -1531,6 +1536,7 @@ class _Rules:
         )
         # a phrase of `before` at the end of the words before a bracket: "z. B. [1]" (#1396)
         self.before_phrase = re.compile(rf"(?:\A|\s)(?:{phrases or '(?!)'})\Z", re.IGNORECASE)
+        self.short_pointer = re.compile(rf"(?:{words.short_pointers})\s*\Z")
         # ";" between square brackets, a join of a list only where the sentence needs it (#2151)
         self.semicolon_gap = re.compile(rf"\s*;\s*(?:(?P<join>{words.and_word})\s+)?")
         # a phrase that only opens its sentence or clause, up to a citation: "as in", "As shown
@@ -3173,6 +3179,7 @@ class _Rules:
         return (
             word in self.words.before
             or self.before_phrase.search(before) is not None
+            or self.short_pointer.search(before) is not None
             or self._verb_object(before)
         ) and not any(before.lower().endswith(aside) for aside in self.words.asides)
 
@@ -4511,8 +4518,10 @@ class _Rules:
     def _noun_at(self, text: str, position: int) -> bool:
         """True if the word before a position makes an author-year citation there a noun:
         "in (Smith, 2019)", "extends (Lee, 2018)" (#1426)."""
-        noun = self._previous_word(text, position) in self.words.nouns
-        return noun or self._verb_object(_before(text, position))
+        if self._previous_word(text, position) in self.words.nouns:
+            return True
+        before = _before(text, position)
+        return self.short_pointer.search(before) is not None or self._verb_object(before)
 
     def _noun_led(self, before: str) -> bool:
         """True if `before`, the text before a lowercase "reference" that a numeric citation
