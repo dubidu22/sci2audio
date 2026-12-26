@@ -111,6 +111,18 @@ def test_prepare_summary_precedes_a_long_chapter_list_at_zoom(signed_in: Page, l
     assert not scrolls_sideways(page)
 
 
+def test_setup_ignores_a_non_string_document_id(signed_in: Page, live: Live) -> None:
+    page = signed_in
+    page.goto(live.url + "/")
+    page.evaluate(
+        """() => sessionStorage.setItem("voice-draft", JSON.stringify({
+            path: "/voice", id: ["0123456789abcdef"], language: "en"
+        }))"""
+    )
+    page.goto(live.url + "/voice")
+    expect(page.locator("#voice-back")).to_be_hidden()
+
+
 def test_setup_returns_to_the_paper_with_its_chapter_draft(signed_in: Page, live: Live) -> None:
     page = signed_in
     page.set_viewport_size({"width": 1280, "height": 800})

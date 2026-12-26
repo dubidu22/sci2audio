@@ -1582,7 +1582,7 @@ function voiceDraft() {
   try {
     draft = JSON.parse(sessionStorage.getItem("voice-draft"));
   } catch { return null; }
-  if (!draft || !/^[0-9a-f]{16}$/.test(draft.id)) return null;
+  if (typeof draft?.id !== "string" || !/^[0-9a-f]{16}$/.test(draft.id)) return null;
   if (location.pathname === draft.path) return draft;
   // Readers can inspect the privacy notice before consenting, then go back.
   if (document.querySelector("#nav-privacy[aria-current]")) return null;
@@ -2357,7 +2357,7 @@ function makingCard() {
 function voicePage(draft) {
   const back = document.getElementById("voice-back");
   if (back && draft) {
-    back.href = `/documents/${draft.id}#step-voice`;
+    back.href = `/documents/${encodeURIComponent(draft.id)}#step-voice`;
     back.hidden = false;
     for (const note of document.querySelectorAll(".recommendation")) {
       note.hidden = note.dataset.language !== draft.language;
