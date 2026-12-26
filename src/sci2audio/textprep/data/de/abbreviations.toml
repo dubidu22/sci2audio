@@ -367,6 +367,42 @@ before = "anything"
 declined = true
 
 [[abbreviation]]
+printed = ["kath."]
+reads = "katholisch"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["evang."]
+reads = "evangelisch"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["östl."]
+reads = "östlich"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["westl."]
+reads = "westlich"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["nördl."]
+reads = "nördlich"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["südl."]
+reads = "südlich"
+before = "anything"
+declined = true
+
+[[abbreviation]]
 printed = ["röm."]
 reads = "römisch"
 before = "anything"

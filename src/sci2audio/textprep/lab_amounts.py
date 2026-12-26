@@ -188,7 +188,8 @@ def _doses(text: str, language: str) -> Iterator[Candidate]:
 # the panels of a figure: "Figs. 2A-C and 3d-f", "panels A-C", no chain "3a-b-c" (#2761)
 _PANELS = re.compile(
     r"(?<!\w)(?:(?:[Ff]igs?\.|[Ff]igures?|[Tt]ables?|Abb\.|Abbildung(?:en)?|Tab\.|Tabellen?)"
-    r"[ \u00a0]S?\d+[A-Za-z]|(?:[Pp]anels?|Teil(?:e|en)?|Bildteile?n?)[ \u00a0][A-Za-z])"
+    r"[ \u00a0]S?\d+(?:[A-Za-z]|[ \u00a0][A-Ha-h](?=[\u2013\u2014-]))"
+    r"|(?:[Pp]anels?|Teil(?:e|en)?|Bildteile?n?)[ \u00a0][A-Za-z])"
     r"(?:[\u2013\u2014-]\d*[A-Za-z]"
     r"(?![^\W\u00b2\u00b3\u00b9\u2070-\u2079]|\.\w|[\u2013\u2014-])"
     r"|(?:,|,?[ \u00a0](?:and|und|&))[ \u00a0]?"

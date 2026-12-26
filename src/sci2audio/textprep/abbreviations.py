@@ -47,7 +47,7 @@ from sci2audio.textprep.links import find_links
 from sci2audio.textprep.months import month_readings
 from sci2audio.textprep.notation import SEE_CHAIN_DE
 from sci2audio.textprep.readings import Reading, Unread, second_run, unread_in
-from sci2audio.textprep.short_forms import short_forms
+from sci2audio.textprep.short_forms import ShortForm, certain_forms, short_forms
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 from sci2audio.textprep.verses import verses
 from sci2audio.textprep.wordlists import Abbreviation, abbreviations
@@ -254,7 +254,16 @@ def _found(
         _Removals(text, kind, label, language, past_citations, editions) if past_links else None
     )
     step = AbbreviationStep()
-    listed = list(step._edits(index, text, pattern, by_form, any_capital, removals, kept))
+    certain = list(_short_forms(index, text, certain_forms(text, base), any_capital))
+    first = {edit.span.start for edit in certain}
+    listed = [
+        *certain,
+        *(
+            edit
+            for edit in step._edits(index, text, pattern, by_form, any_capital, removals, kept)
+            if edit.span.start not in first
+        ),
+    ]
     months = list(_months(index, text, base, any_capital))
     books = list(_books(index, text, base))
     named = {edit.span.start for edit in books}  # "1 Cor. 13:4" is no "Corollary"
@@ -262,7 +271,7 @@ def _found(
     taken = [(edit.span.start, edit.span.end) for edit in (*listed, *months)]
     shorts = [
         edit
-        for edit in _short_forms(index, text, base, any_capital)
+        for edit in _short_forms(index, text, short_forms(text, base), any_capital)
         if not any(start < edit.span.end and edit.span.start < end for start, end in taken)
     ]
     others = (edit for edit in (*listed, *months, *shorts) if edit.span.start not in named)
@@ -300,9 +309,11 @@ def _months(index: int, text: str, language: str, any_capital: bool) -> Iterator
 _ERA = re.compile(r"\s(?:BCE?|CE|AD)\b")  # "the 12th c. BC" goes on
 
 
-def _short_forms(index: int, text: str, language: str, any_capital: bool) -> Iterator[Edit]:
+def _short_forms(
+    index: int, text: str, forms: Iterable[ShortForm], any_capital: bool
+) -> Iterator[Edit]:
     """The short forms only their surroundings make certain, in full (`short_forms`)."""
-    for start, end, words in short_forms(text, language):
+    for start, end, words in forms:
         printed = text[start:end]
         ends = _ends_sentence(text, end, any_capital) and not _ERA.match(text, end)
         if words and printed.endswith(".") and ends:

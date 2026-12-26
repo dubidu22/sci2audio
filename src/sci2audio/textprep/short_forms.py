@@ -52,6 +52,12 @@ class ShortForm(NamedTuple):
 
 # (what is found, the words read for its group "short"); the group ends with the form's full stop
 _ENGLISH = (
+    # "09:30 h", "the 2nd/3rd grade" (#2771)
+    (re.compile(r"(?<=\d:\d\d\s)(?P<short>h)(?![\w/])"), "hours"),
+    (
+        re.compile(r"(?<![\w/])\d+(?:st|nd|rd|th)(?P<short>/)(?=\d+(?:st|nd|rd|th)(?![\w/]))"),
+        " and ",
+    ),
     (re.compile(r"(?<![\w/])(?P<short>w/o(?:ut)?)(?=\s[^\W_])"), "without"),
     (re.compile(r"(?:(?<=\sand\s)|(?<=\sor\s))(?P<short>w/o)(?=\Z|[.,;)](?!\w))"), "without"),
     # not "w/w", "w/v" (by weight) nor "5 w/ 3"
@@ -93,6 +99,14 @@ _GERMAN = (
     (re.compile(r"(?<![\w.])(?P<short>Fr\.\s)(?=[A-ZÄÖÜ][a-zäöüß]{2}|Dr\.|Prof\.)"), "Frau "),
     (re.compile(r"(?<![\w.])(?P<short>Hr\.\s)(?=[A-ZÄÖÜ][a-zäöüß]{2}|Dr\.|Prof\.)"), "Herr "),
     (re.compile(r"(?<![\w.])(?P<short>Hrn\.\s)(?=[A-ZÄÖÜ][a-zäöüß]{2}|Dr\.|Prof\.)"), "Herrn "),
+    # an issue after its volume, a school's level, a tax (#2771)
+    (
+        re.compile(r"\b(?:Bd\.|Jg\.|Band|Jahrgang)\s\d+(?:\s\(\d{4}\))?,\s(?P<short>H\.)(?=\s?\d)"),
+        "Heft",
+    ),
+    (re.compile(r"(?<![\w.])(?<!\d\s)(?P<short>Sek\.\sII)(?!\w|\.\w)"), "Sekundarstufe 2"),
+    (re.compile(r"(?<![\w.])(?<!\d\s)(?P<short>Sek\.\sI)(?!\w|\.\w)"), "Sekundarstufe 1"),
+    (re.compile(r"(?<!\w)(?P<short>MwSt\.?)(?!\w)"), "Mehrwertsteuer"),
     # a town by its river, a ruling, a semester, a type's Roman number (#2764)
     (re.compile(r"(?<=\bFrankfurt)(?P<short>/(?:Main(?!\w)|M\.)|\sa\.\s?M\.)"), " am Main"),
     (
@@ -153,6 +167,40 @@ _ARTICLE = re.compile(
     r"(?<![\w.])(?<!\b[Mm]odern )(?<!\b[Ff]ine )(?P<short>(?:Art|art|Arts|arts)\.\s?)"
     r"(?=\d+(?:\(|[a-z]?(?!\w)))"
 )
+
+
+# read before the word list, whose reading is the usual one: "in Min. 3" is a minute, "Min. 3
+# Personen" a minimum, and "52\u00b0 n\u00f6rdl. Breite" has the ending of "n\u00f6rdlicher" (#2771)
+_BEFORE_THE_LIST = (
+    (
+        re.compile(
+            r"\b(?:[Ii]n|[Aa]b|[Bb]is|[Nn]ach|[Vv]on|[Zz]u|[Bb]ei)\s(?P<short>Min\.)(?=\s\d)"
+        ),
+        "Minute",
+    ),
+    *(
+        (
+            re.compile(rf"(?<=[\d\u00b0\u2032'\"]\s)(?P<short>{short}\.\s)(?={line})"),
+            f"{short}icher ",
+        )
+        for short, line in (
+            ("n\u00f6rdl", "Breite"),
+            ("s\u00fcdl", "Breite"),
+            ("\u00f6stl", "L\u00e4nge"),
+            ("westl", "L\u00e4nge"),
+        )
+    ),
+)
+
+
+def certain_forms(text: str, language: str) -> Iterator[ShortForm]:
+    """The short forms read before the word list's own reading of them, in text order."""
+    if language == "de":
+        yield from sorted(
+            ShortForm(*match.span("short"), words)
+            for pattern, words in _BEFORE_THE_LIST
+            for match in pattern.finditer(text)
+        )
 
 
 def short_forms(text: str, language: str) -> Iterator[ShortForm]:
