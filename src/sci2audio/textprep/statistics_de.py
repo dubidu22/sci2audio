@@ -137,6 +137,7 @@ _EMPTY_SET_WORDS = "die leere Menge"
 _SILENT_MARKS = SilentMarks(
     language="de",
     prime="Strich",
+    towards="nach",
     double_prime="zwei Strich",
     check="Häkchen",
     cross="Kreuz",

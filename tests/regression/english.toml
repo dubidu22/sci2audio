@@ -13131,7 +13131,7 @@ expected = [
     "After 9 11, the 9 11 Commission met.",
     "They want 20 20 vision and a 50 50 mix.",
     "It helped 5 out of 10 patients and 3 out of 4 (75%), with a score of 7 out of 10.",
-    "Then 9 out of 11 trials, 50 out of 50 patients, 3 quarters mile and 1 half of the sample.",
+    "Then 9 out of 11 trials, 50 out of 50 patients, 3 quarters of a mile and 1 half of the sample.",
 ]
 
 [[case]]
@@ -13219,4 +13219,98 @@ expected = [
     "We use Y-hat. Then it ends.",
     "Â. Müller wrote it with Ô. Costa.",
     "It was written by Müller, Â.",
+]
+
+[[case]]
+id = "fractions-with-a-unit"
+audit = 0
+issue = 2739
+language = "en"
+goal = "A fraction and its unit are said as one amount: '1/2 mm' is 'half a millimetre'."
+blocks = [
+    { kind = "paragraph", text = "We left 1/2 mm of space after ½ h." },
+    { kind = "paragraph", text = "The slit was 3/4 cm wide, the film 1/100 mm." },
+    { kind = "paragraph", text = "They saw a 1/2 mm gap (1/2 h) and a 1/2-inch pipe, in the 1/2 h before." },
+    { kind = "paragraph", text = "A dose of 1/2 mg/kg was given for 1/4 h, then 1/2 kg/day." },
+]
+expected = [
+    "We left half a millimetre of space after half an hour.",
+    "The slit was 3 quarters of a centimetre wide, the film a hundredth of a millimetre.",
+    "They saw a half millimetre gap (half an hour) and a half inch pipe, in the half hour before.",
+    "A dose of half a milligram per kilogram was given for a quarter of an hour, then half a kilogram per day.",
+]
+
+[[case]]
+id = "fractions-in-a-formula-take-no-unit"
+audit = 0
+issue = 2739
+language = "en"
+goal = "A letter of a formula after a fraction is no unit."
+blocks = [
+    { kind = "paragraph", text = "The energy is E = 1/2 m v² here." },
+    { kind = "paragraph", text = "About 1/2 in the control group left." },
+]
+expected = [
+    "The energy is E equals 1 half m v² here.",
+    "About 1 half in the control group left.",
+]
+
+[[case]]
+id = "fractions-with-an-american-unit"
+audit = 0
+issue = 2739
+language = "en-US"
+goal = "The unit after a fraction takes the American spelling."
+blocks = [
+    { kind = "paragraph", text = "It moved by 1/2 mm." },
+]
+expected = [
+    "It moved by half a millimeter.",
+]
+
+[[case]]
+id = "symbols-strand-directions"
+audit = 0
+issue = 2740
+language = "en"
+goal = "The primes of a strand's direction and of two positions are all said."
+blocks = [
+    { kind = "paragraph", text = "Synthesis runs in the 5'→3' direction; a 5′-3′ exonuclease works on the 5'-to-3' strand." },
+    { kind = "paragraph", text = "They added 3',5'-cyclic AMP and a 2′,3′-dideoxy base at the 5' and 3' ends." },
+    { kind = "paragraph", text = "He is 5'6\" tall." },
+]
+expected = [
+    "Synthesis runs in the 5 prime to 3 prime direction; a 5 prime to 3 prime exonuclease works on the 5 prime to 3 prime strand.",
+    "They added 3 prime, 5 prime-cyclic AMP and a 2 prime, 3 prime-dideoxy base at the 5 prime and 3 prime ends.",
+    "He is 5 feet 6 inches tall.",
+]
+
+[[case]]
+id = "numbers-versions-of-programs"
+audit = 0
+issue = 2740
+language = "en"
+goal = "The points of a program's version are said."
+blocks = [
+    { kind = "paragraph", text = "We used Python 3.11.2, R 4.2.1 and SPSS 25.0.1." },
+    { kind = "paragraph", text = "See Section 3.1.2 for details." },
+]
+expected = [
+    "We used Python 3 point 11 point 2, R 4 point 2 point 1 and SPSS 25 point 0 point 1.",
+    "See Section 3.1.2 for details.",
+]
+
+[[case]]
+id = "symbols-not-before-a-letter-with-a-hat-and-a-number"
+audit = 0
+issue = 2740
+language = "en"
+goal = "The sign for 'not' is said before a letter with a hat that a number follows, on both runs."
+blocks = [
+    { kind = "paragraph", text = "We take ¬Î0 here." },
+    { kind = "paragraph", text = "We take ¬B2 here." },
+]
+expected = [
+    "We take not I-hat 0 here.",
+    "We take ¬B2 here.",
 ]

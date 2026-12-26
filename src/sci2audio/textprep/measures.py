@@ -18,6 +18,13 @@ _PIXELS = re.compile(r"(?P<n>\d+)(?P<i> ?px)(?!\w)")
 # the voice says "two zero one"; "1.2.3-4" is left, its parts are no plain numbers
 _VERSION = re.compile(r"(?i:\bversion|\brelease) (?P<n>\d+(?:\.\d+){2,3})(?![\w-]|\.\w)")
 _V = re.compile(r"(?<![\w.\-/])v(?P<n>\d+(?:\.\d+){1,3})(?![\w-]|\.\w)")
+# a program's version, whose points are said too (#2740)
+_PROGRAM = re.compile(
+    r"(?<![\w.\-/])(?:Python|R|SPSS|MATLAB|Matlab|Stata|SAS|Julia|Java|PyTorch|TensorFlow|Keras|NumPy"
+    r"|SciPy|scikit-learn|pandas|CUDA|Ubuntu|Linux|Android|iOS|macOS|PHP|Perl|Ruby|MySQL|PostgreSQL"
+    r"|ImageJ|Fiji|FreeSurfer|FSL|GROMACS|OpenCV|Docker|Django|Cytoscape|Prism|RStudio|GCC|CMake"
+    r"|Spark|Hadoop|Node\.js|lme4|ggplot2) (?P<n>\d+(?:\.\d+){2,3})(?![\w-]|\.\w)"
+)
 _ONE, _TWO = "['′’]", "(?:[\"″”]|''|′′|’’)"
 _N = r"\d{1,2}(?:[.,]\d+)?"
 _COORDINATE = re.compile(
@@ -62,6 +69,8 @@ def primes_read(text: str, language: str) -> Iterator[Candidate]:
                 yield _read(match, sign, one if match[number] == "1" else many, space)
         if to:
             yield _read(match, "to", towards[to], "", "")
+    for match in _PROGRAM.finditer(text):
+        yield from _points(match, "Punkt" if language == "de" else "point")
     if language != "en":
         return
     for match in _V.finditer(text):
@@ -77,9 +86,7 @@ def primes_read(text: str, language: str) -> Iterator[Candidate]:
             *match.span(), f"version {number}", f'"{match[0]}" read as "version {number}"'
         )
     for match in _VERSION.finditer(text):
-        for dot in re.finditer(r"\.", match["n"]):
-            at = match.start("n") + dot.start()
-            yield Candidate(at, at + 1, " point ", f'"." in "{match["n"]}" read as "point"')
+        yield from _points(match, "point")
     for match in _PIXELS.finditer(text):
         yield _read(match, "i", "pixel" if match["n"] == "1" else "pixels")
     for match in _FEET.finditer(text):
@@ -89,6 +96,12 @@ def primes_read(text: str, language: str) -> Iterator[Candidate]:
         yield _read(match, "i", "inch" if match["inches"] == "1" else "inches")
     for match in _INCHES.finditer(text):
         yield _read(match, "i", "inches" if match["tall"] and match["inches"] != "1" else "inch")
+
+
+def _points(match: re.Match[str], said: str) -> Iterator[Candidate]:
+    for dot in re.finditer(r"\.", match["n"]):
+        at = match.start("n") + dot.start()
+        yield Candidate(at, at + 1, f" {said} ", f'"." in "{match["n"]}" read as "{said}"')
 
 
 def _read(

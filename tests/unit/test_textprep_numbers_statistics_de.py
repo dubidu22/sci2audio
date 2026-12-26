@@ -342,7 +342,7 @@ def test_german_ordinal_guards_and_bounds(printed: str, said: str) -> None:
         ("vom 3. – 5.4.2019 und am 3.5.2017", "vom 3. – 5.4.2019 und am dritten Mai 2017"),
         ("3.4.2019-5.4. 1/12 und am 3.4.", "3.4.2019-5.4. 1 von 12 und am dritten April"),
         ("am 3.4. 1/12 Tag und am 5.4.", "am 3.4. 1/12 Tag und am fünften April"),
-        ("%.3/4 und am 3.4. 1/2 Tag", "%.3/4 und am dritten April ein halb Tag"),
+        ("%.3/4 und am 3.4. 1/2 Tag", "%.3/4 und am dritten April ein halber Tag"),
         ("12.03.2019 1 und 2", "zwölfter März 2019 1 und 2"),
         ("am 3.4. 1 und 2 und 12.03.2019", "am 3.4. 1 und 2 und zwölfter März 2019"),
         # ... before an arrow the statistics step reads after the month: read with it (#1383)
@@ -1349,14 +1349,14 @@ def test_the_sign_words_come_from_the_steps_tables() -> None:
         ("Abschnitt 3.4.-5.4. an.", "Abschnitt 3 Punkt 4.-5.4. an."),
         ("Vom 3.–5.4.2019 an.", "Vom 3.–5.4.2019 an."),  # a day alone: as printed (D-562)
         # #310 (D-577): a date without its year before a fraction read "ein ..."
-        ("Am 3.4. 1/2 Tag.", "Am dritten April ein halb Tag."),
+        ("Am 3.4. 1/2 Tag.", "Am dritten April ein halber Tag."),
         ("Am 3.4. 1/3 Tag.", "Am dritten April ein Drittel Tag."),
         ("Am 3.4. 1/2.", "Am dritten April ein halb."),
         ("Am 3.4. 2/3 Tag.", "Am 3.4. 2 Drittel Tag."),  # the digit stays: so does the date
         ("Am 3.4. 1/12 Liter.", "Am 3.4. 1 von 12 Liter."),  # read with digits: date stays
         # a range whose yearless end stands before what a yearless date may stand before: a
         # full date, or a fraction read "ein ..." (#332)
-        ("Vom 3.4.2019-5.4. 1/2 Tag.", "Vom dritten April 2019 bis fünften April ein halb Tag."),
+        ("Vom 3.4.2019-5.4. 1/2 Tag.", "Vom dritten April 2019 bis fünften April ein halber Tag."),
         (
             "Vom 3.4.2019-5.4. 12.03.2019 an.",
             "Vom dritten April 2019 bis fünften April zwölfter März 2019 an.",
@@ -1443,7 +1443,7 @@ def test_german_ranges_and_dotted_numbers_read_the_same_on_a_second_run(
         # a one-word unit, or a word that is no unit symbol, reads the fraction as before
         ("Es ist 1/4 cm² hier.", "Es ist ein Viertel cm² hier."),
         ("Es ist 3/4 und x² hier.", "Es ist 3 Viertel und x Quadrat hier."),
-        ("Es ist 3/4 kg hier.", "Es ist 3 Viertel kg hier."),
+        ("Es ist 3/4 kg hier.", "Es ist 3 Viertel Kilogramm hier."),
     ],
 )
 def test_a_german_fraction_before_a_unit_chain_with_a_power(printed: str, said: str) -> None:

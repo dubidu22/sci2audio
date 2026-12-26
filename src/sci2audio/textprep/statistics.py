@@ -259,6 +259,7 @@ _EMPTY_SET_WORDS = "the empty set"
 _SILENT_MARKS = SilentMarks(
     language="en",
     prime="prime",
+    towards="to",
     double_prime="double prime",
     check="check mark",
     cross="cross",
