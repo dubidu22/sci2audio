@@ -141,7 +141,7 @@ _SIGNS = "".join(sorted({key[0] for key in OPERATORS} | {"\u0338"}))
 # maths symbols that stand for a quantity: increment, nabla, infinity, the empty set, angle
 # brackets
 # ("∆ = 0.88", "W = ⟨A, ⊕⟩", "⟨x⟩ = 1"; #132)
-_QUANTITY_SIGNS = "∆∇∞∅"
+_QUANTITY_SIGNS = "∆∇∞∅∑∏¬⊤"
 # signs the units step (#68) reads as words ("times", "approximately"), so they are words to
 # this step on a second run too
 _UNIT_SIGNS = "×≈~"
@@ -262,6 +262,34 @@ _SILENT_MARKS = SilentMarks(
     cross="cross",
     tilde="tilde",
     distributed="is distributed as",
+    transposed="transposed",
+    times="times",
+    between={
+        "∧": "and",
+        "∨": "or",
+        "∘": "composed with",
+        "÷": "divided by",
+        "≲": "less than or about",
+        "≳": "greater than or about",
+        "≃": "approximately equal to",
+        "≅": "congruent to",
+        "⊕": "circled plus",
+        "⊗": "circled times",
+        "⊙": "circled dot",
+        "↦": "maps to",
+        "⟼": "maps to",
+        "≔": "is defined as",
+        ":=": "is defined as",
+        "≜": "is defined as",
+        "≝": "is defined as",
+        "≻": "succeeds",
+        "≺": "precedes",
+        "⪰": "succeeds or equals",
+        "≽": "succeeds or equals",
+        "⪯": "precedes or equals",
+        "≼": "precedes or equals",
+    },
+    before={"¬": "not", "∑": "sum", "∏": "product"},
 )
 _SQUARED_WORDS = frozenset({*_SQUARED_NAMES.values(), _PARTIAL + _SQUARED_NAMES["η"]})
 _WORDS = Words(

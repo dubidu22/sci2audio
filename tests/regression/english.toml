@@ -12744,3 +12744,49 @@ expected = [
     "He says ′a′ here.",
     "A 6′ fence stands.",
 ]
+
+[[case]]
+id = "silent-operators"
+audit = 0
+issue = 2703
+goal = "Operators on which a voice is silent are read as words."
+blocks = [
+    { kind = "paragraph", text = "Here A ∧ B, A ∨ B and ¬A hold." },
+    { kind = "paragraph", text = "Take f ∘ g and 6 ÷ 2 now." },
+    { kind = "paragraph", text = "Take 3 · 4 and a · b now." },
+    { kind = "paragraph", text = "Let x ≲ 3 and y ≳ 4 hold." },
+    { kind = "paragraph", text = "Let a ≃ b and G ≅ H hold." },
+    { kind = "paragraph", text = "Take a ⊕ b ⊗ c ⊙ d now." },
+    { kind = "paragraph", text = "The map x ↦ y is new." },
+    { kind = "paragraph", text = "Let x ≔ 3 and y := 4 and z ≜ 5 hold." },
+    { kind = "paragraph", text = "Let a ≻ b and A ⪰ 0 and c ≺ d and B ⪯ 0 hold." },
+    { kind = "paragraph", text = "Let θ = ∑ xi and Z = ∏ xi hold." },
+    { kind = "paragraph", text = "Then x⊤y = 1 and X⊤ = Y hold." },
+]
+expected = [
+    "Here A and B, A or B and not A hold.",
+    "Take f composed with g and 6 divided by 2 now.",
+    "Take 3 times 4 and a times b now.",
+    "Let x less than or about 3 and y greater than or about 4 hold.",
+    "Let a approximately equal to b and G congruent to H hold.",
+    "Take a circled plus b circled times c circled dot d now.",
+    "The map x maps to y is new.",
+    "Let x is defined as 3 and y is defined as 4 and z is defined as 5 hold.",
+    "Let a succeeds b and A succeeds or equals 0 and c precedes d and B precedes or equals 0 hold.",
+    "Let θ equals sum xi and Z equals product xi hold.",
+    "Then x transposed y equals 1 and X transposed equals Y hold.",
+]
+
+[[case]]
+id = "silent-operators-that-stay"
+audit = 0
+issue = 2703
+goal = "A dot that is no product and a sign of several meanings stay as printed."
+blocks = [
+    { kind = "paragraph", text = "A value of 3·4 was seen in Nature · Science papers." },
+    { kind = "paragraph", text = "Take x1, · · · , xn and V⊥ and |A| now." },
+]
+expected = [
+    "A value of 3·4 was seen in Nature · Science papers.",
+    "Take x1, · · · , xn and V⊥ and |A| now.",
+]

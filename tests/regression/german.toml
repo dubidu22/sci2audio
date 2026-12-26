@@ -10860,3 +10860,36 @@ expected = [
     "Wie geht′s, sagt Grimm′s Buch.",
     "Ich hab′ das ′a′ gesehen.",
 ]
+
+[[case]]
+id = "de-silent-operators"
+audit = 0
+issue = 2703
+language = "de"
+goal = "Rechen- und Logikzeichen, bei denen eine Stimme schweigt, lesen sich als Wörter."
+blocks = [
+    { kind = "paragraph", text = "Hier gelten A ∧ B, A ∨ B und ¬A stets." },
+    { kind = "paragraph", text = "Nimm f ∘ g und 6 ÷ 2 dazu." },
+    { kind = "paragraph", text = "Nimm 3 · 4 und a · b dazu." },
+    { kind = "paragraph", text = "Es sei x ≲ 3 und y ≳ 4 gegeben." },
+    { kind = "paragraph", text = "Es sei a ≃ b und G ≅ H gegeben." },
+    { kind = "paragraph", text = "Nimm a ⊕ b ⊗ c ⊙ d dazu." },
+    { kind = "paragraph", text = "Die Abbildung x ↦ y ist neu." },
+    { kind = "paragraph", text = "Es sei x ≔ 3 und y := 4 gegeben." },
+    { kind = "paragraph", text = "Es sei a ≻ b und A ⪰ 0 gegeben." },
+    { kind = "paragraph", text = "Es sei θ = ∑ xi und Z = ∏ xi gegeben." },
+    { kind = "paragraph", text = "Dann ist x⊤y = 1 und X⊤ = Y richtig." },
+]
+expected = [
+    "Hier gelten A und B, A oder B und nicht A stets.",
+    "Nimm f verknüpft mit g und 6 geteilt durch 2 dazu.",
+    "Nimm 3 mal 4 und a mal b dazu.",
+    "Es sei x kleiner als oder etwa 3 und y größer als oder etwa 4 gegeben.",
+    "Es sei a ungefähr gleich b und G kongruent zu H gegeben.",
+    "Nimm a Plus im Kreis b Mal im Kreis c Punkt im Kreis d dazu.",
+    "Die Abbildung x wird abgebildet auf y ist neu.",
+    "Es sei x ist definiert als 3 und y ist definiert als 4 gegeben.",
+    "Es sei a kommt nach b und A kommt nach oder ist gleich 0 gegeben.",
+    "Es sei θ gleich Summe xi und Z gleich Produkt xi gegeben.",
+    "Dann ist x transponiert y gleich 1 und X transponiert gleich Y richtig.",
+]

@@ -929,6 +929,10 @@ class SilentMarks:
     cross: str
     tilde: str
     distributed: str
+    transposed: str
+    times: str
+    between: Mapping[str, str]  # an operator between two operands, with its words
+    before: Mapping[str, str]  # a sign before its operand, with its word
 
 
 # a prime is a symbol's: after one or two letters, or up to four characters with a capital, a
@@ -958,6 +962,22 @@ _TILDE_BETWEEN = re.compile(
 _EXPECTATION = re.compile(r"(?<!\w)[E\U0001d53c][^\W_]{1,5}\Z")
 
 
+# an operator between two operands; ":=" is one, a colon before "=" is not
+_BETWEEN = re.compile(
+    r"(?<=[\w)\]}\u27e9\u2032\u2033|\u2016\u2225\u22a4])\s?"
+    r"(?P<sign>[\u2227\u2228\u2218\u00f7\u2272\u2273\u2243\u2245\u2295\u2297\u2299\u21a6\u27fc\u2254\u225c\u225d"
+    r"\u227b\u227a\u2ab0\u2aaf\u227d\u227c]|:=)\s?(?=[\w(\[{\u27e8|\u2016\u2225\u00ac\u2200\u2203\u2211\u220f\u2207\u2202\u221a\u221e\u2205+\u2212-])"
+)
+_BEFORE = re.compile(r"(?P<sign>[\u00ac\u2211\u220f])\s?(?=[\w(\[{\u27e8|\u2200\u2203])")
+# a dot is a product between two numbers or single letters with a space on each side: "3·4" is a
+# decimal in British journals, "Nature · 2020" a line of a masthead, "· · ·" an omission
+_DOT = re.compile(
+    r"(?:(?<=\d)|(?<=(?<![^\W_])[^\W\d_]))(?: [\u00b7\u22c5] |\u22c5)(?=\d|[^\W\d_](?!\w))"
+)
+# "x\u22a4y", "(AB)\u22a4"
+_TRANSPOSED = re.compile(r"(?<=[^\W_)\]])\u22a4")
+
+
 def silent_marks(plain: str, said: SilentMarks) -> list[Candidate]:
     """The marks both voices skip read as words (#2701): the prime of a symbol and of a strand's
     end, a check mark and a cross, and "\u223c" between two operands."""
@@ -983,6 +1003,14 @@ def silent_marks(plain: str, said: SilentMarks) -> list[Candidate]:
             continue
         expected = _EXPECTATION.search(plain, max(0, m.start() - 8), m.start())
         add(*m.span(), said.distributed if m["drawn"] and not expected else said.tilde)
+    for m in _BETWEEN.finditer(plain):
+        add(*m.span(), said.between[m["sign"]])
+    for m in _BEFORE.finditer(plain):
+        add(*m.span(), said.before[m["sign"]])
+    for m in _DOT.finditer(plain):
+        add(*m.span(), said.times)
+    for m in _TRANSPOSED.finditer(plain):
+        add(*m.span(), said.transposed)
     return found
 
 
