@@ -64,6 +64,7 @@ from sci2audio.textprep.charges import signs_read
 from sci2audio.textprep.citations import edition_readings, edition_signal
 from sci2audio.textprep.doubts import Doubt, Findings, Option, doubt_id
 from sci2audio.textprep.footnotes import as_superscripts, raised_exponents
+from sci2audio.textprep.measures import primes_read
 from sci2audio.textprep.money import CURRENCIES, short_amounts_en
 from sci2audio.textprep.notation import (
     BRACKET_POWER,
@@ -665,6 +666,7 @@ def find_numbers(
             [
                 *arrows(text),
                 *signs_read(text),
+                *primes_read(text, "en"),
                 *short_amounts_en(text),
                 *verse_candidates(text, "en"),
                 *bracket_ranges(text, RANGE_TO_EN),
@@ -1534,12 +1536,19 @@ def _unit_after(text: str, end: int) -> Reading | None:
     return unit
 
 
+_SCREEN = re.compile(r" ?(?:px|pixels?)(?!\w)")
+_BY_BEFORE = re.compile(r"\d(?:[x\u00d7]| by )\Z")
+
+
 def _counted(text: str, end: int, before: str, value: int) -> tuple[bool, bool]:
     """Whether a plural word follows and no word before makes the number a year, and whether
     that is unsure: a year-like number before a plural, with no year word before it, may be
     either, and only a capital before it makes the rule say year (#1654). A unit the units
     step reads after the number is as a plural, whatever its first word: a number of what it
     measures ("2019 kg", #563; "2019 kWh", "2019 Hz", #1349)."""
+    screen = _SCREEN.match(text, end)
+    if screen and _BY_BEFORE.search(before):
+        return False, False  # "1920 by 1080 pixels", its sides read alike (#2728)
     unit = _unit_after(text, end)
     if unit is not None:
         if not unit.words.split():
@@ -1547,7 +1556,7 @@ def _counted(text: str, end: int, before: str, value: int) -> tuple[bool, bool]:
         # "constant 2015 USD": prices of a year, or a sum the voice says the same way (#2722)
         if 1500 <= value <= 2099 and unit.words.strip() in CURRENCIES:
             return False, False
-    else:
+    elif not screen:
         following = _NEXT_WORD.match(text, end)
         if not following:
             return False, False

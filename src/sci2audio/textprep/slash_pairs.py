@@ -75,3 +75,32 @@ def slash_pair(text: str, match: re.Match[str]) -> list[Candidate] | None:
     if _COUNTED.match(text, match.end()) or _SCORED.search(before):
         return [Candidate(slash, slash + 1, " out of ", f'"{match[0]}" read as "{n} out of {d}"')]
     return None
+
+
+_UNITS_DE = {
+    "Hz": "Hertz",
+    "kHz": "Kilohertz",
+    "MHz": "Megahertz",
+    "GHz": "Gigahertz",
+    "V": "Volt",
+    "kV": "Kilovolt",
+    "W": "Watt",
+    "kW": "Kilowatt",
+    "Mbit/s": "Megabit pro Sekunde",
+    "Gbit/s": "Gigabit pro Sekunde",
+}
+_UNIT_DE = re.compile(
+    rf" ?(?:(?P<unit>{'|'.join(map(re.escape, _UNITS_DE))})|(?:{'|'.join(_UNITS_DE.values())}))"
+    r"(?![\w/^\u00b2\u00b3-])"
+)
+
+
+def pair_unit_de(text: str, match: re.Match[str]) -> list[Candidate] | None:
+    """The unit after the German pair `match`, "110/230 V", or None if it is a fraction."""
+    unit = _UNIT_DE.match(text, match.end())
+    if unit is None or int(match["n"]) == int(match["d"]) or int(match["d"]) < 10:
+        return None
+    if not unit["unit"]:
+        return []  # read on a first run
+    said = _UNITS_DE[unit["unit"]]
+    return [Candidate(*unit.span(), f" {said}", f'"{unit["unit"]}" read as "{said}"')]

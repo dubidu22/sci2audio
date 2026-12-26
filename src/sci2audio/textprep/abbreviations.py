@@ -63,7 +63,7 @@ _DATE = re.compile(
     r"|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\b)"
 )
 # a law's paragraph or article: "i. S. d. § 3", "i. S. d. Art. 4" (#264)
-_LAW = re.compile(_SPACE + r"(?:§|Art\.|Abs\.)")
+_LAW = re.compile(_SPACE + r"(?:§(?!\s?§)|Art\.|Abs\.)")
 _FOLLOWS = {"label": _LABEL, "number": _NUMBER, "word": _WORD, "date": _DATE, "law": _LAW}
 # a sentence after the full stop: white space, maybe an opening quote or bracket, a capital
 _NEXT_SENTENCE = re.compile(r"\s+[\"'(\[\u201c\u2018]?[A-Z]")
@@ -559,8 +559,12 @@ def _stands_after(
 _BACK = 32  # how far back a number's label and the number stand: "Seiten 123 bis 125 "
 
 
-# a paragraph's number after "Abs." or "Absatz", right before "S." (#264)
-_PARAGRAPH_BEFORE = re.compile(r"(?:(?<![^\W\d_])Abs\.|\bAbsatz)\s*\d+[a-z]?\s+\Z")
+# a paragraph's number after "Abs." or "Absatz", right before "S." (#264), or a law's section
+# with no paragraph: "§ 6 S. 2 BGB" (#2729)
+_PARAGRAPH_BEFORE = re.compile(
+    r"(?:(?<![^\W\d_])Abs\.|\bAbsatz)\s*\d+[a-z]?\s+\Z"
+    r"|(?:§|\bParagrafen)\s*(?:\d+[a-z]?(?:,|\sund)\s+)*\d+[a-z]?\s+\Z"
+)
 
 
 # ... or before a half sentence: "S. 1 Hs. 2" is "Satz 1 Halbsatz 2"
@@ -578,7 +582,7 @@ _SENTENCE_BEFORE = re.compile(r"(?:(?<![^\W\d_])S\.|\bSatz)\s*\d+\s+\Z")
 # in a capital ("StGB", "UrhG", "BVerfG"), "§", or a part of a law and its number
 _CITATION_GOES_ON = re.compile(
     rf"\s+(?:[{_UPPER}]{{2,}}(?![{_LOWER}])|[{_UPPER}](?:[{_LOWER}]*[{_UPPER}])+"
-    rf"(?![{_LOWER}{_UPPER}])|§|(?:Satz|Absatz|Artikel|Nummer|Paragraph)\s+\d)"
+    rf"(?![{_LOWER}{_UPPER}])|§|(?:Satz|Absatz|Artikel|Nummer|Paragraph|Paragrafen)\s+\d)"
 )
 _NEXT_FORM = re.compile(r"\s+(\S+?\.)")
 
