@@ -929,6 +929,10 @@ class SilentMarks:
     cross: str
     tilde: str
     distributed: str
+    transposed: str
+    times: str
+    between: Mapping[str, str]  # an operator between two operands, with its words
+    before: Mapping[str, str]  # a sign before its operand, with its word
 
 
 # a prime is a symbol's: after one or two letters, or up to four characters with a capital, a
@@ -958,13 +962,49 @@ _TILDE_BETWEEN = re.compile(
 _EXPECTATION = re.compile(r"(?<!\w)[E\U0001d53c][^\W_]{1,5}\Z")
 
 
+# an operator between two operands, or "about" before a number alone ("(≲5 %)"); ":=" is one, but
+# before a square bracket it is left to the citations step as "=" is
+_AFTER_OPERATOR = (
+    r"(?=[\w(\[{\u27e8|\u2016\u2225\u00ac\u2200\u2203\u2211\u220f\u2207\u2202\u221a\u221e"
+    r"\u2205+\u2212-]|[.,]\d)"
+)
+_BETWEEN = re.compile(
+    r"(?<=[\w)\]}\u27e9\u2032\u2033|\u2016\u2225\u22a4])\s?"
+    r"(?P<sign>[\u2227\u2228\u2218\u00f7\u2272\u2273\u2243\u2245\u2295\u2297\u2299\u21a6\u27fc\u2254\u225c\u225d"
+    r"\u227b\u227a\u2ab0\u2aaf\u227d\u227c]|:=(?!\s?\[))"
+    rf"(?:(?=\s?\[)|\s?{_AFTER_OPERATOR})"
+    r"|(?P<about>[\u2272\u2273\u2243\u2245])\s?(?=[+\u2212-]?[.,]?\d)"
+)
+_NUMBER_AHEAD = re.compile(r"[+\u2212-]?[.,]?\d")
+# "¬B": glued to a letter alone; before a bracket or a word it may have nothing to
+# negate, which the arrows' rule judges (#853, #1302). A numeric citation between goes ("¬[1]B")
+_BEFORE = re.compile(
+    r"(?P<sign>\u00ac)(?=\u00ac*(?:\[\d[\d\s,;\u2013a-z-]*\])*[^\W\d_](?!\w))"
+    r"|(?P<large>[\u2211\u220f])(?:(?=\s?=)|\s?(?=[\w(\[{\u27e8|\u2200\u2203]))"
+)
+# a dot is a product between two numbers or single letters with a space on each side: "3·4" is a
+# decimal in British journals, "Nature · 2020" a line of a masthead, "· · ·" an omission,
+# "5 N · m" a unit and "A · B. Smith" two names
+_DOT = re.compile(
+    r"(?:(?<=\d)|(?<=(?<![^\W_])(?<!\d\s)[^\W\d_]))(?: [\u00b7\u22c5] |\u22c5)"
+    r"(?=\d|[^\W\d_](?!\w|\.\s?[^\W\d_]))"
+)
+# "x\u22a4y", "(AB)\u22a4"
+_TRANSPOSED = re.compile(r"(?<=[^\W_)\]])\u22a4")
+
+
 def silent_marks(plain: str, said: SilentMarks) -> list[Candidate]:
     """The marks both voices skip read as words (#2701): the prime of a symbol and of a strand's
     end, a check mark and a cross, and "\u223c" between two operands."""
     found = []
 
-    def add(start: int, end: int, words: str) -> None:
+    def add(start: int, end: int, words: str, operator: bool = False) -> None:
         reason = f'"{plain[start:end].strip()}" read as "{words}"'
+        if operator:
+            # no space goes before a comma but one that starts a number: "p≲,05" (#2656)
+            apart = " " if re.match(r",\d", plain[end : end + 2]) else ""
+            found.append(Candidate(start, end, padded(plain, start, end, words) + apart, reason))
+            return
         lead = " " if re.match(r"[^\s(\[{]", plain[max(0, start - 1) : start]) else ""
         trail = " " if re.match(r"[\w(\[{]", plain[end : end + 1]) else ""
         found.append(Candidate(start, end, f"{lead}{words}{trail}", reason))
@@ -983,6 +1023,17 @@ def silent_marks(plain: str, said: SilentMarks) -> list[Candidate]:
             continue
         expected = _EXPECTATION.search(plain, max(0, m.start() - 8), m.start())
         add(*m.span(), said.distributed if m["drawn"] and not expected else said.tilde)
+    for m in _BETWEEN.finditer(plain):
+        sign = m["sign"] or m["about"]
+        if sign == "\u2245" and _NUMBER_AHEAD.match(plain, m.end()):
+            sign = "\u2243"  # "x ≅ 3" is no congruence
+        add(*m.span(), said.between[sign], operator=True)
+    for m in _BEFORE.finditer(plain):
+        add(*m.span(), said.before[m["sign"] or m["large"]], operator=True)
+    for m in _DOT.finditer(plain):
+        add(*m.span(), said.times, operator=True)
+    for m in _TRANSPOSED.finditer(plain):
+        add(*m.span(), said.transposed)
     return found
 
 
