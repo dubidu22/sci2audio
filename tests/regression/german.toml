@@ -9969,6 +9969,58 @@ expected = [
 ]
 
 [[case]]
+id = "de-citations-a-heading-with-a-round-bracket-around-numeric-citations-reads-every-source"
+audit = 0
+issue = 2284
+language = "de"
+goal = "In einer Überschrift nur aus Quellenangaben (#1281) zählt jede runde Klammer um nummerierte Quellenangaben (mit oder ohne Leitwörter, neben einer weiteren Quelle oder geschachtelt) so, als stünden Klammer und Leitwörter nicht da, sodass jede Quelle in beiden Läufen gelesen wird (#2284, Entscheid vom 25. Dez. 2026). Eine Überschrift mit eigenem Wort behält die Einschubregel ('Methoden (vgl. [1]) [2]' -> 'Methoden')."
+blocks = [
+    { kind = "heading", text = "(vgl. [1]) [2]" },
+    { kind = "heading", text = "[2] (vgl. [1])" },
+    { kind = "heading", text = "(vgl. [1]) und [2]" },
+    { kind = "heading", text = "(Müller, 2019) (vgl. [1])" },
+    { kind = "heading", text = "((vgl. [1]))" },
+    { kind = "heading", text = "([1]) [2]" },
+    { kind = "heading", text = "Methoden (vgl. [1]) [2]" },
+]
+expected = [
+    "Quellen 1 und 2",
+    "Quellen 2 und 1",
+    "Quellen 1 und 2",
+    "Müller, Quelle 1",
+    "Quelle 1",
+    "Quellen 1 und 2",
+    "Methoden",
+]
+
+[[case]]
+id = "de-citations-a-word-an-abbreviation-reads-as-is-no-author-name"
+audit = 0
+issue = 2224
+language = "de"
+goal = "Ein Wort, zu dem der Abkürzungsschritt eine Abkürzung auflöst (deren gedruckte Form kein Autorenname ist), gilt nicht als Autorenname, sodass '(Max. 1500)', '(Max. 1998)', '(Min. 1998)', '(Nr. 1998)' und '(Abb. 1998)' in beiden Läufen erhalten bleiben (#2224, Entscheid vom 25. Dez. 2026). Echte Autoren ('(Müller 1998)') gehen wie bisher."
+blocks = [
+    { kind = "paragraph", text = "(Max. 1500)" },
+    { kind = "paragraph", text = "Es waren (Max. 1500) Punkte." },
+    { kind = "paragraph", text = "Es waren (Max.1500) Punkte." },
+    { kind = "paragraph", text = "(Max. 1998)" },
+    { kind = "paragraph", text = "(Min. 1998)" },
+    { kind = "paragraph", text = "(Nr. 1998)" },
+    { kind = "paragraph", text = "(Abb. 1998)" },
+    { kind = "paragraph", text = "Es waren (Müller 1998) Punkte." },
+]
+expected = [
+    "(Maximal 1500)",
+    "Es waren (Maximal 1500) Punkte.",
+    "Es waren (Maximal 1500) Punkte.",
+    "(Maximal 1998)",
+    "(Minimal 1998)",
+    "(Nummer 1998)",
+    "(Abbildung 1998)",
+    "Es waren Punkte.",
+]
+
+[[case]]
 id = "de-units-a-raised-negative-power-is-part-of-its-compound"
 audit = 0
 issue = 2247

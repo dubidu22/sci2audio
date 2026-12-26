@@ -113,6 +113,7 @@ from sci2audio.textprep.readings import (
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 from sci2audio.textprep.utterances import ABBREVIATIONS
 from sci2audio.textprep.wording import wording_for
+from sci2audio.textprep.wordlists import abbreviations as abbreviation_list
 
 # looks at a block's brackets beyond the first: one per bracket the text holds, since each
 # look that changes something decides at least one more level of a nest (D-577, D-588)
@@ -1105,9 +1106,22 @@ def author_year_bracket(inside: str, language: str) -> bool:
             return False
         after = piece[match.end("authors") :]
         acronym = after.lstrip().startswith(",") or page_after.search(after) is not None
-        if not _names_cite(match["authors"], words, not_names, acronym):
+        if not _names_cite(match["authors"], words, not_names, acronym, language):
             return False
     return True
+
+
+@cache
+def _abbreviation_words(language: str) -> frozenset[str]:
+    """Single words that an abbreviation in `language` is read as, lower case, where the
+    printed abbreviation is no author name ("maximal", "nummer", "abbildung", "figure", …):
+    so "(Maximal 1500)" and "(Abbildung 1998)" are no author-year citations on a second run
+    (#2224)."""
+    return frozenset(
+        entry.reads.lower()
+        for entry in abbreviation_list(language) or ()
+        if entry.reads and " " not in entry.reads and all("." in form for form in entry.printed)
+    )
 
 
 @cache
@@ -1119,9 +1133,12 @@ def _part_rules(language: str) -> tuple[re.Pattern[str], frozenset[str], re.Patt
     return _part_pattern(words), not_names, page_after
 
 
-def _names_cite(authors: str, words: CitationWords, not_names: Set[str], acronym: bool) -> bool:
+def _names_cite(
+    authors: str, words: CitationWords, not_names: Set[str], acronym: bool, language: str
+) -> bool:
     """True if the authors of a part are names: no month first, each a name or a particle,
-    or an acronym where `acronym` allows one ("(WHO, 2020)", #455)."""
+    or an acronym where `acronym` allows one ("(WHO, 2020)", #455); not where all of them are
+    what an abbreviation is read as ("(Maximal 1500)", #2224)."""
     tokens = [
         token.rstrip(",")
         for token in re.split(r"\s+|(?<=,)|/", authors.replace("-\n", "-"))
@@ -1129,6 +1146,8 @@ def _names_cite(authors: str, words: CitationWords, not_names: Set[str], acronym
     ]
     names = [t for t in tokens if t.lower() not in not_names]
     if not names or names[0].lower().rstrip(".") in words.months:
+        return False
+    if _abbreviation_words(language).issuperset(name.lower() for name in names):
         return False
     for name in names:
         if name.lower() in words.particles:
@@ -1654,7 +1673,6 @@ class _Rules:
         self._block_text = ""
         self._heading = False  # the block last read is a heading (#1281)
         self._whole_heading = False  # ... and holds only brackets, this look only
-        self._heading_root: int | None = None  # ... where the one of them opens (#2152)
         self._look_text: str | None = None
         self._origin: Callable[[int], int | None] | None = None
         self._spaced: Set[int] = frozenset()  # of the block last read (`block`)
@@ -1727,7 +1745,17 @@ class _Rules:
         """
         links = sorted(links or [])
         self.spots, self._forced, self._block_text = {}, forced or {}, text
-        found = self._once(text, links, ())
+        roots = brackets(text) if self._heading else []
+        shells = (
+            self._heading_shell_spans(text, roots)
+            if self._heading and self._only_brackets(text, roots)
+            else []
+        )
+        found = (
+            self._heading_shells_looked_past(text, shells, links)
+            if shells
+            else self._once(text, links, ())
+        )
         looks = len(_LOOK_BRACKETS.findall(text))
         # the work all looks may do: a fixed multiple of the text, so no shape that needs a
         # look per level costs quadratic time; a nest still unsettled then stays as printed
@@ -1786,6 +1814,100 @@ class _Rules:
             found = later
         return found
 
+    def _heading_shells_looked_past(
+        self,
+        text: str,
+        shells: list[tuple[int, int]],
+        links: list[tuple[int, int]],
+    ) -> list[_Found]:
+        """The edits of a citation-only heading once round brackets around numeric citations
+        and their lead words are unwrapped (#2152, #2284)."""
+        read, cuts = _without(text, shells)
+        read_links = [(cuts.read(start), cuts.read(end)) for start, end in links]
+        back = [
+            (cuts.printed(start, True), cuts.printed(end, False), kind, replacement, reason)
+            for start, end, kind, replacement, reason in self._once(
+                read, read_links, cuts.at, lambda at: cuts.printed(at, True)
+            )
+        ]
+        starts = [start for start, *_ in back]
+        kept: list[_Found] = []
+        for start, end in shells:
+            at = bisect.bisect_right(starts, start) - 1
+            if at < 0 or back[at][1] < end:
+                printed = _printed(text[start:end])
+                reason = f'heading shell "{printed}" around citations is not read (TP-04)'
+                kept.append((start, end, EditKind.REMOVE, "", reason))
+        return sorted(kept + back)
+
+    def _heading_shell_spans(self, text: str, roots: list[_Bracket]) -> list[tuple[int, int]]:
+        """In a heading made only of citations (#1281), the spans of every round bracket
+        around numeric citations (and its lead words), nested or beside other brackets, so
+        they count as if not printed (#2284)."""
+        spans: list[tuple[int, int]] = []
+        for node in roots:
+            found = self._numeric_shell(text, node)
+            if found is not None:
+                spans += found
+        return _joined(sorted(spans))
+
+    def _numeric_shell(self, text: str, node: _Bracket) -> list[tuple[int, int]] | None:
+        """The opening, inner lead-word, and closing spans to drop for a round bracket holding
+        only numeric/key citations (or nested such shells) and optional lead words, or None."""
+        if text[node.open] != "(" or not node.children:
+            return None
+        inner = text[node.open + 1 : node.close]
+        if self.numeric_aside.match(inner):
+            if any(not self._is_numeric_or_key(text, child) for child in node.children):
+                return None
+            spans = [(node.open, node.children[0].open)]
+            for prev, child in itertools.pairwise(node.children):
+                leads = self.leads_before.search(text, prev.close + 1, child.open)
+                if leads is not None:
+                    spans.append((leads.start(), child.open))
+            spans.append((node.children[-1].close + 1, node.close + 1))
+            return spans
+        # nested round shell(s) around numeric citations ("((see [1]))", "((see [1]) [2])")
+        lead = text[node.open + 1 : node.children[0].open]
+        if lead.strip() and not self._only_lead_left(lead):
+            return None
+        if text[node.children[-1].close + 1 : node.close].strip():
+            return None
+        spans = [(node.open, node.children[0].open)]
+        for prev, child in itertools.pairwise(node.children):
+            gap = text[prev.close + 1 : child.open]
+            leads = self.leads_before.search(text, prev.close + 1, child.open)
+            join_gap = text[prev.close + 1 : leads.start()] if leads is not None else gap
+            if join_gap.strip() and not self.printed_gap.fullmatch(join_gap):
+                return None
+            if leads is not None:
+                spans.append((leads.start(), child.open))
+        has_shell = False
+        for child in node.children:
+            if text[child.open] == "[":
+                if not self._is_numeric_or_key(text, child):
+                    return None
+            else:
+                nested = self._numeric_shell(text, child)
+                if nested is None:
+                    return None
+                has_shell = True
+                spans += nested
+        if not has_shell:
+            return None
+        spans.append((node.children[-1].close + 1, node.close + 1))
+        return spans
+
+    def _is_numeric_or_key(self, text: str, node: _Bracket) -> bool:
+        """True if `node` is a square bracket holding numeric citations or a known key, never
+        a German decimal interval (#266)."""
+        if text[node.open] != "[" or node.children:
+            return False
+        inside = text[node.open + 1 : node.close]
+        if self._decimal_interval(inside):
+            return False
+        return _NUMERIC.match(inside) is not None or _keys(inside, self.keys) is not None
+
     def _identifiers_looked_past(
         self,
         text: str,
@@ -1832,7 +1954,6 @@ class _Rules:
         self._nest_names, self._whole = {}, set()
         roots = brackets(text)
         self._whole_heading = self._heading and self._only_brackets(text, roots)
-        self._heading_root = roots[0].open if self._whole_heading and len(roots) == 1 else None
         self._lists = self._bracket_lists(text, roots)
         produced: dict[int, list[_Found]] = {}
         for node in roots:
@@ -2384,9 +2505,6 @@ class _Rules:
                 # second run, after "(Müller, 2019) [1,2; 3,4]" lost its citation, decides the
                 # same (#266, D-534)
                 return None
-            heading = self._heading_shell(text, node, decided)
-            if heading is not None:
-                return heading
             return [self._removed(text, node.open, node.close + 1, "citation")]
         if (
             self._years_only(inside)
@@ -2430,37 +2548,6 @@ class _Rules:
             item = _RunItem(node.open, node.close + 1, False, names=names, kept=tuple(mixed))
             self._run_items[node.open] = item
         return mixed
-
-    def _heading_shell(
-        self, text: str, node: _Bracket, decided: dict[int, list[_Found] | None]
-    ) -> list[_Found] | None:
-        """A round bracket of lead words around numeric citations that makes a whole heading
-        names its section by them (#2152): its citations are read as needed, as "[1]" alone
-        is there (#1281), and its lead words go, as they go around an author-year citation
-        there ("(see Smith, 2019)" reads "Smith"). None for any other bracket, or if an inner
-        bracket is not read; one beside another bracket keeps the aside rule (#2284)."""
-        if node.open != self._heading_root or not node.children:
-            return None
-        inner = sorted(edit for child in node.children for edit in decided.get(child.open) or ())
-        if not inner or any(kind is not EditKind.REPLACE for _, _, kind, *_ in inner):
-            return None
-        printed = _printed(text[node.open : node.close + 1])
-        reason = f'citation "{printed}" is a heading: only its citations are read (TP-04)'
-        found: list[_Found] = [(node.open, node.children[0].open, EditKind.REMOVE, "", reason)]
-        kept_end = inner[0][1]
-        for child in node.children[1:]:
-            if child.open < kept_end:
-                continue  # a later bracket of a list read with the first
-            leads = self.leads_before.search(text, kept_end, child.open)
-            if leads is not None:
-                found.append((leads.start(), child.open, EditKind.REMOVE, "", reason))
-            kept_end = max(end for start, end, *_ in inner if start <= child.open)
-        found.append((kept_end, node.close + 1, EditKind.REMOVE, "", reason))
-        start, end, kind, spoken, why = inner[0]
-        if self._starts_past_links(text, node.open):
-            inner[0] = (start, end, kind, spoken[:1].upper() + spoken[1:], why)
-        self._whole.add(node.open)
-        return sorted(found + inner)
 
     def _edition_citation(
         self, text: str, node: _Bracket, inside: str, found: Sequence[_Found]
@@ -4249,7 +4336,7 @@ class _Rules:
         return []
 
     def _names_ok(self, authors: str, acronym: bool) -> bool:
-        return _names_cite(authors, self.words, self.not_names, acronym)
+        return _names_cite(authors, self.words, self.not_names, acronym, self.language)
 
     def _part_authors(self, text: str, part: tuple[int, int]) -> tuple[int, int]:
         match = self.part.match(text[part[0] : part[1]])
