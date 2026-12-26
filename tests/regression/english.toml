@@ -12091,3 +12091,28 @@ expected = [
     "The rest was large.",
     "Footnote 4. greater than or equal to 5 millimetres.",
 ]
+
+[[case]]
+id = "statistics-a-named-arrow-after-a-removed-citation-is-the-symbol"
+audit = 0
+issue = 2218
+language = "en"
+goal = "An arrow the prose names stays a symbol when a citation that is not read stands before it, as when none does (#1411); between two statements it still reads as words."
+blocks = [
+    { kind = "paragraph", text = "The arrow [5] ⇒ denotes implication." },
+    { kind = "paragraph", text = "The arrow (Smith, 2019) ⇒ denotes implication." },
+    { kind = "paragraph", text = "The arrow [1], [2] ⇒ denotes implication." },
+    { kind = "paragraph", text = "The arrow [12, p. 3] ⇒ denotes implication." },
+    { kind = "paragraph", text = "It rains [5] ⇒ streets are wet." },
+    { kind = "paragraph", text = "A [5] ⇒ B." },
+    { kind = "paragraph", text = "They use [5] ⇒ rarely." },
+]
+expected = [
+    "The arrow ⇒ denotes implication.",
+    "The arrow ⇒ denotes implication.",
+    "The arrow ⇒ denotes implication.",
+    "The arrow ⇒ denotes implication.",
+    "It rains implies streets are wet.",
+    "A implies B.",
+    "They use reference 5 implies rarely.",
+]

@@ -1114,7 +1114,9 @@ def _named_in_prose(
         words = said_before.split()
         word_before = words[-1] if words else ""
     else:
-        before = left
+        # the citations that go before the arrow are looked past too ("the arrow [5] ⇒
+        # denotes", #2218)
+        left = before = _before_removed_citations(plain, left, language)
         while before > 0 and left - before < _PROSE_REACH and _in_word(plain[before - 1]):
             before -= 1
         word_before = plain[before:left]
@@ -1268,6 +1270,32 @@ def _past_removed_citations(plain: str, at: int, language: str) -> int:
     while (run := _citations_end(plain, at, language)) is not None and not run[1]:
         at = _SPACE.match(plain, run[0]).end()  # type: ignore[union-attr]
     return at
+
+
+def _before_removed_citations(plain: str, end: int, language: str) -> int:
+    """Where the text before `end` ends as a second run sees it: before the citations there
+    that the citations step removes, or `end` itself where that step reads them, as a pair
+    joined by "or" or after a word that may need its citation ("denoted by [5] ⇒", "They
+    use [5] ⇒")."""
+    at = start = end
+    while at and plain[at - 1] in ")]":
+        opener = "(" if plain[at - 1] == ")" else "["
+        opening = plain.rfind(opener, max(0, at - _LOOK_CITATION), at)
+        if opening < 0 or _citation_end(plain, opening, language) != at:
+            break
+        start, at = opening, _left_end(plain, opening)
+        # a list: on to the citation before the comma or the join word between them
+        reach = max(0, at - _PROSE_REACH)
+        previous = max(plain.rfind(")", reach, start), plain.rfind("]", reach, start))
+        gap = _citation_shapes(_language_of(language))[1]
+        if previous >= 0 and gap.fullmatch(plain, previous + 1, start):
+            at = previous + 1
+    if start == end or _past_removed_citations(plain, start, language) < end:
+        return end
+    word = plain[max(0, at - _PROSE_REACH) : at].split()[-1:]
+    words = CITATION_WORDS[_language_of(language)]
+    needed = words.before | words.verbs | words.bare_verbs | words.participles
+    return end if word and word[0].lower() in needed else _left_end(plain, start)
 
 
 @cache

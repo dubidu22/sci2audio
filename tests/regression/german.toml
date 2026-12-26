@@ -10100,3 +10100,22 @@ blocks = [
 expected = [
     "Ein GAN, kurz für Generatives Adversariales Netz, wird genutzt.",
 ]
+
+[[case]]
+id = "de-statistics-a-named-arrow-after-a-removed-citation-is-the-symbol"
+audit = 0
+issue = 2218
+language = "de"
+goal = "Ein im Satz benannter Pfeil bleibt ein Zeichen, auch wenn eine nicht gelesene Quelle davor steht (#1411); zwischen zwei Aussagen wird er weiter als Wort gelesen."
+blocks = [
+    { kind = "paragraph", text = "Der Pfeil [5] ⇒ bezeichnet die Folgerung." },
+    { kind = "paragraph", text = "Der Pfeil (Müller, 2019) ⇒ bezeichnet die Folgerung." },
+    { kind = "paragraph", text = "Es regnet [5] ⇒ nasse Straßen." },
+    { kind = "paragraph", text = "Wir verwenden [5] ⇒ selten." },
+]
+expected = [
+    "Der Pfeil ⇒ bezeichnet die Folgerung.",
+    "Der Pfeil ⇒ bezeichnet die Folgerung.",
+    "Es regnet daraus folgt nasse Straßen.",
+    "Wir verwenden Quelle 5 daraus folgt selten.",
+]
