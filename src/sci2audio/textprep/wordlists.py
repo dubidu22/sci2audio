@@ -41,6 +41,7 @@ class Abbreviation:
     exact_case: bool = False  # found only as printed, read as listed ("S." Seite, "s." siehe)
     before_year: str = ""  # read instead before a year: "u. a. (2019)" is "und andere"
     after_page: bool = False  # read only after a page number: "S. 12 f." (#231, D-646)
+    after_number: bool = False  # read only after a number: "20 v. H." (#2692)
     after_paragraph: str = ""  # read instead after "Abs. 1": "Abs. 1 S. 2" is "Satz" (#264)
     after_sentence: bool = False  # read only after a sentence's number: "S. 1 Hs. 2" (#264)
     inside_citation: bool = False  # no sentence end before "BDSG", "§", "Abs." (#264)
@@ -303,6 +304,7 @@ def parse_abbreviations(where: str, text: str) -> tuple[Abbreviation, ...]:
                 "exact_case",
                 "before_year",
                 "after_page",
+                "after_number",
                 "after_paragraph",
                 "after_sentence",
                 "inside_citation",
@@ -326,6 +328,7 @@ def parse_abbreviations(where: str, text: str) -> tuple[Abbreviation, ...]:
                 _flag(at, entry, "exact_case"),
                 before_year,
                 _flag(at, entry, "after_page"),
+                _flag(at, entry, "after_number"),
                 after_paragraph,
                 _flag(at, entry, "after_sentence"),
                 _flag(at, entry, "inside_citation"),
