@@ -1498,12 +1498,18 @@ _QUARTER = re.compile(
 )
 
 
+def _quarter_ending(text: str, start: int) -> str:
+    """The ending with no article: "ab zweitem Quartal", else "zweites Quartal"."""
+    previous = _PREVIOUS_WORD.search(_before_read(text, start))
+    return "em" if previous and previous["word"].lower() in {*_BARE_DATIVE, "ab", "seit"} else "es"
+
+
 def _quarters(text: str) -> list[Candidate]:
     """A quarter with its year: "im Q2/2021" is "im zweiten Quartal 2021" (#2692)."""
     return [
         Candidate(*m.span(), words, f'quarter "{m.group()}" read as "{words}"')
         for m in _QUARTER.finditer(text)
-        for ending in [_ending(text, m.start()) or "es"]
+        for ending in [_ending(text, m.start()) or _quarter_ending(text, m.start())]
         for words in [f"{ordinal(int(m['n']), ending)} Quartal {year_words(int(m['year']))}"]
     ]
 

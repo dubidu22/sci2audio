@@ -10751,12 +10751,14 @@ blocks = [
     { kind = "paragraph", text = "Im Q2/2021 stieg der Umsatz." },
     { kind = "paragraph", text = "Das Q3 1998 war schwach." },
     { kind = "paragraph", text = "Umsatz Q4/2020" },
+    { kind = "paragraph", text = "Erst ab Q2/2021 stieg er." },
     { kind = "paragraph", text = "Im 1. Hj. 2020 sank er." },
 ]
 expected = [
     "Im zweiten Quartal 2021 stieg der Umsatz.",
     "Das dritte Quartal 19 hundert 98 war schwach.",
     "Umsatz viertes Quartal 2020",
+    "Erst ab zweitem Quartal 2021 stieg er.",
     "Im ersten Halbjahr 2020 sank er.",
 ]
 
