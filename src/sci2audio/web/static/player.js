@@ -1552,13 +1552,22 @@ function readAlong() {
   // KaTeX's fonts, asked for all at once when the first formula is drawn: a formula's item
   // is hidden until the voice reaches it, and fonts asked for only then would reflow the
   // pane under a listener who scrolled it. They come from this server, 296 KB in all.
+  // WebKit runs this deferred script without waiting for a stylesheet still on its way, and
+  // until it applies the page has none of its faces: then they are asked for at its load
+  // (#2646).
   let texFonts = false;
   function loadTexFonts() {
     if (texFonts || !document.fonts) return;
     texFonts = true;
-    for (const face of document.fonts) {
-      if (face.family.replace(/["']/g, "").startsWith("KaTeX_")) face.load().catch(() => {});
-    }
+    const ask = () => {
+      const faces = [...document.fonts].filter((face) =>
+        face.family.replace(/["']/g, "").startsWith("KaTeX_")
+      );
+      for (const face of faces) face.load().catch(() => {});
+      return faces.length > 0;
+    };
+    if (ask()) return;
+    document.querySelector('link[href$="/katex.min.css"]')?.addEventListener("load", ask, { once: true });
   }
   function drawTex(root) {
     if (!root || !window.katex) return;
