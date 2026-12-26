@@ -239,6 +239,7 @@ def find_statistics_de(
     `after_percent`, where given, says which "KI" stands after a percentage (as in
     statistics.py)."""
     return [
+        *_time_spans(plain),
         *_degrees_of_freedom(text, plain),
         *squared(text, plain, _SQUARED_NAMES, _PARTIAL),
         *_confidence_intervals(text, plain, after_percent),
@@ -246,6 +247,22 @@ def find_statistics_de(
         *empty_sets(plain, _EMPTY_SET_WORDS),
         *silent_marks(plain, _SILENT_MARKS),
     ]
+
+
+# "in < 5 min", "dauerte > 3 Tage", "(< 24 h)"; "t < 5 s" stays a variable's comparison (#2772)
+_TIME_SPAN = re.compile(
+    r"(?:(?<=[a-zäöüß]{2}\s)|(?<=\())(?P<all>(?P<sign>[<>])\s?)(?=\d+(?:,\d+)?\s?"
+    r"(?:min|h|s|d|Std\.|Sekunden|Minuten|Stunden|Tagen?|Wochen?|Monaten?|Jahren?)(?![\w/]))"
+)
+
+
+def _time_spans(plain: str) -> list[Candidate]:
+    found = []
+    for match in _TIME_SPAN.finditer(plain):
+        said = "weniger als " if match["sign"] == "<" else "mehr als "
+        reason = f'sign "{match["sign"]}" read as "{said.strip()}"'
+        found.append(Candidate(*match.span("all"), said, reason))
+    return found
 
 
 def _number(printed: str) -> str:
