@@ -317,15 +317,15 @@ def test_the_keys_stay_out_of_the_way(signed_in: Page, live: Live) -> None:
     expect(toggle).to_have_attribute("aria-expanded", "false")  # closed at first (#2302)
     assert highlighted(page) == before
     assert paused(page)
-    # Space on a control does what the control does: the switch switches, nothing plays
-    open_side_panel(page)  # the switch is in it, closed until P or its button (#2302)
-    follow = page.locator("#follow")
-    follow.focus()
+    # Space on a control does what the control does: the box opens and closes, nothing plays
+    open_side_panel(page)  # the box is in it, closed until P or its button (#2302)
+    book = page.locator(".listen-book details")
+    book.locator("summary").focus()
     page.keyboard.press(" ")
-    expect(follow).not_to_be_checked()
+    expect(book).to_have_attribute("open", "")
     assert paused(page)
     page.keyboard.press(" ")
-    expect(follow).to_be_checked()
+    expect(book).not_to_have_attribute("open", "")
     # the arrows on a button are the button's: they move nothing
     page.get_by_role("button", name="Play").focus()
     page.keyboard.press("ArrowRight")
@@ -457,7 +457,7 @@ def test_focus_closes_the_panel_over_the_page_first(signed_in: Page, live: Live)
 
 def test_leaving_focus_brings_the_sentence_into_view(signed_in: Page, live: Live) -> None:
     """While Focus is shown the page is short and its scroll is gone; leaving it scrolls the
-    sheet back to the sentence being read (Scroll with the reading is on)."""
+    sheet back to the sentence being read (the page follows the voice)."""
     page = signed_in
     make_audiobook(page, live)
     page.set_viewport_size({"width": 1280, "height": 420})

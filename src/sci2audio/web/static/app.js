@@ -2791,7 +2791,7 @@ function listeningChoices() {
       })
       .catch((error) => say(explain(error), true));
   }
-  for (const name of ["announce", "keys", "sounds"]) {
+  for (const name of ["scroll", "announce", "keys", "sounds"]) {
     const box = document.getElementById(`settings-${name}`);
     if (!box) continue;
     const save = () => {

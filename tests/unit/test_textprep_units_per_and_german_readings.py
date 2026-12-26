@@ -342,6 +342,7 @@ def test_the_new_list_fields_are_read() -> None:
     assert [e.printed for e in listed if e.after_sentence] == [("Hs.",)]
     assert [e.printed for e in listed if e.inside_citation] == [
         ("ff.",),  # "§§ 185 ff. StGB" (D-719)
+        ("s. a. F.", "s. a.F."),  # "a. F." after "s." (#2268)
         ("a. F.", "a.F."),
         ("n. F.", "n.F."),
     ]

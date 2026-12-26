@@ -88,7 +88,10 @@ def display_number(line: TextLine) -> str | None:
     beside = found["before"] or found["after"] or ""
     maths = replace(line, runs=tuple(run for run in runs if not MATHS.isdisjoint(run.tags)))
     # the number the maths itself prints
-    own = number_at_end(maths) or number_in_cell(maths) or number_tagged(maths) or ""
+    if any("math" in run.tags for run in maths.runs):
+        own = number_in_cell(maths) or _number_in_words(maths) or ""
+    else:
+        own = number_at_end(maths) or number_tagged(maths) or ""
     if beside and own:
         return None  # a formula takes one number at most
     return beside or own
@@ -137,6 +140,12 @@ def number_in_cell(line: TextLine) -> str | None:
         if {"math", "mtd", "mtext"} <= set(run.tags) and (found := _ALONE.fullmatch(run.text)):
             return found["number"]
     return None
+
+
+def _number_in_words(line: TextLine) -> str | None:
+    """The equation number that ends a formula of an EPUB in words of its own (<mtext>), after
+    white space. A "(2)" of its signs is an operand: the reader writes "x = (2)" with a space."""
+    return number_at_end(line) if "mtext" in line.runs[-1].tags else None
 
 
 def number_tagged(line: TextLine) -> str | None:

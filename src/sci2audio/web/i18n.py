@@ -35,6 +35,10 @@ COOKIE_AGE = 365 * 24 * 60 * 60  # one year, in seconds
 # one of its own values and nothing else; anything else counts as the default.
 THEME_COOKIE = "sci2audio-theme"
 THEMES = ("system", "light", "dark")
+# whether the Listen page keeps the sentence being read in the middle of the window (#2624),
+# on unless switched off; off, it moves only for a jump the listener makes
+SCROLL_COOKIE = "sci2audio-scroll"
+SCROLL = ("on", "off")
 ANNOUNCE_COOKIE = "sci2audio-announce"
 ANNOUNCE = ("off", "on")
 # the page-wide single keys (#394): on unless switched off; Esc and the rail's
@@ -206,6 +210,7 @@ def known_language(text: str | None) -> str | None:
 
 
 _THEMES = {theme: theme for theme in THEMES}
+_SCROLL = {value: value for value in SCROLL}
 _ANNOUNCE = {value: value for value in ANNOUNCE}
 _KEYS = {value: value for value in KEYS}
 _SOUNDS = {value: value for value in SOUNDS}
@@ -215,6 +220,11 @@ _SILENT_CUES = {cue: cue for cue in SILENT_CUES}
 def known_theme(text: str | None) -> str | None:
     """The appearance `text` names, taken from `THEMES` itself, or None."""
     return _THEMES.get(text) if text else None
+
+
+def known_scroll(text: str | None) -> str | None:
+    """`on` or `off` from `SCROLL` itself, or None."""
+    return _SCROLL.get(text) if text else None
 
 
 def known_announce(text: str | None) -> str | None:
@@ -310,6 +320,12 @@ def player_speed_text(value: float) -> str:
 def theme_of(request: Request) -> str:
     """The appearance of a request's page: the Settings cookie, else as the system."""
     return known_theme(request.cookies.get(THEME_COOKIE)) or "system"
+
+
+def scroll_of(request: Request) -> bool:
+    """Whether the Listen page keeps the sentence being read in the middle (#2624). On unless
+    the person switched it off."""
+    return known_scroll(request.cookies.get(SCROLL_COOKIE)) != "off"
 
 
 def announce_of(request: Request) -> bool:

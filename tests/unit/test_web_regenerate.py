@@ -24,6 +24,7 @@ from audiobook_builder import command_line
 from cli_helpers import Cli
 from epub_maker import make_epub
 from pdf_maker import Text, make_pdf
+from test_app_chapter_match import run_together
 from test_captures_pinned import entry, write_captures
 from test_web_ai import BOOK, Server
 from test_web_listen_growing import three_chapters
@@ -1191,8 +1192,8 @@ def test_an_unchanged_book_keeps_its_position_as_it_is(tmp_path: Path) -> None:
     assert shelf.waiting() is None
 
 
-def refused(answer: Any) -> None:
-    assert (answer.status_code, answer.json()["error"]) == (409, "other-audiobook"), answer.text
+def refused(answer: Any, kind: str = "other-audiobook") -> None:
+    assert (answer.status_code, answer.json()["error"]) == (409, kind), answer.text
 
 
 def capture(shelf: Shelf, stamp: str) -> Any:
@@ -1216,7 +1217,9 @@ def test_the_old_book_takes_no_save_while_it_is_made_again(tmp_path: Path, versi
     job = shelf.start(regenerate=True)
     assert shelf.reached.wait(60)
     assert (shelf.work / "audio.json").exists()  # the old book is whole yet
-    refused(shelf.save(early, old))  # a capture is kept then (#2466, test_web_captures_api)
+    # a capture is kept then (#2466, test_web_captures_api); the old book still plays, so the
+    # refusal of its place does not say that it was made again (#2556)
+    refused(shelf.save(early, old), "regenerating")
     assert 'id="resume"' not in shelf.page()
     shelf.reached.clear()
     shelf.held = METHODS
@@ -1741,6 +1744,38 @@ def test_a_chapter_whose_title_loses_its_annotation_is_made_again(
         without_its_sentence(shelf)
     done = shelf.regenerated()
     assert chapter_titles(shelf) == ["Bounds on x", "Results"]
+    assert shelf.record()["settings"]["chapters"] == [1, 2]
+    told = done["progress"]["position"]
+    assert (told["placed"], told["index"]) == ("chapter" if gone else "sentence", 1)
+
+
+@pytest.mark.parametrize("gone", [False, True])
+@pytest.mark.parametrize("contents", [False, True])
+def test_a_chapter_with_a_fraction_in_its_title_is_made_again(
+    tmp_path: Path, contents: bool, gone: bool
+) -> None:
+    """The title "Rate 12" is "Rate 1/2" now, in its heading or in the table of contents."""
+    half = "<math><mfrac><mn>1</mn><mn>2</mn></mfrac></math>"
+    chapters = {"Introduction": INTRODUCTION, f"Rate {half}": METHODS, "Results": RESULTS}
+    if contents:
+        entries = "".join(
+            f'<li><a href="c{n}.xhtml">{title}</a></li>' for n, title in enumerate(chapters, 1)
+        )
+        paper = make_epub(*(f"<p>{x}</p>" for x in chapters.values()), nav_entries=entries)
+    else:
+        paper = make_epub(*(f"<h1>{t}</h1><p>{x}</p>" for t, x in chapters.items()))
+    shelf = Shelf(tmp_path, paper=paper, name="paper.epub")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(PageReader, "older", True)
+        patch.setattr("sci2audio.extraction.epub.MathsText.pieces", run_together)
+        shelf.made(OLDER, chapters=[1, 2])
+    assert chapter_titles(shelf) == ["Rate 12", "Results"]
+    shelf.listened(METHODS)
+    shelf.sounds_otherwise()
+    if gone:
+        without_its_sentence(shelf)
+    done = shelf.regenerated()
+    assert chapter_titles(shelf) == ["Rate 1/2", "Results"]
     assert shelf.record()["settings"]["chapters"] == [1, 2]
     told = done["progress"]["position"]
     assert (told["placed"], told["index"]) == ("chapter" if gone else "sentence", 1)

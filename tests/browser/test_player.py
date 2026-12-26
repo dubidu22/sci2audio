@@ -27,6 +27,7 @@ from conftest import Live, at_rest, check_axe, open_side_panel, settled, tab_key
 from sci2audio.app import JobSettings, build_book, save_settings
 from sci2audio.output import BookKind
 from sci2audio.web.audiobook import audiobook_of
+from sci2audio.web.i18n import SCROLL_COOKIE
 
 PER_CHARACTER = 2400  # samples at 24 kHz: 0.1 s per character
 
@@ -235,10 +236,12 @@ def test_scrolling_away_stops_following_until_asked(signed_in: Page, live: Live)
     back.click()
     expect(back).to_be_hidden()
     expect(page.get_by_role("button", name="Play")).to_be_focused()
-    open_side_panel(page)  # the switch is in it, closed until P or its button (#2302)
-    page.get_by_role("switch", name="Scroll with the reading").uncheck()
+    # switched off in Settings (#2624): nothing to come back to
+    page.context.add_cookies([{"name": SCROLL_COOKIE, "value": "off", "url": live.url}])
+    page.reload()
+    at_rest(page)
     page.mouse.wheel(0, 300)
-    expect(back).to_be_hidden()  # following is off: nothing to come back to
+    expect(back).to_be_hidden()
 
 
 def test_the_player_by_keyboard_only(signed_in: Page, live: Live) -> None:
@@ -286,12 +289,12 @@ def test_the_player_by_keyboard_only(signed_in: Page, live: Live) -> None:
     ], order
     # Enter on the panel's button opens the panel with the focus on its selected tab, then
     # the chapters, Generate for the chapter not generated and for all of them (#726), the
-    # whole-book download (#725) and the follow switch; the panel's other tabs are skipped
+    # whole-book download (#725); the panel's other tabs are skipped
     page.locator("#panel-toggle").focus()
     page.keyboard.press("Enter")
     expect(page.locator("#tab-outline")).to_be_focused()
     order.clear()
-    tab_until("follow", 12)
+    tab_until("SUMMARY", 12)
     assert order == [
         "panel-close",
         "BUTTON",
@@ -299,7 +302,6 @@ def test_the_player_by_keyboard_only(signed_in: Page, live: Live) -> None:
         "BUTTON",
         "generate-rest",
         "SUMMARY",
-        "follow",
     ], order
     sentences = page.evaluate(
         "() => [...document.querySelectorAll('.s')].some(s => s.tabIndex >= 0)"
@@ -1184,6 +1186,109 @@ def test_resume_recovers_when_playback_clock_freezes(signed_in: Page, live: Live
     assert not live.outside
 
 
+# The voice's time as the page reads it, frozen on demand while the audio plays on underneath,
+# as WebKit on macOS shows it (`paused` false, `timeupdate` still firing, #2526).
+FREEZE_WHILE_PLAYING = """() => {
+    const audio = document.getElementById('audio');
+    const own = (name) => Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, name);
+    const ownTime = own('currentTime');
+    const ownBuffered = own('buffered');
+    const freeze = {active: false, sticks: false, at: 0, nudges: [], unbuffered: false};
+    freeze.now = () => {
+        freeze.at = ownTime.get.call(audio);
+        freeze.active = true;
+        audio.playbackRate = 0.1;  // underneath: the short file must not end meanwhile
+    };
+    window.__freeze = freeze;
+    Object.defineProperty(audio, 'currentTime', {
+        configurable: true,
+        get() { return freeze.active ? freeze.at : ownTime.get.call(this); },
+        set(v) {
+            if (freeze.active) {
+                freeze.nudges.push(v);
+                freeze.at = v;
+                freeze.active = freeze.sticks;
+                if (!freeze.active) audio.playbackRate = 1;
+            }
+            ownTime.set.call(this, v);
+        },
+    });
+    Object.defineProperty(audio, 'buffered', {
+        configurable: true,
+        get() { return freeze.unbuffered ? {length: 0} : ownBuffered.get.call(this); },
+    });
+}"""
+
+
+def frozen_while_playing(page: Page, live: Live) -> None:
+    """An audiobook that plays from its first sentence, with the freeze at hand."""
+    make_audiobook(page, live)
+    page.evaluate(FREEZE_WHILE_PLAYING)
+    page.locator("#play").click()
+    page.wait_for_function("() => document.getElementById('audio').currentTime > 0.3")
+
+
+def test_a_voice_that_freezes_after_it_moved_is_nudged_on(signed_in: Page, live: Live) -> None:
+    """A voice that moved and froze then stood still for good: the watch ended at its first
+    move (#2526). It is nudged a little back and plays on."""
+    page = signed_in
+    frozen_while_playing(page, live)
+    at = page.evaluate("() => { window.__freeze.now(); return window.__freeze.at; }")
+    page.wait_for_function("() => window.__freeze.nudges.length === 1", timeout=8_000)
+    nudge = page.evaluate("() => window.__freeze.nudges[0]")
+    assert at - 0.6 < nudge < at
+    page.wait_for_function(
+        "(at) => document.getElementById('audio').currentTime > at + 0.1", arg=at, timeout=8_000
+    )
+    assert not paused(page)
+    assert not live.outside
+
+
+def test_a_voice_frozen_before_its_file_is_buffered_is_nudged_later(
+    signed_in: Page, live: Live
+) -> None:
+    """The watch ended when the file was not buffered ahead at its one look (#2526)."""
+    page = signed_in
+    frozen_while_playing(page, live)
+    page.evaluate("() => { window.__freeze.unbuffered = true; window.__freeze.now(); }")
+    page.wait_for_timeout(4_500)
+    assert page.evaluate("() => window.__freeze.nudges.length") == 0
+    page.evaluate("() => { window.__freeze.unbuffered = false; }")
+    page.wait_for_function("() => window.__freeze.nudges.length === 1", timeout=8_000)
+    assert not live.outside
+
+
+def test_a_voice_that_stays_frozen_is_nudged_twice_and_a_playing_one_never(
+    signed_in: Page, live: Live
+) -> None:
+    """No loop on a voice that nothing helps, and no nudge for one that plays, `stalled`
+    fired or not (a download that waits while enough is buffered)."""
+    page = signed_in
+    frozen_while_playing(page, live)
+    page.evaluate(
+        """async () => {
+            const audio = document.getElementById('audio');
+            const set = Object.getOwnPropertyDescriptor(audio, 'currentTime').set;
+            window.__sets = 0;
+            Object.defineProperty(audio, 'currentTime', {
+                configurable: true,
+                get: Object.getOwnPropertyDescriptor(audio, 'currentTime').get,
+                set(v) { window.__sets += 1; set.call(this, v); },
+            });
+            for (let i = 0; i < 25; i += 1) {
+                audio.dispatchEvent(new Event('stalled'));
+                await new Promise((done) => setTimeout(done, 100));
+            }
+        }"""
+    )
+    assert page.evaluate("() => window.__sets") == 0
+    page.evaluate("() => { window.__freeze.sticks = true; window.__freeze.now(); }")
+    page.wait_for_function("() => window.__freeze.nudges.length === 2", timeout=12_000)
+    page.wait_for_timeout(4_500)
+    assert page.evaluate("() => window.__freeze.nudges.length") == 2
+    assert not live.outside
+
+
 def test_a_second_step_while_the_file_loads_stays_on_its_sentence(
     signed_in: Page, live: Live
 ) -> None:
@@ -1468,7 +1573,7 @@ def test_every_checkbox_and_switch_is_a_target_24_px_high(signed_in: Page, live:
         return found
 
     open_side_panel(page)  # closed until P or its button (#2302)
-    measured("listen", 1)  # "Scroll with the reading"
+    measured("listen", 0)
     page.goto(f"{live.url}/documents/{document}")
     found = measured("prepare", 4)  # the chapters, the kinds of change, the subtitles
     assert {"subtitles"} <= {target["id"] for target in found}
