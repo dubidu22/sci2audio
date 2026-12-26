@@ -173,7 +173,7 @@ _LABEL = re.compile(
 _COUNT_PER_UNIT = re.compile(
     r"(?<=[\d\u00b2\u00b3\u00b9\u2070\u2074-\u2079][ \u00a0])(?P<noun>[^\W\d_]{3,}|I?U|IE|[CP]FU)"
     r"/(?P<unit>mL|ml|L|l|[µμ][Ll]|dL|dl|min|h|s|kg|mg|g"
-    r"|mm|cm|km|hr|yr|wk)(?![\w/^\u207a\u207b\u00b2\u00b3\u00b9-])"
+    r"|(?:[mcdk]?m)[\u00b2\u00b3]|mm|cm|km|hr|yr|wk)(?![\w/^\u207a\u207b\u00b2\u00b3\u00b9-])"
 )
 # "n=12/group", also as a second run reads its sign (#2748)
 _GROUP_SIZE = {
@@ -330,6 +330,11 @@ def _per(text: str, start: int, parts: Sequence[str], words: SlashWords, languag
 
 @cache
 def _unit_name(printed: str, language: str) -> str:
+    if printed[-1] in "\u00b2\u00b3":  # "300 cells/mm\u00b3" (#2779)
+        square, name = printed[-1] == "\u00b2", _unit_name(printed[:-1], language)
+        if language == "de":
+            return f"{'Quadrat' if square else 'Kubik'}{name.lower()}"
+        return f"{'square' if square else 'cubic'} {name}"
     listed = units(language)
     return next((u.singular for u in (listed.units if listed else ()) if printed in u.printed), "")
 

@@ -158,6 +158,12 @@ plural = "Gramm"
 gender = "n"
 
 [[unit]]
+printed = ["Gt"]
+singular = "Gigatonne"
+plural = "Gigatonnen"
+gender = "f"
+
+[[unit]]
 printed = ["kg"]
 singular = "Kilogramm"
 plural = "Kilogramm"

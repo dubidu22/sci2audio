@@ -1451,6 +1451,16 @@ _AGE_BEFORE = re.compile(
     r"(?:(?<!\w)[üÜ]\.|(?<!\w)(?:Alter|Altersgruppe|[Ää]lter als|[Jj]ünger als)"
     r"(?:\s+(?:von|ab|über|unter|bis))?)\s+(?:\d{1,2}\s?(?:[\u2013-]|bis)\s?)?\Z"
 )
+# ... or in a sentence about people: "Kinder von 3-5 J." (#2779)
+_PEOPLE_BEFORE = re.compile(
+    r"\b(?:Kinder[ns]?|Jugendlichen?|Patient(?:en|innen)?|Personen|Proband(?:en|innen)|Männern?"
+    r"|Frauen|Mädchen|Jungen|Erwachsenen?|Teilnehmer(?:n|innen)?)\b[^.;:!?]{0,40}\Z"
+)
+_ENERGY = re.compile(r"(?i:energie|schock|puls|laser|dosis|dosen|arbeit|wärme|joule)")
+_DATIVE_BEFORE = re.compile(
+    r"\b(?:(?:[Vv]on|[Mm]it|[Nn]ach|[Ss]eit|[Vv]or|[Aa]b|[Bb]ei)\s+(?:\d+\s?(?:[\u2013-]|bis|und|oder)\s?)?"
+    r"|[Zz]wischen\s+\d+\s+und\s+)\Z"
+)
 
 
 def _years_after(
@@ -1460,11 +1470,15 @@ def _years_after(
     if table.language != "de":
         return None
     aged = _AGE_BEFORE.search(text, max(0, number.start() - 24), number.start())
+    if aged is None and re.fullmatch(r"\d{1,2}", number.group()):
+        people = _PEOPLE_BEFORE.search(text, max(0, number.start() - 64), number.start())
+        aged = None if people is None or _ENERGY.search(people.group()) else people
     years = _YEARS_DE.match(text, start) or (aged and re.compile(r"J(?=\.)").match(text, start))
     if not years:
         return None
     one = _exactly_one(text, number)
-    words = "Jahr" if one else "Jahre"
+    dative = _DATIVE_BEFORE.search(text, max(0, number.start() - 24), number.start())
+    words = "Jahr" if one else "Jahren" if dative else "Jahre"
     return start, years.end(), (" " if start == end else "") + words, "n" if one else ""
 
 

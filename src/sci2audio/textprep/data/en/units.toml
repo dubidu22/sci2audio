@@ -134,6 +134,11 @@ singular = "gram"
 plural = "grams"
 
 [[unit]]
+printed = ["Gt"]
+singular = "gigatonne"
+plural = "gigatonnes"
+
+[[unit]]
 printed = ["kg"]
 singular = "kilogram"
 plural = "kilograms"

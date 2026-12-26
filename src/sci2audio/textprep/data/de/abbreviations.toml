@@ -283,6 +283,13 @@ before = "anything"
 
 # everyday short forms; an adjective listed with no ending takes one before a noun only (#2689)
 [[abbreviation]]
+printed = ["Lsg."]
+reads = "Lösung"
+before = "anything"
+exact_case = true
+can_end_sentence = true
+
+[[abbreviation]]
 printed = ["tgl."]
 reads = "täglich"
 before = "anything"

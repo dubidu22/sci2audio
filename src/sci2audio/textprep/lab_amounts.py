@@ -144,6 +144,32 @@ def _lab_words(text: str, language: str) -> Iterator[Candidate]:
             yield Candidate(*match.span("all"), ":", "a time, no decimal")
 
 
+# "a ratio of 3:2:1", no time of day (#2779)
+_SHARES = re.compile(
+    r"(?<![\w.:/,-])(?!\d\d?:[0-5]\d:[0-5]\d(?!\d))\d+(?::\d+){2,4}(?![\w:/^]|[.,]\d)"
+)
+_MIXED = re.compile(
+    r"(?i:\b(?:ratios?|mixtures?|mixed|molar|proportions?|\w*verhältnis\w*|mischung\w*|gemischt|im"
+    r" molverhältnis)\b|v/v|w/w)"
+)
+_MEGATONNES = re.compile(
+    r"(?<=\d)(?P<all>[ \u00a0]Mt)"
+    r"(?=[ \u00a0](?:CO|C(?!\w)|of|carbon|oil|coal|methane|Kohle|Öl|Methan))"
+)
+
+
+def _amounts_told(text: str, language: str) -> Iterator[Candidate]:
+    """What only the words around it tell: shares and megatonnes (#2779)."""
+    german = language == "de"
+    for match in _SHARES.finditer(text):
+        if _told(_MIXED, text, match):
+            for colon in re.finditer(":", match[0]):
+                at = match.start() + colon.start()
+                yield Candidate(at, at + 1, " zu " if german else " to ", f'"{match[0]}": shares')
+    for match in _MEGATONNES.finditer(text):
+        yield _read(match, "all", "Megatonnen" if german else "megatonnes")
+
+
 # how often and by which way a dose is given (#2757); the capitals without full stops only
 # right after a dose, where "BID" and "QD" are no names
 _UNIT_OF_DOSE = (
@@ -293,6 +319,7 @@ def lab_amounts(text: str, language: str) -> Iterator[Candidate]:
     yield from _short_forms(text, language)
     yield from _lab_words(text, language)
     yield from _doses(text, language)
+    yield from _amounts_told(text, language)
     yield from _panels(text, language)
     yield from _levels(text, language)
     if language != "en":
