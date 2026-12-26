@@ -10895,3 +10895,20 @@ expected = [
     "Dann ist x transponiert y gleich 1 und X transponiert gleich Y richtig.",
     "Es gelten p kleiner als oder etwa ,05 und (kleiner als oder etwa 5 Prozent) hier.",
 ]
+
+[[case]]
+id = "de-marks-over-a-symbol"
+audit = 0
+issue = 2709
+language = "de"
+goal = "Dach, Querstrich, Tilde und Punkt über einem Symbol werden gelesen."
+blocks = [
+    { kind = "paragraph", text = "Der Schätzer θ̂ und x̄ = 4 gelten." },
+    { kind = "paragraph", text = "Es sei ŷ gegeben, dazu ẋ." },
+    { kind = "paragraph", text = "Der Spin ist 2ℏ mit ρˆ dazu." },
+]
+expected = [
+    "Der Schätzer θ-Dach und x-quer gleich 4 gelten.",
+    "Es sei y-Dach gegeben, dazu x-Punkt.",
+    "Der Spin ist 2 h-quer mit ρ-Dach dazu.",
+]

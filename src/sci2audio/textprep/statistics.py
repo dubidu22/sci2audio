@@ -60,6 +60,7 @@ from sci2audio.textprep.notation import (
     DOUBLE_ARROW,
     LEFT_ARROW_TAIL,
     MAX_JOINED_INTERVALS,
+    OVER_EN,
     TEST_STATISTIC,
     THEN_OPERATOR,
     WINDOW,
@@ -175,7 +176,7 @@ _WORD_START = re.compile(r"[^\W\d_]{2}")
 _ARROW_AHEAD = re.compile(DOUBLE_ARROW)
 _STARRED_ARROW_AHEAD = re.compile(f"[∗*]?(?:{DOUBLE_ARROW})")
 _LEFT_OF_EQUALS = re.compile(
-    r"[\w)\]}%'′″|⟩" + _QUANTITY_SIGNS + _UNIT_SIGNS + re.escape(_SIGNS) + "]"
+    r"[\w)\]}%'′″|⟩\u0300-\u036f\u20d7ˆ¯˜" + _QUANTITY_SIGNS + _UNIT_SIGNS + re.escape(_SIGNS) + "]"
 )
 
 # S6 (#796): the double arrows of logic (`DOUBLE_ARROW`); an ASCII one after "<", ">" or "="
@@ -290,6 +291,9 @@ _SILENT_MARKS = SilentMarks(
         "≼": "precedes or equals",
     },
     before={"¬": "not", "∑": "sum", "∏": "product"},
+    over=OVER_EN,
+    h_bar="h-bar",
+    powers={"²": "squared", "³": "cubed"},
 )
 _SQUARED_WORDS = frozenset({*_SQUARED_NAMES.values(), _PARTIAL + _SQUARED_NAMES["η"]})
 _WORDS = Words(

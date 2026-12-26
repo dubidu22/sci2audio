@@ -32,6 +32,7 @@ from sci2audio.textprep.acronyms import defines_short_form
 from sci2audio.textprep.notation import (
     BEFORE_CI_THING,
     MAX_JOINED_INTERVALS,
+    OVER_DE,
     TEST_STATISTIC,
     THEN_OPERATOR,
     WINDOW,
@@ -168,6 +169,9 @@ _SILENT_MARKS = SilentMarks(
         "≼": "kommt vor oder ist gleich",
     },
     before={"¬": "nicht", "∑": "Summe", "∏": "Produkt"},
+    over=OVER_DE,
+    h_bar="h-quer",
+    powers={"²": "Quadrat", "³": "hoch 3"},
 )
 _SQUARED_WORDS = frozenset({*_SQUARED_NAMES.values(), _PARTIAL + _SQUARED_NAMES["η"]})
 WORDS_DE = Words(
