@@ -749,6 +749,49 @@ singular = "Monat"
 plural = "Monate"
 gender = "m"
 
+# currencies; one before its number is moved after it by `money` (#2722)
+[[unit]]
+printed = ["US$", "USD"]
+singular = "US-Dollar"
+plural = "US-Dollar"
+gender = "m"
+
+[[unit]]
+printed = ["$"]
+singular = "Dollar"
+plural = "Dollar"
+gender = "m"
+
+[[unit]]
+printed = ["£"]
+singular = "Pfund"
+plural = "Pfund"
+gender = "n"
+
+[[unit]]
+printed = ["CHF"]
+singular = "Schweizer Franken"
+plural = "Schweizer Franken"
+gender = "m"
+
+[[unit]]
+printed = ["¥", "JPY"]
+singular = "Yen"
+plural = "Yen"
+gender = "m"
+
+[[unit]]
+printed = ["CNY", "RMB"]
+singular = "Yuan"
+plural = "Yuan"
+gender = "m"
+
+[[unit]]
+printed = ["KRW"]
+singular = "Won"
+plural = "Won"
+gender = "m"
+
 [[unit]]
 printed = ["€", "EUR"]
 singular = "Euro"

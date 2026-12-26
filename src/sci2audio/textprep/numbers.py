@@ -63,7 +63,7 @@ from sci2audio.textprep.characters import ACCENTS
 from sci2audio.textprep.citations import edition_readings, edition_signal
 from sci2audio.textprep.doubts import Doubt, Findings, Option, doubt_id
 from sci2audio.textprep.footnotes import as_superscripts, raised_exponents
-from sci2audio.textprep.money import short_amounts_en
+from sci2audio.textprep.money import CURRENCIES, short_amounts_en
 from sci2audio.textprep.notation import (
     BRACKET_POWER,
     GLUED_MINUS,
@@ -1540,6 +1540,9 @@ def _counted(text: str, end: int, before: str, value: int) -> tuple[bool, bool]:
     unit = _unit_after(text, end)
     if unit is not None:
         if not unit.words.split():
+            return False, False
+        # "constant 2015 USD": prices of a year, or a sum the voice says the same way (#2722)
+        if 1500 <= value <= 2099 and unit.words.strip() in CURRENCIES:
             return False, False
     else:
         following = _NEXT_WORD.match(text, end)

@@ -6251,7 +6251,7 @@ expected = [
     "2,019 kilowatt hours were used.",
     "In 2019 kilowatt hours were saved.",
     "Smith 2019 kilowatt hours.",
-    "They used 2019 % here, 2019 € and 2019 USD.",
+    "They used 2019 % here, 2019 € and 2019 US dollars.",
     "Table 2019 kWh.",
     "It weighs 2,019 kilograms here.",
 ]
@@ -12672,7 +12672,7 @@ blocks = [
 ]
 expected = [
     "We used 1 molar NaOH and 0.5 molar Tris-HCl.",
-    "It cost 5 M USD, a 2 M loss.",
+    "It cost 5 million US dollars, a 2 M loss.",
 ]
 
 [[case]]
@@ -13013,4 +13013,31 @@ expected = [
     "The 5 prime end and the 3 prime-UTR differ.",
     "The primer 5 prime-ACGT-3 prime binds.",
     "He is 6'2 tall.",
+]
+
+[[case]]
+id = "numbers-currencies-the-voice-drops-or-spells"
+audit = 0
+issue = 2722
+language = "en"
+goal = "A currency beside a number is named after it; the voice drops the yen sign and spells the codes."
+blocks = [
+    { kind = "paragraph", text = "It cost ¥500 or ¥5–10 billion." },
+    { kind = "paragraph", text = "It cost ₹500 in India and R$20 in Brazil." },
+    { kind = "paragraph", text = "They paid USD 5 million, EUR 2,000 and 5m EUR." },
+    { kind = "paragraph", text = "They paid 5 USD, 500 JPY and 7 million CHF." },
+    { kind = "paragraph", text = "Costs are given in constant 2015 USD (2015 USD)." },
+    { kind = "paragraph", text = "At INR 2.5, 3 CAD patients and 20 CHF cases; CHF 20% and 503 EUR genomes stay." },
+    { kind = "paragraph", text = "The EUR/USD rate and all prices in USD stay." },
+    { kind = "paragraph", text = "It cost $5, €20 or £3 million." },
+]
+expected = [
+    "It cost 500 yen or 5 to 10 billion yen.",
+    "It cost 500 rupees in India and 20 reais in Brazil.",
+    "They paid 5 million US dollars, 2,000 euros and 5 million euros.",
+    "They paid 5 US dollars, 500 yen and 7 million Swiss francs.",
+    "Costs are given in constant 2015 US dollars (2015 US dollars).",
+    "At INR 2.5, 3 CAD patients and 20 CHF cases; CHF 20% and 503 EUR genomes stay.",
+    "The EUR/USD rate and all prices in USD stay.",
+    "It cost $5, €20 or £3 million.",
 ]

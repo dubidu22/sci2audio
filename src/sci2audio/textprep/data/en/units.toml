@@ -250,6 +250,28 @@ printed = ["wk", "wks"]
 singular = "week"
 plural = "weeks"
 
+# currencies by a code that means nothing else; "INR" is a clotting ratio, "CAD" and "CHF" are
+# diseases, "EUR" a population, "GBP" a drug: `money` reads those only with "million" (#2722)
+[[unit]]
+printed = ["USD"]
+singular = "US dollar"
+plural = "US dollars"
+
+[[unit]]
+printed = ["JPY"]
+singular = "yen"
+plural = "yen"
+
+[[unit]]
+printed = ["CNY", "RMB"]
+singular = "yuan"
+plural = "yuan"
+
+[[unit]]
+printed = ["KRW"]
+singular = "won"
+plural = "won"
+
 [[unit]]
 printed = ["mph"]
 singular = "mile per hour"

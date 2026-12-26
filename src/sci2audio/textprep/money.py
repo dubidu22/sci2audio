@@ -1,30 +1,67 @@
-"""Dollar amounts with a country before the sign, percentage points and ranges of decades.
+"""Amounts with a currency, percentage points and ranges of decades.
 
 The English voice says "US$5" as "us five dollars", with the pronoun, and "A$20" as "a twenty
-dollars" (#2720). Such an amount is read whole, with the currency after it as it is spoken: "5 US
-dollars". An amount with a plain sign ("$5") is the voice's own to say."""
+dollars" (#2720); it drops the yen sign and spells "USD" (#2722). Such an amount is read whole, with
+the currency after it as it is spoken: "5 US dollars". An amount with a plain "$", "£" or "€" is
+the English voice's own to say; the German one says "$5" as "Dollar fünf"."""
 
 from __future__ import annotations
 
 import re
 from collections.abc import Iterator
+from typing import NamedTuple
 
 from sci2audio.textprep.notation import Candidate
 
-_COUNTRIES = {
-    "US": "US",
-    "U.S.": "US",
-    "A": "Australian",
-    "AU": "Australian",
-    "C": "Canadian",
-    "CA": "Canadian",
-    "CAN": "Canadian",
-    "NZ": "New Zealand",
-    "HK": "Hong Kong",
-    "S": "Singapore",
-    "SG": "Singapore",
-    "NT": "New Taiwan",
+
+class _Currency(NamedTuple):
+    one: str
+    many: str
+    cent: str = ""  # its hundredth, where a price names it: "5 US cents"
+    cents: str = ""
+
+
+def _dollar(country: str) -> _Currency:
+    return _Currency(f"{country} dollar", f"{country} dollars", "cent", "cents")
+
+
+# before an amount; "$", "\u00a3" and "\u20ac" are the voice's own to say
+_BEFORE_EN = {
+    "US$": _dollar("US"),
+    "U.S.$": _dollar("US"),
+    "USD": _dollar("US"),
+    "A$": _dollar("Australian"),
+    "AU$": _dollar("Australian"),
+    "AUD": _dollar("Australian"),
+    "C$": _dollar("Canadian"),
+    "CA$": _dollar("Canadian"),
+    "CAN$": _dollar("Canadian"),
+    "CAD": _dollar("Canadian"),
+    "NZ$": _dollar("New Zealand"),
+    "HK$": _dollar("Hong Kong"),
+    "S$": _dollar("Singapore"),
+    "SG$": _dollar("Singapore"),
+    "NT$": _dollar("New Taiwan"),
+    "R$": _Currency("real", "reais"),
+    "EUR": _Currency("euro", "euros"),
+    "GBP": _Currency("pound", "pounds"),
+    "CHF": _Currency("Swiss franc", "Swiss francs"),
+    "\u00a5": _Currency("yen", "yen"),
+    "JPY": _Currency("yen", "yen"),
+    "RMB": _Currency("yuan", "yuan"),
+    "CNY": _Currency("yuan", "yuan"),
+    "\u20b9": _Currency("rupee", "rupees"),
+    "INR": _Currency("Indian rupee", "Indian rupees"),
+    "\u20a9": _Currency("won", "won"),
+    "KRW": _Currency("won", "won"),
+    "SEK": _Currency("Swedish krona", "Swedish kronor"),
+    "NOK": _Currency("Norwegian krone", "Norwegian kroner"),
+    "DKK": _Currency("Danish krone", "Danish kroner"),
 }
+# codes that a paper may use for something else, each a disease, a drug, a ratio, a cell line or a
+# population: read only with a magnitude or a grouped amount ("CHF 1,200", "EUR 5 million")
+_UNSURE = frozenset({"EUR", "GBP", "CHF", "AUD", "CAD", "INR", "DKK", "SEK", "NOK"})
+CURRENCIES = frozenset(name for sign in _BEFORE_EN.values() for name in (sign.one, sign.many))
 _MAGNITUDES = {
     "k": "thousand",
     "K": "thousand",
@@ -51,17 +88,25 @@ _PER = {
     "l": "litre",
 }
 _NUMBER = r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?"
-_COUNTRY = "|".join(sorted(map(re.escape, _COUNTRIES), key=len, reverse=True))
+_SIGNS = "|".join(sorted(map(re.escape, _BEFORE_EN), key=len, reverse=True))
 _GREAT = "|".join(sorted(_MAGNITUDES, key=len, reverse=True))
 _WORDS = "hundred|thousand|million|billion|trillion"
 _AMOUNT = re.compile(
-    rf"(?<![\w$.])(?P<country>{_COUNTRY})\$ ?(?P<low>{_NUMBER})"
-    rf"(?: ?(?:[\u2013\u2014-] ?(?:(?:{_COUNTRY})?\$ ?)?|to )(?P<high>{_NUMBER}))?"
+    rf"(?<![\w$.])(?P<sign>{_SIGNS}) ?(?P<low>{_NUMBER})"
+    rf"(?: ?(?:[\u2013\u2014-] ?(?:(?:{_SIGNS}|\$) ?)?|to )(?P<high>{_NUMBER}))?"
     rf"(?:[ -]?(?P<words>{_WORDS})(?!\w)|(?P<great>{_GREAT})(?!\w))?"
-    r"(?![\w$]|[.,]\d)(?:/(?P<per>[A-Za-z]+)(?![\w/^]))?"
+    r"(?![\w$]|[.,]\d|\s?(?:%|per ?cent))(?:/(?P<per>[A-Za-z]+)(?![\w/^]))?"
 )
 # "(in 2010 US$)", "million US$": the sign alone, after a number or in a bracket
-_ALONE = re.compile(rf"(?:(?<=\d )|(?<=llion )|(?<=\())(?P<country>{_COUNTRY})\$(?! ?\d|\w)")
+_ALONE = re.compile(
+    rf"(?:(?<=\d )|(?<=llion )|(?<=\())(?=[A-Z.]+\$)(?P<sign>{_SIGNS})(?! ?\d|\w)"
+    rf"|(?<=(?:llion|usand) )(?=[A-Z]{{3}})(?P<code>{_SIGNS})(?!\w)"
+)
+# "5m USD", "2.5 bn EUR"
+_GREAT_BEFORE = re.compile(
+    rf"(?<![\w$\u00a3\u20ac\u00a5.,])(?:{_NUMBER})(?P<tail> ?(?P<great>{_GREAT}) ?(?=[A-Z]{{3}})"
+    rf"(?P<code>{_SIGNS}))(?!\w)"
+)
 _A = re.compile(r"(?<!\w)an? \Z", re.IGNORECASE)
 _A_NOUN = re.compile(r" [a-z]{3}")
 # a plain sign takes "m" too, which is a metre after any other number
@@ -79,38 +124,43 @@ def _said(number: str) -> str:
     return f"{grouped}.{decimals}"
 
 
-def _dollars(number: str, one: bool) -> str:
-    """ "dollar" after a single one and before a noun after "a" ("a 5 US dollar toll")."""
-    return "dollar" if one or number == "1" else "dollars"
-
-
-def dollars_en(text: str) -> Iterator[Candidate]:
-    """Each amount of a named country's dollars, read "5 million US dollars"."""
+def amounts_en(text: str) -> Iterator[Candidate]:
+    """Each amount after a currency, read "5 million US dollars"."""
     for match in _AMOUNT.finditer(text):
-        country = _COUNTRIES[match["country"]]
+        currency = _BEFORE_EN[match["sign"]]
         great = match["words"] or _MAGNITUDES.get(match["great"] or "")
         low, high, end = match["low"], match["high"], match.end()
-        one = bool(_A.search(text, max(0, match.start() - 4), match.start())) and bool(
-            _A_NOUN.match(text, end)
-        )
+        if match["sign"] in _UNSURE and not great and "," not in low:
+            continue
+        # "a US$5 million grant": the currency stands before a noun
+        lead = _A.search(text, max(0, match.start() - 4), match.start())
+        one = lead is not None and _A_NOUN.match(text, end) is not None
         whole, _, cents = low.partition(".")
-        if len(cents) == 2 and int(cents) and not high and not great:
-            said = f"{int(cents)} {country if not int(whole.replace(',', '')) else ''} cent"
-            said = said.replace("  ", " ") + ("" if one or cents == "01" else "s")
-            if int(whole.replace(",", "")):
-                said = f"{_said(whole)} {country} {_dollars(whole, one)} and {said}"
-        elif len(cents) == 2 and not high and not great:
-            said = f"{_said(whole)} {country} {_dollars(whole, one)}"
+        wholes = int(whole.replace(",", ""))
+        if currency.cents and len(cents) == 2 and not high and not great:
+            named = currency.cent if one or cents == "01" else currency.cents
+            said = f"{int(cents)} {named}"
+            if not wholes and int(cents):  # "5 US cents"
+                said = f"{int(cents)} {currency.one.removesuffix('dollar')}{named}"
+            else:
+                noun = currency.one if one or wholes == 1 else currency.many
+                said = f"{_said(whole)} {noun}" + (f" and {said}" if int(cents) else "")
         else:
+            single = one or (low == "1" and not high and not great)
             said = _said(low) + (f" to {_said(high)}" if high else "")
-            noun = _dollars("" if high or great else low, one)
-            said += f"{f' {great}' if great else ''} {country} {noun}"
+            said += f" {great}" if great else ""
+            said += f" {currency.one if single else currency.many}"
         if match["per"]:
             said += f" per {_PER.get(match['per'], match['per'])}"
         yield Candidate(match.start(), end, said, f'"{match[0]}" read as "{said}"')
     for match in _ALONE.finditer(text):
-        said = f"{_COUNTRIES[match['country']]} dollars"
+        said = _BEFORE_EN[match["sign"] or match["code"]].many
         yield Candidate(match.start(), match.end(), said, f'"{match[0]}" read as "{said}"')
+    for match in _GREAT_BEFORE.finditer(text):
+        if match["code"] in _UNSURE and " M" in match["tail"]:
+            continue  # "2 M CAD" may be a solution
+        said = f" {_MAGNITUDES[match['great']]} {_BEFORE_EN[match['code']].many}"
+        yield Candidate(*match.span("tail"), said, f'"{match["tail"]}" read as "{said.strip()}"')
     for match in _MILLIONS.finditer(text):
         start = match.start("m")
         lead = "" if text[start - 1] == " " else " "
@@ -156,6 +206,66 @@ def decades_en(text: str) -> Iterator[Candidate]:
 
 def short_amounts_en(text: str) -> Iterator[Candidate]:
     """Every reading of this module in `text`."""
-    yield from dollars_en(text)
+    yield from amounts_en(text)
     yield from points_en(text)
     yield from decades_en(text)
+
+
+_BEFORE_DE = {
+    "US$": "US-Dollar",
+    "USD": "US-Dollar",
+    "$": "Dollar",
+    "\u00a3": "Pfund",
+    "\u20ac": "Euro",
+    "EUR": "Euro",
+    "CHF": "Schweizer Franken",
+    "\u00a5": "Yen",
+    "JPY": "Yen",
+    "RMB": "Yuan",
+    "CNY": "Yuan",
+}
+_GREAT_DE = {
+    "Mio.": ("Million", "Millionen"),
+    "Mio": ("Million", "Millionen"),
+    "Millionen": ("Million", "Millionen"),
+    "Million": ("Million", "Millionen"),
+    "Mrd.": ("Milliarde", "Milliarden"),
+    "Mrd": ("Milliarde", "Milliarden"),
+    "Milliarden": ("Milliarde", "Milliarden"),
+    "Milliarde": ("Milliarde", "Milliarden"),
+    "Tsd.": ("Tausend", "Tausend"),
+}
+_NUMBER_DE = r"\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:,\d+)?"
+_AMOUNT_DE = re.compile(
+    rf"(?<![\w$.])(?P<sign>{'|'.join(sorted(map(re.escape, _BEFORE_DE), key=len, reverse=True))})"
+    rf"[ \u00a0]?(?P<low>{_NUMBER_DE})(?: ?(?:[\u2013\u2014-]|bis) ?(?P<high>{_NUMBER_DE}))?"
+    rf"(?: (?P<great>{'|'.join(sorted(map(re.escape, _GREAT_DE), key=len, reverse=True))})(?!\w))?"
+    r"(?![\w$]|[.,]\d|\s?(?:%|Prozent)|/\w)"
+)
+
+
+def _said_de(number: str) -> str:
+    whole, _, decimals = number.replace(".", "").partition(",")
+    return f"{int(whole)} Komma {' '.join(decimals)}" if decimals else str(int(whole))
+
+
+def amounts_before_de(text: str) -> Iterator[Candidate]:
+    """Each amount after its currency, read as if it stood before it: "$5" as "5 Dollar"."""
+    for match in _AMOUNT_DE.finditer(text):
+        low, high, great, currency = (
+            match["low"],
+            match["high"],
+            match["great"],
+            _BEFORE_DE[match["sign"]],
+        )
+        said = _said_de(low) + (f" bis {_said_de(high)}" if high else "")
+        if great:
+            one, many = _GREAT_DE[great]
+            feminine = "eine" if one.endswith(("n", "e")) else "ein"
+            said = f"{feminine} {one}" if said == "1" else f"{said} {many}"
+        elif said == "1":
+            said = "ein"
+        end = match.end()
+        stop = great is not None and great.endswith(".") and not text[end:].strip()
+        said += f" {currency}{'.' if stop else ''}"
+        yield Candidate(match.start(), end, said, f'"{match[0]}" read as "{said}"')

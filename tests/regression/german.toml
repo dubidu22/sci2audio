@@ -11054,3 +11054,26 @@ blocks = [
 expected = [
     "In den 19 hundert 50er bis 60er Jahren wuchs es.",
 ]
+
+[[case]]
+id = "de-numbers-a-currency-before-its-number"
+audit = 0
+issue = 2722
+language = "de"
+goal = "A currency before its number is said after it, as after the number; the voice says \"$5\" as \"Dollar fünf\"."
+blocks = [
+    { kind = "paragraph", text = "Es kostet $5 oder US$5 Mio. im Jahr." },
+    { kind = "paragraph", text = "Es kostet £5,50, €20 oder ¥500." },
+    { kind = "paragraph", text = "Er zahlte USD 5, CHF 20 und EUR 1.200." },
+    { kind = "paragraph", text = "Er zahlte 5 USD, 20 CHF und 5 Mio. $." },
+    { kind = "paragraph", text = "Es kostet $1 und US$1 Mrd. dazu." },
+    { kind = "paragraph", text = "Der Kurs EUR/USD und Preise in USD bleiben." },
+]
+expected = [
+    "Es kostet 5 Dollar oder 5 Millionen US-Dollar im Jahr.",
+    "Es kostet 5 Komma 5 0 Pfund, 20 Euro oder 500 Yen.",
+    "Er zahlte 5 US-Dollar, 20 Schweizer Franken und 1200 Euro.",
+    "Er zahlte 5 US-Dollar, 20 Schweizer Franken und 5 Millionen Dollar.",
+    "Es kostet ein Dollar und eine Milliarde US-Dollar dazu.",
+    "Der Kurs EUR/USD und Preise in USD bleiben.",
+]
