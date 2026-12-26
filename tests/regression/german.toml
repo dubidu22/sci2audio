@@ -11460,8 +11460,10 @@ goal = "Eine volle Hundert vor der Potenz eines Buchstabens bleibt eine Zahl, in
 blocks = [
     { kind = "paragraph", text = "Es waren im Jahr 1500 n² und danach mehr." },
     { kind = "paragraph", text = "Es war im Jahr 1500 so." },
+    { kind = "paragraph", text = "Es waren im Jahr 1500 m² bebaut." },
 ]
 expected = [
     "Es waren im Jahr 1500 n² und danach mehr.",
     "Es war im Jahr 15 hundert so.",
+    "Es waren im Jahr 15 hundert Quadratmeter bebaut.",
 ]
