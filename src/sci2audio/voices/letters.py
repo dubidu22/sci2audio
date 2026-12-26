@@ -78,6 +78,44 @@ def _plain_letter(char: str) -> str:
     return char
 
 
+# part of both Kokoro voices' versions in the chunk cache key: raised when a change here makes a
+# text sound different
+KNOWN_LETTERS = 1
+
+# a Latin letter with a mark Unicode does not take apart ("LATIN SMALL LETTER B WITH STROKE")
+_MARKED_LATIN = re.compile(r"LATIN (?P<case>SMALL|CAPITAL) LETTER (?P<letter>[A-Z]) WITH ")
+# letters with no such name: the dotless i and j, the florin sign, and the half rings of
+# Arabic names ("Qur\u02bean"), an apostrophe in plain type
+_KNOWN = str.maketrans(
+    {"\u0131": "i", "\u0237": "j", "\u0192": "f"} | dict.fromkeys("\u02bb\u02bd\u02be\u02bf", "'")
+)
+
+
+def known_letters(text: str) -> str:
+    """`plain_letters` of `text`, and each letter Kokoro's front ends spell as a code number
+    ("Nguyễn" as "N G U Y letter 1 E C 5 N") as the letter they know (#2707): "Nguyen", "Husain",
+    "ε" for "ϵ". Letters up to "ž" they know. One character for one, as there."""
+    plain = plain_letters(text)
+    if all(char < "\u0131" for char in plain):
+        return plain
+    return "".join(_known_letter(char) for char in plain).translate(_KNOWN)
+
+
+def _known_letter(char: str) -> str:
+    if "\u0370" <= char <= "\u03ff":  # the symbol forms of Greek letters
+        folded = unicodedata.normalize("NFKC", char)
+        return folded if len(folded) == 1 and "\u0370" <= folded <= "\u03ff" else char
+    if not ("\u0180" <= char <= "\u024f" or "\u1e00" <= char <= "\u1eff"):
+        return char
+    base = unicodedata.normalize("NFD", char)[0]
+    if base.isascii():
+        return base
+    marked = _MARKED_LATIN.match(unicodedata.name(char, ""))
+    if marked is None:
+        return char
+    return marked["letter"] if marked["case"] == "CAPITAL" else marked["letter"].lower()
+
+
 def letter_speed(value: Any) -> float:
     """The `letter_speed` parameter as a number, or InvalidInputError."""
     if isinstance(value, bool):

@@ -32,6 +32,7 @@ from sci2audio.voices import (
 )
 from sci2audio.voices.download import GERMAN_REVISION, KOKORO_REVISION
 from sci2audio.voices.english_tags import ENGLISH_TAGS
+from sci2audio.voices.letters import KNOWN_LETTERS
 
 
 def _dispose(engine: Engine) -> None:
@@ -113,21 +114,23 @@ def _installed(package: str) -> str:
 
 
 def kokoro_version() -> str:
-    """The pinned Kokoro model revision, the installed kokoro and misaki versions and that of
-    the corrected tags (#2705)."""
+    """The pinned Kokoro model revision, the installed kokoro and misaki versions, and those
+    of the corrected tags (#2705) and the letters it is given (#2707)."""
     return (
         f"kokoro-82m@{KOKORO_REVISION[:12]};"
-        f"kokoro {_installed('kokoro')};misaki {_installed('misaki')};tags {ENGLISH_TAGS}"
+        f"kokoro {_installed('kokoro')};misaki {_installed('misaki')};tags {ENGLISH_TAGS};"
+        f"letters {KNOWN_LETTERS}"
     )
 
 
 def kokoro_german_version() -> str:
     """The pinned German model revision and the installed kokoro, misaki and espeak-ng
-    (espeakng-loader) versions: the German voice pronounces through espeak-ng (#211)."""
+    (espeakng-loader) versions: the German voice pronounces through espeak-ng (#211). With
+    them that of the letters it is given (#2707)."""
     return (
         f"kokoro-de-thorsten@{GERMAN_REVISION[:12]};"
         f"kokoro {_installed('kokoro')};misaki {_installed('misaki')};"
-        f"espeakng-loader {_installed('espeakng-loader')}"
+        f"espeakng-loader {_installed('espeakng-loader')};letters {KNOWN_LETTERS}"
     )
 
 
