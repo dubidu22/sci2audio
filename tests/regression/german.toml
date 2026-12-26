@@ -10050,3 +10050,40 @@ expected = [
     "Das gilt (siehe auch Müller, 2019, und Kapitel 3).",
     "Quelle 1",
 ]
+
+[[case]]
+id = "de-citations-a-source-after-s-and-s-a-in-the-sentence-is-read"
+audit = 0
+issue = 2649
+language = "de"
+goal = "Nach 's.' und 's. a.' im laufenden Satz wird die Quelle gelesen wie nach 'siehe' und 'siehe auch' ('siehe Quelle 3'), ein Link geht mit dem Verweis; Sekunden ('5 s.'), eine Seite ('S. 12') sowie 's. o.' und 's. u.' ändern sich nicht."
+blocks = [
+    { kind = "paragraph", text = "Das gilt, s. [3]." },
+    { kind = "paragraph", text = "Das gilt, s. a. [3]." },
+    { kind = "paragraph", text = "Das gilt, s. auch [3]." },
+    { kind = "paragraph", text = "Das gilt, s. (Müller, 2019)." },
+    { kind = "paragraph", text = "Das gilt, s. a. (Müller, 2019)." },
+    { kind = "paragraph", text = "Das folgt aus Kapitel 3, s. [1]–[3]." },
+    { kind = "paragraph", text = "Das gilt, s. a. https://a.org/a." },
+    { kind = "paragraph", text = "Das gilt, s. auch https://a.org/a." },
+    { kind = "paragraph", text = "Es dauerte 5 s. [3]" },
+    { kind = "paragraph", text = "Es dauerte 5 s [3]." },
+    { kind = "paragraph", text = "S. 12 zeigt es [3]." },
+    { kind = "paragraph", text = "Das gilt, s. o. [3]." },
+    { kind = "paragraph", text = "Das gilt, s. u. [3]." },
+]
+expected = [
+    "Das gilt, siehe Quelle 3.",
+    "Das gilt, siehe auch Quelle 3.",
+    "Das gilt, siehe auch Quelle 3.",
+    "Das gilt, siehe Müller.",
+    "Das gilt, siehe auch Müller.",
+    "Das folgt aus Kapitel 3, siehe Quellen 1 bis 3.",
+    "Das gilt.",
+    "Das gilt.",
+    "Es dauerte 5 Sekunden.",
+    "Es dauerte 5 Sekunden.",
+    "Seite 12 zeigt es.",
+    "Das gilt, siehe oben.",
+    "Das gilt, siehe unten.",
+]
