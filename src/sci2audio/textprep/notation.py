@@ -1019,7 +1019,7 @@ OVER_DE = {
 def marked_symbols(language: str) -> str:
     """A pattern of a number and a symbol with the mark over it said ("5 m-hat")."""
     words = "|".join(sorted({*(OVER_DE if language == "de" else OVER_EN).values()}))
-    return rf"\d+(?:[.,]\d+)*[ \u00a0]?[^\W\d_]-(?:{words})(?!\w)"
+    return rf"(?<![\d.,])\d+(?:[.,]\d+)*[ \u00a0]?[^\W\d_]-(?:{words})(?!\w)"
 
 
 # A mark over a symbol tells an estimate or a mean from the value itself (#2709): over a single
