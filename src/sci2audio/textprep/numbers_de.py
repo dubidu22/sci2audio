@@ -52,7 +52,7 @@ from __future__ import annotations
 
 import calendar
 import re
-from collections.abc import Container, Iterator, Mapping, Sequence
+from collections.abc import Callable, Container, Iterator, Mapping, Sequence
 from functools import cache
 
 from sci2audio.textprep.notation import (
@@ -71,6 +71,8 @@ from sci2audio.textprep.notation import (
     SUPER,
     SUPER_DIGIT,
     SUPERSCRIPTS,
+    UNIT_LETTERS_BEFORE,
+    UNSAID_UNIT_POWER,
     WINDOW,
     Candidate,
     arrows,
@@ -93,6 +95,7 @@ from sci2audio.textprep.notation import (
 from sci2audio.textprep.readings import (
     Reading,
     Removed,
+    ending_at,
     first_from,
     holding,
     last_before,
@@ -783,9 +786,25 @@ def read_with_its_unit(text: str, base: int, end: int, language: str) -> bool:
     """True if the units step reads the letter at `base` and its power, which ends at `end`,
     in one unit expression, whatever stands before it: "s⁻¹" in "3 × 10⁸ m s⁻¹" (#2577). It
     is asked of what that step reads, as a pattern for "a number and units" would have to know
-    every form of number it knows. A unit read without its power ("10⁸ s⁻⁵") is none."""
+    every form of number it knows. A unit read without its power ("2 m^(5)") is none."""
     unit = holding(readings_of("units", text, language), base)
     return unit is not None and unit.end >= end
+
+
+def unsaid_unit_powers(text: str, language: str) -> list[tuple[int, int]]:
+    """Where a power stands that the units step leaves as printed with its unit, a chain or a
+    decimal power with a number, colon or "x" glued to it ("2 m^2^3", "2 s^2,5-3"): no part of
+    it is read here either (#2281, #2285). Whether a unit stands before it is asked of its
+    letters after a "1", as the units step reads nothing there with the power in place."""
+    found = []
+    for power in UNSAID_UNIT_POWER["," if language == "de" else "."].finditer(text):
+        letters = UNIT_LETTERS_BEFORE.search(text, max(0, power.start() - WINDOW), power.start())
+        if letters is None:
+            continue
+        alone = f"1 {letters.group()}"
+        if ending_at(readings_of("units", alone, language), len(alone)) is not None:
+            found.append(power.span())
+    return found
 
 
 def unit_read_after_per(text: str, position: int, language: str) -> bool:
@@ -2158,9 +2177,13 @@ _UNIT_POWER = re.compile(
 )
 
 
-def _unit_powers(text: str, plain: str) -> list[Candidate]:
+def unit_powers(
+    text: str, plain: str, language: str, words_for: Callable[[str], str]
+) -> list[Candidate]:
+    """A power printed as the units step does not read it, in parentheses or with a plus sign
+    ("2 kg^(5)", "2 kg^+5"), right after a unit it reads (#1364; English, #2248)."""
     found = []
-    for unit in readings_of("units", text, "de"):
+    for unit in readings_of("units", text, language):
         if not text[unit.start : unit.end][-1:].isalpha():
             continue  # "2 %^5", "2 Mio.^5": no unit symbol takes the power
         match = _UNIT_POWER.match(plain, unit.end)
@@ -2168,7 +2191,7 @@ def _unit_powers(text: str, plain: str) -> list[Candidate]:
             continue
         exponent = match["braced"] or match["paren"] or match["bare"]
         printed = text[unit.start : match.end()]
-        words = f" hoch {exponent_words(exponent)}"
+        words = words_for(exponent)
         reason = f'power "{printed}" of a unit read with "{words.strip()}"'
         found.append(Candidate(match.start(), match.end(), words, reason))
     return found
@@ -2218,7 +2241,8 @@ def _powers(text: str, plain: str) -> list[Candidate]:
         )
         found.append((_power(text, match, words), None if letter else match.start("base")))
     caret = {c.start for c, _base in found}
-    found += [(c, None) for c in _unit_powers(text, plain) if c.start not in caret]
+    of_units = unit_powers(text, plain, "de", lambda exponent: f" hoch {exponent_words(exponent)}")
+    found += [(c, None) for c in of_units if c.start not in caret]
     for match in _LETTER_POWER.finditer(plain):
         if match["base"] in SQUARED_STATISTICS and match["exp"] == "²":
             continue
@@ -2533,7 +2557,9 @@ def find_numbers_de(
     worded = _WordedPowers(after, powers)
     labelled, kept = _labelled(text)
     # a range glued to a word's full stop is left whole too, for the citations step (#1807)
-    kept = sorted(kept + _file_numbers(text) + glued_to_a_word(text, "de"))
+    kept = sorted(
+        kept + _file_numbers(text) + glued_to_a_word(text, "de") + unsaid_unit_powers(text, "de")
+    )
     dates = _dates(text, after)
     found = pick(
         [

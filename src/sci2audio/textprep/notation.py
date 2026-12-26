@@ -405,6 +405,24 @@ SUPER_DIGIT = {char: str(n) for n, char in enumerate(SUPERSCRIPTS)}
 # a power ends where its superscripts end: "10⁶⁻⁴" is no power the voice could say
 SUPER = f"[⁺⁻]?[{SUPERSCRIPTS}]+(?![⁺⁻^])"
 RAISED = "[⁰¹²³⁴⁵⁶⁷⁸⁹]"
+# what a unit's power is not said for, by the language's decimal mark, since print does not
+# say what is meant or half of it would be a wrong power: a chain of powers ("m^2^3", #2281),
+# and a decimal power with a number, a ratio's colon, an "x" or another letter glued after it
+# ("s^2,5-3", "m^-1.5:3", "s^2,5x", #2285). The match runs to the end of what is glued.
+_ONE_POWER = (
+    r"(?:\^(?:\{[+\u2212-]?\d++\}|\([+\u2212-]?\d++\)|[+\u2212-]?\d++)"
+    f"|[⁺⁻]?[{SUPERSCRIPTS}]++)"
+)
+UNSAID_UNIT_POWER = {
+    mark: re.compile(
+        rf"{_ONE_POWER}(?:{_ONE_POWER}|\^)+"
+        rf"|\^[\u2212-]?(?:0|[1-9]\d*+){re.escape(mark)}\d++"
+        r"(?:[\w⁺⁻^]|[.,](?=\w)|:(?=\d)|-\n?(?=\d))+"
+    )
+    for mark in ".,"
+}
+# the letters of a unit right before its power, a micro or degree sign with them
+UNIT_LETTERS_BEFORE = re.compile(r"(?:\u00b0|[^\W\d_])+\Z")
 # right after a number's power, and right after a power of ten: "110⁴", "3.10⁴", "3,10⁴" or
 # "x10⁴" is no power of ten
 AFTER_A_POWER = "|".join(f"(?<=\\d{sign}{RAISED}{{{n}}})" for sign in ("", "[⁺⁻]") for n in (1, 2))
@@ -467,7 +485,8 @@ POWER_RANGE = re.compile(
 )
 # a letter (no digit) glued to a number; the hyphen ranges of both languages read their range
 # before one only where the units step reads a unit there (#1932)
-GLUED_LETTER = re.compile(r"[^\W\d_]")
+# ... or a slash and a unit, a rate ("20-30/min", #2666)
+GLUED_LETTER = re.compile(r"/?[^\W\d_]")
 # a hyphen between two plain numbers that are not part of a longer chain; after a full stop
 # only an abbreviation's (`english_ranges`). A letter glued to the second number ends the
 # chain too, but `english_ranges` reads the range only where a unit is glued there

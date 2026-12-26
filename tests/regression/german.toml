@@ -9677,6 +9677,8 @@ expected = [
     "Methoden",
 ]
 
+# ---- #2247, #2248, #2249, #2281, #2285 every printed form of a unit's power --------------------
+
 [[case]]
 id = "de-citations-a-word-an-abbreviation-reads-as-is-no-author-name"
 audit = 0
@@ -10294,4 +10296,190 @@ blocks = [
 ]
 expected = [
     "Ein GAN, kurz für Generatives Adversariales Netz, wird genutzt.",
+]
+
+[[case]]
+id = "de-citations-a-join-word-before-a-bracket-that-stays-as-printed-stays"
+audit = 0
+issue = 2579
+language = "de"
+goal = "Ein Bindewort zwischen einer Quellenklammer als Einschub und einer folgenden Klammer, die wie gedruckt bleibt ('Eis (Müller, 2019) und (in geringerem Maße) Wasser'), gehört zum Satz und bleibt in beiden Läufen erhalten, wie in #2227; nur nach einem Paarwort ('sowohl … als auch', 'zwischen', 'beide') schließt sich die Klammer an (#2579, Entscheid vom 25. Dez. 2026). Vor einer Quellenklammer als Einschub geht das Bindewort weiter mit ihr ('Es gilt (RNN) und (Lee, 2020) hier.' -> 'Es gilt (RNN) hier.'), und eine Mischklammer mit Quelle ('(RNNGs; Dyer et al., 2016)') schließt Quellenläufe weiter auf beiden Seiten an (#2016, #2141)."
+blocks = [
+    { kind = "paragraph", text = "Es gilt für Eis (Müller, 2019) und (in geringerem Maße) Wasser." },
+    { kind = "paragraph", text = "Es gilt für Eis (Müller, 2019) oder (zumindest) Schnee." },
+    { kind = "paragraph", text = "Es gilt für Eis (Müller, 2019) sowie (teilweise) Schnee." },
+    { kind = "paragraph", text = "Es gilt für CNNs (Müller, 2019) und (RNN) Modelle." },
+    { kind = "paragraph", text = "Wir testeten Eis (Müller, 2019), und (wie erwartet) schmolz es." },
+    { kind = "paragraph", text = "Es gilt für Eis (Müller, 2019), (Weber, 2020) und (in geringerem Maße) Wasser." },
+    { kind = "paragraph", text = "Sowohl (Müller, 2019) als auch (RNN) zeigen dies." },
+    { kind = "paragraph", text = "Es liegt zwischen (Müller, 2019) und (RNN)." },
+    { kind = "paragraph", text = "Wir nutzen ein LSTM (Langzeitgedächtnis), und (Müller, 2019) zeigte dies." },
+    { kind = "paragraph", text = "Es gilt (Müller, 2019) und (RNNGs; Dyer et al., 2016) hier." },
+    { kind = "paragraph", text = "Es gilt (RNN) und (Lee, 2020) hier." },
+]
+expected = [
+    "Es gilt für Eis und (in geringerem Maße) Wasser.",
+    "Es gilt für Eis oder (zumindest) Schnee.",
+    "Es gilt für Eis sowie (teilweise) Schnee.",
+    "Es gilt für CNNs und (RNN) Modelle.",
+    "Wir testeten Eis, und (wie erwartet) schmolz es.",
+    "Es gilt für Eis und (in geringerem Maße) Wasser.",
+    "Sowohl Müller als auch (RNN) zeigen dies.",
+    "Es liegt zwischen Müller und (RNN).",
+    "Wir nutzen ein LSTM (Langzeitgedächtnis), und Müller zeigte dies.",
+    "Es gilt (RNNGs) hier.",
+    "Es gilt (RNN) hier.",
+]
+
+[[case]]
+id = "de-units-a-raised-negative-power-is-part-of-its-compound"
+audit = 0
+issue = 2247
+language = "de"
+goal = "Ein hochgestelltes Minus ist nie eine Fußnotenmarke, also liest sich eine hochgestellte negative Potenz einer Einheit wie ihre Caret-Form (Entscheidung vom 25. Dez. 2026, #2247): '2 s⁻⁵' ist '2 pro Sekunde hoch 5' statt '2 Sekunden⁻⁵', nach 'je' wie gedruckt 'je Sekunde hoch minus 5'. Unverändert: '2 m⁴' und eine negative Potenz mit zwei Ziffern ('cm⁻¹²'), deren letzte eine Quellennummer sein kann."
+blocks = [
+    { kind = "paragraph", text = "Es sind 2 s⁻⁵ hier." },
+    { kind = "paragraph", text = "Es sind 2 m s⁻⁵ hier." },
+    { kind = "paragraph", text = "Es sind 2 cm⁻⁴ hier." },
+    { kind = "paragraph", text = "Es stieg je s⁻⁵ hier." },
+    { kind = "paragraph", text = "Es sind 5,67 × 10⁻⁸ W m⁻² K⁻⁴ hier." },
+    { kind = "paragraph", text = "Es sind 2 s⁻¹ und 2 m⁻² hier." },
+    { kind = "paragraph", text = "Es sind 2 m⁴ hier." },
+    { kind = "paragraph", text = "Es sind 1650 cm⁻¹² hier." },
+]
+expected = [
+    "Es sind 2 pro Sekunde hoch 5 hier.",
+    "Es sind 2 Meter pro Sekunde hoch 5 hier.",
+    "Es sind 2 pro Zentimeter hoch 4 hier.",
+    "Es stieg je Sekunde hoch minus 5 hier.",
+    "Es sind 5 Komma 6 7 mal 10 hoch minus 8 Watt pro Quadratmeter pro Kelvin hoch 4 hier.",
+    "Es sind 2 pro Sekunde und 2 pro Quadratmeter hier.",
+    "Es sind 2 m⁴ hier.",
+    "Es sind 1650 cm⁻¹² hier.",
+]
+
+[[case]]
+id = "de-units-a-raised-power-after-pro-before-a-hyphen"
+audit = 0
+issue = 2249
+language = "de"
+goal = "Eine hochgestellte Potenz beendet die Einheit nach 'pro' vor einem Bindestrich und einem Wort wie eine Caret-Potenz (#2174; Entscheidung vom 25. Dez. 2026, #2249): 'pro m²-Gruppe' ist in beiden Läufen 'pro Quadratmeter-Gruppe' statt 'pro m Quadrat-Gruppe'. Unverändert: 'pro A-Gruppe'."
+blocks = [
+    { kind = "paragraph", text = "Der Preis pro m²-Wohnfläche steigt." },
+    { kind = "paragraph", text = "Es kostet mehr pro m²-Gruppe hier." },
+    { kind = "paragraph", text = "Es kostet mehr pro m³-Einheit hier." },
+    { kind = "paragraph", text = "Es stieg pro m⁻¹-Gruppe hier." },
+    { kind = "paragraph", text = "Es stieg pro m^2-Gruppe hier." },
+    { kind = "paragraph", text = "Es stieg pro A-Gruppe hier." },
+]
+expected = [
+    "Der Preis pro Quadratmeter-Wohnfläche steigt.",
+    "Es kostet mehr pro Quadratmeter-Gruppe hier.",
+    "Es kostet mehr pro Kubikmeter-Einheit hier.",
+    "Es stieg pro Meter hoch minus 1-Gruppe hier.",
+    "Es stieg pro Quadratmeter-Gruppe hier.",
+    "Es stieg pro A-Gruppe hier.",
+]
+
+[[case]]
+id = "de-units-a-chain-of-powers-stays-as-printed"
+audit = 0
+issue = 2281
+language = "de"
+goal = "Eine Kette von Caret-Potenzen nach einer Einheit bleibt samt Einheit wie gedruckt (Entscheidung vom 25. Dez. 2026, #2281): '2 m^2^3' las sich '2 Quadratmeter^3', eine falsche Potenz."
+blocks = [
+    { kind = "paragraph", text = "Es sind 2 m^2^3 hier." },
+    { kind = "paragraph", text = "Es sind 2 kg^2^3 hier." },
+    { kind = "paragraph", text = "Es stieg pro m^2^3 hier." },
+    { kind = "paragraph", text = "Es sind 2 m^2 hier." },
+]
+expected = [
+    "Es sind 2 m^2^3 hier.",
+    "Es sind 2 kg^2^3 hier.",
+    "Es stieg pro m^2^3 hier.",
+    "Es sind 2 Quadratmeter hier.",
+]
+
+[[case]]
+id = "de-units-a-decimal-power-inside-a-compound"
+audit = 0
+issue = 2285
+language = "de"
+goal = "Eine Einheit nach einer Caret-Potenz mit Nachkommastellen gehört zum selben Kompositum (Entscheidung vom 25. Dez. 2026, #2285): '2 m^-1,5/s' ist '2 pro Meter hoch 1 Komma 5 pro Sekunde' in beiden Läufen. Stünden die Wörter der Einheit vor der gedruckten Zahl ('m^-1,5 kg'), bleibt der ganze Ausdruck wie gedruckt."
+blocks = [
+    { kind = "paragraph", text = "Es sind 2 m^-1,5/s hier." },
+    { kind = "paragraph", text = "Es sind 2 kg m^-1,5 s^-1 hier." },
+    { kind = "paragraph", text = "Es sind 2 m^1,5/s hier." },
+    { kind = "paragraph", text = "Es sind 2 m^1,5 und 3 s hier." },
+    { kind = "paragraph", text = "Es sind 2 m^-1,5 kg hier." },
+]
+expected = [
+    "Es sind 2 pro Meter hoch 1 Komma 5 pro Sekunde hier.",
+    "Es sind 2 Kilogramm pro Meter hoch 1 Komma 5 pro Sekunde hier.",
+    "Es sind 2 Meter hoch 1 Komma 5 pro Sekunde hier.",
+    "Es sind 2 Meter hoch 1 Komma 5 und 3 Sekunden hier.",
+    "Es sind 2 m^-1,5 kg hier.",
+]
+
+[[case]]
+id = "de-units-a-decimal-power-with-something-glued-to-it"
+audit = 0
+issue = 2285
+language = "de"
+goal = "Klebt an der Potenz mit Nachkommastellen ein Bindestrich mit Ziffer, der Doppelpunkt eines Verhältnisses oder ein 'x', sagt der Druck nicht, was gemeint ist: Einheit, Potenz und Angeklebtes bleiben in beiden Läufen wie gedruckt (Entscheidung vom 25. Dez. 2026, #2285)."
+blocks = [
+    { kind = "paragraph", text = "Es sind 2 m^-1,5-2,5 hier." },
+    { kind = "paragraph", text = "Es sind 2 s^2,5-3 hier." },
+    { kind = "paragraph", text = "Es sind 2 s^2,5:3 hier." },
+    { kind = "paragraph", text = "Es sind 2 s^2,5x hier." },
+    { kind = "paragraph", text = "Es stieg pro s^-1,5-3 hier." },
+    { kind = "paragraph", text = "Es sind 2 s^2,5 hier." },
+]
+expected = [
+    "Es sind 2 m^-1,5-2,5 hier.",
+    "Es sind 2 s^2,5-3 hier.",
+    "Es sind 2 s^2,5:3 hier.",
+    "Es sind 2 s^2,5x hier.",
+    "Es stieg pro s^-1,5-3 hier.",
+    "Es sind 2 Sekunden hoch 2 Komma 5 hier.",
+]
+
+[[case]]
+id = "de-units-a-number-a-slash-and-a-unit-are-a-rate"
+audit = 0
+issue = 2666
+language = "de"
+goal = "Eine Zahl, ein Schrägstrich direkt daran und eine Einheit oder ein Zeitwort sind eine Rate."
+blocks = [
+    { kind = "paragraph", text = "Der Puls lag bei 72/min." },
+    { kind = "paragraph", text = "Es waren 4,5 × 10⁹/l davon." },
+    { kind = "paragraph", text = "Sie übten 3-5/Woche." },
+    { kind = "paragraph", text = "Siehe 5/a dort." },
+]
+expected = [
+    "Der Puls lag bei 72 pro Minute.",
+    "Es waren 4 Komma 5 mal 10 hoch 9 pro Liter davon.",
+    "Sie übten 3 bis 5 pro Woche.",
+    "Siehe 5/a dort.",
+]
+
+[[case]]
+id = "de-units-j-with-a-full-stop-is-years"
+audit = 0
+issue = 2664
+language = "de"
+goal = "'J.' nach einer Zahl ist 'Jahre', wo der Satz weitergeht; am Satzende bleibt es Joule."
+blocks = [
+    { kind = "paragraph", text = "Die Patienten (18–65 J., 52 % w) kamen." },
+    { kind = "paragraph", text = "Die Kohorte wurde 5 J. beobachtet." },
+    { kind = "paragraph", text = "Es war nach 1 J. vorbei." },
+    { kind = "paragraph", text = "Das ist eine Energie von 5 J." },
+    { kind = "paragraph", text = "Es braucht 5 J Energie." },
+]
+expected = [
+    "Die Patienten (18 bis 65 Jahre, 52 Prozent w) kamen.",
+    "Die Kohorte wurde 5 Jahre beobachtet.",
+    "Es war nach einem Jahr vorbei.",
+    "Das ist eine Energie von 5 Joule.",
+    "Es braucht 5 Joule Energie.",
 ]

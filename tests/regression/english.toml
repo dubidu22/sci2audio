@@ -11081,7 +11081,7 @@ expected = [
     "It needs 10 to the power of 8 x squared steps, 10 to the power of 8 y x squared steps and 3 times 10 to the power of 4 n squared steps.",
     "We saw 2 times 10 to the power of 5 in total, 1e5 in total and 1e3 cells.",
     "See Table 10 to the power of 3 m and Table 1e3 m.",
-    "Take 10 to the power of 8 metres x squared or 10 to the power of 8 seconds to the power of minus 5 here.",
+    "Take 10 to the power of 8 metres x squared or 10 to the power of 8 per second to the power of 5 here.",
 ]
 
 [[case]]
@@ -11678,6 +11678,8 @@ expected = [
     "Methods",
 ]
 
+# ---- #2247, #2248, #2249, #2281, #2285 every printed form of a unit's power --------------------
+
 [[case]]
 id = "citations-a-word-an-abbreviation-reads-as-is-no-author-name"
 audit = 0
@@ -12216,4 +12218,199 @@ expected = [
     "CI, short for Continuous Integration, is used.",
     "The confidence interval 1.2 to 3.4 was wide.",
     "The confidence interval (see Table 2) was wide.",
+]
+
+[[case]]
+id = "citations-a-join-word-before-a-bracket-that-stays-as-printed-stays"
+audit = 0
+issue = 2579
+goal = "A join word between an aside citation and a following bracket that stays as printed ('ice (Smith, 2019) and (to a lesser degree) water') belongs to the sentence and stays on both runs, as in #2227; the bracket joins a preceding citation only where a pair word ('both', 'between', 'either') needs both items (#2579, ruling of 25 Dec 2026). A kept bracket before an aside citation still drops the join word ('It holds (RNN) and (Lee, 2020) here.' -> 'It holds (RNN) here.'), and a mixed short-form bracket that holds a citation ('(RNNGs; Dyer et al., 2016)') still joins citation runs on both sides (#2016, #2141)."
+blocks = [
+    { kind = "paragraph", text = "It holds for ice (Smith, 2019) and (to a lesser degree) water." },
+    { kind = "paragraph", text = "It holds for ice (Smith, 2019) or (at least) snow." },
+    { kind = "paragraph", text = "It occurs in dogs (Smith, 2019) and (rarely) in cats." },
+    { kind = "paragraph", text = "It works for CNNs (Smith, 2019) and (RNN) models." },
+    { kind = "paragraph", text = "We tested ice (Smith, 2019), and (as expected) it melted." },
+    { kind = "paragraph", text = "It holds for ice (Smith, 2019), (Lee, 2020) and (to a lesser degree) water." },
+    { kind = "paragraph", text = "Both (Smith, 2019) and (RNN) show it." },
+    { kind = "paragraph", text = "It lies between (Smith, 2019) and (RNN)." },
+    { kind = "paragraph", text = "We use an LSTM (long short-term memory), and (Lee, 2020) showed this." },
+    { kind = "paragraph", text = "It holds (Smith, 2019) and (RNNGs; Dyer et al., 2016) here." },
+    { kind = "paragraph", text = "It holds (RNN) and (Lee, 2020) here." },
+]
+expected = [
+    "It holds for ice and (to a lesser degree) water.",
+    "It holds for ice or (at least) snow.",
+    "It occurs in dogs and (rarely) in cats.",
+    "It works for CNNs and (RNN) models.",
+    "We tested ice, and (as expected) it melted.",
+    "It holds for ice and (to a lesser degree) water.",
+    "Both Smith and (RNN) show it.",
+    "It lies between Smith and (RNN).",
+    "We use an LSTM, short for long short-term memory, and Lee showed this.",
+    "It holds (RNNGs) here.",
+    "It holds (RNN) here.",
+]
+
+[[case]]
+id = "units-a-raised-negative-power-is-part-of-its-compound"
+audit = 0
+issue = 2247
+language = "en"
+goal = "A raised minus sign is never a footnote mark, so a superscript negative power on a unit reads as its caret twin (ruling of 25 Dec 2026, #2247): '2 s⁻⁵' is '2 per second to the power of 5', where it read '2 seconds⁻⁵', in a compound too ('W m⁻² K⁻⁴'), and after a printed 'per' as printed ('per second to the power of minus 5'). Unchanged: a positive superscript power other than ² and ³ ('2 m⁴'), and a negative one of two digits ('cm⁻¹²'), whose last digit may be the number of a source."
+blocks = [
+    { kind = "paragraph", text = "It is 2 s⁻⁵ here." },
+    { kind = "paragraph", text = "It is 2 m s⁻⁵ here." },
+    { kind = "paragraph", text = "It is 2 cm⁻⁴ here." },
+    { kind = "paragraph", text = "It rose per s⁻⁵ here." },
+    { kind = "paragraph", text = "It is 5.67 × 10⁻⁸ W m⁻² K⁻⁴ here." },
+    { kind = "paragraph", text = "It is 2 s⁻¹ and 2 m⁻² here." },
+    { kind = "paragraph", text = "It is 2 m⁴ here." },
+    { kind = "paragraph", text = "It is 1650 cm⁻¹² here." },
+]
+expected = [
+    "It is 2 per second to the power of 5 here.",
+    "It is 2 metres per second to the power of 5 here.",
+    "It is 2 per centimetre to the power of 4 here.",
+    "It rose per second to the power of minus 5 here.",
+    "It is 5.67 times 10 to the power of minus 8 watts per square metre per kelvin to the power of 4 here.",
+    "It is 2 per second and 2 per square metre here.",
+    "It is 2 m⁴ here.",
+    "It is 1650 cm⁻¹² here.",
+]
+
+[[case]]
+id = "units-a-caret-power-in-parentheses-or-with-a-plus-on-a-longer-unit"
+audit = 0
+issue = 2248
+language = "en"
+goal = "A caret power in parentheses or with a plus sign reads after a unit of more than one letter as it reads after a one-letter unit ('2 m^(5)') and in German (#1364; ruling of 25 Dec 2026, #2248): '2 kg^(5)' is '2 kilograms to the power of 5', where the power stayed as printed after the unit's word."
+blocks = [
+    { kind = "paragraph", text = "It is 2 kg^(5) here." },
+    { kind = "paragraph", text = "It is 2 kg^+5 here." },
+    { kind = "paragraph", text = "It is 5 euros per kg^(2) here." },
+    { kind = "paragraph", text = "It is 2 cm^(-2) here." },
+    { kind = "paragraph", text = "It is 2 m^(5) here." },
+]
+expected = [
+    "It is 2 kilograms to the power of 5 here.",
+    "It is 2 kilograms to the power of 5 here.",
+    "It is 5 euros per kilogram squared here.",
+    "It is 2 centimetres to the power of minus 2 here.",
+    "It is 2 metres to the power of 5 here.",
+]
+
+[[case]]
+id = "units-a-raised-power-after-per-before-a-hyphen"
+audit = 0
+issue = 2249
+language = "en"
+goal = "A superscript power ends the unit after 'per' before a hyphen and a word as a caret power does (#2174; ruling of 25 Dec 2026, #2249), so 'per m²-group' is 'per square metre-group' on both runs, where the first run read 'per m squared-group'. Unchanged: a unit with no power ('per A-group', 'per kg-unit')."
+blocks = [
+    { kind = "paragraph", text = "It rose per m²-group here." },
+    { kind = "paragraph", text = "It rose per m³-unit here." },
+    { kind = "paragraph", text = "It rose per m⁻¹-group here." },
+    { kind = "paragraph", text = "It rose per m^2-group here." },
+    { kind = "paragraph", text = "It rose per A-group here." },
+    { kind = "paragraph", text = "It rose per kg-unit here." },
+]
+expected = [
+    "It rose per square metre-group here.",
+    "It rose per cubic metre-unit here.",
+    "It rose per metre to the power of minus 1-group here.",
+    "It rose per square metre-group here.",
+    "It rose per A-group here.",
+    "It rose per kg-unit here.",
+]
+
+[[case]]
+id = "units-a-chain-of-powers-stays-as-printed"
+audit = 0
+issue = 2281
+language = "en"
+goal = "A caret chain after a unit stays as printed whole, the unit too, as the numbers step leaves 'x^2^3' (#2187; ruling of 25 Dec 2026, #2281): '2 m^2^3' read '2 square metres^3', half the chain, which is a wrong power."
+blocks = [
+    { kind = "paragraph", text = "It is 2 m^2^3 here." },
+    { kind = "paragraph", text = "It is 2 kg m^2^3 here." },
+    { kind = "paragraph", text = "It rose per m^2^3 here." },
+    { kind = "paragraph", text = "It is 2 m²^3 here." },
+    { kind = "paragraph", text = "It is 2 m^2 here." },
+]
+expected = [
+    "It is 2 m^2^3 here.",
+    "It is 2 kg m^2^3 here.",
+    "It rose per m^2^3 here.",
+    "It is 2 m²^3 here.",
+    "It is 2 square metres here.",
+]
+
+[[case]]
+id = "units-a-decimal-power-inside-a-compound"
+audit = 0
+issue = 2285
+language = "en"
+goal = "A unit joined after a decimal caret power is one compound with it (ruling of 25 Dec 2026, #2285): '2 kg m^-1.5 s^-1' is '2 kilograms per metre to the power of 1.5 per second', where it read '2 kilograms per metre.5 s to the power of minus 1'. A unit whose words would stand before the printed number ('m^-1.5 kg') leaves the whole expression as printed."
+blocks = [
+    { kind = "paragraph", text = "It is 2 kg m^-1.5 s^-1 here." },
+    { kind = "paragraph", text = "It is 2 m^-1.5/s here." },
+    { kind = "paragraph", text = "It is 2 m^1.5/s here." },
+    { kind = "paragraph", text = "It is 2 m^1.5/(kg s) here." },
+    { kind = "paragraph", text = "It is 2 m^1.5 and 3 s here." },
+    { kind = "paragraph", text = "It is 2 m^-1.5 kg here." },
+]
+expected = [
+    "It is 2 kilograms per metre to the power of 1.5 per second here.",
+    "It is 2 per metre to the power of 1.5 per second here.",
+    "It is 2 metres to the power of 1.5 per second here.",
+    "It is 2 metres to the power of 1.5 per kilogram per second here.",
+    "It is 2 metres to the power of 1.5 and 3 seconds here.",
+    "It is 2 m^-1.5 kg here.",
+]
+
+[[case]]
+id = "units-a-decimal-power-with-something-glued-to-it"
+audit = 0
+issue = 2285
+language = "en"
+goal = "A hyphen and a digit, a ratio's colon or an 'x' glued after a unit's decimal power: print does not say what is meant, so the unit, its power and what is glued to it stay as printed on both runs, never read in part (ruling of 25 Dec 2026, #2285): '2 s^2.5-3' read '2 seconds squared.5 to 3'."
+blocks = [
+    { kind = "paragraph", text = "It is 2 s^2.5-3 here." },
+    { kind = "paragraph", text = "It is 2 s^2.5:3 here." },
+    { kind = "paragraph", text = "It is 2 s^2.5x here." },
+    { kind = "paragraph", text = "It rose per m^-1.5-3 here." },
+    { kind = "paragraph", text = "It rose per m^-1.5:3 here." },
+    { kind = "paragraph", text = "It is 2 s^2.5 here." },
+]
+expected = [
+    "It is 2 s^2.5-3 here.",
+    "It is 2 s^2.5:3 here.",
+    "It is 2 s^2.5x here.",
+    "It rose per m^-1.5-3 here.",
+    "It rose per m^-1.5:3 here.",
+    "It is 2 seconds to the power of 2.5 here.",
+]
+
+[[case]]
+id = "units-a-number-a-slash-and-a-unit-are-a-rate"
+audit = 0
+issue = 2666
+language = "en"
+goal = "A number, a glued slash and a unit or a word of time are a rate; a lone letter or anything else after the slash stays as printed."
+blocks = [
+    { kind = "paragraph", text = "The heart rate was 72/min." },
+    { kind = "paragraph", text = "It held 4500/mm³ of them." },
+    { kind = "paragraph", text = "The count was 4.5 × 10^9/L." },
+    { kind = "paragraph", text = "Breathing slowed to 20-30/min." },
+    { kind = "paragraph", text = "They trained 3-5/week." },
+    { kind = "paragraph", text = "See 3/a and 1-3/b." },
+    { kind = "paragraph", text = "Figure 3/min stays." },
+]
+expected = [
+    "The heart rate was 72 per minute.",
+    "It held 4500 per cubic millimetre of them.",
+    "The count was 4.5 times 10 to the power of 9 per litre.",
+    "Breathing slowed to 20 to 30 per minute.",
+    "They trained 3 to 5 per week.",
+    "See 3/a and 1-3/b.",
+    "Figure 3/min stays.",
 ]

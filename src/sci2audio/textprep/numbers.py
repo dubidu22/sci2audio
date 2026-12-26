@@ -99,7 +99,9 @@ from sci2audio.textprep.numbers_de import (
     read_with_its_unit,
     tildes_read_after,
     unit_glued,
+    unit_powers,
     unit_read_after_per,
+    unsaid_unit_powers,
     x_read_after,
 )
 from sci2audio.textprep.readings import (
@@ -667,7 +669,8 @@ def find_numbers(
             break
         power_xs += more
     # a range glued to a word's full stop is left whole, for the citations step (#1807)
-    found = outside_glued_runs(found, glued_to_a_word(text, "en"))
+    glued = sorted(glued_to_a_word(text, "en") + unsaid_unit_powers(text, "en"))
+    found = outside_glued_runs(found, glued)
     kept = set(found)
     return pick(
         [
@@ -1103,10 +1106,17 @@ def _powers(text: str, plain: str, x_read: Callable[[str, int], bool]) -> list[C
             continue
         if match["unit"] is not None and not unit_glued(plain, match.end(), "en"):
             continue  # "10^2m": the letter may go on the power, so it is left as printed
-        words = _letter_power(exponent) if match["base"].isalpha() else None
-        words = words or f" to the power of {exponent_words(exponent)}"
+        words = (
+            _power_words(exponent)
+            if match["base"].isalpha()
+            else f" to the power of {exponent_words(exponent)}"
+        )
         base = None if match["base"].isalpha() else match.start("base")
         found.append((Candidate(start, end, words, _power_reason(text, match, words)), base))
+    caret = {c.start for c, _base in found}
+    found += [
+        (c, None) for c in unit_powers(text, plain, "en", _power_words) if c.start not in caret
+    ]
     for match in _LETTER_POWER.finditer(plain):
         if match["base"] in SQUARED_STATISTICS and match["exp"] == "²":
             continue
@@ -1191,6 +1201,11 @@ def _unit_reads(text: str, chain: int, base: int) -> bool:
 
 def _letter_power(exponent: str) -> str | None:
     return {"2": " squared", "3": " cubed"}.get(exponent)
+
+
+def _power_words(exponent: str) -> str:
+    """The words for a power after a letter or a unit."""
+    return _letter_power(exponent) or f" to the power of {exponent_words(exponent)}"
 
 
 def _power_reason(text: str, match: re.Match[str], words: str) -> str:
