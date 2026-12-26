@@ -413,6 +413,7 @@ def test_the_abbreviated_nouns_an_ordinal_reads_before() -> None:
     assert _abbreviated_nouns() == {
         "Aufl": "Auflage",
         "Ausg": "Ausgabe",
+        "Hj": "Halbjahr",
         "Jh": "Jahrhundert",
         "Jhd": "Jahrhundert",
         "Jhdt": "Jahrhundert",

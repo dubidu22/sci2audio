@@ -2154,11 +2154,13 @@ def _times(text: str) -> list[Candidate]:
     for match in _TIME.finditer(text):
         ahead = None if match["uhr"] else _TIME_AHEAD.match(text, match.end())
         if ahead is not None:
-            first = _time_words(match)
-            found.append(
-                Candidate(*match.span(), first, f'time "{match.group()}" read as "{first}"')
-            )
-            second = _TIME.match(text[match.end() + 1 :]) if ahead["hyphen"] else None
+            if _unit_left_alone(text, ahead.end()) or _x_left_alone(text, ahead.end()):
+                continue  # "9.00 bis 12.30 Uhr N": the second time is left, so the first is too
+            words = _time_words(match)
+            reason = f'time "{match.group()}" read as "{words}"'
+            found.append(Candidate(*match.span(), words, reason))
+            after_dash = text[match.end() + 1 : match.end() + 1 + WINDOW]
+            second = _TIME.match(after_dash) if ahead["hyphen"] else None
             if second is not None:
                 start, end = match.end(), match.end() + 1 + second.end()
                 words = f" bis {_time_words(second)}"
@@ -2215,10 +2217,12 @@ def _ratios(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
         if standard_year(text, match):
             continue
         start = match.end("a")
-        words = f"{match['a']} zu {match['b']}"
-        found.append(
-            Candidate(start, start + 1, " zu ", f'ratio "{match.group()}" read as "{words}"')
-        )
+        words = f"{match['a']} zu {match['b'].replace('.', '')}"
+        reason = f'ratio "{match.group()}" read as "{words}"'
+        if "." in match["b"]:  # a scale: joined, as the thousands rule joins it on a second run
+            found.append(Candidate(start, match.end(), words[len(match["a"]) :], reason))
+        else:
+            found.append(Candidate(start, start + 1, " zu ", reason))
     return found
 
 

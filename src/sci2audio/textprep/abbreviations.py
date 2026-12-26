@@ -150,7 +150,10 @@ class AbbreviationStep(TextStep):
                         not entry.after_page
                         or _stands_after(_PAGE_BEFORE, text, match.start(), removals)
                     )
-                    and (not entry.after_number or _NUMBER_BEFORE.search(text, 0, match.start()))
+                    and (
+                        not entry.after_number
+                        or _NUMBER_BEFORE.search(text, max(0, match.start() - 2), match.start())
+                    )
                     and (
                         not entry.after_sentence
                         or _stands_after(_SENTENCE_BEFORE, text, match.start(), removals)
