@@ -619,6 +619,12 @@ plural = "Bar"
 gender = "n"
 
 [[unit]]
+printed = ["mmHg", "mm Hg"]
+singular = "Millimeter Quecksilbersäule"
+plural = "Millimeter Quecksilbersäule"
+gender = "m"
+
+[[unit]]
 printed = ["mbar"]
 singular = "Millibar"
 plural = "Millibar"

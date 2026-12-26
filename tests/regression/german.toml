@@ -2848,7 +2848,7 @@ blocks = [
     { kind = "paragraph", text = "1 Universität Hamburg 2 Universität Bremen" },
     { kind = "paragraph", text = "Eingereicht 2 Mär 2020" },
 ]
-expected = ["Jana Rot, Anna Lee", "Universität Hamburg Universität Bremen", "Eingereicht 2 Mär 2020"]
+expected = ["Jana Rot, Anna Lee", "Universität Hamburg Universität Bremen", "Eingereicht 2 März 2020"]
 
 [[case]]
 id = "de-affiliation-numbers-the-real-number-after-a-full-stop"
@@ -10449,4 +10449,127 @@ expected = [
     "Es war nach einem Jahr vorbei.",
     "Das ist eine Energie von 5 Joule.",
     "Es braucht 5 Joule Energie.",
+]
+
+[[case]]
+id = "de-units-m-beside-w-counts-men"
+audit = 0
+issue = 2667
+language = "de"
+goal = "'m' neben 'w' zählt Männer, nie Meter; 'W' allein ist Watt."
+blocks = [
+    { kind = "paragraph", text = "Die Stichprobe (60 w; 60 m) war klein." },
+    { kind = "paragraph", text = "Es kamen 20 Personen (12 m, 7 w, 1 d)." },
+    { kind = "paragraph", text = "Das Kabel hat 10 m, 5 W Verlust." },
+    { kind = "paragraph", text = "Nach 3 d, 5 m weiter war Schluss." },
+]
+expected = [
+    "Die Stichprobe (60 weiblich; 60 männlich) war klein.",
+    "Es kamen 20 Personen (12 männlich, 7 weiblich, 1 divers).",
+    "Das Kabel hat 10 Meter, 5 Watt Verlust.",
+    "Nach 3 d, 5 Meter weiter war Schluss.",
+]
+
+[[case]]
+id = "de-units-a-blood-pressure-is-zu"
+audit = 0
+issue = 2670
+language = "de"
+goal = "Ein Blutdruck vor mmHg liest 'zu' und die Einheit."
+blocks = [
+    { kind = "paragraph", text = "Der Blutdruck lag bei 120/80 mmHg." },
+    { kind = "paragraph", text = "Er sank um 5 mmHg." },
+]
+expected = [
+    "Der Blutdruck lag bei 120 zu 80 Millimeter Quecksilbersäule.",
+    "Er sank um 5 Millimeter Quecksilbersäule.",
+]
+
+[[case]]
+id = "de-abbreviations-a-short-month-beside-a-day-or-a-year"
+audit = 0
+issue = 2669
+language = "de"
+goal = "Ein kurzer Monat neben Tag oder Jahr wird ausgesprochen; 'Jan' allein ist ein Name."
+blocks = [
+    { kind = "paragraph", text = "Die Studie lief Jan.–März 2020." },
+    { kind = "paragraph", text = "Am 12. Dez. begann es." },
+    { kind = "paragraph", text = "Der Stand ist Okt. 2020." },
+    { kind = "paragraph", text = "Jan Müller schrieb es." },
+]
+expected = [
+    "Die Studie lief Januar bis März 2020.",
+    "Am zwölften Dezember begann es.",
+    "Der Stand ist Oktober 2020.",
+    "Jan Müller schrieb es.",
+]
+
+[[case]]
+id = "de-numbers-ordinals-of-one-noun-share-its-case"
+audit = 0
+issue = 2672
+language = "de"
+goal = "Ordnungszahlen vor einem Wort teilen seinen Fall."
+blocks = [
+    { kind = "paragraph", text = "Im 19. und 20. Jahrhundert war das so." },
+    { kind = "paragraph", text = "Im 19./20. Jh. war das üblich." },
+    { kind = "paragraph", text = "Er kam am 3., 4. und 5. Mai." },
+    { kind = "paragraph", text = "Sie ging in die 1. und 2. Klasse." },
+    { kind = "paragraph", text = "Es waren 3. und 4. Die Studie folgt." },
+]
+expected = [
+    "Im neunzehnten und zwanzigsten Jahrhundert war das so.",
+    "Im neunzehnten und zwanzigsten Jahrhundert war das üblich.",
+    "Er kam am dritten, vierten und fünften Mai.",
+    "Sie ging in die erste und zweite Klasse.",
+    "Es waren 3. und 4. Die Studie folgt.",
+]
+
+[[case]]
+id = "de-numbers-a-bible-verse-is-no-decimal"
+audit = 0
+issue = 2668
+language = "de"
+goal = "Kapitel und Vers nach dem Namen eines Buches sind keine Dezimalzahl."
+blocks = [
+    { kind = "paragraph", text = "In Joh 3,16 steht es." },
+    { kind = "paragraph", text = "Vgl. Mt 5,3–12 und Röm 8,28." },
+    { kind = "paragraph", text = "In 1 Kor 13,4–7 auch." },
+    { kind = "paragraph", text = "Johannes 3,5 Punkte hatte er." },
+    { kind = "paragraph", text = "Das Gen 1,5 ist gemeint." },
+]
+expected = [
+    "In Johannes 3, 16 steht es.",
+    "Vergleiche Matthäus 5, 3 bis 12 und Römer 8, 28.",
+    "In 1 Korinther 13, 4 bis 7 auch.",
+    "Johannes 3 Komma 5 Punkte hatte er.",
+    "Das Gen 1 Komma 5 ist gemeint.",
+]
+
+[[case]]
+id = "de-numbers-a-dash-between-bracketed-labels-is-bis"
+audit = 0
+issue = 2671
+language = "de"
+goal = "Der Strich zwischen zwei Nummern in Klammern ist 'bis'; 'Gln.' sind Gleichungen."
+blocks = [
+    { kind = "paragraph", text = "Siehe Gln. (4)–(6) dazu." },
+]
+expected = [
+    "Siehe Gleichungen (4) bis (6) dazu.",
+]
+
+[[case]]
+id = "de-abbreviations-o-g-before-a-plural-and-its-verb"
+audit = 0
+issue = 2672
+language = "de"
+goal = "'o. g.' nimmt die Endung der Mehrzahl, wo ihr Verb folgt."
+blocks = [
+    { kind = "paragraph", text = "Die o. g. Punkte gelten nicht." },
+    { kind = "paragraph", text = "Die o. g. Studie zeigt es." },
+]
+expected = [
+    "Die oben genannten Punkte gelten nicht.",
+    "Die oben genannte Studie zeigt es.",
 ]

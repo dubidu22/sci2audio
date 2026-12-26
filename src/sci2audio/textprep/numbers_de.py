@@ -54,6 +54,7 @@ import calendar
 import re
 from collections.abc import Callable, Container, Iterator, Mapping, Sequence
 from functools import cache
+from itertools import pairwise
 
 from sci2audio.textprep.notation import (
     AFTER_A_POWER,
@@ -77,6 +78,7 @@ from sci2audio.textprep.notation import (
     Candidate,
     arrows,
     as_one_arrow,
+    bracket_ranges,
     exponent_words,
     fold,
     glued_to_a_word,
@@ -91,6 +93,7 @@ from sci2audio.textprep.notation import (
     text_before,
     unit_follows,
     unit_starts_at,
+    verse_candidates,
 )
 from sci2audio.textprep.readings import (
     Reading,
@@ -1850,40 +1853,51 @@ def _ordinals(
     return found[::-1]
 
 
-# two days of one month: "vom 12.–14. März", "am 3. und 5. Mai" (#2660)
-_TWO_DAYS = re.compile(
-    r"(?<![\w.,/:\u2013-])(?P<a>[1-9]|[12]\d|3[01])\."
-    r"(?P<join>\s?[\u2013-]\s?|\s(?:bis|und|oder)\s)"
-    r"(?P<b>[1-9]|[12]\d|3[01])\.(?=\s(?P<month>[^\W\d_]+)(?P<dot>\.)?(?![\w-]))"
+# ordinals before one word that share its case: "vom 12.\u201314. M\u00e4rz", "am 3., 4. und 5. Mai"
+# (#2660), "im 19. und 20. Jahrhundert", "im 18./19. Jh." (#2672)
+_ORDINAL_LIST = re.compile(
+    r"(?<![\w.,/:\u2013-])(?P<list>\d{1,3}\.(?:,\s\d{1,3}\.)*)"
+    r"(?P<join>\s?[\u2013/-]\s?|,?\s(?:bis|und|oder|u\.)\s)"
+    r"(?P<last>\d{1,3})\.(?=\s(?P<word>[^\W\d_]+)(?P<dot>\.)?(?![\w-]))"
 )
+_JOINS = {"/": "und", "u.": "und", "-": "bis", "\u2013": "bis"}
+_NUMBER_LIST_BEFORE = re.compile(r"\d[.,]*\s+\Z")  # "am 3.4. 3.\u20135. Mai"
 
 
-_NUMBER_LIST_BEFORE = re.compile(r"\d[.,]*\s+\Z")  # "am 3., 4. und 5. Mai", "am 3.4. 3.–5. Mai"
-
-
-def _two_days(text: str, footnote: str | None = None) -> list[Candidate]:
-    """Two days before one month, joined by a dash, "bis", "und" or "oder", as ordinals with
-    the ending the word before them sets for both: "vom zwölften bis vierzehnten März", "der
-    dritte und fünfte Mai". Where that word leaves the case open the days stay with
-    `_ordinals`, as they do after another month ("März 3. bis 5. Mai"), a number or the word
-    of a footnote, whose number the first is."""
+def _ordinal_lists(text: str, footnote: str | None = None) -> list[Candidate]:
+    """Rising ordinals before one word, joined by commas and a dash, a slash, "bis", "und" or
+    "oder", with the ending the word before them sets for all: "vom zw\u00f6lften bis vierzehnten
+    M\u00e4rz", "im neunzehnten und zwanzigsten Jahrhundert". Where no word before sets it, a noun
+    after them does as for one ordinal. Otherwise they stay with `_ordinals`, as they do after
+    a month ("M\u00e4rz 3. bis 5. Mai"), a number or the word of a footnote, whose number the
+    first is."""
     not_before = _MONTH_FORMS | {_FOOTNOTE_WORD, footnote or _FOOTNOTE_WORD}
     found = []
-    for match in _TWO_DAYS.finditer(text):
-        month = match["month"]
-        if month not in _MONTH_FORMS or not (month in MONTHS or match["dot"]):
+    for match in _ORDINAL_LIST.finditer(text):
+        word, dot = match["word"], bool(match["dot"])
+        month = word in _MONTH_FORMS and (word in MONTHS or dot)
+        numbers = [int(n) for n in re.findall(r"\d+", match["list"])] + [int(match["last"])]
+        if numbers[0] == 0 or any(a >= b for a, b in pairwise(numbers)):
             continue
-        a, b = int(match["a"]), int(match["b"])
+        if (month and numbers[-1] > 31) or opens_sentence(text, match.end(), "de"):
+            continue
         before = text_before(text, match.start())
         previous = _PREVIOUS_WORD.search(before)
-        ending = _ending(text, match.start(), day=True)
-        if a >= b or ending is None or (previous and previous["word"] in not_before):
+        if (previous and previous["word"] in not_before) or _NUMBER_LIST_BEFORE.search(before):
             continue
-        if _NUMBER_LIST_BEFORE.search(before):
+        ending = _ending(text, match.start(), day=month)
+        if ending is None and (previous is None or previous["word"].islower()):
+            if _after_preposition(text, match.start()):
+                continue
+            noun = _ABBREVIATED_NOUNS.get(word, word) if dot else word
+            ending = _NOUN_ENDINGS.get(noun) if noun != "Jh" else None
+        if ending is None:
             continue
-        join = match["join"].strip()
-        words = f"{ordinal(a, ending)} {join if join.isalpha() else 'bis'} {ordinal(b, ending)}"
-        found.append(Candidate(*match.span(), words, f'days "{match.group()}" read as "{words}"'))
+        *first, last = (ordinal(n, ending) for n in numbers)
+        join = match["join"].strip(", ")
+        words = f"{', '.join(first)} {_JOINS.get(join, join)} {last}"
+        reason = f'ordinals "{match.group()}" read as "{words}"'
+        found.append(Candidate(*match.span(), words, reason))
     return found
 
 
@@ -2564,8 +2578,10 @@ def find_numbers_de(
     found = pick(
         [
             *found_arrows,
+            *verse_candidates(text, "de"),
+            *bracket_ranges(text, "bis"),
             *dates,
-            *_two_days(text, footnote),
+            *_ordinal_lists(text, footnote),
             *_ordinals(text, after, footnote),
             *_roman_numerals(plain),
             *labelled,

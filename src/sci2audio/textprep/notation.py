@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from functools import cache
 
 from sci2audio.core import Edit, EditKind, Span
+from sci2audio.textprep.verses import read_pair, verses
 from sci2audio.textprep.wordlists import abbreviations, units
 
 
@@ -634,6 +635,45 @@ def english_ranges(text: str, unit_at: Callable[[int], bool] = lambda _: False) 
                 )
             )
     return found
+
+
+# "(4)\u2013(6)", "(a)\u2013(c)", "(i)-(iii)": two bracketed labels of one kind, the second later
+_BRACKET_RANGE = re.compile(
+    r"(?<![\w)\]])\((?:(?P<a>\d{1,3})|(?P<c>[a-z])|(?P<e>[ivx]{1,5}))\)"
+    r"(?P<dash>\s?[\u2013\u2014-]\s?)"
+    r"\((?:(?P<b>\d{1,3})|(?P<d>[a-z])|(?P<f>[ivx]{1,5}))\)(?![\w(\[])"
+)
+
+
+def bracket_ranges(text: str, word: str) -> list[Candidate]:
+    """The dash between two bracketed labels read as `word`: "Equations (4) to (6)" (#2671)."""
+    found = []
+    for match in _BRACKET_RANGE.finditer(text):
+        first, second = match["a"] or match["c"] or match["e"], match["b"] or match["d"]
+        second = second or match["f"]
+        numbers = match["a"] is not None and match["b"] is not None
+        romans = all(set(label) <= set("ivx") for label in (first, second))
+        letters = match["c"] is not None and match["d"] is not None
+        if (
+            (numbers and int(first) < int(second))
+            or (letters and first < second)
+            or (romans and roman_value(first.upper()) < roman_value(second.upper()))
+        ):
+            start, end = match.span("dash")
+            printed = f"({first}){match['dash']}({second})"
+            reason = f'range "{printed}" read with "{word}"'
+            found.append(Candidate(start, end, f" {word} ", reason))
+    return found
+
+
+def verse_candidates(text: str, language: str) -> list[Candidate]:
+    """The chapter and verse of each Bible verse, set apart by a comma (#2668)."""
+    return [
+        Candidate(start, end, words, f'verse "{text[start:end]}" read as "{words}"')
+        for verse in verses(text, language)
+        for start, end in verse.pairs
+        if (words := read_pair(text[start:end]))
+    ]
 
 
 def _label_list_hyphens(text: str) -> list[int]:

@@ -470,6 +470,12 @@ before = "label"
 exact_case = true
 
 [[abbreviation]]
+printed = ["Gln."]
+reads = "Gleichungen"
+before = "label"
+exact_case = true
+
+[[abbreviation]]
 printed = ["Gl."]
 reads = "Gleichung"
 before = "label"

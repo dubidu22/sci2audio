@@ -38,6 +38,11 @@ _WITH_DER = (
         "aufgrund",
     }
 )
+_VERB_AFTER = re.compile(r"\s(?P<verb>[a-z\u00e4\u00f6\u00fc\u00df]+en|sind)(?![\w-])")
+_NO_VERBS = frozenset(
+    {"zwischen", "neben", "gegen", "wegen", "oben", "unten", "au\u00dfen", "innen", "eben", "neuen"}
+    | {"morgen", "inzwischen", "dagegen", "deswegen", "hingegen", "wen", "den"}
+)
 _FEMININE = ("ung", "heit", "keit", "schaft", "ion", "tät", "ik", "ie", "enz", "anz", "ur", "e")
 _NEUTER = ("chen", "lein", "um", "ment", "tum")
 
@@ -65,7 +70,11 @@ def _ending(text: str, start: int, end: int) -> str:
         genitive = earlier[:1].isupper() or earlier.lower() in _WITH_DER
         return "en" if genitive or noun.endswith(_FEMININE) else "e"
     if _EITHER.fullmatch(word):
-        return "en" if noun.endswith(("en", "ln", "rn", "s")) else "e"
+        if noun.endswith(("en", "ln", "rn", "s")):
+            return "en"
+        # "die o. g. Punkte gelten": a verb of many right after a noun in "-e" (#2672)
+        verb = _VERB_AFTER.match(text, following.end("word")) if following else None
+        return "en" if verb and verb["verb"] not in _NO_VERBS else "e"
     if _EIN_BARE.fullmatch(word):
         return "es" if noun.endswith(_NEUTER) else "er"
     return "en" if word in _DATIVE else "e"

@@ -38,15 +38,17 @@ from __future__ import annotations
 
 import re
 from bisect import bisect_left
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from functools import cache
 
 from sci2audio.core import BlockKind, Document, Edit, EditKind, Span
 from sci2audio.textprep.declension import declined
 from sci2audio.textprep.links import find_links
+from sci2audio.textprep.months import month_readings
 from sci2audio.textprep.notation import SEE_CHAIN_DE
 from sci2audio.textprep.readings import Reading, Unread, second_run, unread_in
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
+from sci2audio.textprep.verses import verses
 from sci2audio.textprep.wordlists import Abbreviation, abbreviations
 
 # what may follow an abbreviation read only before a label, a number or a word
@@ -232,13 +234,13 @@ def _found(
     past_citations: bool = True,
     past_links: bool = True,
     editions: bool = False,
-) -> Iterator[Edit]:
+) -> Iterable[Edit]:
     """The step's one finder: its edits in one block's text. Without `past_links` no
     removal is looked past, the citations' included; `editions` is the document's edition
     signal, which only the step knows (#2094)."""
     entries = abbreviations(language)
     if not entries:
-        return iter(())
+        return ()
     pattern, by_form = _compiled(entries)
     base = language.split("-", 1)[0].lower()
     any_capital = base != "en"
@@ -246,7 +248,40 @@ def _found(
     removals = (
         _Removals(text, kind, label, language, past_citations, editions) if past_links else None
     )
-    return AbbreviationStep()._edits(index, text, pattern, by_form, any_capital, removals, kept)
+    listed = AbbreviationStep()._edits(index, text, pattern, by_form, any_capital, removals, kept)
+    months = _months(index, text, base, any_capital)
+    books = list(_books(index, text, base))
+    named = {edit.span.start for edit in books}  # "1 Cor. 13:4" is no "Corollary"
+    others = (edit for edit in (*listed, *months) if edit.span.start not in named)
+    return sorted((*others, *books), key=lambda edit: edit.span.start)
+
+
+def _books(index: int, text: str, language: str) -> Iterator[Edit]:
+    """The short names of biblical books before a verse, in full (`verses`)."""
+    for (start, end), name, _ in verses(text, language):
+        if name:
+            yield Edit(
+                Span(index, start, end),
+                EditKind.REPLACE,
+                reason=f'book "{text[start:end]}" read as "{name}"',
+                step=AbbreviationStep.id,
+                replacement=name,
+            )
+
+
+def _months(index: int, text: str, language: str, any_capital: bool) -> Iterator[Edit]:
+    """The shortened months beside a day or a year, in full (`month_readings`)."""
+    for start, end, words in month_readings(text, language):
+        printed = text[start:end]
+        if printed.endswith(".") and _ends_sentence(text, end, any_capital):
+            end -= 1  # the full stop stays and still ends the sentence
+        yield Edit(
+            Span(index, start, end),
+            EditKind.REPLACE,
+            reason=f'month "{printed.strip()}" read as "{words.strip()}"',
+            step=AbbreviationStep.id,
+            replacement=words,
+        )
 
 
 _AROUND = 96  # how far a rule reads on past a citation: more than any form and what follows

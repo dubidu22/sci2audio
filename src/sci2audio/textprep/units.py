@@ -797,8 +797,70 @@ def _initial_after_year(text: str, number: re.Match[str], start: int, language: 
     )
 
 
+# counts of men and women side by side: "(12 f, 12 m)", "60 w; 60 m", "12 m/8 w" (#2667). All
+# their letters are small or all capital, and "m" stands with "f" or "w"; "5 W"
+# alone is watts and "5 m" alone metres
+_COUNT = r"\d{1,3}(?:[.,]\d{3})+|\d+"
+_SEXES = {
+    "en": {"m": "male", "f": "female"},
+    "de": {"m": "m\u00e4nnlich", "w": "weiblich", "f": "weiblich", "d": "divers"},
+}
+_SEX_JOIN = {"en": r"\s?[,;/]\s?|,?\s(?:and|&)\s", "de": r"\s?[,;/]\s?|\s(?:und|u\.)\s"}
+_SEX_LISTS = {
+    language: re.compile(
+        rf"(?<![\w.,/\u2013-])(?:{_COUNT})\s?(?P<first>[{letters}])"
+        rf"(?:(?:{_SEX_JOIN[language]})(?:{_COUNT})\s?[{letters}])+"
+        r"(?![\w\u00b0-\u00b3\u00b7\u207a-\u207f/^*-]|\.\w)"
+    )
+    for language, letters in (("en", "mfMF"), ("de", "mwfdMWFD"))
+}
+_SEX_LETTER = re.compile(r"(?<=[\d\s])(?P<letter>[A-Za-z])(?P<slash>\s?/\s?)?(?![A-Za-z])")
+
+
+def _sexes(text: str, language: str) -> Iterator[Reading]:
+    """The letters of a list of men and women, read as words (`_SEX_LISTS`)."""
+    words = _SEXES.get(language)
+    if words is None:
+        return
+    for found in _SEX_LISTS[language].finditer(text):
+        letters = list(_SEX_LETTER.finditer(text, *found.span()))
+        printed = {match["letter"] for match in letters}
+        small = {letter.lower() for letter in printed}
+        if not ("m" in small and small & {"f", "w"} and (small == printed or not small & printed)):
+            continue
+        for match in letters:
+            lead = "" if text[match.start() - 1].isspace() else " "
+            after = ", " if match["slash"] else ""
+            yield _reads(match.start(), match.end(), lead + words[match["letter"].lower()] + after)
+
+
+# a blood pressure's slash: "120/80 mmHg", and those before it in a list that ends in the unit,
+# "from 142/91 to 128/82 mmHg" (#2670)
+_PRESSURE = r"\d{2,3}\s?/\s?\d{2,3}"
+_PRESSURES = re.compile(
+    rf"(?<![\w.,/-]){_PRESSURE}(?:[^\w.;:]{{1,3}}(?:(?:to|and|or|vs\.|bis|auf|und|oder)\s)?"
+    rf"{_PRESSURE})*(?P<unit>\s?mm ?Hg)(?!\w|\s?/)"
+)
+_SLASH = re.compile(r"\s?/\s?")
+_OVER = {"en": " over ", "de": " zu "}
+
+
+def _pressures(text: str, table: _Table) -> Iterator[Reading]:
+    """Each slash of the blood pressures before "mmHg" (`_PRESSURES`), and the unit."""
+    over = _OVER.get(table.language)
+    if over is None:
+        return
+    for found in _PRESSURES.finditer(text):
+        for slash in _SLASH.finditer(text, *found.span()):
+            yield _reads(*slash.span(), over)
+        yield _reads(*found.span("unit"), f" {table.by_form['mmHg'].plural}")
+
+
 def _found(text: str, table: _Table, editions: bool = False) -> Iterator[Reading]:
-    units_found: list[tuple[int, int]] = []
+    listed = [*_sexes(text, table.language), *_pressures(text, table)]
+    yield from listed
+    units_found: list[tuple[int, int]] = [(reading.start, reading.end) for reading in listed]
+    listed_starts = {reading.start for reading in listed}
     kept = _kept(text, table)
     k = 0
     dashes = sorted(c.start for c in english_ranges(text)) if table.language == "en" else []
@@ -825,8 +887,10 @@ def _found(text: str, table: _Table, editions: bool = False) -> Iterator[Reading
         if found is None:
             continue
         start, end, reads, gender = found
-        if _is_dates_year(text, match, text[start:end], table.language) or _initial_after_year(
-            text, match, start, table.language
+        if (
+            start in listed_starts
+            or _is_dates_year(text, match, text[start:end], table.language)
+            or _initial_after_year(text, match, start, table.language)
         ):
             continue
         units_found.append((start, end))

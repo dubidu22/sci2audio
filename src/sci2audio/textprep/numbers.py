@@ -64,6 +64,7 @@ from sci2audio.textprep.notation import (
     BRACKET_POWER,
     GLUED_MINUS,
     POWER_RANGE,
+    RANGE_TO_EN,
     ROMAN,
     ROMAN_PART,
     RUN_SEP,
@@ -76,6 +77,7 @@ from sci2audio.textprep.notation import (
     Candidate,
     after_standard,
     arrows,
+    bracket_ranges,
     english_ranges,
     exponent_words,
     fold,
@@ -90,6 +92,7 @@ from sci2audio.textprep.notation import (
     text_before,
     to_edits,
     unit_follows,
+    verse_candidates,
 )
 from sci2audio.textprep.numbers_de import (
     FRACTIONS_OF_ONE,
@@ -646,6 +649,8 @@ def find_numbers(
         found = pick(
             [
                 *arrows(text),
+                *verse_candidates(text, "en"),
+                *bracket_ranges(text, RANGE_TO_EN),
                 *dates,
                 *_slash_dates(text, region_of(language)),
                 *romans,

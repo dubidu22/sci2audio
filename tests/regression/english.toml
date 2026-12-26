@@ -2104,7 +2104,7 @@ audit = 0
 issue = 66
 goal = "Dates, events and year ranges in brackets are not citations (D-173)."
 blocks = [{ kind = "paragraph", text = "It was revised (Aug 2013), shown at a workshop (CoNLL 2017), dated (1931 - 1958) and stamped (Dated: April 5, 2024)." }]
-expected = ["It was revised (Aug 2013), shown at a workshop (CoNLL 2017), dated (1931 - 1958) and stamped (Dated: April 5, 2024)."]
+expected = ["It was revised (August 2013), shown at a workshop (CoNLL 2017), dated (1931 - 1958) and stamped (Dated: April 5, 2024)."]
 
 [[case]]
 id = "url-sentence-end"
@@ -4832,7 +4832,7 @@ blocks = [
     { kind = "paragraph", text = "1 Example University 2 Example Institute" },
     { kind = "paragraph", text = "Received 2 March 2020; accepted 1 Mar. 2021" },
 ]
-expected = ["Jane Roe, Ann Lee", "Example University Example Institute", "Received 2 March 2020; accepted 1 Mar. 2021"]
+expected = ["Jane Roe, Ann Lee", "Example University Example Institute", "Received 2 March 2020; accepted 1 March 2021"]
 
 [[case]]
 id = "affiliation-numbers-a-title-block-sentence-whose-numbers-stand-before-lower-case-words"
@@ -5625,7 +5625,7 @@ expected = [
     "It grew (Spring & Summer 2019) here.",
     "It grew (Fall-Winter 2019) here.",
     "It grew (May and June 2019) here.",
-    "It grew (May–June 2019) here.",
+    "It grew (May to June 2019) here.",
     "It grew here.",
     "It grew here.",
     "It grew (May and Lee 2019) here.",
@@ -11608,7 +11608,7 @@ expected = [
     "On March 12, 2,019 kilograms were delivered.",
     "On 12 March 2019 kg were delivered.",
     "In March 2019 h it was.",
-    "On 12 Sept. 2019 W it was.",
+    "On 12 September 2019 W it was.",
     "In 2019 A. Smith wrote this.",
     "In 2019 A. B. Smith wrote this.",
     "Since 2019 V. Müller spoke.",
@@ -12381,4 +12381,99 @@ expected = [
     "They trained 3 to 5 per week.",
     "See 3/a and 1-3/b.",
     "Figure 3/min stays.",
+]
+
+[[case]]
+id = "units-m-beside-f-counts-men"
+audit = 0
+issue = 2667
+language = "en"
+goal = "'m' in a list of counts with 'f' is male, never metres; alone it is metres."
+blocks = [
+    { kind = "paragraph", text = "We recruited 24 adults (12 f, 12 m)." },
+    { kind = "paragraph", text = "The split was 8 M/4 F here." },
+    { kind = "paragraph", text = "A pole of 12 m, 8 kg stood there." },
+]
+expected = [
+    "We recruited 24 adults (12 female, 12 male).",
+    "The split was 8 male, 4 female here.",
+    "A pole of 12 metres, 8 kilograms stood there.",
+]
+
+[[case]]
+id = "units-a-blood-pressure-is-over"
+audit = 0
+issue = 2670
+language = "en"
+goal = "A blood pressure before mmHg is 'over', and its unit is said."
+blocks = [
+    { kind = "paragraph", text = "Blood pressure was 120/80 mmHg." },
+    { kind = "paragraph", text = "It fell from 142/91 to 128/82 mmHg." },
+    { kind = "paragraph", text = "The change was 5 mm Hg." },
+]
+expected = [
+    "Blood pressure was 120 over 80 millimetres of mercury.",
+    "It fell from 142 over 91 to 128 over 82 millimetres of mercury.",
+    "The change was 5 millimetres of mercury.",
+]
+
+[[case]]
+id = "abbreviations-a-short-month-beside-a-day-or-a-year"
+audit = 0
+issue = 2669
+language = "en"
+goal = "A short month beside a day or a year is said in full, and the dash between two months is 'to'; alone, in a name or before a cited year it stays."
+blocks = [
+    { kind = "paragraph", text = "The study ran from Jan 2019 to Dec. 2020." },
+    { kind = "paragraph", text = "It ran Jan.–Mar. 2020." },
+    { kind = "paragraph", text = "On Jan. 12, 2019 it began." },
+    { kind = "paragraph", text = "Accessed 12 Dec." },
+    { kind = "paragraph", text = "Jan Müller wrote it." },
+    { kind = "paragraph", text = "The Oct-4 gene is known." },
+    { kind = "paragraph", text = "It is known (Smith, Jan. 2019)." },
+]
+expected = [
+    "The study ran from January 2019 to December 2020.",
+    "It ran January to March 2020.",
+    "On January 12, 2019 it began.",
+    "Accessed 12 December.",
+    "Jan Müller wrote it.",
+    "The Oct-4 gene is known.",
+    "It is known (Smith, Jan. 2019).",
+]
+
+[[case]]
+id = "numbers-a-bible-verse-is-no-ratio"
+audit = 0
+issue = 2668
+language = "en"
+goal = "Chapter and verse after a book's name are set apart by a comma; a ratio stays a ratio."
+blocks = [
+    { kind = "paragraph", text = "The verse John 3:16 is quoted." },
+    { kind = "paragraph", text = "See Rom 8:28–30 for this." },
+    { kind = "paragraph", text = "Read 1 Cor. 13:4–7 first." },
+    { kind = "paragraph", text = "The split was 5:3 here." },
+]
+expected = [
+    "The verse John 3, 16 is quoted.",
+    "See Romans 8, 28 to 30 for this.",
+    "Read 1 Corinthians 13, 4 to 7 first.",
+    "The split was 5 to 3 here.",
+]
+
+[[case]]
+id = "numbers-a-dash-between-bracketed-labels-is-to"
+audit = 0
+issue = 2671
+language = "en"
+goal = "The dash between two bracketed labels of one kind is 'to' where the second comes later."
+blocks = [
+    { kind = "paragraph", text = "See Eqs. (4)–(6) for this." },
+    { kind = "paragraph", text = "Steps (a)–(c) and (i)–(iii) follow." },
+    { kind = "paragraph", text = "The value f(1)–(2) stays." },
+]
+expected = [
+    "See Equations (4) to (6) for this.",
+    "Steps (a) to (c) and (i) to (iii) follow.",
+    "The value f(1)–(2) stays.",
 ]
