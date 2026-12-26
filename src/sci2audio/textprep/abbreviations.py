@@ -47,7 +47,7 @@ from sci2audio.textprep.links import find_links
 from sci2audio.textprep.months import month_readings
 from sci2audio.textprep.notation import SEE_CHAIN_DE
 from sci2audio.textprep.readings import Reading, Unread, second_run, unread_in
-from sci2audio.textprep.short_forms import ShortForm, certain_forms, short_forms
+from sci2audio.textprep.short_forms import certain_forms, short_forms
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 from sci2audio.textprep.verses import verses
 from sci2audio.textprep.wordlists import Abbreviation, abbreviations
@@ -310,7 +310,7 @@ _ERA = re.compile(r"\s(?:BCE?|CE|AD)\b")  # "the 12th c. BC" goes on
 
 
 def _short_forms(
-    index: int, text: str, forms: Iterable[ShortForm], any_capital: bool
+    index: int, text: str, forms: Iterable[tuple[int, int, str]], any_capital: bool
 ) -> Iterator[Edit]:
     """The short forms only their surroundings make certain, in full (`short_forms`)."""
     for start, end, words in forms:
