@@ -9669,6 +9669,10 @@ blocks = [
     { kind = "paragraph", text = "Wir können diese Methode nutzen [2]." },
     { kind = "paragraph", text = "Um diese Methode zu nutzen [2], braucht es Zeit." },
     { kind = "paragraph", text = "Wir zeigen dies [2]." },
+    { kind = "paragraph", text = "Da dies so ist, folgt [2]." },
+    { kind = "paragraph", text = "Wie die Studie zeigt, gilt (Müller, 2019), dass es geht." },
+    { kind = "paragraph", text = "Weitere Schritte folgen [4]." },
+    { kind = "paragraph", text = "Wir vergleichen [2] mit [3]." },
 ]
 expected = [
     "Zeigt Quelle 2, dass es geht?",
@@ -9684,6 +9688,10 @@ expected = [
     "Wir können diese Methode nutzen.",
     "Um diese Methode zu nutzen, braucht es Zeit.",
     "Wir zeigen dies.",
+    "Da dies so ist, folgt.",
+    "Wie die Studie zeigt, gilt, dass es geht.",
+    "Weitere Schritte folgen.",
+    "Wir vergleichen Quelle 2 mit Quelle 3.",
 ]
 
 [[case]]

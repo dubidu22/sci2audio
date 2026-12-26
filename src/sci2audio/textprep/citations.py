@@ -215,9 +215,17 @@ class CitationWords:
     # so that a bracket after any other verb stays an aside ("Noise grows (Smith, 2019).",
     # #1426, #2623)
     verbs: frozenset[str] = frozenset()
-    # verbs that also act as nouns ("in use [2]"), accepted only right after a short subject
-    # pronoun or "to" ("We use [2]") (#2623)
+    # forms that also stand with no object ("Species adapt [2]", "easy to use [2]") or as a
+    # noun ("in use [2]"), accepted only as the clause's first words ("Consult [2]") or right
+    # after one of `verb_subjects` that opens the clause, maybe after one of `clause_leads`
+    # ("We use [2]", "and we follow [4]") (#2623)
     bare_verbs: frozenset[str] = frozenset()
+    verb_subjects: frozenset[str] = frozenset()
+    clause_leads: frozenset[str] = frozenset()
+    # participles that also stand with no object ("Species are adapting [2]"), accepted only as
+    # the clause's first word or after one of `participle_leads` ("by adapting [2]") (#2623)
+    participles: frozenset[str] = frozenset()
+    participle_leads: frozenset[str] = frozenset()
     # German V1 verbs that open a question or clause with nothing before them ("Zeigt [2],
     # dass es geht?"), where the citation right after is the subject (#2623)
     initial_verbs: frozenset[str] = frozenset()
@@ -384,34 +392,30 @@ WORDS: dict[str, CitationWords] = {
         ),
         clause_joins=r"and|but",
         verbs=frozenset((
-            "extend", "extends", "extending",
-            "generalise", "generalises", "generalising",
-            "generalize", "generalizes", "generalizing",
-            "confirm", "confirms", "confirming",
-            "contradict", "contradicts", "contradicting",
-            "refute", "refutes", "refuting",
-            "reproduce", "reproduces", "reproducing",
-            "replicates", "replicating",
-            "revisit", "revisits", "revisiting",
-            "cite", "cites", "citing",
-            "using", "follow",
-            "adopt", "adopts", "adopting",
-            "adapt", "adapts", "adapting",
-            "apply", "applies", "applying",
-            "employ", "employs", "employing",
-            "compare", "compares", "comparing",
-            "combine", "combines", "combining",
-            "outperform", "outperforms", "outperforming",
-            "surpass", "surpasses", "surpassing",
-            "consult", "consults", "consulting",
-            "implement", "implements", "implementing",
-            "modify", "modifies", "modifying",
-            "simplify", "simplifies", "simplifying",
-            "refine", "refines", "refining",
-            "evaluate", "evaluates", "evaluating",
-            "benchmarking",
+            "extends", "generalises", "generalizes", "confirms", "contradicts", "refutes",
+            "reproduces", "replicates", "revisits", "cites", "adopts", "employs", "compares",
+            "combines", "outperform", "outperforms", "surpass", "surpasses", "consults",
+            "implements", "modifies", "refines", "evaluates", "using",
         )),
-        bare_verbs=frozenset(("use",)),
+        bare_verbs=frozenset((
+            "use", "follow", "extend", "generalise", "generalize", "confirm", "contradict",
+            "refute", "reproduce", "replicate", "revisit", "cite", "adopt", "adapt", "apply",
+            "employ", "compare", "combine", "consult", "implement", "modify", "simplify",
+            "refine", "evaluate",
+        )),
+        verb_subjects=frozenset(("we", "they", "i", "you", "to")),
+        clause_leads=frozenset((
+            "that", "if", "when", "while", "because", "since", "although", "though", "and",
+            "but", "or", "here", "now", "then", "thus", "hence", "therefore",
+        )),
+        participles=frozenset((
+            "extending", "generalising", "generalizing", "confirming", "contradicting",
+            "refuting", "reproducing", "replicating", "revisiting", "citing", "adopting",
+            "adapting", "applying", "employing", "comparing", "combining", "outperforming",
+            "surpassing", "consulting", "implementing", "modifying", "simplifying", "refining",
+            "evaluating", "benchmarking",
+        )),
+        participle_leads=frozenset(("by", "when", "while", "after", "before", "without")),
         noun_leads=frozenset((
             "in", "see", "also", "cf.", "e.g.", "e.g.,", "i.e.", "i.e.,", "from", "to", "than",
             "like", "unlike", "on", "via", "per", "into", "about", "against",
@@ -584,11 +588,14 @@ WORDS: dict[str, CitationWords] = {
         verbs=frozenset((
             "erweitert", "erweitern", "bestätigt", "bestätigen", "widerlegt", "widerlegen",
             "zitiert", "zitieren", "verallgemeinert", "verallgemeinern",
-            "folgen", "folgend", "nutzt", "nutzen", "nutzend", "verwendet", "verwenden",
+            "nutzt", "nutzen", "nutzend", "verwendet", "verwenden",
             "verwendend", "übertrifft", "übertreffen", "vergleicht", "vergleichen",
             "kombiniert", "kombinieren", "adaptiert", "adaptieren", "übernimmt", "übernehmen",
             "reproduziert", "reproduzieren", "repliziert", "replizieren",
         )),
+        bare_verbs=frozenset(["folgen"]),
+        verb_subjects=frozenset(["wir"]),
+        clause_leads=frozenset(("und", "aber", "denn", "oder")),
         initial_verbs=frozenset((
             "zeigt", "zeigen", "zeigte", "zeigten", "belegt", "belegen", "beweist", "beweisen",
             "erklärt", "erklären", "findet", "finden", "fand", "fanden", "berichtet", "berichten",
@@ -4249,30 +4256,17 @@ class _Rules:
             return False
         rest = words[:-1]
         last = words[-1]
-        if last in self.words.initial_verbs and not rest:
+        # a German main clause after a dependent one opens with its verb too: "Da dies so ist,
+        # folgt [2]" is no question
+        if last in self.words.initial_verbs and not rest and opener != ",":
             return True
+        subject = rest[-1:] and rest[-1] in self.words.verb_subjects
         if last in self.words.bare_verbs:
-            return (
-                bool(rest)
-                and rest[-1] in ("we", "they", "i", "you", "to")
-                and (
-                    len(rest) == 1
-                    or rest[-2]
-                    in (
-                        "that",
-                        "if",
-                        "when",
-                        "while",
-                        "because",
-                        "since",
-                        "although",
-                        "though",
-                        "and",
-                        "but",
-                        "or",
-                    )
-                )
-            )
+            if not rest:
+                return opener != ","
+            return bool(subject) and (len(rest) == 1 or rest[-2] in self.words.clause_leads)
+        if last in self.words.participles:
+            return not rest or rest[-1] in self.words.participle_leads
         if last not in self.words.verbs:
             return False
         if self.words.auxiliaries and rest and raw[-1][:1].isupper():
