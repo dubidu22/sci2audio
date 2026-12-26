@@ -57,6 +57,7 @@ class JobFailure:
     message: str
     changes: tuple[str, ...] = ()  # settings-changed: what differs, in words (#726)
     compared: tuple[dict[str, Any], dict[str, Any]] | None = None  # raw records (#2469)
+    voice_load: bool = False  # recovery hint only, separate from the public error kind
 
 
 @dataclass(frozen=True)

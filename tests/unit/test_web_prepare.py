@@ -36,7 +36,7 @@ from web_helpers import (  # noqa: F401
 from sci2audio.app import JobError, audio
 from sci2audio.textprep import Category
 from sci2audio.voices import EngineError, ModelNotFoundError
-from sci2audio.web import create_app, pages
+from sci2audio.web import create_app, pages, tasks
 from sci2audio.web.i18n import strings
 from sci2audio.web.jobs import JobKind
 
@@ -526,6 +526,12 @@ def test_the_card_once_paused_and_the_cache_freed_says_cancelled(tmp_path: Path)
     assert "Free the speech cache" not in cancelled
 
 
+def test_voice_recovery_requires_a_known_cause() -> None:
+    result = tasks.classify(JobError("the voice could not be loaded"))
+    assert result is not None
+    assert not result[1].voice_load
+
+
 def test_the_card_of_a_job_that_failed_before_the_voice_began(tmp_path: Path) -> None:
     voice = FakeVoice(fail_to_make=EngineError("no engine"))
     _app, client = server(tmp_path, voice)
@@ -535,6 +541,7 @@ def test_the_card_of_a_job_that_failed_before_the_voice_began(tmp_path: Path) ->
     failed = words(card(client.get(f"/jobs/{job}").text))
     assert "Making the audiobook stopped before the voice began" in failed
     assert "Nothing is spoken yet." in failed
+    assert "Check the voice files" in failed
     assert "Make it again" in failed
 
 
@@ -749,7 +756,10 @@ def test_the_card_once_done(tmp_path: Path) -> None:
     assert ">Making the audiobook<" not in done
     assert "<title>Your audiobook is ready: " in client.get(f"/jobs/{job}").text
     assert f'href="/documents/{doc["id"]}/listen"' in done
-    # the chapters' files; the whole book is built on request from Listen (#725)
+    assert done.index('class="book"') < done.index('class="files"')
+    assert 'value="m4b"' in done
+    assert 'value="mp3"' in done
+    # Export is on demand. Only the original chapter files exist so far.
     assert re.search(r"paper - 01 [^<]*\.mp3", done)
     assert ".m4b" not in done
     assert 'id="cache-free"' in done

@@ -3,6 +3,16 @@
 {% block title %}{{ t('settings.title') }} · {{ t('common.app') }}{% endblock %}
 {% block main %}
 <h1>{{ t('settings.title') }}</h1>
+<p class="hint">{{ t('settings.scope') }}</p>
+<nav class="settings-jump" aria-label="{{ t('settings.jump') }}">
+  <a href="#appearance-head">{{ t('settings.appearance') }}</a>
+  <a href="#language-head">{{ t('settings.language') }}</a>
+  <a href="#listening-head">{{ t('settings.listening') }}</a>
+  <a href="#defaults-head">{{ t('settings.defaults') }}</a>
+  <a href="#layout-head">{{ t('settings.layout') }}</a>
+  {% if updates.available %}<a href="#updates-head">{{ t('settings.updates') }}</a>{% endif %}
+  <a href="#ai-head">{{ t('settings.ai') }}</a>
+</nav>
 {#- Settings (#388, prototype/app/screens/settings.png). Appearance, language, the
     announcements, the keyboard shortcuts (#394) and the Listen page's layout (#2321) are GET forms that set their own cookie and come back here (D-288, D-321,
     D-671): they work without the script. The defaults are the settings file's, saved by the
@@ -27,37 +37,6 @@
       {% for code in languages %}<button type="submit" name="language" value="{{ code }}" lang="{{ code }}" aria-pressed="{{ 'true' if code == strings.language else 'false' }}">{{ t('common.language_' + code) }}</button>{% endfor %}
     </div>
   </form>
-</section>
-
-<section class="panel" aria-labelledby="defaults-head">
-  <h2 id="defaults-head">{{ t('settings.defaults') }}</h2>
-  <p class="hint">{{ t('settings.defaults_intro') }}</p>
-  <form id="defaults" data-api="/api/v1/settings">
-    <div class="field">
-      <label for="settings-folder">{{ t('settings.folder') }}</label>
-      <p class="hint" id="settings-folder-hint">{{ t('settings.folder_hint') }}</p>
-      <input id="settings-folder" name="output_folder" value="{{ output_folder }}" aria-describedby="settings-folder-hint" autocomplete="off" spellcheck="false" required>
-    </div>
-    <div class="field">
-      <label for="settings-speed">{{ t('settings.speed') }}</label>
-      <p class="range"><input type="range" id="settings-speed" name="speed" min="{{ speed.min }}" max="{{ speed.max }}" step="{{ speed.step }}" value="{{ speed.value }}" aria-valuetext="{{ speed.text }}">
-      {{ speed_field('settings-speed-exact', speed, t('speed.exact')) }}</p>
-    </div>
-    {#- the words before a footnote's text (#2336, spec #2294 decision 18). The server checks
-        them: a length limit here would cut what is pasted without a word. #}
-    <div class="field" role="group" id="footnote-hint" aria-labelledby="footnote-hint-name" aria-describedby="footnote-hint-help" data-most="{{ footnote_hint_most }}">
-      <p id="footnote-hint-name">{{ t('settings.footnote_hint') }}</p>
-      <p class="hint" id="footnote-hint-help">{{ t('settings.footnote_hint_help') }}</p>
-      {%- for hint in footnote_hints %}
-      <p class="footnote-hint"><label for="settings-footnote-hint-{{ hint.language }}" id="footnote-hint-language-{{ hint.language }}" lang="{{ hint.language }}">{{ t('common.language_' + hint.language) }}</label>
-      <input id="settings-footnote-hint-{{ hint.language }}" name="footnote_hint_{{ hint.language }}" value="{{ hint.text }}" data-default="{{ hint.default }}" lang="{{ hint.language }}" aria-describedby="footnote-hint-help" autocomplete="off">
-      <button type="button" class="sm" id="footnote-hint-default-{{ hint.language }}" aria-describedby="footnote-hint-language-{{ hint.language }}" disabled>{{ t('settings.footnote_hint_default') }}</button></p>
-      {%- endfor %}
-    </div>
-    {# drawn disabled; app.js enables it once its click is wired (#177, #350) #}
-    <p><button type="submit" class="primary" id="settings-save" disabled>{{ t('settings.save') }}</button></p>
-  </form>
-  <p id="message" class="message" role="status" tabindex="-1"></p>
 </section>
 
 <section class="panel" aria-labelledby="listening-head">
@@ -116,6 +95,39 @@
       <button type="submit" name="silent_cue" value="none" aria-pressed="{{ 'true' if silent_cue == 'none' else 'false' }}">{{ t('settings.silent_cue_none') }}</button>
     </div>
   </form>
+</section>
+
+<section class="panel" aria-labelledby="defaults-head">
+  <h2 id="defaults-head">{{ t('settings.defaults') }}</h2>
+  <p class="hint">{{ t('settings.defaults_intro') }}</p>
+  <form id="defaults" data-api="/api/v1/settings">
+    <div class="field">
+      <label for="settings-folder">{{ t('settings.folder') }}</label>
+      <p class="hint" id="settings-folder-hint">{{ t('settings.folder_hint') }}</p>
+      <input id="settings-folder" name="output_folder" value="{{ output_folder }}" aria-describedby="settings-folder-hint" autocomplete="off" spellcheck="false" required>
+    </div>
+    <div class="field">
+      <label for="settings-speed">{{ t('settings.speed') }}</label>
+      <p class="range"><input type="range" id="settings-speed" name="speed" min="{{ speed.min }}" max="{{ speed.max }}" step="{{ speed.step }}" value="{{ speed.value }}" aria-valuetext="{{ speed.text }}">
+      {{ speed_field('settings-speed-exact', speed, t('speed.exact')) }}</p>
+    </div>
+    {#- the words before a footnote's text (#2336, spec #2294 decision 18). The server checks
+        them: a length limit here would cut what is pasted without a word. #}
+    <div class="field" role="group" id="footnote-hint" aria-labelledby="footnote-hint-name" aria-describedby="footnote-hint-help" data-most="{{ footnote_hint_most }}">
+      <h3>{{ t('settings.advanced') }}</h3>
+      <p id="footnote-hint-name">{{ t('settings.footnote_hint') }}</p>
+      <p class="hint" id="footnote-hint-help">{{ t('settings.footnote_hint_help') }}</p>
+      <p class="hint" id="footnote-example">{{ t('settings.example', number='{number}') }}</p>
+      {%- for hint in footnote_hints %}
+      <p class="footnote-hint"><label for="settings-footnote-hint-{{ hint.language }}" id="footnote-hint-language-{{ hint.language }}" lang="{{ hint.language }}">{{ t('common.language_' + hint.language) }}</label>
+      <input id="settings-footnote-hint-{{ hint.language }}" name="footnote_hint_{{ hint.language }}" value="{{ hint.text }}" data-default="{{ hint.default }}" lang="{{ hint.language }}" aria-describedby="footnote-hint-help" autocomplete="off">
+      <button type="button" class="sm" id="footnote-hint-default-{{ hint.language }}" aria-describedby="footnote-hint-language-{{ hint.language }}" disabled>{{ t('settings.footnote_hint_default') }}</button></p>
+      {%- endfor %}
+    </div>
+    {# drawn disabled; app.js enables it once its click is wired (#177, #350) #}
+    <p><button type="submit" class="primary" id="settings-save" disabled>{{ t('settings.save') }}</button></p>
+  </form>
+  <p id="message" class="message" role="status" tabindex="-1"></p>
 </section>
 
 {#- One area of the Listen page (#2321, spec #2294 decision 22): shown or minimised, and its

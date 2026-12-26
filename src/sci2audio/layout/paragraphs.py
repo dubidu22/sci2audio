@@ -8,7 +8,8 @@ is no cell, but opens its item's line (#856).
 
 A line's size is the size most of its letters have, so a footnote mark or a subscript does
 not change it; it is bold if nearly all its letters are and it ends in bold words, so a bold
-run-in head ("Definition 1.") does not make it bold. A paragraph ends where the next line
+run-in head ("Definition 1.") does not make it bold, nor do citations set in bold between
+marks that are not (#2100). A paragraph ends where the next line
 is set in another size or weight, where the line before it stops short of its column's
 edge, where the next line is indented as a first line (or, in a list with hanging indents,
 starts further out), or where more white than the usual line spacing stands between the
@@ -98,6 +99,9 @@ _NUMBER = re.compile(
     r"\d[\d.,]*(?:\s*(?:[\d.,()\[\]%±/+-]"
     rf"|(?<![^\W\d_])(?!(?:{_JOINING})\b)[^\W\d_]{{1,3}}\b))*"
 )
+# the marks between and around citations; no comma, since a title page may set its authors in
+# bold and the commas between them not, and no dash, which a bold font may lack (#2100)
+_CITATION_MARKS = frozenset(";()[]")
 # what the paragraph builder emits: a paragraph's block, or a held unit as the slot of its
 # block: a figure's labels are known only when every contingent run has settled, so its
 # block is made once, at the end (#1551)
@@ -544,7 +548,9 @@ def _bold(runs: list[TextRun], settings: LayoutSettings) -> bool:
     """True if nearly all the letters are bold and the line ends in bold words: a line that
     opens with a bold run-in head ("Definition 1.") and goes on in regular words is not.
     In a line mostly set in another font the typewriter runs are not weighed: a code name
-    in a bold title is set in a typewriter font that may have no bold cut (#1698)."""
+    in a bold title is set in a typewriter font that may have no bold cut (#1698). Nor is a
+    line whose bold runs stand between marks of regular weight ("(Hempel, 1966; Nagel,
+    1961; ...)" set as bold links, #2100): a heading sets its own marks in its weight."""
     other = [run for run in runs if not monospace(run.font)]
     if 2 * sum(len(run.text) for run in other) > sum(len(run.text) for run in runs):
         runs = other
@@ -552,7 +558,24 @@ def _bold(runs: list[TextRun], settings: LayoutSettings) -> bool:
     bold = sum(len(run.text) for run in runs if run.bold)
     worded = [run for run in runs if any(ch.isalpha() for ch in run.text)]
     ends_bold = not worded or worded[-1].bold
-    return bool(letters) and bold > settings.bold_share * letters and ends_bold
+    return (
+        bool(letters)
+        and bold > settings.bold_share * letters
+        and ends_bold
+        and not _bold_citations(runs)
+    )
+
+
+def _bold_citations(runs: list[TextRun]) -> bool:
+    """True if regular `_CITATION_MARKS` alone part two bold runs of the line."""
+    printed = [run for run in runs if run.text.strip()]
+    return any(
+        before.bold
+        and after.bold
+        and not marks.bold
+        and set("".join(marks.text.split())) <= _CITATION_MARKS
+        for before, marks, after in zip(printed, printed[1:], printed[2:], strict=False)
+    )
 
 
 def paragraphs(

@@ -27,6 +27,7 @@
     <ul>{% for name in renamed.files %}<li>{{ name }}</li>{% endfor %}</ul>{% endif %}
   </div></div>{% endif %}
 {%- endmacro %}
+{% from "_download.html" import book_box with context %}
 {% macro making(card, document) %}
 {% set job = card.job %}
 <section class="step making" id="making" aria-labelledby="making-title" tabindex="-1"
@@ -36,6 +37,7 @@
 <header><h2 id="making-title">{% if card.state == 'done' %}<span id="result" tabindex="-1">{{ card.heading }}</span>{% else %}{{ card.heading }}{% endif %}</h2></header>
 <div class="body">
 {% if card.state == 'running' %}
+  <p class="job-overall">{{ t('making.overall') }}</p>
   <p class="job-line"><strong id="job-chapter">{{ card.head }}</strong><span id="job-left">{{ card.left }}</span></p>
   <progress id="job-bar" max="100"{% if card.percent is not none %} value="{{ card.percent }}"{% endif %} aria-valuetext="{{ card.head }}{% if card.left %}, {{ card.left }}{% endif %}" aria-labelledby="making-title" aria-describedby="job-chapter-progress job-progress"></progress>
   {#- keep the 6 px chapter-segment strip from the start, and draw every later line below
@@ -55,7 +57,10 @@
   </div>
   <p class="hint" id="pause-hint">{{ t('making.pause_hint') }}</p>
   <p id="job-chapter-progress" class="job-count"{% if not card.chapter_line %} hidden{% endif %}>{{ card.chapter_line }}</p>
-  <p id="job-progress" class="job-count"{% if not card.sentences %} hidden{% endif %}>{{ card.sentences }}</p>
+  <details id="job-details"{% if not card.sentences %} hidden{% endif %}>
+    <summary>{{ t('making.detail') }}</summary>
+    <p id="job-progress" class="job-count">{{ card.sentences }}</p>
+  </details>
   {#- what the AI chooser decided and spent (#1660): only a job that asks has the line, and
       app.js adds it when the first figures come -#}
   {% if card.ai %}<p id="job-ai" class="job-count">{{ card.ai }}</p>{% endif %}
@@ -65,6 +70,7 @@
   <p id="job-status" class="visually-hidden" role="status"></p>
 {% elif card.state == 'done' %}
   <p class="buttons"><a class="btn primary" id="listen-link" href="/documents/{{ document.id }}/listen">{{ icon('speaker', 's') }}<span>{{ t('listen.link') }}</span></a></p>
+  {% if not document.outside %}{{ book_box(document.id, document.name, false) }}{% endif %}
   {% if card.folder %}<p>{{ t('job.folder', folder=card.folder) }}</p>{% endif %}
   {{ renamed_notice(card.renamed) }}
   <ul class="files">
@@ -117,12 +123,17 @@
     <h3 id="result" tabindex="-1">{{ card.title }}</h3>
     {% if card.state == 'failed' %}<p>{{ job.failure.reason }}{% if job.failure.details %} {{ t('common.details') }} <span lang="en">{{ job.failure.details }}</span>{% endif %}</p>{% endif %}
     {% if card.kept %}<p id="job-kept">{{ card.kept }}</p>{% endif %}
+    {% if card.voice_load %}
+    <p>{{ t('making.voice_help') }}</p>
+    <p class="buttons"><a class="btn primary" href="/voice">{{ t('making.check_voice') }}</a>
+      <a class="btn" href="#step-voice">{{ t('document.step_voice') }}</a></p>
+    {% endif %}
   </div></div>
   {{ segments(card.segments) }}
   {% if card.ai %}<p id="job-ai" class="job-count">{{ card.ai }}</p>{% endif %}
   {% if card.playable %}<p class="buttons"><a class="btn" id="listen-link" href="/documents/{{ document.id }}/listen">{{ icon('speaker', 's') }}<span>{{ t('listen.link') }}</span></a></p>{% endif %}
   {% if card.again or card.cache %}<div class="buttons">
-    {% if card.again %}<button type="button" class="primary" id="job-again" disabled aria-describedby="again-hint">{% if card.resume %}{{ icon('play', 's') }}<span>{{ t('making.resume') }}</span>{% else %}{{ t('making.again') }}{% endif %}</button>{% endif %}
+    {% if card.again %}<button type="button" {% if not card.voice_load %}class="primary" {% endif %}id="job-again" disabled aria-describedby="again-hint">{% if card.resume %}{{ icon('play', 's') }}<span>{{ t('making.resume') }}</span>{% else %}{{ t('making.again') }}{% endif %}</button>{% endif %}
     {{ free_button(card) }}
   </div>{% endif %}
   {% if card.again %}<p class="hint" id="again-hint">{{ t('making.same_settings') }}</p>{% endif %}

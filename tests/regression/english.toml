@@ -11678,6 +11678,8 @@ expected = [
     "Methods",
 ]
 
+# ---- #2247, #2248, #2249, #2281, #2285 every printed form of a unit's power --------------------
+
 [[case]]
 id = "citations-a-word-an-abbreviation-reads-as-is-no-author-name"
 audit = 0
@@ -12476,4 +12478,226 @@ expected = [
     "See Equations (4) to (6) for this.",
     "Steps (a) to (c) and (i) to (iii) follow.",
     "The value f(1)–(2) stays.",
+]
+
+[[case]]
+id = "units-a-raised-negative-power-is-part-of-its-compound"
+audit = 0
+issue = 2247
+language = "en"
+goal = "A raised minus sign is never a footnote mark, so a superscript negative power on a unit reads as its caret twin (ruling of 25 Dec 2026, #2247): '2 s⁻⁵' is '2 per second to the power of 5', where it read '2 seconds⁻⁵', in a compound too ('W m⁻² K⁻⁴'), and after a printed 'per' as printed ('per second to the power of minus 5'). Unchanged: a positive superscript power other than ² and ³ ('2 m⁴'), and a negative one of two digits ('cm⁻¹²'), whose last digit may be the number of a source."
+blocks = [
+    { kind = "paragraph", text = "It is 2 s⁻⁵ here." },
+    { kind = "paragraph", text = "It is 2 m s⁻⁵ here." },
+    { kind = "paragraph", text = "It is 2 cm⁻⁴ here." },
+    { kind = "paragraph", text = "It rose per s⁻⁵ here." },
+    { kind = "paragraph", text = "It is 5.67 × 10⁻⁸ W m⁻² K⁻⁴ here." },
+    { kind = "paragraph", text = "It is 2 s⁻¹ and 2 m⁻² here." },
+    { kind = "paragraph", text = "It is 2 m⁴ here." },
+    { kind = "paragraph", text = "It is 1650 cm⁻¹² here." },
+]
+expected = [
+    "It is 2 per second to the power of 5 here.",
+    "It is 2 metres per second to the power of 5 here.",
+    "It is 2 per centimetre to the power of 4 here.",
+    "It rose per second to the power of minus 5 here.",
+    "It is 5.67 times 10 to the power of minus 8 watts per square metre per kelvin to the power of 4 here.",
+    "It is 2 per second and 2 per square metre here.",
+    "It is 2 m⁴ here.",
+    "It is 1650 cm⁻¹² here.",
+]
+
+[[case]]
+id = "units-a-caret-power-in-parentheses-or-with-a-plus-on-a-longer-unit"
+audit = 0
+issue = 2248
+language = "en"
+goal = "A caret power in parentheses or with a plus sign reads after a unit of more than one letter as it reads after a one-letter unit ('2 m^(5)') and in German (#1364; ruling of 25 Dec 2026, #2248): '2 kg^(5)' is '2 kilograms to the power of 5', where the power stayed as printed after the unit's word."
+blocks = [
+    { kind = "paragraph", text = "It is 2 kg^(5) here." },
+    { kind = "paragraph", text = "It is 2 kg^+5 here." },
+    { kind = "paragraph", text = "It is 5 euros per kg^(2) here." },
+    { kind = "paragraph", text = "It is 2 cm^(-2) here." },
+    { kind = "paragraph", text = "It is 2 m^(5) here." },
+]
+expected = [
+    "It is 2 kilograms to the power of 5 here.",
+    "It is 2 kilograms to the power of 5 here.",
+    "It is 5 euros per kilogram squared here.",
+    "It is 2 centimetres to the power of minus 2 here.",
+    "It is 2 metres to the power of 5 here.",
+]
+
+[[case]]
+id = "units-a-raised-power-after-per-before-a-hyphen"
+audit = 0
+issue = 2249
+language = "en"
+goal = "A superscript power ends the unit after 'per' before a hyphen and a word as a caret power does (#2174; ruling of 25 Dec 2026, #2249), so 'per m²-group' is 'per square metre-group' on both runs, where the first run read 'per m squared-group'. Unchanged: a unit with no power ('per A-group', 'per kg-unit')."
+blocks = [
+    { kind = "paragraph", text = "It rose per m²-group here." },
+    { kind = "paragraph", text = "It rose per m³-unit here." },
+    { kind = "paragraph", text = "It rose per m⁻¹-group here." },
+    { kind = "paragraph", text = "It rose per m^2-group here." },
+    { kind = "paragraph", text = "It rose per A-group here." },
+    { kind = "paragraph", text = "It rose per kg-unit here." },
+]
+expected = [
+    "It rose per square metre-group here.",
+    "It rose per cubic metre-unit here.",
+    "It rose per metre to the power of minus 1-group here.",
+    "It rose per square metre-group here.",
+    "It rose per A-group here.",
+    "It rose per kg-unit here.",
+]
+
+[[case]]
+id = "units-a-chain-of-powers-stays-as-printed"
+audit = 0
+issue = 2281
+language = "en"
+goal = "A caret chain after a unit stays as printed whole, the unit too, as the numbers step leaves 'x^2^3' (#2187; ruling of 25 Dec 2026, #2281): '2 m^2^3' read '2 square metres^3', half the chain, which is a wrong power."
+blocks = [
+    { kind = "paragraph", text = "It is 2 m^2^3 here." },
+    { kind = "paragraph", text = "It is 2 kg m^2^3 here." },
+    { kind = "paragraph", text = "It rose per m^2^3 here." },
+    { kind = "paragraph", text = "It is 2 m²^3 here." },
+    { kind = "paragraph", text = "It is 2 m^2 here." },
+]
+expected = [
+    "It is 2 m^2^3 here.",
+    "It is 2 kg m^2^3 here.",
+    "It rose per m^2^3 here.",
+    "It is 2 m²^3 here.",
+    "It is 2 square metres here.",
+]
+
+[[case]]
+id = "units-a-decimal-power-inside-a-compound"
+audit = 0
+issue = 2285
+language = "en"
+goal = "A unit joined after a decimal caret power is one compound with it (ruling of 25 Dec 2026, #2285): '2 kg m^-1.5 s^-1' is '2 kilograms per metre to the power of 1.5 per second', where it read '2 kilograms per metre.5 s to the power of minus 1'. A unit whose words would stand before the printed number ('m^-1.5 kg') leaves the whole expression as printed."
+blocks = [
+    { kind = "paragraph", text = "It is 2 kg m^-1.5 s^-1 here." },
+    { kind = "paragraph", text = "It is 2 m^-1.5/s here." },
+    { kind = "paragraph", text = "It is 2 m^1.5/s here." },
+    { kind = "paragraph", text = "It is 2 m^1.5/(kg s) here." },
+    { kind = "paragraph", text = "It is 2 m^1.5 and 3 s here." },
+    { kind = "paragraph", text = "It is 2 m^-1.5 kg here." },
+]
+expected = [
+    "It is 2 kilograms per metre to the power of 1.5 per second here.",
+    "It is 2 per metre to the power of 1.5 per second here.",
+    "It is 2 metres to the power of 1.5 per second here.",
+    "It is 2 metres to the power of 1.5 per kilogram per second here.",
+    "It is 2 metres to the power of 1.5 and 3 seconds here.",
+    "It is 2 m^-1.5 kg here.",
+]
+
+[[case]]
+id = "units-a-decimal-power-with-something-glued-to-it"
+audit = 0
+issue = 2285
+language = "en"
+goal = "A hyphen and a digit, a ratio's colon or an 'x' glued after a unit's decimal power: print does not say what is meant, so the unit, its power and what is glued to it stay as printed on both runs, never read in part (ruling of 25 Dec 2026, #2285): '2 s^2.5-3' read '2 seconds squared.5 to 3'."
+blocks = [
+    { kind = "paragraph", text = "It is 2 s^2.5-3 here." },
+    { kind = "paragraph", text = "It is 2 s^2.5:3 here." },
+    { kind = "paragraph", text = "It is 2 s^2.5x here." },
+    { kind = "paragraph", text = "It rose per m^-1.5-3 here." },
+    { kind = "paragraph", text = "It rose per m^-1.5:3 here." },
+    { kind = "paragraph", text = "It is 2 s^2.5 here." },
+]
+expected = [
+    "It is 2 s^2.5-3 here.",
+    "It is 2 s^2.5:3 here.",
+    "It is 2 s^2.5x here.",
+    "It rose per m^-1.5-3 here.",
+    "It rose per m^-1.5:3 here.",
+    "It is 2 seconds to the power of 2.5 here.",
+]
+
+[[case]]
+id = "citations-glued-to-a-definition-that-gives-the-long-form"
+audit = 0
+issue = 2640
+language = "en"
+goal = "A numeric citation glued to a definition whose bracket holds the long form goes on the first run, as after a space; a function call and an ordinary bracket keep theirs."
+blocks = [
+    { kind = "paragraph", text = "An MLP (Multi-Layer Perceptron)[3] is used." },
+    { kind = "paragraph", text = "A CNN (Convolutional Neural Network)[1]–[3] is used." },
+    { kind = "paragraph", text = "It uses f(x)[3] here." },
+    { kind = "paragraph", text = "It uses the approach (a method)[3] here." },
+]
+expected = [
+    "An MLP, short for Multi-Layer Perceptron, is used.",
+    "A CNN, short for Convolutional Neural Network, is used.",
+    "It uses f(x)[3] here.",
+    "It uses the approach (a method)[3] here.",
+]
+
+[[case]]
+id = "footnote-hint-keeps-its-space-before-a-sign-that-opens-the-note"
+audit = 0
+issue = 2545
+language = "en"
+goal = "A note that opens with a comparison sign or '±' after its printed mark keeps the space between its hint and the sign's words: 'Footnote 2. plus or minus 0.5 millimetres', never 'Footnote 2.plus'."
+blocks = [
+    { kind = "paragraph", runs = ["The gap was measured.", { sup = "2" }] },
+    { kind = "footnote", text = "2 ±0.5 mm.", label = "2" },
+    { kind = "paragraph", runs = ["The error was small.", { sup = "3" }] },
+    { kind = "footnote", text = "3 <0.5 mm.", label = "3" },
+    { kind = "paragraph", runs = ["The rest was large.", { sup = "4" }] },
+    { kind = "footnote", text = "4 ≥ 5 mm.", label = "4" },
+]
+expected = [
+    "The gap was measured.",
+    "Footnote 2. plus or minus 0.5 millimetres.",
+    "The error was small.",
+    "Footnote 3. less than 0.5 millimetres.",
+    "The rest was large.",
+    "Footnote 4. greater than or equal to 5 millimetres.",
+]
+
+[[case]]
+id = "statistics-a-named-arrow-after-a-removed-citation-is-the-symbol"
+audit = 0
+issue = 2218
+language = "en"
+goal = "An arrow the prose names stays a symbol when a citation that is not read stands before it, as when none does (#1411); between two statements it still reads as words."
+blocks = [
+    { kind = "paragraph", text = "The arrow [5] ⇒ denotes implication." },
+    { kind = "paragraph", text = "The arrow (Smith, 2019) ⇒ denotes implication." },
+    { kind = "paragraph", text = "The arrow [1], [2] ⇒ denotes implication." },
+    { kind = "paragraph", text = "The arrow [12, p. 3] ⇒ denotes implication." },
+    { kind = "paragraph", text = "It rains [5] ⇒ streets are wet." },
+    { kind = "paragraph", text = "A [5] ⇒ B." },
+    { kind = "paragraph", text = "They use [5] ⇒ rarely." },
+]
+expected = [
+    "The arrow ⇒ denotes implication.",
+    "The arrow ⇒ denotes implication.",
+    "The arrow ⇒ denotes implication.",
+    "The arrow ⇒ denotes implication.",
+    "It rains implies streets are wet.",
+    "A implies B.",
+    "They use reference 5 implies rarely.",
+]
+
+[[case]]
+id = "statistics-ci-defined-as-something-else-keeps-its-letters"
+audit = 0
+issue = 2652
+language = "en"
+goal = "'CI' before a bracket that defines it is the paper's own short form, not a confidence interval; before numbers and other brackets it still reads 'confidence interval'."
+blocks = [
+    { kind = "paragraph", text = "CI (Continuous Integration) is used." },
+    { kind = "paragraph", text = "The CI (1.2, 3.4) was wide." },
+    { kind = "paragraph", text = "The CI (see Table 2) was wide." },
+]
+expected = [
+    "CI, short for Continuous Integration, is used.",
+    "The confidence interval 1.2 to 3.4 was wide.",
+    "The confidence interval (see Table 2) was wide.",
 ]
