@@ -110,6 +110,7 @@ from sci2audio.textprep.readings import (
     readings_of,
     words_of,
 )
+from sci2audio.textprep.rulers import rulers_de
 from sci2audio.textprep.wording import wording_for
 from sci2audio.textprep.wordlists import abbreviations, opens_sentence, units
 
@@ -2715,6 +2716,7 @@ def find_numbers_de(
             *_ordinal_lists(text, footnote),
             *_ordinals(text, after, footnote),
             *_roman_numerals(plain),
+            *rulers_de(plain, ordinal),
             *labelled,
             *powers,
             *_times(text),

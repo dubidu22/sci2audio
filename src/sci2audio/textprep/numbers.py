@@ -126,6 +126,7 @@ from sci2audio.textprep.readings import (
     second_run,
     words_of,
 )
+from sci2audio.textprep.rulers import rulers_en
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 from sci2audio.textprep.wording import footnote_word
 from sci2audio.textprep.wordlists import region_of, sentence_openers
@@ -644,7 +645,7 @@ def find_numbers(
     date_xs = _xs_read_after_dates(text, dates)
     # ... and the "x" after a Roman numeral it reads as a number (#2532), whose ratio or power
     # glued after it those rules find only with a number before the x, as a second run has it
-    romans = _unjoined(text, _roman_numerals(plain, text))
+    romans = _unjoined(text, [*_roman_numerals(plain, text), *rulers_en(plain)])
     roman_xs = _xs_read_after_romans(text, romans)
     numbered = _numbers_for_numerals(text, [numeral for numeral, _ in roman_xs])
     numbered_plain = plain if numbered == text else fold(numbered)

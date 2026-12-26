@@ -4205,7 +4205,7 @@ expected = [
 id = "de-a-part-number-in-roman-numerals-before-a-full-stop"
 audit = 0
 issue = 976
-goal = "A Roman numeral after 'Kapitel', 'Teil' and other part keywords is read before a full stop too ('Kapitel I.' as 'Kapitel 1.'), in a paragraph and a heading; the full stop stays and ends the sentence. After other words ('Ludwig XIV.', 'Typ I.') and where '1.' would be an ordinal on a second run ('Kapitel I. Teil') the numeral is left as printed (#976)."
+goal = "A Roman numeral after 'Kapitel', 'Teil' and other part keywords is read before a full stop too ('Kapitel I.' as 'Kapitel 1.'), in a paragraph and a heading; the full stop stays and ends the sentence. After other words ('Typ I.') and where '1.' would be an ordinal on a second run ('Kapitel I. Teil') the numeral is left as printed (#976)."
 language = "de"
 blocks = [
     { kind = "heading", text = "Kapitel I. Einleitung" },
@@ -4220,7 +4220,7 @@ expected = [
     "Siehe Kapitel 1. Dann folgt Kapitel 4.",
     "Das zeigt Teil 2.",
     "Teil 2.",
-    "Ludwig XIV. regierte lange. Typ I. ist selten.",
+    "Ludwig der Vierzehnte regierte lange. Typ I. ist selten.",
     "Kapitel I. Teil",
 ]
 utterances = [
@@ -4230,7 +4230,7 @@ utterances = [
     "Dann folgt Kapitel 4.",
     "Das zeigt Teil 2.",
     "Teil 2.",
-    "Ludwig XIV. regierte lange.",
+    "Ludwig der Vierzehnte regierte lange.",
     "Typ I. ist selten.",
     "Kapitel I. Teil",
 ]
@@ -10945,4 +10945,38 @@ expected = [
     "Von 19 hundert 90 bis 95 stieg es, wie im Krieg 1914 bis 18.",
     "Die Saison 2019 bis 20 endete.",
     "Siehe 2010-12 und DIN 1990-95 und 1990-85.",
+]
+
+[[case]]
+id = "de-a-rulers-number"
+audit = 0
+issue = 2713
+language = "de"
+goal = "Die Zahl eines Herrschers wird mit Artikel und im Fall des Worts vor dem Namen gelesen."
+blocks = [
+    { kind = "paragraph", text = "Ludwig XIV. regierte lange." },
+    { kind = "paragraph", text = "Unter Ludwig XIV. und Ludwig XV. blühte es." },
+    { kind = "paragraph", text = "Die Kriege Ludwigs XIV. waren teuer." },
+    { kind = "paragraph", text = "Papst Johannes Paul II. traf Königin Elisabeth II. Danach ging er." },
+    { kind = "paragraph", text = "Der Krieg gegen Kaiser Karl V. war lang, der von Katharina II. auch." },
+]
+expected = [
+    "Ludwig der Vierzehnte regierte lange.",
+    "Unter Ludwig dem Vierzehnten und Ludwig dem Fünfzehnten blühte es.",
+    "Die Kriege Ludwigs des Vierzehnten waren teuer.",
+    "Papst Johannes Paul der Zweite traf Königin Elisabeth die Zweite. Danach ging er.",
+    "Der Krieg gegen Kaiser Karl den Fünften war lang, der von Katharina der Zweiten auch.",
+]
+
+[[case]]
+id = "de-a-letter-after-a-first-name-stays"
+audit = 0
+issue = 2713
+language = "de"
+goal = "Ein abgekürzter zweiter Vorname ist keine Herrscherzahl."
+blocks = [
+    { kind = "paragraph", text = "Der Aufsatz von Karl V. Müller ist neu." },
+]
+expected = [
+    "Der Aufsatz von Karl V. Müller ist neu.",
 ]

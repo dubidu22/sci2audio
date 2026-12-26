@@ -1273,9 +1273,9 @@ expected = ["About 50,000 cells and 1,000,000 reads."]
 id = "roman-numerals-in-statistics"
 audit = 0
 issue = 67
-goal = "'Type I' and 'Phase I/II' read with numbers; a king's name and the pronoun 'I' left (TP-13, D-185)."
+goal = "'Type I' and 'Phase I/II' read with numbers; the pronoun 'I' left (TP-13, D-185); a king's name is read in words since #2713."
 blocks = [{ kind = "paragraph", text = "A Type I error in the Phase I/II trial of Henry VIII, the part I think matters." }]
-expected = ["A Type 1 error in the Phase 1 and 2 trial of Henry VIII, the part I think matters."]
+expected = ["A Type 1 error in the Phase 1 and 2 trial of Henry the Eighth, the part I think matters."]
 
 [[case]]
 id = "roman-numerals-after-short-keywords"
@@ -12899,4 +12899,36 @@ expected = [
     "In 1990 to 95 it rose, as in the 2019 to 20 season.",
     "The 1914 to 18 war (1939 to 45) ended.",
     "See 2010-12 and ISO 1990-95 and 1990-85 and 1990-95-3.",
+]
+
+[[case]]
+id = "a-rulers-number"
+audit = 0
+issue = 2713
+goal = "A ruler's or pope's number after the first name reads 'the Eighth'."
+blocks = [
+    { kind = "paragraph", text = "King Henry VIII and Louis XIV ruled." },
+    { kind = "paragraph", text = "Elizabeth II met Pope John Paul II." },
+    { kind = "paragraph", text = "Napoleon III's war came after King George I." },
+    { kind = "paragraph", text = "The empire of Charles V, not of James." },
+]
+expected = [
+    "King Henry the Eighth and Louis the Fourteenth ruled.",
+    "Elizabeth the Second met Pope John Paul the Second.",
+    "Napoleon the Third's war came after King George the First.",
+    "The empire of Charles the Fifth, not of James.",
+]
+
+[[case]]
+id = "a-letter-after-a-first-name-stays"
+audit = 0
+issue = 2713
+goal = "An initial and the pronoun after a first name are no ruler's number."
+blocks = [
+    { kind = "paragraph", text = "As George I think so." },
+    { kind = "paragraph", text = "The paper by Charles V. Smith and Paul I. Brown is new." },
+]
+expected = [
+    "As George I think so.",
+    "The paper by Charles V. Smith and Paul I. Brown is new.",
 ]
