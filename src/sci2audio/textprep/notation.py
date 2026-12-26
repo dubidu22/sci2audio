@@ -1033,12 +1033,13 @@ _OVER = re.compile(
     r"(?![\u0300-\u036f]|[^\W\d_]{2})"
     r"|(?<!\w)(?<!\d\s)(?![A-Za-z][aeiou][\u02c6\u00af\u02dc])[^\W\d_]{1,2}(?P<after>[\u02c6\u00af\u02dc])"
     r"(?![\u0300-\u036f]|[^\W\d_]|\s[^\W\d_](?![^\W\d_]))"
-    r"|(?<![\w\u0300-\u036f])(?P<ahead>[\u0302\u0303\u0304\u02c6\u00af\u02dc])"
+    # after the "x" of a product too, which is a word on a second run: "2x¯g" is "2 times bar g"
+    r"|(?:(?<![\w\u0300-\u036f])|(?<=\d[xX])(?=[\u00af\u02dc]))(?P<ahead>[\u0302\u0303\u0304\u02c6\u00af\u02dc])"
     r"(?=[\u0370-\u03ff]|[^\W\d_](?![^\W\d_]{2}))"
 )
 # not a name's initial ("Â. Smith"), nor "ñ", which is a letter of its own
 _MARKED_LETTER = re.compile(
-    r"(?<!\w)(?![\u00f1\u00d1])[^\x00-\x7f\W\d_](?![^\W\d_\u00b2\u00b3]|[\u0300-\u036f'\u2019])"
+    r"(?<![^\W\d_])(?![\u00f1\u00d1])[^\x00-\x7f\W\d_](?![^\W\d_\u00b2\u00b3]|[\u0300-\u036f'\u2019])"
 )
 _POWER_AFTER = re.compile(r"[\u00b2\u00b3](?![\w\u2070-\u207f])")
 
