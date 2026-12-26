@@ -736,6 +736,18 @@ expected = ["Listeners kept up.", "Measured twice."]
 utterances = ["Listeners kept up.", "Measured twice."]
 
 [[case]]
+id = "footnote-hint-empty-before-the-same-number"
+audit = 0
+issue = 2377
+goal = "When the first quantity in a note repeats the printed mark, only the mark goes on either run."
+footnote_hint = ""
+blocks = [
+    { kind = "paragraph", runs = ["We measure.", { sup = "1" }] },
+    { kind = "footnote", text = "1 1 kg of salt.", label = "1" },
+]
+expected = ["We measure.", "1 kilogram of salt."]
+
+[[case]]
 id = "footnote-hint-empty-before-a-year"
 audit = 0
 issue = 2333

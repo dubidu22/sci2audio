@@ -9,7 +9,7 @@ import itertools
 from collections import Counter
 
 import pytest
-from hypothesis import given
+from hypothesis import given, settings
 from hypothesis import strategies as st
 from linear_time import assert_linear
 
@@ -550,6 +550,8 @@ def test_the_generated_sentences_mostly_hold_links() -> None:
     # density probe (#83): most examples must exercise the step
     found = []
 
+    # Keep the density sample repeatable (#2232). The property itself stays random.
+    @settings(derandomize=True, max_examples=max(200, settings.default.max_examples))
     @given(sentences())
     def probe(case: tuple[str, list[str]]) -> None:
         found.append(bool(case[1]))

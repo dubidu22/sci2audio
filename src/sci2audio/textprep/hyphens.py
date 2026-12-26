@@ -18,7 +18,10 @@ line, the first rule that applies decides:
    ("development") or hyphenated ("pre-training"), wins; a tie keeps the hyphen.
 4. A compound by its look: *before* is one letter ("x-/axis"), ends in a capital ("PP-"),
    already holds a hyphen ("state-of-the-/art"), or *after* starts with a capital
-   ("non-/English"): keep the hyphen. German (#240): a hyphen already in *before* counts
+   ("non-/English"): keep the hyphen. Also keep it when the last part of *before* is
+   lower case without a vowel ("km-/long"), or in English when a number precedes *before*
+   with at most a space and *after* is a measure word ("10 min-/long", #2164).
+   German (#240): a hyphen already in *before* counts
    before a lower-case *after* only when *before*'s last part is a chain word ("Ende-zu-",
    "Peer-to-"); otherwise the word was split again ("Datenschutz-Grundverord-/nung") and the
    rule goes on with that last part. English (#423): the document's own spelling decides
@@ -71,6 +74,8 @@ SELF = "self"
 # "man-in-the-middle"; never joined by the document's spelling ("semi-in-/finite" stays
 # hyphenated though the document prints "infinite", #423)
 CHAIN_WORDS_EN = frozenset({"to", "of", "the", "and", "on", "at", "by", "for", "or", "it", "in"})
+_VOWELS = frozenset("aeiouy")  # _plain folds ä, ö and ü to a, o and u
+_NUMBER_BEFORE = re.compile(r"\d ?\Z")
 SECOND_WORDS = frozenset(
     {
         "based", "related", "specific", "dependent", "independent", "driven", "oriented",
@@ -95,6 +100,8 @@ class HyphenWords:
     # its last part is one of these, as printed; with `split_again` off it always counts
     split_again: bool = False
     chain_words: frozenset[str] = frozenset()
+    # Rule 4 needs a number here or "be-/long" would keep its hyphen.
+    measure_words: frozenset[str] = frozenset()
     # rule 4 (#423): a hyphenated *before* is joined only on the document's spelling
     split_by_spelling: bool = False
     adjective_pairs: bool = False  # rule 5 (#223)
@@ -107,6 +114,7 @@ WORDS: dict[str, HyphenWords] = {
         frozenset({SELF}),
         SECOND_WORDS,
         chain_words=CHAIN_WORDS_EN,
+        measure_words=frozenset({"long", "thick", "wide", "high", "deep", "tall", "old", "thin"}),
         split_by_spelling=True,
         tex_patterns=True,
     ),
@@ -325,11 +333,17 @@ class LineEndHyphenStep(TextStep):
             if joined is not None:
                 why = f'the document prints "{joined}"'
                 return _Decision(self._join(block, hyphen, line_break, before + after, why))
+        start = before_match.start()
         if (
             len(last_before) == 1
             or last_before[-1:].isupper()
             or chained
             or first_after[:1].isupper()
+            or (last_before.islower() and _VOWELS.isdisjoint(last_before))
+            or (
+                first_after in words.measure_words
+                and _NUMBER_BEFORE.search(text, max(0, start - 2), start)
+            )
         ):
             return _Decision(self._keep(block, line_break, hyphenated, "a compound"))
         if last_before.lower() in words.self_words or first_after.lower() in words.second_words:
