@@ -153,14 +153,48 @@ def problems_of_a_job(case: str, folder: Path) -> list[str]:
 @pytest.mark.parametrize("path", ["run", "strict-run", "job-and-report"])
 @pytest.mark.parametrize("case", CASES)
 def test_no_plugin_object_is_touched_outside_a_guard_worker(
-    case: str, path: str, calls, tmp_path: Path
+    case: str, path: str, calls, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # this is about threads, not the limit: late in a macOS shard a full collection may take
+    # longer than 5 s, and the plugin would be refused for it (#2443)
+    monkeypatch.setattr(plugins, "PLUGIN_COLLECT_TIMEOUT", 60.0)
     if path == "job-and-report":
         problems = problems_of_a_job(case, tmp_path)
     else:
         problems = problems_of_a_run(case, strict=path == "strict-run")
     assert outside_the_guard(calls) == []
     assert ("hostile" in problems) is CASES[case]
+
+
+@pytest.mark.parametrize("case", ["id", "languages", "step"])
+def test_a_step_refused_for_a_late_collection_dies_in_its_worker(case, calls, monkeypatch) -> None:
+    """#2431: on a slow machine the collection after loading ends late, and the step already
+    made is refused. The job's thread must not be the one that drops it."""
+    monkeypatch.setattr(plugins, "_cycles_left", lambda limit, state: "it did not end in time")
+    steps = hostile_steps(case)
+    assert [problem.name for problem in steps.problems] == ["hostile"]
+    wait_for_leftovers(10.0)
+    assert "__del__" in [dunder for dunder, _ in calls]
+    assert outside_the_guard(calls) == []
+
+
+def test_what_a_call_returns_after_its_limit_dies_in_its_worker(calls) -> None:
+    """#2431: the error that says a call was given up holds the guard's frame, but not what
+    the call returns later."""
+    release = threading.Event()
+
+    def late() -> object:
+        release.wait(10)
+        return broken.TracedStr("late")
+
+    with pytest.raises(plugins._TimedOut) as given_up:
+        plugins._in_worker(late, 0.01, "text step late")
+    release.set()
+    wait_for_leftovers(10.0)
+    del given_up
+    gc.collect()
+    assert "__del__" in [dunder for dunder, _ in calls]
+    assert outside_the_guard(calls) == []
 
 
 def test_the_tracer_records_the_worker_threads(calls) -> None:

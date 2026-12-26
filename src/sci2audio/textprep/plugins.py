@@ -268,10 +268,15 @@ def _in_worker[T](call: Callable[[], T], timeout: float, name: str) -> T | _Fail
     After the call the thread makes sure the garbage the call left in cycles is freed, and
     this thread sleeps until then, up to `PLUGIN_COLLECT_TIMEOUT` seconds more: the limit
     is for the plugin's code, and a full collection of a large program takes its own time.
-    If it is not sure by then, the result is a _Failure that says why."""
+    If it is not sure by then, the result is a _Failure that says why.
+
+    A value that is not returned dies in the worker: a step made by a loading that is then
+    refused is the plugin's object, and dropped here it would run its `__del__` in this
+    thread (#2431)."""
     global _hung_collection
     result: dict[str, Any] = {"collecting": False}
-    called, collected = threading.Event(), threading.Event()
+    called, collected, decided = threading.Event(), threading.Event(), threading.Event()
+    accepted: list[bool] = []
     # plain locks, held until released: this thread passes from opening `start` to sleeping
     # on `settled` in two C calls, with no Python between that could run a collection
     start, settled = threading.Lock(), threading.Lock()
@@ -294,6 +299,9 @@ def _in_worker[T](call: Callable[[], T], timeout: float, name: str) -> T | _Fail
         # otherwise run its finalizers in whatever thread triggers it next: the job's
         result["left"] = _cycles_left(limit, result)
         collected.set()
+        decided.wait()
+        if not accepted and result.pop("value", None) is not None:
+            _cycles_left(limit, result)  # the cycles the value itself was in
 
     def watch() -> None:
         # the job's thread sleeps from before the call starts until the cycles are freed or a
@@ -309,22 +317,27 @@ def _in_worker[T](call: Callable[[], T], timeout: float, name: str) -> T | _Fail
     worker.start()
     threading.Thread(target=watch, name=f"{name} (limits)", daemon=True).start()
     start.release()
-    if not settled.acquire(True, backstop):  # the watch itself was held up
-        late.append("call" if not called.is_set() else "collection")
-    if late[:1] == ["call"]:
-        raise _TimedOut(worker)
-    if "interrupted" in result:
-        raise KeyboardInterrupt
-    if late and result["collecting"]:  # inside its own collection: a finalizer of it hangs
-        _hung_collection = (worker, result)
-        return _Failure(
-            f"its objects were not freed within {limit:g} s after its call: the collection "
-            f"after it did not end"
-        )
-    if late or result["left"]:
-        why = result.get("left") or "another thread kept the garbage collector busy"
-        return _Failure(f"its objects were not freed within {limit:g} s after its call: {why}")
-    return result["value"]
+    try:
+        if not settled.acquire(True, backstop):  # the watch itself was held up
+            late.append("call" if not called.is_set() else "collection")
+        if late[:1] == ["call"]:
+            raise _TimedOut(worker)
+        if "interrupted" in result:
+            raise KeyboardInterrupt
+        if late and result["collecting"]:  # inside its own collection: a finalizer of it hangs
+            _hung_collection = (worker, result)
+            return _Failure(
+                f"its objects were not freed within {limit:g} s after its call: the collection "
+                f"after it did not end"
+            )
+        if late or result["left"]:
+            why = result.get("left") or "another thread kept the garbage collector busy"
+            return _Failure(f"its objects were not freed within {limit:g} s after its call: {why}")
+        value = result["value"]
+        accepted.append(True)
+        return value
+    finally:
+        decided.set()
 
 
 def _cycles_left(limit: float, state: dict[str, Any]) -> str | None:

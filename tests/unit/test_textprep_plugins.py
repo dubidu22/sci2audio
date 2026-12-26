@@ -522,7 +522,8 @@ def test_the_guards_sample_set_gives_every_built_in_step_work(step) -> None:
 @pytest.mark.deep
 @pytest.mark.parametrize("step", BUILT_IN_STEPS, ids=lambda step: step.id)
 def test_a_guarded_built_in_step_keeps_the_contract(step) -> None:
-    check_text_step(guarded(step), GUARD_DOCUMENTS, allow_ask=False)
+    with heap_frozen():  # a full collection late in a macOS shard took over 5 s (#2443)
+        check_text_step(guarded(step), GUARD_DOCUMENTS, allow_ask=False)
 
 
 @contextmanager
