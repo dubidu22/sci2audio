@@ -49,9 +49,10 @@ _SHARE = re.compile(
     r"(?:(?<=\()|(?<=%[ \u00a0])|(?<=:\d[ \u00a0]))(?P<all>(?P<a>v|vol|w|wt|m)/(?P<b>v|vol|w|wt|m))"
     r"(?![\w/])"
 )
+# no bare "than" and no sign: "3x < 2y" is "3 times less than 2y" on a second run
 _AGE_WORD = (
-    r"(?:aged?(?: of| range| between)?|for|after|within|over|under|every|last|past|least|than"
-    r"|about|by|median|mean|of|[<>\u2264\u2265])"
+    r"(?:aged?(?: of| range| between)?|for|after|within|over|under|every|last|past|least"
+    r"|(?:older|younger|longer|more) than|about|by|median|mean|of)"
 )
 _YEARS = re.compile(
     rf"(?:(?<!\w)(?P<before>{_AGE_WORD})[ \u00a0]?)?(?<![\w.,])(?:\d+(?:\.\d+)?(?P<to> ?[\u2013-] ?"

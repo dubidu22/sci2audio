@@ -13388,10 +13388,10 @@ goal = "A lone 'y' is years where an age or a time is told, and a variable elsew
 blocks = [
     { kind = "paragraph", text = "Adults aged 18–65 y were followed for 5 y." },
     { kind = "paragraph", text = "After 1 y of treatment and at 5 y follow-up they were well." },
-    { kind = "paragraph", text = "We solve 5 y + 3 = x for 5 y values." },
+    { kind = "paragraph", text = "We solve 5 y + 3 = x for 5 y values, where 3x < 2 y." },
 ]
 expected = [
     "Adults aged 18 to 65 years were followed for 5 years.",
     "After 1 year of treatment and at 5 years follow-up they were well.",
-    "We solve 5 y + 3 equals x for 5 y values.",
+    "We solve 5 y + 3 equals x for 5 y values, where 3 times less than 2 y.",
 ]
