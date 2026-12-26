@@ -14,6 +14,7 @@ from functools import cache
 from itertools import pairwise
 from typing import NamedTuple
 
+from sci2audio.textprep.declension import declined
 from sci2audio.textprep.wordlists import units
 
 _DAYS = {
@@ -72,6 +73,9 @@ _ENGLISH = (
         "year over year",
     ),
     (re.compile(r"(?<=[a-z]\s)(?P<short>a\.\s?s\.\s?l\.)(?!\w)"), "above sea level"),
+    # "60% RH", "3 Gt CO2-eq" (#2779)
+    (re.compile(r"(?:(?<=\d%\s)|(?<=percent\s))(?P<short>RH|rh)(?!\w)"), "relative humidity"),
+    (re.compile(r"(?<=\bCO[2₂])(?P<short>[-\s]?eq\.?|e)(?!\w)"), " equivalent"),
     # "a risk of 1/1,000", "72 bpm", "fn. 5" (#2772)
     (
         re.compile(
@@ -144,6 +148,29 @@ _GERMAN = (
         "über ",
     ),
     (re.compile(r"(?<=\()(?P<short>reg\.\s)(?=(?:(?:von|ab|seit)\s)?\d{3})"), "regierte "),
+    # the air's moisture, the greenhouse gases (#2779)
+    (
+        re.compile(r"(?:(?<=\d\s%\s)|(?<=\d%\s)|(?<=Prozent\s))(?P<short>r\.\s?F\.|rF|rH)(?!\w)"),
+        "relativer Feuchte",
+    ),
+    (re.compile(r"(?<=\bCO[2₂])(?P<short>[-\s]?(?:Äq\.?|[Ee]q\.?))(?!\w)"), "-Äquivalente"),
+    # a town by its river or land, no pair of names (#2779)
+    *(
+        (re.compile(rf"\b(?:{towns})(?P<short>/{by})(?![\w/])"), f" {said} {by}")
+        for towns, by, said in (
+            ("Halle|Jena|Naumburg|Merseburg|Bernburg", "Saale", "an der"),
+            ("Limburg|Marburg|Wetzlar|Gießen", "Lahn", "an der"),
+            ("Mülheim|Witten|Hattingen", "Ruhr", "an der"),
+            ("Rothenburg", "Tauber", "ob der"),
+            ("Offenbach|Hanau", "Main", "am"),
+            ("Ludwigshafen|Neuss", "Rhein", "am"),
+            ("Landsberg", "Lech", "am"),
+            ("Neustadt", "Weinstraße", "an der"),
+            ("Freiburg", "Breisgau", "im"),
+            ("Kempten", "Allgäu", "im"),
+            ("Weiden", "Oberpfalz", "in der"),
+        )
+    ),
     # people counted, a time, and how a drug is given (#2772)
     (re.compile(r"(?:(?<=\d\s)|(?<=Mio\.\s)|(?<=Millionen\s))(?P<short>Einw\.)"), "Einwohner"),
     (re.compile(r"(?<![\w.])(?P<short>gg\.)(?=\s\d{1,2}(?:[:.]\d\d)?\sUhr)"), "gegen"),
@@ -214,6 +241,7 @@ _ARTICLE = re.compile(
 # read before the word list, whose reading is the usual one: "in Min. 3" is a minute, "Min. 3
 # Personen" a minimum, and "52\u00b0 n\u00f6rdl. Breite" has the ending of "n\u00f6rdlicher" (#2771)
 _BEFORE_THE_LIST = (
+    (re.compile(r"(?<![\w.])(?P<short>Lsg\.\s)(?=(?:[A-Z]|\d+)(?!\w))"), "Lösung "),  # "Lsg. A"
     (
         re.compile(
             r"\b(?:[Ii]n|[Aa]b|[Bb]is|[Nn]ach|[Vv]on|[Zz]u|[Bb]ei)\s(?P<short>Min\.)(?=\s\d)"
@@ -235,14 +263,27 @@ _BEFORE_THE_LIST = (
 )
 
 
+# "n. s. Effekte": the adjective before its noun, whose full stop ends no sentence (#2779)
+_NOT_SIGNIFICANT = re.compile(
+    r"(?<![\w.])(?P<short>n\.\s?s\.\s)(?=(?:Effekte?n?|Unterschiede?n?|Ergebnisse?n?|Trends?"
+    r"|Korrelation(?:en)?|Interaktion(?:en)?|Zusammenh[aä]nge?n?|Anstieg|Abnahme|Zunahme)(?!\w))"
+)
+
+
 def certain_forms(text: str, language: str) -> Iterator[ShortForm]:
     """The short forms read before the word list's own reading of them, in text order."""
     if language == "de":
-        yield from sorted(
+        not_significant = (match.span("short") for match in _NOT_SIGNIFICANT.finditer(text))
+        found = [
+            ShortForm(start, end, declined("nicht signifikante", text, start, end - 1) + " ")
+            for start, end in not_significant
+        ]
+        found += (
             ShortForm(*match.span("short"), words)
             for pattern, words in _BEFORE_THE_LIST
             for match in pattern.finditer(text)
         )
+        yield from sorted(found)
 
 
 def short_forms(text: str, language: str) -> Iterator[ShortForm]:

@@ -13678,3 +13678,28 @@ expected = [
     "It grows at 1,200 metres above sea level in May.",
     "Experiments 2 to 3 used it.",
 ]
+
+[[case]]
+id = "counts-per-area-shares-and-greenhouse-gases"
+audit = 0
+issue = 2779
+language = "en"
+goal = "A count over a square or cubic length is \"per\", \"3:2:1\" is read \"to\" where a ratio is named and stays a time elsewhere, and \"RH\", \"Gt\" and \"CO2-eq\" are read in words (#2779)."
+blocks = [
+    { kind = "paragraph", text = "We counted 300 cells/mm³ of blood." },
+    { kind = "paragraph", text = "There were 12 plants/m² there." },
+    { kind = "paragraph", text = "We used a ratio of 3:2:1 here." },
+    { kind = "paragraph", text = "It stopped at 12:30:15 that day." },
+    { kind = "paragraph", text = "The world emitted 3.1 Gt CO2-eq that year." },
+    { kind = "paragraph", text = "That is 5 Mt CO2 more." },
+    { kind = "paragraph", text = "They were kept at 60% RH." },
+]
+expected = [
+    "We counted 300 cells per cubic millimetre of blood.",
+    "There were 12 plants per square metre there.",
+    "We used a ratio of 3 to 2 to 1 here.",
+    "It stopped at 12:30:15 that day.",
+    "The world emitted 3.1 gigatonnes CO2 equivalent that year.",
+    "That is 5 megatonnes CO2 more.",
+    "They were kept at 60% relative humidity.",
+]

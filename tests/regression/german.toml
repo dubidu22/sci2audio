@@ -11285,7 +11285,7 @@ blocks = [
 expected = [
     "Es waren 5 Gewichtsprozent Ni, 30 Volumenprozent und 5 Molprozent.",
     "Wir nahmen 10 Prozent (Volumen pro Volumen) davon.",
-    "Teilnehmer waren Erwachsene im Alter von 18 bis 65 Jahre.",
+    "Teilnehmer waren Erwachsene im Alter von 18 bis 65 Jahren.",
     "Die Energie betrug 5 Joule.",
 ]
 
@@ -11557,4 +11557,39 @@ expected = [
     "Der See liegt 500 Meter über NN.",
     "Ludwig der Vierzehnte (regierte 16 hundert 43 bis 17 hundert 15) herrschte.",
     "Wir trafen uns in Raum 12B dort.",
+]
+
+[[case]]
+id = "de-orte-am-fluss-alter-und-nicht-signifikante-effekte"
+audit = 0
+issue = 2779
+language = "de"
+goal = "\"Halle/Saale\" ist ein Ort, \"Elbe/Saale\" sind zwei Flüsse; \"J.\" in einem Satz über Menschen sind Jahre; \"n. s.\" vor einem Ergebnis ist ein Adjektiv ohne Satzende (#2779)."
+blocks = [
+    { kind = "paragraph", text = "Er wurde in Halle/Saale geboren." },
+    { kind = "paragraph", text = "Zwischen Elbe/Saale lag das Gebiet." },
+    { kind = "paragraph", text = "Kinder von 3–5 J. spielten dort." },
+    { kind = "paragraph", text = "Es waren Kinder im Alter von 5 J." },
+    { kind = "paragraph", text = "Die Patienten erhielten einen Schock von 90 J." },
+    { kind = "paragraph", text = "Die Studie zeigt n. s. Effekte." },
+    { kind = "paragraph", text = "Der Wert war n. s. Danach stieg er." },
+    { kind = "paragraph", text = "Es waren 5 Zellen/mm² zu sehen." },
+    { kind = "paragraph", text = "Das Verhältnis ist 3:2:1." },
+    { kind = "paragraph", text = "Es waren 3,1 Gt CO2-Äq. pro Jahr." },
+    { kind = "paragraph", text = "Wir lagerten es bei 60 % r. F. im Schrank." },
+    { kind = "paragraph", text = "Die Lsg. A wurde klar." },
+]
+expected = [
+    "Er wurde in Halle an der Saale geboren.",
+    "Zwischen Elbe und Saale lag das Gebiet.",
+    "Kinder von 3 bis 5 Jahren spielten dort.",
+    "Es waren Kinder im Alter von 5 Jahren.",
+    "Die Patienten erhielten einen Schock von 90 Joule.",
+    "Die Studie zeigt nicht signifikante Effekte.",
+    "Der Wert war nicht signifikant. Danach stieg er.",
+    "Es waren 5 Zellen pro Quadratmillimeter zu sehen.",
+    "Das Verhältnis ist 3 zu 2 zu 1.",
+    "Es waren 3 Komma 1 Gigatonnen CO2-Äquivalente pro Jahr.",
+    "Wir lagerten es bei 60 Prozent relativer Feuchte im Schrank.",
+    "Die Lösung A wurde klar.",
 ]
