@@ -13150,3 +13150,35 @@ expected = [
     "It runs on version 1.2, version 2 point 0 point 1 and version 3 point 0 point 4.",
     "Art. history, Modern Art. 5 people, Smith v. 2.5 and § 5 stay.",
 ]
+
+[[case]]
+id = "units-a-marked-letter-on-the-next-line-is-no-unit"
+audit = 0
+issue = 2726
+language = "en"
+goal = "A letter with a hat after a number stays a letter over a line break too, on both runs."
+blocks = [
+    { kind = "paragraph", text = "0\nÂ" },
+    { kind = "paragraph", text = "We used 5\nA here." },
+]
+expected = [
+    "0 A-hat",
+    "We used 5 A here.",
+]
+
+[[case]]
+id = "units-a-letter-that-starts-a-compound-is-no-unit"
+audit = 0
+issue = 2732
+language = "en"
+goal = "A letter that starts a compound after a number is no unit ('2 K-means runs')."
+blocks = [
+    { kind = "paragraph", text = "We made 2 K-means runs on 4 N-terminal sites, 3 A-level students and 10 V-shaped cuts." },
+    { kind = "paragraph", text = "The 5 K-12 schools, 3 W-2 forms, 2 J-curves and 5 g-forces stay." },
+    { kind = "paragraph", text = "A 100 m-long, 5-m-thick wall, a 12 V-battery and 10 s-windows at 5 m-1." },
+]
+expected = [
+    "We made 2 K-means runs on 4 N-terminal sites, 3 A-level students and 10 V-shaped cuts.",
+    "The 5 K-12 schools, 3 W-2 forms, 2 J-curves and 5 g-forces stay.",
+    "A 100 metre-long, 5-metre-thick wall, a 12 volt-battery and 10 seconds-windows at 5 metres-1.",
+]

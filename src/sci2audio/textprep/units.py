@@ -1395,6 +1395,7 @@ def _unit_after_quantity(
         glued = not spaced and not hyphen
         if (
             (single and glued and not powered)
+            or (single and not hyphen and _starts_compound(text, start, stop, table.language))
             or _word_not_unit(text, terms, stop)
             or _starts_abbreviation(text, start, stop, table.language)
             or _starts_chain(text, start, stop, table.language)
@@ -1639,6 +1640,25 @@ def _word_not_unit(text: str, terms: list[_Term], stop: int) -> bool:
         and text[stop : stop + 1] == " "
         and text[stop + 1 : stop + 2].islower()
     )
+
+
+# "2 K-means runs", "4 N-terminal sites", "5 K-12 schools" (#2732): in English a capital before a
+# hyphen and a word names something, save before a measure's own words ("a 12 V-battery"); a small
+# letter is a measure ("10 s-window", "5 m-1") save in a few names. German writes "12 V-Batterie"
+_LETTER_COMPOUND = {
+    "en": re.compile(
+        r"[A-Z]-(?!(?:long|thick|wide|high|deep|tall|batter(?:y|ies)|suppl(?:y|ies)|sources?"
+        r"|bulbs?|lamps?|fuses?|lasers?)(?!\w))[^\W\d_]"
+        r"|K-12(?!\w)|W-2(?!\w)|g-forces?(?!\w)|s-(?:orbitals?|blocks?|waves?)(?!\w)"
+    ),
+    "de": re.compile(r"[A-Z]-(?:Klassen?|Fragen?|Modelle?n?|Dur|Moll)(?!\w)"),
+}
+
+
+def _starts_compound(text: str, start: int, stop: int, language: str) -> bool:
+    """True for one letter that starts a compound of its own after a number."""
+    pattern = _LETTER_COMPOUND.get(language)
+    return stop - start == 1 and pattern is not None and pattern.match(text, start) is not None
 
 
 def _single_letter(printed: str, unit: Unit) -> bool:
