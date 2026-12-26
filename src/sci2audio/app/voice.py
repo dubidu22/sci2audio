@@ -31,6 +31,7 @@ from sci2audio.voices import (
     voice_pack,
 )
 from sci2audio.voices.download import GERMAN_REVISION, KOKORO_REVISION
+from sci2audio.voices.english_tags import ENGLISH_TAGS
 
 
 def _dispose(engine: Engine) -> None:
@@ -112,10 +113,11 @@ def _installed(package: str) -> str:
 
 
 def kokoro_version() -> str:
-    """The pinned Kokoro model revision and the installed kokoro and misaki versions."""
+    """The pinned Kokoro model revision, the installed kokoro and misaki versions and that of
+    the corrected tags (#2705)."""
     return (
         f"kokoro-82m@{KOKORO_REVISION[:12]};"
-        f"kokoro {_installed('kokoro')};misaki {_installed('misaki')}"
+        f"kokoro {_installed('kokoro')};misaki {_installed('misaki')};tags {ENGLISH_TAGS}"
     )
 
 
