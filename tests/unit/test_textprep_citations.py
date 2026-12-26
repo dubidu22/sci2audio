@@ -2643,11 +2643,12 @@ def _read_as(text: str, language: str) -> str:
 @pytest.mark.parametrize(
     ("printed", "said"),
     [
-        # a later bracket that "and" joins to a bracket the run does not read: a pair, read
-        # in one breath, its page with it
-        ("CI [1, 3], [12] and [14] here.", "CI [1, 3], references 12 and 14 here."),
-        ("CI [1, 3], [12] and [14, p. 5] here.",
-         "CI [1, 3], reference 12, and reference 14, page 5 here."),
+        # brackets after an interval form a run of their own (#2212): an aside pair after ","
+        # goes whole (#624), and a needed one after "and" reads in one breath with its page
+        ("CI [1, 3], [12] and [14] here.", "CI [1, 3], here."),
+        ("CI [1, 3], [12] and [14, p. 5] here.", "CI [1, 3], here."),
+        ("CI [1, 3] and [12] and [14, p. 5] here.",
+         "CI [1, 3] and reference 12, and reference 14, page 5 here."),
         # a one-digit source with its page heads a list
         ("As shown in [1, p. 3], [4] and [5].",
          "As shown in reference 1, page 3, and references 4 and 5."),

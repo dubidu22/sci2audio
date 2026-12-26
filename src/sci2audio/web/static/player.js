@@ -65,11 +65,15 @@ function readAlong() {
   // on macOS, resuming playback (play or playing) can likewise leave currentTime
   // frozen while paused is false and audio is buffered ahead (#2526). Watch a playing
   // seek or resume until currentTime moves; if it stalls or stays frozen, seek slightly
-  // and play again, a bounded number of times.
+  // and play again, a bounded number of times. Then look on now and then while the voice
+  // plays, since it can also freeze just after it moved, or before its file is buffered.
   const STALL_WAIT = 500; // ms with no movement before nudging
   const STALL_BACK = 0.25; // s stepped back per nudge to clear a stuck frame boundary
-  const STALL_MAX = 2; // maximum recovery nudges per seek or resume
-  let stallWatch = null; // { origin, target, attempts, timer, seeked }
+  const STALL_MAX = 2; // maximum recovery nudges until the voice has played on by STALL_CLEAR
+  const STALL_LOOK = 2000; // ms between two looks at a voice that moved
+  const STALL_CLEAR = 1; // s past the frozen place that end its count of nudges
+  // { origin, target, attempts, stuck: the last frozen place, timer, seeked, moved }
+  let stallWatch = null;
 
   function clearStallWatch() {
     if (!stallWatch) return;
@@ -90,44 +94,57 @@ function readAlong() {
 
   function watchSeekStall(at) {
     clearStallWatch();
-    stallWatch = { origin: at, target: at, attempts: 0, timer: 0, seeked: false };
+    stallWatch = {
+      origin: at, target: at, attempts: 0, stuck: 0, timer: 0, seeked: false, moved: false,
+    };
+  }
+
+  // the voice moved, or can't be helped now: look again later
+  function lookLater() {
+    clearTimeout(stallWatch.timer);
+    stallWatch.moved = true;
+    stallWatch.seeked = true;
+    stallWatch.origin = stallWatch.target = audio.currentTime;
+    stallWatch.timer = setTimeout(nudgeStalledSeek, STALL_LOOK);
   }
 
   function armStallTimer() {
     if (!stallWatch || !isPlaying() || pending || audio.seeking || audio.ended || audio.error) return;
     stallWatch.seeked = true;
     stallWatch.target = audio.currentTime;
+    // a seek of the system's media controls: the nudges start from its place
+    if (stallWatch.moved) stallWatch.origin = audio.currentTime;
+    stallWatch.moved = false;
     clearTimeout(stallWatch.timer);
     stallWatch.timer = setTimeout(nudgeStalledSeek, STALL_WAIT);
   }
 
   function checkStallProgress() {
-    if (!stallWatch || !stallWatch.seeked) return;
-    if (Math.abs(audio.currentTime - stallWatch.target) >= 0.01) clearStallWatch();
+    if (!stallWatch || !stallWatch.seeked || stallWatch.moved) return;
+    if (Math.abs(audio.currentTime - stallWatch.target) >= 0.01) lookLater();
   }
 
   function nudgeStalledSeek() {
     if (!stallWatch || !stallWatch.seeked) return;
     clearTimeout(stallWatch.timer);
     stallWatch.timer = 0;
-    if (!isPlaying() || pending || audio.seeking || audio.ended || audio.error) {
+    if (!isPlaying() || audio.ended || audio.error) {
       clearStallWatch();
       return;
     }
-    if (Math.abs(audio.currentTime - stallWatch.target) >= 0.01) {
-      clearStallWatch();
-      return;
-    }
-    if (!hasBufferedAhead(audio.currentTime)) {
-      clearStallWatch();
-      return;
-    }
-    if (stallWatch.attempts >= STALL_MAX) {
-      clearStallWatch();
+    const moved = Math.abs(audio.currentTime - stallWatch.target) >= 0.01;
+    if (moved && audio.currentTime > stallWatch.stuck + STALL_CLEAR) stallWatch.attempts = 0;
+    if (
+      moved || pending || audio.seeking || !hasBufferedAhead(audio.currentTime) ||
+      stallWatch.attempts >= STALL_MAX
+    ) {
+      lookLater();
       return;
     }
     stallWatch.attempts += 1;
+    stallWatch.stuck = stallWatch.origin;
     stallWatch.seeked = false;
+    stallWatch.moved = false;
     let back = Math.max(0, stallWatch.origin - STALL_BACK * stallWatch.attempts);
     const dur = audio.duration;
     if (
@@ -1567,7 +1584,7 @@ function readAlong() {
       return faces.length > 0;
     };
     if (ask()) return;
-    document.querySelector('link[href$="/katex.min.css"]')?.addEventListener("load", ask, { once: true });
+    document.querySelector('link[href$="katex.min.css"]')?.addEventListener("load", ask, { once: true });
   }
   function drawTex(root) {
     if (!root || !window.katex) return;
@@ -3112,7 +3129,8 @@ function readAlong() {
     update();
   });
   audio.addEventListener("stalled", () => {
-    if (stallWatch?.seeked && hasBufferedAhead(audio.currentTime)) nudgeStalledSeek();
+    // a voice that moved is judged by its timer: `stalled` also comes while it plays well
+    if (stallWatch?.seeked && !stallWatch.moved && hasBufferedAhead(audio.currentTime)) nudgeStalledSeek();
   });
   audio.addEventListener("timeupdate", () => {
     checkStallProgress();

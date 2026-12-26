@@ -595,11 +595,12 @@ def save_position(state: State, lookup: Lookup, document_id: str, given: models.
     file it is a time in. A position the audiobook does not have is refused (422), except
     one a frame's padding past a chapter's end, which is kept as that end (#779); one sent
     by a page drawn for another audiobook than the one there now is refused too (409: the
-    audio job ran again while the page stayed open, or a Regenerate is replacing that
-    audiobook, #2350). An audiobook `sci2audio listen` opened keeps its position in its
-    working folder too (#154): with the default folders that is the file's cache folder,
-    shared with the interface's document of the same file, whose Listen page offers the
-    position only for the same read-along file (#381)."""
+    audio job ran again while the page stayed open, or a Regenerate is replacing that audiobook,
+    #2350), as `regenerating` while that Regenerate has written no file of the new audiobook and
+    this one still plays (#2556). An audiobook `sci2audio listen` opened keeps its position in
+    its working folder too (#154): with the default folders that is the file's cache folder,
+    shared with the interface's document of the same file, whose Listen page offers the position
+    only for the same read-along file (#381)."""
     book = lookup(document_id)
     if book is None:
         raise ApiError(404, "not-found", f"no document {document_id}")
@@ -612,6 +613,13 @@ def save_position(state: State, lookup: Lookup, document_id: str, given: models.
         raise ApiError(404, "not-found", f"{book.name} has no audiobook") from error
     located = current.located
     made_again = ApiError(409, "other-audiobook", "the audiobook was made again since this page")
+    regenerating = ApiError(
+        409,
+        "regenerating",
+        "the audiobook is being regenerated: the place in it was read as that began",
+    )
+    if given.audiobook == stamp and book.replacing and stamp in book.old_stamps:
+        raise regenerating
     if given.audiobook != stamp or stamp in book.old_stamps:
         raise made_again
     bounds = Bounds.of(located.readalong)
@@ -636,7 +644,7 @@ def save_position(state: State, lookup: Lookup, document_id: str, given: models.
     try:
         # a Regenerate can have started since the book was looked at, and read the position
         if not state.positions.save(book.work, book.document, stamp, position):
-            raise made_again
+            raise regenerating
     except OSError as error:
         raise ApiError(
             503, "not-saved", f"the listening position could not be saved: {error.strerror}"
