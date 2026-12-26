@@ -421,6 +421,8 @@ UNSAID_UNIT_POWER = {
     )
     for mark in ".,"
 }
+# the letters of a unit right before its power, a micro or degree sign with them
+UNIT_LETTERS_BEFORE = re.compile(r"(?:\u00b0|[^\W\d_])+\Z")
 # right after a number's power, and right after a power of ten: "110⁴", "3.10⁴", "3,10⁴" or
 # "x10⁴" is no power of ten
 AFTER_A_POWER = "|".join(f"(?<=\\d{sign}{RAISED}{{{n}}})" for sign in ("", "[⁺⁻]") for n in (1, 2))

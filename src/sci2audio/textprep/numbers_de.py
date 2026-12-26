@@ -71,6 +71,7 @@ from sci2audio.textprep.notation import (
     SUPER,
     SUPER_DIGIT,
     SUPERSCRIPTS,
+    UNIT_LETTERS_BEFORE,
     UNSAID_UNIT_POWER,
     WINDOW,
     Candidate,
@@ -782,12 +783,15 @@ def read_with_its_unit(text: str, base: int, end: int, language: str) -> bool:
 def unsaid_unit_powers(text: str, language: str) -> list[tuple[int, int]]:
     """Where a power stands that the units step leaves as printed with its unit, a chain or a
     decimal power with a number, colon or "x" glued to it ("2 m^2^3", "2 s^2,5-3"): no part of
-    it is read here either (#2281, #2285). Whether a unit stands before it is asked of the
-    text up to the power, as the units step reads nothing there with the power in place."""
+    it is read here either (#2281, #2285). Whether a unit stands before it is asked of its
+    letters after a "1", as the units step reads nothing there with the power in place."""
     found = []
     for power in UNSAID_UNIT_POWER["," if language == "de" else "."].finditer(text):
-        before = text[_window_back(text, power.start(), WINDOW) : power.start()]
-        if ending_at(readings_of("units", before, language), len(before)) is not None:
+        letters = UNIT_LETTERS_BEFORE.search(text, max(0, power.start() - WINDOW), power.start())
+        if letters is None:
+            continue
+        alone = f"1 {letters.group()}"
+        if ending_at(readings_of("units", alone, language), len(alone)) is not None:
             found.append(power.span())
     return found
 
