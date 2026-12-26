@@ -131,6 +131,60 @@ def _lab_words(text: str, language: str) -> Iterator[Candidate]:
             yield Candidate(*match.span("all"), ":", "a time, no decimal")
 
 
+# how often and by which way a dose is given (#2757); the capitals without full stops only
+# right after a dose, where "BID" and "QD" are no names
+_UNIT_OF_DOSE = (
+    r"(?:(?:mg|g|mL|ml|L|IU|U|[\u00b5\u03bcm]g)(?:/(?:kg|m\u00b2|m2|day|d|h)){0,2}|units?|tablets?)"
+)
+_OFTEN = {"q.d.": "once daily", "b.i.d.": "twice daily", "t.i.d.": "three times daily"}
+_OFTEN |= {"q.i.d.": "four times daily"}
+_ROUTES = {"i.v.": "intravenous", "i.m.": "intramuscular", "s.c.": "subcutaneous"}
+_ROUTES |= {"i.p.": "intraperitoneal", "i.t.": "intrathecal"}
+_DOTTED = "|".join(re.escape(form) for form in (*_OFTEN, *_ROUTES, "p.o."))
+_DOSING = re.compile(rf"(?<![\w.])(?P<all>{_DOTTED})(?!\w)")
+_DOSING_CAPITALS = re.compile(
+    rf"(?<=\d)[ \u00a0]?{_UNIT_OF_DOSE}[ \u00a0](?P<all>BID|TID|QID|QD|bid|tid|qid|qd)(?!\w)"
+)
+_DOSE_BEFORE = re.compile(rf"\d[ \u00a0]?{_UNIT_OF_DOSE}(?:[ \u00a0]\w+)?[ \u00a0]\Z")
+_GIVEN = re.compile(
+    r"[ \u00a0](?:injections?|infusions?|administration|bolus|doses?|dosing|route|treatment"
+    r"|therapy|fluids?|antibiotics?|catheters?|access|line)(?!\w)"
+)
+_STOPS = re.compile(r"\Z|[ \u00a0](?!(?:BID|TID|QID|QD)\b)[A-Z]")
+_TWO_VALUES = re.compile(
+    r"(?<![\w.,/])(?P<a>\d+)/(?P<b>\d+)[ \u00a0](?P<unit>ms|V|mg|kHz|MHz|Hz)"
+    r"(?![\w/\u00b2\u207b^]|[ \u00b7]\w[\u207b^])"
+)
+_VALUES = {"ms": ("milliseconds", "Millisekunden"), "V": ("volts", "Volt")}
+_VALUES |= {"mg": ("milligrams", "Milligramm"), "Hz": ("hertz", "Hertz")}
+_VALUES |= {"kHz": ("kilohertz", "Kilohertz"), "MHz": ("megahertz", "Megahertz")}
+
+
+def _doses(text: str, language: str) -> Iterator[Candidate]:
+    """English words for how a dose is given, and the unit after two values with a slash."""
+    german = language == "de"
+    for match in _TWO_VALUES.finditer(text):
+        if int(match["a"]) > int(match["b"]):  # "1/2 mg" is a fraction
+            said = _VALUES[match["unit"]][german]
+            yield Candidate(*match.span("unit"), said, f'"{match["unit"]}" read as "{said}"')
+    if german:
+        return
+    for match in _DOSING_CAPITALS.finditer(text):
+        yield Candidate(*match.span("all"), _OFTEN[".".join(match["all"].lower()) + "."], "a dose")
+    for match in _DOSING.finditer(text):
+        form, given = match["all"], _GIVEN.match(text, match.end())
+        dose = _DOSE_BEFORE.search(text, max(0, match.start() - 40), match.start())
+        if form not in _OFTEN and dose is None and given is None:
+            continue
+        said = _OFTEN.get(form) or (
+            ("oral" if given else "by mouth")
+            if form == "p.o."
+            else _ROUTES[form] + ("" if given else "ly")
+        )
+        end = match.end() - (_STOPS.match(text, match.end()) is not None)
+        yield Candidate(match.start(), end, said, f'"{form}" read as "{said}"')
+
+
 def _short_forms(text: str, language: str) -> Iterator[Candidate]:
     """Basis points, a light cycle, "@" before a number, "o/n" and a German time with "h"."""
     german = language == "de"
@@ -173,6 +227,7 @@ def lab_amounts(text: str, language: str) -> Iterator[Candidate]:
         yield Candidate(*match.span("all"), said, f'"{match["all"]}" read as "{said}"')
     yield from _short_forms(text, language)
     yield from _lab_words(text, language)
+    yield from _doses(text, language)
     if language != "en":
         return
     for match in _YEARS.finditer(text):

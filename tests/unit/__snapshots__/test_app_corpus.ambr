@@ -4697,7 +4697,7 @@
         'references': False,
         'selected': True,
         'title': 'PrivacyScore',
-        'utterances': 21,
+        'utterances': 18,
       }),
       dict({
         'blocks': list([
@@ -4806,7 +4806,7 @@
     ]),
     'counts': dict({
       'abbreviations': dict({
-        'applied': 145,
+        'applied': 148,
         'kept_short': 0,
         'label': 'Abbreviations',
         'not_spoken': 0,
@@ -8137,6 +8137,54 @@
         'said': 'zum Beispiel',
         'spoken': True,
         'start': 718,
+        'status': 'accepted',
+        'step': 'abbreviations',
+      }),
+      dict({
+        'block': 7,
+        'category': 'abbreviations',
+        'chapter': 0,
+        'end': 78,
+        'kind': 'replace',
+        'original': 'str.',
+        'page': 1,
+        'printed_page': '',
+        'reason': 'short form "str." read as "straße"',
+        'said': 'straße',
+        'spoken': True,
+        'start': 74,
+        'status': 'accepted',
+        'step': 'abbreviations',
+      }),
+      dict({
+        'block': 8,
+        'category': 'abbreviations',
+        'chapter': 0,
+        'end': 101,
+        'kind': 'replace',
+        'original': 'str.',
+        'page': 1,
+        'printed_page': '',
+        'reason': 'short form "str." read as "straße"',
+        'said': 'straße',
+        'spoken': True,
+        'start': 97,
+        'status': 'accepted',
+        'step': 'abbreviations',
+      }),
+      dict({
+        'block': 9,
+        'category': 'abbreviations',
+        'chapter': 0,
+        'end': 69,
+        'kind': 'replace',
+        'original': 'Str.',
+        'page': 1,
+        'printed_page': '',
+        'reason': 'short form "Str." read as "Straße"',
+        'said': 'Straße',
+        'spoken': True,
+        'start': 65,
         'status': 'accepted',
         'step': 'abbreviations',
       }),
@@ -12116,7 +12164,7 @@
   
   | No. | Chapter | Page | Read | Utterances |
   |---|---|---|---|---|
-  | 1 | PrivacyScore | 1 | yes | 21 |
+  | 1 | PrivacyScore | 1 | yes | 18 |
   | 2 | 1 Einleitung | 1 | yes | 20 |
   | 3 | 2 Verwandte Arbeiten | 2 | yes | 12 |
   | 4 | 3 PrivacyScore im Überblick | 3 | yes | 36 |
@@ -12140,7 +12188,7 @@
   | Tables and figures | 1 | 0 | 0 | 0 | 0 |
   | Code blocks | 0 | 0 | 0 | 0 | 0 |
   | Reference list | 0 | 9 | 0 | 0 | 0 |
-  | Abbreviations | 145 | 0 | 5 | 0 | 0 |
+  | Abbreviations | 148 | 0 | 5 | 0 | 0 |
   | Acronyms | 4 | 0 | 0 | 0 | 0 |
   | Numbers, symbols, units and statistics | 28 | 0 | 7 | 0 | 0 |
   
@@ -12383,9 +12431,12 @@
   - page 13, chapter 9, not spoken (chapter not chosen): “\[Ro17\] Roßnagel, A.: Rechtsfragen eines Smart Data-Austauschs – Datengetriebene Kooperation in der Industrie. Neue Juristische Wochenschrift (NJW), 70:10–15, 2017.” → left out. Reason: the reference list is not read. Step: reference-list.
   - page 13, chapter 9, not spoken (chapter not chosen): “\[Ze15\] Zech, H.: Industrie 4.0 – Rechtsrahmen für eine Datenwirtschaft im digitalen Binnenmarkt. GRUR, S. 1151–1160, 2015.” → left out. Reason: the reference list is not read. Step: reference-list.
   
-  ## Abbreviations (150)
+  ## Abbreviations (153)
   
   - page 2, chapter 2, applied: “z. B.” → read as “zum Beispiel”. Reason: abbreviation "z. B." read as "zum Beispiel". Step: abbreviations.
+  - page 1, chapter 1, applied: “str.” → read as “straße”. Reason: short form "str." read as "straße". Step: abbreviations.
+  - page 1, chapter 1, applied: “str.” → read as “straße”. Reason: short form "str." read as "straße". Step: abbreviations.
+  - page 1, chapter 1, applied: “Str.” → read as “Straße”. Reason: short form "Str." read as "Straße". Step: abbreviations.
   - page 2, chapter 3, set aside: the remove edit of step links (page 2) won: “z.B.” → read as “zum Beispiel”. Reason: abbreviation "z.B." read as "zum Beispiel". Step: abbreviations.
   - page 3, chapter 3, applied: “Abb.” → read as “Abbildung”. Reason: abbreviation "Abb." read as "Abbildung". Step: abbreviations.
   - page 3, chapter 4, applied: “Abb.” → read as “Abbildung”. Reason: abbreviation "Abb." read as "Abbildung". Step: abbreviations.
@@ -14880,16 +14931,13 @@
   Max Maass, Anne Laubach, Dominik Herrmann
   
   Fußnote 1.
-  Technische Universität Darmstadt, Secure Mobile Networking Lab, Mornewegstr.
-  32, 64293 Darmstadt, Deutschland,
+  Technische Universität Darmstadt, Secure Mobile Networking Lab, Mornewegstraße 32, 64293 Darmstadt, Deutschland,
   
   Fußnote 2.
-  Universität Kassel, Projektgruppe verfassungsverträgliche Technikgestaltung (provet), Pfannkuchstr.
-  1, 34109 Kassel, Deutschland,
+  Universität Kassel, Projektgruppe verfassungsverträgliche Technikgestaltung (provet), Pfannkuchstraße 1, 34109 Kassel, Deutschland,
   
   Fußnote 3.
-  Universität Hamburg, Sicherheit verteilter Systeme, Vogt-Kölln-Str.
-  30, 22527 Hamburg, Deutschland,
+  Universität Hamburg, Sicherheit verteilter Systeme, Vogt-Kölln-Straße 30, 22527 Hamburg, Deutschland,
   
   Abstract: PrivacyScore ist ein öffentliches Web-Portal, mit dem automatisiert überprüft werden kann, ob Webseiten gängige Mechanismen zum Schutz von Sicherheit und Privatheit korrekt implementieren.
   Im Gegensatz zu existierenden Diensten ermöglicht PrivacyScore, mehrere Webseiten in Benchmarks miteinander zu vergleichen, die Ergebnisse differenziert und im Zeitverlauf zu analysieren sowie nutzerdefinierte Kriterien für die Auswertung zu definieren.

@@ -92,18 +92,32 @@ _GERMAN = (
     (re.compile(r"(?<![\w.])(?P<short>Fr\.\s)(?=[A-ZÄÖÜ][a-zäöüß]{2}|Dr\.|Prof\.)"), "Frau "),
     (re.compile(r"(?<![\w.])(?P<short>Hr\.\s)(?=[A-ZÄÖÜ][a-zäöüß]{2}|Dr\.|Prof\.)"), "Herr "),
     (re.compile(r"(?<![\w.])(?P<short>Hrn\.\s)(?=[A-ZÄÖÜ][a-zäöüß]{2}|Dr\.|Prof\.)"), "Herrn "),
+    # a place, a street and its number, titles and taxes (#2757); "5 St." are pieces
+    (re.compile(r"(?<![\w.])(?<!\d\s)(?P<short>St\.\s)(?=[A-ZÄÖÜ][a-zäöüß]{2})"), "Sankt "),
+    (re.compile(r"(?<![\w.])(?P<short>Str\.)(?=\s\d)"), "Straße"),
+    (re.compile(r"(?<=[a-zäöüß])(?P<short>str\.)(?=\s\d)"), "straße"),
+    (re.compile(r"(?<![\w.])(?P<short>Dipl\.-Ing\.\s)(?=[A-ZÄÖÜ][a-zäöüß])"), "Diplom-Ingenieur "),
+    (re.compile(r"(?<![\w.])(?P<short>Univ\.-)(?=Prof\.)"), "Universitäts-"),
+    (re.compile(r"(?<![\w.])(?P<short>USt\.)(?!-|\w)"), "Umsatzsteuer"),
+    (re.compile(r"(?<![\w.])(?P<short>BGBl\.\s)(?=I|\d)"), "Bundesgesetzblatt "),
     (re.compile(r"(?<![\w.])(?P<short>gest\.)(?=\s(?:am\s)?\d)"), "gestorben"),
     (re.compile(r"(?<![\w.])(?P<short>lfd\.\s?)(?=Nr\.|Nummer)"), "laufende "),
     (
         re.compile(r"(?<![\w.])(?P<short>KW)(?=\s?(?:[1-9]|[1-4]\d|5[0-3])(?![\w.,]\w))"),
         "Kalenderwoche",
     ),
-    (re.compile(r"(?<=[a-zäöüß] )(?P<short>Mio\.\s)(?=[A-ZÄÖÜ][a-zäöüß]|US-|€|EUR)"), "Millionen "),
     (
-        re.compile(r"(?<=[a-zäöüß] )(?P<short>Mrd\.\s)(?=[A-ZÄÖÜ][a-zäöüß]|US-|€|EUR)"),
+        re.compile(r"(?<![\w.])(?<![\d½¼¾]\s)(?P<short>Mio\.\s)(?=[A-ZÄÖÜ][a-zäöüß]|US-|€|EUR)"),
+        "Millionen ",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?<![\d½¼¾]\s)(?P<short>Mrd\.\s)(?=[A-ZÄÖÜ][a-zäöüß]|US-|€|EUR)"),
         "Milliarden ",
     ),
-    (re.compile(r"(?<=[a-zäöüß] )(?P<short>Tsd\.\s)(?=[A-ZÄÖÜ][a-zäöüß]|US-|€|EUR)"), "Tausend "),
+    (
+        re.compile(r"(?<![\w.])(?<![\d½¼¾]\s)(?P<short>Tsd\.\s)(?=[A-ZÄÖÜ][a-zäöüß]|US-|€|EUR)"),
+        "Tausend ",
+    ),
 )
 
 # "§§ 5-7": English says "section section", German nothing (#2729)

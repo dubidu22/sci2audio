@@ -11418,3 +11418,35 @@ expected = [
     "Herr Meier und Frau Müller kamen in Kalenderwoche 12.",
     "Er war Jahrgang 19 hundert 80 und ist gestorben 2010, siehe laufende Nummer 3.",
 ]
+
+[[case]]
+id = "de-fraction-ranges-and-decades"
+audit = 0
+issue = 2757
+language = "de"
+goal = "Der erste Bruch einer Spanne ist ein Bruch wie der zweite ('ein halb bis 2 Drittel'), eine Spanne voller Jahrzehnte wird mit 'bis' gelesen."
+blocks = [
+    { kind = "paragraph", text = "Bei 1/2–2/3 der Fälle half es, bei 1/3 bis 1/2 früh." },
+    { kind = "paragraph", text = "Das war in den 1990er–2000er Jahren so." },
+]
+expected = [
+    "Bei ein halb bis 2 Drittel der Fälle half es, bei ein Drittel bis ein halb früh.",
+    "Das war in den 19 hundert 90er bis 2000er Jahren so.",
+]
+
+[[case]]
+id = "de-addresses-titles-and-taxes"
+audit = 0
+issue = 2757
+language = "de"
+goal = "'St.' vor einem Namen, 'Str.' vor einer Hausnummer, Titel und Steuern werden ausgesprochen."
+blocks = [
+    { kind = "paragraph", text = "Dipl.-Ing. Schulz und Univ.-Prof. Meier zogen nach St. Gallen, Hauptstr. 5." },
+    { kind = "paragraph", text = "Der Preis von 5 ct/kWh gilt ohne USt. und steht im BGBl. I." },
+    { kind = "paragraph", text = "Angaben, z. B. Mio. Euro, sind gerundet." },
+]
+expected = [
+    "Diplom-Ingenieur Schulz und Universitäts-Professor Meier zogen nach Sankt Gallen, Hauptstraße 5.",
+    "Der Preis von 5 Cent pro Kilowattstunde gilt ohne Umsatzsteuer und steht im Bundesgesetzblatt I.",
+    "Angaben, zum Beispiel Millionen Euro, sind gerundet.",
+]

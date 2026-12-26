@@ -1069,6 +1069,10 @@ _DECADE = re.compile(
 )
 
 
+# "1990er–2000er Jahre" (#2757)
+_DECADES_DASH = re.compile(r"\s?[\u2013\u2014-]\s?(?=(?:1\d|20)\d0er)")
+
+
 def _years(
     text: str,
     worded: Container[int] = (),
@@ -1091,6 +1095,9 @@ def _years(
         words = year_words(int(match["year"]))
         found.append(Candidate(start, end, words, f'decade "{match.group()}" read as "{words}er"'))
         spans.append((start, end))
+        dash = _DECADES_DASH.match(text, match.end())
+        if dash is not None:
+            found.append(Candidate(*dash.span(), " bis ", "a range of decades"))
     for match in _YEAR.finditer(text):
         if match["er"]:
             continue  # a decade, above
@@ -2133,6 +2140,22 @@ def _power_left_after(text: str, end: int) -> bool:
     return chain is not None and _unit_chain(text, chain.start("base"))
 
 
+# the last fraction of a range, which has a word itself: "1/2–2/3 der Fälle" (#2757)
+_RANGE_TO_FRACTION = re.compile(
+    r"(?:\s?[\u2013\u2014]\s?|\sbis\s)(?P<n>\d)/(?P<d>\d\d?)(?![\w/:\u207a\u207b^-]|[.,]\d|\s?\d)"
+)
+
+
+def _range_to_fraction(text: str, end: int) -> bool:
+    """True if the fraction that ends at `end` is the first of a range of two fractions."""
+    last = _RANGE_TO_FRACTION.match(text, end)
+    return (
+        last is not None
+        and int(last["d"]) in _FRACTION_WORDS
+        and 0 < int(last["n"]) < int(last["d"])
+    )
+
+
 def _fractions(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
     found = []
     for match in _FRACTION.finditer(text):
@@ -2154,7 +2177,13 @@ def _fractions(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
         if pair is not None:
             found += pair
             continue
-        if d in _FRACTION_WORDS and 0 < n < d and not _JOINED_AFTER.match(text, match.end()):
+        if (
+            d in _FRACTION_WORDS
+            and 0 < n < d
+            and (
+                not _JOINED_AFTER.match(text, match.end()) or _range_to_fraction(text, match.end())
+            )
+        ):
             if n == 1:  # "ein halb", "ein Drittel": the voice says "eins" for a lone "1"
                 words = f"ein {_FRACTION_WORDS[d]}"
                 start = match.start()

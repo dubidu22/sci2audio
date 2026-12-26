@@ -542,6 +542,12 @@ gender = "f"
 
 # not "Da", which is also a word: "Es waren 5. Da kam ..."
 [[unit]]
+printed = ["ct"]
+singular = "Cent"
+plural = "Cent"
+gender = "m"
+
+[[unit]]
 printed = ["kDa"]
 singular = "Kilodalton"
 plural = "Kilodalton"
