@@ -11152,3 +11152,48 @@ expected = [
     "Es gelten Paragrafen 5 folgende BGB und § 6 Satz 2 BGB.",
     "Das ist ein Mangel im Sinne der Paragrafen 5, 6 BGB, nicht im Sinne des § 7 BGB.",
 ]
+
+[[case]]
+id = "de-units-a-marked-letter-is-no-unit"
+audit = 0
+issue = 2726
+language = "de"
+goal = "Ein Buchstabe mit Dach nach einer Zahl bleibt ein Buchstabe, auch über einen Zeilenumbruch."
+blocks = [
+    { kind = "paragraph", text = "Es gilt 0\nÂ und 3 V̂ hier." },
+]
+expected = [
+    "Es gilt 0 A-Dach und 3 V-Dach hier.",
+]
+
+[[case]]
+id = "de-units-a-letter-that-starts-a-compound-is-no-unit"
+audit = 0
+issue = 2732
+language = "de"
+goal = "Ein Buchstabe vor 'Klasse', 'Frage' oder 'Modell' ist keine Einheit ('3 A-Klassen')."
+blocks = [
+    { kind = "paragraph", text = "Es gibt 3 A-Klassen, 2 K-Fragen und 5 V-Modelle." },
+    { kind = "paragraph", text = "Der 100 m-Lauf und die 12 V-Batterie." },
+]
+expected = [
+    "Es gibt 3 A-Klassen, 2 K-Fragen und 5 V-Modelle.",
+    "Der 100 Meter-Lauf und die 12 Volt-Batterie.",
+]
+
+[[case]]
+id = "de-symbols-a-hat-before-a-full-stop"
+audit = 0
+issue = 2733
+language = "de"
+goal = "Das Dach eines Großbuchstabens wird auch am Satzende gelesen; ein Initial bleibt."
+blocks = [
+    { kind = "paragraph", text = "Wir nehmen Ĥ." },
+    { kind = "paragraph", text = "Wir nutzen Ŷ. Dann endet es." },
+    { kind = "paragraph", text = "Das schrieb Â. Müller." },
+]
+expected = [
+    "Wir nehmen H-Dach.",
+    "Wir nutzen Y-Dach. Dann endet es.",
+    "Das schrieb Â. Müller.",
+]

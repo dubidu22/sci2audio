@@ -135,6 +135,7 @@ _CI_WORDS = ("Konfidenzintervall", "Konfidenzintervalle")
 _ODDS_RATIO_WORDS = "Odds Ratio"
 _EMPTY_SET_WORDS = "die leere Menge"
 _SILENT_MARKS = SilentMarks(
+    language="de",
     prime="Strich",
     double_prime="zwei Strich",
     check="Häkchen",
