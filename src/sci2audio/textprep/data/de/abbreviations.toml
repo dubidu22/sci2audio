@@ -868,6 +868,17 @@ before = "label"
 exact_case = true
 
 [[abbreviation]]
+printed = ["i. Allg.", "i.Allg."]
+reads = "im Allgemeinen"
+before = "anything"
+
+[[abbreviation]]
+printed = ["Anm. d. Red."]
+reads = "Anmerkung der Redaktion"
+before = "anything"
+exact_case = true
+
+[[abbreviation]]
 printed = ["Jg."]
 reads = "Jahrgang"
 before = "anything"

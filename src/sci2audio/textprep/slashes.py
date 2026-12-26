@@ -69,7 +69,14 @@ WORDS = {
     "en": SlashWords(
         joined="and",
         either="or",
-        opposites=frozenset({frozenset({"yes", "no"}), frozenset({"true", "false"})}),
+        opposites=frozenset({
+            frozenset({"yes", "no"}), frozenset({"true", "false"}), frozenset({"pass", "fail"}),
+            frozenset({"on", "off"}), frozenset({"present", "absent"}),
+            # one person, of whom one pronoun holds (#2761)
+            frozenset({"he", "she"}), frozenset({"his", "her"}), frozenset({"him", "her"}),
+            frozenset({"his", "hers"}), frozenset({"himself", "herself"}),
+            frozenset({"he", "she", "they"}),
+        }),
         joins=frozenset({"and", "or", "nor", "either", "neither", "respectively"}),
         signs=frozenset({"plus", "minus"}),
         rates=frozenset({
@@ -98,7 +105,12 @@ WORDS = {
         either="oder",
         opposites=frozenset({
             frozenset({"ja", "nein"}), frozenset({"richtig", "falsch"}),
-            frozenset({"wahr", "falsch"}),
+            frozenset({"wahr", "falsch"}), frozenset({"an", "aus"}),
+            # one person, of whom one pronoun holds (#2761)
+            frozenset({"er", "sie"}), frozenset({"sein", "ihr"}), frozenset({"seine", "ihre"}),
+            frozenset({"seinen", "ihren"}), frozenset({"seinem", "ihrem"}),
+            frozenset({"seiner", "ihrer"}), frozenset({"seines", "ihres"}),
+            frozenset({"er", "sie", "es"}), frozenset({"ihm", "ihr"}), frozenset({"ihn", "sie"}),
         }),
         joins=frozenset({
             "und", "oder", "bzw", "beziehungsweise", "sowie", "entweder", "weder", "noch",
@@ -357,9 +369,9 @@ def _a_rate(text: str, start: int, parts: Sequence[str], words: SlashWords) -> b
 
 def _said(parts: Sequence[str], words: SlashWords) -> list[str]:
     """What each slash reads as: ", " between the parts of a list, then "and"."""
-    if len(parts) == 2 and frozenset(part.lower() for part in parts) in words.opposites:
-        return [f" {words.either} "]
-    return [", "] * (len(parts) - 2) + [f" {words.joined} "]
+    either = frozenset(part.lower() for part in parts) in words.opposites
+    last = words.either if either else words.joined
+    return [", "] * (len(parts) - 2) + [f" {last} "]
 
 
 def _spoken(parts: Sequence[str], said: Sequence[str]) -> str:
