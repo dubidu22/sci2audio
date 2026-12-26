@@ -92,6 +92,13 @@ _ENGLISH = (
     (re.compile(r"(?<=\()(?P<short>[Pp]op\.\s)(?=\d)"), "population "),
     (re.compile(r"(?<=\()(?P<short>[Ee]st\.\s)(?=(?:1\d|20)\d\d(?!\d))"), "established "),
     (re.compile(r"(?<=\()(?P<short>[Cc]ont['\u2019]d\.?)(?=\))"), "continued"),
+    # a cook's measures, a table's column, a statistic (#2786)
+    (re.compile(r"(?<![\d.,/])(?:1|\d/\d)\s(?P<short>tbsp\.?)(?!\w)"), "tablespoon"),
+    (re.compile(r"(?<![\d.,/])(?:1|\d/\d)\s(?P<short>tsp\.?)(?!\w)"), "teaspoon"),
+    (re.compile(r"(?<![\d.,/])(?!1\s)\d[\d.]*\s(?P<short>tbsps?\.?)(?!\w)"), "tablespoons"),
+    (re.compile(r"(?<![\d.,/])(?!1\s)\d[\d.]*\s(?P<short>tsps?\.?)(?!\w)"), "teaspoons"),
+    (re.compile(r"(?<![\w.])(?P<short>col\.)(?=\s\d)"), "column"),
+    (re.compile(r"(?<![\w.])(?P<short>[Aa]dj\.\s?)(?=R)"), "adjusted "),
     # "60% RH", "3 Gt CO2-eq" (#2779)
     (re.compile(r"(?:(?<=\d%\s)|(?<=percent\s))(?P<short>RH|rh)(?!\w)"), "relative humidity"),
     (re.compile(r"(?<=\bCO[2₂])(?P<short>[-\s]?eq\.?|e)(?!\w)"), " equivalent"),
@@ -194,6 +201,14 @@ _GERMAN = (
         ),
         "Mittelwert",
     ),
+    # a cook's measures, patients counted, a professor, a dose's way, a statistic (#2786)
+    (re.compile(r"(?<=\d\s)(?P<short>EL)(?=\s[A-ZÄÖÜa-zäöü])"), "Esslöffel"),
+    (re.compile(r"(?<=\d\s)(?P<short>TL)(?=\s[A-ZÄÖÜa-zäöü])"), "Teelöffel"),
+    (re.compile(r"(?<=\d\s)(?P<short>Pat\.)(?!\w)"), "Patienten"),
+    (re.compile(r"(?<![\w.])(?P<short>Prof\.)(?=\s(?:für|an|am)(?!\w))"), "Professor"),
+    (re.compile(r"(?<![\w.])(?P<short>i\.\s?p\.)(?!\s?\w\.)"), "intraperitoneal"),
+    (re.compile(r"(?<=\b[Dd]as\s)(?P<short>korr\.\s?)(?=R)"), "korrigierte "),
+    (re.compile(r"(?<![\w.])(?<!\b[Dd]as\s)(?P<short>korr\.\s?)(?=R)"), "korrigiertes "),
     # the air's moisture, the greenhouse gases (#2779)
     (
         re.compile(r"(?:(?<=\d\s%\s)|(?<=\d%\s)|(?<=Prozent\s))(?P<short>r\.\s?F\.|rF|rH)(?!\w)"),
@@ -420,6 +435,11 @@ def _weekdays(text: str, language: str) -> Iterator[ShortForm]:
         together |= {first.start(), second.start()}
         if dash:
             yield ShortForm(first.end(), second.start(), _TO[language])
+    if together:  # "Mo-Fr um 7 Uhr, Sa u. So": the text names days already (#2786)
+        for first, second in pairwise(days):
+            between = text[first.end() : second.start()]
+            if between in (" u. ", " und ", " and ", " & ", "/"):
+                together |= {first.start(), second.start()}
     for match in days:
         alone = match["stop"] and (
             _BEFORE[language].search(text, max(0, match.start() - 12), match.start())

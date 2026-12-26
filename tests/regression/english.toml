@@ -13761,3 +13761,26 @@ expected = [
     "The WHO (established 1948) agreed.",
     "These are the results (continued) of it.",
 ]
+
+[[case]]
+id = "ages-kitchen-measures-and-columns"
+audit = 0
+issue = 2786
+language = "en"
+goal = "People are \"over\" or \"under\" an age, not \"greater than\" it, and kitchen measures, \"col.\" and \"adj. R²\" are read in words (#2786)."
+blocks = [
+    { kind = "paragraph", text = "Of these, 128 were >65 yrs and 12 were <18 years old." },
+    { kind = "paragraph", text = "We had 980 controls ≥ 18 years." },
+    { kind = "paragraph", text = "Add 2 tbsp. of oil and 1/2 tsp. of salt." },
+    { kind = "paragraph", text = "Bake it for 25–30 mins at noon." },
+    { kind = "paragraph", text = "See Table 2, col. 3." },
+    { kind = "paragraph", text = "It explained much (adj. R² = .41)." },
+]
+expected = [
+    "Of these, 128 were over 65 years and 12 were under 18 years old.",
+    "We had 980 controls greater than or equal to 18 years.",
+    "Add 2 tablespoons of oil and 1 half teaspoon of salt.",
+    "Bake it for 25 to 30 minutes at noon.",
+    "See Table 2, column 3.",
+    "It explained much (adjusted R squared equals .41).",
+]
