@@ -919,6 +919,18 @@ def squared(text: str, plain: str, names: Mapping[str, str], partial: str) -> li
     return found
 
 
+def empty_sets(plain: str, words: str) -> list[Candidate]:
+    """Each "\u2205" read as `words`: it is a thing, not a relation, so it needs nothing beside it
+    (#2698). A sign beside it brings its own space."""
+    found = []
+    for m in re.finditer("\u2205", plain):
+        lead = " " if plain[max(0, m.start() - 1) : m.start()].isalnum() else ""
+        trail = " " if plain[m.end() : m.end() + 1].isalnum() else ""
+        reason = f'"{m.group()}" read as "{words}"'
+        found.append(Candidate(m.start(), m.end(), f"{lead}{words}{trail}", reason))
+    return found
+
+
 def odds_ratios(plain: str, words: str) -> list[Candidate]:
     """Each "OR" before an operator read as `words`; elsewhere it is the word "or"."""
     return [

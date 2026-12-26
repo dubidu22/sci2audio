@@ -12674,3 +12674,29 @@ expected = [
     "We used 1 molar NaOH and 0.5 molar Tris-HCl.",
     "It cost 5 M USD, a 2 M loss.",
 ]
+
+[[case]]
+id = "signs-of-sets-and-logic"
+audit = 0
+issue = 2698
+goal = "The signs of sets and logic, on which the voice is silent, are read as words."
+blocks = [
+    { kind = "paragraph", text = "We take x ∈ A and y ∉ B." },
+    { kind = "paragraph", text = "Here A ⊂ B and C ⊆ D hold." },
+    { kind = "paragraph", text = "The sets A ∪ B and A ∩ B differ." },
+    { kind = "paragraph", text = "It holds ∀x ∈ A, and ∃ y ∈ B." },
+    { kind = "paragraph", text = "The gradient ∇f is small." },
+    { kind = "paragraph", text = "Then A ∩ B = ∅ holds." },
+    { kind = "paragraph", text = "Let x ∈ N. This is new." },
+    { kind = "paragraph", text = "We have x ∈ [0, 1], [2] and [3] here." },
+]
+expected = [
+    "We take x element of A and y not element of B.",
+    "Here A subset of B and C subset of or equal to D hold.",
+    "The sets A union B and A intersected with B differ.",
+    "It holds for all x element of A, and there exists y element of B.",
+    "The gradient nabla f is small.",
+    "Then A intersected with B equals the empty set holds.",
+    "Let x element of N. This is new.",
+    "We have x element of [0, 1], [2] and [3] here.",
+]

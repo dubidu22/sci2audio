@@ -10795,3 +10795,26 @@ expected = [
     "Mit 1 molar NaOH und 0 Komma 5 molar HCl.",
     "Es kostet 5 M CHF.",
 ]
+
+[[case]]
+id = "de-signs-of-sets-and-logic"
+audit = 0
+issue = 2698
+language = "de"
+goal = "Die Zeichen für Mengen und Logik, bei denen die Stimme schweigt, lesen sich als Wörter."
+blocks = [
+    { kind = "paragraph", text = "Es sei x ∈ A und y ∉ B." },
+    { kind = "paragraph", text = "Hier gilt A ⊂ B und C ⊆ D." },
+    { kind = "paragraph", text = "Die Mengen A ∪ B und A ∩ B." },
+    { kind = "paragraph", text = "Es gilt ∀x ∈ A, und ∃ y ∈ B." },
+    { kind = "paragraph", text = "Der Gradient ∇f ist klein." },
+    { kind = "paragraph", text = "Dann ist A = ∅ richtig." },
+]
+expected = [
+    "Es sei x Element von A und y nicht Element von B.",
+    "Hier gilt A Teilmenge von B und C Teilmenge von oder gleich D.",
+    "Die Mengen A vereinigt mit B und A geschnitten mit B.",
+    "Es gilt für alle x Element von A, und es gibt y Element von B.",
+    "Der Gradient Nabla f ist klein.",
+    "Dann ist A gleich die leere Menge richtig.",
+]

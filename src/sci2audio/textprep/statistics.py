@@ -64,6 +64,7 @@ from sci2audio.textprep.notation import (
     THEN_OPERATOR,
     WINDOW,
     Candidate,
+    empty_sets,
     fold,
     in_ascii_run,
     odds_ratios,
@@ -119,14 +120,26 @@ OPERATORS = {
     "∓": "minus or plus",
     "≪": "much less than",
     "≫": "much greater than",
+    # sets and logic, on which both voices are silent (#2698); "element of" and not "in", so
+    # that "x element of [0, 1]" is still told from "as shown in [1]" on a second run
+    "∈": "element of",
+    "∉": "not element of",
+    "⊂": "subset of",
+    "⊆": "subset of or equal to",
+    "∪": "union",
+    "∩": "intersected with",
+    "∀": "for all",
+    "∃": "there exists",
+    "∇": "nabla",
 }
 _OPERATOR = re.compile("|".join(sorted(map(re.escape, OPERATORS), key=len, reverse=True)))
 # a sign this step reads counts as a word next to another sign, since after the first run it
 # is one ("x = ≤ 3" reads both, so a second run on the script finds nothing more)
 _SIGNS = "".join(sorted({key[0] for key in OPERATORS} | {"\u0338"}))
-# maths symbols that stand for a quantity: increment, nabla, infinity, angle brackets
+# maths symbols that stand for a quantity: increment, nabla, infinity, the empty set, angle
+# brackets
 # ("∆ = 0.88", "W = ⟨A, ⊕⟩", "⟨x⟩ = 1"; #132)
-_QUANTITY_SIGNS = "∆∇∞"
+_QUANTITY_SIGNS = "∆∇∞∅"
 # signs the units step (#68) reads as words ("times", "approximately"), so they are words to
 # this step on a second run too
 _UNIT_SIGNS = "×≈~"
@@ -239,6 +252,7 @@ _SQUARED_NAMES = {
 _PARTIAL = "partial "  # before "eta squared" only
 _CI_WORDS = ("confidence interval", "confidence intervals")
 _ODDS_RATIO_WORDS = "odds ratio"
+_EMPTY_SET_WORDS = "the empty set"
 _SQUARED_WORDS = frozenset({*_SQUARED_NAMES.values(), _PARTIAL + _SQUARED_NAMES["η"]})
 _WORDS = Words(
     signs=MappingProxyType(OPERATORS),
@@ -459,6 +473,7 @@ def _english(
             *squared(text, plain, _SQUARED_NAMES, _PARTIAL),
             *_confidence_intervals(text, plain, after_percent),
             *odds_ratios(plain, _ODDS_RATIO_WORDS),
+            *empty_sets(plain, _EMPTY_SET_WORDS),
             *_operators(
                 text,
                 plain,
