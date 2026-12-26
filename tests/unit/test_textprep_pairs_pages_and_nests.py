@@ -290,14 +290,14 @@ def test_no_two_full_stops_after_an_abbreviation(language: str, printed: str, sa
         ("en", "It holds [1], [2] and [3]x here.", "It holds x here."),
         # after a sign the run stays as printed whatever its first bracket holds, an interval
         # with a 0 too (#634; went as an aside list before, #1425)
-        ("en", "x \u2208 [0, 1], [2] and [3] here.", "x \u2208 [0, 1], [2] and [3] here."),
+        ("en", "x \u2208 [0, 1], [2] and [3] here.", "x element of [0, 1], [2] and [3] here."),
         (
             "en",
             "x \u2208 [0, 1], [2], [3] and [4] here.",
-            "x \u2208 [0, 1], [2], [3] and [4] here.",
+            "x element of [0, 1], [2], [3] and [4] here.",
         ),
         # the brackets may be values as well as citations: removing them would guess (#1425)
-        ("de", "x \u2208 [0, 1], [2] und [3] hier.", "x \u2208 [0, 1], [2] und [3] hier."),
+        ("de", "x \u2208 [0, 1], [2] und [3] hier.", "x Element von [0, 1], [2] und [3] hier."),
         (
             "en",
             "CIs [1, 3], [2, 4] and [5, 6] hold.",
@@ -975,3 +975,186 @@ def test_a_kept_run_reads_the_same_on_a_second_run_whatever_its_brackets_hold(
     one by one in the property above missed that (c0c1844)."""
     text, language = case
     read_all(text, language)
+
+
+# ---- #2151 ";" between citations ends a clause or joins them, and loses none -----------------
+
+
+@pytest.mark.parametrize(
+    ("language", "printed", "said"),
+    [
+        # after a reference word, a page and a word that needs its citation
+        ("en", "Refs. [1]; [2] show it.", "References 1 and 2 show it."),
+        (
+            "en",
+            "In [1, p. 3]; [2], it holds.",
+            "In reference 1, page 3, and reference 2, it holds.",
+        ),
+        ("en", "Both (Smith, 2019); [2] show it.", "Both Smith; reference 2 show it."),
+        # a run whose list holds no key and no page with "or" is a subject as a whole
+        (
+            "en",
+            "[1]; [2, p. 3] or [4] show it.",
+            "Reference 1; reference 2, page 3 or reference 4 show it.",
+        ),
+        ("en", "[1]; [2] (Smith, 2019) show it.", "Reference 1; reference 2, Smith show it."),
+        # judged past the removals before it, and apart from the ";" they leave
+        ("en", "(see [1]) [2]; [3] show it.", "Reference 2; reference 3 show it."),
+        ("en", "Yes. (see [5])[1]; [2] show it.", "Yes. Reference 1; reference 2 show it."),
+        ("en", "It holds; (see [5])[1], [2] show it.", "It holds; references 1 and 2 show it."),
+        (
+            "en",
+            "It holds; (see [5])[1] (Smith, 2019) show it.",
+            "It holds; reference 1, Smith show it.",
+        ),
+        ("en", "It holds (see [1]); [2] shows more.", "It holds; reference 2 shows more."),
+        ("en", "It holds [1]; [2] https://x.org shows it.", "It holds; reference 2 shows it."),
+        # a bracket that keeps text stays with its ";"
+        ("en", "It holds [1]; (RNNGs; Lee, 2020) here.", "It holds; (RNNGs) here."),
+        # ... but none is left at the start of a sentence
+        ("en", "[1]; (RNNGs; Lee, 2020) show it.", "(RNNGs) show it."),
+        # aside to its end, a label's numbers, an interval: unchanged
+        ("en", "It holds [1]; [2]; [3], as said.", "It holds; as said."),
+        ("en", "It holds [1]; (Smith, 2019).", "It holds."),
+        ("en", "x = [1]; [2] holds.", "x equals [1]; [2] holds."),
+        ("en", "Between [1, 3]; [2], it lies.", "Between [1, 3]; it lies."),
+        (
+            "de",
+            "Zwischen [3]; [4] 5 und 7 K gilt es.",
+            "Zwischen Quelle 3; 5 und 7 Kelvin gilt es.",
+        ),
+    ],
+)
+def test_a_semicolon_between_citations_loses_no_subject(
+    language: str, printed: str, said: str
+) -> None:
+    assert read_all(printed, language) == said
+
+
+_SEMICOLON_PIECES = st.sampled_from(
+    [
+        "[1]", "[2]", "[3, 4]", "[5, p. 3]", "(Smith, 2019)", "(Lee, 2020)", "(see [6])",
+        "(RNN)", "(RNNGs; Kim, 2018)", ";", ";", ";", ",", "and", "or", "in", "it holds",
+        "shows", ". Then", "https://x.org", "both", "(", ")", "However,", "in contrast,",
+        "recently,", "As in", "see", "the", "Refs.", "In 2019,", "in Rome", "unlike", "in turn",
+    ]
+)  # fmt: skip
+
+
+@given(st.lists(_SEMICOLON_PIECES, min_size=2, max_size=9), st.sampled_from([" ", ""]))
+@example(["[1]", ";", "[2]", "shows"], " ")
+@example(["it holds", "in", "[1]", ";", "[2]", "shows"], " ")
+@example(["it holds", "[1]", ";", "However,", "(see [6])", "[2]", "shows"], " ")
+@example(["unlike", "[1]", ",", "[2]", "shows"], " ")
+@example(["In 2019,", "in Rome", "[1]", ",", "[2]", "in turn", "shows"], " ")
+def test_semicolons_between_citations_read_the_same_on_a_second_run(
+    pieces: list[str], glue: str
+) -> None:
+    text = "".join(
+        piece if piece in (";", ",", ". Then") else (glue if piece[0] in "[(" else " ") + piece
+        for piece in pieces
+    ).strip()
+    read_all(text)
+
+
+# ---- #2580, #2581 a clause keeps its subject after a comma word and after a needed citation --
+
+
+@pytest.mark.parametrize(
+    ("language", "printed", "said"),
+    [
+        ("en", "It holds (however, [2] disagrees).", "It holds (however, reference 2 disagrees)."),
+        ("en", "Surprisingly, [2] disagrees.", "Surprisingly, reference 2 disagrees."),
+        ("en", "However, (see [1]) [2] disagrees.", "However, reference 2 disagrees."),
+        ("en", "However, [2] https://x.org disagrees.", "However, reference 2 disagrees."),
+        ("en", "However, [1, p. 3] disagrees.", "However, reference 1, page 3 disagrees."),
+        ("en", "However, [1]; (Smith, 2019) disagree.", "However, reference 1; Smith disagree."),
+        ("en", "However, [2].", "However."),
+        ("en", "In Italy, [2] disagrees.", "In Italy, reference 2 disagrees."),
+        (
+            "en",
+            "This is shown in [1, p. 3]; [2] shows more.",
+            "This is shown in reference 1, page 3; reference 2 shows more.",
+        ),
+        (
+            "en",
+            "This is shown in (Smith, 2019); [2] shows more.",
+            "This is shown in Smith; reference 2 shows more.",
+        ),
+        (
+            "en",
+            "This is shown in [1]; (Smith, 2019) shows more.",
+            "This is shown in reference 1; Smith shows more.",
+        ),
+        (
+            "en",
+            "We compare it (as in [1]; [2] for images).",
+            "We compare it (as in references 1 and 2 for images).",
+        ),
+        ("de", "Allerdings, [2] wir gehen.", "Allerdings, wir gehen."),
+        # after an opening phrase (#2591)
+        ("en", "Sunny Italy, [2] disagrees.", "Sunny Italy, disagrees."),
+        ("en", "It holds (in 2019, [2] showed it).", "It holds (in 2019, reference 2 showed it)."),
+        ("en", "In 2019, [1]; [2] showed this.", "In 2019, references 1 and 2 showed this."),
+        ("en", "In 2019, [2] https://x.org showed it.", "In 2019, reference 2 showed it."),
+        ("en", "https://x.org In 2019, [2] showed it.", "In 2019, reference 2 showed it."),
+        (
+            "en",
+            "In Rome (the old town), [2] showed it.",
+            "In Rome (the old town), reference 2 showed it.",
+        ),
+        ("en", "In May, 2019, [2] showed it.", "In May, 2019, reference 2 showed it."),
+        ("en", "In 2019, Smith, [2] showed it.", "In 2019, Smith, showed it."),
+        ("en", "We live in Rome. The noise, [2] grows.", "We live in Rome. The noise, grows."),
+        ("en", "In Rome it rains. The noise, [2] grows.", "In Rome it rains. The noise, grows."),
+        ("en", "In Rome: noise, [2] grows.", "In Rome: noise, grows."),
+        ("en", "However, [2] in turn we see.", "However, in turn we see."),
+        (
+            "en",
+            "Unlike [1, p. 3], [2] shows it.",
+            "Unlike reference 1, page 3, reference 2 shows it.",
+        ),
+        (
+            "en",
+            "In contrast to [1], (Lee, 2018) shows it.",
+            "In contrast to reference 1, Lee shows it.",
+        ),
+        (
+            "en",
+            "Unlike [1] or [2], [3] shows it.",
+            "Unlike references 1 or 2, reference 3 shows it.",
+        ),
+        # after a conjunction (#2597)
+        ("en", "It holds (because [1] uses ice).", "It holds (because reference 1 uses ice)."),
+        (
+            "en",
+            "The model that [2] proposed is old.",
+            "The model that reference 2 proposed is old.",
+        ),
+        ("en", "It differs in that [2] uses ice.", "It differs in that reference 2 uses ice."),
+        ("en", "It grows for a while [2] always.", "It grows for a while always."),
+        ("en", "It holds as [1, p. 3] shows.", "It holds as reference 1, page 3 shows."),
+        ("en", "It holds if [1, p. 3] agrees.", "It holds if reference 1, page 3 agrees."),
+        ("en", "It holds if (see [1]) [2] agrees.", "It holds if reference 2 agrees."),
+        ("en", "It holds if [1]\u2013[3] agree.", "It holds if references 1 to 3 agree."),
+        (
+            "en",
+            "It holds because in [1]; [2] we see it.",
+            "It holds because in references 1 and 2 we see it.",
+        ),
+        ("en", "It grows [1, p. 3], and [2] agrees.", "It grows, and reference 2 agrees."),
+        ("en", "Table [1], and [2] show it.", "Table [1], and [2] show it."),
+        # a link that goes is not the next word
+        ("en", "It holds if [2] https://x.org agrees.", "It holds if reference 2 agrees."),
+        ("en", "It holds if [2] https://x.org the ice melts.", "It holds if the ice melts."),
+        ("en", "However, [2] https://x.org we see it.", "However, we see it."),
+        ("en", "However, [4] x is the mass.", "However, x is the mass."),
+        ("de", "Es gilt, dass [1]; [2] dies zeigen.", "Es gilt, dass Quellen 1 und 2 dies zeigen."),
+        ("de", "Es gilt, dass [2] es zeigt.", "Es gilt, dass Quelle 2 es zeigt."),
+        ("de", "Es gilt, dass [2] 3 kg wiegt.", "Es gilt, dass 3 Kilogramm wiegt."),
+    ],
+)
+def test_a_clause_keeps_the_citation_that_is_its_subject(
+    language: str, printed: str, said: str
+) -> None:
+    assert read_all(printed, language) == said

@@ -56,12 +56,17 @@ from sci2audio.app.audiobook import (
     book_key,
     book_stamps,
 )
-from sci2audio.app.chapter_match import chapters_now, made_chapters
+from sci2audio.app.chapter_match import (
+    chapters_now,
+    comparable,
+    letters_and_digits,
+    made_chapters,
+)
 from sci2audio.app.files import real_folder
 from sci2audio.app.placing import sentence_at, start_of
 from sci2audio.app.playable import ChapterRecord, read_record
 from sci2audio.app.regenerate import Refusal, Regeneration, regeneration
-from sci2audio.voices import DEFAULT_VOICE, VOICES, voice_pack
+from sci2audio.voices import DEFAULT_VOICE, available_voices, voice_pack
 from sci2audio.web.config import OUTSIDE_PREFIX
 from sci2audio.web.jobs import JobKind
 from sci2audio.web.player import (
@@ -240,7 +245,7 @@ def pack_of(again: Regeneration) -> str:
     """The voice pack `again` needs: that of the voice the book was made with. A voice this
     version does not have is in no pack, so setting one up would not help: the default's
     stands for it, and the job refuses that voice by name before it writes anything."""
-    known = any(voice.id == again.voice for voice in VOICES)
+    known = any(voice.id == again.voice for voice in available_voices())
     return voice_pack(again.voice if known else DEFAULT_VOICE)
 
 
@@ -530,7 +535,7 @@ def _kept_in(book: Audiobook, read: tuple[str, ...], stamps: tuple[str, ...]) ->
     if position is None:
         return Regenerating(stamps)
     listed = made_chapters(book.work, book.chapter_record)
-    chapters = None if listed is None else listed.titles
+    chapters = None if listed is None else comparable(listed.titles, book.laid_out)
     if current is None:
         if position.index is None or position.within is None:
             return Regenerating(stamps)
@@ -662,8 +667,14 @@ def _index_now(left: Regenerating, book: Audiobook) -> int | None:
     listed = None if left.chapters is None else made_chapters(book.work, book.chapter_record)
     if left.index is None or left.chapters is None or listed is None:
         return left.index
-    found = chapters_now((left.index,), left.chapters, listed.titles)
-    return None if found is None else found[0]
+    for old, new in (
+        (left.chapters, listed.titles),
+        (left.chapters, comparable(listed.titles, book.laid_out)),
+        (letters_and_digits(left.chapters), letters_and_digits(listed.titles)),
+    ):
+        if (found := chapters_now((left.index,), old, new)) is not None:
+            return found[0]
+    return None
 
 
 def _within(start: float, time: float) -> float:

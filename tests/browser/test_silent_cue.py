@@ -19,7 +19,7 @@ from test_listen_growing import making
 from test_player import listen_to
 from test_settings import cookie
 
-from conftest import Live, at_rest, check_axe, saving
+from conftest import Live, at_rest, check_axe, saving, settle
 from sci2audio.app import JobSettings, save_settings
 from sci2audio.textprep import Category
 from sci2audio.web.i18n import SILENT_CUE_COOKIE, SOUNDS_COOKIE
@@ -221,6 +221,8 @@ def test_no_move_past_a_silent_item_gives_a_cue(
     def moved(move: Any) -> None:
         pause(page)
         move_to(page, max(at - 2.5, 0.0))
+        # a click waits for the page's scroll to end, and the voice would reach the item meanwhile
+        settle(page)
         play(page)
         move()
         page.wait_for_function(
@@ -249,7 +251,7 @@ def test_no_move_past_a_silent_item_gives_a_cue(
     ready(page)
     page.locator("#resume-continue").click()
     wait_shown(page, [table])
-    play(page)
+    page.wait_for_function("() => !document.getElementById('audio').paused")  # it plays on (#2624)
     page.wait_for_timeout(300)
     pause(page)
     assert flashes(page) == []
@@ -318,7 +320,8 @@ def test_the_soft_sound_plays_once_for_each_silent_item_the_voice_passes(
     play_to(page, second + 0.6)
     pause(page)
     at_first, at_second = (tone["voice"] for tone in tones(page))
-    assert first <= at_first < second <= at_second
+    # the audio clock may stand some microseconds short of the item's time (#2681)
+    assert first - 0.001 <= at_first < second - 0.001 <= at_second
     assert flashes(page) == []
     # a page at rest holds no audio output open, which would keep the computer awake
     page.wait_for_function("() => window.output.state === 'suspended'")

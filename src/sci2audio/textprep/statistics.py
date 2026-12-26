@@ -43,7 +43,9 @@ from functools import cache, partial
 from types import MappingProxyType
 
 from sci2audio.core import Document, Edit
+from sci2audio.textprep.acronyms import defines_short_form
 from sci2audio.textprep.characters import ACCENTS, INVISIBLE, SOFT_HYPHEN
+from sci2audio.textprep.charges import signs_read
 from sci2audio.textprep.citations import WORDS as CITATION_WORDS
 from sci2audio.textprep.citations import author_year_bracket
 from sci2audio.textprep.hyphens import (
@@ -59,15 +61,19 @@ from sci2audio.textprep.notation import (
     DOUBLE_ARROW,
     LEFT_ARROW_TAIL,
     MAX_JOINED_INTERVALS,
+    OVER_EN,
     TEST_STATISTIC,
     THEN_OPERATOR,
     WINDOW,
     Candidate,
+    SilentMarks,
+    empty_sets,
     fold,
     in_ascii_run,
     odds_ratios,
     padded,
     pick,
+    silent_marks,
     squared,
     to_edits,
 )
@@ -118,14 +124,26 @@ OPERATORS = {
     "∓": "minus or plus",
     "≪": "much less than",
     "≫": "much greater than",
+    # sets and logic, on which both voices are silent (#2698); "element of" and not "in", so
+    # that "x element of [0, 1]" is still told from "as shown in [1]" on a second run
+    "∈": "element of",
+    "∉": "not element of",
+    "⊂": "subset of",
+    "⊆": "subset of or equal to",
+    "∪": "union",
+    "∩": "intersected with",
+    "∀": "for all",
+    "∃": "there exists",
+    "∇": "nabla",
 }
 _OPERATOR = re.compile("|".join(sorted(map(re.escape, OPERATORS), key=len, reverse=True)))
 # a sign this step reads counts as a word next to another sign, since after the first run it
 # is one ("x = ≤ 3" reads both, so a second run on the script finds nothing more)
 _SIGNS = "".join(sorted({key[0] for key in OPERATORS} | {"\u0338"}))
-# maths symbols that stand for a quantity: increment, nabla, infinity, angle brackets
+# maths symbols that stand for a quantity: increment, nabla, infinity, the empty set, angle
+# brackets
 # ("∆ = 0.88", "W = ⟨A, ⊕⟩", "⟨x⟩ = 1"; #132)
-_QUANTITY_SIGNS = "∆∇∞"
+_QUANTITY_SIGNS = "∆∇∞∅∑∏¬⊤"
 # signs the units step (#68) reads as words ("times", "approximately"), so they are words to
 # this step on a second run too
 _UNIT_SIGNS = "×≈~"
@@ -159,7 +177,7 @@ _WORD_START = re.compile(r"[^\W\d_]{2}")
 _ARROW_AHEAD = re.compile(DOUBLE_ARROW)
 _STARRED_ARROW_AHEAD = re.compile(f"[∗*]?(?:{DOUBLE_ARROW})")
 _LEFT_OF_EQUALS = re.compile(
-    r"[\w)\]}%'′|⟩" + _QUANTITY_SIGNS + _UNIT_SIGNS + re.escape(_SIGNS) + "]"
+    r"[\w)\]}%'′″|⟩\u0300-\u036f\u20d7ˆ¯˜" + _QUANTITY_SIGNS + _UNIT_SIGNS + re.escape(_SIGNS) + "]"
 )
 
 # S6 (#796): the double arrows of logic (`DOUBLE_ARROW`); an ASCII one after "<", ">" or "="
@@ -205,6 +223,7 @@ _LEFT_OF_ARROW = re.compile(
 _LINE_BREAKS = frozenset("\n\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029")
 _SPACE = re.compile(r"\s*")
 _NUMBER_START = re.compile(r"[−+-]?\.?\d")
+_COMMA_START = re.compile(r"[−+-]?,\d")  # a German number after a sign: "p < ,05" (#2656)
 # a minus sign the numbers step reads "minus" with a space or line break before its number
 # (its N1, `numbers._MINUS`); glued to the number it starts one (`_NUMBER_START`)
 _MINUS_READ = re.compile(r"[\u2212\u2012](?: |\n)\.?\d")
@@ -237,6 +256,48 @@ _SQUARED_NAMES = {
 _PARTIAL = "partial "  # before "eta squared" only
 _CI_WORDS = ("confidence interval", "confidence intervals")
 _ODDS_RATIO_WORDS = "odds ratio"
+_EMPTY_SET_WORDS = "the empty set"
+_SILENT_MARKS = SilentMarks(
+    language="en",
+    prime="prime",
+    towards="to",
+    double_prime="double prime",
+    check="check mark",
+    cross="cross",
+    tilde="tilde",
+    distributed="is distributed as",
+    transposed="transposed",
+    times="times",
+    between={
+        "∧": "and",
+        "∨": "or",
+        "∘": "composed with",
+        "÷": "divided by",
+        "≲": "less than or about",
+        "≳": "greater than or about",
+        "≃": "approximately equal to",
+        "≅": "congruent to",
+        "⊕": "circled plus",
+        "⊗": "circled times",
+        "⊙": "circled dot",
+        "↦": "maps to",
+        "⟼": "maps to",
+        "≔": "is defined as",
+        ":=": "is defined as",
+        "≜": "is defined as",
+        "≝": "is defined as",
+        "≻": "succeeds",
+        "≺": "precedes",
+        "⪰": "succeeds or equals",
+        "≽": "succeeds or equals",
+        "⪯": "precedes or equals",
+        "≼": "precedes or equals",
+    },
+    before={"¬": "not", "∑": "sum", "∏": "product"},
+    over=OVER_EN,
+    h_bar="h-bar",
+    powers={"²": "squared", "³": "cubed", "^": "to the power of"},
+)
 _SQUARED_WORDS = frozenset({*_SQUARED_NAMES.values(), _PARTIAL + _SQUARED_NAMES["η"]})
 _WORDS = Words(
     signs=MappingProxyType(OPERATORS),
@@ -457,6 +518,8 @@ def _english(
             *squared(text, plain, _SQUARED_NAMES, _PARTIAL),
             *_confidence_intervals(text, plain, after_percent),
             *odds_ratios(plain, _ODDS_RATIO_WORDS),
+            *empty_sets(plain, _EMPTY_SET_WORDS),
+            *silent_marks(plain, _SILENT_MARKS),
             *_operators(
                 text,
                 plain,
@@ -527,7 +590,9 @@ def _ci_runs(
             percent = bool(_AFTER_PERCENT.search(plain, max(0, start - WINDOW), start))
         else:
             percent = start in after_percent
-        if not percent and not BEFORE_CI_THING.match(plain, end):
+        if not percent and (
+            not BEFORE_CI_THING.match(plain, end) or defines_short_form(plain, start, "en")
+        ):
             continue
         intervals = []
         interval = _INTERVAL.match(plain, end)
@@ -733,6 +798,7 @@ def _operators(
             after.isspace()
             or after in _SIGNS + _UNIT_SIGNS + _BRACKETS
             or _starts_number(seen, past)
+            or (word_stop and _COMMA_START.match(seen, past))
             or _number_past_line_end(seen, past, line_ends)
         ):
             continue  # "a<b" or "<i>": not a comparison anyone reads aloud
@@ -741,11 +807,13 @@ def _operators(
         span_start, span_end = _span(plain, left, start, end, right_start, taken, word_stop, cut)
         taken, read_end = span_end, end
         words = said[op]
+        # no space goes before a comma but one that starts a number: "p<,05" (#2656)
+        apart = " " if word_stop and plain[span_end : span_end + 1] == "," else ""
         found.append(
             Candidate(
                 span_start,
                 span_end,
-                padded(text, span_start, span_end, words),
+                padded(text, span_start, span_end, words) + apart,
                 f'"{text[start:end]}" read as "{words}"',
             )
         )
@@ -781,6 +849,8 @@ def _operand_before_equals(
         left == read_end
         or bool(left and _LEFT_OF_EQUALS.match(plain[left - 1]))
         or _read_abbreviation_before(plain, left, language, abbreviations)
+        # "Ca\u00b2\u207a = 5": a charge is read as words, so a second run sees a word there (#2736)
+        or any(sign.end == left for sign in signs_read(plain))
     )
 
 
@@ -864,15 +934,20 @@ def _span(
     bracket after the sign stays too, as the citations step takes it along with a citation
     it removes there ("3x > (Smith, 2019) 2x", #1233), and so does the white space a removal
     right after the sign takes along with the words before its citation or link (`cut`,
-    `_join_word_goes`, `_seen_after_sign`, #1853)."""
+    `_join_word_goes`, `_seen_after_sign`, #1853). White space that opens the text stays: a
+    note's opens it once its printed mark is left out, and its hint needs that space ("2 <0.5
+    mm" is "Footnote 2. less than 0.5 millimetres", #2545)."""
     span_start, span_end = max(left, taken), right_start
     if word_stop:
         if left < start:
             span_start = max(start, taken)
         if right_start > end:
             span_end = end
-    elif cut or plain[right_start : right_start + 1] in _BRACKETS:
-        span_end = end
+    else:
+        if not left:
+            span_start = max(start, taken)
+        if cut or plain[right_start : right_start + 1] in _BRACKETS:
+            span_end = end
     return span_start, span_end
 
 
@@ -955,12 +1030,15 @@ def _removed_citation(cited: re.Match[str] | None, language: str) -> bool:
     )
 
 
+_NOT_SIGN = re.compile("\u00ac")  # read "not" before a symbol ("A ∗⇒ ¬b", #2703)
+
+
 def _past_signs(plain: str, position: int, language: str) -> int:
     """Where the words after `position` start past the numeric citations and the signs this
     step may read there (a few, so the step stays linear)."""
     for _ in range(_SYMBOL_REACH + 1):
         position = _past_citations(plain, position, language)
-        sign = _SIGN.match(plain, position)
+        sign = _SIGN.match(plain, position) or _NOT_SIGN.match(plain, position)
         if sign is None:
             break
         position = _SPACE.match(plain, sign.end()).end()  # type: ignore[union-attr]
@@ -1109,7 +1187,9 @@ def _named_in_prose(
         words = said_before.split()
         word_before = words[-1] if words else ""
     else:
-        before = left
+        # the citations that go before the arrow are looked past too ("the arrow [5] ⇒
+        # denotes", #2218)
+        left = before = _before_removed_citations(plain, left, language)
         while before > 0 and left - before < _PROSE_REACH and _in_word(plain[before - 1]):
             before -= 1
         word_before = plain[before:left]
@@ -1228,13 +1308,21 @@ def _operand_after_sign(plain: str, at: int, language: str) -> bool:
         or _NUMERIC_CITATION.match(plain, at)
         or _citation_shapes(_language_of(language))[0].match(plain, at)
     ):
-        return _OPERAND.match(plain, at) is not None
+        return _operand_at(plain, at, language)
     at = _past_removed_citations(plain, at, language)
     if plain[at : at + 1] == "/":
         after = _SPACE.match(plain, at + 1).end()  # type: ignore[union-attr]
         after = _past_removed_citations(plain, after, language)
-        return _OPERAND.match(plain, after) is not None and not _WORD_START.match(plain, after)
-    return _OPERAND.match(plain, at) is not None
+        return _operand_at(plain, after, language) and not _WORD_START.match(plain, after)
+    return _operand_at(plain, at, language)
+
+
+def _operand_at(plain: str, at: int, language: str) -> bool:
+    """True if an operand starts at `at`; in German a decimal printed without its zero is one
+    ("p < ,05", #2656)."""
+    return bool(
+        _OPERAND.match(plain, at) or (_is_german(language) and _COMMA_START.match(plain, at))
+    )
 
 
 def _citations_end(plain: str, at: int, language: str) -> tuple[int, bool] | None:
@@ -1263,6 +1351,32 @@ def _past_removed_citations(plain: str, at: int, language: str) -> int:
     while (run := _citations_end(plain, at, language)) is not None and not run[1]:
         at = _SPACE.match(plain, run[0]).end()  # type: ignore[union-attr]
     return at
+
+
+def _before_removed_citations(plain: str, end: int, language: str) -> int:
+    """Where the text before `end` ends as a second run sees it: before the citations there
+    that the citations step removes, or `end` itself where that step reads them, as a pair
+    joined by "or" or after a word that may need its citation ("denoted by [5] ⇒", "They
+    use [5] ⇒")."""
+    at = start = end
+    while at and plain[at - 1] in ")]":
+        opener = "(" if plain[at - 1] == ")" else "["
+        opening = plain.rfind(opener, max(0, at - _LOOK_CITATION), at)
+        if opening < 0 or _citation_end(plain, opening, language) != at:
+            break
+        start, at = opening, _left_end(plain, opening)
+        # a list: on to the citation before the comma or the join word between them
+        reach = max(0, at - _PROSE_REACH)
+        previous = max(plain.rfind(")", reach, start), plain.rfind("]", reach, start))
+        gap = _citation_shapes(_language_of(language))[1]
+        if previous >= 0 and gap.fullmatch(plain, previous + 1, start):
+            at = previous + 1
+    if start == end or _past_removed_citations(plain, start, language) < end:
+        return end
+    word = plain[max(0, at - _PROSE_REACH) : at].split()[-1:]
+    words = CITATION_WORDS[_language_of(language)]
+    needed = words.before | words.verbs | words.bare_verbs | words.participles
+    return end if word and word[0].lower() in needed else _left_end(plain, start)
 
 
 @cache

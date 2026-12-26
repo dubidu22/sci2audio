@@ -157,6 +157,7 @@ def test_say_decimal(number: str, words: str) -> None:
         # N-de-10 Roman numerals
         ("Kapitel IV", "Kapitel 4"),
         ("Kapitel IV.", "Kapitel 4."),  # a part's one numeral before a full stop too (#976)
+        ("Ludwig XIV.", "Ludwig der Vierzehnte."),  # a ruler's, in words (#2713)
         ("Phase II und III, Typ I–III", "Phase 2 und 3, Typ 1 bis 3"),
         # every dash joins a rising range alike; a lone letter after a dash that falls, that
         # is glued to a word or that a spaced dash and a copula set off is a word (#1231)
@@ -188,8 +189,7 @@ def test_german_numbers_read_as_said(printed: str, said: str) -> None:
         "nach 1500 Versuchen",
         "2.5 Mio",  # a point between digits in running text is ambiguous
         "Es waren 3. Die Studie",  # no article and no known noun
-        "in 3. Auflage",  # a preposition alone does not tell the case
-        "Ludwig XIV.",  # no keyword
+        "bei 3. Auflage",  # "bei" mostly stands before a number that ends its sentence (#2686)
         "Kapitel III–II und Teile IV — II",  # a falling pair is no range (#1231)
         "Typ IV.",  # a full stop after a keyword that numbers no part: left as printed (#976)
         "Kapitel IV. Teil",  # "4. Teil" would be an ordinal on a second run (#976)
@@ -334,15 +334,18 @@ def test_german_ordinal_guards_and_bounds(printed: str, said: str) -> None:
         ("am 29.2.", "am neunundzwanzigsten Februar"),
         ("29.2.2019", "29.2.2019"),
         ("am 31.4. und am 12.03.2019", "am 31.4. und am zwölften März 2019"),
-        ("seit 3.4.2019-5.4.2019", "seit 3.4.2019 bis fünften April 2019"),
-        ("seit 3.4.2019 - 5.4.2019", "seit 3.4.2019 - fünfter April 2019"),
+        ("in 3.4.2019-5.4.2019", "in 3.4.2019 bis fünften April 2019"),
+        ("in 3.4.2019 - 5.4.2019", "in 3.4.2019 - fünfter April 2019"),
+        ("seit 3.4.2019-5.4.2019", "seit drittem April 2019 bis fünften April 2019"),
+        ("seit 3.4.2019 - 5.4.2019", "seit drittem April 2019 bis fünften April 2019"),
         ("3.-12.03.2019", "3.-12.03.2019"),
         ("3–5.4. und am 3.4.", "3 bis 5.4. und am dritten April"),
         ("1.–3.4.2020 und 12.03.2015", "1.–3.4.2020 und zwölfter März 2015"),
         ("vom 3. – 5.4.2019 und am 3.5.2017", "vom 3. – 5.4.2019 und am dritten Mai 2017"),
         ("3.4.2019-5.4. 1/12 und am 3.4.", "3.4.2019-5.4. 1 von 12 und am dritten April"),
-        ("am 3.4. 1/12 Tag und am 5.4.", "am 3.4. 1/12 Tag und am fünften April"),
-        ("%.3/4 und am 3.4. 1/2 Tag", "%.3/4 und am dritten April ein halb Tag"),
+        ("am 3.4. 1/12 Tag und am 5.4.", "am dritten April ein Zwölftel Tag und am fünften April"),
+        ("am 3.4. 1/12 der Tage und am 5.4.", "am 3.4. 1 von 12 der Tage und am fünften April"),
+        ("%.3/4 und am 3.4. 1/2 Tag", "%.3/4 und am dritten April ein halber Tag"),
         ("12.03.2019 1 und 2", "zwölfter März 2019 1 und 2"),
         ("am 3.4. 1 und 2 und 12.03.2019", "am 3.4. 1 und 2 und zwölfter März 2019"),
         # ... before an arrow the statistics step reads after the month: read with it (#1383)
@@ -412,6 +415,8 @@ def test_the_abbreviated_nouns_an_ordinal_reads_before() -> None:
     # built once when the module loads, so a test of a reading cannot reach the function
     assert _abbreviated_nouns() == {
         "Aufl": "Auflage",
+        "Ausg": "Ausgabe",
+        "Hj": "Halbjahr",
         "Jh": "Jahrhundert",
         "Jhd": "Jahrhundert",
         "Jhdt": "Jahrhundert",
@@ -611,7 +616,7 @@ def test_a_german_job_reads_numbers_and_statistics(printed: str, said: str) -> N
         ("10^25 m^2", "10 hoch 25 Quadratmeter"),
         ("5 m^2.45:1", "5 Quadratmeter.45 zu 1"),
         ("1/1 R² = .05", "1 von 1 R Quadrat gleich 0 Komma 0 5"),
-        ("5 m⁻⁴² x⁶", "5 Meter⁻⁴² x hoch 6"),
+        ("5 m⁻⁴² x⁶", "5 m⁻⁴² x hoch 6"),
         ("2,5Å", "2 Komma 5 Ångström"),
         ("1.234Å", "1234 Ångström"),
         ("×.2,5", "mal.2 Komma 5"),
@@ -675,11 +680,11 @@ def test_a_german_job_reads_numbers_and_statistics(printed: str, said: str) -> N
         ("Es sind 0,05%12.03.2019", "Es sind 0,05%zwölfter März 2019"),
         ("r = .05%3. Platz", "r gleich .05%dritter Platz"),
         ("Es sind 0,05%a.", "Es sind 0,05%a."),
-        ("Eine 2,5%ige Lösung.", "Eine 2 Komma 5%ige Lösung."),  # an adjective of it
+        ("Eine 2,5%ige Lösung.", "Eine 2 Komma 5-prozentige Lösung."),  # an adjective of it
         ("Ein 2,5‰iger Anteil.", "Ein 2 Komma 5‰iger Anteil."),
-        # #273: coordinates read as before, glued or spaced ...
-        ("Bei 52,5°N und 13,4°O.", "Bei 52 Komma 5°N und 13 Komma 4°O."),
-        ("Bei 52,5 °N gemessen.", "Bei 52 Komma 5 °N gemessen."),
+        # #273: coordinates, glued or spaced, with their direction since #2728 ...
+        ("Bei 52,5°N und 13,4°O.", "Bei 52 Komma 5 Grad Nord und 13 Komma 4 Grad Ost."),
+        ("Bei 52,5 °N gemessen.", "Bei 52 Komma 5 Grad Nord gemessen."),
         ("Bei 52,5°NNE.", "Bei 52 Komma 5°NNE."),
         # ... and a dotted unit keeps the rule of a word (F2), as on main
         ("Es dauerte 1,5 Min.Pause.", "Es dauerte 1 Komma 5 Min.Pause."),
@@ -708,7 +713,7 @@ def test_a_german_job_reads_numbers_and_statistics(printed: str, said: str) -> N
         # #527: an arrow printed as two glyphs is one arrow; a raised "−1" stays as printed
         ("S −→ ε und X−→α", "S → ε und X→α"),
         ("β ←− 0 und a ←−→ b", "β ← 0 und a ↔ b"),
-        ("P′ ←− (I − P)−1", "P′ ← (I − P)−1"),
+        ("P′ ←− (I − P)−1", "P Strich ← (I − P)−1"),
         # #593: a long arrow with more than one minus sign is one arrow too
         ("X −−→ α und Y ←−− β", "X → α und Y ← β"),
         ("X ←−−→ Y", "X ↔ Y"),
@@ -1019,6 +1024,7 @@ def test_the_numbers_step_alone_keeps_the_contract_after_a_glued_full_stop(print
     make_document([(BlockKind.PARAGRAPH, "1–1"), (BlockKind.PARAGRAPH, "1125 m^{-3}")], "de")
 )  # #1879
 @example(make_document([(BlockKind.PARAGRAPH, "am 3.4. 1.234. Mal")], "de"))  # #1890
+@example(make_document([(BlockKind.PARAGRAPH, "1\u20131r = 2.5. 1. Jahr")], "de"))  # #2273
 @example(make_document([(BlockKind.PARAGRAPH, "1\u201311115 m^2 t 1234 t")], "de"))  # #1892
 @example(make_document([(BlockKind.PARAGRAPH, "am 2019-03-12 Die 1/12")], "de"))  # #1128
 @example(make_document([(BlockKind.PARAGRAPH, "1234\u207b\u2074")], "de"))  # #2004
@@ -1346,19 +1352,24 @@ def test_the_sign_words_come_from_the_steps_tables() -> None:
         ("Abschnitt 3.4.-5.4. an.", "Abschnitt 3 Punkt 4.-5.4. an."),
         ("Vom 3.–5.4.2019 an.", "Vom 3.–5.4.2019 an."),  # a day alone: as printed (D-562)
         # #310 (D-577): a date without its year before a fraction read "ein ..."
-        ("Am 3.4. 1/2 Tag.", "Am dritten April ein halb Tag."),
+        ("Am 3.4. 1/2 Tag.", "Am dritten April ein halber Tag."),
         ("Am 3.4. 1/3 Tag.", "Am dritten April ein Drittel Tag."),
         ("Am 3.4. 1/2.", "Am dritten April ein halb."),
         ("Am 3.4. 2/3 Tag.", "Am 3.4. 2 Drittel Tag."),  # the digit stays: so does the date
-        ("Am 3.4. 1/12 Liter.", "Am 3.4. 1 von 12 Liter."),  # read with digits: date stays
+        ("Am 3.4. 1/12 der Tage.", "Am 3.4. 1 von 12 der Tage."),  # read with digits: date stays
+        ("Am 3.4. 1/12 Liter.", "Am dritten April ein Zwölftel Liter."),  # #2749
         # a range whose yearless end stands before what a yearless date may stand before: a
         # full date, or a fraction read "ein ..." (#332)
-        ("Vom 3.4.2019-5.4. 1/2 Tag.", "Vom dritten April 2019 bis fünften April ein halb Tag."),
+        ("Vom 3.4.2019-5.4. 1/2 Tag.", "Vom dritten April 2019 bis fünften April ein halber Tag."),
         (
             "Vom 3.4.2019-5.4. 12.03.2019 an.",
             "Vom dritten April 2019 bis fünften April zwölfter März 2019 an.",
         ),
-        ("Vom 3.4.2019-5.4. 1/12 Liter.", "Vom 3.4.2019-5.4. 1 von 12 Liter."),
+        ("Vom 3.4.2019-5.4. 1/12 der Tage.", "Vom 3.4.2019-5.4. 1 von 12 der Tage."),
+        (
+            "Vom 3.4.2019-5.4. 1/12 Liter.",
+            "Vom dritten April 2019 bis fünften April ein Zwölftel Liter.",
+        ),
         ("Vom 3.4.2019-31.4. 1/3.", "Vom dritten April 2019-31.4. ein Drittel."),
         ("Vom 3.4.2019-5.4. 3 Tage.", "Vom 3.4.2019-5.4. 3 Tage."),  # a plain number: as main
         ("Am 3.4. 1/2-mal.", "Am 3.4. 1/2-mal."),  # no fraction read: as before
@@ -1440,7 +1451,7 @@ def test_german_ranges_and_dotted_numbers_read_the_same_on_a_second_run(
         # a one-word unit, or a word that is no unit symbol, reads the fraction as before
         ("Es ist 1/4 cm² hier.", "Es ist ein Viertel cm² hier."),
         ("Es ist 3/4 und x² hier.", "Es ist 3 Viertel und x Quadrat hier."),
-        ("Es ist 3/4 kg hier.", "Es ist 3 Viertel kg hier."),
+        ("Es ist 3/4 kg hier.", "Es ist 3 Viertel Kilogramm hier."),
     ],
 )
 def test_a_german_fraction_before_a_unit_chain_with_a_power(printed: str, said: str) -> None:

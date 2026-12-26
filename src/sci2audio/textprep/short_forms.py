@@ -1,0 +1,315 @@
+"""Short forms that only their surroundings make certain (#2710): weekdays beside another
+weekday, a date or "on" ("Mon. to Fri.", "Mo., 5.3., und Di."), and in English "w/o", "w/ noise",
+"6 mos.", "3% p.a.", "(b. 1685, d. 1750)" and "the 20th c.". The full stop of an English
+unit goes where the sentence goes on ("5 min. at 90 °C"): the voice would end it there.
+
+Alone such a form stays as printed: "Sun" and "Sat" are words, "b. Smith" is a name. So does
+"200 pts.", which may be points or patients."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterator
+from functools import cache
+from itertools import pairwise
+from typing import NamedTuple
+
+from sci2audio.textprep.wordlists import units
+
+_DAYS = {
+    "en": {
+        **{"Mon": "Monday", "Tue": "Tuesday", "Tues": "Tuesday", "Wed": "Wednesday"},
+        **{"Thu": "Thursday", "Thur": "Thursday", "Thurs": "Thursday", "Fri": "Friday"},
+        **{"Sat": "Saturday", "Sun": "Sunday"},
+    },
+    "de": {
+        **{"Mo": "Montag", "Di": "Dienstag", "Mi": "Mittwoch", "Do": "Donnerstag"},
+        **{"Fr": "Freitag", "Sa": "Samstag", "So": "Sonntag"},
+    },
+}
+_TO = {"en": " to ", "de": " bis "}
+_AND = {"en": "to|and|or|through|until", "de": "bis|und|oder"}
+# a date between two days of a list: "Mo., 5.3., und Di."
+_DATE = {
+    "en": r"\d{1,2}(?:/\d{1,2})?",
+    "de": r"(?:[12]\d|3[01]|0?[1-9])\.\s?(?:1[0-2]|0?[1-9])\.(?:\d{4}|\d{2})?",
+}
+_BEFORE = {
+    "en": re.compile(r"(?i:\b(?:on|every|each|until|by|next|last|this|from))\s\Z"),
+    "de": re.compile(r"(?i:\b(?:am|jeden|bis|ab|vom|seit|nächsten|letzten|diesen))\s\Z"),
+}
+_DATE_AFTER = {
+    "en": re.compile(r",?\s(?:\d{1,2}(?:st|nd|rd|th)?\s[A-Z][a-z]|[A-Z][a-z]{2,8}\.?\s\d)"),
+    "de": re.compile(r",?\s(?:den\s)?(?:[12]\d|3[01]|0?[1-9])\.\s?(?:\d|[A-ZÄÖÜ][a-zä])"),
+}
+
+
+class ShortForm(NamedTuple):
+    start: int
+    end: int
+    words: str
+
+
+# (what is found, the words read for its group "short"); the group ends with the form's full stop
+_ENGLISH = (
+    # "09:30 h", "the 2nd/3rd grade" (#2771)
+    (re.compile(r"(?<=\d:\d\d\s)(?P<short>h)(?![\w/])"), "hours"),
+    (
+        re.compile(r"(?<![\w/])\d+(?:st|nd|rd|th)(?P<short>/)(?=\d+(?:st|nd|rd|th)(?![\w/]))"),
+        " and ",
+    ),
+    # "a risk of 1/1,000", "72 bpm", "fn. 5" (#2772)
+    (
+        re.compile(
+            r"(?<![\w/.,])1(?P<short>/)(?=\d{1,3}(?:,\d{3})+(?!\w|[,./]\d|/|\s(?:scale|sec|mm|s\b)"
+            r"|\sof\s(?:the|an?|its)\b))"
+        ),
+        " in ",
+    ),
+    (re.compile(r"(?<=\d\s)(?P<short>bpm)(?!\w)"), "beats per minute"),
+    (re.compile(r"(?<![\w.])(?P<short>fn\.)(?=\s\d)"), "footnote"),
+    (re.compile(r"(?<![\w.])(?P<short>fns\.)(?=\s\d)"), "footnotes"),
+    (re.compile(r"(?<![\w/])(?P<short>w/o(?:ut)?)(?=\s[^\W_])"), "without"),
+    (re.compile(r"(?:(?<=\sand\s)|(?<=\sor\s))(?P<short>w/o)(?=\Z|[.,;)](?!\w))"), "without"),
+    # not "w/w", "w/v" (by weight) nor "5 w/ 3"
+    (re.compile(r"(?<![\w/])(?<!\d\s)(?P<short>w/\s)(?=[^\W\d_]{2}|\d)"), "with "),
+    (re.compile(r"(?<![\w/])(?<!\d\s)(?P<short>w/)(?=[^\W\d_]{4})(?!out\b)"), "with "),
+    (re.compile(r"(?<=\d\s)(?P<short>mos\.)"), "months"),
+    (re.compile(r"(?<=\b1\s)(?P<short>sec\.)(?=\s[a-z])"), "second"),
+    (re.compile(r"(?<=\d\s)(?<!\b1\s)(?P<short>secs?\.)(?=\s[a-z])"), "seconds"),
+    (
+        re.compile(r"(?:(?<=[%\d]\s)|(?<=percent\s)|(?<=per\scent\s))(?P<short>p\.\s?a\.)"),
+        "per year",
+    ),
+    (re.compile(r"(?<![\w.])(?<!\d[a-z]{2}\s)(?P<short>c\.\s?)(?=(?:1\d|20)\d\d\b)"), "circa "),
+    (re.compile(r"(?<=\d(?:st|nd|rd|th)[\s-])(?P<short>c(?:ent)?\.)(?!\s?\d)"), "century"),
+)
+_LIFE_YEAR = (
+    r"(?:c\.\s?|ca\.\s?|circa\s)?(?:\d{1,2}\s[A-Z][a-z]+\s|[A-Z][a-z]+\s\d{1,2},\s)?"
+    r"(?:1\d|20)\d\d\b"
+)
+_LIFE = re.compile(rf"(?P<lead>[(;,]\s?)(?P<short>[bd]\.\s?)(?={_LIFE_YEAR})")
+_BORN = {"b": "born ", "d": "died "}
+
+# a book's extent: "300 S. m. 20 Abb. u. 5 Tab."; a label has its number after it ("Abb. 3")
+_BOOK = {"S.": "Seiten", "m.": "mit", "Abb.": "Abbildungen", "Tab.": "Tabellen"}
+_COUNTED = r"(?:zahlr\. |\d+ )(?:farb\. )?(?:Abb|Tab)\."
+_EXTENT = re.compile(
+    r"(?<=[\d\]] )(?P<short>(?:Abb|Tab)\.)(?!\s?\d)"
+    rf"|(?<=\d )(?P<pages>S\.)(?=,? (?:(?:m\.|mit|u\.|und) )?{_COUNTED})"
+    rf"|(?<=\d S\. )(?P<with>m\.)(?= {_COUNTED})"
+)
+
+# ... but the number of a power or of a source counts nothing: "10 hoch 2 Abb.", "Quelle 1 Abb."
+_NO_COUNT = re.compile(r"\b(?:hoch|Quellen?)(?:,? (?:\d+|minus|Komma|bis|und))+ \Z")
+
+
+# a person's title, a week, a death and a count with no number before it (#2753); "Fr., 5.3."
+# and "Fr. 5.3." are the day
+_GERMAN = (
+    (re.compile(r"(?<![\w.])(?P<short>Fr\.\s)(?=[A-ZÄÖÜ][a-zäöüß]{2}|Dr\.|Prof\.)"), "Frau "),
+    (re.compile(r"(?<![\w.])(?P<short>Hr\.\s)(?=[A-ZÄÖÜ][a-zäöüß]{2}|Dr\.|Prof\.)"), "Herr "),
+    (re.compile(r"(?<![\w.])(?P<short>Hrn\.\s)(?=[A-ZÄÖÜ][a-zäöüß]{2}|Dr\.|Prof\.)"), "Herrn "),
+    # an issue after its volume, a school's level, a tax (#2771)
+    (
+        re.compile(r"\b(?:Bd\.|Jg\.|Band|Jahrgang)\s\d+(?:\s\(\d{4}\))?,\s(?P<short>H\.)(?=\s?\d)"),
+        "Heft",
+    ),
+    (re.compile(r"(?<![\w.])(?<!\d\s)(?P<short>Sek\.\sII)(?!\w|\.\w)"), "Sekundarstufe 2"),
+    (re.compile(r"(?<![\w.])(?<!\d\s)(?P<short>Sek\.\sI)(?!\w|\.\w)"), "Sekundarstufe 1"),
+    (re.compile(r"(?<!\w)(?P<short>MwSt\.?)(?!\w)"), "Mehrwertsteuer"),
+    # people counted, a time, and how a drug is given (#2772)
+    (re.compile(r"(?:(?<=\d\s)|(?<=Mio\.\s)|(?<=Millionen\s))(?P<short>Einw\.)"), "Einwohner"),
+    (re.compile(r"(?<![\w.])(?P<short>gg\.)(?=\s\d{1,2}(?:[:.]\d\d)?\sUhr)"), "gegen"),
+    (re.compile(r"(?<![\w.])(?P<short>i\.\s?v\.)(?!\s?\w\.)"), "intravenös"),
+    (re.compile(r"(?<![\w.])(?P<short>s\.c\.)(?!\s?\w\.)"), "subkutan"),
+    # a town by its river, a ruling, a semester, a type's Roman number (#2764)
+    (re.compile(r"(?<=\bFrankfurt)(?P<short>/(?:Main(?!\w)|M\.)|\sa\.\s?M\.)"), " am Main"),
+    (
+        re.compile(r"(?<=\bFrankfurt)(?P<short>/(?:Oder(?!\w)|O\.)|\sa\.\s?d\.\s?O\.)"),
+        " an der Oder",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Urt\.)(?=\s(?:v\.|vom)\s)"), "Urteil"),
+    (re.compile(r"(?<![\w.])(?P<short>Rdnr\.|Rdn\.)(?=\s\d)"), "Randnummer"),
+    (re.compile(r"(?<![\w.])(?P<short>Pkt\.)(?=\s\d)"), "Punkt"),
+    (re.compile(r"(?<![\w.])(?P<short>Pos\.)(?=\s\d)"), "Position"),
+    (re.compile(r"(?<![\w.])(?P<short>Std\./)(?=(?:Woche|Tag|Monat)(?!\w))"), "Stunden pro "),
+    (
+        re.compile(r"(?P<short>(?<=\b[Ii]m\s)WS|(?<![\w.])WiSe)(?=\s(?:19|20)\d\d)"),
+        "Wintersemester",
+    ),
+    (
+        re.compile(r"(?P<short>(?<=\b[Ii]m\s)SS|(?<![\w.])SoSe)(?=\s(?:19|20)\d\d)"),
+        "Sommersemester",
+    ),
+    (re.compile(r"(?<=\bTyp-)(?P<short>I)(?=-[A-ZÄÖÜ])"), "1"),
+    (re.compile(r"(?<=\bTyp-)(?P<short>II)(?=-[A-ZÄÖÜ])"), "2"),
+    (re.compile(r"(?<=\bTyp-)(?P<short>III)(?=-[A-ZÄÖÜ])"), "3"),
+    (re.compile(r"(?<=\bTyp-)(?P<short>IV)(?=-[A-ZÄÖÜ])"), "4"),
+    # a place, a street and its number, titles and taxes (#2757); "5 St." are pieces
+    (re.compile(r"(?<![\w.])(?<!\d\s)(?P<short>St\.\s)(?=[A-ZÄÖÜ][a-zäöüß]{2})"), "Sankt "),
+    (re.compile(r"(?<![\w.])(?P<short>Str\.)(?=\s\d)"), "Straße"),
+    (re.compile(r"(?<=[a-zäöüß])(?P<short>str\.)(?=\s\d)"), "straße"),
+    (re.compile(r"(?<![\w.])(?P<short>Dipl\.-Ing\.\s)(?=[A-ZÄÖÜ][a-zäöüß])"), "Diplom-Ingenieur "),
+    (re.compile(r"(?<![\w.])(?P<short>Univ\.-)(?=Prof\.)"), "Universitäts-"),
+    (re.compile(r"(?<![\w.])(?P<short>USt\.)(?!-|\w)"), "Umsatzsteuer"),
+    (re.compile(r"(?<![\w.])(?P<short>BGBl\.\s)(?=I|\d)"), "Bundesgesetzblatt "),
+    (re.compile(r"(?<![\w.])(?P<short>gest\.)(?=\s(?:am\s)?\d)"), "gestorben"),
+    (re.compile(r"(?<![\w.])(?P<short>lfd\.\s?)(?=Nr\.|Nummer)"), "laufende "),
+    (
+        re.compile(r"(?<![\w.])(?P<short>KW)(?=\s?(?:[1-9]|[1-4]\d|5[0-3])(?![\w.,]\w))"),
+        "Kalenderwoche",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?<![\d½¼¾]\s)(?P<short>Mio\.\s)(?=[A-ZÄÖÜ][a-zäöüß]|US-|€|EUR)"),
+        "Millionen ",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?<![\d½¼¾]\s)(?P<short>Mrd\.\s)(?=[A-ZÄÖÜ][a-zäöüß]|US-|€|EUR)"),
+        "Milliarden ",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?<![\d½¼¾]\s)(?P<short>Tsd\.\s)(?=[A-ZÄÖÜ][a-zäöüß]|US-|€|EUR)"),
+        "Tausend ",
+    ),
+)
+
+# "§§ 5-7": English says "section section", German nothing (#2729)
+_SECTIONS = re.compile(r"(?P<short>§\s?§\s?)(?=\d)")
+# the list reads "im Sinne des" before one paragraph
+_IN_THE_SENSE = re.compile(r"(?<![\w.])i\.\s?S\.\s?d\.(?=\s?\u00a7\s?\u00a7)")
+_SENTENCE_START = re.compile(r"(?:\A|[.!?]\s)\Z")
+_ARTICLE = re.compile(
+    r"(?<![\w.])(?<!\b[Mm]odern )(?<!\b[Ff]ine )(?P<short>(?:Art|art|Arts|arts)\.\s?)"
+    r"(?=\d+(?:\(|[a-z]?(?!\w)))"
+)
+
+
+# read before the word list, whose reading is the usual one: "in Min. 3" is a minute, "Min. 3
+# Personen" a minimum, and "52\u00b0 n\u00f6rdl. Breite" has the ending of "n\u00f6rdlicher" (#2771)
+_BEFORE_THE_LIST = (
+    (
+        re.compile(
+            r"\b(?:[Ii]n|[Aa]b|[Bb]is|[Nn]ach|[Vv]on|[Zz]u|[Bb]ei)\s(?P<short>Min\.)(?=\s\d)"
+        ),
+        "Minute",
+    ),
+    *(
+        (
+            re.compile(rf"(?<=[\d\u00b0\u2032'\"]\s)(?P<short>{short}\.\s)(?={line})"),
+            f"{short}icher ",
+        )
+        for short, line in (
+            ("n\u00f6rdl", "Breite"),
+            ("s\u00fcdl", "Breite"),
+            ("\u00f6stl", "L\u00e4nge"),
+            ("westl", "L\u00e4nge"),
+        )
+    ),
+)
+
+
+def certain_forms(text: str, language: str) -> Iterator[ShortForm]:
+    """The short forms read before the word list's own reading of them, in text order."""
+    if language == "de":
+        yield from sorted(
+            ShortForm(*match.span("short"), words)
+            for pattern, words in _BEFORE_THE_LIST
+            for match in pattern.finditer(text)
+        )
+
+
+def short_forms(text: str, language: str) -> Iterator[ShortForm]:
+    """The short forms of `text` whose surroundings make them certain, each with its full stop
+    and the words read, in text order."""
+    found = list(_weekdays(text, language)) if language in _DAYS else []
+    if language == "en":
+        found += [
+            ShortForm(*match.span("short"), words)
+            for pattern, words in _ENGLISH
+            for match in pattern.finditer(text)
+        ]
+        found += [
+            ShortForm(*match.span("short"), _BORN[match["short"][0]])
+            for match in _LIFE.finditer(text)
+            if text.rfind("(", max(0, match.start() - 80), match.start() + 1) >= 0
+        ]
+        found += [ShortForm(*match.span("stop"), "") for match in _unit_stop().finditer(text)]
+        for match in _ARTICLE.finditer(text):
+            words = "articles " if "s" in match[0] else "article "
+            capital = match[0][0].isupper()
+            found.append(ShortForm(*match.span("short"), words.capitalize() if capital else words))
+    if language in ("en", "de"):
+        for match in _SECTIONS.finditer(text):
+            starts = _SENTENCE_START.search(text[max(0, match.start() - 2) : match.start()])
+            words = "Paragrafen " if language == "de" else "Sections " if starts else "sections "
+            found.append(ShortForm(*match.span("short"), words))
+    if language == "de":
+        days = tuple(found)  # "am Fr. Danach": the day, no person
+        found += [
+            ShortForm(*match.span("short"), words)
+            for pattern, words in _GERMAN
+            for match in pattern.finditer(text)
+            if not any(day.start < match.end() and match.start() < day.end for day in days)
+        ]
+        found += [
+            ShortForm(*match.span(), _BOOK[match[0]])
+            for match in _EXTENT.finditer(text)
+            if not _NO_COUNT.search(text, max(0, match.start() - 40), match.start())
+        ]
+        found += [ShortForm(*m.span(), "im Sinne der") for m in _IN_THE_SENSE.finditer(text)]
+    yield from sorted(found)
+
+
+@cache
+def _unit_stop() -> re.Pattern[str]:
+    """The full stop of a unit after a number, before a word that goes on with the sentence.
+    A single letter may name a part of a figure ("Fig. 3 h. the")."""
+    listed = units("en")
+    forms = {
+        form
+        for unit in (listed.units if listed else ())
+        for form in unit.printed
+        if form.isalpha() and len(form) > 1 and not unit.per_only
+    }
+    names = "|".join(sorted(forms, key=len, reverse=True))
+    return re.compile(rf"(?<=\d)[\s-]?(?:{names})(?P<stop>\.)(?=\s[a-z])")
+
+
+@cache
+def _day(language: str) -> re.Pattern[str]:
+    names = "|".join(sorted(_DAYS[language], key=len, reverse=True))
+    return re.compile(rf"(?<![\w.])(?P<day>{names})(?P<stop>\.)?(?!\w)")
+
+
+@cache
+def _join(language: str) -> re.Pattern[str]:
+    """What stands between two weekdays of a list or a range."""
+    date = rf"(?:,?\s{_DATE[language]})?"
+    return re.compile(
+        rf"(?P<dash>\s?[-\u2013\u2014]\s?)|{date}(?:,?\s(?:{_AND[language]})\s|,\s|\s?[/&]\s?)"
+    )
+
+
+def _weekdays(text: str, language: str) -> Iterator[ShortForm]:
+    names, join = _DAYS[language], _join(language)
+    days = list(_day(language).finditer(text))
+    together: set[int] = set()
+    for first, second in pairwise(days):
+        between = join.fullmatch(text, first.end(), second.start())
+        if between is None:
+            continue
+        dash = between["dash"] is not None
+        # "Do, so" and "Sat and Sun" may be words: two full stops, or a dash, make days of them
+        if not (dash or (first["stop"] and second["stop"])):
+            continue
+        together |= {first.start(), second.start()}
+        if dash:
+            yield ShortForm(first.end(), second.start(), _TO[language])
+    for match in days:
+        alone = match["stop"] and (
+            _BEFORE[language].search(text, max(0, match.start() - 12), match.start())
+            or _DATE_AFTER[language].match(text, match.end())
+        )
+        if match.start() in together or alone:
+            yield ShortForm(*match.span(), names[match["day"]])

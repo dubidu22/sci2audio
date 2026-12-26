@@ -1,0 +1,133 @@
+"""The ending of a German adjective an abbreviation is read as: "im sog. Dritten Reich" is "im
+sogenannten Dritten Reich" (#2665). The word before it decides, the next adjective where one
+follows, and after "der", "die" and "ein" the look of the noun; no word list is needed."""
+
+from __future__ import annotations
+
+import re
+
+_LOOK_BACK = 64
+_BEFORE = re.compile(
+    r"(?:(?P<earlier>[^\W\d_]+)\s+)?(?P<word>[^\W\d_]+)\s+[\"'\u201e\u201a\u00bb]?\Z"
+)
+_AFTER = re.compile(
+    r"\s*[\"'\u201e\u201a\u00bb(]?(?P<word>[^\W\d_]+)"
+    r"(?P<goes_on>\s+[\u201e\u201a\u00bb]?[^\W\d_])?"
+)
+_ADJECTIVE = re.compile(r"[^\W\d_]{2,}(?P<ending>e[nrsm]?)")
+_ALWAYS_EN = frozenset(
+    {"alle", "aller", "den", "dem", "des", "im", "am", "vom", "zum", "zur", "beim"}
+)
+_EIN = r"(?:k?ein|[md]ein|sein|unser|euer|ihr|irgendein)"
+_EIN_BARE = re.compile(_EIN)
+_EIN_EN = re.compile(rf"(?:{_EIN}|eur|dies|jen|jed|welch|solch|manch)e[mnr]|{_EIN}es")
+# before a singular in "-e" and a plural in "-en": "die sog. Studie", "diese sog. Eliten"
+_EITHER = re.compile(r"die|(?:dies|jen|kein|[mds]ein|unser|eur|ihr)e")
+_DATIVE = frozenset({"mit", "von", "bei", "aus", "nach", "zu", "seit", "gegenüber", "in", "an"})
+_WITH_DER = (
+    _DATIVE
+    | {"auf", "unter", "über", "vor", "hinter", "neben", "zwischen", "während"}
+    | {
+        "wegen",
+        "trotz",
+        "innerhalb",
+        "außerhalb",
+        "statt",
+        "bezüglich",
+        "hinsichtlich",
+        "aufgrund",
+    }
+)
+_VERB_AFTER = re.compile(r"\s(?P<verb>[a-z\u00e4\u00f6\u00fc\u00df]+en|sind)(?![\w-])")
+_NO_VERBS = frozenset(
+    {"zwischen", "neben", "gegen", "wegen", "oben", "unten", "au\u00dfen", "innen", "eben", "neuen"}
+    | {"morgen", "inzwischen", "dagegen", "deswegen", "hingegen", "wen", "den"}
+)
+_FEMININE = ("ung", "heit", "keit", "schaft", "ion", "tät", "ik", "ie", "enz", "anz", "ur", "e")
+# neuter nouns by their last letters, the second with a plural of its own form (#2689)
+_NEUTER_BOTH = ("chen", "lein", "verfahren", "nis", "spiel")
+_NEUTER_ONE = (
+    *("um", "ment", "recht", "werk", "wort", "modell", "system", "problem", "buch", "land"),
+    *("reich", "ziel", "bild", "gebiet", "institut", "projekt", "konzept", "material"),
+    *("personal", "gesetz"),
+)
+_NEUTER = (*_NEUTER_BOTH, *_NEUTER_ONE)
+_WEAK_NEUTER = frozenset({"das", "dieses", "jenes", "jedes", "welches", "manches"})
+# "Karl Meier, dt. Physiker, starb": a person named beside the name
+_PERSON_BESIDE = re.compile(
+    r"\s+[A-Z\u00c4\u00d6\u00dc][^\W\d_]*(?:er|ist|or|ent|ant|oge|at)(?=[,.;)])"
+)
+_PERSON = re.compile(r"(?:er|ist|or|ent|ant|oge|at)\Z")
+# "im dt. und engl. Recht": the adjective before, whose ending the second shares
+_JOINED_ADJECTIVE = re.compile(
+    r"(?<![\w-])(?P<word>[a-z\u00e4\u00f6\u00fc\u00df]{2,}(?P<dot>\.)?)(?:,|\s+(?:und|oder|u\.|bzw\.))\s+\Z"
+)
+
+
+# a noun ahead, past a second adjective ("dt. und engl. Recht") and those with an ending
+_NOUN_AHEAD = re.compile(
+    r"(?:(?:,|\s+(?:und|oder|u\.|bzw\.))\s+[^\W\d_]+\.?){0,3}"
+    r"(?:\s+(?!(?:[kdsm]?ein|unser|ihr|dies|jen|jed|viel|all|wenig|mehrer)e)"
+    r"[a-z\u00e4\u00f6\u00fc\u00df]{2,}e[nrsm]?)*"
+    r"\s+[\"'\u201e\u201a\u00bb]?[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df]"
+)
+
+
+def declined(reads: str, text: str, start: int, end: int) -> str:
+    """`reads`, an adjective with the ending "-e", with the ending it takes at `start`. One
+    listed without an ending ("durchschnittlich") takes one before a noun only: "die durchschn.
+    Dauer", "durchschn. drei Tage" (#2689)."""
+    if not reads.endswith("e"):
+        if not _NOUN_AHEAD.match(text, end):
+            return reads
+        reads += "e"
+        if reads == "geborene":  # a woman's name at birth: "Anna Schmidt, geb. M\u00fcller"
+            return reads
+    return reads[:-1] + _ending(text, start, end)
+
+
+def _ending(text: str, start: int, end: int) -> str:
+    following = _AFTER.match(text, end)
+    noun = following["word"] if following else ""
+    if following and (following["goes_on"] or noun[:1].islower()):
+        # "die sog. freien Berufe", "im sog. Dritten Reich": the next adjective has it already
+        adjective = _ADJECTIVE.fullmatch(noun)
+        if adjective is not None and (noun[0].islower() or _capital_after(text, following)):
+            return adjective["ending"]
+    joined = _JOINED_ADJECTIVE.search(text, max(0, start - _LOOK_BACK), start)
+    if joined is not None:
+        if joined["dot"]:
+            return _ending(text, joined.start(), end)
+        ending = _ADJECTIVE.fullmatch(joined["word"])
+        if ending is not None:
+            return ending["ending"]
+    if text[:start].rstrip().endswith((",", "(")) and _PERSON_BESIDE.match(text, end):
+        return "er"
+    if text[:start].endswith(("ist ", "war ", "wurde ")) and _PERSON.search(noun):
+        return "er"  # "er war \u00f6sterr. Staatsb\u00fcrger"
+    neuter_one = noun.lower().endswith(_NEUTER_ONE)
+    before = _BEFORE.search(text, max(0, start - _LOOK_BACK), start)
+    if before is None:
+        return "es" if neuter_one else "e"
+    word, earlier = before["word"].lower(), before["earlier"] or ""
+    if word in _ALWAYS_EN or _EIN_EN.fullmatch(word):
+        return "en"
+    if word == "der":
+        genitive = earlier[:1].isupper() or earlier.lower() in _WITH_DER
+        return "en" if genitive or noun.endswith(_FEMININE) else "e"
+    if _EITHER.fullmatch(word):
+        if noun.endswith(("en", "ln", "rn", "s")) and not noun.endswith("is"):
+            return "en"
+        # "die o. g. Punkte gelten": a verb of many right after a noun in "-e" (#2672)
+        plural = following if following and noun.endswith(("e", "er")) else None
+        verb = _VERB_AFTER.match(text, plural.end("word")) if plural else None
+        return "en" if verb and verb["verb"] not in _NO_VERBS else "e"
+    if _EIN_BARE.fullmatch(word):
+        return "es" if noun.lower().endswith(_NEUTER) else "er"
+    if word in _DATIVE:
+        return "em" if neuter_one else "en"
+    return "es" if neuter_one and word not in _WEAK_NEUTER else "e"
+
+
+def _capital_after(text: str, following: re.Match[str]) -> bool:
+    return text[following.end() - 1].isupper()

@@ -4,10 +4,12 @@ Each spine document becomes a page without positions. Each block element (a para
 heading, a list item, a table cell, ...) becomes a text line made of styled runs, and each run
 keeps its markup as tags (D-306, D-307): the element names from below ``<body>`` down to the
 run, each followed by its ``#id``, ``epub:`` and ``role:`` tokens, ``lang:``, ``hidden``,
-``aria-hidden``, and a ``link:<item id>`` or ``href:<as stored>`` for a link. Pictures keep
-their alternative text and where the file stores them (`Picture.ref`), and `Page.order` keeps
-where they stand between the lines. The navigation document (or, failing that, the NCX) fills
-`Content.outline`; the package file fills `Metadata`.
+``aria-hidden``, ``display:block`` for a display formula, ``row:`` and ``rows:`` for the place
+of a formula or its number in a table (#2479), and a ``link:<item id>`` or
+``href:<as stored>`` for a link. Pictures keep their alternative text and where the file
+stores them (`Picture.ref`), and `Page.order` keeps where they stand between the lines. The
+navigation document (or, failing that, the NCX) fills `Content.outline`; the package file
+fills `Metadata`.
 
 Only the standard library is used (D-305): `zipfile`, `xml.etree` for the container, the
 package file and the NCX, which are refused when they declare an entity, and a copy of
@@ -25,7 +27,7 @@ import re
 import xml.etree.ElementTree as ET
 import zipfile
 import zlib
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from xml.parsers import expat
@@ -63,9 +65,12 @@ from sci2audio.extraction.markup import (
     check_line,
     clean_path,
     fold,
+    maths_name,
     resolve,
     resolve_links,
 )
+from sci2audio.extraction.mathml import ANNOTATIONS
+from sci2audio.extraction.mathtext import MathsText
 
 MAX_MEMBER = 64 * 1024 * 1024  # bytes one file in the zip may unpack to
 MAX_TOTAL = 512 * 1024 * 1024  # bytes all files read from one EPUB may unpack to
@@ -183,7 +188,10 @@ def extract_epub_picture(path: Path, ref: str) -> PictureFile | None:
 
 
 def extract_epub_formulas(
-    path: Path, sha256: str, lines: Mapping[str, str]
+    path: Path,
+    sha256: str,
+    lines: Mapping[str, str],
+    cells: Sequence[tuple[str, ...]] = (),
 ) -> dict[str, str] | None:
     """The formulas of the EPUB at `path` drawn as MathML (#2474): for each line of `lines`
     (a line's id and its text in a record) whose <math> elements can be drawn, their markup
@@ -193,7 +201,13 @@ def extract_epub_formulas(
     Paired by proof, never by guess: the file's SHA-256 must be `sha256`, and every line
     asked for must come back with the same text; else the record was made from another file
     or by a reader that numbered lines otherwise, and None is given, as for a file that is
-    gone or cannot be read. A book whose formulas can all be read but none drawn gives {}."""
+    gone or cannot be read. A book whose formulas can all be read but none drawn gives {}.
+
+    Each group of `cells` names lines of `lines` that are the cells of one formula, of an
+    equation table: they are drawn together, under the group's first line, or not at all.
+
+    A record that this reading does not give is tried once more as the reader read before
+    #2479 (`Recorder.older`), so an audiobook made then keeps its drawn formulas."""
     numbers: set[int] = set()
     for line in lines:
         match = _LINE_ID.fullmatch(line)
@@ -206,20 +220,22 @@ def extract_epub_formulas(
         return None
     if hashlib.sha256(data).hexdigest() != sha256:
         return None
-    recorder = Recorder(frozenset(lines))
-    try:
-        book = _open(data, path.name)
-    except ExtractionError:
-        return None
-    try:
-        book.record(book.package(), recorder, numbers)
-    except ExtractionError:
-        return None
-    finally:
-        book.close()
-    if recorder.texts != dict(lines):
-        return None
-    return recorder.found
+    for older in (False, True):
+        recorder = Recorder(frozenset(lines), older)
+        try:
+            book = _open(data, path.name)
+        except ExtractionError:
+            return None
+        try:
+            book.record(book.package(), recorder, numbers)
+        except ExtractionError:
+            return None
+        finally:
+            book.close()
+        if recorder.texts == dict(lines):
+            recorder.join(cells)
+            return recorder.found
+    return None
 
 
 # ---- the zip -------------------------------------------------------------------------
@@ -650,6 +666,10 @@ class _NavReader(TagLimitedParser):
         self.label: list[str] | None = None  # text of the label being read
         self.label_length = 0  # its characters (#329)
         self.label_tag = ""
+        self.maths = 0  # open <math> elements in the label
+        self.written: MathsText | None = None  # the one being read, to write it (`mathtext`)
+        # how many were open where the open annotation started, which is not read (#2479); or 0
+        self.annotated = 0
         self.labelled: list[bool] = []  # per open <li>: label read already
         self.done = False
         self.budget = Budget()  # only its markup count is used
@@ -689,6 +709,15 @@ class _NavReader(TagLimitedParser):
             return
         if not self.nav:
             return
+        if self.label is not None:
+            name = maths_name(tag, self.maths > 0)
+            self.maths += name == "math"
+            if name in ANNOTATIONS and not self.annotated:
+                self.annotated = self.maths
+            if self.written is not None and not self.annotated:
+                self.written.start(name, values, len(self.written.stack) + 1)
+            elif name == "math" and self.maths == 1:
+                self.written = MathsText(values, 1)
         if tag in ("ol", "ul"):
             self.lists += 1
         elif tag == "li":
@@ -704,13 +733,24 @@ class _NavReader(TagLimitedParser):
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         self.handle_starttag(tag, attrs)
-        if tag in ("a", "span", "li", "ol", "ul", "nav"):
+        if self.maths or tag in ("a", "span", "li", "ol", "ul", "nav"):
             self.handle_endtag(tag)
 
     def handle_endtag(self, tag: str) -> None:
         self.spend_markup()
         if not self.nav or self.done:
             return
+        name = maths_name(tag, self.maths > 0)
+        if self.written is not None and not self.annotated:
+            self.written.close(name)
+        if self.maths and name == "math":
+            self.maths -= 1
+            if self.maths < self.annotated:  # left open by its <math>
+                self.annotated = 0
+            if not self.maths:
+                self.write_maths()
+        elif name in ANNOTATIONS and self.annotated == self.maths:
+            self.annotated = 0
         if tag == "nav":
             self.nav -= 1
             self.done = self.nav == 0
@@ -719,8 +759,10 @@ class _NavReader(TagLimitedParser):
         elif tag == "li" and self.labelled:
             self.labelled.pop()
         elif tag == self.label_tag and self.label is not None:
+            self.write_maths()
             self.found[-1].title = fold("".join(self.label))
             self.label, self.label_tag = None, ""
+            self.maths = self.annotated = 0
             if self.labelled:  # its <li> may have closed first in damaged markup
                 self.labelled[-1] = True
 
@@ -728,7 +770,16 @@ class _NavReader(TagLimitedParser):
         if self.label is not None:
             self.label_length += len(data)
             check_line(self.label_length)
-            self.label.append(data)
+            if not self.annotated:
+                if self.written is not None:
+                    self.written.text(data, len(self.label))
+                self.label.append(data)
+
+    def write_maths(self) -> None:
+        """The <math> that ends the label so far, its parts kept apart as in a chapter."""
+        if self.written is not None and self.label is not None and self.written.first is not None:
+            self.label[self.written.first :] = [text for text, _ in self.written.pieces()]
+        self.written = None
 
 
 def _ncx_entries(root: ET.Element, path: str) -> list[_Entry]:

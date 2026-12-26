@@ -34,7 +34,8 @@ quotes the printed text.
   "03/12/2019" "March 12, 2019", en-GB "3 December 2019"; every other tag leaves it as
   printed, as do a two-digit year and an impossible date.
 - N10 (D-189): digits grouped by thin or no-break spaces ("50 000") read as one number.
-- R1 (D-185): Roman numerals after "Phase", "Type", "War" and similar read as numbers.
+- R1 (D-185): Roman numerals after "Phase", "Type", "War" and similar read as numbers. A lone
+  "I" that ends the run after a comma is the pronoun ("In Part II, I show", #2241).
 - E1 (D-812): in a document that cites two editions, a page reference "(153/150)" read
   "(page 153, or 150)": the citation step's shape (`citations.edition_readings`), read here
   so that it is read where the citations are; with citations removed, its removal wins. It
@@ -47,22 +48,31 @@ Units, %, ≈, ×, ° and µ are the units step's (#68, D-178).
 
 from __future__ import annotations
 
+import bisect
 import calendar
 import re
 import unicodedata
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from functools import cache
+from itertools import pairwise
 from types import MappingProxyType
 
 from sci2audio.core import Document, Edit, Span
 from sci2audio.textprep.characters import ACCENTS
+from sci2audio.textprep.charges import signs_read
 from sci2audio.textprep.citations import edition_readings, edition_signal
 from sci2audio.textprep.doubts import Doubt, Findings, Option, doubt_id
 from sci2audio.textprep.footnotes import as_superscripts, raised_exponents
+from sci2audio.textprep.fraction_units import fractions_with_units
+from sci2audio.textprep.lab_amounts import lab_amounts
+from sci2audio.textprep.measures import per_body_surface, primes_read, rates_by_area
+from sci2audio.textprep.money import CURRENCIES, short_amounts_en
 from sci2audio.textprep.notation import (
     BRACKET_POWER,
     GLUED_MINUS,
     POWER_RANGE,
+    RANGE_TO_EN,
     ROMAN,
     ROMAN_PART,
     RUN_SEP,
@@ -73,10 +83,15 @@ from sci2audio.textprep.notation import (
     SUPERSCRIPTS,
     WINDOW,
     Candidate,
+    after_standard,
     arrows,
+    as_one_arrow,
+    bracket_ranges,
+    e_numbers,
     english_ranges,
     exponent_words,
     fold,
+    fraction_powers,
     glued_to_a_word,
     iso_dates,
     outside_glued_runs,
@@ -84,18 +99,24 @@ from sci2audio.textprep.notation import (
     ratios,
     roman_candidates,
     roman_value,
+    slash_labels,
     text_before,
     to_edits,
     unit_follows,
+    verse_candidates,
 )
 from sci2audio.textprep.numbers_de import (
     FRACTIONS_OF_ONE,
     MONTHS,
     dash_run_read,
     find_numbers_de,
+    mixed_with_units,
+    read_with_its_unit,
     tildes_read_after,
     unit_glued,
+    unit_powers,
     unit_read_after_per,
+    unsaid_unit_powers,
     x_read_after,
 )
 from sci2audio.textprep.readings import (
@@ -106,10 +127,13 @@ from sci2audio.textprep.readings import (
     ending_at,
     first_from,
     holding,
+    read_in_full_to,
     readings_of,
     second_run,
     words_of,
 )
+from sci2audio.textprep.rulers import rulers_en
+from sci2audio.textprep.slash_pairs import slash_pair
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 from sci2audio.textprep.wording import footnote_word
 from sci2audio.textprep.wordlists import region_of, sentence_openers
@@ -159,6 +183,9 @@ _YEAR_LIKE = range(1500, 2100)
 # the line-end hyphen step joins with or without each hyphen before a second run sees it
 # (#1218, #1238)
 _NEXT_WORD = re.compile(r"\s+(?P<word>[a-z][a-z'-]*(?:(?<=-)\n[a-z][a-z'-]*)*)")
+# a quarter, a half or a financial year, which a year follows: "Q3 2020 vs.", "H1 2019 sales"
+# (#2655)
+_PERIOD_BEFORE = re.compile(r"(?<![\w-])(?:Q[1-4]|[1-4]Q|H[12]|FY)\s+\Z")
 _PREVIOUS_WORD = re.compile(r"(?P<word>[A-Za-z]+)\.?\s+\Z")
 # words ending in "s" that are not plural nouns: "ACL 2023 is", "in 2019 was"
 _NOT_PLURAL = frozenset(
@@ -191,6 +218,8 @@ _PLACE_WORDS = frozenset({"in", "at", "across", "throughout", "within", "near"})
 # and not over a slash ("2.50/3" has no fraction reading, so it is left as printed) or in an
 # exponent ("10^22.50", "10−42.50"); after a hyphen ("10-42.50") it is joined, and only a
 # label's range reads it (`_trailing_zeros`)
+_MONEY = tuple("$£€¥")
+_MONEY_AFTER = re.compile(r"\s?[$£€¥]")  # "$12.50", "12.50 €": the voice says a price (#2657)
 _TRAILING_ZERO = re.compile(
     r"(?<![\w.,/^])(?<![^\W\d_]:)(?<!\d\u2212)(?P<whole>\d{1,3}(?:,\d{3})*|\d+)\.(?P<fraction>\d{0,3}0)"
     r"(?![\w]|[.,/]\d)"
@@ -285,9 +314,10 @@ _UNIT_CHAIN = re.compile(
 # not before a signed power, colon or hyphen ("3/3⁻⁴", "3/33:3", "3/33-53": no plain denominator);
 # after a minus sign only where N1 reads it "minus" ("−1/2", "x/−1/2", not "5−1/2" or
 # "(a)−1/2", #527), as a second run reads the fraction after "minus " (#304); after an arrow
-# printed as two glyphs it is read, as a second run reads it after the one arrow ("←1/2")
+# printed as two glyphs it is read, as a second run reads it after the one arrow ("←1/2");
+# never after a caret, whose number is a power: "x^2/3" is "x squared/3" (#2673)
 _FRACTION = re.compile(
-    r"(?<![\w.,/:-])(?<![\w.,)\]}]\u2212)(?<!-\n)(?P<n>\d{1,3})/(?P<d>\d{1,3})"
+    r"(?<![\w.,/:^-])(?<!\^[\u2212-])(?<![\w.,)\]}]\u2212)(?<!-\n)(?P<n>\d{1,3})/(?P<d>\d{1,3})"
     r"(?![\w/:⁺⁻^-]|[.,]\d)"
 )
 _FRACTION_WORDS = {
@@ -383,6 +413,9 @@ _LIST_JOINT = r"(?:" + RUN_SEP + r"|,\s*|\s+(?:and|or|&)\s+)"
 # numeral's reading, as before a dash (#2089). A numeral after the joint with no full stop of
 # its own is no such list: "In Chapter I., I argue" keeps its pronoun
 _STOP_LIST = r"\.(?=" + _LIST_JOINT + ROMAN + r"\.(?!\w))"
+# a comma, or a list word, between a run's last two numerals
+_COMMA_JOINT = re.compile(r",\s*")
+_WORD_JOINT = re.compile(r"\s+(?:and|or|&)\s+")
 _ROMAN_RUN = re.compile(
     r"\b(?P<keyword>[A-Za-z]+)(?P<dot>\.)?(?(dot)\s*|\s+)(?P<run>"
     + ROMAN
@@ -605,9 +638,17 @@ def find_numbers(
     Rules come most specific first, so a date is not also read as a range and a power's
     minus is not also read as a minus sign.
     """
+    stops = _glued_stops(text)
+    if stops:
+        return _as_after_a_space(text, stops, language, forced, spots, editions)
     plain = fold(text)
     ranges = english_ranges(text, _unit_glued_at(text))
     dates = _iso_dates(text)
+    found_arrows = arrows(text)
+    # A slash date sees the arrow as a second run will. Its shaft in "⇐=" or
+    # "←−" is no comparison or minus sign. as_one_arrow preserves the date's offsets.
+    date_text = as_one_arrow(text, found_arrows) if found_arrows else text
+    slash_dates = _slash_dates(date_text, region_of(language))
     fractions = _fractions(text)
     # the "x" after a fraction that this step reads "times" is read by the rules that ask
     # whether the units step reads an x, as a second run finds "times" there (#1903)
@@ -616,7 +657,7 @@ def find_numbers(
     date_xs = _xs_read_after_dates(text, dates)
     # ... and the "x" after a Roman numeral it reads as a number (#2532), whose ratio or power
     # glued after it those rules find only with a number before the x, as a second run has it
-    romans = _unjoined(text, _roman_numerals(plain, text))
+    romans = _unjoined(text, [*_roman_numerals(plain, text), *rulers_en(plain)])
     roman_xs = _xs_read_after_romans(text, romans)
     numbered = _numbers_for_numerals(text, [numeral for numeral, _ in roman_xs])
     numbered_plain = plain if numbered == text else fold(numbered)
@@ -631,9 +672,21 @@ def find_numbers(
         read_powers = set(powers)
         found = pick(
             [
-                *arrows(text),
+                *found_arrows,
+                *signs_read(text),
+                *primes_read(text, "en"),
+                *fractions_with_units(text, language),
+                *per_body_surface(text, language),
+                *rates_by_area(text, language),
+                *lab_amounts(text, "en"),
+                *short_amounts_en(text),
+                *verse_candidates(text, "en"),
+                *bracket_ranges(text, RANGE_TO_EN),
+                *fraction_powers(text, "en", words("en").signs["^"]),
+                *mixed_with_units(text, "en"),
+                *e_numbers(text, "en", "times", words("en").signs["^"], RANGE_TO_EN),
                 *dates,
-                *_slash_dates(text, region_of(language)),
+                *slash_dates,
                 *romans,
                 *_grouped_digits(text),
                 *powers,
@@ -655,18 +708,91 @@ def find_numbers(
             break
         power_xs += more
     # a range glued to a word's full stop is left whole, for the citations step (#1807)
-    found = outside_glued_runs(found, glued_to_a_word(text, "en"))
+    glued = sorted(glued_to_a_word(text, "en") + unsaid_unit_powers(text, "en"))
+    found = outside_glued_runs(found, glued)
     kept = set(found)
+    xs = [x for c, x in (*date_xs, *roman_xs, *fraction_xs, *power_xs) if c in kept]
     return pick(
         [
+            # first: such a unit's power is read with it ("x3:3 m^2"), not by the rules above
+            *_units_after_ratios(text, found, xs),
             *found,
             *tildes_read_after(text, found, "en"),
-            *(x for date, x in date_xs if date in found),
-            *(x for numeral, x in roman_xs if numeral in found),
-            *(x for fraction, x in fraction_xs if fraction in found),
-            *(x for power, x in power_xs if power in kept),
+            *xs,
         ]
     )
+
+
+_STOP_BEFORE_NUMBER = re.compile(r"(?<=[^\W\d_]\.)(?=\d)")
+
+
+def _glued_stops(text: str) -> list[int]:
+    """Where a number stands glued to the full stop of an abbreviation the abbreviations step
+    reads in full: "ca.10⁸" is "circa 10⁸" to a second run, as "ca. 10⁸" is."""
+    return [
+        found.start()
+        for found in _STOP_BEFORE_NUMBER.finditer(text)
+        if read_in_full_to(text, found.start(), "en")
+    ]
+
+
+def _as_after_a_space(
+    text: str,
+    stops: list[int],
+    language: str,
+    forced: Mapping[tuple[int, int], bool] | None,
+    spots: dict[tuple[int, int], bool] | None,
+    editions: bool,
+) -> list[Candidate]:
+    """The number edits of `text` as if a space stood at each of `stops`, so that a number
+    glued to an abbreviation reads as after "ca. " on the first run too (#2626)."""
+    pieces = [text[start:end] for start, end in pairwise([0, *stops, len(text)])]
+    spaces = [stop + before for before, stop in enumerate(stops)]  # where they stand then
+
+    def there(at: int) -> int:
+        return at + bisect.bisect_right(stops, at)
+
+    def back(at: int) -> int:
+        return at - bisect.bisect_left(spaces, at)
+
+    moved = {(there(a), there(b - 1) + 1): said for (a, b), said in (forced or {}).items()}
+    seen: dict[tuple[int, int], bool] = {}
+    found = find_numbers(" ".join(pieces), language, forced=moved, spots=seen, editions=editions)
+    if spots is not None:
+        spots.update({(back(a), back(b)): said for (a, b), said in seen.items()})
+    return [replace(c, start=back(c.start), end=back(c.end)) for c in found]
+
+
+# a ratio right after an "x", glued or after one space, up to its second number's end
+_RATIO_AFTER_X = re.compile(r" ?\d[\d.,]*(?P<colon>:)\d+(?:[.,]\d+)*")
+
+
+def _units_after_ratios(
+    printed: str, found: Sequence[Candidate], xs: Sequence[Candidate]
+) -> list[Candidate]:
+    """The units step's reading of a unit after a ratio by an "x" that this step reads with
+    that step's words (`xs`), where that step leaves the unit since it reads no such x: a
+    second run finds "3 out of 3 times 3 to 3 mg" and reads the unit there, so this run does
+    too (#2563). Only a window after each x is looked at. Borrowing the units step's words is
+    bound by "A step that proposes another step's reading" in `readings.py`."""
+    colons = {c.start for c in found if printed[c.start : c.end] == ":"}
+    units = []
+    for x in xs:
+        ratio = _RATIO_AFTER_X.match(printed, x.end)
+        if ratio is None or ratio.start("colon") not in colons:
+            continue
+        lead = f"1 {x.replacement.strip()} "
+        after = printed[x.end : x.end + WINDOW]
+        shift = x.end + len(after) - len(after.lstrip(" ")) - len(lead)
+        read = first_from(readings_of("units", lead + after.lstrip(" "), "en"), ratio.end() - shift)
+        if read is None or read.start + shift > ratio.end() + 1:
+            continue
+        start, end = read.start + shift, read.end + shift
+        if holding(readings_of("units", printed, "en"), start) is not None:
+            continue
+        reason = f'"{printed[start:end]}" after a ratio read in words read as "{read.words}"'
+        units.append(Candidate(start, end, read.words, reason))
+    return units
 
 
 # a number joined to the next or the last one by a dash, colon or slash, by a space, or by
@@ -973,14 +1099,14 @@ def _read_on_after(words: str, text: str, end: int) -> bool:
 
 
 def _unit_read_after_year(words: str, text: str, end: int) -> bool:
-    """True if the units step reads a unit after the year that `words`, a date's reading,
-    end in, once they stand where the date ending at `end` was, as a second run sees them:
-    "3 December 2019 kg" would read "kilograms" with the year as its number. Only a window
-    after `end` is read."""
-    year = len(words) - 4
-    around = words + _tail_after(text, end)
+    """True if a unit follows the date ending at `end`, as the units step reads one after the
+    year alone that `words`, the date's reading, end in. After the year of a written-out date
+    that step reads none (#2199), but the date stays as printed before a unit all the same
+    (#2057). Only a window after `end` is read."""
+    year = words[-4:]
+    around = year + _tail_after(text, end)
     return any(
-        unit.end > year and not around[len(words) : max(unit.start, len(words))].strip()
+        unit.end > len(year) and not around[len(year) : max(unit.start, len(year))].strip()
         for unit in readings_of("units", around, "en")
     )
 
@@ -992,6 +1118,21 @@ def _ratio_after(words: str, text: str, end: int) -> bool:
     return any(c.start == len(words) for c in ratios(around, _x_read))
 
 
+def _ends_in_pronoun(parts: Sequence[re.Match[str]], run: str, plural: bool) -> bool:
+    """True if the lone "I" that ends a Roman run is the pronoun: after a comma ("In Part II, I
+    show"), and after a list word where the keyword is singular ("As in Chapter I and I
+    think"; "Phases II and I differ" is a list) (#2241). A falling list that ends in a comma
+    and "I" keeps its letter: a letter can be understood, a wrong number cannot (D-57)."""
+    if len(parts) < 2 or parts[-1]["numeral"] != "I" or not parts[-2]["numeral"]:
+        return False
+    if parts[-2].group().endswith("."):
+        return False  # "Chapters II., I.": a list printed with a full stop after each numeral
+    joint = run[parts[-2].end() : parts[-1].start()]
+    return _COMMA_JOINT.fullmatch(joint) is not None or (
+        not plural and _WORD_JOINT.fullmatch(joint) is not None
+    )
+
+
 def _roman_numerals(plain: str, text: str) -> list[Candidate]:
     found = []
     for match in _ROMAN_RUN.finditer(plain):
@@ -999,11 +1140,13 @@ def _roman_numerals(plain: str, text: str) -> list[Candidate]:
         if match["dot"]:
             if keyword.lower() not in _ABBREVIATED_KEYWORDS:
                 continue  # "the end. II": a sentence end, not a short keyword
+            plural = keyword.lower().endswith("s")
             keyword += "."
         else:
             base = keyword.lower()
             base = _PLURAL_KEYWORDS.get(base, base[:-1] if base.endswith("s") else base)
-            if keyword.lower() not in _KEYWORDS and base not in _KEYWORDS:
+            plural = keyword.lower() not in _KEYWORDS
+            if plural and base not in _KEYWORDS:
                 continue
         offset = match.start("run")
         parts = list(ROMAN_PART.finditer(match["run"]))
@@ -1012,6 +1155,8 @@ def _roman_numerals(plain: str, text: str) -> list[Candidate]:
         read = dash_run_read(parts, plain, match.end("run"), "en")
         if not read:
             continue  # "Chapters III — II": no range, so the run is left as printed whole
+        if read == len(parts) and _ends_in_pronoun(parts, match["run"], plural):
+            read -= 1
         parts = parts[:read]  # "Chapter II — I argue": the run ends before the dash
         if match["run"][: parts[-1].end("numeral")] == "I" and not keyword[0].isupper():
             continue  # "the part I think": a lone "I" after a lowercase word is the pronoun
@@ -1065,23 +1210,33 @@ def _powers(text: str, plain: str, x_read: Callable[[str, int], bool]) -> list[C
             if grouped
             else match["braced"] or match["paren"] or match["bare"]
         )
-        unit = holding(readings_of("units", text, "en"), match.start("base"))
-        if match["base"].isalpha() and unit is not None and unit.end >= end:
+        if match["base"].isalpha() and read_with_its_unit(text, match.start("base"), end, "en"):
             # "2 m^2", "per m^2", "2 m^4 s^-1": the units step's, as "2 m²" is ("2 square
             # metres", #379, #230, #2176); not a power the units step reads apart from its
             # letter, after "per" too ("per m^(5)" is "per metre" and "^(5)", #2174)
             continue
+        if match["base"].isalpha() and _unit_after_a_power_read(text, match.start("base"), end):
+            continue
         if match["unit"] is not None and not unit_glued(plain, match.end(), "en"):
             continue  # "10^2m": the letter may go on the power, so it is left as printed
-        words = _letter_power(exponent) if match["base"].isalpha() else None
-        words = words or f" to the power of {exponent_words(exponent)}"
+        words = (
+            _power_words(exponent)
+            if match["base"].isalpha()
+            else f" to the power of {exponent_words(exponent)}"
+        )
         base = None if match["base"].isalpha() else match.start("base")
         found.append((Candidate(start, end, words, _power_reason(text, match, words)), base))
+    caret = {c.start for c, _base in found}
+    found += [
+        (c, None) for c in unit_powers(text, plain, "en", _power_words) if c.start not in caret
+    ]
     for match in _LETTER_POWER.finditer(plain):
         if match["base"] in SQUARED_STATISTICS and match["exp"] == "²":
             continue
         if _after_sign(text, match.start("base")):
             continue
+        if read_with_its_unit(text, match.start("base"), match.end("exp"), "en"):
+            continue  # "3 × 10⁸ m s⁻¹", "5 mmol m⁻² s⁻¹": the units step's (#2577)
         before = text_before(plain, match.start("base"))
         chain = _UNIT_CHAIN.search(before)
         if chain and _unit_reads(text, match.start("base") - len(chain[0]), match.start("base")):
@@ -1157,8 +1312,33 @@ def _unit_reads(text: str, chain: int, base: int) -> bool:
     return not any(r.start < base and chain < r.end for r in found)
 
 
+def _unit_after_a_power_read(text: str, base: int, end: int) -> bool:
+    """True if the letter at `base`, whose caret power ends at `end`, stands right after a
+    power this step has read in words, and the units step reads it with its power after that
+    power's number alone: "m^2" in "10 to the power of 2 m^2". The first run left it to the
+    units step after the printed power ("10^2 m^2"), so this one does too (#2155)."""
+    low = max(0, base - WINDOW)
+    said = _power_said_before().search(text, low, base)
+    if said is None:
+        return False
+    number = said.start("number")
+    return read_with_its_unit(text[number : end + WINDOW], base - number, end - number, "en")
+
+
+@cache
+def _power_said_before() -> re.Pattern[str]:
+    signs = words("en").signs
+    power, minus = re.escape(signs["^"]), re.escape(signs["\u2212"])
+    return re.compile(rf"(?<!\w){power} (?:{minus} )?(?P<number>\d+)[ \u00a0]\Z")
+
+
 def _letter_power(exponent: str) -> str | None:
     return {"2": " squared", "3": " cubed"}.get(exponent)
+
+
+def _power_words(exponent: str) -> str:
+    """The words for a power after a letter or a unit."""
+    return _letter_power(exponent) or f" to the power of {exponent_words(exponent)}"
 
 
 def _power_reason(text: str, match: re.Match[str], words: str) -> str:
@@ -1368,17 +1548,27 @@ def _unit_after(text: str, end: int) -> Reading | None:
     return unit
 
 
+_SCREEN = re.compile(r" ?(?:px|pixels?)(?!\w)")
+_BY_BEFORE = re.compile(r"\d(?:[x\u00d7]| by )\Z")
+
+
 def _counted(text: str, end: int, before: str, value: int) -> tuple[bool, bool]:
     """Whether a plural word follows and no word before makes the number a year, and whether
     that is unsure: a year-like number before a plural, with no year word before it, may be
     either, and only a capital before it makes the rule say year (#1654). A unit the units
     step reads after the number is as a plural, whatever its first word: a number of what it
     measures ("2019 kg", #563; "2019 kWh", "2019 Hz", #1349)."""
+    screen = _SCREEN.match(text, end)
+    if screen and _BY_BEFORE.search(before):
+        return False, False  # "1920 by 1080 pixels", its sides read alike (#2728)
     unit = _unit_after(text, end)
     if unit is not None:
         if not unit.words.split():
             return False, False
-    else:
+        # "constant 2015 USD": prices of a year, or a sum the voice says the same way (#2722)
+        if 1500 <= value <= 2099 and unit.words.strip() in CURRENCIES:
+            return False, False
+    elif not screen:
         following = _NEXT_WORD.match(text, end)
         if not following:
             return False, False
@@ -1386,6 +1576,8 @@ def _counted(text: str, end: int, before: str, value: int) -> tuple[bool, bool]:
             return False, False
     if not 1500 <= value <= 2099:
         return True, False
+    if _PERIOD_BEFORE.search(before) or after_standard(before):
+        return False, False
     previous = _PREVIOUS_WORD.search(before)
     if previous is None:
         return not _after_an_author(before), True
@@ -1453,6 +1645,10 @@ def _trailing_zeros(text: str, joins: frozenset[tuple[int, int]]) -> list[Candid
     found = []
     for match in _TRAILING_ZERO.finditer(text):
         start, end = match.span()
+        if len(match["fraction"]) == 2 and (
+            text[start - 1 : start] in _MONEY or _MONEY_AFTER.match(text, end)
+        ):
+            continue
         labelled = _labelled(text, start, joins)
         if (_JOINED_AFTER.match(text, end) and not (labelled and end in starts)) or (
             _joined_before(text, start) and not (labelled and start in ends)
@@ -1508,6 +1704,22 @@ def _structural_labels() -> frozenset[str]:
     return _STRUCTURAL & words_of("units", "en").labels
 
 
+# the last fraction of a range, which has a word itself: "1/2–2/3 of cases" (#2757)
+_RANGE_TO_FRACTION = re.compile(
+    r"(?:\s?[\u2013\u2014]\s?|\sto\s)(?P<n>\d)/(?P<d>\d\d?)(?![\w/:\u207a\u207b^-]|[.,]\d|\s?\d)"
+)
+
+
+def _range_to_fraction(text: str, end: int) -> bool:
+    """True if the fraction that ends at `end` is the first of a range of two fractions."""
+    last = _RANGE_TO_FRACTION.match(text, end)
+    return (
+        last is not None
+        and int(last["d"]) in _FRACTION_WORDS
+        and 0 < int(last["n"]) < int(last["d"])
+    )
+
+
 def _fractions(text: str) -> list[Candidate]:
     found = []
     for match in _FRACTION.finditer(text):
@@ -1515,8 +1727,23 @@ def _fractions(text: str) -> list[Candidate]:
         if n > d or d == 0:
             continue  # "24/7", "3/2": no reading that is right everywhere
         start = match.start("n") + len(match["n"])
+        if d == n + 1 and slash_labels(text, match.start(), "en"):
+            words = " and "
+            reason = f'two labels "{match.group()}" read as "{n}{words}{d}"'
+            found.append(Candidate(start, start + 1, words, reason))
+            continue
+        pair = slash_pair(text, match)
+        if pair is not None:
+            found += pair
+            continue
         # a word for the denominator would part it from a number joined to it ("3/5 2.50")
-        if d in _FRACTION_WORDS and 0 < n < d and not _JOINED_AFTER.match(text, match.end()):
+        if (
+            d in _FRACTION_WORDS
+            and 0 < n < d
+            and (
+                not _JOINED_AFTER.match(text, match.end()) or _range_to_fraction(text, match.end())
+            )
+        ):
             one, many = _FRACTION_WORDS[d]
             words = f" {one if n == 1 else many}"
         else:

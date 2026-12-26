@@ -64,7 +64,7 @@ def read(text: str, kind: BlockKind = BlockKind.PARAGRAPH) -> str:
         ("r = −.32", "r equals −.32"),  # the minus sign is the numbers step's
         ("x≥-3", "x greater than or equal to -3"),
         ("w =\nw1", "w equals w1"),
-        ("∆ = 0.883 and ∇ = 0", "∆ equals 0.883 and ∇ equals 0"),  # #132
+        ("∆ = 0.883 and ∇ = 0", "∆ equals 0.883 and nabla equals 0"),  # #132
         ("W = ⟨A, B⟩ and ⟨x⟩ = 1", "W equals ⟨A, B⟩ and ⟨x⟩ equals 1"),
         # S2 degrees of freedom
         ("t(34) = 2.45", "t of 34 equals 2.45"),
@@ -357,7 +357,7 @@ def test_a_minus_after_a_sign_is_a_negative_number_not_an_arrow() -> None:
         ("So A ⇒ ¬[3–5a].", "So A ⇒ ¬[3–5a]."),
         ("So A ⇒ ¬[1][2]", "So A ⇒ ¬[1][2]"),
         # ... and what follows it is the operand, as a second run sees it
-        ("So A ⇒ ¬[1]B.", "So A implies ¬[1]B."),
+        ("So A ⇒ ¬[1]B.", "So A implies not [1]B."),
         # ... and a bracket the citations step keeps is an operand: a number glued after it,
         # a letter that is no suffix of a number (#1246)
         ("So A ⇒ ¬[1; 3],1.", "So A implies ¬[1; 3],1."),
@@ -405,7 +405,7 @@ def test_a_citation_after_a_negation_sign_is_no_operand(printed: str, said: str)
         ("So A ⇒ ¬[1] or [2].", "So A implies ¬[1] or [2]."),
         ("So A ⇒ ¬ B.", "So A implies ¬ B."),
         ("So A ⇒ ¬and B", "So A implies ¬and B"),
-        ("So A ⇒ (B ∨ C).", "So A implies (B ∨ C)."),
+        ("So A ⇒ (B ∨ C).", "So A implies (B or C)."),
         ("So A ⇒ (RNNGs; Dyer et al., 2016).", "So A implies (RNNGs; Dyer et al., 2016)."),
         ("So A ⇒ [1] ⇒ B.", "So A implies [1] implies B."),
         ("So A ⇒ ¬[1] ⇒ B.", "So A implies ¬[1] implies B."),
@@ -430,7 +430,7 @@ def test_an_arrow_before_only_a_citation_or_a_spaced_negation_and_a_word_is_not_
         ("Also A ⇒ [1] beziehungsweise [2].", "Also A daraus folgt [1] beziehungsweise [2]."),
         ("Also A ⇒ [1] bzw [2].", "Also A daraus folgt [1] bzw [2]."),
         ("Also A ⇒ ¬ und B", "Also A ⇒ ¬ und B"),
-        ("Also A ⇒ ¬B.", "Also A daraus folgt ¬B."),
+        ("Also A ⇒ ¬B.", "Also A daraus folgt nicht B."),
     ],
 )
 def test_a_german_arrow_before_only_a_citation_is_not_read(printed: str, said: str) -> None:
@@ -593,25 +593,30 @@ def test_an_equals_sign_after_a_removed_link_is_judged_before_the_link(printed: 
 @pytest.mark.parametrize(
     ("printed", "language", "said"),
     [
+        # #2260 (ruling of 25 Dec 2026): a number on the next line followed by a unit is no
+        # longer swallowed into a link ending in ".", so both runs keep the full stop and number
         (
             "Die = https://example.org/daten.\n95 %-KI",
             "de",
-            "Die gleich Prozent Konfidenzintervall",
+            "Die =. 95 Prozent Konfidenzintervall",
         ),
-        ("Die = https://example.org/daten.\n95 % mehr", "de", "Die gleich Prozent mehr"),
-        ("Die = https://example.org/daten.\n95 ‰ mehr", "de", "Die gleich Promille mehr"),
-        ("Die = https://example.org/daten.\n95 € mehr", "de", "Die gleich Euro mehr"),
-        ("Die = https://example.org/daten.\n95 °C mehr", "de", "Die gleich Grad Celsius mehr"),
-        ("Die = https://example.org/daten.\n95 %", "de", "Die gleich Prozent"),
-        # as before: a letter unit is an operand anyway, a number left after the link too,
-        # and a sign the units step does not read (no number, a letter glued) stays a sign
-        ("Die = https://example.org/daten.\n95 m lang", "de", "Die gleich Meter lang"),
+        ("Die = https://example.org/daten.\n95 % mehr", "de", "Die =. 95 Prozent mehr"),
+        ("Die = https://example.org/daten.\n95 ‰ mehr", "de", "Die =. 95 Promille mehr"),
+        ("Die = https://example.org/daten.\n95 € mehr", "de", "Die =. 95 Euro mehr"),
+        ("Die = https://example.org/daten.\n95 °C mehr", "de", "Die =. 95 Grad Celsius mehr"),
+        ("Die = https://example.org/daten.\n95 %", "de", "Die =. 95 Prozent"),
+        ("Die = https://example.org/daten.\n95 m lang", "de", "Die =. 95 Meter lang"),
+        # #2092 still applies where the link itself ends in digits right before a unit sign
+        ("Die = https://example.org/daten/95 % mehr", "de", "Die gleich % mehr"),
+        ("Die = https://example.org/daten/95 °C mehr", "de", "Die gleich Grad Celsius mehr"),
+        # as before: a number left after the link is an operand, and a sign the units step
+        # does not read (no number, a letter glued) stays a sign
         ("Die = https://example.org/x 95 %", "de", "Die gleich 95 Prozent"),
         ("Die = https://example.org/daten.\n95 %x mehr", "de", "Die = %x mehr"),
         ("Die = %-KI", "de", "Die = %-KI"),
         ("a = %", "de", "a = %"),
         ("Es gilt https://example.org/daten. = https://example.org/daten.", "de", "Es gilt. =."),
-        ("The = https://example.org/data.\n95 % more", "en", "The = % more"),
+        ("The = https://example.org/data.\n95 % more", "en", "The =. 95 % more"),
     ],
 )
 def test_a_german_equals_sign_before_a_unit_sign_a_removed_link_took_the_number_of_is_read(
@@ -742,8 +747,8 @@ def test_angle_brackets_are_paired_within_their_reach(printed: str, said: str) -
         # a numeric citation after a negation sign: only a German one with "," for decimals
         # and ";" between numbers is kept (#1246)
         ("So A ⇒ ¬[1,2].", "So A ⇒ ¬[1,2]."),
-        ("¬A and B ⇒ ¬[1].", "¬A and B ⇒ ¬[1]."),
-        ("So A ⇒ ¬[1] ¬B.", "So A implies ¬[1] ¬B."),
+        ("¬A and B ⇒ ¬[1].", "not A and B ⇒ ¬[1]."),
+        ("So A ⇒ ¬[1] ¬B.", "So A implies ¬[1] not B."),
     ],
 )
 def test_an_arrow_is_read_between_operands_and_named_between_prose_words(

@@ -917,6 +917,10 @@ def test_continue_listening_leads_the_shelf(server: tuple[FastAPI, Any]) -> None
     assert '<span class="m">Not started</span>' in rail
     write_position(config.work_root / one, one, stamp, Position(0, 192.0))
     rail = rail_of(client.get("/").text)
+    library = client.get("/").text
+    resume = library.split('id="library-continue"')[1].split("</a>")[0]
+    assert f'href="/documents/{one}/listen#continue"' in resume
+    assert "3:12" in resume
     first = rail.split('class="shelf"')[1]
     assert first.index('id="shelf-continue"') < first.index("two.pdf")
     item = first.split('id="shelf-continue"')[0].rsplit("<a ", 1)[1]

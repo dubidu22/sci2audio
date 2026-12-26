@@ -27,7 +27,8 @@ from dataclasses import dataclass
 from functools import cache
 
 from sci2audio.core import Edit, EditKind, Span
-from sci2audio.textprep.wordlists import abbreviations, units
+from sci2audio.textprep.verses import read_pair, verses
+from sci2audio.textprep.wordlists import abbreviations, opens_sentence, units
 
 
 @dataclass(frozen=True)
@@ -291,6 +292,11 @@ STOP_DE = (
     r"|(?<=×\.))"
 )
 
+# "s. u. a.": a chain that means neither "siehe unten" nor anything a rule could say, so the
+# abbreviations step reads no part of it and the units step no "s" after a number (#2268);
+# "s. u. a. a. O." is "siehe unten am angegebenen Ort"
+SEE_CHAIN_DE = r"s\.\s?u\.\s?a\.(?!\w|\s?a\.\s?O\.)"
+
 # --- N9 ISO dates ----------------------------------------------------------------------------
 # One shape per language, shared by the numbers step that reads the date and the units step
 # that reads no unit after its day ("2019-03-12 W" is no "12 Watt", #2057), so the two never
@@ -400,6 +406,24 @@ SUPER_DIGIT = {char: str(n) for n, char in enumerate(SUPERSCRIPTS)}
 # a power ends where its superscripts end: "10⁶⁻⁴" is no power the voice could say
 SUPER = f"[⁺⁻]?[{SUPERSCRIPTS}]+(?![⁺⁻^])"
 RAISED = "[⁰¹²³⁴⁵⁶⁷⁸⁹]"
+# what a unit's power is not said for, by the language's decimal mark, since print does not
+# say what is meant or half of it would be a wrong power: a chain of powers ("m^2^3", #2281),
+# and a decimal power with a number, a ratio's colon, an "x" or another letter glued after it
+# ("s^2,5-3", "m^-1.5:3", "s^2,5x", #2285). The match runs to the end of what is glued.
+_ONE_POWER = (
+    r"(?:\^(?:\{[+\u2212-]?\d++\}|\([+\u2212-]?\d++\)|[+\u2212-]?\d++)"
+    f"|[⁺⁻]?[{SUPERSCRIPTS}]++)"
+)
+UNSAID_UNIT_POWER = {
+    mark: re.compile(
+        rf"{_ONE_POWER}(?:{_ONE_POWER}|\^)+"
+        rf"|\^[\u2212-]?(?:0|[1-9]\d*+){re.escape(mark)}\d++"
+        r"(?:[\w⁺⁻^]|[.,](?=\w)|:(?=\d)|-\n?(?=\d))+"
+    )
+    for mark in ".,"
+}
+# the letters of a unit right before its power, a micro or degree sign with them
+UNIT_LETTERS_BEFORE = re.compile(r"(?:\u00b0|[^\W\d_])+\Z")
 # right after a number's power, and right after a power of ten: "110⁴", "3.10⁴", "3,10⁴" or
 # "x10⁴" is no power of ten
 AFTER_A_POWER = "|".join(f"(?<=\\d{sign}{RAISED}{{{n}}})" for sign in ("", "[⁺⁻]") for n in (1, 2))
@@ -462,7 +486,8 @@ POWER_RANGE = re.compile(
 )
 # a letter (no digit) glued to a number; the hyphen ranges of both languages read their range
 # before one only where the units step reads a unit there (#1932)
-GLUED_LETTER = re.compile(r"[^\W\d_]")
+# ... or a slash and a unit, a rate ("20-30/min", #2666)
+GLUED_LETTER = re.compile(r"/?[^\W\d_]")
 # a hyphen between two plain numbers that are not part of a longer chain; after a full stop
 # only an abbreviation's (`english_ranges`). A letter glued to the second number ends the
 # chain too, but `english_ranges` reads the range only where a unit is glued there
@@ -470,6 +495,22 @@ _HYPHEN_RANGE = re.compile(
     r"(?<![\w,/:-])(?<!-\n)(?P<a>\d{1,4}(?:\.\d+)?)(?P<dash>-\n?)(?P<b>\d{1,4}(?:\.\d+)?)"
     r"(?:(?![\w/:-]|[.,]\d)|(?=" + GLUED_LETTER.pattern + "))"
 )
+# a year and the last two digits of a later one ("the 2019-20 season", "1914-18"). "2010-12" may
+# be a month, and after a name in capitals ("ISO 1990-95") it is a number of its own
+_NAME_IN_CAPITALS = re.compile(r"(?<![^\W\d_])[A-Z]{2,}[ \u00a0]\Z")
+
+
+def short_year_range(text: str, start: int, first: float, second: str) -> bool:
+    """True if a hyphen range of the numbers `first` and `second` that starts at `start` is one
+    of years, the second in its last two digits."""
+    return (
+        1500 <= first < 2100
+        and re.fullmatch(r"\d\d", second) is not None
+        and int(second) > max(12, first % 100)
+        and _NAME_IN_CAPITALS.search(text, max(0, start - 16), start) is None
+    )
+
+
 # ... which a comma glued to it stops, as "1,000-2,000" holds grouped digits; but a comma list
 # of small whole numbers after a label ("Figures 1-3,5-8", "Fig.1-3,5–8") is read as the en
 # dash list is (#1867): a leading zero ("000"), a decimal, a number of four digits or a letter
@@ -581,7 +622,10 @@ def english_ranges(text: str, unit_at: Callable[[int], bool] = lambda _: False) 
             Candidate(start, end, f" {RANGE_TO_EN} ", range_reason(text, start, end, RANGE_TO_EN))
         )
     for match in _HYPHEN_RANGE.finditer(text):
-        if float(match["a"]) >= float(match["b"]):
+        first = float(match["a"])
+        if first >= float(match["b"]) and not short_year_range(
+            text, match.start(), first, match["b"]
+        ):
             continue  # "3-1" is a score or a code, not a range
         if GLUED_LETTER.match(text, match.end()) and not unit_at(match.end()):
             # "1-3a" is a label's or a code's; but "1-3cm" is a range, as a second run reads
@@ -610,6 +654,203 @@ def english_ranges(text: str, unit_at: Callable[[int], bool] = lambda _: False) 
                 )
             )
     return found
+
+
+# "(4)\u2013(6)", "(a)\u2013(c)", "(i)-(iii)": two bracketed labels of one kind, the second later
+_BRACKET_RANGE = re.compile(
+    r"(?<![\w)\]])\((?:(?P<a>\d{1,3})|(?P<c>[a-z])|(?P<e>[ivx]{1,5}))\)"
+    r"(?P<dash>\s?[\u2013\u2014-]\s?)"
+    r"\((?:(?P<b>\d{1,3})|(?P<d>[a-z])|(?P<f>[ivx]{1,5}))\)(?![\w(\[])"
+)
+
+
+def bracket_ranges(text: str, word: str) -> list[Candidate]:
+    """The dash between two bracketed labels read as `word`: "Equations (4) to (6)" (#2671)."""
+    found = []
+    for match in _BRACKET_RANGE.finditer(text):
+        first, second = match["a"] or match["c"] or match["e"], match["b"] or match["d"]
+        second = second or match["f"]
+        numbers = match["a"] is not None and match["b"] is not None
+        romans = all(set(label) <= set("ivx") for label in (first, second))
+        letters = match["c"] is not None and match["d"] is not None
+        if (
+            (numbers and int(first) < int(second))
+            or (letters and first < second)
+            or (romans and roman_value(first.upper()) < roman_value(second.upper()))
+        ):
+            start, end = match.span("dash")
+            printed = f"({first}){match['dash']}({second})"
+            reason = f'range "{printed}" read with "{word}"'
+            found.append(Candidate(start, end, f" {word} ", reason))
+    return found
+
+
+# a caret power that is a fraction: in brackets ("x^(1/2)", "x^{-2/3}"), or a bare "^1/2",
+# since nobody prints a power of 1; "x^3/2" may be the cube over two and stays the other rules'
+# (#2673). Not after a power, whose chain is left as printed, nor before what may go on it.
+FRACTION_POWER = re.compile(
+    r"\^(?:(?P<open>[({])(?P<sign>[\u2212-]?)(?P<n>[1-9])/(?P<d>[2-9])[)}]"
+    r"|(?P<minus>[\u2212-]?)1/(?P<root>[2-9])(?![:/]|-(?![^\W\d_])|[.,]\d))"
+    r"(?![\w\u207a\u207b^" + SUPERSCRIPTS + "])"
+)
+_FRACTION_NAMES = {
+    "en": (["half", "third", "quarter", "fifth", "sixth", "seventh", "eighth", "ninth"], "s"),
+    "de": (
+        ["halb", "Drittel", "Viertel", "Fünftel", "Sechstel", "Siebtel", "Achtel", "Neuntel"],
+        "",
+    ),
+}
+
+
+def fraction_powers(text: str, language: str, power: str) -> list[Candidate]:
+    """Each caret power that is a fraction, said after the `power` words: "x^(1/2)" is "x to
+    the power of 1 half", "x hoch ein halb" (#2673)."""
+    names, many = _FRACTION_NAMES[language]
+    found = []
+    for match in FRACTION_POWER.finditer(text):
+        base = text[max(0, match.start() - 2) : match.start()]
+        if not base or not (base[-1].isalnum() or base[-1] in ")]}") or base[0] == "^":
+            continue
+        n, d = int(match["n"] or 1), int(match["d"] or match["root"])
+        name = names[d - 2]
+        if n > 1:
+            name = {"half": "halves", "halb": "Halbe"}.get(name, name + many)
+        count = "ein" if n == 1 and language == "de" else str(n)
+        minus = "minus " if match["sign"] or match["minus"] else ""
+        words = f" {power} {minus}{count} {name}"
+        reason = f'power "{match.group()}" read as "{words.strip()}"'
+        found.append(Candidate(match.start(), match.end(), words, reason))
+    return found
+
+
+# a whole number and a fraction printed after it: "2 1/2", "2\u00bd" (#2685)
+_FRACTION_SIGNS = {
+    "\u00bd": (1, 2),
+    "\u00bc": (1, 4),
+    "\u00be": (3, 4),
+    "\u2153": (1, 3),
+    "\u2154": (2, 3),
+}
+_MIXED = re.compile(
+    r"(?<![\w.,/:^\u2013\u2212-])(?<!\d )(?P<whole>[1-9]\d?)"
+    rf"(?:[ \u00a0]?(?P<sign>[{''.join(_FRACTION_SIGNS)}])|[ \u00a0](?P<n>[1-7])/(?P<d>[2348]))"
+    r"(?![\w/:\u207a\u207b^-]|[.,]\d)"
+)
+
+
+# ... and a range with such a number at an end: "1\u20131\u00bd", "\u00bd\u20131" (#2751)
+_SIGNED_END = rf"(?:\d\d?[ \u00a0]?)?[{''.join(_FRACTION_SIGNS)}]|[1-9]\d?[ \u00a0][1-7]/[2348]"
+_MIXED_RANGE = re.compile(
+    r"(?<![\w.,/:^\u2013\u2212-])(?<!\d )"
+    rf"(?:(?P<a>{_SIGNED_END})[ \u00a0]?[\u2013-][ \u00a0]?(?P<b>{_SIGNED_END}|[1-9]\d?)"
+    rf"|(?P<c>[1-9]\d?)[ \u00a0]?[\u2013-][ \u00a0]?(?P<d>{_SIGNED_END}))"
+    r"(?![\w/:\u207a\u207b^\u2013-]|[.,]\d)"
+)
+_END_PARTS = re.compile(r"(?P<whole>\d*?)[ \u00a0]?(?:(?P<sign>[^\d\s/])|(?P<n>\d)/(?P<d>\d))\Z")
+
+
+def _range_end(printed: str, language: str) -> str:
+    """One end of a range in words: "1\u00bd" is "1 and a half", "\u00bd" "half"; "2" stays."""
+    parts = _END_PARTS.fullmatch(printed)
+    if parts is None:
+        return printed
+    n, d = _FRACTION_SIGNS.get(parts["sign"] or "") or (int(parts["n"]), int(parts["d"]))
+    if parts["whole"]:
+        return _mixed_words(int(parts["whole"]), n, d, language)
+    if d == 2:
+        return "ein halb" if language == "de" else "half"
+    names, many = _FRACTION_NAMES[language]
+    if n == 1:
+        return f"{'ein' if language == 'de' else 'a'} {names[d - 2]}"
+    return f"{n} {names[d - 2]}{many}"
+
+
+def _mixed_words(whole: int, n: int, d: int, language: str) -> str:
+    names, many = _FRACTION_NAMES[language]
+    if language == "de":
+        if 2 * n == d and whole in _HALVES_DE:
+            return f"{_HALVES_DE[whole]}einhalb"
+        return f"{whole} und {'ein' if n == 1 else n} {names[d - 2]}"
+    return f"{whole} and {f'a {names[d - 2]}' if n == 1 else f'{n} {names[d - 2]}{many}'}"
+
+
+def mixed_numbers(text: str, language: str) -> list[Candidate]:
+    """Each whole number with a fraction, said as one number: "2 1/2" is "2 and a half",
+    "zweieinhalb" (#2685). After a label word ("Table 2 1/3 of") they are two numbers."""
+    found = []
+    for match in _MIXED_RANGE.finditer(text):
+        if "/" in match.group() and slash_labels(text, match.start(), language):
+            continue
+        ends = (match["a"] or match["c"], match["b"] or match["d"])
+        first, last = (_range_end(end, language) for end in ends)
+        words = f"{first} {'bis' if language == 'de' else 'to'} {last}"
+        reason = f'"{match.group()}" read as "{words}"'
+        found.append(Candidate(match.start(), match.end(), words, reason))
+    for match in _MIXED.finditer(text):
+        sign = _FRACTION_SIGNS.get(match["sign"] or "")
+        n, d = sign or (int(match["n"]), int(match["d"]))
+        if n >= d or (sign is None and slash_labels(text, match.start(), language)):
+            continue
+        words = _mixed_words(int(match["whole"]), n, d, language)
+        reason = f'"{match.group()}" read as "{words}"'
+        found.append(Candidate(match.start(), match.end(), words, reason))
+    return found
+
+
+_HALVES_DE = dict(
+    enumerate("ein zwei drei vier fünf sechs sieben acht neun zehn elf zwölf".split(), 1)  # noqa: SIM905
+)
+
+
+# a number in a computer's notation for powers of ten: "2.3e-5", "1e-4", "1.5E6", "1e6"; a
+# capital "E" with neither a sign nor a decimal part may be a name ("3E8")
+_E_NUMBER = (
+    r"(?:\d{1,3}(?:[.,]\d{1,6})?(?:e|E(?=[+\u2212-]))|\d{1,3}[.,]\d{1,6}E)[+\u2212-]?0{0,2}\d{1,3}"
+)
+_E_NUMBERS = re.compile(
+    rf"(?<![\w.,/:^\u2013-])(?P<first>{_E_NUMBER})(?:\s?[\u2013-]\s?(?P<last>{_E_NUMBER}))?"
+    r"(?![\w\u207a\u207b^/:\u2013\u2212-]|[.,]\w)"
+)
+
+
+def e_numbers(text: str, language: str, times: str, power: str, to: str) -> list[Candidate]:
+    """Each number in "e" notation, or a range of two, said as a power of ten: "2.3e-5" is
+    "2.3 times 10 to the power of minus 5" (#2684)."""
+    found = []
+    for match in _E_NUMBERS.finditer(text):
+        if slash_labels(text, match.start(), language):
+            continue  # "Fig. 1e-4": the figure's part
+        ends = [
+            _e_words(end, language, times, power) for end in (match["first"], match["last"]) if end
+        ]
+        words = f" {to} ".join(ends)
+        reason = f'"{match.group()}" read as "{words}"'
+        found.append(Candidate(match.start(), match.end(), words, reason))
+    return found
+
+
+def _e_words(number: str, language: str, times: str, power: str) -> str:
+    mantissa, exponent = re.split("[eE]", number)
+    whole, _, fraction = mantissa.replace(",", ".").partition(".")
+    if fraction and language == "de":
+        said = f"{whole} Komma {' '.join(fraction)}"
+    elif fraction.endswith("0"):  # as a decimal with trailing zeros reads (N4)
+        said = f"{whole} point {' '.join(fraction)}"
+    else:
+        said = mantissa
+    minus = "minus " if exponent[0] in "\u2212-" else ""
+    ten = f"10 {power} {minus}{int(exponent.lstrip('+\u2212-'))}"
+    return ten if said == "1" else f"{said} {times} {ten}"
+
+
+def verse_candidates(text: str, language: str) -> list[Candidate]:
+    """The chapter and verse of each Bible verse, set apart by a comma (#2668)."""
+    return [
+        Candidate(start, end, words, f'verse "{text[start:end]}" read as "{words}"')
+        for verse in verses(text, language)
+        for start, end in verse.pairs
+        if (words := read_pair(text[start:end]))
+    ]
 
 
 def _label_list_hyphens(text: str) -> list[int]:
@@ -695,10 +936,10 @@ def roman_candidates(
 OPERATOR_AHEAD = r"\s*(?:\u0338=|=\u0338|[=<>≤⩽≦≥⩾≧≠≪≫])"
 THEN_OPERATOR = f"(?={OPERATOR_AHEAD})"
 # a test statistic that a df bracket may follow ("t(34)", "χ2(1, N = 100)")
-TEST_STATISTIC = r"(?<![\w′'])(?:[tFrHUWzG]|χ[2²]?|X2)"
-# a Latin "X2" before a df bracket and "=" is a chi-square, as "χ2" is, in either language
-# (#1120)
-LATIN_CHI = re.compile(r"(?<![\w′'])X2(?= ?\(\s*\d[^()]*\)\s*=)")
+TEST_STATISTIC = r"(?<![\w′'])(?:[tFrHUWzG]|χ[2²]?|X2|[Cc]hi2)"
+# a Latin "X2" or "chi2" before a df bracket and "=" is a chi-square, as "χ2" is, in either
+# language (#1120, #2694)
+LATIN_CHI = re.compile(r"(?<![\w′'])(?:X2|[Cc]hi2)(?= ?\(\s*\d[^()]*\)\s*=)")
 # the letter may carry a "p" for partial (ηp², η²p)
 _SQUARED = re.compile(
     r"(?<![\w′'])(?P<name>[Rrηωεχ])(?P<p1>p)?(?:(?P<sup>²)|(?P<two>2))(?P<p2>p)?(?![\w²])"
@@ -730,6 +971,288 @@ def squared(text: str, plain: str, names: Mapping[str, str], partial: str) -> li
     return found
 
 
+@dataclass(frozen=True)
+class SilentMarks:
+    """The words of the marks both voices skip (#2701)."""
+
+    language: str
+    prime: str
+    towards: str  # between the two ends of a strand: "5\u2032\u21923\u2032" is "5 prime to 3 prime"
+    double_prime: str
+    check: str
+    cross: str
+    tilde: str
+    distributed: str
+    transposed: str
+    times: str
+    between: Mapping[str, str]  # an operator between two operands, with its words
+    before: Mapping[str, str]  # a sign before its operand, with its word
+    over: Mapping[str, str]  # a combining mark over a symbol, with its word
+    h_bar: str
+    powers: Mapping[str, str]  # after a mark: "x̄²"
+
+
+# a prime is a symbol's: after one or two letters, or up to four characters with a capital, a
+# Greek letter or a digit among them ("Eq′", "um′q", "x1′"), before no word. It is an apostrophe
+# in "don′t", "Einstein′s", "authors′" and "l′homme", a quote in "′a′"
+_PRIME = re.compile(
+    r"(?<![\w\u2032\u2033])(?P<symbol>[^\W\d_][^\W_]{0,3})(?P<mark>\u2032{1,2}|\u2033)"
+    r"(?![\u2032\u2033])(?!(?:[a-z]{2}|[A-Z][a-z]|[stmd]\b))"
+)
+# the ends of a strand of DNA: "5′-end", "3′ UTR", "5′ to 3′"; "6′" alone is feet or minutes
+_STRAND_END = re.compile(
+    r"(?<![\w.,\u00b0])(?<!\u00b0 )[2-5](?P<mark>\u2032)"
+    r"(?=\s?(?:-\s?[^\W\d_]|\u2192|(?:ends?|Enden?|UTRs?|cap|Cap|(?:to|nach|zu)\s[2-5]\u2032)(?!\w)))"
+    r"|(?<=[2-5]\u2032 to )[2-5](?P<last>\u2032)|(?<=[2-5]\u2032\u2192)[2-5](?P<after>\u2032)"
+    # typed with an apostrophe (#2720), where neither feet nor a quoted number can stand
+    r"|(?<![\w.,'\u2018\u201a])[35](?P<typed>['\u2019])"
+    r"(?=\s?(?:-\s?[^\W\d_]|(?:ends?|Enden?|UTRs?|cap|Cap)(?!\w)))"
+    r"|(?<![\w.,'])5(?P<from>['\u2019])(?= to 3['\u2019])|(?<=5['\u2019] to )3(?P<to>['\u2019])"
+    r"|(?<=[ACGTUN]{3}-)[35](?P<tail>['\u2019\u2032])(?!\w)"
+)
+# two of them: the direction of a strand ("5'\u21923'", "5\u2032-3\u2032", "5'-to-3'") or two
+# positions ("3',5'-cyclic", "the 5' and 3' ends"), which the voices skip whole (#2740)
+_STRANDS = re.compile(
+    r"(?<![\w.,'\u2018\u2019\u201a\u2032\u00b0])(?<!\u00b0 )(?P<first>[2-5])['\u2019\u2032]"
+    r"(?P<between>(?P<towards>\s?(?:\u2192|->)\s?|[-\u2010\u2011\u2013]|-to-| nach | zu )"
+    r"|, ?(?=[2-5]['\u2019\u2032]-)"
+    r"|(?P<both> (?:and|und) )(?=[2-5]['\u2019\u2032]\s?-?(?:ends?|termin\w+|UTRs?|sides?|regions?"
+    r"|positions?|carbons?|sites?|Enden?|Positionen)(?!\w)))"
+    r"(?P<last>[2-5])['\u2019\u2032](?![\w'\"\u2019\u201d\u2032\u2033]"
+    r"| ?(?:tall|high|wide|long|deep)(?!\w))"
+)
+_CHECKS = "\u2713\u2714\u2611"
+_CROSSES = "\u2717\u2718\u2612"
+# "X ∼ N(0, 1)": a capital with a round bracket is a distribution, but not under an expectation
+# ("EX∼P(...)") nor before a bracket of prose ("A ∼ B (see Fig. 2)"); any other "∼" between two
+# operands may mean "of the order of" or an equivalence, so it keeps its name
+_TILDE_BETWEEN = re.compile(
+    r"(?<=[^\W\d_)\]}])(?P<space>\s?)(?P<sign>[\u223c~])\s?"
+    r"(?=(?P<drawn>[^\W\d_a-z][^\W\d_]{0,11}\s?\((?![A-Za-z]{2,}[\s.]))|[^\W\d_])"
+)
+
+
+_EXPECTATION = re.compile(r"(?<!\w)[E\U0001d53c][^\W_]{1,5}\Z")
+
+
+# an operator between two operands, or "about" before a number alone ("(≲5 %)"); ":=" is one, but
+# before a square bracket it is left to the citations step as "=" is
+_AFTER_OPERATOR = (
+    r"(?=[\w(\[{\u27e8|\u2016\u2225\u00ac\u2200\u2203\u2211\u220f\u2207\u2202\u221a\u221e"
+    r"\u2205+\u2212-]|[.,]\d)"
+)
+_BETWEEN = re.compile(
+    r"(?<=[\w)\]}\u27e9\u2032\u2033|\u2016\u2225\u22a4])\s?"
+    r"(?P<sign>[\u2227\u2228\u2218\u00f7\u2272\u2273\u2243\u2245\u2295\u2297\u2299\u21a6\u27fc\u2254\u225c\u225d"
+    r"\u227b\u227a\u2ab0\u2aaf\u227d\u227c]|:=(?!\s?\[))"
+    rf"(?:(?=\s?\[)|\s?{_AFTER_OPERATOR})"
+    r"|(?P<about>[\u2272\u2273\u2243\u2245])\s?(?=[+\u2212-]?[.,]?\d)"
+)
+_NUMBER_AHEAD = re.compile(r"[+\u2212-]?[.,]?\d")
+# "¬B": glued to a letter alone; before a bracket or a word it may have nothing to
+# negate, which the arrows' rule judges (#853, #1302), and so may one after "<", which stays
+# before a sign. A citation between goes ("¬[1]B", "¬(Smith, 2019)B")
+_CITED = r"(?:\[\d[\d\s,;.\u2013A-Za-z-]*\]|\([^()]{0,80}\d{4}[a-z]?\))"
+# a letter with its mark in one character, which is read "I-hat" before a number too
+_HATTED = "".join(
+    letter
+    for letter in map(chr, range(0xC0, 0x1EFA))
+    if letter not in "\u00f1\u00d1"
+    and re.fullmatch("[A-Za-z][\u0302\u0303\u0304\u0307]", unicodedata.normalize("NFD", letter))
+)
+_BEFORE = re.compile(
+    rf"(?<!(?<![-=])[<>])(?P<sign>\u00ac)(?=\u00ac{{0,9}}{_CITED}*(?:[{_HATTED}](?=\d)|[^\W\d_]"
+    r"(?![^\W\u00b2\u00b3\u00b9\u2070-\u209c])))"
+    r"|(?P<large>[\u2211\u220f])(?:(?=\s?=)|\s?(?=[\w(\[{\u27e8|\u2200\u2203]))"
+)
+# a dot is a product between two numbers or single letters with a space on each side: "3·4" is a
+# decimal in British journals, "Nature · 2020" a line of a masthead, "· · ·" an omission,
+# "5 N · m" a unit and "A · B. Smith" two names
+_DOT = re.compile(
+    r"(?:(?<=\d)|(?<=(?<![^\W_])(?<!\d\s)[^\W\d_]))(?: [\u00b7\u22c5] |\u22c5)"
+    r"(?=\d|[^\W\d_](?!\w|\.\s?[^\W\d_]))"
+)
+# "x\u22a4y", "(AB)\u22a4"
+_TRANSPOSED = re.compile(r"(?<=[^\W_)\]])\u22a4")
+
+
+# the words of a mark over a symbol (#2709). The units step knows them: the "m" of "5 m-hat" is
+# no metre on a second run
+OVER_EN = {
+    "\u0302": "hat",
+    "\u0303": "tilde",
+    "\u0304": "bar",
+    "\u0305": "bar",
+    "\u0307": "dot",
+    "\u20d7": "vector",
+}
+OVER_DE = {
+    "\u0302": "Dach",
+    "\u0303": "Tilde",
+    "\u0304": "quer",
+    "\u0305": "quer",
+    "\u0307": "Punkt",
+    "\u20d7": "Vektor",
+}
+
+
+def marked_symbols(language: str) -> str:
+    """A pattern of a number and a symbol with the mark over it said ("5 m-hat")."""
+    words = "|".join(sorted({*(OVER_DE if language == "de" else OVER_EN).values()}))
+    return rf"(?<![\d.,])\d+(?:[.,]\d+)*[ \u00a0\n]?[^\W\d_]-(?:{words})(?!\w)"
+
+
+# A mark over a symbol tells an estimate or a mean from the value itself (#2709): over a single
+# letter ("θ̂", "P̂n", "ŷ"), or loose beside a short symbol, as a PDF gives it ("ρˆ", "ˆg0",
+# "y¯(x)"). A word's accent has more letters around it ("rôle", "Muˆller") or stands on the vowel
+# that ends a short one ("ko¯", the rule of Go). A loose mark between two symbols may belong to
+# either ("x˜ y"), and one after a quantity or a power is no symbol's ("5 °Cˆ", "R²ˆ")
+_LOOSE = {"\u02c6": "\u0302", "\u00af": "\u0304", "\u02dc": "\u0303"}
+_SYMBOL = r"[^\W\d_\u00b2\u00b3\u00b9\u2070-\u209c]"
+_OVER = re.compile(
+    rf"(?<![^\W\d_]){_SYMBOL}(?P<over>[\u0302\u0303\u0304\u0305\u0307\u20d7])"
+    rf"(?![\u0300-\u036f]|{_SYMBOL}{{2}})"
+    r"|(?<![\w\u00b0])(?<!\d\s)(?![A-Za-z][aeiou][\u02c6\u00af\u02dc])"
+    rf"{_SYMBOL}{{1,2}}(?P<after>[\u02c6\u00af\u02dc])"
+    r"(?![\u0300-\u036f]|[^\W\d_]|\s[^\W\d_](?![^\W\d_]))"
+    # after the "x" of a product too, which is a word on a second run: "2x¯g" is "2 times bar g"
+    r"|(?:(?<![\w\u0300-\u036f])(?<!\d\s(?=[\u00af\u02dc]))(?<!/(?=[\u00af\u02dc]))|(?<=\d[xX])(?=[\u00af\u02dc]))"
+    r"(?P<ahead>[\u0302\u0303\u0304\u02c6\u00af\u02dc])"
+    r"(?=[\u0370-\u03ff]|[A-Za-z](?![^\W\d_]{2}))"
+)
+# ... or loose between a number or a slash and a symbol: "3 ¯x" is no "3 bars x", "2/¯x" no "2
+# per bar". A hat there may be a power sign ("2ˆn")
+_AFTER_NUMBER = re.compile(
+    r"(?<=[\d/])(?:(?<=\d) )?(?P<over>[\u00af\u02dc])(?P<letter>[A-Za-z\u0391-\u03c9])"
+    r"(?![\w\u0300-\u036f])"
+)
+# not a name's initial ("Â. Smith"), nor "ñ", which is a letter of its own
+_MARKED_LETTER = re.compile(
+    r"(?<![^\W\d_])(?<![\u00a8\u00af\u00b4\u00b8\u02c6\u02c7\u02d8-\u02dd])(?![\u00f1\u00d1])[^\x00-\x7f\W\d_](?![^\W\d_\u00b2\u00b3\u00b9\u2070\u2074-\u2079]|[\u0300-\u036f'\u2019])"
+)
+_POWER_AFTER = re.compile(
+    r"[\u207a\u207b]?[\u00b2\u00b3\u00b9\u2070\u2074-\u2079]+(?![\d_\u2070-\u207f])"
+)
+
+
+# a surname before its initial, at the end of a block: "Müller, Â."
+_SURNAME_BEFORE = re.compile(r"[^\W\d_a-z][^\W\d_]+,? \Z")
+
+
+def _is_initial(plain: str, start: int, end: int, language: str) -> bool:
+    """True for a capital whose full stop is a name's initial ("Â. Müller") and not the end of a
+    sentence ("We take Ĥ.", "We use Ŷ. Then ...", #2733)."""
+    if plain[end : end + 1] != ".":
+        return False
+    if not plain[end + 1 :].strip():
+        return _SURNAME_BEFORE.search(plain, max(0, start - 40), start) is not None
+    return not opens_sentence(plain, end + 1, language)
+
+
+def _marks_over(plain: str, said: SilentMarks) -> Iterator[tuple[int, int, str]]:
+    """The marks over a symbol, each with the words that replace it. A raised number after
+    one goes with it: no other rule sees a power of a word ("\u03a3\u0302\u207b\u00b9")."""
+
+    def after(at: int, words: str) -> tuple[int, str]:
+        power = _POWER_AFTER.match(plain, at)
+        if power:
+            raised = power.group()
+            read = said.powers.get(raised) or f"{said.powers['^']} {exponent_words(raised)}"
+            apart = " " if plain[power.end() : power.end() + 1].isalpha() else ""
+            return power.end(), f"{words} {read}{apart}"
+        return at, f"{words} " if plain[at : at + 1].isalnum() else words
+
+    for m in _OVER.finditer(plain):
+        kind = m.lastgroup or "over"
+        word = said.over[_LOOSE.get(m[kind], m[kind])]
+        if kind == "ahead":
+            yield *m.span(kind), f"{word} "
+        else:
+            yield m.start(kind), *after(m.end(kind), f"-{word}")
+    for m in _AFTER_NUMBER.finditer(plain):
+        yield m.start("over"), *after(m.end(), f"{m['letter']}-{said.over[_LOOSE[m['over']]]}")
+    for m in _MARKED_LETTER.finditer(plain):
+        letter, *marks = unicodedata.normalize("NFD", m.group())
+        initial = letter.isupper() and _is_initial(plain, *m.span(), said.language)
+        if letter.isascii() and len(marks) == 1 and marks[0] in said.over and not initial:
+            yield m.start(), *after(m.end(), f"{letter}-{said.over[marks[0]]}")
+
+
+# "ℏ", which `fold` makes "ħ": alone or beside a symbol ("eℏ", "ℏω"), not in a Maltese word
+_H_BAR = re.compile(r"(?<![^\W\d_]{2})\u0127(?![^\W\d_]{2})")
+
+
+def silent_marks(plain: str, said: SilentMarks) -> list[Candidate]:
+    """The marks both voices skip read as words (#2701): the prime of a symbol and of a strand's
+    end, a check mark and a cross, and "\u223c" between two operands."""
+    found = []
+
+    def add(start: int, end: int, words: str, operator: bool = False) -> None:
+        reason = f'"{plain[start:end].strip()}" read as "{words}"'
+        if operator:
+            # no space goes before a comma but one that starts a number: "p≲,05" (#2656)
+            apart = " " if re.match(r",\d", plain[end : end + 2]) else ""
+            found.append(Candidate(start, end, padded(plain, start, end, words) + apart, reason))
+            return
+        lead = " " if re.match(r"[^\s(\[{]", plain[max(0, start - 1) : start]) else ""
+        trail = " " if re.match(r"[\w(\[{]", plain[end : end + 1]) else ""
+        found.append(Candidate(start, end, f"{lead}{words}{trail}", reason))
+
+    for m in _PRIME.finditer(plain):
+        symbol = m["symbol"]
+        if len(symbol) > 2 and symbol.islower() and symbol.isascii():
+            continue
+        add(*m.span("mark"), said.prime if m["mark"] == "\u2032" else said.double_prime)
+    pairs = [m for m in _STRANDS.finditer(plain) if m["first"] != m["last"]]
+    for m in pairs:
+        between = f" {said.towards} " if m["towards"] else m["both"] or ", "
+        words = f"{m['first']} {said.prime}{between}{m['last']} {said.prime}"
+        found.append(Candidate(*m.span(), words, f'"{m.group()}" read as "{words}"'))
+    for m in _STRAND_END.finditer(plain):
+        start, end = m.span(m.lastgroup or "mark")
+        if not any(pair.start() <= start < pair.end() for pair in pairs):
+            add(start, end, said.prime)
+    for m in re.finditer(f"[{_CHECKS}{_CROSSES}]", plain):
+        add(*m.span(), said.check if m.group() in _CHECKS else said.cross)
+    for m in _TILDE_BETWEEN.finditer(plain):
+        if m["sign"] == "~" and not (m["drawn"] and m["space"]):
+            continue
+        expected = _EXPECTATION.search(plain, max(0, m.start() - 8), m.start())
+        add(*m.span(), said.distributed if m["drawn"] and not expected else said.tilde)
+    for m in _BETWEEN.finditer(plain):
+        sign = m["sign"] or m["about"]
+        if sign == "\u2245" and _NUMBER_AHEAD.match(plain, m.end()):
+            sign = "\u2243"  # "x ≅ 3" is no congruence
+        add(*m.span(), said.between[sign], operator=True)
+    for m in _BEFORE.finditer(plain):
+        add(*m.span(), said.before[m["sign"] or m["large"]], operator=True)
+    for m in _DOT.finditer(plain):
+        add(*m.span(), said.times, operator=True)
+    for m in _H_BAR.finditer(plain):
+        lead = " " if plain[max(0, m.start() - 1) : m.start()].isalnum() else ""
+        trail = " " if re.match(r"[\w(\[{]", plain[m.end() : m.end() + 1]) else ""
+        words = f"{lead}{said.h_bar}{trail}"
+        found.append(Candidate(*m.span(), words, f'"\u210f" read as "{said.h_bar}"'))
+    for start, end, words in _marks_over(plain, said):
+        reason = f'"{plain[start:end]}" read as "{words.strip(" -")}"'
+        found.append(Candidate(start, end, words, reason))
+    for m in _TRANSPOSED.finditer(plain):
+        add(*m.span(), said.transposed)
+    return found
+
+
+def empty_sets(plain: str, words: str) -> list[Candidate]:
+    """Each "\u2205" read as `words`: it is a thing, not a relation, so it needs nothing beside it
+    (#2698). A sign beside it brings its own space."""
+    found = []
+    for m in re.finditer("\u2205", plain):
+        lead = " " if plain[max(0, m.start() - 1) : m.start()].isalnum() else ""
+        trail = " " if plain[m.end() : m.end() + 1].isalnum() else ""
+        reason = f'"{m.group()}" read as "{words}"'
+        found.append(Candidate(m.start(), m.end(), f"{lead}{words}{trail}", reason))
+    return found
+
+
 def odds_ratios(plain: str, words: str) -> list[Candidate]:
     """Each "OR" before an operator read as `words`; elsewhere it is the word "or"."""
     return [
@@ -742,6 +1265,8 @@ def odds_ratios(plain: str, words: str) -> list[Candidate]:
 # the numbers step reads the colon "to", and the units step reads a unit after the number
 # behind it, as a second run reads it after "3 to 4" (#565): one rule for both
 UNSIGNED = r"\d+(?:\.\d+)?"
+# the grouped number of a scale or dilution, after "1:" only: "1:10,000" (#2694)
+SCALE = r"\d{1,3}(?:,\d{3})+"
 # a ratio not after a hyphen: "10-23:3" is a hyphenated pair, left as printed; before or after
 # a number's glued "x" only where the caller says the units step reads it (`x_read`). A
 # braced or bracketed exponent's closing bracket counts as such a number, as `_AFTER_X` in
@@ -749,16 +1274,20 @@ UNSIGNED = r"\d+(?:\.\d+)?"
 _RATIO = re.compile(
     r"(?:(?<![\w.:/,-])(?<!-\n)"
     r"|(?<=[\d" + SUPERSCRIPTS + r"})][xX])|(?<=[\d" + SUPERSCRIPTS + r"})] [xX]))"
-    r"(?P<a>" + UNSIGNED + r"):(?P<b>" + UNSIGNED + r")"
+    r"(?P<a>" + UNSIGNED + r"):(?P<b>(?<=(?<!\d)1:)" + SCALE + "|" + UNSIGNED + r")"
     r"(?:(?![\w:/^]|[.,]\d)|(?P<x>(?=[xX])))"
 )
 _TIME_BEFORE = re.compile(
     r"(?i:\b(?:at|from|until|till|by|before|after|around|between|and|to)\s+)\Z"
 )
 _TIME_AFTER = re.compile(r"\s*(?:[ap]\.?m\b\.?|h\b|hrs?\b|hours?\b|o'clock)", re.IGNORECASE)
+# the start of a range of clock times: "9:15\u201317:30" (#2694)
+_TIME_RANGE_BEFORE = re.compile(r"(?<![\w.:,/-])(?:[01]?\d|2[0-4]):[0-5]\d\s*[\u2013\u2014]\s*\Z")
 # a range after "8:64" makes it a volume and its pages; "to" is how the numbers step reads
 # that range
 _RANGE_AFTER = re.compile(r"\s*(?:[\u2013\u2012\u2014-]|\s+to\s)\s*\d")
+# ... but "1:1,000\u20131:5,000" is a range of scales, both read
+_SCALE_RANGE_AFTER = re.compile(r"\s*[\u2013\u2014]\s*1:(?:\d{3}|\d{1,3},\d{3})")
 
 
 def ratios(text: str, x_read: Callable[[str, int], bool] | None = None) -> list[Candidate]:
@@ -776,9 +1305,10 @@ def ratios(text: str, x_read: Callable[[str, int], bool] | None = None) -> list[
         number_end = _number_before_x(text, match.start())
         if number_end is not None and (x_read is None or not x_read(text, number_end)):
             continue  # "0x2:1": likewise
-        if _RANGE_AFTER.match(text, match.end()):
+        scales = match["a"] == "1" and _SCALE_RANGE_AFTER.match(text, match.end())
+        if _RANGE_AFTER.match(text, match.end()) and not scales:
             continue  # "8:64–77": a volume and its pages
-        if _is_time(text, match):
+        if _is_time(text, match) or standard_year(text, match):
             continue
         start = match.start() + len(match["a"])
         words = f"{match['a']} to {match['b']}"
@@ -786,6 +1316,55 @@ def ratios(text: str, x_read: Callable[[str, int], bool] | None = None) -> list[
             Candidate(start, start + 1, " to ", f'ratio "{match.group()}" read as "{words}"')
         )
     return found
+
+
+# "ISO 9001:2015", "DIN EN ISO 13485:2016", "ISO/IEC 27001:2022": a standard's number and its
+# year, which are no ratio (#2658)
+_STANDARD_BODY = r"(?:ISO|IEC|DIN|EN|IEEE|ASTM|ANSI|BS|NF|VDE|ÖNORM)"
+_STANDARD_BEFORE = re.compile(rf"(?<![\w-]){_STANDARD_BODY}(?:[ /-]{_STANDARD_BODY})*[ \n]\Z")
+_STANDARD_NUMBER = re.compile(
+    rf"(?<![\w-]){_STANDARD_BODY}(?:[ /-]{_STANDARD_BODY})*[ \n]{UNSIGNED}:\Z"
+)
+_STANDARD_YEAR = re.compile(r"(?:19|20)\d\d")
+
+
+def standard_year(text: str, match: re.Match[str]) -> bool:
+    """True if the ratio matched is the number of a standard and its year."""
+    return bool(
+        _STANDARD_YEAR.fullmatch(match["b"])
+        and _STANDARD_BEFORE.search(text_before(text, match.start()))
+    )
+
+
+# words that number things beside the units step's own labels, and those of its labels that
+# take a fraction ("the number 1/2", "in 1/2 of the cases", "Satz 1/2" is one)
+_MORE_LABELS = {
+    "en": frozenset({"grade", "grades", "class", "category", "categories", "day", "days", "week"})
+    | {"weeks", "windows", "macos", "ios", "android", "question", "questions", "volume", "vol."}
+    | {"issue", "vols.", "january", "february", "march", "april", "june", "july"}
+    | {"august", "september", "october", "november", "december"},
+    "de": frozenset({"grad", "grade", "kategorie", "kategorien", "tag", "tage", "woche"})
+    | {"wochen", "windows", "macos", "ios", "android", "stadium", "stadien", "note", "ausgabe"}
+    | {"punkt", "punkte", "studienphase"},
+}
+_NO_SLASH_LABELS = frozenset({"number", "numbers", "set", "sets", "case", "cases", "fall"})
+_LABEL_BEFORE_SLASH = re.compile(r"(?<![\w-])(?P<word>[^\W\d_]+\.?)[ \n]\Z")
+
+
+def slash_labels(text: str, start: int, language: str) -> bool:
+    """True if the two numbers with a slash at `start` stand after a word that numbers things:
+    "grade 3/4 toxicity", "Windows 10/11", "Phase 2/3" (#2663)."""
+    word = _LABEL_BEFORE_SLASH.search(text_before(text, start))
+    if word is None:
+        return False
+    label, listed = word["word"].lower(), units(language)
+    known = _MORE_LABELS[language] | (listed.labels if listed else frozenset())
+    return label in known and label not in _NO_SLASH_LABELS
+
+
+def after_standard(before: str) -> bool:
+    """True if `before` ends in a standard's number and the colon before its year."""
+    return _STANDARD_NUMBER.search(before) is not None
 
 
 def _number_before_x(text: str, start: int) -> int | None:
@@ -802,7 +1381,10 @@ def _is_time(text: str, match: re.Match[str]) -> bool:
         return False
     if int(hours) > 24 or int(minutes) > 59:
         return False
+    if minutes.startswith("0"):
+        return True  # "14:00", "8:05": no ratio is printed so
     return bool(
         _TIME_BEFORE.search(text_before(text, match.start()))
+        or _TIME_RANGE_BEFORE.search(text_before(text, match.start()))
         or _TIME_AFTER.match(text, match.end())
     )

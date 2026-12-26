@@ -123,16 +123,18 @@ function speedField(root, said, changed) {
 
 // The voice's speed: a slider for dragging, the speed field beside it for an exact value;
 // both move together (#651).
-function voiceSpeed(slider) {
+function voiceSpeed(slider, onChange = () => {}) {
   const field = slider.parentElement.querySelector(".speed-field");
   const said = (value) => tr("voice.speed_value", { value: speedText(value) });
   const exact = speedField(field, said, (value) => {
     slider.value = value.toFixed(2);
     slider.setAttribute("aria-valuetext", said(value));
+    onChange(value);
   });
   function slid() {
     exact.set(Number(slider.value), false);
     slider.setAttribute("aria-valuetext", said(Number(slider.value)));
+    onChange(Number(slider.value));
   }
   slider.addEventListener("input", slid);
   slid();
@@ -407,6 +409,8 @@ function librarySearch() {
       row.hidden = !words.every((word) => row.dataset.find.includes(word));
       if (!row.hidden) shown += 1;
     }
+    const resume = document.getElementById("library-continue");
+    if (resume) resume.hidden = Boolean(query);
     region.hidden = shown === 0;
     none.textContent = shown === 0 ? tr("library.search_none", { q: query }) : "";
     const url = new URL(location.href);
@@ -1269,6 +1273,8 @@ function removal() {
       const row = button.closest("tbody");
       const table = row && row.parentElement;
       if (row) row.remove();
+      const resume = document.getElementById("library-continue");
+      if (resume?.dataset.document === button.dataset.document) resume.remove();
       const left = table ? table.querySelectorAll("tbody").length : 0;
       const count = document.getElementById("library-count");
       if (count) count.textContent = tr("library.sub", { n: left });
@@ -1562,7 +1568,80 @@ function chapterOrder(changed) {
   mark();
 }
 
-function documentPage() {
+// Carry a chapter draft through Voices and its download job in this tab only. Store
+// indices, never chapter titles or document text. Storage may be disabled.
+function keepVoiceDraft(draft) {
+  try {
+    if (draft) sessionStorage.setItem("voice-draft", JSON.stringify(draft));
+    else sessionStorage.removeItem("voice-draft");
+  } catch { /* Setup still works without a return shortcut. */ }
+}
+
+function voiceDraft() {
+  let draft;
+  try {
+    draft = JSON.parse(sessionStorage.getItem("voice-draft"));
+  } catch { return null; }
+  if (typeof draft?.id !== "string" || !/^[0-9a-f]{16}$/.test(draft.id)) return null;
+  if (location.pathname === draft.path) return draft;
+  // Readers can inspect the privacy notice before consenting, then go back.
+  if (document.querySelector("#nav-privacy[aria-current]")) return null;
+  keepVoiceDraft(null);
+  if (location.pathname === `/documents/${draft.id}` && location.hash === "#step-voice") {
+    return draft;
+  }
+  return null;
+}
+
+function onVoiceLink(save) {
+  const voices = document.getElementById("nav-voices");
+  document.addEventListener("click", (event) => {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.target.closest("a")?.href === voices.href) save(voices.pathname);
+  });
+}
+
+function prepareVoiceSetup(box, shown, draft) {
+  const overview = box.querySelector(".overview");
+  // Only reading options, never free text, folders or AI settings.
+  const options = box.querySelectorAll(
+    '#choices select, #choices input[type=radio], #choices input[type=checkbox]:not([name=chapter]), #letter-pace input'
+  );
+  onVoiceLink((path) => {
+    const chapters = chosen("chapter");
+    keepVoiceDraft({
+      path, id: box.dataset.id, language: overview.dataset.language.split("-")[0],
+      speed: document.getElementById("speed").value,
+      reading: Object.fromEntries([...options].map((field) => [
+        field.id, field.tagName === "SELECT" ? field.value : field.checked,
+      ])),
+      baseline: shown.chapters, order: chapters.map((c) => c.value),
+      selected: chapters.filter((c) => c.checked).map((c) => c.value),
+    });
+  });
+  // Another tab may have reanalysed the document in the meantime.
+  if (!draft || !same(draft.baseline, shown.chapters)) return;
+  const chapters = new Map(chosen("chapter").map((c) => [c.value, c]));
+  if (!Array.isArray(draft.order) || !Array.isArray(draft.selected) ||
+      !same([...draft.order].sort(), [...chapters.keys()].sort())) return;
+  if (draft.speed) document.getElementById("speed").value = draft.speed;
+  for (const field of options) {
+    const value = draft.reading?.[field.id];
+    if (field.tagName === "SELECT") {
+      if ([...field.options].some((option) => option.value === value)) field.value = value;
+    } else if (typeof value === "boolean") field.checked = value;
+  }
+  document.getElementById("acronym-full-uses")?.dispatchEvent(new Event("change"));
+  const selected = new Set(draft.selected);
+  for (const index of draft.order) {
+    const input = chapters.get(index);
+    input.checked = selected.has(index);
+    const item = input.closest("li");
+    item.parentElement.append(item);
+  }
+}
+
+function documentPage(draft) {
   const box = document.getElementById("document");
   if (!box) return;
   const id = box.dataset.id;
@@ -1577,6 +1656,15 @@ function documentPage() {
     const now = controls(shown);
     const differs = !same(now, shown);
     changed.hidden = !differs;
+    document.getElementById("overview-chapters").textContent = tr("overview.count", {
+      chosen: now.chapters.length, total: chosen("chapter").length,
+    });
+    document.getElementById("overview-heard").hidden = differs;
+    document.getElementById("overview-update").hidden = !differs;
+    const choose = document.getElementById("overview-choose");
+    if (choose) choose.hidden = now.chapters.length > 0;
+    document.getElementById("summary").hidden = differs;
+    document.getElementById("effects").hidden = differs;
     // the language changes every rule and the voice, and the update button is below all
     // the changes: its own button sits beside the choice (#1511)
     const languageUpdate = document.getElementById("language-update");
@@ -1615,6 +1703,7 @@ function documentPage() {
   }
   const all = document.getElementById("choose-all");
   const none = document.getElementById("choose-none");
+  prepareVoiceSetup(box, shown, draft);
   chapterOrder(refresh);
   // the page's buttons are drawn disabled, so a click before this script ran waits instead
   // of doing nothing; each is enabled once its click is attached (#350, #427)
@@ -1651,13 +1740,29 @@ function documentPage() {
     follow(box.dataset.events, () => {}, () => reloadKeepingPlace("step-check"));
   }
 
-  const speed = voiceSpeed(document.getElementById("speed"));
+  const speed = voiceSpeed(document.getElementById("speed"), (value) => {
+    document.getElementById("overview-speed").textContent = speedText(value) + "×";
+  });
   // how fast the voice reads letters it spells out (#295)
   const letterPace = () => {
     const chosen = document.querySelector('input[name="letter-pace"]:checked');
     return chosen ? chosen.value : "normal";
   };
   const voice = document.getElementById("voice");
+  voice.addEventListener("change", () => {
+    document.getElementById("overview-voice").textContent = voice.selectedOptions[0].textContent;
+  });
+  // Preview, generation and saved settings share the same voice id.
+  const narrators = document.getElementById("narration");
+  if (narrators) {
+    function chooseNarrator() {
+      voice.value = narrators.querySelector("input:checked").value;
+      document.getElementById("letter-pace").hidden = voice.value.startsWith("qwen_");
+      voice.dispatchEvent(new Event("change"));
+    }
+    narrators.addEventListener("change", chooseNarrator);
+    chooseNarrator();
+  }
   const languageOf = (option) => ((option && option.dataset.language) || "").split("-")[0];
   // the voice to remember: the page's, unless the saved one speaks another language
   const rememberedVoice = (savedVoice) => {
@@ -1673,6 +1778,9 @@ function documentPage() {
     const sample = document.getElementById("preview-text");
     const samples = JSON.parse(sample.dataset.samples || "{}");
     voice.addEventListener("change", () => {
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.hidden = true;
       const chosen = voice.selectedOptions[0];
       const language = ((chosen && chosen.dataset.language) || "en").split("-")[0];
       const own = !Object.values(samples).includes(sample.value);
@@ -1696,6 +1804,7 @@ function documentPage() {
             say(ended.error ? failureOf(ended.error.error, ended.error.message) : tr(`job.state_${ended.state}`), true);
             return;
           }
+          if (voice.value !== body.voice) return;
           audio.src = `/api/v1/jobs/${ended.id}/files/${encodeURIComponent(ended.files[0].name)}`;
           audio.hidden = false;
           say(tr("js.preview_ready"));
@@ -2199,7 +2308,7 @@ function makingCard() {
     chapter.textContent = shown.head;
     left.textContent = shown.left;
     count.textContent = shown.sentences;
-    count.hidden = !shown.sentences;
+    document.getElementById("job-details").hidden = !shown.sentences;
     if (shown.part == null) bar.removeAttribute("value");
     else bar.value = Math.round(100 * Math.min(1, shown.part));
     let segs = document.getElementById("job-segments");
@@ -2222,7 +2331,7 @@ function makingCard() {
       aiText = document.createElement("p");
       aiText.id = "job-ai";
       aiText.className = "job-count";
-      count.after(aiText);
+      document.getElementById("job-details").after(aiText);
     }
     if (aiText) {
       aiText.textContent = shown.ai;
@@ -2245,24 +2354,38 @@ function makingCard() {
 
 // ---- the voice setup page --------------------------------------------------------------
 
-function voicePage() {
+function voicePage(draft) {
+  const back = document.getElementById("voice-back");
+  if (back && draft) {
+    back.href = `/documents/${encodeURIComponent(draft.id)}#step-voice`;
+    back.hidden = false;
+    for (const note of document.querySelectorAll(".recommendation")) {
+      note.hidden = note.dataset.language !== draft.language;
+    }
+    onVoiceLink((path) => keepVoiceDraft({ ...draft, path }));
+  }
   voiceSamples();
-  const form = document.getElementById("voice-download");
-  if (!form) return;
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const consent = document.getElementById("voice-consent");
-    if (!consent.checked) {
-      consent.focus();
-      return;
-    }
-    try {
-      const job = await send("/api/v1/voices/download", json("POST", { consent: true, plan: form.dataset.plan }));
-      location.assign(`/jobs/${job.id}`);
-    } catch (error) {
-      say(explain(error), true);
-    }
-  });
+  for (const form of document.querySelectorAll("#voice-download, #qwen-download")) {
+    const button = form.querySelector("button");
+    button.disabled = false;
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const consent = form.querySelector("#voice-consent");
+      if (consent && !consent.checked) {
+        consent.focus();
+        return;
+      }
+      button.disabled = true;
+      try {
+        const job = await send("/api/v1/voices/download", json("POST", { consent: true, plan: form.dataset.plan }));
+        if (draft) keepVoiceDraft({ ...draft, path: `/jobs/${job.id}` });
+        location.assign(`/jobs/${job.id}`);
+      } catch (error) {
+        button.disabled = false;
+        say(explain(error), true);
+      }
+    });
+  }
 }
 
 // The voice cards' samples (#419): the document page's preview job with the sample sentence
@@ -2689,7 +2812,7 @@ function listeningChoices() {
       })
       .catch((error) => say(explain(error), true));
   }
-  for (const name of ["announce", "keys", "sounds"]) {
+  for (const name of ["scroll", "announce", "keys", "sounds"]) {
     const box = document.getElementById(`settings-${name}`);
     if (!box) continue;
     const save = () => {
@@ -2742,6 +2865,9 @@ function settingsPage() {
   if (!form) return;
   const folder = document.getElementById("settings-folder");
   const speed = voiceSpeed(document.getElementById("settings-speed"));
+  for (const link of document.querySelectorAll(".settings-jump a")) {
+    document.getElementById(link.hash.slice(1)).tabIndex = -1;
+  }
   const hints = footnoteHints();
   const save = document.getElementById("settings-save");
   form.addEventListener("submit", async (event) => {
@@ -2892,10 +3018,11 @@ document.addEventListener("DOMContentLoaded", () => {
   bookBoxes();
   generateButtons();
   regenerateBox();
-  documentPage();
+  const draft = voiceDraft();
+  documentPage(draft);
   makingCard();
   jobPage();
-  voicePage();
+  voicePage(draft);
   settingsPage();
   shelf();
   shortcutsSheet();

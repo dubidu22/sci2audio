@@ -528,7 +528,7 @@ Utterance(text, span, pause=False, continues=False)</code></pre>
   <p>The app writes each outcome into the report as JSON (<code>_edit_data</code> in <code>app/report.py</code>). The fields are <code>category</code>, <code>step</code>, <code>kind</code>, <code>reason</code>, <code>status</code>, <code>spoken</code>, <code>original</code>, <code>said</code>, <code>chapter</code>, <code>block</code>, <code>start</code>, <code>end</code>, <code>page</code> and <code>printed_page</code>, plus <code>won_by</code> (its step, kind and place) and <code>to</code> when they apply.</p>
   <details class="more"><summary>Word lists and plugin records</summary>
     <ul>
-      <li><code>Abbreviation(printed, reads, before, can_end_sentence, exact_case, before_year, after_page, after_paragraph, after_sentence, inside_citation)</code> and <code>Unit(printed, singular, plural, length, per_only, not_before_word, gender, square_after_per)</code> in <code>textprep/wordlists.py</code>, loaded from the TOML files.</li>
+      <li><code>Abbreviation(printed, reads, before, can_end_sentence, exact_case, before_year, after_page, after_number, after_paragraph, after_sentence, inside_citation)</code> and <code>Unit(printed, singular, plural, length, per_only, not_before_word, gender, square_after_per)</code> in <code>textprep/wordlists.py</code>, loaded from the TOML files.</li>
       <li><code>Wording(skipped_one, skipped_many, list_comma, list_and, unnamed, formula, footnote, footnote_unnamed, reference, references, range_to, shows, label_words)</code> in <code>textprep/wording.py</code>.</li>
       <li><code>PluginInfo</code>, <code>PluginProblem</code> and <code>LoadedPlugins</code> in <code>textprep/plugins.py</code>.</li>
     </ul>
@@ -564,6 +564,14 @@ Utterance(text, span, pause=False, continues=False)</code></pre>
       <tr><td><code>textprep/api.py</code></td><td>The public plugin contract, numbered by <code>TEXT_STEP_API</code>.</td></tr>
       <tr><td><code>textprep/steps.py</code></td><td><code>TextStep</code>, <code>Category</code>, <code>Stage</code>, <code>StepContext</code>, <code>StepError</code>, <code>DEFAULT_SWITCHED_OFF</code>.</td></tr>
       <tr><td><code>textprep/registry.py</code></td><td>The order of the built-in steps and <code>check_registry</code>.</td></tr>
+      <tr><td><code>textprep/amounts_de.py</code></td><td>German short amounts: “32 Tausend Token”, “nach 3 Tagen”, “3 mal täglich”, “der zweite Weltkrieg”.</td></tr>
+      <tr><td><code>textprep/measures.py</code></td><td>Measures with primes: “52 degrees 31 minutes north”, “6 feet 2 inches tall”, “a 3.5 inch disk”.</td></tr>
+      <tr><td><code>textprep/money.py</code></td><td>Amounts with a currency, percentage points, decades: “5 million US dollars”, “500 yen”, “1950s to 60s”.</td></tr>
+      <tr><td><code>textprep/charges.py</code></td><td>The sign of a cell, a genotype or an ion: “CD8 minus cells”, “p53 minus minus mice”, “Ca 2 plus”.</td></tr>
+      <tr><td><code>textprep/rulers.py</code></td><td>The numbers of rulers and popes: “Henry the Eighth”, “unter Ludwig dem Vierzehnten”.</td></tr>
+      <tr><td><code>textprep/fraction_units.py</code></td><td>A fraction with its unit as one amount: “half a millimetre”, “einen halben Millimeter breit”.</td></tr>
+      <tr><td><code>textprep/lab_amounts.py</code></td><td>The laboratory’s short forms: “10,000 times g”, “5 weight percent”, “volume per volume”, “aged 18 to 65 years”.</td></tr>
+      <tr><td><code>textprep/slash_pairs.py</code></td><td>Pairs that are no fraction: “50/60 hertz”, “after 9 11”, “5 out of 10 patients”.</td></tr>
       <tr><td><code>textprep/runner.py</code></td><td><code>run_steps</code>, overlap settling, the inline-code drop, <code>StepRun</code>, <code>Outcome</code>.</td></tr>
       <tr><td><code>textprep/plugins.py</code></td><td>Loading plugins, the guard worker, time limits, garbage-collection handling.</td></tr>
       <tr><td><code>textprep/utterances.py</code></td><td>The sentence and length cutter, <code>Utterance</code>.</td></tr>
@@ -588,6 +596,10 @@ Utterance(text, span, pause=False, continues=False)</code></pre>
       <tr><td><code>textprep/notation.py</code></td><td>Shared helpers for the number and statistics steps.</td></tr>
       <tr><td><code>textprep/units.py</code></td><td><code>UnitStep</code>.</td></tr>
       <tr><td><code>textprep/abbreviations.py</code></td><td><code>AbbreviationStep</code>.</td></tr>
+      <tr><td><code>textprep/declension.py</code></td><td>The ending of a German adjective an abbreviation is read as ("im sogenannten").</td></tr>
+      <tr><td><code>textprep/months.py</code></td><td>Short month names beside a day or a year, and the dash between two months.</td></tr>
+      <tr><td><code>textprep/short_forms.py</code></td><td>Short forms only their surroundings make certain: weekdays beside a date, “w/o”, “(b. 1685, d. 1750)”.</td></tr>
+      <tr><td><code>textprep/verses.py</code></td><td>Bible verses: the book's full name, chapter and verse.</td></tr>
       <tr><td><code>textprep/acronyms.py</code></td><td><code>AcronymStep</code>.</td></tr>
       <tr><td><code>textprep/slashes.py</code></td><td><code>SlashStep</code>.</td></tr>
       <tr><td><code>textprep/characters.py</code></td><td><code>UnicodeStep</code>: ligatures, maths letters, soft hyphens, invisible characters, TeX accents.</td></tr>

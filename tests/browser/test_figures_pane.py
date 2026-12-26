@@ -312,7 +312,8 @@ def test_an_item_shows_its_crop_name_and_caption_and_a_failed_image_leaves_them(
     move_to(page, event[0] + 0.2)
     wait_shown(page, [event[2]])
     item = page.locator("#figures-list > li:not([hidden])")
-    expect(item.locator(".pane-name")).to_have_text("Figure 1")
+    expect(item.locator(".pane-play")).to_have_accessible_name("Figure 1 Play from here")
+    expect(item.locator(".pane-enlarge")).to_have_text("Enlarge")
     expect(item.locator(".pane-caption")).to_have_text("Figure 1: A chart of things.")
     image = item.locator("img.figure")
     expect(image).to_have_attribute("alt", "Figure 1: A chart of things.")
@@ -522,8 +523,10 @@ def test_a_click_or_enter_on_an_item_plays_from_its_place_and_the_pane_follows(
     move_to(page, events[2][0] + 0.2)
     wait_shown(page, [table, code, formula])
     pane = page.locator("#figures")
-    expect(pane.get_by_role("button", name="Code block", exact=True)).to_have_count(1)
-    expect(item_button(page, formula)).to_have_accessible_name("Formula")
+    expect(pane.get_by_role("button", name="Code block Play from here", exact=True)).to_have_count(
+        1
+    )
+    expect(item_button(page, formula)).to_have_accessible_name("Formula Play from here")
     expect(item_button(page, code)).to_be_enabled()
     # by pointer
     item_button(page, code).click()
@@ -573,7 +576,7 @@ def test_a_click_on_the_picture_plays_from_the_figures_place(
         """() => { const i = document.querySelector('#figures-list img.figure');
             return i.complete && i.naturalWidth > 0; }"""
     )
-    expect(item_button(page, block)).to_have_accessible_name("Figure 1")
+    expect(item_button(page, block)).to_have_accessible_name("Figure 1 Play from here")
     page.locator("#figures-list img.figure").click()
     plays_from(page, chunk)
     wait_shown(page, [block])
@@ -753,7 +756,10 @@ def test_the_pane_says_where_the_first_figure_will_appear_until_it_does(
     events = shows(page)
     first = page.locator("#figures-first")
     expect(first).to_be_visible()
-    expect(first).to_have_text("The first figure appears here")
+    expect(first).to_have_text(
+        "Figures, tables, formulas and code appear as you listen. "
+        "Minimise this pane for more reading space."
+    )
     assert page.evaluate(
         """() => !document.getElementById('figures-first').closest('[aria-live], [role=status],'
             + ' [role=log], [role=alert]')"""
@@ -830,7 +836,8 @@ def test_axe_passes_with_the_pane_shown_and_minimised(
             page.reload()
             at_rest(page)
             expect(page.locator("#figures-first")).to_have_text(
-                "Die erste Abbildung erscheint hier"
+                "Abbildungen, Tabellen, Formeln und Code erscheinen beim Hören. "
+                "Minimieren Sie den Bereich für mehr Platz zum Lesen."
             )
         for width in (1024, 1280, 1440):
             page.set_viewport_size({"width": width, "height": 900})

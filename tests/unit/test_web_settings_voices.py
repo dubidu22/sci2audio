@@ -563,3 +563,21 @@ def test_a_full_disk_during_the_download_is_reported(
     assert done["state"] == "failed"
     assert done["error"]["error"] == "download-failed"
     assert "disk space" in done["error"]["message"]
+
+
+def test_qwen_plan_requires_separate_consent_and_supported_mac(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sci2audio.voices import qwen_setup
+
+    fake = FakeServer(SERVED)
+    client, _ = voices_app(tmp_path, fake)
+    digest = plan_digest(qwen_setup.plan())
+    route = "/api/v1/voices/download"
+    monkeypatch.setattr(qwen_setup, "offered", lambda: False)
+    assert client.post(route, json={"consent": True, "plan": digest}).status_code == 409
+    monkeypatch.setattr(qwen_setup, "offered", lambda: True)
+    assert client.post(route, json={"consent": False, "plan": digest}).status_code == 422
+    assert client.post(route, json={"consent": True, "plan": "x" * 64}).status_code == 409
+    assert fake.fetched == []
+    assert client.get("/api/v1/jobs").json() == []
