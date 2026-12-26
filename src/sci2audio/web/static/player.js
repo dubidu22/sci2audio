@@ -169,7 +169,10 @@ function readAlong() {
   }
 
   function pauseAudio() {
-    if (audio.seeking) holdPause = true;
+    // WebKit can fire play even after seeked and a successful pause, while it
+    // still has only the current frame at the seek target (#2679).
+    const settling = audio.readyState === audio.HAVE_CURRENT_DATA && stallWatch?.seeked && !stallWatch.moved;
+    if (audio.seeking || settling) holdPause = true;
     clearStallWatch();
     audio.pause();
     showPlaying(false);

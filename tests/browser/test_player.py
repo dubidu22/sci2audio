@@ -806,6 +806,23 @@ def test_pause_while_a_chapter_jump_loads_its_file_pauses(signed_in: Page, live:
     assert not live.outside
 
 
+def assert_pause_holds(page: Page) -> None:
+    page.wait_for_function("() => document.getElementById('audio').paused")
+    wait_for_seek(page)
+    # WebKit can move the clock back as a pause takes hold (#2679). Both the button
+    # and Space must stay paused while it settles and through the measurement.
+    page.wait_for_timeout(250)
+    assert paused(page)
+    assert not page.locator("#audio").evaluate("a => a.ended")
+    stood = page.evaluate("() => document.getElementById('audio').currentTime")
+    page.wait_for_timeout(250)
+    assert paused(page)
+    assert page.evaluate("() => document.getElementById('audio').currentTime") == pytest.approx(
+        stood, abs=0.01
+    )
+    expect(page.locator("#play")).to_have_attribute("aria-label", "Play")
+
+
 def test_pause_while_a_seek_runs_holds_after_seeked(signed_in: Page, live: Live) -> None:
     """In WebKit on Linux, `audio.pause()` called while a seek runs is lost: `pause` and
     `seeked` fire with `paused` still false, and `play` follows right after (#2521). Hold
@@ -853,17 +870,7 @@ def test_pause_while_a_seek_runs_holds_after_seeked(signed_in: Page, live: Live)
             audio.dispatchEvent(new Event('play'));
         }"""
     )
-    page.wait_for_function("() => document.getElementById('audio').paused")
-    # WebKit sets its clock back by up to a tenth of a second once a pause takes hold, so it is
-    # read when it has settled; from then on it stands still
-    page.wait_for_timeout(250)
-    stood = page.evaluate("() => document.getElementById('audio').currentTime")
-    page.wait_for_timeout(250)
-    assert paused(page)
-    assert page.evaluate("() => document.getElementById('audio').currentTime") == pytest.approx(
-        stood, abs=0.01
-    )
-    expect(page.locator("#play")).to_have_attribute("aria-label", "Play")
+    assert_pause_holds(page)
 
     # Pressing Play again clears the held pause and resumes playback.
     page.locator("#play").click()
@@ -882,14 +889,7 @@ def test_pause_while_a_seek_runs_holds_after_seeked(signed_in: Page, live: Live)
             window.__ownPlay();
         }"""
     )
-    page.wait_for_function("() => document.getElementById('audio').paused")
-    stood = page.evaluate("() => document.getElementById('audio').currentTime")
-    page.wait_for_timeout(250)
-    assert paused(page)
-    assert page.evaluate("() => document.getElementById('audio').currentTime") == pytest.approx(
-        stood, abs=0.05
-    )
-    expect(page.locator("#play")).to_have_attribute("aria-label", "Play")
+    assert_pause_holds(page)
 
     page.keyboard.press(" ")
     page.wait_for_function("() => !document.getElementById('audio').paused")
@@ -897,6 +897,39 @@ def test_pause_while_a_seek_runs_holds_after_seeked(signed_in: Page, live: Live)
     page.locator("#play").click()
     page.wait_for_function("() => document.getElementById('audio').paused")
     assert not live.outside
+
+
+def test_pause_just_after_seeked_holds_until_the_next_space(signed_in: Page, live: Live) -> None:
+    """Linux WebKit can lose a pause even after seeked (#2679). The next Space must play."""
+    page = signed_in
+    make_audiobook(page, live)
+    page.locator(f"#{chunk_id(page, 'We measured it twice.')}").click()
+    play = page.locator("#play")
+    expect(play).to_have_attribute("aria-label", "Pause")
+    wait_for_seek(page)
+    play.focus()
+    # Replay the trace: seeked with only the current frame, then a trailing play
+    # despite a pause. The player has to pause the voice again.
+    page.evaluate(
+        """() => {
+            const audio = document.getElementById("audio");
+            Object.defineProperty(audio, "readyState", {
+                configurable: true, value: audio.HAVE_CURRENT_DATA
+            });
+            audio.addEventListener("pause", () => {
+                delete audio.readyState;
+                audio.play().catch(() => {});
+            }, { once: true });
+            document.getElementById("play").addEventListener("click", () => {
+                audio.dispatchEvent(new Event("seeked"));
+            }, { once: true, capture: true });
+        }"""
+    )
+    page.keyboard.press("Space")
+    assert_pause_holds(page)
+    page.keyboard.press("Space")
+    page.wait_for_function("() => !document.getElementById('audio').paused")
+    expect(play).to_have_attribute("aria-label", "Pause")
 
 
 def test_seek_near_chapter_end_recovers_from_stall(signed_in: Page, live: Live) -> None:
