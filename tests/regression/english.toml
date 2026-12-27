@@ -14192,3 +14192,22 @@ expected = [
     "Excluding taxes it is 4.",
     "The book (reprinted 1999) is old.",
 ]
+
+[[case]]
+id = "case-numbers-and-departments"
+audit = 0
+issue = 2828
+language = "en"
+goal = "A court's case number is no range, and \"Dept. of\", \"Univ. of\", \"No. of\" and \"Vit.\" before a letter are read in full (#2828)."
+blocks = [
+    { kind = "paragraph", text = "See Case No. 19-1392 for it." },
+    { kind = "paragraph", text = "The Dept. of Health and the Univ. of Oslo agreed." },
+    { kind = "paragraph", text = "No. of patients: 12" },
+    { kind = "paragraph", text = "Vit. D was low." },
+]
+expected = [
+    "See Case No. 19-1392 for it.",
+    "The Department of Health and the University of Oslo agreed.",
+    "Number of patients: 12",
+    "Vitamin D was low.",
+]

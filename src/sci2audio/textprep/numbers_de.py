@@ -228,7 +228,7 @@ _MAYBE_YEAR_WORDS = frozenset(
 _EDITION_WORDS = frozenset({"ausgabe", "stand", "fassung", "jahrgang", "jg"})
 # ... and "Auflage" only when the number ends the phrase ("(Auflage 1985)"): "Die Auflage
 # 1500 wurde verkauft" is a print run (#591)
-_PRINT_RUN = "auflage"
+_PRINT_RUN = frozenset({"auflage", "aufl"})
 # ... and with a colon after it ("Stand: 1998", #782)
 _COLON_WORD = re.compile(r"(?P<word>[^\W\d_]+):\s+\Z")
 _PHRASE_END = re.compile(r"\s*(?:[)\],;:!?]|\.(?!\d)|\Z)")
@@ -272,7 +272,7 @@ def _is_year(
     if previous is None:
         return False
     word = previous["word"].lower()
-    edition = previous["word"][0].isupper() and word in _EDITION_WORDS | {_PRINT_RUN}
+    edition = previous["word"][0].isupper() and word in _EDITION_WORDS | _PRINT_RUN
     if colon is not None and not edition:
         return False
     if word in YEAR_WORDS:
@@ -280,7 +280,7 @@ def _is_year(
     if not (edition or word in _MAYBE_YEAR_WORDS) or (
         colon is None
         and previous["dot"]
-        and word not in ("jg", "zw")  # read "Jahrgang 1980", "zwischen 1990"
+        and word not in ("jg", "zw", "aufl")  # read "Jahrgang 1980", "zwischen 1990"
     ):
         return False
     range_before = _RANGE_BEFORE.search(before, 0, previous.start()) if word == "bis" else None
@@ -293,7 +293,7 @@ def _is_year(
     # "zwischen 1234 und 1567 Probanden": the word after the last number of a joined run
     # decides for the whole run, as on a second run, where "1234 und" has no year before it
     seen, end = _run_end(text, end, removed)
-    if word == _PRINT_RUN:
+    if word in _PRINT_RUN:
         return _PHRASE_END.match(seen, end) is not None
     if _unit_follows(seen, end) or _UNREAD_UNIT.match(seen, end):
         return False  # "seit 1998 %": the units step's ("1998 Prozent", a capital after it)
@@ -361,7 +361,7 @@ def _year_or_count(
     word = previous["word"]
     if previous[0].rstrip() == _power_word():
         return False  # no full stop or colon after it: "x hoch 1600 Proben" is a power
-    return not (word[0].isupper() and word.lower() in _EDITION_WORDS | {_PRINT_RUN})
+    return not (word[0].isupper() and word.lower() in _EDITION_WORDS | _PRINT_RUN)
 
 
 # capitalised words after which a number may be a year as after a lowercase word (#1688): an
@@ -2048,6 +2048,18 @@ _JOINS = {"/": "und", "u.": "und", "-": "bis", "\u2013": "bis"}
 _NUMBER_LIST_BEFORE = re.compile(r"\d[.,]*\s+\Z")  # "am 3.4. 3.\u20135. Mai"
 
 
+# "3., überarb. Aufl.": the ordinal before a comma and the edition's adjectives (#2828)
+_EDITION = re.compile(
+    r"(?<![\w.,/-])(?P<n>[1-9]\d?)\.(?=,\s(?:[a-zäöüß]+\.?,?\s){1,6}Aufl(?:age|\.))"
+)
+
+
+def _edition_ordinals(text: str) -> Iterator[Candidate]:
+    for match in _EDITION.finditer(text):
+        words = ordinal(int(match["n"]), _ending(text, match.start()) or "e")
+        yield Candidate(*match.span(), words, f'ordinal "{match.group()}" read as "{words}"')
+
+
 def _ordinal_lists(text: str, footnote: str | None = None) -> list[Candidate]:
     """Rising ordinals before one word, joined by commas and a dash, a slash, "bis", "und" or
     "oder", with the ending the word before them sets for all: "vom zw\u00f6lften bis vierzehnten
@@ -2835,6 +2847,7 @@ def find_numbers_de(
             *_quarters(text),
             *e_numbers(text, "de", "mal", "hoch", "bis"),
             *dates,
+            *_edition_ordinals(text),
             *_ordinal_lists(text, footnote),
             *_ordinals(text, after, footnote),
             *_roman_numerals(plain),

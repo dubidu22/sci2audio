@@ -608,6 +608,10 @@ def outside_glued_runs(
     return kept
 
 
+# "Case No. 19-1392": a year and a running number, no range (#2828)
+_CASE_NUMBER = re.compile(r"(?<!\w)No\.\s\d\d-\d{3,5}(?![\w-])")
+
+
 def english_ranges(text: str, unit_at: Callable[[int], bool] = lambda _: False) -> list[Candidate]:
     """Each English range's dash read as " to " ("3–5" as "3 to 5"), but in a run of numbers
     glued to a word's full stop (`glued_to_a_word`). A hyphen range with a letter glued to it
@@ -621,7 +625,10 @@ def english_ranges(text: str, unit_at: Callable[[int], bool] = lambda _: False) 
         found.append(
             Candidate(start, end, f" {RANGE_TO_EN} ", range_reason(text, start, end, RANGE_TO_EN))
         )
+    cases = {match.end() for match in _CASE_NUMBER.finditer(text)}
     for match in _HYPHEN_RANGE.finditer(text):
+        if match.end() in cases:
+            continue
         first = float(match["a"])
         if first >= float(match["b"]) and not short_year_range(
             text, match.start(), first, match["b"]
