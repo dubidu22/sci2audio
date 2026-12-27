@@ -1302,6 +1302,12 @@ def first_word_lost(text: str, placed: list[str], spoken: str, found: list[Edit]
         ["[12]", "(Smith et al., 2019; Jones & Lee, 2020)", "[12]", "[12]"],
     )
 )
+@example(  # #2900
+    (
+        "Kocijan et al. (2022)[p. 8], and (Smith et al., 2019; Jones & Lee, 2020).",
+        ["Kocijan et al. (2022)[p. 8]", "(Smith et al., 2019; Jones & Lee, 2020)"],
+    )
+)
 def test_no_citation_is_left_and_no_word_is_lost(case: tuple[str, list[str]]) -> None:
     text, placed = case
     document = make_document([(BlockKind.PARAGRAPH, text)])
