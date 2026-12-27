@@ -12311,3 +12311,20 @@ expected = [
     "Transport-Layer-Security (TLS, kurz für Transport-Layer-Security )",
     "Der Wert 1xá blieb.",
 ]
+
+[[case]]
+id = "de-second-run-ruler-before-a-sign"
+audit = 0
+issue = 2855
+language = "de"
+goal = "ein Herrscher vor „×“ oder „=“ liest sich in beiden Läufen gleich (#2855)"
+blocks = [
+    { kind = "paragraph", text = "Ludwig IV × 3" },
+    { kind = "paragraph", text = "Ludwig IV = 3" },
+    { kind = "paragraph", text = "Kapitel IV = 3" },
+]
+expected = [
+    "Ludwig der Vierte mal 3",
+    "Ludwig der Vierte gleich 3",
+    "Kapitel 4 gleich 3",
+]
