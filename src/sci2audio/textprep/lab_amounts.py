@@ -59,8 +59,25 @@ _YEARS_OLD = re.compile(
     r"(?<![\w.,/])\d{1,3}(?P<all>[ \u00a0-]?y/o)(?!\w)"
     r"(?P<noun>(?=[ \u00a0](?:man|woman|male|female|boy|girl|child|patient|infant)(?!\w)))?"
 )
+# "aged \u226565 y", printed or with the sign's words, as a second run sees it (#2816)
+_AGED_BEYOND = re.compile(
+    r"(?<!\w)[Aa]ged?[ \u00a0]?"
+    r"(?:[<>\u2264\u2265\u2a7d\u2a7e]|(?:greater|less) than(?: or equal to)?)"
+    r"[ \u00a0]?(?P<n>\d{1,3})(?P<y>[ \u00a0]?y)(?![\w/^\u00b2\u00b3\u207a\u207b-])"
+)
+# "5.7 \u00d7 10\u00b3 y", printed or with the power's words: years where a time is told (#2816)
+_POWER_OF_YEARS = re.compile(
+    r"(?<![\w.,^])10(?:[\u2070\u00b9\u00b2\u00b3\u2074-\u2079]{1,2}|\^\d{1,2}|\^\{\d{1,2}\}"
+    r"| to the power of \d{1,2})(?P<y>[ \u00a0]?y)"
+    r"(?![\w/^\u00b2\u00b3\u207a\u207b-]|[ \u00a0][+=\u2212-])"
+)
+_A_TIME = re.compile(
+    r"(?i:\b(?:half-li(?:fe|ves)|lifetimes?|ages?|old|took|takes?|lasts?|lasted|timescales?|ago"
+    r"|duration|decay(?:s|ed)?|years?)\b)"
+)
 _YEARS = re.compile(
-    rf"(?:(?<!\w)(?P<before>{_AGE_WORD}(?:[ \u00a0](?:was|is))?)[ \u00a0]?)?"
+    # "of 3 y" in "to the power of 3 y" is no time by itself (#2816)
+    rf"(?:(?<!\w)(?<!power )(?P<before>{_AGE_WORD}(?:[ \u00a0](?:was|is))?)[ \u00a0]?)?"
     r"(?<![\w.,])(?:\d+(?:\.\d+)?(?P<to> ?[\u2013-] ?"
     r"| to | and | or ))?(?P<n>\d+(?:\.\d+)?)(?P<y>[ \u00a0]?y)(?![\w/^\u00b2\u00b3\u207a\u207b-])"
     r"(?P<after> (?:old|follow|of (?:age|follow|treatment)|later|ago|earlier|duration|survival)"
@@ -359,7 +376,17 @@ def lab_amounts(text: str, language: str) -> Iterator[Candidate]:
     for match in _YEARS_OLD.finditer(text):
         said = "-year-old" if match["noun"] is not None else " years old"
         yield Candidate(*match.span("all"), said, f'"y/o" read as "{said.strip(" -")}"')
+    read = set()  # "aged ≥65 y old" is told twice, and read once
+    for match in _AGED_BEYOND.finditer(text):
+        read.add(match.start("y"))
+        yield _read(match, "y", "years")
+    for match in _POWER_OF_YEARS.finditer(text):
+        if _told(_A_TIME, text, match):
+            read.add(match.start("y"))
+            yield _read(match, "y", "years")
     for match in _YEARS.finditer(text):
+        if match.start("y") in read:
+            continue
         # "for 5 y", "5 y old", "18 to 65 y"; not "5 y + 3", nor "for 5 y values"
         if match["after"] or (match["after"] is not None and (match["before"] or match["to"])):
             yield _read(match, "y", "year" if match["n"] == "1" else "years")
