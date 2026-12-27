@@ -69,7 +69,6 @@ from sci2audio.textprep.lab_amounts import lab_amounts
 from sci2audio.textprep.measures import per_body_surface, primes_read, rates_by_area
 from sci2audio.textprep.money import CURRENCIES, short_amounts_en
 from sci2audio.textprep.notation import (
-    BRACKET_POWER,
     GLUED_MINUS,
     POWER_RANGE,
     RANGE_TO_EN,
@@ -86,6 +85,7 @@ from sci2audio.textprep.notation import (
     after_standard,
     arrows,
     as_one_arrow,
+    bracket_powers,
     bracket_ranges,
     e_numbers,
     english_ranges,
@@ -240,7 +240,7 @@ _LABEL_WORD = re.compile(r"(?<![\w.])(?P<word>[^\W\d_][\w.]*)\s+\(?\Z")
 _LISTED_AFTER = re.compile(
     r"(?<![\w.])(?P<number>\d+(?:\.\d+)?)\)?"
     r"(?:(?P<comma>\s*,\s*)|\s*&\s*|,?\s+(?:and|or)\s+"
-    r"|(?P<range>\s*[\u2013\u2012-]\s*|\u2014|\s+(?:to|through)\s+))\(?\Z"
+    r"|(?P<range>\s*[\u2013\u2012:-]\s*|\u2014|\s+(?:to|through)\s+))\(?\Z"
 )
 # from a run's first space, so a long run of spaces is tried once
 _WORD_RANGE = re.compile(r"(?<!\s)\s+(?:to|through)\s+")
@@ -676,6 +676,7 @@ def find_numbers(
         x_read = _x_read_or_borrowed(numbered, [x for _, x in borrowed])
         powers = _unjoined(text, _powers(numbered, numbered_plain, x_read), POWER_RANGE)
         read_powers = set(powers)
+        ratio_colons = ratios(numbered, x_read)
         found = pick(
             [
                 *found_arrows,
@@ -698,9 +699,9 @@ def find_numbers(
                 *powers,
                 *_minus_signs(text),
                 *ranges,
-                *_trailing_zeros(text, _range_joins(text, ranges)),
+                *_trailing_zeros(text, _range_joins(text, [*ranges, *ratio_colons])),
                 *_counts(text, forced, spots, editions),
-                *ratios(numbered, x_read),
+                *ratio_colons,
                 *fractions,
             ]
         )
@@ -1219,7 +1220,7 @@ def _powers(text: str, plain: str, x_read: Callable[[str, int], bool]) -> list[C
                     match.start("base"),
                 )
             )
-    for match in BRACKET_POWER.finditer(text):
+    for match in bracket_powers(text):
         start, end = match.span("exp")
         words = f" to the power of {exponent_words(match['exp'])}"
         found.append((Candidate(start, end, words, _power_reason(text, match, words)), None))
@@ -1648,8 +1649,9 @@ def _plural(word: str) -> bool:
 
 
 def _range_joins(text: str, ranges: list[Candidate]) -> frozenset[tuple[int, int]]:
-    """The spans that join a label's range: N2's range dashes, the printed "to" and
-    "through", and a range dash before a bracket (#1380)."""
+    """The spans that join a label's range: N2's range dashes and a ratio's colon, which a
+    second run finds as "to" (#2250), the printed "to" and "through", and a range dash before
+    a bracket (#1380)."""
     return frozenset(
         {(c.start, c.end) for c in ranges}
         | {m.span() for m in _WORD_RANGE.finditer(text)}

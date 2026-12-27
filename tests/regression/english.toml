@@ -14232,3 +14232,24 @@ expected = [
     "See Table 2 000 here.",
     "In 2019 300 people came.",
 ]
+
+[[case]]
+id = "signed-power-ranges-and-label-ratios"
+audit = 0
+issue = 2276
+language = "en"
+goal = "A range to a signed power of ten is read (#2276), a decimal after a label's ratio is read on the first run (#2250), and a raised power after a caret's bracket stays as printed (#2222)."
+blocks = [
+    { kind = "paragraph", text = "It spans 10⁶–-10⁷ here." },
+    { kind = "paragraph", text = "It spans 10⁻⁶ – −10⁷ here." },
+    { kind = "paragraph", text = "See Fig. 3:2.50 there." },
+    { kind = "paragraph", text = "We set 10^(10)⁻⁴ here." },
+    { kind = "paragraph", text = "We invert (x)⁻¹ here." },
+]
+expected = [
+    "It spans 10 to the power of 6 to -10 to the power of 7 here.",
+    "It spans 10 to the power of minus 6 to minus 10 to the power of 7 here.",
+    "See Figure 3 to 2 point 50 there.",
+    "We set 10^(10)⁻⁴ here.",
+    "We invert (x) to the power of minus 1 here.",
+]

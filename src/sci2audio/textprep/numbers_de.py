@@ -65,7 +65,6 @@ from sci2audio.textprep.money import amounts_before_de
 from sci2audio.textprep.notation import (
     AFTER_A_POWER,
     AFTER_A_POWER_OF_TEN,
-    BRACKET_POWER,
     DOUBLE_ARROW,
     FILE_NUMBER_DE,
     GLUED_LETTER,
@@ -84,6 +83,7 @@ from sci2audio.textprep.notation import (
     Candidate,
     arrows,
     as_one_arrow,
+    bracket_powers,
     bracket_ranges,
     e_numbers,
     exponent_words,
@@ -389,6 +389,10 @@ _RANGE_READ_AFTER = re.compile(r"\s+bis(?=\s+[−-]?[.,]?\d)")
 _RANGE_NUMBER_AHEAD = r"(?=[\u2212-]?[.,]?\d|-\n\d)"
 # ... and a dash the ranges rule reads "bis" (`_DASH_RANGE`)
 _RANGE_DASH_AFTER = re.compile(r"(?:\s*[\u2013\u2012]\s*|\u2014)" + _RANGE_NUMBER_AHEAD)
+# ... and a count's range to one of a unit, "1234 – 1 N", whose "1" is said "ein" (#2278)
+_RANGE_TO_ONE = re.compile(
+    r"(?:\s*[\u2013\u2012]\s*|\u2014|\s+bis\s+)(?:(?P<one>1)(?=\s)|ein(?:e[mnr]?)?\s+(?P<word>\w+))"
+)
 
 
 @cache
@@ -452,6 +456,13 @@ def _bare_year(
         return False  # "1234-12.345" is a range of counts, "1234 bis 12345" on a second run
     seen, end = _run_end(text, end, removed)
     if _unit_follows(seen, end) or _UNREAD_UNIT.match(seen, end):
+        return False
+    to_one = _RANGE_TO_ONE.match(seen, end)
+    if to_one is not None and (
+        _unit_follows(seen, to_one.end("one"))
+        if to_one["one"]
+        else to_one["word"] in words_of("units", "de").measures
+    ):
         return False
     if _power_after().match(seen, end):
         return False  # a power's base: "1234⁻⁴" is "1234 hoch minus 4" to a second run (#2004)
@@ -2479,7 +2490,7 @@ def _powers(text: str, plain: str) -> list[Candidate]:
         for match in pattern.finditer(text):
             words = f" hoch {exponent_words(match['exp'])}"
             found.append((_power(text, match, words), match.start("base")))
-    for match in BRACKET_POWER.finditer(text):
+    for match in bracket_powers(text):
         words = f" hoch {exponent_words(match['exp'])}"
         found.append((_power(text, match, words), None))
     for match in _CARET.finditer(plain):

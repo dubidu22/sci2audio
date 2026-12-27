@@ -12089,3 +12089,20 @@ expected = [
     "Siehe Lee, vergleiche auch Kapitel 3.",
     "Es kamen 10 000 Personen.",
 ]
+
+[[case]]
+id = "de-anzahl-bis-ein-newton"
+audit = 0
+issue = 2278
+language = "de"
+goal = "Eine vierstellige Zahl vor \"– 1 N\" ist eine Anzahl und kein Jahr, auf beiden Läufen (#2278)."
+blocks = [
+    { kind = "paragraph", text = "Es waren 1234 – 1 N." },
+    { kind = "paragraph", text = "Es waren 1998 – 1 m." },
+    { kind = "paragraph", text = "Wir setzen 10^(10)⁻⁴ ein." },
+]
+expected = [
+    "Es waren 1234 bis ein Newton.",
+    "Es waren 1998 bis ein Meter.",
+    "Wir setzen 10^(10)⁻⁴ ein.",
+]
