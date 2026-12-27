@@ -1157,7 +1157,8 @@ def _past_signs(plain: str, position: int, language: str) -> int:
         if sign is None:
             break
         position = _SPACE.match(plain, sign.end()).end()  # type: ignore[union-attr]
-    return position
+    # At the sign limit a citation can still hide the next word (#2280).
+    return _past_citations(plain, position, language)
 
 
 def _past_citations(plain: str, position: int, language: str) -> int:

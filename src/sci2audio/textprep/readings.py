@@ -673,12 +673,13 @@ _ROWS: dict[str, Row] = {
         # only once it has read the abbreviation (#1742)
         sets={
             "derivation": (Read(Unread.HIDDEN_RUNS),),
-            # Links take their punctuation before lone accents disappear (#2266).
+            # The citation guess needs the printed link to decide whether it
+            # takes a sentence stop with an undated citation (#2262).
             "operands": (
                 *_MARKS,
+                Read(Unread.CITATION_GUESS),
                 Read(Unread.LINKS),
                 Read(Unread.DROPPED_ACCENTS),
-                Read(Unread.CITATION_GUESS),
                 _CLEAN_UP,
             ),
             "abbreviations": (*_MARKS, _CLEAN_UP),
