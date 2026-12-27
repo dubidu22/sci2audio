@@ -66,7 +66,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Iterator, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cache
 
 from sci2audio.core import Document, Edit, EditKind, Span
@@ -665,10 +665,18 @@ def matching_entries(
     defined = {found.short for _, found in paper.defined}
     code = inline_code_in(document)
     return tuple(
-        entry
+        replace(entry, meaning="", source="paper")
+        if entry.short in defined and entry.source == "list"
+        else entry
         for entry in entries
         if entry.language == language
-        and entry.short not in defined
+        and (
+            entry.short not in defined
+            or entry.source != "list"
+            or entry.full != "default"
+            or entry.explicit_say
+            or entry.say != "voice"
+        )
         and any(
             not any(
                 low < use.end() and use.start() < high for low, high in code.get(view.index, ())
@@ -680,10 +688,10 @@ def matching_entries(
     )
 
 
-def _personal_terms(context: StepContext, defined: frozenset[str]) -> list[_Term]:
+def _personal_terms(context: StepContext) -> list[_Term]:
     terms = []
     for entry in context.personal:
-        if entry.short in defined:
+        if not entry.meaning:
             continue
         long = entry.meaning
         if entry.language == "de":
@@ -718,7 +726,11 @@ class AcronymStep(TextStep):
             _term(found, long, language)
             for (_, found), long in zip(firsts, paper.said(firsts, in_place=True), strict=True)
         ]
-        terms.extend(_personal_terms(context, shorts))
+        own = _personal_terms(context)
+        if own:
+            replaced = {t.short for t in own}
+            terms = [term for term in terms if term.short not in replaced]
+            terms.extend(own)
         listed = acronym_list(language)
         respelled = [*listed.said, *(short for short in listed.spelled if short in shorts)]
         doubts: list[Doubt] = []
@@ -894,7 +906,8 @@ def defined_terms(document: Document, context: StepContext) -> list[DefinedTerm]
     for group in groups.values():
         block, found = group[0]
         long = said[block, found]
-        term = _term(found, long, language) if (block, found) in firsts else None
+        override = any(e.short == found.short and e.meaning for e in context.personal)
+        term = _term(found, long, language) if (block, found) in firsts and not override else None
         _, _, whole = paper.printed[block, found.bracket]
         out.append(
             DefinedTerm(
@@ -911,7 +924,7 @@ def defined_terms(document: Document, context: StepContext) -> list[DefinedTerm]
             )
         )
     entries = {entry.short: entry for entry in context.personal}
-    for own in _personal_terms(context, frozenset(t.short for t in out)):
+    for own in _personal_terms(context):
         entry = entries[own.short]
         out.append(
             DefinedTerm(own.short, entry.meaning, "", own.singular, own.plural, None, (), True)
@@ -1011,14 +1024,18 @@ def _found(
                 if start in starts:
                     said = said[:1].upper() + said[1:]
             said = _slanted_in_place(text, start, end, said, language)
-            source = "as the paper defines it" if term.short in defined else "from your list"
+            source = "as the paper defines it"
+            for entry in personal:
+                if entry.short == term.short and entry.meaning:
+                    source = "from your list" if entry.source == "list" else "for this document"
+                    break
             reason = f'"{use.group()}" is said in full, {source}: "{long}"'
             edits.append(_replace(index, start, end, said, reason))
             taken.append((start, end))
     # what is still said short, as the list says it: a [said] acronym wherever it stands, a
     # [spelled] one where the paper defines it
     listed = acronym_list(language)
-    choices = {entry.short: entry.say for entry in personal}
+    choices = {entry.short: entry.say for entry in personal if entry.pronunciation}
     for short in dict.fromkeys(
         [*choices, *listed.said, *(short for short in listed.spelled if short in defined)]
     ):

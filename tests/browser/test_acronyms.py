@@ -223,3 +223,21 @@ def test_personal_meaning_stays_with_its_book(signed_in: Page, live: Live, tmp_p
     settled(page)
     page.locator("#acronym-review summary").click()
     expect(page.locator("#acronym-review")).to_contain_text("my local phrase")
+
+
+def test_document_glossary_save_and_reset(signed_in: Page, live: Live, tmp_path: Path) -> None:
+    page = signed_in
+    listen_to(page, live, tmp_path / "edit.md", NO_DEFINITION.encode())
+    open_side_panel(page)
+    page.get_by_role("tab", name="Changes").click()
+    page.locator("#edit-glossary").click()
+    settled(page)
+    page.locator("#override-short").fill("MLP")
+    page.locator("#override-meaning").fill("my local phrase")
+    page.locator("#override-full").select_option("always")
+    page.locator("#override-save").press("Enter")
+    expect(page.locator("#override-saved")).to_contain_text("MLP")
+    page.locator("#override-saved button").first.click()
+    expect(page.locator("#override-meaning")).to_have_value("my local phrase")
+    page.locator("#override-reset").click()
+    expect(page.locator("#override-saved button")).to_have_count(0)

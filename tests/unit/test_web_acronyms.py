@@ -402,3 +402,32 @@ def test_the_panel_names_where_each_term_is_defined() -> None:
     elsewhere = Glossary("en", (replace(found.terms[0], defined_at=DefinedAt(3, 0, 3, None, "")),))
     [row] = view_of(elsewhere).glossary
     assert (row.page, row.chapter) == ("", "2 Two")
+
+
+def test_document_rules_change_preview_but_not_existing_audio(tmp_path: Path) -> None:
+    client, config = server(tmp_path)
+    doc = made(client)
+    url = f"/api/v1/documents/{doc}/abbreviation"
+    row = {
+        "language": "en",
+        "short": "MLP",
+        "fields": {"meaning": "my local phrase", "full": "always"},
+    }
+    assert client.put(url, json=row).status_code == 204
+    path = work_of(config, doc) / "glossary-overrides.json"
+    before = path.read_bytes()
+    for bad in [{"say": "guess"}, {"meaning": ""}, {"full": "sometimes"}, {"path": "file"}]:
+        assert client.put(url, json={**row, "fields": bad}).status_code == 422
+        assert path.read_bytes() == before
+    job = client.post(
+        "/api/v1/jobs", json={"kind": "script", "document": doc, "settings": {}}
+    ).json()
+    assert wait(client, job["id"])["state"] == "done"
+    page = client.get(f"/documents/{doc}").text
+    assert 'id="glossary-pending"' in page
+    assert "my local phrase" in part(page, 'id="acronym-review"', "</details>")
+    assert "my local phrase" not in part(
+        client.get(f"/documents/{doc}/listen").text, 'id="glossary"', "</section>"
+    )
+    assert client.put(url, json={**row, "fields": {}}).status_code == 204
+    assert json.loads(path.read_text())["entries"] == []

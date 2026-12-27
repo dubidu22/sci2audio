@@ -6,7 +6,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
-- In Prepare, open My abbreviations to keep a local list of your own meanings. The voice uses them where the paper gives no definition. Listen remembers the terms used to make each audiobook (#347).
+- In Prepare, open My abbreviations to keep a local list of your own meanings. The voice uses them where the paper gives no definition. You can change a meaning, pronunciation or frequency for just one document. Listen remembers the terms used to make each audiobook (#347).
 
 ### Changed
 

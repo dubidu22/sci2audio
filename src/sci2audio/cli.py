@@ -79,7 +79,7 @@ from sci2audio.app.claude import KEY_VARIABLE, claude_source
 from sci2audio.app.cost import CHEAPER_MODEL, MODEL_NAMES, PRICES
 from sci2audio.app.keystore import SystemKeyStore
 from sci2audio.app.lock import HeldFolder
-from sci2audio.app.personal import read_list
+from sci2audio.app.personal import read_rules
 from sci2audio.app.pictures import ALL_DATA, keep_pictures
 from sci2audio.app.projects import project_work_folder
 from sci2audio.app.readability import (
@@ -954,12 +954,12 @@ def _duration(seconds: float) -> str:
 
 
 def _personal(
-    args: argparse.Namespace, env: CliEnv, settings: JobSettings
+    args: argparse.Namespace, env: CliEnv, settings: JobSettings, work: Path
 ) -> tuple[Abbreviation, ...]:
     if args.ignore_settings or Category.ACRONYMS in settings.switched_off:
         return ()
     try:
-        return read_list(env.config_file().parent)
+        return read_rules(env.config_file().parent, work)
     except ValueError as error:
         raise CliError(f"{error}. Fix the list or use --ignore-settings.", Exit.USAGE) from error
 
@@ -977,7 +977,7 @@ def run_script_command(args: argparse.Namespace, env: CliEnv) -> Exit:
             overwrite=args.overwrite,
             progress=progress.phase,
             pages=progress.pages,
-            personal=_personal(args, env, settings),
+            personal=_personal(args, env, settings, work),
         )
     finally:
         progress.end()
@@ -1068,13 +1068,13 @@ def run_convert_command(args: argparse.Namespace, env: CliEnv) -> Exit:
         )
     voice = env.voice_source(models)
     settings = _settings(args, env)
-    personal = _personal(args, env, settings)
     voice_id = settings.voice or voice.default_voice
     if voice_id not in voice.voices:
         raise CliError(
             f"there is no voice {voice_id!r}; `{PROG} voices` lists the voices", Exit.USAGE
         )
     work = _work_folder(args, env, source)
+    personal = _personal(args, env, settings, work)
     lacking_ai = _ai_lacks(env) if settings.ai else ""
     if lacking_ai:
         # before any work, so a run of an hour is not started in the belief that it asks.

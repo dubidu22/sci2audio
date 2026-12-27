@@ -47,7 +47,7 @@ from sci2audio.app.chunks import cache_size
 from sci2audio.app.claude import HOST as CLAUDE_HOST
 from sci2audio.app.claude import KEY_VARIABLE
 from sci2audio.app.cost import CHEAPER_MODEL, MODEL_NAMES, PRICES, PRICES_DATE
-from sci2audio.app.personal import read_list
+from sci2audio.app.personal import read_overrides, read_rules
 from sci2audio.app.placing import place
 from sci2audio.app.regenerate import Regeneration
 from sci2audio.app.report import FALLBACK_LANGUAGE_WARNING, report_language
@@ -67,6 +67,7 @@ from sci2audio.textprep import (
     Category,
     default_footnote_hint,
 )
+from sci2audio.textprep.acronyms import matching_entries
 from sci2audio.voices import (
     DEFAULT_VOICE,
     DEFAULT_VOICES,
@@ -156,6 +157,7 @@ from sci2audio.web.player import (
     chapter_data,
     continued_position,
     kept_position,
+    load_document,
     placed_position,
     player_of,
 )
@@ -1658,7 +1660,7 @@ def _prepare(
         kinds_empty=[view for view in kinds if not view.total],
         ai_decided=_decided_as_printed(report),
         kinds_empty_open=_fold_open(view for view in kinds if not view.total),
-        personal_list=_personal_list(state),
+        personal_list=_personal_list(state, found, book),
         acronyms=_acronyms(s, found, chapters, full_uses, scope) if report else None,
         chapters=chapters,
         ordered_chapters=ordered,
@@ -1782,16 +1784,39 @@ def _spoken_with(book: Audiobook) -> str | None:
 _DEFAULTS = JobSettings()
 
 
-def _personal_list(state: ServerState) -> dict[str, str] | None:
+def _personal_list(
+    state: ServerState, document: StoredDocument, book: Audiobook
+) -> dict[str, Any] | None:
     if state.config.outside:
         return None
     folder = state.config.config_file.parent
     problem = ""
+    pending = False
+    rows = []
     try:
-        read_list(folder)
+        rows = [
+            {"language": lang, "short": short, "fields": fields}
+            for (lang, short), fields in read_overrides(document.folder).items()
+        ]
+        rules = read_rules(folder, document.folder)
+        record = book.look.audio.record
+        if rules or (record and record.personal):
+            matched = matching_entries(load_document(document.folder), rules)
+            if record:
+                pending = set(matched) != set(record.personal)
+            used = {(entry.language, entry.short) for entry in matched}
+            for row in rows:
+                row["unused"] = (row["language"], row["short"]) not in used
+    except PlayerError:
+        pass  # before the first successful analysis there is no text to match
     except ValueError as error:
         problem = str(error)
-    return {"file": str(folder / "abbreviations.toml"), "problem": problem}
+    return {
+        "pending": pending,
+        "rows": rows,
+        "file": str(folder / "abbreviations.toml"),
+        "problem": problem,
+    }
 
 
 def _acronym_choice(

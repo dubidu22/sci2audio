@@ -58,7 +58,9 @@ def choose_expansions(
     if scope not in ACRONYM_SCOPES:
         raise ValueError(f"scope must be one of {', '.join(ACRONYM_SCOPES)}, got {scope!r}")
     document = run.document
-    preferences = {entry.short: entry.say for entry in personal}
+    preferences = {entry.short: entry.say for entry in personal if entry.pronunciation}
+    frequency = {entry.short: entry.full for entry in personal}
+    corrected = {entry.short for entry in personal if entry.source == "document"}
     found: dict[Span, tuple[int, Heard]] = {}
     for number, outcome in enumerate(run.outcomes):
         edit = outcome.edit
@@ -67,7 +69,9 @@ def choose_expansions(
             form = text[edit.span.start : edit.span.end]
             say = preferences.get(form, preferences.get(form.removesuffix("s")))
             said = heard(text, edit, document.language, say)
-            if said is not None:
+            # A different paper definition is not a hearing of a correction.
+            # The selected long form still counts as written text.
+            if said is not None and not (said.definition and said.short in corrected):
                 found[edit.span] = (number, said)
     forms: dict[str, set[str]] = {}
     for _, said in found.values():
@@ -85,7 +89,13 @@ def choose_expansions(
         if scope == "chapter":
             counts = {}
         for _, short, number in _hearings(run, pieces, chapter, found, written, code):
-            if number is not None and short not in spelled and counts.get(short, 0) >= full_uses:
+            mode = frequency.get(short, "default")
+            if number is not None and (
+                mode == "never"
+                or (
+                    mode == "default" and short not in spelled and counts.get(short, 0) >= full_uses
+                )
+            ):
                 kept.add(number)
             else:
                 counts[short] = counts.get(short, 0) + 1
@@ -98,7 +108,8 @@ def choose_expansions(
             continue
         outcomes.append(replace(outcome, status=Status.KEPT_SHORT))
         edit = outcome.edit
-        say = preferences.get(found[edit.span][1].short)
+        key = found[edit.span][1].short
+        say = preferences.get(key, "letters" if key in spelled else None)
         short = said_when_kept_short(
             document.blocks[edit.span.block].text, edit, document.language, say
         )

@@ -202,6 +202,75 @@ function json(method, body) {
   return { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) };
 }
 
+function documentGlossary(id, wire) {
+  const box = document.getElementById("document-glossary");
+  if (!box) return;
+  const control = key => document.getElementById("override-" + key);
+  const keys = ["meaning", "full", "say"];
+  const status = control("status");
+  const language = control("language");
+  const short = control("short");
+  let rows = JSON.parse(box.dataset.rows);
+  const selected = row => row.language === language.value && row.short === short.value.trim();
+  function load() {
+    const row = rows.find(selected);
+    for (const key of keys) control(key).value = row?.fields[key] || "";
+    control("reset").disabled = !row;
+  }
+  function show() {
+    control("saved").replaceChildren(...rows.map(row => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "sm";
+      button.textContent = row.short + " · " + row.language.toUpperCase() + (row.unused ? " · " + box.dataset.unused : "");
+      button.addEventListener("click", () => {
+        language.value = row.language;
+        short.value = row.short;
+        load();
+        control("meaning").focus();
+      });
+      return button;
+    }));
+    load();
+  }
+  async function save(reset) {
+    const fields = {};
+    if (!reset) {
+      for (const key of keys) {
+        const value = control(key).value.trim();
+        if (value) fields[key] = value;
+      }
+    }
+    const row = { language: language.value, short: short.value.trim(), fields };
+    box.disabled = true;
+    try {
+      await send("/api/v1/documents/" + id + "/abbreviation", json("PUT", row));
+      rows = rows.filter(other => !selected(other));
+      if (Object.keys(fields).length) rows.push(row);
+      show();
+      status.textContent = status.dataset.saved;
+    } catch (error) {
+      status.textContent = explain(error);
+    } finally {
+      box.disabled = false;
+      short.focus();
+    }
+  }
+  short.addEventListener("change", load);
+  language.addEventListener("change", load);
+  wire(control("save"), () => save(false));
+  wire(control("reset"), () => save(true));
+  show();
+  function reveal() {
+    if (location.hash === "#document-glossary") {
+      box.closest("details").open = true;
+      box.focus();
+    }
+  }
+  window.addEventListener("hashchange", reveal);
+  reveal();
+}
+
 function reloadAt(hash) {
   history.replaceState(null, "", `${location.pathname}#${hash}`);
   location.reload();
@@ -1715,6 +1784,7 @@ function documentPage(draft) {
   wire(all, () => { chosen("chapter").forEach((c) => { c.checked = true; }); refresh(); });
   wire(none, () => { chosen("chapter").forEach((c) => { c.checked = false; }); refresh(); });
 
+  documentGlossary(id, wire);
   const personalChoice = () => document.getElementById("ignore-personal")?.checked
     ? { ignore_personal: true } : {};
   async function analyse(settings) {

@@ -1338,6 +1338,28 @@ def open_config_folder(folder: Path) -> None:
     subprocess.run([command, str(folder)], timeout=10, check=True)  # noqa: S603
 
 
+@router.put(
+    "/documents/{document_id}/abbreviation", status_code=204, responses=_errors(403, 404, 422, 500)
+)
+def change_abbreviation(state: State, document_id: str, body: models.AbbreviationIn) -> Response:
+    """Replace one local glossary preference, leaving the current book intact."""
+    from sci2audio.app.personal import save_override
+
+    if state.config.outside:
+        raise ApiError(403, "forbidden", "Unavailable in the standalone player")
+    document = _document(state, document_id)
+    with state.store.unchanged(document.id) as still:
+        if still is None:
+            raise ApiError(404, "not-found", "Open the document again")
+        try:
+            save_override(document.folder, body.language, body.short, body.fields)
+        except ValueError as error:
+            raise ApiError(422, "invalid-settings", str(error)) from error
+        except OSError as error:
+            raise ApiError(500, "write-failed", str(error)) from error
+    return Response(status_code=204)
+
+
 @router.post("/abbreviations/folder", status_code=204, responses=_errors(403, 500))
 def show_abbreviation_folder(state: State) -> Response:
     """Create an empty list if absent and show its folder in the file manager."""
@@ -1714,7 +1736,7 @@ def start_job(state: State, lookup: Lookup, body: models.JobIn) -> models.JobOut
                 state.runner,
                 document,
                 settings,
-                personal=() if body.ignore_personal else state.personal(settings),
+                personal=() if body.ignore_personal else state.personal(settings, document),
             )
     # the check and the start are one step against a removal (D-356): either the job runs
     # before the removal looks for one (409 there), or the removal began and this is 404

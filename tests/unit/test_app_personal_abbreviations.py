@@ -224,3 +224,100 @@ def test_a_german_term_kept_short_for_grammar_uses_the_listeners_pronunciation()
     )
     assert spoken_text(result.run.script()) == "Die M.L gilt."
     assert result.glossary().terms[0].uses[0].heard == "short"
+
+
+def test_sparse_overrides_inherit_reset_and_stay_with_one_book(tmp_path: Path) -> None:
+    from sci2audio.app.personal import read_overrides, read_rules, save_override
+
+    work = tmp_path / "work"
+    work.mkdir()
+    (tmp_path / "abbreviations.toml").write_text(
+        'version=1\n[[entry]]\nlanguage="en"\nshort="ML"\n'
+        'meaning="machine learning"\nsay="letters"\n'
+    )
+    doc = make_document([(BlockKind.PARAGRAPH, "Use ML and ML.")], "en")
+
+    def script(folder: Path) -> str:
+        return spoken_text(
+            prepare_script(doc, JobSettings(), personal=read_rules(tmp_path, folder)).run.script()
+        )
+
+    save_override(work, "en", "ML", {"full": "never"})
+    assert script(work) == "Use M.L and M.L."
+    assert script(tmp_path) == "Use machine learning and M.L."
+    save_override(work, "en", "ML", {"full": "always", "meaning": "my label"})
+    assert script(work) == "Use my label and my label."
+    save_override(work, "de", "ML", {"say": "voice"})
+    save_override(work, "en", "ML", {})
+    assert script(work) == script(tmp_path)
+    assert read_overrides(work) == {("de", "ML"): {"say": "voice"}}
+    path = work / "glossary-overrides.json"
+    path.write_text('{"version":99}')
+    with pytest.raises(ValueError, match="expected version"):
+        save_override(work, "en", "ML", {"say": "voice"})
+    assert path.read_text() == '{"version":99}'
+
+
+@pytest.mark.parametrize(
+    "paper", ["Maximum likelihood (ML).", "Maximum likelihood (ML) and machine learning (ML)."]
+)
+def test_document_meaning_keeps_definitions_and_counts_its_own_uses(
+    tmp_path: Path, paper: str
+) -> None:
+    from sci2audio.app.personal import read_rules, save_override
+
+    doc = make_document([(BlockKind.PARAGRAPH, paper + " We use ML and ML.")], "en")
+    save_override(tmp_path, "en", "ML", {"meaning": "my label"})
+    result = prepare_script(doc, JobSettings(), personal=read_rules(tmp_path, tmp_path))
+    assert spoken_text(result.run.script()).endswith("We use my label and ML.")
+    *author, own = result.glossary().terms
+    assert len(author) == paper.count("(ML)")
+    assert all(len(term.uses) == 1 for term in author)
+    assert own.provenance == "document"
+    assert [use.heard for use in own.uses] == ["full", "short"]
+
+
+def test_pronunciation_alone_keeps_the_paper_meaning(tmp_path: Path) -> None:
+    from sci2audio.app.personal import read_rules, save_override
+
+    doc = make_document([(BlockKind.PARAGRAPH, "Maximum likelihood (ML). Use ML.")], "en")
+    save_override(tmp_path, "en", "ML", {"say": "letters"})
+    result = prepare_script(doc, JobSettings(), personal=read_rules(tmp_path, tmp_path))
+    assert spoken_text(result.run.script()).endswith("Use M.L.")
+    assert result.glossary().terms[0].source == "paper"
+    from sci2audio.textprep import glossary_data, glossary_from_data
+
+    data = glossary_data(result.glossary())
+    assert data["version"] == 2
+    assert glossary_from_data(data) == result.glossary()
+
+
+def test_never_spells_a_homonym_unless_the_listener_chooses_voice(tmp_path: Path) -> None:
+    from sci2audio.app.personal import read_rules, save_override
+
+    doc = make_document([(BlockKind.PARAGRAPH, "Use AIM and AIM.")], "en")
+    for choice, expected in [({}, "Use A.I.M and A.I.M."), ({"say": "voice"}, "Use AIM and AIM.")]:
+        save_override(tmp_path, "en", "AIM", {"meaning": "my label", "full": "never", **choice})
+        result = prepare_script(doc, JobSettings(), personal=read_rules(tmp_path, tmp_path))
+        assert spoken_text(result.run.script()) == expected
+
+
+def test_switch_off_does_not_validate_or_record_unused_meanings() -> None:
+    from sci2audio.textprep import Category
+
+    doc = make_document([(BlockKind.PARAGRAPH, "Use ML.")], "en")
+    settings = JobSettings(switched_off=frozenset({Category.ACRONYMS}))
+    result = prepare_script(doc, settings, personal=(Abbreviation("en", "ML", "use 5 km"),))
+    assert result.context.personal == ()
+
+
+def test_an_override_choosing_voice_wins_over_the_list_even_on_a_paper_term(tmp_path: Path) -> None:
+    from sci2audio.app.personal import read_rules, save_override
+
+    (tmp_path / "abbreviations.toml").write_text(
+        'version=1\n[[entry]]\nlanguage="en"\nshort="BERT"\nmeaning="my list"\nsay="letters"\n'
+    )
+    doc = make_document([(BlockKind.PARAGRAPH, "Big English Reading Test (BERT). Use BERT.")], "en")
+    save_override(tmp_path, "en", "BERT", {"say": "voice"})
+    result = prepare_script(doc, JobSettings(), personal=read_rules(tmp_path, tmp_path))
+    assert spoken_text(result.run.script()).endswith("Use BERT.")

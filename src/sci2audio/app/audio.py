@@ -132,6 +132,7 @@ from sci2audio.output.ffmpeg import LOCAL_ONLY
 from sci2audio.textprep import (
     BUILT_IN_STEPS,
     DEFAULT_MAX_CHARS,
+    Category,
     TextStep,
     Utterance,
 )
@@ -774,7 +775,11 @@ def run_audio_job(
                 "run the voice download for that language"
             )
         book = book_info(document)
-        personal = matching_entries(document, personal)
+        personal = (
+            ()
+            if Category.ACRONYMS in settings.switched_off
+            else matching_entries(document, personal)
+        )
         made = MadeWith.for_run(settings, voice, voice_id, output_settings, book, personal)
         key = made.key
         chosen, ignored = selected(find_chapters(document), settings.chapters)
@@ -1204,7 +1209,11 @@ def finished_audiobook(
         book = book_info(document)
         output_settings = replace(output_settings or JOB_OUTPUT, subtitles=settings.subtitles)
         voice_id = voice.voice_for(settings.voice, document_language(document))
-        personal = matching_entries(document, personal)
+        personal = (
+            ()
+            if Category.ACRONYMS in settings.switched_off
+            else matching_entries(document, personal)
+        )
         made = MadeWith.for_run(settings, voice, voice_id, output_settings, book, personal)
         chosen, _ = selected(find_chapters(document), settings.chapters)
         vouched = _vouched(record)

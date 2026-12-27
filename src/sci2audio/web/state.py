@@ -25,7 +25,7 @@ from sci2audio.app.audiobook import FileMemory
 from sci2audio.app.chooser import DeciderSource
 from sci2audio.app.files import real_folder
 from sci2audio.app.keystore import KeyStore
-from sci2audio.app.personal import read_list
+from sci2audio.app.personal import read_rules
 from sci2audio.app.projects import Moved, mark_project_caches, migrate_all
 from sci2audio.app.regenerate import Regeneration
 from sci2audio.app.updates import STATE_NAME, UpdateCheck
@@ -195,11 +195,11 @@ class ServerState:
             self.config.config_file.parent / STATE_NAME, available=not self.config.outside
         )
 
-    def personal(self, settings: JobSettings) -> tuple[Abbreviation, ...]:
+    def personal(self, settings: JobSettings, document: StoredDocument) -> tuple[Abbreviation, ...]:
         if self.config.outside or Category.ACRONYMS in settings.switched_off:
             return ()
         try:
-            return read_list(self.config.config_file.parent)
+            return read_rules(self.config.config_file.parent, document.folder)
         except ValueError as error:
             raise ApiError(422, "invalid-settings", str(error)) from error
 
@@ -223,7 +223,7 @@ class ServerState:
             self.kept.source(),
             overwrite=overwrite,
             positions=self.positions,
-            personal=() if ignore_personal else self.personal(settings),
+            personal=() if ignore_personal else self.personal(settings, document),
             keep_settings=keep_settings,
             on_failure=self.kept.dispose,
             decider=self.decider,
@@ -243,7 +243,7 @@ class ServerState:
             self.kept.source(),
             overwrite=True,
             positions=self.positions,
-            personal=self.personal(settings),
+            personal=self.personal(settings, document),
             output_settings=again.output,
             into=again.folder,
             again=again.found,

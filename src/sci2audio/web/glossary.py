@@ -29,6 +29,8 @@ class TermRow:
     page: str
     chapter: str
     provenance: str = "paper"
+    say: str = ""
+    frequency: str | None = None
 
 
 def glossary_of(work: Path) -> Glossary | None:
@@ -48,12 +50,17 @@ def term_rows(glossary: Glossary, chapters: Iterable[tuple[int, int, str]]) -> l
     rows = []
     for term in glossary.terms:
         at = term.defined_at
+        say = term.say if term.frequency is not None else ""
         if at is None:
-            rows.append(TermRow(term.short, term.long, "", "", term.provenance))
+            rows.append(
+                TermRow(term.short, term.long, "", "", term.provenance, say, term.frequency)
+            )
             continue
         page = at.printed_page or ("" if at.page is None else str(at.page))
         chapter = next((title for start, end, title in spans if start <= at.block < end), "")
-        rows.append(TermRow(term.short, term.long, page, chapter))
+        rows.append(
+            TermRow(term.short, term.long, page, chapter, term.provenance, say, term.frequency)
+        )
     return rows
 
 
