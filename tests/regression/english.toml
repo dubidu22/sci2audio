@@ -14603,3 +14603,45 @@ expected = [
     "So not A holds.",
     "So ¬ A holds.",
 ]
+
+[[case]]
+id = "en-feet-and-inches-with-stops"
+audit = 0
+issue = 2870
+language = "en"
+goal = "A height in feet and inches written with full stops is read in one go (#2870)"
+blocks = [
+    { kind = "paragraph", text = "The rod is 5 ft. 3 in. long." },
+    { kind = "paragraph", text = "They had 5 ft. 3 in. of rain." },
+    { kind = "paragraph", text = "They had 3 ft. 1 in. of snow." },
+    { kind = "paragraph", text = "He was 6 ft. 2 in. He left." },
+]
+expected = [
+    "The rod is 5 feet 3 inches long.",
+    "They had 5 feet 3 inches of rain.",
+    "They had 3 feet 1 inch of snow.",
+    "He was 6 feet 2 inches. He left.",
+]
+
+[[case]]
+id = "en-patient-dose-capitals-and-folios"
+audit = 0
+issue = 2870
+language = "en"
+goal = "A patient, a dose's way in capitals and a manuscript's leaves (#2870)"
+blocks = [
+    { kind = "paragraph", text = "The pt. was seen at noon." },
+    { kind = "paragraph", text = "This was the pt. of no return." },
+    { kind = "paragraph", text = "He got 500 mg PO daily and 2 g IV once." },
+    { kind = "paragraph", text = "The note is on fol. 12r of the book." },
+    { kind = "paragraph", text = "The psalter fills fols. 12r-13v and f. 20v." },
+    { kind = "paragraph", text = "See Smith, p. 12 f. for this." },
+]
+expected = [
+    "The patient was seen at noon.",
+    "This was the pt. of no return.",
+    "He got 500 milligrams by mouth daily and 2 grams intravenously once.",
+    "The note is on folio 12r of the book.",
+    "The psalter fills folios 12r to 13v and folio 20v.",
+    "See Smith, p. 12 f. for this.",
+]

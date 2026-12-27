@@ -67,8 +67,40 @@ _AND_MORE = (
     ),
     " plus",
 )
+# a leaf's front or back: "12r", "13v"
+_LEAF = r"\d{1,3}[rv](?!\w)"
+_DOSED = (
+    r"(?<![\w.,])\d[\d.,]*\s?(?:m?g|[\u00b5\u03bcm]cg|[\u00b5\u03bc]g|mL|ml|IU|units?|tablets?)\s"
+)
 _ENGLISH = (
     _AND_MORE,
+    # "5 ft. 3 in. of rain": neither full stop ends a sentence (#2870)
+    (re.compile(r"(?<=\d\sft)(?P<short>\.)(?=\s(?:\d|1[01])\sin(?!\w))"), ""),
+    (
+        re.compile(
+            r"\b(?:ft\.?|feet)\s(?:[02-9]|1[01])\s(?P<short>in\.)"
+            r"(?=\s(?!(?:long|wide|thick|tall|high|deep|across|in\sdiameter)\b)[a-z])"
+        ),
+        "inches",
+    ),
+    (
+        re.compile(
+            r"\b(?:ft\.?|feet)\s1\s(?P<short>in\.)"
+            r"(?=\s(?!(?:long|wide|thick|tall|high|deep|across|in\sdiameter)\b)[a-z])"
+        ),
+        "inch",
+    ),
+    # "the pt. was seen", "500 mg PO", "fol. 12r-13v" (#2870)
+    (re.compile(r"(?<=\b[Tt]he\s)(?P<short>pt\.)(?=\s(?!of\b)[a-z])"), "patient"),
+    (re.compile(rf"{_DOSED}(?P<short>PO)(?!\w)"), "by mouth"),
+    (re.compile(rf"{_DOSED}(?P<short>IV)(?!\w|\s(?:and|or|to)\s[IVX])"), "intravenously"),
+    (re.compile(rf"(?<![\w.])(?P<short>fol\.|f\.)(?=\s?{_LEAF}(?!\s?[\u2013-]\s?\d))"), "folio"),
+    (re.compile(rf"(?<![\w.])(?P<short>fols\.|ff\.)(?=\s?{_LEAF})"), "folios"),
+    (
+        re.compile(rf"(?<![\w.])(?P<short>fol\.|f\.)(?=\s?{_LEAF}\s?[\u2013-]\s?\d)"),
+        "folios",
+    ),
+    (re.compile(rf"(?<!\w){_LEAF}(?P<short>\s?[\u2013-]\s?)(?={_LEAF})"), " to "),
     (re.compile(r"(?<![\w.])(?P<short>a\.\s?k\.\s?a\.|aka)(?!\w)"), "also known as"),
     (re.compile(r"(?<=\()(?P<short>trans\.\s)(?=[A-Z])"), "translated by "),
     # "the #1 cause", "1st-3rd grade" (#2832)
@@ -225,7 +257,76 @@ _NO_COUNT = re.compile(
 
 # a person's title, a week, a death and a count with no number before it (#2753); "Fr., 5.3."
 # and "Fr. 5.3." are the day
+# "i. v." starts no longer form, but another way or "u." may follow it: "p. o. u. i. v."
+_NO_LONGER = r"(?!\s?(?!u\.|p\.\s?o\.|i\.\s?v\.|s\.\s?c\.|v\.\s?Chr|z\.\s?Hd)[^\W\d]\.)"
+_MONTHS = "Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember"
+# a name after a short form, and no new sentence: "Bhf. Zoo", but "am Bhf. Dort"
+_A_NAME = (
+    r"(?!(?:Der|Die|Das|Dem|Den|Er|Sie|Es|Wir|Ich|Man|Dann|Danach|Dort|Da|Hier|In|Im|Am|An|Auf"
+    r"|Ein|Eine|Einen|Einem|Auch|Doch|Und|Aber|Als|Nach|Von|Vom|Mit|Für|Bei|Seit|Sein|Seine|Ihr"
+    r"|Ihre|Diese[rsnm]?|Alle|Wenn|Weil|So|Nun|Heute|Später|Zu|Zum|Zur|Um|Bis|Ab|Aus)\b)"
+    r"[A-ZÄÖÜ][a-zäöüß]"
+)
+_FORMER = (
+    r"\b(?:Oberst|Oberstleutnant|Hauptmann|Major|Leutnant|Admiral|Botschafter(?:in)?"
+    r"|Direktor(?:in)?|Richter(?:in)?|Bürgermeister(?:in)?|General\w*|\w*[Mm]inister(?:in)?"
+    r"|\w*[Kk]anzler(?:in)?|\w*[Pp]räsident(?:in)?|Staatssekretär(?:in)?)\s"
+)
 _GERMAN = (
+    # a month, a year, a thousand years (#2870)
+    (re.compile(r"(?<=\d\.\s)(?P<short>d\.\s?M\.)(?!\w)"), "dieses Monats"),
+    (
+        re.compile(
+            rf"\b(?:{_MONTHS}|Anfang|Mitte|Ende|Frühjahr|Frühling|Sommer|Herbst|Winter|Quartal"
+            r"|Halbjahr)\s(?P<short>d\.\s?J\.)(?!\w)"
+        ),
+        "dieses Jahres",
+    ),
+    (re.compile(r"(?<=\d\.\s)(?P<short>Jts\.)(?!\w)"), "Jahrtausends"),
+    (re.compile(r"(?<=\d\.\s)(?P<short>Jt\.)(?!\w)"), "Jahrtausend"),
+    # a patient whose article tells the number; "die Pat." may be one or several
+    (
+        re.compile(rf"(?:(?<=\bDer\s)|(?<=\b[Ee]in\s))(?P<short>Pat\.)(?!\w|\s{_A_NAME})"),
+        "Patient",
+    ),
+    (
+        re.compile(rf"(?:(?<=\bDer\s)|(?<=\b[Ee]in\s))(?P<short>Pat\.\s)(?={_A_NAME})"),
+        "Patient ",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Dd]e[mns]|[Ee]ine[mns]|[Aa]lle[nr]?|[Vv]iele[nr]?|[Ee]inige[nr]?|[Mm]ehrere[nr]?)"
+            r"\s(?P<short>Pat\.)(?!\w)"
+        ),
+        "Patienten",
+    ),
+    (re.compile(rf"(?<![\w.])(?P<short>p\.\s?o\.){_NO_LONGER}"), "per os"),
+    # a manuscript's leaves, a letter's reader, a station, a direction, an office left
+    (re.compile(rf"(?<![\w.])(?P<short>Bl\.)(?=\s?{_LEAF})"), "Blatt"),
+    (re.compile(rf"(?<![\w.])(?P<short>[Ff]ols?\.)(?=\s?{_LEAF})"), "Folio"),
+    (re.compile(rf"(?<!\w){_LEAF}(?P<short>\s?[\u2013-]\s?)(?={_LEAF})"), " bis "),
+    (re.compile(rf"(?<![\w.])(?P<short>z\.\s?Hd\.)(?!\w|\s{_A_NAME})"), "zu Händen"),
+    (re.compile(rf"(?<![\w.])(?P<short>z\.\s?Hd\.\s)(?={_A_NAME})"), "zu Händen "),
+    (re.compile(rf"(?<![\w.])(?<!\b[Dd]es\s)(?P<short>Bhf\.)(?!\w|\s{_A_NAME})"), "Bahnhof"),
+    (re.compile(rf"(?<![\w.])(?<!\b[Dd]es\s)(?P<short>Bhf\.\s)(?={_A_NAME})"), "Bahnhof "),
+    (
+        re.compile(r"\b(?:nörd|süd|öst|west)l(?:\.|ich)\s(?P<short>v\.\s)(?=[A-ZÄÖÜ])"),
+        "von ",
+    ),
+    (re.compile(rf"{_FORMER}(?P<short>a\.\s?D\.)(?!\w|\s{_A_NAME})"), "außer Dienst"),
+    (re.compile(rf"{_FORMER}(?P<short>a\.\s?D\.\s)(?={_A_NAME})"), "außer Dienst "),
+    (
+        re.compile(
+            rf"\b(?:Pfarrer|Lehrer|Pastor|Professor)(?:in)?\s(?P<short>i\.\s?R\.)(?!\w|\s{_A_NAME})"
+        ),
+        "im Ruhestand",
+    ),
+    (
+        re.compile(
+            rf"\b(?:Pfarrer|Lehrer|Pastor|Professor)(?:in)?\s(?P<short>i\.\s?R\.\s)(?={_A_NAME})"
+        ),
+        "im Ruhestand ",
+    ),
     (re.compile(r"(?<![\w.])(?P<short>Vit\.\s)(?=[A-EK]\d{0,2}(?!\w))"), "Vitamin "),  # (#2828)
     (re.compile(r"(?<![\w.])(?P<short>Z\.\s?n\.\s)(?=[A-Z\u00c4\u00d6\u00dc])"), "Zustand nach "),
     # "\u00fcbers. v. Kurz" (#2826)
@@ -348,7 +449,7 @@ _GERMAN = (
     # people counted, a time, and how a drug is given (#2772)
     (re.compile(r"(?:(?<=\d\s)|(?<=Mio\.\s)|(?<=Millionen\s))(?P<short>Einw\.)"), "Einwohner"),
     (re.compile(r"(?<![\w.])(?P<short>gg\.)(?=\s\d{1,2}(?:[:.]\d\d)?\sUhr)"), "gegen"),
-    (re.compile(r"(?<![\w.])(?P<short>i\.\s?v\.)(?!\s?\w\.)"), "intravenös"),
+    (re.compile(rf"(?<![\w.])(?P<short>i\.\s?v\.){_NO_LONGER}"), "intravenös"),
     (re.compile(r"(?<![\w.])(?P<short>s\.c\.)(?!\s?\w\.)"), "subkutan"),
     # a town by its river, a ruling, a semester, a type's Roman number (#2764)
     (re.compile(r"(?<=\bFrankfurt)(?P<short>/(?:Main(?!\w)|M\.)|\sa\.\s?M\.)"), " am Main"),
@@ -427,6 +528,7 @@ _DIAGNOSIS = (
     r"|tumor|fraktur|sepsis|sarkom|lymphom|syndrom|insuffizienz|ruptur|thrombose|sklerose|zirrhose"
     r"|tuberkulose|psychose|apoplex)(?!\w)"
 )
+_OF_THE = r"\b[Dd]es\s\d{1,2}\.(?:(?:\s(?:und|bis|oder|u\.)\s|\s?[\u2013-]\s?)\d{1,2}\.)?\s"
 _BEFORE_THE_LIST = (
     (re.compile(rf"(?<![\w.])(?P<short>V\.\s?a\.\s)(?={_DIAGNOSIS})"), "Verdacht auf "),  # (#2828)
     # "Die S. 12\u201315 fehlen" (#2812)
@@ -445,6 +547,10 @@ _BEFORE_THE_LIST = (
         ),
         "Erwachsene",
     ),
+    # "auf 37 °C erw.", "des 3. Jh." (#2870)
+    (re.compile(r"(?:°\s?C|Grad\sCelsius)\s(?P<short>erw\.)(?!\s(?:Aufl|Ausg)|\w)"), "erwärmt"),
+    (re.compile(rf"{_OF_THE}(?P<short>Jh\.)(?!\w)"), "Jahrhunderts"),
+    (re.compile(rf"{_OF_THE}(?P<short>Jt\.)(?!\w)"), "Jahrtausends"),
     (re.compile(r"\b(?:pro|je)\s(?P<short>Pers\.)"), "Person"),  # the list reads "Personen" (#2783)
     (re.compile(r"(?<![\w.])(?P<short>Lsg\.\s)(?=(?:[A-Z]|\d+)(?!\w))"), "Lösung "),  # "Lsg. A"
     (
@@ -495,6 +601,46 @@ _NOT_SIGNIFICANT = re.compile(
     r"(?<![\w.])(?P<short>n\.\s?s\.\s)(?=(?:Effekte?n?|Unterschiede?n?|Ergebnisse?n?|Trends?"
     r"|Korrelation(?:en)?|Interaktion(?:en)?|Zusammenh[aä]nge?n?|Anstieg|Abnahme|Zunahme)(?!\w))"
 )
+
+
+# "Karl d. Gr.", "Cranach d. Ä.", "Bruegel d. J.": only after a name known with a byname, as "der
+# Bericht d. J." is a year. The byname takes the case of its name, which a preposition or the
+# name's own ending tells; else it is read as the subject's (#2870)
+_WOMEN = r"Katharina|Agrippina|Faustina|Drusilla|Julia"
+_NAMES = (
+    r"Karl|Friedrich|Otto|Alexander|Konstantin|Peter|Theoderich|Iwan|Gregor|Leo|Ludwig|Albrecht"
+    r"|Alfred|Knut|Kasimir|Stefan|Stephan|Justinian|Sargon|Gustav\sAdolf|Cranach|Holbein"
+    r"|Bruegel|Brueghel|Breughel|Merian|Teniers|Moltke|Pitt|Seneca|Scipio|Cato"
+)
+_NAMES_IN_S = (
+    r"Herodes|Kyros|Dareios|Ramses|Antiochos|Mithridates|Pompeius|Theodosius|Basilius|Albertus"
+    r"|Plinius|Drusus|Dionysios"
+)
+_BYNAME = re.compile(
+    r"(?:(?<!\w)(?P<before>[a-zäöüß]+|[A-ZÄÖÜ][a-zäöüß]{1,5})\s)?(?:[A-ZÄÖÜ][a-zäöüß]+\s)??"
+    rf"(?<!\w)(?:(?P<woman>{_WOMEN})|{_NAMES}|{_NAMES_IN_S})(?P<owns>s(?=[\s,]))?"
+    r"(?:\s[IVX]+\.)?,?\s\(?(?P<short>d\.\s?(?P<which>Gr|Ä|J)\.)(?!\w)"
+)
+_BYNAMES = {"Gr": "Große", "Ä": "Ältere", "J": "Jüngere"}
+_DATIVE = {"von", "unter", "mit", "bei", "nach", "seit", "zu", "vor", "gegenüber", "neben"}
+_ACCUSATIVE = {"für", "gegen", "durch", "ohne", "um", "über"}
+_UNTOLD = {"an", "auf", "in", "hinter", "zwischen"}  # dative or accusative
+
+
+def _bynames(text: str) -> Iterator[ShortForm]:
+    for match in _BYNAME.finditer(text):
+        before, woman = (match["before"] or "").lower(), match["woman"] is not None
+        if before in _UNTOLD:
+            continue
+        if match["owns"] or before == "des":
+            article, ending = "der" if woman else "des", "n"
+        elif before in _DATIVE:
+            article, ending = "der" if woman else "dem", "n"
+        elif before in _ACCUSATIVE:
+            article, ending = "die" if woman else "den", "" if woman else "n"
+        else:
+            article, ending = "die" if woman else "der", ""
+        yield ShortForm(*match.span("short"), f"{article} {_BYNAMES[match['which']]}{ending}")
 
 
 def certain_forms(text: str, language: str) -> Iterator[ShortForm]:
@@ -592,6 +738,7 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
             for match in _EXTENT.finditer(text)
             if not _NO_COUNT.search(text, max(0, match.start() - 40), match.start())
         ]
+        found += _bynames(text)
         found += [ShortForm(*m.span(), "im Sinne der") for m in _IN_THE_SENSE.finditer(text)]
     yield from sorted(found)
 

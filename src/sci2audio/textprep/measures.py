@@ -46,7 +46,7 @@ _FEET = re.compile(
     rf"(?<![\w.,°])(?P<feet>\d)(?P<f>{_ONE} ?)(?P<inches>\d|1[01])(?P<i> ?{_TWO})(?!\w)"
 )
 _FT_IN = re.compile(
-    rf"(?<=\d) (?:ft|feet|foot) (?P<inches>\d|1[01])(?P<i> in)(?={_TALL}|[.,;)]|\Z)"
+    rf"(?<=\d) (?:ft\.?|feet|foot) (?P<inches>\d|1[01])(?P<i> in)(?={_TALL}|[,;)]|\.(?! [a-z])|\Z)"
 )
 _INCHES = re.compile(
     rf"(?<![\w.,'′’°])(?P<inches>\d{{1,2}}(?:\.\d+)?)(?P<i>[\"″”])(?=(?P<tall>{_TALL})"
