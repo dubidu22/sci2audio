@@ -16,9 +16,10 @@ A definition stands inside one block (spec of #346, decisions 4 to 8):
 - each of its letters, in order, is the first letter of a word of the long form. The parts of
   a hyphenated word are words, and a part after a hyphen may give no letter ("pre-trained
   language models (PLMs)", a word split at a line end); so may a small word ("of", "and",
-  "for", "the", "in"; German "der", "des", "für", "und", "von"). Before the bracket the long
-  form starts at the start of the word that gives the first letter and is the shortest that
-  fits; inside it, it is the whole first item.
+  "for", "the", "in", "on"; German "der", "des", "für", "und", "von" and, for an English
+  name, all of the English ones but "in"). Before the bracket the long form starts at the
+  start of the word that gives the first letter and is the shortest that fits; inside it, it
+  is the whole first item.
 - before the bracket the long form may be printed as a list of three items or more, parted by
   commas and maybe "and" or "or" ("und", "oder") before its last item ("Western, Educated,
   Industrialized, Rich, and Democratic (WEIRD)", the ruling of 4 Dec 2026 on #1747): the list
@@ -87,8 +88,10 @@ from sci2audio.textprep.wordlists import acronym_list
 
 # words a long form may hold that give the short form no letter, by language
 SMALL_WORDS = {
-    "en": frozenset({"of", "and", "for", "the", "in"}),
-    "de": frozenset({"der", "des", "für", "und", "von"}),
+    "en": frozenset({"of", "and", "for", "the", "in", "on"}),
+    # and those of the English names a German text defines, "Intergovernmental Panel on Climate
+    # Change (IPCC)" (#2853); not "in", which is German too
+    "de": frozenset({"der", "des", "für", "und", "von", "of", "and", "for", "the", "on"}),
 }
 # words that may stand before the last item of a long form printed as a list, giving no letter
 LIST_WORDS = {

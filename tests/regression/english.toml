@@ -14405,3 +14405,20 @@ expected = [
     "At three months of age it stopped.",
     "It was stored at 25 degrees Celsius at 60% relative humidity.",
 ]
+
+[[case]]
+id = "definitions-with-on"
+audit = 0
+issue = 2853
+language = "en"
+goal = "\"on\" is a small word of a long form, as \"of\" and \"for\" are (#2853)"
+blocks = [
+    { kind = "paragraph", text = "The Intergovernmental Panel on Climate Change (IPCC) defines the term." },
+    { kind = "paragraph", text = "The International Joint Conference on Neural Networks (IJCNN) met." },
+    { kind = "paragraph", text = "The panel depends on climate models (PMX) here." },
+]
+expected = [
+    "The Intergovernmental Panel on Climate Change, abbreviated as IPCC, defines the term.",
+    "The International Joint Conference on Neural Networks, abbreviated as IJCNN, met.",
+    "The panel depends on climate models (PMX) here.",
+]
