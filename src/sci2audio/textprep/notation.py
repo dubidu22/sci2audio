@@ -901,8 +901,30 @@ def _after_a_label(text: str, start: int) -> bool:
     return lowered in labels or lowered in _PAGES or _is_abbreviation(text, word.end("word"), "en")
 
 
+# the words of a mark over a symbol (#2709). The units step knows them: the "m" of "5 m-hat" is
+# no metre on a second run
+OVER_EN = {
+    "\u0302": "hat",
+    "\u0303": "tilde",
+    "\u0304": "bar",
+    "\u0305": "bar",
+    "\u0307": "dot",
+    "\u20d7": "vector",
+}
+OVER_DE = {
+    "\u0302": "Dach",
+    "\u0303": "Tilde",
+    "\u0304": "quer",
+    "\u0305": "quer",
+    "\u0307": "Punkt",
+    "\u20d7": "Vektor",
+}
+
 # Roman numerals
-ROMAN = r"[IVX]{1,6}"
+# not a letter with a mark over it, printed or read: "Section \u00ce" is "Section I-hat" (#2895)
+_MARK_WORDS = "|".join(sorted({*OVER_EN.values(), *OVER_DE.values()}))
+_NO_MARK = rf"(?![\u0300-\u036f\u20d7]|-(?:{_MARK_WORDS})(?!\w))"
+ROMAN = r"[IVX]{1,6}" + _NO_MARK
 # a hyphen, an en dash, an em dash or any other dash (the Unicode hyphens, the figure dash,
 # the horizontal bar and the minus sign, as #1239 lists them for citations), spaced or not,
 # joins two numerals alike: the extracted text keeps the glyph a PDF had, not what a
@@ -1097,26 +1119,6 @@ _DOT = re.compile(
 )
 # "x\u22a4y", "(AB)\u22a4"
 _TRANSPOSED = re.compile(r"(?<=[^\W_)\]])\u22a4")
-
-
-# the words of a mark over a symbol (#2709). The units step knows them: the "m" of "5 m-hat" is
-# no metre on a second run
-OVER_EN = {
-    "\u0302": "hat",
-    "\u0303": "tilde",
-    "\u0304": "bar",
-    "\u0305": "bar",
-    "\u0307": "dot",
-    "\u20d7": "vector",
-}
-OVER_DE = {
-    "\u0302": "Dach",
-    "\u0303": "Tilde",
-    "\u0304": "quer",
-    "\u0305": "quer",
-    "\u0307": "Punkt",
-    "\u20d7": "Vektor",
-}
 
 
 def marked_symbols(language: str) -> str:

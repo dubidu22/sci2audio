@@ -13021,3 +13021,18 @@ expected = [
     "Johann Sebastian Bach schrieb es.",
     "Wir treffen uns in Hörsaal 3 um 10 Uhr.",
 ]
+
+[[case]]
+id = "de-ein-buchstabe-mit-zeichen-ist-keine-roemische-zahl"
+audit = 0
+issue = 2895
+language = "de"
+goal = "Ein Buchstabe mit einem Zeichen darüber ist ein Symbol, keine römische Zahl (#2895)"
+blocks = [
+    { kind = "paragraph", text = "Kapitel Î zeigt es." },
+    { kind = "paragraph", text = "Kapitel V̄ zeigt es." },
+]
+expected = [
+    "Kapitel I-Dach zeigt es.",
+    "Kapitel V-quer zeigt es.",
+]
