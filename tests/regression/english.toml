@@ -13895,3 +13895,30 @@ expected = [
     "The motor runs at 50 revolutions per second and draws 12 amperes at 230 volts.",
     "See panel 2 A at noon.",
 ]
+
+[[case]]
+id = "years-of-works-events-and-places"
+audit = 0
+issue = 2794
+language = "en"
+goal = "A year after the name of a work, an event or a place is a date of the text and stays; after an author's name it is a citation and goes (#2794)."
+blocks = [
+    { kind = "paragraph", text = "The battle of Waterloo (1815) ended it." },
+    { kind = "paragraph", text = "The Treaty of Versailles (1919) failed." },
+    { kind = "paragraph", text = "The novel Emma (1815) sold well." },
+    { kind = "paragraph", text = "He won in Paris (1924), London (1948) and Rome (1960)." },
+    { kind = "paragraph", text = "It rained in New York (1995)." },
+    { kind = "paragraph", text = "As Smith (2019) showed, it works." },
+    { kind = "paragraph", text = "The model of Lee (2015) fits." },
+    { kind = "paragraph", text = "It is shown in Smith (2019)." },
+]
+expected = [
+    "The battle of Waterloo (1815) ended it.",
+    "The Treaty of Versailles (1919) failed.",
+    "The novel Emma (1815) sold well.",
+    "He won in Paris (1924), London (1948) and Rome (1960).",
+    "It rained in New York (1995).",
+    "As Smith showed, it works.",
+    "The model of Lee fits.",
+    "It is shown in Smith.",
+]
