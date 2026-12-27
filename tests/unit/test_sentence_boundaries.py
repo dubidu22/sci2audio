@@ -37,6 +37,7 @@ NATURAL = {
     "acl2023-hardt-ellipsis": "papers/acl2023-hardt-ellipsis.pdf",
     "acl2023-chi-plue": "papers/acl2023-chi-plue.pdf",
     "arxiv2017-maass-privacyscore": "papers/arxiv2017-maass-privacyscore.pdf",
+    "zfpp2026-bartmann-klimaethik": "papers/zfpp2026-bartmann-klimaethik.pdf",
     "sci2audio-sample-plain": "text/sci2audio-sample-plain.txt",
     "sci2audio-sample-note": "markdown/sci2audio-sample-note.md",
     "sci2audio-beispiel-text": "text/sci2audio-beispiel-text.txt",

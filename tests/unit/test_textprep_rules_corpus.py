@@ -43,7 +43,7 @@ IDS = [paper.stem for paper in PAPERS]
 # Corpus tests that skip the German paper until the step they check speaks German, with the
 # Issue that teaches it (#235, D-509); that Issue removes the entries. Empty since #212: the
 # notice and footnote steps speak German.
-GERMAN_PAPERS = {"arxiv2017-maass-privacyscore"}
+GERMAN_PAPERS = {"arxiv2017-maass-privacyscore", "zfpp2026-bartmann-klimaethik"}
 GERMAN_LATER: dict[str, int] = {}
 # Truth items layout does not find yet, as (paper, heading or caption label), each with the
 # Issue that finds it. The IEEE sample's "TABLE I" is found since #1765; no heading since

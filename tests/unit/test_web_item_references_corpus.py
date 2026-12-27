@@ -55,8 +55,8 @@ def document(path: Path) -> Document:
     return build_document(READERS[path.suffix](path))
 
 
-def test_the_corpus_holds_19_samples() -> None:
-    assert len(SAMPLES) == 19
+def test_the_corpus_holds_20_samples() -> None:
+    assert len(SAMPLES) == 20
     assert set(COUNTS) <= {path.stem for path in SAMPLES}
     assert sum(sum(counts) for counts in COUNTS.values()) == 156
 

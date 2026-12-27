@@ -28,7 +28,7 @@ GOLDEN = ["acl2023-hardt-ellipsis", "arxiv2017-maass-privacyscore", "joss2021-wa
 # German paper they are reported as not run. An Issue that lands takes its steps out.
 # #101, #130 and #212 taught every step German, and #1702 the acronyms step
 GERMAN_LATER_STEPS: dict[str, int] = {}
-GERMAN = {"arxiv2017-maass-privacyscore"}
+GERMAN = {"arxiv2017-maass-privacyscore", "zfpp2026-bartmann-klimaethik"}
 
 # Chapter titles per paper as laid out today; "*" marks the reference list (not chosen).
 CHAPTERS = {

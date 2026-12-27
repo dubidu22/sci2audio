@@ -38,7 +38,7 @@ STEPS = ("links", "citations")
 
 # Corpus tests that skip the German paper until the step they check speaks German, with the
 # Issue that teaches it (#235, D-509); that Issue removes the entries.
-GERMAN_PAPERS = {"arxiv2017-maass-privacyscore"}
+GERMAN_PAPERS = {"arxiv2017-maass-privacyscore", "zfpp2026-bartmann-klimaethik"}
 GERMAN_LATER: dict[str, int] = {}  # #101 taught both steps German
 
 

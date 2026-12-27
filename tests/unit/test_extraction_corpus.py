@@ -203,6 +203,22 @@ OUTLINES: dict[str, tuple[OutlineEntry, ...]] = {
     ),
     "sci2audio-ieee-sample": (),  # typeset without hyperref: no bookmarks (#799)
     "sci2audio-sample-superscript-citations": (),  # without hyperref too (#1505)
+    "zfpp2026-bartmann-klimaethik": (  # Word's: every paragraph with a heading's style
+        OutlineEntry(
+            "How climate ethics is rethinking its subject matter: On the conceptualization of "
+            "climate change",
+            1,
+            1,
+        ),
+        OutlineEntry("1 Einleitung", 1, 2),
+        OutlineEntry("2 Der Klimawandel – ein „Hyperobjekt“?", 1, 3),  # noqa: RUF001
+        OutlineEntry("3 Ethik des Klimawandels – Das distributive Paradigma", 1, 6),  # noqa: RUF001
+        OutlineEntry("4 Klimaverantwortung und strukturelle Ungerechtigkeit", 1, 10),
+        OutlineEntry("5 Nonanthropozentrismus und Biodiversität", 1, 14),
+        OutlineEntry("6 Fazit", 1, 17),
+        OutlineEntry("Literatur", 1, 18),
+        OutlineEntry("Leere Seite", 1, 24),
+    ),
 }
 # Outline entries that are not truth headings, with the reason (D-269). The liu paper is set in
 # PRL style: its truth has no headings at all.
@@ -213,6 +229,9 @@ NOT_TRUTH_HEADINGS = {
     ("arxiv2024-liu-orbital-hall", 2): "not printed",
     ("arxiv2024-liu-orbital-hall", 3): "not printed",
     ("elife2026-fine-theory", 1): "title",
+    ("zfpp2026-bartmann-klimaethik", 1): "the title in English",
+    # the bookmark of the blank last page
+    ("zfpp2026-bartmann-klimaethik", 9): "not printed",
 }
 PRINTED_NUMBER = re.compile(r"^(?:\d+|[A-Z])(?:\.\d+)* ")  # "2.1 ", "A ": at the start only
 # IEEE's printed numbers, "IV. ", "A. ", "1) " (#1697); the bookmark of each holds hyperref's
@@ -364,6 +383,7 @@ STATED_LABELS: dict[str, int | None] = {
     "joss2022-biggs-pymedphys": None,
     "sci2audio-ieee-sample": None,
     "sci2audio-sample-superscript-citations": None,
+    "zfpp2026-bartmann-klimaethik": None,
 }
 
 

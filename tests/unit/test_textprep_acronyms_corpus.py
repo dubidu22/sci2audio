@@ -27,7 +27,7 @@ from sci2audio.textprep.placeholders import read_as_prose
 pytestmark = pytest.mark.timeout(120)
 
 CORPUS = Path(__file__).resolve().parents[1] / "corpus"
-GERMAN = {"arxiv2017-maass-privacyscore"}
+GERMAN = {"arxiv2017-maass-privacyscore", "zfpp2026-bartmann-klimaethik"}
 PAPERS = sorted((CORPUS / "papers").glob("*.pdf"))
 ENGLISH = [paper for paper in PAPERS if paper.stem not in GERMAN]
 BAR = 0.8
