@@ -1119,10 +1119,15 @@ def without_joins_of_removed_citations(text: str, placed: list[str], found: list
     kept_before = re.compile(rf"([)\]])(?:{word})\Z")
     kept_after = re.compile(rf"(?:{word})([(\[])")
     for start, end, goes in spans:
-        if not goes or not re.fullmatch(r"\([^()\[\]]*\)", text[start:end]):
+        if not goes:
             continue
         before = kept_before.search(text, 0, start)
         after = kept_after.match(text, end)
+        # a numeric bracket is joined so only to a bracket that holds a citation of its own:
+        # "[12] and (RNNGs; Dyer et al., 2016)", not "[12] and (RNN)" (#2141, #2864)
+        if not re.fullmatch(r"\([^()\[\]]*\)", text[start:end]):
+            before = before if before and _holds_a_citation(text, before.start(1), gone) else None
+            after = after if after and _holds_a_citation(text, after.start(3), gone) else None
         if before and before.start(1) not in gone and _opened(text, before.start(1), gone):
             group = 2 if before[2] else 3
             text = (
@@ -1167,6 +1172,14 @@ def _opening(text: str, at: int) -> int | None:
         if depth < 0:
             return back if text[back] == "(" else None
     return None
+
+
+def _holds_a_citation(text: str, edge: int, gone: set[int]) -> bool:
+    """True if the round bracket that opens or closes at `edge` keeps text and loses some."""
+    bracket = next(
+        (m for m in re.finditer(r"\([^()]*\)", text) if edge in (m.start(), m.end() - 1)), None
+    )
+    return bracket is not None and not gone.isdisjoint(range(bracket.start(), bracket.end()))
 
 
 def _opened(text: str, close: int, gone: set[int]) -> bool:
@@ -1233,6 +1246,10 @@ def first_word_lost(text: str, placed: list[str], spoken: str, found: list[Edit]
 @given(sentences())
 @example(("[12]. [12]. [12], and [12].", ["[12]"] * 4))  # #1480: the "and" goes with them
 @example(("See [12], and [12].", ["[12]"] * 2))  # read: the "and" stays
+# #2864: the "and" goes with an aside before a bracket that keeps its short form
+@example(
+    ("[12]. [12], and (RNNGs; Dyer et al., 2016).", ["[12]", "[12]", "(RNNGs; Dyer et al., 2016)"])
+)
 # #1812: a bracket joined on to an interval is one too, by ",", "and" or "or"
 @example(("[12]. = [12], [12].", ["[12]"] * 3))
 @example(("x = [12] and [2–6, 16, 17].", ["[12]", "[2–6, 16, 17]"]))
