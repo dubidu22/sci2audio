@@ -12923,3 +12923,45 @@ expected = [
     "Goethe, Faust I, Vers 1112 folgende, sagt es.",
     "Im ersten Satz, Takt 1 bis 8, klingt es.",
 ]
+
+[[case]]
+id = "de-a-date-with-a-two-digit-year"
+audit = 0
+issue = 2892
+language = "de"
+goal = "Ein Datum mit zweistelliger Jahreszahl nach einem Wort, das ein Datum verlangt, wird gelesen; das Jahr bleibt gedruckt (#2892)"
+blocks = [
+    { kind = "paragraph", text = "LG Ulm vom 13.01.15, Az. 2 O 8/15, sagt es." },
+    { kind = "paragraph", text = "Am 3.4.15 kam er, am 09.11.89 ging er." },
+    { kind = "paragraph", text = "Das gilt vom 01.02.15 bis 03.04.15." },
+    { kind = "paragraph", text = "Es gilt seit 01.02.15 und ab dem 05.06.16." },
+    { kind = "paragraph", text = "Er kam am 13.01.15. Danach ging er." },
+    { kind = "paragraph", text = "Version 13.01.15 ist neu." },
+    { kind = "paragraph", text = "Es läuft ab 1.2.15 gut." },
+    { kind = "paragraph", text = "Am 31.02.15 war nichts." },
+]
+expected = [
+    "LG Ulm vom dreizehnten Januar 15, Az. 2 O 8/15, sagt es.",
+    "Am dritten April 15 kam er, am neunten November 89 ging er.",
+    "Das gilt vom ersten Februar 15 bis dritten April 15.",
+    "Es gilt seit erstem Februar 15 und ab dem fünften Juni 16.",
+    "Er kam am dreizehnten Januar 15. Danach ging er.",
+    "Version 13 Punkt 01 Punkt 15 ist neu.",
+    "Es läuft ab 1.2.15 gut.",
+    "Am 31.02.15 war nichts.",
+]
+
+[[case]]
+id = "de-ein-verweis-mit-roemischem-kapitel"
+audit = 0
+issue = 2892
+language = "de"
+goal = "Ein Verweis, der sein Kapitel mit römischer Zahl nennt, entfällt wie einer mit Ziffern (#2892)"
+blocks = [
+    { kind = "paragraph", text = "Es ist so (Meier 2020, Kap. IV)." },
+    { kind = "paragraph", text = "Es ist so (Meier 2020, Abschnitt II) und bleibt so." },
+]
+expected = [
+    "Es ist so.",
+    "Es ist so und bleibt so.",
+]

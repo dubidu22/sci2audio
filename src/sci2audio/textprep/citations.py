@@ -294,6 +294,8 @@ class CitationWords:
     own_subjects: frozenset[str] = frozenset()
 
 
+# a chapter's or a section's number: "2.1", "II", "II-D" (#2892)
+_PART = r"(?:\d+(?:\.\d+)*|[ivx]+(?![^\W\d_]))(?:-[a-z](?![^\W_]))?"
 # a page: digits, or Roman numerals of the front matter ("S. XV", "pp. iv–vi", #455); no "d" or
 # "m", so a name after "S." ("S. Mill") is never a page. A citation's pattern ignores case
 _PAGE = r"(?:\d+|(?=[ivxlc])c{0,3}(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})(?![^\W\d_]))"
@@ -457,8 +459,8 @@ WORDS: dict[str, CitationWords] = {
         dated=r"in\s+press|in\s+prep(?:\.|aration)|n\.\s?d\.",
         page=r"pp?\.\s*\d+(?:\s*[-–—]\s*\d+)?",
         locators=(
-            rf"pp?\.\s*{_PAGE}(?:\s*[-–—]\s*{_PAGE})?|chapters?\s+\d+|ch(?:ap)?\.\s*\d+|"
-            r"sec(?:tions?|s?\.)\s*\d+(?:\.\d+)*|§+\s*\d+(?:\.\d+)*|inter\s+alia|"
+            rf"pp?\.\s*{_PAGE}(?:\s*[-–—]\s*{_PAGE})?|chapters?\s+{_PART}|"
+            rf"ch(?:ap)?\.\s*{_PART}|sec(?:tions?|s?\.)\s*{_PART}|§+\s*{_PART}|inter\s+alia|"
             r"parts?\s+(?:\d+|[ivx]+)\b|(?:fn|nn?)\.\s*\d+|vol(?:ume|\.)\s*(?:\d+|[ivx]+)\b|"
             rf"(?:fig(?:ures?|s?\.)|tab(?:les?|\.))\s*\d+[a-z]?\b|{_EDITION_PAGES}"
         ),
@@ -565,8 +567,9 @@ WORDS: dict[str, CitationWords] = {
         dated=rf"im\s+Druck|in\s+press|in\s+prep(?:\.|aration)|o\.\s?J\.|n\.\s?d\.|{_IN_VORB}",
         page=r"(?:S|pp?)\.\s*\d+(?:\s*[-–—]\s*\d+)?(?:\s*ff?\.)?",
         locators=(
-            rf"(?:S|pp?)\.\s*{_PAGE}(?:\s*[-–—]\s*{_PAGE})?(?:\s*ff?\.)?|Kap(?:itel|\.)\s*\d+|"
-            r"Abschn(?:itt|\.)\s*\d+(?:\.\d+)*|§+\s*\d+(?:\.\d+)*|Rn\.\s*\d+(?:\s*[-–—]\s*\d+)?|"
+            rf"(?:S|pp?)\.\s*{_PAGE}(?:\s*[-–—]\s*{_PAGE})?(?:\s*ff?\.)?|"
+            rf"Kap(?:itel|\.)\s*{_PART}|Abschn(?:itt|\.)\s*{_PART}|"
+            r"§+\s*\d+(?:\.\d+)*|Rn\.\s*\d+(?:\s*[-–—]\s*\d+)?|"
             r"Teil\s+(?:\d+|[ivx]+)\b|(?:Fn|Anm)\.\s*\d+|(?:Bd\.|Band)\s*(?:\d+|[ivx]+)\b|"
             rf"(?:Abb(?:ildung|\.)|Tab(?:elle|\.))\s*\d+[a-z]?\b|{_EDITION_PAGES}"
         ),

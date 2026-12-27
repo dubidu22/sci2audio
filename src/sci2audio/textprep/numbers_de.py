@@ -1700,6 +1700,35 @@ def _dates(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
                 at = match.start() - 1
                 reason = range_reason(text, at, match.start(), "bis")
                 found.append(Candidate(at, match.start(), " bis ", reason))
+    return found + _short_dates(text)
+
+
+# a date with its year in two digits, not in a run of numbers; "15 000" and "15 %" go together
+_SHORT_DATE = re.compile(
+    r"(?<![\w.,:/^\u2212\u2013-])(?P<d>0?[1-9]|[12]\d|3[01])\.(?P<m>0?[1-9]|1[0-2])\.(?P<y>\d\d)"
+    r"(?=\Z|\s|[,;:.!?)](?:[\s)]|\Z))(?!\s*(?:\d{3}(?!\d)|[%‰°]|Uhr\b))"
+)
+_ON_A_DAY = re.compile(r"(?<!\w)(?:am|vom|zum)\s\Z", re.IGNORECASE)
+
+
+def _short_dates(text: str) -> list[Candidate]:
+    """ "vom 13.01.15": read only after a word that asks for a date, since "1.2.15" is a version
+    or a chapter elsewhere; with one digit for the day or the month only after "am", "vom" and
+    "zum". The year stays as printed: the text does not say its century (#2892)."""
+    found = []
+    for match in _SHORT_DATE.finditer(text):
+        day, month = int(match["d"]), int(match["m"])
+        if day > calendar.monthrange(2000, month)[1]:
+            continue
+        if len(match["d"] + match["m"]) < 4 and not _ON_A_DAY.search(
+            text, max(0, match.start() - 5), match.start()
+        ):
+            continue
+        # as before a full date; the default ending, with no word that decides it, is none here
+        words = _date_words(text, match.start(), day, month, "2000")
+        if words is None or words.split()[0].endswith("er") or _year_left_alone(text, match.end()):
+            continue
+        found.append(_date(match, f"{words.removesuffix(year_words(2000))}{match['y']}"))
     return found
 
 
