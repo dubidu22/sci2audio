@@ -14439,6 +14439,25 @@ expected = [
 ]
 
 [[case]]
+id = "second-run-defined-as-equals-and-a-hat-before-a-product"
+audit = 0
+issue = 2855
+language = "en"
+goal = "an equals sign right after ':=' and a letter with its hat before '0X' read the same on both runs (#2855)"
+blocks = [
+    { kind = "paragraph", text = "Let A := = B here." },
+    { kind = "paragraph", text = "Let A := B here." },
+    { kind = "paragraph", text = "We set Ô0X here." },
+    { kind = "paragraph", text = "We set Ô0 here." },
+]
+expected = [
+    "Let A := = B here.",
+    "Let A is defined as B here.",
+    "We set Ô0X here.",
+    "We set O-hat 0 here.",
+]
+
+[[case]]
 id = "citations-of-the-same-place-and-more-places"
 audit = 0
 issue = 2857
