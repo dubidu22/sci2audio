@@ -435,6 +435,18 @@ AFTER_A_POWER_OF_TEN = "|".join(
 BRACKET_POWER = re.compile(
     r"(?P<base>[)\]])(?P<exp>[⁺⁻][" + SUPERSCRIPTS + r"]+)(?![\w⁺⁻^" + SUPERSCRIPTS + "])"
 )
+_CARET_BRACKET = re.compile(r"\^\([+\u2212-]?\d{1,9}\)\Z")
+
+
+def bracket_powers(text: str) -> Iterator[re.Match[str]]:
+    """The powers of a bracketed term, but none after a caret's bracket: a chain of powers is
+    left as printed ("10^(10)\u207b\u2074", #2222), as "10^{10}\u207b\u2074" is."""
+    for match in BRACKET_POWER.finditer(text):
+        end = match.end("base")
+        if _CARET_BRACKET.search(text, max(0, end - 13), end) is None:
+            yield match
+
+
 # a minus sign glued to a number before a power's base joins the two ("10−4⁻⁴")
 GLUED_MINUS = re.compile(r"\d\u2212\Z")
 # the squared letters the statistics step reads ("R squared", "R Quadrat"), as no power
@@ -480,9 +492,10 @@ _DASH_RANGE = re.compile(r"(?<=\d)(?P<dash>\s*[–‒]\s*|—)(?=[−-]?\.?\d|-\
 # or "x10⁴" is no power of ten
 POWER_RANGE = re.compile(
     f"(?P<dash>(?:{AFTER_A_POWER})"
-    + r"(?:\s*[–‒]\s*|—)"
+    # its second power may be signed, as the second number of `_DASH_RANGE` is (#2276)
+    + r"(?:\s*[–‒]\s*|—)(?=(?:[−-]\n?)?10)"
     + f"|(?:{AFTER_A_POWER_OF_TEN})"
-    + r"[-−]\n?)(?=10[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹])"
+    + r"[-−]\n?(?=10))(?=(?:[−-]\n?)?10[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹])"
 )
 # a letter (no digit) glued to a number; the hyphen ranges of both languages read their range
 # before one only where the units step reads a unit there (#1932)
