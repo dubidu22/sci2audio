@@ -59,6 +59,13 @@ _OFTEN = (
     r"|more|faster|larger|greater)(?!\w))"
 )
 _ENGLISH = (
+    # "Univ. of Oslo", "Dept. of Health", "No. of patients", "Vit. D" (#2828)
+    (re.compile(r"(?<![\w.])(?P<short>Univ\.)(?=\sof\s)"), "University"),
+    (re.compile(r"(?<![\w.])(?P<short>Dept\.)(?=\sof\s)"), "Department"),
+    (re.compile(r"(?<![\w.])(?P<short>dept\.)(?=\sof\s)"), "department"),
+    (re.compile(r"(?<![\w.])(?P<short>No\.)(?=\sof\s)"), "Number"),
+    (re.compile(r"(?<![\w.])(?P<short>Vit\.\s)(?=[A-EK]\d{0,2}(?!\w))"), "Vitamin "),
+    (re.compile(r"(?<![\w.])(?P<short>vit\.\s)(?=[A-EK]\d{0,2}(?!\w))"), "vitamin "),
     # "excl. VAT", "1.2 bn euros", "2-3x per week" (#2824)
     (re.compile(r"(?<![\w.])(?P<short>excl\.[ \u00a0])(?=\w)"), "excluding "),
     (re.compile(r"(?<![\w.])(?P<short>Excl\.[ \u00a0])(?=\w)"), "Excluding "),  # (#2826)
@@ -189,6 +196,8 @@ _NO_COUNT = re.compile(r"\b(?:hoch|Quellen?)(?:,? (?:\d+|minus|Komma|bis|und))+ 
 # a person's title, a week, a death and a count with no number before it (#2753); "Fr., 5.3."
 # and "Fr. 5.3." are the day
 _GERMAN = (
+    (re.compile(r"(?<![\w.])(?P<short>Vit\.\s)(?=[A-EK]\d{0,2}(?!\w))"), "Vitamin "),  # (#2828)
+    (re.compile(r"(?<![\w.])(?P<short>Z\.\s?n\.\s)(?=[A-Z\u00c4\u00d6\u00dc])"), "Zustand nach "),
     # "\u00fcbers. v. Kurz" (#2826)
     (
         re.compile(r"(?<![\w.])(?P<short>\u00fcbers\.\sv\.\s)(?=[A-Z\u00c4\u00d6\u00dc])"),
@@ -349,7 +358,15 @@ _ARTICLE = re.compile(
 
 # read before the word list, whose reading is the usual one: "in Min. 3" is a minute, "Min. 3
 # Personen" a minimum, and "52\u00b0 n\u00f6rdl. Breite" has the ending of "n\u00f6rdlicher" (#2771)
+# what "V. a." suspects; before any other noun it is "Vor allem"
+_DIAGNOSIS = (
+    r"(?:[a-z\u00e4\u00f6\u00fc\u00df]+e[nrs]?\s){0,2}"
+    r"[A-Z\u00c4\u00d6\u00dc]?[a-z\u00e4\u00f6\u00fc-]*(?i:itis|\u00e4mie|pathie|infarkt|pneumonie|embolie|karzinom"
+    r"|tumor|fraktur|sepsis|sarkom|lymphom|syndrom|insuffizienz|ruptur|thrombose|sklerose|zirrhose"
+    r"|tuberkulose|psychose|apoplex)(?!\w)"
+)
 _BEFORE_THE_LIST = (
+    (re.compile(rf"(?<![\w.])(?P<short>V\.\s?a\.\s)(?={_DIAGNOSIS})"), "Verdacht auf "),  # (#2828)
     # "Die S. 12\u201315 fehlen" (#2812)
     (
         re.compile(
@@ -382,6 +399,7 @@ _BEFORE_THE_LIST = (
 
 
 # "n. s. Effekte": the adjective before its noun, whose full stop ends no sentence (#2779)
+_REVISED = re.compile(r"(?<![\w.])bearb\.\s(?=(?:(?:und|u\.)\s[a-zäöü]+\.?\s)?(?:Aufl|Ausg))")
 _NOT_SIGNIFICANT = re.compile(
     r"(?<![\w.])(?P<short>n\.\s?s\.\s)(?=(?:Effekte?n?|Unterschiede?n?|Ergebnisse?n?|Trends?"
     r"|Korrelation(?:en)?|Interaktion(?:en)?|Zusammenh[aä]nge?n?|Anstieg|Abnahme|Zunahme)(?!\w))"
@@ -396,6 +414,11 @@ def certain_forms(text: str, language: str) -> Iterator[ShortForm]:
             ShortForm(start, end, declined("nicht signifikante", text, start, end - 1) + " ")
             for start, end in not_significant
         ]
+        # "neu bearb. Aufl.", but "bearb. v. Müller" is no adjective
+        found += (
+            ShortForm(*match.span(), declined("bearbeitete", text, *match.span()) + " ")
+            for match in _REVISED.finditer(text)
+        )
         found += (
             ShortForm(*match.span("short"), words)
             for pattern, words in _BEFORE_THE_LIST

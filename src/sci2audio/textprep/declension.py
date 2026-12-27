@@ -21,6 +21,11 @@ _PAST_JOINED = re.compile(
     r"\s+[\"'\u201e\u201a\u00bb(]?(?P<word>[A-Z\u00c4\u00d6\u00dc][^\W\d_]+)"
     r"(?P<goes_on>\s+[\u201e\u201a\u00bb]?[^\W\d_])?"
 )
+# "in der 4., neu bearb. Aufl.": the case comes from before the edition's number (#2828)
+_IN_AN_EDITION = re.compile(
+    r"(?<!\w)(?:(?:[Ii]n|[Aa]us|[Mm]it|[Nn]ach|[Vv]on|[Ss]eit|[Aa]b)\sder|[Zz]ur)"
+    r"\s\d\d?\.,\s(?:[a-z\u00e4\u00f6\u00fc\u00df]+\.?,?\s){0,5}\Z"
+)
 _ADJECTIVE = re.compile(r"[^\W\d_]{2,}(?P<ending>e[nrsm]?)")
 _ALWAYS_EN = frozenset(
     {"alle", "aller", "den", "dem", "des", "im", "am", "vom", "zum", "zur", "beim"}
@@ -109,6 +114,8 @@ def declined(reads: str, text: str, start: int, end: int) -> str:
     """`reads`, an adjective with the ending "-e", with the ending it takes at `start`. One
     listed without an ending ("durchschnittlich") takes one before a noun only: "die durchschn.
     Dauer", "durchschn. drei Tage" (#2689)."""
+    if _IN_AN_EDITION.search(text[max(0, start - _LOOK_BACK) : start]):
+        return reads.removesuffix("e") + "en"
     if not reads.endswith("e"):
         if not _NOUN_AHEAD.match(text, end):
             return reads

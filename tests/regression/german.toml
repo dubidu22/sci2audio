@@ -11077,7 +11077,7 @@ blocks = [
     { kind = "paragraph", text = "Neben den 3 Abb. A und B steht mehr." },
 ]
 expected = [
-    "Die 2., überarbeitete und erweiterte Auflage ist neu.",
+    "Die zweite, überarbeitete und erweiterte Auflage ist neu.",
     "Der Band, herausgegeben von Meier, hat 300 Seiten mit 20 Abbildungen und 5 Tabellen.",
     "Siehe Tabelle 3 und Abbildung 4.",
     "Neben den 3 Abbildung A und B steht mehr.",
@@ -12042,4 +12042,35 @@ expected = [
     "Friedrich der Zweite (1194 bis 1250) regierte.",
     "Ludwig der Vierte zwölfter März 2019",
     "Das Buch, übersetzt von Kurz, Nachdruck 1999.",
+]
+
+[[case]]
+id = "de-verdacht-auf-und-auflage-mit-komma"
+audit = 0
+issue = 2828
+language = "de"
+goal = "\"V. a.\" vor einer Diagnose ist \"Verdacht auf\", vor anderem \"Vor allem\"; \"Z. n.\", \"Vit.\" und die Ordnungszahl vor \"überarb. Aufl.\" werden gelesen (#2828)."
+blocks = [
+    { kind = "paragraph", text = "V. a. Pneumonie rechts." },
+    { kind = "paragraph", text = "V. a. akute Pneumonie." },
+    { kind = "paragraph", text = "In der 4., überarb. und neu bearb. Aufl. steht es." },
+    { kind = "paragraph", text = "bearb. v. Müller" },
+    { kind = "paragraph", text = "4., völlig neu bearb. Aufl. 1999" },
+    { kind = "paragraph", text = "V. a. Kinder kamen." },
+    { kind = "paragraph", text = "Z. n. OP im Mai." },
+    { kind = "paragraph", text = "Vit. D fehlte." },
+    { kind = "paragraph", text = "Das Buch, 3., überarb. Aufl., ist neu." },
+    { kind = "paragraph", text = "In der 2., neu bearbeiteten Auflage steht es." },
+]
+expected = [
+    "Verdacht auf Pneumonie rechts.",
+    "Verdacht auf akute Pneumonie.",
+    "In der vierten, überarbeiteten und neu bearbeiteten Auflage steht es.",
+    "bearb. v. Müller",
+    "vierte, völlig neu bearbeitete Auflage 19 hundert 99",
+    "Vor allem Kinder kamen.",
+    "Zustand nach OP im Mai.",
+    "Vitamin D fehlte.",
+    "Das Buch, dritte, überarbeitete Auflage, ist neu.",
+    "In der zweiten, neu bearbeiteten Auflage steht es.",
 ]
