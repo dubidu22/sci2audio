@@ -11966,3 +11966,36 @@ expected = [
     "Die Nummern 3 bis 5 fehlen.",
     "Siehe Akt 3, Szene 2.",
 ]
+
+[[case]]
+id = "de-ordnungszahl-nach-possessiven"
+audit = 0
+issue = 2822
+language = "de"
+goal = "Eine Ordnungszahl nach einem Possessivwort, \"kein\" oder \"welcher\" nimmt die Endung, die dessen Endung verlangt; nach \"ein\" und \"sein\" entscheidet das Geschlecht des Nomens (#2822)."
+blocks = [
+    { kind = "paragraph", text = "Keinen 2. Versuch gab es." },
+    { kind = "paragraph", text = "Mit unserem 2. Schritt ging es weiter." },
+    { kind = "paragraph", text = "In ihrer 3. Studie steht es." },
+    { kind = "paragraph", text = "In seinem 2. Buch und seine 2. Messung." },
+    { kind = "paragraph", text = "Ein 3. Kind kam." },
+    { kind = "paragraph", text = "Sein 2. Buch erschien." },
+    { kind = "paragraph", text = "Unser 2. Versuch gelang." },
+    { kind = "paragraph", text = "Es waren 5. Kind und Eltern kamen." },
+    { kind = "paragraph", text = "Es gab keine 12. Kinder kamen." },
+    { kind = "paragraph", text = "Er bekam eine 2. Kapitel 3 folgt." },
+    { kind = "paragraph", text = "Eine 2. Frage bleibt." },
+]
+expected = [
+    "Keinen zweiten Versuch gab es.",
+    "Mit unserem zweiten Schritt ging es weiter.",
+    "In ihrer dritten Studie steht es.",
+    "In seinem zweiten Buch und seine zweite Messung.",
+    "Ein drittes Kind kam.",
+    "Sein zweites Buch erschien.",
+    "Unser zweiter Versuch gelang.",
+    "Es waren 5. Kind und Eltern kamen.",
+    "Es gab keine 12. Kinder kamen.",
+    "Er bekam eine 2. Kapitel 3 folgt.",
+    "Eine zweite Frage bleibt.",
+]

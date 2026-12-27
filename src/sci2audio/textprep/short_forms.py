@@ -53,6 +53,14 @@ class ShortForm(NamedTuple):
 
 # (what is found, the words read for its group "short"); the group ends with the form's full stop
 _ENGLISH = (
+    # "5 in. long", never the end of a sentence (#2822)
+    (
+        re.compile(
+            r"(?<=[\d\u00bc-\u00be][ \u00a0])(?P<short>in\.)"
+            r"(?=[ \u00a0](?:long|wide|thick|tall|high|deep|across|in[ \u00a0]diameter)(?!\w))"
+        ),
+        "inches",
+    ),
     # "(ll. 12-15)", "Act 3, Sc. 2", "1/10th the size", "50\u00a2" (#2819)
     (
         re.compile(r"(?<![\w.])(?P<short>ll\.)(?=[ \u00a0]?\d+[ \u00a0]?[\u2013-][ \u00a0]?\d)"),
