@@ -663,6 +663,24 @@ WORDS: dict[str, CitationWords] = {
 _NUMBER = CITATION_NUMBER
 _ITEM = CITATION_ITEM
 # the year of a law report, part of the case's name: "[1999] 2 AC 1", "[2015] EWCA Civ 12" (#2791)
+# words that say what the number in the bracket after them is, so it is no grant number: "The code
+# (A12345)", "Die Rufnummer (0301234567)"; and what is pressed or chosen: "Press [1]" (#2806)
+_NAMES_ITS_NUMBER = {
+    "en": re.compile(
+        r"(?i:\b(?:codes?|flights?|zip|postcodes?|phone|telephone|fax|models?|passwords?|barcodes?"
+        r"|(?:phone|telephone|fax|serial|part|account|order|case|file|model|flight|room|item)"
+        r"\s+numbers?))\s*\Z"
+    ),
+    "de": re.compile(
+        r"(?:(?i:\b\w*codes?)|\b(?:Rufnummer|Telefonnummer|Faxnummer|Handynummer|Seriennummer"
+        r"|Artikelnummer|Bestellnummer|Kontonummer|Modellnummer|Flugnummer|Hausnummer|Postleitzahl"
+        r"|PLZ|Aktenzeichen|Fl[uü]ge?|Modelle?|Telefon|Tel\.|Fax|Passwort|Kennwort))\s*\Z"
+    ),
+}
+_CHOSEN = {
+    "en": re.compile(r"(?i:\b(?:press|button|key|option))\s*\Z"),
+    "de": re.compile(r"\b(?:[Dd]rücken\s+Sie|[Dd]rücke|Taste|Option)\s*\Z"),
+}
 _YEAR_THEN_WORD = re.compile(r"\[(?:1[5-9]|20)\d\d\]\s+[^\W\d_]{2}")
 _LAW_REPORT = re.compile(
     r"\[(?:1[5-9]|20)\d\d\]\s(?:\d{1,2}\s)?"
@@ -2531,7 +2549,9 @@ class _Rules:
             # "(153/150)", "(1998, 195; 2019, 150)": the pages of a passage in two editions,
             # in a document that cites two editions (D-812); without that a pair stays
             return [self._removed(text, node.open, node.close + 1, "page reference")]
-        if self._identifiers_only(text, node, decided):
+        if self._identifiers_only(text, node, decided) and not _NAMES_ITS_NUMBER[
+            self.language
+        ].search(_before(text, node.open)):
             # "(0801700)", "(grant no. DMS-1912345)": a grant or award number, no quantity
             # (#285, D-547); the script and the read-along keep it as printed
             printed = _printed(text[node.open : node.close + 1])
@@ -4050,6 +4070,8 @@ class _Rules:
             return True
         if _LAW_REPORT.match(text, position):
             return True
+        if node.close - position == 2 and _CHOSEN[self.language].search(_before(text, position)):
+            return True  # "Press [1] to go on" (#2806)
         if _YEAR_THEN_WORD.match(text, position) and self._after_article(text, position):
             return True  # "The [2010] budget": no source stands before a noun (#2799)
         if self._after_ci_word(text, position):
