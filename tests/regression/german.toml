@@ -5382,6 +5382,30 @@ expected = [
 ]
 
 [[case]]
+id = "de-power-after-raised-digit"
+audit = 0
+issue = 2833
+goal = "An x after a raised digit keeps its power and sign together on both runs."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "5¹ x²⁺" },
+    { kind = "paragraph", text = "5¹x²⁺" },
+    { kind = "paragraph", text = "5¹ x²⁻" },
+]
+expected = ["5¹ x²⁺", "5¹x²⁺", "5¹ x²⁻"]
+
+[[case]]
+id = "de-accent-after-hidden-hyphen"
+audit = 0
+issue = 2287
+goal = "After a soft hyphen disappears the X reads as multiplication and its orphan accent goes."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "3.5\u00adX¨" },
+]
+expected = ["3.5 mal"]
+
+[[case]]
 id = "de-an-accent-beside-text-another-step-rewrites-reads-the-same-twice"
 audit = 0
 issue = 1329
@@ -11133,6 +11157,21 @@ expected = [
 ]
 
 [[case]]
+id = "de-unit-before-a-charge"
+audit = 0
+issue = 2839
+goal = "A raised digit followed by a charge belongs to that sign. The preceding unit is read on the first run. A square and a chain of powers stay distinct."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "1 cm²⁺" },
+    { kind = "paragraph", text = "2 cm³⁻" },
+    { kind = "paragraph", text = "1 cm²" },
+    { kind = "paragraph", text = "1 cm²⁻¹" },
+    { kind = "paragraph", text = "1 Ca²⁺" },
+]
+expected = ["ein Zentimeter 2 plus", "2 Zentimeter 3 minus", "ein Quadratzentimeter", "1 cm²⁻¹", "1 Ca 2 plus"]
+
+[[case]]
 id = "de-numbers-the-sign-of-a-cell-a-genotype-or-an-ion"
 audit = 0
 issue = 2724
@@ -12105,4 +12144,31 @@ expected = [
     "Es waren 1234 bis ein Newton.",
     "Es waren 1998 bis ein Meter.",
     "Wir setzen 10^(10)⁻⁴ ein.",
+]
+
+[[case]]
+id = "de-alter-in-jahren-und-quadratmeter"
+audit = 0
+issue = 2832
+language = "de"
+goal = "\"J.\" nach einem Alter ist \"Jahre\", nicht \"Joule\", außer wo von Energie die Rede ist; \"qm\", \"230 V/50 Hz\" und \"l/100 km\" werden gelesen (#2832)."
+blocks = [
+    { kind = "paragraph", text = "Die Teilnahme war möglich ab 18 J." },
+    { kind = "paragraph", text = "Das Alter war M = 23,4 J. Danach kam mehr." },
+    { kind = "paragraph", text = "Einbezogen: 18–65 J." },
+    { kind = "paragraph", text = "Die Energie lag unter 5 J." },
+    { kind = "paragraph", text = "Das Gerät braucht 230 V/50 Hz." },
+    { kind = "paragraph", text = "Es braucht 7,5 l/100 km im Mittel." },
+    { kind = "paragraph", text = "Die Wohnung hat 80 qm." },
+    { kind = "paragraph", text = "Die Leitung hat 100 MBit/s." },
+]
+expected = [
+    "Die Teilnahme war möglich ab 18 Jahren.",
+    "Das Alter war M gleich 23 Komma 4 Jahre. Danach kam mehr.",
+    "Einbezogen: 18 bis 65 Jahre.",
+    "Die Energie lag unter 5 Joule.",
+    "Das Gerät braucht 230 Volt bei 50 Hertz.",
+    "Es braucht 7 Komma 5 Liter pro 100 Kilometer im Mittel.",
+    "Die Wohnung hat 80 Quadratmeter.",
+    "Die Leitung hat 100 Megabit pro Sekunde.",
 ]

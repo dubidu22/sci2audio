@@ -837,7 +837,25 @@ plural = "Kilobit pro Sekunde"
 gender = "n"
 
 [[unit]]
-printed = ["Mbit/s", "Mbps", "Mb/s"]
+printed = ["qm"]
+singular = "Quadratmeter"
+plural = "Quadratmeter"
+gender = "m"
+
+[[unit]]
+printed = ["qkm"]
+singular = "Quadratkilometer"
+plural = "Quadratkilometer"
+gender = "m"
+
+[[unit]]
+printed = ["cbm"]
+singular = "Kubikmeter"
+plural = "Kubikmeter"
+gender = "m"
+
+[[unit]]
+printed = ["Mbit/s", "MBit/s", "Mbps", "Mb/s"]
 singular = "Megabit pro Sekunde"
 plural = "Megabit pro Sekunde"
 gender = "n"

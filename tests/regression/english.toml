@@ -2630,6 +2630,18 @@ blocks = [{ kind = "paragraph", text = "A 3 × 4 grid, d × d matrices, 2× fast
 expected = ["A 3 times 4 grid, d times d matrices, 2 times faster, a 10 times speedup, 3 times 4, 0x1F and x86."]
 
 [[case]]
+id = "power-after-raised-digit"
+audit = 0
+issue = 2833
+goal = "An x after a raised digit keeps its power and sign together on both runs."
+blocks = [
+    { kind = "paragraph", text = "5¹ x²⁺" },
+    { kind = "paragraph", text = "5¹x²⁺" },
+    { kind = "paragraph", text = "5¹ x²⁻" },
+]
+expected = ["5¹ x²⁺", "5¹x²⁺", "5¹ x²⁻"]
+
+[[case]]
 id = "symbols-x-before-a-power"
 audit = 0
 issue = 130
@@ -6718,6 +6730,16 @@ expected = [
     "Marasovic¨ Swabha",
     "x¯ y",
 ]
+
+[[case]]
+id = "accent-after-hidden-hyphen"
+audit = 0
+issue = 2287
+goal = "After a soft hyphen disappears the X reads as multiplication and its orphan accent goes."
+blocks = [
+    { kind = "paragraph", text = "3.5\u00adX¨" },
+]
+expected = ["3.5 times"]
 
 [[case]]
 id = "a-spacing-accent-after-an-x-read-as-times-is-not-read"
@@ -13553,6 +13575,20 @@ expected = [
 ]
 
 [[case]]
+id = "unit-before-a-charge"
+audit = 0
+issue = 2839
+goal = "A raised digit followed by a charge belongs to that sign. The preceding unit is read on the first run. A square and a chain of powers stay distinct."
+blocks = [
+    { kind = "paragraph", text = "1 cm²⁺" },
+    { kind = "paragraph", text = "2 cm³⁻" },
+    { kind = "paragraph", text = "1 cm²" },
+    { kind = "paragraph", text = "1 cm²⁻¹" },
+    { kind = "paragraph", text = "1 Ca²⁺" },
+]
+expected = ["1 centimetre 2 plus", "2 centimetres 3 minus", "1 square centimetre", "1 cm²⁻¹", "1 Ca 2 plus"]
+
+[[case]]
 id = "symbols-a-charge-before-an-equals-sign"
 audit = 0
 issue = 2736
@@ -14252,4 +14288,29 @@ expected = [
     "See Figure 3 to 2 point 50 there.",
     "We set 10^(10)⁻⁴ here.",
     "We invert (x) to the power of minus 1 here.",
+]
+
+[[case]]
+id = "square-units-mains-and-number-signs"
+audit = 0
+issue = 2832
+language = "en"
+goal = "\"sq m\" and \"sq. ft.\" read in full, as do \"230 V/50 Hz\", \"L/100 km\", \"#1\" and a range of ordinals (#2832)."
+blocks = [
+    { kind = "paragraph", text = "The flat has 80 sq m of space." },
+    { kind = "paragraph", text = "It is 900 sq. ft in all." },
+    { kind = "paragraph", text = "It is a 5 sq m room." },
+    { kind = "paragraph", text = "It needs 230 V/50 Hz here." },
+    { kind = "paragraph", text = "It uses 7.5 L/100 km." },
+    { kind = "paragraph", text = "Smoking is the #1 cause." },
+    { kind = "paragraph", text = "The 1st-3rd grade took part." },
+]
+expected = [
+    "The flat has 80 square metres of space.",
+    "It is 900 square feet in all.",
+    "It is a 5 square metre room.",
+    "It needs 230 volts at 50 hertz here.",
+    "It uses 7.5 litres per 100 kilometres.",
+    "Smoking is the number 1 cause.",
+    "The 1st to 3rd grade took part.",
 ]
