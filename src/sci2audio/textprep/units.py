@@ -1008,7 +1008,16 @@ def _letter_x(
             editions=editions,
         ):
             read[match.start("x")] = times
-    return read
+    for match in _X_AFTER_UNIT.finditer(text):
+        if match["unit"] in table.by_form:
+            read[match.start("x")] = times
+    return dict(sorted(read.items()))
+
+
+# the "x" of a size after its first unit, "4 m x 5 m" (#2812)
+_X_AFTER_UNIT = re.compile(
+    r"(?<![\w.,])\d+(?:[.,]\d+)? ?(?P<unit>[^\W\d_]{1,3}) (?P<x>[xX]) (?=\d)"
+)
 
 
 def _unsaid_xs(text: str, table: _Table) -> set[int]:

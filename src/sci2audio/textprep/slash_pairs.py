@@ -54,6 +54,15 @@ _SCORED = re.compile(
 )
 
 
+# "90% (9/10)", "90 Prozent (9/10)": the count behind a percentage (#2812)
+_SHARE_BEFORE = re.compile(r"\d[ \u00a0]?(?:%|percent|per cent|Prozent) \(\Z")
+
+
+def _of_a_share(text: str, match: re.Match[str]) -> bool:
+    before = text[max(0, match.start() - 16) : match.start()]
+    return text[match.end() : match.end() + 1] == ")" and _SHARE_BEFORE.search(before) is not None
+
+
 def slash_pair(text: str, match: re.Match[str]) -> list[Candidate] | None:
     """What to read for the pair `match` ("n" and "d"), or None if it is a fraction."""
     n, d, slash = int(match["n"]), int(match["d"]), match.end("n")
@@ -73,7 +82,7 @@ def slash_pair(text: str, match: re.Match[str]) -> list[Candidate] | None:
         return [Candidate(slash, slash + 1, " ", '"9/11" read as "9 11"')]
     if n == d and _EVEN.match(text, match.end()):
         return [Candidate(slash, slash + 1, " ", f'"{match[0]}" read as "{n} {d}"')]
-    if _COUNTED.match(text, match.end()) or _SCORED.search(before):
+    if _COUNTED.match(text, match.end()) or _SCORED.search(before) or _of_a_share(text, match):
         return [Candidate(slash, slash + 1, " out of ", f'"{match[0]}" read as "{n} out of {d}"')]
     return None
 
@@ -106,7 +115,8 @@ _COUNTED_DE = re.compile(
 
 def pair_unit_de(text: str, match: re.Match[str]) -> list[Candidate] | None:
     """The unit after the German pair `match`, "110/230 V", or None if it is a fraction."""
-    if _COUNTED_DE.match(text, match.end()) and match[0] != "1/2":
+    counted = _COUNTED_DE.match(text, match.end()) or _of_a_share(text, match)
+    if counted and match[0] != "1/2":
         slash = match.end("n")
         said = f'"{match[0]}" read as "{match["n"]} von {match["d"]}"'
         return [Candidate(slash, slash + 1, " von ", said)]
