@@ -86,7 +86,7 @@ from sci2audio.textprep.characters import (
     clear_of_soft_line_end,
     spaced_past_dropped,
 )
-from sci2audio.textprep.dated_names import names_no_author
+from sci2audio.textprep.dated_names import names_a_place_or_event, names_no_author
 from sci2audio.textprep.doubts import Doubt, Findings, Option, doubt_id
 from sci2audio.textprep.links import (
     only_links_after,
@@ -1173,7 +1173,10 @@ def _names_cite(
 ) -> bool:
     """True if the authors of a part are names: no month first, each a name or a particle,
     or an acronym where `acronym` allows one ("(WHO, 2020)", #455); not where all of them are
-    what an abbreviation is read as ("(Maximal 1500)", #2224)."""
+    what an abbreviation is read as ("(Maximal 1500)", #2224), nor where they are places or
+    events ("(Paris, 2015)", #2803)."""
+    if names_a_place_or_event(authors, language):
+        return False
     tokens = [
         token.rstrip(",")
         for token in re.split(r"\s+|(?<=,)|/", authors.replace("-\n", "-"))

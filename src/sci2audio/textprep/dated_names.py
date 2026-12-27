@@ -79,13 +79,30 @@ _MONTHS = {
 _BUILDINGS = "Tower|Bridge|Cathedral|Museum|Palace|Castle|Stadium|Dam|Canal|Monument|Basilica"
 
 
+# the last word of a law, a treaty or an event: "(Clean Air Act, 1970)" (#2803)
+_ACTS = "Act|Treaty|Convention|Agreement|War|Olympics"
+
+
+def _place(language: str) -> str:
+    names = [*_PLACES[language].split(), *_LONG_PLACES[language].split("|")]
+    return "(?:" + "|".join(re.escape(name).replace(r"\ ", _SPACE) for name in names) + ")"
+
+
+def _months(language: str) -> str:
+    return "|".join(_MONTHS[language].split())
+
+
+def _alone(language: str) -> re.Pattern[str]:
+    """What stands before the year in a bracket that names no author."""
+    named = rf"(?:{_place(language)}|{_KNOWN[language]})"
+    return re.compile(
+        rf"\s*(?:{named}(?:,?\s+(?:{named}|{_months(language)}))*"
+        rf"|(?:[A-Z][\w-]*\s+){{1,4}}(?:{_ACTS})),?\s*"
+    )
+
+
 def _compiled(language: str) -> tuple[re.Pattern[str], ...]:
-    names = [
-        *_PLACES[language].split(),
-        *_MONTHS[language].split(),
-        *_LONG_PLACES[language].split("|"),
-    ]
-    place = "(?:" + "|".join(re.escape(name).replace(r"\ ", _SPACE) for name in names) + ")"
+    place = rf"(?:{_place(language)}|{_months(language)})"
     word = r"[A-ZÄÖÜ][\w\u2019'-]*"
     title = rf"(?:{word}{_SPACE}){{0,2}}{word}"
     leads = rf"(?i:{_WORKS[language]}|{_EVENTS[language]})"
@@ -111,3 +128,12 @@ def names_no_author(before: str, language: str) -> bool:
     event or a place, as the words before the name say."""
     said = before[-300:].rstrip()
     return any(pattern.search(said) for pattern in _PATTERNS[language])
+
+
+_ALONE = {language: _alone(language) for language in ("en", "de")}
+
+
+def names_a_place_or_event(names: str, language: str) -> bool:
+    """True if `names`, what a bracket holds before its year, are only places, months and
+    events: "(Paris, 2015)", "(Berlin, May 2019)" (#2803)."""
+    return _ALONE[language].fullmatch(names) is not None

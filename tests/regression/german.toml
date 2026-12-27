@@ -11834,3 +11834,22 @@ expected = [
     "Das zeigt Abbildung (RNN) gut.",
     "Das zeigt Abbildung (RNN) gut.",
 ]
+
+[[case]]
+id = "de-orte-mit-jahr-in-klammern"
+audit = 0
+issue = 2803
+language = "de"
+goal = "Eine Klammer nur aus Orten, Monaten oder bekannten Ereignissen und einem Jahr gehört zum Text und bleibt; mit einem Autor entfällt sie (#2803)."
+blocks = [
+    { kind = "paragraph", text = "Das Beben (Chile, 1960) war stark." },
+    { kind = "paragraph", text = "Der Kongress (Wien 1815) tagte." },
+    { kind = "paragraph", text = "Die Tagung (Berlin, Mai 2019) war groß." },
+    { kind = "paragraph", text = "Es wurde gezeigt (Müller, 2019)." },
+]
+expected = [
+    "Das Beben (Chile, 1960) war stark.",
+    "Der Kongress (Wien 1815) tagte.",
+    "Die Tagung (Berlin, Mai 2019) war groß.",
+    "Es wurde gezeigt.",
+]
