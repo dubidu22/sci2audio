@@ -14930,3 +14930,41 @@ expected = [
     "It is due by Friday, March 5.",
     "The fair is on January 12 to 14 in Leeds.",
 ]
+
+[[case]]
+id = "en-a-roman-numeral-after-a-section-sign"
+audit = 0
+issue = 2892
+language = "en"
+goal = "A Roman numeral after '§' is read as after 'Section' (#2892)"
+blocks = [
+    { kind = "paragraph", text = "As discussed in §II-D, ratings differ." },
+    { kind = "paragraph", text = "See § IV and §I." },
+    { kind = "paragraph", text = "See §C and §D.2 there." },
+]
+expected = [
+    "As discussed in §2-D, ratings differ.",
+    "See § 4 and §1.",
+    "See §C and §D.2 there.",
+]
+
+[[case]]
+id = "en-a-citation-with-a-roman-chapter-or-section"
+audit = 0
+issue = 2892
+language = "en"
+goal = "A citation that names its chapter or section in Roman numerals goes as one with digits does (#2892)"
+blocks = [
+    { kind = "paragraph", text = "It is so (Smith, 2020, Section II)." },
+    { kind = "paragraph", text = "It is so (Smith, 2020, Sec. II-D)." },
+    { kind = "paragraph", text = "It is so (Smith, 2020, ch. IV) and so on." },
+    { kind = "paragraph", text = "It is so (Smith, 2020, §II)." },
+    { kind = "paragraph", text = "It is so (Smith, 2020, §2-D)." },
+]
+expected = [
+    "It is so.",
+    "It is so.",
+    "It is so and so on.",
+    "It is so.",
+    "It is so.",
+]

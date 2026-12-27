@@ -417,7 +417,9 @@ _STOP_LIST = r"\.(?=" + _LIST_JOINT + ROMAN + r"\.(?!\w))"
 _COMMA_JOINT = re.compile(r",\s*")
 _WORD_JOINT = re.compile(r"\s+(?:and|or|&)\s+")
 _ROMAN_RUN = re.compile(
-    r"\b(?P<keyword>[A-Za-z]+)(?P<dot>\.)?(?(dot)\s*|\s+)(?P<run>"
+    r"(?:\b(?P<keyword>[A-Za-z]+)(?P<dot>\.)?(?(dot)\s*|\s+)"
+    # "§II-D" as "Section II-D"; "§§" is the short forms' before a digit
+    r"|(?<!§)(?<!§\s)(?P<sign>§)\s?)(?P<run>"
     + ROMAN
     + r"(?:(?:"
     + STOP_DASH  # "Chapters I. — II.", read as "Chapters I — II" (#1300)
@@ -1144,8 +1146,10 @@ def _ends_in_pronoun(parts: Sequence[re.Match[str]], run: str, plural: bool) -> 
 def _roman_numerals(plain: str, text: str) -> list[Candidate]:
     found = []
     for match in _ROMAN_RUN.finditer(plain):
-        keyword = match["keyword"]
-        if match["dot"]:
+        keyword = match["keyword"] or match["sign"]
+        if match["sign"]:
+            plural = False
+        elif match["dot"]:
             if keyword.lower() not in _ABBREVIATED_KEYWORDS:
                 continue  # "the end. II": a sentence end, not a short keyword
             plural = keyword.lower().endswith("s")
@@ -1166,7 +1170,7 @@ def _roman_numerals(plain: str, text: str) -> list[Candidate]:
         if read == len(parts) and _ends_in_pronoun(parts, match["run"], plural):
             read -= 1
         parts = parts[:read]  # "Chapter II — I argue": the run ends before the dash
-        if match["run"][: parts[-1].end("numeral")] == "I" and not keyword[0].isupper():
+        if match["run"][: parts[-1].end("numeral")] == "I" and keyword[0].islower():
             continue  # "the part I think": a lone "I" after a lowercase word is the pronoun
         found += roman_candidates(parts, offset, keyword, " and ", " to ")
     return found
