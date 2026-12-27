@@ -12074,3 +12074,18 @@ expected = [
     "Das Buch, dritte, überarbeitete Auflage, ist neu.",
     "In der zweiten, neu bearbeiteten Auflage steht es.",
 ]
+
+[[case]]
+id = "de-vergleiche-auch"
+audit = 0
+issue = 2830
+language = "de"
+goal = "\"vgl. a.\" ist \"vergleiche auch\"; eine mit Leerzeichen gegliederte Zahl bleibt, wie die Stimme sie richtig liest (#2830)."
+blocks = [
+    { kind = "paragraph", text = "Siehe Lee, vgl. a. Kap. 3." },
+    { kind = "paragraph", text = "Es kamen 10 000 Personen." },
+]
+expected = [
+    "Siehe Lee, vergleiche auch Kapitel 3.",
+    "Es kamen 10 000 Personen.",
+]

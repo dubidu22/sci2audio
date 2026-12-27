@@ -14211,3 +14211,24 @@ expected = [
     "Number of patients: 12",
     "Vitamin D was low.",
 ]
+
+[[case]]
+id = "whole-thousands-with-a-plain-space"
+audit = 0
+issue = 2830
+language = "en"
+goal = "A number of whole thousands with one plain space reads as one number, but after a label or another number (#2830)."
+blocks = [
+    { kind = "paragraph", text = "We saw 10 000 patients." },
+    { kind = "paragraph", text = "It is 10 000 km away." },
+    { kind = "paragraph", text = "Between 5 000 and 20 000 cells grew." },
+    { kind = "paragraph", text = "See Table 2 000 here." },
+    { kind = "paragraph", text = "In 2019 300 people came." },
+]
+expected = [
+    "We saw 10,000 patients.",
+    "It is 10,000 kilometres away.",
+    "Between 5,000 and 20,000 cells grew.",
+    "See Table 2 000 here.",
+    "In 2019 300 people came.",
+]
