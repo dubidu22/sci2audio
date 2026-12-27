@@ -158,7 +158,7 @@ MONTHS = (
     "Dezember",
 )
 _MONTH_FORMS = frozenset(
-    {*MONTHS, "Jänner", "Jan", "Feb", "Febr", "Mär", "Apr", "Jun", "Jul", "Aug", "Sep"}
+    {*MONTHS, "Jänner", "Jan", "Feb", "Febr", "Mär", "Mrz", "Apr", "Jun", "Jul", "Aug", "Sep"}
     | {"Sept", "Okt", "Nov", "Dez"}
 )
 
@@ -2073,6 +2073,20 @@ def _edition_ordinals(text: str) -> Iterator[Candidate]:
         yield Candidate(*match.span(), words, f'ordinal "{match.group()}" read as "{words}"')
 
 
+# the day after a range of months, whose dash is read "bis": "vom 3. Januar\u20135. März" (#2876)
+_MONTH_READ = rf"(?:(?:{'|'.join(MONTHS)})(?![\w.])|(?:{'|'.join(sorted(_MONTH_FORMS))})\.)"
+_DAY_AFTER_MONTHS = re.compile(
+    rf"(?<![\w.])\d{{1,2}}\.\s{_MONTH_READ}\s?[\u2013\u2014-]\s?(?P<day>(?:0?[1-9]|[12]\d|3[01])\.)"
+    rf"(?=\s{_MONTH_READ})"
+)
+
+
+def _days_after_months(text: str) -> Iterator[Candidate]:
+    for match in _DAY_AFTER_MONTHS.finditer(text):
+        words = ordinal(int(match["day"][:-1]), "en")
+        yield Candidate(*match.span("day"), words, f'ordinal "{match["day"]}" read as "{words}"')
+
+
 def _ordinal_lists(text: str, footnote: str | None = None) -> list[Candidate]:
     """Rising ordinals before one word, joined by commas and a dash, a slash, "bis", "und" or
     "oder", with the ending the word before them sets for all: "vom zw\u00f6lften bis vierzehnten
@@ -2873,6 +2887,7 @@ def find_numbers_de(
             *e_numbers(text, "de", "mal", "hoch", "bis"),
             *dates,
             *_edition_ordinals(text),
+            *_days_after_months(text),
             *_ordinal_lists(text, footnote),
             *_ordinals(text, after, footnote),
             *_roman_numerals(plain),

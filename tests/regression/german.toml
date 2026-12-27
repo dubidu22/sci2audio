@@ -10509,7 +10509,7 @@ blocks = [
     { kind = "paragraph", text = "Es braucht 5 J Energie." },
 ]
 expected = [
-    "Die Patienten (18 bis 65 Jahre, 52 Prozent w) kamen.",
+    "Die Patienten (18 bis 65 Jahre, 52 Prozent weiblich) kamen.",
     "Die Kohorte wurde 5 Jahre beobachtet.",
     "Es war nach einem Jahr vorbei.",
     "Das ist eine Energie von 5 Joule.",
@@ -12607,4 +12607,71 @@ expected = [
     "Ludwig der Vierte kleiner als 1 ist kein Text.",
     "Heinrich der Achte größer als 2 auch nicht.",
     "Ludwig der Vierzehnte ungefähr 5 ebenso.",
+]
+
+[[case]]
+id = "de-shares-of-men-and-women"
+audit = 0
+issue = 2876
+language = "de"
+goal = "„48 % m“ sind Männer, keine Meter (#2876)"
+blocks = [
+    { kind = "paragraph", text = "Es waren 204 Personen (52 % w, 48 % m)." },
+    { kind = "paragraph", text = "Befragt wurden 51,5 % w, 47,5 % m und 1 % d." },
+    { kind = "paragraph", text = "Die Stichprobe (N = 80, 60 % w) war klein." },
+    { kind = "paragraph", text = "Das Kind (w, 8 J.) kam." },
+    { kind = "paragraph", text = "Das sind 12 % d. Fälle." },
+    { kind = "paragraph", text = "Der Stahl hat 18 % W und 4 % Cr." },
+]
+expected = [
+    "Es waren 204 Personen (52 Prozent weiblich, 48 Prozent männlich).",
+    "Befragt wurden 51 Komma 5 Prozent weiblich, 47 Komma 5 Prozent männlich und ein Prozent divers.",
+    "Die Stichprobe (N gleich 80, 60 Prozent weiblich) war klein.",
+    "Das Kind (weiblich, 8 Jahre) kam.",
+    "Das sind 12 Prozent d. Fälle.",
+    "Der Stahl hat 18 Prozent W und 4 Prozent Cr.",
+]
+
+[[case]]
+id = "de-short-forms-keep-the-sentence-end"
+audit = 0
+issue = 2876
+language = "de"
+goal = "„Pers.“, „Stk.“ und „tgl.“ behalten den Punkt vor einem neuen Satz (#2876)"
+blocks = [
+    { kind = "paragraph", text = "Das reicht für 5 Pers. Danach ist es leer." },
+    { kind = "paragraph", text = "Das reicht für 5 Pers." },
+    { kind = "paragraph", text = "Sie nahm es 3 x tgl. Danach schlief sie." },
+    { kind = "paragraph", text = "Wir kauften 5 Stk. Eier." },
+    { kind = "paragraph", text = "Die tgl. Einnahme hilft." },
+    { kind = "paragraph", text = "Das kostet 15 €/Pers. am Tag." },
+]
+expected = [
+    "Das reicht für 5 Personen. Danach ist es leer.",
+    "Das reicht für 5 Personen.",
+    "Sie nahm es 3 mal täglich. Danach schlief sie.",
+    "Wir kauften 5 Stück Eier.",
+    "Die tägliche Einnahme hilft.",
+    "Das kostet 15 Euro pro Person am Tag.",
+]
+
+[[case]]
+id = "de-months-with-a-hyphen-quoted-after-and-offices"
+audit = 0
+issue = 2876
+language = "de"
+goal = "Monate mit Bindestrich, „zit. n.“ und „f.“ in einem Amt (#2876)"
+blocks = [
+    { kind = "paragraph", text = "Von Jan.-Mrz. 2020 war zu." },
+    { kind = "paragraph", text = "Vom 3. Jan.-5. Mrz. 2020 war zu." },
+    { kind = "paragraph", text = "Vom 3. Januar–5. März 2020 war zu." },
+    { kind = "paragraph", text = "Zit. n. Meier 2003." },
+    { kind = "paragraph", text = "Das Bundesamt f. Statistik zählt." },
+]
+expected = [
+    "Von Januar bis März 2020 war zu.",
+    "Vom dritten Januar bis fünften März 2020 war zu.",
+    "Vom dritten Januar bis fünften März 2020 war zu.",
+    "Zitiert nach Meier 2003.",
+    "Das Bundesamt für Statistik zählt.",
 ]

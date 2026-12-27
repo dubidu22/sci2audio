@@ -14660,3 +14660,50 @@ expected = [
     "Then not A holds.",
     "Then not B holds.",
 ]
+
+[[case]]
+id = "en-shares-of-men-and-women"
+audit = 0
+issue = 2876
+language = "en"
+goal = "'52% F, 48% M' are women and men (#2876)"
+blocks = [
+    { kind = "paragraph", text = "The sample had 204 adults (52% F, 48% M)." },
+    { kind = "paragraph", text = "Of the 80 patients (60% F), 12 left." },
+    { kind = "paragraph", text = "A patient (F, 34 y) came." },
+    { kind = "paragraph", text = "The mix (10% F) reacted." },
+]
+expected = [
+    "The sample had 204 adults (52% female, 48% male).",
+    "Of the 80 patients (60% female), 12 left.",
+    "A patient (female, 34 years) came.",
+    "The mix (10% F) reacted.",
+]
+
+[[case]]
+id = "en-prices-per-head"
+audit = 0
+issue = 2876
+language = "en"
+goal = "A price is said with 'per' (#2876)"
+blocks = [
+    { kind = "paragraph", text = "It costs $15/head or £20/night." },
+]
+expected = [
+    "It costs $15 per head or £20 per night.",
+]
+
+[[case]]
+id = "en-months-with-a-hyphen"
+audit = 0
+issue = 2876
+language = "en"
+goal = "Both months of a range with a hyphen are read (#2876)"
+blocks = [
+    { kind = "paragraph", text = "The study ran Jan.-Mar. 2020 in Oslo." },
+    { kind = "paragraph", text = "Oct-Dec 2020 was wet." },
+]
+expected = [
+    "The study ran January to March 2020 in Oslo.",
+    "October to December 2020 was wet.",
+]

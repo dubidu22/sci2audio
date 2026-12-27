@@ -88,7 +88,11 @@ def month_readings(text: str, language: str) -> Iterator[MonthReading]:
         first, second = match["first"], match["second"]
         stops = first.endswith(".") and second.endswith(".")
         full = not any(_name(month) in names for month in (first, second))
-        if not (match["year"] or stops or full):
+        # "3. Jan.-5. März": a day after the dash (#2876)
+        day = match.end("join") < match.start("second") and all(
+            month.endswith(".") or month not in names for month in (first, second)
+        )
+        if not (match["year"] or stops or full or day):
             continue
         dates |= {match.start("first"), match.start("second")}
         if match["join"].strip() in ("\u2013", "\u2014", "-"):
@@ -98,7 +102,14 @@ def month_readings(text: str, language: str) -> Iterator[MonthReading]:
         for match in patterns.short.finditer(text)
         if match.start() in dates or _is_date(text, match, patterns, language)
     ]
-    yield from sorted([*found, *dashes])
+    # a month glued to the range's hyphen, where `short` finds none: "Jan.-Mar. 2020" (#2876)
+    starts = {reading.start for reading in found}
+    glued = [
+        MonthReading(*match.span("second"), names[_name(match["second"])])
+        for match in patterns.range.finditer(text)
+        if match.start("second") in dates - starts and _name(match["second"]) in names
+    ]
+    yield from sorted([*found, *glued, *dashes])
 
 
 def _name(month: str) -> str:

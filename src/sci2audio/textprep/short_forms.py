@@ -74,6 +74,14 @@ _DOSED = (
 )
 _ENGLISH = (
     _AND_MORE,
+    # "$15/head" (#2876)
+    (
+        re.compile(
+            r"[$\u00a3\u20ac]\d[\d,.]*(?P<short>/)(?=(?:head|person|night|child|adult|student|patient"
+            r"|guest|capita|household|barrel|share)(?!\w))"
+        ),
+        " per ",
+    ),
     # "5 ft. 3 in. of rain": neither full stop ends a sentence (#2870)
     (re.compile(r"(?<=\d\sft)(?P<short>\.)(?=\s(?:\d|1[01])\sin(?!\w))"), ""),
     (
@@ -273,6 +281,17 @@ _FORMER = (
     r"|\w*[Kk]anzler(?:in)?|\w*[Pp]räsident(?:in)?|Staatssekretär(?:in)?)\s"
 )
 _GERMAN = (
+    # "15 \u20ac/Pers.", "Zit. n. Meier", "Bundesamt f. Statistik" (#2876)
+    (re.compile(r"(?<![\w.])(?P<short>Zit\.\sn\.)(?=\s)"), "Zitiert nach"),
+    (re.compile(r"(?<![\w.])(?P<short>zit\.\sn\.)(?=\s)"), "zitiert nach"),
+    (
+        re.compile(
+            r"\b(?:\w*[Aa]mt|\w*[Ii]nstitut|\w*[Aa]nstalt|\w*[Zz]entrum|\w*[Mm]inisterium|\w*[Zz]entrale"
+            r"|Verein|Gesellschaft|Zeitschrift|Lehrstuhl|Klinik|Abteilung|Stiftung)\s"
+            r"(?P<short>f\.)(?=\s)"
+        ),
+        "f\u00fcr",
+    ),
     # a month, a year, a thousand years (#2870)
     (re.compile(r"(?<=\d\.\s)(?P<short>d\.\s?M\.)(?!\w)"), "dieses Monats"),
     (
@@ -551,6 +570,8 @@ _BEFORE_THE_LIST = (
     (re.compile(r"(?:°\s?C|Grad\sCelsius)\s(?P<short>erw\.)(?!\s(?:Aufl|Ausg)|\w)"), "erwärmt"),
     (re.compile(rf"{_OF_THE}(?P<short>Jh\.)(?!\w)"), "Jahrhunderts"),
     (re.compile(rf"{_OF_THE}(?P<short>Jt\.)(?!\w)"), "Jahrtausends"),
+    (re.compile(r"(?<=[\w\u20ac])(?P<short>/)(?=Pers\.)"), " pro "),
+    (re.compile(r"(?<=[\w\u20ac]/)(?P<short>Pers\.)"), "Person"),
     (re.compile(r"\b(?:pro|je)\s(?P<short>Pers\.)"), "Person"),  # the list reads "Personen" (#2783)
     (re.compile(r"(?<![\w.])(?P<short>Lsg\.\s)(?=(?:[A-Z]|\d+)(?!\w))"), "Lösung "),  # "Lsg. A"
     (
