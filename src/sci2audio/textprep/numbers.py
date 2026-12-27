@@ -1170,6 +1170,19 @@ def _roman_numerals(plain: str, text: str) -> list[Candidate]:
     return found
 
 
+def _whole_thousands(text: str, start: int, groups: list[str]) -> bool:
+    """True for "10 000" with one plain space: "000" is no number of its own, so the two are
+    one, but after a label ("Table 2 000") or a number ("5 10 000"), where a cell or a code
+    may stand (#2830)."""
+    if groups[1] != "000" or groups[0].startswith("0"):
+        return False
+    before = text_before(text, start)
+    label = _LABEL_WORD.search(before)
+    if label is not None and label["word"].lower() in _STRUCTURAL:
+        return False
+    return not _NUMBER_BEFORE_DATE.search(before)
+
+
 def _grouped_digits(text: str) -> list[Candidate]:
     found = []
     for match in _GROUPED.finditer(text):
@@ -1177,8 +1190,12 @@ def _grouped_digits(text: str) -> list[Candidate]:
             continue  # a caret power's grouped exponent: the powers rule reads it whole (#210)
         number = match.group()
         groups = re.split(r"[ \u00a0\u2009\u202f]", number)
-        if not _NARROW.search(number) and len(groups) < 3:
-            continue  # "Table 2 000" could be two numbers; one plain-space group is not enough
+        if (
+            not _NARROW.search(number)
+            and len(groups) < 3
+            and not _whole_thousands(text, match.start(), groups)
+        ):
+            continue  # "Table 2 100" could be two numbers; one plain-space group is not enough
         if _NARROW.search(number) and " " in number:
             continue  # mixed separators: not one grouped number
         words = ",".join(groups)

@@ -139,6 +139,11 @@ reads = "zirka"  # "circa" is read "kirka"; "zirka" is the other spelling
 before = "anything"
 
 [[abbreviation]]
+printed = ["vgl. a.", "vgl.a."]
+reads = "vergleiche auch"
+before = "anything"
+
+[[abbreviation]]
 printed = ["vgl."]
 reads = "vergleiche"
 before = "anything"
