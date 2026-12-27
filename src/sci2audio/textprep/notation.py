@@ -1297,6 +1297,23 @@ _RANGE_AFTER = re.compile(r"\s*(?:[\u2013\u2012\u2014-]|\s+to\s)\s*\d")
 _SCALE_RANGE_AFTER = re.compile(r"\s*[\u2013\u2014]\s*1:(?:\d{3}|\d{1,3},\d{3})")
 
 
+# a duration, "23:45 min": no ratio (#2810)
+_DURATION_AFTER = {
+    "en": re.compile(r"(?<=:[0-5]\d)\s*(?:mins?|minutes?|hours?)\b"),
+    "de": re.compile(r"(?<=:[0-5]\d)\s*(?:min|Min|Minuten|Std|Stunden|h)\b"),
+}
+# "from 3:1 to 2:1": two ratios, no volume and its pages, and no clock times (#2810)
+_FROM_BEFORE = re.compile(r"\b[Ff]rom\s+\Z")
+_TO_A_RATIO = re.compile(
+    r"\s*(?:[\u2013\u2012\u2014-]|\s+to\s)\s*\d+(?:\.\d+)?:(?![0-5]\d(?!\d))\d+(?![\w:/^]|[.,]\d)"
+)
+
+
+def is_duration(text: str, end: int, language: str) -> bool:
+    """True if the colon pair that ends at `end` is minutes or hours, "23:45 min"."""
+    return _DURATION_AFTER[language].match(text, end) is not None
+
+
 def ratios(text: str, x_read: Callable[[str, int], bool] | None = None) -> list[Candidate]:
     """Each English ratio's colon read as " to " ("3:1" as "3 to 1").
 
@@ -1313,9 +1330,16 @@ def ratios(text: str, x_read: Callable[[str, int], bool] | None = None) -> list[
         if number_end is not None and (x_read is None or not x_read(text, number_end)):
             continue  # "0x2:1": likewise
         scales = match["a"] == "1" and _SCALE_RANGE_AFTER.match(text, match.end())
-        if _RANGE_AFTER.match(text, match.end()) and not scales:
+        to_a_ratio = _TO_A_RATIO.match(text, match.end()) and _FROM_BEFORE.search(
+            text_before(text, match.start())
+        )
+        if _RANGE_AFTER.match(text, match.end()) and not scales and not to_a_ratio:
             continue  # "8:64–77": a volume and its pages
-        if _is_time(text, match) or standard_year(text, match):
+        if (
+            _is_time(text, match)
+            or is_duration(text, match.end(), "en")
+            or standard_year(text, match)
+        ):
             continue
         start = match.start() + len(match["a"])
         words = f"{match['a']} to {match['b']}"

@@ -14045,3 +14045,26 @@ expected = [
     "A support vector is used.",
     "The confusion matrix shows it.",
 ]
+
+[[case]]
+id = "durations-and-two-ratios"
+audit = 0
+issue = 2810
+language = "en"
+goal = "A colon pair with seconds before minutes or hours is a time and stays; two ratios after \"from\" are both read; clock times and a volume with its pages stay (#2810)."
+blocks = [
+    { kind = "paragraph", text = "He ran 5 km in 23:45 min." },
+    { kind = "paragraph", text = "It took 23:45 minutes." },
+    { kind = "paragraph", text = "The ratio fell from 3:1 to 2:1." },
+    { kind = "paragraph", text = "It is open from 8:30 to 9:15." },
+    { kind = "paragraph", text = "In 8:64 to 77 it says so." },
+    { kind = "paragraph", text = "A ratio of 3:1 was used." },
+]
+expected = [
+    "He ran 5 kilometres in 23:45 min.",
+    "It took 23:45 minutes.",
+    "The ratio fell from 3 to 1 to 2 to 1.",
+    "It is open from 8:30 to 9:15.",
+    "In 8:64 to 77 it says so.",
+    "A ratio of 3 to 1 was used.",
+]

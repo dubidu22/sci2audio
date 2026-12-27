@@ -11895,3 +11895,26 @@ expected = [
     "Eine Skala von [1, 5] galt.",
     "Der Vektor ist lang.",
 ]
+
+[[case]]
+id = "de-dauern-und-gezaehlte-brueche"
+audit = 0
+issue = 2810
+language = "de"
+goal = "Ein Zahlenpaar mit Doppelpunkt vor Minuten oder Stunden ist eine Zeit und bleibt; ein Bruch vor Gezähltem wird \"von\" gelesen, vor einem Artikel als Bruch (#2810)."
+blocks = [
+    { kind = "paragraph", text = "Es dauerte 23:45 Minuten." },
+    { kind = "paragraph", text = "Es dauerte 2:15 Stunden." },
+    { kind = "paragraph", text = "Er erreichte 7/10 Punkten." },
+    { kind = "paragraph", text = "Dabei starben 7/10 Patienten." },
+    { kind = "paragraph", text = "Es sind 3/5 der Punkte." },
+    { kind = "paragraph", text = "Das Verhältnis sank von 3:1 auf 2:1." },
+]
+expected = [
+    "Es dauerte 23:45 Minuten.",
+    "Es dauerte 2:15 Stunden.",
+    "Er erreichte 7 von 10 Punkten.",
+    "Dabei starben 7 von 10 Patienten.",
+    "Es sind 3 Fünftel der Punkte.",
+    "Das Verhältnis sank von 3 zu 1 auf 2 zu 1.",
+]
