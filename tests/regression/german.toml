@@ -12445,3 +12445,24 @@ expected = [
     "Das ist zulässig (anderer Ansicht BGH).",
     "Der Film ist ab 18 plus frei und lief in 50 plus Ländern.",
 ]
+
+[[case]]
+id = "de-second-run-label-number-and-millions-before-an-example"
+audit = 0
+issue = 2860
+language = "de"
+goal = "Die Nummer eines Kapitels zählt keine Abbildungen, und „Mio.“ vor „Z. B.“ liest sich in beiden Läufen gleich (#2860)"
+blocks = [
+    { kind = "paragraph", text = "Kapitel I Abb. zeigt das." },
+    { kind = "paragraph", text = "In Tabelle 2 Abb. und Text." },
+    { kind = "paragraph", text = "Der Band hat 20 Abb. und Text." },
+    { kind = "paragraph", text = "Es sind 300 Seiten, 12 Kapitel, 20 Abb. und Text." },
+    { kind = "paragraph", text = "Das sind z. B. Mio. Z. B. hier." },
+]
+expected = [
+    "Kapitel 1 Abb. zeigt das.",
+    "In Tabelle 2 Abb. und Text.",
+    "Der Band hat 20 Abbildungen und Text.",
+    "Es sind 300 Seiten, 12 Kapitel, 20 Abbildungen und Text.",
+    "Das sind zum Beispiel Mio. Zum Beispiel hier.",
+]

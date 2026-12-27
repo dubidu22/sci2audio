@@ -136,7 +136,9 @@ def per_body_surface(text: str, language: str) -> Iterator[Candidate]:
     metre = next((u.plural for u in (listed.units if listed else ()) if "m" in u.printed), None)
     if listed is None or metre is None:
         return
-    area = f"1.73 square {metre}" if language.startswith("en") else "1 Komma 7 3 Quadratmeter"
+    area = (
+        f"1.73 square {metre}" if language.lower().startswith("en") else "1 Komma 7 3 Quadratmeter"
+    )
     for match in _BODY.finditer(text):
         yield _read(match, "all", f"{listed.words['per']} {area}")
 

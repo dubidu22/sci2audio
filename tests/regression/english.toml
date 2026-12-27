@@ -14554,3 +14554,33 @@ expected = [
     "The Ca2+ ion moves.",
     "The word trans. is short.",
 ]
+
+[[case]]
+id = "a-language-tag-in-capitals"
+audit = 0
+issue = 2863
+language = "EN-US"
+goal = "A file that states 'EN-US' is read like 'en-US' (#2863)"
+blocks = [
+    { kind = "paragraph", text = "A rate of 60 mL/min/1.73 m² is normal." },
+]
+expected = [
+    "A rate of 60 milliliters per minute per 1.73 square meters is normal.",
+]
+
+[[case]]
+id = "second-run-negation-before-two-citations"
+audit = 0
+issue = 2860
+language = "en"
+goal = "A negation sign before two spaced citations and a letter is read on the first run too (#2860)"
+blocks = [
+    { kind = "paragraph", text = "So ¬[1] [2]A holds." },
+    { kind = "paragraph", text = "So ¬[1]A holds." },
+    { kind = "paragraph", text = "So ¬[1] A holds." },
+]
+expected = [
+    "So not A holds.",
+    "So not A holds.",
+    "So ¬ A holds.",
+]
