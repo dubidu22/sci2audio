@@ -15,6 +15,7 @@ from itertools import pairwise
 from typing import NamedTuple
 
 from sci2audio.textprep.declension import declined
+from sci2audio.textprep.verses import verses
 from sci2audio.textprep.wordlists import units
 
 _DAYS = {
@@ -60,6 +61,10 @@ _OFTEN = (
 _ENGLISH = (
     # "excl. VAT", "1.2 bn euros", "2-3x per week" (#2824)
     (re.compile(r"(?<![\w.])(?P<short>excl\.[ \u00a0])(?=\w)"), "excluding "),
+    (re.compile(r"(?<![\w.])(?P<short>Excl\.[ \u00a0])(?=\w)"), "Excluding "),  # (#2826)
+    (re.compile(r"(?<![\w.])(?P<short>repr\.)(?=[ \u00a0](?:1[5-9]|20)\d\d(?!\d))"), "reprinted"),
+    (re.compile(r"(?<![\w.])(?P<short>bk\.)(?=[ \u00a0]\d)"), "book"),
+    (re.compile(r"(?<![\w.])(?P<short>Bk\.)(?=[ \u00a0]\d)"), "Book"),
     (re.compile(r"(?<![\w.,])\d+(?:[.,]\d+)*(?P<short>[ \u00a0]bn)(?![\w/^-])"), " billion"),
     (re.compile(rf"(?<![\w.,/^])\d{{1,2}}(?P<short>-)(?=\d{{1,2}}[ \u00a0]?x{_OFTEN})"), " to "),
     (
@@ -184,6 +189,11 @@ _NO_COUNT = re.compile(r"\b(?:hoch|Quellen?)(?:,? (?:\d+|minus|Komma|bis|und))+ 
 # a person's title, a week, a death and a count with no number before it (#2753); "Fr., 5.3."
 # and "Fr. 5.3." are the day
 _GERMAN = (
+    # "\u00fcbers. v. Kurz" (#2826)
+    (
+        re.compile(r"(?<![\w.])(?P<short>\u00fcbers\.\sv\.\s)(?=[A-Z\u00c4\u00d6\u00dc])"),
+        "\u00fcbersetzt von ",
+    ),
     (re.compile(r"(?<![\w.])(?P<short>Nrn\.)(?=[ \u00a0]?\d)"), "Nummern"),  # (#2819)
     (
         re.compile(r"\bAkt[ \u00a0][\dIV]+,[ \u00a0](?P<short>Sz\.)(?=[ \u00a0]?[\dIV])"),
@@ -394,6 +404,28 @@ def certain_forms(text: str, language: str) -> Iterator[ShortForm]:
         yield from sorted(found)
 
 
+# "428-348 BC": the years before an era count down, so nothing else reads their hyphen (#2826)
+_ERA_RANGE = re.compile(
+    r"(?<![\w.,/-])(?P<high>\d{1,4})(?P<short>-)(?P<low>\d{1,4})"
+    r"\s(?:BCE?(?!\w)|B\.\s?C\.|v\.\s?Chr\.|v\.\s?u\.\s?Z\.)"
+)
+_VERSE_RANGE = re.compile(r"-(?=[1-9]\d{0,2}(?![\d:]|[.,/-]\d|[^\W\d_]))")
+
+
+def _hyphens_read_to(text: str, language: str) -> Iterator[ShortForm]:
+    """The hyphens of a range of years before an era and of Bible verses ("John 3:16-18")."""
+    words = {"en": " to ", "de": " bis "}[language]
+    for match in _ERA_RANGE.finditer(text):
+        if int(match["high"]) > int(match["low"]):
+            yield ShortForm(*match.span("short"), words)
+    if language == "en":  # the German numbers step reads "Joh 3,16-18"
+        for verse in verses(text, language):
+            end = verse.pairs[0][1]
+            over_chapters = len(verse.pairs) == 2 and text[end : verse.pairs[1][0]] == "-"
+            if over_chapters or (len(verse.pairs) == 1 and _VERSE_RANGE.match(text, end)):
+                yield ShortForm(end, end + 1, words)
+
+
 def short_forms(text: str, language: str) -> Iterator[ShortForm]:
     """The short forms of `text` whose surroundings make them certain, each with its full stop
     and the words read, in text order."""
@@ -415,6 +447,7 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
             capital = match[0][0].isupper()
             found.append(ShortForm(*match.span("short"), words.capitalize() if capital else words))
     if language in ("en", "de"):
+        found += _hyphens_read_to(text, language)
         for match in _SECTIONS.finditer(text):
             starts = _SENTENCE_START.search(text[max(0, match.start() - 2) : match.start()])
             words = "Paragrafen " if language == "de" else "Sections " if starts else "sections "

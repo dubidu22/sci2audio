@@ -12022,3 +12022,24 @@ expected = [
     "Ende des neunzehnten Jahrhunderts war es so.",
     "Sie nahm es 2 bis 3 mal pro Woche.",
 ]
+
+[[case]]
+id = "de-zeitrechnung-und-herrscher-vor-zahl"
+audit = 0
+issue = 2826
+language = "de"
+goal = "\"v. u. Z.\" ist \"vor unserer Zeitrechnung\", Jahre davor zählen rückwärts, und \"Friedrich II\" vor einer Klammer oder Zahl wird gelesen (#2826)."
+blocks = [
+    { kind = "paragraph", text = "Um 500 v. u. Z. war es so." },
+    { kind = "paragraph", text = "Platon (428-348 v. Chr.) lehrte." },
+    { kind = "paragraph", text = "Friedrich II (1194–1250) regierte." },
+    { kind = "paragraph", text = "Ludwig IV 12.03.2019" },
+    { kind = "paragraph", text = "Das Buch, übers. v. Kurz, Nachdr. 1999." },
+]
+expected = [
+    "Um 500 vor unserer Zeitrechnung war es so.",
+    "Platon (428 bis 348 vor Christus) lehrte.",
+    "Friedrich der Zweite (1194 bis 1250) regierte.",
+    "Ludwig der Vierte zwölfter März 2019",
+    "Das Buch, übersetzt von Kurz, Nachdruck 1999.",
+]

@@ -756,6 +756,12 @@ before = "anything"
 exact_case = true
 
 [[abbreviation]]
+printed = ["Nachdr."]
+reads = "Nachdruck"
+before = "anything"
+exact_case = true
+
+[[abbreviation]]
 printed = ["Aufl."]
 reads = "Auflage"
 before = "anything"
@@ -778,6 +784,20 @@ can_end_sentence = true
 [[abbreviation]]
 printed = ["n. Chr.", "n.Chr."]
 reads = "nach Christus"
+before = "anything"
+exact_case = true
+can_end_sentence = true
+
+[[abbreviation]]
+printed = ["v. u. Z.", "v.u.Z."]
+reads = "vor unserer Zeitrechnung"
+before = "anything"
+exact_case = true
+can_end_sentence = true
+
+[[abbreviation]]
+printed = ["n. u. Z.", "n.u.Z."]
+reads = "nach unserer Zeitrechnung"
 before = "anything"
 exact_case = true
 can_end_sentence = true

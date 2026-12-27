@@ -14169,3 +14169,26 @@ expected = [
     "They met 2 to 3 times per week.",
     "Here 1-2x is negative.",
 ]
+
+[[case]]
+id = "ranges-of-verses-and-of-years-before-christ"
+audit = 0
+issue = 2826
+language = "en"
+goal = "The hyphen in a range of Bible verses or of years before Christ reads \"to\", and \"bk.\", \"Excl.\" and \"repr.\" are read in full (#2826)."
+blocks = [
+    { kind = "paragraph", text = "See John 3:16-18 for it." },
+    { kind = "paragraph", text = "See Matt. 5:3-6:2 for it." },
+    { kind = "paragraph", text = "Plato (428-348 BC) taught." },
+    { kind = "paragraph", text = "In bk. 2, ch. 5, he says so." },
+    { kind = "paragraph", text = "Excl. taxes it is 4." },
+    { kind = "paragraph", text = "The book (repr. 1999) is old." },
+]
+expected = [
+    "See John 3, 16 to 18 for it.",
+    "See Matthew 5, 3 to 6, 2 for it.",
+    "Plato (428 to 348 BC) taught.",
+    "In book 2, chapter 5, he says so.",
+    "Excluding taxes it is 4.",
+    "The book (reprinted 1999) is old.",
+]
