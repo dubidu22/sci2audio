@@ -296,6 +296,15 @@ class CitationWords:
 # "m", so a name after "S." ("S. Mill") is never a page. A citation's pattern ignores case
 _PAGE = r"(?:\d+|(?=[ivxlc])c{0,3}(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})(?![^\W\d_]))"
 
+# a page after a citation's year with no "p." or "S." before it, as Chicago and most German
+# humanities papers print it: "(Smith 2019, 45)", "4–7", "108f.", "113 ff." (#2846). A year
+# alone is another year of the citation, and a number with a word or a sign after it is no page:
+# "(Smith 2019, 12 participants)", "(Brandt, 2018, 95%)"
+_BARE_PAGE = (
+    r"(?!(?:1[5-9]\d\d|20\d\d)(?!\d|\s*[-–—]\s*\d))[1-9]\d{0,3}(?:\s*[-–—]\s*[1-9]\d{0,3})?"
+    r"(?:\s?ff?\b\.?)?(?=\s*(?:[,;)\]]|\.?\s*\Z|(?:and|und|u\.|&)\s*[1-9]))"
+)
+
 # "in Vorbereitung" abbreviated, only before what may follow a year in a citation (the bracket's
 # end, ";" or ","), since "Vorb." also shortens "Vorbemerkung": "(in Vorb. 3)" is no year (#2150)
 _IN_VORB = r"in\s+Vorb\.(?=\s*(?:[);,\]]|\Z))"
@@ -440,7 +449,8 @@ WORDS: dict[str, CitationWords] = {
         page=r"pp?\.\s*\d+(?:\s*[-–—]\s*\d+)?",
         locators=(
             rf"pp?\.\s*{_PAGE}(?:\s*[-–—]\s*{_PAGE})?|chapters?\s+\d+|ch(?:ap)?\.\s*\d+|"
-            r"sec(?:tions?|s?\.)\s*\d+(?:\.\d+)*|§+\s*\d+(?:\.\d+)*|inter\s+alia"
+            r"sec(?:tions?|s?\.)\s*\d+(?:\.\d+)*|§+\s*\d+(?:\.\d+)*|inter\s+alia|"
+            r"parts?\s+(?:\d+|[ivx]+)\b|(?:fn|nn?)\.\s*\d+"
         ),
         funding=(
             r"(?:grant\s+agreement|grants?|awards?|contracts?|projects?)(?:\s+(?:nos?\.|numbers?))?"
@@ -541,7 +551,8 @@ WORDS: dict[str, CitationWords] = {
         page=r"(?:S|pp?)\.\s*\d+(?:\s*[-–—]\s*\d+)?(?:\s*ff?\.)?",
         locators=(
             rf"(?:S|pp?)\.\s*{_PAGE}(?:\s*[-–—]\s*{_PAGE})?(?:\s*ff?\.)?|Kap(?:itel|\.)\s*\d+|"
-            r"Abschn(?:itt|\.)\s*\d+(?:\.\d+)*|§+\s*\d+(?:\.\d+)*|Rn\.\s*\d+(?:\s*[-–—]\s*\d+)?"
+            r"Abschn(?:itt|\.)\s*\d+(?:\.\d+)*|§+\s*\d+(?:\.\d+)*|Rn\.\s*\d+(?:\s*[-–—]\s*\d+)?|"
+            r"Teil\s+(?:\d+|[ivx]+)\b|(?:Fn|Anm)\.\s*\d+"
         ),
         funding=(
             r"(?:Förderkennzeichen|Fördernummer|FKZ|Projekt(?:nummer|nr\.)?|Grant)(?:\s+Nr\.)?"
@@ -808,6 +819,8 @@ _PHRASE_PARTS = 4  # how many parts set off by commas a phrase may have
 _CLAUSE_START = re.compile(r"[,;:!?()\[\]]|\.(?=\s)")
 _PLAIN_YEAR = re.compile(r"\s+(?:1[5-9]\d\d|20\d\d)\s*")  # a year alone, no comma or letter
 _COMMA_YEAR = re.compile(r"\s*,\s*(?:1[5-9]\d\d|20\d\d)\s*")  # ", 2019"
+# a year and a number with no page word: after a season or a month it may be a day or a count
+_YEAR_NUMBER = re.compile(rf"\s*,?\s+(?:1[5-9]\d\d|20\d\d)\s*[,:]\s*{_BARE_PAGE}\s*")
 _FULL_STOP_INSIDE = re.compile(r"[\d)]\s*\.\s*\Z")  # "(See Smith (2019).)", not "n.d."
 
 
@@ -1129,7 +1142,15 @@ def _years(words: CitationWords) -> str:
 
 
 def _locator(words: CitationWords) -> str:
-    return rf"(?:\s*,\s*(?:{words.locators}))*"
+    """Places in the source after its year: ", p. 8", ", Chapter 9", or a page after a colon or
+    with no page word: ": 8", ", 8–10" (#2846)."""
+    bare = rf"{_BARE_PAGE}(?:\s*(?:{words.joins})\s*{_BARE_PAGE})?"
+    return rf"(?:\s*,\s*(?:{words.locators}|{bare})|\s*:\s*(?:{words.page}|{bare}))*"
+
+
+def _page_after(words: CitationWords) -> re.Pattern[str]:
+    """A page after a citation's year: ", S. 1", ", p. 5" (#455), ", 121", ": 5" (#2846)."""
+    return re.compile(rf"\d[a-z]?\s*[,:]\s*(?:(?:{words.page_lead})\s*\S|{_BARE_PAGE})")
 
 
 def _authors(words: CitationWords) -> str:
@@ -1195,8 +1216,7 @@ def _part_rules(language: str) -> tuple[re.Pattern[str], frozenset[str], re.Patt
     """What `author_year_bracket` judges a part with, as `_Rules` does."""
     words = WORDS[language]
     not_names = frozenset({*words.other_words, *re.sub(r"\\", "", words.joins).split("|")})
-    page_after = re.compile(rf"\d\s*,\s*(?:{words.page_lead})\s*\S")
-    return _part_pattern(words), not_names, page_after
+    return _part_pattern(words), not_names, _page_after(words)
 
 
 def _names_cite(
@@ -1554,8 +1574,7 @@ class _Rules:
         # 2001)" (#650)
         self.joined_years = re.compile(rf"\s*{years}(?:\s*;\s*{years})+\s*\Z", re.IGNORECASE)
         self.page_only = re.compile(rf"\s*(?:{words.page})\s*\Z")
-        # a page after a citation's year: ", S. 1", ", p. 5" (#455)
-        self.page_after = re.compile(rf"\d\s*,\s*(?:{words.page_lead})\s*\S")
+        self.page_after = _page_after(words)
         # one source and its page: "[12, p. 3]", "[12, S. 3–5]", "[MH17, S. 3]" (#257, D-668)
         self.paged = re.compile(
             rf"\s*(?P<source>{_NUMBER}|{_KEY})\s*,\s*(?:{words.page_lead})\s*"
@@ -4427,6 +4446,8 @@ class _Rules:
         words = self._periods(match["authors"])
         if not words or piece[: match.start("authors")].strip():
             return False
+        if _YEAR_NUMBER.fullmatch(piece, match.end("authors")):
+            return True  # "(Winter 2021, 3)", "(Stand März 2020, 12)" stay as printed (#2846)
         listed = "," in match["authors"]
         opened, closed = text[part[0] - 1 : part[0]], text[part[1] : part[1] + 1]
         if (opened, closed) == ("[", "]") and not listed:

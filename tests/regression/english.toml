@@ -14314,3 +14314,63 @@ expected = [
     "Smoking is the number 1 cause.",
     "The 1st to 3rd grade took part.",
 ]
+
+[[case]]
+id = "citations-with-a-bare-page"
+audit = 0
+issue = 2846
+language = "en"
+goal = "A page after a citation's year belongs to it without 'p.' too, after a comma or a colon: '(Smith 2019, 45)' goes as '(Smith 2019, p. 45)' does."
+blocks = [
+    { kind = "paragraph", text = "This holds (Smith 2019, 45). It does." },
+    { kind = "paragraph", text = "This holds (Smith and Lee 2019, 4–7), as shown." },
+    { kind = "paragraph", text = "This holds (Smith et al. 2019: 45)." },
+    { kind = "paragraph", text = "This holds (Smith 2019:45–47; Lee 2020, 3)." },
+    { kind = "paragraph", text = "This holds (Smith 2019, 45, 67)." },
+    { kind = "paragraph", text = "This holds (Smith 2019a, 1632)." },
+    { kind = "paragraph", text = "This holds (Smith 2019, Part 2)." },
+    { kind = "paragraph", text = "This holds (IPCC 2023, 121)." },
+    { kind = "paragraph", text = "As Smith (2019, 45) shows, it holds." },
+    { kind = "paragraph", text = "This holds (cf. Smith 2019, 45 and 47)." },
+    { kind = "paragraph", text = "This holds (Smith 2019, 45, n. 4)." },
+]
+expected = [
+    "This holds. It does.",
+    "This holds, as shown.",
+    "This holds.",
+    "This holds.",
+    "This holds.",
+    "This holds.",
+    "This holds.",
+    "This holds.",
+    "As Smith shows, it holds.",
+    "This holds.",
+    "This holds.",
+]
+
+[[case]]
+id = "citations-numbers-that-are-no-page"
+audit = 0
+issue = 2846
+language = "en"
+goal = "A number after a year is no page where a word or a sign follows it, or where no author stands before the year."
+blocks = [
+    { kind = "paragraph", text = "This holds (Smith 2019, 12 participants)." },
+    { kind = "paragraph", text = "It rained (May 2019, 12)." },
+    { kind = "paragraph", text = "The report (WHO 2023) is out." },
+    { kind = "paragraph", text = "This holds (Smith 2019, 2020)." },
+    { kind = "paragraph", text = "It was wide (Brandt, 2018, 95%)." },
+    { kind = "paragraph", text = "It snowed (Winter 2021, 3)." },
+    { kind = "paragraph", text = "The population (2019, 500) grew." },
+    { kind = "paragraph", text = "In Germany (2019, 45) it grew." },
+]
+expected = [
+    "This holds (Smith 2019, 12 participants).",
+    "It rained (May 2019, 12).",
+    "The report (WHO 2023) is out.",
+    "This holds.",
+    "It was wide (Brandt, 2018, 95%).",
+    "It snowed (Winter 2021, 3).",
+    "The population (2019, 500) grew.",
+    "In Germany (2019, 45) it grew.",
+]
