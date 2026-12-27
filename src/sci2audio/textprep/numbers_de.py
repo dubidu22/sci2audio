@@ -95,6 +95,7 @@ from sci2audio.textprep.notation import (
     is_duration,
     iso_dates,
     mixed_numbers,
+    part_numbers,
     pick,
     range_reason,
     roman_candidates,
@@ -2287,6 +2288,12 @@ def _range_to_fraction(text: str, end: int) -> bool:
     )
 
 
+_SEASON_BEFORE = re.compile(
+    r"(?:[Ss]emester|\b(?:WS|WiSe|Winter|Saison|Spielzeit|Schuljahr|Studienjahr|Haushaltsjahr"
+    r"|Gesch\u00e4ftsjahr|Wirtschaftsjahr))[ \u00a0]\Z"
+)
+
+
 def _fractions(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
     found = []
     for match in _FRACTION.finditer(text):
@@ -2297,6 +2304,8 @@ def _fractions(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
         n, d = int(match["n"]), int(match["d"])
         if n > d or d == 0:
             continue  # "24/7", "3/2": no reading that is right everywhere
+        if d == n + 1 and _SEASON_BEFORE.search(text, max(0, match.start() - 20), match.start()):
+            continue  # "Saison 19/20", "im WS 19/20" (#2898)
         if n >= 100 and d == n + 1:
             continue  # "Karl (747/748–814)": two years, one or the other (#2659)
         if d == n + 1 and slash_labels(text, match.start(), "de"):
@@ -2674,7 +2683,7 @@ def _roman_run() -> re.Pattern[str]:
         + _LIST_WORDS
         + r")\s+)"
         + ROMAN
-        # with a full stop glued on after it, it is left as printed ("Kapitel I.2"); before a
+        # with a full stop glued on after it, it is `part_numbers`' ("Kapitel I.2"); before a
         # full stop and white space or the end, only one numeral after a part's keyword is
         # read (`_PART_KEYWORDS`)
         # nor a run cut short before such a numeral: "Teil II und III." is left whole, and so
@@ -2928,6 +2937,7 @@ def find_numbers_de(
             *per_body_surface(text, "de"),
             *rates_by_area(text, "de"),
             *lab_amounts(text, "de"),
+            *part_numbers(text, "de"),
             *amounts_before_de(text),
             *_quarters(text),
             *e_numbers(text, "de", "mal", "hoch", "bis"),

@@ -4481,7 +4481,7 @@ expected = [
     "Kapitel 4. gleich 1",
     "Siehe Kapitel 4. kleiner als 1 und Teil 2. gleich 1 hier.",
     "Kapitel IV.==1 und Kapitel IV.⇒1",
-    "Typ II. gleich 1 und Kapitel I.2",
+    "Typ II. gleich 1 und Kapitel 1 Punkt 2",
 ]
 
 [[case]]
@@ -13035,4 +13035,33 @@ blocks = [
 expected = [
     "Kapitel I-Dach zeigt es.",
     "Kapitel V-quer zeigt es.",
+]
+
+[[case]]
+id = "de-saisons-kapitelnummern-und-unterschriften"
+audit = 0
+issue = 2898
+language = "de"
+goal = "Wintersemester und Saison, römische Kapitelnummern, Hauptbahnhof, mal pro Woche und Unterschriften (#2898)"
+blocks = [
+    { kind = "paragraph", text = "Im WS 19/20 und in der Saison 19/20 waren es 19/20 Fälle." },
+    { kind = "paragraph", text = "Im SS 20 war es ruhig." },
+    { kind = "paragraph", text = "Der Zug ab Hbf. Köln fährt, der am Hbf. Dort nicht." },
+    { kind = "paragraph", text = "Kap. IV.2 zeigt es, Abschnitt II.1 und II.3 auch." },
+    { kind = "paragraph", text = "Sie trafen sich 3x/Woche." },
+    { kind = "paragraph", text = "Ein 2½-jähriges Kind fehlt." },
+    { kind = "paragraph", text = "gez. Dr. Meier" },
+    { kind = "paragraph", text = "i. A. Dr. Meier" },
+    { kind = "paragraph", text = "i. V. Meier" },
+]
+expected = [
+    "Im Wintersemester 19/20 und in der Saison 19/20 waren es 19 von 20 Fälle.",
+    "Im Sommersemester 20 war es ruhig.",
+    "Der Zug ab Hauptbahnhof Köln fährt, der am Hauptbahnhof. Dort nicht.",
+    "Kapitel 4 Punkt 2 zeigt es, Abschnitt 2 Punkt 1 und 2 Punkt 3 auch.",
+    "Sie trafen sich 3 mal pro Woche.",
+    "Ein zweieinhalb-jähriges Kind fehlt.",
+    "gezeichnet Doktor Meier",
+    "im Auftrag Doktor Meier",
+    "in Vertretung Meier",
 ]
