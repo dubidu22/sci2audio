@@ -87,6 +87,7 @@ from itertools import pairwise
 from types import MappingProxyType
 
 from sci2audio.core import Document, Edit, EditKind, Span
+from sci2audio.textprep.charges import charge_at
 from sci2audio.textprep.citations import WORDS as CITATION_WORDS
 from sci2audio.textprep.doubts import Doubt, Findings, Option, doubt_id
 from sci2audio.textprep.footnotes import as_superscripts, raised_exponents, raised_numbers
@@ -1826,6 +1827,9 @@ def _term(
     mark = table.words.decimal
     if UNSAID_UNIT_POWER[mark].match(text, end):
         raise _UnsaidPower
+    if charge_at(text, end):
+        # The numbers step reads both raised characters in "1 cm²⁺" (#2839).
+        return None if unit.per_only and not per else (_Term(unit, 1, per=per), end)
     if FRACTION_POWER.match(text, end):
         return _Term(unit, 1, per=per), end  # its power is the numbers step's (#2673)
     if (decimal := _DECIMAL_POWER[mark].match(text, end)) is not None:
