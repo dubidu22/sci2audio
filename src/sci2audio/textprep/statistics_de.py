@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import bisect
 import re
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from types import MappingProxyType
 
 from sci2audio.textprep.acronyms import defines_short_form
@@ -203,18 +203,25 @@ _INTERVAL = re.compile(
 # (#2652): an interval in brackets, "=" and a number, ":" and a range, a range of decimals in
 # brackets, the level in brackets; "KI (z. B. ChatGPT)", "KI [3]" and "KI: 5 Thesen" are none of
 # these, nor are the sources "KI [1,2–4]", so a square bracket needs a "0," or a decimal point
+# nor is a pair of whole numbers with a number glued to its end ("KI [1; 3],1"), which no rule
+# reads as an interval (#2795)
 _RANGE = _SIGNED + r"\s*%?\s*(?:bis|[\u2012-\u2014\u2212;-]|,\s)\s*" + _SIGNED
 _KI_INTERVAL = re.compile(
-    "|".join(
+    r"(?!\s*(?:[=:]\s*)?[\[(]\s*\d+"
+    + _PAIR
+    + r"\d+\s*[\])][.,]?\d)(?:"
+    + "|".join(
         (
             r"\s*(?:[=:]\s*)?[\[(]\s*" + _SIGNED + _PAIR + _SIGNED + r"\s*[\])]",
             r"\s*(?:[=:]\s*)?\(\s*(?=[^)]*\d[.,]\d)" + _RANGE,
             r"\s*(?:[=:]\s*)?\[\s*(?=[^\]]*(?:(?<!\d)0,|\d\.)\d)" + _RANGE,
             r"\s*[\[(]\s*\d+(?:,\d+)?\s*%\s*[\])]",
             r"\s*=\s*[\[(]?\s*" + _SIGNED,
-            r"\s*:\s*" + _RANGE,
+            # not things counted: "KI: 1–3 Systeme"
+            r"\s*:\s*" + _RANGE + r"(?![\d.,]*\d|\s+[A-ZÄÖÜ][a-zäöüß])",
         )
     )
+    + ")"
 )
 _JOIN = re.compile(r"\s*(?:,\s*)?(?:und|oder|bzw\.)(?=[\s\[(])|\s*[,;]")
 # and an x the units step may read "mal" ("[1; 2] x3")
@@ -233,16 +240,19 @@ def say_decimal(number: str) -> str:
 
 
 def find_statistics_de(
-    text: str, plain: str, after_percent: frozenset[int] | None = None
+    text: str,
+    plain: str,
+    after_percent: frozenset[int] | None = None,
+    brackets: Mapping[int, int] | None = None,
 ) -> list[Candidate]:
     """The German statistics rules but the comparison signs, most specific first;
-    `after_percent`, where given, says which "KI" stands after a percentage (as in
-    statistics.py)."""
+    `after_percent`, where given, says which "KI" stands after a percentage, and `brackets`
+    which bracket follows a "KI" (as in statistics.py)."""
     return [
         *_time_spans(plain),
         *_degrees_of_freedom(text, plain),
         *squared(text, plain, _SQUARED_NAMES, _PARTIAL),
-        *_confidence_intervals(text, plain, after_percent),
+        *_confidence_intervals(text, plain, after_percent, brackets),
         *odds_ratios(plain, _ODDS_RATIO_WORDS),
         *empty_sets(plain, _EMPTY_SET_WORDS),
         *silent_marks(plain, _SILENT_MARKS),
@@ -319,10 +329,13 @@ def _degrees(number: str) -> str:
 
 
 def _confidence_intervals(
-    text: str, plain: str, after_percent: frozenset[int] | None = None
+    text: str,
+    plain: str,
+    after_percent: frozenset[int] | None = None,
+    brackets: Mapping[int, int] | None = None,
 ) -> list[Candidate]:
     found = []
-    for match, intervals in ci_runs_de(plain, after_percent):
+    for match, intervals in ci_runs_de(plain, after_percent, brackets):
         start, end = match.span()
         if (
             plain[start - 1 : start] == "-"
@@ -347,11 +360,14 @@ def _confidence_intervals(
 
 
 def ci_runs_de(
-    plain: str, after_percent: frozenset[int] | None = None
+    plain: str,
+    after_percent: frozenset[int] | None = None,
+    brackets: Mapping[int, int] | None = None,
 ) -> Iterator[tuple[re.Match[str], list[re.Match[str]]]]:
     """Each "KI" or "CI" read as words, with the intervals read after it (as `_ci_runs` in
     statistics.py, with German number pairs). `after_percent`, where given, says which "KI"
-    stands after a percentage; otherwise the text before it does."""
+    stands after a percentage; otherwise the text before it does. `brackets` gives the
+    bracket after a "KI" past the citations that go (#2795)."""
     removed: Sequence[tuple[int, int]] | None = None  # the links step's, when needed
     starts: list[int] = []
     for match in CI_DE.finditer(plain):
@@ -367,6 +383,8 @@ def ci_runs_de(
                 removed = unread_in(Unread.LINKS, plain, "de") if found else ()
                 starts = [removal_start for removal_start, _ in removed]
             at = _past_removals(plain, end, removed, starts)
+            if brackets and not percent and match["name"] == "KI" and at == end:
+                at = brackets.get(end, at)
         if not percent and (not ahead.match(plain, at) or defines_short_form(plain, start, "de")):
             continue
         intervals = []
