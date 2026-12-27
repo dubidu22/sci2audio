@@ -12398,3 +12398,50 @@ expected = [
     "Das ist belegt (Ott 2021, 83, eigene Übersetzung).",
     "Das ist wichtig (Hervorhebung im Original).",
 ]
+
+[[case]]
+id = "de-short-forms-adults-station-and-prevailing-view"
+audit = 0
+issue = 2862
+language = "de"
+goal = "„Erw.“ sind Erwachsene, und Bahnhof, Mitglieder, Zimmer, „täglich“, Regierung, herrschende Meinung und „18+“ werden ausgelesen (#2862)"
+blocks = [
+    { kind = "paragraph", text = "Erw. ab 18 J. zahlen mehr." },
+    { kind = "paragraph", text = "Der Preis gilt für 2 Erw. und 3 Kinder." },
+    { kind = "paragraph", text = "Erw. u. Kinder zahlen gleich viel." },
+    { kind = "paragraph", text = "Erw. 5 €, Kinder 3 € bei 25+ °C." },
+    { kind = "paragraph", text = "Es ist die 2., erw. Aufl. von 2010." },
+    { kind = "paragraph", text = "Das steht in Bd. III, H. 2 der Reihe." },
+    { kind = "paragraph", text = "Der Verein hat 200 Mitgl. in der Stadt." },
+    { kind = "paragraph", text = "Sie ist Mitgl. des Vereins." },
+    { kind = "paragraph", text = "Der Zug hält in Köln Hbf und am Hbf. in Bonn." },
+    { kind = "paragraph", text = "Eine 3-Zi.-Wohnung kostet viel." },
+    { kind = "paragraph", text = "Er fährt tägl. mit dem Rad." },
+    { kind = "paragraph", text = "Die Bundesreg. lehnt das ab." },
+    { kind = "paragraph", text = "Nach h. M. gilt das auch hier." },
+    { kind = "paragraph", text = "Die h. M. sieht das anders." },
+    { kind = "paragraph", text = "Das folgt der h. M. in der Lehre." },
+    { kind = "paragraph", text = "Das gilt auch hier (h. M.)." },
+    { kind = "paragraph", text = "Das ist zulässig (a. A. BGH)." },
+    { kind = "paragraph", text = "Der Film ist ab 18+ frei und lief in 50+ Ländern." },
+]
+expected = [
+    "Erwachsene ab 18 Jahren zahlen mehr.",
+    "Der Preis gilt für 2 Erwachsene und 3 Kinder.",
+    "Erwachsene und Kinder zahlen gleich viel.",
+    "Erwachsene 5 Euro, Kinder 3 Euro bei 25 plus Grad Celsius.",
+    "Es ist die zweite, erweiterte Auflage von 2010.",
+    "Das steht in Band 3, Heft 2 der Reihe.",
+    "Der Verein hat 200 Mitglieder in der Stadt.",
+    "Sie ist Mitglied des Vereins.",
+    "Der Zug hält in Köln Hauptbahnhof und am Hauptbahnhof in Bonn.",
+    "Eine 3-Zimmer-Wohnung kostet viel.",
+    "Er fährt täglich mit dem Rad.",
+    "Die Bundesregierung lehnt das ab.",
+    "Nach herrschender Meinung gilt das auch hier.",
+    "Die herrschende Meinung sieht das anders.",
+    "Das folgt der herrschenden Meinung in der Lehre.",
+    "Das gilt auch hier (herrschende Meinung).",
+    "Das ist zulässig (anderer Ansicht BGH).",
+    "Der Film ist ab 18 plus frei und lief in 50 plus Ländern.",
+]
