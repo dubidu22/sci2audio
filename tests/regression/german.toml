@@ -12174,6 +12174,89 @@ expected = [
 ]
 
 [[case]]
+id = "de-citations-with-a-bare-page"
+audit = 0
+issue = 2846
+language = "de"
+goal = "Eine Seite nach dem Jahr eines Belegs gehört auch ohne 'S.' zu ihm, nach Komma oder Doppelpunkt: '(Jamieson 2014, 4)' geht wie '(Jamieson 2014, S. 4)'."
+blocks = [
+    { kind = "paragraph", text = "Das gilt (Jamieson 2014, 4). So ist es." },
+    { kind = "paragraph", text = "Das gilt (Ott und Baatz 2016, 232), wie gezeigt." },
+    { kind = "paragraph", text = "Das gilt (Jamieson 2014, 5–8)." },
+    { kind = "paragraph", text = "Das gilt (Young 2011, 108f.) und (Young 2011, 113 ff.)." },
+    { kind = "paragraph", text = "Das gilt (Nussbaum 2011a, 158f.)." },
+    { kind = "paragraph", text = "Das gilt (Jamieson 2014: 4)." },
+    { kind = "paragraph", text = "Das gilt (Jamieson 2014: S. 4)." },
+    { kind = "paragraph", text = "Das gilt (Morton 2013, Teil I)." },
+    { kind = "paragraph", text = "Das gilt (IPCC 2023, 121)." },
+    { kind = "paragraph", text = "Das gilt (Robert Koch-Institut 2023, 14)." },
+    { kind = "paragraph", text = "Krause (2018, 509) spricht davon." },
+    { kind = "paragraph", text = "Das gilt (vgl. Ott 2021, 83 u. 85)." },
+    { kind = "paragraph", text = "Das gilt (Ott 2021, 83, Fn. 4)." },
+    { kind = "paragraph", text = "Das gilt (Nussbaum 2011b, xxi)." },
+]
+expected = [
+    "Das gilt. So ist es.",
+    "Das gilt, wie gezeigt.",
+    "Das gilt.",
+    "Das gilt.",
+    "Das gilt.",
+    "Das gilt.",
+    "Das gilt.",
+    "Das gilt.",
+    "Das gilt.",
+    "Das gilt.",
+    "Krause spricht davon.",
+    "Das gilt.",
+    "Das gilt.",
+    "Das gilt.",
+]
+
+[[case]]
+id = "de-citations-numbers-that-are-no-page"
+audit = 0
+issue = 2846
+language = "de"
+goal = "Eine Zahl nach einem Jahr ist keine Seite, wenn ein Wort oder Zeichen folgt oder kein Autor vor dem Jahr steht."
+blocks = [
+    { kind = "paragraph", text = "Das gilt (Schmidt 2019, 12 Personen)." },
+    { kind = "paragraph", text = "Es regnete (Mai 2019, 12)." },
+    { kind = "paragraph", text = "Der Bericht (WHO 2023) liegt vor." },
+    { kind = "paragraph", text = "Das gilt (Schmidt 2019, 2020)." },
+    { kind = "paragraph", text = "Es schneite (Winter 2021, 3)." },
+    { kind = "paragraph", text = "Es gilt noch (Stand März 2020, 12)." },
+    { kind = "paragraph", text = "Die Zahl (2019, 500) stieg." },
+]
+expected = [
+    "Das gilt (Schmidt 2019, 12 Personen).",
+    "Es regnete (Mai 2019, 12).",
+    "Der Bericht (WHO 2023) liegt vor.",
+    "Das gilt.",
+    "Es schneite (Winter 2021, 3).",
+    "Es gilt noch (Stand März 2020, 12).",
+    "Die Zahl (2019, 500) stieg.",
+]
+
+[[case]]
+id = "de-citations-after-an-infinitive-in-reported-speech"
+audit = 0
+issue = 2846
+language = "de"
+goal = "Nach einem Infinitiv mit Modalverb im Konjunktiv ('man müsse dies nutzen') ist ein Beleg kein Objekt und geht wie nach 'man muss dies nutzen'."
+blocks = [
+    { kind = "paragraph", text = "Daher müsse man diese Bereitschaft verstärkt nutzen (Schlosberg 2014, 79)." },
+    { kind = "paragraph", text = "Man könne das Verfahren verwenden (Müller 2019), heißt es." },
+    { kind = "paragraph", text = "Er solle die Daten nutzen [12]." },
+    { kind = "paragraph", text = "Wir nutzen (Schlosberg 2014) als Grundlage." },
+]
+expected = [
+    "Daher müsse man diese Bereitschaft verstärkt nutzen.",
+    "Man könne das Verfahren verwenden, heißt es.",
+    "Er solle die Daten nutzen.",
+    "Wir nutzen Schlosberg als Grundlage.",
+]
+
+[[case]]
 id = "de-linke-seite-alter-und-unterabsatz"
 audit = 0
 issue = 2835
