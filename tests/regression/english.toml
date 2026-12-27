@@ -14510,3 +14510,96 @@ expected = [
     "This matters (emphasis added).",
     "He lived there (ibid. he died) long.",
 ]
+
+[[case]]
+id = "derivation-starred-arrow-before-signs-and-a-citation"
+audit = 0
+issue = 2859
+language = "en"
+goal = "a starred arrow before three more signs and a citation is read as without the citation, on both runs (#2859)"
+blocks = [
+    { kind = "paragraph", text = "A derivation goes one step at a time." },
+    { kind = "paragraph", text = "A ∗⇒=>⇒⇒[1]A" },
+    { kind = "paragraph", text = "A ∗⇒=>⇒⇒A" },
+]
+expected = [
+    "A derivation goes one step at a time.",
+    "A derives in several steps =>⇒⇒A",
+    "A derives in several steps =>⇒⇒A",
+]
+
+[[case]]
+id = "citation-after-an-ascii-arrow-goes"
+audit = 0
+issue = 2859
+language = "en"
+goal = "a citation after '=>' goes as after '⇒', so both runs read the same; after a comparison sign the bracket stays (#2859)"
+blocks = [
+    { kind = "paragraph", text = "A => [1] B" },
+    { kind = "paragraph", text = "A <=> [1] B" },
+    { kind = "paragraph", text = "It rains => [1] it is wet." },
+    { kind = "paragraph", text = "We take x > [1] here." },
+    { kind = "paragraph", text = "We take x ==> [1] here." },
+]
+expected = [
+    "A implies B",
+    "A if and only if B",
+    "It rains implies it is wet.",
+    "We take x greater than [1] here.",
+    "We take x ==> [1] here.",
+]
+
+[[case]]
+id = "short-forms-also-known-as-translator-and-plus"
+audit = 0
+issue = 2862
+language = "en"
+goal = "'a.k.a.', a translator in a bracket and 'aged 18+' are read in full; a charge and a sum stay (#2862)"
+blocks = [
+    { kind = "paragraph", text = "It is a.k.a. the king of fruit." },
+    { kind = "paragraph", text = "Marshall Mathers, aka Eminem, sang." },
+    { kind = "paragraph", text = "Homer (trans. Fagles) is quoted." },
+    { kind = "paragraph", text = "Adults aged 18+ took part." },
+    { kind = "paragraph", text = "It sold in 50+ countries and to 1,000+ schools." },
+    { kind = "paragraph", text = "The Ca2+ ion moves." },
+    { kind = "paragraph", text = "The word trans. is short." },
+]
+expected = [
+    "It is also known as the king of fruit.",
+    "Marshall Mathers, also known as Eminem, sang.",
+    "Homer (translated by Fagles) is quoted.",
+    "Adults aged 18 plus took part.",
+    "It sold in 50 plus countries and to 1,000 plus schools.",
+    "The Ca2+ ion moves.",
+    "The word trans. is short.",
+]
+
+[[case]]
+id = "a-language-tag-in-capitals"
+audit = 0
+issue = 2863
+language = "EN-US"
+goal = "A file that states 'EN-US' is read like 'en-US' (#2863)"
+blocks = [
+    { kind = "paragraph", text = "A rate of 60 mL/min/1.73 m² is normal." },
+]
+expected = [
+    "A rate of 60 milliliters per minute per 1.73 square meters is normal.",
+]
+
+[[case]]
+id = "second-run-negation-before-two-citations"
+audit = 0
+issue = 2860
+language = "en"
+goal = "A negation sign before two spaced citations and a letter is read on the first run too (#2860)"
+blocks = [
+    { kind = "paragraph", text = "So ¬[1] [2]A holds." },
+    { kind = "paragraph", text = "So ¬[1]A holds." },
+    { kind = "paragraph", text = "So ¬[1] A holds." },
+]
+expected = [
+    "So not A holds.",
+    "So not A holds.",
+    "So ¬ A holds.",
+]

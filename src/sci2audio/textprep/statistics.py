@@ -1159,7 +1159,8 @@ def _past_signs(plain: str, position: int, language: str) -> int:
         if sign is None:
             break
         position = _SPACE.match(plain, sign.end()).end()  # type: ignore[union-attr]
-    return position
+    # past the citation after the last of them too ("A ∗⇒=>⇒⇒[1]A", #2859)
+    return _past_citations(plain, position, language)
 
 
 def _past_citations(plain: str, position: int, language: str) -> int:
