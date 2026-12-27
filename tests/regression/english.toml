@@ -13925,7 +13925,7 @@ blocks = [
 expected = [
     "In Smith v. Jones [1999] 2 AC 1 the court agreed.",
     "See Donoghue v Stevenson [1932] AC 562.",
-    "It is in Re X [2015] EWCA Civ 12, para. 4.",
+    "It is in Re X [2015] EWCA Civ 12, paragraph 4.",
     "This was shown before.",
     "We saw a man with T2DM.",
     "The motor runs at 50 revolutions per second and draws 12 amperes at 230 volts.",
@@ -14844,4 +14844,64 @@ expected = [
     "Thank you for yours of March 3rd.",
     "He fought in World War Two.",
     "Before World War One it was calm.",
+]
+
+[[case]]
+id = "en-race-times"
+audit = 0
+issue = 2884
+language = "en"
+goal = "A race time is minutes and seconds, a ratio stays one (#2884)"
+blocks = [
+    { kind = "paragraph", text = "He ran the mile in 3:59.4." },
+    { kind = "paragraph", text = "She won in 1:01.25 and smiled." },
+    { kind = "paragraph", text = "Her best time was 4:07.11." },
+    { kind = "paragraph", text = "They mixed it in a ratio of 1:12.5." },
+]
+expected = [
+    "He ran the mile in 3 minutes 59.4.",
+    "She won in 1 minute 1.25 and smiled.",
+    "Her best time was 4 minutes 7.11.",
+    "They mixed it in a ratio of 1 to 12.5.",
+]
+
+[[case]]
+id = "en-short-forms-of-lab-and-news"
+audit = 0
+issue = 2884
+language = "en"
+goal = "Short forms their surroundings make certain (#2884)"
+blocks = [
+    { kind = "paragraph", text = "Use a 3-in. pipe here." },
+    { kind = "paragraph", text = "Use a 1/4-in. bolt here." },
+    { kind = "paragraph", text = "Gas cost $3.59/gal then." },
+    { kind = "paragraph", text = "It does 30 mi/gal." },
+    { kind = "paragraph", text = "The ship made 20 kn." },
+    { kind = "paragraph", text = "A force of 20 kN acts." },
+    { kind = "paragraph", text = "They cost $3.50 ea." },
+    { kind = "paragraph", text = "Of 24 pts (14 F, 10 M), two left." },
+    { kind = "paragraph", text = "Acc. to Smith it is so." },
+    { kind = "paragraph", text = "The novel was publ. in 1929." },
+    { kind = "paragraph", text = "The Pres. of the EU spoke." },
+    { kind = "paragraph", text = "The temp. rose to 293 K." },
+    { kind = "paragraph", text = "Then 2 equiv. of acid were added." },
+    { kind = "paragraph", text = "M.p. 156 °C." },
+    { kind = "paragraph", text = "Compare para. 2 of it." },
+]
+expected = [
+    "Use a 3-inch pipe here.",
+    "Use a quarter inch bolt here.",
+    "Gas cost $3.59 per gallon then.",
+    "It does 30 miles per gallon.",
+    "The ship made 20 knots.",
+    "A force of 20 kilonewtons acts.",
+    "They cost $3.50 each.",
+    "Of 24 patients (14 female, 10 male), two left.",
+    "According to Smith it is so.",
+    "The novel was published in 1929.",
+    "The President of the EU spoke.",
+    "The temperature rose to 293 kelvin.",
+    "Then 2 equivalents of acid were added.",
+    "Melting point 156 degrees Celsius.",
+    "Compare paragraph 2 of it.",
 ]

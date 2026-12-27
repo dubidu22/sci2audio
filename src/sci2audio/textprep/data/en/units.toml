@@ -278,6 +278,11 @@ singular = "won"
 plural = "won"
 
 [[unit]]
+printed = ["mi/gal", "mpg"]
+singular = "mile per gallon"
+plural = "miles per gallon"
+
+[[unit]]
 printed = ["mph"]
 singular = "mile per hour"
 plural = "miles per hour"

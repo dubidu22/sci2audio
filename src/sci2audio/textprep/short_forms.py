@@ -116,6 +116,23 @@ _ENGLISH = (
     (re.compile(r"(?<![\w.])(?P<short>bldg\.)"), "building"),
     (re.compile(r"(?<![\w.])(?P<short>govt\.)"), "government"),
     (re.compile(r"(?<![\w.])(?P<short>misc\.)"), "miscellaneous"),
+    # lab reports and news (#2884)
+    (re.compile(r"(?<=\d)(?<!/\d)(?<!/\d\d)(?P<short>-in\.)(?=\s[a-z])"), "-inch"),
+    (re.compile(r"[$\u00a3\u20ac]\d[\d,.]*(?P<short>/gal)(?!\w)"), " per gallon"),
+    (re.compile(r"(?<=\d\s)(?P<short>kn)(?!\w)"), "knots"),
+    (re.compile(r"[$\u00a3\u20ac]\d[\d,.]*\s(?P<short>ea\.)"), "each"),
+    (re.compile(r"(?<=\d\s)(?P<short>pts)(?=\s\(\d+\s?[mfMF](?!\w))"), "patients"),
+    (re.compile(r"\b[nN]\s?=\s?\d+\s(?P<short>pts)(?!\w)"), "patients"),
+    (re.compile(r"(?<![\w.])(?P<short>Acc\.\sto)(?!\w)"), "According to"),
+    (re.compile(r"(?<![\w.])(?P<short>acc\.\sto)(?!\w)"), "according to"),
+    (re.compile(r"(?<![\w.])(?P<short>publ\.)(?=\s(?:in|by|on)\s)"), "published"),
+    (re.compile(r"\b[Tt]he\s(?P<short>Pres\.)(?=\sof\s)"), "President"),
+    (re.compile(r"\b[Tt]he\s(?P<short>temp\.)(?=\s[a-z])"), "temperature"),
+    (re.compile(r"(?<![\d.])1\s(?P<short>equiv\.)"), "equivalent"),
+    (re.compile(r"(?<=\d\s)(?<!(?<![\d.])1\s)(?P<short>equiv\.)"), "equivalents"),
+    (re.compile(r"(?<![\w.])(?P<short>M\.p\.)(?=:?\s\d)"), "Melting point"),
+    (re.compile(r"(?<![\w.])(?P<short>m\.p\.)(?=:?\s\d)"), "melting point"),
+    (re.compile(r"(?<![\w.])(?P<short>para\.)(?=\s\d)"), "paragraph"),
     # "$1.2M/yr", "WWII", "9am-5pm" (#2882)
     *(
         (
@@ -348,6 +365,27 @@ _FORMER = (
 )
 _GERMAN = (
     (re.compile(r"(?<=\d:\d\d\smin)(?P<short>/km)(?!\w)"), " pro Kilometer"),
+    # lab reports and news (#2884)
+    (re.compile(r"%\s(?P<short>d\.\s?Th\.)"), "der Theorie"),
+    (re.compile(r"(?<![\w.])(?P<short>Ausb\.)(?=:|\s(?:\d|betrug|lag|von|war)(?!\w))"), "Ausbeute"),
+    (re.compile(r"(?<![\d,])1\s(?P<short>\u00c4q\.)"), "\u00c4quivalent"),
+    (re.compile(r"(?<=\d\s)(?<!(?<![\d,])1\s)(?P<short>\u00c4q\.)"), "\u00c4quivalente"),
+    (re.compile(r"(?<![\w.])(?P<short>Schmelzpkt\.)"), "Schmelzpunkt"),
+    (re.compile(r"(?<![\w.])(?P<short>Siedepkt\.)"), "Siedepunkt"),
+    (re.compile(r"(?<![\w.])(?P<short>Dtl\.)"), "Deutschland"),
+    (re.compile(r"\bauf\s(?P<short>Pl\.)(?=\s\d)"), "Platz"),
+    (re.compile(r"(?<=\bEU-)(?P<short>Komm\.)"), "Kommission"),
+    (
+        re.compile(r"\b(?:[Ll]aut|[Nn]ach|[Vv]on|[Bb]ei)\s(?P<short>Statist\.\s)(?=Bundesamt)"),
+        "Statistischem ",
+    ),
+    (re.compile(r"\b[Dd]as\s(?P<short>Statist\.\s)(?=Bundesamt)"), "Statistische "),
+    (
+        re.compile(
+            r"\b(?:[Dd]e[sm]|[VvBb](?:om|eim)|[IiAaZz]u?m)\s(?P<short>Statist\.\s)(?=Bundesamt)"
+        ),
+        "Statistischen ",
+    ),
     # "um 0,3 PP", "erm. 5 \u20ac", "in den 80er J.", "im 2. WK" (#2882)
     (
         re.compile(r"(?:\d,\d+|\bum\s\d+|[+\u2212-]\d+)\s(?P<short>PP)(?![\w-])"),
@@ -663,6 +701,15 @@ _DIAGNOSIS = (
 )
 _OF_THE = r"\b[Dd]es\s\d{1,2}\.(?:(?:\s(?:und|bis|oder|u\.)\s|\s?[\u2013-]\s?)\d{1,2}\.)?\s"
 _BEFORE_THE_LIST = (
+    # a track, not an equation: "ab Gl. 7", "Der ICE steht auf Gl. 12" (#2884)
+    (re.compile(r"\b[Aa]b\s(?P<short>Gl\.)(?=\s\d)"), "Gleis"),
+    (
+        re.compile(
+            r"\b(?:\w*[Zz]\u00fcge?|ICE|IC|RE|RB|S-Bahn|Bahnhof|Bf\.|Hbf\.?|Uhr)(?!\w)[^.;:!?]{0,50}"
+            r"\b(?:auf|von|an|am|zu)\s(?P<short>Gl\.)(?=\s\d)"
+        ),
+        "Gleis",
+    ),
     # "die 3. Pers. Sg." (#2880)
     (re.compile(r"(?<=\d\.\s)(?P<short>Pers\.\sSg\.)"), "Person Singular"),
     (re.compile(r"(?<=\d\.\s)(?P<short>Pers\.\sPl\.)"), "Person Plural"),
