@@ -966,6 +966,8 @@ _MIXED = re.compile(r"(\d+)[ \u00a0]?([\u00bc-\u00be\u2153-\u215e]|\d+/\d+)")
 @example(make_document([(BlockKind.PARAGRAPH, "03/02/19\u00ad18")], "en-GB"))  # #1810
 @example(make_document([(BlockKind.PARAGRAPH, "1\u00ad999-02-0\u200b1")]))  # #1810
 @example(make_document([(BlockKind.PARAGRAPH, "t(3)=3\u00bc and 3\u2154 and 2 1/2")]))  # #2673
+@example(make_document([(BlockKind.PARAGRAPH, "3\u20133 0e0")]))
+@example(make_document([(BlockKind.PARAGRAPH, "in 12:05 min or 1:00:30 h")]))  # #2878
 def test_the_step_keeps_every_digit_except_where_it_says_why(document: Document) -> None:
     for edit in STEP.find(document, StepContext(document.language)):
         printed = document.text_of(edit.span)
@@ -990,6 +992,12 @@ def test_the_step_keeps_every_digit_except_where_it_says_why(document: Document)
             day = first if edit.replacement[0].isdigit() else second
             assert str(int(day)) in edit.replacement.split(",")[0].split()
             assert edit.replacement.endswith(f" {year}")
+        elif edit.reason.startswith("duration"):  # "12:05 min": "12 minutes 5 seconds" (#2878)
+            parts = [int(part) for part in re.findall(r"\d+", printed)]
+            assert [int(n) for n in re.findall(r"\d+", edit.replacement)] == [n for n in parts if n]
+        elif power := re.fullmatch(r"([\d.,]+)[eE]([+-]?\d+)", printed):  # "3e0": the 10 is said
+            said = digits(power[1]) + "10" + digits(power[2])
+            assert digits(edit.replacement) == said, edit
         elif mixed := _MIXED.fullmatch(printed):  # "3¼": the denominator is a word (#2673)
             whole, fraction = mixed[1], unicodedata.normalize("NFKC", mixed[2])
             over = re.split("[/\u2044]", fraction)[0]
