@@ -1232,16 +1232,20 @@ def _value(number: str) -> float:
 
 # --- N-de-5, N-de-6 ordinals and dates ------------------------------------------------------
 # the ending of an ordinal after these words ("am dritten", "die dritte")
+# the possessives and "kein", which say the case by their own ending: "mit unserem 2. Schritt"
+_STEMS = ("kein", "mein", "dein", "sein", "ihr", "unser", "eur")  # (#2822)
 _WEAK_EN = frozenset(
     {"den", "dem", "des", "am", "im", "vom", "zum", "zur", "beim", "einem", "einen", "einer"}
     | {"eines", "jeden", "jedem", "diesen", "diesem", "jenen", "jenem"}  # "jeden 2. Tag" (#2819)
+    | {"welchen", "welchem"}
+    | {stem + ending for stem in _STEMS for ending in ("en", "em", "er", "es")}
 )
 _WEAK_E = frozenset(
     {"die", "das", "ins", "ans", "aufs", "fürs", "ums", "jede", "jedes", "diese", "dieses"}
-    | {"jene", "jenes"}
+    | {"jene", "jenes", "welches"}
 )
 # "dritte", and "dritten" after a preposition: "jeder 3. Bürger", "in jeder 3. Stadt" (#2819)
-_LIKE_DER = frozenset({"der", "jeder", "dieser", "jener"})
+_LIKE_DER = frozenset({"der", "jeder", "dieser", "jener", "welcher"})
 # "der" is "dritte" ("der 3. Platz"), after a preposition "dritten" ("in der 3. Auflage")
 _PREPOSITIONS = frozenset(
     {"in", "an", "auf", "aus", "bei", "mit", "nach", "seit", "von", "zu", "vor", "hinter"}
@@ -1496,6 +1500,29 @@ _BARE_DATIVE = frozenset({"in", "ab", "aus", "nach", "seit"})
 _KINDS = frozenset({"Ordnung", "Generation", "Wahl"})
 
 
+# after "ein", "sein" with no ending of their own, the noun's gender tells: "sein zweites Buch"
+_BARE_ARTICLES = frozenset({"ein", "kein", "mein", "dein", "sein", "ihr", "unser", "euer"})
+# "keine 12. Kinder kamen" ends a sentence: after these only a feminine noun is known to go on
+_FEMININE_ARTICLES = frozenset({"eine", "welche"} | {f"{stem}e" for stem in _STEMS})
+_NOUNS_AFTER_ARTICLE = {
+    **dict.fromkeys(
+        ("Kind", "Buch", "Ziel", "Spiel", "Beispiel", "Modell", "Bild", "Werk", "Album", "Studium"),
+        "es",
+    ),
+    **dict.fromkeys(("Frage", "Rede", "Tochter", "Reise", "Chance", "Aufgabe", "Gruppe"), "e"),
+    **dict.fromkeys(("Weg", "Grund", "Punkt", "Roman", "Film", "Sohn", "Sieg", "Artikel"), "er"),
+}
+
+
+def _after_feminine_article(text: str, start: int) -> bool:
+    previous = _PREVIOUS_WORD.search(_before_read(text, start))
+    return (
+        previous is not None
+        and not previous["dot"]
+        and previous["word"].lower() in _FEMININE_ARTICLES
+    )
+
+
 def _bare_ending(text: str, start: int, noun: str, after: str) -> str | None:
     """The ending of an ordinal with no article before a feminine noun whose case the word
     before tells ("in dritter Auflage", "Effekte zweiter Ordnung"), or before "Grades" (#2686);
@@ -1503,6 +1530,10 @@ def _bare_ending(text: str, start: int, noun: str, after: str) -> str | None:
     if noun == "Grades":
         return "en"
     previous = _PREVIOUS_WORD.search(_before_read(text, start))
+    if previous and not previous["dot"] and previous["word"].lower() in _BARE_ARTICLES:
+        return _NOUN_ENDINGS.get(noun) or _NOUNS_AFTER_ARTICLE.get(noun)
+    if _after_feminine_article(text, start) and _NOUNS_AFTER_ARTICLE.get(noun) == "e":
+        return "e"
     if previous is None or previous["dot"] or _NOUN_ENDINGS.get(noun) != "e":
         return None
     if re.match(r"\s*\d", after):
@@ -1970,6 +2001,8 @@ def _ordinals(
             if noun_dot:
                 noun = _ABBREVIATED_NOUNS.get(noun, noun)
             ending = _NOUN_ENDINGS.get(noun) if noun != "Jh" or noun_dot else None
+            if ending != "e" and _after_feminine_article(seen, at):
+                ending = None  # "Er bekam eine 2. Kapitel 3 folgt": the noun starts a sentence
         if ending is None:
             continue  # "Es waren 3. Die Studie": no article and no known noun
         if month and n > 31:

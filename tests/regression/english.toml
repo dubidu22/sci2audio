@@ -14131,3 +14131,20 @@ expected = [
     "It is one tenth the size.",
     "It cost 50 cents then.",
 ]
+
+[[case]]
+id = "inches-before-a-measure-word"
+audit = 0
+issue = 2822
+language = "en"
+goal = "\"in.\" after a number reads \"inches\" before a word of measure, and stays the word \"in\" elsewhere (#2822)."
+blocks = [
+    { kind = "paragraph", text = "The pipe is 5 in. long." },
+    { kind = "paragraph", text = "The wall is 3¾ in. thick." },
+    { kind = "paragraph", text = "The 5 in. The rest stayed out." },
+]
+expected = [
+    "The pipe is 5 inches long.",
+    "The wall is 3 and 3 quarters inches thick.",
+    "The 5 in. The rest stayed out.",
+]
