@@ -14491,3 +14491,41 @@ expected = [
     "This matters (emphasis added).",
     "He lived there (ibid. he died) long.",
 ]
+
+[[case]]
+id = "derivation-starred-arrow-before-signs-and-a-citation"
+audit = 0
+issue = 2859
+language = "en"
+goal = "a starred arrow before three more signs and a citation is read as without the citation, on both runs (#2859)"
+blocks = [
+    { kind = "paragraph", text = "A derivation goes one step at a time." },
+    { kind = "paragraph", text = "A ∗⇒=>⇒⇒[1]A" },
+    { kind = "paragraph", text = "A ∗⇒=>⇒⇒A" },
+]
+expected = [
+    "A derivation goes one step at a time.",
+    "A derives in several steps =>⇒⇒A",
+    "A derives in several steps =>⇒⇒A",
+]
+
+[[case]]
+id = "citation-after-an-ascii-arrow-goes"
+audit = 0
+issue = 2859
+language = "en"
+goal = "a citation after '=>' goes as after '⇒', so both runs read the same; after a comparison sign the bracket stays (#2859)"
+blocks = [
+    { kind = "paragraph", text = "A => [1] B" },
+    { kind = "paragraph", text = "A <=> [1] B" },
+    { kind = "paragraph", text = "It rains => [1] it is wet." },
+    { kind = "paragraph", text = "We take x > [1] here." },
+    { kind = "paragraph", text = "We take x ==> [1] here." },
+]
+expected = [
+    "A implies B",
+    "A if and only if B",
+    "It rains implies it is wet.",
+    "We take x greater than [1] here.",
+    "We take x ==> [1] here.",
+]

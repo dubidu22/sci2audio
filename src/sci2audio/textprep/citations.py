@@ -752,6 +752,9 @@ _KEY_ITEMS = re.compile(_KEY)
 KEY_LOOK_ALIKES = frozenset(("PM10", "PM25", "SO42", "Win10", "Win11", "COVID19"))
 # "↔" too: the numbers step reads "←−→" as it, and "x ←−→ [2]" keeps its bracket (#593);
 # "≠" is a sign as "=" is (#1429)
+# "=>" and "<=>" are the arrows "⇒" and "⇔", after which a citation goes; their ">" compares
+# nothing (#2859)
+_ASCII_ARROW_END = re.compile(r"(?<![<>=⇐\u0338])<?=>\Z")
 _MATHS_SIGNS = "=≠∈∉→←↔↦<>≤≥×±∼≈⊂⊆∪∩"
 _YEAR = r"(?:1[5-9]\d\d|20\d\d)(?:[a-z](?:\s*,\s*[a-z](?![a-z]))*)?(?![\w])"
 _LETTER = r"(?:[^\W\d_]|[̀-ͯ])"
@@ -4277,7 +4280,7 @@ class _Rules:
         # "← [5]", where the bracket stays (#2180): a second run sees only the one arrow
         previous = one_arrow_at_end(previous)
         return bool(previous) and (
-            previous[-1] in _MATHS_SIGNS
+            (previous[-1] in _MATHS_SIGNS and _ASCII_ARROW_END.search(previous) is None)
             or _is_label_word(previous.lstrip("(["), self.words.numbered)
             or previous.endswith("%")
             # "50 %" is "50 Prozent" once read, so a second run decides the same
