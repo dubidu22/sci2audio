@@ -1465,9 +1465,16 @@ _PEOPLE_BEFORE = re.compile(
     r"\b(?:Kinder[ns]?|Jugendlichen?|Patient(?:en|innen)?|Personen|Proband(?:en|innen)|Männern?"
     r"|Frauen|Mädchen|Jungen|Erwachsenen?|Teilnehmer(?:n|innen)?)\b[^.;:!?]{0,40}\Z"
 )
-_ENERGY = re.compile(r"(?i:energie|schock|puls|laser|dosis|dosen|arbeit|wärme|joule)")
+# ... or after "ab", "M =" or a range, where no energy is told: "ab 18 J.", "18-65 J." (#2832)
+_AGE_LIKELY = re.compile(
+    r"(?:(?<!\w)(?:[Aa]b|[Uu]nter|[Üü]ber|[Bb]is|[Mm]it)\s+|(?<!\w)(?:M|MW|Mdn)\s?=\s?"
+    r"|(?<![\w.,])[1-9]\d\s?[\u2013-]\s?)\Z"
+)
+_ENERGY = re.compile(
+    r"(?i:energie|schock|puls|stoß|defibrill|laser|dosis|dosen|arbeit|wärme|joule)"
+)
 _DATIVE_BEFORE = re.compile(
-    r"\b(?:(?:[Vv]on|[Ii]n|[Mm]it|[Nn]ach|[Ss]eit|[Vv]or|[Aa]b|[Bb]ei)\s+(?:\d+\s?(?:[\u2013-]|bis|und|oder)\s?)?"
+    r"\b(?:(?:[Vv]on|[Ii]n|[Mm]it|[Nn]ach|[Ss]eit|[Vv]or|[Aa]b|[Bb]ei|[Uu]nter)\s+(?:\d+\s?(?:[\u2013-]|bis|und|oder)\s?)?"
     r"|[Zz]wischen\s+\d+\s+und\s+)\Z"
 )
 
@@ -1482,6 +1489,9 @@ def _years_after(
     if aged is None and re.fullmatch(r"\d{1,2}", number.group()):
         people = _PEOPLE_BEFORE.search(text, max(0, number.start() - 64), number.start())
         aged = None if people is None or _ENERGY.search(people.group()) else people
+    if aged is None and re.fullmatch(r"\d{1,2}(?:,\d+)?", number.group()):
+        aged = _AGE_LIKELY.search(text, max(0, number.start() - 24), number.start())
+        aged = None if _ENERGY.search(text, max(0, number.start() - 64), number.start()) else aged
     years = _YEARS_DE.match(text, start) or (aged and re.compile(r"J(?=\.)").match(text, start))
     if not years:
         return None

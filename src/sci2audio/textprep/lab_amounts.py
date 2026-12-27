@@ -141,6 +141,40 @@ _POINT_TIME = re.compile(
 )
 
 
+# "230 V/50 Hz", "7.5 L/100 km"
+_MAINS = re.compile(r"(?<=\d[ \u00a0]V)(?P<all>/(?P<n>[56]0)[ \u00a0]?Hz)(?!\w)")
+_USED_UP = re.compile(r"(?<=\d[ \u00a0](?:l|L))(?P<all>/100[ \u00a0]?km)(?![\w/])")
+_SQUARE = re.compile(
+    r"(?<=\d)(?P<all>[ \u00a0]sq\.?[ \u00a0](?P<unit>km|cm|m|ft|mi|in|yd))(?![\w/])"
+)
+_A_NUMBER = re.compile(r"(?<!\w)an?[ \u00a0][\d.,]+\Z")  # "a 5 sq m room"
+_A_THING = re.compile(r"[ \u00a0][a-z]{3}")
+_SQUARES = {
+    **{"m": "metres", "km": "kilometres", "cm": "centimetres"},
+    **{"ft": "feet", "mi": "miles", "in": "inches", "yd": "yards"},
+}
+
+
+def _everyday(text: str, language: str) -> Iterator[Candidate]:
+    """A mains supply, a car's consumption and English square units (#2832)."""
+    german = language == "de"
+    for match in _MAINS.finditer(text):
+        yield _read(
+            match,
+            "all",
+            f"{'bei' if german else 'at'} {match['n']} {'Hertz' if german else 'hertz'}",
+        )
+    for match in _USED_UP.finditer(text):
+        yield _read(match, "all", "pro 100 Kilometer" if german else "per 100 kilometres")
+    if german:
+        return
+    for match in _SQUARE.finditer(text):
+        unit = _SQUARES[match["unit"]]
+        if _A_NUMBER.search(text, 0, match.start()) and _A_THING.match(text, match.end()):
+            unit = {"feet": "foot", "inches": "inch"}.get(unit, unit.removesuffix("s"))
+        yield _read(match, "all", f"square {unit}")
+
+
 def _lab_words(text: str, language: str) -> Iterator[Candidate]:
     """A solution's strength, a magnet's field, a diameter and an English time with a point."""
     german = language == "de"
@@ -367,6 +401,7 @@ def lab_amounts(text: str, language: str) -> Iterator[Candidate]:
         yield Candidate(*match.span("all"), said, f'"{match["all"]}" read as "{said}"')
     yield from _short_forms(text, language)
     yield from _lab_words(text, language)
+    yield from _everyday(text, language)
     yield from _doses(text, language)
     yield from _amounts_told(text, language)
     yield from _panels(text, language)

@@ -785,7 +785,7 @@ singular = "kilobit per second"
 plural = "kilobits per second"
 
 [[unit]]
-printed = ["Mbit/s", "Mbps", "Mb/s"]
+printed = ["Mbit/s", "MBit/s", "Mbps", "Mb/s"]
 singular = "megabit per second"
 plural = "megabits per second"
 
