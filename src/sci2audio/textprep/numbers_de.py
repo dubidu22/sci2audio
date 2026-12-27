@@ -1320,6 +1320,7 @@ _NOUN_ENDINGS = {
         [
             "Jahrhundert",
             "Jh",
+            "Jt",
             "Jahrtausend",
             "Mal",
             "Lebensjahr",
@@ -2022,7 +2023,7 @@ def _ordinals(
             # sentence: "Das war 2019. Kapitel 3" (#265, D-646)
             if noun_dot:
                 noun = _ABBREVIATED_NOUNS.get(noun, noun)
-            ending = _NOUN_ENDINGS.get(noun) if noun != "Jh" or noun_dot else None
+            ending = _NOUN_ENDINGS.get(noun) if noun not in ("Jh", "Jt") or noun_dot else None
             if ending != "e" and _after_feminine_article(seen, at):
                 ending = None  # "Er bekam eine 2. Kapitel 3 folgt": the noun starts a sentence
         if ending is None:
@@ -2100,7 +2101,7 @@ def _ordinal_lists(text: str, footnote: str | None = None) -> list[Candidate]:
             if _after_preposition(text, match.start()):
                 continue
             noun = _ABBREVIATED_NOUNS.get(word, word) if dot else word
-            ending = _NOUN_ENDINGS.get(noun) if noun != "Jh" else None
+            ending = _NOUN_ENDINGS.get(noun) if noun not in ("Jh", "Jt") else None
         if ending is None:
             continue
         *first, last = (ordinal(n, ending) for n in numbers)

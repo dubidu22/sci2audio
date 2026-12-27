@@ -12483,3 +12483,111 @@ expected = [
     "Es sind 300 Seiten, 12 Kapitel, 20 Abbildungen und Text.",
     "Das sind zum Beispiel Mio. Zum Beispiel hier.",
 ]
+
+[[case]]
+id = "de-the-great-the-elder-the-younger"
+audit = 0
+issue = 2870
+language = "de"
+goal = "Beinamen von Herrschern und Malern stehen im Fall ihres Namens (#2870)"
+blocks = [
+    { kind = "paragraph", text = "Karl d. Gr. wurde 800 gekrönt." },
+    { kind = "paragraph", text = "Das Reich Karls d. Gr. zerfiel." },
+    { kind = "paragraph", text = "Unter Karl d. Gr. wuchs das Reich." },
+    { kind = "paragraph", text = "Friedrich II. (d. Gr.) regierte lange." },
+    { kind = "paragraph", text = "Unter Katharina d. Gr. wuchs das Reich." },
+    { kind = "paragraph", text = "Lucas Cranach d. Ä. malte Luther." },
+    { kind = "paragraph", text = "Ein Bild von Pieter Bruegel d. J. hängt dort." },
+    { kind = "paragraph", text = "Plinius d. J. schrieb viele Briefe." },
+    { kind = "paragraph", text = "Der Bericht d. J. fehlt." },
+]
+expected = [
+    "Karl der Große wurde 800 gekrönt.",
+    "Das Reich Karls des Großen zerfiel.",
+    "Unter Karl dem Großen wuchs das Reich.",
+    "Friedrich der Zweite (der Große) regierte lange.",
+    "Unter Katharina der Großen wuchs das Reich.",
+    "Lucas Cranach der Ältere malte Luther.",
+    "Ein Bild von Pieter Bruegel dem Jüngeren hängt dort.",
+    "Plinius der Jüngere schrieb viele Briefe.",
+    "Der Bericht d. J. fehlt.",
+]
+
+[[case]]
+id = "de-this-month-this-year-millennium"
+audit = 0
+issue = 2870
+language = "de"
+goal = "Monat, Jahr, Jahrtausend und Jahrhundert (#2870)"
+blocks = [
+    { kind = "paragraph", text = "Er schrieb am 3. d. M. an sie." },
+    { kind = "paragraph", text = "Das geschah im Mai d. J. in Bonn." },
+    { kind = "paragraph", text = "Ende d. J. kam es dazu." },
+    { kind = "paragraph", text = "Das Grab stammt aus dem 3. Jt. v. Chr." },
+    { kind = "paragraph", text = "Es war das 3. Jt. dieser Art." },
+    { kind = "paragraph", text = "Die Kunst des 3. Jh. ist reich." },
+    { kind = "paragraph", text = "Die Kunst des 3. und 4. Jt. ist reich." },
+]
+expected = [
+    "Er schrieb am dritten dieses Monats an sie.",
+    "Das geschah im Mai dieses Jahres in Bonn.",
+    "Ende dieses Jahres kam es dazu.",
+    "Das Grab stammt aus dem dritten Jahrtausend vor Christus.",
+    "Es war das dritte Jahrtausend dieser Art.",
+    "Die Kunst des dritten Jahrhunderts ist reich.",
+    "Die Kunst des dritten und vierten Jahrtausends ist reich.",
+]
+
+[[case]]
+id = "de-patient-by-mouth-warmed"
+audit = 0
+issue = 2870
+language = "de"
+goal = "Ein Patient, eine Gabe und eine erwärmte Lösung (#2870)"
+blocks = [
+    { kind = "paragraph", text = "Der Pat. kam am Montag." },
+    { kind = "paragraph", text = "Der Pat. Meier kam am Bhf. Dort war es kalt." },
+    { kind = "paragraph", text = "Dem Pat. ging es gut, alle Pat. lebten." },
+    { kind = "paragraph", text = "Die Pat. kam am Montag." },
+    { kind = "paragraph", text = "Sie nahm 500 mg p. o. am Tag." },
+    { kind = "paragraph", text = "Er bekam es p. o. u. i. v. am Tag." },
+    { kind = "paragraph", text = "Die Lsg. wurde auf 37 °C erw." },
+    { kind = "paragraph", text = "Die 2., erw. Aufl. fehlt." },
+]
+expected = [
+    "Der Patient kam am Montag.",
+    "Der Patient Meier kam am Bahnhof. Dort war es kalt.",
+    "Dem Patienten ging es gut, alle Patienten lebten.",
+    "Die Pat. kam am Montag.",
+    "Sie nahm 500 Milligramm per os am Tag.",
+    "Er bekam es per os und intravenös am Tag.",
+    "Die Lösung wurde auf 37 Grad Celsius erwärmt.",
+    "Die zweite, erweiterte Auflage fehlt.",
+]
+
+[[case]]
+id = "de-leaves-stations-and-former-offices"
+audit = 0
+issue = 2870
+language = "de"
+goal = "Blätter einer Handschrift, Bahnhof, Richtung und Ämter (#2870)"
+blocks = [
+    { kind = "paragraph", text = "Die Notiz steht auf Bl. 12r–13v der Handschrift." },
+    { kind = "paragraph", text = "Siehe fol. 12r im Codex." },
+    { kind = "paragraph", text = "Der Brief geht z. Hd. Frau Kurz." },
+    { kind = "paragraph", text = "Wir treffen uns am Bhf. Zoo." },
+    { kind = "paragraph", text = "Es liegt 5 km südl. v. Köln." },
+    { kind = "paragraph", text = "Oberst a. D. Meier sprach." },
+    { kind = "paragraph", text = "Pfarrer i. R. Kurz sprach." },
+    { kind = "paragraph", text = "Neuburg a. D. liegt schön." },
+]
+expected = [
+    "Die Notiz steht auf Blatt 12r bis 13v der Handschrift.",
+    "Siehe Folio 12r im Codex.",
+    "Der Brief geht zu Händen Frau Kurz.",
+    "Wir treffen uns am Bahnhof Zoo.",
+    "Es liegt 5 Kilometer südlich von Köln.",
+    "Oberst außer Dienst Meier sprach.",
+    "Pfarrer im Ruhestand Kurz sprach.",
+    "Neuburg a. D. liegt schön.",
+]
