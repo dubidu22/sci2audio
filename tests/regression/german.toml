@@ -11157,6 +11157,21 @@ expected = [
 ]
 
 [[case]]
+id = "de-unit-before-a-charge"
+audit = 0
+issue = 2839
+goal = "A raised digit followed by a charge belongs to that sign. The preceding unit is read on the first run. A square and a chain of powers stay distinct."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "1 cm²⁺" },
+    { kind = "paragraph", text = "2 cm³⁻" },
+    { kind = "paragraph", text = "1 cm²" },
+    { kind = "paragraph", text = "1 cm²⁻¹" },
+    { kind = "paragraph", text = "1 Ca²⁺" },
+]
+expected = ["ein Zentimeter 2 plus", "2 Zentimeter 3 minus", "ein Quadratzentimeter", "1 cm²⁻¹", "1 Ca 2 plus"]
+
+[[case]]
 id = "de-numbers-the-sign-of-a-cell-a-genotype-or-an-ion"
 audit = 0
 issue = 2724

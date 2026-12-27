@@ -65,6 +65,11 @@ _ION = re.compile(
 _LOG = re.compile(r"(?:(?<=\s)|(?<=[(\[])|(?<!.))-(?=log(?:10|2|₁₀|₂)?(?: ?\(| [A-Za-z](?!\w)))")
 
 
+def charge_at(text: str, position: int) -> bool:
+    """A raised number that the numbers step reads with a following sign."""
+    return _CHARGE.match(text, position) is not None
+
+
 def signs_read(text: str) -> Iterator[Candidate]:
     """The signs of this module in `text`; both languages say "plus" and "minus"."""
     for pattern in (_COMPOUND, _GENOTYPE):

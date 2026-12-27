@@ -2638,6 +2638,7 @@ def _superscript_texts(draw: st.DrawFn) -> tuple[str, list[tuple[int, int, str]]
 # the second-run property, #2073)
 @example((" = 101x", [(5, 6, "sup")]), None, "en", False, False)
 @example((" 51 x²⁺", [(2, 3, "sup")]), None, "en", False, False)
+@example(("1 cm²⁺", [(0, 1, "sup")]), None, "en", False, False)
 def test_superscript_citations_keep_the_contract_and_read_the_same_on_a_second_run(
     case: tuple[str, list[tuple[int, int, str]]],
     entries: int | None,

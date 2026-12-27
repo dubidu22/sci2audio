@@ -13575,6 +13575,20 @@ expected = [
 ]
 
 [[case]]
+id = "unit-before-a-charge"
+audit = 0
+issue = 2839
+goal = "A raised digit followed by a charge belongs to that sign. The preceding unit is read on the first run. A square and a chain of powers stay distinct."
+blocks = [
+    { kind = "paragraph", text = "1 cm²⁺" },
+    { kind = "paragraph", text = "2 cm³⁻" },
+    { kind = "paragraph", text = "1 cm²" },
+    { kind = "paragraph", text = "1 cm²⁻¹" },
+    { kind = "paragraph", text = "1 Ca²⁺" },
+]
+expected = ["1 centimetre 2 plus", "2 centimetres 3 minus", "1 square centimetre", "1 cm²⁻¹", "1 Ca 2 plus"]
+
+[[case]]
 id = "symbols-a-charge-before-an-equals-sign"
 audit = 0
 issue = 2736
