@@ -2630,6 +2630,18 @@ blocks = [{ kind = "paragraph", text = "A 3 × 4 grid, d × d matrices, 2× fast
 expected = ["A 3 times 4 grid, d times d matrices, 2 times faster, a 10 times speedup, 3 times 4, 0x1F and x86."]
 
 [[case]]
+id = "power-after-raised-digit"
+audit = 0
+issue = 2833
+goal = "An x after a raised digit keeps its power and sign together on both runs."
+blocks = [
+    { kind = "paragraph", text = "5¹ x²⁺" },
+    { kind = "paragraph", text = "5¹x²⁺" },
+    { kind = "paragraph", text = "5¹ x²⁻" },
+]
+expected = ["5¹ x²⁺", "5¹x²⁺", "5¹ x²⁻"]
+
+[[case]]
 id = "symbols-x-before-a-power"
 audit = 0
 issue = 130
@@ -6718,6 +6730,16 @@ expected = [
     "Marasovic¨ Swabha",
     "x¯ y",
 ]
+
+[[case]]
+id = "accent-after-hidden-hyphen"
+audit = 0
+issue = 2287
+goal = "After a soft hyphen disappears the X reads as multiplication and its orphan accent goes."
+blocks = [
+    { kind = "paragraph", text = "3.5\u00adX¨" },
+]
+expected = ["3.5 times"]
 
 [[case]]
 id = "a-spacing-accent-after-an-x-read-as-times-is-not-read"
@@ -13551,6 +13573,20 @@ expected = [
     "It took 1 to 1 and a half hours, then 1 and a half to 2 hours and half to 1 hour.",
     "Stir for 2 to 2 and a half hours or 1 and a half to 2 hours.",
 ]
+
+[[case]]
+id = "unit-before-a-charge"
+audit = 0
+issue = 2839
+goal = "A raised digit followed by a charge belongs to that sign. The preceding unit is read on the first run. A square and a chain of powers stay distinct."
+blocks = [
+    { kind = "paragraph", text = "1 cm²⁺" },
+    { kind = "paragraph", text = "2 cm³⁻" },
+    { kind = "paragraph", text = "1 cm²" },
+    { kind = "paragraph", text = "1 cm²⁻¹" },
+    { kind = "paragraph", text = "1 Ca²⁺" },
+]
+expected = ["1 centimetre 2 plus", "2 centimetres 3 minus", "1 square centimetre", "1 cm²⁻¹", "1 Ca 2 plus"]
 
 [[case]]
 id = "symbols-a-charge-before-an-equals-sign"
