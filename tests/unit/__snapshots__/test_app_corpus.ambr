@@ -4878,7 +4878,7 @@
         'switched_off': 0,
       }),
       'numbers-and-units': dict({
-        'applied': 28,
+        'applied': 29,
         'kept_short': 0,
         'label': 'Numbers, symbols, units and statistics',
         'not_spoken': 0,
@@ -7530,6 +7530,22 @@
         'said': 'fünfundzwanzigsten August 2000',
         'spoken': True,
         'start': 15,
+        'status': 'accepted',
+        'step': 'numbers',
+      }),
+      dict({
+        'block': 60,
+        'category': 'numbers-and-units',
+        'chapter': 6,
+        'end': 60,
+        'kind': 'replace',
+        'original': '13.01.15',
+        'page': 7,
+        'printed_page': '7',
+        'reason': 'date "13.01.15" read as "dreizehnten Januar 15"',
+        'said': 'dreizehnten Januar 15',
+        'spoken': True,
+        'start': 52,
         'status': 'accepted',
         'step': 'numbers',
       }),
@@ -12206,7 +12222,7 @@
   | Reference list | 0 | 9 | 0 | 0 | 0 |
   | Abbreviations | 149 | 0 | 5 | 0 | 0 |
   | Acronyms | 4 | 0 | 0 | 0 | 0 |
-  | Numbers, symbols, units and statistics | 28 | 0 | 7 | 0 | 0 |
+  | Numbers, symbols, units and statistics | 29 | 0 | 7 | 0 | 0 |
   
   ## Page furniture (13)
   
@@ -12611,10 +12627,11 @@
   - page 5, chapter 5, applied: “(DNS)” → read as “, kurz DNS”. Reason: the definition "(DNS)" is read ", kurz DNS". Step: acronyms.
   - page 5, chapter 5, applied: “(CDNs)” → read as “, kurz CDNs”. Reason: the definition "(CDNs)" is read ", kurz CDNs". Step: acronyms.
   
-  ## Numbers, symbols, units and statistics (35)
+  ## Numbers, symbols, units and statistics (36)
   
   - page 7, chapter 7, applied: “28.08.2008” → read as “achtundzwanzigsten August 2008”. Reason: date "28.08.2008" read as "achtundzwanzigsten August 2008". Step: numbers.
   - page 7, chapter 7, applied: “25.08.2000” → read as “fünfundzwanzigsten August 2000”. Reason: date "25.08.2000" read as "fünfundzwanzigsten August 2000". Step: numbers.
+  - page 7, chapter 7, applied: “13.01.15” → read as “dreizehnten Januar 15”. Reason: date "13.01.15" read as "dreizehnten Januar 15". Step: numbers.
   - page 7, chapter 7, applied: “10.06.2008” → read as “zehnten Juni 2008”. Reason: date "10.06.2008" read as "zehnten Juni 2008". Step: numbers.
   - page 7, chapter 7, applied: “05.03.2009” → read as “fünften März 2009”. Reason: date "05.03.2009" read as "fünften März 2009". Step: numbers.
   - page 7, chapter 7, applied: “24.10.2012” → read as “vierundzwanzigsten Oktober 2012”. Reason: date "24.10.2012" read as "vierundzwanzigsten Oktober 2012". Step: numbers.
@@ -15127,7 +15144,7 @@
   LG Hamburg vom achtundzwanzigsten August 2008, Az. 315 O 326/08.
   
   Fußnote 15.
-  OLG Köln vom fünfundzwanzigsten August 2000, Az. 19 U 2/00; LG Ulm vom 13.01.15, Az. 2 O 8/15; OLG Hamm vom zehnten Juni 2008, Az. 4 U 37/08.
+  OLG Köln vom fünfundzwanzigsten August 2000, Az. 19 U 2/00; LG Ulm vom dreizehnten Januar 15, Az. 2 O 8/15; OLG Hamm vom zehnten Juni 2008, Az. 4 U 37/08.
   
   Fußnote 16.
   OLG Frankfurt vom fünften März 2009, Az. 6 U 221/09; OLG Hamburg vom vierundzwanzigsten Oktober 2012, Az. 5 U 38/10.
