@@ -954,7 +954,12 @@ def _found(text: str, table: _Table, editions: bool = False) -> Iterator[Reading
         # "5~10" stays; after a unit, its power included ("5 m3~5", "Å³~5"), "~" is "about"
         head = text[max(0, match.start() - 3) : match.start()].rstrip(" \u00a0")
         after_number = head[-1:].isascii() and head[-1:].isdigit()
-        if not after_number or max(0, match.start() - 3) + len(head) in unit_ends:
+        said_already = _ABOUT_BEFORE.search(text, max(0, match.start() - 16), match.start())
+        if said_already and not after_number:
+            # "about ~50" is "about 50", not said twice (#2835)
+            after = re.compile(r"[ \u00a0]*").match(text, match.end())
+            yield _reads(match.start() - 1, after.end() if after else match.end(), " ")
+        elif not after_number or max(0, match.start() - 3) + len(head) in unit_ends:
             yield _symbol(text, match.start(), words["about"], before_number=True)
     for x, said in letter_x.items():
         yield _symbol(text, x, said)
@@ -1096,6 +1101,13 @@ def _around_decimals(
 
 def _reads(start: int, end: int, words: str) -> Reading:
     return Reading(start, end, words, UnitStep.category)
+
+
+# a word for "about" right before a "~", printed or as the abbreviations step reads it
+_ABOUT_BEFORE = re.compile(
+    r"(?<!\w)(?:[Aa]bout|[Rr]oughly|[Aa]pproximately|[Aa]pprox\.|[Aa]round|[Cc]irca|[Cc]a\.|[Ee]twa|[Zz]irka"
+    r"|[Uu]ngef\u00e4hr|[Rr]und)[ \u00a0]\Z"
+)
 
 
 def _symbol(text: str, position: int, word: str, *, before_number: bool = False) -> Reading:

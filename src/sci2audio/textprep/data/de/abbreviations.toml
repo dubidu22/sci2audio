@@ -250,6 +250,20 @@ printed = ["allg."]
 reads = "allgemein"
 before = "anything"
 
+# clinical (#2835)
+[[abbreviation]]
+printed = ["bds."]
+reads = "beidseits"
+before = "anything"
+exact_case = true
+can_end_sentence = true
+
+[[abbreviation]]
+printed = ["UAbs."]
+reads = "Unterabsatz"
+before = "number"
+exact_case = true
+
 [[abbreviation]]
 printed = ["sog."]
 reads = "sogenannte"

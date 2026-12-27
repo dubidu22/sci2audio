@@ -2959,10 +2959,10 @@ goal = "'UAbs.', 'Fa.' and 'e. V.' end no sentence before what follows them (D-7
 language = "de"
 blocks = [{ kind = "paragraph", text = "Das regelt Art. 6 Abs. 1 UAbs. 1 lit. f DSGVO. Der Brief ging an die Fa. Schmidt in Köln. Digitalcourage e. V. hat dabei geholfen." }]
 expected = [
-    "Das regelt Artikel 6 Absatz 1 UAbs. 1 Buchstabe f DSGVO. Der Brief ging an die Fa. Schmidt in Köln. Digitalcourage e. V. hat dabei geholfen.",
+    "Das regelt Artikel 6 Absatz 1 Unterabsatz 1 Buchstabe f DSGVO. Der Brief ging an die Fa. Schmidt in Köln. Digitalcourage e. V. hat dabei geholfen.",
 ]
 utterances = [
-    "Das regelt Artikel 6 Absatz 1 UAbs. 1 Buchstabe f DSGVO.",
+    "Das regelt Artikel 6 Absatz 1 Unterabsatz 1 Buchstabe f DSGVO.",
     "Der Brief ging an die Fa. Schmidt in Köln.",
     "Digitalcourage e. V. hat dabei geholfen.",
 ]
@@ -12254,4 +12254,35 @@ expected = [
     "Man könne das Verfahren verwenden, heißt es.",
     "Er solle die Daten nutzen.",
     "Wir nutzen Schlosberg als Grundlage.",
+]
+
+[[case]]
+id = "de-linke-seite-alter-und-unterabsatz"
+audit = 0
+issue = 2835
+language = "de"
+goal = "\"li.\" und \"re.\" vor einem Körperteil, \"54-j.\" vor einem Nomen, \"bds.\" und \"UAbs.\" werden gelesen, und \"etwa ~50\" sagt \"etwa\" nur einmal (#2835)."
+blocks = [
+    { kind = "paragraph", text = "Der li. Arm schmerzte." },
+    { kind = "paragraph", text = "Schmerzen am re. Knie traten auf." },
+    { kind = "paragraph", text = "Die re. und li. Hand war kalt." },
+    { kind = "paragraph", text = "Notiz: Schmerz re. Bein seit heute." },
+    { kind = "paragraph", text = "Es zeigten sich Ödeme bds. an den Beinen." },
+    { kind = "paragraph", text = "Ein 54-j. Mann kam." },
+    { kind = "paragraph", text = "Bei einer 54-jähr. Patientin fiel es auf." },
+    { kind = "paragraph", text = "Art. 6 Abs. 1 UAbs. 1 DSGVO gilt." },
+    { kind = "paragraph", text = "Etwa ~50 Personen kamen." },
+    { kind = "paragraph", text = "Bei 25 °C/60 % r. F. gelagert." },
+]
+expected = [
+    "Der linke Arm schmerzte.",
+    "Schmerzen am rechten Knie traten auf.",
+    "Die rechte und linke Hand war kalt.",
+    "Notiz: Schmerz re. Bein seit heute.",
+    "Es zeigten sich Ödeme beidseits an den Beinen.",
+    "Ein 54-jähriger Mann kam.",
+    "Bei einer 54-jährigen Patientin fiel es auf.",
+    "Artikel 6 Absatz 1 Unterabsatz 1 DSGVO gilt.",
+    "Etwa 50 Personen kamen.",
+    "Bei 25 Grad Celsius bei 60 Prozent relativer Feuchte gelagert.",
 ]
