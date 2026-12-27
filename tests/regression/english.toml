@@ -14148,3 +14148,24 @@ expected = [
     "The wall is 3 and 3 quarters inches thick.",
     "The 5 in. The rest stayed out.",
 ]
+
+[[case]]
+id = "including-excluding-billions-and-times"
+audit = 0
+issue = 2824
+language = "en"
+goal = "\"incl.\" and \"excl.\" put no full stop into the sentence, \"bn\" is \"billion\", and \"2-3x\" before a word of frequency is \"2 to 3 times\" (#2824)."
+blocks = [
+    { kind = "paragraph", text = "The price incl. VAT is 5." },
+    { kind = "paragraph", text = "The price excl. VAT is 4." },
+    { kind = "paragraph", text = "It cost 1.2 bn euros and $3 bn more." },
+    { kind = "paragraph", text = "They met 2-3x per week." },
+    { kind = "paragraph", text = "Here 1-2x is negative." },
+]
+expected = [
+    "The price including VAT is 5.",
+    "The price excluding VAT is 4.",
+    "It cost 1.2 billion euros and $3 billion more.",
+    "They met 2 to 3 times per week.",
+    "Here 1-2x is negative.",
+]

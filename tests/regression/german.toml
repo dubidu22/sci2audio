@@ -11999,3 +11999,26 @@ expected = [
     "Er bekam eine 2. Kapitel 3 folgt.",
     "Eine zweite Frage bleibt.",
 ]
+
+[[case]]
+id = "de-datum-nach-wochentag"
+audit = 0
+issue = 2824
+language = "de"
+goal = "Ein Datum nach einem Wochentag mit \"am\", \"ab\", \"bis\" oder \"seit\" steht in dessen Fall; \"Jhs.\" und \"2-3x pro Woche\" werden gelesen (#2824)."
+blocks = [
+    { kind = "paragraph", text = "Am Montag, 3. Mai 2024, kam er." },
+    { kind = "paragraph", text = "Seit Mittwoch, 1.2.2023, gilt es." },
+    { kind = "paragraph", text = "Bis Fr., 5. Juni." },
+    { kind = "paragraph", text = "Montag, 3. Mai" },
+    { kind = "paragraph", text = "Ende des 19. Jhs. war es so." },
+    { kind = "paragraph", text = "Sie nahm es 2-3x pro Woche." },
+]
+expected = [
+    "Am Montag, dritten Mai 2024, kam er.",
+    "Seit Mittwoch, ersten Februar 2023, gilt es.",
+    "Bis Freitag, fünften Juni.",
+    "Montag, dritter Mai",
+    "Ende des neunzehnten Jahrhunderts war es so.",
+    "Sie nahm es 2 bis 3 mal pro Woche.",
+]

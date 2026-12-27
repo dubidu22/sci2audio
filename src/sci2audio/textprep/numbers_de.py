@@ -1463,6 +1463,14 @@ def _before_read(text: str, start: int) -> str:
 _DATE_AND = re.compile(r"(?<![\w.,/:\u2013-])\d{1,2}\.(?:\d{1,2}\.(?:\d{4})?)?\s(?:und|oder)\s\Z")
 
 
+# "am Montag, 3. Mai", "seit Mi., 1.2.2023": the date stands in the weekday's case (#2824)
+_ON_A_WEEKDAY = re.compile(
+    r"(?<!\w)(?:[Aa]m|[Aa]b|[Bb]is|[Ss]eit|[Vv]om|[Vv]on|[Zz]um)\s(?:[a-zäöüß]+en\s)?"
+    r"(?:(?:Mon|Diens|Donners|Frei|Sams|Sonn)tag|Mittwoch|Sonnabend|(?:Mo|Di|Mi|Do|Fr|Sa|So)\.)"
+    r",?\s+\Z"
+)
+
+
 def _ending(text: str, start: int, *, day: bool = False) -> str | None:
     """The ending an ordinal at `start` takes from the word before it, if one decides it."""
     before = _before_read(text, start)
@@ -1470,6 +1478,8 @@ def _ending(text: str, start: int, *, day: bool = False) -> str | None:
         return "en"  # "1.3.2020–11.3.2020": the dash is read "bis", as in "bis 11.3.2020"
     if day and (first := _DATE_AND.search(before)):
         return _ending(before, first.start(), day=True)
+    if day and _ON_A_WEEKDAY.search(before):
+        return "en"
     previous = _PREVIOUS_WORD.search(before)
     if previous is not None and previous["dot"] and previous["word"] == "v":
         return "en"  # "BGH v. 22.06.2011": "v." is "vom"
