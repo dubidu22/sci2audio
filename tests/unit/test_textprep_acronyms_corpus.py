@@ -32,7 +32,8 @@ PAPERS = sorted((CORPUS / "papers").glob("*.pdf"))
 ENGLISH = [paper for paper in PAPERS if paper.stem not in GERMAN]
 BAR = 0.8
 # measured on 4 Dec 2026 (#1702): TLS, HSTS, DNS and CDNs of the PrivacyScore paper's 11. The
-# philosophy paper (#468) defines five, none of them strictly ("Treibhausgase (THG)")
+# philosophy paper (#468) defines five, one of them strictly (IPCC, #2853), the others loosely
+# ("Treibhausgase (THG)")
 GERMAN_FOUND = 4
 # False definitions found while a paper's reference list is not yet found, by paper, each with
 # the Issue that finds it. Empty since #1763 found the IEEE sample's "References" heading, so
