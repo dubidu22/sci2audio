@@ -60,7 +60,9 @@ case, or the paragraph does not end in a full stop ("!" and "?" count, a full st
 an abbreviation does not). A cut not taken is joined again, as printed.
 
 A heading stands over text no larger than the body text, or over another heading: the
-title, the authors and their affiliations at the top of a paper are not headings. The body
+title, the authors and their affiliations at the top of a paper are not headings. Nor is an
+unnumbered line right under the title, before the first heading: a subtitle, or the title in
+a second language (#2848). One of `section_names` ("Abstract") still is. The body
 size these rules measure against leaves out the abstract and the reference list, which a
 journal may set smaller than the running text, so that a long reference list does not make
 the running text under each heading "larger" (#1808). Each is found by the name over it, a
@@ -92,7 +94,8 @@ settled by these rules (D-270 to D-272):
    so is an entry with no letters.
 3. A single top entry with entries under it names the document, not a heading: it is
    skipped and the entries under it move up one level. An entry whose text is the file's
-   own title is skipped too.
+   own title is skipped too, and so is one that names a second title under the title:
+   Word writes it into the outline when it has a heading's paragraph style (#2848).
 4. An added heading's level comes from its printed number when it has one, one level
    deeper after a common title over the appendices as for the font rules, else from the
    entry's level after rule 3; when both found a heading, the font rules' level stands.
@@ -661,6 +664,7 @@ class _Headings:
         self.drawings = drawings
         self.columns = columns
         font = [k for k, text in enumerate(texts) if self._short(text)]
+        self.second_title: int | None = None  # block index of a second title (#2848)
         # the letters `_placed` met in running order under a section found by its place
         self.in_order: set[int] = set()
         placed = self._placed(set(font))
@@ -777,12 +781,27 @@ class _Headings:
     def _over_text(self, found: dict[int, tuple[int, str]]) -> dict[int, tuple[int, str]]:
         """The headings found that stand over body text or another heading, from the end."""
         kept: dict[int, tuple[int, str]] = {}
+        second = self._second_title(found)
+        self.second_title = None if second is None else self.texts[second].index
         for k in sorted(found, reverse=True):
+            if k == second:
+                continue
             after = k + 1
             if after < len(self.texts) and after not in kept and self._larger(self.texts[after]):
                 continue
             kept[k] = found[k]
         return kept
+
+    def _second_title(self, found: dict[int, tuple[int, str]]) -> int | None:
+        """The first heading found, when it is a second title instead (#2848): without a
+        number, no section name, and right under text set larger than itself that is no
+        heading, the title."""
+        first = min(found, default=0)
+        if not first or found[first][1] or self._named(first):
+            return None
+        over, own = self.texts[first - 1], self.texts[first]
+        larger = over.style.size > (1 + self.settings.size_change) * own.style.size
+        return first if larger and self._larger(over) else None
 
     def _kind(self, k: int) -> tuple[int, bool]:
         """The kind of number at `k`: its depth, and if it is a "1)" number, which votes for
@@ -1014,7 +1033,7 @@ def _from_outline(
         if len(matches) != 1:
             continue
         ((index, label),) = matches
-        if index not in found and index not in added:
+        if index not in found and index not in added and index != rules.second_title:
             shift = int(rules.shift_from is not None and index > rules.shift_from)
             depth = rules.depth(index, label) if label else None
             if depth is None:  # no number, or a "1)" with no letter over it: no number

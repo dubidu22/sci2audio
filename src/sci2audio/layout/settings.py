@@ -45,6 +45,9 @@ class LayoutSettings:
     # running head when its exact text stands at its height on as many pages (#2098). eLife's
     # head has 0.72 to 0.82 em, the corpus's continued table headers 0.17 em.
     head_white: float = 0.5
+    # a licence at the foot of page 1 (#2850): at most this many lines, with more than this
+    licence_lines: int = 4
+    licence_gap: float = 0.5  # em: ... of white above them, and less between them
     graphic_clear: float = 1.0  # em: a page number has no graphic this close (not an axis tick)
     stamp_ratio: float = 3.0  # a side stamp is this many times taller than wide, ...
     stamp_height: float = 0.25  # ... at least this share of the page tall ...
