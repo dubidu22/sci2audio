@@ -270,8 +270,9 @@ def test_the_corpus_has_the_footnote_marks_the_plan_counted() -> None:
         for german in (False, True)
     }  # fmt: skip
     # the German paper: 29 notes and one star (#235); the IEEE sample's note since #1765,
-    # Jones's three since #1697, regMMD's since #1961
-    assert labelled == {False: 44, True: 30}
+    # Jones's three since #1697, regMMD's since #1961; the philosophy paper's one, on its
+    # title (#468)
+    assert labelled == {False: 44, True: 31}
 
 
 # every corpus document, not only the papers: the EPUB, Markdown and text samples carry labels

@@ -245,3 +245,19 @@
     'references: accepted': 33,
   })
 # ---
+# name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[zfpp2026-bartmann-klimaethik]
+  dict({
+    'abbreviations: accepted': 36,
+    'characters: accepted': 227,
+    'characters: set-aside': 45,
+    'citations: accepted': 87,
+    'citations: set-aside': 1,
+    'footnote-texts: switched-off': 1,
+    'footnotes: accepted': 3,
+    'links: set-aside': 29,
+    'numbers-and-units: accepted': 16,
+    'numbers-and-units: set-aside': 43,
+    'page-furniture: accepted': 50,
+    'references: accepted': 98,
+  })
+# ---

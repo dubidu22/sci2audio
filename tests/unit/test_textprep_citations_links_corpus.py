@@ -192,8 +192,10 @@ def test_the_corpus_has_the_citations_and_links_the_plan_counted() -> None:
     # notes on page 5, and 37 edits of its author-year citations in brackets, "(Popper,
     # 1992)", none of them a name: the one on page 4 whose paragraph was cut inside it is read
     # whole since #2100. Two of Qiu's are read since #2580, the subjects of "For
-    # example, [28] approximates" and "In particular, [37] develop".
-    assert counts == {"links": 39, "citations": 487, "read as references": 25, "names kept": 38}
+    # example, [28] approximates" and "In particular, [37] develop". The philosophy paper (#468)
+    # adds 87 edits of its author-year citations with a bare page, "(Jamieson 2014, 4)"
+    # (#2846), one of them a name's, "Dunja Krause (2018, 509)".
+    assert counts == {"links": 39, "citations": 574, "read as references": 25, "names kept": 39}
 
 
 # The superscript-citation sample (#1505): every citation as the page prints it, in reading

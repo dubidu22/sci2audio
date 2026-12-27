@@ -103,6 +103,15 @@ CHAPTERS = {
         "seaborn: statistical data visualization", "Summary", "Statement of need", "Example",
         "Overview", "Acknowledgements", "*References",
     ],
+    # German, with page 1's title for the front matter (#468, #2849)
+    "zfpp2026-bartmann-klimaethik": [
+        "Wie die Klimaethik ihren Gegenstand neu denkt: Zur Konzeptualisierung des Klimawandels",
+        "1 Einleitung",
+        "2 Der Klimawandel – ein „Hyperobjekt“?",  # noqa: RUF001
+        "3 Ethik des Klimawandels – Das distributive Paradigma",  # noqa: RUF001
+        "4 Klimaverantwortung und strukturelle Ungerechtigkeit",
+        "5 Nonanthropozentrismus und Biodiversität", "6 Fazit", "*Literatur",
+    ],
     "joss2022-biggs-pymedphys": [
         "PyMedPhys: A community effort to develop an open, Python-based standard library for "
         "medical physics applications", "Summary", "Statement of need", "Acknowledgements",

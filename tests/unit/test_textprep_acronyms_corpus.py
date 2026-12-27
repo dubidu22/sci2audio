@@ -31,7 +31,8 @@ GERMAN = {"arxiv2017-maass-privacyscore", "zfpp2026-bartmann-klimaethik"}
 PAPERS = sorted((CORPUS / "papers").glob("*.pdf"))
 ENGLISH = [paper for paper in PAPERS if paper.stem not in GERMAN]
 BAR = 0.8
-# measured on 4 Dec 2026 (#1702): TLS, HSTS, DNS and CDNs of the German paper's 11
+# measured on 4 Dec 2026 (#1702): TLS, HSTS, DNS and CDNs of the PrivacyScore paper's 11. The
+# philosophy paper (#468) defines five, none of them strictly ("Treibhausgase (THG)")
 GERMAN_FOUND = 4
 # False definitions found while a paper's reference list is not yet found, by paper, each with
 # the Issue that finds it. Empty since #1763 found the IEEE sample's "References" heading, so
@@ -133,6 +134,6 @@ def test_a_true_definition_left_out_of_the_bar_is_a_loose_doubt(paper: Path) -> 
 
 
 def test_the_finder_finds_the_german_paper_s_strict_definitions() -> None:
-    (paper,) = (paper for paper in PAPERS if paper.stem in GERMAN)
+    paper = CORPUS / "papers" / "arxiv2017-maass-privacyscore.pdf"
     assert document(paper).language.startswith("de")
     assert len(found(paper) & true(paper)) >= GERMAN_FOUND, sorted(true(paper) - found(paper))

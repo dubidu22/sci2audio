@@ -395,7 +395,7 @@ def test_no_corpus_page_has_glyph_numbers_or_is_unreadable(documents: list[Conte
     # 14 papers (the IEEE sample since #799, the superscript-citation sample since #1505,
     # Jones since #1697, regMMD since #1698, Qiu since #1699, the eLife paper since #1871),
     # 1 EPUB, 4 own samples
-    assert len(documents) == 19
+    assert len(documents) == 20
     called = set()
     for content in documents:
         for page, measured in zip(content.pages, legibility(content), strict=True):
