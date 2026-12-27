@@ -5,7 +5,8 @@
   next chapter's start or the document's end, so every block is in exactly one chapter,
   also where the section tree leaves gaps.
 - Text before the first heading is the first chapter, titled with the document title the
-  file gives (`Content.metadata.title`), else the file name without its extension. A
+  file gives (`Content.metadata.title`), else the one page 1 prints (`Document.title`,
+  #2849), else the file name without its extension. A
   document without headings is one chapter, titled the same way.
 - A chapter whose title, without its printed number, is a reference-list name
   (`REFERENCE_NAMES`) is the reference list: deselected by default (TP-06). Appendices stay
@@ -92,10 +93,10 @@ class Chapter:
 
 
 def document_title(document: Document) -> str:
-    """The title the file gives, else the file name without its extension ("Untitled" if
-    neither has a letter to read)."""
+    """The title the file gives, else the one page 1 prints, else the file name without its
+    extension ("Untitled" if none has a letter to read)."""
     name = document.content.source.name
-    candidates = (document.content.metadata.title, PurePath(name).stem, name)
+    candidates = (document.content.metadata.title, document.title, PurePath(name).stem, name)
     return next((title for text in candidates if (title := _clean(text))), "Untitled")
 
 

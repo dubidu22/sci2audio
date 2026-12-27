@@ -48,6 +48,7 @@ class LayoutSettings:
     # a licence at the foot of page 1 (#2850): at most this many lines, with more than this
     licence_lines: int = 4
     licence_gap: float = 0.5  # em: ... of white above them, and less between them
+    title_length: int = 300  # letters: a longer text in large type on page 1 is no title (#2849)
     graphic_clear: float = 1.0  # em: a page number has no graphic this close (not an axis tick)
     stamp_ratio: float = 3.0  # a side stamp is this many times taller than wide, ...
     stamp_height: float = 0.25  # ... at least this share of the page tall ...

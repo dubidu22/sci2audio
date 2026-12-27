@@ -1974,3 +1974,56 @@ def test_an_unnumbered_heading_apart_from_the_title_is_still_a_heading() -> None
     page.heading("Preface to the study", 12.0, False).body()
     page.heading("1 Introduction", 12.0, False).body().heading("2 Results", 12.0, False).body()
     assert headings(page.build())[0] == ("Preface to the study", "")
+
+
+def test_the_largest_text_above_the_first_heading_is_the_title() -> None:
+    """#2849: a Word export states no title, so the audiobook was named after the file."""
+    page = Page().heading("A kicker over it", 12.0, False)
+    page.heading("Wie die Klimaethik ihren Gegen-", 16.0, False)
+    page.y -= 8
+    page.heading("stand neu denkt", 16.0, False).body()
+    page.heading("1 Einleitung").body().heading("2 Fazit").body()
+    assert page.build().title == "Wie die Klimaethik ihren Gegenstand neu denkt"
+
+
+def test_the_title_leaves_its_note_mark_out() -> None:
+    page = Page().heading("Wie die Klimaethik neu denkt", 16.0, False)
+    line = page.lines[-1]
+    mark = TextRun("1", "Times", 9.0)
+    page.lines[-1] = dataclasses.replace(line, runs=(*line.runs, mark))
+    page.body().heading("1 Einleitung").body()
+    assert page.build().title == "Wie die Klimaethik neu denkt"
+    page = Page().heading("Wie die Klimaethik neu denkt*", 16.0, False).body()
+    assert page.build().title == "Wie die Klimaethik neu denkt"
+
+
+def test_a_title_the_file_states_is_not_looked_for() -> None:
+    page = Page().heading("The printed title", 16.0, False).body()
+    assert page.build(metadata=Metadata(title="The stated title")).title == ""
+
+
+@pytest.mark.parametrize(
+    "heads",
+    [
+        pytest.param([], id="one size"),
+        pytest.param([("Nearly the body size", 10.5)], id="hardly larger"),
+        pytest.param([("NATURE", 24.0), ("The title of it", 16.0)], id="a logo of one word"),
+        pytest.param([("Two texts of", 16.0), None, ("the largest size", 16.0)], id="two blocks"),
+        pytest.param([("Word " * 80, 16.0)], id="too long"),
+    ],
+)
+def test_page_1_without_a_clear_title_gives_none(heads: list[tuple[str, float] | None]) -> None:
+    page = Page()
+    for head in heads:
+        if head is None:
+            page.body()
+        else:
+            page.heading(head[0].strip(), head[1], False)
+    page.body().heading("1 Introduction").body().heading("2 Results").body()
+    assert page.build().title == ""
+
+
+def test_large_text_below_the_first_heading_is_no_title() -> None:
+    page = Page().heading("1 Introduction").body()
+    page.heading("A quotation set large", 16.0, False).body().heading("2 Results").body()
+    assert page.build().title == ""

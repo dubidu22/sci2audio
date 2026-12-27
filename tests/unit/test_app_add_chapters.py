@@ -28,6 +28,8 @@ from sci2audio.app import (
     kept_settings,
     run_audio_job,
 )
+from sci2audio.app.audio import finished_audiobook
+from sci2audio.app.audiobook import document_of
 from sci2audio.app.playable import RECORD, read_record, write_record
 from sci2audio.core import Content, Document
 from sci2audio.layout import LayoutSettings, build_document
@@ -558,3 +560,77 @@ def test_the_old_records_stay_until_the_added_chapter_puts_its_first_file_in_pla
     whole = tmp_path / "whole"
     run(whole, FakeVoice(), (0, 1, 2))
     assert files(tmp_path) == files(whole)
+
+
+def titled(folder: Path, monkeypatch: pytest.MonkeyPatch, title: str) -> None:
+    """The book as a version reads it that finds `title` on page 1 ("" for an older one)."""
+    source(folder).write_text(f"Text before the first heading.\n\n{BOOK}", encoding="utf-8")
+
+    def read(*args: Any, **kwargs: Any) -> Document:
+        return replace(job.read_document(*args, **kwargs), title=title)
+
+    monkeypatch.setattr("sci2audio.app.audio.read_document", read)
+
+
+def test_a_new_book_takes_the_title_page_1_prints(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    titled(tmp_path, monkeypatch, "The Printed Title")
+    run(tmp_path, FakeVoice(), (0, 1))
+    assert mp3s(tmp_path) == [
+        "The Printed Title - 01 The Printed Title.mp3",
+        "The Printed Title - 02 Alpha.mp3",
+    ]
+    kept, _ = document_of((tmp_path / "work" / "document.json").read_bytes())
+    assert kept.title == "The Printed Title"  # the player shows it too
+    run(tmp_path, FakeVoice(), (2,))
+    assert mp3s(tmp_path)[2:] == ["The Printed Title - 03 Beta.mp3"]
+
+
+@pytest.mark.parametrize("how", ["added", "again", "a version 1 record"])
+def test_a_book_made_under_the_files_name_keeps_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, how: str
+) -> None:
+    """#2849: with another title the job would refuse the chapters or write a second book."""
+    titled(tmp_path, monkeypatch, "")
+    run(tmp_path, FakeVoice(), (0, 1))
+    before = files(tmp_path)
+    assert "book - 01 book.mp3" in before
+    titled(tmp_path, monkeypatch, "The Printed Title")
+    if how == "added":
+        run(tmp_path, FakeVoice(), (2,))
+        assert mp3s(tmp_path) == ["book - 01 book.mp3", "book - 02 Alpha.mp3", "book - 03 Beta.mp3"]
+        assert files(tmp_path)["book - 01 book.mp3"] == before["book - 01 book.mp3"]
+        return
+    if how == "a version 1 record":
+        as_version_1(tmp_path / "work")
+    run(tmp_path, FakeVoice(), (0, 1), overwrite=True, again=True)
+    assert mp3s(tmp_path) == ["book - 01 book.mp3", "book - 02 Alpha.mp3"]
+
+
+def test_another_books_record_does_not_take_the_printed_title(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run(tmp_path, FakeVoice(), (0,))
+    record = read_record(tmp_path / "work")
+    assert record is not None
+    assert record.made is not None
+    write_record(
+        tmp_path / "work", replace(record, made={**record.made, "book": ["Other", [], "en"]})
+    )
+    titled(tmp_path, monkeypatch, "The Printed Title")
+    run(tmp_path, FakeVoice(), (1,), overwrite=True)
+    assert "The Printed Title - 02 Alpha.mp3" in mp3s(tmp_path)
+
+
+def test_a_finished_book_made_under_the_files_name_is_still_found_finished(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    titled(tmp_path, monkeypatch, "")
+    run(tmp_path, FakeVoice(), (0, 1))
+    titled(tmp_path, monkeypatch, "The Printed Title")
+    settings = JobSettings(chapters=(0, 1), output_folder=tmp_path / "out")
+    found = finished_audiobook(
+        source(tmp_path), settings, tmp_path / "work", voice=FakeVoice().source()
+    )
+    assert found is not None

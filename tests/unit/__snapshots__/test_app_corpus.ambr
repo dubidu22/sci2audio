@@ -94,7 +94,7 @@
         'publisher': False,
         'references': False,
         'selected': True,
-        'title': 'acl2023-hardt-ellipsis',
+        'title': 'Ellipsis-Dependent Reasoning: a New Challenge for Large Language Models',
         'utterances': 3,
       }),
       dict({
@@ -4409,7 +4409,7 @@
   
   | No. | Chapter | Page | Read | Utterances |
   |---|---|---|---|---|
-  | 1 | acl2023-hardt-ellipsis | 1 | yes | 3 |
+  | 1 | Ellipsis-Dependent Reasoning: a New Challenge for Large Language Models | 1 | yes | 3 |
   | 2 | Abstract | 1 | yes | 4 |
   | 3 | 1 Introduction | 1 | yes | 24 |
   | 4 | 2 Related Work | 1 | yes | 36 |
@@ -14517,7 +14517,7 @@
   Source: acl2023-hardt-ellipsis.pdf
   Language: en
   
-  # 1. acl2023-hardt-ellipsis
+  # 1. Ellipsis-Dependent Reasoning: a New Challenge for Large Language Models
   
   Ellipsis-Dependent Reasoning: a New Challenge for Large Language Models
   

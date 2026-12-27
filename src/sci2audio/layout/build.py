@@ -47,6 +47,7 @@ from sci2audio.layout.rows import Row, row_rules
 from sci2audio.layout.settings import LayoutSettings
 from sci2audio.layout.split import read_rows
 from sci2audio.layout.tagged import build_tagged, positioned
+from sci2audio.layout.title import printed_title
 
 
 def build_document(content: Content, settings: LayoutSettings | None = None) -> Document:
@@ -94,6 +95,7 @@ def build_document(content: Content, settings: LayoutSettings | None = None) -> 
     blocks, sections = find_headings(blocks, content, layout.size, settings, columns)
     blocks = link_captions(blocks, links)
     blocks, sections = find_code(blocks, sections, content, layout.body)
+    title = printed_title(content, blocks, sections, layout.size, settings)
     language, source, guess = choose_language(content, settings)
     page_labels = tuple(layout.label(page) for page in content.pages)
     return Document(
@@ -104,6 +106,7 @@ def build_document(content: Content, settings: LayoutSettings | None = None) -> 
         page_labels=page_labels,
         language_source=source,
         language_guess=guess,
+        title=title,
     )
 
 

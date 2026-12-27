@@ -1,5 +1,6 @@
 """Chapters (Q6): level-1 sections, the text before the first heading, the reference list."""
 
+from dataclasses import replace
 from itertools import pairwise
 from pathlib import Path
 
@@ -53,6 +54,15 @@ def test_the_front_chapter_is_titled_with_the_file_name_without_metadata() -> No
                              name="acl2023-hardt-ellipsis.pdf")  # fmt: skip
     assert titles(document)[0] == ("acl2023-hardt-ellipsis", 0, 1, False)
     assert document_title(document) == "acl2023-hardt-ellipsis"
+
+
+def test_the_title_page_1_prints_stands_before_the_file_name() -> None:
+    document = document_with([(P, "x"), (H, "Intro")], (Section("Intro", 1, 1, 2),),
+                             name="bartmann.pdf")  # fmt: skip
+    printed = replace(document, title="Wie die Klimaethik denkt")
+    assert titles(printed)[0] == ("Wie die Klimaethik denkt", 0, 1, False)
+    stated = document_with([(P, "x")], title="The stated title")
+    assert document_title(replace(stated, title="Another")) == "The stated title"
 
 
 def test_the_metadata_title_has_its_white_space_cleaned() -> None:
