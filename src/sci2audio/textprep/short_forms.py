@@ -58,6 +58,8 @@ _OFTEN = (
     r"(?=[ \u00a0](?:per|daily|weekly|monthly|a[ \u00a0](?:day|week|month|year)|higher|lower"
     r"|more|faster|larger|greater)(?!\w))"
 )
+_COUNTS = ("two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "few", "several")
+_AFTER_A_COUNT = "|".join(rf"(?<=\b(?i:{count})\s)" for count in _COUNTS)
 _ENGLISH = (
     # "the #1 cause", "1st-3rd grade" (#2832)
     (re.compile(r"(?<![\w&#/])(?P<short>#)(?=[1-9]\d{0,2}(?![\w.,/-]\w|\w))"), "number "),
@@ -169,7 +171,14 @@ _ENGLISH = (
     # not "w/w", "w/v" (by weight) nor "5 w/ 3"
     (re.compile(r"(?<![\w/])(?<!\d\s)(?P<short>w/\s)(?=[^\W\d_][^\W_]|\d)"), "with "),
     (re.compile(r"(?<![\w/])(?<!\d\s)(?P<short>w/)(?=[^\W\d_]{4})(?!out\b)"), "with "),
-    (re.compile(r"(?<=\d\s)(?P<short>mos\.)"), "months"),
+    (re.compile(rf"(?:(?<=\d\s)|{_AFTER_A_COUNT})(?P<short>mos\.)"), "months"),
+    # "max. 5 days", "max. temperature", "min. 3 weeks", but "at min. 3" and "5 min." (#2835)
+    (re.compile(r"(?<![\w.])(?P<short>max\.)(?=\s(?:\d|[a-z]{3}))"), "maximum"),
+    (re.compile(r"(?<![\w.])(?P<short>Max\.)(?=\s\d)"), "Maximum"),
+    (
+        re.compile(r"(?<![\w.])(?<!\d\s)(?<!\b[Aa]t\s)(?<!\bper\s)(?P<short>min\.)(?=\s\d)"),
+        "minimum",
+    ),
     (re.compile(r"(?<=\b1\s)(?P<short>sec\.)(?=\s[a-z])"), "second"),
     (re.compile(r"(?<=\d\s)(?<!\b1\s)(?P<short>secs?\.)(?=\s[a-z])"), "seconds"),
     (
@@ -406,6 +415,27 @@ _BEFORE_THE_LIST = (
 
 # "n. s. Effekte": the adjective before its noun, whose full stop ends no sentence (#2779)
 _REVISED = re.compile(r"(?<![\w.])bearb\.\s(?=(?:(?:und|u\.)\s[a-zäöü]+\.?\s)?(?:Aufl|Ausg))")
+# "der li. Arm", "am re. Knie", before a part of the body only (#2835)
+_BODY = (
+    r"(?:arm|bein|hand|fu\u00df|knie|schulter|h\u00fcfte?|auge|ohr|lungen?|niere|ventrikel|vorhof"
+    r"|schenkel|finger|zehe|brust|mamma|hemisph\u00e4re|lappen|leiste|seite|ellenbogen|handgelenk"
+    r"|sprunggelenk|h\u00fcftgelenk|kniegelenk|hoden|ovar|leber\w*|unterlappen|oberlappen)"
+)
+_ONE_SIDE = re.compile(
+    r"(?<![\w.])(?P<short>(?P<side>li|re)\.\s)"
+    r"(?=(?:(?:und|oder|u\.|bzw\.)\s(?:li|re)\.\s)?(?P<noun>[A-Z\u00c4\u00d6\u00dc]\w*))"
+    rf"(?=[^A-Z\u00c4\u00d6\u00dc]*\w*?(?i:{_BODY})(?:e?s|en?|er|n)?(?!\w))"
+)
+# ... after a word that tells its case: "Schmerz re. Bein" of a note tells none
+_SIDE_AFTER = re.compile(
+    r"(?<!\w)(?:(?i:d(?:er|ie|as|en|em|es)|[ai]m|vom|zum|zur|beim|[msdk]?eine?[nmrs]?|ihre?[nmrs]?"
+    r"|unsere?[nmrs]?|jede[nmrs]?)|(?:li|re)\.\s(?:und|oder|u\.|bzw\.))\s\Z"
+)
+_SIDES = {"li": "linke", "re": "rechte"}
+# "ein 54-j. Mann", "die 54-j\u00e4hr. Frau" (#2835)
+_OF_YEARS = re.compile(
+    r"(?<![\w.,/-])(?P<age>\d{1,3}-?)(?P<short>(?:j|j\u00e4hr)\.\s)(?=[A-Z\u00c4\u00d6\u00dc][a-z])"
+)
 _NOT_SIGNIFICANT = re.compile(
     r"(?<![\w.])(?P<short>n\.\s?s\.\s)(?=(?:Effekte?n?|Unterschiede?n?|Ergebnisse?n?|Trends?"
     r"|Korrelation(?:en)?|Interaktion(?:en)?|Zusammenh[aä]nge?n?|Anstieg|Abnahme|Zunahme)(?!\w))"
@@ -424,6 +454,19 @@ def certain_forms(text: str, language: str) -> Iterator[ShortForm]:
         found += (
             ShortForm(*match.span(), declined("bearbeitete", text, *match.span()) + " ")
             for match in _REVISED.finditer(text)
+        )
+        found += (
+            ShortForm(start, end, declined(_SIDES[match["side"]], text, start, end - 1) + " ")
+            for match in _ONE_SIDE.finditer(text)
+            for start, end in (match.span("short"),)
+            if _SIDE_AFTER.search(text, max(0, start - 16), start)
+        )
+        found += (
+            ShortForm(
+                *match.span("short"),
+                declined("j\u00e4hrige", text, match.start("age"), match.end("short") - 1) + " ",
+            )
+            for match in _OF_YEARS.finditer(text)
         )
         found += (
             ShortForm(*match.span("short"), words)

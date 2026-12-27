@@ -14257,3 +14257,30 @@ expected = [
     "Smoking is the number 1 cause.",
     "The 1st to 3rd grade took part.",
 ]
+
+[[case]]
+id = "about-once-maximum-and-year-old"
+audit = 0
+issue = 2835
+language = "en"
+goal = "\"about ~50\" says \"about\" once, and \"max. 5 days\", \"54 y.o.\", \"three mos.\" and \"25 °C/60% RH\" are read in full (#2835)."
+blocks = [
+    { kind = "paragraph", text = "We saw about ~50 people." },
+    { kind = "paragraph", text = "Take max. 5 days off." },
+    { kind = "paragraph", text = "It took min. 3 weeks." },
+    { kind = "paragraph", text = "At min. 3 it rose." },
+    { kind = "paragraph", text = "A 54 y.o. man came." },
+    { kind = "paragraph", text = "He was 54 y.o. She was 30." },
+    { kind = "paragraph", text = "At three mos. of age it stopped." },
+    { kind = "paragraph", text = "It was stored at 25 °C/60% RH." },
+]
+expected = [
+    "We saw about 50 people.",
+    "Take maximum 5 days off.",
+    "It took minimum 3 weeks.",
+    "At min. 3 it rose.",
+    "A 54-year-old man came.",
+    "He was 54 years old. She was 30.",
+    "At three months of age it stopped.",
+    "It was stored at 25 degrees Celsius at 60% relative humidity.",
+]

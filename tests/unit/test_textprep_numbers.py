@@ -1054,7 +1054,7 @@ def _read_all(text: str) -> str:
         ("x/−1/2", "x/minus 1 half"),
         # #304: "~" before a hyphen at a line end and a digit reads "about" on both runs
         ("0:~-\n0", "0: about -0"),
-        ("about ~-\n5 dB", "about about -5 decibels"),
+        ("about ~-\n5 dB", "about -5 decibels"),
     ],
 )
 def test_a_second_run_reads_the_same_after_a_sign(printed: str, said: str) -> None:
