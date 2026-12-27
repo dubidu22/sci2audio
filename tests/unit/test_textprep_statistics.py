@@ -9,7 +9,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
-from hypothesis import given
+from hypothesis import example, given
 from linear_time import assert_linear
 from notation_texts import notation_documents
 
@@ -235,13 +235,14 @@ def digits(text: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFKC", text) if c.isdigit())
 
 
+@example(make_document([(BlockKind.PARAGRAPH, "\u00db\u00b2")]))  # "U-hat squared" (#2814)
 @given(notation_documents())
 def test_the_step_keeps_every_number_and_drops_only_the_2_of_a_squared_name(
     document: Document,
 ) -> None:
     for edit in STEP.find(document, StepContext(document.language)):
         printed = document.text_of(edit.span)
-        if re.search(r'read as "(?:partial )?\w+ squared"|read as "chi-square"', edit.reason):
+        if re.search(r'read as "(?:partial )?[\w-]+ squared"|read as "chi-square"', edit.reason):
             assert digits(printed) == "2"
             assert digits(edit.replacement) == ""
         else:
