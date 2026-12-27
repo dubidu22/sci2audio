@@ -14112,3 +14112,22 @@ expected = [
     "Patients aged greater than or equal to 65 years old were seen.",
     "Adults aged 65 years were seen.",
 ]
+
+[[case]]
+id = "lines-scenes-tenths-and-cents"
+audit = 0
+issue = 2819
+language = "en"
+goal = "\"ll.\" before a range of lines, \"Sc.\" after an act, \"1/10th\" and a price in cents are read in words (#2819)."
+blocks = [
+    { kind = "paragraph", text = "The poem (ll. 12–15) says so." },
+    { kind = "paragraph", text = "See Act 3, Sc. 2 for it." },
+    { kind = "paragraph", text = "It is 1/10th the size." },
+    { kind = "paragraph", text = "It cost 50¢ then." },
+]
+expected = [
+    "The poem (lines 12 to 15) says so.",
+    "See Act 3, Scene 2 for it.",
+    "It is one tenth the size.",
+    "It cost 50 cents then.",
+]

@@ -1234,9 +1234,14 @@ def _value(number: str) -> float:
 # the ending of an ordinal after these words ("am dritten", "die dritte")
 _WEAK_EN = frozenset(
     {"den", "dem", "des", "am", "im", "vom", "zum", "zur", "beim", "einem", "einen", "einer"}
-    | {"eines"}
+    | {"eines", "jeden", "jedem", "diesen", "diesem", "jenen", "jenem"}  # "jeden 2. Tag" (#2819)
 )
-_WEAK_E = frozenset({"die", "das", "ins", "ans", "aufs", "fürs", "ums"})
+_WEAK_E = frozenset(
+    {"die", "das", "ins", "ans", "aufs", "fürs", "ums", "jede", "jedes", "diese", "dieses"}
+    | {"jene", "jenes"}
+)
+# "dritte", and "dritten" after a preposition: "jeder 3. Bürger", "in jeder 3. Stadt" (#2819)
+_LIKE_DER = frozenset({"der", "jeder", "dieser", "jener"})
 # "der" is "dritte" ("der 3. Platz"), after a preposition "dritten" ("in der 3. Auflage")
 _PREPOSITIONS = frozenset(
     {"in", "an", "auf", "aus", "bei", "mit", "nach", "seit", "von", "zu", "vor", "hinter"}
@@ -1473,7 +1478,7 @@ def _ending(text: str, start: int, *, day: bool = False) -> str | None:
         return "en"
     if word in _WEAK_E:
         return "e"
-    if word == "der":
+    if word in _LIKE_DER:
         earlier = _PREVIOUS_WORD.search(before, 0, previous.start())
         return "en" if earlier and earlier["word"].lower() in _PREPOSITIONS else "e"
     if day and word == "bis":
