@@ -5382,6 +5382,30 @@ expected = [
 ]
 
 [[case]]
+id = "de-power-after-raised-digit"
+audit = 0
+issue = 2833
+goal = "An x after a raised digit keeps its power and sign together on both runs."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "5¹ x²⁺" },
+    { kind = "paragraph", text = "5¹x²⁺" },
+    { kind = "paragraph", text = "5¹ x²⁻" },
+]
+expected = ["5¹ x²⁺", "5¹x²⁺", "5¹ x²⁻"]
+
+[[case]]
+id = "de-accent-after-hidden-hyphen"
+audit = 0
+issue = 2287
+goal = "After a soft hyphen disappears the X reads as multiplication and its orphan accent goes."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "3.5\u00adX¨" },
+]
+expected = ["3.5 mal"]
+
+[[case]]
 id = "de-an-accent-beside-text-another-step-rewrites-reads-the-same-twice"
 audit = 0
 issue = 1329

@@ -12,6 +12,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Fixed
 
+- A raised digit before x keeps its power and sign together. A hidden soft hyphen before X no longer leaves an accent after “times” or “mal” (#2833, #2287).
+
 - Comparisons beside removed citations and links now read consistently. In English, a negative number after an arrow keeps its spoken “minus” when a citation drops out (#2255, #2265, #2266, #2272, #2290).
 - In WebKit, pausing just after a jump to a saved position now holds until you resume. Pressing Space again plays from that position (#2679).
 - Operators, the signs of sets and logic, primes and check marks are read as words ("÷", "·", "∈", "∀", "x′"); the voices used to skip them (#2698, #2701, #2703).

@@ -1103,7 +1103,13 @@ def without_joins_of_removed_citations(text: str, placed: list[str], found: list
             text = text[: match.start(1)] + " " * len(match[1]) + text[match.end(1) :]
     join_before = re.compile(rf"(?<!\w)({words})(?!\w)[\s,;]*\Z")
     join_after = re.compile(rf"[\s,;]*(?<!\w)(?:{words})(?!\w)")
+    # Commas between consecutive removals do not break a pair of joins (#2833).
+    runs: list[tuple[int, int, bool]] = []
     for start, end, goes in spans:
+        if goes and runs and runs[-1][2] and not text[runs[-1][1] : start].strip(" ,;\t\n"):
+            start, _, _ = runs.pop()
+        runs.append((start, end, goes))
+    for start, end, goes in runs:
         if goes and join_after.match(text, end) and (match := join_before.search(text, 0, start)):
             text = text[: match.start(1)] + " " * len(match[1]) + text[match.end(1) :]
     # a join word between a bracket whose edges stay and an author-year bracket that goes
@@ -1273,6 +1279,12 @@ def first_word_lost(text: str, placed: list[str], spoken: str, found: list[Edit]
 # #2358: the sentence's full stop after "e.g." stays for the abbreviations step, which reads
 # "e.g." with its own (#2167), and goes with that step's category off
 @example(("[12]. [12]. e.g., (see also [48, 135]).", ["[12]", "[12]", "(see also [48, 135])"]))
+@example(
+    (
+        "[12]. noise and (Smith et al., 2019; Jones & Lee, 2020), [12] and noise [12].",
+        ["[12]", "(Smith et al., 2019; Jones & Lee, 2020)", "[12]", "[12]"],
+    )
+)
 def test_no_citation_is_left_and_no_word_is_lost(case: tuple[str, list[str]]) -> None:
     text, placed = case
     document = make_document([(BlockKind.PARAGRAPH, text)])
@@ -1303,6 +1315,13 @@ def test_no_citation_is_left_and_no_word_is_lost(case: tuple[str, list[str]]) ->
     assert " ," not in printed
     for doubled in ("..", ",.", ";."):
         assert printed.count(doubled) <= text.count(doubled), (doubled, text, printed)
+
+
+def test_one_join_and_both_words_must_survive_a_run_of_citations() -> None:
+    text = "noise and (Smith et al., 2019; Jones & Lee, 2020), [12] and noise"
+    placed = ["(Smith et al., 2019; Jones & Lee, 2020)", "[12]"]
+    assert first_word_lost(text, placed, "noise noise", edits(text)) == "and"
+    assert first_word_lost(text, placed, "noise and", edits(text)) == "noise"
 
 
 @pytest.mark.parametrize(
@@ -2618,6 +2637,7 @@ def _superscript_texts(draw: st.DrawFn) -> tuple[str, list[tuple[int, int, str]]
 # as "times" after "to the power of 1", not after the "=" before the power's base (found by
 # the second-run property, #2073)
 @example((" = 101x", [(5, 6, "sup")]), None, "en", False, False)
+@example((" 51 x²⁺", [(2, 3, "sup")]), None, "en", False, False)
 def test_superscript_citations_keep_the_contract_and_read_the_same_on_a_second_run(
     case: tuple[str, list[tuple[int, int, str]]],
     entries: int | None,

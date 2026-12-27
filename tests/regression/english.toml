@@ -2630,6 +2630,18 @@ blocks = [{ kind = "paragraph", text = "A 3 × 4 grid, d × d matrices, 2× fast
 expected = ["A 3 times 4 grid, d times d matrices, 2 times faster, a 10 times speedup, 3 times 4, 0x1F and x86."]
 
 [[case]]
+id = "power-after-raised-digit"
+audit = 0
+issue = 2833
+goal = "An x after a raised digit keeps its power and sign together on both runs."
+blocks = [
+    { kind = "paragraph", text = "5¹ x²⁺" },
+    { kind = "paragraph", text = "5¹x²⁺" },
+    { kind = "paragraph", text = "5¹ x²⁻" },
+]
+expected = ["5¹ x²⁺", "5¹x²⁺", "5¹ x²⁻"]
+
+[[case]]
 id = "symbols-x-before-a-power"
 audit = 0
 issue = 130
@@ -6718,6 +6730,16 @@ expected = [
     "Marasovic¨ Swabha",
     "x¯ y",
 ]
+
+[[case]]
+id = "accent-after-hidden-hyphen"
+audit = 0
+issue = 2287
+goal = "After a soft hyphen disappears the X reads as multiplication and its orphan accent goes."
+blocks = [
+    { kind = "paragraph", text = "3.5\u00adX¨" },
+]
+expected = ["3.5 times"]
 
 [[case]]
 id = "a-spacing-accent-after-an-x-read-as-times-is-not-read"
