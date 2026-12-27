@@ -14089,3 +14089,26 @@ expected = [
     "Up to 90% (9 out of 10) agreed.",
     "About 9 tenths (nine) agreed.",
 ]
+
+[[case]]
+id = "powers-of-years-and-ages-beyond"
+audit = 0
+issue = 2816
+language = "en"
+goal = "A power of ten before a lone \"y\" is years where the sentence tells of a time, and an age after a comparison sign is years; elsewhere \"y\" stays a variable (#2816)."
+blocks = [
+    { kind = "paragraph", text = "The half-life is 5.7 × 10³ y." },
+    { kind = "paragraph", text = "It took 10^3 y." },
+    { kind = "paragraph", text = "The ratio 10³ y holds." },
+    { kind = "paragraph", text = "Patients aged ≥65 y were seen." },
+    { kind = "paragraph", text = "Patients aged ≥65 y old were seen." },
+    { kind = "paragraph", text = "Adults aged 65 y were seen." },
+]
+expected = [
+    "The half-life is 5.7 times 10 to the power of 3 years.",
+    "It took 10 to the power of 3 years.",
+    "The ratio 10 to the power of 3 y holds.",
+    "Patients aged greater than or equal to 65 years were seen.",
+    "Patients aged greater than or equal to 65 years old were seen.",
+    "Adults aged 65 years were seen.",
+]
