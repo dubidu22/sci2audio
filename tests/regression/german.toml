@@ -12769,3 +12769,57 @@ expected = [
     "Nach 1. Mose 2, 4 ist es so.",
     "Das Gen 1 Komma 1 kb lang.",
 ]
+
+[[case]]
+id = "de-oeffnungszeiten"
+audit = 0
+issue = 2882
+language = "de"
+goal = "Öffnungszeiten sind Uhrzeiten, keine Stunden (#2882)"
+blocks = [
+    { kind = "paragraph", text = "Offen: Mo–Fr 9–18 h, Sa 9–13 h." },
+    { kind = "paragraph", text = "Das Amt ist geöffnet 9–18 h." },
+    { kind = "paragraph", text = "Sa 9–13 Uhr ist offen." },
+    { kind = "paragraph", text = "Er braucht Schlaf von 7–8 h." },
+    { kind = "paragraph", text = "So 10–12 Leute kamen." },
+]
+expected = [
+    "Offen: Montag bis Freitag 9 bis 18 Uhr, Samstag 9 bis 13 Uhr.",
+    "Das Amt ist geöffnet 9 bis 18 Uhr.",
+    "Samstag 9 bis 13 Uhr ist offen.",
+    "Er braucht Schlaf von 7 bis 8 Stunden.",
+    "So 10 bis 12 Leute kamen.",
+]
+
+[[case]]
+id = "de-points-packets-and-decades"
+audit = 0
+issue = 2882
+language = "de"
+goal = "Kürzel aus Nachrichten, Rezepten und Geschichte (#2882)"
+blocks = [
+    { kind = "paragraph", text = "Die Quote sank um 0,3 PP." },
+    { kind = "paragraph", text = "Die 5 PP-Rohre sind alt." },
+    { kind = "paragraph", text = "Eintritt: 8 €, erm. 5 €." },
+    { kind = "paragraph", text = "Dazu 1 Pck. Hefe geben." },
+    { kind = "paragraph", text = "Dazu 2 Pck. (500 g) Quark und 1 Pkg. Zucker." },
+    { kind = "paragraph", text = "Im 3. Abschn. steht es." },
+    { kind = "paragraph", text = "In den 80er J. war es so." },
+    { kind = "paragraph", text = "Die 80er J. waren laut." },
+    { kind = "paragraph", text = "Im 2. WK fiel er." },
+    { kind = "paragraph", text = "2. WK und Nachkriegszeit" },
+    { kind = "paragraph", text = "Friedrich, Kg. v. Preußen, starb." },
+]
+expected = [
+    "Die Quote sank um 0 Komma 3 Prozentpunkte.",
+    "Die 5 PP-Rohre sind alt.",
+    "Eintritt: 8 Euro, ermäßigt 5 Euro.",
+    "Dazu 1 Päckchen Hefe geben.",
+    "Dazu 2 Päckchen (500 Gramm) Quark und 1 Päckchen Zucker.",
+    "Im dritten Abschnitt steht es.",
+    "In den 80er Jahren war es so.",
+    "Die 80er Jahre waren laut.",
+    "Im zweiten Weltkrieg fiel er.",
+    "zweiter Weltkrieg und Nachkriegszeit",
+    "Friedrich, König von Preußen, starb.",
+]

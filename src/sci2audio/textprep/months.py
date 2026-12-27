@@ -70,7 +70,11 @@ def _patterns(language: str) -> _Patterns:
         # "Dec., 2020" is a date; "(Jan, 2019)" may be an author's name
         re.compile(rf"(?:(?<=\.),)?\s{_YEAR}" if language == "en" else rf"\s{_YEAR}"),
         # "Jan. 12" and "Jan 12, 2019"; only English sets the day after the month
-        re.compile(rf"\s{day}(?:,?\s{_YEAR}|(?<=\d)(?![\w.,/:\u2013-]))"),
+        # ... and "Mar. 3rd" (#2882)
+        re.compile(
+            rf"\s{day}(?:,?\s{_YEAR}|(?<=\d)(?![\w.,/:\u2013-]))"
+            + (r"|\s\d{1,2}(?:st|nd|rd|th)(?!\w)" if language == "en" else "")
+        ),
         re.compile(rf"(?<![\w.,/:\u2013-]){day}(?:\s?[\u2013-]\s?{day})?\s\Z"),
         re.compile(r"\s*(?:[,;:)\]]|\Z)"),
     )
