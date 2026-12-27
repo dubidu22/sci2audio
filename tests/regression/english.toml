@@ -13972,3 +13972,28 @@ expected = [
     "Equation (RNN)",
     "The value f(XY)[3] is big.",
 ]
+
+[[case]]
+id = "places-and-acts-with-a-year-in-brackets"
+audit = 0
+issue = 2803
+language = "en"
+goal = "A bracket whose names are only places, months, listed events or an act's name dates the text and stays; one with an author goes (#2803)."
+blocks = [
+    { kind = "paragraph", text = "It was signed (Paris, 2015)." },
+    { kind = "paragraph", text = "The conference (Berlin, May 2019) was big." },
+    { kind = "paragraph", text = "Two events (Chernobyl, 1986; Fukushima, 2011) shocked us." },
+    { kind = "paragraph", text = "The law (Clean Air Act, 1970) helped." },
+    { kind = "paragraph", text = "He moved (New York, 1995) and stayed." },
+    { kind = "paragraph", text = "It was shown (Smith, 2019)." },
+    { kind = "paragraph", text = "It was shown (Smith, Berlin, 2019)." },
+]
+expected = [
+    "It was signed (Paris, 2015).",
+    "The conference (Berlin, May 2019) was big.",
+    "Two events (Chernobyl, 1986; Fukushima, 2011) shocked us.",
+    "The law (Clean Air Act, 1970) helped.",
+    "He moved (New York, 1995) and stayed.",
+    "It was shown.",
+    "It was shown.",
+]
