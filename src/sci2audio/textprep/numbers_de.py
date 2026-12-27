@@ -52,6 +52,7 @@ from __future__ import annotations
 
 import calendar
 import re
+import unicodedata
 from collections.abc import Callable, Container, Iterator, Mapping, Sequence
 from functools import cache
 from itertools import pairwise
@@ -2354,14 +2355,26 @@ def _time_before(text: str, match: re.Match[str]) -> bool:
     return not (joining and _DIGIT_BEFORE.search(before, 0, word.start()))
 
 
+def _slanted_plain(text: str) -> str:
+    """`text` with its slanted maths letters plain, same length."""
+    if text.isascii():
+        return text
+    return "".join(
+        unicodedata.normalize("NFKC", char) if "\U0001d400" <= char <= "\U0001d7ff" else char
+        for char in text
+    )
+
+
 def _ratios(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
     found = []
+    # a unit's slanted letter as the plain one a second run finds: "1:1 𝑝M" is "1:1 pM" (#2843)
+    letters = _slanted_plain(text)
     for match in _RATIO.finditer(text):
         if _symbol_left(text, match, after):
             continue  # "%.1:2": no number before the "%", which stays a sign on a second run
         # unlike English, "8:64–77" (a volume and its pages) is read as a ratio too: a rule that
         # skipped it before "bis 12.03.2019" would read it on a second run, after the date
-        if _unit_left_alone(text, match.end()) or _x_left_alone(text, match.end()):
+        if _unit_left_alone(letters, match.end()) or _x_left_alone(text, match.end()):
             continue  # "3:1 N": "1 N" would be the units step's on a second run
         if standard_year(text, match) or is_duration(text, match.end(), "de"):
             continue

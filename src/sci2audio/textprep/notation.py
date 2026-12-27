@@ -1081,7 +1081,7 @@ _HATTED = "".join(
     and re.fullmatch("[A-Za-z][\u0302\u0303\u0304\u0307]", unicodedata.normalize("NFD", letter))
 )
 _BEFORE = re.compile(
-    rf"(?<!(?<![-=])[<>])(?P<sign>\u00ac)(?=\u00ac{{0,9}}{_CITED}*(?:[{_HATTED}](?=\d)|[^\W\d_]"
+    rf"(?<!(?<![-=])[<>])(?P<sign>\u00ac)(?=\u00ac{{0,9}}(?:{_CITED}(?:\s{_CITED})*)*(?:[{_HATTED}](?=\d)|[^\W\d_]"
     r"(?![^\W\u00b2\u00b3\u00b9\u2070-\u209c])))"
     r"|(?P<large>[\u2211\u220f])(?:(?=\s?=)|\s?(?=[\w(\[{\u27e8|\u2200\u2203]))"
 )
@@ -1149,6 +1149,9 @@ _AFTER_NUMBER = re.compile(
 # not a name's initial ("Â. Smith"), nor "ñ", which is a letter of its own
 _MARKED_LETTER = re.compile(
     r"(?<![^\W\d_])(?<![\u00a8\u00af\u00b4\u00b8\u02c6\u02c7\u02d8-\u02dd])(?![\u00f1\u00d1])[^\x00-\x7f\W\d_](?![^\W\d_\u00b2\u00b3\u00b9\u2070\u2074-\u2079]|[\u0300-\u036f'\u2019])"
+    # nor before a number and its "x", which its words would part from the letter, so that a
+    # second run read "times" there: "\u00d40X" (#2855)
+    r"(?!\d+(?:[.,]\d+)*(?:[xX]|\sx\s?\d))"
 )
 _POWER_AFTER = re.compile(
     r"[\u207a\u207b]?[\u00b2\u00b3\u00b9\u2070\u2074-\u2079]+(?![\d_\u2070-\u207f])"

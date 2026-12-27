@@ -8181,7 +8181,7 @@ blocks = [
     { kind = "paragraph", text = "(ibid. (Smith, 2019); Scott 2020)" },
     { kind = "paragraph", text = "(Fig. 2; (Smith, 2019); Scott 2020)" },
 ]
-expected = ["(ibid.)", "(Figure 2)"]
+expected = ["(Figure 2)"]
 
 [[case]]
 id = "line-end-hyphen-a-document-with-19-joins-its-spelling-settles-takes-no-veto"
@@ -14404,4 +14404,202 @@ expected = [
     "He was 54 years old. She was 30.",
     "At three months of age it stopped.",
     "It was stored at 25 degrees Celsius at 60% relative humidity.",
+]
+
+[[case]]
+id = "definitions-with-on"
+audit = 0
+issue = 2853
+language = "en"
+goal = "\"on\" is a small word of a long form, as \"of\" and \"for\" are (#2853)"
+blocks = [
+    { kind = "paragraph", text = "The Intergovernmental Panel on Climate Change (IPCC) defines the term." },
+    { kind = "paragraph", text = "The International Joint Conference on Neural Networks (IJCNN) met." },
+    { kind = "paragraph", text = "The panel depends on climate models (PMX) here." },
+]
+expected = [
+    "The Intergovernmental Panel on Climate Change, abbreviated as IPCC, defines the term.",
+    "The International Joint Conference on Neural Networks, abbreviated as IJCNN, met.",
+    "The panel depends on climate models (PMX) here.",
+]
+
+[[case]]
+id = "second-run-nested-bracket-and-joined-accent"
+audit = 0
+issue = 2838
+language = "en"
+goal = "read the same on a second run (#2838, #2843): a bracket that gives the short form's own long form is no second definition, and a slanted letter before an accent that joins the next letter is no unit"
+blocks = [
+    { kind = "paragraph", text = "TLS (TLS (Transport Layer Security) )" },
+    { kind = "paragraph", text = "The value 1𝑥´a stayed." },
+]
+expected = [
+    "Transport Layer Security (TLS, short for Transport Layer Security )",
+    "The value 1xá stayed.",
+]
+
+[[case]]
+id = "second-run-defined-as-equals-and-a-hat-before-a-product"
+audit = 0
+issue = 2855
+language = "en"
+goal = "an equals sign right after ':=' and a letter with its hat before '0X' read the same on both runs (#2855)"
+blocks = [
+    { kind = "paragraph", text = "Let A := = B here." },
+    { kind = "paragraph", text = "Let A := B here." },
+    { kind = "paragraph", text = "We set Ô0X here." },
+    { kind = "paragraph", text = "We set Ô0 here." },
+]
+expected = [
+    "Let A := = B here.",
+    "Let A is defined as B here.",
+    "We set Ô0X here.",
+    "We set O-hat 0 here.",
+]
+
+[[case]]
+id = "citations-of-the-same-place-and-more-places"
+audit = 0
+issue = 2857
+language = "en"
+goal = "A bracketed 'ibid.' stands for the citation before it and goes as it does; a volume, a figure, 'A 51' and a note on the emphasis belong to the citation (#2857)"
+blocks = [
+    { kind = "paragraph", text = "This is shown (ibid., 45)." },
+    { kind = "paragraph", text = "This is shown (ibid.)." },
+    { kind = "paragraph", text = "This is shown (Ibid., p. 45)." },
+    { kind = "paragraph", text = "This is shown (see ibid., 45)." },
+    { kind = "paragraph", text = "This is shown (ibid., 45; Lee 2020, 3)." },
+    { kind = "paragraph", text = "This is shown (Kant 1781, A 51)." },
+    { kind = "paragraph", text = "This is shown (Smith 2019, vol. 2, 45)." },
+    { kind = "paragraph", text = "This is shown (Smith 2019, Fig. 3)." },
+    { kind = "paragraph", text = "This is shown (Smith 2019, table 2)." },
+    { kind = "paragraph", text = "This is shown (Smith 2019, 45, my emphasis)." },
+    { kind = "paragraph", text = "This is shown (Smith 2019, 45; emphasis added)." },
+    { kind = "paragraph", text = "This is shown (Smith 2019, 45, emphasis in original)." },
+    { kind = "paragraph", text = "This is shown (see Smith 2019, 45 and Lee 2020, 3)." },
+]
+expected = [
+    "This is shown.",
+    "This is shown.",
+    "This is shown.",
+    "This is shown.",
+    "This is shown.",
+    "This is shown.",
+    "This is shown.",
+    "This is shown.",
+    "This is shown.",
+    "This is shown.",
+    "This is shown.",
+    "This is shown.",
+    "This is shown.",
+]
+
+[[case]]
+id = "same-place-that-stays"
+audit = 0
+issue = 2857
+language = "en"
+goal = "Outside a bracket, with other words, and a note on the translation stay (#2857)"
+blocks = [
+    { kind = "paragraph", text = "This is shown (Smith 2019, 45, my translation)." },
+    { kind = "paragraph", text = "This matters (emphasis added)." },
+    { kind = "paragraph", text = "He lived there (ibid. he died) long." },
+]
+expected = [
+    "This is shown (Smith 2019, 45, my translation).",
+    "This matters (emphasis added).",
+    "He lived there (ibid. he died) long.",
+]
+
+[[case]]
+id = "derivation-starred-arrow-before-signs-and-a-citation"
+audit = 0
+issue = 2859
+language = "en"
+goal = "a starred arrow before three more signs and a citation is read as without the citation, on both runs (#2859)"
+blocks = [
+    { kind = "paragraph", text = "A derivation goes one step at a time." },
+    { kind = "paragraph", text = "A ∗⇒=>⇒⇒[1]A" },
+    { kind = "paragraph", text = "A ∗⇒=>⇒⇒A" },
+]
+expected = [
+    "A derivation goes one step at a time.",
+    "A derives in several steps =>⇒⇒A",
+    "A derives in several steps =>⇒⇒A",
+]
+
+[[case]]
+id = "citation-after-an-ascii-arrow-goes"
+audit = 0
+issue = 2859
+language = "en"
+goal = "a citation after '=>' goes as after '⇒', so both runs read the same; after a comparison sign the bracket stays (#2859)"
+blocks = [
+    { kind = "paragraph", text = "A => [1] B" },
+    { kind = "paragraph", text = "A <=> [1] B" },
+    { kind = "paragraph", text = "It rains => [1] it is wet." },
+    { kind = "paragraph", text = "We take x > [1] here." },
+    { kind = "paragraph", text = "We take x ==> [1] here." },
+]
+expected = [
+    "A implies B",
+    "A if and only if B",
+    "It rains implies it is wet.",
+    "We take x greater than [1] here.",
+    "We take x ==> [1] here.",
+]
+
+[[case]]
+id = "short-forms-also-known-as-translator-and-plus"
+audit = 0
+issue = 2862
+language = "en"
+goal = "'a.k.a.', a translator in a bracket and 'aged 18+' are read in full; a charge and a sum stay (#2862)"
+blocks = [
+    { kind = "paragraph", text = "It is a.k.a. the king of fruit." },
+    { kind = "paragraph", text = "Marshall Mathers, aka Eminem, sang." },
+    { kind = "paragraph", text = "Homer (trans. Fagles) is quoted." },
+    { kind = "paragraph", text = "Adults aged 18+ took part." },
+    { kind = "paragraph", text = "It sold in 50+ countries and to 1,000+ schools." },
+    { kind = "paragraph", text = "The Ca2+ ion moves." },
+    { kind = "paragraph", text = "The word trans. is short." },
+]
+expected = [
+    "It is also known as the king of fruit.",
+    "Marshall Mathers, also known as Eminem, sang.",
+    "Homer (translated by Fagles) is quoted.",
+    "Adults aged 18 plus took part.",
+    "It sold in 50 plus countries and to 1,000 plus schools.",
+    "The Ca2+ ion moves.",
+    "The word trans. is short.",
+]
+
+[[case]]
+id = "a-language-tag-in-capitals"
+audit = 0
+issue = 2863
+language = "EN-US"
+goal = "A file that states 'EN-US' is read like 'en-US' (#2863)"
+blocks = [
+    { kind = "paragraph", text = "A rate of 60 mL/min/1.73 m² is normal." },
+]
+expected = [
+    "A rate of 60 milliliters per minute per 1.73 square meters is normal.",
+]
+
+[[case]]
+id = "second-run-negation-before-two-citations"
+audit = 0
+issue = 2860
+language = "en"
+goal = "A negation sign before two spaced citations and a letter is read on the first run too (#2860)"
+blocks = [
+    { kind = "paragraph", text = "So ¬[1] [2]A holds." },
+    { kind = "paragraph", text = "So ¬[1]A holds." },
+    { kind = "paragraph", text = "So ¬[1] A holds." },
+]
+expected = [
+    "So not A holds.",
+    "So not A holds.",
+    "So ¬ A holds.",
 ]
