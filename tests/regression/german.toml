@@ -11941,3 +11941,28 @@ expected = [
     "Siehe Seite 12 bis 15.",
     "Die Seite 12 fehlt.",
 ]
+
+[[case]]
+id = "de-ordnungszahl-nach-jeder-und-dieser"
+audit = 0
+issue = 2819
+language = "de"
+goal = "Eine Ordnungszahl nach \"jeder\", \"dieser\" und \"jener\" nimmt die Endung wie nach \"der\"; \"Nrn.\" und \"Sz.\" werden ausgeschrieben (#2819)."
+blocks = [
+    { kind = "paragraph", text = "Er kam jeden 2. Tag." },
+    { kind = "paragraph", text = "Jeder 3. Bürger kam." },
+    { kind = "paragraph", text = "In jeder 3. Stadt ist es so." },
+    { kind = "paragraph", text = "Bei jeder 2. Messung fehlte es." },
+    { kind = "paragraph", text = "Jedes 2. Kind und dieser 3. Band." },
+    { kind = "paragraph", text = "Die Nrn. 3–5 fehlen." },
+    { kind = "paragraph", text = "Siehe Akt 3, Sz. 2." },
+]
+expected = [
+    "Er kam jeden zweiten Tag.",
+    "Jeder dritte Bürger kam.",
+    "In jeder dritten Stadt ist es so.",
+    "Bei jeder zweiten Messung fehlte es.",
+    "Jedes zweite Kind und dieser dritte Band.",
+    "Die Nummern 3 bis 5 fehlen.",
+    "Siehe Akt 3, Szene 2.",
+]

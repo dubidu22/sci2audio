@@ -53,6 +53,18 @@ class ShortForm(NamedTuple):
 
 # (what is found, the words read for its group "short"); the group ends with the form's full stop
 _ENGLISH = (
+    # "(ll. 12-15)", "Act 3, Sc. 2", "1/10th the size", "50\u00a2" (#2819)
+    (
+        re.compile(r"(?<![\w.])(?P<short>ll\.)(?=[ \u00a0]?\d+[ \u00a0]?[\u2013-][ \u00a0]?\d)"),
+        "lines",
+    ),
+    (
+        re.compile(r"\bAct[ \u00a0][\dIV]+,[ \u00a0](?P<short>[Ss]c\.)(?=[ \u00a0]?[\dIV])"),
+        "Scene",
+    ),
+    (re.compile(r"(?<![\w/.,-])(?P<short>1/10th)(?![\w/-])"), "one tenth"),
+    (re.compile(r"(?<![\w/.,-])(?P<short>1/100th)(?![\w/-])"), "one hundredth"),
+    (re.compile(r"(?<![\w.,])(?!1\u00a2)\d{1,2}(?P<short>[ \u00a0]?\u00a2)(?!\w)"), " cents"),
     # "09:30 h", "the 2nd/3rd grade" (#2771)
     (re.compile(r"(?<=\d:\d\d\s)(?P<short>h)(?![\w/])"), "hours"),
     (
@@ -151,6 +163,11 @@ _NO_COUNT = re.compile(r"\b(?:hoch|Quellen?)(?:,? (?:\d+|minus|Komma|bis|und))+ 
 # a person's title, a week, a death and a count with no number before it (#2753); "Fr., 5.3."
 # and "Fr. 5.3." are the day
 _GERMAN = (
+    (re.compile(r"(?<![\w.])(?P<short>Nrn\.)(?=[ \u00a0]?\d)"), "Nummern"),  # (#2819)
+    (
+        re.compile(r"\bAkt[ \u00a0][\dIV]+,[ \u00a0](?P<short>Sz\.)(?=[ \u00a0]?[\dIV])"),
+        "Szene",
+    ),
     (re.compile(r"(?<![\w.])(?P<short>Fr\.\s)(?=[A-ZÄÖÜ][a-zäöüß]{2}|Dr\.|Prof\.)"), "Frau "),
     (re.compile(r"(?<![\w.])(?P<short>Hr\.\s)(?=[A-ZÄÖÜ][a-zäöüß]{2}|Dr\.|Prof\.)"), "Herr "),
     (re.compile(r"(?<![\w.])(?P<short>Hrn\.\s)(?=[A-ZÄÖÜ][a-zäöüß]{2}|Dr\.|Prof\.)"), "Herrn "),
