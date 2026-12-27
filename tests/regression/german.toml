@@ -11796,3 +11796,26 @@ expected = [
     "Es gibt bei KI: 1 bis 3 Systeme.",
     "Es zeigt Konfidenzintervall: 1 bis 3.",
 ]
+
+[[case]]
+id = "de-mengen-und-jahre-ohne-beleg"
+audit = 0
+issue = 2799
+language = "de"
+goal = "Eine runde Zahl mit fünf Stellen ist eine Menge und keine Fördernummer, und das Jahr bleibt nach einem Amt, einem Sturm, einem bekannten Ereignis und nach \"im\" mit einem Monat (#2799)."
+blocks = [
+    { kind = "paragraph", text = "Die Stadt (12500) wuchs." },
+    { kind = "paragraph", text = "Die DFG (527794) zahlte." },
+    { kind = "paragraph", text = "Präsident Obama (2009) trat an." },
+    { kind = "paragraph", text = "Nach Tschernobyl (1986) und Fukushima (2011) stiegen sie aus." },
+    { kind = "paragraph", text = "Das [2010] beschlossene Gesetz gilt." },
+    { kind = "paragraph", text = "Wie Kaiser (2010) zeigte, geht es." },
+]
+expected = [
+    "Die Stadt (12500) wuchs.",
+    "Die DFG zahlte.",
+    "Präsident Obama (2009) trat an.",
+    "Nach Tschernobyl (1986) und Fukushima (2011) stiegen sie aus.",
+    "Das [2010] beschlossene Gesetz gilt.",
+    "Wie Kaiser zeigte, geht es.",
+]
