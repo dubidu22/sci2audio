@@ -12994,3 +12994,45 @@ expected = [
     "Maximal.3 bis fünften Mai",
     "Wort..3. Mal",
 ]
+
+[[case]]
+id = "de-herausgegeben-gezeichnet-erschienen"
+audit = 0
+issue = 2895
+language = "de"
+goal = "Herausgegeben, gezeichnet, erschienen, verheiratet, Johann Sebastian und ein Hörsaal (#2895)"
+blocks = [
+    { kind = "paragraph", text = "Hrsg. von A. Meier, Bonn." },
+    { kind = "paragraph", text = "Das Buch, hrsg. von Meier, fehlt." },
+    { kind = "paragraph", text = "Die Hrsg. von Band 2 sagen es." },
+    { kind = "paragraph", text = "Die Karte ist gez. v. Meier." },
+    { kind = "paragraph", text = "Das Buch, ersch. 1929 in Bonn, fehlt." },
+    { kind = "paragraph", text = "Er ist verh. und hat 2 Kinder." },
+    { kind = "paragraph", text = "Joh. Seb. Bach schrieb es." },
+    { kind = "paragraph", text = "Wir treffen uns in HS 3 um 10 Uhr." },
+]
+expected = [
+    "Herausgegeben von A. Meier, Bonn.",
+    "Das Buch, herausgegeben von Meier, fehlt.",
+    "Die Herausgeber von Band 2 sagen es.",
+    "Die Karte ist gezeichnet von Meier.",
+    "Das Buch, erschienen 19 hundert 29 in Bonn, fehlt.",
+    "Er ist verheiratet und hat 2 Kinder.",
+    "Johann Sebastian Bach schrieb es.",
+    "Wir treffen uns in Hörsaal 3 um 10 Uhr.",
+]
+
+[[case]]
+id = "de-ein-buchstabe-mit-zeichen-ist-keine-roemische-zahl"
+audit = 0
+issue = 2895
+language = "de"
+goal = "Ein Buchstabe mit einem Zeichen darüber ist ein Symbol, keine römische Zahl (#2895)"
+blocks = [
+    { kind = "paragraph", text = "Kapitel Î zeigt es." },
+    { kind = "paragraph", text = "Kapitel V̄ zeigt es." },
+]
+expected = [
+    "Kapitel I-Dach zeigt es.",
+    "Kapitel V-quer zeigt es.",
+]
