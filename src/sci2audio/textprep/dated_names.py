@@ -3,9 +3,10 @@
 "Smith (2019) shows" cites Smith, and the citations step takes the year away. The same form
 dates a work ("the novel Emma (1815)"), an event ("the battle of Waterloo (1815)") or a stay
 ("in Paris (1924), London (1948)"), and there the year is content. A name counts as no author
-only where the words before it say so: a word for a work or an event, or "in" before a country
-or city of a closed list. Where both readings are possible ("in Berlin (1969)"), the year
-stays: a year too many is heard as what it is, a lost one is not missed.
+only where the text says so: a word for a work, an event or a person's office before it, "in"
+before a country, a large city or a month, a possessive ("Shakespeare's Hamlet (1603)"), a
+building's name, or an event of a short list. Where both readings are possible ("in Berlin
+(1969)"), the year stays: a year too many is heard as what it is, a lost one is not missed.
 """
 
 from __future__ import annotations
@@ -18,9 +19,11 @@ _YEAR = r"\((?:1\d|20)\d\d\)"
 # words for a work, whose title follows, maybe of up to three words
 _WORKS = {
     "en": "films?|movies?|novels?|operas?|poems?|symphony|ballets?|musicals?|albums?|paintings?"
-    "|sculptures?|tragedy|sitcom",
+    "|sculptures?|tragedy|sitcom"
+    "|presidents?|kings?|queens?|popes?|emperors?|hurricanes?|storms?|comets?|laureates?|company",
     "de": "Films?|Romans?|Oper|Dramas?|Gedichts?|Sinfonie|Symphonie|Balletts?|Musicals?|Albums?"
-    "|Gemäldes?|Skulptur|Tragödie|Novelle",
+    "|Gemäldes?|Skulptur|Tragödie|Novelle"
+    "|Präsident(?:en)?|Kaisers?|Königs?|Königin|Papste?s?|Päpste|Stürmen?|Hurrikans?|Komet(?:en)?",
 }
 # words for an event with the short words that lead to its place
 _EVENTS = {
@@ -64,16 +67,40 @@ _LONG_PLACES = {
 }
 
 
-def _compiled(language: str) -> tuple[re.Pattern[str], re.Pattern[str]]:
-    names = [*_PLACES[language].split(), *_LONG_PLACES[language].split("|")]
+# events known by one name, and months, whose year is no source either (#2799)
+_KNOWN = {
+    "en": "Brexit|Woodstock|Watergate|Chernobyl|Fukushima|Hiroshima|Nagasaki|Stalingrad|Verdun",
+    "de": "Brexit|Woodstock|Watergate|Tschernobyl|Fukushima|Hiroshima|Nagasaki|Stalingrad|Verdun",
+}
+_MONTHS = {
+    "en": "January February March April May June July August September October November December",
+    "de": "Januar Februar März April Mai Juni Juli August September Oktober November Dezember",
+}
+_BUILDINGS = "Tower|Bridge|Cathedral|Museum|Palace|Castle|Stadium|Dam|Canal|Monument|Basilica"
+
+
+def _compiled(language: str) -> tuple[re.Pattern[str], ...]:
+    names = [
+        *_PLACES[language].split(),
+        *_MONTHS[language].split(),
+        *_LONG_PLACES[language].split("|"),
+    ]
     place = "(?:" + "|".join(re.escape(name).replace(r"\ ", _SPACE) for name in names) + ")"
-    title = rf"{_SPACE}(?:[A-ZÄÖÜ][\w\u2019'-]*{_SPACE}){{0,2}}[A-ZÄÖÜ][\w\u2019'-]*\Z"
+    word = r"[A-ZÄÖÜ][\w\u2019'-]*"
+    title = rf"(?:{word}{_SPACE}){{0,2}}{word}"
     leads = rf"(?i:{_WORKS[language]}|{_EVENTS[language]})"
-    chain = rf"(?:{place}{_SPACE}{_YEAR}(?:{_JOIN[language]}))"
-    return (
-        re.compile(rf"(?<!\w){leads}{title}"),
-        re.compile(rf"(?<!\w)[Ii]n{_SPACE}{chain}{{0,8}}{place}\Z"),
-    )
+    more = rf"{_SPACE}{_YEAR}(?:{_JOIN[language]})"
+    patterns = [
+        rf"(?<!\w){leads}{_SPACE}(?:{title}{more}){{0,8}}{title}\Z",
+        rf"(?<!\w)[Ii]n{_SPACE}(?:{place}{more}){{0,8}}{place}\Z",
+        rf"(?<!\w)(?:{_KNOWN[language]})\Z",
+    ]
+    if language == "en":
+        patterns += [
+            rf"(?<!\w){word}{_SPACE}(?:{_BUILDINGS})\Z",
+            rf"(?<!\w)[A-Z]\w+['\u2019]s{_SPACE}{title}\Z",
+        ]
+    return tuple(re.compile(pattern) for pattern in patterns)
 
 
 _PATTERNS = {language: _compiled(language) for language in ("en", "de")}

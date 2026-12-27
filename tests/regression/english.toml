@@ -13922,3 +13922,34 @@ expected = [
     "The model of Lee fits.",
     "It is shown in Smith.",
 ]
+
+[[case]]
+id = "counts-and-years-that-are-no-source"
+audit = 0
+issue = 2799
+language = "en"
+goal = "A round number of five digits is a quantity, not a grant number, and a year stays after a title, a building, a possessive, a listed event, \"in\" with a month, or in square brackets before a noun (#2799)."
+blocks = [
+    { kind = "paragraph", text = "It has many people (25000)." },
+    { kind = "paragraph", text = "The NSF paid for it (Grant 120000)." },
+    { kind = "paragraph", text = "The [2010] budget rose." },
+    { kind = "paragraph", text = "It was shown before [1999]." },
+    { kind = "paragraph", text = "President Obama (2009) took office." },
+    { kind = "paragraph", text = "The storms Lothar (1999) and Kyrill (2007) hit us." },
+    { kind = "paragraph", text = "Shakespeare's Hamlet (1603) opens." },
+    { kind = "paragraph", text = "The Eiffel Tower (1889) stands." },
+    { kind = "paragraph", text = "In May (2010) it rained." },
+    { kind = "paragraph", text = "As May (2010) showed, it rained." },
+]
+expected = [
+    "It has many people (25000).",
+    "The NSF paid for it.",
+    "The [2010] budget rose.",
+    "It was shown before.",
+    "President Obama (2009) took office.",
+    "The storms Lothar (1999) and Kyrill (2007) hit us.",
+    "Shakespeare's Hamlet (1603) opens.",
+    "The Eiffel Tower (1889) stands.",
+    "In May (2010) it rained.",
+    "As May showed, it rained.",
+]

@@ -663,6 +663,7 @@ WORDS: dict[str, CitationWords] = {
 _NUMBER = CITATION_NUMBER
 _ITEM = CITATION_ITEM
 # the year of a law report, part of the case's name: "[1999] 2 AC 1", "[2015] EWCA Civ 12" (#2791)
+_YEAR_THEN_WORD = re.compile(r"\[(?:1[5-9]|20)\d\d\]\s+[^\W\d_]{2}")
 _LAW_REPORT = re.compile(
     r"\[(?:1[5-9]|20)\d\d\]\s(?:\d{1,2}\s)?"
     r"(?:[A-Z]{2,6}(?:\s(?:Civ|Crim|Admin|Ch|Fam|QB|KB|TCC|Comm|Pat))?|(?:[A-Z]\.\s?){2,4}"
@@ -1279,7 +1280,8 @@ _IDENTIFIER = r"(?=[^\W_]*(?:[-/][^\W_]+)*?\d{5})[^\W_]+(?:[-/][^\W_]+)*"
 
 def _identifiers_pattern(words: CitationWords) -> re.Pattern[str]:
     """A bracket's inside that is only identifiers, each maybe after a funding word (#285)."""
-    one = rf"(?:(?:{words.funding})\s*)?{_IDENTIFIER}(?![^\W_])"
+    # "(25000)" counts people: a round number needs a funding word to be one (#2799)
+    one = rf"(?:(?:{words.funding})\s*|(?![1-9]\d{{2,6}}00(?![\w/-]))){_IDENTIFIER}(?![^\W_])"
     join = rf"\s*(?:[,;&]|{words.and_word}\b)\s*"
     return re.compile(rf"\s*{one}(?:{join}{one})*\s*\Z", re.IGNORECASE)
 
@@ -4043,6 +4045,8 @@ class _Rules:
             return True
         if _LAW_REPORT.match(text, position):
             return True
+        if _YEAR_THEN_WORD.match(text, position) and self._after_article(text, position):
+            return True  # "The [2010] budget": no source stands before a noun (#2799)
         if self._after_ci_word(text, position):
             return True
         inside = text[node.open + 1 : node.close]
@@ -4051,6 +4055,10 @@ class _Rules:
         ):
             return True
         return position in self._intervals(text)
+
+    def _after_article(self, text: str, position: int) -> bool:
+        words = _before(text, position).split()
+        return bool(words) and words[-1].lower() in self.words.articles
 
     def _after_ci_word(self, text: str, position: int) -> bool:
         """True if a confidence-interval word ("CI", "KI", "confidence interval",
