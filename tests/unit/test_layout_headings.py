@@ -1937,3 +1937,40 @@ def test_without_running_text_left_the_body_size_is_measured_over_every_line() -
     left_out = unmeasured(list(doc.blocks), lines, LayoutSettings())
     assert body_size(doc.content, left_out) == 0.0
     assert headings(doc) == [("References", "")]
+
+
+def test_a_second_title_under_the_title_is_no_heading() -> None:
+    """#2848: a German paper prints its English title under the German one, set like the
+    section headings."""
+    page = Page().heading("Wie die Klimaethik neu denkt", 16.0, False)
+    page.heading("How climate ethics is rethinking its subject", 12.0, False).body()
+    page.heading("1 Einleitung", 12.0, False).body().heading(
+        "2 Der Klimawandel", 12.0, False
+    ).body()
+    assert headings(page.build()) == [("1 Einleitung", "1"), ("2 Der Klimawandel", "2")]
+
+
+def test_the_outline_adds_no_second_title() -> None:
+    """#2848: Word lists the second title among the headings when it has their style."""
+    second = "How climate ethics is rethinking its subject"
+    page = Page().heading("Wie die Klimaethik neu denkt", 16.0, False)
+    page.heading(second, 12.0, False).body()
+    page.heading("1 Einleitung", 12.0, False).body().heading(
+        "2 Der Klimawandel", 12.0, False
+    ).body()
+    doc = page.build(OutlineEntry(second, 1, 1), OutlineEntry("1 Einleitung", 1, 1))
+    assert headings(doc) == [("1 Einleitung", "1"), ("2 Der Klimawandel", "2")]
+
+
+def test_a_section_name_under_the_title_is_still_a_heading() -> None:
+    page = Page().heading("The title of the paper", 16.0, False)
+    page.heading("Abstract", 12.0, False).body()
+    page.heading("1 Introduction", 12.0, False).body().heading("2 Results", 12.0, False).body()
+    assert headings(page.build())[0] == ("Abstract", "")
+
+
+def test_an_unnumbered_heading_apart_from_the_title_is_still_a_heading() -> None:
+    page = Page().heading("The title of the paper", 16.0, False).body(2)
+    page.heading("Preface to the study", 12.0, False).body()
+    page.heading("1 Introduction", 12.0, False).body().heading("2 Results", 12.0, False).body()
+    assert headings(page.build())[0] == ("Preface to the study", "")
