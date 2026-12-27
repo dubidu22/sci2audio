@@ -11714,3 +11714,24 @@ expected = [
     "Er war Professor für Physik.",
     "Das korrigierte R Quadrat gleich 0 Komma 4 1 ist klein.",
 ]
+
+[[case]]
+id = "de-urteilsjahr-einschliesslich-und-strom"
+audit = 0
+issue = 2791
+language = "de"
+goal = "Das Jahr eines Urteils in eckigen Klammern bleibt; \"bis einschl. 31.12.\" steht im richtigen Fall, und \"12 A bei 230 V\" und \"(±2 d)\" werden in Worten gelesen (#2791)."
+blocks = [
+    { kind = "paragraph", text = "Das Urteil Smith v Jones [1999] 2 AC 1 gilt." },
+    { kind = "paragraph", text = "Das wurde gezeigt [12]." },
+    { kind = "paragraph", text = "Er gilt bis einschl. 31.12.2027." },
+    { kind = "paragraph", text = "Der Motor zieht 12 A bei 230 V." },
+    { kind = "paragraph", text = "Er kam an Tag 28 (±2 d) wieder." },
+]
+expected = [
+    "Das Urteil Smith v Jones [1999] 2 AC 1 gilt.",
+    "Das wurde gezeigt.",
+    "Er gilt bis einschließlich einunddreißigsten Dezember 2027.",
+    "Der Motor zieht 12 Ampere bei 230 Volt.",
+    "Er kam an Tag 28 (plus minus 2 Tage) wieder.",
+]

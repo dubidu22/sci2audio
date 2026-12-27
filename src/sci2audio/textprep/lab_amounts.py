@@ -152,6 +152,13 @@ _MIXED = re.compile(
     r"(?i:\b(?:ratios?|mixtures?|mixed|molar|proportions?|\w*verhältnis\w*|mischung\w*|gemischt|im"
     r" molverhältnis)\b|v/v|w/w)"
 )
+# "12 A at 230 V": a current beside its voltage; "50 rev/s"; German "(±2 d)" (#2791)
+_CURRENT = {
+    "en": re.compile(r"(?<=\d)(?P<all>[ \u00a0]A)(?=\s(?:at|and)\s\d[\d.,]*\s?k?V(?!\w))"),
+    "de": re.compile(r"(?<=\d)(?P<all>[ \u00a0]A)(?=\s(?:bei|und)\s\d[\d.,]*\s?k?V(?!\w))"),
+}
+_TURNS = re.compile(r"(?<=\d)(?P<all>[ \u00a0]rev/(?P<per>s|min))(?![\w/])")
+_DAYS_ABOUT = re.compile(r"±\s?(?P<n>\d{1,3})(?P<all>[ \u00a0]d)(?=\))")
 _MEGATONNES = re.compile(
     r"(?<=\d)(?P<all>[ \u00a0]Mt)"
     r"(?=[ \u00a0](?:CO|C(?!\w)|of|carbon|oil|coal|methane|Kohle|Öl|Methan))"
@@ -161,6 +168,7 @@ _MEGATONNES = re.compile(
 # distances in space (#2785); "AU" is also a unit of absorbance
 _LIGHT_YEARS = re.compile(r"(?<=\d)(?P<all>[ \u00a0](?P<many>[kMG]?)ly)(?![\w/^\u00b2\u00b3])")
 _MANY = {"": "", "k": "thousand ", "M": "million ", "G": "billion "}
+_PER_TIME = {"s": "second", "min": "minute"}
 _SUN_DISTANCE = {
     "en": re.compile(r"(?<=\d)(?P<all>[ \u00a0]AU)(?![\w/^])"),
     "de": re.compile(r"(?<=\d)(?P<all>[ \u00a0]AE)(?![\w/^])"),
@@ -184,6 +192,12 @@ def _amounts_told(text: str, language: str) -> Iterator[Candidate]:
     for match in _SUN_DISTANCE[language].finditer(text):
         if _told(_SPACE, text, match):
             yield _read(match, "all", "Astronomische Einheiten" if german else "astronomical units")
+    for match in _CURRENT[language].finditer(text):
+        yield _read(match, "all", "Ampere" if german else "amperes")
+    for match in () if german else _TURNS.finditer(text):
+        yield _read(match, "all", f"revolutions per {_PER_TIME[match['per']]}")
+    for match in _DAYS_ABOUT.finditer(text) if german else ():
+        yield _read(match, "all", "Tag" if match["n"] == "1" else "Tage")
     for match in _MEGATONNES.finditer(text):
         yield _read(match, "all", "Megatonnen" if german else "megatonnes")
 

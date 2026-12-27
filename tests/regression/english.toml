@@ -13870,3 +13870,28 @@ expected = [
     "See Table 2, column 3.",
     "It explained much (adjusted R squared equals .41).",
 ]
+
+[[case]]
+id = "law-report-years-and-currents"
+audit = 0
+issue = 2791
+language = "en"
+goal = "The year of a law report is part of the case's name and stays; a citation number is still removed. \"w/ T2DM\", \"12 A at 230 V\" and \"rev/s\" are read in words (#2791)."
+blocks = [
+    { kind = "paragraph", text = "In Smith v. Jones [1999] 2 AC 1 the court agreed." },
+    { kind = "paragraph", text = "See Donoghue v Stevenson [1932] AC 562." },
+    { kind = "paragraph", text = "It is in Re X [2015] EWCA Civ 12, para. 4." },
+    { kind = "paragraph", text = "This was shown before [12]." },
+    { kind = "paragraph", text = "We saw a man w/ T2DM." },
+    { kind = "paragraph", text = "The motor runs at 50 rev/s and draws 12 A at 230 V." },
+    { kind = "paragraph", text = "See panel 2 A at noon." },
+]
+expected = [
+    "In Smith v. Jones [1999] 2 AC 1 the court agreed.",
+    "See Donoghue v Stevenson [1932] AC 562.",
+    "It is in Re X [2015] EWCA Civ 12, para. 4.",
+    "This was shown before.",
+    "We saw a man with T2DM.",
+    "The motor runs at 50 revolutions per second and draws 12 amperes at 230 volts.",
+    "See panel 2 A at noon.",
+]
