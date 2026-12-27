@@ -302,6 +302,14 @@ _ARTICLE = re.compile(
 # read before the word list, whose reading is the usual one: "in Min. 3" is a minute, "Min. 3
 # Personen" a minimum, and "52\u00b0 n\u00f6rdl. Breite" has the ending of "n\u00f6rdlicher" (#2771)
 _BEFORE_THE_LIST = (
+    # "Die S. 12\u201315 fehlen" (#2812)
+    (
+        re.compile(
+            r"(?<!\w)(?:[Dd]ie|[Dd]en|[Dd]er) (?P<short>S\.)"
+            r"(?=[ \u00a0]?\d+[ \u00a0]?(?:[\u2013\u2014-]|bis|und)[ \u00a0]?\d)"
+        ),
+        "Seiten",
+    ),
     (re.compile(r"\b(?:pro|je)\s(?P<short>Pers\.)"), "Person"),  # the list reads "Personen" (#2783)
     (re.compile(r"(?<![\w.])(?P<short>Lsg\.\s)(?=(?:[A-Z]|\d+)(?!\w))"), "Lösung "),  # "Lsg. A"
     (

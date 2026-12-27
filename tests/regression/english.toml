@@ -14068,3 +14068,24 @@ expected = [
     "In 8:64 to 77 it says so.",
     "A ratio of 3 to 1 was used.",
 ]
+
+[[case]]
+id = "x-between-measured-lengths"
+audit = 0
+issue = 2812
+language = "en"
+goal = "An \"x\" between a unit and a number is read \"times\" as \"×\" is; a pair in brackets after a percentage is its count, read \"out of\" (#2812)."
+blocks = [
+    { kind = "paragraph", text = "The room is 4 m x 5 m." },
+    { kind = "paragraph", text = "The boxes are 10 cm x 15 cm x 20 cm in size." },
+    { kind = "paragraph", text = "It is 5 m x in all." },
+    { kind = "paragraph", text = "Up to 90% (9/10) agreed." },
+    { kind = "paragraph", text = "About 9/10 (nine) agreed." },
+]
+expected = [
+    "The room is 4 metres times 5 metres.",
+    "The boxes are 10 centimetres times 15 centimetres times 20 centimetres in size.",
+    "It is 5 metres x in all.",
+    "Up to 90% (9 out of 10) agreed.",
+    "About 9 tenths (nine) agreed.",
+]

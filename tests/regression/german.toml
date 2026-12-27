@@ -11918,3 +11918,26 @@ expected = [
     "Es sind 3 Fünftel der Punkte.",
     "Das Verhältnis sank von 3 zu 1 auf 2 zu 1.",
 ]
+
+[[case]]
+id = "de-x-zwischen-laengen-und-seiten"
+audit = 0
+issue = 2812
+language = "de"
+goal = "Ein \"x\" zwischen Einheit und Zahl liest sich \"mal\"; ein Paar in Klammern nach einer Prozentzahl liest sich \"von\"; \"S.\" vor zwei Seiten nach einem Artikel ist \"Seiten\" (#2812)."
+blocks = [
+    { kind = "paragraph", text = "Das Zimmer misst 4 m x 5 m." },
+    { kind = "paragraph", text = "Bis zu 90 % (9/10) stimmten zu." },
+    { kind = "paragraph", text = "Die S. 12–15 fehlen." },
+    { kind = "paragraph", text = "Auf den S. 12 und 15 steht es." },
+    { kind = "paragraph", text = "Siehe S. 12–15." },
+    { kind = "paragraph", text = "Die S. 12 fehlt." },
+]
+expected = [
+    "Das Zimmer misst 4 Meter mal 5 Meter.",
+    "Bis zu 90 Prozent (9 von 10) stimmten zu.",
+    "Die Seiten 12 bis 15 fehlen.",
+    "Auf den Seiten 12 und 15 steht es.",
+    "Siehe Seite 12 bis 15.",
+    "Die Seite 12 fehlt.",
+]
