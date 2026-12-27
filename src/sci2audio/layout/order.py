@@ -250,7 +250,7 @@ def under_row(
     is read as a band of its own. The pitch is the median step from one line to the next
     inside those columns. The columns of a page's running text go on under white across
     them: a paragraph gap shared at one height, or the white over the notes at the foot of
-    one column, which are read after that column's text."""
+    one column, which are read after that column's text (`_notes_of_columns`, #2788)."""
     slack = settings.fill_slack * size
     down = sorted(band, key=lambda e: e.box.y0)
     bottom = -math.inf
@@ -273,8 +273,31 @@ def under_row(
         ]
         if steps and white > settings.row_white * statistics.median(steps):
             below = [e for e in band if id(e) not in upper]
+            if _notes_of_columns(below, columns, size, settings):
+                continue
             return [above, *under_row(below, width, size, settings)]
     return [band]
+
+
+def _notes_of_columns(
+    below: list[Element], columns: list[list[Element]], size: float, settings: LayoutSettings
+) -> bool:
+    """True if all that stands below is notes at the foot of `columns`: lines in a note's
+    size (and rules), each inside one column, the first there at its left edge. Two short
+    paragraphs a column, their last lines short, look like a row of authors, but a note goes
+    with its column (#2788); a heading under a row of authors is no smaller than the text."""
+    lines = [e.line for e in below if e.line is not None]
+    if not lines or any(line_size(line) > settings.footnote_size * size for line in lines):
+        return False
+    reach = settings.footnote_reach * size
+    left = {id(e) for e in below}
+    for column in filter(None, columns):
+        start, end = _span(column)
+        notes = [e for e in below if start - reach <= e.box.x0 and e.box.x1 <= end + reach]
+        if notes and min(notes, key=lambda e: e.box.y0).box.x0 > start + reach:
+            return False
+        left -= {id(e) for e in notes}
+    return not left
 
 
 def displayed(band: list[Element], cuts: Cuts, size: float, settings: LayoutSettings) -> bool:

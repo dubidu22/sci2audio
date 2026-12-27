@@ -1207,6 +1207,43 @@ def run_on_pages(draw: st.DrawFn) -> tuple:
     return content(draw(st.permutations(stored)), drawings=drawings), expected
 
 
+@pytest.mark.parametrize("goes_on", [False, True])
+@pytest.mark.parametrize("backwards", [False, True])
+def test_a_note_under_a_short_left_column_is_read_before_the_right_one(
+    goes_on: bool, backwards: bool
+) -> None:
+    """Two short paragraphs a column are no row of authors (#1978), whose heading below is
+    read after them all: the small note is read after its own column (#2788)."""
+    stored: list[TextLine] = []
+    for col, x in enumerate((70.0, 306.0)):
+        for i, y in enumerate((80.0, 122.0)):
+            runs_on = goes_on and (col, i) == (0, 1)
+            indent = 0.0 if goes_on and (col, i) == (1, 0) else 12.0
+            last = 1.0 if runs_on else 0.5
+            stored += lines(f"c{col}p{i}-", x, x + 220, y, 3, indent=indent, last=last)
+    note = line("1 A note in small letters.", 70, 705, 202, size=8)
+    stored.append(note)
+    rule = Drawing("rule", Box(70.0, 700.0, 130.0, 700.5))
+    page = content(stored[::-1] if backwards else stored, drawings=(rule,))
+    texts = paragraphs(build_document(page))
+    assert [text[:4] for text in texts if text != note.text] == (
+        ["c0p0", "c0p1", "c1p1"] if goes_on else ["c0p0", "c0p1", "c1p0", "c1p1"]
+    )
+    assert texts.index(note.text) == 2
+
+
+def test_notes_under_two_short_columns_are_each_read_after_their_own() -> None:
+    """The same with a note at the foot of both columns (#2788)."""
+    stored, rules, notes = [], [], []
+    for col, x in enumerate((70.0, 306.0)):
+        for i, y in enumerate((80.0, 122.0)):
+            stored += lines(f"c{col}p{i}-", x, x + 220, y, 3, indent=12.0, last=0.5)
+        notes.append(line(f"{col + 1} A note in small letters.", x, 705, x + 132, size=8))
+        rules.append(Drawing(f"rule{col}", Box(x, 700.0, x + 60, 700.5)))
+    texts = paragraphs(build_document(content([*stored, *notes], drawings=tuple(rules))))
+    assert [text[:4] for text in texts] == ["c0p0", "c0p1", "1 A ", "c1p0", "c1p1", "2 A "]
+
+
 @given(run_on_pages())
 def test_paragraphs_run_on_across_columns_and_past_a_footnote(page: tuple) -> None:
     found, expected = page
