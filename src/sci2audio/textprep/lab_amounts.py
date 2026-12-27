@@ -156,9 +156,10 @@ _AT_HUMIDITY = re.compile(
     r"(?=[ \u00a0]?(?:RH|rh|r\. ?[FH]\.|rF)(?!\w))"
 )
 _SQUARE = re.compile(
-    r"(?<=\d)(?P<all>[ \u00a0]sq\.?[ \u00a0](?P<unit>km|cm|m|ft|mi|in|yd))(?![\w/])"
+    r"(?<=\d)(?P<all>[ \u00a0](?P<power>sq|cu)\.?[ \u00a0](?P<unit>km|cm|m|ft|mi|in|yd))(?![\w/])"
 )
 _A_NUMBER = re.compile(r"(?<!\w)an?[ \u00a0][\d.,]+\Z")  # "a 5 sq m room"
+_ONE = re.compile(r"(?<![\w.,/-])1\Z")
 _A_THING = re.compile(r"[ \u00a0][a-z]{3}")
 _SQUARES = {
     **{"m": "metres", "km": "kilometres", "cm": "centimetres"},
@@ -183,9 +184,11 @@ def _everyday(text: str, language: str) -> Iterator[Candidate]:
         return
     for match in _SQUARE.finditer(text):
         unit = _SQUARES[match["unit"]]
-        if _A_NUMBER.search(text, 0, match.start()) and _A_THING.match(text, match.end()):
+        if _ONE.search(text, max(0, match.start() - 2), match.start()) or (
+            _A_NUMBER.search(text, 0, match.start()) and _A_THING.match(text, match.end())
+        ):
             unit = {"feet": "foot", "inches": "inch"}.get(unit, unit.removesuffix("s"))
-        yield _read(match, "all", f"square {unit}")
+        yield _read(match, "all", f"{'square' if match['power'] == 'sq' else 'cubic'} {unit}")
 
 
 def _lab_words(text: str, language: str) -> Iterator[Candidate]:

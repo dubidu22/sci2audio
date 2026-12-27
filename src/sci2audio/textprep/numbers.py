@@ -405,6 +405,8 @@ _ABBREVIATED_KEYWORDS = {
     "ch": "chapter",
     "chap": "chapter",
     "exp": "experiment",
+    "vol": "volume",
+    "vols": "volume",
     "app": "appendix",
 }
 _LIST_JOINT = r"(?:" + RUN_SEP + r"|,\s*|\s+(?:and|or|&)\s+)"

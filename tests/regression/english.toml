@@ -14968,3 +14968,30 @@ expected = [
     "It is so.",
     "It is so.",
 ]
+
+[[case]]
+id = "en-areas-volumes-gains-and-editors"
+audit = 0
+issue = 2895
+language = "en"
+goal = "Square and cubic feet, a range of times before a gain, a Roman volume, an editor and a quantity (#2895)"
+blocks = [
+    { kind = "paragraph", text = "It covers 1 sq ft, not 5 sq ft." },
+    { kind = "paragraph", text = "It holds 5 cu ft of air and 1 cu m of gas." },
+    { kind = "paragraph", text = "It costs £30/sq ft, or 30 USD per sq ft." },
+    { kind = "paragraph", text = "A 2-3x gain and a 5-10x speedup." },
+    { kind = "paragraph", text = "See vol. II, p. 5, and vols. I-III." },
+    { kind = "paragraph", text = "Ed. by J. Smith in 1990, ed. by him." },
+    { kind = "paragraph", text = "Qty. 5 was sent." },
+    { kind = "paragraph", text = "The 2nd ed. by Smith is out." },
+]
+expected = [
+    "It covers 1 square foot, not 5 square feet.",
+    "It holds 5 cubic feet of air and 1 cubic metre of gas.",
+    "It costs £30 per square foot, or 30 US dollars per square foot.",
+    "A 2 to 3 times gain and a 5 to 10 times speedup.",
+    "See vol. 2, p. 5, and vols. 1 to 3.",
+    "Edited by J. Smith in 1990, edited by him.",
+    "Quantity 5 was sent.",
+    "The 2nd ed. by Smith is out.",
+]

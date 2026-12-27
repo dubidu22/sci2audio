@@ -66,8 +66,10 @@ class ShortForm(NamedTuple):
 # what follows "2-3x" where it is "2 to 3 times"; "1-2x" alone may be algebra
 _OFTEN = (
     r"(?=[ \u00a0](?:per|daily|weekly|monthly|a[ \u00a0](?:day|week|month|year)|higher|lower"
-    r"|more|faster|larger|greater)(?!\w))"
+    r"|more|faster|larger|greater|smaller|slower|longer|gains?|increases?|decreases?|reductions?"
+    r"|improvements?|speed-?ups?)(?!\w))"
 )
+_ONE_SQUARE = {"ft": "foot", "m": "metre", "mi": "mile", "km": "kilometre", "yd": "yard"}
 _COUNTS = ("two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "few", "several")
 _AFTER_A_COUNT = "|".join(rf"(?<=\b(?i:{count})\s)" for count in _COUNTS)
 # "aged 18+", "50+ countries": two digits or more, as "Ca2+" is a charge (#2862)
@@ -166,8 +168,28 @@ _ENGLISH = (
     # "the 3rd pers. sg.", "300/sq mi" (#2880)
     (re.compile(r"(?<=(?:st|nd|rd)\s)(?P<short>pers\.\ssg\.)"), "person singular"),
     (re.compile(r"(?<=(?:st|nd|rd)\s)(?P<short>pers\.\spl\.)"), "person plural"),
-    (re.compile(r"(?<=\d)(?P<short>/sq\.?\smi)(?!\w)"), " per square mile"),
-    (re.compile(r"(?<=\d)(?P<short>/sq\.?\skm)(?!\w)"), " per square kilometre"),
+    # "\u00a330/sq ft", "30 USD per sq ft" (#2895)
+    *(
+        (
+            re.compile(rf"(?:(?<=\d)|(?<=\b[A-Z]{{3}}))(?P<short>/sq\.?\s{unit})(?!\w)"),
+            f" per square {one}",
+        )
+        for unit, one in _ONE_SQUARE.items()
+    ),
+    *(
+        (re.compile(rf"(?<=\bper\s)(?P<short>sq\.?\s{unit})(?!\w)"), f"square {one}")
+        for unit, one in _ONE_SQUARE.items()
+    ),
+    # but "2nd Ed. by", "Rev. Ed. by"
+    (
+        re.compile(
+            r"(?<![\w.])(?<!\d(?:st|nd|rd|th)\s)(?<!\b[A-Z][a-z]{2}\.\s)(?P<short>Ed\.)(?=\sby\s)"
+        ),
+        "Edited",
+    ),
+    (re.compile(r"(?<=,\s)(?P<short>ed\.)(?=\sby\s)"), "edited"),
+    (re.compile(r"(?<![\w.])(?P<short>Qty\.)(?=\s\d)"), "Quantity"),
+    (re.compile(r"(?<![\w.])(?P<short>qty\.)(?=\s\d)"), "quantity"),
     # "$15/head" (#2876)
     (
         re.compile(
@@ -377,6 +399,22 @@ _FORMER = (
     r"|\w*[Kk]anzler(?:in)?|\w*[Pp]räsident(?:in)?|Staatssekretär(?:in)?)\s"
 )
 _GERMAN = (
+    # a book, a map, a person, a lecture (#2895)
+    (
+        re.compile(r"(?<![\w.])(?P<short>gez\.\sv\.\s)(?=[A-Z\u00c4\u00d6\u00dc])"),
+        "gezeichnet von ",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>gez\.)(?=\svon\s)"), "gezeichnet"),
+    (
+        re.compile(r"(?<![\w.])(?P<short>ersch\.)(?=\s(?:in\s|im\s)?(?:1[5-9]|20)\d\d(?!\d))"),
+        "erschienen",
+    ),
+    (
+        re.compile(r"\b(?:ist|war|sind|waren|nicht|bereits)\s(?P<short>verh\.)(?=\s[a-z]|[,;)])"),
+        "verheiratet",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Joh\.\sSeb\.\s)(?=[A-Z])"), "Johann Sebastian "),
+    (re.compile(r"\b(?:[Ii]n|[Ii]m)\s(?P<short>HS)(?=\s\d{1,3}(?!\w|[.,]\d))"), "H\u00f6rsaal"),
     (re.compile(r"(?<=\d:\d\d\smin)(?P<short>/km)(?!\w)"), " pro Kilometer"),
     # law, verse, music and lectures (#2888)
     (re.compile(r"\d\.\s(?P<short>HZ)(?!\w)"), "Halbzeit"),
@@ -737,11 +775,15 @@ _DIAGNOSIS = (
     r"|tuberkulose|psychose|apoplex)(?!\w)"
 )
 _OF_THE = r"\b[Dd]es\s\d{1,2}\.(?:(?:\s(?:und|bis|oder|u\.)\s|\s?[\u2013-]\s?)\d{1,2}\.)?\s"
+_NO_EDITOR = r"(?<!\b[Dd](?:er|ie|en|em|es)\s)(?<!\b(?:als|und|ein)\s)"
 _PLACE = (
     r"(?=\s(?:S\.|Seiten?|Kap\.|Kapitel|Abschn\.|Abschnitt|Abb\.|Tab\."
     r"|Anm\.|Fn\.|Rn\.|Nr\.|\u00a7)\s?\d)"
 )
 _BEFORE_THE_LIST = (
+    # "Hrsg. von Meier", but "die Hrsg. von Band 2" (#2895)
+    (re.compile(rf"(?<![\w.]){_NO_EDITOR}(?P<short>(?:Hrsg|Hg)\.)(?=\svon\s)"), "Herausgegeben"),
+    (re.compile(r"(?<![\w.])(?P<short>(?:hrsg|hg)\.)(?=\svon\s)"), "herausgegeben"),
     # "um 10 s. t.", which the list reads "siehe" (#2888)
     (
         re.compile(r"(?:\d\sUhr\s|\d[\u2013-]\d{1,2}\s|\b[Uu]m\s\d{1,2}\s)(?P<short>c\.\s?t\.)"),
