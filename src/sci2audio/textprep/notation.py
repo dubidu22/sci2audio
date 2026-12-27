@@ -1081,7 +1081,7 @@ _HATTED = "".join(
     and re.fullmatch("[A-Za-z][\u0302\u0303\u0304\u0307]", unicodedata.normalize("NFD", letter))
 )
 _BEFORE = re.compile(
-    rf"(?<!(?<![-=])[<>])(?P<sign>\u00ac)(?=\u00ac{{0,9}}{_CITED}*(?:[{_HATTED}](?=\d)|[^\W\d_]"
+    rf"(?<!(?<![-=])[<>])(?P<sign>\u00ac)(?=\u00ac{{0,9}}(?:{_CITED}(?:\s{_CITED})*)*(?:[{_HATTED}](?=\d)|[^\W\d_]"
     r"(?![^\W\u00b2\u00b3\u00b9\u2070-\u209c])))"
     r"|(?P<large>[\u2211\u220f])(?:(?=\s?=)|\s?(?=[\w(\[{\u27e8|\u2200\u2203]))"
 )

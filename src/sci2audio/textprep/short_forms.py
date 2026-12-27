@@ -204,8 +204,13 @@ _EXTENT = re.compile(
     rf"|(?<=\d S\. )(?P<with>m\.)(?= {_COUNTED})"
 )
 
-# ... but the number of a power or of a source counts nothing: "10 hoch 2 Abb.", "Quelle 1 Abb."
-_NO_COUNT = re.compile(r"\b(?:hoch|Quellen?)(?:,? (?:\d+|minus|Komma|bis|und))+ \Z")
+# ... but the number of a power, a source or a label counts nothing: "10 hoch 2 Abb.", "Quelle 1
+# Abb.", "Kapitel 2 Abb." (#2860)
+_NO_COUNT = re.compile(
+    r"\b(?:hoch|Quellen?)(?:,? (?:\d+|minus|Komma|bis|und))+ \Z"
+    r"|(?<!\d )\b(?:Kapitel|Kap\.|Abschnitt|Tabelle|Tab\.|Abbildung|Abb\.|Teil|Band|Bd\.|Nummer"
+    r"|Nr\.) \d+ \Z"
+)
 
 
 # a person's title, a week, a death and a count with no number before it (#2753); "Fr., 5.3."
@@ -347,15 +352,21 @@ _GERMAN = (
         "Kalenderwoche",
     ),
     (
-        re.compile(r"(?<![\w.])(?<![\d½¼¾]\s)(?P<short>Mio\.\s)(?=[A-ZÄÖÜ][a-zäöüß]|US-|€|EUR)"),
+        re.compile(
+            r"(?<![\w.])(?<![\d½¼¾]\s)(?P<short>Mio\.\s)(?=(?!Zum\sBeispiel)[A-ZÄÖÜ][a-zäöüß]|US-|€|EUR)"
+        ),
         "Millionen ",
     ),
     (
-        re.compile(r"(?<![\w.])(?<![\d½¼¾]\s)(?P<short>Mrd\.\s)(?=[A-ZÄÖÜ][a-zäöüß]|US-|€|EUR)"),
+        re.compile(
+            r"(?<![\w.])(?<![\d½¼¾]\s)(?P<short>Mrd\.\s)(?=(?!Zum\sBeispiel)[A-ZÄÖÜ][a-zäöüß]|US-|€|EUR)"
+        ),
         "Milliarden ",
     ),
     (
-        re.compile(r"(?<![\w.])(?<![\d½¼¾]\s)(?P<short>Tsd\.\s)(?=[A-ZÄÖÜ][a-zäöüß]|US-|€|EUR)"),
+        re.compile(
+            r"(?<![\w.])(?<![\d½¼¾]\s)(?P<short>Tsd\.\s)(?=(?!Zum\sBeispiel)[A-ZÄÖÜ][a-zäöüß]|US-|€|EUR)"
+        ),
         "Tausend ",
     ),
 )
