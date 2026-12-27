@@ -2,6 +2,7 @@
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[acl2023-chi-plue]
   dict({
     'abbreviations: accepted': 23,
+    'abbreviations: set-aside': 1,
     'acronyms: accepted': 84,
     'characters: accepted': 108,
     'characters: set-aside': 64,
