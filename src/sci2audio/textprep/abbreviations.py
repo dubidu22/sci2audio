@@ -316,7 +316,13 @@ _ERA = re.compile(r"\s(?:BCE?|CE|AD)\b")  # "the 12th c. BC" goes on
 
 
 # prepositions, which end no sentence: "Zit. n. Meier", "Institut f. Physik" (#2876)
-_GOES_ON = frozenset({"f\u00fcr", "zitiert nach", "Zitiert nach", "wegen"})
+_GOES_ON = frozenset(
+    {"f\u00fcr", "zitiert nach", "Zitiert nach", "wegen", "K\u00f6nig von", "Herzog von"}
+)
+
+
+# a noun follows, which only a word that opens sentences does not: "1 Pck. Hefe" (#2882)
+_BEFORE_A_NOUN = frozenset({"P\u00e4ckchen"})
 
 
 def _short_forms(
@@ -326,6 +332,8 @@ def _short_forms(
     for start, end, words in forms:
         printed = text[start:end]
         ends = _ends_sentence(text, end, any_capital) and not _ERA.match(text, end)
+        if words in _BEFORE_A_NOUN:
+            ends = not text[end:].strip() or opens_sentence(text, end, "de")
         if words and printed.endswith(".") and ends and words not in _GOES_ON:
             end -= 1  # the full stop stays and still ends the sentence
         yield Edit(

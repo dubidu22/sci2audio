@@ -30,6 +30,16 @@ _DAYS = {
     },
 }
 _TO = {"en": " to ", "de": " bis "}
+# the opening hours after a day: "Sa 9\u201313 h", "Sat 9-1" (#2882)
+_AFTER_HOURS = re.compile(r"[.,;)]|\s*\Z|\s?[\[(]")
+_OPEN = {
+    "en": re.compile(
+        r"\s\d{1,2}(?::\d\d)?(?:\s?[ap]m)?(?P<dash>-)\d{1,2}(?::\d\d)?(?:\s?[ap]m)?(?=[,;)]|\.?\s*\Z|\.\s|\s(?:and|or)\s|\s?[\[(]|\s(?:https?:|www\.))"
+    ),
+    "de": re.compile(
+        r"\s\d{1,2}(?:[:.]\d\d)?\s?(?:[\u2013-]|bis)\s?\d{1,2}(?:[:.]\d\d)?\s?(?:h|Uhr)(?!\w)"
+    ),
+}
 _AND = {"en": "to|and|or|through|until", "de": "bis|und|oder"}
 # a date between two days of a list: "Mo., 5.3., und Di."
 _DATE = {
@@ -106,6 +116,23 @@ _ENGLISH = (
     (re.compile(r"(?<![\w.])(?P<short>bldg\.)"), "building"),
     (re.compile(r"(?<![\w.])(?P<short>govt\.)"), "government"),
     (re.compile(r"(?<![\w.])(?P<short>misc\.)"), "miscellaneous"),
+    # "$1.2M/yr", "WWII", "9am-5pm" (#2882)
+    *(
+        (
+            re.compile(rf"[$\u00a3\u20ac]\d[\d,.]*(?P<short>\s?(?:{sign})/{per})(?!\w)"),
+            f" {great} per {name}",
+        )
+        for sign, great in (("[kK]", "thousand"), ("[mM]n?", "million"), ("bn|[bB]", "billion"))
+        for per, name in (("(?:yr|year)", "year"), ("(?:mo|month)", "month"), ("day", "day"))
+    ),
+    (re.compile(r"(?<!\w)(?P<short>WW(?:II|2))(?!\w)"), "World War Two"),
+    (re.compile(r"(?<!\w)(?P<short>WW(?:I|1))(?!\w)"), "World War One"),
+    (
+        re.compile(
+            r"(?:(?<=\d[ap]m)|(?<=\d\s[ap]m))(?P<short>-)(?=\d{1,2}(?::\d\d)?\s?[ap]m(?!\w))"
+        ),
+        " to ",
+    ),
     # "the 3rd pers. sg.", "300/sq mi" (#2880)
     (re.compile(r"(?<=(?:st|nd|rd)\s)(?P<short>pers\.\ssg\.)"), "person singular"),
     (re.compile(r"(?<=(?:st|nd|rd)\s)(?P<short>pers\.\spl\.)"), "person plural"),
@@ -321,6 +348,23 @@ _FORMER = (
 )
 _GERMAN = (
     (re.compile(r"(?<=\d:\d\d\smin)(?P<short>/km)(?!\w)"), " pro Kilometer"),
+    # "um 0,3 PP", "erm. 5 \u20ac", "in den 80er J.", "im 2. WK" (#2882)
+    (
+        re.compile(r"(?:\d,\d+|\bum\s\d+|[+\u2212-]\d+)\s(?P<short>PP)(?![\w-])"),
+        "Prozentpunkte",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>erm\.)(?=:?\s\d)"), "erm\u00e4\u00dfigt"),
+    (
+        re.compile(r"(?<=\d\s)(?P<short>P(?:ck|ckg|kg)\.)"),
+        "P\u00e4ckchen",
+    ),
+    (re.compile(r"(?<=\d\.\s)(?P<short>Abschn\.)(?!\s\d)"), "Abschnitt"),
+    (re.compile(r"\b[Dd]en\s(?:19)?\d0er\s(?P<short>J\.)"), "Jahren"),
+    (re.compile(r"(?<!\b[Dd]en\s)(?<!\w)\d0er\s(?P<short>J\.)"), "Jahre"),
+    (re.compile(r"\b[Dd]es\s[12]\.\s(?P<short>WK)(?!\w)"), "Weltkriegs"),
+    (re.compile(r"(?<!\b[Dd]es\s)[12]\.\s(?P<short>WK)(?!\w)"), "Weltkrieg"),
+    (re.compile(r"(?<![\w.])(?P<short>Kg\.\sv\.)(?=\s[A-Z\u00c4\u00d6\u00dc])"), "K\u00f6nig von"),
+    (re.compile(r"(?<![\w.])(?P<short>Hzg\.\sv\.)(?=\s[A-Z\u00c4\u00d6\u00dc])"), "Herzog von"),
     # "S. 3, Z. 5", "3,50 DM", "gegr. 1900", "wg. Krankheit" (#2878)
     (
         re.compile(
@@ -894,5 +938,11 @@ def _weekdays(text: str, language: str) -> Iterator[ShortForm]:
             _BEFORE[language].search(text, max(0, match.start() - 12), match.start())
             or _DATE_AFTER[language].match(text, match.end())
         )
-        if match.start() in together or alone:
+        hours = _OPEN[language].match(text, match.end())
+        if hours and match["day"] == "So" and not _AFTER_HOURS.match(text, hours.end()):
+            hours = None  # "So 10\u201312 h schlief er"
+        # "9am-5pm" is read after any word, by a rule of its own
+        if hours and language == "en" and text[hours.start("dash") - 1] != "m":
+            yield ShortForm(*hours.span("dash"), " to ")
+        if match.start() in together or alone or hours:
             yield ShortForm(*match.span(), names[match["day"]])

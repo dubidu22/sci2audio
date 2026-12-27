@@ -14801,3 +14801,47 @@ expected = [
     "We asked 30 parents and teachers.",
     "The 3rd person singular takes an s.",
 ]
+
+[[case]]
+id = "en-the-day-nine-eleven"
+audit = 0
+issue = 2882
+language = "en"
+goal = "9/11 after 'on' and 'since' is the day, no share (#2882)"
+blocks = [
+    { kind = "paragraph", text = "On 9/11 people died." },
+    { kind = "paragraph", text = "Since 9/11 many people fled." },
+    { kind = "paragraph", text = "After the 7/7 bombings it changed." },
+    { kind = "paragraph", text = "In all, 9/11 patients recovered." },
+]
+expected = [
+    "On 9 11 people died.",
+    "Since 9 11 many people fled.",
+    "After the 7 7 bombings it changed.",
+    "In all, 9 out of 11 patients recovered.",
+]
+
+[[case]]
+id = "en-hours-wars-and-yearly-sums"
+audit = 0
+issue = 2882
+language = "en"
+goal = "Opening hours, the world wars and sums per year are read in full (#2882)"
+blocks = [
+    { kind = "paragraph", text = "The shop is open Sat 9-1." },
+    { kind = "paragraph", text = "It is open Sat 9am-5pm and Sun 10-4 [3]." },
+    { kind = "paragraph", text = "It earned $1.2M/yr then." },
+    { kind = "paragraph", text = "It costs $3bn/year." },
+    { kind = "paragraph", text = "Thank you for yours of Mar. 3rd." },
+    { kind = "paragraph", text = "He fought in WWII." },
+    { kind = "paragraph", text = "Before WW1 it was calm." },
+]
+expected = [
+    "The shop is open Saturday 9 to 1.",
+    "It is open Saturday 9am to 5pm and Sunday 10 to 4.",
+    "It earned $1.2 million per year then.",
+    "It costs $3 billion per year.",
+    "Thank you for yours of March 3rd.",
+    "He fought in World War Two.",
+    "Before World War One it was calm.",
+]

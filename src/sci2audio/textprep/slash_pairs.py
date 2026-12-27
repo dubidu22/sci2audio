@@ -39,6 +39,9 @@ _NINE_ELEVEN = re.compile(
     r" (?:attacks?|Commission|terror\w*|hijack\w*|victims?|Memorial|era|Truth|conspirac\w+)(?!\w)"
 )
 _SINCE = re.compile(r"(?<!\w)(?:after|since|before|on|post|pre)[ -]\Z", re.IGNORECASE)
+# a share stands after neither: "On 9/11 people died" (#2882)
+_ON = re.compile(r"(?<!\w)(?:on|since) \Z", re.IGNORECASE)
+_BOMBINGS = re.compile(r" (?:bombings?|attacks?)(?!\w)")
 _STANDS_ALONE = re.compile(r"\Z|[.,;:!?)]|,? (?:and|the|in|that|was|is|has|had|as|when)(?!\w)")
 _EVEN = re.compile(
     r" (?:mix(?:ture)?|split|chance|odds|ratio|blend|partnership|bet|vision|hindsight|acuity)(?!\w)"
@@ -77,10 +80,13 @@ def slash_pair(text: str, match: re.Match[str]) -> list[Candidate] | None:
         return [Candidate(*unit.span(), f" {said}", f'"{unit["unit"]}" read as "{said}"')]
     if (n, d) == (9, 11) and (
         _NINE_ELEVEN.match(text, match.end())
+        or (_ON.search(before) and not _COUNTED.match(text, match.end()))
         or (_SINCE.search(before) and _STANDS_ALONE.match(text, match.end()))
     ):
         return [Candidate(slash, slash + 1, " ", '"9/11" read as "9 11"')]
-    if n == d and _EVEN.match(text, match.end()):
+    if n == d and (
+        _EVEN.match(text, match.end()) or (n == 7 and _BOMBINGS.match(text, match.end()))
+    ):
         return [Candidate(slash, slash + 1, " ", f'"{match[0]}" read as "{n} {d}"')]
     if _COUNTED.match(text, match.end()) or _SCORED.search(before) or _of_a_share(text, match):
         return [Candidate(slash, slash + 1, " out of ", f'"{match[0]}" read as "{n} out of {d}"')]

@@ -2024,6 +2024,8 @@ def _ordinals(
             # sentence: "Das war 2019. Kapitel 3" (#265, D-646)
             if noun_dot:
                 noun = _ABBREVIATED_NOUNS.get(noun, noun)
+            elif noun == "WK":  # "2. WK", read "Weltkrieg" (#2882)
+                noun = "Weltkrieg"
             ending = _NOUN_ENDINGS.get(noun) if noun not in ("Jh", "Jt") or noun_dot else None
             if ending != "e" and _after_feminine_article(seen, at):
                 ending = None  # "Er bekam eine 2. Kapitel 3 folgt": the noun starts a sentence
