@@ -305,6 +305,9 @@ _BARE_PAGE = (
     r"(?:\s?ff?\b\.?)?(?=\s*(?:[,;)\]]|\.?\s*\Z|(?:and|und|u\.|&)\s*[1-9]))"
 )
 
+# ... and a page of the front matter, small Roman numerals of two letters or more: ", xxi"
+_BARE_ROMAN = r"(?-i:(?=[ivxlc]{2})c{0,3}(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})(?![^\W\d_]))"
+
 # "in Vorbereitung" abbreviated, only before what may follow a year in a citation (the bracket's
 # end, ";" or ","), since "Vorb." also shortens "Vorbemerkung": "(in Vorb. 3)" is no year (#2150)
 _IN_VORB = r"in\s+Vorb\.(?=\s*(?:[);,\]]|\Z))"
@@ -645,6 +648,8 @@ WORDS: dict[str, CitationWords] = {
             "wird", "werden", "wurde", "wurden", "worden", "würde", "würden", "werde", "ist",
             "sind", "war", "waren", "sei", "seien", "wäre", "wären", "gewesen", "hat", "haben",
             "hatte", "hatten", "habe", "hätte", "hätten",
+            # in reported speech: "man müsse dies nutzen [2]" (#2846)
+            "könne", "müsse", "solle", "dürfe", "wolle", "möge",
             "kann", "können", "konnte", "konnten", "könnte", "könnten", "muss", "müssen",
             "musste", "mussten", "müsste", "müssten", "soll", "sollen", "sollte", "sollten",
             "will", "wollen", "wollte", "wollten", "darf", "dürfen", "durfte", "durften",
@@ -1145,6 +1150,7 @@ def _locator(words: CitationWords) -> str:
     """Places in the source after its year: ", p. 8", ", Chapter 9", or a page after a colon or
     with no page word: ": 8", ", 8–10" (#2846)."""
     bare = rf"{_BARE_PAGE}(?:\s*(?:{words.joins})\s*{_BARE_PAGE})?"
+    bare += rf"|{_BARE_ROMAN}"
     return rf"(?:\s*,\s*(?:{words.locators}|{bare})|\s*:\s*(?:{words.page}|{bare}))*"
 
 

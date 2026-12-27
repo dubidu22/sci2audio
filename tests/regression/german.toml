@@ -12193,6 +12193,7 @@ blocks = [
     { kind = "paragraph", text = "Krause (2018, 509) spricht davon." },
     { kind = "paragraph", text = "Das gilt (vgl. Ott 2021, 83 u. 85)." },
     { kind = "paragraph", text = "Das gilt (Ott 2021, 83, Fn. 4)." },
+    { kind = "paragraph", text = "Das gilt (Nussbaum 2011b, xxi)." },
 ]
 expected = [
     "Das gilt. So ist es.",
@@ -12206,6 +12207,7 @@ expected = [
     "Das gilt.",
     "Das gilt.",
     "Krause spricht davon.",
+    "Das gilt.",
     "Das gilt.",
     "Das gilt.",
 ]
@@ -12233,4 +12235,23 @@ expected = [
     "Es schneite (Winter 2021, 3).",
     "Es gilt noch (Stand März 2020, 12).",
     "Die Zahl (2019, 500) stieg.",
+]
+
+[[case]]
+id = "de-citations-after-an-infinitive-in-reported-speech"
+audit = 0
+issue = 2846
+language = "de"
+goal = "Nach einem Infinitiv mit Modalverb im Konjunktiv ('man müsse dies nutzen') ist ein Beleg kein Objekt und geht wie nach 'man muss dies nutzen'."
+blocks = [
+    { kind = "paragraph", text = "Daher müsse man diese Bereitschaft verstärkt nutzen (Schlosberg 2014, 79)." },
+    { kind = "paragraph", text = "Man könne das Verfahren verwenden (Müller 2019), heißt es." },
+    { kind = "paragraph", text = "Er solle die Daten nutzen [12]." },
+    { kind = "paragraph", text = "Wir nutzen (Schlosberg 2014) als Grundlage." },
+]
+expected = [
+    "Daher müsse man diese Bereitschaft verstärkt nutzen.",
+    "Man könne das Verfahren verwenden, heißt es.",
+    "Er solle die Daten nutzen.",
+    "Wir nutzen Schlosberg als Grundlage.",
 ]

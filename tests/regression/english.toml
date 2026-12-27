@@ -14333,6 +14333,7 @@ blocks = [
     { kind = "paragraph", text = "As Smith (2019, 45) shows, it holds." },
     { kind = "paragraph", text = "This holds (cf. Smith 2019, 45 and 47)." },
     { kind = "paragraph", text = "This holds (Smith 2019, 45, n. 4)." },
+    { kind = "paragraph", text = "This holds (Smith 2019, xii)." },
 ]
 expected = [
     "This holds. It does.",
@@ -14344,6 +14345,7 @@ expected = [
     "This holds.",
     "This holds.",
     "As Smith shows, it holds.",
+    "This holds.",
     "This holds.",
     "This holds.",
 ]
@@ -14363,6 +14365,7 @@ blocks = [
     { kind = "paragraph", text = "It snowed (Winter 2021, 3)." },
     { kind = "paragraph", text = "The population (2019, 500) grew." },
     { kind = "paragraph", text = "In Germany (2019, 45) it grew." },
+    { kind = "paragraph", text = "This holds (Smith 2019, civil law)." },
 ]
 expected = [
     "This holds (Smith 2019, 12 participants).",
@@ -14373,4 +14376,5 @@ expected = [
     "It snowed (Winter 2021, 3).",
     "The population (2019, 500) grew.",
     "In Germany (2019, 45) it grew.",
+    "This holds (Smith 2019, civil law).",
 ]
