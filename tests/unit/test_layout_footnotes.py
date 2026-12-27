@@ -602,3 +602,38 @@ def test_a_rule_under_little_text_in_a_paper_of_short_code_lines_is_a_footnote_r
     assert footnotes(doc) == [
         ("\N{ASTERISK OPERATOR}", "\N{ASTERISK OPERATOR}Corresponding author.")
     ]
+
+
+def indented_rule_notes(first: TextLine) -> list[TextLine]:
+    """A note as Word sets it: its first line at the column's edge, the others hanging as far
+    in as the rule above them starts."""
+    return [
+        first,
+        note("", "going on here,", RULE_Y + 16, LEFT + 28),
+        note("", "and ends.", RULE_Y + 26, LEFT + 28),
+    ]
+
+
+def test_a_note_opening_left_of_its_indented_rule_is_a_footnote() -> None:
+    """#2847: Word starts the rule where the note's hanging lines start."""
+    notes = indented_rule_notes(note("1", " A note on the title,", RULE_Y + 6))
+    assert footnotes(build(notes, rule(LEFT + 28))) == [
+        ("1", "1 A note on the title,\ngoing on here,\nand ends.")
+    ]
+
+
+def test_text_without_a_mark_left_of_an_indented_rule_is_no_footnote() -> None:
+    notes = indented_rule_notes(note("", "Small print on the page,", RULE_Y + 6))
+    assert footnotes(build(notes, rule(LEFT + 28))) == []
+
+
+def test_an_indented_rule_in_the_right_column_leaves_the_left_columns_note_alone() -> None:
+    """The area reaches out to its own column's edge, never into the column before it."""
+    left = note("1", " A note without a rule or a mark in the text.", RULE_Y + 6)
+    right = [
+        note("2", " A note on the right,", RULE_Y + 6, RIGHT_START, RIGHT),
+        note("", "going on.", RULE_Y + 16, RIGHT_START + 28, RIGHT),
+    ]
+    assert footnotes(build([left, *right], rule(RIGHT_START + 28))) == [
+        ("2", "2 A note on the right,\ngoing on.")
+    ]

@@ -5,6 +5,9 @@ A footnote rule is a thin horizontal line in the lower half of a page that start
 left edge of a column and is much narrower than the column. The text below it in that
 column, set smaller than the body text, is the column's notes; a column whose text below
 the line has a line in body size is not (the line belongs to something else, a table).
+Word may start the rule further in, where the note's hanging lines start: the area then
+reaches out to the first line under the rule, when that line runs below the rule's left end
+and opens with a mark (#2847).
 The notes' lines are read again row by row and split where a row opens with a mark (a
 number or a symbol such as an asterisk or a dagger, set smaller than the row's text, or
 raised, or in the text's size as a line of its own before the note's indented text when
@@ -105,16 +108,33 @@ def _zones(page: Page, text: list[TextLine], body: float, settings: LayoutSettin
         box = rule.box
         if box is None or not _thin(box, page, settings):
             continue
-        column = [li for li in text if li.box and abs(li.box.x0 - box.x0) <= reach]
+        left = _hung_from(box, page, settings)
+        column = [li for li in text if li.box and abs(li.box.x0 - left) <= reach]
         if not column:
             continue
         running = [li for li in column if _size(li.runs) >= (1 - settings.size_change) * body]
         right = median(li.box.x1 for li in running or column if li.box)
         width = box.x1 - box.x0
-        if not settings.footnote_rule_width * body <= width <= share * (right - box.x0):
+        if not settings.footnote_rule_width * body <= width <= share * (right - left):
             continue
-        found.append(_Zone(box.y1, box.x0 - reach, right))
+        found.append(_Zone(box.y1, left - reach, right))
     return found
+
+
+def _hung_from(rule: Box, page: Page, settings: LayoutSettings) -> float:
+    """The left end of the notes under the rule: the start of the first line below it that
+    runs under the rule's own left end, when that line opens with a mark (#2847), else the
+    rule's left end."""
+    under = [
+        line
+        for line in page.lines
+        if line.box and line.box.y0 >= rule.y1 and line.box.x0 <= rule.x0 < line.box.x1
+    ]
+    if not under:
+        return rule.x0
+    first = min(under, key=lambda line: line.box.y0 if line.box else 0.0)
+    marked = first.box and _mark([first], settings) is not None
+    return first.box.x0 if first.box and marked else rule.x0
 
 
 def _foot_zones(
