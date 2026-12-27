@@ -30,6 +30,8 @@ _SHORT = [
     (re.compile(rf"{_NUMBER}(?P<short> ?B){_SIZE}"), " Milliarden"),
     (re.compile(rf"{_NUMBER}(?P<short> ?M){_SIZE}"), " Millionen"),
     (re.compile(rf"\d(?P<short> x)(?= {_RHYTHM}(?!\w))"), " mal"),
+    (re.compile(rf"(?<![\w.,/^])\d\d?(?P<short>-)(?=\d\d? ?x {_RHYTHM}(?!\w))"), " bis "),
+    (re.compile(rf"(?<![\w.,/^])\d\d?[\u2013-]\d\d?(?P<short>x)(?= {_RHYTHM}(?!\w))"), " mal"),
     # "2k" alone is algebra, and "um 3 h" may be a length ("um 3 h verlängert")
     (re.compile(rf"(?<!\w)(?:[Aa]b|[Gg]egen) {_HOUR}(?P<short> ?h)(?![\w/]|\.\w)"), " Uhr"),
     (re.compile(rf"(?<!\w)[Vv]on {_HOUR}(?P<short> ?h)(?= bis {_HOUR} ?h(?![\w/]))"), " Uhr"),

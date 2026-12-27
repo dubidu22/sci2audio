@@ -762,6 +762,13 @@ before = "anything"
 exact_case = true
 
 [[abbreviation]]
+printed = ["Jhs.", "Jhds."]
+reads = "Jahrhunderts"
+before = "anything"
+exact_case = true
+can_end_sentence = true
+
+[[abbreviation]]
 printed = ["Jh.", "Jhd.", "Jhdt."]
 reads = "Jahrhundert"
 before = "anything"

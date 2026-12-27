@@ -72,7 +72,6 @@ can_end_sentence = true
 printed = ["incl."]
 reads = "including"
 before = "anything"
-can_end_sentence = true
 
 [[abbreviation]]
 printed = ["esp."]

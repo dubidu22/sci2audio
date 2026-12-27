@@ -52,7 +52,20 @@ class ShortForm(NamedTuple):
 
 
 # (what is found, the words read for its group "short"); the group ends with the form's full stop
+# what follows "2-3x" where it is "2 to 3 times"; "1-2x" alone may be algebra
+_OFTEN = (
+    r"(?=[ \u00a0](?:per|daily|weekly|monthly|a[ \u00a0](?:day|week|month|year)|higher|lower"
+    r"|more|faster|larger|greater)(?!\w))"
+)
 _ENGLISH = (
+    # "excl. VAT", "1.2 bn euros", "2-3x per week" (#2824)
+    (re.compile(r"(?<![\w.])(?P<short>excl\.[ \u00a0])(?=\w)"), "excluding "),
+    (re.compile(r"(?<![\w.,])\d+(?:[.,]\d+)*(?P<short>[ \u00a0]bn)(?![\w/^-])"), " billion"),
+    (re.compile(rf"(?<![\w.,/^])\d{{1,2}}(?P<short>-)(?=\d{{1,2}}[ \u00a0]?x{_OFTEN})"), " to "),
+    (
+        re.compile(rf"(?<![\w.,/^])\d{{1,2}}[\u2013-]\d{{1,2}}(?P<short>[ \u00a0]?x){_OFTEN}"),
+        " times",
+    ),
     # "5 in. long", never the end of a sentence (#2822)
     (
         re.compile(
