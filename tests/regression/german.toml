@@ -12727,3 +12727,45 @@ expected = [
     "Eine Wohnung mit 3 Zimmern ist frei.",
     "Die Kontonummer fehlt.",
 ]
+
+[[case]]
+id = "de-mengen-pro-nacht-zimmer-und-hektar"
+audit = 0
+issue = 2880
+language = "de"
+goal = "Eine Menge pro Nacht, Zimmer oder Hektar ist „pro“, kein „und“ (#2880)"
+blocks = [
+    { kind = "paragraph", text = "Sie schliefen 7,5 h/Nacht." },
+    { kind = "paragraph", text = "Es waren 3 Patienten/Zimmer." },
+    { kind = "paragraph", text = "Gezählt wurden 50 Bäume/ha." },
+    { kind = "paragraph", text = "Die 3. Pers. Sg. ist gleich." },
+    { kind = "paragraph", text = "In der 1. Pers. Pl. fehlt es." },
+]
+expected = [
+    "Sie schliefen 7 Komma 5 Stunden pro Nacht.",
+    "Es waren 3 Patienten pro Zimmer.",
+    "Gezählt wurden 50 Bäume pro Hektar.",
+    "Die dritte Person Singular ist gleich.",
+    "In der ersten Person Plural fehlt es.",
+]
+
+[[case]]
+id = "de-bible-books-only-with-a-full-stop"
+audit = 0
+issue = 2880
+language = "de"
+goal = "„Gen.“ und „Ex.“ vor Kapitel und Vers sind Bücher der Bibel (#2880)"
+blocks = [
+    { kind = "paragraph", text = "Gen. 1,1–3 berichtet davon." },
+    { kind = "paragraph", text = "Das steht in Ex. 20,3." },
+    { kind = "paragraph", text = "Siehe Hld. 1,2 dazu." },
+    { kind = "paragraph", text = "Nach 1. Mose 2,4 ist es so." },
+    { kind = "paragraph", text = "Das Gen 1,1 kb lang." },
+]
+expected = [
+    "Genesis 1, 1 bis 3 berichtet davon.",
+    "Das steht in Exodus 20, 3.",
+    "Siehe Hoheslied 1, 2 dazu.",
+    "Nach 1. Mose 2, 4 ist es so.",
+    "Das Gen 1 Komma 1 kb lang.",
+]

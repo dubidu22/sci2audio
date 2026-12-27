@@ -106,6 +106,11 @@ _ENGLISH = (
     (re.compile(r"(?<![\w.])(?P<short>bldg\.)"), "building"),
     (re.compile(r"(?<![\w.])(?P<short>govt\.)"), "government"),
     (re.compile(r"(?<![\w.])(?P<short>misc\.)"), "miscellaneous"),
+    # "the 3rd pers. sg.", "300/sq mi" (#2880)
+    (re.compile(r"(?<=(?:st|nd|rd)\s)(?P<short>pers\.\ssg\.)"), "person singular"),
+    (re.compile(r"(?<=(?:st|nd|rd)\s)(?P<short>pers\.\spl\.)"), "person plural"),
+    (re.compile(r"(?<=\d)(?P<short>/sq\.?\smi)(?!\w)"), " per square mile"),
+    (re.compile(r"(?<=\d)(?P<short>/sq\.?\skm)(?!\w)"), " per square kilometre"),
     # "$15/head" (#2876)
     (
         re.compile(
@@ -614,6 +619,11 @@ _DIAGNOSIS = (
 )
 _OF_THE = r"\b[Dd]es\s\d{1,2}\.(?:(?:\s(?:und|bis|oder|u\.)\s|\s?[\u2013-]\s?)\d{1,2}\.)?\s"
 _BEFORE_THE_LIST = (
+    # "die 3. Pers. Sg." (#2880)
+    (re.compile(r"(?<=\d\.\s)(?P<short>Pers\.\sSg\.)"), "Person Singular"),
+    (re.compile(r"(?<=\d\.\s)(?P<short>Pers\.\sPl\.)"), "Person Plural"),
+    (re.compile(r"(?<=\d\.\s)(?P<short>Pers\.\s)(?=Singular|Plural)"), "Person "),
+    (re.compile(r"(?<=\d\.\s)(?P<short>Pers\.)(?!\s(?:Sg\.|Pl\.|Singular|Plural))"), "Person"),
     (re.compile(rf"(?<![\w.])(?P<short>V\.\s?a\.\s)(?={_DIAGNOSIS})"), "Verdacht auf "),  # (#2828)
     # "Die S. 12\u201315 fehlen" (#2812)
     (

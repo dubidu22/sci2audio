@@ -1357,7 +1357,8 @@ def _abbreviated_nouns() -> dict[str, str]:
     return found
 
 
-_ABBREVIATED_NOUNS = _abbreviated_nouns()
+# "3. Pers." is a person, which the list reads "Personen" after a count (#2880)
+_ABBREVIATED_NOUNS = _abbreviated_nouns() | {"Pers": "Person"}
 # "13 Uhr 30. Jahr" is a second run of "13:30. Jahr": the number after "Uhr" is the minutes.
 # Not after a clock time's own "Uhr" ("13:30 Uhr 3. Mai", any space between): there "3." is
 # a day, read as a second run reads it after "13 Uhr 30" (#557, #593)
