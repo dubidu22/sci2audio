@@ -12965,3 +12965,32 @@ expected = [
     "Es ist so.",
     "Es ist so und bleibt so.",
 ]
+
+[[case]]
+id = "de-a-number-after-an-abbreviation-and-a-second-full-stop"
+audit = 0
+issue = 2220
+language = "de"
+goal = "Eine Ordnungszahl, ein Datum, eine Uhrzeit und eine Zehnerpotenz nach 'Max..' werden schon beim ersten Lauf gelesen (#2220)"
+blocks = [
+    { kind = "paragraph", text = "Max..1. Mal" },
+    { kind = "paragraph", text = "Abb..3. Mal" },
+    { kind = "paragraph", text = "Max..3.4.2019" },
+    { kind = "paragraph", text = "Max..13:30 Uhr" },
+    { kind = "paragraph", text = "Max..10⁶" },
+    { kind = "paragraph", text = "Max..452,5" },
+    { kind = "paragraph", text = "Max..3-5" },
+    { kind = "paragraph", text = "Max..3–5. Mai" },
+    { kind = "paragraph", text = "Wort..3. Mal" },
+]
+expected = [
+    "Maximal.erstes Mal",
+    "Abbildung.drittes Mal",
+    "Maximal.dritter April 2019",
+    "Maximal.13 Uhr 30",
+    "Maximal.10 hoch 6",
+    "Maximal.452 Komma 5",
+    "Maximal.3 bis 5",
+    "Maximal.3 bis fünften Mai",
+    "Wort..3. Mal",
+]

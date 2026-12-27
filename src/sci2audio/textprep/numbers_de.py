@@ -602,8 +602,6 @@ def _joined_past_removal(
 # stays (#1082, #1083), and so does "A~.3/4", whose "~" is "etwa " with a space, before which
 # a second run sees a decimal point (#1235). The symbol is looked for first, so "}." after a
 # brace is asked too: "m^{2}." is "Quadratmeter.", a lone "}." stays (#1234)
-# A full stop after an abbreviation's own counts as such a symbol: "Max..452,5" is
-# "Maximal.452,5" to a second run, whose full stop follows a letter (#2172)
 _STOP_OR_SYMBOL = r"(?:(?<=[^\w\s]\.)(?P<symbol>)|" + STOP_DE + ")"
 
 
@@ -1816,14 +1814,9 @@ class _AfterNumber:
 
     def word_ends_at(self, end: int) -> bool:
         """True if what the units step reads as words ends at `end` with a letter, glued to
-        what follows ("%" before ".452" is "Prozent.452"), not with a space ("etwa .5"); or
-        an abbreviation the abbreviations step reads in full, with a letter but "x", after
-        which a point starts no decimal ("Max." before ".452" is "Maximal.452", #2172)."""
+        what follows ("%" before ".452" is "Prozent.452"), not with a space ("etwa .5")."""
         found = holding(readings_of("units", self.printed, "de"), end - 1)
-        if found is not None and found.end == end:
-            return not found.words[-1:].isspace()
-        found = read_in_full_to(self.printed, end, "de")
-        return found is not None and _LETTER_BUT_X.fullmatch(found.words[-1:]) is not None
+        return found is not None and found.end == end and not found.words[-1:].isspace()
 
     def unit_ends_at(self, end: int) -> bool:
         """True if what the units step reads as words ends at `end` ("%" after a number is
@@ -1979,7 +1972,7 @@ def _ordinals(
             if dash is None:
                 continue  # "vom 1.–3. Mai": no range reads the dash "bis", so it stays
             if glued is None:
-                glued = glued_to_a_word(text, "de")
+                glued = glued_to_a_word(after.printed, "de")
             if in_a_glued_run(glued, at):
                 continue  # "Haus.5–3. Mai": left whole for the citations step (#1807)
             seen = text_before(text, dash) + " bis "
@@ -2861,6 +2854,24 @@ def _ordinal_on_a_second_run(plain: str, start: int, end: int, digits: str) -> b
     return any(c.start < stop and c.end > at for c in (*_ordinals(around), *_dates(around)))
 
 
+_SECOND_STOP = re.compile(r"(?<=[^\W\d_])\.(?=\.\w)")
+
+
+def _stops_as_read(text: str, printed: str) -> str:
+    """`text` with the full stop of an abbreviation the abbreviations step reads in full put as
+    the last letter of its words, where a second full stop and a number follow: "Max..1. Mal"
+    is "Maximal.1. Mal" to a second run, so every rule sees a word's full stop there (#2220).
+    The text keeps its length; `printed` is the text the abbreviations step reads."""
+
+    def last_letter(match: re.Match[str]) -> str:
+        found = read_in_full_to(printed, match.end(), "de")
+        if found is None or _LETTER_BUT_X.fullmatch(found.words[-1:]) is None:
+            return match.group()
+        return found.words[-1]
+
+    return _SECOND_STOP.sub(last_letter, text)
+
+
 # --- all rules -------------------------------------------------------------------------------
 
 
@@ -2886,7 +2897,8 @@ def find_numbers_de(
     # "←1:1", so its ratio is read on both runs, not left after "−" on the first (#593)
     found_arrows = arrows(text)
     after = _AfterNumber(text)  # the printed text: the statistics step reads its arrows whole
-    text = as_one_arrow(text, found_arrows)
+    joined = as_one_arrow(text, found_arrows)
+    text = _stops_as_read(joined, after.printed)
     # a number is judged past the citations removed after it, a page pair too where the
     # document cites two editions, wherever its signal stands (D-812, #2094)
     removed = Removed(text, "de", editions=editions)
@@ -2894,9 +2906,10 @@ def find_numbers_de(
     powers = _powers(text, plain)
     worded = _WordedPowers(after, powers)
     labelled, kept = _labelled(text)
-    # a range glued to a word's full stop is left whole too, for the citations step (#1807)
+    # a range glued to a word's full stop is left whole too, for the citations step (#1807),
+    # but not after an abbreviation's: "Max..3-5" is no word and its sources
     kept = sorted(
-        kept + _file_numbers(text) + glued_to_a_word(text, "de") + unsaid_unit_powers(text, "de")
+        kept + _file_numbers(text) + glued_to_a_word(joined, "de") + unsaid_unit_powers(text, "de")
     )
     dates = _dates(text, after)
     found = pick(
