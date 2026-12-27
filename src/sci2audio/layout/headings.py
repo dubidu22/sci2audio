@@ -220,7 +220,7 @@ class _Found:
     ) -> _Found:
         blocks, heads_at = _run_ins(whole, lines, settings)
         found = [
-            (index, block, _style(block, lines, settings))
+            (index, block, block_style(block, lines, settings))
             for index, block in enumerate(blocks)
             if (block.kind is BlockKind.PARAGRAPH or _numbered_item(block)) and block.text.strip()
         ]
@@ -440,7 +440,7 @@ def unmeasured(
             inside = False
         if not inside or block.kind not in (BlockKind.PARAGRAPH, BlockKind.LIST_ITEM):
             continue
-        style = _style(block, lines, settings)
+        style = block_style(block, lines, settings)
         size = size or style.size
         if abs(style.size - size) > settings.size_change * size or (
             style.bold and brief(block.text, settings)
@@ -616,7 +616,7 @@ def title(text: str) -> str:
     return found
 
 
-def _style(block: Block, lines: dict[str, TextLine], settings: LayoutSettings) -> Style:
+def block_style(block: Block, lines: dict[str, TextLine], settings: LayoutSettings) -> Style:
     """The size most of the block's letters have; bold if nearly all letters in that size
     are (a footnote mark in another size doesn't count)."""
     runs = [run for part in block.parts if part.item in lines for run in lines[part.item].runs]
