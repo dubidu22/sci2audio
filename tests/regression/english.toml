@@ -13953,3 +13953,22 @@ expected = [
     "In May (2010) it rained.",
     "As May showed, it rained.",
 ]
+
+[[case]]
+id = "citation-glued-to-a-short-form-after-an-abbreviation"
+audit = 0
+issue = 2801
+language = "en"
+goal = "A numeric citation glued to a short form's bracket goes after an abbreviation with a full stop as it does after a word, on both runs; a function call keeps its number (#2801)."
+blocks = [
+    { kind = "paragraph", text = "Refs.(RNN)[1]" },
+    { kind = "paragraph", text = "See refs. (RNN)[1] here." },
+    { kind = "paragraph", text = "Eq.(RNN)[1]" },
+    { kind = "paragraph", text = "The value f(XY)[3] is big." },
+]
+expected = [
+    "References (RNN)",
+    "See references (RNN) here.",
+    "Equation (RNN)",
+    "The value f(XY)[3] is big.",
+]

@@ -11819,3 +11819,18 @@ expected = [
     "Das [2010] beschlossene Gesetz gilt.",
     "Wie Kaiser zeigte, geht es.",
 ]
+
+[[case]]
+id = "de-beleg-an-kurzform-hinter-abkuerzung"
+audit = 0
+issue = 2801
+language = "de"
+goal = "Ein Beleg, der an der Klammer einer Kurzform klebt, entfällt auch hinter einer Abkürzung mit Punkt in beiden Läufen (#2801)."
+blocks = [
+    { kind = "paragraph", text = "Das zeigt Abb. (RNN)[1] gut." },
+    { kind = "paragraph", text = "Das zeigt Abbildung (RNN)[1] gut." },
+]
+expected = [
+    "Das zeigt Abbildung (RNN) gut.",
+    "Das zeigt Abbildung (RNN) gut.",
+]

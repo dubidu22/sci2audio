@@ -698,9 +698,11 @@ _SQUARE = re.compile(r"\[([^\[\]]*)\]")  # what a square bracket holds
 _UNREAD = re.compile(r"[\s.,;:!?]*")  # what a removal may leave to a link's
 _NUMBER_GLUED_AFTER = re.compile(r"[.,]?\d")  # a number glued to a bracket's end
 # a round bracket right after a word holding only a short form as the acronyms step defines
-# one ("(MLP)", "(RNNGs)", "(LeGo-BiO)"), never a one-letter function call "f(XY)" (#2065)
+# one ("(MLP)", "(RNNGs)", "(LeGo-BiO)"), never a one-letter function call "f(XY)" (#2065);
+# or after an abbreviation, which a second run sees as a word ("Refs.(RNN)[1]", #2801)
 _SHORT_FORM_BRACKET = re.compile(
-    r"(?:[^\W\d_][ \u00a0\n]|[^\W\d_]{2,})\(([^\W\d_]{2,11}|[^\W\d_]+[-\u2010][^\W\d_]+)\)\Z"
+    r"(?:[^\W\d_][ \u00a0\n]|[^\W\d_]{2,}|[^\W\d_]\.[ \u00a0\n]?)"
+    r"\(([^\W\d_]{2,11}|[^\W\d_]+[-\u2010][^\W\d_]+)\)\Z"
 )
 # between "[1]" and "[3]" of a range; PDF text often carries a figure dash, a minus sign or a
 # Unicode hyphen there, which the units and numbers steps read as dashes too (#1254)
