@@ -49,6 +49,11 @@ _SHARE = re.compile(
     r"(?:(?<=\()|(?<=%[ \u00a0])|(?<=:\d[ \u00a0]))(?P<all>(?P<a>v|vol|w|wt|m)/(?P<b>v|vol|w|wt|m))"
     r"(?![\w/])"
 )
+# "sales rose 0.2% m/m" is growth, "a 5% m/m solution" a share of mass (#2888)
+_GROWN = re.compile(
+    r"(?i:\b(?:rose|risen|rises?|rising|fell|fallen|falls?|grew|grown|grows?|growth|gain(?:ed|s)?|climbed"
+    r"|dropped|slipped|declined?|declines|up|down|cpi|ppi|gdp|inflation|sales|prices)\b)[^.;!?]*(?:\.\d[^.;!?]*)*\Z"
+)
 # no bare "than" and no sign: "3x < 2y" is "3 times less than 2y" on a second run
 _AGE_WORD = (
     r"(?:[Aa]ged?(?: of| range| between)?|for|after|within|over|under|every|last|past|least"
@@ -406,6 +411,10 @@ def lab_amounts(text: str, language: str) -> Iterator[Candidate]:
     names, per = _PARTS[language], "per" if language == "en" else "pro"
     for match in _SHARE.finditer(text):
         said = f"{names[match['a']]} {per} {names[match['b']]}"
+        if language == "en" and match["all"] == "m/m":
+            before = text[max(0, match.start() - 60) : match.start()]
+            if _GROWN.search(before):
+                said = "month over month"
         yield Candidate(*match.span("all"), said, f'"{match["all"]}" read as "{said}"')
     yield from _short_forms(text, language)
     yield from _lab_words(text, language)

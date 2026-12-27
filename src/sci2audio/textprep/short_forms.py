@@ -116,6 +116,19 @@ _ENGLISH = (
     (re.compile(r"(?<![\w.])(?P<short>bldg\.)"), "building"),
     (re.compile(r"(?<![\w.])(?P<short>govt\.)"), "government"),
     (re.compile(r"(?<![\w.])(?P<short>misc\.)"), "miscellaneous"),
+    # growth rates, bars and rooms (#2888)
+    (
+        re.compile(r"(?:(?<=\d%\s)|(?<=percent\s)|(?<=per\scent\s))(?P<short>q/q|qoq|QoQ)(?!\w)"),
+        "quarter over quarter",
+    ),
+    (
+        re.compile(r"(?:(?<=\d%\s)|(?<=percent\s)|(?<=per\scent\s))(?P<short>mom|MoM)(?!\w)"),
+        "month over month",
+    ),
+    (re.compile(r"(?<=\d(?:st|nd|rd|th)\s)(?P<short>mvt\.)"), "movement"),
+    (re.compile(r"(?<!\d\s)(?<![\w.])(?P<short>mm\.)(?=\s\d+\s?[\u2013-]\s?\d)"), "measures"),
+    (re.compile(r"(?<![\w.])(?P<short>Rm\.)(?=\s\d)"), "Room"),
+    (re.compile(r"\b[Vv]ol\.\s[\dIVX]+,\s(?P<short>pt\.)(?=\s[\dIVX])"), "part"),
     # lab reports and news (#2884)
     (re.compile(r"(?<=\d)(?<!/\d)(?<!/\d\d)(?P<short>-in\.)(?=\s[a-z])"), "-inch"),
     (re.compile(r"[$\u00a3\u20ac]\d[\d,.]*(?P<short>/gal)(?!\w)"), " per gallon"),
@@ -365,6 +378,30 @@ _FORMER = (
 )
 _GERMAN = (
     (re.compile(r"(?<=\d:\d\d\smin)(?P<short>/km)(?!\w)"), " pro Kilometer"),
+    # law, verse, music and lectures (#2888)
+    (re.compile(r"\d\.\s(?P<short>HZ)(?!\w)"), "Halbzeit"),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>i\.\s?d\.)(?=\s(?:Regel|Nacht|Folge|Praxis|Tat|Mitte|\d\.\s(?:HZ|H\u00e4lfte|Halbzeit)"
+            r"|[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df]+(?:ung|heit|keit|schaft|tion|t\u00e4t))(?!\w))"
+        ),
+        "in der",
+    ),
+    (re.compile(r"\bDer\s(?P<short>Kl\.)(?=\s[a-z\u00e4\u00f6\u00fc])"), "Kl\u00e4ger"),
+    (
+        re.compile(r"\b(?:[Dd]em|[Dd]en|[Vv]om|[Bb]eim|[Zz]um)\s(?P<short>Kl\.)(?!\s?[\dIVX])"),
+        "Kl\u00e4ger",
+    ),
+    (re.compile(r"\b[Dd]es\s(?P<short>Kl\.)(?!\s?[\dIVX])"), "Kl\u00e4gers"),
+    (re.compile(r"\b(?:Der|[Dd]ie)\s(?P<short>Bekl\.)"), "Beklagte"),
+    (
+        re.compile(r"\b(?:[Dd]em|[Dd]en|[Dd]es|[Vv]om|[Bb]eim|[Zz]um)\s(?P<short>Bekl\.)"),
+        "Beklagten",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Beschl\.)(?=\s(?:v\.|vom)\s?\d)"), "Beschluss"),
+    (re.compile(r"(?<=,\s)(?P<short>V\.)(?=\s\d{1,5}(?:\s?[\u2013-]\s?\d|\sff?\.))"), "Vers"),
+    (re.compile(r"(?<=,\s)V\.\s\d{1,5}\s(?P<short>f\.)(?!\s?\w\.)"), "folgende"),
+    (re.compile(r"\bSatz,\s(?P<short>T\.)(?=\s\d)"), "Takt"),
     # lab reports and news (#2884)
     (re.compile(r"%\s(?P<short>d\.\s?Th\.)"), "der Theorie"),
     (re.compile(r"(?<![\w.])(?P<short>Ausb\.)(?=:|\s(?:\d|betrug|lag|von|war)(?!\w))"), "Ausbeute"),
@@ -700,7 +737,25 @@ _DIAGNOSIS = (
     r"|tuberkulose|psychose|apoplex)(?!\w)"
 )
 _OF_THE = r"\b[Dd]es\s\d{1,2}\.(?:(?:\s(?:und|bis|oder|u\.)\s|\s?[\u2013-]\s?)\d{1,2}\.)?\s"
+_PLACE = (
+    r"(?=\s(?:S\.|Seiten?|Kap\.|Kapitel|Abschn\.|Abschnitt|Abb\.|Tab\."
+    r"|Anm\.|Fn\.|Rn\.|Nr\.|\u00a7)\s?\d)"
+)
 _BEFORE_THE_LIST = (
+    # "um 10 s. t.", which the list reads "siehe" (#2888)
+    (
+        re.compile(r"(?:\d\sUhr\s|\d[\u2013-]\d{1,2}\s|\b[Uu]m\s\d{1,2}\s)(?P<short>c\.\s?t\.)"),
+        "cum tempore",
+    ),
+    (
+        re.compile(r"(?:\d\sUhr\s|\d[\u2013-]\d{1,2}\s|\b[Uu]m\s\d{1,2}\s)(?P<short>s\.\s?t\.)"),
+        "sine tempore",
+    ),
+    # "s. o. S. 9": the sentence goes on (#2888)
+    (re.compile(rf"(?<![\w.])(?P<short>s\.\s?o\.){_PLACE}"), "siehe oben"),
+    (re.compile(rf"(?<![\w.])(?P<short>s\.\s?u\.){_PLACE}"), "siehe unten"),
+    (re.compile(rf"(?<![\w.])(?P<short>s\.\s?a\.\s?o\.){_PLACE}"), "siehe auch oben"),
+    (re.compile(rf"(?<![\w.])(?P<short>s\.\s?a\.\s?u\.){_PLACE}"), "siehe auch unten"),
     # a track, not an equation: "ab Gl. 7", "Der ICE steht auf Gl. 12" (#2884)
     (re.compile(r"\b[Aa]b\s(?P<short>Gl\.)(?=\s\d)"), "Gleis"),
     (
