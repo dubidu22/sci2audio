@@ -14341,3 +14341,18 @@ expected = [
     "At three months of age it stopped.",
     "It was stored at 25 degrees Celsius at 60% relative humidity.",
 ]
+
+[[case]]
+id = "second-run-nested-bracket-and-joined-accent"
+audit = 0
+issue = 2838
+language = "en"
+goal = "read the same on a second run (#2838, #2843): a bracket that gives the short form's own long form is no second definition, and a slanted letter before an accent that joins the next letter is no unit"
+blocks = [
+    { kind = "paragraph", text = "TLS (TLS (Transport Layer Security) )" },
+    { kind = "paragraph", text = "The value 1𝑥´a stayed." },
+]
+expected = [
+    "Transport Layer Security (TLS, short for Transport Layer Security )",
+    "The value 1xá stayed.",
+]
