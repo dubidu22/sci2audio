@@ -63,7 +63,7 @@ def scored(name: str, tmp: Path | None = None) -> tuple[str, Score]:
         source = tmp / f"{name}.txt"
         source.write_text(stress_source(truth), encoding="utf-8")
         language, score = score_file(truth, source)
-    return language.split("-", 1)[0], score
+    return language.split("-", 1)[0].lower(), score  # a PDF may state "DE-DE"
 
 
 @pytest.fixture(scope="module")
