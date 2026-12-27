@@ -351,7 +351,8 @@ class StatisticsStep(TextStep):
             line_ends = hyphens_on and view.block.kind not in SKIPPED_KINDS
             rules = partial(find, abbreviations=said, after_percent=cis, line_ends=line_ends)
             operands = _after_removals(view, context.language, rules)
-            candidates = rules(view.read, operands=operands)
+            brackets = _brackets_after_ki(view) if _is_german(context.language) else None
+            candidates = rules(view.read, operands=operands, brackets=brackets)
             for pieces in view.pieces(
                 lambda _, index=index, candidates=candidates: to_edits(index, candidates, self.id)
             ):
@@ -454,6 +455,30 @@ def _cis_after_a_percentage(view: BlockView, language: str) -> frozenset[int] | 
     return frozenset(found)
 
 
+def _brackets_after_ki(view: BlockView) -> dict[int, int]:
+    """Where the bracket or colon stands that follows a German "KI" once the citations between
+    go, by the end of the "KI": a second run sees "KI (Müller, 2019) [0; 1]" as "KI [0; 1]", a
+    confidence interval (#2795)."""
+    cited = view.through("citations")
+    if cited.read == view.read:
+        return {}
+    at = {printed: position for position, printed in enumerate(view.kept)}
+    kept = cited.kept
+    plain = fold(cited.read)
+    found = {}
+    for match in CI_DE.finditer(plain):
+        bracket = _SPACE.match(plain, match.end()).end()  # type: ignore[union-attr]
+        last = at.get(kept[match.end() - 1])
+        ahead = at.get(kept[bracket])
+        if (
+            last is not None
+            and ahead is not None
+            and plain[bracket : bracket + 1] in ("[", "(", ":")
+        ):
+            found[last + 1] = ahead
+    return found
+
+
 def _language_of(language: str) -> str:
     return "de" if _is_german(language) else "en"
 
@@ -500,16 +525,18 @@ def _found(
     after_percent: frozenset[int] | None = None,
     line_ends: bool = True,
     operands: Mapping[int, bool] | None = None,
+    brackets: Mapping[int, int] | None = None,
 ) -> list[Candidate]:
     """The step's edits for one block's text; with `derivation`, in a document that names a
-    derivation (`names_derivation`), and with `abbreviations`, the abbreviations read in the
-    text where they are not those found in it (`_abbreviations_read`); without `links`, in a
-    job that keeps its links, no sign is judged past a link after its white space
-    (`_seen_after_sign`); with `after_percent`, where a "CI" or "KI" stands after a
-    percentage once the citations go (`_cis_after_a_percentage`); with `line_ends`, in a
-    block whose line-end hyphens that step reaches (`_number_past_line_end`). Readings asked
-    of the step (`find_readings`) know no document, read every arrow as one of logic, judge
-    "CI" in the text as printed and a line-end hyphen as in a paragraph."""
+    derivation (`names_derivation`), and with `abbreviations`, the abbreviations read in the text
+    where they are not those found in it (`_abbreviations_read`); without `links`, in a job that
+    keeps its links, no sign is judged past a link after its white space (`_seen_after_sign`); with
+    `after_percent`, where a "CI" or "KI" stands after a percentage once the citations go
+    (`_cis_after_a_percentage`); with `line_ends`, in a block whose line-end hyphens that step
+    reaches (`_number_past_line_end`); with `brackets`, the bracket or colon after a German "KI"
+    once the citations go (`_brackets_after_ki`). Readings asked of the step (`find_readings`) know
+    no document, read every arrow as one of logic, judge "CI" in the text as printed and a line-end
+    hyphen as in a paragraph."""
     if _is_german(language):
         return _german(
             text,
@@ -519,6 +546,7 @@ def _found(
             after_percent,
             line_ends,
             operands,
+            brackets,
         )
     return _english(
         text,
@@ -539,12 +567,13 @@ def _german(
     after_percent: frozenset[int] | None = None,
     line_ends: bool = True,
     operands: Mapping[int, bool] | None = None,
+    brackets: Mapping[int, int] | None = None,
 ) -> list[Candidate]:
     """The German statistics edits (statistics_de.py, #130) for one block's text."""
     plain = fold(text)
     return pick(
         [
-            *find_statistics_de(text, plain, after_percent),
+            *find_statistics_de(text, plain, after_percent, brackets),
             *_operators(
                 text,
                 plain,

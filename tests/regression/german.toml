@@ -11756,3 +11756,43 @@ expected = [
     "Wie Müller zeigte, geht es.",
     "Das steht in Müller.",
 ]
+
+[[case]]
+id = "de-ki-vor-klammer-mit-angeklebter-zahl"
+audit = 0
+issue = 2795
+language = "de"
+goal = "\"KI\" vor einer Klammer, an der eine Zahl klebt, ist kein Konfidenzintervall und bleibt in beiden Läufen \"KI\", auch nach einem entfernten Beleg (#2795)."
+blocks = [
+    { kind = "paragraph", text = "Es zeigt KI (Müller, o. J.) [1; 3],1." },
+    { kind = "paragraph", text = "Es zeigt KI [1; 3],1." },
+    { kind = "paragraph", text = "Es zeigt KI [1; 3], 1 davon klein." },
+    { kind = "paragraph", text = "Das 95 %-KI [1; 3] ist klein." },
+]
+expected = [
+    "Es zeigt KI [1; 3],1.",
+    "Es zeigt KI [1; 3],1.",
+    "Es zeigt Konfidenzintervall 1 bis 3, 1 davon klein.",
+    "Das 95 Prozent Konfidenzintervall 1 bis 3 ist klein.",
+]
+
+[[case]]
+id = "de-ki-hinter-entferntem-beleg"
+audit = 0
+issue = 2795
+language = "de"
+goal = "\"KI\" wird über einen entfernten Beleg hinweg beurteilt, wie ein zweiter Lauf es sieht: vor einem Intervall ein Konfidenzintervall, vor einer Quelle oder gezählten Dingen \"KI\" (#2795)."
+blocks = [
+    { kind = "paragraph", text = "Es zeigt KI (Müller, o. J.) [0, 1]." },
+    { kind = "paragraph", text = "Es zeigt KI (Müller, 2019) [0,1; 0,9]." },
+    { kind = "paragraph", text = "Die KI (Müller, 2019) [1; 3] lernt." },
+    { kind = "paragraph", text = "Es gibt bei KI (Müller, 2019): 1–3 Systeme." },
+    { kind = "paragraph", text = "Es zeigt KI: 1–3." },
+]
+expected = [
+    "Es zeigt Konfidenzintervall 0 bis 1.",
+    "Es zeigt Konfidenzintervall 0 Komma 1 bis 0 Komma 9.",
+    "Die KI lernt.",
+    "Es gibt bei KI: 1 bis 3 Systeme.",
+    "Es zeigt Konfidenzintervall: 1 bis 3.",
+]
