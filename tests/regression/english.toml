@@ -14087,7 +14087,7 @@ id = "durations-and-two-ratios"
 audit = 0
 issue = 2810
 language = "en"
-goal = "A colon pair with seconds before minutes or hours is a time and stays; two ratios after \"from\" are both read; clock times and a volume with its pages stay (#2810)."
+goal = "A colon pair with seconds before minutes or hours is a time, no ratio (named since #2878); two ratios after \"from\" are both read; clock times and a volume with its pages stay (#2810)."
 blocks = [
     { kind = "paragraph", text = "He ran 5 km in 23:45 min." },
     { kind = "paragraph", text = "It took 23:45 minutes." },
@@ -14097,8 +14097,8 @@ blocks = [
     { kind = "paragraph", text = "A ratio of 3:1 was used." },
 ]
 expected = [
-    "He ran 5 kilometres in 23:45 min.",
-    "It took 23:45 minutes.",
+    "He ran 5 kilometres in 23 minutes 45 seconds.",
+    "It took 23 minutes 45 seconds.",
     "The ratio fell from 3 to 1 to 2 to 1.",
     "It is open from 8:30 to 9:15.",
     "In 8:64 to 77 it says so.",
@@ -14659,4 +14659,118 @@ blocks = [
 expected = [
     "Then not A holds.",
     "Then not B holds.",
+]
+
+[[case]]
+id = "en-shares-of-men-and-women"
+audit = 0
+issue = 2876
+language = "en"
+goal = "'52% F, 48% M' are women and men (#2876)"
+blocks = [
+    { kind = "paragraph", text = "The sample had 204 adults (52% F, 48% M)." },
+    { kind = "paragraph", text = "Of the 80 patients (60% F), 12 left." },
+    { kind = "paragraph", text = "A patient (F, 34 y) came." },
+    { kind = "paragraph", text = "The mix (10% F) reacted." },
+]
+expected = [
+    "The sample had 204 adults (52% female, 48% male).",
+    "Of the 80 patients (60% female), 12 left.",
+    "A patient (female, 34 years) came.",
+    "The mix (10% F) reacted.",
+]
+
+[[case]]
+id = "en-prices-per-head"
+audit = 0
+issue = 2876
+language = "en"
+goal = "A price is said with 'per' (#2876)"
+blocks = [
+    { kind = "paragraph", text = "It costs $15/head or £20/night." },
+]
+expected = [
+    "It costs $15 per head or £20 per night.",
+]
+
+[[case]]
+id = "en-months-with-a-hyphen"
+audit = 0
+issue = 2876
+language = "en"
+goal = "Both months of a range with a hyphen are read (#2876)"
+blocks = [
+    { kind = "paragraph", text = "The study ran Jan.-Mar. 2020 in Oslo." },
+    { kind = "paragraph", text = "Oct-Dec 2020 was wet." },
+]
+expected = [
+    "The study ran January to March 2020 in Oslo.",
+    "October to December 2020 was wet.",
+]
+
+[[case]]
+id = "en-paired-units-with-full-stops"
+audit = 0
+issue = 2878
+language = "en"
+goal = "A pair of units runs on past the first full stop (#2878)"
+blocks = [
+    { kind = "paragraph", text = "A baby of 7 lbs. 3 oz. was born." },
+    { kind = "paragraph", text = "He left 2 hrs. 30 min. later." },
+    { kind = "paragraph", text = "It weighed 5 lbs. Then it grew." },
+]
+expected = [
+    "A baby of 7 pounds 3 ounces was born.",
+    "He left 2 hours 30 minutes later.",
+    "It weighed 5 pounds. Then it grew.",
+]
+
+[[case]]
+id = "en-running-times"
+audit = 0
+issue = 2878
+language = "en"
+goal = "A time with 'min' or 'h' after it is a duration (#2878)"
+blocks = [
+    { kind = "paragraph", text = "She ran it in 45:30 min." },
+    { kind = "paragraph", text = "The race took 1:02:30 h for most." },
+    { kind = "paragraph", text = "It lasted 12:00 minutes." },
+    { kind = "paragraph", text = "He held a 4:30 min/mile pace." },
+    { kind = "paragraph", text = "It took from 2:30 to 3:45 min." },
+]
+expected = [
+    "She ran it in 45 minutes 30 seconds.",
+    "The race took 1 hour 2 minutes 30 seconds for most.",
+    "It lasted 12 minutes.",
+    "He held a 4 minutes 30 seconds per mile pace.",
+    "It took from 2 minutes 30 seconds to 3 minutes 45 seconds.",
+]
+
+[[case]]
+id = "en-everyday-short-forms-with-certain-surroundings"
+audit = 0
+issue = 2878
+language = "en"
+goal = "Hectares, millions of people, figures and streets are read in full (#2878)"
+blocks = [
+    { kind = "paragraph", text = "The farm has 12 ha of land." },
+    { kind = "paragraph", text = "Some 3m people live there." },
+    { kind = "paragraph", text = "The pool is 3m deep." },
+    { kind = "paragraph", text = "It costs 0.3¢/g or 5¢/kWh." },
+    { kind = "paragraph", text = "The book has 12 figs. and 3 tables." },
+    { kind = "paragraph", text = "Rates fell 5 percentage pts." },
+    { kind = "paragraph", text = "The no. of cases rose." },
+    { kind = "paragraph", text = "The shop at Main St. in Troy closed." },
+    { kind = "paragraph", text = "They met in St. Paul." },
+]
+expected = [
+    "The farm has 12 hectares of land.",
+    "Some 3 million people live there.",
+    "The pool is 3m deep.",
+    "It costs 0.3 cents per gram or 5 cents per kilowatt hour.",
+    "The book has 12 figures and 3 tables.",
+    "Rates fell 5 percentage points.",
+    "The number of cases rose.",
+    "The shop at Main Street in Troy closed.",
+    "They met in St. Paul.",
 ]

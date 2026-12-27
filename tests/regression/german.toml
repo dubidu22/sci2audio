@@ -10509,7 +10509,7 @@ blocks = [
     { kind = "paragraph", text = "Es braucht 5 J Energie." },
 ]
 expected = [
-    "Die Patienten (18 bis 65 Jahre, 52 Prozent w) kamen.",
+    "Die Patienten (18 bis 65 Jahre, 52 Prozent weiblich) kamen.",
     "Die Kohorte wurde 5 Jahre beobachtet.",
     "Es war nach einem Jahr vorbei.",
     "Das ist eine Energie von 5 Joule.",
@@ -11940,7 +11940,7 @@ id = "de-dauern-und-gezaehlte-brueche"
 audit = 0
 issue = 2810
 language = "de"
-goal = "Ein Zahlenpaar mit Doppelpunkt vor Minuten oder Stunden ist eine Zeit und bleibt; ein Bruch vor Gezähltem wird \"von\" gelesen, vor einem Artikel als Bruch (#2810)."
+goal = "Ein Zahlenpaar mit Doppelpunkt vor Minuten oder Stunden ist eine Zeit, kein Verhältnis (benannt seit #2878); ein Bruch vor Gezähltem wird \"von\" gelesen, vor einem Artikel als Bruch (#2810)."
 blocks = [
     { kind = "paragraph", text = "Es dauerte 23:45 Minuten." },
     { kind = "paragraph", text = "Es dauerte 2:15 Stunden." },
@@ -11950,7 +11950,7 @@ blocks = [
     { kind = "paragraph", text = "Das Verhältnis sank von 3:1 auf 2:1." },
 ]
 expected = [
-    "Es dauerte 23:45 Minuten.",
+    "Es dauerte 23 Minuten 45 Sekunden.",
     "Es dauerte 2:15 Stunden.",
     "Er erreichte 7 von 10 Punkten.",
     "Dabei starben 7 von 10 Patienten.",
@@ -12607,4 +12607,123 @@ expected = [
     "Ludwig der Vierte kleiner als 1 ist kein Text.",
     "Heinrich der Achte größer als 2 auch nicht.",
     "Ludwig der Vierzehnte ungefähr 5 ebenso.",
+]
+
+[[case]]
+id = "de-shares-of-men-and-women"
+audit = 0
+issue = 2876
+language = "de"
+goal = "„48 % m“ sind Männer, keine Meter (#2876)"
+blocks = [
+    { kind = "paragraph", text = "Es waren 204 Personen (52 % w, 48 % m)." },
+    { kind = "paragraph", text = "Befragt wurden 51,5 % w, 47,5 % m und 1 % d." },
+    { kind = "paragraph", text = "Die Stichprobe (N = 80, 60 % w) war klein." },
+    { kind = "paragraph", text = "Das Kind (w, 8 J.) kam." },
+    { kind = "paragraph", text = "Das sind 12 % d. Fälle." },
+    { kind = "paragraph", text = "Der Stahl hat 18 % W und 4 % Cr." },
+]
+expected = [
+    "Es waren 204 Personen (52 Prozent weiblich, 48 Prozent männlich).",
+    "Befragt wurden 51 Komma 5 Prozent weiblich, 47 Komma 5 Prozent männlich und ein Prozent divers.",
+    "Die Stichprobe (N gleich 80, 60 Prozent weiblich) war klein.",
+    "Das Kind (weiblich, 8 Jahre) kam.",
+    "Das sind 12 Prozent d. Fälle.",
+    "Der Stahl hat 18 Prozent W und 4 Prozent Cr.",
+]
+
+[[case]]
+id = "de-short-forms-keep-the-sentence-end"
+audit = 0
+issue = 2876
+language = "de"
+goal = "„Pers.“, „Stk.“ und „tgl.“ behalten den Punkt vor einem neuen Satz (#2876)"
+blocks = [
+    { kind = "paragraph", text = "Das reicht für 5 Pers. Danach ist es leer." },
+    { kind = "paragraph", text = "Das reicht für 5 Pers." },
+    { kind = "paragraph", text = "Sie nahm es 3 x tgl. Danach schlief sie." },
+    { kind = "paragraph", text = "Wir kauften 5 Stk. Eier." },
+    { kind = "paragraph", text = "Die tgl. Einnahme hilft." },
+    { kind = "paragraph", text = "Das kostet 15 €/Pers. am Tag." },
+]
+expected = [
+    "Das reicht für 5 Personen. Danach ist es leer.",
+    "Das reicht für 5 Personen.",
+    "Sie nahm es 3 mal täglich. Danach schlief sie.",
+    "Wir kauften 5 Stück Eier.",
+    "Die tägliche Einnahme hilft.",
+    "Das kostet 15 Euro pro Person am Tag.",
+]
+
+[[case]]
+id = "de-months-with-a-hyphen-quoted-after-and-offices"
+audit = 0
+issue = 2876
+language = "de"
+goal = "Monate mit Bindestrich, „zit. n.“ und „f.“ in einem Amt (#2876)"
+blocks = [
+    { kind = "paragraph", text = "Von Jan.-Mrz. 2020 war zu." },
+    { kind = "paragraph", text = "Vom 3. Jan.-5. Mrz. 2020 war zu." },
+    { kind = "paragraph", text = "Vom 3. Januar–5. März 2020 war zu." },
+    { kind = "paragraph", text = "Zit. n. Meier 2003." },
+    { kind = "paragraph", text = "Das Bundesamt f. Statistik zählt." },
+]
+expected = [
+    "Von Januar bis März 2020 war zu.",
+    "Vom dritten Januar bis fünften März 2020 war zu.",
+    "Vom dritten Januar bis fünften März 2020 war zu.",
+    "Zitiert nach Meier 2003.",
+    "Das Bundesamt für Statistik zählt.",
+]
+
+[[case]]
+id = "de-running-times"
+audit = 0
+issue = 2878
+language = "de"
+goal = "Eine Zeit vor „min“ oder „h“ ist eine Dauer (#2878)"
+blocks = [
+    { kind = "paragraph", text = "Er lief es in 45:30 min." },
+    { kind = "paragraph", text = "Nach 1:02:30 h war Schluss." },
+    { kind = "paragraph", text = "Das Treffen begann um 14:30 h." },
+    { kind = "paragraph", text = "Er lief 5:30 min/km im Schnitt." },
+]
+expected = [
+    "Er lief es in 45 Minuten 30 Sekunden.",
+    "Nach 1 Stunde 2 Minuten 30 Sekunden war Schluss.",
+    "Das Treffen begann um 14 Uhr 30.",
+    "Er lief 5 Minuten 30 Sekunden pro Kilometer im Schnitt.",
+]
+
+[[case]]
+id = "de-marks-lines-and-everyday-short-forms"
+audit = 0
+issue = 2878
+language = "de"
+goal = "D-Mark, Zeilen und Alltagskürzel, wo die Umgebung sie sicher macht (#2878)"
+blocks = [
+    { kind = "paragraph", text = "Er zahlte 3,- DM." },
+    { kind = "paragraph", text = "Er zahlte 3,50 DM dafür." },
+    { kind = "paragraph", text = "Der Typ 2 DM ist häufig." },
+    { kind = "paragraph", text = "Siehe S. 3, Z. 5." },
+    { kind = "paragraph", text = "Siehe Sp. 2, Z. 5–10." },
+    { kind = "paragraph", text = "Die Stadt hatte 10.000 Ew. im Jahr 1905." },
+    { kind = "paragraph", text = "Der Verein, gegr. 1900, wuchs." },
+    { kind = "paragraph", text = "Er fehlte wg. Krankheit." },
+    { kind = "paragraph", text = "Er ist zzt. krank." },
+    { kind = "paragraph", text = "Eine Whg. mit 3 Zi. ist frei." },
+    { kind = "paragraph", text = "Die Kto.-Nr. fehlt." },
+]
+expected = [
+    "Er zahlte 3 D-Mark.",
+    "Er zahlte 3 Komma 5 0 D-Mark dafür.",
+    "Der Typ 2 DM ist häufig.",
+    "Siehe Seite 3, Zeile 5.",
+    "Siehe Spalte 2, Zeilen 5 bis 10.",
+    "Die Stadt hatte 10000 Einwohner im Jahr 19 hundert 5.",
+    "Der Verein, gegründet 19 hundert, wuchs.",
+    "Er fehlte wegen Krankheit.",
+    "Er ist zurzeit krank.",
+    "Eine Wohnung mit 3 Zimmern ist frei.",
+    "Die Kontonummer fehlt.",
 ]

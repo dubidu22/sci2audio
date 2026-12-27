@@ -61,7 +61,7 @@ from sci2audio.textprep.amounts_de import amounts_de
 from sci2audio.textprep.charges import signs_read
 from sci2audio.textprep.fraction_units import fractions_in_compounds, fractions_with_units
 from sci2audio.textprep.lab_amounts import lab_amounts
-from sci2audio.textprep.measures import per_body_surface, primes_read, rates_by_area
+from sci2audio.textprep.measures import per_body_surface, primes_read, rates_by_area, running_times
 from sci2audio.textprep.money import amounts_before_de
 from sci2audio.textprep.notation import (
     AFTER_A_POWER,
@@ -158,7 +158,7 @@ MONTHS = (
     "Dezember",
 )
 _MONTH_FORMS = frozenset(
-    {*MONTHS, "Jänner", "Jan", "Feb", "Febr", "Mär", "Apr", "Jun", "Jul", "Aug", "Sep"}
+    {*MONTHS, "Jänner", "Jan", "Feb", "Febr", "Mär", "Mrz", "Apr", "Jun", "Jul", "Aug", "Sep"}
     | {"Sept", "Okt", "Nov", "Dez"}
 )
 
@@ -1570,7 +1570,7 @@ def _bare_ending(text: str, start: int, noun: str, after: str) -> str | None:
 
 # "25,- \u20ac": a price with no cents, the dash in their place
 _WHOLE_PRICE = re.compile(
-    r"(?<![\w.,/:-])(?P<euros>\d{1,3}(?:\.\d{3})*|\d+),[-\u2013\u2014]{1,2}\s?(?:\u20ac|EUR(?!\w)|Euro(?!\w))"
+    r"(?<![\w.,/:-])(?P<euros>\d{1,3}(?:\.\d{3})*|\d+),[-\u2013\u2014]{1,2}\s?(?:\u20ac|EUR(?!\w)|Euro(?!\w)|(?P<mark>DM(?!\w)))"
 )
 
 
@@ -1579,7 +1579,7 @@ def _whole_prices(text: str) -> list[Candidate]:
     return [
         Candidate(*m.span(), words, f'price "{m.group()}" read as "{words}"')
         for m in _WHOLE_PRICE.finditer(text)
-        for words in [f"{m['euros'].replace('.', '')} Euro"]
+        for words in [f"{m['euros'].replace('.', '')} {'D-Mark' if m['mark'] else 'Euro'}"]
     ]
 
 
@@ -2071,6 +2071,20 @@ def _edition_ordinals(text: str) -> Iterator[Candidate]:
     for match in _EDITION.finditer(text):
         words = ordinal(int(match["n"]), _ending(text, match.start()) or "e")
         yield Candidate(*match.span(), words, f'ordinal "{match.group()}" read as "{words}"')
+
+
+# the day after a range of months, whose dash is read "bis": "vom 3. Januar\u20135. März" (#2876)
+_MONTH_READ = rf"(?:(?:{'|'.join(MONTHS)})(?![\w.])|(?:{'|'.join(sorted(_MONTH_FORMS))})\.)"
+_DAY_AFTER_MONTHS = re.compile(
+    rf"(?<![\w.])\d{{1,2}}\.\s{_MONTH_READ}\s?[\u2013\u2014-]\s?(?P<day>(?:0?[1-9]|[12]\d|3[01])\.)"
+    rf"(?=\s{_MONTH_READ})"
+)
+
+
+def _days_after_months(text: str) -> Iterator[Candidate]:
+    for match in _DAY_AFTER_MONTHS.finditer(text):
+        words = ordinal(int(match["day"][:-1]), "en")
+        yield Candidate(*match.span("day"), words, f'ordinal "{match["day"]}" read as "{words}"')
 
 
 def _ordinal_lists(text: str, footnote: str | None = None) -> list[Candidate]:
@@ -2863,6 +2877,7 @@ def find_numbers_de(
             *_whole_prices(text),
             *signs_read(text),
             *primes_read(text, "de"),
+            *running_times(text, "de"),
             *fractions_with_units(text, "de"),
             *fractions_in_compounds(text),
             *per_body_surface(text, "de"),
@@ -2873,6 +2888,7 @@ def find_numbers_de(
             *e_numbers(text, "de", "mal", "hoch", "bis"),
             *dates,
             *_edition_ordinals(text),
+            *_days_after_months(text),
             *_ordinal_lists(text, footnote),
             *_ordinals(text, after, footnote),
             *_roman_numerals(plain),

@@ -66,7 +66,7 @@ from sci2audio.textprep.doubts import Doubt, Findings, Option, doubt_id
 from sci2audio.textprep.footnotes import as_superscripts, raised_exponents
 from sci2audio.textprep.fraction_units import fractions_with_units
 from sci2audio.textprep.lab_amounts import lab_amounts
-from sci2audio.textprep.measures import per_body_surface, primes_read, rates_by_area
+from sci2audio.textprep.measures import per_body_surface, primes_read, rates_by_area, running_times
 from sci2audio.textprep.money import CURRENCIES, short_amounts_en
 from sci2audio.textprep.notation import (
     GLUED_MINUS,
@@ -682,6 +682,7 @@ def find_numbers(
                 *found_arrows,
                 *signs_read(text),
                 *primes_read(text, "en"),
+                *running_times(text, "en"),
                 *fractions_with_units(text, language),
                 *per_body_surface(text, language),
                 *rates_by_area(text, language),

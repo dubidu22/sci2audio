@@ -187,6 +187,54 @@ def primes_read(text: str, language: str) -> Iterator[Candidate]:
         yield _read(match, "i", "inches" if match["tall"] and match["inches"] != "1" else "inch")
 
 
+# "45:30 min", "1:02:30 h": a duration, no time of day (#2878)
+_RUNNING = {
+    language: re.compile(
+        r"(?<![\w.,:/\u2013-])(?:(?P<h>\d{1,2}):(?P<hm>[0-5]\d):(?P<hs>[0-5]\d)\s?(?:h|"
+        + hours
+        + r")|(?P<m>\d{1,3}):(?P<s>[0-5]\d)\s?(?:min|"
+        + minutes
+        + r"))(?:\.(?=\s[a-z\u00e4\u00f6\u00fc]))?(?!\w|/(?!km|mi))"
+    )
+    for language, hours, minutes in (
+        ("en", "hrs?|hours?", "mins?|minutes?"),
+        ("de", "Std|Stunden?", "Min|Minuten?"),
+    )
+}
+_RUN_BEFORE = re.compile(
+    r"(?<![\w.,:/\u2013-])(?P<m>\d{1,3}):(?P<s>[0-5]\d)(?=\s(?:to|and|or|bis|und|oder|auf)\s\Z)"
+)
+_RUNNING_WORDS = {
+    "en": (("hour", "hours"), ("minute", "minutes"), ("second", "seconds")),
+    "de": (("Stunde", "Stunden"), ("Minute", "Minuten"), ("Sekunde", "Sekunden")),
+}
+
+
+def running_times(text: str, language: str) -> Iterator[Candidate]:
+    """The durations of `text` with their hours, minutes and seconds named, one before "to" or
+    "and" too: "from 2:30 to 3:45 min"."""
+    for match in _RUNNING[language].finditer(text):
+        first = None
+        if match["h"] is None:
+            first = _RUN_BEFORE.search(text, max(0, match.start() - 16), match.start())
+        if first is not None:
+            yield from _duration(first, (None, first["m"], first["s"]), language)
+        parts = (match["h"], match["hm"] or match["m"], match["hs"] or match["s"])
+        yield from _duration(match, parts, language)
+
+
+def _duration(
+    match: re.Match[str], parts: tuple[str | None, ...], language: str
+) -> Iterator[Candidate]:
+    said = " ".join(
+        f"{int(part)} {one if int(part) == 1 else many}"
+        for part, (one, many) in zip(parts, _RUNNING_WORDS[language], strict=True)
+        if part and int(part)
+    )
+    if said:
+        yield Candidate(*match.span(), said, f'duration "{match[0]}" read as "{said}"')
+
+
 def _points(match: re.Match[str], said: str) -> Iterator[Candidate]:
     for dot in re.finditer(r"\.", match["n"]):
         at = match.start("n") + dot.start()
