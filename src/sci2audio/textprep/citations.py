@@ -661,6 +661,12 @@ WORDS: dict[str, CitationWords] = {
 
 _NUMBER = CITATION_NUMBER
 _ITEM = CITATION_ITEM
+# the year of a law report, part of the case's name: "[1999] 2 AC 1", "[2015] EWCA Civ 12" (#2791)
+_LAW_REPORT = re.compile(
+    r"\[(?:1[5-9]|20)\d\d\]\s(?:\d{1,2}\s)?"
+    r"(?:[A-Z]{2,6}(?:\s(?:Civ|Crim|Admin|Ch|Fam|QB|KB|TCC|Comm|Pat))?|(?:[A-Z]\.\s?){2,4}"
+    r"|All\sE\.?R\.?|Ch|Fam|Lloyd['\u2019]s\sRep\.?)\s\d{1,5}(?![\w%]|[.,]\d)"
+)
 _NUMERIC = re.compile(rf"\s*{_ITEM}(?:\s*[,;]\s*{_ITEM})*\s*\Z")
 # an item a reading names: a number, a range, or a chain of ranges that a dash range of
 # brackets makes ("[1]–[3]–[5]" holds "1–3–5", #1280)
@@ -4024,15 +4030,17 @@ class _Rules:
         return self.language == "de" and ";" in inside and bool(_DECIMAL_COMMA.search(inside))
 
     def _not_citations(self, text: str, node: _Bracket) -> bool:
-        """True if the square bracket `node` holds an interval or a label's number, not
-        citations: after a maths sign, a label word ("Eq."), a percentage, or a confidence
-        interval word ("CI", "KI", "Konfidenzintervall", D-450), or holding a two-number
-        interval after an interval name ("IQR", "range", "min–max", "SD", "CrI", "HDI",
-        "Spannweite", "IQA", #2578) or joined on to one ("ranges [1, 3] and [2, 4]"), or where
-        the statistics step reads a confidence interval ("CIs [1, 3] and [2, 4]", #151). A
+        """True if the square bracket `node` holds an interval, a label's number or a law report's
+        year ("[1999] 2 AC 1"), not citations: after a maths sign, a label word ("Eq."), a
+        percentage, or a confidence interval word ("CI", "KI", "Konfidenzintervall", D-450), or
+        holding a two-number interval after an interval name ("IQR", "range", "min–max", "SD",
+        "CrI", "HDI", "Spannweite", "IQA", #2578) or joined on to one ("ranges [1, 3] and [2, 4]"),
+        or where the statistics step reads a confidence interval ("CIs [1, 3] and [2, 4]", #151). A
         single number after an interval word ("range [1]") stays a citation."""
         position = node.open
         if self._after_label_or_sign(text, position):
+            return True
+        if _LAW_REPORT.match(text, position):
             return True
         if self._after_ci_word(text, position):
             return True

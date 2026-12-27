@@ -116,7 +116,7 @@ _ENGLISH = (
     (re.compile(r"(?<![\w/])(?P<short>w/o(?:ut)?)(?=\s[^\W_])"), "without"),
     (re.compile(r"(?:(?<=\sand\s)|(?<=\sor\s))(?P<short>w/o)(?=\Z|[.,;)](?!\w))"), "without"),
     # not "w/w", "w/v" (by weight) nor "5 w/ 3"
-    (re.compile(r"(?<![\w/])(?<!\d\s)(?P<short>w/\s)(?=[^\W\d_]{2}|\d)"), "with "),
+    (re.compile(r"(?<![\w/])(?<!\d\s)(?P<short>w/\s)(?=[^\W\d_][^\W_]|\d)"), "with "),
     (re.compile(r"(?<![\w/])(?<!\d\s)(?P<short>w/)(?=[^\W\d_]{4})(?!out\b)"), "with "),
     (re.compile(r"(?<=\d\s)(?P<short>mos\.)"), "months"),
     (re.compile(r"(?<=\b1\s)(?P<short>sec\.)(?=\s[a-z])"), "second"),

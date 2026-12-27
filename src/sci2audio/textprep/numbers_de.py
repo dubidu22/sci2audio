@@ -1463,6 +1463,8 @@ def _ending(text: str, start: int, *, day: bool = False) -> str | None:
     previous = _PREVIOUS_WORD.search(before)
     if previous is not None and previous["dot"] and previous["word"] == "v":
         return "en"  # "BGH v. 22.06.2011": "v." is "vom"
+    if day and previous is not None and previous["word"].lower() in ("einschl", "einschließlich"):
+        return "en"  # "bis einschl. 31.12.2027" (#2791)
     if previous is None or previous["dot"]:
         return "er" if day else None
     word = previous["word"].lower()
