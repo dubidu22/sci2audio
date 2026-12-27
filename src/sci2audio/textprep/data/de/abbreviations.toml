@@ -309,7 +309,7 @@ exact_case = true
 can_end_sentence = true
 
 [[abbreviation]]
-printed = ["tgl."]
+printed = ["tgl.", "tägl."]
 reads = "täglich"
 before = "anything"
 declined = true

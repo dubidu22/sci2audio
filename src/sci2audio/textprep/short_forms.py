@@ -60,7 +60,17 @@ _OFTEN = (
 )
 _COUNTS = ("two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "few", "several")
 _AFTER_A_COUNT = "|".join(rf"(?<=\b(?i:{count})\s)" for count in _COUNTS)
+# "aged 18+", "50+ countries": two digits or more, as "Ca2+" is a charge (#2862)
+_AND_MORE = (
+    re.compile(
+        r"(?<![\w.,+/^-])\d[\d.,]*\d(?P<short>\+)(?=\s[^\W\d_]|\s[(°€$%]|[.,;:)](?!\d)|\s*\Z)"
+    ),
+    " plus",
+)
 _ENGLISH = (
+    _AND_MORE,
+    (re.compile(r"(?<![\w.])(?P<short>a\.\s?k\.\s?a\.|aka)(?!\w)"), "also known as"),
+    (re.compile(r"(?<=\()(?P<short>trans\.\s)(?=[A-Z])"), "translated by "),
     # "the #1 cause", "1st-3rd grade" (#2832)
     (re.compile(r"(?<![\w&#/])(?P<short>#)(?=[1-9]\d{0,2}(?![\w.,/-]\w|\w))"), "number "),
     (
@@ -228,12 +238,38 @@ _GERMAN = (
     (re.compile(r"(?<![\w.])(?P<short>Hrn\.\s)(?=[A-ZÄÖÜ][a-zäöüß]{2}|Dr\.|Prof\.)"), "Herrn "),
     # an issue after its volume, a school's level, a tax (#2771)
     (
-        re.compile(r"\b(?:Bd\.|Jg\.|Band|Jahrgang)\s\d+(?:\s\(\d{4}\))?,\s(?P<short>H\.)(?=\s?\d)"),
+        re.compile(
+            r"\b(?:Bd\.|Jg\.|Band|Jahrgang)\s(?:\d+|[IVXL]+)(?:\s\(\d{4}\))?,"
+            r"\s(?P<short>H\.)(?=\s?\d)"
+        ),
         "Heft",
     ),
     (re.compile(r"(?<![\w.])(?<!\d\s)(?P<short>Sek\.\sII)(?!\w|\.\w)"), "Sekundarstufe 2"),
     (re.compile(r"(?<![\w.])(?<!\d\s)(?P<short>Sek\.\sI)(?!\w|\.\w)"), "Sekundarstufe 1"),
     (re.compile(r"(?<!\w)(?P<short>MwSt\.?)(?!\w)"), "Mehrwertsteuer"),
+    # people of a club, a station, rooms, a government, the lawyers' views (#2862)
+    _AND_MORE,
+    (re.compile(r"(?<=\d\d\s)(?P<short>Mitgl\.)"), "Mitglieder"),
+    (
+        re.compile(r"(?<![\w.])(?<!\d\s)(?P<short>Mitgl\.)(?=\s(?:des|der|im|in|beim)\s)"),
+        "Mitglied",
+    ),
+    (re.compile(r"(?<![\w.])(?<!\b[Dd]es\s)(?P<short>Hbf\.?)(?!\w)"), "Hauptbahnhof"),
+    (re.compile(r"(?<=\d-)(?P<short>Zi\.)(?=-)"), "Zimmer"),
+    (re.compile(r"(?<=\b(?:Bundes|Landes|Staats))(?P<short>reg\.)(?!\w)"), "regierung"),
+    (
+        re.compile(r"\b(?:[Nn]ach|[Mm]it|[Ee]ntgegen|[Vv]on|[Gg]emäß)\s(?P<short>h\.\s?M\.)(?!\w)"),
+        "herrschender Meinung",
+    ),
+    (re.compile(r"\b[Dd]er\s(?P<short>h\.\s?M\.)(?!\w)"), "herrschenden Meinung"),
+    (re.compile(r"(?:(?<=\b[Dd]ie\s)|(?<=\())(?P<short>h\.\s?M\.)(?!\w)"), "herrschende Meinung"),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>a\.\s?A\.\s)"
+            r"(?=(?:[A-ZÄÖÜ]{2,}|etwa|wohl|noch|aber|hingegen|jedoch|nur)(?!\w))"
+        ),
+        "anderer Ansicht ",
+    ),
     # a height, a ruler's years, a poem's verse (#2776)
     (
         re.compile(
@@ -389,6 +425,14 @@ _BEFORE_THE_LIST = (
             r"(?=[ \u00a0]?\d+[ \u00a0]?(?:[\u2013\u2014-]|bis|und)[ \u00a0]?\d)"
         ),
         "Seiten",
+    ),
+    # "Erw. ab 18", "2 Erw.", but "2., erw. Aufl." (#2862)
+    (
+        re.compile(
+            r"(?:(?<=\d\s)|(?<![\w.])(?=Erw\.\s(?:(?:ab|bis|über|unter)\s\d|(?:u\.|und)\sKinder|\d[\d,]*\s?(?:€|Euro|EUR))))"
+            r"(?P<short>Erw\.)(?!\s(?:Aufl|Ausg|Neu)|\w)"
+        ),
+        "Erwachsene",
     ),
     (re.compile(r"\b(?:pro|je)\s(?P<short>Pers\.)"), "Person"),  # the list reads "Personen" (#2783)
     (re.compile(r"(?<![\w.])(?P<short>Lsg\.\s)(?=(?:[A-Z]|\d+)(?!\w))"), "Lösung "),  # "Lsg. A"

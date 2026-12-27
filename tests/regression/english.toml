@@ -14437,3 +14437,28 @@ expected = [
     "Transport Layer Security (TLS, short for Transport Layer Security )",
     "The value 1xá stayed.",
 ]
+
+[[case]]
+id = "short-forms-also-known-as-translator-and-plus"
+audit = 0
+issue = 2862
+language = "en"
+goal = "'a.k.a.', a translator in a bracket and 'aged 18+' are read in full; a charge and a sum stay (#2862)"
+blocks = [
+    { kind = "paragraph", text = "It is a.k.a. the king of fruit." },
+    { kind = "paragraph", text = "Marshall Mathers, aka Eminem, sang." },
+    { kind = "paragraph", text = "Homer (trans. Fagles) is quoted." },
+    { kind = "paragraph", text = "Adults aged 18+ took part." },
+    { kind = "paragraph", text = "It sold in 50+ countries and to 1,000+ schools." },
+    { kind = "paragraph", text = "The Ca2+ ion moves." },
+    { kind = "paragraph", text = "The word trans. is short." },
+]
+expected = [
+    "It is also known as the king of fruit.",
+    "Marshall Mathers, also known as Eminem, sang.",
+    "Homer (translated by Fagles) is quoted.",
+    "Adults aged 18 plus took part.",
+    "It sold in 50 plus countries and to 1,000 plus schools.",
+    "The Ca2+ ion moves.",
+    "The word trans. is short.",
+]
