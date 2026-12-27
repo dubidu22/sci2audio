@@ -14905,3 +14905,28 @@ expected = [
     "Melting point 156 degrees Celsius.",
     "Compare paragraph 2 of it.",
 ]
+
+[[case]]
+id = "en-growth-music-and-rooms"
+audit = 0
+issue = 2888
+language = "en"
+goal = "Growth rates, bars and rooms are read in full (#2888)"
+blocks = [
+    { kind = "paragraph", text = "Sales rose 0.2% m/m and 0.1% q/q." },
+    { kind = "paragraph", text = "See the 2nd mvt., mm. 1-8, of it." },
+    { kind = "paragraph", text = "The bolt is 5 mm. It fits." },
+    { kind = "paragraph", text = "Meet in Rm. 204 then." },
+    { kind = "paragraph", text = "In vol. 2, pt. 3, he adds this." },
+    { kind = "paragraph", text = "It is due by Friday, Mar. 5." },
+    { kind = "paragraph", text = "The fair is on Jan. 12-14 in Leeds." },
+]
+expected = [
+    "Sales rose 0.2% month over month and 0.1% quarter over quarter.",
+    "See the 2nd movement, measures 1 to 8, of it.",
+    "The bolt is 5 millimetres. It fits.",
+    "Meet in Room 204 then.",
+    "In vol. 2, part 3, he adds this.",
+    "It is due by Friday, March 5.",
+    "The fair is on January 12 to 14 in Leeds.",
+]

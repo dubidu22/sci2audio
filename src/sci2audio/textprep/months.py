@@ -72,8 +72,13 @@ def _patterns(language: str) -> _Patterns:
         # "Jan. 12" and "Jan 12, 2019"; only English sets the day after the month
         # ... and "Mar. 3rd" (#2882)
         re.compile(
-            rf"\s{day}(?:,?\s{_YEAR}|(?<=\d)(?![\w.,/:\u2013-]))"
-            + (r"|\s\d{1,2}(?:st|nd|rd|th)(?!\w)" if language == "en" else "")
+            rf"\s{day}(?:,?\s{_YEAR}|(?<=\d)(?![\w/:\u2013-]|[.,]\d|,\s\d{{4}}))"
+            + (
+                r"|\s\d{1,2}(?:st|nd|rd|th)(?!\w)"
+                r"|\s(?:[12]?\d|3[01])\s?[\u2013-]\s?(?:[12]?\d|3[01])(?![\w/:\u2013-]|[.,]\d)"
+                if language == "en"
+                else ""
+            )
         ),
         re.compile(rf"(?<![\w.,/:\u2013-]){day}(?:\s?[\u2013-]\s?{day})?\s\Z"),
         re.compile(r"\s*(?:[,;:)\]]|\Z)"),

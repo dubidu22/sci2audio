@@ -12877,3 +12877,49 @@ expected = [
     "Die EU-Kommission klagt.",
     "Sie liegt auf Platz 3 der Tabelle.",
 ]
+
+[[case]]
+id = "de-siehe-oben-seite"
+audit = 0
+issue = 2888
+language = "de"
+goal = "Verweise ohne Punkt im Satz (#2888)"
+blocks = [
+    { kind = "paragraph", text = "Vgl. dazu s. o. S. 9." },
+    { kind = "paragraph", text = "Mehr dazu s. u. S. 12." },
+    { kind = "paragraph", text = "Das gilt auch hier (s. o.). Seite 9 zeigt es." },
+    { kind = "paragraph", text = "Es beginnt um 10 s. t. im Saal." },
+    { kind = "paragraph", text = "Mittwochs 14–16 c. t. im Saal." },
+    { kind = "paragraph", text = "Es dauert 10 s. Danach ruht es." },
+]
+expected = [
+    "Vergleiche dazu siehe oben Seite 9.",
+    "Mehr dazu siehe unten Seite 12.",
+    "Das gilt auch hier (siehe oben). Seite 9 zeigt es.",
+    "Es beginnt um 10 sine tempore im Saal.",
+    "Mittwochs 14 bis 16 cum tempore im Saal.",
+    "Es dauert 10 Sekunden. Danach ruht es.",
+]
+
+[[case]]
+id = "de-recht-vers-und-takt"
+audit = 0
+issue = 2888
+language = "de"
+goal = "Kürzel aus Recht, Vers und Musik (#2888)"
+blocks = [
+    { kind = "paragraph", text = "Das gilt i. d. Regel und i. d. Nacht." },
+    { kind = "paragraph", text = "In der 2. HZ fiel das Tor." },
+    { kind = "paragraph", text = "Der Kl. verlangt Geld vom Bekl. und klagt." },
+    { kind = "paragraph", text = "BVerfG, Beschl. v. 12.3.2015, sagt es." },
+    { kind = "paragraph", text = "Goethe, Faust I, V. 1112 f., sagt es." },
+    { kind = "paragraph", text = "Im 1. Satz, T. 1–8, klingt es." },
+]
+expected = [
+    "Das gilt in der Regel und in der Nacht.",
+    "In der zweiten Halbzeit fiel das Tor.",
+    "Der Kläger verlangt Geld vom Beklagten und klagt.",
+    "BVerfG, Beschluss vom zwölften März 2015, sagt es.",
+    "Goethe, Faust I, Vers 1112 folgende, sagt es.",
+    "Im ersten Satz, Takt 1 bis 8, klingt es.",
+]
