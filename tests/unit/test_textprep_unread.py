@@ -118,11 +118,13 @@ READ_THROUGH_TODAY = {
     "numbers": {
         "reads": [*MARKS, CLEAN_UP],
         "set editions": ["links", *MARKS, CLEAN_UP],
+        "set minus": [*MARKS, "citation guess", CLEAN_UP],
         "rules": [f"citation guess ({ANYWAY})", f"links ({ANYWAY})"],
     },
     "statistics": {
         "reads": [*MARKS, "dropped accents", CLEAN_UP],
         "set derivation": ["hidden runs"],
+        "set operands": [*MARKS, "links", "dropped accents", "citation guess", CLEAN_UP],
         "set abbreviations": [*MARKS, CLEAN_UP],
         # "CI" after a percentage past a removed citation (#1423)
         "set citations": [*MARKS, "dropped accents", "citation guess", CLEAN_UP],
@@ -470,6 +472,20 @@ def test_a_mark_inside_a_hidden_run_goes_with_that_run() -> None:
     abbreviations = second_run("abbreviations", document, EN).block(0)
     assert abbreviations.unread(Unread.HIDDEN_RUNS) == ((5, 14),)
     assert abbreviations.unread(Unread.FOOTNOTE_MARKS) == ((13, 14),)
+
+
+def test_signs_look_past_only_the_removals_the_job_enables() -> None:
+    texts = ["x ≤ ((Smith, 2019)) / Table.", "≤https://a.org/xi.e.´ =", "∗⇒[1]−3.5"]
+    document = make_document([(BlockKind.PARAGRAPH, text) for text in texts])
+    off = StepContext("en", switched_off=frozenset({Category.LINKS, Category.CITATIONS}))
+    on = second_run("statistics", document, EN)
+    kept = second_run("statistics", document, off)
+    assert on.block(0).through("operands").read == "x ≤ / Table."
+    assert kept.block(0).through("operands").read == texts[0]
+    assert on.block(1).through("operands").read == "≤ ="
+    assert kept.block(1).through("operands").read == "≤https://a.org/xi.e. ="
+    assert second_run("numbers", document, EN).block(2).through("minus").read == "∗⇒−3.5"
+    assert second_run("numbers", document, off).block(2).through("minus").read == texts[2]
 
 
 def test_the_kinds_follow_the_job_s_switches_unless_the_row_takes_them_regardless() -> None:

@@ -10530,6 +10530,92 @@ expected = [
 ]
 
 [[case]]
+id = "sign-removal-ampersand"
+audit = 0
+issue = 2255
+goal = "A comparison before a link or citation sees the surviving bracket and any surviving ampersand."
+blocks = [
+    { kind = "paragraph", text = "x ≠ https://x.org & (RNNGs)." },
+    { kind = "paragraph", text = "x ≠ (Smith, 2019) & (RNNGs)." },
+    { kind = "paragraph", text = "x ≠ https://x.org & (RNNGs; Dyer et al., 2016)." },
+    { kind = "paragraph", text = "x ≠ (Smith, 2019) & (RNNGs; Dyer et al., 2016)." },
+    { kind = "paragraph", text = "x ≠ (Lee, 2020) , (RNNGs; Dyer et al., 2016)." },
+    { kind = "paragraph", text = "x ≠ https://x.org & y." },
+]
+expected = [
+    "x not equal to & (RNNGs).",
+    "x not equal to & (RNNGs).",
+    "x not equal to & (RNNGs).",
+    "x not equal to (RNNGs).",
+    "x not equal to (RNNGs).",
+    "x ≠ & y.",
+]
+
+[[case]]
+id = "sign-removal-range"
+audit = 0
+issue = 2265
+goal = "A range removed with the author citation leaves a word after the comparison."
+blocks = [
+    { kind = "paragraph", text = "x ≤ (Smith, 2019) [1]–[3] Table." },
+    { kind = "paragraph", text = "x ≤ [1]–[3] Table." },
+]
+expected = [
+    "x less than or equal to Table.",
+    "x less than or equal to [1]–[3] Table.",
+]
+
+[[case]]
+id = "sign-removal-accent"
+audit = 0
+issue = 2266
+goal = "A link ending in an accent leaves the equals sign visible to the comparison."
+blocks = [
+    { kind = "paragraph", text = "≤https://a.org/xi.e.´ =" },
+    { kind = "paragraph", text = "≤https://a.org/xi.e. =" },
+]
+expected = [
+    "less than or equal to =",
+    "≤. =",
+]
+
+[[case]]
+id = "sign-removal-nested"
+audit = 0
+issue = 2272
+goal = "A nested citation before a slash and a word leaves the comparison and slash as printed."
+blocks = [
+    { kind = "paragraph", text = "x ≤ ((Smith, 2019)) / Table." },
+    { kind = "paragraph", text = "x ≤ ((Smith, 2019)) / y." },
+    { kind = "paragraph", text = "x ≤ ((Smith, 2019)) [1]–[3] ⇒ y" },
+]
+expected = [
+    "x ≤ / Table.",
+    "x less than or equal to / y.",
+    "x less than or equal to implies y",
+]
+
+[[case]]
+id = "sign-removal-arrow"
+audit = 0
+issue = 2290
+goal = "The arrow read beyond a citation supplies a word after the comparison."
+blocks = [
+    { kind = "paragraph", text = "< (Müller 2019) ⇒ y" },
+    { kind = "paragraph", text = "x < (Müller 2019) ⇒ y" },
+    { kind = "paragraph", text = "<[Smith et al. 2019]⇒ y" },
+    { kind = "paragraph", text = "x < (Smith, 2019) ⇒." },
+    { kind = "paragraph", text = "= (Müller 2019) ⇒ y" },
+]
+expected = [
+    "less than implies y",
+    "x less than implies y",
+    "less than implies y",
+    "x < ⇒.",
+    "= implies y",
+]
+
+[[case]]
 id = "statistics-a-comparison-sign-before-a-removed-citation-is-judged-past-it"
 audit = 0
 issue = 2183

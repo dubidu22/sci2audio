@@ -708,6 +708,9 @@ def derivation_texts(draw: st.DrawFn) -> str:
     "In a derivation, S ∗⇒ aSb ⇒ aabb.", "en"
 )  # a starred arrow starts a chain  # the second star follows a removed citation
 @example("So e.g. ∗⇒ x.", "en")  # the abbreviation's words are an operand
+@example("∗⇒[1]−3.5", "en")
+@example("∗⇒(Lee, 2019)−3.5", "en")
+@example("∗⇒[1]‒3.5", "en")
 @example("So S ∗⇒[1] NP.", "en")  # the citation goes, NP is the operand
 @example("⇐=[1] NP", "en")  # #1408: the citation goes after "⇐=" as after "⇐"
 @example("S ⇐= [2, 3] X", "de")  # #1408
