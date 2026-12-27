@@ -14774,3 +14774,30 @@ expected = [
     "The shop at Main Street in Troy closed.",
     "They met in St. Paul.",
 ]
+
+[[case]]
+id = "en-amounts-per-night-room-and-hectare"
+audit = 0
+issue = 2880
+language = "en"
+goal = "An amount per night, room or hectare is 'per', no 'and' (#2880)"
+blocks = [
+    { kind = "paragraph", text = "They slept 7.5 h/night." },
+    { kind = "paragraph", text = "Each nurse worked 12 h/shift." },
+    { kind = "paragraph", text = "There were 3 patients/room." },
+    { kind = "paragraph", text = "We counted 50 trees/ha." },
+    { kind = "paragraph", text = "It loads 1.2 MB/page." },
+    { kind = "paragraph", text = "The density is 300/sq mi." },
+    { kind = "paragraph", text = "We asked 30 parents/teachers." },
+    { kind = "paragraph", text = "The 3rd pers. sg. takes an s." },
+]
+expected = [
+    "They slept 7.5 hours per night.",
+    "Each nurse worked 12 hours per shift.",
+    "There were 3 patients per room.",
+    "We counted 50 trees per hectare.",
+    "It loads 1.2 megabytes per page.",
+    "The density is 300 per square mile.",
+    "We asked 30 parents and teachers.",
+    "The 3rd person singular takes an s.",
+]
