@@ -91,6 +91,7 @@ from sci2audio.textprep.notation import (
     fraction_powers,
     glued_to_a_word,
     in_a_glued_run,
+    is_duration,
     iso_dates,
     mixed_numbers,
     pick,
@@ -2291,7 +2292,7 @@ def _ratios(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
         # skipped it before "bis 12.03.2019" would read it on a second run, after the date
         if _unit_left_alone(text, match.end()) or _x_left_alone(text, match.end()):
             continue  # "3:1 N": "1 N" would be the units step's on a second run
-        if standard_year(text, match):
+        if standard_year(text, match) or is_duration(text, match.end(), "de"):
             continue
         start = match.end("a")
         words = f"{match['a']} zu {match['b'].replace('.', '')}"

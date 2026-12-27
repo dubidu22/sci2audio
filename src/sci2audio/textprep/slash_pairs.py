@@ -96,13 +96,17 @@ _UNIT_DE = re.compile(
 )
 
 
-# "an 5/7 Tagen" (#2764)
-_DAYS_DE = re.compile(r" (?:Tagen?|Nächten?|Sitzungen|Terminen?)(?!\w)")
+# "an 5/7 Tagen" (#2764), "7/10 Punkten", "7/10 Patienten" (#2810)
+_COUNTED_DE = re.compile(
+    r" (?:Tagen?|Nächten?|Sitzungen|Terminen?|Punkten?|Sternen?|Patient(?:inn)?en|Personen"
+    r"|Proband(?:inn)?en|Teilnehmer(?:n|innen)?|Kindern?|Frauen|Männern?|Fällen?|Proben|Studien"
+    r"|Tieren?|Mäusen?|Ratten|Versuchen?|Fragen|Aufgaben|Zellen|Augen)(?!\w)"
+)
 
 
 def pair_unit_de(text: str, match: re.Match[str]) -> list[Candidate] | None:
     """The unit after the German pair `match`, "110/230 V", or None if it is a fraction."""
-    if _DAYS_DE.match(text, match.end()) and match[0] != "1/2":
+    if _COUNTED_DE.match(text, match.end()) and match[0] != "1/2":
         slash = match.end("n")
         said = f'"{match[0]}" read as "{match["n"]} von {match["d"]}"'
         return [Candidate(slash, slash + 1, " von ", said)]
