@@ -86,6 +86,7 @@ from sci2audio.textprep.characters import (
     clear_of_soft_line_end,
     spaced_past_dropped,
 )
+from sci2audio.textprep.dated_names import names_no_author
 from sci2audio.textprep.doubts import Doubt, Findings, Option, doubt_id
 from sci2audio.textprep.links import (
     only_links_after,
@@ -4433,6 +4434,8 @@ class _Rules:
         pair = self.pair_end.search(before)
         if pair and _is_name(pair.group(1)):
             return _printed(pair.group())
+        if names_no_author(before, self.language):
+            return ""  # "the battle of Waterloo (1815)", "in Paris (1924)" (#2794)
         # "the Olympics (2016)": after an article the word names a thing, not an author
         # (D-448, #110); "et al." or a second author (above) still make it a citation
         article = re.search(r"(\S+)\s+\Z", before[: found.start()])

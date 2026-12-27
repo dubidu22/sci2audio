@@ -11735,3 +11735,24 @@ expected = [
     "Der Motor zieht 12 Ampere bei 230 Volt.",
     "Er kam an Tag 28 (plus minus 2 Tage) wieder.",
 ]
+
+[[case]]
+id = "de-jahre-von-werken-ereignissen-und-orten"
+audit = 0
+issue = 2794
+language = "de"
+goal = "Das Jahr nach dem Namen eines Werks, eines Ereignisses oder eines Orts gehört zum Text und bleibt; nach einem Autor ist es ein Beleg und entfällt (#2794)."
+blocks = [
+    { kind = "paragraph", text = "Die Schlacht bei Waterloo (1815) endete." },
+    { kind = "paragraph", text = "Der Vertrag von Versailles (1919) scheiterte." },
+    { kind = "paragraph", text = "Er siegte in Paris (1924), London (1948) und Rom (1960)." },
+    { kind = "paragraph", text = "Wie Müller (2019) zeigte, geht es." },
+    { kind = "paragraph", text = "Das steht in Müller (2019)." },
+]
+expected = [
+    "Die Schlacht bei Waterloo (1815) endete.",
+    "Der Vertrag von Versailles (1919) scheiterte.",
+    "Er siegte in Paris (1924), London (1948) und Rom (1960).",
+    "Wie Müller zeigte, geht es.",
+    "Das steht in Müller.",
+]
