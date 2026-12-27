@@ -168,6 +168,8 @@ class CitationWords:
     dated: str  # what makes a bracket worth parsing besides a year: "in press", "n.d."
     page: str  # a page: "p. 8", "pp. 8–10"
     locators: str  # after the year: ", p. 8", ", Chapter 9", ", inter alia"
+    same: str  # stands for the citation before it: "ibid." (#2857)
+    emphasis: str  # a note on how a quotation is printed: "emphasis added" (#2857)
     abbreviations: frozenset[str] = frozenset()  # a full stop after these ends no sentence
     # words that may stand before an identifier in brackets: "(grant no. DMS-1912345)" (#285)
     funding: str = r"(?!)"
@@ -307,6 +309,10 @@ _BARE_PAGE = (
 
 # ... and a page of the front matter, small Roman numerals of two letters or more: ", xxi"
 _BARE_ROMAN = r"(?-i:(?=[ivxlc]{2})c{0,3}(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})(?![^\W\d_]))"
+
+# a page of a book cited by its first and second edition: "A 51", "A 51/B 75" (Kant, #2857)
+_AB_PAGE = r"[ab]\s?\d+(?:\s*[-–—]\s*\d+|\s?ff?\b\.?)?"
+_EDITION_PAGES = rf"{_AB_PAGE}(?:\s*/\s*{_AB_PAGE})?(?!\w)"
 
 # "in Vorbereitung" abbreviated, only before what may follow a year in a citation (the bracket's
 # end, ";" or ","), since "Vorb." also shortens "Vorbemerkung": "(in Vorb. 3)" is no year (#2150)
@@ -453,7 +459,13 @@ WORDS: dict[str, CitationWords] = {
         locators=(
             rf"pp?\.\s*{_PAGE}(?:\s*[-–—]\s*{_PAGE})?|chapters?\s+\d+|ch(?:ap)?\.\s*\d+|"
             r"sec(?:tions?|s?\.)\s*\d+(?:\.\d+)*|§+\s*\d+(?:\.\d+)*|inter\s+alia|"
-            r"parts?\s+(?:\d+|[ivx]+)\b|(?:fn|nn?)\.\s*\d+"
+            r"parts?\s+(?:\d+|[ivx]+)\b|(?:fn|nn?)\.\s*\d+|vol(?:ume|\.)\s*(?:\d+|[ivx]+)\b|"
+            rf"(?:fig(?:ures?|s?\.)|tab(?:les?|\.))\s*\d+[a-z]?\b|{_EDITION_PAGES}"
+        ),
+        same=r"ibid(?:em\b|\.)",
+        emphasis=(
+            r"(?:my|our|original|author[’']s)\s+(?:emphas[ie]s|italics)|"
+            r"(?:emphas[ie]s|italics)\s+(?:added|mine|ours|in\s+(?:the\s+)?original)"
         ),
         funding=(
             r"(?:grant\s+agreement|grants?|awards?|contracts?|projects?)(?:\s+(?:nos?\.|numbers?))?"
@@ -555,7 +567,15 @@ WORDS: dict[str, CitationWords] = {
         locators=(
             rf"(?:S|pp?)\.\s*{_PAGE}(?:\s*[-–—]\s*{_PAGE})?(?:\s*ff?\.)?|Kap(?:itel|\.)\s*\d+|"
             r"Abschn(?:itt|\.)\s*\d+(?:\.\d+)*|§+\s*\d+(?:\.\d+)*|Rn\.\s*\d+(?:\s*[-–—]\s*\d+)?|"
-            r"Teil\s+(?:\d+|[ivx]+)\b|(?:Fn|Anm)\.\s*\d+"
+            r"Teil\s+(?:\d+|[ivx]+)\b|(?:Fn|Anm)\.\s*\d+|(?:Bd\.|Band)\s*(?:\d+|[ivx]+)\b|"
+            rf"(?:Abb(?:ildung|\.)|Tab(?:elle|\.))\s*\d+[a-z]?\b|{_EDITION_PAGES}"
+        ),
+        # and in the words a first run reads them with
+        same=r"ebd\.|ebenda\b|a\.\s?a\.\s?O\.|am\s+angegebenen\s+Ort\b",
+        emphasis=(
+            r"(?:eigene\s+)?(?:Herv(?:orh)?\.|Hervorhebung(?:en)?)(?:\s+(?:i\.\s?(?:O|Orig)\.|"
+            r"im\s+Original|d\.\s?(?:Verf|Autors?|A|V)\b\.?|durch\s+(?:den|die)\s+\w+|"
+            r"von\s+mir|hinzugefügt|[A-Z]\.\s?[A-Z]\.))?"
         ),
         funding=(
             r"(?:Förderkennzeichen|Fördernummer|FKZ|Projekt(?:nummer|nr\.)?|Grant)(?:\s+Nr\.)?"
@@ -1151,7 +1171,8 @@ def _locator(words: CitationWords) -> str:
     with no page word: ": 8", ", 8–10" (#2846)."""
     bare = rf"{_BARE_PAGE}(?:\s*(?:{words.joins})\s*{_BARE_PAGE})?"
     bare += rf"|{_BARE_ROMAN}"
-    return rf"(?:\s*,\s*(?:{words.locators}|{bare})|\s*:\s*(?:{words.page}|{bare}))*"
+    after_comma = rf"{words.locators}|{words.emphasis}|{bare}"
+    return rf"(?:\s*,\s*(?:{after_comma})|\s*:\s*(?:{words.page}|{bare}))*"
 
 
 def _page_after(words: CitationWords) -> re.Pattern[str]:
@@ -1182,6 +1203,16 @@ def _part_pattern(words: CitationWords) -> re.Pattern[str]:
         rf"(?:\s*\(\s*{years}{locator}\s*\)|\s*,?\s+{years}{locator}|\s*,\s*{years}{locator})"
         # a full stop may end the part: "(See Smith (2019).)" (D-447, #145)
         rf"(?P<tail>{locator})\s*\.?\s*\Z",
+        re.IGNORECASE,
+    )
+
+
+def _same_place(words: CitationWords) -> re.Pattern[str]:
+    """A part that stands for the citation before it, maybe with its own place: "ibid.",
+    "see ibid., 45", "ebd., S. 45" (#2857)."""
+    leads = "|".join(re.escape(lead).replace(r"\ ", r"\s+") for lead in words.lead)
+    return re.compile(
+        rf"\s*(?:(?:{leads})\s+)*(?P<same>{words.same})(?:\s*{_BARE_PAGE})?{_locator(words)}\s*\.?\s*",
         re.IGNORECASE,
     )
 
@@ -1581,6 +1612,8 @@ class _Rules:
         self.joined_years = re.compile(rf"\s*{years}(?:\s*;\s*{years})+\s*\Z", re.IGNORECASE)
         self.page_only = re.compile(rf"\s*(?:{words.page})\s*\Z")
         self.page_after = _page_after(words)
+        self.same = _same_place(words)
+        self.emphasis = re.compile(rf"\s*(?:{words.emphasis})\s*\.?\s*", re.IGNORECASE)
         # one source and its page: "[12, p. 3]", "[12, S. 3–5]", "[MH17, S. 3]" (#257, D-668)
         self.paged = re.compile(
             rf"\s*(?P<source>{_NUMBER}|{_KEY})\s*,\s*(?:{words.page_lead})\s*"
@@ -1718,7 +1751,7 @@ class _Rules:
             *(" ".join(_PUNCTUATION_ONLY.sub(" ", lead).split()) for lead in words.lead),
         }
         self.glued_page = re.compile(rf"[\[(]\s*(?:{words.page})\s*[\])]")
-        self.dated = re.compile(rf"\b(?:1[5-9]\d\d|20\d\d)|{words.dated}")
+        self.dated = re.compile(rf"\b(?:1[5-9]\d\d|20\d\d)|{words.dated}|(?i:{words.same})")
         self.others_end = re.compile(rf"(\S+)\s+(?:{words.others})\s*\Z")
         self.pair_end = re.compile(rf"(\S+)\s+(?:{words.joins})\s+\S+\s*\Z")
         # what the last word of `_verb_object` ends with, for a quick "no" before most brackets
@@ -4394,11 +4427,22 @@ class _Rules:
                     pieces.append((cursor, position))
                     cursor = position + 1
             pieces.append((cursor, end))
+            if len(pieces) == 1:
+                pieces = self._split_at_a_join(text, start, end)
             if len(pieces) > 1 and all(self._is_citation(text, piece) for piece in pieces):
                 result += pieces
             else:
                 result.append((start, end))
         return result
+
+    def _split_at_a_join(self, text: str, start: int, end: int) -> list[tuple[int, int]]:
+        """The part in two at a join word between two citations, each with its year: "see Smith
+        2019, 45 and Lee 2020, 3" (#2857); else the part."""
+        for join in re.finditer(rf"\s+(?:{self.words.and_word}|&)\s+", text[start:end]):
+            pieces = [(start, start + join.start()), (start + join.end(), end)]
+            if all(self._is_citation(text, piece) for piece in pieces):
+                return pieces
+        return [(start, end)]
 
     def _named(self, text: str, parts: list[tuple[int, int]] | None) -> list[tuple[int, int]]:
         """The parts that are citations. One that a join word opens ("; and Lee, 2018") is
@@ -4409,8 +4453,11 @@ class _Rules:
         named = []
         previous = True  # the first part may open with one: "(e.g. ; and Lee, 2018)" (#415)
         for part in parts or ():
-            previous = self._is_citation(text, part) and (
-                previous or self.joined_part.match(text, part[0], part[1]) is None
+            # a note on the emphasis goes with the citation before it (#2857)
+            noted = named and previous and self.emphasis.fullmatch(text, part[0], part[1])
+            previous = bool(noted) or (
+                self._is_citation(text, part)
+                and (previous or self.joined_part.match(text, part[0], part[1]) is None)
             )
             if previous:
                 named.append(part)
@@ -4428,6 +4475,8 @@ class _Rules:
 
     def _is_citation(self, text: str, part: tuple[int, int]) -> bool:
         piece = text[part[0] : part[1]]
+        if self.same.fullmatch(piece):
+            return True
         match = self.part.match(piece)
         if match is None or not _no_period(piece):
             return False
@@ -4509,6 +4558,10 @@ class _Rules:
 
     def _part_authors(self, text: str, part: tuple[int, int]) -> tuple[int, int]:
         match = self.part.match(text[part[0] : part[1]])
+        if match is None and (same := self.same.fullmatch(text, part[0], part[1])):
+            return same.span("same")
+        if match is None and self.emphasis.fullmatch(text, part[0], part[1]):
+            return part
         if match is None:  # only called on parts the pattern matched
             raise ValueError(f"not a citation part: {text[part[0] : part[1]]!r}")
         return part[0] + match.start("authors"), part[0] + match.end("authors")
