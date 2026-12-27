@@ -853,7 +853,7 @@ issue = 253
 goal = "A label abbreviation before a link the links step removes is read as before what follows the link: 'Kap. https://x.org/a (ebd., S. 3)' kept 'Kap.', and a second run, without the link, read 'Kapitel' (PR #256)."
 language = "de"
 blocks = [{ kind = "paragraph", text = "Siehe Kap. https://x.org/a (ebd., S. 3)." }]
-expected = ["Siehe Kapitel (ebenda, Seite 3)."]
+expected = ["Siehe Kapitel."]
 
 # ---- #212 notices and footnotes in German (D-517 to D-524) ---------------------------------------
 
@@ -6535,7 +6535,7 @@ blocks = [
     { kind = "paragraph", text = "(ebd. (Smith, 2019); Scott 2020)" },
     { kind = "paragraph", text = "(Abb. 2; (Smith, 2019); Scott 2020)" },
 ]
-expected = ["(ebenda.)", "(Abbildung 2)"]
+expected = ["(Abbildung 2)"]
 
 [[case]]
 id = "de-implication-arrows-named-after-sei-naming-verbs-and-nouns"
@@ -12288,6 +12288,29 @@ expected = [
 ]
 
 [[case]]
+id = "de-english-names-with-their-small-words"
+audit = 0
+issue = 2853
+language = "de"
+goal = "a German text defines an English name with its English small words, \"of\", \"on\", \"and\", \"for\", as it does one without them (#2853)"
+blocks = [
+    { kind = "paragraph", text = "Das Intergovernmental Panel on Climate Change (IPCC) definiert den Begriff." },
+    { kind = "paragraph", text = "Das Institute of Electrical and Electronics Engineers (IEEE) legt die Norm fest." },
+    { kind = "paragraph", text = "Die Organisation for Economic Co-operation and Development (OECD) misst das." },
+    { kind = "paragraph", text = "Die World Health Organization (WHO) warnt." },
+    { kind = "paragraph", text = "Die Gesellschaft für Informatik (GI) tagt." },
+    { kind = "paragraph", text = "Das Haus in Bonn (HB) steht noch." },
+]
+expected = [
+    "Das Intergovernmental Panel on Climate Change, kurz IPCC, definiert den Begriff.",
+    "Das Institute of Electrical and Electronics Engineers, kurz IEEE, legt die Norm fest.",
+    "Die Organisation for Economic Co-operation and Development, kurz OECD, misst das.",
+    "Die World Health Organization, kurz WHO, warnt.",
+    "Die Gesellschaft für Informatik, kurz GI, tagt.",
+    "Das Haus in Bonn (HB) steht noch.",
+]
+
+[[case]]
 id = "de-second-run-ratio-ruler-and-nested-bracket"
 audit = 0
 issue = 2838
@@ -12327,4 +12350,68 @@ expected = [
     "Ludwig der Vierte mal 3",
     "Ludwig der Vierte gleich 3",
     "Kapitel 4 gleich 3",
+]
+
+[[case]]
+id = "de-citations-of-the-same-place-and-more-places"
+audit = 0
+issue = 2857
+language = "de"
+goal = "„ebd.“ in einer Klammer steht für den Beleg davor und entfällt wie er; Band, Abbildung, „A 51“ und eine Angabe zur Hervorhebung sind Teil des Belegs (#2857)"
+blocks = [
+    { kind = "paragraph", text = "Das ist belegt (ebd., 45)." },
+    { kind = "paragraph", text = "Das ist belegt (ebd.)." },
+    { kind = "paragraph", text = "Das ist belegt (ebd., S. 45)." },
+    { kind = "paragraph", text = "Das ist belegt (ebenda, 45f.)." },
+    { kind = "paragraph", text = "Das ist belegt (a. a. O., 45)." },
+    { kind = "paragraph", text = "Das ist belegt (vgl. ebd., 45)." },
+    { kind = "paragraph", text = "Das ist belegt (ebd., 45; Ott 2021, 83)." },
+    { kind = "paragraph", text = "Das ist belegt (Kant 1781, A 51)." },
+    { kind = "paragraph", text = "Das ist belegt (Kant 1787, A 51/B 75)." },
+    { kind = "paragraph", text = "Das ist belegt (Ott 2021, Bd. 2, 83)." },
+    { kind = "paragraph", text = "Das ist belegt (ebd. 45)." },
+    { kind = "paragraph", text = "Das ist belegt (Ott 2021, Abb. 3)." },
+    { kind = "paragraph", text = "Das ist belegt (Ott 2021, 83, Herv. i. O.)." },
+    { kind = "paragraph", text = "Das ist belegt (Ott 2021, 83, Hervorhebung im Original)." },
+    { kind = "paragraph", text = "Das ist belegt (Ott 2021, 83; Herv. d. Verf.)." },
+    { kind = "paragraph", text = "Das ist belegt (ebd., 45, Herv. i. O.)." },
+    { kind = "paragraph", text = "Das ist belegt (vgl. Ott 2021, 83 und Page 2013, 4)." },
+]
+expected = [
+    "Das ist belegt.",
+    "Das ist belegt.",
+    "Das ist belegt.",
+    "Das ist belegt.",
+    "Das ist belegt.",
+    "Das ist belegt.",
+    "Das ist belegt.",
+    "Das ist belegt.",
+    "Das ist belegt.",
+    "Das ist belegt.",
+    "Das ist belegt.",
+    "Das ist belegt.",
+    "Das ist belegt.",
+    "Das ist belegt.",
+    "Das ist belegt.",
+    "Das ist belegt.",
+    "Das ist belegt.",
+]
+
+[[case]]
+id = "de-same-place-that-stays"
+audit = 0
+issue = 2857
+language = "de"
+goal = "Außerhalb einer Klammer, mit anderen Wörtern und als Hinweis auf die Übersetzung bleibt es stehen (#2857)"
+blocks = [
+    { kind = "paragraph", text = "Das steht ebd. auf der ersten Seite." },
+    { kind = "paragraph", text = "Er wohnte dort (ebenda starb er) lange." },
+    { kind = "paragraph", text = "Das ist belegt (Ott 2021, 83, eigene Übersetzung)." },
+    { kind = "paragraph", text = "Das ist wichtig (Hervorhebung im Original)." },
+]
+expected = [
+    "Das steht ebenda auf der ersten Seite.",
+    "Er wohnte dort (ebenda starb er) lange.",
+    "Das ist belegt (Ott 2021, 83, eigene Übersetzung).",
+    "Das ist wichtig (Hervorhebung im Original).",
 ]

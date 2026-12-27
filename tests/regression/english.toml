@@ -8181,7 +8181,7 @@ blocks = [
     { kind = "paragraph", text = "(ibid. (Smith, 2019); Scott 2020)" },
     { kind = "paragraph", text = "(Fig. 2; (Smith, 2019); Scott 2020)" },
 ]
-expected = ["(ibid.)", "(Figure 2)"]
+expected = ["(Figure 2)"]
 
 [[case]]
 id = "line-end-hyphen-a-document-with-19-joins-its-spelling-settles-takes-no-veto"
@@ -14407,6 +14407,23 @@ expected = [
 ]
 
 [[case]]
+id = "definitions-with-on"
+audit = 0
+issue = 2853
+language = "en"
+goal = "\"on\" is a small word of a long form, as \"of\" and \"for\" are (#2853)"
+blocks = [
+    { kind = "paragraph", text = "The Intergovernmental Panel on Climate Change (IPCC) defines the term." },
+    { kind = "paragraph", text = "The International Joint Conference on Neural Networks (IJCNN) met." },
+    { kind = "paragraph", text = "The panel depends on climate models (PMX) here." },
+]
+expected = [
+    "The Intergovernmental Panel on Climate Change, abbreviated as IPCC, defines the term.",
+    "The International Joint Conference on Neural Networks, abbreviated as IJCNN, met.",
+    "The panel depends on climate models (PMX) here.",
+]
+
+[[case]]
 id = "second-run-nested-bracket-and-joined-accent"
 audit = 0
 issue = 2838
@@ -14438,4 +14455,58 @@ expected = [
     "Let A is defined as B here.",
     "We set Ô0X here.",
     "We set O-hat 0 here.",
+]
+
+[[case]]
+id = "citations-of-the-same-place-and-more-places"
+audit = 0
+issue = 2857
+language = "en"
+goal = "A bracketed 'ibid.' stands for the citation before it and goes as it does; a volume, a figure, 'A 51' and a note on the emphasis belong to the citation (#2857)"
+blocks = [
+    { kind = "paragraph", text = "This is shown (ibid., 45)." },
+    { kind = "paragraph", text = "This is shown (ibid.)." },
+    { kind = "paragraph", text = "This is shown (Ibid., p. 45)." },
+    { kind = "paragraph", text = "This is shown (see ibid., 45)." },
+    { kind = "paragraph", text = "This is shown (ibid., 45; Lee 2020, 3)." },
+    { kind = "paragraph", text = "This is shown (Kant 1781, A 51)." },
+    { kind = "paragraph", text = "This is shown (Smith 2019, vol. 2, 45)." },
+    { kind = "paragraph", text = "This is shown (Smith 2019, Fig. 3)." },
+    { kind = "paragraph", text = "This is shown (Smith 2019, table 2)." },
+    { kind = "paragraph", text = "This is shown (Smith 2019, 45, my emphasis)." },
+    { kind = "paragraph", text = "This is shown (Smith 2019, 45; emphasis added)." },
+    { kind = "paragraph", text = "This is shown (Smith 2019, 45, emphasis in original)." },
+    { kind = "paragraph", text = "This is shown (see Smith 2019, 45 and Lee 2020, 3)." },
+]
+expected = [
+    "This is shown.",
+    "This is shown.",
+    "This is shown.",
+    "This is shown.",
+    "This is shown.",
+    "This is shown.",
+    "This is shown.",
+    "This is shown.",
+    "This is shown.",
+    "This is shown.",
+    "This is shown.",
+    "This is shown.",
+    "This is shown.",
+]
+
+[[case]]
+id = "same-place-that-stays"
+audit = 0
+issue = 2857
+language = "en"
+goal = "Outside a bracket, with other words, and a note on the translation stay (#2857)"
+blocks = [
+    { kind = "paragraph", text = "This is shown (Smith 2019, 45, my translation)." },
+    { kind = "paragraph", text = "This matters (emphasis added)." },
+    { kind = "paragraph", text = "He lived there (ibid. he died) long." },
+]
+expected = [
+    "This is shown (Smith 2019, 45, my translation).",
+    "This matters (emphasis added).",
+    "He lived there (ibid. he died) long.",
 ]
