@@ -61,7 +61,7 @@ from sci2audio.textprep.amounts_de import amounts_de
 from sci2audio.textprep.charges import signs_read
 from sci2audio.textprep.fraction_units import fractions_in_compounds, fractions_with_units
 from sci2audio.textprep.lab_amounts import lab_amounts
-from sci2audio.textprep.measures import per_body_surface, primes_read, rates_by_area
+from sci2audio.textprep.measures import per_body_surface, primes_read, rates_by_area, running_times
 from sci2audio.textprep.money import amounts_before_de
 from sci2audio.textprep.notation import (
     AFTER_A_POWER,
@@ -1570,7 +1570,7 @@ def _bare_ending(text: str, start: int, noun: str, after: str) -> str | None:
 
 # "25,- \u20ac": a price with no cents, the dash in their place
 _WHOLE_PRICE = re.compile(
-    r"(?<![\w.,/:-])(?P<euros>\d{1,3}(?:\.\d{3})*|\d+),[-\u2013\u2014]{1,2}\s?(?:\u20ac|EUR(?!\w)|Euro(?!\w))"
+    r"(?<![\w.,/:-])(?P<euros>\d{1,3}(?:\.\d{3})*|\d+),[-\u2013\u2014]{1,2}\s?(?:\u20ac|EUR(?!\w)|Euro(?!\w)|(?P<mark>DM(?!\w)))"
 )
 
 
@@ -1579,7 +1579,7 @@ def _whole_prices(text: str) -> list[Candidate]:
     return [
         Candidate(*m.span(), words, f'price "{m.group()}" read as "{words}"')
         for m in _WHOLE_PRICE.finditer(text)
-        for words in [f"{m['euros'].replace('.', '')} Euro"]
+        for words in [f"{m['euros'].replace('.', '')} {'D-Mark' if m['mark'] else 'Euro'}"]
     ]
 
 
@@ -2877,6 +2877,7 @@ def find_numbers_de(
             *_whole_prices(text),
             *signs_read(text),
             *primes_read(text, "de"),
+            *running_times(text, "de"),
             *fractions_with_units(text, "de"),
             *fractions_in_compounds(text),
             *per_body_surface(text, "de"),

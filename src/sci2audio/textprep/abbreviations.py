@@ -316,7 +316,7 @@ _ERA = re.compile(r"\s(?:BCE?|CE|AD)\b")  # "the 12th c. BC" goes on
 
 
 # prepositions, which end no sentence: "Zit. n. Meier", "Institut f. Physik" (#2876)
-_GOES_ON = frozenset({"f\u00fcr", "zitiert nach", "Zitiert nach"})
+_GOES_ON = frozenset({"f\u00fcr", "zitiert nach", "Zitiert nach", "wegen"})
 
 
 def _short_forms(

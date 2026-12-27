@@ -615,6 +615,12 @@ before = "anything"
 can_end_sentence = true
 
 [[abbreviation]]
+printed = ["Kto.-Nr."]
+reads = "Kontonummer"
+before = "anything"
+exact_case = true
+
+[[abbreviation]]
 printed = ["Tel.-Nr."]
 reads = "Telefonnummer"
 before = "anything"

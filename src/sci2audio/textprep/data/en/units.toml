@@ -798,3 +798,8 @@ plural = "gigabits per second"
 printed = ["Tbit/s", "Tbps"]
 singular = "terabit per second"
 plural = "terabits per second"
+
+[[unit]]
+printed = ["ha"]
+singular = "hectare"
+plural = "hectares"

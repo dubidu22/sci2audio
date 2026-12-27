@@ -74,6 +74,38 @@ _DOSED = (
 )
 _ENGLISH = (
     _AND_MORE,
+    # "7 lbs. 3 oz.", "2 hrs. 30 min." (#2878)
+    (re.compile(r"(?<=\d)\slbs?(?P<short>\.)(?=\s\d{1,2}\soz)"), ""),
+    (re.compile(r"(?<=\d)\s(?:hrs?|h)(?P<short>\.)(?=\s\d{1,2}\smin)"), ""),
+    (re.compile(r"(?<=\d)\smins?(?P<short>\.)(?=\s\d{1,2}\ssec)"), ""),
+    (
+        re.compile(
+            r"(?<=\d)(?P<short>m)(?=\s(?:people|users|inhabitants|residents|children|women|men"
+            r"|workers|voters|adults|jobs|households|customers|copies|refugees|deaths|years)(?!\w))"
+        ),
+        " million",
+    ),
+    *(
+        (re.compile(rf"(?<=\d)(?P<short>\u00a2/{unit})(?!\w)"), f" cents per {name}")
+        for unit, name in (
+            ("g", "gram"),
+            ("kg", "kilogram"),
+            ("L", "litre"),
+            ("min", "minute"),
+            ("kWh", "kilowatt hour"),
+            ("mile", "mile"),
+        )
+    ),
+    # the pace of a run: "4:30 min/mile", "5:30 min/km" (#2878)
+    (re.compile(r"(?<=\d:\d\d\smin)(?P<short>/mi(?:le)?)(?!\w)"), " per mile"),
+    (re.compile(r"(?<=\d:\d\d\smin)(?P<short>/km)(?!\w)"), " per kilometre"),
+    (re.compile(r"(?<=\d\s)(?P<short>figs\.)"), "figures"),
+    (re.compile(r"(?<=\bpercentage\s)(?P<short>pts?\.?)(?!\w)"), "points"),
+    (re.compile(r"(?<![\w.])(?P<short>no\.)(?=\sof\s)"), "number"),
+    (re.compile(r"\b[A-Z][a-z]+\s(?P<short>St\.)(?=\s[a-z(]|[,;)])"), "Street"),
+    (re.compile(r"(?<![\w.])(?P<short>bldg\.)"), "building"),
+    (re.compile(r"(?<![\w.])(?P<short>govt\.)"), "government"),
+    (re.compile(r"(?<![\w.])(?P<short>misc\.)"), "miscellaneous"),
     # "$15/head" (#2876)
     (
         re.compile(
@@ -155,7 +187,10 @@ _ENGLISH = (
     ),
     (re.compile(r"(?<![\w/.,-])(?P<short>1/10th)(?![\w/-])"), "one tenth"),
     (re.compile(r"(?<![\w/.,-])(?P<short>1/100th)(?![\w/-])"), "one hundredth"),
-    (re.compile(r"(?<![\w.,])(?!1\u00a2)\d{1,2}(?P<short>[ \u00a0]?\u00a2)(?!\w)"), " cents"),
+    (
+        re.compile(r"(?<![\w.,])(?!1\u00a2)\d{1,2}(?P<short>[ \u00a0]?\u00a2)(?!\w|/[a-zA-Z])"),
+        " cents",
+    ),
     # "09:30 h", "the 2nd/3rd grade" (#2771)
     (re.compile(r"(?<=\d:\d\d\s)(?P<short>h)(?![\w/])"), "hours"),
     (
@@ -182,7 +217,6 @@ _ENGLISH = (
     (re.compile(r"\b[Oo]p\.\s?\d+,?\s(?P<short>[Nn]o\.)(?=\s?\d)"), "number"),
     (re.compile(r"(?<!\w)(?P<short>Yr)(?=\s(?:[1-9]|1[0-3])(?![\w.,]\w))"), "Year"),
     (re.compile(r"(?<=\d:\d\d\s)(?P<short>hrs\.?)(?!\w)"), "hours"),
-    (re.compile(r"(?<=\b[Tt]he\s)(?P<short>no\.)(?=\sof\s)"), "number"),
     (re.compile(r"(?<=\b[Tt]he\s)(?P<short>m\.\s?p\.)(?=\s[a-z\d])"), "melting point"),
     (re.compile(r"(?<=\b[Tt]he\s)(?P<short>b\.\s?p\.)(?=\s[a-z\d])"), "boiling point"),
     (
@@ -281,6 +315,37 @@ _FORMER = (
     r"|\w*[Kk]anzler(?:in)?|\w*[Pp]räsident(?:in)?|Staatssekretär(?:in)?)\s"
 )
 _GERMAN = (
+    (re.compile(r"(?<=\d:\d\d\smin)(?P<short>/km)(?!\w)"), " pro Kilometer"),
+    # "S. 3, Z. 5", "3,50 DM", "gegr. 1900", "wg. Krankheit" (#2878)
+    (
+        re.compile(
+            r"\b(?:S\.|Seite|Sp\.|Spalte)\s\d+,\s(?P<short>Z\.)(?=\s?\d+\s?(?:[\u2013-]|bis|und|u\.)\s?\d)"
+        ),
+        "Zeilen",
+    ),
+    (
+        re.compile(
+            r"\b(?:S\.|Seite|Sp\.|Spalte)\s\d+,\s(?P<short>Z\.)(?=\s?\d+(?!\s?(?:[\u2013-]|bis|und|u\.)\s?\d|\d))"
+        ),
+        "Zeile",
+    ),
+    (
+        re.compile(
+            r"(?:(?<=\d\s)|(?<=Mio\.\s)|(?<=Mrd\.\s))(?<!yp.\d\s)(?<!T\d\s)(?P<short>DM)(?![\w-])"
+        ),
+        "D-Mark",
+    ),
+    (re.compile(r"(?:(?<=\d\s)|(?<=Mio\.\s))(?P<short>Ew\.)"), "Einwohner"),
+    (re.compile(r"(?<![\w.])(?P<short>gegr\.)(?=\s(?:\d|im\s|am\s|von\s|durch\s))"), "gegründet"),
+    (re.compile(r"(?<![\w.])(?P<short>erb\.)(?=\s(?:\d|im\s|am\s|von\s|durch\s))"), "erbaut"),
+    (re.compile(r"(?<![\w.])(?P<short>wg\.)(?=\s(?:[A-ZÄÖÜ]|de[rs]\s|einer))"), "wegen"),
+    (re.compile(r"(?<![\w.])(?P<short>zzt\.)"), "zurzeit"),
+    (re.compile(r"(?<![\w.])(?P<short>Zzt\.)"), "Zurzeit"),
+    (re.compile(r"(?<=\bmit\s\d\s)(?P<short>Zi\.)"), "Zimmern"),
+    (re.compile(r"(?<=\d\s)(?<!\bmit\s\d\s)(?P<short>Zi\.)"), "Zimmer"),
+    (re.compile(r"(?<![\w.-])(?P<short>Whg\.)"), "Wohnung"),
+    (re.compile(r"(?<=\d\s)(?P<short>Pkte\.)"), "Punkte"),
+    (re.compile(r"(?<![\w.])(?P<short>Tel\.)(?=:?\s?[\d+(])"), "Telefon"),
     # "15 \u20ac/Pers.", "Zit. n. Meier", "Bundesamt f. Statistik" (#2876)
     (re.compile(r"(?<![\w.])(?P<short>Zit\.\sn\.)(?=\s)"), "Zitiert nach"),
     (re.compile(r"(?<![\w.])(?P<short>zit\.\sn\.)(?=\s)"), "zitiert nach"),

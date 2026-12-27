@@ -11940,7 +11940,7 @@ id = "de-dauern-und-gezaehlte-brueche"
 audit = 0
 issue = 2810
 language = "de"
-goal = "Ein Zahlenpaar mit Doppelpunkt vor Minuten oder Stunden ist eine Zeit und bleibt; ein Bruch vor Gezähltem wird \"von\" gelesen, vor einem Artikel als Bruch (#2810)."
+goal = "Ein Zahlenpaar mit Doppelpunkt vor Minuten oder Stunden ist eine Zeit, kein Verhältnis (benannt seit #2878); ein Bruch vor Gezähltem wird \"von\" gelesen, vor einem Artikel als Bruch (#2810)."
 blocks = [
     { kind = "paragraph", text = "Es dauerte 23:45 Minuten." },
     { kind = "paragraph", text = "Es dauerte 2:15 Stunden." },
@@ -11950,7 +11950,7 @@ blocks = [
     { kind = "paragraph", text = "Das Verhältnis sank von 3:1 auf 2:1." },
 ]
 expected = [
-    "Es dauerte 23:45 Minuten.",
+    "Es dauerte 23 Minuten 45 Sekunden.",
     "Es dauerte 2:15 Stunden.",
     "Er erreichte 7 von 10 Punkten.",
     "Dabei starben 7 von 10 Patienten.",
@@ -12674,4 +12674,56 @@ expected = [
     "Vom dritten Januar bis fünften März 2020 war zu.",
     "Zitiert nach Meier 2003.",
     "Das Bundesamt für Statistik zählt.",
+]
+
+[[case]]
+id = "de-running-times"
+audit = 0
+issue = 2878
+language = "de"
+goal = "Eine Zeit vor „min“ oder „h“ ist eine Dauer (#2878)"
+blocks = [
+    { kind = "paragraph", text = "Er lief es in 45:30 min." },
+    { kind = "paragraph", text = "Nach 1:02:30 h war Schluss." },
+    { kind = "paragraph", text = "Das Treffen begann um 14:30 h." },
+    { kind = "paragraph", text = "Er lief 5:30 min/km im Schnitt." },
+]
+expected = [
+    "Er lief es in 45 Minuten 30 Sekunden.",
+    "Nach 1 Stunde 2 Minuten 30 Sekunden war Schluss.",
+    "Das Treffen begann um 14 Uhr 30.",
+    "Er lief 5 Minuten 30 Sekunden pro Kilometer im Schnitt.",
+]
+
+[[case]]
+id = "de-marks-lines-and-everyday-short-forms"
+audit = 0
+issue = 2878
+language = "de"
+goal = "D-Mark, Zeilen und Alltagskürzel, wo die Umgebung sie sicher macht (#2878)"
+blocks = [
+    { kind = "paragraph", text = "Er zahlte 3,- DM." },
+    { kind = "paragraph", text = "Er zahlte 3,50 DM dafür." },
+    { kind = "paragraph", text = "Der Typ 2 DM ist häufig." },
+    { kind = "paragraph", text = "Siehe S. 3, Z. 5." },
+    { kind = "paragraph", text = "Siehe Sp. 2, Z. 5–10." },
+    { kind = "paragraph", text = "Die Stadt hatte 10.000 Ew. im Jahr 1905." },
+    { kind = "paragraph", text = "Der Verein, gegr. 1900, wuchs." },
+    { kind = "paragraph", text = "Er fehlte wg. Krankheit." },
+    { kind = "paragraph", text = "Er ist zzt. krank." },
+    { kind = "paragraph", text = "Eine Whg. mit 3 Zi. ist frei." },
+    { kind = "paragraph", text = "Die Kto.-Nr. fehlt." },
+]
+expected = [
+    "Er zahlte 3 D-Mark.",
+    "Er zahlte 3 Komma 5 0 D-Mark dafür.",
+    "Der Typ 2 DM ist häufig.",
+    "Siehe Seite 3, Zeile 5.",
+    "Siehe Spalte 2, Zeilen 5 bis 10.",
+    "Die Stadt hatte 10000 Einwohner im Jahr 19 hundert 5.",
+    "Der Verein, gegründet 19 hundert, wuchs.",
+    "Er fehlte wegen Krankheit.",
+    "Er ist zurzeit krank.",
+    "Eine Wohnung mit 3 Zimmern ist frei.",
+    "Die Kontonummer fehlt.",
 ]
