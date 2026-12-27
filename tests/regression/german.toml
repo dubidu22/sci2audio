@@ -12309,3 +12309,28 @@ expected = [
     "Die Gesellschaft für Informatik, kurz GI, tagt.",
     "Das Haus in Bonn (HB) steht noch.",
 ]
+
+[[case]]
+id = "de-second-run-ratio-ruler-and-nested-bracket"
+audit = 0
+issue = 2838
+language = "de"
+goal = "read the same on a second run (#2838, #2841, #2843): a ratio before a unit in slanted letters stays as before a plain one, a decimal without its zero ends no ruler's number, and a bracket that gives the short form's own long form is no second definition"
+blocks = [
+    { kind = "paragraph", text = "Bei 1:1 𝑝M blieb es." },
+    { kind = "paragraph", text = "Bei 1:2 𝑚 Tiefe." },
+    { kind = "paragraph", text = "Das Verhältnis 1:2 𝑥 blieb." },
+    { kind = "paragraph", text = "Ludwig IV .45–1" },
+    { kind = "paragraph", text = "Kapitel IV .45 folgt." },
+    { kind = "paragraph", text = "TLS (TLS (Transport-Layer-Security) )" },
+    { kind = "paragraph", text = "Der Wert 1𝑥´a blieb." },
+]
+expected = [
+    "Bei 1:1 pM blieb es.",
+    "Bei 1:2 m Tiefe.",
+    "Das Verhältnis 1 zu 2 x blieb.",
+    "Ludwig der Vierte 0 Komma 4 5 bis 1",
+    "Kapitel 4 0 Komma 4 5 folgt.",
+    "Transport-Layer-Security (TLS, kurz für Transport-Layer-Security )",
+    "Der Wert 1xá blieb.",
+]

@@ -240,6 +240,8 @@ def find_definitions(text: str, language: str) -> list[Definition]:
         end = _closed(text, match.end())
         if end is None:
             continue
+        if text.startswith(SHORT_FIRST_BRIDGES[language.split("-", 1)[0].lower()], match.end()):
+            continue  # "(TLS, short for ...)": this step's own words for a bracket in it (#2838)
         words = _words_before(plain, match.start())
         listed: list[_Word | None] | None = None
         for short, plural in _short_forms(held):

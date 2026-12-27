@@ -391,6 +391,11 @@ def _slanted_variables(text: str, language: str) -> frozenset[int]:
         plain = list(text)
         for at in letters:
             plain[at] = unicodedata.normalize("NFKC", text[at])
+            # an accent after it that joins the next letter makes one word of both, no unit:
+            # "1𝑥´a" is "1xá" (#2843)
+            joins = _accent(text, at + 1, None) if text[at + 1 : at + 2] in ACCENTS else None
+            if joins is not None and joins.kind == "accent":
+                plain[at + 1] = joins.replacement[0]
         found = readings_of("units", "".join(plain), language)
         starts = {reading.start for reading in found}
         return {at for at in letters if at in starts}
