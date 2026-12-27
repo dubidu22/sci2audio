@@ -12823,3 +12823,57 @@ expected = [
     "zweiter Weltkrieg und Nachkriegszeit",
     "Friedrich, König von Preußen, starb.",
 ]
+
+[[case]]
+id = "de-kurzformen-aus-dem-labor"
+audit = 0
+issue = 2884
+language = "de"
+goal = "Kürzel aus Klinik, Labor und Bahnhof (#2884)"
+blocks = [
+    { kind = "paragraph", text = "Es waren 24 Pat. (14 w., 10 m.) dabei." },
+    { kind = "paragraph", text = "Das Seil ist 10 m. Danach endet es." },
+    { kind = "paragraph", text = "Der Zug fährt ab Gl. 7." },
+    { kind = "paragraph", text = "Der ICE steht auf Gl. 12." },
+    { kind = "paragraph", text = "Das folgt aus Gl. 3 direkt." },
+    { kind = "paragraph", text = "Er lief die Meile in 3:59,4." },
+    { kind = "paragraph", text = "Sie gewann in 1:01,25." },
+    { kind = "paragraph", text = "Es kamen 6 Pers. (2 m., 3 w., 1 d.) dazu." },
+    { kind = "paragraph", text = "Die Ausb. betrug 78 % d. Th." },
+    { kind = "paragraph", text = "Dazu kamen 2 Äq. NaOH." },
+    { kind = "paragraph", text = "Der Schmelzpkt. liegt bei 156 °C." },
+]
+expected = [
+    "Es waren 24 Patienten (14 weiblich, 10 männlich) dabei.",
+    "Das Seil ist 10 Meter. Danach endet es.",
+    "Der Zug fährt ab Gleis 7.",
+    "Der ICE steht auf Gleis 12.",
+    "Das folgt aus Gleichung 3 direkt.",
+    "Er lief die Meile in 3 Minuten 59 Komma 4.",
+    "Sie gewann in 1 Minute 1 Komma 2 5.",
+    "Es kamen 6 Personen (2 männlich, 3 weiblich, 1 divers) dazu.",
+    "Die Ausbeute betrug 78 Prozent der Theorie.",
+    "Dazu kamen 2 Äquivalente NaOH.",
+    "Der Schmelzpunkt liegt bei 156 Grad Celsius.",
+]
+
+[[case]]
+id = "de-kurzformen-aus-den-nachrichten"
+audit = 0
+issue = 2884
+language = "de"
+goal = "Kürzel aus Nachrichten (#2884)"
+blocks = [
+    { kind = "paragraph", text = "In Dtl. leben viele." },
+    { kind = "paragraph", text = "Laut Statist. Bundesamt stimmt das." },
+    { kind = "paragraph", text = "Das Statist. Bundesamt zählt." },
+    { kind = "paragraph", text = "Die EU-Komm. klagt." },
+    { kind = "paragraph", text = "Sie liegt auf Pl. 3 der Tabelle." },
+]
+expected = [
+    "In Deutschland leben viele.",
+    "Laut Statistischem Bundesamt stimmt das.",
+    "Das Statistische Bundesamt zählt.",
+    "Die EU-Kommission klagt.",
+    "Sie liegt auf Platz 3 der Tabelle.",
+]

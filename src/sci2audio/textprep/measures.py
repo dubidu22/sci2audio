@@ -210,9 +210,34 @@ _RUNNING_WORDS = {
 }
 
 
+# "ran the mile in 3:59.4": a race time, told by its verb or noun; "a ratio of 1:12.5" is none
+# (#2884). The seconds are left, so a second run finds the same number
+_RACE = re.compile(
+    r"\b(?:[Rr]an|[Rr]uns?|won|wins|finish\w*|clocked|swam|rowed|skated|cycled|(?:[Bb]est|[Rr]ecord|[Rr]ace|[Ll]ap)"
+    r"\stimes?|[Rr]ecord|miles?|marathon|lief|l\u00e4uft|gewann|siegte|schwamm|(?:Best|Sieger|Lauf|Renn)?[Zz]eit"
+    r"|(?:Welt|Landes)?[Rr]ekord|Meile|Marathon)(?!\w)[^.;:!?]{0,50}(?<!\w)"
+    r"(?P<m>\d{1,2})(?P<colon>:)(?P<s>[0-5]\d)[.,](?P<rest>\d{1,2})(?![\w:/]|[.,]\d|\s?(?:min|h|s)(?!\w))"
+)
+
+
+def _race_times(text: str, language: str) -> Iterator[Candidate]:
+    for match in _RACE.finditer(text):
+        one, many = _RUNNING_WORDS[language][1]
+        said = one if match["m"] == "1" else many
+        end = match.end("colon")
+        if match["s"][0] == "0":  # "1:01.25" is "1 minute 1.25"
+            end += 1
+            if language == "de":  # which no other rule reads right after the colon
+                seconds = f"{int(match['s'])} Komma {' '.join(match['rest'])}"
+                end, said = match.end(), f"{said} {seconds}"
+        after = "" if end == match.end() else " "
+        yield Candidate(match.start("colon"), end, f" {said}{after}", "a race time")
+
+
 def running_times(text: str, language: str) -> Iterator[Candidate]:
     """The durations of `text` with their hours, minutes and seconds named, one before "to" or
     "and" too: "from 2:30 to 3:45 min"."""
+    yield from _race_times(text, language)
     for match in _RUNNING[language].finditer(text):
         first = None
         if match["h"] is None:

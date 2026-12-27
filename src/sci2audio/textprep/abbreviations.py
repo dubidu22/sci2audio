@@ -322,7 +322,7 @@ _GOES_ON = frozenset(
 
 
 # a noun follows, which only a word that opens sentences does not: "1 Pck. Hefe" (#2882)
-_BEFORE_A_NOUN = frozenset({"P\u00e4ckchen"})
+_BEFORE_A_NOUN = frozenset({"P\u00e4ckchen", "\u00c4quivalente", "\u00c4quivalent"})
 
 
 def _short_forms(
