@@ -138,7 +138,7 @@
 # ---
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[arxiv2026-qiu-bilevel]
   dict({
-    'abbreviations: accepted': 44,
+    'abbreviations: accepted': 47,
     'acronyms: accepted': 324,
     'characters: accepted': 94,
     'characters: set-aside': 96,
