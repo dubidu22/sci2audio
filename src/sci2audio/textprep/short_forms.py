@@ -59,6 +59,12 @@ _OFTEN = (
     r"|more|faster|larger|greater)(?!\w))"
 )
 _ENGLISH = (
+    # "the #1 cause", "1st-3rd grade" (#2832)
+    (re.compile(r"(?<![\w&#/])(?P<short>#)(?=[1-9]\d{0,2}(?![\w.,/-]\w|\w))"), "number "),
+    (
+        re.compile(r"(?<![\w-])\d+(?:st|nd|rd|th)(?P<short>-)(?=\d+(?:st|nd|rd|th)(?![\w-]))"),
+        " to ",
+    ),
     # "Univ. of Oslo", "Dept. of Health", "No. of patients", "Vit. D" (#2828)
     (re.compile(r"(?<![\w.])(?P<short>Univ\.)(?=\sof\s)"), "University"),
     (re.compile(r"(?<![\w.])(?P<short>Dept\.)(?=\sof\s)"), "Department"),

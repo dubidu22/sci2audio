@@ -12089,3 +12089,30 @@ expected = [
     "Siehe Lee, vergleiche auch Kapitel 3.",
     "Es kamen 10 000 Personen.",
 ]
+
+[[case]]
+id = "de-alter-in-jahren-und-quadratmeter"
+audit = 0
+issue = 2832
+language = "de"
+goal = "\"J.\" nach einem Alter ist \"Jahre\", nicht \"Joule\", außer wo von Energie die Rede ist; \"qm\", \"230 V/50 Hz\" und \"l/100 km\" werden gelesen (#2832)."
+blocks = [
+    { kind = "paragraph", text = "Die Teilnahme war möglich ab 18 J." },
+    { kind = "paragraph", text = "Das Alter war M = 23,4 J. Danach kam mehr." },
+    { kind = "paragraph", text = "Einbezogen: 18–65 J." },
+    { kind = "paragraph", text = "Die Energie lag unter 5 J." },
+    { kind = "paragraph", text = "Das Gerät braucht 230 V/50 Hz." },
+    { kind = "paragraph", text = "Es braucht 7,5 l/100 km im Mittel." },
+    { kind = "paragraph", text = "Die Wohnung hat 80 qm." },
+    { kind = "paragraph", text = "Die Leitung hat 100 MBit/s." },
+]
+expected = [
+    "Die Teilnahme war möglich ab 18 Jahren.",
+    "Das Alter war M gleich 23 Komma 4 Jahre. Danach kam mehr.",
+    "Einbezogen: 18 bis 65 Jahre.",
+    "Die Energie lag unter 5 Joule.",
+    "Das Gerät braucht 230 Volt bei 50 Hertz.",
+    "Es braucht 7 Komma 5 Liter pro 100 Kilometer im Mittel.",
+    "Die Wohnung hat 80 Quadratmeter.",
+    "Die Leitung hat 100 Megabit pro Sekunde.",
+]

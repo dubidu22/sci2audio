@@ -14232,3 +14232,28 @@ expected = [
     "See Table 2 000 here.",
     "In 2019 300 people came.",
 ]
+
+[[case]]
+id = "square-units-mains-and-number-signs"
+audit = 0
+issue = 2832
+language = "en"
+goal = "\"sq m\" and \"sq. ft.\" read in full, as do \"230 V/50 Hz\", \"L/100 km\", \"#1\" and a range of ordinals (#2832)."
+blocks = [
+    { kind = "paragraph", text = "The flat has 80 sq m of space." },
+    { kind = "paragraph", text = "It is 900 sq. ft in all." },
+    { kind = "paragraph", text = "It is a 5 sq m room." },
+    { kind = "paragraph", text = "It needs 230 V/50 Hz here." },
+    { kind = "paragraph", text = "It uses 7.5 L/100 km." },
+    { kind = "paragraph", text = "Smoking is the #1 cause." },
+    { kind = "paragraph", text = "The 1st-3rd grade took part." },
+]
+expected = [
+    "The flat has 80 square metres of space.",
+    "It is 900 square feet in all.",
+    "It is a 5 square metre room.",
+    "It needs 230 volts at 50 hertz here.",
+    "It uses 7.5 litres per 100 kilometres.",
+    "Smoking is the number 1 cause.",
+    "The 1st to 3rd grade took part.",
+]
