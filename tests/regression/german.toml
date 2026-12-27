@@ -12591,3 +12591,20 @@ expected = [
     "Pfarrer im Ruhestand Kurz sprach.",
     "Neuburg a. D. liegt schön.",
 ]
+
+[[case]]
+id = "de-second-run-ruler-before-a-comparison"
+audit = 0
+issue = 2860
+language = "de"
+goal = "Ein Herrscher vor einem Vergleichszeichen liest sich in beiden Läufen gleich (#2860)"
+blocks = [
+    { kind = "paragraph", text = "Ludwig IV<1 ist kein Text." },
+    { kind = "paragraph", text = "Heinrich VIII > 2 auch nicht." },
+    { kind = "paragraph", text = "Ludwig XIV ≈ 5 ebenso." },
+]
+expected = [
+    "Ludwig der Vierte kleiner als 1 ist kein Text.",
+    "Heinrich der Achte größer als 2 auch nicht.",
+    "Ludwig der Vierzehnte ungefähr 5 ebenso.",
+]

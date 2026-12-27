@@ -14645,3 +14645,18 @@ expected = [
     "The psalter fills folios 12r to 13v and folio 20v.",
     "See Smith, p. 12 f. for this.",
 ]
+
+[[case]]
+id = "en-second-run-not-before-an-author-citation"
+audit = 0
+issue = 2860
+language = "en"
+goal = "'not' is read over a bracketed author-year citation too (#2860)"
+blocks = [
+    { kind = "paragraph", text = "Then ¬[Smith et al. 2019]A holds." },
+    { kind = "paragraph", text = "Then ¬[Smith, 2019; Lee, 2020]B holds." },
+]
+expected = [
+    "Then not A holds.",
+    "Then not B holds.",
+]

@@ -1071,8 +1071,11 @@ _BETWEEN = re.compile(
 _NUMBER_AHEAD = re.compile(r"[+\u2212-]?[.,]?\d")
 # "¬B": glued to a letter alone; before a bracket or a word it may have nothing to
 # negate, which the arrows' rule judges (#853, #1302), and so may one after "<", which stays
-# before a sign. A citation between goes ("¬[1]B", "¬(Smith, 2019)B")
-_CITED = r"(?:\[\d[\d\s,;.\u2013A-Za-z-]*\]|\([^()]{0,80}\d{4}[a-z]?\))"
+# before a sign. A citation between goes ("¬[1]B", "¬(Smith, 2019)B", "¬[Smith 2019]B")
+_CITED = (
+    r"(?:\[\d[\d\s,;.\u2013A-Za-z-]*\]|\([^()]{0,80}\d{4}[a-z]?\)"
+    r"|\[[A-Z][^\[\]()]{0,80}\s\d{4}[a-z]?\])"
+)
 # a letter with its mark in one character, which is read "I-hat" before a number too
 _HATTED = "".join(
     letter
