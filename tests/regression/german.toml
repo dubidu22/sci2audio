@@ -11853,3 +11853,26 @@ expected = [
     "Die Tagung (Berlin, Mai 2019) war groß.",
     "Es wurde gezeigt.",
 ]
+
+[[case]]
+id = "de-nummern-mit-ihrem-wort"
+audit = 0
+issue = 2806
+language = "de"
+goal = "Eine lange Zahl in Klammern bleibt nach dem Wort, das sie benennt, etwa Rufnummer oder Aktenzeichen; eine Fördernummer und eine Quelle entfallen (#2806)."
+blocks = [
+    { kind = "paragraph", text = "Die Rufnummer (0301234567) ist neu." },
+    { kind = "paragraph", text = "Die Postleitzahl (10115) liegt in Berlin." },
+    { kind = "paragraph", text = "Das Aktenzeichen (12345/19) fehlt." },
+    { kind = "paragraph", text = "Drücken Sie [1]." },
+    { kind = "paragraph", text = "Die DFG (527794) zahlte." },
+    { kind = "paragraph", text = "Das Modell [2] passt." },
+]
+expected = [
+    "Die Rufnummer (0301234567) ist neu.",
+    "Die Postleitzahl (10115) liegt in Berlin.",
+    "Das Aktenzeichen (12345/19) fehlt.",
+    "Drücken Sie [1].",
+    "Die DFG zahlte.",
+    "Das Modell passt.",
+]

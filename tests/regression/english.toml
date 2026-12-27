@@ -13997,3 +13997,28 @@ expected = [
     "It was shown.",
     "It was shown.",
 ]
+
+[[case]]
+id = "codes-and-numbers-their-word-names"
+audit = 0
+issue = 2806
+language = "en"
+goal = "A long number in brackets stays after the word that names it, a code or a flight, and a digit after \"press\" or \"option\"; a grant number and a source go (#2806)."
+blocks = [
+    { kind = "paragraph", text = "The code (A12345) is printed on it." },
+    { kind = "paragraph", text = "The flight (LH12345) was late." },
+    { kind = "paragraph", text = "The IGERT program (0801700) paid." },
+    { kind = "paragraph", text = "Press [1] to go on." },
+    { kind = "paragraph", text = "He chose option [2]." },
+    { kind = "paragraph", text = "The option [12] is known." },
+    { kind = "paragraph", text = "The source code [2] is open." },
+]
+expected = [
+    "The code (A12345) is printed on it.",
+    "The flight (LH12345) was late.",
+    "The IGERT program paid.",
+    "Press [1] to go on.",
+    "He chose option [2].",
+    "The option is known.",
+    "The source code is open.",
+]
