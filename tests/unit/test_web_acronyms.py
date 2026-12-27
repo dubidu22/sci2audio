@@ -238,6 +238,58 @@ def test_listen_builds_its_glossary_from_the_audiobook_not_the_last_analysis(
     assert len(re.findall(r'<span class="term" data-term="0">', page)) == 4
 
 
+def test_open_list_folder_creates_only_an_empty_list_on_request(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, config = server(tmp_path)
+    path = config.config_file.with_name("abbreviations.toml")
+    doc = analysed(client, NO_DEFINITION)
+    page = client.get(f"/documents/{doc}").text
+    assert "Open folder" in page
+    assert not path.exists()
+    opened: list[Path] = []
+    monkeypatch.setattr("sci2audio.web.api.open_config_folder", opened.append)
+    for existing in (None, "version=1\n# my own notes\n"):
+        if existing:
+            path.write_text(existing, encoding="utf-8")
+        response = client.post("/api/v1/abbreviations/folder", json={})
+        assert response.status_code == 204
+        assert path.read_text(encoding="utf-8") == (existing or "version = 1\n")
+    assert opened == [path.parent, path.parent]
+
+
+def test_invalid_list_can_be_corrected_or_skipped_for_one_analysis(tmp_path: Path) -> None:
+    client, config = server(tmp_path)
+    path = config.config_file.with_name("abbreviations.toml")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("version = 777", encoding="utf-8")
+    doc = upload(client, PAPER.encode(), "paper.md")["id"]
+    body = {"kind": "script", "document": doc}
+    assert client.post("/api/v1/jobs", json=body).status_code == 422
+    page = client.get(f"/documents/{doc}").text
+    assert "abbreviations.toml" in page
+    assert "expected version = 1" in page
+    job = client.post("/api/v1/jobs", json={**body, "ignore_personal": True}).json()
+    assert wait(client, job["id"])["state"] == "done"
+    assert client.post("/api/v1/jobs", json=body).status_code == 422
+    assert path.read_text(encoding="utf-8") == "version = 777"
+
+
+def test_listen_keeps_the_personal_meaning_from_the_audio_job(tmp_path: Path) -> None:
+    client, config = server(tmp_path)
+    path = config.config_file.with_name("abbreviations.toml")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        'version=1\n[[entry]]\nlanguage="en"\nshort="MLP"\nmeaning="my local phrase"\n',
+        encoding="utf-8",
+    )
+    doc = made(client, NO_DEFINITION)
+    path.write_text("version=1\n", encoding="utf-8")
+    panel = part(client.get(f"/documents/{doc}/listen").text, 'id="glossary"', "</section>")
+    assert "my local phrase" in panel
+    assert "My list" in panel
+
+
 def test_listen_in_german(tmp_path: Path) -> None:
     client, _config = server(tmp_path)
     doc = made(client)

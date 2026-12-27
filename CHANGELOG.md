@@ -4,6 +4,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+
+- In Prepare, open My abbreviations to keep a local list of your own meanings. The voice uses them where the paper gives no definition. Listen remembers the terms used to make each audiobook (#347).
+
 ### Changed
 
 - The Library explains how to check a first document without a voice and puts “Continue listening” beside your saved time. Prepare groups changes by what you’ll hear and shows an example of each (#2607, #2608, #2609).

@@ -50,6 +50,19 @@
 <section class="step" aria-labelledby="step-check">
 <header><h2 id="step-check" tabindex="-1"><span class="n">1</span> {{ t('document.step_check') }}</h2></header>
 <div class="body">
+{% if personal_list %}
+<details class="field" id="personal-list"{% if personal_list.problem %} open{% endif %}>
+  <summary>{{ t('glossary.personal') }}</summary>
+  <p class="hint">{{ t('glossary.file_hint') }}</p>
+  <p><code dir="auto">{{ personal_list.file }}</code></p>
+  {% if personal_list.problem %}<p class="error" role="alert">{{ t('glossary.invalid') }} <span lang="en">{{ personal_list.problem }}</span></p>{% endif %}
+  <p class="buttons">
+    <button class="sm" type="button" id="list-folder" disabled>{{ t('glossary.folder') }}</button>
+    <button class="sm" type="button" id="list-reload" disabled>{{ t('glossary.reload') }}</button>
+    <label><input id="ignore-personal" type="checkbox"> {{ t('glossary.ignore') }}</label>
+  </p>
+</details>
+{% endif %}
 {% if report %}
 <p id="summary" class="summary-line"><strong>{{ t('document.summary_chapters', n=chapters|length, chosen=chosen_chapters) }}</strong> {{ t('document.summary_edits', n=edit_count) }} {{ t('document.summary_heard', n=heard) }}</p>
 {% if report.unreadable %}{# a PDF whose text is glyph numbers (#442, #187) #}

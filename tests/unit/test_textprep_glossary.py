@@ -145,7 +145,8 @@ def test_a_short_form_with_two_long_forms_names_both_and_says_neither() -> None:
         ["introduced"],
         ["introduced"],
     ]
-    assert [t.defined_at.block for t in glossary.terms] == [0, 1]
+    assert len(glossary.terms) == 2
+    assert [t.defined_at.block for t in glossary.terms if t.defined_at] == [0, 1]
 
 
 def test_a_short_first_definition_is_introduced_at_its_short_form() -> None:
@@ -157,7 +158,9 @@ def test_a_short_first_definition_is_introduced_at_its_short_form() -> None:
 
 def test_a_term_on_a_later_page_names_its_page() -> None:
     run = run_of("A Title", DEFINED, pages={1: 2})
-    assert glossary_of(run).terms[0].defined_at.page == 2
+    at = glossary_of(run).terms[0].defined_at
+    assert at is not None
+    assert at.page == 2
 
 
 def test_a_listed_acronym_says_how_the_voice_says_it() -> None:
@@ -196,8 +199,8 @@ def test_the_data_round_trips_through_json() -> None:
 
 def test_an_unknown_version_is_refused_with_a_message_a_person_can_read() -> None:
     data = glossary_data(glossary_of(run_of(DEFINED)))
-    with pytest.raises(GlossaryError, match=r"version 2.*reads version 1"):
-        glossary_from_data({**data, "version": 2})
+    with pytest.raises(GlossaryError, match=r"version 3.*reads version 1 or 2"):
+        glossary_from_data({**data, "version": 3})
     with pytest.raises(GlossaryError, match="not a sci2audio glossary"):
         glossary_from_data({**data, "format": "something-else"})
     with pytest.raises(GlossaryError, match="not a sci2audio glossary"):
@@ -298,6 +301,7 @@ def test_any_text_gives_a_glossary_whose_uses_point_at_their_printed_forms(
     glossary = glossary_of(run, chosen={0})
     for term in glossary.terms:
         at = term.defined_at
+        assert at is not None
         assert at.start < at.end <= len(run.document.blocks[at.block].text)
         for use in term.uses:
             assert run.document.blocks[use.block].text[use.start : use.end] == use.form

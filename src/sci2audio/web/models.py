@@ -344,6 +344,7 @@ class JobSettingsIn(Strict):
 
 
 class JobIn(Strict):
+    ignore_personal: StrictBool = False
     kind: Literal["script", "audio"]
     document: str = Field(max_length=64)
     settings: JobSettingsIn = Field(default_factory=JobSettingsIn)

@@ -29,6 +29,7 @@ from dataclasses import replace
 
 from sci2audio.core import ScriptPiece, Span
 from sci2audio.textprep.acronyms import AcronymStep, Heard, heard, said_when_kept_short
+from sci2audio.textprep.personal import Abbreviation
 from sci2audio.textprep.runner import Outcome, Status, StepRun, inline_code
 from sci2audio.textprep.wordlists import acronym_list
 
@@ -38,7 +39,12 @@ _GAP = "\0"  # stands for what may not be read as part of a written-out long for
 
 
 def choose_expansions(
-    run: StepRun, chapters: Sequence[range], full_uses: int = 1, scope: str = "chapter"
+    run: StepRun,
+    chapters: Sequence[range],
+    full_uses: int = 1,
+    scope: str = "chapter",
+    *,
+    personal: Sequence[Abbreviation] = (),
 ) -> StepRun:
     """`run` with every use of a defined term past the first `full_uses` hearings in its
     scope kept short. `chapters` are the chosen chapters' blocks, in the order they are read.
@@ -52,11 +58,15 @@ def choose_expansions(
     if scope not in ACRONYM_SCOPES:
         raise ValueError(f"scope must be one of {', '.join(ACRONYM_SCOPES)}, got {scope!r}")
     document = run.document
+    preferences = {entry.short: entry.say for entry in personal}
     found: dict[Span, tuple[int, Heard]] = {}
     for number, outcome in enumerate(run.outcomes):
         edit = outcome.edit
         if outcome.status is Status.ACCEPTED and edit.step == AcronymStep.id:
-            said = heard(document.blocks[edit.span.block].text, edit, document.language)
+            text = document.blocks[edit.span.block].text
+            form = text[edit.span.start : edit.span.end]
+            say = preferences.get(form, preferences.get(form.removesuffix("s")))
+            said = heard(text, edit, document.language, say)
             if said is not None:
                 found[edit.span] = (number, said)
     forms: dict[str, set[str]] = {}
@@ -88,7 +98,10 @@ def choose_expansions(
             continue
         outcomes.append(replace(outcome, status=Status.KEPT_SHORT))
         edit = outcome.edit
-        short = said_when_kept_short(document.blocks[edit.span.block].text, edit, document.language)
+        say = preferences.get(found[edit.span][1].short)
+        short = said_when_kept_short(
+            document.blocks[edit.span.block].text, edit, document.language, say
+        )
         if short is not None:
             outcomes.append(Outcome(short, outcome.category, Status.ACCEPTED))
     return replace(run, outcomes=tuple(outcomes))

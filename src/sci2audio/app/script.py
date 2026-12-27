@@ -19,7 +19,7 @@ from dataclasses import dataclass, field, replace
 from sci2audio.app.chapters import Chapter, find_chapters, selected
 from sci2audio.app.chooser import Chooser, Choosing, choose
 from sci2audio.app.settings import JobSettings
-from sci2audio.core import Document, ScriptPiece
+from sci2audio.core import Block, BlockKind, Document, ScriptPiece
 from sci2audio.textprep import (
     BUILT_IN_STEPS,
     DEFAULT_MAX_CHARS,
@@ -33,6 +33,9 @@ from sci2audio.textprep import (
     cut_utterances,
     run_steps,
 )
+from sci2audio.textprep.acronyms import matching_entries
+from sci2audio.textprep.personal import Abbreviation, UnstableMeaning
+from sci2audio.textprep.readings import read_in_place
 
 
 @dataclass(frozen=True)
@@ -104,6 +107,7 @@ def prepare_script(
     max_chars: int = DEFAULT_MAX_CHARS,
     *,
     chooser: Chooser | None = None,
+    personal: tuple[Abbreviation, ...] = (),
 ) -> ScriptResult:
     """Run the text steps on the whole document and cut the chosen chapters' script.
 
@@ -116,9 +120,20 @@ def prepare_script(
     """
     context = StepContext(
         language=document.language,
+        personal=matching_entries(document, personal),
         switched_off=settings.switched_off,
         footnote_hint=settings.footnote_hint(document.language),
     )
+    if context.personal:
+        # A supplied meaning has no printed definition for the inline steps to read.
+        # Check it before either the chooser or a voice can see an unstable expansion.
+        wanted = [(Block(BlockKind.PARAGRAPH, e.meaning), e.meaning) for e in context.personal]
+        readings = read_in_place(document, context, wanted, printed_if_left_out=False)
+        for entry, reading in zip(context.personal, readings, strict=True):
+            if reading != entry.meaning or reading == entry.short:
+                raise UnstableMeaning(
+                    f"abbreviations.toml: write the meaning of {entry.short} as spoken words"
+                )
     switched_off, silent = settings.switched_off, settings.skipped_silently
     run = run_steps(document, context, steps, switched_off, skipped_silently=silent)
     chapters = find_chapters(document)
@@ -140,6 +155,7 @@ def prepare_script(
         [range(chapters[index].start, chapters[index].end) for index in chosen],
         settings.acronym_full_uses,
         settings.acronym_scope,
+        personal=context.personal,
     )
     pieces = run.script()
     scripts = {}

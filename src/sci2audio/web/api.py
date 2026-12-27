@@ -11,6 +11,7 @@ import hashlib
 import hmac
 import json
 import os
+import subprocess
 import sys
 import time
 from collections.abc import AsyncIterator, Callable
@@ -1328,6 +1329,34 @@ def _ai(state: ServerState, on: bool) -> models.AiOut:
     )
 
 
+def open_config_folder(folder: Path) -> None:
+    """Open only the server's own settings folder. No path comes from the request."""
+    if sys.platform == "win32":
+        os.startfile(folder)  # noqa: S606
+        return
+    command = "/usr/bin/open" if sys.platform == "darwin" else "/usr/bin/xdg-open"
+    subprocess.run([command, str(folder)], timeout=10, check=True)  # noqa: S603
+
+
+@router.post("/abbreviations/folder", status_code=204, responses=_errors(403, 500))
+def show_abbreviation_folder(state: State) -> Response:
+    """Create an empty list if absent and show its folder in the file manager."""
+    if state.config.outside:
+        raise ApiError(403, "forbidden", "Unavailable in the standalone player")
+    folder = state.config.config_file.parent
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        try:
+            with (folder / "abbreviations.toml").open("x", encoding="utf-8", newline="\n") as file:
+                file.write("version = 1\n")
+        except FileExistsError:
+            pass
+        open_config_folder(folder)
+    except (OSError, subprocess.SubprocessError) as error:
+        raise ApiError(500, "folder", f"Could not open {folder}") from error
+    return Response(status_code=204)
+
+
 @router.get(
     "/settings",
     response_model=models.SettingsOut,
@@ -1677,9 +1706,16 @@ def start_job(state: State, lookup: Lookup, body: models.JobIn) -> models.JobOut
         # a field left out or null is not chosen (D-200)
         settings = _job_settings(saved, body.settings.model_dump(exclude_none=True))
         if kind is JobKind.AUDIO:
-            work = state.audio_work(document, settings, overwrite, keep_settings)
+            work = state.audio_work(
+                document, settings, overwrite, keep_settings, ignore_personal=body.ignore_personal
+            )
         else:
-            work = script_work(state.runner, document, settings)
+            work = script_work(
+                state.runner,
+                document,
+                settings,
+                personal=() if body.ignore_personal else state.personal(settings),
+            )
     # the check and the start are one step against a removal (D-356): either the job runs
     # before the removal looks for one (409 there), or the removal began and this is 404
     with state.store.unchanged(document.id) as still:

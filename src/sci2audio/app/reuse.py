@@ -54,11 +54,13 @@ from sci2audio.app.job import (
     settings_changes,
     settings_data,
 )
+from sci2audio.app.personal import personal_data
 from sci2audio.app.playable import ChapterRecord, PlayableChapter, settings_key
 from sci2audio.app.settings import JobSettings
 from sci2audio.app.versions import version_of
 from sci2audio.output import BookInfo, OutputSettings
 from sci2audio.textprep import Category
+from sci2audio.textprep.personal import Abbreviation
 
 if TYPE_CHECKING:
     from sci2audio.app.voice import VoiceSource
@@ -133,10 +135,12 @@ class MadeWith:
         voice_id: str,
         output_settings: OutputSettings,
         book: BookInfo,
+        personal: tuple[Abbreviation, ...] = (),
     ) -> MadeWith:
         """What a run's chapters are made with, as their record is to keep it."""
         return cls(
             {
+                **personal_data(personal),
                 "settings": {k: v for k, v in settings_data(settings).items() if k != "chapters"},
                 "voice": [voice.engine_of(voice_id), voice.version_of(voice_id), voice_id],
                 "output": dataclasses.asdict(output_settings),

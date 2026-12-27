@@ -4,7 +4,7 @@ of the text where the Listen page marks a printed short form for its tooltip. Pr
 the `glossary.json` of the analysis on screen (#1705); the Listen page builds its own from
 the audiobook's run, as it draws the marks, so a later analysis changes neither (#444).
 
-Only what the paper itself defines is shown, never a meaning sci2audio supplies (D-573).
+Meanings come from the paper or the listener, never from sci2audio (D-573).
 """
 
 from __future__ import annotations
@@ -28,6 +28,7 @@ class TermRow:
     long: str
     page: str
     chapter: str
+    provenance: str = "paper"
 
 
 def glossary_of(work: Path) -> Glossary | None:
@@ -47,6 +48,9 @@ def term_rows(glossary: Glossary, chapters: Iterable[tuple[int, int, str]]) -> l
     rows = []
     for term in glossary.terms:
         at = term.defined_at
+        if at is None:
+            rows.append(TermRow(term.short, term.long, "", "", term.provenance))
+            continue
         page = at.printed_page or ("" if at.page is None else str(at.page))
         chapter = next((title for start, end, title in spans if start <= at.block < end), "")
         rows.append(TermRow(term.short, term.long, page, chapter))

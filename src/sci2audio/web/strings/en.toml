@@ -565,7 +565,7 @@ view_reset = "Reset layout"  # an action, in the Listen page's View menu and on 
 view_leave = "Leave Focus listening"  # in the View menu of Focus listening itself (#2323)
 view_settings = "Settings…"  # a link: it opens Settings
 glossary = "Glossary"  # the terms the paper defines (#1706)
-glossary_hint = "The abbreviations this text defines, as it defines them. Point at one in the text to see its long form there."
+glossary_hint = "Terms from the paper and your list when this audiobook was made. Point at a short form in the text to see its meaning."
 glossary_none = "This text defines no abbreviations."
 
 [capture]  # marks, notes, quotes and cards while listening (#397, ADR-008); "marks" alone are the audiobook's edits
@@ -1084,6 +1084,13 @@ ai_key_nothing_sent = "Until there is a key, nothing is sent and the rules decid
 ai_key_no_library = "Anthropic’s client library (the extra named ai) is not installed. Until it is, nothing is sent and the rules decide every unsure spot."
 
 [glossary]  # the terms a paper defines, on Prepare and Listen (#1706)
+personal = "My abbreviations"
+file_hint = "Keep your own meanings in this UTF-8 file. Use version = 1 and one [[entry]] per term with language, short, meaning and optional say (voice, letters or word). Save the file, then reload to update the analysis. Existing audio stays the same."
+invalid = "Correct the file or skip the list for this job."
+reload = "Reload and analyse"
+ignore = "Skip my list for this job"
+folder = "Open folder"
+my_list = "My list"
 defined_page = "Defined on page {page}"
 defined_in = "Defined in"  # a chapter's title follows
 

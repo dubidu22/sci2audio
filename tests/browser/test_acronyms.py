@@ -202,3 +202,24 @@ def test_a_paper_with_no_definition_has_no_review_line_and_an_empty_glossary(
     expect(page.locator("#acronym-review")).to_have_count(0)
     page.locator("#kinds-empty summary").click()  # no change of its kind: folded away
     expect(page.locator("#acronym-full-uses")).to_be_visible()
+
+
+def test_personal_meaning_stays_with_its_book(signed_in: Page, live: Live, tmp_path: Path) -> None:
+    page = signed_in
+    path = live.config.config_file.with_name("abbreviations.toml")
+    path.parent.mkdir(exist_ok=True, parents=True)
+    path.write_text(
+        'version=1\n[[entry]]\nlanguage="en"\nshort="MLP"\nmeaning="my local phrase"\n',
+        encoding="utf-8",
+    )
+    listen_to(page, live, tmp_path / "personal.md", NO_DEFINITION.encode())
+    path.write_text("version=1\n", encoding="utf-8")
+    page.reload()
+    open_side_panel(page)
+    page.get_by_role("tab", name="Changes").click()
+    expect(page.locator("#glossary")).to_contain_text("my local phrase")
+    expect(page.locator("#glossary")).to_contain_text("My list")
+    page.get_by_role("link", name="Prepare").first.click()
+    settled(page)
+    page.locator("#acronym-review summary").click()
+    expect(page.locator("#acronym-review")).to_contain_text("my local phrase")

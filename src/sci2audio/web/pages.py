@@ -47,6 +47,7 @@ from sci2audio.app.chunks import cache_size
 from sci2audio.app.claude import HOST as CLAUDE_HOST
 from sci2audio.app.claude import KEY_VARIABLE
 from sci2audio.app.cost import CHEAPER_MODEL, MODEL_NAMES, PRICES, PRICES_DATE
+from sci2audio.app.personal import read_list
 from sci2audio.app.placing import place
 from sci2audio.app.regenerate import Regeneration
 from sci2audio.app.report import FALLBACK_LANGUAGE_WARNING, report_language
@@ -1657,6 +1658,7 @@ def _prepare(
         kinds_empty=[view for view in kinds if not view.total],
         ai_decided=_decided_as_printed(report),
         kinds_empty_open=_fold_open(view for view in kinds if not view.total),
+        personal_list=_personal_list(state),
         acronyms=_acronyms(s, found, chapters, full_uses, scope) if report else None,
         chapters=chapters,
         ordered_chapters=ordered,
@@ -1778,6 +1780,18 @@ def _spoken_with(book: Audiobook) -> str | None:
 
 
 _DEFAULTS = JobSettings()
+
+
+def _personal_list(state: ServerState) -> dict[str, str] | None:
+    if state.config.outside:
+        return None
+    folder = state.config.config_file.parent
+    problem = ""
+    try:
+        read_list(folder)
+    except ValueError as error:
+        problem = str(error)
+    return {"file": str(folder / "abbreviations.toml"), "problem": problem}
 
 
 def _acronym_choice(

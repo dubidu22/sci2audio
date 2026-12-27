@@ -1715,10 +1715,12 @@ function documentPage(draft) {
   wire(all, () => { chosen("chapter").forEach((c) => { c.checked = true; }); refresh(); });
   wire(none, () => { chosen("chapter").forEach((c) => { c.checked = false; }); refresh(); });
 
+  const personalChoice = () => document.getElementById("ignore-personal")?.checked
+    ? { ignore_personal: true } : {};
   async function analyse(settings) {
     say(tr("js.analysing"), true);
     try {
-      const job = await send("/api/v1/jobs", json("POST", { kind: "script", document: id, settings }));
+      const job = await send("/api/v1/jobs", json("POST", { kind: "script", document: id, settings, ...personalChoice() }));
       follow(`/api/v1/jobs/${job.id}/events`, () => {}, () => reloadKeepingPlace("step-check"));
     } catch (error) {
       say(explain(error), true);
@@ -1736,6 +1738,18 @@ function documentPage(draft) {
     if (update) update.disabled = false;
   }
   wire(document.getElementById("analyse"), () => analyse({}));
+  wire(document.getElementById("list-folder"), async () => {
+    try {
+      await send("/api/v1/abbreviations/folder", json("POST", {}));
+    } catch (error) {
+      say(explain(error), true);
+    }
+  });
+  wire(document.getElementById("list-reload"), () => {
+    document.getElementById("ignore-personal").checked = false;
+    if (choices) choices.requestSubmit();
+    else analyse({});
+  });
   if (box.dataset.events) {
     follow(box.dataset.events, () => {}, () => reloadKeepingPlace("step-check"));
   }
@@ -1908,6 +1922,7 @@ function documentPage(draft) {
       const job = await send("/api/v1/jobs", json("POST", {
         kind: "audio",
         document: id,
+        ...personalChoice(),
         // the plugins, like the chapters, belong to this job and are not saved (#688)
         settings: { ...settings, chapters: shown.chapters, plugins: shown.plugins, ...ai },
       }));

@@ -570,7 +570,7 @@ view_reset = "Layout zurücksetzen"  # eine Aktion, im Menü „Ansicht“ und i
 view_leave = "Fokus-Hören verlassen"  # im Menü „Ansicht“ des Fokus-Hörens selbst (#2323)
 view_settings = "Einstellungen …"  # ein Link: er öffnet die Einstellungen
 glossary = "Glossar"  # die Begriffe, die der Text definiert (#1706)
-glossary_hint = "Die Abkürzungen, die dieser Text definiert, so wie er sie definiert. Zeigen Sie im Text auf eine, um ihre Langform zu sehen."
+glossary_hint = "Begriffe aus dem Text und Ihrer Liste zum Zeitpunkt der Aufnahme. Zeigen Sie auf eine Abkürzung, um ihre Bedeutung zu sehen."
 glossary_none = "Dieser Text definiert keine Abkürzungen."
 
 [capture]  # Marken, Notizen, Zitate und Lernkarten beim Hören (#397, ADR-008)
@@ -1088,6 +1088,13 @@ ai_key_nothing_sent = "Solange es keinen Schlüssel gibt, wird nichts gesendet, 
 ai_key_no_library = "Die Client-Bibliothek von Anthropic (das Extra namens ai) ist nicht installiert. Bis dahin wird nichts gesendet, und die Regeln entscheiden jede unsichere Stelle."
 
 [glossary]  # die Begriffe, die ein Text definiert, unter Vorbereiten und Anhören (#1706)
+personal = "Meine Abkürzungen"
+file_hint = "Speichern Sie eigene Bedeutungen in dieser UTF-8-Datei. Verwenden Sie version = 1 und pro Begriff einen Abschnitt [[entry]] mit language, short, meaning und optional say (voice, letters oder word). Laden Sie die Datei nach dem Speichern neu. Das vorhandene Hörbuch bleibt unverändert."
+invalid = "Korrigieren Sie die Datei oder überspringen Sie die Liste für diesen Auftrag."
+reload = "Neu laden und analysieren"
+ignore = "Meine Liste für diesen Auftrag überspringen"
+folder = "Ordner öffnen"
+my_list = "Meine Liste"
 defined_page = "Definiert auf Seite {page}"
 defined_in = "Definiert in"  # es folgt der Titel eines Kapitels
 
