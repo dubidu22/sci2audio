@@ -11657,3 +11657,32 @@ expected = [
     "Der Mittelwert lag bei 5 Komma 2.",
     "Die Leistung von 5 Megawatt lag an.",
 ]
+
+[[case]]
+id = "de-alter-mengen-und-kuechenmasse"
+audit = 0
+issue = 2786
+language = "de"
+goal = "Menschen sind \"über\" oder \"unter\" einem Alter, nicht \"größer als\" es; \"auf <500\" ist \"auf weniger als 500\", und Tage, Küchenmaße und \"Pat.\" werden in Worten gelesen (#2786)."
+blocks = [
+    { kind = "paragraph", text = "Davon waren 512 (50 %) >65 J. und 12 <18 J. alt." },
+    { kind = "paragraph", text = "Die Zahl sank auf <500 pro Spiel." },
+    { kind = "paragraph", text = "Der Wert blieb bei x < 5 gleich." },
+    { kind = "paragraph", text = "Der Umsatz stieg in 20 J. stark." },
+    { kind = "paragraph", text = "Er fährt Mo–Fr um 7.15 Uhr, Sa u. So erst um 9 Uhr." },
+    { kind = "paragraph", text = "Man nehme 2 EL Öl und 3 TL Salz." },
+    { kind = "paragraph", text = "Von 1.024 Pat. kamen 5 wieder." },
+    { kind = "paragraph", text = "Er war Prof. für Physik." },
+    { kind = "paragraph", text = "Das korr. R² = 0,41 ist klein." },
+]
+expected = [
+    "Davon waren 512 (50 Prozent) über 65 Jahre und 12 unter 18 Jahre alt.",
+    "Die Zahl sank auf weniger als 500 pro Spiel.",
+    "Der Wert blieb bei x kleiner als 5 gleich.",
+    "Der Umsatz stieg in 20 Jahren stark.",
+    "Er fährt Montag bis Freitag um 7 Uhr 15, Samstag und Sonntag erst um 9 Uhr.",
+    "Man nehme 2 Esslöffel Öl und 3 Teelöffel Salz.",
+    "Von 1024 Patienten kamen 5 wieder.",
+    "Er war Professor für Physik.",
+    "Das korrigierte R Quadrat gleich 0 Komma 4 1 ist klein.",
+]

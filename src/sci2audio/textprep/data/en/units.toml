@@ -236,7 +236,7 @@ singular = "femtosecond"
 plural = "femtoseconds"
 
 [[unit]]
-printed = ["min"]
+printed = ["min", "mins"]
 singular = "minute"
 plural = "minutes"
 

@@ -1458,7 +1458,7 @@ _PEOPLE_BEFORE = re.compile(
 )
 _ENERGY = re.compile(r"(?i:energie|schock|puls|laser|dosis|dosen|arbeit|wärme|joule)")
 _DATIVE_BEFORE = re.compile(
-    r"\b(?:(?:[Vv]on|[Mm]it|[Nn]ach|[Ss]eit|[Vv]or|[Aa]b|[Bb]ei)\s+(?:\d+\s?(?:[\u2013-]|bis|und|oder)\s?)?"
+    r"\b(?:(?:[Vv]on|[Ii]n|[Mm]it|[Nn]ach|[Ss]eit|[Vv]or|[Aa]b|[Bb]ei)\s+(?:\d+\s?(?:[\u2013-]|bis|und|oder)\s?)?"
     r"|[Zz]wischen\s+\d+\s+und\s+)\Z"
 )
 

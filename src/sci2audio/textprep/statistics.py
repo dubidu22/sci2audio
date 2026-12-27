@@ -517,6 +517,7 @@ def _english(
             *_degrees_of_freedom(text, plain),
             *squared(text, plain, _SQUARED_NAMES, _PARTIAL),
             *_confidence_intervals(text, plain, after_percent),
+            *_ages(plain),
             *odds_ratios(plain, _ODDS_RATIO_WORDS),
             *empty_sets(plain, _EMPTY_SET_WORDS),
             *silent_marks(plain, _SILENT_MARKS),
@@ -530,6 +531,25 @@ def _english(
             ),
         ]
     )
+
+
+# people by their age: "512 were >65 yrs" (#2786)
+_AGES = re.compile(
+    r"\b(?:was|were|is|are|and|or|aged|age|patients|people|persons|participants|children|women|men)\s"
+    r"(?:\d[\d,]*\s(?:\([^()]{1,12}\)\s)?)?"
+    r"(?P<all>(?P<sign>[<>])\s?)(?=\d{1,3}\s?(?:years?|yrs?\.?)(?!\w))"
+)
+
+
+def _ages(plain: str) -> list[Candidate]:
+    return [
+        Candidate(
+            *match.span("all"),
+            "under " if match["sign"] == "<" else "over ",
+            f'"{match["sign"]}" before an age',
+        )
+        for match in _AGES.finditer(plain)
+    ]
 
 
 def _degrees_of_freedom(text: str, plain: str) -> list[Candidate]:

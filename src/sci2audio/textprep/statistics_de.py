@@ -256,9 +256,26 @@ _TIME_SPAN = re.compile(
 )
 
 
+# "sank auf <500": an amount after a preposition; and people by their age, "waren >65 J." (#2786)
+_AFTER_PREPOSITION = re.compile(r"\b(?:auf|um|bei|in|mit|von)\s(?P<all>(?P<sign>[<>])\s?)(?=\d)")
+_AGES = re.compile(
+    r"\b(?:war|waren|ist|sind|und|oder|Alter|Patient(?:en|innen)|Personen|Kinder|Frauen|Männer)\s"
+    r"(?:\d[\d.]*\s(?:\([^()]{1,12}\)\s)?)?"
+    r"(?P<all>(?P<sign>[<>])\s?)(?=\d{1,3}\s?(?:J\.|Jahren?(?!\w)))"
+)
+
+
 def _time_spans(plain: str) -> list[Candidate]:
     found = []
-    for match in _TIME_SPAN.finditer(plain):
+    ages = {match.start("all"): match for match in _AGES.finditer(plain)}
+    for match in ages.values():
+        said = "unter " if match["sign"] == "<" else "über "
+        found.append(Candidate(*match.span("all"), said, f'"{match["sign"]}" before an age'))
+    amounts = {match.start("all"): match for match in _AFTER_PREPOSITION.finditer(plain)}
+    amounts |= {match.start("all"): match for match in _TIME_SPAN.finditer(plain)}
+    for start, match in sorted(amounts.items()):
+        if start in ages:
+            continue
         said = "weniger als " if match["sign"] == "<" else "mehr als "
         reason = f'sign "{match["sign"]}" read as "{said.strip()}"'
         found.append(Candidate(*match.span("all"), said, reason))
