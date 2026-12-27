@@ -14022,3 +14022,26 @@ expected = [
     "The option is known.",
     "The source code is open.",
 ]
+
+[[case]]
+id = "matrices-vectors-and-scales"
+audit = 0
+issue = 2808
+language = "en"
+goal = "A matrix of equal rows, a vector whose numbers cannot be a list of sources and a scale stay after their word; sources there go (#2808)."
+blocks = [
+    { kind = "paragraph", text = "The matrix [[1, 2], [3, 4]] is square." },
+    { kind = "paragraph", text = "The vector [1, 2, 3] is long." },
+    { kind = "paragraph", text = "The vector [3, 1] is short." },
+    { kind = "paragraph", text = "A scale of [1, 5] was used." },
+    { kind = "paragraph", text = "A support vector [12, 14] is used." },
+    { kind = "paragraph", text = "The confusion matrix [3, 5] shows it." },
+]
+expected = [
+    "The matrix [[1, 2], [3, 4]] is square.",
+    "The vector [1, 2, 3] is long.",
+    "The vector [3, 1] is short.",
+    "A scale of [1, 5] was used.",
+    "A support vector is used.",
+    "The confusion matrix shows it.",
+]

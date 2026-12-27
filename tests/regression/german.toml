@@ -11876,3 +11876,22 @@ expected = [
     "Die DFG zahlte.",
     "Das Modell passt.",
 ]
+
+[[case]]
+id = "de-matrizen-vektoren-und-skalen"
+audit = 0
+issue = 2808
+language = "de"
+goal = "Eine Matrix aus gleich langen Zeilen, ein Vektor, dessen Zahlen keine Quellenliste sein können, und eine Skala bleiben nach ihrem Wort; Quellen dort entfallen (#2808)."
+blocks = [
+    { kind = "paragraph", text = "Die Matrix [[1, 2], [3, 4]] ist quadratisch." },
+    { kind = "paragraph", text = "Der Vektor [1, 2, 3] ist lang." },
+    { kind = "paragraph", text = "Eine Skala von [1, 5] galt." },
+    { kind = "paragraph", text = "Der Vektor [12, 14] ist lang." },
+]
+expected = [
+    "Die Matrix [[1, 2], [3, 4]] ist quadratisch.",
+    "Der Vektor [1, 2, 3] ist lang.",
+    "Eine Skala von [1, 5] galt.",
+    "Der Vektor ist lang.",
+]

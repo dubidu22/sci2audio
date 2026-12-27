@@ -681,6 +681,19 @@ _CHOSEN = {
     "en": re.compile(r"(?i:\b(?:press|button|key|option))\s*\Z"),
     "de": re.compile(r"\b(?:[Dd]rücken\s+Sie|[Dd]rücke|Taste|Option)\s*\Z"),
 }
+# a matrix of whole numbers after its word, "[[1, 2], [3, 4]]", and the words before a vector or
+# a scale in square brackets (#2808)
+_MATRIX_ROW = r"\[\s*-?\d{1,4}(?:\s*,\s*-?\d{1,4}){1,11}\s*\]"
+_MATRIX = re.compile(rf"\[\s*{_MATRIX_ROW}(?:\s*,\s*{_MATRIX_ROW}){{1,11}}\s*\]")
+_NAMES_A_MATRIX = re.compile(
+    r"(?i:\b(?:matrix|matrices|arrays?|lists?|tensors?|grids?|matrizen|listen?|tensoren|gitter))"
+    r"\s*\Z"
+)
+_NAMES_A_VECTOR = re.compile(
+    r"(?i:\b(?:vectors?|arrays?|lists?|tuples?|vektor(?:en|s)?|listen?|tupel))\s*\Z"
+)
+_NAMES_A_SCALE = re.compile(r"\b(?:[Ss]cale\s+of|Skala\s+von)\s*\Z")
+_NUMBER_LIST = re.compile(r"\s*\d{1,4}(?:\s*,\s*\d{1,4}){1,31}\s*")
 _YEAR_THEN_WORD = re.compile(r"\[(?:1[5-9]|20)\d\d\]\s+[^\W\d_]{2}")
 _LAW_REPORT = re.compile(
     r"\[(?:1[5-9]|20)\d\d\]\s(?:\d{1,2}\s)?"
@@ -4072,6 +4085,8 @@ class _Rules:
             return True
         if node.close - position == 2 and _CHOSEN[self.language].search(_before(text, position)):
             return True  # "Press [1] to go on" (#2806)
+        if self._matrix_or_vector(text, node):
+            return True
         if _YEAR_THEN_WORD.match(text, position) and self._after_article(text, position):
             return True  # "The [2010] budget": no source stands before a noun (#2799)
         if self._after_ci_word(text, position):
@@ -4082,6 +4097,37 @@ class _Rules:
         ):
             return True
         return position in self._intervals(text)
+
+    def _matrix_or_vector(self, text: str, node: _Bracket) -> bool:
+        """True if the square bracket `node` is a row of a matrix, a vector or a scale after its
+        word: "matrix [[1, 2], [3, 4]]", "vector [1, 2, 3]", "a scale of [1, 5]" (#2808). A vector's
+        numbers must be no list of sources: not ascending, or counting up from 0 or 1."""
+        position = node.open
+        inside = text[position + 1 : node.close]
+        if len(inside) > _LOOK_BACK or _NUMBER_LIST.fullmatch(inside) is None:
+            return False
+        before = _before(text, position)
+        if _NAMES_A_SCALE.search(before):
+            return _INTERVAL_PAIR.fullmatch(inside) is not None
+        numbers = [int(number) for number in inside.split(",")]
+        if _NAMES_A_VECTOR.search(before):
+            ascending = all(a < b for a, b in itertools.pairwise(numbers))
+            counted = len(numbers) > 2 and numbers in (
+                list(range(len(numbers))),
+                list(range(1, len(numbers) + 1)),
+            )
+            return counted or not ascending
+        start = max(0, position - _LOOK_BACK)
+        for opening in re.finditer(r"\[(?=\s*\[)", text[start : position + 1]):
+            at = start + opening.start()
+            matrix = _MATRIX.match(text, at)
+            if matrix is None or not at < position < matrix.end():
+                continue
+            if matrix.end() - at > _LOOK_BACK:
+                return False  # its last rows would not see its start: all rows go alike
+            rows = {row.count(",") for row in re.findall(_MATRIX_ROW, matrix[0])}
+            return len(rows) == 1 and _NAMES_A_MATRIX.search(_before(text, at)) is not None
+        return False
 
     def _after_article(self, text: str, position: int) -> bool:
         words = _before(text, position).split()
