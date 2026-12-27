@@ -69,6 +69,8 @@ _OFTEN = (
     r"|more|faster|larger|greater|smaller|slower|longer|gains?|increases?|decreases?|reductions?"
     r"|improvements?|speed-?ups?)(?!\w))"
 )
+_EACH = r"(?:hour|day|night|week|month|year)(?!\w)"
+_JE = r"(?:Stunde|Tag|Nacht|Woche|Monat|Jahr)(?!\w)"
 _ONE_SQUARE = {"ft": "foot", "m": "metre", "mi": "mile", "km": "kilometre", "yd": "yard"}
 _COUNTS = ("two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "few", "several")
 _AFTER_A_COUNT = "|".join(rf"(?<=\b(?i:{count})\s)" for count in _COUNTS)
@@ -168,6 +170,17 @@ _ENGLISH = (
     # "the 3rd pers. sg.", "300/sq mi" (#2880)
     (re.compile(r"(?<=(?:st|nd|rd)\s)(?P<short>pers\.\ssg\.)"), "person singular"),
     (re.compile(r"(?<=(?:st|nd|rd)\s)(?P<short>pers\.\spl\.)"), "person plural"),
+    # "3x/week", "3-4x/week" (#2898)
+    (
+        re.compile(rf"(?<![\w.,/^])\d{{1,2}}(?P<short>-)(?=\d{{1,2}}[ \u00a0]?[x\u00d7]/{_EACH})"),
+        " to ",
+    ),
+    (
+        re.compile(rf"(?<![\w.,/^])\d{{1,2}}(?P<short>[ \u00a0]?x/)(?={_EACH})"),
+        " times per ",
+    ),
+    # ... whose "\u00d7" is the units step's
+    (re.compile(rf"(?:(?<=\d\u00d7)|(?<=\d[ \u00a0]\u00d7))(?P<short>/)(?={_EACH})"), "per "),
     # "\u00a330/sq ft", "30 USD per sq ft" (#2895)
     *(
         (
@@ -386,6 +399,7 @@ _NO_COUNT = re.compile(
 # "i. v." starts no longer form, but another way or "u." may follow it: "p. o. u. i. v."
 _NO_LONGER = r"(?!\s?(?!u\.|p\.\s?o\.|i\.\s?v\.|s\.\s?c\.|v\.\s?Chr|z\.\s?Hd)[^\W\d]\.)"
 _MONTHS = "Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember"
+_A_TITLE = r"(?:Dr|Prof|Dipl|Mag)\."
 # a name after a short form, and no new sentence: "Bhf. Zoo", but "am Bhf. Dort"
 _A_NAME = (
     r"(?!(?:Der|Die|Das|Dem|Den|Er|Sie|Es|Wir|Ich|Man|Dann|Danach|Dort|Da|Hier|In|Im|Am|An|Auf"
@@ -399,6 +413,26 @@ _FORMER = (
     r"|\w*[Kk]anzler(?:in)?|\w*[Pp]räsident(?:in)?|Staatssekretär(?:in)?)\s"
 )
 _GERMAN = (
+    # "3x/Woche" and a signature (#2898); "i. A." elsewhere may be "im Allgemeinen"
+    (
+        re.compile(rf"(?<![\w.,/^])\d{{1,2}}(?P<short>-)(?=\d{{1,2}}[ \u00a0]?[x\u00d7]/{_JE})"),
+        " bis ",
+    ),
+    (re.compile(rf"(?<![\w.,/^])\d{{1,2}}(?P<short>[ \u00a0]?x/)(?={_JE})"), " mal pro "),
+    *(
+        (
+            re.compile(
+                rf"(?:\A(?={form}\s{_A_NAME})|(?<![\w.])(?={form}\s{_A_TITLE}))(?P<short>{form}\s)"
+            ),
+            said,
+        )
+        for form, said in (
+            (r"gez\.", "gezeichnet "),
+            (r"i\.\s?A\.", "im Auftrag "),
+            (r"i\.\s?V\.", "in Vertretung "),
+        )
+    ),
+    (re.compile(rf"(?:(?<=\d\u00d7)|(?<=\d[ \u00a0]\u00d7))(?P<short>/)(?={_JE})"), "pro "),
     # a book, a map, a person, a lecture (#2895)
     (
         re.compile(r"(?<![\w.])(?P<short>gez\.\sv\.\s)(?=[A-Z\u00c4\u00d6\u00dc])"),
@@ -606,7 +640,11 @@ _GERMAN = (
         re.compile(r"(?<![\w.])(?<!\d\s)(?P<short>Mitgl\.)(?=\s(?:des|der|im|in|beim)\s)"),
         "Mitglied",
     ),
-    (re.compile(r"(?<![\w.])(?<!\b[Dd]es\s)(?P<short>Hbf\.?)(?!\w)"), "Hauptbahnhof"),
+    (
+        re.compile(rf"(?<![\w.])(?<!\b[Dd]es\s)(?P<short>Hbf(?!\.)|Hbf\.(?!\s{_A_NAME}))(?!\w)"),
+        "Hauptbahnhof",
+    ),
+    (re.compile(rf"(?<![\w.])(?<!\b[Dd]es\s)(?P<short>Hbf\.\s)(?={_A_NAME})"), "Hauptbahnhof "),
     (re.compile(r"(?<=\d-)(?P<short>Zi\.)(?=-)"), "Zimmer"),
     (re.compile(r"(?<=\b(?:Bundes|Landes|Staats))(?P<short>reg\.)(?!\w)"), "regierung"),
     (
@@ -709,9 +747,13 @@ _GERMAN = (
     (re.compile(r"(?<![\w.])(?P<short>Pos\.)(?=\s\d)"), "Position"),
     (re.compile(r"(?<![\w.])(?P<short>Std\./)(?=(?:Woche|Tag|Monat)(?!\w))"), "Stunden pro "),
     (
-        re.compile(r"(?P<short>(?<=\b[Ii]m\s)WS|(?<![\w.])WiSe)(?=\s(?:19|20)\d\d)"),
+        re.compile(
+            r"(?P<short>(?<=\b[Ii]m\s)WS|(?<![\w.])(?:WiSe|WS(?=\s20\d\d/\d\d(?!\d))))(?=\s(?:19|20)\d\d)"
+        ),
         "Wintersemester",
     ),
+    (re.compile(r"(?<![\w.])(?P<short>WS|WiSe)(?=\s\d\d/\d\d(?![\d/]))"), "Wintersemester"),
+    (re.compile(r"(?<=\b[Ii]m\s)(?P<short>SS|SoSe)(?=\s\d\d(?![\d/]))"), "Sommersemester"),
     (
         re.compile(r"(?P<short>(?<=\b[Ii]m\s)SS|(?<![\w.])SoSe)(?=\s(?:19|20)\d\d)"),
         "Sommersemester",
