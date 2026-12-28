@@ -316,6 +316,55 @@ before = "anything"
 
 # everyday short forms; an adjective listed with no ending takes one before a noun only (#2689)
 [[abbreviation]]
+printed = ["Rspr."]
+reads = "Rechtsprechung"
+before = "anything"
+exact_case = true
+can_end_sentence = true
+
+[[abbreviation]]
+printed = ["Stichpr."]
+reads = "Stichprobe"
+before = "anything"
+exact_case = true
+can_end_sentence = true
+
+[[abbreviation]]
+printed = ["Spannw."]
+reads = "Spannweite"
+before = "anything"
+exact_case = true
+can_end_sentence = true
+
+[[abbreviation]]
+printed = ["Ggw."]
+reads = "Gegenwart"
+before = "anything"
+exact_case = true
+can_end_sentence = true
+
+[[abbreviation]]
+printed = ["Prät."]
+reads = "Präteritum"
+before = "anything"
+exact_case = true
+can_end_sentence = true
+
+[[abbreviation]]
+printed = ["wörtl."]
+reads = "wörtlich"
+before = "anything"
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["unregelm."]
+reads = "unregelmäßig"
+before = "anything"
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
 printed = ["Lsg."]
 reads = "Lösung"
 before = "anything"

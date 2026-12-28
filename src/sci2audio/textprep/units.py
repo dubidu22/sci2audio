@@ -1489,6 +1489,8 @@ def _unit_after_quantity(
     powered = exponent[:1] not in ("", "^", "e", "E")
     if text[start + 1 : start + 2] in ("\u2609", "\u2299"):
         return None  # "5 L\u2609": the sun's luminosity, no litres (#2939)
+    if table.language == "de" and _UNDER_THE_SKIN.match(text, start):
+        return None
     if (years := _years_after(text, number, start, end, table)) is not None:
         return years
     if not apart and (rate := _rate_after(text, number, end, table)) is not None:
@@ -1554,6 +1556,8 @@ def _unit_after_quantity(
     return None
 
 
+# "12 Pat. i. v., 8 s. c.": under the skin, no seconds (#2947)
+_UNDER_THE_SKIN = re.compile(r"s\.\s?c\.(?!\s?\w\.)")
 # "J." with its full stop where the sentence goes on is "Jahre", no joule: "12 J., 52 % w",
 # "5 J. beobachtet" (#2664)
 _YEARS_DE = re.compile(r"J\.(?=\s*[,;:)\]]|/\d|\s+[(\u2013a-zäöüß])")
@@ -1570,7 +1574,7 @@ _PEOPLE_BEFORE = re.compile(
 )
 # ... or after "ab", "M =" or a range, where no energy is told: "ab 18 J.", "18-65 J." (#2832)
 _AGE_LIKELY = re.compile(
-    r"(?:(?<!\w)(?:[Aa]b|[Uu]nter|[Üü]ber|[Bb]is|[Mm]it)\s+|(?<!\w)(?:M|MW|Mdn)\s?=\s?"
+    r"(?:(?<!\w)(?:[Aa]b|[Uu]nter|[Üü]ber|[Bb]is|[Mm]it|[Nn]ach|[Ss]eit|[Vv]or)\s+|(?<!\w)(?:M|MW|Mdn)\s?=\s?"
     r"|(?<![\w.,])[1-9]\d\s?[\u2013-]\s?)\Z"
 )
 _ENERGY = re.compile(
@@ -1579,6 +1583,16 @@ _ENERGY = re.compile(
 _DATIVE_BEFORE = re.compile(
     r"\b(?:(?:[Vv]on|[Ii]n|[Mm]it|[Nn]ach|[Ss]eit|[Vv]or|[Aa]b|[Bb]ei|[Uu]nter|i\.\s?A\.\s?v\.)\s+(?:\d+\s?(?:[\u2013-]|bis|und|oder)\s?)?"
     r"|[Zz]wischen\s+\d+\s+und\s+)\Z"
+)
+
+
+# "nach 30 J. Krieg": what filled the years, where no new sentence starts (#2947)
+_YEARS_FILLED = re.compile(
+    r"J\.(?=\s(?!(?:Der|Die|Das|Dem|Den|Des|Er|Sie|Es|Wir|Ich|Man|Dann|Danach|Dort|Da|Dabei|Damit|Hier"
+    r"|In|Im|Am|An|Auf|Ein|Eine|Einen|Einem|Einer|Auch|Doch|Und|Aber|Als|Nach|Von|Vom|Mit|F\u00fcr|Bei"
+    r"|Beim|Seit|Sein|Seine|Ihr|Ihre|Diese[rsnm]?|Alle|Wenn|Weil|So|Nun|Heute|Sp\u00e4ter|Zu|Zum|Zur|Um"
+    r"|Bis|Ab|Aus|Unter|\u00dcber|Vor|Zwischen|W\u00e4hrend|Dieses|Jede[rsnm]?|Beide|Nur|Kein\w*|Insgesamt)"
+    r"(?!\w))[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df]+(?!\w|\s(?:ist|sind|war|waren|wurden?|haben|hatten?)(?!\w)))"
 )
 
 
@@ -1594,8 +1608,10 @@ def _years_after(
         aged = None if people is None or _ENERGY.search(people.group()) else people
     if aged is None and re.fullmatch(r"\d{1,2}(?:,\d+)?", number.group()):
         aged = _AGE_LIKELY.search(text, max(0, number.start() - 24), number.start())
-        aged = None if _ENERGY.search(text, max(0, number.start() - 64), number.start()) else aged
-    years = _YEARS_DE.match(text, start) or (aged and re.compile(r"J(?=\.)").match(text, start))
+        aged = None if _ENERGY.search(text, max(0, number.start() - 64), start + 16) else aged
+    years = _YEARS_DE.match(text, start) or (
+        aged and (_YEARS_FILLED.match(text, start) or re.compile(r"J(?=\.)").match(text, start))
+    )
     if not years:
         return None
     one = _exactly_one(text, number)

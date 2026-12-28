@@ -94,6 +94,8 @@ _IN_ONE_PHRASE = re.compile(
     r"[a-z\u00e4\u00f6\u00fc\u00df]+(?:\.|e[nrm])\s[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df]+\s(?:und|oder|sowie)\s\Z"
 )
 _FEMININE = ("ung", "heit", "keit", "schaft", "ion", "tät", "ik", "ie", "enz", "anz", "ur", "e")
+# "der frz. Ausg.": nouns that are short forms themselves (#2947)
+_FEMININE_SHORT = frozenset({"Ausg", "Aufl", "Hs", "\u00dcbers", "Rspr", "Lit"})
 # neuter nouns by their last letters, the second with a plural of its own form (#2689)
 _NEUTER_BOTH = ("chen", "lein", "verfahren", "nis", "spiel")
 _NEUTER_ONE = (
@@ -203,6 +205,7 @@ def _ending(text: str, start: int, end: int) -> str:
     if word == "der":
         genitive = earlier[:1].isupper() or earlier.lower() in _WITH_DER
         feminine = noun.endswith(_FEMININE) and noun != "Franz"  # "der hl. Franz" (#2941)
+        feminine = feminine or noun in _FEMININE_SHORT
         return "en" if genitive or feminine else "e"
     if _EITHER.fullmatch(word):
         if noun.endswith(("en", "ln", "rn", "s")) and not noun.endswith("is"):
