@@ -15162,6 +15162,119 @@ expected = [
 ]
 
 [[case]]
+id = "en-short-forms-of-books-and-notes"
+audit = 0
+issue = 2968
+language = "en"
+goal = "Notes, columns, tables and reprints are read in full before their numbers (#2968)."
+blocks = [
+    { kind = "paragraph", text = "See p. 5, n. 3 and nn. 4-5." },
+    { kind = "paragraph", text = "See fn. 3 and fns. 4 and 5." },
+    { kind = "paragraph", text = "See app. A and apps. B and C." },
+    { kind = "paragraph", text = "See suppl. table 3 and Supp. Fig. 2." },
+    { kind = "paragraph", text = "See Suppl. Mat. for details." },
+    { kind = "paragraph", text = "See tbl. 3 and Tbl. 4." },
+    { kind = "paragraph", text = "See col. 3 and cols. 4-5." },
+    { kind = "paragraph", text = "Repr. 1990, orig. publ. 1950." },
+    { kind = "paragraph", text = "Trans. by J. Smith in 1990." },
+    { kind = "paragraph", text = "Forthcoming in J. Lang. Vol. 5, iss. 3." },
+    { kind = "paragraph", text = "Smith, pers. comm., 1990." },
+    { kind = "paragraph", text = "Smith, unpubl. data, 1990." },
+    { kind = "paragraph", text = "Smith, in prep., and Lee, in press." },
+    { kind = "paragraph", text = "Smith, Ph.D. diss., 1990." },
+    { kind = "paragraph", text = "It is in Smith (pers. comm.). Then he left." },
+]
+expected = [
+    "See p. 5, note 3 and notes 4 to 5.",
+    "See footnote 3 and footnotes 4 and 5.",
+    "See appendix A and appendices B and C.",
+    "See supplementary table 3 and Supplementary Figure 2.",
+    "See Supplementary Material for details.",
+    "See table 3 and Table 4.",
+    "See column 3 and columns 4 to 5.",
+    "Reprinted 1990, originally published 1950.",
+    "Translated by J. Smith in 1990.",
+    "Forthcoming in J. Lang. Vol. 5, issue 3.",
+    "Smith, personal communication, 1990.",
+    "Smith, unpublished data, 1990.",
+    "Smith, in preparation, and Lee, in press.",
+    "Smith, Ph.D. dissertation, 1990.",
+    "It is in Smith (personal communication). Then he left.",
+]
+
+[[case]]
+id = "en-short-forms-of-addresses-and-workshops"
+audit = 0
+issue = 2968
+language = "en"
+goal = "Addresses, currents, pieces and sizes in inches are read in full (#2968)."
+blocks = [
+    { kind = "paragraph", text = "He lives at 5 Main St., Apt. 3, 2nd fl." },
+    { kind = "paragraph", text = "He lives at 12 Oak Rd. and 5 Elm Blvd. now." },
+    { kind = "paragraph", text = "Call tel. 555 or ext. 12." },
+    { kind = "paragraph", text = "Attn. Mr. Smith, c/o Lee." },
+    { kind = "paragraph", text = "A 1/2\" bolt and a 3/4\" pipe." },
+    { kind = "paragraph", text = "A 1/2 in. bolt." },
+    { kind = "paragraph", text = "The 5 in. pipe and the 3/4\" bolt." },
+    { kind = "paragraph", text = "It ran 5 ms/op and 3 ns/iter." },
+    { kind = "paragraph", text = "It ran 5 ms/op and 3 req/s." },
+    { kind = "paragraph", text = "The V-8 engine has 300 hp and 400 lb-ft." },
+    { kind = "paragraph", text = "It runs at 3000 rpm and 12 VDC." },
+    { kind = "paragraph", text = "It draws 5 A at 230 VAC." },
+    { kind = "paragraph", text = "The qty. is 5 pcs. at $3 ea." },
+    { kind = "paragraph", text = "The approx. wt. is 5 kg, ht. 3 m." },
+    { kind = "paragraph", text = "Acct. no. 5 and inv. no. 7 are due." },
+    { kind = "paragraph", text = "We saw 5 pcs. The rest was gone." },
+    { kind = "paragraph", text = "The pump ran at 3000 1/min all day." },
+    { kind = "paragraph", text = "A rate of 50 1/s was seen." },
+    { kind = "paragraph", text = "Take 5 1/2 h for it." },
+]
+expected = [
+    "He lives at 5 Main Street, Apartment 3, 2nd floor.",
+    "He lives at 12 Oak Road and 5 Elm Boulevard now.",
+    "Call telephone 555 or extension 12.",
+    "Attention Mr. Smith, care of Lee.",
+    "A 1 half inch bolt and a 3 quarters inch pipe.",
+    "A 1 half inch bolt.",
+    "The 5 inch pipe and the 3 quarters inch bolt.",
+    "It ran 5 milliseconds per operation and 3 nanoseconds per iteration.",
+    "It ran 5 milliseconds per operation and 3 requests per second.",
+    "The V-8 engine has 300 horsepower and 400 pound-feet.",
+    "It runs at 3000 revolutions per minute and 12 volts DC.",
+    "It draws 5 A at 230 volts AC.",
+    "The quantity is 5 pieces at $3 each.",
+    "The approximate weight is 5 kilograms, ht. 3 metres.",
+    "Account no. 5 and invoice no. 7 are due.",
+    "We saw 5 pieces. The rest was gone.",
+    "The pump ran at 3000 per minute all day.",
+    "A rate of 50 per second was seen.",
+    "Take 5 and a half hours for it.",
+]
+
+[[case]]
+id = "en-short-forms-that-stay-in-a-sentence"
+audit = 0
+issue = 2968
+language = "en"
+goal = "A short form before a word, at the end of a sentence or in a name stays as printed (#2968)."
+blocks = [
+    { kind = "paragraph", text = "The n. value and n. 3 rose." },
+    { kind = "paragraph", text = "He lived in a col. near ext. walls." },
+    { kind = "paragraph", text = "He put 5 in. Pipes were laid." },
+    { kind = "paragraph", text = "He works per op-ed and per op." },
+    { kind = "paragraph", text = "O. J. Simpson and J. O. O. Smith came." },
+    { kind = "paragraph", text = "Tel. 555 works." },
+]
+expected = [
+    "The n. value and n. 3 rose.",
+    "He lived in a col. near ext. walls.",
+    "He put 5 in. Pipes were laid.",
+    "He works per op-ed and per op.",
+    "O. J. Simpson and J. O. O. Smith came.",
+    "Tel. 555 works.",
+]
+
+[[case]]
 id = "two-dates-joined-by-a-figure-dash"
 audit = 0
 issue = 2967
