@@ -33,32 +33,36 @@ GERMAN = {"arxiv2017-maass-privacyscore"}
 # Chapter titles per paper as laid out today; "*" marks the reference list (not chosen).
 CHAPTERS = {
     "acl2023-chi-plue": [
-        "acl2023-chi-plue", "Abstract", "1 Introduction",
+        "PLUE: Language Understanding Evaluation Benchmark for Privacy Policies in "
+        "English", "Abstract", "1 Introduction",
         "2 Policy Language Understanding Evaluation (PLUE) Benchmark", "3 Experiment Results",
         "4 Related Work", "5 Conclusion and Future work", "Limitations", "Ethics Statement",
         "Acknowledgements", "*References", "Supplementary Material: Appendices",
         "ACL 2023 Responsible NLP Checklist",
     ],
     "acl2023-hardt-ellipsis": [
-        "acl2023-hardt-ellipsis", "Abstract", "1 Introduction", "2 Related Work", "3 Data",
+        "Ellipsis-Dependent Reasoning: a New Challenge for Large Language Models",
+        "Abstract", "1 Introduction", "2 Related Work", "3 Data",
         "4 Test", "5 Results", "6 Analysis", "7 Conclusion", "8 Limitations", "*References",
         "A Appendix", "ACL 2023 Responsible NLP Checklist",
     ],
     "acl2023-nowak-prefix-probabilities": [
-        "acl2023-nowak-prefix-probabilities", "Abstract", "1 Introduction", "2 Preliminaries",
+        "A Fast Algorithm for Computing Prefix Probabilities",
+        "Abstract", "1 Introduction", "2 Preliminaries",
         "3 Jelinek and Lafferty (1991)", "4 Our Speed-up", "5 Generalization to Semirings",
         "6 Conclusion", "Limitations", "Ethics Statement", "Acknowledgements", "*References",
         "A Proof of Lem. 1", "B Extension of Alg. 3 to Semirings",
     ],
     "arxiv2024-arsiwalla-qualia-meaning": [
-        "arxiv2024-arsiwalla-qualia-meaning", "Abstract", "1 Introduction",
+        "Qualia and the Formal Structure of Meaning", "Abstract", "1 Introduction",
         "2 Subjective Meaning in Phenomenology of Experience",
         "3 Do Raw Feels Have Subjective Meaning?", "4 The Formal Structure of Meaning",
         "5 Discussion", "Acknowledgments", "*References",
     ],
     # IEEE sections, found by number and place (#1763)
     "arxiv2021-jones-scaling-laws": [
-        "arxiv2021-jones-scaling-laws", "I. INTRODUCTION", "II. BACKGROUND", "III. METHODS",
+        "Scaling Scaling Laws with Board Games",
+        "I. INTRODUCTION", "II. BACKGROUND", "III. METHODS",
         "IV. RESULTS", "V. DISCUSSION", "ACKNOWLEDGEMENTS", "*REFERENCES", "APPENDIX",
     ],
     "arxiv2017-maass-privacyscore": [
@@ -66,7 +70,10 @@ CHAPTERS = {
         "4 Sicherheits- und Privatheitstests", "5 Ethische Fragestellungen",
         "6 Rechtliche Fragestellungen", "7 Schlussbemerkungen", "*Literaturverzeichnis",
     ],
-    "arxiv2024-liu-orbital-hall": ["arxiv2024-liu-orbital-hall"],
+    "arxiv2024-liu-orbital-hall": [
+        "Dominance of extrinsic scattering mechanisms in the orbital Hall effect: "
+        "graphene, transition metal dichalcogenides and topological antiferromagnets"
+    ],
     # the title from the file's metadata, for the front matter (#1699)
     "arxiv2026-qiu-bilevel": [
         "Lower-Level Agnostic Bilevel Optimization", "Abstract", "1 Introduction",
@@ -84,9 +91,10 @@ CHAPTERS = {
         "3 Package content and implementation", "4 Detailed examples", "5 Conclusion",
         "*References", "Session information",
     ],
-    # the file's metadata has no title, so the front matter takes the file's name (#1871)
+    # the file's metadata has no title, so the front matter takes page 1's (#2849)
     "elife2026-fine-theory": [
-        "elife2026-fine-theory", "What is a theory?", "Darwin, the theoretical biologist",
+        "The power of theory in the life sciences",
+        "What is a theory?", "Darwin, the theoretical biologist",
         "Schrödinger and the information age of biology",
         "Theory in the age of cell-resolved computational biology",
         "Changes to the practice of biology", "Acknowledgements", "*References",

@@ -38,7 +38,8 @@ _LETTERS = "mghsLlV"  # a unit of one letter may be a variable, so more is asked
 _PER = ("kg", "mL", "ml", "L", "l", "min", "h", "g", "day", "d", "Tag")
 # a unit written out, which a fraction leaves alone in digits only: "1/2 hour", "a 1/2-inch pipe"
 _WORDS = {
-    "en": "inch|hour|mile|minute|second|litre|liter|metre|meter|pound|ounce|foot",
+    "en": r"inch|(?<=-)in\.(?=\s[a-z])|hour|mile|minute|second|litre|liter|metre|meter"
+    r"|pound|ounce|foot",
     "de": "Stunden?|Liter|Meter|Tage?|Jahre?|Kilogramm",
 }
 _GENDERS = {"Stunde": "f", "Liter": "m", "Meter": "m", "Tag": "m", "Jahr": "n", "Kilogramm": "n"}
@@ -156,7 +157,8 @@ def _named(match: re.Match[str], listed: UnitList) -> Unit | None:
     word = match["word"]
     if word is None:
         return _unit(match["unit"], listed)
-    one = {"Stunden": "Stunde", "Tage": "Tag", "Jahre": "Jahr"}.get(word, word)
+    said = {"Stunden": "Stunde", "Tage": "Tag", "Jahre": "Jahr", "in.": "inch"}
+    one = said.get(word, word)
     return Unit((), one, word, gender=_GENDERS.get(one, ""))
 
 

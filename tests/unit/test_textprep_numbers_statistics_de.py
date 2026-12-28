@@ -658,7 +658,7 @@ def test_a_german_job_reads_numbers_and_statistics(printed: str, said: str) -> N
         ("die 12. Aufl. erschien", "die zwölfte Auflage erschien"),
         ("5x× 3", "5x mal 3"),
         # #256: an abbreviation before a link the links step removes
-        ("Siehe Kap. https://x.org/a (ebd., S. 3).", "Siehe Kapitel (ebenda, Seite 3)."),
+        ("Siehe Kap. https://x.org/a (ebd., S. 3).", "Siehe Kapitel."),
         # an opener the links step removes with the link, and a long gap (#263)
         ("Siehe Kap. <https://x.org/a> 3 dazu.", "Siehe Kapitel 3 dazu."),
         ("Siehe Kap. (siehe https://x.org/a) 3 dazu.", "Siehe Kapitel 3 dazu."),

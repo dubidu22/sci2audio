@@ -46,7 +46,7 @@ _FEET = re.compile(
     rf"(?<![\w.,°])(?P<feet>\d)(?P<f>{_ONE} ?)(?P<inches>\d|1[01])(?P<i> ?{_TWO})(?!\w)"
 )
 _FT_IN = re.compile(
-    rf"(?<=\d) (?:ft|feet|foot) (?P<inches>\d|1[01])(?P<i> in)(?={_TALL}|[.,;)]|\Z)"
+    rf"(?<=\d) (?:ft\.?|feet|foot) (?P<inches>\d|1[01])(?P<i> in)(?={_TALL}|[,;)]|\.(?! [a-z])|\Z)"
 )
 _INCHES = re.compile(
     rf"(?<![\w.,'′’°])(?P<inches>\d{{1,2}}(?:\.\d+)?)(?P<i>[\"″”])(?=(?P<tall>{_TALL})"
@@ -136,7 +136,9 @@ def per_body_surface(text: str, language: str) -> Iterator[Candidate]:
     metre = next((u.plural for u in (listed.units if listed else ()) if "m" in u.printed), None)
     if listed is None or metre is None:
         return
-    area = f"1.73 square {metre}" if language.startswith("en") else "1 Komma 7 3 Quadratmeter"
+    area = (
+        f"1.73 square {metre}" if language.lower().startswith("en") else "1 Komma 7 3 Quadratmeter"
+    )
     for match in _BODY.finditer(text):
         yield _read(match, "all", f"{listed.words['per']} {area}")
 
@@ -183,6 +185,79 @@ def primes_read(text: str, language: str) -> Iterator[Candidate]:
         yield _read(match, "i", "inch" if match["inches"] == "1" else "inches")
     for match in _INCHES.finditer(text):
         yield _read(match, "i", "inches" if match["tall"] and match["inches"] != "1" else "inch")
+
+
+# "45:30 min", "1:02:30 h": a duration, no time of day (#2878)
+_RUNNING = {
+    language: re.compile(
+        r"(?<![\w.,:/\u2013-])(?:(?P<h>\d{1,2}):(?P<hm>[0-5]\d):(?P<hs>[0-5]\d)\s?(?:h|"
+        + hours
+        + r")|(?P<m>\d{1,3}):(?P<s>[0-5]\d)\s?(?:min|"
+        + minutes
+        + r"))(?:\.(?=\s[a-z\u00e4\u00f6\u00fc]))?(?!\w|/(?!km|mi))"
+    )
+    for language, hours, minutes in (
+        ("en", "hrs?|hours?", "mins?|minutes?"),
+        ("de", "Std|Stunden?", "Min|Minuten?"),
+    )
+}
+_RUN_BEFORE = re.compile(
+    r"(?<![\w.,:/\u2013-])(?P<m>\d{1,3}):(?P<s>[0-5]\d)(?=\s(?:to|and|or|bis|und|oder|auf)\s\Z)"
+)
+_RUNNING_WORDS = {
+    "en": (("hour", "hours"), ("minute", "minutes"), ("second", "seconds")),
+    "de": (("Stunde", "Stunden"), ("Minute", "Minuten"), ("Sekunde", "Sekunden")),
+}
+
+
+# "ran the mile in 3:59.4": a race time, told by its verb or noun; "a ratio of 1:12.5" is none
+# (#2884). The seconds are left, so a second run finds the same number
+_RACE = re.compile(
+    r"\b(?:[Rr]an|[Rr]uns?|won|wins|finish\w*|clocked|swam|rowed|skated|cycled|(?:[Bb]est|[Rr]ecord|[Rr]ace|[Ll]ap)"
+    r"\stimes?|[Rr]ecord|miles?|marathon|lief|l\u00e4uft|gewann|siegte|schwamm|(?:Best|Sieger|Lauf|Renn)?[Zz]eit"
+    r"|(?:Welt|Landes)?[Rr]ekord|Meile|Marathon)(?!\w)[^.;:!?]{0,50}(?<!\w)"
+    r"(?P<m>\d{1,2})(?P<colon>:)(?P<s>[0-5]\d)[.,](?P<rest>\d{1,2})(?![\w:/]|[.,]\d|\s?(?:min|h|s)(?!\w))"
+)
+
+
+def _race_times(text: str, language: str) -> Iterator[Candidate]:
+    for match in _RACE.finditer(text):
+        one, many = _RUNNING_WORDS[language][1]
+        said = one if match["m"] == "1" else many
+        end = match.end("colon")
+        if match["s"][0] == "0":  # "1:01.25" is "1 minute 1.25"
+            end += 1
+            if language == "de":  # which no other rule reads right after the colon
+                seconds = f"{int(match['s'])} Komma {' '.join(match['rest'])}"
+                end, said = match.end(), f"{said} {seconds}"
+        after = "" if end == match.end() else " "
+        yield Candidate(match.start("colon"), end, f" {said}{after}", "a race time")
+
+
+def running_times(text: str, language: str) -> Iterator[Candidate]:
+    """The durations of `text` with their hours, minutes and seconds named, one before "to" or
+    "and" too: "from 2:30 to 3:45 min"."""
+    yield from _race_times(text, language)
+    for match in _RUNNING[language].finditer(text):
+        first = None
+        if match["h"] is None:
+            first = _RUN_BEFORE.search(text, max(0, match.start() - 16), match.start())
+        if first is not None:
+            yield from _duration(first, (None, first["m"], first["s"]), language)
+        parts = (match["h"], match["hm"] or match["m"], match["hs"] or match["s"])
+        yield from _duration(match, parts, language)
+
+
+def _duration(
+    match: re.Match[str], parts: tuple[str | None, ...], language: str
+) -> Iterator[Candidate]:
+    said = " ".join(
+        f"{int(part)} {one if int(part) == 1 else many}"
+        for part, (one, many) in zip(parts, _RUNNING_WORDS[language], strict=True)
+        if part and int(part)
+    )
+    if said:
+        yield Candidate(*match.span(), said, f'duration "{match[0]}" read as "{said}"')
 
 
 def _points(match: re.Match[str], said: str) -> Iterator[Candidate]:

@@ -435,6 +435,18 @@ AFTER_A_POWER_OF_TEN = "|".join(
 BRACKET_POWER = re.compile(
     r"(?P<base>[)\]])(?P<exp>[⁺⁻][" + SUPERSCRIPTS + r"]+)(?![\w⁺⁻^" + SUPERSCRIPTS + "])"
 )
+_CARET_BRACKET = re.compile(r"\^\([+\u2212-]?\d{1,9}\)\Z")
+
+
+def bracket_powers(text: str) -> Iterator[re.Match[str]]:
+    """The powers of a bracketed term, but none after a caret's bracket: a chain of powers is
+    left as printed ("10^(10)\u207b\u2074", #2222), as "10^{10}\u207b\u2074" is."""
+    for match in BRACKET_POWER.finditer(text):
+        end = match.end("base")
+        if _CARET_BRACKET.search(text, max(0, end - 13), end) is None:
+            yield match
+
+
 # a minus sign glued to a number before a power's base joins the two ("10−4⁻⁴")
 GLUED_MINUS = re.compile(r"\d\u2212\Z")
 # the squared letters the statistics step reads ("R squared", "R Quadrat"), as no power
@@ -480,9 +492,10 @@ _DASH_RANGE = re.compile(r"(?<=\d)(?P<dash>\s*[–‒]\s*|—)(?=[−-]?\.?\d|-\
 # or "x10⁴" is no power of ten
 POWER_RANGE = re.compile(
     f"(?P<dash>(?:{AFTER_A_POWER})"
-    + r"(?:\s*[–‒]\s*|—)"
+    # its second power may be signed, as the second number of `_DASH_RANGE` is (#2276)
+    + r"(?:\s*[–‒]\s*|—)(?=(?:[−-]\n?)?10)"
     + f"|(?:{AFTER_A_POWER_OF_TEN})"
-    + r"[-−]\n?)(?=10[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹])"
+    + r"[-−]\n?(?=10))(?=(?:[−-]\n?)?10[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹])"
 )
 # a letter (no digit) glued to a number; the hyphen ranges of both languages read their range
 # before one only where the units step reads a unit there (#1932)
@@ -741,7 +754,9 @@ _FRACTION_SIGNS = {
 _MIXED = re.compile(
     r"(?<![\w.,/:^\u2013\u2212-])(?<!\d )(?P<whole>[1-9]\d?)"
     rf"(?:[ \u00a0]?(?P<sign>[{''.join(_FRACTION_SIGNS)}])|[ \u00a0](?P<n>[1-7])/(?P<d>[2348]))"
-    r"(?![\w/:\u207a\u207b^-]|[.,]\d)"
+    # before a hyphen in "2 1/2-year-old", "2\u00bd-j\u00e4hrig" (#2898)
+    r"(?![\w/:\u207a\u207b^]|-(?!(?:year|month|week|day|hour|minute|mile|inch|foot|fold)(?!\w)"
+    r"|(?:j\u00e4hrig|monatig|w\u00f6chig|t\u00e4gig|st\u00fcndig|min\u00fctig|fach))|[.,]\d)"
 )
 
 
@@ -888,8 +903,30 @@ def _after_a_label(text: str, start: int) -> bool:
     return lowered in labels or lowered in _PAGES or _is_abbreviation(text, word.end("word"), "en")
 
 
+# the words of a mark over a symbol (#2709). The units step knows them: the "m" of "5 m-hat" is
+# no metre on a second run
+OVER_EN = {
+    "\u0302": "hat",
+    "\u0303": "tilde",
+    "\u0304": "bar",
+    "\u0305": "bar",
+    "\u0307": "dot",
+    "\u20d7": "vector",
+}
+OVER_DE = {
+    "\u0302": "Dach",
+    "\u0303": "Tilde",
+    "\u0304": "quer",
+    "\u0305": "quer",
+    "\u0307": "Punkt",
+    "\u20d7": "Vektor",
+}
+
 # Roman numerals
-ROMAN = r"[IVX]{1,6}"
+# not a letter with a mark over it, printed or read: "Section \u00ce" is "Section I-hat" (#2895)
+_MARK_WORDS = "|".join(sorted({*OVER_EN.values(), *OVER_DE.values()}))
+_NO_MARK = rf"(?![\u0300-\u036f\u20d7]|-(?:{_MARK_WORDS})(?!\w))"
+ROMAN = r"[IVX]{1,6}" + _NO_MARK
 # a hyphen, an en dash, an em dash or any other dash (the Unicode hyphens, the figure dash,
 # the horizontal bar and the minus sign, as #1239 lists them for citations), spaced or not,
 # joins two numerals alike: the extracted text keeps the glyph a PDF had, not what a
@@ -935,6 +972,50 @@ def roman_candidates(
             words = slash if sep == "/" else dash
             reason = f'"{sep}" between Roman numerals read as "{words.strip()}"'
             found.append(Candidate(start, end, words, reason))
+    return found
+
+
+# "Section IV.2", "Kap. IV.2 und IV.3" (#2898): the numbers of a part, whose first is Roman
+_PART_LABELS = {
+    "en": r"[Ss]ections?|[Cc]hapters?|[Pp]arts?|[Tt]ables?|[Ff]igures?|[Aa]ppendix|[Tt]heorems?"
+    r"|[Ll]emmas?|[Pp]ropositions?|[Cc]orollary|[Dd]efinitions?|[Ee]quations?"
+    r"|(?:[Ss]ects?|[Ss]ecs?|[Cc]h|[Cc]hap|[Ff]igs?|[Tt]abs?|[Aa]pp|[Ee]qs?)\.",
+    "de": r"Abschnitten?|Abschnitte?|Kapiteln?|Tabellen?|Abbildung(?:en)?|Anhang|Teil|Satz"
+    r"|Definition|Beispiel|Gleichung(?:en)?|Formel|(?:Abb|Tab|Kap|Abschn|Anh|Gl)\.",
+}
+
+
+@cache
+def _part_numbers(language: str) -> re.Pattern[str]:
+    number = rf"{ROMAN}(?:\.\d{{1,2}}){{1,3}}"
+    joint = r"und|oder|bis" if language == "de" else r"and|or|to"
+    sign = "" if language == "de" else r"|(?<!\u00a7)(?<!\u00a7\s)\u00a7"
+    return re.compile(
+        rf"(?:(?<![\w.-])(?:{_PART_LABELS[language]}){sign})[ \u00a0]?"
+        rf"(?P<run>{number}(?:(?:,? (?:{joint}) |, ?|[\u2013-]){number})*)"
+        r"(?![\w%/:^\u00b0\u00d7\u207a\u207b\u2013-]|[.,]\d"
+        r"| ?[%\u00b0\u00d7])"
+    )
+
+
+_PART_PIECE = re.compile(rf"(?P<number>(?P<numeral>{ROMAN})(?P<rest>[.\d]+))|(?P<dash>[\u2013-])")
+
+
+def part_numbers(text: str, language: str) -> list[Candidate]:
+    """Each part number that opens with a Roman numeral, in digits (`_PART_LABELS`)."""
+    found = []
+    for match in _part_numbers(language).finditer(text):
+        for piece in _PART_PIECE.finditer(match["run"]):
+            at = match.start("run")
+            if piece["dash"]:
+                words = " bis " if language == "de" else " to "
+            elif value := roman_value(piece["numeral"]):
+                rest = piece["rest"]
+                words = f"{value}{rest.replace('.', ' Punkt ') if language == 'de' else rest}"
+            else:
+                break
+            reason = f'"{piece.group()}" read as "{words.strip()}"'
+            found.append(Candidate(at + piece.start(), at + piece.end(), words, reason))
     return found
 
 
@@ -1058,8 +1139,11 @@ _BETWEEN = re.compile(
 _NUMBER_AHEAD = re.compile(r"[+\u2212-]?[.,]?\d")
 # "¬B": glued to a letter alone; before a bracket or a word it may have nothing to
 # negate, which the arrows' rule judges (#853, #1302), and so may one after "<", which stays
-# before a sign. A citation between goes ("¬[1]B", "¬(Smith, 2019)B")
-_CITED = r"(?:\[\d[\d\s,;.\u2013A-Za-z-]*\]|\([^()]{0,80}\d{4}[a-z]?\))"
+# before a sign. A citation between goes ("¬[1]B", "¬(Smith, 2019)B", "¬[Smith 2019]B")
+_CITED = (
+    r"(?:\[\d[\d\s,;.\u2013A-Za-z-]*\]|\([^()]{0,80}\d{4}[a-z]?\)"
+    r"|\[[A-Z][^\[\]()]{0,80}\s\d{4}[a-z]?\])"
+)
 # a letter with its mark in one character, which is read "I-hat" before a number too
 _HATTED = "".join(
     letter
@@ -1068,7 +1152,7 @@ _HATTED = "".join(
     and re.fullmatch("[A-Za-z][\u0302\u0303\u0304\u0307]", unicodedata.normalize("NFD", letter))
 )
 _BEFORE = re.compile(
-    rf"(?<!(?<![-=])[<>])(?P<sign>\u00ac)(?=\u00ac{{0,9}}{_CITED}*(?:[{_HATTED}](?=\d)|[^\W\d_]"
+    rf"(?<!(?<![-=])[<>])(?P<sign>\u00ac)(?=\u00ac{{0,9}}(?:{_CITED}(?:\s{_CITED})*)*(?:[{_HATTED}](?=\d)|[^\W\d_]"
     r"(?![^\W\u00b2\u00b3\u00b9\u2070-\u209c])))"
     r"|(?P<large>[\u2211\u220f])(?:(?=\s?=)|\s?(?=[\w(\[{\u27e8|\u2200\u2203]))"
 )
@@ -1081,26 +1165,6 @@ _DOT = re.compile(
 )
 # "x\u22a4y", "(AB)\u22a4"
 _TRANSPOSED = re.compile(r"(?<=[^\W_)\]])\u22a4")
-
-
-# the words of a mark over a symbol (#2709). The units step knows them: the "m" of "5 m-hat" is
-# no metre on a second run
-OVER_EN = {
-    "\u0302": "hat",
-    "\u0303": "tilde",
-    "\u0304": "bar",
-    "\u0305": "bar",
-    "\u0307": "dot",
-    "\u20d7": "vector",
-}
-OVER_DE = {
-    "\u0302": "Dach",
-    "\u0303": "Tilde",
-    "\u0304": "quer",
-    "\u0305": "quer",
-    "\u0307": "Punkt",
-    "\u20d7": "Vektor",
-}
 
 
 def marked_symbols(language: str) -> str:
@@ -1136,6 +1200,9 @@ _AFTER_NUMBER = re.compile(
 # not a name's initial ("Â. Smith"), nor "ñ", which is a letter of its own
 _MARKED_LETTER = re.compile(
     r"(?<![^\W\d_])(?<![\u00a8\u00af\u00b4\u00b8\u02c6\u02c7\u02d8-\u02dd])(?![\u00f1\u00d1])[^\x00-\x7f\W\d_](?![^\W\d_\u00b2\u00b3\u00b9\u2070\u2074-\u2079]|[\u0300-\u036f'\u2019])"
+    # nor before a number and its "x", which its words would part from the letter, so that a
+    # second run read "times" there: "\u00d40X" (#2855)
+    r"(?!\d+(?:[.,]\d+)*(?:[xX]|\sx\s?\d))"
 )
 _POWER_AFTER = re.compile(
     r"[\u207a\u207b]?[\u00b2\u00b3\u00b9\u2070\u2074-\u2079]+(?![\d_\u2070-\u207f])"

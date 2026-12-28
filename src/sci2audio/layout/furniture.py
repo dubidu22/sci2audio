@@ -57,6 +57,11 @@ of such fields is a footer, by their shape: an ISSN, a DOI, a date after a label
 Only on the first page, and a DOI that ends a sentence stays text: a reference list prints
 the same fields, and they are read there.
 
+Such an identifier may stand in a block of the journal's own above the title, beside the
+journal's name, its volume and its address (#2850): the lines set close to it there, no
+larger than the body, are a footer with it. So are a few small lines on their own below all
+other text of the first page when they name a Creative Commons licence.
+
 A one-off line at the foot of a page, above the footer band, is a footer when it is the
 page's lowest line, alone, with white of `apart` em between it and everything above it, as
 the preprint style's "Preprint." (#1956): a paragraph's last line stands close under its
@@ -108,6 +113,8 @@ _FIELD = (
     r"|(?:doi:?\s*|https?://(?:dx\.)?doi\.org/)10\.\d{4,9}/\S*[^\s.]"
     rf"|\w[\w ]{{0,30}}:\s*{_DATE})"
 )
+# A Creative Commons licence, named in words or by its short name
+_LICENCE = re.compile(r"\bcreative\s+commons\b|\bCC[ -]BY\b", re.IGNORECASE)
 _FIELDS = re.compile(rf"{_FIELD}(?:\s*[;,|·•]?\s*{_FIELD})*", re.IGNORECASE)
 
 
@@ -187,8 +194,59 @@ def find_furniture(
         furniture, running_on = page.furniture(heads, counted, running_on)
         found.update(furniture)
     if measured:
-        found.update(dict.fromkeys(_banner(measured[0], measured[1:], found), FOOTER))
+        first = measured[0]
+        found.update(dict.fromkeys(_banner(first, measured[1:], found), FOOTER))
+        if first.page.number == 1:
+            found.update(dict.fromkeys(_journal_block(first, found), FOOTER))
+            found.update(dict.fromkeys(_licence(first, found), FOOTER))
     return found
+
+
+def _journal_block(first: _Page, found: dict[str, FurnitureRole]) -> list[str]:
+    """The lines above the title set close to one of the journal's identifiers (#2850). The
+    title is the page's largest line, larger than the body."""
+    settings, size = first.settings, first.size
+    lines = [line for line in first.lines if line.id not in first.stamps]
+    largest = max(lines, key=line_size, default=None)
+    if largest is None or line_size(largest) <= settings.head_size * size:
+        return []
+    above = [line for line in lines if boxed(line).y1 <= boxed(largest).y0]
+    small = [line for line in above if line_size(line) <= settings.head_size * size]
+    out: list[str] = []
+    for group in _close_groups(small, settings.apart * size):
+        if journal_fields(group):
+            out += [line.id for line in group if line.id not in found]
+    return out
+
+
+def _licence(first: _Page, found: dict[str, FurnitureRole]) -> list[str]:
+    """The page's lowest lines, when they are set smaller than the body, a few, close
+    together and apart from what stands above them, and name a Creative Commons licence
+    (#2850)."""
+    settings = first.settings
+    rest = [line for line in first.lines if line.id not in found]
+    groups = _close_groups(rest, settings.licence_gap * first.size)
+    if not groups or len(groups[-1]) > settings.licence_lines:
+        return []
+    lowest = groups[-1]
+    small = all(line_size(line) < settings.small * first.size for line in lowest)
+    named = _LICENCE.search(" ".join(line.text.strip() for line in lowest))
+    return [line.id for line in lowest] if small and named else []
+
+
+def _close_groups(lines: list[TextLine], gap: float) -> list[list[TextLine]]:
+    """The lines from the top down, cut where more than `gap` of white lies between them."""
+    groups: list[list[TextLine]] = []
+    foot = 0.0
+    for line in sorted(lines, key=lambda li: boxed(li).y0):
+        box = boxed(line)
+        if groups and box.y0 - foot <= gap:
+            groups[-1].append(line)
+            foot = max(foot, box.y1)
+        else:
+            groups.append([line])
+            foot = box.y1
+    return groups
 
 
 def _banner(first: _Page, rest: list[_Page], found: dict[str, FurnitureRole]) -> list[str]:

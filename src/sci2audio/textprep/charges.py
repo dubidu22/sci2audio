@@ -17,7 +17,8 @@ from sci2audio.textprep.notation import Candidate
 _SAID = {"-": "minus", "−": "minus", "⁻": "minus", "+": "plus", "⁺": "plus"}
 _MINUS = "[-−⁻]"
 _SIGN = "[-−⁻+⁺]"
-_RAISED = "⁰¹²³⁴-⁹⁺⁻"
+_RAISED_DIGITS = "⁰¹²³⁴-⁹"
+_RAISED = _RAISED_DIGITS + "⁺⁻"
 # the hyphen of a compound goes with the sign: "CD8⁻-Zellen" is "CD8 minus Zellen"
 _HYPHEN = r"(?:-(?=[^\W\d_]))?"
 _BEARERS = (
@@ -37,12 +38,14 @@ _COMPOUND = re.compile(
 # raised signs: a charge with its number, and a minus, which the voices call "dash". Not after a
 # raised number ("a¹²⁺") or the "x" of a product, which a second run reads "times" ("2 x²⁺")
 _CHARGE = re.compile(
-    rf"(?<=[^\W\d_{_RAISED}])(?<!\d[xX])(?<!\d [xX])"
+    rf"(?<=[^\W\d_{_RAISED}])"
+    rf"(?<![\d{_RAISED_DIGITS}][xX])(?<![\d{_RAISED_DIGITS}] [xX])"
     rf"(?P<count>[²³⁴])(?P<sign>[⁺⁻])(?![\w{_RAISED}])(?P<hyphen>{_HYPHEN})"
     rf"|(?<=[₀-₉])(?P<count2>[²³⁴])(?P<sign2>[⁺⁻])(?![\w{_RAISED}])(?P<hyphen2>{_HYPHEN})"
 )
 _RAISED_MINUS = re.compile(
-    rf"(?:(?<=[^\W_{_RAISED}])|(?<=[₀-₉]))(?<!\d[xX])(?<!\d [xX])"
+    rf"(?:(?<=[^\W_{_RAISED}])|(?<=[₀-₉]))"
+    rf"(?<![\d{_RAISED_DIGITS}][xX])(?<![\d{_RAISED_DIGITS}] [xX])"
     rf"⁻(?![{_RAISED}])(?P<hyphen>{_HYPHEN})"
 )
 _MARKER = (
@@ -60,6 +63,11 @@ _ION = re.compile(
     r"|Einstrom|Konzentration)(?!\w))"
 )
 _LOG = re.compile(r"(?:(?<=\s)|(?<=[(\[])|(?<!.))-(?=log(?:10|2|₁₀|₂)?(?: ?\(| [A-Za-z](?!\w)))")
+
+
+def charge_at(text: str, position: int) -> bool:
+    """A raised number that the numbers step reads with a following sign."""
+    return _CHARGE.match(text, position) is not None
 
 
 def signs_read(text: str) -> Iterator[Candidate]:

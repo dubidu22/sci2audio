@@ -1373,6 +1373,86 @@ def test_the_journal_s_identifier_and_date_lines_on_the_first_page_are_footers()
     assert later[0].text in read
 
 
+JOURNAL_BLOCK = (
+    "Zeitschrift für Beispiele",
+    "Band 13, Heft 1, 2026",
+    "www.example.org",
+    "https://doi.org/10.12345/zfb/13.1.2",
+)
+
+
+def journal_block(*texts: str, size: float = 8.0) -> list[TextLine]:
+    """Lines set close together at the right edge, above the title."""
+    return [line(t, 380, 40 + 10 * k, RIGHT, size=size) for k, t in enumerate(texts)]
+
+
+def test_a_journal_s_block_above_the_title_is_a_footer() -> None:
+    """#2850: the journal's name, its volume and its address, set around its DOI."""
+    block = journal_block(*JOURNAL_BLOCK)
+    title = line("Wie die Beispiele neu denken", LEFT, 110, 400, size=16)
+    doc = build_document(content([*block, title, *column("text-", LEFT, RIGHT, 150, 30)]))
+    assert sorted(texts(doc, BlockKind.FURNITURE)) == sorted(JOURNAL_BLOCK)
+    assert roles(doc) == ["footer"] * len(doc.blocks[:-2])
+    assert title.text in texts(doc, BlockKind.PARAGRAPH)
+
+
+def test_small_lines_above_the_title_without_an_identifier_are_read() -> None:
+    """A kicker or an author over the title is no journal's block."""
+    block = journal_block("Philosophie des Klimas", "Von Anna Beispiel")
+    title = line("Wie die Beispiele neu denken", LEFT, 110, 400, size=16)
+    doc = build_document(content([*block, title, *column("text-", LEFT, RIGHT, 150, 30)]))
+    assert texts(doc, BlockKind.FURNITURE) == []
+
+
+def test_lines_apart_from_the_journal_s_block_are_read() -> None:
+    """The author stands above the title too, but not in the block that holds the DOI; and
+    a DOI under the title takes nothing around it along."""
+    author = line("Anna Beispiel", LEFT, 90, 200, size=9)
+    title = line("Wie die Beispiele neu denken", LEFT, 110, 400, size=16)
+    under = [
+        line("Anna Beispiel, Universität Bonn", LEFT, 140, 300, size=8),
+        line("https://doi.org/10.12345/zfb/13.1.2", LEFT, 150, 300, size=8),
+    ]
+    body = column("text-", LEFT, RIGHT, 180, 30)
+    doc = build_document(content([*journal_block(*JOURNAL_BLOCK), author, title, *under, *body]))
+    read = texts(doc, BlockKind.PARAGRAPH)
+    assert author.text in read
+    assert under[0].text in read
+    assert JOURNAL_BLOCK[0] not in read
+
+
+LICENCE = (
+    "All content of the journal is licensed under a Creative",
+    "Commons Attribution 4.0 International licence.",
+)
+
+
+def licence_page(*texts: str, size: float = 8.0) -> list[TextLine]:
+    """A first page with these small lines on their own at its foot."""
+    body = column("text-", LEFT, RIGHT, 100, 40)
+    body[-1] = short(body[-1])
+    return [*body, *(line(t, LEFT, 700 + 10 * k, 400, size=size) for k, t in enumerate(texts))]
+
+
+def test_a_licence_in_small_lines_at_the_foot_of_the_first_page_is_a_footer() -> None:
+    """#2850: also with the licence's logo under it."""
+    logo = Picture("cc", box=Box(250, 730, 330, 750))
+    doc = build_document(content(licence_page(*LICENCE), pictures=(logo,)))
+    assert texts(doc, BlockKind.FURNITURE) == list(LICENCE)
+
+
+def test_small_lines_at_the_foot_that_name_no_licence_are_read() -> None:
+    doc = build_document(content(licence_page("We thank two anonymous", "readers for their help.")))
+    assert texts(doc, BlockKind.FURNITURE) == []
+
+
+def test_a_licence_named_in_the_text_or_on_a_later_page_is_read() -> None:
+    first = content(licence_page(*LICENCE, size=10))
+    assert texts(build_document(first), BlockKind.FURNITURE) == []
+    later = content(column("text-", LEFT, RIGHT, 100, 40), licence_page(*LICENCE))
+    assert texts(build_document(later), BlockKind.FURNITURE) == []
+
+
 def test_footnote_marks_that_go_up_with_the_page_are_read() -> None:
     """One footnote per page, its mark a small line of its own at the left end of a row in
     the bottom band: the marks go up by one per page but are not page numbers."""

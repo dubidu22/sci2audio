@@ -721,7 +721,7 @@ def run_audio_job(
     check_folders((out_folder, work))
     _check_cancel(cancel)
     with work_folder_lock(work, held):
-        record = read_record(work)
+        record = found_record = read_record(work)
 
         def read(settings: JobSettings) -> Document:
             document = read_document(
@@ -738,7 +738,7 @@ def run_audio_job(
             found = unreadable(document.content)
             if found is not None and found.stops:
                 raise UnreadableTextError(stop_message(source.name, found))
-            return document
+            return _named_as_made(document, found_record, out_folder)
 
         document = read(settings)
         if again:
@@ -1093,6 +1093,19 @@ def _same_book(record: ChapterRecord, book: BookInfo, out_folder: Path) -> bool:
     )
 
 
+def _named_as_made(document: Document, record: ChapterRecord | None, out_folder: Path) -> Document:
+    """`document`, without the title page 1 prints where the record's book was made under the
+    file's name, before that title was read (#2849): the book keeps its name, its files and
+    its first chapter's title, so chapters can be added and made again."""
+    if record is None or not document.title:
+        return document
+    earlier = replace(document, title="")
+    try:
+        return earlier if _same_book(record, book_info(earlier), out_folder) else document
+    except OutputExistsError:  # book details no version can compare
+        return document
+
+
 def _of_document(record: ChapterRecord, document: Document, book: BookInfo, work: Path) -> bool:
     """True if the chapter record is of this very file, so that what it names is this
     document's to replace (#2407). `audio.json` beside it says so, whatever the title: a
@@ -1204,7 +1217,7 @@ def finished_audiobook(
             personal = _kept_personal(record)
             settings, output_settings, steps = _kept(record, settings, output_settings, steps)
         out_folder = (settings.output_folder or source.absolute().parent).absolute()
-        document = read_document(source, settings, progress)
+        document = _named_as_made(read_document(source, settings, progress), record, out_folder)
         settings = resolved(settings, document)
         book = book_info(document)
         output_settings = replace(output_settings or JOB_OUTPUT, subtitles=settings.subtitles)

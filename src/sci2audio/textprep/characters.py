@@ -391,6 +391,11 @@ def _slanted_variables(text: str, language: str) -> frozenset[int]:
         plain = list(text)
         for at in letters:
             plain[at] = unicodedata.normalize("NFKC", text[at])
+            # an accent after it that joins the next letter makes one word of both, no unit:
+            # "1𝑥´a" is "1xá" (#2843)
+            joins = _accent(text, at + 1, None) if text[at + 1 : at + 2] in ACCENTS else None
+            if joins is not None and joins.kind == "accent":
+                plain[at + 1] = joins.replacement[0]
         found = readings_of("units", "".join(plain), language)
         starts = {reading.start for reading in found}
         return {at for at in letters if at in starts}
@@ -506,6 +511,19 @@ def _is_dropped(text: str, k: int, language: str | None) -> bool:
     return run is not None and run.kind == "stray"
 
 
+def _unit_ends_at(text: str, k: int, language: str, *, spaced: bool = False) -> bool:
+    """Check the same cleaned text the units step sees, retaining printed offsets."""
+    spans = through_clean_up(
+        text,
+        lambda read: (
+            (r.start, r.end)
+            for r in readings_of("units", read, language)
+            if not spaced or r.words[-1:].isspace()
+        ),
+    )
+    return any(end == k + 1 for _, end in spans)
+
+
 def _read_as_words(text: str, k: int, language: str) -> bool:
     """True if the letter at `k` is read as words by the units step ("X" as "times").
 
@@ -514,7 +532,7 @@ def _read_as_words(text: str, k: int, language: str) -> bool:
     """
     if k < 0 or not text[k].isalpha():
         return False
-    return ending_at(readings_of("units", text, language), k + 1) is not None
+    return _unit_ends_at(text, k, language)
 
 
 def _read_as_spaced_words(text: str, k: int, language: str) -> bool:
@@ -522,8 +540,7 @@ def _read_as_spaced_words(text: str, k: int, language: str) -> bool:
     them ("X" as " times ")."""
     if k < 0 or not text[k].isalpha():
         return False
-    reading = ending_at(readings_of("units", text, language), k + 1)
-    return reading is not None and reading.words[-1:].isspace()
+    return _unit_ends_at(text, k, language, spaced=True)
 
 
 def _read_by_another(text: str, i: int, j: int, language: str) -> bool:
