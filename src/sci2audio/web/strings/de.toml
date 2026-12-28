@@ -799,7 +799,12 @@ done = "fertig"
 "github.com" = "objects.githubusercontent.com (der Download-Server von GitHub)"
 "huggingface.co" = "die Download-Server von Hugging Face (sein CDN und LFS/Xet-Speicher)"
 
-[error]  # eine pro Fehlerart; die Worte der App folgen als Details (D-291)
+[error]
+folder = "Der Ordner für Abkürzungen konnte nicht geöffnet werden."
+forbidden = "Diese Funktion steht im eigenständigen Player nicht zur Verfügung."
+invalid-settings = "Prüfen Sie bitte die Einstellungen für Abkürzungen."
+write-failed = "Die Abkürzung konnte nicht gespeichert werden."
+# eine pro Fehlerart; die Worte der App folgen als Details (D-291)
 note-exists = "Dieser Satz hat schon eine Notiz, vielleicht aus einem anderen Fenster. Ihr Text steht noch im Feld: Kopieren Sie ihn und laden Sie dann die Seite neu, um diese Notiz zu sehen."
 card-exists = "Dieser Satz hat schon eine Lernkarte, vielleicht aus einem anderen Fenster. Ihr Text steht noch im Feld: Kopieren Sie ihn und laden Sie dann die Seite neu, um diese Karte zu sehen."
 capture-there = "Ein anderes Fundstück hat jetzt seinen Platz, daher wurde dieses nicht zurückgeholt."
@@ -1108,11 +1113,11 @@ letters = "Buchstabieren"
 word = "Als Wort"
 save = "Für dieses Dokument speichern"
 reset = "Eintrag zurücksetzen"
-pending = "Gespeichert. Prüfe den Text erneut für eine Vorschau. Das aktuelle Hörbuch bleibt bis zur Neuerstellung unverändert."
-guide = "Leere Felder übernehmen die bisherige Einstellung. Auch ungenutzte Einträge sind aufgeführt. Wähle einen zum Bearbeiten."
+pending = "Gespeichert. Prüfen Sie den Text erneut für eine Vorschau. Das aktuelle Hörbuch bleibt bis zur Neuerstellung unverändert."
+guide = "Leere Felder übernehmen die bisherige Einstellung. Auch ungenutzte Einträge sind aufgeführt. Wählen Sie einen zum Bearbeiten."
 lang = "Sprache"
 unused = "Ungenutzt"
-changed = "Deine Einstellungen für Abkürzungen unterscheiden sich von diesem Hörbuch. Erstelle es erneut, um die Änderungen zu hören."
+changed = "Ihre Einstellungen für Abkürzungen unterscheiden sich von diesem Hörbuch. Erstellen Sie es erneut, um die Änderungen zu hören."
 my_list = "Meine Liste"
 defined_page = "Definiert auf Seite {page}"
 defined_in = "Definiert in"  # es folgt der Titel eines Kapitels

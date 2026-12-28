@@ -8,11 +8,11 @@
   <label>{{ t('glossary.short') }} <input id="override-short" list="known-forms" autocomplete="off"></label>
   <datalist id="known-forms">{% if acronyms %}{% for row in acronyms.terms %}<option value="{{ row.short }}"></option>{% endfor %}{% endif %}</datalist>
   <label>{{ t('glossary.meaning') }} <input id="override-meaning" autocomplete="off"></label>
-  {% for key, options in [('full', ['always','never']), ('say', ['voice','letters','word'])] %}
+  {% for key, options in [('full', [('always', t('glossary.always')), ('never', t('glossary.never'))]), ('say', [('voice', t('glossary.voice')), ('letters', t('glossary.letters')), ('word', t('glossary.word'))])] %}
   <label>{{ t('glossary.' ~ key) }}
     <select id="override-{{ key }}">
       <option value="">{{ t('glossary.inherit') }}</option>
-      {% for option in options %}<option value="{{ option }}">{{ t('glossary.' ~ option) }}</option>{% endfor %}
+      {% for option, label in options %}<option value="{{ option }}">{{ label }}</option>{% endfor %}
     </select>
   </label>
   {% endfor %}

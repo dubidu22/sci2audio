@@ -794,7 +794,12 @@ done = "done"
 "github.com" = "objects.githubusercontent.com (GitHub’s download server)"
 "huggingface.co" = "Hugging Face’s download servers (its CDN and LFS/Xet storage)"
 
-[error]  # one per error kind the server or a job reports; the app's own words follow as details (D-291)
+[error]
+folder = "The abbreviations folder could not be opened."
+forbidden = "This feature is unavailable in the standalone player."
+invalid-settings = "Check your abbreviation settings."
+write-failed = "The abbreviation could not be saved."
+# one per error kind the server or a job reports; the app's own words follow as details (D-291)
 note-exists = "That sentence has a note already, perhaps written in another window. Your text is still in the box: copy it, then reload the page to see that note."
 card-exists = "That sentence has a card already, perhaps written in another window. Your text is still in the box: copy it, then reload the page to see that card."
 capture-there = "Another capture has this one’s place now, so this one was not put back."

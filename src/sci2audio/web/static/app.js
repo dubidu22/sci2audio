@@ -244,7 +244,7 @@ function documentGlossary(id, wire) {
     const row = { language: language.value, short: short.value.trim(), fields };
     box.disabled = true;
     try {
-      await send("/api/v1/documents/" + id + "/abbreviation", json("PUT", row));
+      await send(`/api/v1/documents/${id}/abbreviation`, json("PUT", row));
       rows = rows.filter(other => !selected(other));
       if (Object.keys(fields).length) rows.push(row);
       show();
