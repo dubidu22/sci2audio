@@ -999,6 +999,19 @@ def _per_molar(text: str, table: _Table) -> Iterator[Reading]:
         yield _reads(found.start("unit"), found.end(), said if found["gap"] else f" {said}")
 
 
+# "389 kcal/1628 kJ": the energy of a food in two units, no quotient (#2979)
+_ENERGIES = re.compile(
+    r"(?<=\d)[ \u00a0\u202f]?(?P<one>kcal|kJ)(?P<slash>\s?/\s?)(?=\d)"
+    r"\d+(?:[.,]\d+)*(?P<other>[ \u00a0\u202f]?(?!(?P=one))(?:kcal|kJ))(?![\w/\u00b7^])"
+)
+
+
+def _energies(text: str, table: _Table) -> Iterator[Reading]:
+    for found in _ENERGIES.finditer(text):
+        yield _reads(*found.span("slash"), ", ")
+        yield _reads(*found.span("other"), f" {table.by_form[found['other'].strip()].plural}")
+
+
 def _molar(text: str) -> Iterator[Reading]:
     """Each "M" after a number and before a reagent: "1 M NaOH" is "1 molar NaOH" (#2694)."""
     for found in _MOLAR.finditer(text):
@@ -1014,6 +1027,7 @@ def _found(text: str, table: _Table, editions: bool = False) -> Iterator[Reading
         *_pressures(text, table),
         *_molar(text),
         *_per_molar(text, table),
+        *_energies(text, table),
     ]
     yield from listed
     units_found: list[tuple[int, int]] = [(reading.start, reading.end) for reading in listed]
