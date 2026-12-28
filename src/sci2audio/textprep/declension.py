@@ -76,6 +76,13 @@ _PLURALS = (
         "h\u00e4user",
         "d\u00f6rfer",
     ),
+    # what papers count (#2954); not "tage", since "die Montage" is one
+    *("tiere", "kinder", "m\u00e4nner", "jahre", "monate", "versuche", "vergleiche", "stoffe"),
+    *("ans\u00e4tze", "abs\u00e4tze", "grunds\u00e4tze", "einfl\u00fcsse", "best\u00e4nde"),
+    *("zust\u00e4nde", "umst\u00e4nde", "gegenst\u00e4nde", "st\u00e4mme", "felder", "glieder"),
+    *("gebiete", "ger\u00e4te", "elemente", "instrumente", "experimente", "argumente"),
+    *("dokumente", "medikamente", "merkmale", "signale", "metalle", "kristalle", "molek\u00fcle"),
+    *("proteine", "enzyme", "hormone", "symptome", "verluste", "preise", "ziele", "beispiele"),
 )
 _VERB_AFTER = re.compile(r"\s(?P<verb>[a-z\u00e4\u00f6\u00fc\u00df]+en|sind)(?![\w-])")
 _NO_VERBS = frozenset(

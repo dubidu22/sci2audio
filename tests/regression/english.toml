@@ -14961,6 +14961,48 @@ expected = [
 ]
 
 [[case]]
+id = "stops-after-a-rate-and-in-brackets"
+audit = 0
+issue = 2954
+language = "en"
+goal = "The full stop of a short unit is none where the sentence goes on after it (#2954)."
+blocks = [
+    { kind = "paragraph", text = "Rainfall was 850 mm/yr. in the north." },
+    { kind = "paragraph", text = "Rainfall was 850 mm/yr. It fell." },
+    { kind = "paragraph", text = "Accuracy rose by 2.3 pp. to 91.4%." },
+    { kind = "paragraph", text = "The group (mean 34.2 yrs.) was young." },
+]
+expected = [
+    "Rainfall was 850 millimetres per year in the north.",
+    "Rainfall was 850 millimetres per year. It fell.",
+    "Accuracy rose by 2.3 percentage points to 91.4%.",
+    "The group (mean 34.2 years) was young.",
+]
+
+[[case]]
+id = "laboratory-and-business-forms-in-full"
+audit = 0
+issue = 2954
+language = "en"
+goal = "Short forms of laboratories, proofs and firms that the words around them settle are read in full (#2954)."
+blocks = [
+    { kind = "paragraph", text = "Mice were fed ad lib. for 3 weeks." },
+    { kind = "paragraph", text = "It was purified by column chromatogr. on silica gel." },
+    { kind = "paragraph", text = "The melting point was 132 °C (lit. 135 °C)." },
+    { kind = "paragraph", text = "The bound holds w.h.p. for all n." },
+    { kind = "paragraph", text = "In the 1st qtr. of 2020 it had 1,500 empl. in Bonn." },
+    { kind = "paragraph", text = "The specimen (coll. no. 1234) was lost." },
+]
+expected = [
+    "Mice were fed ad libitum for 3 weeks.",
+    "It was purified by column chromatography on silica gel.",
+    "The melting point was 132 degrees Celsius (literature 135 degrees Celsius).",
+    "The bound holds with high probability for all n.",
+    "In the 1st quarter of 2020 it had 1,500 employees in Bonn.",
+    "The specimen (collection number 1234) was lost.",
+]
+
+[[case]]
 id = "errors-doses-and-places-in-full"
 audit = 0
 issue = 2950

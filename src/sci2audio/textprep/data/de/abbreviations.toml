@@ -400,6 +400,26 @@ declined = true
 ends_before_opener = true
 
 [[abbreviation]]
+printed = ["weibl."]
+reads = "weiblich"
+before = "anything"
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["männl."]
+reads = "männlich"
+before = "anything"
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["abds."]
+reads = "abends"
+before = "anything"
+can_end_sentence = true
+
+[[abbreviation]]
 printed = ["Lsg."]
 reads = "Lösung"
 before = "anything"
