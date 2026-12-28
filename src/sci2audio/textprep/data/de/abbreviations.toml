@@ -448,6 +448,48 @@ before = "anything"
 declined = true
 
 [[abbreviation]]
+printed = ["nordöstl."]
+reads = "nordöstlich"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["nordwestl."]
+reads = "nordwestlich"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["südöstl."]
+reads = "südöstlich"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["südwestl."]
+reads = "südwestlich"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["mittl."]
+reads = "mittlere"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["langj."]
+reads = "langjährige"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["konz."]
+reads = "konzentrierte"
+before = "anything"
+declined = true
+
+[[abbreviation]]
 printed = ["südl."]
 reads = "südlich"
 before = "anything"

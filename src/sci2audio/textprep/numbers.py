@@ -64,7 +64,7 @@ from sci2audio.textprep.charges import signs_read
 from sci2audio.textprep.citations import edition_readings, edition_signal
 from sci2audio.textprep.doubts import Doubt, Findings, Option, doubt_id
 from sci2audio.textprep.footnotes import as_superscripts, raised_exponents
-from sci2audio.textprep.fraction_units import fractions_with_units
+from sci2audio.textprep.fraction_units import fractions_with_units, time_signatures
 from sci2audio.textprep.lab_amounts import lab_amounts
 from sci2audio.textprep.list_dots import list_dots
 from sci2audio.textprep.measures import per_body_surface, primes_read, rates_by_area, running_times
@@ -691,6 +691,7 @@ def find_numbers(
                 *signs_read(text),
                 *primes_read(text, "en"),
                 *running_times(text, "en"),
+                *time_signatures(text, "en"),
                 *fractions_with_units(text, language),
                 *per_body_surface(text, language),
                 *rates_by_area(text, language),

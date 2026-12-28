@@ -400,6 +400,10 @@ def _short_forms(text: str, language: str) -> Iterator[Candidate]:
         yield Candidate(*match.span(), "overnight", f'"{match[0]}" read as "overnight"')
 
 
+# "the wt.% of carbon", with no number before it (#2939)
+_PERCENT_OF = re.compile(r"\b[Tt]he\s(?P<all>(?P<kind>wt|vol|mol|at)\.?\s?%)(?!\w)")
+
+
 def lab_amounts(text: str, language: str) -> Iterator[Candidate]:
     """The amounts of this module in `text`; `language` is "en" or "de"."""
     for match in _TIMES_G.finditer(text):
@@ -412,6 +416,9 @@ def lab_amounts(text: str, language: str) -> Iterator[Candidate]:
     for match in _PERCENT[language].finditer(text):
         kind = _KINDS[language][match["kind"].lower()]
         yield _read(match, "all", f"{kind} percent" if language == "en" else f"{kind}prozent")
+    for match in _PERCENT_OF.finditer(text) if language == "en" else ():
+        said = f"{_KINDS['en'][match['kind']]} percent"
+        yield Candidate(*match.span("all"), said, f'"{match["all"]}" read as "{said}"')
     names, per = _PARTS[language], "per" if language == "en" else "pro"
     for match in _SHARE.finditer(text):
         said = f"{names[match['a']]} {per} {names[match['b']]}"

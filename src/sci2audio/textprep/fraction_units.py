@@ -136,6 +136,39 @@ _IN_COMPOUND = re.compile(
 _PERCENT_IGE = re.compile(r"(?<=\d)(?P<all>[ \u00a0]?-?%-?)(?=ig(?:e[mnrs]?)?(?!\w))")
 
 
+# "in 3/4 time", "von 4/4 zu 7/8 Takt": a time signature, no fraction (#2939)
+_BEATS = {
+    "en": (
+        *("", "", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"),
+        *("eleven", "twelve"),
+    ),
+    "de": (
+        *("", "", "Zwei", "Drei", "Vier", "F\u00fcnf", "Sechs", "Sieben", "Acht", "Neun", "Zehn"),
+        *("Elf", "Zw\u00f6lf"),
+    ),
+}
+_BEAT = {
+    "en": {"2": "two", "4": "four", "8": "eight", "16": "sixteen"},
+    "de": {"2": "Halbe", "4": "Viertel", "8": "Achtel", "16": "Sechzehntel"},
+}
+_SIGNATURE = r"(?:[2-9]|1[0-2])/(?:2|4|8|16)"
+_TIME_SIGNATURE = {
+    "en": re.compile(
+        rf"\b(?:[Ii]n|[Tt]o|[Ff]rom|[Ii]nto|[Aa]|[Tt]he|and)\s(?P<n>[2-9]|1[0-2])/(?P<d>2|4|8|16)"
+        rf"(?P<gap>)(?=(?:\s(?:to|and|or)\s{_SIGNATURE})?"
+        r"\s(?:time(?!s)|rhythm|met(?:er|re)|time\ssignature|beat)(?!\w))"
+    ),
+    "de": re.compile(r"(?<![\w.,/-])(?P<n>[2-9]|1[0-2])/(?P<d>2|4|8|16)(?P<gap>\s)(?=Takt(?!\w))"),
+}
+
+
+def time_signatures(text: str, language: str) -> Iterator[Candidate]:
+    for match in _TIME_SIGNATURE[language].finditer(text):
+        said = f"{_BEATS[language][int(match['n'])]}-{_BEAT[language][match['d']]}"
+        said += "-" if match["gap"] else ""
+        yield Candidate(match.start("n"), match.end("gap"), said, "a time signature")
+
+
 def fractions_in_compounds(text: str) -> Iterator[Candidate]:
     """German "2/3-Mehrheit" and "5%ige" (#2749)."""
     for match in _IN_COMPOUND.finditer(text):

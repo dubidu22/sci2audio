@@ -104,7 +104,7 @@ _TITLES = {
 }
 _TITLED = (
     r"(?:(?<=[a-z,;(\u2014\u201c]\s)|(?<=[(\u201c])|(?<![^\n])|(?<=\bLt\.\s)|(?<=\bMaj\.\s)"
-    r"|(?<=\bLieutenant\s)|(?<=\bMajor\s))(?P<short>{title}\.\s)"
+    r"|(?<=\bLieutenant\s)|(?<=\bMajor\s))(?P<short>{title}\.\s)(?!(?:Col|Gen)\.\s(?![A-Z]))"
     r"(?=(?:Col\.\s|Gen\.\s)?(?:[A-Z]\.\s?){{0,2}}[A-Z][\w'\u2019-]*[a-z](?!\w)(?!\.\s?[A-Z\d]|\s\d))"
 )
 _TAKEN = r"(?=\s(?:[bt]\.i|q|p\.o|daily|twice|once|every))"
@@ -128,6 +128,90 @@ _CALIBRATED_YEARS = re.compile(r"(?<![\w.])(?P<short>cal\.?\s(?:a|yrs?))(?=\s" +
 _CALIBRATED_THOUSANDS = re.compile(r"(?<![\w.])(?P<short>cal\.?\s(?:ka|kyrs?))(?=\s" + _ERA + ")")
 _CARBON_YEARS = re.compile(r"(?<=\d\s14C\s)(?P<short>yrs?)(?=\sBP(?!\w))")
 
+# "a 10 M\u2609 star", "12 M\u2609", "5 L\u2609" (#2939)
+_SUN_BEFORE_A_STAR: dict[str, tuple[tuple[re.Pattern[str], str], ...]] = {
+    "en": (
+        (
+            re.compile(
+                r"(?<=\d)(?P<short>\s?M[\u2609\u2299])(?=\s(?:stars?|black\sholes?|progenitors?|companions?"
+                r"|models?|clouds?|cores?|galax(?:y|ies)|remnants?)(?!\w))"
+            ),
+            " solar mass",
+        ),
+    ),
+    "de": (),
+}
+_SUNS = {
+    language: (
+        *_SUN_BEFORE_A_STAR[language],
+        *(
+            (re.compile(rf"(?<=\d)(?P<short>\s?{letter}[\u2609\u2299])(?!\w)"), f" {words}")
+            for letter, words in said
+        ),
+    )
+    for language, said in (
+        ("en", (("M", "solar masses"), ("R", "solar radii"), ("L", "solar luminosities"))),
+        ("de", (("M", "Sonnenmassen"), ("R", "Sonnenradien"), ("L", "Sonnenleuchtkr\u00e4fte"))),
+    )
+}
+# "the ratio of men : women was 2 : 1": each colon with spaces to the end of the sentence (#2939)
+_RATIO_NAMED = {
+    language: (
+        re.compile(
+            rf"\b(?:{names})\b.*?(?=(?<=[^\W\d]{{4}})[.;!?]\s+[A-Z\u00c4\u00d6\u00dc]|\n|\Z)"
+        ),
+        f" {said} ",
+    )
+    for language, names, said in (
+        ("en", "[Rr]atios?", "to"),
+        ("de", r"\w*[Vv]erh\u00e4ltnis(?:se)?", "zu"),
+    )
+}
+_SPACED_COLON = re.compile(r"(?<=\w)\s:\s(?=\w)")
+
+
+def _spaced_ratios(text: str, language: str) -> Iterator[ShortForm]:
+    if " : " not in text:
+        return
+    named, said = _RATIO_NAMED[language]
+    for sentence in named.finditer(text):
+        for colon in _SPACED_COLON.finditer(text, sentence.start(), sentence.end()):
+            yield ShortForm(*colon.span(), said)
+
+
+# "housed 5/cage", "20 g protein/day", "120 kg N/ha" (#2939)
+_WEIGHED = r"\d[\d.,]*\s?(?:kg|g|mg|t|L|l|ml|mL|lbs?|Mg)\s"
+_PER_ONE = {
+    language: (
+        (re.compile(rf"(?<![\w.,/^])\d{{1,3}}(?P<short>/)(?=(?:{ones})(?!\w))"), f" {per} "),
+        (re.compile(rf"{_WEIGHED}{noun}(?P<short>/)(?=(?:{times})(?!\w))"), f" {per} "),
+        (
+            re.compile(
+                rf"{_WEIGHED}(?:N|P|K|C|S|CO[2\u2082]|CH[4\u2084]|N[2\u2082]O|NO[3\u2083])(?P<short>/ha)(?![\w/^-])"
+            ),
+            f" {per} {hectare}",
+        ),
+    )
+    for language, ones, times, noun, per, hectare in (
+        (
+            "en",
+            "cage|well|dish|plate|flask|vial|litter|nest",
+            "day|week|month|year|person|capita|meal|animal|plant|cow",
+            r"[a-z]{3,}",
+            "per",
+            "hectare",
+        ),
+        (
+            "de",
+            "K\u00e4fig|Well|Schale|Platte|Kolben|Wurf|Nest",
+            "Tag|Woche|Monat|Jahr|Person|Kopf|Mahlzeit|Tier|Pflanze|Kuh",
+            r"[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df]{2,}",
+            "pro",
+            "Hektar",
+        ),
+    )
+}
+
 # "from Lat. amare": a language before a word of it, no "Lat. and long." or "Fr. Brown" (#2935)
 _LANGUAGES = {"Lat": "Latin", "Gk": "Greek", "Ger": "German", "Fr": "French", "Skt": "Sanskrit"}
 _A_WORD_OF_IT = (
@@ -137,6 +221,78 @@ _A_WORD_OF_IT = (
 _ENGLISH = (
     *((re.compile(_A_WORD_OF_IT.format(name=name)), said) for name, said in _LANGUAGES.items()),
     (re.compile(r"\b\d+(?:st|nd|rd|th)\s(?P<short>St\.)(?=\s[a-z]|,|\Z)"), "Street"),  # "42nd St."
+    # studies, regiments, kitchens and farms (#2939)
+    (re.compile(r"(?:(?<=\bperson-)|(?<=\bpatient-))(?P<short>yrs\.?)(?!\w)"), "years"),
+    (re.compile(r"(?:(?<=\bperson-)|(?<=\bpatient-))(?P<short>yr\.?)(?!\w)"), "year"),
+    (
+        re.compile(
+            r"\b(?:[Mm]edian|[Mm]ean|[Aa]verage|[Ff]ollow-?up|[Ss]urvival|[Aa]ges?)\b[^.;:()=]{0,40}\s"
+            r"(?!1\s)\d+(?:\.\d+)?\s(?P<short>y)(?=\s[(\[]|[,;)]"
+            r"|\.?\s*\Z|\.\s[A-Z]|\s(?:in|for|after|of|and|with|at|among)\s)"
+        ),
+        "years",
+    ),
+    (re.compile(r"\b(?:was|were)\s(?P<short>b\.)(?=\s(?:in|at|on|near)\s[A-Z])"), "born"),
+    (
+        re.compile(
+            r"(?<!\b\w\sand\s)(?<!\b\w\.\sand\s)(?:(?<=\band\s)|(?<=\bhe\s)|(?<=\bshe\s)|(?<=\bHe\s)"
+            r"|(?<=\bShe\s)|(?<=\bwho\s))(?P<short>d\.)(?=\s(?:in|at|near)\s(?!Fig|Tab|Sect|Panel|Eq|Part)[A-Z])"
+        ),
+        "died",
+    ),
+    *(
+        (re.compile(rf"(?<![\w.])(?P<short>{short})(?=\s[a-z(\[]|[,;)]|\s*\Z)"), rank)
+        for short, rank in (
+            (r"Lt\.\sCol\.", "Lieutenant Colonel"),
+            (r"Lt\.\sGen\.", "Lieutenant General"),
+            (r"Maj\.\sGen\.", "Major General"),
+            (r"Brig\.\sGen\.", "Brigadier General"),
+        )
+    ),
+    *(
+        (re.compile(rf"(?<![\w.])(?P<short>{short}\s)(?=(?:[A-Z]\.\s?){{0,2}}[A-Z][a-z])"), rank)
+        for short, rank in (
+            (r"Lt\.\sCol\.", "Lieutenant Colonel "),
+            (r"Lt\.\sGen\.", "Lieutenant General "),
+            (r"Maj\.\sGen\.", "Major General "),
+            (r"Brig\.\sGen\.", "Brigadier General "),
+        )
+    ),
+    (
+        re.compile(
+            r"\b\d+(?:st|nd|rd|th)\s(?:[A-Z][a-z]+\s){0,2}(?P<short>Div\.)(?=\s[a-z]|[,;)]|\s*\Z)"
+        ),
+        "Division",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Aa]nnual|[Mm]onthly|[Mm]ean|[Aa]verage|[Tt]otal|[Ss]ummer|[Ww]inter|[Dd]aily|[Ss]easonal)"
+            r"\s(?P<short>precip\.)(?=\s[a-z(]|[,;)])"
+        ),
+        "precipitation",
+    ),
+    (re.compile(r"(?<![\d.,/])1\s(?P<short>qt\.)(?=\sof\s)"), "quart"),
+    (re.compile(r"(?<![\d.,/])(?!1\s)\d+\s(?P<short>qts?\.)(?=\sof\s)"), "quarts"),
+    (
+        re.compile(
+            r"(?<![\d.,/])(?!1\s)\d[\d.]*\s(?P<short>fl\.?\soz\.?)(?=\sof\s|[,;)]|\.?\s*\Z)"
+        ),
+        "fluid ounces",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>pres\.)(?=\s(?:tense|participle|perfect)(?!\w))"), "present"),
+    (
+        re.compile(r"(?:(?<=\d%\s)|(?<=percent\s)|(?<=per\scent\s))(?P<short>y-o-y)(?!\w)"),
+        "year over year",
+    ),
+    (
+        re.compile(r"(?:(?<=\d%\s)|(?<=percent\s)|(?<=per\scent\s))(?P<short>m-o-m)(?!\w)"),
+        "month over month",
+    ),
+    (re.compile(r"\b(?:[Tt]he|in)\s(?P<short>vol\.)(?=\sof\s(?:the|an?)\s)"), "volume"),
+    (re.compile(r"\b(?:[Tt]he|in)\s(?P<short>dia\.)(?=\sof\s)"), "diameter"),
+    (re.compile(r"(?<=\d)\smi(?P<short>\.)(?=\s(?:[NS]{1,2}[EW]|[NSEW]|[EW][NS][EW])\sof\s)"), ""),
+    *_SUNS["en"],
+    *_PER_ONE["en"],
     *((re.compile(_TITLED.format(title=title)), f"{said} ") for title, said in _TITLES.items()),
     (re.compile(r"(?<![\w.])(?P<short>ca?\.)(?=\sAD\s\d)"), "circa"),
     (re.compile(rf"(?<![\w.])1\s(?P<short>tab\.){_TAKEN}"), "tablet"),
@@ -549,6 +705,38 @@ _GERMAN = (
         re.compile(r"(?<=[a-zäöüß\d][,(]\s)(?P<short>bes\.\s)(?=(?:[A-ZÄÖÜ][a-zäöü]|S\.\s\d))"),
         "besonders ",
     ),
+    # weather, laboratory, farm and map (#2939)
+    (re.compile(r"(?<![\w.])(?P<short>Dtld\.)"), "Deutschland"),
+    (re.compile(r"(?<![\w.])(?P<short>i\.\s?A\.\s?v\.)(?=\s\d)"), "im Alter von"),
+    (
+        re.compile(r"(?<![\w.])(?P<short>i\.\s?J\.)(?=\s(?:zuvor|davor|danach|darauf)(?!\w))"),
+        "im Jahr",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>i\.\s?Vj\.)(?!\w)"), "im Vorjahr"),
+    (re.compile(r"\b(?:[Ii]m|[Dd]em|[Vv]om|[Zz]um|[Bb]eim)\s(?P<short>Vj\.)(?!\w)"), "Vorjahr"),
+    (
+        re.compile(
+            r"(?<=\d\s)(?P<short>Tr\.)(?=\s(?:konz\.|verd\.|\w+e\s[A-Z]|[A-Z][a-z]+(?:s\u00e4ure|\u00f6l)))"
+        ),
+        "Tropfen",
+    ),
+    (re.compile(r"(?<![\w.-])(?P<short>Mio\.)(?=-[A-Z\u00c4\u00d6\u00dc])"), "Millionen"),
+    (re.compile(r"(?<![\w.-])(?P<short>Mrd\.)(?=-[A-Z\u00c4\u00d6\u00dc])"), "Milliarden"),
+    (re.compile(r"(?<=\d\s)(?P<short>Hm)(?!\w)"), "H\u00f6henmeter"),
+    (
+        re.compile(r"(?<!\w)(?<!\bm\s)(?<!Meter\s)(?P<short>\u00fc\.\s?N\.)(?!\s?[N\d])"),
+        "\u00fcber Nacht",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Bev\.)(?=\s[a-z\u00e4\u00f6\u00fc])"), "Bev\u00f6lkerung"),
+    (
+        re.compile(
+            r"\bDie\s(?P<short>Pat\.)(?=\s(?:war|ist|hat|hatte|wurde|wird|erhielt|klagte|zeigte|litt|bekam"
+            r"|konnte|musste|gab|berichtete|starb|kam|nahm)(?!\w))"
+        ),
+        "Patientin",
+    ),
+    *_SUNS["de"],
+    *_PER_ONE["de"],
     # "bis z. 31.12.2025", "n. d. Essen", "2. Etg.", "im 3. OG", "3-Zi.-Whg." (#2928)
     (re.compile(r"(?<=[a-zäöüß]\s)(?P<short>z\.)(?=\s\d{1,2}\.(?:\s?\d|\s[A-ZÄÖÜ]))"), "zum"),
     (
@@ -770,7 +958,9 @@ _GERMAN = (
     (re.compile(rf"(?<![\w.])(?<!\b[Dd]es\s)(?P<short>Bhf\.)(?!\w|\s{_A_NAME})"), "Bahnhof"),
     (re.compile(rf"(?<![\w.])(?<!\b[Dd]es\s)(?P<short>Bhf\.\s)(?={_A_NAME})"), "Bahnhof "),
     (
-        re.compile(r"\b(?:nörd|süd|öst|west)l(?:\.|ich)\s(?P<short>v\.\s)(?=[A-ZÄÖÜ])"),
+        re.compile(
+            r"\b(?:nörd|süd|öst|west|(?:nord|süd)(?:öst|west))l(?:\.|ich)\s(?P<short>v\.\s)(?=[A-ZÄÖÜ])"
+        ),
         "von ",
     ),
     (re.compile(rf"{_FORMER}(?P<short>a\.\s?D\.)(?!\w|\s{_A_NAME})"), "außer Dienst"),
@@ -1045,7 +1235,10 @@ _DIAGNOSIS = (
     r"|tumor|fraktur|sepsis|sarkom|lymphom|syndrom|insuffizienz|ruptur|thrombose|sklerose|zirrhose"
     r"|tuberkulose|psychose|apoplex)(?!\w)"
 )
-_OF_THE = r"\b[Dd]es\s\d{1,2}\.(?:(?:\s(?:und|bis|oder|u\.)\s|\s?[\u2013-]\s?)\d{1,2}\.)?\s"
+_OF_THE = (
+    r"\b(?:[Dd]es|(?:H\u00e4lfte|Anfang|Ende|Mitte|Beginn|Wende)\sd\.)\s\d{1,2}\."
+    r"(?:(?:\s(?:und|bis|oder|u\.)\s|\s?[\u2013-]\s?)\d{1,2}\.)?\s"
+)
 _NO_EDITOR = r"(?<!\b[Dd](?:er|ie|en|em|es)\s)(?<!\b(?:als|und|ein)\s)"
 _PLACE = (
     r"(?=\s(?:S\.|Seiten?|Kap\.|Kapitel|Abschn\.|Abschnitt|Abb\.|Tab\."
@@ -1070,7 +1263,24 @@ _RANKS_DE = {
     r"Hptm\.": "Hauptmann",
     r"Uffz\.": "Unteroffizier",
 }
+_OF_A_TIME = (
+    r"(?:H\u00e4lfte|Drittel|Viertel|Anfang|Ende|Mitte|Beginn|Wende|Verlauf|Lauf|Laufe|Zeit|Tag)"
+)
 _BEFORE_THE_LIST = (
+    # "1. H\u00e4lfte d. 18. Jh.", "Mitte d. Jahres" (#2939)
+    (
+        re.compile(
+            rf"\b{_OF_A_TIME}\s(?P<short>d\.\s)(?=\d{{1,2}}\.\s(?:Jh|Jahrhunderts|Jahrtausends|Bandes)"
+            r"|Jahres(?!\w)|Monats(?!\w)|Krieges(?!\w))"
+        ),
+        "des ",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Ii]n|[Aa]us|[Nn]ach|[Vv]on|f\u00fcr|und)\s(?P<short>\u00d6sterr\.)(?!\s[A-Z])"
+        ),
+        "\u00d6sterreich",
+    ),
     *(
         (
             re.compile(rf"\b{article}\s(?P<short>{short}\.)(?!\w|\s{_A_NAME})"),
@@ -1228,6 +1438,10 @@ _SPECIAL = re.compile(
     r"\b(?:(?P<one>[Ee]ine)|[Dd]e[mns]|k?ein(?:e[mns])|[Ee]iner)\s(?P<short>bes\.\s)"
     r"(?=[A-ZÄÖÜ][a-zäöüß]{3})"
 )
+# "die ev. Kirche"; "ev." elsewhere may be "eventuell" (#2939)
+_PROTESTANT = re.compile(
+    r"(?<![\w.])(?P<short>ev\.\s)(?=(?:\w*[Kk]irchen?|Gemeinden?|Pfarr\w+|Theolog\w+|Christen)(?!\w))"
+)
 _LARGEST_WORDS = {"max": "maximale", "min": "minimale"}
 _OF_YEARS = re.compile(
     r"(?<![\w.,/-])(?P<age>\d{1,3}-?)(?P<short>(?:j|j\u00e4hr)\.\s)(?=[A-Z\u00c4\u00d6\u00dc][a-z])"
@@ -1320,6 +1534,12 @@ def certain_forms(text: str, language: str) -> Iterator[ShortForm]:
         )
         found += (
             ShortForm(
+                *match.span("short"), declined("evangelische", text, *match.span("short")) + " "
+            )
+            for match in _PROTESTANT.finditer(text)
+        )
+        found += (
+            ShortForm(
                 *match.span("short"),
                 "besondere " if match["one"] else "besonderen ",
             )
@@ -1408,6 +1628,7 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
             capital = match[0][0].isupper()
             found.append(ShortForm(*match.span("short"), words.capitalize() if capital else words))
     if language in ("en", "de"):
+        found += _spaced_ratios(text, language)
         found += _hyphens_read_to(text, language)
         for match in _SECTIONS.finditer(text):
             starts = _SENTENCE_START.search(text[max(0, match.start() - 2) : match.start()])

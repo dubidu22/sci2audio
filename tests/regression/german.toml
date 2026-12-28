@@ -12583,7 +12583,7 @@ expected = [
     "Der Patient kam am Montag.",
     "Der Patient Meier kam am Bahnhof. Dort war es kalt.",
     "Dem Patienten ging es gut, alle Patienten lebten.",
-    "Die Pat. kam am Montag.",
+    "Die Patientin kam am Montag.",
     "Sie nahm 500 Milligramm per os am Tag.",
     "Er bekam es per os und intravenös am Tag.",
     "Die Lösung wurde auf 37 Grad Celsius erwärmt.",
@@ -12982,6 +12982,137 @@ expected = [
     "Generalmajor Schulze blieb.",
     "Der Brief ging an Leutnant der Reserve Meier.",
     "Laut Bericht ist das richtig.",
+]
+
+[[case]]
+id = "de-d-18-jh"
+audit = 0
+issue = 2939
+language = "de"
+goal = "'d.' after 'Hälfte', 'Ende' or 'Beginn' is 'des', and the century after it takes its genitive (#2939)."
+blocks = [
+    { kind = "paragraph", text = "Aus der 1. Hälfte d. 18. Jh. stammt es." },
+    { kind = "paragraph", text = "Ende d. 19. Jhs. war es so." },
+    { kind = "paragraph", text = "Zu Beginn d. 20. Jahrhunderts war es so." },
+    { kind = "paragraph", text = "In der Mitte d. Jahres fiel es." },
+    { kind = "paragraph", text = "Der XX. Parteitag begann, das XIV. Armeekorps kam." },
+    { kind = "paragraph", text = "Im XIX. Jahrhundert war es so." },
+]
+expected = [
+    "Aus der ersten Hälfte des achtzehnten Jahrhunderts stammt es.",
+    "Ende des neunzehnten Jahrhunderts war es so.",
+    "Zu Beginn des zwanzigsten Jahrhunderts war es so.",
+    "In der Mitte des Jahres fiel es.",
+    "Der zwanzigste Parteitag begann, das vierzehnte Armeekorps kam.",
+    "Im neunzehnten Jahrhundert war es so.",
+]
+
+[[case]]
+id = "de-die-frz-um"
+audit = 0
+issue = 2939
+language = "de"
+goal = "An adjective after its article keeps an ending where its noun is left out, and a country after 'in' is a noun (#2939)."
+blocks = [
+    { kind = "paragraph", text = "Die dt. Wirtschaft wuchs um 0,6 %, die frz. um 1,5 %." },
+    { kind = "paragraph", text = "Der dt. und der frz. Text sind gleich." },
+    { kind = "paragraph", text = "Im dt. und im engl. Text steht es." },
+    { kind = "paragraph", text = "Das Wort (frz. maison) ist alt." },
+    { kind = "paragraph", text = "Die dt. geführte Firma wuchs." },
+    { kind = "paragraph", text = "In Dtld. und in Österr. gilt das." },
+    { kind = "paragraph", text = "Die österr. Regierung trat zurück." },
+]
+expected = [
+    "Die deutsche Wirtschaft wuchs um 0 Komma 6 Prozent, die französische um 1 Komma 5 Prozent.",
+    "Der deutsche und der französische Text sind gleich.",
+    "Im deutschen und im englischen Text steht es.",
+    "Das Wort (französisch maison) ist alt.",
+    "Die deutsch geführte Firma wuchs.",
+    "In Deutschland und in Österreich gilt das.",
+    "Die österreichische Regierung trat zurück.",
+]
+
+[[case]]
+id = "de-im-alter-von"
+audit = 0
+issue = 2939
+language = "de"
+goal = "'i. A. v.' before a number is 'im Alter von', and what follows is years (#2939)."
+blocks = [
+    { kind = "paragraph", text = "14 Jungen u. 12 Mädchen i. A. v. 8–10 J." },
+    { kind = "paragraph", text = "Ein Mann i. A. v. 54 J. kam." },
+    { kind = "paragraph", text = "Die Pat. war 54 J. alt." },
+    { kind = "paragraph", text = "Die Pat. klagte über Schmerzen." },
+    { kind = "paragraph", text = "Die Pat. klagten über Schmerzen." },
+]
+expected = [
+    "14 Jungen und 12 Mädchen im Alter von 8 bis 10 Jahren.",
+    "Ein Mann im Alter von 54 Jahren kam.",
+    "Die Patientin war 54 Jahre alt.",
+    "Die Patientin klagte über Schmerzen.",
+    "Die Pat. klagten über Schmerzen.",
+]
+
+[[case]]
+id = "de-takt-lauf-und-verhaeltnis"
+audit = 0
+issue = 2939
+language = "de"
+goal = "A time signature, a race time and a ratio with spaces (#2939)."
+blocks = [
+    { kind = "paragraph", text = "Das Lied steht im 4/4 Takt." },
+    { kind = "paragraph", text = "Er lief den Marathon in 2:03:59." },
+    { kind = "paragraph", text = "Sie lief die Meile in 4:35." },
+    { kind = "paragraph", text = "Das Verhältnis Männer : Frauen lag bei 2 : 1." },
+]
+expected = [
+    "Das Lied steht im Vier-Viertel-Takt.",
+    "Er lief den Marathon in 2 Stunden 3 Minuten 59 Sekunden.",
+    "Sie lief die Meile in 4 Minuten 35 Sekunden.",
+    "Das Verhältnis Männer zu Frauen lag bei 2 zu 1.",
+]
+
+[[case]]
+id = "de-wetter-labor-und-hof"
+audit = 0
+issue = 2939
+language = "de"
+goal = "Short forms of weather, laboratory, farm and map that the words around them settle are read in full (#2939)."
+blocks = [
+    { kind = "paragraph", text = "Die mittl. Temperatur beträgt 8 °C." },
+    { kind = "paragraph", text = "Im langj. Mittel fallen 640 mm." },
+    { kind = "paragraph", text = "Es fielen 640 mm, i. J. zuvor nur 500 mm." },
+    { kind = "paragraph", text = "Der Umsatz lag im Vj. höher." },
+    { kind = "paragraph", text = "Der Umsatz lag i. Vj. höher." },
+    { kind = "paragraph", text = "In konz. Schwefelsäure löst es sich." },
+    { kind = "paragraph", text = "Mit konz. HCl schäumt es." },
+    { kind = "paragraph", text = "Man gebe 5 Tr. konz. Salzsäure zu." },
+    { kind = "paragraph", text = "Die Mio.-Grenze wurde überschritten." },
+    { kind = "paragraph", text = "Es wurden 120 kg N/ha ausgebracht." },
+    { kind = "paragraph", text = "Die Kuh gibt 28 kg Milch/Tag." },
+    { kind = "paragraph", text = "Die ev. Kirche und die ev. Gemeinde." },
+    { kind = "paragraph", text = "Es liegt 5 km nordwestl. v. Bonn." },
+    { kind = "paragraph", text = "Die Strecke hat 350 Hm." },
+    { kind = "paragraph", text = "Die Zellen wuchsen ü. N. bei 37 °C." },
+    { kind = "paragraph", text = "Die Bev. wuchs um 2 %." },
+]
+expected = [
+    "Die mittlere Temperatur beträgt 8 Grad Celsius.",
+    "Im langjährigen Mittel fallen 640 Millimeter.",
+    "Es fielen 640 Millimeter, im Jahr zuvor nur 500 Millimeter.",
+    "Der Umsatz lag im Vorjahr höher.",
+    "Der Umsatz lag im Vorjahr höher.",
+    "In konzentrierter Schwefelsäure löst es sich.",
+    "Mit konzentrierter HCl schäumt es.",
+    "Man gebe 5 Tropfen konzentrierte Salzsäure zu.",
+    "Die Millionen-Grenze wurde überschritten.",
+    "Es wurden 120 Kilogramm N pro Hektar ausgebracht.",
+    "Die Kuh gibt 28 Kilogramm Milch pro Tag.",
+    "Die evangelische Kirche und die evangelische Gemeinde.",
+    "Es liegt 5 Kilometer nordwestlich von Bonn.",
+    "Die Strecke hat 350 Höhenmeter.",
+    "Die Zellen wuchsen über Nacht bei 37 Grad Celsius.",
+    "Die Bevölkerung wuchs um 2 Prozent.",
 ]
 
 [[case]]

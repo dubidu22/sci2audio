@@ -219,11 +219,22 @@ _RUNNING_WORDS = {
 
 # "ran the mile in 3:59.4": a race time, told by its verb or noun; "a ratio of 1:12.5" is none
 # (#2884). The seconds are left, so a second run finds the same number
-_RACE = re.compile(
+_RACE_WORDS = (
     r"\b(?:[Rr]an|[Rr]uns?|won|wins|finish\w*|clocked|swam|rowed|skated|cycled|(?:[Bb]est|[Rr]ecord|[Rr]ace|[Ll]ap)"
     r"\stimes?|[Rr]ecord|miles?|marathon|lief|l\u00e4uft|gewann|siegte|schwamm|(?:Best|Sieger|Lauf|Renn)?[Zz]eit"
-    r"|(?:Welt|Landes)?[Rr]ekord|Meile|Marathon)(?!\w)[^.;:!?]{0,50}(?<!\w)"
+    r"|(?:Welt|Landes)?[Rr]ekord|Meile|Marathon)(?!\w)"
+)
+_RACE = re.compile(
+    rf"{_RACE_WORDS}[^.;:!?]{{0,50}}(?<!\w)"
     r"(?P<m>\d{1,2})(?P<colon>:)(?P<s>[0-5]\d)[.,](?P<rest>\d{1,2})(?![\w:/]|[.,]\d|\s?(?:min|h|s)(?!\w))"
+)
+
+
+# "ran the mile in 4:35", "the video lasts 4:35": minutes and seconds, no ratio (#2939)
+_RACE_IN = re.compile(
+    rf"(?:{_RACE_WORDS}[^.;:!?]{{0,50}}\bin|\b(?:lasts?|lasted|took|takes|dauerte?n?|dauert))\s"
+    r"(?P<time>(?:(?P<h>\d{1,2}):(?P<hm>[0-5]\d):(?P<hs>[0-5]\d)|(?P<m>\d{1,2}):(?P<s>[0-5]\d)))"
+    r"(?![\w:/]|[.,]\d|\s?(?:min|h|s|hrs?|hours?|minutes?|Uhr|Std|Stunden?|Min|Minuten?|[ap]\.?m)(?!\w))"
 )
 
 
@@ -239,6 +250,10 @@ def _race_times(text: str, language: str) -> Iterator[Candidate]:
                 end, said = match.end(), f"{said} {seconds}"
         after = "" if end == match.end() else " "
         yield Candidate(match.start("colon"), end, f" {said}{after}", "a race time")
+    for match in _RACE_IN.finditer(text):
+        parts = (match["h"], match["hm"] or match["m"], match["hs"] or match["s"])
+        for read in _duration(match, parts, language):
+            yield Candidate(*match.span("time"), read.replacement, "a race time")
 
 
 def running_times(text: str, language: str) -> Iterator[Candidate]:

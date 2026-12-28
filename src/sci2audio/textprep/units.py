@@ -1484,6 +1484,8 @@ def _unit_after_quantity(
     # space ("10⁴ K"), where the numbers step reads the power before it (#576; German, #815)
     exponent = number["exponent"] or ""
     powered = exponent[:1] not in ("", "^", "e", "E")
+    if text[start + 1 : start + 2] in ("\u2609", "\u2299"):
+        return None  # "5 L\u2609": the sun's luminosity, no litres (#2939)
     if (years := _years_after(text, number, start, end, table)) is not None:
         return years
     if not apart and (rate := _rate_after(text, number, end, table)) is not None:
@@ -1554,7 +1556,8 @@ def _unit_after_quantity(
 _YEARS_DE = re.compile(r"J\.(?=\s*[,;:)\]]|\s+[(\u2013a-zäöüß])")
 # ... and anywhere after a word that tells an age: "ü. 60 J.", "Alter 60 J." (#2687)
 _AGE_BEFORE = re.compile(
-    r"(?:(?<!\w)[üÜ]\.|(?<!\w)(?:Alter|Altersgruppe|[Ää]lter als|[Jj]ünger als)"
+    r"(?:(?<!\w)[üÜ]\.|(?<!\w)i\.\s?A\.\s?v\."
+    r"|(?<!\w)(?:Alter|Altersgruppe|[Ää]lter als|[Jj]ünger als)"
     r"(?:\s+(?:von|ab|über|unter|bis))?)\s+(?:\d{1,2}\s?(?:[\u2013-]|bis)\s?)?\Z"
 )
 # ... or in a sentence about people: "Kinder von 3-5 J." (#2779)
@@ -1571,7 +1574,7 @@ _ENERGY = re.compile(
     r"(?i:energie|schock|puls|stoß|defibrill|laser|dosis|dosen|arbeit|wärme|joule)"
 )
 _DATIVE_BEFORE = re.compile(
-    r"\b(?:(?:[Vv]on|[Ii]n|[Mm]it|[Nn]ach|[Ss]eit|[Vv]or|[Aa]b|[Bb]ei|[Uu]nter)\s+(?:\d+\s?(?:[\u2013-]|bis|und|oder)\s?)?"
+    r"\b(?:(?:[Vv]on|[Ii]n|[Mm]it|[Nn]ach|[Ss]eit|[Vv]or|[Aa]b|[Bb]ei|[Uu]nter|i\.\s?A\.\s?v\.)\s+(?:\d+\s?(?:[\u2013-]|bis|und|oder)\s?)?"
     r"|[Zz]wischen\s+\d+\s+und\s+)\Z"
 )
 
