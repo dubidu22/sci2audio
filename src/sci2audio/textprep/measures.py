@@ -31,7 +31,7 @@ _N = r"\d{1,2}(?:[.,]\d+)?"
 _COORDINATE = re.compile(
     rf"(?<![\w.,])(?P<degrees>\d{{1,3}}(?:[.,]\d+)?)(?P<d> ?[°º˚] ?)"
     rf"(?:(?P<minutes>{_N})(?P<m> ?{_ONE} ?)(?:(?P<seconds>{_N})(?P<s> ?{_TWO} ?))?)?"
-    r"(?:(?P<to>[NSEWO])(?![\w'′’°-]|\. ?[a-zäöü]))?"
+    r"(?:(?P<to>[NSEWO])(?![\w'′’°-]|\. ?[a-zäöü])(?P<stop>\.(?=[,;]))?)?"
 )
 _DEGREES = {
     "en": (("degree", "degrees"), ("minute", "minutes"), ("second", "seconds")),
@@ -161,7 +161,9 @@ def primes_read(text: str, language: str) -> Iterator[Candidate]:
                 space = "" if at_end and not match[sign].endswith(" ") else " "
                 yield _read(match, sign, one if match[number] == "1" else many, space)
         if to:
-            yield _read(match, "to", towards[to], "", "")
+            end = match.end("stop") if match["stop"] else match.end("to")  # "5° N., 7° W."
+            reason = f'"{match["to"]}" of a coordinate read as "{towards[to]}"'
+            yield Candidate(match.start("to"), end, towards[to], reason)
     for match in _PROGRAM.finditer(text):
         yield from _points(match, "Punkt" if language == "de" else "point")
     if language != "en":

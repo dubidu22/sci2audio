@@ -801,8 +801,16 @@ _REFERENCE = re.compile(
 _GUILDERS = re.compile(r"fl\.\s(?:[a-z\u00e4\u00f6\u00fc]|\d+\s(?:kr|Kr|x|\u00df))")
 
 
+# "5 nm off the coast" (#2972)
+_AT_SEA = re.compile(
+    r"nm\s(?:off(?:shore)?(?!\w)|(?:from|(?:north|south|east|west)\w*\sof)\s(?:the\s)?(?:coast|shore|port|harbou?r))"
+)
+
+
 def _is_no_unit(text: str, number: int, start: int, language: str) -> bool:
-    """True if the letters at `start` are a clause or old money."""
+    """True if the letters at `start` are a clause, old money or miles at sea."""
+    if language == "en" and _AT_SEA.match(text, start):
+        return True
     if _CLAUSE.match(text, start):
         return _REFERENCE.search(text, max(0, number - 12), number) is not None
     return language == "de" and _GUILDERS.match(text, start) is not None

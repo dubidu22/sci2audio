@@ -15232,6 +15232,64 @@ expected = [
 ]
 
 [[case]]
+id = "en-verses-of-exodus-and-revelation"
+audit = 0
+issue = 2972
+language = "en"
+goal = "A chapter and verse after a short book name is no example and no ratio (#2972)."
+blocks = [
+    { kind = "paragraph", text = "See Gen. 1:1, Ex. 3:14 and Matt. 5:3-12." },
+    { kind = "paragraph", text = "See 1 Cor. 13:4 and Rev. 21:1." },
+    { kind = "paragraph", text = "See Ps. 23 and Pss. 42-43." },
+    { kind = "paragraph", text = "See Qur'an 2:255 and Sura 5." },
+    { kind = "paragraph", text = "St. Paul wrote to SS. Peter and John." },
+    { kind = "paragraph", text = "Bp. Smith and Abp. Lee met Fr. Kim." },
+    { kind = "paragraph", text = "See Phys. Rev. 21:1 and Ex. 3 here." },
+    { kind = "paragraph", text = "The ratio of Num. 2:1 was seen." },
+]
+expected = [
+    "See Genesis 1, 1, Exodus 3, 14 and Matthew 5, 3 to 12.",
+    "See 1 Corinthians 13, 4 and Revelation 21, 1.",
+    "See Psalm 23 and Psalms 42 to 43.",
+    "See Qur'an 2, 255 and Sura 5.",
+    "St. Paul wrote to Saints Peter and John.",
+    "Bishop Smith and Archbishop Lee met Fr. Kim.",
+    "See Phys. Rev. 21 to 1 and Example 3 here.",
+    "The ratio of Num. 2 to 1 was seen.",
+]
+
+[[case]]
+id = "en-short-forms-of-shipping-the-sky-and-sport"
+audit = 0
+issue = 2972
+language = "en"
+goal = "Miles at sea, coordinates, magnitudes and distances are read in full (#2972)."
+blocks = [
+    { kind = "paragraph", text = "The ship is 5 nm off the coast at 12 kn." },
+    { kind = "paragraph", text = "It lies 20 nm north of the coast." },
+    { kind = "paragraph", text = "The layer is 5 nm from the surface and 5 nm thick." },
+    { kind = "paragraph", text = "It lay at lat. 5° N., long. 7° W. then." },
+    { kind = "paragraph", text = "The mag. 5.2 quake hit at 05:14 UTC." },
+    { kind = "paragraph", text = "The star has mag. 5 at RA 5h 14m." },
+    { kind = "paragraph", text = "It lies 5 pc or 3 kpc away at z = 0.5." },
+    { kind = "paragraph", text = "The approx. dist. is 5 ly." },
+    { kind = "paragraph", text = "Set the oven to gas mk. 5." },
+    { kind = "paragraph", text = "They won 3-1 on agg. and 5-4 on pens." },
+]
+expected = [
+    "The ship is 5 nautical miles off the coast at 12 knots.",
+    "It lies 20 nautical miles north of the coast.",
+    "The layer is 5 nanometres from the surface and 5 nanometres thick.",
+    "It lay at latitude 5 degrees north, longitude 7 degrees west then.",
+    "The magnitude 5.2 quake hit at 05:14 UTC.",
+    "The star has magnitude 5 at RA 5h 14m.",
+    "It lies 5 parsecs or 3 kiloparsecs away at z equals 0.5.",
+    "The approximate distance is 5 light years.",
+    "Set the oven to gas mark 5.",
+    "They won 3-1 on aggregate and 5-4 on penalties.",
+]
+
+[[case]]
 id = "en-short-forms-of-law-and-offices"
 audit = 0
 issue = 2970

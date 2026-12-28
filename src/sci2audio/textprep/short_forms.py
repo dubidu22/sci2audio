@@ -148,7 +148,7 @@ _PARTS_BY_INCH = (
 )
 # "the approx. date" is an adjective, "approx. 5 km" none
 _APPROXIMATE = re.compile(
-    r"(?<![\w.])(?P<short>[Aa]pprox\.)(?=\s(?:wt\.|dates?|values?|sizes?|numbers?|costs?|times?|locations?"
+    r"(?<![\w.])(?P<short>[Aa]pprox\.)(?=\s(?:wt\.|dist\.|dates?|values?|sizes?|numbers?|costs?|times?|locations?"
     r"|positions?|ages?|lengths?|distances?|amounts?|solutions?|weights?|areas?|ranges?|durations?"
     r"|percentages?|ratios?|prices?|totals?|equivalents?|dimensions?|heights?|widths?|depths?)(?!\w))"
 )
@@ -388,6 +388,52 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\b(?:[Tt]he|in)\s(?P<short>vol\.)(?=\sof\s(?:the|an?)\s)"), "volume"),
     (re.compile(r"\b(?:[Tt]he|in)\s(?P<short>dia\.)(?=\sof\s)"), "diameter"),
     (re.compile(r"(?<=\d)\smi(?P<short>\.)(?=\s(?:[NS]{1,2}[EW]|[NSEW]|[EW][NS][EW])\sof\s)"), ""),
+    # religion, shipping, the sky and crafts (#2972)
+    (re.compile(r"\d\s(?P<short>nm)(?=\s(?:off|from|north|south|east|west))"), "nautical miles"),
+    (
+        re.compile(
+            r"\b(?:[Ll]at|[Ll]ong)(?:\.|itude)\s[\d.]+(?:\sdegrees\s|\s?\u00b0\s?)(?P<short>N\.)(?=\s[a-z]|,)"
+        ),
+        "north",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Ll]at|[Ll]ong)(?:\.|itude)\s[\d.]+(?:\sdegrees\s|\s?\u00b0\s?)(?P<short>S\.)(?=\s[a-z]|,)"
+        ),
+        "south",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Ll]at|[Ll]ong)(?:\.|itude)\s[\d.]+(?:\sdegrees\s|\s?\u00b0\s?)(?P<short>E\.)(?=\s[a-z]|,)"
+        ),
+        "east",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Ll]at|[Ll]ong)(?:\.|itude)\s[\d.]+(?:\sdegrees\s|\s?\u00b0\s?)(?P<short>W\.)(?=\s[a-z]|,)"
+        ),
+        "west",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Pss\.)(?=\s\d)"), "Psalms"),
+    (re.compile(r"(?<![\w.])(?P<short>Ps\.)(?=\s\d{1,3}(?![\d:]))"), "Psalm"),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>SS\.\s)(?=[A-Z][a-z]+(?:,\s[A-Z][a-z]+)*,?\sand\s[A-Z][a-z])"
+        ),
+        "Saints ",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Bp\.\s)(?=[A-Z][a-z])"), "Bishop "),
+    (re.compile(r"(?<![\w.])(?P<short>Abp\.\s)(?=[A-Z][a-z])"), "Archbishop "),
+    (re.compile(r"(?<![\w.])(?P<short>mag\.)(?=\s\d)"), "magnitude"),
+    (re.compile(r"\bgas\s(?P<short>mk\.)(?=\s\d)"), "mark"),
+    (
+        re.compile(
+            r"\d\s(?P<short>pc)(?=\s(?:away|distant)(?!\w)|\s(?:or|and|to)\s[\d.]+\s(?:[kM]pc|kiloparsecs|megaparsecs)(?!\w))"
+        ),
+        "parsecs",
+    ),
+    (re.compile(r"\bapprox(?:\.|imate)\s(?P<short>dist\.)(?!\w)"), "distance"),
+    (re.compile(r"\d[\u2013-]\d\son\s(?P<short>pens\.?)(?!\w)"), "penalties"),
     # money, law, offices and kitchens (#2970)
     (re.compile(r"\d\s(?P<short>cts\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d]|[,;:)])"), "cents"),
     (re.compile(r"\d\s(?P<short>cts)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"), "cents"),
@@ -1562,6 +1608,98 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
         ),
         "Patientin",
     ),
+    # religion, shipping, crafts and art (#2972)
+    (
+        re.compile(
+            r"\d\s(?P<short>sm)(?=\s(?:vor|von|n\u00f6rdlich|s\u00fcdlich|\u00f6stlich|westlich|bis|weit|entfernt|lang)(?!\w))"
+        ),
+        "Seemeilen",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Mm]it|[Vv]on|[Bb]ei|[Bb]is\szu|etwa|rund)\s\d+(?:,\d+)?\s(?P<short>kn)(?!\w)"
+        ),
+        "Knoten",
+    ),
+    (re.compile(r"\d\s(?P<short>kn)(?=\s(?:Fahrt|Wind|Geschwindigkeit)(?!\w))"), "Knoten"),
+    (
+        re.compile(
+            r"(?:\u00b0|\bGrad)\s?(?P<short>n\.\s?Br\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d]|[,;:)])"
+        ),
+        "n\u00f6rdlicher Breite",
+    ),
+    (
+        re.compile(
+            r"(?:\u00b0|\bGrad)\s?(?P<short>n\.\s?Br)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"
+        ),
+        "n\u00f6rdlicher Breite",
+    ),
+    (
+        re.compile(
+            r"(?:\u00b0|\bGrad)\s?(?P<short>s\.\s?Br\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d]|[,;:)])"
+        ),
+        "s\u00fcdlicher Breite",
+    ),
+    (
+        re.compile(
+            r"(?:\u00b0|\bGrad)\s?(?P<short>s\.\s?Br)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"
+        ),
+        "s\u00fcdlicher Breite",
+    ),
+    (
+        re.compile(
+            r"(?:\u00b0|\bGrad)\s?(?P<short>\u00f6\.\s?L\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d]|[,;:)])"
+        ),
+        "\u00f6stlicher L\u00e4nge",
+    ),
+    (
+        re.compile(
+            r"(?:\u00b0|\bGrad)\s?(?P<short>\u00f6\.\s?L)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"
+        ),
+        "\u00f6stlicher L\u00e4nge",
+    ),
+    (
+        re.compile(
+            r"(?:\u00b0|\bGrad)\s?(?P<short>w\.\s?L\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d]|[,;:)])"
+        ),
+        "westlicher L\u00e4nge",
+    ),
+    (
+        re.compile(
+            r"(?:\u00b0|\bGrad)\s?(?P<short>w\.\s?L)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"
+        ),
+        "westlicher L\u00e4nge",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Ss]iehe|[Vv]gl\.|[Vv]ergleiche|[Zz]u|[Aa]us|[Ii]n|[Nn]ach|und)\s(?P<short>Ps\.?)(?=\s\d{1,3}(?![\d,]))"
+        ),
+        "Psalm",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>hll\.\s)(?=[A-Z])"), "heiligen "),
+    (re.compile(r"(?<![\w.])(?P<short>Hll\.\s)(?=[A-Z])"), "Heiligen "),
+    (re.compile(r"(?<![\w.])(?P<short>Ebf\.\s)(?=[A-Z][a-z\u00fc\u00f6\u00e4])"), "Erzbischof "),
+    (re.compile(r"\b(?:Pl\.|Platz)\s\d+\s(?:und|oder)\s(?P<short>Rg\.)(?=\s\d)"), "Rang"),
+    (re.compile(r"\b(?:auf|Auf|von|bis)\s(?P<short>Rg\.)(?=\s\d)"), "Rang"),
+    (re.compile(r"\bGas,?\s(?P<short>St\.)(?=\s\d)"), "Stufe"),
+    (
+        re.compile(r"\d\s(?P<short>M\.)(?=\s(?:re\.|li\.|rechts|links|abn\.|zun\.|str\.))"),
+        "Maschen",
+    ),
+    (re.compile(r"(?:\bM\.|\bMaschen)\s(?P<short>re\.)(?!\w)"), "rechts"),
+    (re.compile(r"(?:\bM\.|\bMaschen)\s(?P<short>li\.)(?!\w)"), "links"),
+    (re.compile(r"(?:\bM\.|\bMaschen)\s(?P<short>abn\.)(?!\w)"), "abnehmen"),
+    (re.compile(r"(?:\bM\.|\bMaschen)\s(?P<short>zun\.)(?!\w)"), "zunehmen"),
+    (
+        re.compile(
+            r"\b(?:[Ii]n\sder|[Dd]ie|[Jj]eder?)\s(?:\d+\.|\w+)\s(?P<short>R\.)(?=\s\d+\s(?:M\.|Maschen))"
+        ),
+        "Reihe",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Hob\.\s)(?=[IVX]+[a-z]?:\d)"), "Hoboken "),
+    (re.compile(r"(?<![\w.])(?P<short>a\.\sLw\.)(?!\w)"), "auf Leinwand"),
+    (re.compile(r"(?<![\w.])(?P<short>Bleist\.)(?!\w)"), "Bleistift"),
+    (re.compile(r"(?<![\w.])(?P<short>a\.\sPap\.)(?!\w)"), "auf Papier"),
     # money, law, kitchens and railways (#2970)
     (re.compile(r"(?<![\w$])(?P<short>US-\$)(?!\w|\s?\d)"), "US-Dollar"),
     (
@@ -3191,6 +3329,8 @@ _DOCTORS = (
     (r"phil\.\shabil", "phil habil"),
 )
 _BEFORE_THE_LIST = (
+    # a drawing with its artist's name and year (#2972)
+    (re.compile(r"(?<![\w.])(?P<short>sign\.\s(?:u\.|und)\sdat\.)(?!\w)"), "signiert und datiert"),
     # a train's platform after its time, no equation (#2970)
     (re.compile(r"\bUhr(?:\s\d{1,2})?(?:,|\s(?:auf|von|an))?\s(?P<short>Gl\.)(?=\s\d)"), "Gleis"),
     # a book without a place and a year, whose "u." the list reads (#2968)
