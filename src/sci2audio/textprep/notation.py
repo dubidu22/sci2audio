@@ -374,6 +374,29 @@ def unit_follows(text: str, end: int, language: str) -> bool:
     return token is not None and _unit_base(language).match(upright(token.group(1))) is not None
 
 
+# a telephone number after the word that says it is one, left whole: "Tel. 555-1234" (#2928)
+_PHONE = re.compile(
+    r"(?<!\w)(?:Tel\.|[Tt]elephone|Telefon(?:nummer)?|[Pp]hone(?:\snumber)?|[Ff]ax|Telefax|Faxnummer|Mobil"
+    r"|Mobile|Handy|Hotline)(?:-?(?:Nr\.|Nummer|No\.|number))?:?\s?"
+    r"(?P<number>[+(]?\d[\d()/.\u2010-\u2013 \u00a0-]{3,}\d)(?![\w%])"
+)
+
+
+def phone_numbers(text: str) -> list[tuple[int, int]]:
+    """The spans of the telephone numbers in `text`, where no range or grouped number is read."""
+    return [match.span("number") for match in _PHONE.finditer(text)]
+
+
+# "12,500 cal BP", "4500 cal yr BP", "3200 cal BC": a calibrated age, no calories (#2923)
+CALIBRATED = re.compile(
+    r"(?<![\w.])cal\.?(?=\s(?:(?P<unit>k?a|kyrs?|yrs?|years|Jahre|J\.)\s)?"
+    r"(?:BP|BCE?|AD|CE|[vn]\.\s?Chr\.|(?:vor|nach)\sChristus)(?!\w))"
+)
+
+# "2,5 %-Pkt.", which the abbreviations step reads "Prozentpunkte" (#2918)
+PERCENT_POINTS = re.compile(r"\s?%-Pkte?\.")
+
+
 def unit_starts_at(text: str, position: int, language: str) -> bool:
     """True if a unit of the language's list starts at `position`, maybe with a power ("s"
     in "s⁻¹", "m" in "m²"), an upright maths letter as the plain one ("𝐦")."""
@@ -509,8 +532,12 @@ _HYPHEN_RANGE = re.compile(
     r"(?:(?![\w/:-]|[.,]\d)|(?=" + GLUED_LETTER.pattern + "))"
 )
 # a year and the last two digits of a later one ("the 2019-20 season", "1914-18"). "2010-12" may
-# be a month, and after a name in capitals ("ISO 1990-95") it is a number of its own
-_NAME_IN_CAPITALS = re.compile(r"(?<![^\W\d_])[A-Z]{2,}[ \u00a0]\Z")
+# be a month, and after a name in capitals ("ISO 1990-95") it is a number of its own; a Roman
+# numeral ("World War II 1939-45") or a semester's or business year's short form is no such name
+# (#2914)
+_NAME_IN_CAPITALS = re.compile(
+    r"(?<![^\W\d_])(?!(?:[IVX]+|WS|SS|GJ|SJ|FY|AY)[ \u00a0])[A-Z]{2,}[ \u00a0]\Z"
+)
 
 
 def short_year_range(text: str, start: int, first: float, second: str) -> bool:
@@ -625,6 +652,23 @@ def outside_glued_runs(
 _CASE_NUMBER = re.compile(r"(?<!\w)No\.\s\d\d-\d{3,5}(?![\w-])")
 
 
+# "6-4, 3-6, 7-5" and "3-6 7-6(5) 6-4": a row of scores if one of its pairs falls (#2930)
+_SCORES = re.compile(
+    r"(?<![\w.,/-])\d{1,2}-\d{1,2}(?:\(\d{1,2}\))?"
+    r"(?:(?:,\s|,?\sand\s|\s)\d{1,2}-\d{1,2}(?:\(\d{1,2}\))?)+(?![\w%-]|[.,]\d)"
+)
+
+
+def _scores(text: str) -> list[tuple[int, int]]:
+    """The spans of the rows of scores in `text`, whose pairs are no ranges."""
+    found = []
+    for match in _SCORES.finditer(text):
+        pairs = re.findall(r"(\d+)-(\d+)", match.group())
+        if any(int(a) > int(b) for a, b in pairs):
+            found.append(match.span())
+    return found
+
+
 def english_ranges(text: str, unit_at: Callable[[int], bool] = lambda _: False) -> list[Candidate]:
     """Each English range's dash read as " to " ("3–5" as "3 to 5"), but in a run of numbers
     glued to a word's full stop (`glued_to_a_word`). A hyphen range with a letter glued to it
@@ -639,8 +683,9 @@ def english_ranges(text: str, unit_at: Callable[[int], bool] = lambda _: False) 
             Candidate(start, end, f" {RANGE_TO_EN} ", range_reason(text, start, end, RANGE_TO_EN))
         )
     cases = {match.end() for match in _CASE_NUMBER.finditer(text)}
+    scores = _scores(text)
     for match in _HYPHEN_RANGE.finditer(text):
-        if match.end() in cases:
+        if match.end() in cases or in_a_glued_run(scores, match.start("dash")):
             continue
         first = float(match["a"])
         if first >= float(match["b"]) and not short_year_range(
@@ -754,7 +799,9 @@ _FRACTION_SIGNS = {
 _MIXED = re.compile(
     r"(?<![\w.,/:^\u2013\u2212-])(?<!\d )(?P<whole>[1-9]\d?)"
     rf"(?:[ \u00a0]?(?P<sign>[{''.join(_FRACTION_SIGNS)}])|[ \u00a0](?P<n>[1-7])/(?P<d>[2348]))"
-    r"(?![\w/:\u207a\u207b^-]|[.,]\d)"
+    # before a hyphen in "2 1/2-year-old", "2\u00bd-j\u00e4hrig" (#2898)
+    r"(?![\w/:\u207a\u207b^]|-(?!(?:year|month|week|day|hour|minute|mile|inch|foot|fold)(?!\w)"
+    r"|(?:j\u00e4hrig|monatig|w\u00f6chig|t\u00e4gig|st\u00fcndig|min\u00fctig|fach))|[.,]\d)"
 )
 
 
@@ -901,8 +948,30 @@ def _after_a_label(text: str, start: int) -> bool:
     return lowered in labels or lowered in _PAGES or _is_abbreviation(text, word.end("word"), "en")
 
 
+# the words of a mark over a symbol (#2709). The units step knows them: the "m" of "5 m-hat" is
+# no metre on a second run
+OVER_EN = {
+    "\u0302": "hat",
+    "\u0303": "tilde",
+    "\u0304": "bar",
+    "\u0305": "bar",
+    "\u0307": "dot",
+    "\u20d7": "vector",
+}
+OVER_DE = {
+    "\u0302": "Dach",
+    "\u0303": "Tilde",
+    "\u0304": "quer",
+    "\u0305": "quer",
+    "\u0307": "Punkt",
+    "\u20d7": "Vektor",
+}
+
 # Roman numerals
-ROMAN = r"[IVX]{1,6}"
+# not a letter with a mark over it, printed or read: "Section \u00ce" is "Section I-hat" (#2895)
+_MARK_WORDS = "|".join(sorted({*OVER_EN.values(), *OVER_DE.values()}))
+_NO_MARK = rf"(?![\u0300-\u036f\u20d7]|-(?:{_MARK_WORDS})(?!\w))"
+ROMAN = r"[IVX]{1,6}" + _NO_MARK
 # a hyphen, an en dash, an em dash or any other dash (the Unicode hyphens, the figure dash,
 # the horizontal bar and the minus sign, as #1239 lists them for citations), spaced or not,
 # joins two numerals alike: the extracted text keeps the glyph a PDF had, not what a
@@ -948,6 +1017,50 @@ def roman_candidates(
             words = slash if sep == "/" else dash
             reason = f'"{sep}" between Roman numerals read as "{words.strip()}"'
             found.append(Candidate(start, end, words, reason))
+    return found
+
+
+# "Section IV.2", "Kap. IV.2 und IV.3" (#2898): the numbers of a part, whose first is Roman
+_PART_LABELS = {
+    "en": r"[Ss]ections?|[Cc]hapters?|[Pp]arts?|[Tt]ables?|[Ff]igures?|[Aa]ppendix|[Tt]heorems?"
+    r"|[Ll]emmas?|[Pp]ropositions?|[Cc]orollary|[Dd]efinitions?|[Ee]quations?"
+    r"|(?:[Ss]ects?|[Ss]ecs?|[Cc]h|[Cc]hap|[Ff]igs?|[Tt]abs?|[Aa]pp|[Ee]qs?)\.",
+    "de": r"Abschnitten?|Abschnitte?|Kapiteln?|Tabellen?|Abbildung(?:en)?|Anhang|Teil|Satz"
+    r"|Definition|Beispiel|Gleichung(?:en)?|Formel|(?:Abb|Tab|Kap|Abschn|Anh|Gl)\.",
+}
+
+
+@cache
+def _part_numbers(language: str) -> re.Pattern[str]:
+    number = rf"{ROMAN}(?:\.\d{{1,2}}){{1,3}}"
+    joint = r"und|oder|bis" if language == "de" else r"and|or|to"
+    sign = "" if language == "de" else r"|(?<!\u00a7)(?<!\u00a7\s)\u00a7"
+    return re.compile(
+        rf"(?:(?<![\w.-])(?:{_PART_LABELS[language]}){sign})[ \u00a0]?"
+        rf"(?P<run>{number}(?:(?:,? (?:{joint}) |, ?|[\u2013-]){number})*)"
+        r"(?![\w%/:^\u00b0\u00d7\u207a\u207b\u2013-]|[.,]\d"
+        r"| ?[%\u00b0\u00d7])"
+    )
+
+
+_PART_PIECE = re.compile(rf"(?P<number>(?P<numeral>{ROMAN})(?P<rest>[.\d]+))|(?P<dash>[\u2013-])")
+
+
+def part_numbers(text: str, language: str) -> list[Candidate]:
+    """Each part number that opens with a Roman numeral, in digits (`_PART_LABELS`)."""
+    found = []
+    for match in _part_numbers(language).finditer(text):
+        for piece in _PART_PIECE.finditer(match["run"]):
+            at = match.start("run")
+            if piece["dash"]:
+                words = " bis " if language == "de" else " to "
+            elif value := roman_value(piece["numeral"]):
+                rest = piece["rest"]
+                words = f"{value}{rest.replace('.', ' Punkt ') if language == 'de' else rest}"
+            else:
+                break
+            reason = f'"{piece.group()}" read as "{words.strip()}"'
+            found.append(Candidate(at + piece.start(), at + piece.end(), words, reason))
     return found
 
 
@@ -1071,8 +1184,57 @@ _BETWEEN = re.compile(
 _NUMBER_AHEAD = re.compile(r"[+\u2212-]?[.,]?\d")
 # "¬B": glued to a letter alone; before a bracket or a word it may have nothing to
 # negate, which the arrows' rule judges (#853, #1302), and so may one after "<", which stays
-# before a sign. A citation between goes ("¬[1]B", "¬(Smith, 2019)B")
-_CITED = r"(?:\[\d[\d\s,;.\u2013A-Za-z-]*\]|\([^()]{0,80}\d{4}[a-z]?\))"
+# before a sign. A citation between goes ("¬[1]B", "¬(Smith, 2019)B", "¬[Smith 2019]B")
+_CITED = (
+    r"(?:\[\d[\d\s,;.\u2013A-Za-z-]*\]|\([^()]{0,80}\d{4}[a-z]?\)"
+    r"|\[[A-Z][^\[\]()]{0,80}\s\d{4}[a-z]?\])"
+)
+# a minus printed as an en dash, glued to its number (#2887); one between two numbers is a range.
+# It stands right after a comparison sign ...
+# a dash glued to a digit is a range's: ruled out first, as a long run has many (#2920)
+_DASH_NUMBER = re.compile(r"(?<!\d)\u2013(?=[.,]?\d)")
+_SIGN_BEFORE_DASH = re.compile(r"[=<>\u2264\u2265\u2a7d\u2a7e\u2248\u2260~][ \u00a0]?\Z")
+# ... or an opening bracket, a comma inside one or a short word that a number follows, unless a
+# dash after the number closes a pair round words ("\u20133 of 5\u2013")
+_PLACE_BEFORE_DASH = re.compile(
+    r"(?:(?<!\w)(?i:between|from|of|to|by|at|than|and|or|was|is|CI"
+    r"|von|zwischen|bei|auf|um|bis|als|und|oder|war|ist|KI)[ \u00a0]?"
+    r"|[(\[{]|[(\[{][^()\[\]{}]{1,60}[,;][ \u00a0]?)\Z"
+)
+_PAIR_OF_DASHES = re.compile(
+    r"\u2013\d*(?:[.,]\d+|(?: (?:point|Komma))(?: \d)+)?(?:[ \u00a0][^\W_]+){0,3}"
+    r"[ \u00a0]?[\u2013\u2014](?![ \u00a0]?[\u2212\u2013-]?[.,]?\d)"
+)
+# a year alone in its bracket is a life's end: "(\u20131945)"
+_DEATH_YEAR = re.compile(r"\(\u2013\d{4}\)")
+# a citation or a link between goes, and a second run no longer sees it; a dash glued to a bracket
+# ("KI [1; 2]\u20133") is no minus
+_GONE_BEFORE_DASH = re.compile(rf"[ \u00a0](?:{_CITED}|https?://\S{{1,120}})[ \u00a0]\Z")
+_LOOK_DASH = 200  # characters looked through for all of that
+
+
+def dash_minuses(text: str) -> list[Candidate]:
+    """The en dashes that print a number's minus, each read as "minus"."""
+    return [
+        Candidate(*match.span(), "minus ", '"\u2013" before a number read as "minus"')
+        for match in _DASH_NUMBER.finditer(text)
+        if _is_minus(text, match.start())
+    ]
+
+
+def _is_minus(text: str, dash: int) -> bool:
+    before = text[max(0, dash - _LOOK_DASH) : dash]
+    while (gone := _GONE_BEFORE_DASH.search(before)) is not None:
+        before = before[: gone.start()] + " "
+    if _SIGN_BEFORE_DASH.search(before):
+        return True
+    return (
+        _PLACE_BEFORE_DASH.search(before) is not None
+        and _PAIR_OF_DASHES.match(text, dash) is None
+        and not _DEATH_YEAR.match(text, max(0, dash - 1))
+    )
+
+
 # a letter with its mark in one character, which is read "I-hat" before a number too
 _HATTED = "".join(
     letter
@@ -1094,26 +1256,6 @@ _DOT = re.compile(
 )
 # "x\u22a4y", "(AB)\u22a4"
 _TRANSPOSED = re.compile(r"(?<=[^\W_)\]])\u22a4")
-
-
-# the words of a mark over a symbol (#2709). The units step knows them: the "m" of "5 m-hat" is
-# no metre on a second run
-OVER_EN = {
-    "\u0302": "hat",
-    "\u0303": "tilde",
-    "\u0304": "bar",
-    "\u0305": "bar",
-    "\u0307": "dot",
-    "\u20d7": "vector",
-}
-OVER_DE = {
-    "\u0302": "Dach",
-    "\u0303": "Tilde",
-    "\u0304": "quer",
-    "\u0305": "quer",
-    "\u0307": "Punkt",
-    "\u20d7": "Vektor",
-}
 
 
 def marked_symbols(language: str) -> str:

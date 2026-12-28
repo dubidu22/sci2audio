@@ -1832,6 +1832,7 @@ ScriptPiece("A formula.", Span(2, 0, 12)),</code></pre>
       <tr class="group"><th colspan="2">app: jobs</th></tr>
       <tr><td><code>app/job.py</code></td><td>The script job, <code>Phase</code>, the <code>JobError</code> family, <code>job.json</code>, <code>read_document</code>.</td></tr>
       <tr><td><code>app/audio.py</code></td><td>The audio job: planning, speaking, writing chapters, <code>audio.json</code>; the finished check.</td></tr>
+      <tr><td><code>app/personal.py</code></td><td>Reads personal terms, stores document overrides and records the terms used for an audiobook.</td></tr>
       <tr><td><code>app/script.py</code></td><td><code>prepare_script</code>, <code>speakable</code>.</td></tr>
       <tr><td><code>app/chapters.py</code></td><td>Finding and choosing chapters; by default leaves out the reference list and publisher pages.</td></tr>
       <tr><td><code>app/book.py</code></td><td>The whole-book build on request.</td></tr>
@@ -3932,6 +3933,7 @@ Utterance(text, span, pause=False, continues=False)</code></pre>
       <tr><td><code>textprep/rulers.py</code></td><td>The numbers of rulers and popes: “Henry the Eighth”, “unter Ludwig dem Vierzehnten”.</td></tr>
       <tr><td><code>textprep/fraction_units.py</code></td><td>A fraction with its unit as one amount: “half a millimetre”, “einen halben Millimeter breit”.</td></tr>
       <tr><td><code>textprep/lab_amounts.py</code></td><td>The laboratory’s short forms: “10,000 times g”, “5 weight percent”, “volume per volume”, “aged 18 to 65 years”.</td></tr>
+      <tr><td><code>textprep/list_dots.py</code></td><td>The dots of a mathematical list or range: “0, 1, and so on to N”, “w1 to wN”.</td></tr>
       <tr><td><code>textprep/slash_pairs.py</code></td><td>Pairs that are no fraction: “50/60 hertz”, “after 9 11”, “5 out of 10 patients”.</td></tr>
       <tr><td><code>textprep/runner.py</code></td><td><code>run_steps</code>, overlap settling, the inline-code drop, <code>StepRun</code>, <code>Outcome</code>.</td></tr>
       <tr><td><code>textprep/plugins.py</code></td><td>Loading plugins, the guard worker, time limits, garbage-collection handling.</td></tr>
@@ -3962,6 +3964,7 @@ Utterance(text, span, pause=False, continues=False)</code></pre>
       <tr><td><code>textprep/months.py</code></td><td>Short month names beside a day or a year, and the dash between two months.</td></tr>
       <tr><td><code>textprep/short_forms.py</code></td><td>Short forms only their surroundings make certain: weekdays beside a date, “w/o”, “(b. 1685, d. 1750)”.</td></tr>
       <tr><td><code>textprep/verses.py</code></td><td>Bible verses: the book's full name, chapter and verse.</td></tr>
+      <tr><td><code>textprep/personal.py</code></td><td>Validates an abbreviation supplied by the listener.</td></tr>
       <tr><td><code>textprep/acronyms.py</code></td><td><code>AcronymStep</code>.</td></tr>
       <tr><td><code>textprep/slashes.py</code></td><td><code>SlashStep</code>.</td></tr>
       <tr><td><code>textprep/characters.py</code></td><td><code>UnicodeStep</code>: ligatures, maths letters, soft hyphens, invisible characters, TeX accents.</td></tr>
@@ -5647,7 +5650,7 @@ lines.</code></pre>
   <h1>The interface and the window</h1>
   <p class="lead">This is the part of sci2audio a person actually sees: a small web server on your own computer that shows the library, the proposed edits, the voices and the player with its read-along text. It is also where the privacy promise is kept or broken, so most of its care goes into making sure nothing but your own browser or window can talk to it.</p>
   <ul class="stats">
-    <li><b>42</b><span>API routes</span></li>
+    <li><b>44</b><span>API routes</span></li>
     <li><b>14</b><span>page routes</span></li>
     <li><b>4</b><span>capture kinds</span></li>
     <li><b>2</b><span>interface languages</span></li>
@@ -5928,10 +5931,10 @@ lines.</code></pre>
 
 <section class="sec" id="interface-api"><h2>The API, route by route</h2>
   <ul class="bars" data-unit="routes">
-    <li data-v="9"><span>Documents</span></li>
+    <li data-v="10"><span>Documents</span></li>
     <li data-v="9"><span>Captures</span></li>
     <li data-v="8"><span>Audiobook and listening</span></li>
-    <li data-v="7"><span>Settings, AI key and updates</span></li>
+    <li data-v="8"><span>Settings, AI key and updates</span></li>
     <li data-v="6"><span>Jobs</span></li>
     <li data-v="3"><span>Voices</span></li>
   </ul>
@@ -5942,6 +5945,7 @@ lines.</code></pre>
     <thead><tr><th>Method</th><th>Path under <code>/api/v1</code></th><th>Purpose</th></tr></thead>
     <tbody>
       <tr class="group"><th colspan="3">Documents</th></tr>
+      <tr><td>PUT</td><td><code>/documents/{id}/abbreviation</code></td><td>Save or reset one abbreviation for this document</td></tr>
       <tr><td>POST</td><td><code>/documents</code></td><td>Upload a file (201)</td></tr>
       <tr><td>POST</td><td><code>/documents/text</code></td><td>Open pasted text (201)</td></tr>
       <tr><td>GET</td><td><code>/documents</code></td><td>List documents</td></tr>
@@ -5976,6 +5980,7 @@ lines.</code></pre>
       <tr><td>GET</td><td><code>/jobs/{id}/events</code></td><td>Progress as SSE</td></tr>
       <tr><td>GET</td><td><code>/jobs/{id}/files/{name}</code></td><td>A file the job wrote</td></tr>
       <tr class="group"><th colspan="3">Settings, AI key and updates</th></tr>
+      <tr><td>POST</td><td><code>/abbreviations/folder</code></td><td>Open the local configuration folder and create the list if missing</td></tr>
       <tr><td>GET, PUT</td><td><code>/settings</code></td><td>Read or save settings</td></tr>
       <tr><td>GET, POST, DELETE</td><td><code>/ai/key</code></td><td>Where the AI chooser's key is, never the key; store it in the system keychain; remove it</td></tr>
       <tr><td>GET, PUT</td><td><code>/updates</code></td><td>The update check</td></tr>
@@ -6421,6 +6426,7 @@ data: {"phase": "speaking", ...}
         <tr><td><code>_download.html</code></td><td>Downloading the whole audiobook as one file</td></tr>
         <tr><td><code>_remove.html</code></td><td>The Remove section</td></tr>
         <tr><td><code>_regenerate.html</code></td><td>Making an audiobook again in place, with its confirmation, on Prepare and Listen</td></tr>
+        <tr><td><code>_overrides.html</code></td><td>Document overrides for meaning, frequency and pronunciation.</td></tr>
         <tr><td><code>_glossary.html</code></td><td>The list of the terms the paper defines, on Prepare and Listen</td></tr>
         <tr><td><code>_paper.html</code></td><td>The header of Prepare and Listen: title, meta line, two tabs</td></tr>
         <tr><td><code>_speed.html</code></td><td>The speed field</td></tr>

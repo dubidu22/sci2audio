@@ -18,13 +18,14 @@ from pathlib import Path
 from sci2audio.app.audio import AudioJob, AudioProgress, finished_audiobook, run_audio_job
 from sci2audio.app.book import BookProgress, BuiltBook, build_book
 from sci2audio.app.chooser import DeciderSource
-from sci2audio.app.job import JobBusyError, Phase, ScriptJob, run_script_job
+from sci2audio.app.job import JobBusyError, JobError, Phase, ScriptJob, run_script_job
 from sci2audio.app.lock import HeldFolder, work_folder_lock
 from sci2audio.app.playable import RecordedFile
 from sci2audio.app.settings import JobSettings
 from sci2audio.app.voice import VoiceSource
 from sci2audio.output import BookKind, Ffmpeg, OutputSettings
 from sci2audio.textprep import DEFAULT_MAX_CHARS, TextStep, installed_steps
+from sci2audio.textprep.personal import Abbreviation, UnstableMeaning
 
 
 class JobRunner:
@@ -76,11 +77,14 @@ class JobRunner:
     @contextmanager
     def _step(self, held: HeldFolder | None) -> Iterator[None]:
         """A step of the job `holding` holds on this runner, else a job of its own."""
-        if held is not None and held is self._held:
-            yield
-            return
-        with self._one_job():
-            yield
+        try:
+            if held is not None and held is self._held:
+                yield
+                return
+            with self._one_job():
+                yield
+        except UnstableMeaning as error:
+            raise JobError(str(error)) from error
 
     def run_script(
         self,
@@ -95,6 +99,7 @@ class JobRunner:
         max_chars: int = DEFAULT_MAX_CHARS,
         finish: bool = False,
         held: HeldFolder | None = None,
+        personal: tuple[Abbreviation, ...] = (),
     ) -> ScriptJob:
         """`run_script_job` on this runner; JobBusyError if a job is running on it, unless
         it is a step of the job `held` holds."""
@@ -109,6 +114,7 @@ class JobRunner:
                 steps=self.steps_for(settings, steps),
                 max_chars=max_chars,
                 finish=finish,
+                personal=personal,
             )
 
     def run_audio(
@@ -129,6 +135,7 @@ class JobRunner:
         held: HeldFolder | None = None,
         again: bool = False,
         earlier: Collection[RecordedFile] = (),
+        personal: tuple[Abbreviation, ...] = (),
     ) -> AudioJob:
         """`run_audio_job` on this runner; JobBusyError if a job is running on it. A job
         that keeps the settings the project's chapters were made with (#726) is given every
@@ -139,6 +146,7 @@ class JobRunner:
                 source,
                 settings,
                 work,
+                personal=personal,
                 voice=voice,
                 output_settings=output_settings,
                 overwrite=overwrite,
@@ -165,6 +173,7 @@ class JobRunner:
         progress: Callable[[Phase], None] = lambda phase: None,
         max_chars: int = DEFAULT_MAX_CHARS,
         held: HeldFolder | None = None,
+        personal: tuple[Abbreviation, ...] = (),
     ) -> tuple[int, ...] | None:
         """`finished_audiobook` on this runner: the chapters of the finished audiobook in
         place when this run would make it as it is (#115), with the steps `run_audio` would
@@ -175,6 +184,7 @@ class JobRunner:
                 source,
                 settings,
                 work,
+                personal=personal,
                 voice=voice,
                 output_settings=output_settings,
                 keep_settings=keep_settings,

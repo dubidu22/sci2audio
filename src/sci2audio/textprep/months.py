@@ -36,6 +36,11 @@ _AND = {"en": r"to|and|or|through|until", "de": r"bis|und|oder"}
 _CITED_BEFORE = re.compile(r"[(;][^()]*[^\W\d_],\s\Z")
 _CITED_AFTER = re.compile(rf"\s{_YEAR}[a-z]?\s?[);]")
 _WINDOW = 96
+# "late Nov.", "mid-Sept.", "Ende Jun.", "Anf. Okt.": a part of a month is a date too (#2935)
+_PART_BEFORE = {
+    "en": re.compile(r"\b(?:[Ee]arly\s|[Mm]id[\s-]|[Ll]ate\s)\Z"),
+    "de": re.compile(r"\b(?:Anfang|Anf\.|Mitte|Ende)\s\Z"),
+}
 
 
 class MonthReading(NamedTuple):
@@ -61,7 +66,7 @@ def _patterns(language: str) -> _Patterns:
     day = _DAY[language]
     month = rf"(?:(?:{full})(?!\w)|(?:{shorts})(?:\.|(?!\w)))"
     return _Patterns(
-        re.compile(rf"(?<![\w.-])(?P<month>{shorts})(?P<stop>\.)?(?!\w)"),
+        re.compile(rf"(?:(?<![\w.-])|(?<=\b[Mm]id-))(?P<month>{shorts})(?P<stop>\.)?(?!\w)"),
         re.compile(
             rf"(?<![\w.-])(?P<first>{month})"
             rf"(?P<join>\s?[\u2013\u2014-]\s?|\s?/\s?|\s(?:{_AND[language]})\s)"
@@ -70,7 +75,16 @@ def _patterns(language: str) -> _Patterns:
         # "Dec., 2020" is a date; "(Jan, 2019)" may be an author's name
         re.compile(rf"(?:(?<=\.),)?\s{_YEAR}" if language == "en" else rf"\s{_YEAR}"),
         # "Jan. 12" and "Jan 12, 2019"; only English sets the day after the month
-        re.compile(rf"\s{day}(?:,?\s{_YEAR}|(?<=\d)(?![\w.,/:\u2013-]))"),
+        # ... and "Mar. 3rd" (#2882)
+        re.compile(
+            rf"\s{day}(?:,?\s{_YEAR}|(?<=\d)(?![\w/:\u2013-]|[.,]\d|,\s\d{{4}}))"
+            + (
+                r"|\s\d{1,2}(?:st|nd|rd|th)(?!\w)"
+                r"|\s(?:[12]?\d|3[01])\s?[\u2013-]\s?(?:[12]?\d|3[01])(?![\w/:\u2013-]|[.,]\d)"
+                if language == "en"
+                else ""
+            )
+        ),
         re.compile(rf"(?<![\w.,/:\u2013-]){day}(?:\s?[\u2013-]\s?{day})?\s\Z"),
         re.compile(r"\s*(?:[,;:)\]]|\Z)"),
     )
@@ -88,7 +102,12 @@ def month_readings(text: str, language: str) -> Iterator[MonthReading]:
         first, second = match["first"], match["second"]
         stops = first.endswith(".") and second.endswith(".")
         full = not any(_name(month) in names for month in (first, second))
-        if not (match["year"] or stops or full):
+        # "3. Jan.-5. März": a day after the dash (#2876); "von Jan.-März", "from Jan. to March":
+        # one name in full (#2916), but "Jan. and March" may be two people
+        clear = all(month.endswith(".") or month not in names for month in (first, second))
+        day = match.end("join") < match.start("second")
+        ranged = match["join"].strip() not in ("/", "and", "or", "und", "oder")
+        if not (match["year"] or stops or full or (clear and (day or ranged))):
             continue
         dates |= {match.start("first"), match.start("second")}
         if match["join"].strip() in ("\u2013", "\u2014", "-"):
@@ -98,7 +117,14 @@ def month_readings(text: str, language: str) -> Iterator[MonthReading]:
         for match in patterns.short.finditer(text)
         if match.start() in dates or _is_date(text, match, patterns, language)
     ]
-    yield from sorted([*found, *dashes])
+    # a month glued to the range's hyphen, where `short` finds none: "Jan.-Mar. 2020" (#2876)
+    starts = {reading.start for reading in found}
+    glued = [
+        MonthReading(*match.span("second"), names[_name(match["second"])])
+        for match in patterns.range.finditer(text)
+        if match.start("second") in dates - starts and _name(match["second"]) in names
+    ]
+    yield from sorted([*found, *glued, *dashes])
 
 
 def _name(month: str) -> str:
@@ -112,6 +138,8 @@ def _is_date(text: str, match: re.Match[str], patterns: _Patterns, language: str
     ):
         return False
     if patterns.year_after.match(text, end):
+        return True
+    if stop and _PART_BEFORE[language].search(text, max(0, match.start() - 8), match.start()):
         return True
     if language == "en" and (after := patterns.day_after.match(text, end)) is not None:
         return stop or after.group()[-4:].isdigit()

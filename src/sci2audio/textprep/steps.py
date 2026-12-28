@@ -17,6 +17,7 @@ from enum import StrEnum
 
 from sci2audio.core import Document, Edit
 from sci2audio.textprep.doubts import Findings
+from sci2audio.textprep.personal import Abbreviation
 from sci2audio.textprep.wording import footnote_hint_problem
 
 TEXT_STEP_API = 1  # raised when the interface changes in a way old steps would break
@@ -122,6 +123,8 @@ class StepContext:
     switched_off: frozenset[Category] = frozenset()  # categories this run will not apply
     choices: tuple[tuple[str, str], ...] = ()  # (doubt id, option id), sorted
     footnote_hint: str | None = None  # the job's own footnote hint; None: the language's
+
+    personal: tuple[Abbreviation, ...] = ()  # only entries matched in this document
 
     def __post_init__(self) -> None:
         if not self.language:

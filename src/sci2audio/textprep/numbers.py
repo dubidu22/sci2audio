@@ -66,7 +66,8 @@ from sci2audio.textprep.doubts import Doubt, Findings, Option, doubt_id
 from sci2audio.textprep.footnotes import as_superscripts, raised_exponents
 from sci2audio.textprep.fraction_units import fractions_with_units
 from sci2audio.textprep.lab_amounts import lab_amounts
-from sci2audio.textprep.measures import per_body_surface, primes_read, rates_by_area
+from sci2audio.textprep.list_dots import list_dots
+from sci2audio.textprep.measures import per_body_surface, primes_read, rates_by_area, running_times
 from sci2audio.textprep.money import CURRENCIES, short_amounts_en
 from sci2audio.textprep.notation import (
     GLUED_MINUS,
@@ -87,6 +88,7 @@ from sci2audio.textprep.notation import (
     as_one_arrow,
     bracket_powers,
     bracket_ranges,
+    dash_minuses,
     e_numbers,
     english_ranges,
     exponent_words,
@@ -95,6 +97,8 @@ from sci2audio.textprep.notation import (
     glued_to_a_word,
     iso_dates,
     outside_glued_runs,
+    part_numbers,
+    phone_numbers,
     pick,
     ratios,
     roman_candidates,
@@ -192,8 +196,10 @@ _NOT_PLURAL = frozenset(
     {"is", "was", "has", "his", "its", "this", "thus", "as", "yes", "does", "goes", "whereas"}
     | {"versus", "plus", "minus", "less", "unless", "always", "perhaps", "towards", "besides"}
 )
-# "1234 feet" is a count, as "1234 ft" and "1234 miles" are (#1287)
-_PLURALS = frozenset({"people", "children", "men", "women", "mice", "data", "persons", "feet"})
+# "1234 feet" is a count, as "1234 ft" and "1234 miles" are (#1287); "ppl." is "people" (#2916)
+_PLURALS = frozenset(
+    {"people", "ppl", "children", "men", "women", "mice", "data", "persons", "feet"}
+)
 _MONTHS = {name.lower() for name in calendar.month_name[1:] + calendar.month_abbr[1:]}
 _YEAR_WORDS = frozenset(
     {"in", "since", "from", "until", "till", "to", "by", "during", "of", "before", "after"}
@@ -417,7 +423,9 @@ _STOP_LIST = r"\.(?=" + _LIST_JOINT + ROMAN + r"\.(?!\w))"
 _COMMA_JOINT = re.compile(r",\s*")
 _WORD_JOINT = re.compile(r"\s+(?:and|or|&)\s+")
 _ROMAN_RUN = re.compile(
-    r"\b(?P<keyword>[A-Za-z]+)(?P<dot>\.)?(?(dot)\s*|\s+)(?P<run>"
+    r"(?:\b(?P<keyword>[A-Za-z]+)(?P<dot>\.)?(?(dot)\s*|\s+)"
+    # "§II-D" as "Section II-D"; "§§" is the short forms' before a digit
+    r"|(?<!§)(?<!§\s)(?P<sign>§)\s?)(?P<run>"
     + ROMAN
     + r"(?:(?:"
     + STOP_DASH  # "Chapters I. — II.", read as "Chapters I — II" (#1300)
@@ -682,6 +690,7 @@ def find_numbers(
                 *found_arrows,
                 *signs_read(text),
                 *primes_read(text, "en"),
+                *running_times(text, "en"),
                 *fractions_with_units(text, language),
                 *per_body_surface(text, language),
                 *rates_by_area(text, language),
@@ -690,7 +699,9 @@ def find_numbers(
                 *verse_candidates(text, "en"),
                 *bracket_ranges(text, RANGE_TO_EN),
                 *fraction_powers(text, "en", words("en").signs["^"]),
+                *list_dots(text, "en"),
                 *mixed_with_units(text, "en"),
+                *part_numbers(text, "en"),
                 *e_numbers(text, "en", "times", words("en").signs["^"], RANGE_TO_EN),
                 *dates,
                 *slash_dates,
@@ -698,6 +709,7 @@ def find_numbers(
                 *_grouped_digits(text),
                 *powers,
                 *_minus_signs(text),
+                *dash_minuses(text),
                 *ranges,
                 *_trailing_zeros(text, _range_joins(text, [*ranges, *ratio_colons])),
                 *_counts(text, forced, spots, editions),
@@ -715,7 +727,9 @@ def find_numbers(
             break
         power_xs += more
     # a range glued to a word's full stop is left whole, for the citations step (#1807)
-    glued = sorted(glued_to_a_word(text, "en") + unsaid_unit_powers(text, "en"))
+    glued = sorted(
+        phone_numbers(text) + glued_to_a_word(text, "en") + unsaid_unit_powers(text, "en")
+    )
     found = outside_glued_runs(found, glued)
     kept = set(found)
     xs = [x for c, x in (*date_xs, *roman_xs, *fraction_xs, *power_xs) if c in kept]
@@ -1143,8 +1157,10 @@ def _ends_in_pronoun(parts: Sequence[re.Match[str]], run: str, plural: bool) -> 
 def _roman_numerals(plain: str, text: str) -> list[Candidate]:
     found = []
     for match in _ROMAN_RUN.finditer(plain):
-        keyword = match["keyword"]
-        if match["dot"]:
+        keyword = match["keyword"] or match["sign"]
+        if match["sign"]:
+            plural = False
+        elif match["dot"]:
             if keyword.lower() not in _ABBREVIATED_KEYWORDS:
                 continue  # "the end. II": a sentence end, not a short keyword
             plural = keyword.lower().endswith("s")
@@ -1165,7 +1181,7 @@ def _roman_numerals(plain: str, text: str) -> list[Candidate]:
         if read == len(parts) and _ends_in_pronoun(parts, match["run"], plural):
             read -= 1
         parts = parts[:read]  # "Chapter II — I argue": the run ends before the dash
-        if match["run"][: parts[-1].end("numeral")] == "I" and not keyword[0].isupper():
+        if match["run"][: parts[-1].end("numeral")] == "I" and keyword[0].islower():
             continue  # "the part I think": a lone "I" after a lowercase word is the pronoun
         found += roman_candidates(parts, offset, keyword, " and ", " to ")
     return found

@@ -238,6 +238,65 @@ def test_listen_builds_its_glossary_from_the_audiobook_not_the_last_analysis(
     assert len(re.findall(r'<span class="term" data-term="0">', page)) == 4
 
 
+def test_open_list_folder_creates_only_an_empty_list_on_request(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, config = server(tmp_path)
+    path = config.config_file.with_name("abbreviations.toml")
+    doc = analysed(client, NO_DEFINITION)
+    page = client.get(f"/documents/{doc}").text
+    assert "Open folder" in page
+    assert not path.exists()
+    opened: list[Path] = []
+    monkeypatch.setattr("sci2audio.web.api.open_config_folder", opened.append)
+    for existing in (None, "version=1\n# my own notes\n"):
+        if existing:
+            path.write_text(existing, encoding="utf-8")
+        response = client.post("/api/v1/abbreviations/folder", json={})
+        assert response.status_code == 204
+        assert path.read_text(encoding="utf-8") == (existing or "version = 1\n")
+    assert opened == [path.parent, path.parent]
+
+    def unavailable(folder: Path) -> None:
+        raise OSError("no desktop")
+
+    monkeypatch.setattr("sci2audio.web.api.open_config_folder", unavailable)
+    assert client.post("/api/v1/abbreviations/folder", json={}).status_code == 500
+    assert path.read_text(encoding="utf-8") == "version=1\n# my own notes\n"
+
+
+def test_invalid_list_can_be_corrected_or_skipped_for_one_analysis(tmp_path: Path) -> None:
+    client, config = server(tmp_path)
+    path = config.config_file.with_name("abbreviations.toml")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("version = 777", encoding="utf-8")
+    doc = upload(client, PAPER.encode(), "paper.md")["id"]
+    body = {"kind": "script", "document": doc}
+    assert client.post("/api/v1/jobs", json=body).status_code == 422
+    page = client.get(f"/documents/{doc}").text
+    assert "abbreviations.toml" in page
+    assert "expected version = 1" in page
+    job = client.post("/api/v1/jobs", json={**body, "ignore_personal": True}).json()
+    assert wait(client, job["id"])["state"] == "done"
+    assert client.post("/api/v1/jobs", json=body).status_code == 422
+    assert path.read_text(encoding="utf-8") == "version = 777"
+
+
+def test_listen_keeps_the_personal_meaning_from_the_audio_job(tmp_path: Path) -> None:
+    client, config = server(tmp_path)
+    path = config.config_file.with_name("abbreviations.toml")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        'version=1\n[[entry]]\nlanguage="en"\nshort="MLP"\nmeaning="my local phrase"\n',
+        encoding="utf-8",
+    )
+    doc = made(client, NO_DEFINITION)
+    path.write_text("version=1\n", encoding="utf-8")
+    panel = part(client.get(f"/documents/{doc}/listen").text, 'id="glossary"', "</section>")
+    assert "my local phrase" in panel
+    assert "My list" in panel
+
+
 def test_listen_in_german(tmp_path: Path) -> None:
     client, _config = server(tmp_path)
     doc = made(client)
@@ -350,3 +409,32 @@ def test_the_panel_names_where_each_term_is_defined() -> None:
     elsewhere = Glossary("en", (replace(found.terms[0], defined_at=DefinedAt(3, 0, 3, None, "")),))
     [row] = view_of(elsewhere).glossary
     assert (row.page, row.chapter) == ("", "2 Two")
+
+
+def test_document_rules_change_preview_but_not_existing_audio(tmp_path: Path) -> None:
+    client, config = server(tmp_path)
+    doc = made(client)
+    url = f"/api/v1/documents/{doc}/abbreviation"
+    row = {
+        "language": "en",
+        "short": "MLP",
+        "fields": {"meaning": "my local phrase", "full": "always"},
+    }
+    assert client.put(url, json=row).status_code == 204
+    path = work_of(config, doc) / "glossary-overrides.json"
+    before = path.read_bytes()
+    for bad in [{"say": "guess"}, {"meaning": ""}, {"full": "sometimes"}, {"path": "file"}]:
+        assert client.put(url, json={**row, "fields": bad}).status_code == 422
+        assert path.read_bytes() == before
+    job = client.post(
+        "/api/v1/jobs", json={"kind": "script", "document": doc, "settings": {}}
+    ).json()
+    assert wait(client, job["id"])["state"] == "done"
+    page = client.get(f"/documents/{doc}").text
+    assert 'id="glossary-pending"' in page
+    assert "my local phrase" in part(page, 'id="acronym-review"', "</details>")
+    assert "my local phrase" not in part(
+        client.get(f"/documents/{doc}/listen").text, 'id="glossary"', "</section>"
+    )
+    assert client.put(url, json={**row, "fields": {}}).status_code == 204
+    assert json.loads(path.read_text())["entries"] == []

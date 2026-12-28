@@ -45,6 +45,7 @@ from typing import Any, Protocol
 
 from sci2audio import __version__
 from sci2audio.app.config import load_settings
+from sci2audio.app.personal import recorded_personal
 from sci2audio.app.playable import ChapterRecord, RecordedFile, read_record, settings_key
 from sci2audio.app.sentences import SentenceMap, sentence_map
 from sci2audio.app.settings import JobSettings
@@ -54,6 +55,7 @@ from sci2audio.core.export import from_data
 from sci2audio.output import ReadAlong, ReadAlongError
 from sci2audio.output.readalong import from_json, keep_chapters
 from sci2audio.textprep import Category
+from sci2audio.textprep.personal import Abbreviation
 
 AUDIO_RECORD = "audio.json"  # the audio job's records (D-165)
 DOCUMENT_RECORD = "document.json"
@@ -232,6 +234,7 @@ class AudioRecord:
     # writes: the book plays all the same
     engine_version: str = field(default="", compare=False)
     characters_per_second: float | None = field(default=None, compare=False)
+    personal: tuple[Abbreviation, ...] = ()
 
     @property
     def names(self) -> frozenset[str]:
@@ -333,6 +336,7 @@ def audio_record_of(text: str, document_id: str) -> AudioRecord:
         # a value a job would refuse makes the record broken
         full_uses, scope = recorded_acronyms(settings)
         record = AudioRecord(
+            personal=recorded_personal(data),
             voice=str(data["voice"]),
             switched_off=frozenset(str(c) for c in data["settings"]["switched_off"]),
             duration=float(data["duration"]),

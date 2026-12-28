@@ -11,6 +11,7 @@ comes back from the child stays small too.
 from __future__ import annotations
 
 import logging
+import mmap
 import operator
 import os
 import platform
@@ -126,6 +127,35 @@ def test_the_watch_stops_a_child_that_grows_past_the_limit() -> None:
         grow, (50, 10 * MB, 0.01), memory=400 * MB, step_seconds=60, readers=isolate.Readers(1)
     )
     assert stopped == isolate.Stopped("memory", "opening")
+
+
+def fill_and_give_back(size: int) -> int:
+    """A child's work: how much the watch saw it grow once the memory is given back. macOS
+    keeps freed heap memory resident, so it is mapped and unmapped there."""
+    before = isolate.peak_memory()
+    if sys.platform == "win32":
+        held = b" " * size  # a mapping is no private memory on Windows
+        del held
+    else:
+        with mmap.mmap(-1, size, flags=mmap.MAP_PRIVATE | mmap.MAP_ANON) as mapped:
+            for start in range(0, size, MB):
+                mapped[start : start + MB] = b" " * MB
+    return isolate.peak_memory() - before
+
+
+def test_the_watch_sees_memory_given_back_since_its_last_look() -> None:
+    """A spike between two looks counts on every system. macOS read the memory resident at
+    that moment, which also left out what the system had compressed: 0.65 of 2.13 GB on a busy
+    Mac, so a file past the limit was read to its end (#2890)."""
+    grown = isolate.run(
+        fill_and_give_back,
+        (200 * MB,),
+        memory=1000 * MB,
+        step_seconds=60,
+        readers=isolate.Readers(1),
+    )
+    assert isinstance(grown, int)
+    assert grown > 150 * MB
 
 
 @pytest.mark.skipif(sys.platform == "darwin", reason="macOS has no hard memory limit")
@@ -886,8 +916,8 @@ COST_RUNS = 5  # after one warm-up, as the baseline's first row was measured
 
 def with_peak(work: Callable[..., object], *args: object) -> int:
     """A child's work for the cost test: `work(*args)`, then the most memory the child held
-    meanwhile, as the watch reads it. On macOS the watch reads the resident memory of the
-    moment, so it is sampled here as often as the watch looks."""
+    meanwhile, as the watch reads it. An old macOS tells no peak, so it is sampled here as
+    often as the watch looks."""
     peak = isolate.peak_memory()
     done = threading.Event()
 

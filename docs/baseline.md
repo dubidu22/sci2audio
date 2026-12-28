@@ -136,8 +136,8 @@ measures a row and prints it ready to paste; the nightly slow job runs it on all
 Since #41 (30 Nov 2026) `extract_pdf` reads the page labels in a second child, which the first
 row did not have; the later rows name its share. The child's peak memory is read in a child of
 its own doing the same work, as the watch reads it (`isolate.peak_memory`: Linux the peak
-resident memory, Windows the peak committed memory, macOS the resident memory sampled every
-20 ms).
+resident memory, Windows the peak committed memory, macOS the peak footprint; the macOS rows
+up to 27 Dec 2026 hold the resident memory sampled every 20 ms, #2890).
 
 | Machine | In-process read | Read in the child | Cover in the child | Child's peak memory | Date | Commit |
 |---|---|---|---|---|---|---|

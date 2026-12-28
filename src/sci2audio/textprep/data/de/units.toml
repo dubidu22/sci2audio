@@ -176,7 +176,7 @@ plural = "Milligramm"
 gender = "n"
 
 [[unit]]
-printed = ["µg", "μg"]
+printed = ["µg", "μg", "mcg"]
 singular = "Mikrogramm"
 plural = "Mikrogramm"
 gender = "n"
@@ -307,6 +307,26 @@ singular = "Jahr"
 plural = "Jahre"
 per_only = true
 gender = "n"
+
+# ages and spans of time in geology and archaeology; "Ga" is gallium too, and `amounts_de`
+# reads the dative ("vor 5 Ma", #2923)
+[[unit]]
+printed = ["ka", "kyr"]
+singular = "tausend Jahre"
+plural = "tausend Jahre"
+gender = "n"
+
+[[unit]]
+printed = ["Ma", "Myr"]
+singular = "Million Jahre"
+plural = "Millionen Jahre"
+gender = "f"
+
+[[unit]]
+printed = ["Gyr"]
+singular = "Milliarde Jahre"
+plural = "Milliarden Jahre"
+gender = "f"
 
 # frequency
 [[unit]]
@@ -490,6 +510,28 @@ gender = "n"
 printed = ["MJ"]
 singular = "Megajoule"
 plural = "Megajoule"
+gender = "n"
+
+# "pc" is left out: pieces, as well (#2918)
+[[unit]]
+printed = ["kpc"]
+singular = "Kiloparsec"
+plural = "Kiloparsec"
+length = true
+gender = "n"
+
+[[unit]]
+printed = ["Mpc"]
+singular = "Megaparsec"
+plural = "Megaparsec"
+length = true
+gender = "n"
+
+[[unit]]
+printed = ["Gpc"]
+singular = "Gigaparsec"
+plural = "Gigaparsec"
+length = true
 gender = "n"
 
 [[unit]]

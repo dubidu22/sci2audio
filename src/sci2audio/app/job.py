@@ -62,6 +62,7 @@ from sci2audio.textprep import (
     glossary_data,
     glossary_from_data,
 )
+from sci2audio.textprep.personal import Abbreviation
 
 RECORD = "job.json"
 RECORD_FORMAT = "sci2audio-job"
@@ -258,6 +259,7 @@ def run_script_job(
     steps: Sequence[TextStep] = BUILT_IN_STEPS,
     max_chars: int = DEFAULT_MAX_CHARS,
     finish: bool = False,
+    personal: tuple[Abbreviation, ...] = (),
 ) -> ScriptJob:
     """Read `source`, prepare its listening script and report, and write them.
 
@@ -288,7 +290,9 @@ def run_script_job(
     # the script job sends no request (#1645): it shows what the stored answers give and
     # what asking about the rest would cost
     chooser = stored_only(settings, work)
-    result = prepare_script(document, settings, steps, max_chars, chooser=chooser)
+    result = prepare_script(
+        document, settings, steps, max_chars, chooser=chooser, personal=personal
+    )
     job_report = build_report(
         result, record_form(settings), store=None if chooser is None else chooser.store
     )

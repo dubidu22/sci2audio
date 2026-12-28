@@ -99,6 +99,7 @@ from sci2audio.textprep import (
     run_steps,
     unspoken,
 )
+from sci2audio.textprep.personal import Abbreviation
 from sci2audio.web.figures import Catalog, Shown
 from sci2audio.web.glossary import TermRow, term_marks, term_rows
 from sci2audio.web.item_references import Named, named_items
@@ -1101,6 +1102,7 @@ def build_view(
             answers,
             record.skipped_silently,
             record.footnote_hint(document.language),
+            record.personal,
         )
     run = settled.run
     # the items the run skipped silently; one a chunk reads all the same is drawn as read
@@ -1121,6 +1123,7 @@ def build_view(
         [range(chapter.start, chapter.end) for chapter in dict.fromkeys(read)],
         record.acronym_full_uses,
         record.acronym_scope,
+        personal=record.personal,
     )
     joined = _joins(run)
     # the steps that rebuild the run are the ones that made the audio only when the same
@@ -2033,6 +2036,7 @@ def _settled(
     answers: Answers | None = None,
     skipped_silently: frozenset[str] = frozenset(),
     footnote_hint: str | None = None,
+    personal: tuple[Abbreviation, ...] = (),
 ) -> Settled:
     """The settled run of the steps with the job's categories, switched off and
     `skipped_silently` (#2328), its own `footnote_hint` for the document's language (None:
@@ -2041,7 +2045,9 @@ def _settled(
     differs from a rule."""
     off = frozenset(Category(value) for value in switched_off if value in _CATEGORIES)
     silent = frozenset(Category(value) for value in skipped_silently if value in _CATEGORIES)
-    context = StepContext(document.language, switched_off=off, footnote_hint=footnote_hint)
+    context = StepContext(
+        document.language, switched_off=off, footnote_hint=footnote_hint, personal=personal
+    )
     run = run_steps(document, context, steps, off, skipped_silently=silent)
     if answers is not None:
         choices = stored_choices(questions_of(run, answers.model), answers.store)
@@ -2097,6 +2103,7 @@ class StepRuns:
         answers: Answers | None = None,
         skipped_silently: frozenset[str] = frozenset(),
         footnote_hint: str | None = None,
+        personal: tuple[Abbreviation, ...] = (),
     ) -> Settled:
         """The settled run of `steps` over `document` and its context, the kept one if its
         key matches."""
@@ -2112,12 +2119,16 @@ class StepRuns:
             key = (*key, frozenset(skipped_silently))
         if footnote_hint is not None:  # "" is one too: it speaks none
             key = (*key, ("footnote_hint", footnote_hint))
+        if personal:
+            key = (*key, personal)
         with self._lock:
             if key in self._runs:
                 self._runs.move_to_end(key)
                 return self._runs[key]
         # made outside the lock: a long book's run must not hold up another book's page
-        run = _settled(document, switched_off, steps, answers, skipped_silently, footnote_hint)
+        run = _settled(
+            document, switched_off, steps, answers, skipped_silently, footnote_hint, personal
+        )
         with self._lock:
             self._runs[key] = run
             self._runs.move_to_end(key)
@@ -2447,6 +2458,7 @@ def player_of(
             answers,
             record.skipped_silently,
             record.footnote_hint(document.language),
+            record.personal,
         )
     sentences = sentence_map(document, located.readalong)
     view = build_view(

@@ -1730,7 +1730,7 @@ blocks = [
 ]
 sections = [{ title = "References", level = 1, start = 10, end = 25 }]
 expected = [
-    "The area is 10 to the power of 2 square metres or 5 cubic centimetres, and x squared and (a+b)² grow; it spans 100 deg² and 5 Mpc³.",
+    "The area is 10 to the power of 2 square metres or 5 cubic centimetres, and x squared and (a+b)² grow; it spans 100 deg² and 5 cubic megaparsecs.",
     "The ¹⁴C and Ca 2 plus levels rose on the 1ˢᵗ day.",
     "2Then the effect (3) was small.",
     "It runs in time N3, grows as mc2, as 10 to the power of 4 and as 5 square kilometres in total.",
@@ -12932,7 +12932,7 @@ blocks = [
 ]
 expected = [
     "A value of 3·4 was seen in Nature · Science papers.",
-    "Take x1, · · · , xn and V⊥ and |A| now.",
+    "Take x1 to xn and V⊥ and |A| now.",
     "A torque of 5 newtons · m was seen by A · B. Smith.",
 ]
 
@@ -13925,7 +13925,7 @@ blocks = [
 expected = [
     "In Smith v. Jones [1999] 2 AC 1 the court agreed.",
     "See Donoghue v Stevenson [1932] AC 562.",
-    "It is in Re X [2015] EWCA Civ 12, para. 4.",
+    "It is in Re X [2015] EWCA Civ 12, paragraph 4.",
     "This was shown before.",
     "We saw a man with T2DM.",
     "The motor runs at 50 revolutions per second and draws 12 amperes at 230 volts.",
@@ -14087,7 +14087,7 @@ id = "durations-and-two-ratios"
 audit = 0
 issue = 2810
 language = "en"
-goal = "A colon pair with seconds before minutes or hours is a time and stays; two ratios after \"from\" are both read; clock times and a volume with its pages stay (#2810)."
+goal = "A colon pair with seconds before minutes or hours is a time, no ratio (named since #2878); two ratios after \"from\" are both read; clock times and a volume with its pages stay (#2810)."
 blocks = [
     { kind = "paragraph", text = "He ran 5 km in 23:45 min." },
     { kind = "paragraph", text = "It took 23:45 minutes." },
@@ -14097,8 +14097,8 @@ blocks = [
     { kind = "paragraph", text = "A ratio of 3:1 was used." },
 ]
 expected = [
-    "He ran 5 kilometres in 23:45 min.",
-    "It took 23:45 minutes.",
+    "He ran 5 kilometres in 23 minutes 45 seconds.",
+    "It took 23 minutes 45 seconds.",
     "The ratio fell from 3 to 1 to 2 to 1.",
     "It is open from 8:30 to 9:15.",
     "In 8:64 to 77 it says so.",
@@ -14602,4 +14602,697 @@ expected = [
     "So not A holds.",
     "So not A holds.",
     "So ¬ A holds.",
+]
+
+[[case]]
+id = "en-feet-and-inches-with-stops"
+audit = 0
+issue = 2870
+language = "en"
+goal = "A height in feet and inches written with full stops is read in one go (#2870)"
+blocks = [
+    { kind = "paragraph", text = "The rod is 5 ft. 3 in. long." },
+    { kind = "paragraph", text = "They had 5 ft. 3 in. of rain." },
+    { kind = "paragraph", text = "They had 3 ft. 1 in. of snow." },
+    { kind = "paragraph", text = "He was 6 ft. 2 in. He left." },
+]
+expected = [
+    "The rod is 5 feet 3 inches long.",
+    "They had 5 feet 3 inches of rain.",
+    "They had 3 feet 1 inch of snow.",
+    "He was 6 feet 2 inches. He left.",
+]
+
+[[case]]
+id = "en-patient-dose-capitals-and-folios"
+audit = 0
+issue = 2870
+language = "en"
+goal = "A patient, a dose's way in capitals and a manuscript's leaves (#2870)"
+blocks = [
+    { kind = "paragraph", text = "The pt. was seen at noon." },
+    { kind = "paragraph", text = "This was the pt. of no return." },
+    { kind = "paragraph", text = "He got 500 mg PO daily and 2 g IV once." },
+    { kind = "paragraph", text = "The note is on fol. 12r of the book." },
+    { kind = "paragraph", text = "The psalter fills fols. 12r-13v and f. 20v." },
+    { kind = "paragraph", text = "See Smith, p. 12 f. for this." },
+]
+expected = [
+    "The patient was seen at noon.",
+    "This was the pt. of no return.",
+    "He got 500 milligrams by mouth daily and 2 grams intravenously once.",
+    "The note is on folio 12r of the book.",
+    "The psalter fills folios 12r to 13v and folio 20v.",
+    "See Smith, p. 12 f. for this.",
+]
+
+[[case]]
+id = "en-second-run-not-before-an-author-citation"
+audit = 0
+issue = 2860
+language = "en"
+goal = "'not' is read over a bracketed author-year citation too (#2860)"
+blocks = [
+    { kind = "paragraph", text = "Then ¬[Smith et al. 2019]A holds." },
+    { kind = "paragraph", text = "Then ¬[Smith, 2019; Lee, 2020]B holds." },
+]
+expected = [
+    "Then not A holds.",
+    "Then not B holds.",
+]
+
+[[case]]
+id = "en-shares-of-men-and-women"
+audit = 0
+issue = 2876
+language = "en"
+goal = "'52% F, 48% M' are women and men (#2876)"
+blocks = [
+    { kind = "paragraph", text = "The sample had 204 adults (52% F, 48% M)." },
+    { kind = "paragraph", text = "Of the 80 patients (60% F), 12 left." },
+    { kind = "paragraph", text = "A patient (F, 34 y) came." },
+    { kind = "paragraph", text = "The mix (10% F) reacted." },
+]
+expected = [
+    "The sample had 204 adults (52% female, 48% male).",
+    "Of the 80 patients (60% female), 12 left.",
+    "A patient (female, 34 years) came.",
+    "The mix (10% F) reacted.",
+]
+
+[[case]]
+id = "en-prices-per-head"
+audit = 0
+issue = 2876
+language = "en"
+goal = "A price is said with 'per' (#2876)"
+blocks = [
+    { kind = "paragraph", text = "It costs $15/head or £20/night." },
+]
+expected = [
+    "It costs $15 per head or £20 per night.",
+]
+
+[[case]]
+id = "en-months-with-a-hyphen"
+audit = 0
+issue = 2876
+language = "en"
+goal = "Both months of a range with a hyphen are read (#2876)"
+blocks = [
+    { kind = "paragraph", text = "The study ran Jan.-Mar. 2020 in Oslo." },
+    { kind = "paragraph", text = "Oct-Dec 2020 was wet." },
+]
+expected = [
+    "The study ran January to March 2020 in Oslo.",
+    "October to December 2020 was wet.",
+]
+
+[[case]]
+id = "en-paired-units-with-full-stops"
+audit = 0
+issue = 2878
+language = "en"
+goal = "A pair of units runs on past the first full stop (#2878)"
+blocks = [
+    { kind = "paragraph", text = "A baby of 7 lbs. 3 oz. was born." },
+    { kind = "paragraph", text = "He left 2 hrs. 30 min. later." },
+    { kind = "paragraph", text = "It weighed 5 lbs. Then it grew." },
+]
+expected = [
+    "A baby of 7 pounds 3 ounces was born.",
+    "He left 2 hours 30 minutes later.",
+    "It weighed 5 pounds. Then it grew.",
+]
+
+[[case]]
+id = "en-running-times"
+audit = 0
+issue = 2878
+language = "en"
+goal = "A time with 'min' or 'h' after it is a duration (#2878)"
+blocks = [
+    { kind = "paragraph", text = "She ran it in 45:30 min." },
+    { kind = "paragraph", text = "The race took 1:02:30 h for most." },
+    { kind = "paragraph", text = "It lasted 12:00 minutes." },
+    { kind = "paragraph", text = "He held a 4:30 min/mile pace." },
+    { kind = "paragraph", text = "It took from 2:30 to 3:45 min." },
+]
+expected = [
+    "She ran it in 45 minutes 30 seconds.",
+    "The race took 1 hour 2 minutes 30 seconds for most.",
+    "It lasted 12 minutes.",
+    "He held a 4 minutes 30 seconds per mile pace.",
+    "It took from 2 minutes 30 seconds to 3 minutes 45 seconds.",
+]
+
+[[case]]
+id = "en-everyday-short-forms-with-certain-surroundings"
+audit = 0
+issue = 2878
+language = "en"
+goal = "Hectares, millions of people, figures and streets are read in full (#2878)"
+blocks = [
+    { kind = "paragraph", text = "The farm has 12 ha of land." },
+    { kind = "paragraph", text = "Some 3m people live there." },
+    { kind = "paragraph", text = "The pool is 3m deep." },
+    { kind = "paragraph", text = "It costs 0.3¢/g or 5¢/kWh." },
+    { kind = "paragraph", text = "The book has 12 figs. and 3 tables." },
+    { kind = "paragraph", text = "Rates fell 5 percentage pts." },
+    { kind = "paragraph", text = "The no. of cases rose." },
+    { kind = "paragraph", text = "The shop at Main St. in Troy closed." },
+    { kind = "paragraph", text = "They met in St. Paul." },
+]
+expected = [
+    "The farm has 12 hectares of land.",
+    "Some 3 million people live there.",
+    "The pool is 3m deep.",
+    "It costs 0.3 cents per gram or 5 cents per kilowatt hour.",
+    "The book has 12 figures and 3 tables.",
+    "Rates fell 5 percentage points.",
+    "The number of cases rose.",
+    "The shop at Main Street in Troy closed.",
+    "They met in St. Paul.",
+]
+
+[[case]]
+id = "en-amounts-per-night-room-and-hectare"
+audit = 0
+issue = 2880
+language = "en"
+goal = "An amount per night, room or hectare is 'per', no 'and' (#2880)"
+blocks = [
+    { kind = "paragraph", text = "They slept 7.5 h/night." },
+    { kind = "paragraph", text = "Each nurse worked 12 h/shift." },
+    { kind = "paragraph", text = "There were 3 patients/room." },
+    { kind = "paragraph", text = "We counted 50 trees/ha." },
+    { kind = "paragraph", text = "It loads 1.2 MB/page." },
+    { kind = "paragraph", text = "The density is 300/sq mi." },
+    { kind = "paragraph", text = "We asked 30 parents/teachers." },
+    { kind = "paragraph", text = "The 3rd pers. sg. takes an s." },
+]
+expected = [
+    "They slept 7.5 hours per night.",
+    "Each nurse worked 12 hours per shift.",
+    "There were 3 patients per room.",
+    "We counted 50 trees per hectare.",
+    "It loads 1.2 megabytes per page.",
+    "The density is 300 per square mile.",
+    "We asked 30 parents and teachers.",
+    "The 3rd person singular takes an s.",
+]
+
+[[case]]
+id = "en-parts-of-months-births-and-languages"
+audit = 0
+issue = 2935
+language = "en"
+goal = "A month after early, mid or late is a date, a year after was b. is a birth, and a language stands before a word of it."
+blocks = [
+    { kind = "paragraph", text = "It rained in mid-Sept. and in late Nov. The sun came in early Mar. 2020." },
+    { kind = "paragraph", text = "He was b. 1879 in Ulm and d. 1955." },
+    { kind = "paragraph", text = "The word comes from Lat. amare, cf. Gk. logos." },
+    { kind = "paragraph", text = "Give the Lat. and long. to Fr. Brown." },
+]
+expected = [
+    "It rained in mid-September and in late November. The sun came in early March 2020.",
+    "He was born 1879 in Ulm and died 1955.",
+    "The word comes from Latin amare, compare Greek logos.",
+    "Give the Lat. and long. to Fr. Brown.",
+]
+
+[[case]]
+id = "en-the-day-nine-eleven"
+audit = 0
+issue = 2882
+language = "en"
+goal = "9/11 after 'on' and 'since' is the day, no share (#2882)"
+blocks = [
+    { kind = "paragraph", text = "On 9/11 people died." },
+    { kind = "paragraph", text = "Since 9/11 many people fled." },
+    { kind = "paragraph", text = "After the 7/7 bombings it changed." },
+    { kind = "paragraph", text = "In all, 9/11 patients recovered." },
+]
+expected = [
+    "On 9 11 people died.",
+    "Since 9 11 many people fled.",
+    "After the 7 7 bombings it changed.",
+    "In all, 9 out of 11 patients recovered.",
+]
+
+[[case]]
+id = "en-rows-of-scores-and-prices-per-month"
+audit = 0
+issue = 2930
+language = "en"
+goal = "A row of scores with a falling pair holds no range, and a unit's full stop after a slash ends no sentence."
+blocks = [
+    { kind = "paragraph", text = "She won 6-4, 3-6, 7-5 in Paris." },
+    { kind = "paragraph", text = "See pages 3-6, 9-12 for ages 3-5 and 6-9." },
+    { kind = "paragraph", text = "It costs £5/mo. or £50/yr. in shops." },
+    { kind = "paragraph", text = "The shop on 42nd St. is near 42nd St. Louis." },
+]
+expected = [
+    "She won 6-4, 3-6, 7-5 in Paris.",
+    "See pages 3 to 6, 9 to 12 for ages 3 to 5 and 6 to 9.",
+    "It costs £5 per month or £50 per year in shops.",
+    "The shop on 42nd Street is near 42nd St. Louis.",
+]
+
+[[case]]
+id = "en-hours-wars-and-yearly-sums"
+audit = 0
+issue = 2882
+language = "en"
+goal = "Opening hours, the world wars and sums per year are read in full (#2882)"
+blocks = [
+    { kind = "paragraph", text = "The shop is open Sat 9-1." },
+    { kind = "paragraph", text = "It is open Sat 9am-5pm and Sun 10-4 [3]." },
+    { kind = "paragraph", text = "It earned $1.2M/yr then." },
+    { kind = "paragraph", text = "It costs $3bn/year." },
+    { kind = "paragraph", text = "Thank you for yours of Mar. 3rd." },
+    { kind = "paragraph", text = "He fought in WWII." },
+    { kind = "paragraph", text = "Before WW1 it was calm." },
+]
+expected = [
+    "The shop is open Saturday 9 to 1.",
+    "It is open Saturday 9am to 5pm and Sunday 10 to 4.",
+    "It earned $1.2 million per year then.",
+    "It costs $3 billion per year.",
+    "Thank you for yours of March 3rd.",
+    "He fought in World War Two.",
+    "Before World War One it was calm.",
+]
+
+[[case]]
+id = "en-race-times"
+audit = 0
+issue = 2884
+language = "en"
+goal = "A race time is minutes and seconds, a ratio stays one (#2884)"
+blocks = [
+    { kind = "paragraph", text = "He ran the mile in 3:59.4." },
+    { kind = "paragraph", text = "She won in 1:01.25 and smiled." },
+    { kind = "paragraph", text = "Her best time was 4:07.11." },
+    { kind = "paragraph", text = "They mixed it in a ratio of 1:12.5." },
+]
+expected = [
+    "He ran the mile in 3 minutes 59.4.",
+    "She won in 1 minute 1.25 and smiled.",
+    "Her best time was 4 minutes 7.11.",
+    "They mixed it in a ratio of 1 to 12.5.",
+]
+
+[[case]]
+id = "en-short-forms-of-lab-and-news"
+audit = 0
+issue = 2884
+language = "en"
+goal = "Short forms their surroundings make certain (#2884)"
+blocks = [
+    { kind = "paragraph", text = "Use a 3-in. pipe here." },
+    { kind = "paragraph", text = "Use a 1/4-in. bolt here." },
+    { kind = "paragraph", text = "Gas cost $3.59/gal then." },
+    { kind = "paragraph", text = "It does 30 mi/gal." },
+    { kind = "paragraph", text = "The ship made 20 kn." },
+    { kind = "paragraph", text = "A force of 20 kN acts." },
+    { kind = "paragraph", text = "They cost $3.50 ea." },
+    { kind = "paragraph", text = "Of 24 pts (14 F, 10 M), two left." },
+    { kind = "paragraph", text = "Acc. to Smith it is so." },
+    { kind = "paragraph", text = "The novel was publ. in 1929." },
+    { kind = "paragraph", text = "The Pres. of the EU spoke." },
+    { kind = "paragraph", text = "The temp. rose to 293 K." },
+    { kind = "paragraph", text = "Then 2 equiv. of acid were added." },
+    { kind = "paragraph", text = "M.p. 156 °C." },
+    { kind = "paragraph", text = "Compare para. 2 of it." },
+]
+expected = [
+    "Use a 3-inch pipe here.",
+    "Use a quarter inch bolt here.",
+    "Gas cost $3.59 per gallon then.",
+    "It does 30 miles per gallon.",
+    "The ship made 20 knots.",
+    "A force of 20 kilonewtons acts.",
+    "They cost $3.50 each.",
+    "Of 24 patients (14 female, 10 male), two left.",
+    "According to Smith it is so.",
+    "The novel was published in 1929.",
+    "The President of the EU spoke.",
+    "The temperature rose to 293 kelvin.",
+    "Then 2 equivalents of acid were added.",
+    "Melting point 156 degrees Celsius.",
+    "Compare paragraph 2 of it.",
+]
+
+[[case]]
+id = "en-phones-titles-and-doses"
+audit = 0
+issue = 2928
+language = "en"
+goal = "A telephone number is no range, 'approx.' before a noun is an adjective, and a title is read before a name but never in a journal's name."
+blocks = [
+    { kind = "paragraph", text = "Tel. 555-1234 is for sales." },
+    { kind = "paragraph", text = "The approx. date is ca. AD 79, approx. 5 km away." },
+    { kind = "paragraph", text = "The president met Gen. Petraeus, Sen. McCain and Lt. Col. Smith." },
+    { kind = "paragraph", text = "It is in Phys. Rev. Lett. and in Gen. Psychiatry 62 too." },
+    { kind = "paragraph", text = "Take 2.4 mcg/day or 1 tab. b.i.d. p.o. with food." },
+    { kind = "paragraph", text = "The room is 12' x 15' and a 45-y/o man lives there." },
+]
+expected = [
+    "Tel. 555-1234 is for sales.",
+    "The approximate date is circa AD 79, approximately 5 kilometres away.",
+    "The president met General Petraeus, Senator McCain and Lieutenant Colonel Smith.",
+    "It is in Phys. Rev. Lett. and in Gen. Psychiatry 62 too.",
+    "Take 2.4 micrograms per day or 1 tablet twice daily by mouth with food.",
+    "The room is 12 feet by 15 feet and a 45-year-old man lives there.",
+]
+
+[[case]]
+id = "en-growth-music-and-rooms"
+audit = 0
+issue = 2888
+language = "en"
+goal = "Growth rates, bars and rooms are read in full (#2888)"
+blocks = [
+    { kind = "paragraph", text = "Sales rose 0.2% m/m and 0.1% q/q." },
+    { kind = "paragraph", text = "See the 2nd mvt., mm. 1-8, of it." },
+    { kind = "paragraph", text = "The bolt is 5 mm. It fits." },
+    { kind = "paragraph", text = "Meet in Rm. 204 then." },
+    { kind = "paragraph", text = "In vol. 2, pt. 3, he adds this." },
+    { kind = "paragraph", text = "It is due by Friday, Mar. 5." },
+    { kind = "paragraph", text = "The fair is on Jan. 12-14 in Leeds." },
+]
+expected = [
+    "Sales rose 0.2% month over month and 0.1% quarter over quarter.",
+    "See the 2nd movement, measures 1 to 8, of it.",
+    "The bolt is 5 millimetres. It fits.",
+    "Meet in Room 204 then.",
+    "In vol. 2, part 3, he adds this.",
+    "It is due by Friday, March 5.",
+    "The fair is on January 12 to 14 in Leeds.",
+]
+
+[[case]]
+id = "en-a-roman-numeral-after-a-section-sign"
+audit = 0
+issue = 2892
+language = "en"
+goal = "A Roman numeral after '§' is read as after 'Section' (#2892)"
+blocks = [
+    { kind = "paragraph", text = "As discussed in §II-D, ratings differ." },
+    { kind = "paragraph", text = "See § IV and §I." },
+    { kind = "paragraph", text = "See §C and §D.2 there." },
+]
+expected = [
+    "As discussed in §2-D, ratings differ.",
+    "See § 4 and §1.",
+    "See §C and §D.2 there.",
+]
+
+[[case]]
+id = "en-two-rules-for-one-short-form"
+audit = 0
+issue = 2925
+language = "en"
+goal = "Two rules that read the same 'c.' make one reading, and the step does not fail."
+blocks = [
+    { kind = "paragraph", text = "It had c. 1500 people, approx. half of them farmers." },
+    { kind = "paragraph", text = "A town of c. 1800 inhabitants, c. 2000 years old." },
+]
+expected = [
+    "It had circa 1500 people, approximately half of them farmers.",
+    "A town of circa 1800 inhabitants, circa 2000 years old.",
+]
+
+[[case]]
+id = "en-a-citation-with-a-roman-chapter-or-section"
+audit = 0
+issue = 2892
+language = "en"
+goal = "A citation that names its chapter or section in Roman numerals goes as one with digits does (#2892)"
+blocks = [
+    { kind = "paragraph", text = "It is so (Smith, 2020, Section II)." },
+    { kind = "paragraph", text = "It is so (Smith, 2020, Sec. II-D)." },
+    { kind = "paragraph", text = "It is so (Smith, 2020, ch. IV) and so on." },
+    { kind = "paragraph", text = "It is so (Smith, 2020, §II)." },
+    { kind = "paragraph", text = "It is so (Smith, 2020, §2-D)." },
+]
+expected = [
+    "It is so.",
+    "It is so.",
+    "It is so and so on.",
+    "It is so.",
+    "It is so.",
+]
+
+[[case]]
+id = "en-areas-gains-and-editors"
+audit = 0
+issue = 2895
+language = "en"
+goal = "Square and cubic feet, a range of times before a gain, an editor and a quantity (#2895)"
+blocks = [
+    { kind = "paragraph", text = "It covers 1 sq ft, not 5 sq ft." },
+    { kind = "paragraph", text = "It holds 5 cu ft of air and 1 cu m of gas." },
+    { kind = "paragraph", text = "It costs £30/sq ft, or 30 USD per sq ft." },
+    { kind = "paragraph", text = "A 2-3x gain and a 5-10x speedup." },
+    { kind = "paragraph", text = "Ed. by J. Smith in 1990, ed. by him." },
+    { kind = "paragraph", text = "Qty. 5 was sent." },
+    { kind = "paragraph", text = "The 2nd ed. by Smith is out." },
+]
+expected = [
+    "It covers 1 square foot, not 5 square feet.",
+    "It holds 5 cubic feet of air and 1 cubic metre of gas.",
+    "It costs £30 per square foot, or 30 US dollars per square foot.",
+    "A 2 to 3 times gain and a 5 to 10 times speedup.",
+    "Edited by J. Smith in 1990, edited by him.",
+    "Quantity 5 was sent.",
+    "The 2nd ed. by Smith is out.",
+]
+
+[[case]]
+id = "en-a-letter-with-a-mark-is-no-roman-numeral"
+audit = 0
+issue = 2895
+language = "en"
+goal = "A letter with a mark over it is a symbol, not a Roman numeral (#2895)"
+blocks = [
+    { kind = "paragraph", text = "Section Î shows it, §Î too." },
+    { kind = "paragraph", text = "Part V̄ shows it." },
+    { kind = "paragraph", text = "Section I shows it." },
+]
+expected = [
+    "Section I-hat shows it, §I-hat too.",
+    "Part V-bar shows it.",
+    "Section 1 shows it.",
+]
+
+[[case]]
+id = "en-ages-in-geology-and-archaeology"
+audit = 0
+issue = 2923
+language = "en"
+goal = "An age is read in years, a calibrated one is no count of calories, and the surname Ma, blood pressure and gallium stay."
+blocks = [
+    { kind = "paragraph", text = "Approx. 5 Ma ago, the ice melted." },
+    { kind = "paragraph", text = "The genus arose 2.8 Mya and spread over 250 kyr." },
+    { kind = "paragraph", text = "The layer dates to 12.5 ka BP." },
+    { kind = "paragraph", text = "Charcoal gave 12,500 cal BP and 4500 cal yr BP." },
+    { kind = "paragraph", text = "Rates were 0.3 km/Myr after a 5-Myr gap." },
+    { kind = "paragraph", text = "In 2019 Ma et al. used 68 Ga." },
+    { kind = "paragraph", text = "In people aged 60 years BP was high after 100 cal of food." },
+]
+expected = [
+    "Approximately 5 million years ago, the ice melted.",
+    "The genus arose 2.8 million years ago and spread over 250 thousand years.",
+    "The layer dates to 12.5 thousand years before present.",
+    "Charcoal gave 12,500 calibrated before present and 4500 calibrated years before present.",
+    "Rates were 0.3 kilometres per million years after a 5-million year gap.",
+    "In 2019 Ma et al. used 68 Ga.",
+    "In people aged 60 years BP was high after 100 calories of food.",
+]
+
+[[case]]
+id = "en-a-bracket-joined-to-a-named-citation"
+audit = 0
+issue = 2900
+language = "en"
+goal = "An author-year bracket that a join word ties to a citation the sentence names is read with its names; with no join word it stays an aside (#2900)"
+blocks = [
+    { kind = "paragraph", text = "This was shown by Smith (2019) and (Jones, 2020)." },
+    { kind = "paragraph", text = "Shown by Smith (2019), Lee (2020), and (Jones, 2020)." },
+    { kind = "paragraph", text = "See Smith et al. (2019, p. 5) or (Jones & Lee, 2020; Kim, 2021) here." },
+    { kind = "paragraph", text = "This was shown by Smith (2019)[p. 8], and (Jones, 2020)." },
+    { kind = "paragraph", text = "As (Smith, 2019)[p. 8] and (Lee, 2020) say, it holds (Kim, 2018)[p. 8] and [12]." },
+    { kind = "paragraph", text = "This was shown by Smith (2019) (Jones, 2020)." },
+    { kind = "paragraph", text = "Smith (2019) showed it, and it holds (Jones, 2020)." },
+]
+expected = [
+    "This was shown by Smith and Jones.",
+    "Shown by Smith, Lee, and Jones.",
+    "See Smith et al. or Jones & Lee and Kim here.",
+    "This was shown by Smith, and Jones.",
+    "As Smith and Lee say, it holds.",
+    "This was shown by Smith.",
+    "Smith showed it, and it holds.",
+]
+
+[[case]]
+id = "en-roman-part-numbers-times-a-week-and-half-years"
+audit = 0
+issue = 2898
+language = "en"
+goal = "A part number that opens with a Roman numeral, times a week and a number and a half before a hyphen (#2898)"
+blocks = [
+    { kind = "paragraph", text = "Section IV.2 shows it, as Sections II.1 and II.3 do." },
+    { kind = "paragraph", text = "See Chapter II.3.1 and §IV.2." },
+    { kind = "paragraph", text = "Fig. III.4 and Table II.1 show it." },
+    { kind = "paragraph", text = "They met 3x/week, then 3×/day." },
+    { kind = "paragraph", text = "They met 3-4x/week." },
+    { kind = "paragraph", text = "A 2 1/2-year-old child in a 1½-hour session." },
+]
+expected = [
+    "Section 4.2 shows it, as Sections 2.1 and 2.3 do.",
+    "See Chapter 2.3.1 and §4.2.",
+    "Figure 3.4 and Table 2.1 show it.",
+    "They met 3 times per week, then 3 times per day.",
+    "They met 3 to 4 times per week.",
+    "A 2 and a half-year-old child in a 1 and a half-hour session.",
+]
+
+[[case]]
+id = "en-parsecs-room-temperature-and-stanzas"
+audit = 0
+issue = 2918
+language = "en"
+goal = "Parsecs, room temperature, melting points and a poem's stanzas (#2918)"
+blocks = [
+    { kind = "paragraph", text = "H0 is 70 km/s/Mpc, and it lies 25 kpc or 780 Mpc away." },
+    { kind = "paragraph", text = "It was stirred at r.t. for 2 h and cooled to r.t. again." },
+    { kind = "paragraph", text = "The melting pt. and the boiling pt. of water differ." },
+    { kind = "paragraph", text = "The poet, see st. 3 and sts. 4–5, lived in St. Ives." },
+]
+expected = [
+    "H0 is 70 kilometres per second per megaparsec, and it lies 25 kiloparsecs or 780 megaparsecs away.",
+    "It was stirred at room temperature for 2 hours and cooled to room temperature again.",
+    "The melting point and the boiling point of water differ.",
+    "The poet, see stanza 3 and stanzas 4 to 5, lived in St. Ives.",
+]
+
+[[case]]
+id = "en-a-minus-printed-as-an-en-dash"
+audit = 0
+issue = 2887
+language = "en"
+goal = "An en dash before a number is a minus after a comparison sign, a bracket or a short word, and stays elsewhere (#2887)"
+blocks = [
+    { kind = "paragraph", text = "It held, r = –.34 and t(58) = –2.31, p < .05." },
+    { kind = "paragraph", text = "We found b = –0.12, 95% CI [–0.5, 0.3] and 95% CI (–0.5, –0.1)." },
+    { kind = "paragraph", text = "It fell to –3 °C, between –2 and –1.5 points (–3)." },
+    { kind = "paragraph", text = "Here x is in {–1, 0, 1} or {0, –2}." },
+    { kind = "paragraph", text = "The result – 3 of 5 – held on pages 3–5, for Lee (–1945) and the group –3 of 5–." },
+]
+expected = [
+    "It held, r equals minus .34 and t of 58 equals minus 2.31, p less than .05.",
+    "We found b equals minus 0.12, 95% confidence interval minus 0.5 to 0.3 and 95% confidence interval minus 0.5 to minus 0.1.",
+    "It fell to minus 3 degrees Celsius, between minus 2 and minus 1.5 points (minus 3).",
+    "Here x is in {minus 1, 0, 1} or {0, minus 2}.",
+    "The result – 3 of 5 – held on pages 3 to 5, for Lee (–1945) and the group –3 of 5–.",
+]
+
+[[case]]
+id = "en-dots-of-a-list"
+audit = 0
+issue = 2902
+language = "en"
+goal = "The dots of a mathematical list or range are read, those of prose stay (#2902)"
+blocks = [
+    { kind = "paragraph", text = "Here k = 0, …, N holds for w1 · · · wN." },
+    { kind = "paragraph", text = "For all t in {0, 1, . . . , T − 1} and k in 0 . . . N − 1 it holds." },
+    { kind = "paragraph", text = "The points x1, x2, ..., xn and (X1, Y1), … , (Xn, Yn) count." },
+    { kind = "paragraph", text = "The sum x1 + ... + xn is 5." },
+    { kind = "paragraph", text = "Let 𝑋1, … , 𝑋𝑛 be here." },
+    { kind = "paragraph", text = "Well ... maybe I ... a man said \"[...] and so on\" (...) then." },
+]
+expected = [
+    "Here k equals 0 to N holds for w1 to wN.",
+    "For all t in {0, 1, and so on to T minus 1} and k in 0 to N minus 1 it holds.",
+    "The points x1, x2, and so on to xn and (X1, Y1) to (Xn, Yn) count.",
+    "The sum x1 plus and so on plus xn is 5.",
+    "Let X1 to Xn be here.",
+    "Well ... maybe I ... a man said \"[...] and so on\" (...) then.",
+]
+
+[[case]]
+id = "en-short-year-ranges-after-a-numeral"
+audit = 0
+issue = 2914
+language = "en"
+goal = "A short year range after a Roman numeral or a business year is read, after a code it stays (#2914)"
+blocks = [
+    { kind = "paragraph", text = "World War II 1939-45 and World War I 1914-18 were wars." },
+    { kind = "paragraph", text = "In FY 2019-20 and AY 2020-21 it rose." },
+    { kind = "paragraph", text = "It follows ISO 1990-95 and Part II 2019-07." },
+]
+expected = [
+    "World War II 1939 to 45 and World War I 1914 to 18 were wars.",
+    "In FY 2019 to 20 and AY 2020 to 21 it rose.",
+    "It follows ISO 1990-95 and Part II 2019-07.",
+]
+
+[[case]]
+id = "en-with-before-a-sign"
+audit = 0
+issue = 2860
+language = "en"
+goal = 'A short "w/" before a sign and a number is "with" on the first run too (#2860)'
+blocks = [
+    { kind = "paragraph", text = "Patients w/ ≥3 lesions and those w/≤2 lesions took part." },
+    { kind = "paragraph", text = "Samples w/ ~5 cells, w/ <10 cells or w/ ±3 cells." },
+    { kind = "paragraph", text = "It was 5% w/w and 2 w/v." },
+]
+expected = [
+    "Patients with greater than or equal to 3 lesions and those with less than or equal to 2 lesions took part.",
+    "Samples with about 5 cells, with less than 10 cells or with plus or minus 3 cells.",
+    "It was 5% weight per weight and 2 w/v.",
+]
+
+[[case]]
+id = "en-months-with-one-short-name-and-supplements"
+audit = 0
+issue = 2916
+language = "en"
+goal = "A range of months with one short name, supplements, people and circa before a count (#2916)"
+blocks = [
+    { kind = "paragraph", text = "It ran from Jan. to March and Oct.–December." },
+    { kind = "paragraph", text = "See Supp. Table S2 and Suppl. Fig. 3." },
+    { kind = "paragraph", text = "Some 2,000–3,000 ppl. came, c. 500 soldiers and c. 30k men, not 1500 ppl. or c. 40 ppl. there." },
+    { kind = "paragraph", text = "Jan. and March met." },
+]
+expected = [
+    "It ran from January to March and October to December.",
+    "See Supplementary Table S2 and Supplementary Figure 3.",
+    "Some 2,000 to 3,000 people came, circa 500 soldiers and circa 30 thousand men, not 1500 people or circa 40 people there.",
+    "Jan. and March met.",
+]
+
+[[case]]
+id = "en-within-significant-and-scenes"
+audit = 0
+issue = 2912
+language = "en"
+goal = "Within, with after a name's number, per year after an amount, significant, coefficients and a play's scenes (#2912)"
+blocks = [
+    { kind = "paragraph", text = "They relapsed w/in 6 months on an A100 w/ 80 GB and a GPT-4 w/ 8 heads, not 5 w/ 3." },
+    { kind = "paragraph", text = "It cost €3.4m p.a. in total and $3 million p.a. there." },
+    { kind = "paragraph", text = "It was sig. at the 5% level, was sig. (p < .05) and not sig. different, with a sig. effect at a sig. level." },
+    { kind = "paragraph", text = "The Gini coef. and the coefs. of variation rose w/in [4] days." },
+    { kind = "paragraph", text = "In Act III, sc. ii, l. 56, and Act IV, scene 1, he speaks, as in Act III, not in Act IIX, scene ii." },
+]
+expected = [
+    "They relapsed within 6 months on an A100 with 80 gigabytes and a GPT-4 with 8 heads, not 5 w/ 3.",
+    "It cost €3.4 million per year in total and $3 million per year there.",
+    "It was significant at the 5% level, was significant (p less than .05) and not significantly different, with a significant effect at a significance level.",
+    "The Gini coefficient and the coefficients of variation rose within days.",
+    "In Act 3, Scene 2, line 56, and Act 4, scene 1, he speaks, as in Act III, not in Act IIX, scene ii.",
 ]

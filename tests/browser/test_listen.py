@@ -573,9 +573,12 @@ def test_below_1700_px_a_click_on_text_inside_the_panel_leaves_it_open(
     browser = page.context.browser.browser_type.name  # type: ignore[union-attr]
     if browser != "chromium":
         # Firefox and WebKit start Tab from the pressed text, not from <main>, which the
-        # press focused: the next stop is the panel's last, the glossary (#1706), so the
-        # focus is still inside and the panel stays open. The next Tab leaves it (#1997)
+        # press focused. Both the glossary and its edit link keep focus inside.
+        # The next Tab after the link leaves the panel (#1997, #347).
         expect(page.locator("#glossary")).to_be_focused()
+        expect(panel).to_be_visible()
+        page.keyboard.press(tab_key(page))
+        expect(page.locator("#edit-glossary")).to_be_focused()
         expect(panel).to_be_visible()
         page.keyboard.press(tab_key(page))
         if browser == "webkit":

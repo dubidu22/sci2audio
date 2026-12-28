@@ -124,7 +124,7 @@ READ_THROUGH_TODAY = {
     "statistics": {
         "reads": [*MARKS, "dropped accents", CLEAN_UP],
         "set derivation": ["hidden runs"],
-        "set operands": [*MARKS, "links", "dropped accents", "citation guess", CLEAN_UP],
+        "set operands": [*MARKS, "citation guess", "links", "dropped accents", CLEAN_UP],
         "set abbreviations": [*MARKS, CLEAN_UP],
         # "CI" after a percentage past a removed citation (#1423)
         "set citations": [*MARKS, "dropped accents", "citation guess", CLEAN_UP],
@@ -1046,6 +1046,8 @@ def test_the_abbreviations_step_assembles_no_unread_spans_and_maps_no_positions(
             "sci2audio.textprep.steps.TextStep",
             "sci2audio.textprep.wordlists.Abbreviation",
             "sci2audio.textprep.wordlists.abbreviations",
+            # words only: whether a word that opens a sentence follows, "5 Pers. Danach" (#2876)
+            "sci2audio.textprep.wordlists.opens_sentence",
         }
         == set()
     )

@@ -4,6 +4,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+
+- In Prepare, open My abbreviations to keep a local list of your own meanings. The voice uses them where the paper gives no definition. You can change a meaning, pronunciation or frequency for just one document. Listen remembers the terms used to make each audiobook (#347).
+
 ### Changed
 
 - The Library explains how to check a first document without a voice and puts “Continue listening” beside your saved time. Prepare groups changes by what you’ll hear and shows an example of each (#2607, #2608, #2609).
@@ -12,6 +16,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Fixed
 
+- German comparisons after a link and derivation arrows before several signs now read consistently when citations disappear (#2262, #2280).
 - A unit before a raised charge now reads in full on the first pass, as in “1 cm²⁺” (#2839).
 
 - A raised digit before x keeps its power and sign together. A hidden soft hyphen before X no longer leaves an accent after “times” or “mal” (#2833, #2287).

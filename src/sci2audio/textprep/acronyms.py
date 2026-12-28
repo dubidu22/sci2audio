@@ -67,13 +67,14 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Iterator, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cache
 
 from sci2audio.core import Document, Edit, EditKind, Span
 from sci2audio.textprep.characters import maths_letters_plain
 from sci2audio.textprep.doubts import Doubt, Findings, Option, doubt_id
 from sci2audio.textprep.notation import italic
+from sci2audio.textprep.personal import Abbreviation
 from sci2audio.textprep.readings import (
     BlockView,
     Reading,
@@ -658,6 +659,53 @@ class _Term:
     plural: str | None
 
 
+def matching_entries(
+    document: Document, entries: Sequence[Abbreviation]
+) -> tuple[Abbreviation, ...]:
+    """Only matching keys in this language may enter the job context."""
+    language = document.language.split("-", 1)[0].lower()
+    if not entries or language not in BRIDGES:
+        return ()
+    paper = _Paper.of(document, StepContext(document.language), language)
+    defined = {found.short for _, found in paper.defined}
+    code = inline_code_in(document)
+    return tuple(
+        replace(entry, meaning="", source="paper")
+        if entry.short in defined and entry.source == "list"
+        else entry
+        for entry in entries
+        if entry.language == language
+        and (
+            entry.short not in defined
+            or entry.source != "list"
+            or entry.full != "default"
+            or entry.explicit_say
+            or entry.say != "voice"
+        )
+        and any(
+            not any(
+                low < use.end() and use.start() < high for low, high in code.get(view.index, ())
+            )
+            for view in paper.views
+            if entry.short in view.block.text
+            for use in _alone(entry.short).finditer(view.block.text)
+        )
+    )
+
+
+def _personal_terms(context: StepContext) -> list[_Term]:
+    terms = []
+    for entry in context.personal:
+        if not entry.meaning:
+            continue
+        long = entry.meaning
+        if entry.language == "de":
+            terms.append(_Term(entry.short, long if len(long.split()) == 1 else None, None))
+        else:
+            terms.append(_Term(entry.short, long, _plural(long)))
+    return terms
+
+
 class AcronymStep(TextStep):
     """Read a definition's bracket with a bridge and say each use in full."""
 
@@ -683,6 +731,11 @@ class AcronymStep(TextStep):
             _term(found, long, language)
             for (_, found), long in zip(firsts, paper.said(firsts, in_place=True), strict=True)
         ]
+        own = _personal_terms(context)
+        if own:
+            replaced = {t.short for t in own}
+            terms = [term for term in terms if term.short not in replaced]
+            terms.extend(own)
         listed = acronym_list(language)
         respelled = [*listed.said, *(short for short in listed.spelled if short in shorts)]
         doubts: list[Doubt] = []
@@ -699,7 +752,7 @@ class AcronymStep(TextStep):
             if terms or "(" in text or any(short in text for short in respelled):
                 edits += view.edits(
                     lambda read, at=view.index: _found(
-                        at, read, language, terms, shorts, bridged.get(at, ())
+                        at, read, language, terms, shorts, bridged.get(at, ()), context.personal
                     )
                 )
         return Findings(edits, tuple(doubts))
@@ -834,7 +887,7 @@ class DefinedTerm:
     printed: str  # the long form as printed at the first definition, white space collapsed
     singular: str | None  # as a use says it, where the step says it in full; else None
     plural: str | None
-    first: Span  # the first definition: from what comes first to after the bracket
+    first: Span | None  # the first definition: from what comes first to after the bracket
     definitions: tuple[Span, ...]  # the short form as printed in each of its definitions
     in_full: bool  # False for a short form defined with two long forms: no use is said in full
 
@@ -858,7 +911,8 @@ def defined_terms(document: Document, context: StepContext) -> list[DefinedTerm]
     for group in groups.values():
         block, found = group[0]
         long = said[block, found]
-        term = _term(found, long, language) if (block, found) in firsts else None
+        override = any(e.short == found.short and e.meaning for e in context.personal)
+        term = _term(found, long, language) if (block, found) in firsts and not override else None
         _, _, whole = paper.printed[block, found.bracket]
         out.append(
             DefinedTerm(
@@ -873,6 +927,12 @@ def defined_terms(document: Document, context: StepContext) -> list[DefinedTerm]
                 ),
                 in_full=term is not None,
             )
+        )
+    entries = {entry.short: entry for entry in context.personal}
+    for own in _personal_terms(context):
+        entry = entries[own.short]
+        out.append(
+            DefinedTerm(own.short, entry.meaning, "", own.singular, own.plural, None, (), True)
         )
     return out
 
@@ -920,6 +980,7 @@ def _found(
     terms: Sequence[_Term] | None,
     defined: frozenset[str] | None = None,
     bridged: Sequence[Definition] = (),
+    personal: Sequence[Abbreviation] = (),
 ) -> Iterator[Edit]:
     """The step's one finder: its edits in one block's text, in text order. `terms` gives
     each term said in full, its long form as said, and `defined` every short form the paper
@@ -968,18 +1029,31 @@ def _found(
                 if start in starts:
                     said = said[:1].upper() + said[1:]
             said = _slanted_in_place(text, start, end, said, language)
-            reason = f'"{use.group()}" is said in full, as the paper defines it: "{long}"'
+            source = "as the paper defines it"
+            for entry in personal:
+                if entry.short == term.short and entry.meaning:
+                    source = "from your list" if entry.source == "list" else "for this document"
+                    break
+            reason = f'"{use.group()}" is said in full, {source}: "{long}"'
             edits.append(_replace(index, start, end, said, reason))
             taken.append((start, end))
     # what is still said short, as the list says it: a [said] acronym wherever it stands, a
     # [spelled] one where the paper defines it
     listed = acronym_list(language)
-    for short in [*listed.said, *(short for short in listed.spelled if short in defined)]:
+    choices = {entry.short: entry.say for entry in personal if entry.pronunciation}
+    for short in dict.fromkeys(
+        [*choices, *listed.said, *(short for short in listed.spelled if short in defined)]
+    ):
         if short not in text:
             continue
         for use in _alone(short).finditer(text):
             start, end = use.span()
             if any(low < end and start < high for low, high in taken):
+                continue
+            if short in choices:
+                if chosen := _pronounce(index, start, use.group(), language, choices[short]):
+                    edits.append(chosen)
+                    taken.append((start, end))
                 continue
             said = _said_form(use.group(), language, defined=True) or use.group()
             edits.append(_replace(index, start, end, said, _said_reason(use.group(), said)))
@@ -1082,7 +1156,23 @@ def _listed(text: str, language: str) -> str:
     return text
 
 
-def said_when_kept_short(text: str, edit: Edit, language: str) -> Edit | None:
+def _pronounce(index: int, start: int, form: str, language: str, say: str) -> Edit | None:
+    if say == "voice":
+        return None
+    short = _singular_short(form)
+    if say == "letters":
+        ending = "'s" if language.startswith("en") else "s"
+        said = dotted(short) + (ending if form != short else "")
+    else:
+        said = (acronym_list(language).said.get(short) or short.capitalize()) + form[len(short) :]
+    return _replace(
+        index, start, start + len(form), said, f'"{form}" is pronounced "{said}" by your choice'
+    )
+
+
+def said_when_kept_short(
+    text: str, edit: Edit, language: str, say: str | None = None
+) -> Edit | None:
     """For an edit of this step that says a use in full and is kept short, read as printed:
     the edit that says its short form as the list's [said] table does ("BERT" as "Bert"),
     over the short form alone, or None where the printed form is what is said."""
@@ -1091,6 +1181,8 @@ def said_when_kept_short(text: str, edit: Edit, language: str) -> Edit | None:
     article = _ARTICLE_AT_START.match(printed)
     offset = start + (article.end() if article else 0)
     form = text[offset:end].rstrip(_HYPHENS)
+    if say is not None:
+        return _pronounce(edit.span.block, offset, form, language, say)
     said = _said_form(form, language, defined=False)
     if said is None:
         return None
@@ -1288,7 +1380,7 @@ class Heard:
 _ARTICLE_AT_START = re.compile(r"[Aa]n?[ \u00a0\n]+")
 
 
-def heard(text: str, edit: Edit, language: str) -> Heard | None:
+def heard(text: str, edit: Edit, language: str, say: str | None = None) -> Heard | None:
     """What `edit`, an edit of this step in a block of `text`, makes heard, found again from
     its printed span: a bracket is a definition's bridge, a short form a use; None for the
     closing bracket of a definition and any other edit. `choose_expansions` counts by it."""
@@ -1296,6 +1388,8 @@ def heard(text: str, edit: Edit, language: str) -> Heard | None:
         return None
     start, end = edit.span.start, edit.span.end
     printed = text[start:end]
+    if say is not None and edit == _pronounce(edit.span.block, start, printed, language, say):
+        return None
     if edit.replacement == _said_form(printed, language, defined=True):
         return None  # a short form said as the list says it: no hearing of its long form
     if "(" in printed:

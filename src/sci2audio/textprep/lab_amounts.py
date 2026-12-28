@@ -49,6 +49,11 @@ _SHARE = re.compile(
     r"(?:(?<=\()|(?<=%[ \u00a0])|(?<=:\d[ \u00a0]))(?P<all>(?P<a>v|vol|w|wt|m)/(?P<b>v|vol|w|wt|m))"
     r"(?![\w/])"
 )
+# "sales rose 0.2% m/m" is growth, "a 5% m/m solution" a share of mass (#2888)
+_GROWN = re.compile(
+    r"(?i:\b(?:rose|risen|rises?|rising|fell|fallen|falls?|grew|grown|grows?|growth|gain(?:ed|s)?|climbed"
+    r"|dropped|slipped|declined?|declines|up|down|cpi|ppi|gdp|inflation|sales|prices)\b)[^.;!?]*(?:\.\d[^.;!?]*)*\Z"
+)
 # no bare "than" and no sign: "3x < 2y" is "3 times less than 2y" on a second run
 _AGE_WORD = (
     r"(?:[Aa]ged?(?: of| range| between)?|for|after|within|over|under|every|last|past|least"
@@ -56,7 +61,7 @@ _AGE_WORD = (
 )
 # "45 y/o", "a 45 y/o man" (#2776)
 _YEARS_OLD = re.compile(
-    r"(?<![\w.,/])\d{1,3}"
+    r"(?<![\w.,/])(?P<a>(?<=\ba )|(?<=\ban ))?\d{1,3}"
     r"(?P<all>[ \u00a0-]?(?:y/o|y\.[ \u00a0]?o(?:\.(?=[ \u00a0][a-z]|[,;:)]))?))(?!\w)"
     r"(?P<noun>(?=[ \u00a0](?:man|woman|male|female|boy|girl|child|patient|infant)(?!\w)))?"
 )
@@ -151,9 +156,10 @@ _AT_HUMIDITY = re.compile(
     r"(?=[ \u00a0]?(?:RH|rh|r\. ?[FH]\.|rF)(?!\w))"
 )
 _SQUARE = re.compile(
-    r"(?<=\d)(?P<all>[ \u00a0]sq\.?[ \u00a0](?P<unit>km|cm|m|ft|mi|in|yd))(?![\w/])"
+    r"(?<=\d)(?P<all>[ \u00a0](?P<power>sq|cu)\.?[ \u00a0](?P<unit>km|cm|m|ft|mi|in|yd))(?![\w/])"
 )
 _A_NUMBER = re.compile(r"(?<!\w)an?[ \u00a0][\d.,]+\Z")  # "a 5 sq m room"
+_ONE = re.compile(r"(?<![\w.,/-])1\Z")
 _A_THING = re.compile(r"[ \u00a0][a-z]{3}")
 _SQUARES = {
     **{"m": "metres", "km": "kilometres", "cm": "centimetres"},
@@ -178,9 +184,11 @@ def _everyday(text: str, language: str) -> Iterator[Candidate]:
         return
     for match in _SQUARE.finditer(text):
         unit = _SQUARES[match["unit"]]
-        if _A_NUMBER.search(text, 0, match.start()) and _A_THING.match(text, match.end()):
+        if _ONE.search(text, max(0, match.start() - 2), match.start()) or (
+            _A_NUMBER.search(text, 0, match.start()) and _A_THING.match(text, match.end())
+        ):
             unit = {"feet": "foot", "inches": "inch"}.get(unit, unit.removesuffix("s"))
-        yield _read(match, "all", f"square {unit}")
+        yield _read(match, "all", f"{'square' if match['power'] == 'sq' else 'cubic'} {unit}")
 
 
 def _lab_words(text: str, language: str) -> Iterator[Candidate]:
@@ -264,7 +272,8 @@ def _amounts_told(text: str, language: str) -> Iterator[Candidate]:
 # how often and by which way a dose is given (#2757); the capitals without full stops only
 # right after a dose, where "BID" and "QD" are no names
 _UNIT_OF_DOSE = (
-    r"(?:(?:mg|g|mL|ml|L|IU|U|[\u00b5\u03bcm]g)(?:/(?:kg|m\u00b2|m2|day|d|h)){0,2}|units?|tablets?)"
+    r"(?:(?:mg|g|mL|ml|L|IU|U|[\u00b5\u03bcm]g)(?:/(?:kg|m\u00b2|m2|day|d|h)){0,2}"
+    r"|units?|tablets?|tabs?\.)"
 )
 _OFTEN = {"q.d.": "once daily", "b.i.d.": "twice daily", "t.i.d.": "three times daily"}
 _OFTEN |= {"q.i.d.": "four times daily"}
@@ -276,7 +285,7 @@ _DOSING_CAPITALS = re.compile(
     rf"(?<=\d)[ \u00a0]?{_UNIT_OF_DOSE}[ \u00a0](?P<all>BID|TID|QID|QD|bid|tid|qid|qd)(?!\w)"
 )
 _EVERY = re.compile(r"(?<![\w.])(?P<all>q(?P<n>[2-9]|[1-9]\d)h)(?!\w)")  # "q8h" (#2776)
-_DOSE_BEFORE = re.compile(rf"\d[ \u00a0]?{_UNIT_OF_DOSE}(?:[ \u00a0]\w+)?[ \u00a0]\Z")
+_DOSE_BEFORE = re.compile(rf"\d[ \u00a0]?{_UNIT_OF_DOSE}(?:[ \u00a0][\w.]+)?[ \u00a0]\Z")
 _GIVEN = re.compile(
     r"[ \u00a0](?:injections?|infusions?|administration|bolus|doses?|dosing|route|treatment"
     r"|therapy|fluids?|antibiotics?|catheters?|access|line)(?!\w)"
@@ -406,6 +415,10 @@ def lab_amounts(text: str, language: str) -> Iterator[Candidate]:
     names, per = _PARTS[language], "per" if language == "en" else "pro"
     for match in _SHARE.finditer(text):
         said = f"{names[match['a']]} {per} {names[match['b']]}"
+        if language == "en" and match["all"] == "m/m":
+            before = text[max(0, match.start() - 60) : match.start()]
+            if _GROWN.search(before):
+                said = "month over month"
         yield Candidate(*match.span("all"), said, f'"{match["all"]}" read as "{said}"')
     yield from _short_forms(text, language)
     yield from _lab_words(text, language)
@@ -417,7 +430,8 @@ def lab_amounts(text: str, language: str) -> Iterator[Candidate]:
     if language != "en":
         return
     for match in _YEARS_OLD.finditer(text):
-        said = "-year-old" if match["noun"] is not None else " years old"
+        before_noun = match["noun"] is not None or match["a"] is not None
+        said = "-year-old" if before_noun else " years old"
         yield Candidate(
             *match.span("all"), said, f'"{match["all"].strip(" -")}" read as "{said.strip(" -")}"'
         )

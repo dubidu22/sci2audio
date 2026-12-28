@@ -70,6 +70,7 @@ from sci2audio.app import (
     own_warnings_only,
     script_files,
 )
+from sci2audio.app.audio import kept_personal
 from sci2audio.app.audiobook import Audiobook, AudiobookState, audiobook_in
 from sci2audio.app.choices import CHOICES_FILE, ChoiceFile
 from sci2audio.app.chooser import DeciderSource, Spending
@@ -78,6 +79,7 @@ from sci2audio.app.claude import KEY_VARIABLE, claude_source
 from sci2audio.app.cost import CHEAPER_MODEL, MODEL_NAMES, PRICES
 from sci2audio.app.keystore import SystemKeyStore
 from sci2audio.app.lock import HeldFolder
+from sci2audio.app.personal import read_rules
 from sci2audio.app.pictures import ALL_DATA, keep_pictures
 from sci2audio.app.projects import project_work_folder
 from sci2audio.app.readability import (
@@ -110,6 +112,7 @@ from sci2audio.textprep import (
     Category,
     Status,
 )
+from sci2audio.textprep.personal import Abbreviation
 from sci2audio.voices import (
     DEFAULT_VOICE,
     DEFAULT_VOICES,
@@ -950,6 +953,17 @@ def _duration(seconds: float) -> str:
 # ---- script -----------------------------------------------------------------------------
 
 
+def _personal(
+    args: argparse.Namespace, env: CliEnv, settings: JobSettings, work: Path
+) -> tuple[Abbreviation, ...]:
+    if args.ignore_settings or Category.ACRONYMS in settings.switched_off:
+        return ()
+    try:
+        return read_rules(env.config_file().parent, work)
+    except ValueError as error:
+        raise CliError(f"{error}. Fix the list or use --ignore-settings.", Exit.USAGE) from error
+
+
 def run_script_command(args: argparse.Namespace, env: CliEnv) -> Exit:
     source = _source(args.file)
     settings = _settings(args, env)
@@ -963,6 +977,7 @@ def run_script_command(args: argparse.Namespace, env: CliEnv) -> Exit:
             overwrite=args.overwrite,
             progress=progress.phase,
             pages=progress.pages,
+            personal=_personal(args, env, settings, work),
         )
     finally:
         progress.end()
@@ -1059,6 +1074,7 @@ def run_convert_command(args: argparse.Namespace, env: CliEnv) -> Exit:
             f"there is no voice {voice_id!r}; `{PROG} voices` lists the voices", Exit.USAGE
         )
     work = _work_folder(args, env, source)
+    personal = _personal(args, env, settings, work)
     lacking_ai = _ai_lacks(env) if settings.ai else ""
     if lacking_ai:
         # before any work, so a run of an hour is not started in the belief that it asks.
@@ -1098,6 +1114,7 @@ def run_convert_command(args: argparse.Namespace, env: CliEnv) -> Exit:
                 source,
                 settings,
                 work,
+                personal=personal,
                 voice=voice,
                 output_settings=output,
                 keep_settings=args.keep_settings,
@@ -1106,7 +1123,7 @@ def run_convert_command(args: argparse.Namespace, env: CliEnv) -> Exit:
             )
             if found is not None:
                 return _script_for_the_audiobook(
-                    args, env, progress, (source, settings, work), found, held
+                    args, env, progress, (source, settings, work), found, held, personal
                 )
             if existing:
                 progress.end()
@@ -1123,6 +1140,7 @@ def run_convert_command(args: argparse.Namespace, env: CliEnv) -> Exit:
                 output,
                 (args.overwrite, args.keep_settings),
                 held,
+                personal,
             )
             if args.with_script:
                 # the audio was made with the settings the chapters were made with when they
@@ -1144,6 +1162,7 @@ def run_convert_command(args: argparse.Namespace, env: CliEnv) -> Exit:
                     source,
                     script_settings,
                     work,
+                    personal=job.result.context.personal,
                     overwrite=args.overwrite,
                     progress=progress.phase,
                     pages=progress.pages,
@@ -1220,6 +1239,7 @@ def _script_for_the_audiobook(
     job: tuple[Path, JobSettings, Path],  # source, settings, working folder
     chapters: tuple[int, ...],
     held: HeldFolder | None,
+    personal: tuple[Abbreviation, ...],
 ) -> Exit:
     """Write the script and report of the finished audiobook in place, which this run would
     make as it is: of the chapters it holds, with the settings they were made with."""
@@ -1229,6 +1249,7 @@ def _script_for_the_audiobook(
     lacking = tuple(i for i in _listed(settings) if i not in chapters)
     if args.keep_settings:
         settings = kept_settings(work, settings)
+        personal = kept_personal(work)
     settings = replace(settings, chapters=(*chapters, *lacking))
     try:
         # the files a run killed between their renames put in place are kept when they
@@ -1237,6 +1258,7 @@ def _script_for_the_audiobook(
             source,
             settings,
             work,
+            personal=personal,
             progress=progress.phase,
             pages=progress.pages,
             finish=True,
@@ -1261,6 +1283,7 @@ def _audio_in_thread(
     output: OutputSettings,
     choices: tuple[bool, bool],  # overwrite, keep the settings the chapters were made with
     held: HeldFolder | None,
+    personal: tuple[Abbreviation, ...],
 ) -> AudioJob:
     """Run the audio job in a worker thread, so the first Ctrl-C can ask it to stop at its
     next cancel point (D-219); a second Ctrl-C stops at once. A worker still running then
@@ -1277,6 +1300,7 @@ def _audio_in_thread(
                 source,
                 settings,
                 work,
+                personal=personal,
                 voice=voice,
                 output_settings=output,
                 overwrite=overwrite,

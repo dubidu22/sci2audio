@@ -97,6 +97,12 @@ WORDS = {
             "sample", "site", "visit", "session", "trial", "block", "user", "household", "slide",
             "field", "eye", "cage", "litter", "injection", "tablet", "serving", "meal", "arm",
             "condition", "class", "node", "image", "sentence", "document", "query", "student",
+            # #2880
+            "night", "shift", "page", "room", "ward", "nest", "tree", "bed", "bottle", "capsule",
+            "cup", "cycle", "episode", "game", "item", "lap", "match", "order", "package", "pack",
+            "question", "row", "run", "sheet", "shot", "step", "task", "team", "ticket", "trip",
+            "vehicle", "word", "worker", "employee", "farm", "school", "family", "village",
+            "colony", "branch", "leaf", "flower", "seed", "egg", "embryo", "customer", "article",
         }),
         plurals=re.compile(r"[a-z]{2,}s|mice|people|children|men|women|bacteria|larvae"),
     ),
@@ -130,6 +136,12 @@ WORDS = {
             "proband", "tier", "maus", "ratte", "gruppe", "dosis", "pflanze", "zelle", "probe",
             "besuch", "sitzung", "nutzer", "haushalt", "käfig", "auge", "injektion", "tablette",
             "portion", "mahlzeit", "klasse", "bild", "satz", "dokument", "anfrage",
+            # #2880
+            "nacht", "schicht", "seite", "zimmer", "station", "bett", "nest", "baum", "feld",
+            "fahrt", "flug", "spiel", "runde", "durchgang", "aufgabe", "item", "frage", "wort",
+            "familie", "schule", "betrieb", "mitarbeiter", "fahrzeug", "packung", "flasche",
+            "glas", "tasse", "kapsel", "zyklus", "versuch", "test", "zeile", "blatt", "blüte",
+            "kolonie", "gemeinde", "kunde", "artikel", "team", "termin",
         }),
         plurals=re.compile(r"[A-ZÄÖÜ][a-zäöüß]+"),  # any noun: "5 Mäuse/Gruppe"
         suffixes=frozenset({"innen", "in", "inn"}),  # "inn" of a double form: "Kolleg/inn/en"
@@ -173,7 +185,7 @@ _LABEL = re.compile(
 _COUNT_PER_UNIT = re.compile(
     r"(?<=[\d\u00b2\u00b3\u00b9\u2070\u2074-\u2079][ \u00a0])(?P<noun>[^\W\d_]{3,}|I?U|IE|[CP]FU)"
     r"/(?P<unit>mL|ml|L|l|[µμ][Ll]|dL|dl|min|h|s|kg|mg|g"
-    r"|(?:[mcdk]?m)[\u00b2\u00b3]|mm|cm|km|hr|yr|wk)(?![\w/^\u207a\u207b\u00b2\u00b3\u00b9-])"
+    r"|(?:[mcdk]?m)[\u00b2\u00b3]|mm|cm|km|ha|hr|yr|wk)(?![\w/^\u207a\u207b\u00b2\u00b3\u00b9-])"
 )
 # "n=12/group", also as a second run reads its sign (#2748)
 _GROUP_SIZE = {

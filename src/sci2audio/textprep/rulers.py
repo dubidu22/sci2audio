@@ -148,7 +148,7 @@ _RULER_DE = re.compile(
     rf"(?:(?P<title>\b{_TITLE_DE})\s)?(?<![\w.])"
     rf"(?P<name>(?:(?:Johannes|Franz|Friedrich|Karl) )?(?:{'|'.join(_NAMES_DE)})"
     rf"|(?P<queen>{'|'.join(_QUEENS_DE)}))(?P<genitive>s|['\u2019])?"
-    rf"\s(?P<number>{ROMAN})(?P<stop>\.|(?<=[IVX][IVX])(?=\s[a-zäöü]|\s\(?\.?\d|[,;)]|\s?[\u00d7=])){_END}"
+    rf"\s(?P<number>{ROMAN})(?P<stop>\.|(?<=[IVX][IVX])(?=\s[a-zäöü]|\s\(?\.?\d|[,;)]|\s?[\u00d7=<>\u2264\u2265\u2248])){_END}"
 )
 # where a single letter is no initial and no word: before a comma, a bracket, a genitive, or a
 # word that neither "I" nor a name's initial comes before

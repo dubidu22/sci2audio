@@ -50,7 +50,7 @@ from sci2audio.textprep.readings import Reading, Unread, second_run, unread_in
 from sci2audio.textprep.short_forms import certain_forms, short_forms
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 from sci2audio.textprep.verses import verses
-from sci2audio.textprep.wordlists import Abbreviation, abbreviations
+from sci2audio.textprep.wordlists import Abbreviation, abbreviations, opens_sentence
 
 # what may follow an abbreviation read only before a label, a number or a word
 _SPACE = r"[^\S\r]{0,2}"
@@ -132,6 +132,7 @@ class AbbreviationStep(TextStep):
         any_capital: bool = False,
         removals: _Removals | None = None,
         kept: re.Pattern[str] | None = None,
+        language: str = "",
     ) -> Iterator[Edit]:
         kept_to = 0
         for match in pattern.finditer(text):
@@ -174,11 +175,14 @@ class AbbreviationStep(TextStep):
                 or _HALF_SENTENCE_AFTER.match(text, end)
             ):
                 reads = entry.after_paragraph
-            if entry.declined:
+            opener = entry.ends_before_opener and (
+                not text[end:].strip() or opens_sentence(text, end, language)
+            )
+            if entry.declined and not opener:
                 reads = declined(reads, text, start, end)
             if not entry.exact_case:
                 reads = _cased(reads, printed)
-            if (
+            if opener or (
                 entry.can_end_sentence
                 and _ends_sentence(text, end, any_capital)
                 and not (entry.inside_citation and _citation_goes_on(text, end, by_form))
@@ -260,7 +264,9 @@ def _found(
         *certain,
         *(
             edit
-            for edit in step._edits(index, text, pattern, by_form, any_capital, removals, kept)
+            for edit in step._edits(
+                index, text, pattern, by_form, any_capital, removals, kept, language
+            )
             if edit.span.start not in first
         ),
     ]
@@ -309,6 +315,28 @@ def _months(index: int, text: str, language: str, any_capital: bool) -> Iterator
 _ERA = re.compile(r"\s(?:BCE?|CE|AD)\b")  # "the 12th c. BC" goes on
 
 
+# prepositions, which end no sentence: "Zit. n. Meier", "Institut f. Physik" (#2876)
+_GOES_ON = frozenset(
+    {
+        "f\u00fcr",
+        "zitiert nach",
+        "Zitiert nach",
+        "wegen",
+        "K\u00f6nig von",
+        "Herzog von",
+        "in der",
+        "siehe oben",
+        "siehe unten",
+        "siehe auch oben",
+        "siehe auch unten",
+    }
+)
+
+
+# a noun follows, which only a word that opens sentences does not: "1 Pck. Hefe" (#2882)
+_BEFORE_A_NOUN = frozenset({"P\u00e4ckchen", "\u00c4quivalente", "\u00c4quivalent"})
+
+
 def _short_forms(
     index: int, text: str, forms: Iterable[tuple[int, int, str]], any_capital: bool
 ) -> Iterator[Edit]:
@@ -316,7 +344,9 @@ def _short_forms(
     for start, end, words in forms:
         printed = text[start:end]
         ends = _ends_sentence(text, end, any_capital) and not _ERA.match(text, end)
-        if words and printed.endswith(".") and ends:
+        if words in _BEFORE_A_NOUN:
+            ends = not text[end:].strip() or opens_sentence(text, end, "de")
+        if words and printed.endswith(".") and ends and words not in _GOES_ON:
             end -= 1  # the full stop stays and still ends the sentence
         yield Edit(
             Span(index, start, end),
@@ -451,7 +481,10 @@ _LINK_START = re.compile(r"(?:https?:|ftp:|mailto:|www\.|doi|[\w-]+(?:\.[\w-]+)+
 
 
 def _key(printed: str) -> str:
-    return " ".join(printed.split()).casefold()
+    """The form as `_compiled` lists it. Its pattern ignores case, for which Python also takes
+    a dotless and a dotted capital i for an "i", and `casefold` does not (#2932)."""
+    plain = printed.replace("\u0131", "i").replace("\u0130", "i")
+    return " ".join(plain.split()).casefold()
 
 
 @cache

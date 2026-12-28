@@ -113,7 +113,7 @@ def _both_runs(text: str, language: str, kind: BlockKind = BlockKind.PARAGRAPH) 
         ("Phase II. Dann", "de", "Phase II. Dann"),
         ("Kapitel I. Teil", "de", "Kapitel I. Teil"),
         ("Kapitel I. Mai", "de", "Kapitel I. Mai"),
-        ("Kapitel I.2", "de", "Kapitel I.2"),
+        ("Kapitel I.2", "de", "Kapitel 1 Punkt 2"),  # a part number, as "Kapitel 1.2" (#2898)
         # #996: a list of such numerals, a full stop after each, is left whole too
         ("Kapitel I. und II.", "de", "Kapitel I. und II."),
         ("Teile I. und II. folgen.", "de", "Teile I. und II. folgen."),

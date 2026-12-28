@@ -2,7 +2,7 @@
   <h1>The interface and the window</h1>
   <p class="lead">This is the part of sci2audio a person actually sees: a small web server on your own computer that shows the library, the proposed edits, the voices and the player with its read-along text. It is also where the privacy promise is kept or broken, so most of its care goes into making sure nothing but your own browser or window can talk to it.</p>
   <ul class="stats">
-    <li><b>42</b><span>API routes</span></li>
+    <li><b>44</b><span>API routes</span></li>
     <li><b>14</b><span>page routes</span></li>
     <li><b>4</b><span>capture kinds</span></li>
     <li><b>2</b><span>interface languages</span></li>
@@ -283,10 +283,10 @@
 
 <section class="sec" id="interface-api"><h2>The API, route by route</h2>
   <ul class="bars" data-unit="routes">
-    <li data-v="9"><span>Documents</span></li>
+    <li data-v="10"><span>Documents</span></li>
     <li data-v="9"><span>Captures</span></li>
     <li data-v="8"><span>Audiobook and listening</span></li>
-    <li data-v="7"><span>Settings, AI key and updates</span></li>
+    <li data-v="8"><span>Settings, AI key and updates</span></li>
     <li data-v="6"><span>Jobs</span></li>
     <li data-v="3"><span>Voices</span></li>
   </ul>
@@ -297,6 +297,7 @@
     <thead><tr><th>Method</th><th>Path under <code>/api/v1</code></th><th>Purpose</th></tr></thead>
     <tbody>
       <tr class="group"><th colspan="3">Documents</th></tr>
+      <tr><td>PUT</td><td><code>/documents/{id}/abbreviation</code></td><td>Save or reset one abbreviation for this document</td></tr>
       <tr><td>POST</td><td><code>/documents</code></td><td>Upload a file (201)</td></tr>
       <tr><td>POST</td><td><code>/documents/text</code></td><td>Open pasted text (201)</td></tr>
       <tr><td>GET</td><td><code>/documents</code></td><td>List documents</td></tr>
@@ -331,6 +332,7 @@
       <tr><td>GET</td><td><code>/jobs/{id}/events</code></td><td>Progress as SSE</td></tr>
       <tr><td>GET</td><td><code>/jobs/{id}/files/{name}</code></td><td>A file the job wrote</td></tr>
       <tr class="group"><th colspan="3">Settings, AI key and updates</th></tr>
+      <tr><td>POST</td><td><code>/abbreviations/folder</code></td><td>Open the local configuration folder and create the list if missing</td></tr>
       <tr><td>GET, PUT</td><td><code>/settings</code></td><td>Read or save settings</td></tr>
       <tr><td>GET, POST, DELETE</td><td><code>/ai/key</code></td><td>Where the AI chooser's key is, never the key; store it in the system keychain; remove it</td></tr>
       <tr><td>GET, PUT</td><td><code>/updates</code></td><td>The update check</td></tr>
@@ -776,6 +778,7 @@ data: {"phase": "speaking", ...}
         <tr><td><code>_download.html</code></td><td>Downloading the whole audiobook as one file</td></tr>
         <tr><td><code>_remove.html</code></td><td>The Remove section</td></tr>
         <tr><td><code>_regenerate.html</code></td><td>Making an audiobook again in place, with its confirmation, on Prepare and Listen</td></tr>
+        <tr><td><code>_overrides.html</code></td><td>Document overrides for meaning, frequency and pronunciation.</td></tr>
         <tr><td><code>_glossary.html</code></td><td>The list of the terms the paper defines, on Prepare and Listen</td></tr>
         <tr><td><code>_paper.html</code></td><td>The header of Prepare and Listen: title, meta line, two tabs</td></tr>
         <tr><td><code>_speed.html</code></td><td>The speed field</td></tr>

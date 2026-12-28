@@ -1634,12 +1634,12 @@ blocks = [
 ]
 expected = [
     "Er wurde 3. Sieger. Es folgt 2. Teilnehmer Gruppe B.",
-    "Am 3. 4. 2019 kam es. Es gilt o. J. als Datum. Gemessen in Tausend Euro.",
+    "Am dritten April 2019 kam es. Es gilt o. J. als Datum. Gemessen in Tausend Euro.",
     "Es waren 3. Die Studie lief.",
 ]
 utterances = [
     "Er wurde 3. Sieger.", "Es folgt 2. Teilnehmer Gruppe B.",
-    "Am 3. 4. 2019 kam es.", "Es gilt o. J. als Datum.", "Gemessen in Tausend Euro.",
+    "Am dritten April 2019 kam es.", "Es gilt o. J. als Datum.", "Gemessen in Tausend Euro.",
     "Es waren 3.", "Die Studie lief.",
 ]
 
@@ -4481,7 +4481,7 @@ expected = [
     "Kapitel 4. gleich 1",
     "Siehe Kapitel 4. kleiner als 1 und Teil 2. gleich 1 hier.",
     "Kapitel IV.==1 und Kapitel IV.⇒1",
-    "Typ II. gleich 1 und Kapitel I.2",
+    "Typ II. gleich 1 und Kapitel 1 Punkt 2",
 ]
 
 [[case]]
@@ -8731,6 +8731,19 @@ expected = [
 ]
 
 [[case]]
+id = "de-undated-after-link"
+audit = 0
+issue = 2262
+goal = "The citation takes the full stop only when the leading link changes its context."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "https://example.org/daten, = (Müller, o. J.). Die" },
+    { kind = "paragraph", text = "x, = (Müller, o. J.). Die" },
+    { kind = "paragraph", text = "x, = (Müller, 2019). Die" },
+]
+expected = ["gleich Die", "x, =. Die", "x, =. Die"]
+
+[[case]]
 id = "de-sign-removal-nested"
 audit = 0
 issue = 2272
@@ -8742,6 +8755,18 @@ blocks = [
 expected = [
     "x ≤ / Tabelle.",
 ]
+
+[[case]]
+id = "de-derivation-past-signs"
+audit = 0
+issue = 2280
+goal = "A final numeric citation after three signs does not hide the operand."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Eine Ablei​tung endet." },
+    { kind = "paragraph", text = "A ∗⇒[1]=>⇒⇒[1]AAAA" },
+]
+expected = ["Eine Ableitung endet.", "A ergibt in mehreren Schritten =>⇒⇒AAAA"]
 
 [[case]]
 id = "de-sign-removal-arrow"
@@ -10509,7 +10534,7 @@ blocks = [
     { kind = "paragraph", text = "Es braucht 5 J Energie." },
 ]
 expected = [
-    "Die Patienten (18 bis 65 Jahre, 52 Prozent w) kamen.",
+    "Die Patienten (18 bis 65 Jahre, 52 Prozent weiblich) kamen.",
     "Die Kohorte wurde 5 Jahre beobachtet.",
     "Es war nach einem Jahr vorbei.",
     "Das ist eine Energie von 5 Joule.",
@@ -11940,7 +11965,7 @@ id = "de-dauern-und-gezaehlte-brueche"
 audit = 0
 issue = 2810
 language = "de"
-goal = "Ein Zahlenpaar mit Doppelpunkt vor Minuten oder Stunden ist eine Zeit und bleibt; ein Bruch vor Gezähltem wird \"von\" gelesen, vor einem Artikel als Bruch (#2810)."
+goal = "Ein Zahlenpaar mit Doppelpunkt vor Minuten oder Stunden ist eine Zeit, kein Verhältnis (benannt seit #2878); ein Bruch vor Gezähltem wird \"von\" gelesen, vor einem Artikel als Bruch (#2810)."
 blocks = [
     { kind = "paragraph", text = "Es dauerte 23:45 Minuten." },
     { kind = "paragraph", text = "Es dauerte 2:15 Stunden." },
@@ -11950,7 +11975,7 @@ blocks = [
     { kind = "paragraph", text = "Das Verhältnis sank von 3:1 auf 2:1." },
 ]
 expected = [
-    "Es dauerte 23:45 Minuten.",
+    "Es dauerte 23 Minuten 45 Sekunden.",
     "Es dauerte 2:15 Stunden.",
     "Er erreichte 7 von 10 Punkten.",
     "Dabei starben 7 von 10 Patienten.",
@@ -12482,4 +12507,863 @@ expected = [
     "Der Band hat 20 Abbildungen und Text.",
     "Es sind 300 Seiten, 12 Kapitel, 20 Abbildungen und Text.",
     "Das sind zum Beispiel Mio. Zum Beispiel hier.",
+]
+
+[[case]]
+id = "de-the-great-the-elder-the-younger"
+audit = 0
+issue = 2870
+language = "de"
+goal = "Beinamen von Herrschern und Malern stehen im Fall ihres Namens (#2870)"
+blocks = [
+    { kind = "paragraph", text = "Karl d. Gr. wurde 800 gekrönt." },
+    { kind = "paragraph", text = "Das Reich Karls d. Gr. zerfiel." },
+    { kind = "paragraph", text = "Unter Karl d. Gr. wuchs das Reich." },
+    { kind = "paragraph", text = "Friedrich II. (d. Gr.) regierte lange." },
+    { kind = "paragraph", text = "Unter Katharina d. Gr. wuchs das Reich." },
+    { kind = "paragraph", text = "Lucas Cranach d. Ä. malte Luther." },
+    { kind = "paragraph", text = "Ein Bild von Pieter Bruegel d. J. hängt dort." },
+    { kind = "paragraph", text = "Plinius d. J. schrieb viele Briefe." },
+    { kind = "paragraph", text = "Der Bericht d. J. fehlt." },
+]
+expected = [
+    "Karl der Große wurde 800 gekrönt.",
+    "Das Reich Karls des Großen zerfiel.",
+    "Unter Karl dem Großen wuchs das Reich.",
+    "Friedrich der Zweite (der Große) regierte lange.",
+    "Unter Katharina der Großen wuchs das Reich.",
+    "Lucas Cranach der Ältere malte Luther.",
+    "Ein Bild von Pieter Bruegel dem Jüngeren hängt dort.",
+    "Plinius der Jüngere schrieb viele Briefe.",
+    "Der Bericht d. J. fehlt.",
+]
+
+[[case]]
+id = "de-this-month-this-year-millennium"
+audit = 0
+issue = 2870
+language = "de"
+goal = "Monat, Jahr, Jahrtausend und Jahrhundert (#2870)"
+blocks = [
+    { kind = "paragraph", text = "Er schrieb am 3. d. M. an sie." },
+    { kind = "paragraph", text = "Das geschah im Mai d. J. in Bonn." },
+    { kind = "paragraph", text = "Ende d. J. kam es dazu." },
+    { kind = "paragraph", text = "Das Grab stammt aus dem 3. Jt. v. Chr." },
+    { kind = "paragraph", text = "Es war das 3. Jt. dieser Art." },
+    { kind = "paragraph", text = "Die Kunst des 3. Jh. ist reich." },
+    { kind = "paragraph", text = "Die Kunst des 3. und 4. Jt. ist reich." },
+]
+expected = [
+    "Er schrieb am dritten dieses Monats an sie.",
+    "Das geschah im Mai dieses Jahres in Bonn.",
+    "Ende dieses Jahres kam es dazu.",
+    "Das Grab stammt aus dem dritten Jahrtausend vor Christus.",
+    "Es war das dritte Jahrtausend dieser Art.",
+    "Die Kunst des dritten Jahrhunderts ist reich.",
+    "Die Kunst des dritten und vierten Jahrtausends ist reich.",
+]
+
+[[case]]
+id = "de-patient-by-mouth-warmed"
+audit = 0
+issue = 2870
+language = "de"
+goal = "Ein Patient, eine Gabe und eine erwärmte Lösung (#2870)"
+blocks = [
+    { kind = "paragraph", text = "Der Pat. kam am Montag." },
+    { kind = "paragraph", text = "Der Pat. Meier kam am Bhf. Dort war es kalt." },
+    { kind = "paragraph", text = "Dem Pat. ging es gut, alle Pat. lebten." },
+    { kind = "paragraph", text = "Die Pat. kam am Montag." },
+    { kind = "paragraph", text = "Sie nahm 500 mg p. o. am Tag." },
+    { kind = "paragraph", text = "Er bekam es p. o. u. i. v. am Tag." },
+    { kind = "paragraph", text = "Die Lsg. wurde auf 37 °C erw." },
+    { kind = "paragraph", text = "Die 2., erw. Aufl. fehlt." },
+]
+expected = [
+    "Der Patient kam am Montag.",
+    "Der Patient Meier kam am Bahnhof. Dort war es kalt.",
+    "Dem Patienten ging es gut, alle Patienten lebten.",
+    "Die Pat. kam am Montag.",
+    "Sie nahm 500 Milligramm per os am Tag.",
+    "Er bekam es per os und intravenös am Tag.",
+    "Die Lösung wurde auf 37 Grad Celsius erwärmt.",
+    "Die zweite, erweiterte Auflage fehlt.",
+]
+
+[[case]]
+id = "de-leaves-stations-and-former-offices"
+audit = 0
+issue = 2870
+language = "de"
+goal = "Blätter einer Handschrift, Bahnhof, Richtung und Ämter (#2870)"
+blocks = [
+    { kind = "paragraph", text = "Die Notiz steht auf Bl. 12r–13v der Handschrift." },
+    { kind = "paragraph", text = "Siehe fol. 12r im Codex." },
+    { kind = "paragraph", text = "Der Brief geht z. Hd. Frau Kurz." },
+    { kind = "paragraph", text = "Wir treffen uns am Bhf. Zoo." },
+    { kind = "paragraph", text = "Es liegt 5 km südl. v. Köln." },
+    { kind = "paragraph", text = "Oberst a. D. Meier sprach." },
+    { kind = "paragraph", text = "Pfarrer i. R. Kurz sprach." },
+    { kind = "paragraph", text = "Neuburg a. D. liegt schön." },
+]
+expected = [
+    "Die Notiz steht auf Blatt 12r bis 13v der Handschrift.",
+    "Siehe Folio 12r im Codex.",
+    "Der Brief geht zu Händen Frau Kurz.",
+    "Wir treffen uns am Bahnhof Zoo.",
+    "Es liegt 5 Kilometer südlich von Köln.",
+    "Oberst außer Dienst Meier sprach.",
+    "Pfarrer im Ruhestand Kurz sprach.",
+    "Neuburg a. D. liegt schön.",
+]
+
+[[case]]
+id = "de-second-run-ruler-before-a-comparison"
+audit = 0
+issue = 2860
+language = "de"
+goal = "Ein Herrscher vor einem Vergleichszeichen liest sich in beiden Läufen gleich (#2860)"
+blocks = [
+    { kind = "paragraph", text = "Ludwig IV<1 ist kein Text." },
+    { kind = "paragraph", text = "Heinrich VIII > 2 auch nicht." },
+    { kind = "paragraph", text = "Ludwig XIV ≈ 5 ebenso." },
+]
+expected = [
+    "Ludwig der Vierte kleiner als 1 ist kein Text.",
+    "Heinrich der Achte größer als 2 auch nicht.",
+    "Ludwig der Vierzehnte ungefähr 5 ebenso.",
+]
+
+[[case]]
+id = "de-shares-of-men-and-women"
+audit = 0
+issue = 2876
+language = "de"
+goal = "„48 % m“ sind Männer, keine Meter (#2876)"
+blocks = [
+    { kind = "paragraph", text = "Es waren 204 Personen (52 % w, 48 % m)." },
+    { kind = "paragraph", text = "Befragt wurden 51,5 % w, 47,5 % m und 1 % d." },
+    { kind = "paragraph", text = "Die Stichprobe (N = 80, 60 % w) war klein." },
+    { kind = "paragraph", text = "Das Kind (w, 8 J.) kam." },
+    { kind = "paragraph", text = "Das sind 12 % d. Fälle." },
+    { kind = "paragraph", text = "Der Stahl hat 18 % W und 4 % Cr." },
+]
+expected = [
+    "Es waren 204 Personen (52 Prozent weiblich, 48 Prozent männlich).",
+    "Befragt wurden 51 Komma 5 Prozent weiblich, 47 Komma 5 Prozent männlich und ein Prozent divers.",
+    "Die Stichprobe (N gleich 80, 60 Prozent weiblich) war klein.",
+    "Das Kind (weiblich, 8 Jahre) kam.",
+    "Das sind 12 Prozent d. Fälle.",
+    "Der Stahl hat 18 Prozent W und 4 Prozent Cr.",
+]
+
+[[case]]
+id = "de-short-forms-keep-the-sentence-end"
+audit = 0
+issue = 2876
+language = "de"
+goal = "„Pers.“, „Stk.“ und „tgl.“ behalten den Punkt vor einem neuen Satz (#2876)"
+blocks = [
+    { kind = "paragraph", text = "Das reicht für 5 Pers. Danach ist es leer." },
+    { kind = "paragraph", text = "Das reicht für 5 Pers." },
+    { kind = "paragraph", text = "Sie nahm es 3 x tgl. Danach schlief sie." },
+    { kind = "paragraph", text = "Wir kauften 5 Stk. Eier." },
+    { kind = "paragraph", text = "Die tgl. Einnahme hilft." },
+    { kind = "paragraph", text = "Das kostet 15 €/Pers. am Tag." },
+]
+expected = [
+    "Das reicht für 5 Personen. Danach ist es leer.",
+    "Das reicht für 5 Personen.",
+    "Sie nahm es 3 mal täglich. Danach schlief sie.",
+    "Wir kauften 5 Stück Eier.",
+    "Die tägliche Einnahme hilft.",
+    "Das kostet 15 Euro pro Person am Tag.",
+]
+
+[[case]]
+id = "de-months-with-a-hyphen-quoted-after-and-offices"
+audit = 0
+issue = 2876
+language = "de"
+goal = "Monate mit Bindestrich, „zit. n.“ und „f.“ in einem Amt (#2876)"
+blocks = [
+    { kind = "paragraph", text = "Von Jan.-Mrz. 2020 war zu." },
+    { kind = "paragraph", text = "Vom 3. Jan.-5. Mrz. 2020 war zu." },
+    { kind = "paragraph", text = "Vom 3. Januar–5. März 2020 war zu." },
+    { kind = "paragraph", text = "Zit. n. Meier 2003." },
+    { kind = "paragraph", text = "Das Bundesamt f. Statistik zählt." },
+]
+expected = [
+    "Von Januar bis März 2020 war zu.",
+    "Vom dritten Januar bis fünften März 2020 war zu.",
+    "Vom dritten Januar bis fünften März 2020 war zu.",
+    "Zitiert nach Meier 2003.",
+    "Das Bundesamt für Statistik zählt.",
+]
+
+[[case]]
+id = "de-running-times"
+audit = 0
+issue = 2878
+language = "de"
+goal = "Eine Zeit vor „min“ oder „h“ ist eine Dauer (#2878)"
+blocks = [
+    { kind = "paragraph", text = "Er lief es in 45:30 min." },
+    { kind = "paragraph", text = "Nach 1:02:30 h war Schluss." },
+    { kind = "paragraph", text = "Das Treffen begann um 14:30 h." },
+    { kind = "paragraph", text = "Er lief 5:30 min/km im Schnitt." },
+]
+expected = [
+    "Er lief es in 45 Minuten 30 Sekunden.",
+    "Nach 1 Stunde 2 Minuten 30 Sekunden war Schluss.",
+    "Das Treffen begann um 14 Uhr 30.",
+    "Er lief 5 Minuten 30 Sekunden pro Kilometer im Schnitt.",
+]
+
+[[case]]
+id = "de-marks-lines-and-everyday-short-forms"
+audit = 0
+issue = 2878
+language = "de"
+goal = "D-Mark, Zeilen und Alltagskürzel, wo die Umgebung sie sicher macht (#2878)"
+blocks = [
+    { kind = "paragraph", text = "Er zahlte 3,- DM." },
+    { kind = "paragraph", text = "Er zahlte 3,50 DM dafür." },
+    { kind = "paragraph", text = "Der Typ 2 DM ist häufig." },
+    { kind = "paragraph", text = "Siehe S. 3, Z. 5." },
+    { kind = "paragraph", text = "Siehe Sp. 2, Z. 5–10." },
+    { kind = "paragraph", text = "Die Stadt hatte 10.000 Ew. im Jahr 1905." },
+    { kind = "paragraph", text = "Der Verein, gegr. 1900, wuchs." },
+    { kind = "paragraph", text = "Er fehlte wg. Krankheit." },
+    { kind = "paragraph", text = "Er ist zzt. krank." },
+    { kind = "paragraph", text = "Eine Whg. mit 3 Zi. ist frei." },
+    { kind = "paragraph", text = "Die Kto.-Nr. fehlt." },
+]
+expected = [
+    "Er zahlte 3 D-Mark.",
+    "Er zahlte 3 Komma 5 0 D-Mark dafür.",
+    "Der Typ 2 DM ist häufig.",
+    "Siehe Seite 3, Zeile 5.",
+    "Siehe Spalte 2, Zeilen 5 bis 10.",
+    "Die Stadt hatte 10000 Einwohner im Jahr 19 hundert 5.",
+    "Der Verein, gegründet 19 hundert, wuchs.",
+    "Er fehlte wegen Krankheit.",
+    "Er ist zurzeit krank.",
+    "Eine Wohnung mit 3 Zimmern ist frei.",
+    "Die Kontonummer fehlt.",
+]
+
+[[case]]
+id = "de-mengen-pro-nacht-zimmer-und-hektar"
+audit = 0
+issue = 2880
+language = "de"
+goal = "Eine Menge pro Nacht, Zimmer oder Hektar ist „pro“, kein „und“ (#2880)"
+blocks = [
+    { kind = "paragraph", text = "Sie schliefen 7,5 h/Nacht." },
+    { kind = "paragraph", text = "Es waren 3 Patienten/Zimmer." },
+    { kind = "paragraph", text = "Gezählt wurden 50 Bäume/ha." },
+    { kind = "paragraph", text = "Die 3. Pers. Sg. ist gleich." },
+    { kind = "paragraph", text = "In der 1. Pers. Pl. fehlt es." },
+]
+expected = [
+    "Sie schliefen 7 Komma 5 Stunden pro Nacht.",
+    "Es waren 3 Patienten pro Zimmer.",
+    "Gezählt wurden 50 Bäume pro Hektar.",
+    "Die dritte Person Singular ist gleich.",
+    "In der ersten Person Plural fehlt es.",
+]
+
+[[case]]
+id = "de-bible-books-only-with-a-full-stop"
+audit = 0
+issue = 2880
+language = "de"
+goal = "„Gen.“ und „Ex.“ vor Kapitel und Vers sind Bücher der Bibel (#2880)"
+blocks = [
+    { kind = "paragraph", text = "Gen. 1,1–3 berichtet davon." },
+    { kind = "paragraph", text = "Das steht in Ex. 20,3." },
+    { kind = "paragraph", text = "Siehe Hld. 1,2 dazu." },
+    { kind = "paragraph", text = "Nach 1. Mose 2,4 ist es so." },
+    { kind = "paragraph", text = "Das Gen 1,1 kb lang." },
+]
+expected = [
+    "Genesis 1, 1 bis 3 berichtet davon.",
+    "Das steht in Exodus 20, 3.",
+    "Siehe Hoheslied 1, 2 dazu.",
+    "Nach 1. Mose 2, 4 ist es so.",
+    "Das Gen 1 Komma 1 kb lang.",
+]
+
+[[case]]
+id = "de-oeffnungszeiten"
+audit = 0
+issue = 2882
+language = "de"
+goal = "Öffnungszeiten sind Uhrzeiten, keine Stunden (#2882)"
+blocks = [
+    { kind = "paragraph", text = "Offen: Mo–Fr 9–18 h, Sa 9–13 h." },
+    { kind = "paragraph", text = "Das Amt ist geöffnet 9–18 h." },
+    { kind = "paragraph", text = "Sa 9–13 Uhr ist offen." },
+    { kind = "paragraph", text = "Er braucht Schlaf von 7–8 h." },
+    { kind = "paragraph", text = "So 10–12 Leute kamen." },
+]
+expected = [
+    "Offen: Montag bis Freitag 9 bis 18 Uhr, Samstag 9 bis 13 Uhr.",
+    "Das Amt ist geöffnet 9 bis 18 Uhr.",
+    "Samstag 9 bis 13 Uhr ist offen.",
+    "Er braucht Schlaf von 7 bis 8 Stunden.",
+    "So 10 bis 12 Leute kamen.",
+]
+
+[[case]]
+id = "de-points-packets-and-decades"
+audit = 0
+issue = 2882
+language = "de"
+goal = "Kürzel aus Nachrichten, Rezepten und Geschichte (#2882)"
+blocks = [
+    { kind = "paragraph", text = "Die Quote sank um 0,3 PP." },
+    { kind = "paragraph", text = "Die 5 PP-Rohre sind alt." },
+    { kind = "paragraph", text = "Eintritt: 8 €, erm. 5 €." },
+    { kind = "paragraph", text = "Dazu 1 Pck. Hefe geben." },
+    { kind = "paragraph", text = "Dazu 2 Pck. (500 g) Quark und 1 Pkg. Zucker." },
+    { kind = "paragraph", text = "Im 3. Abschn. steht es." },
+    { kind = "paragraph", text = "In den 80er J. war es so." },
+    { kind = "paragraph", text = "Die 80er J. waren laut." },
+    { kind = "paragraph", text = "Im 2. WK fiel er." },
+    { kind = "paragraph", text = "2. WK und Nachkriegszeit" },
+    { kind = "paragraph", text = "Friedrich, Kg. v. Preußen, starb." },
+]
+expected = [
+    "Die Quote sank um 0 Komma 3 Prozentpunkte.",
+    "Die 5 PP-Rohre sind alt.",
+    "Eintritt: 8 Euro, ermäßigt 5 Euro.",
+    "Dazu 1 Päckchen Hefe geben.",
+    "Dazu 2 Päckchen (500 Gramm) Quark und 1 Päckchen Zucker.",
+    "Im dritten Abschnitt steht es.",
+    "In den 80er Jahren war es so.",
+    "Die 80er Jahre waren laut.",
+    "Im zweiten Weltkrieg fiel er.",
+    "zweiter Weltkrieg und Nachkriegszeit",
+    "Friedrich, König von Preußen, starb.",
+]
+
+[[case]]
+id = "de-anfang-des-monats-und-besonders"
+audit = 0
+issue = 2935
+language = "de"
+goal = "Ein Monat nach Anfang, Mitte oder Ende ist ein Datum, 'bes.' ist 'besonders' oder hat eine klare Endung."
+blocks = [
+    { kind = "paragraph", text = "Er kam Anf. Mai oder Ende Jun. nach Bonn." },
+    { kind = "paragraph", text = "Anf. 2020 und Anf. d. J. war es kalt." },
+    { kind = "paragraph", text = "Das gilt bes. für Kinder, bes. Schüler." },
+    { kind = "paragraph", text = "Er hat eine bes. Rolle in den bes. Fällen." },
+    { kind = "paragraph", text = "Das ist ein bes. Merkmal, bes. v. Karl." },
+    { kind = "paragraph", text = "[1] bzw. [3] https://x.org Abb. fehlen." },
+]
+expected = [
+    "Er kam Anfang Mai oder Ende Juni nach Bonn.",
+    "Anfang 2020 und Anfang dieses Jahres war es kalt.",
+    "Das gilt besonders für Kinder, besonders Schüler.",
+    "Er hat eine besondere Rolle in den besonderen Fällen.",
+    "Das ist ein bes. Merkmal, bes. v. Karl.",
+    "Quellen 1 beziehungsweise 3 Abb. fehlen.",
+]
+
+[[case]]
+id = "de-datum-mit-d-und-groesste-werte"
+audit = 0
+issue = 2930
+language = "de"
+goal = "'d.' vor einem Datum ist 'dem' oder 'den', 'max.' und 'min.' vor einem Nomen haben ihre Endung."
+blocks = [
+    { kind = "paragraph", text = "Er kam am Do., d. 5. Mai, nach Bonn." },
+    { kind = "paragraph", text = "Bonn, d. 5. Mai 2019" },
+    { kind = "paragraph", text = "Die max. Tiefe und ein min. Abstand gelten." },
+    { kind = "paragraph", text = "Nach 5 min. Pause und max. 5 Tagen kam er." },
+    { kind = "paragraph", text = "Lfd. Nr. 5 und die lfd. Nr. fehlen." },
+    { kind = "paragraph", text = "Die Anz. der Autos, Bj. 1995, stieg bei 5 Bft Wind." },
+    { kind = "paragraph", text = "Siehe Kap. 3 f. und 5." },
+]
+expected = [
+    "Er kam am Donnerstag, dem fünften Mai, nach Bonn.",
+    "Bonn, den fünften Mai 2019",
+    "Die maximale Tiefe und ein minimaler Abstand gelten.",
+    "Nach 5 Minuten Pause und maximal 5 Tagen kam er.",
+    "Laufende Nummer 5 und die laufende Nummer fehlen.",
+    "Die Anzahl der Autos, Baujahr 1995, stieg bei 5 Beaufort Wind.",
+    "Siehe Kapitel 3 folgende und 5.",
+]
+
+[[case]]
+id = "de-kurzformen-aus-dem-labor"
+audit = 0
+issue = 2884
+language = "de"
+goal = "Kürzel aus Klinik, Labor und Bahnhof (#2884)"
+blocks = [
+    { kind = "paragraph", text = "Es waren 24 Pat. (14 w., 10 m.) dabei." },
+    { kind = "paragraph", text = "Das Seil ist 10 m. Danach endet es." },
+    { kind = "paragraph", text = "Der Zug fährt ab Gl. 7." },
+    { kind = "paragraph", text = "Der ICE steht auf Gl. 12." },
+    { kind = "paragraph", text = "Das folgt aus Gl. 3 direkt." },
+    { kind = "paragraph", text = "Er lief die Meile in 3:59,4." },
+    { kind = "paragraph", text = "Sie gewann in 1:01,25." },
+    { kind = "paragraph", text = "Es kamen 6 Pers. (2 m., 3 w., 1 d.) dazu." },
+    { kind = "paragraph", text = "Die Ausb. betrug 78 % d. Th." },
+    { kind = "paragraph", text = "Dazu kamen 2 Äq. NaOH." },
+    { kind = "paragraph", text = "Der Schmelzpkt. liegt bei 156 °C." },
+]
+expected = [
+    "Es waren 24 Patienten (14 weiblich, 10 männlich) dabei.",
+    "Das Seil ist 10 Meter. Danach endet es.",
+    "Der Zug fährt ab Gleis 7.",
+    "Der ICE steht auf Gleis 12.",
+    "Das folgt aus Gleichung 3 direkt.",
+    "Er lief die Meile in 3 Minuten 59 Komma 4.",
+    "Sie gewann in 1 Minute 1 Komma 2 5.",
+    "Es kamen 6 Personen (2 männlich, 3 weiblich, 1 divers) dazu.",
+    "Die Ausbeute betrug 78 Prozent der Theorie.",
+    "Dazu kamen 2 Äquivalente NaOH.",
+    "Der Schmelzpunkt liegt bei 156 Grad Celsius.",
+]
+
+[[case]]
+id = "de-kurzformen-aus-den-nachrichten"
+audit = 0
+issue = 2884
+language = "de"
+goal = "Kürzel aus Nachrichten (#2884)"
+blocks = [
+    { kind = "paragraph", text = "In Dtl. leben viele." },
+    { kind = "paragraph", text = "Laut Statist. Bundesamt stimmt das." },
+    { kind = "paragraph", text = "Das Statist. Bundesamt zählt." },
+    { kind = "paragraph", text = "Die EU-Komm. klagt." },
+    { kind = "paragraph", text = "Sie liegt auf Pl. 3 der Tabelle." },
+]
+expected = [
+    "In Deutschland leben viele.",
+    "Laut Statistischem Bundesamt stimmt das.",
+    "Das Statistische Bundesamt zählt.",
+    "Die EU-Kommission klagt.",
+    "Sie liegt auf Platz 3 der Tabelle.",
+]
+
+[[case]]
+id = "de-siehe-oben-seite"
+audit = 0
+issue = 2888
+language = "de"
+goal = "Verweise ohne Punkt im Satz (#2888)"
+blocks = [
+    { kind = "paragraph", text = "Vgl. dazu s. o. S. 9." },
+    { kind = "paragraph", text = "Mehr dazu s. u. S. 12." },
+    { kind = "paragraph", text = "Das gilt auch hier (s. o.). Seite 9 zeigt es." },
+    { kind = "paragraph", text = "Es beginnt um 10 s. t. im Saal." },
+    { kind = "paragraph", text = "Mittwochs 14–16 c. t. im Saal." },
+    { kind = "paragraph", text = "Es dauert 10 s. Danach ruht es." },
+]
+expected = [
+    "Vergleiche dazu siehe oben Seite 9.",
+    "Mehr dazu siehe unten Seite 12.",
+    "Das gilt auch hier (siehe oben). Seite 9 zeigt es.",
+    "Es beginnt um 10 sine tempore im Saal.",
+    "Mittwochs 14 bis 16 cum tempore im Saal.",
+    "Es dauert 10 Sekunden. Danach ruht es.",
+]
+
+[[case]]
+id = "de-telefonnummern-und-kurzformen"
+audit = 0
+issue = 2928
+language = "de"
+goal = "In einer Telefonnummer steht kein 'bis', und 'z.', 'n. d.', 'Etg.', 'OG' und 'Whg.' lesen sich in Worten."
+blocks = [
+    { kind = "paragraph", text = "Tel.: 0711 / 123 45-67 ist besetzt." },
+    { kind = "paragraph", text = "Der Vertrag gilt bis z. 31.12.2025 weiter." },
+    { kind = "paragraph", text = "Nimm es n. d. Essen mit Wasser." },
+    { kind = "paragraph", text = "Eine 3-Zi.-Whg. im 3. OG kostet mehr." },
+    { kind = "paragraph", text = "Er nahm 5 mcg/Tag ein." },
+]
+expected = [
+    "Telefon: 0711 / 123 45-67 ist besetzt.",
+    "Der Vertrag gilt bis zum einunddreißigsten Dezember 2025 weiter.",
+    "Nimm es nach dem Essen mit Wasser.",
+    "Eine 3-Zimmer-Wohnung im dritten Obergeschoss kostet mehr.",
+    "Er nahm 5 Mikrogramm pro Tag ein.",
+]
+
+[[case]]
+id = "de-recht-vers-und-takt"
+audit = 0
+issue = 2888
+language = "de"
+goal = "Kürzel aus Recht, Vers und Musik (#2888)"
+blocks = [
+    { kind = "paragraph", text = "Das gilt i. d. Regel und i. d. Nacht." },
+    { kind = "paragraph", text = "In der 2. HZ fiel das Tor." },
+    { kind = "paragraph", text = "Der Kl. verlangt Geld vom Bekl. und klagt." },
+    { kind = "paragraph", text = "BVerfG, Beschl. v. 12.3.2015, sagt es." },
+    { kind = "paragraph", text = "Goethe, Faust I, V. 1112 f., sagt es." },
+    { kind = "paragraph", text = "Im 1. Satz, T. 1–8, klingt es." },
+]
+expected = [
+    "Das gilt in der Regel und in der Nacht.",
+    "In der zweiten Halbzeit fiel das Tor.",
+    "Der Kläger verlangt Geld vom Beklagten und klagt.",
+    "BVerfG, Beschluss vom zwölften März 2015, sagt es.",
+    "Goethe, Faust I, Vers 1112 folgende, sagt es.",
+    "Im ersten Satz, Takt 1 bis 8, klingt es.",
+]
+
+[[case]]
+id = "de-a-date-with-a-two-digit-year"
+audit = 0
+issue = 2892
+language = "de"
+goal = "Ein Datum mit zweistelliger Jahreszahl nach einem Wort, das ein Datum verlangt, wird gelesen; das Jahr bleibt gedruckt (#2892)"
+blocks = [
+    { kind = "paragraph", text = "LG Ulm vom 13.01.15, Az. 2 O 8/15, sagt es." },
+    { kind = "paragraph", text = "Am 3.4.15 kam er, am 09.11.89 ging er." },
+    { kind = "paragraph", text = "Das gilt vom 01.02.15 bis 03.04.15." },
+    { kind = "paragraph", text = "Es gilt seit 01.02.15 und ab dem 05.06.16." },
+    { kind = "paragraph", text = "Er kam am 13.01.15. Danach ging er." },
+    { kind = "paragraph", text = "Version 13.01.15 ist neu." },
+    { kind = "paragraph", text = "Es läuft ab 1.2.15 gut." },
+    { kind = "paragraph", text = "Am 31.02.15 war nichts." },
+]
+expected = [
+    "LG Ulm vom dreizehnten Januar 15, Az. 2 O 8/15, sagt es.",
+    "Am dritten April 15 kam er, am neunten November 89 ging er.",
+    "Das gilt vom ersten Februar 15 bis dritten April 15.",
+    "Es gilt seit erstem Februar 15 und ab dem fünften Juni 16.",
+    "Er kam am dreizehnten Januar 15. Danach ging er.",
+    "Version 13 Punkt 01 Punkt 15 ist neu.",
+    "Es läuft ab 1.2.15 gut.",
+    "Am 31.02.15 war nichts.",
+]
+
+[[case]]
+id = "de-ein-verweis-mit-roemischem-kapitel"
+audit = 0
+issue = 2892
+language = "de"
+goal = "Ein Verweis, der sein Kapitel mit römischer Zahl nennt, entfällt wie einer mit Ziffern (#2892)"
+blocks = [
+    { kind = "paragraph", text = "Es ist so (Meier 2020, Kap. IV)." },
+    { kind = "paragraph", text = "Es ist so (Meier 2020, Abschnitt II) und bleibt so." },
+]
+expected = [
+    "Es ist so.",
+    "Es ist so und bleibt so.",
+]
+
+[[case]]
+id = "de-a-number-after-an-abbreviation-and-a-second-full-stop"
+audit = 0
+issue = 2220
+language = "de"
+goal = "Eine Ordnungszahl, ein Datum, eine Uhrzeit und eine Zehnerpotenz nach 'Max..' werden schon beim ersten Lauf gelesen (#2220)"
+blocks = [
+    { kind = "paragraph", text = "Max..1. Mal" },
+    { kind = "paragraph", text = "Abb..3. Mal" },
+    { kind = "paragraph", text = "Max..3.4.2019" },
+    { kind = "paragraph", text = "Max..13:30 Uhr" },
+    { kind = "paragraph", text = "Max..10⁶" },
+    { kind = "paragraph", text = "Max..452,5" },
+    { kind = "paragraph", text = "Max..3-5" },
+    { kind = "paragraph", text = "Max..3–5. Mai" },
+    { kind = "paragraph", text = "Wort..3. Mal" },
+]
+expected = [
+    "Maximal.erstes Mal",
+    "Abbildung.drittes Mal",
+    "Maximal.dritter April 2019",
+    "Maximal.13 Uhr 30",
+    "Maximal.10 hoch 6",
+    "Maximal.452 Komma 5",
+    "Maximal.3 bis 5",
+    "Maximal.3 bis fünften Mai",
+    "Wort..3. Mal",
+]
+
+[[case]]
+id = "de-herausgegeben-gezeichnet-erschienen"
+audit = 0
+issue = 2895
+language = "de"
+goal = "Herausgegeben, gezeichnet, erschienen, verheiratet, Johann Sebastian und ein Hörsaal (#2895)"
+blocks = [
+    { kind = "paragraph", text = "Hrsg. von A. Meier, Bonn." },
+    { kind = "paragraph", text = "Das Buch, hrsg. von Meier, fehlt." },
+    { kind = "paragraph", text = "Die Hrsg. von Band 2 sagen es." },
+    { kind = "paragraph", text = "Die Karte ist gez. v. Meier." },
+    { kind = "paragraph", text = "Das Buch, ersch. 1929 in Bonn, fehlt." },
+    { kind = "paragraph", text = "Er ist verh. und hat 2 Kinder." },
+    { kind = "paragraph", text = "Joh. Seb. Bach schrieb es." },
+    { kind = "paragraph", text = "Wir treffen uns in HS 3 um 10 Uhr." },
+]
+expected = [
+    "Herausgegeben von A. Meier, Bonn.",
+    "Das Buch, herausgegeben von Meier, fehlt.",
+    "Die Herausgeber von Band 2 sagen es.",
+    "Die Karte ist gezeichnet von Meier.",
+    "Das Buch, erschienen 19 hundert 29 in Bonn, fehlt.",
+    "Er ist verheiratet und hat 2 Kinder.",
+    "Johann Sebastian Bach schrieb es.",
+    "Wir treffen uns in Hörsaal 3 um 10 Uhr.",
+]
+
+[[case]]
+id = "de-ein-buchstabe-mit-zeichen-ist-keine-roemische-zahl"
+audit = 0
+issue = 2895
+language = "de"
+goal = "Ein Buchstabe mit einem Zeichen darüber ist ein Symbol, keine römische Zahl (#2895)"
+blocks = [
+    { kind = "paragraph", text = "Kapitel Î zeigt es." },
+    { kind = "paragraph", text = "Kapitel V̄ zeigt es." },
+]
+expected = [
+    "Kapitel I-Dach zeigt es.",
+    "Kapitel V-quer zeigt es.",
+]
+
+[[case]]
+id = "de-ages-in-geology-and-archaeology"
+audit = 0
+issue = 2923
+language = "de"
+goal = "Ein Alter liest sich in Jahren, nach 'vor' und 'seit' im Dativ; Massenprozent und der Name Ma bleiben."
+blocks = [
+    { kind = "paragraph", text = "Vor 5 Ma schmolz das Eis." },
+    { kind = "paragraph", text = "Die Schicht ist 12,5 ka alt." },
+    { kind = "paragraph", text = "Vor ca. 5 Mio. J. begann es." },
+    { kind = "paragraph", text = "Die Kohle ergab 9500 cal BP in Bonn." },
+    { kind = "paragraph", text = "Zwischen 5 und 10 Ma war es warm." },
+    { kind = "paragraph", text = "Es enthielt 5 Ma.-% Kupfer." },
+]
+expected = [
+    "Vor 5 Millionen Jahren schmolz das Eis.",
+    "Die Schicht ist 12 Komma 5 tausend Jahre alt.",
+    "Vor zirka 5 Millionen Jahren begann es.",
+    "Die Kohle ergab 9500 kalibriert vor heute in Bonn.",
+    "Zwischen 5 und 10 Millionen Jahren war es warm.",
+    "Es enthielt 5 Massenprozent Kupfer.",
+]
+
+[[case]]
+id = "de-eine-klammer-nach-einer-genannten-quelle"
+audit = 0
+issue = 2900
+language = "de"
+goal = "Eine Klammer mit Namen und Jahr, die ein Bindewort an eine genannte Quelle knüpft, wird mit ihren Namen gelesen (#2900)"
+blocks = [
+    { kind = "paragraph", text = "Das zeigen Smith (2019) und (Meier et al., 2020), aber nicht hier." },
+    { kind = "paragraph", text = "Das zeigen Smith (2019) sowie (Meier, 2020)." },
+    { kind = "paragraph", text = "Das zeigt Smith (2019) (Meier, 2020)." },
+]
+expected = [
+    "Das zeigen Smith und Meier et al., aber nicht hier.",
+    "Das zeigen Smith sowie Meier.",
+    "Das zeigt Smith.",
+]
+
+[[case]]
+id = "de-saisons-kapitelnummern-und-unterschriften"
+audit = 0
+issue = 2898
+language = "de"
+goal = "Wintersemester und Saison, römische Kapitelnummern, Hauptbahnhof, mal pro Woche und Unterschriften (#2898)"
+blocks = [
+    { kind = "paragraph", text = "Im WS 19/20 und in der Saison 19/20 waren es 19/20 Fälle." },
+    { kind = "paragraph", text = "Im SS 20 war es ruhig." },
+    { kind = "paragraph", text = "Der Zug ab Hbf. Köln fährt, der am Hbf. Dort nicht." },
+    { kind = "paragraph", text = "Kap. IV.2 zeigt es, Abschnitt II.1 und II.3 auch." },
+    { kind = "paragraph", text = "Sie trafen sich 3x/Woche." },
+    { kind = "paragraph", text = "Ein 2½-jähriges Kind fehlt." },
+    { kind = "paragraph", text = "gez. Dr. Meier" },
+    { kind = "paragraph", text = "i. A. Dr. Meier" },
+    { kind = "paragraph", text = "i. V. Meier" },
+]
+expected = [
+    "Im Wintersemester 19/20 und in der Saison 19/20 waren es 19 von 20 Fälle.",
+    "Im Sommersemester 20 war es ruhig.",
+    "Der Zug ab Hauptbahnhof Köln fährt, der am Hauptbahnhof. Dort nicht.",
+    "Kapitel 4 Punkt 2 zeigt es, Abschnitt 2 Punkt 1 und 2 Punkt 3 auch.",
+    "Sie trafen sich 3 mal pro Woche.",
+    "Ein zweieinhalb-jähriges Kind fehlt.",
+    "gezeichnet Doktor Meier",
+    "im Auftrag Doktor Meier",
+    "in Vertretung Meier",
+]
+
+[[case]]
+id = "de-strophen-prozentpunkte-und-tabletten"
+audit = 0
+issue = 2918
+language = "de"
+goal = "Strophen eines Gedichts, Prozentpunkte, Tabletten, der Verfasser und Parsec (#2918)"
+blocks = [
+    { kind = "paragraph", text = "Das Gedicht (V. 1–14) ist schön; s. Str. 3 und Str. 4, V. 5." },
+    { kind = "paragraph", text = "Er wohnt Berliner Str. 5, sie Str. 5, 10115 Berlin." },
+    { kind = "paragraph", text = "Es stieg um 2 %-Pkt. auf 5 %, dann 3%-Pkte. mehr, um 2,5 %-Pkt. 2019 und 5–10 %-Pkt." },
+    { kind = "paragraph", text = "Sie nahm 2 Tbl. tgl. und 1 Tbl. nachts." },
+    { kind = "paragraph", text = "Der Verf. zeigt nach Ansicht des Verf., dass Art. 3 der Verf. gilt." },
+    { kind = "paragraph", text = "Das Haus (erb. um 1120) hat 500 Mitarb. dort." },
+    { kind = "paragraph", text = "Es sind 70 km/s/Mpc und 25 kpc." },
+]
+expected = [
+    "Das Gedicht (Vers 1 bis 14) ist schön; siehe Strophe 3 und Strophe 4, Vers 5.",
+    "Er wohnt Berliner Straße 5, sie Straße 5, 10115 Berlin.",
+    "Es stieg um 2 Prozentpunkte auf 5 Prozent, dann 3 Prozentpunkte mehr, um 2 Komma 5 Prozentpunkte 2019 und 5 bis 10 Prozentpunkte.",
+    "Sie nahm 2 Tabletten täglich und 1 Tablette nachts.",
+    "Der Verfasser zeigt nach Ansicht des Verfassers, dass Artikel 3 der Verf. gilt.",
+    "Das Haus (erbaut um 11 hundert 20) hat 500 Mitarbeiter dort.",
+    "Es sind 70 Kilometer pro Sekunde pro Megaparsec und 25 Kiloparsec.",
+]
+
+[[case]]
+id = "de-eine-seitenzahl-zaehlt-keine-abbildungen"
+audit = 0
+issue = 2860
+language = "de"
+goal = "Die Zahl einer Seite zählt keine Abbildungen, ein Umfang schon (#2860)"
+blocks = [
+    { kind = "paragraph", text = "Auf S. 3 Abb. und Text, auf Seite 3–5 Abb. und Text." },
+    { kind = "paragraph", text = "Quelle [12, S. 3] https://x.org Abb. fehlt." },
+    { kind = "paragraph", text = "120 S., 3 Abb. und 2 Tab." },
+    { kind = "paragraph", text = "Siehe S. 3 Abb. 2." },
+]
+expected = [
+    "Auf Seite 3 Abb. und Text, auf Seite 3 bis 5 Abb. und Text.",
+    "Quelle 12, Seite 3 Abb. fehlt.",
+    "120 Seiten, 3 Abbildungen und 2 Tabellen.",
+    "Siehe Seite 3 Abbildung 2.",
+]
+
+[[case]]
+id = "de-a-date-printed-with-spaces"
+audit = 0
+issue = 2922
+language = "de"
+goal = "Ein Datum mit Leerzeichen liest sich wie eines ohne; ohne Jahr nur nach 'am', 'vom' und 'zum' und nie vor einem weiteren Tag."
+blocks = [
+    { kind = "paragraph", text = "Am 5. 8. 2019 begann es." },
+    { kind = "paragraph", text = "Die Schau lief vom 3. 5. bis 4. 6. 2019 in Bonn." },
+    { kind = "paragraph", text = "Er lebte 5. 8. 1890–3. 2. 1950 dort." },
+    { kind = "paragraph", text = "Sie tagten am 5. 8., 6. 8. und 7. 8. 2019 hier." },
+    { kind = "paragraph", text = "Es gilt vom 5. 8. – 6. 8. auch hier." },
+    { kind = "paragraph", text = "Er kam am 5.8. 2019 und am 05. 08. 2020." },
+    { kind = "paragraph", text = "Er kam am 31. 2. 2019 und am 5. 8. 2019/20." },
+    { kind = "paragraph", text = "Er kam am 3. 4. Mai und zum 1. 2. und 3. Mal." },
+]
+expected = [
+    "Am fünften August 2019 begann es.",
+    "Die Schau lief vom dritten Mai bis vierten Juni 2019 in Bonn.",
+    "Er lebte fünfter August 18 hundert 90 bis dritten Februar 19 hundert 50 dort.",
+    "Sie tagten am fünften August, sechsten August und siebten August 2019 hier.",
+    "Es gilt vom fünften August bis sechsten August auch hier.",
+    "Er kam am fünften August 2019 und am fünften August 2020.",
+    "Er kam am 31. 2. 2019 und am 5. 8. 2019/20.",
+    "Er kam am dritten vierten Mai und zum 1. 2. und drittes Mal.",
+]
+
+[[case]]
+id = "de-ein-minus-als-halbgeviertstrich"
+audit = 0
+issue = 2887
+language = "de"
+goal = "Ein Halbgeviertstrich vor einer Zahl ist nach Vergleichszeichen, Klammer oder kurzem Wort ein Minus, sonst bleibt er (#2887)"
+blocks = [
+    { kind = "paragraph", text = "Es galt r = –0,34 und p < ,05." },
+    { kind = "paragraph", text = "Das 95%-KI [–0,5; 0,3] liegt bei –3 °C." },
+    { kind = "paragraph", text = "Werte von –2 bis 2 und S. 3–5." },
+    { kind = "paragraph", text = "Das Ergebnis – 3 von 5 – hielt, auch bei Lee (–1945)." },
+]
+expected = [
+    "Es galt r gleich minus 0 Komma 3 4 und p kleiner als 0 Komma 0 5.",
+    "Das 95% Konfidenzintervall minus 0 Komma 5 bis 0 Komma 3 liegt bei minus 3 Grad Celsius.",
+    "Werte von minus 2 bis 2 und Seite 3 bis 5.",
+    "Das Ergebnis – 3 von 5 – hielt, auch bei Lee (–1945).",
+]
+
+[[case]]
+id = "de-kurze-jahresspannen-nach-einer-ziffer"
+audit = 0
+issue = 2914
+language = "de"
+goal = "Eine kurze Jahresspanne nach einer römischen Zahl oder einem Semester wird gelesen, nach einem Code nicht (#2914)"
+blocks = [
+    { kind = "paragraph", text = "Kapitel IV 2019-20 und Teil II 1919-20 fehlen." },
+    { kind = "paragraph", text = "Es war im WS 2019-20 und im GJ 2020-21." },
+    { kind = "paragraph", text = "Nach ISO 1990-95 und BWV 2019-20." },
+]
+expected = [
+    "Kapitel 4 2019 bis 20 und Teil 2 1919 bis 20 fehlen.",
+    "Es war im Wintersemester 2019 bis 20 und im Geschäftsjahr 2020 bis 21.",
+    "Nach ISO 1990-95 und BWV 2019-20.",
+]
+
+[[case]]
+id = "de-punkte-einer-aufzaehlung"
+audit = 0
+issue = 2902
+language = "de"
+goal = "Die Punkte einer mathematischen Aufzählung werden gelesen, die im Text bleiben (#2902)"
+blocks = [
+    { kind = "paragraph", text = "Dabei gilt k = 0, …, N für w1 · · · wN." },
+    { kind = "paragraph", text = "Für t in {0, 1, . . . , T − 1} gilt es." },
+    { kind = "paragraph", text = "Die Summe x1 + ... + xn ist 5." },
+    { kind = "paragraph", text = "Na ja ... da war er (...) in der Tat." },
+]
+expected = [
+    "Dabei gilt k gleich 0 bis N für w1 bis wN.",
+    "Für t in {0, 1 und so weiter bis T − 1} gilt es.",
+    "Die Summe x1 plus und so weiter plus xn ist 5.",
+    "Na ja ... da war er (...) in der Tat.",
+]
+
+[[case]]
+id = "de-vergleiche-am-angegebenen-ort"
+audit = 0
+issue = 2916
+language = "de"
+goal = "Vgl. vor a. a. O., a. F. und a. A. liest kein auch, Monatsspannen mit einem kurzen Namen, der Anhang (#2916)"
+blocks = [
+    { kind = "paragraph", text = "Vgl. a. a. O., S. 12, vgl. a.a.O. und Meier u. a. a. O." },
+    { kind = "paragraph", text = "Vgl. a. F. des § 3 und vgl. a. A. BGH (vgl. a. F.)." },
+    { kind = "paragraph", text = "Vgl. a. A. Smith 2010 und vgl. a. Müller 2010." },
+    { kind = "paragraph", text = "Es lief von Jan.–März und von Mai bis Sept. dort." },
+    { kind = "paragraph", text = "Es steht im Anh. und in Tab. 2, siehe Anh. dort." },
+]
+expected = [
+    "Vergleiche am angegebenen Ort, Seite 12, vergleiche am angegebenen Ort und Meier und am angegebenen Ort.",
+    "Vergleiche alte Fassung des § 3 und vergleiche andere Ansicht BGH (vergleiche alte Fassung).",
+    "Vergleiche auch A. Smith 2010 und vergleiche auch Müller 2010.",
+    "Es lief von Januar bis März und von Mai bis September dort.",
+    "Es steht im Anhang und in Tabelle 2, siehe Anhang dort.",
+]
+
+[[case]]
+id = "de-jahrespaare-mit-u-baende-und-anlagen"
+audit = 0
+issue = 2912
+language = "de"
+goal = "Jahre mit u. verbunden, Statist. nach Lt., Bände, Patienten und Anlagen (#2912)"
+blocks = [
+    { kind = "paragraph", text = "Zwischen 1933 u. 1945 lebte er dort. Von 1920 u. 1930 ist die Rede." },
+    { kind = "paragraph", text = "Lt. Statist. Bundesamt sind es viele." },
+    { kind = "paragraph", text = "Es sind 12 Bde. in 2 Bdn. erschienen." },
+    { kind = "paragraph", text = "Etwa 30 % der Pat. kamen, die Pat. wurden befragt." },
+    { kind = "paragraph", text = "Siehe Anl. 3 und die Anl. zu § 3, in Anl. zu investieren." },
+]
+expected = [
+    "Zwischen 19 hundert 33 und 19 hundert 45 lebte er dort. Von 19 hundert 20 und 19 hundert 30 ist die Rede.",
+    "Laut Statistischem Bundesamt sind es viele.",
+    "Es sind 12 Bände in 2 Bänden erschienen.",
+    "Etwa 30 Prozent der Patienten kamen, die Patienten wurden befragt.",
+    "Siehe Anlage 3 und die Anlage zu § 3, in Anl. zu investieren.",
 ]

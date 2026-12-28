@@ -138,6 +138,20 @@ printed = ["ca."]
 reads = "zirka"  # "circa" is read "kirka"; "zirka" is the other spelling
 before = "anything"
 
+# before "a. a. O.", listed whole so that "vgl. a." and "u. a." are not found at the start (#2916)
+[[abbreviation]]
+printed = ["vgl. a. a. O.", "vgl. a.a.O.", "vgl.a.a.O."]
+reads = "vergleiche am angegebenen Ort"
+before = "anything"
+can_end_sentence = true
+
+[[abbreviation]]
+printed = ["u. a. a. O.", "u. a.a.O."]
+reads = "und am angegebenen Ort"
+before = "anything"
+exact_case = true
+can_end_sentence = true
+
 [[abbreviation]]
 printed = ["vgl. a.", "vgl.a."]
 reads = "vergleiche auch"
@@ -313,30 +327,35 @@ printed = ["tgl.", "tägl."]
 reads = "täglich"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["stündl."]
 reads = "stündlich"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["wöchentl."]
 reads = "wöchentlich"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["monatl."]
 reads = "monatlich"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["jährl."]
 reads = "jährlich"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["durchschn."]
@@ -591,6 +610,7 @@ before = "anything"
 printed = ["z. Z.", "z.Z."]
 reads = "zurzeit"
 before = "anything"
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["i. e. S.", "i.e.S."]
@@ -609,6 +629,12 @@ before = "anything"
 can_end_sentence = true
 
 [[abbreviation]]
+printed = ["Kto.-Nr."]
+reads = "Kontonummer"
+before = "anything"
+exact_case = true
+
+[[abbreviation]]
 printed = ["Tel.-Nr."]
 reads = "Telefonnummer"
 before = "anything"
@@ -619,18 +645,21 @@ printed = ["Pers."]
 reads = "Personen"
 before = "anything"
 exact_case = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["Stk.", "Stck."]
 reads = "Stück"
 before = "anything"
 exact_case = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["Hj."]
 reads = "Halbjahr"
 before = "anything"
 exact_case = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["v. H.", "v.H."]
@@ -708,6 +737,7 @@ before = "anything"
 printed = ["z. Zt.", "z.Zt."]
 reads = "zurzeit"
 before = "anything"
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["o. g.", "o.g."]

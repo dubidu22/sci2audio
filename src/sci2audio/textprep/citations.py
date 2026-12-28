@@ -294,6 +294,8 @@ class CitationWords:
     own_subjects: frozenset[str] = frozenset()
 
 
+# a chapter's or a section's number: "2.1", "II", "II-D" (#2892)
+_PART = r"(?:\d+(?:\.\d+)*|[ivx]+(?![^\W\d_]))(?:-[a-z](?![^\W_]))?"
 # a page: digits, or Roman numerals of the front matter ("S. XV", "pp. iv–vi", #455); no "d" or
 # "m", so a name after "S." ("S. Mill") is never a page. A citation's pattern ignores case
 _PAGE = r"(?:\d+|(?=[ivxlc])c{0,3}(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})(?![^\W\d_]))"
@@ -457,8 +459,8 @@ WORDS: dict[str, CitationWords] = {
         dated=r"in\s+press|in\s+prep(?:\.|aration)|n\.\s?d\.",
         page=r"pp?\.\s*\d+(?:\s*[-–—]\s*\d+)?",
         locators=(
-            rf"pp?\.\s*{_PAGE}(?:\s*[-–—]\s*{_PAGE})?|chapters?\s+\d+|ch(?:ap)?\.\s*\d+|"
-            r"sec(?:tions?|s?\.)\s*\d+(?:\.\d+)*|§+\s*\d+(?:\.\d+)*|inter\s+alia|"
+            rf"pp?\.\s*{_PAGE}(?:\s*[-–—]\s*{_PAGE})?|chapters?\s+{_PART}|"
+            rf"ch(?:ap)?\.\s*{_PART}|sec(?:tions?|s?\.)\s*{_PART}|§+\s*{_PART}|inter\s+alia|"
             r"parts?\s+(?:\d+|[ivx]+)\b|(?:fn|nn?)\.\s*\d+|vol(?:ume|\.)\s*(?:\d+|[ivx]+)\b|"
             rf"(?:fig(?:ures?|s?\.)|tab(?:les?|\.))\s*\d+[a-z]?\b|{_EDITION_PAGES}"
         ),
@@ -565,8 +567,9 @@ WORDS: dict[str, CitationWords] = {
         dated=rf"im\s+Druck|in\s+press|in\s+prep(?:\.|aration)|o\.\s?J\.|n\.\s?d\.|{_IN_VORB}",
         page=r"(?:S|pp?)\.\s*\d+(?:\s*[-–—]\s*\d+)?(?:\s*ff?\.)?",
         locators=(
-            rf"(?:S|pp?)\.\s*{_PAGE}(?:\s*[-–—]\s*{_PAGE})?(?:\s*ff?\.)?|Kap(?:itel|\.)\s*\d+|"
-            r"Abschn(?:itt|\.)\s*\d+(?:\.\d+)*|§+\s*\d+(?:\.\d+)*|Rn\.\s*\d+(?:\s*[-–—]\s*\d+)?|"
+            rf"(?:S|pp?)\.\s*{_PAGE}(?:\s*[-–—]\s*{_PAGE})?(?:\s*ff?\.)?|"
+            rf"Kap(?:itel|\.)\s*{_PART}|Abschn(?:itt|\.)\s*{_PART}|"
+            r"§+\s*\d+(?:\.\d+)*|Rn\.\s*\d+(?:\s*[-–—]\s*\d+)?|"
             r"Teil\s+(?:\d+|[ivx]+)\b|(?:Fn|Anm)\.\s*\d+|(?:Bd\.|Band)\s*(?:\d+|[ivx]+)\b|"
             rf"(?:Abb(?:ildung|\.)|Tab(?:elle|\.))\s*\d+[a-z]?\b|{_EDITION_PAGES}"
         ),
@@ -1729,6 +1732,10 @@ class _Rules:
         # a join word before and after a removal, which would read side by side (#628); an
         # "&" may be glued to the removal's end: "it &(Lee, 2019)& more" (#1286)
         either = words.join_words
+        # "Smith (2019) and " before a bracket (#2900)
+        self.joined_after_years = re.compile(
+            rf"\((?P<years>[^()\[\]]*)\)(?:\[[^()\[\]]*\])?,?\s+(?:{either})\s+\Z"
+        )
         self.join_after = re.compile(rf"(?:\s+(?:{either})|&)(?!\w)", re.IGNORECASE)
         self.join_before = re.compile(rf"\s+({either})\s*\Z", re.IGNORECASE)
         self._paired: set[int] = set()  # the later brackets of lists, this look only
@@ -3415,7 +3422,15 @@ class _Rules:
         or a word that needs two items ("between", "both", "either"; #624 ruling) makes
         needed reads each citation in printed order, the names kept (D-173). `produced`
         holds each root's edits; one pass over the roots."""
-        heads = [node for node in roots if node.open not in self._paired]
+        # a page bracket that goes with the citation before it is no bracket of a run: "Smith
+        # (2022)[p. 8], and (Lee, 2020)" (#2900)
+        heads, reach = [], 0
+        for node in roots:
+            glued = node.close < reach and not produced[node.open]
+            if node.open not in self._paired and not glued:
+                heads.append(node)
+            for edit in produced[node.open]:
+                reach = max(reach, edit[1])
         for node in heads:
             if node.open not in self._run_items and not produced[node.open]:
                 # it stays as printed, so a join word to an aside run goes with the run (#2141)
@@ -4738,7 +4753,22 @@ class _Rules:
         if self._previous_word(text, position) in self.words.nouns:
             return True
         before = _before(text, position)
-        return self.short_pointer.search(before) is not None or self._verb_object(before)
+        return (
+            self.short_pointer.search(before) is not None
+            or self._verb_object(before)
+            or self._joined_to_a_named(text, position)
+        )
+
+    def _joined_to_a_named(self, text: str, position: int) -> bool:
+        """True if a join word before a position ties it to a citation whose name the sentence
+        says: "shown by Smith (2019) and (Jones, 2020)", whose "and" would hang (#2900)."""
+        before = _before(text, position)
+        joined = self.joined_after_years.search(before)
+        return (
+            joined is not None
+            and self._years_only(joined["years"])
+            and bool(self._names_before(text, position - len(before) + joined.start()))
+        )
 
     def _noun_led(self, before: str) -> bool:
         """True if `before`, the text before a lowercase "reference" that a numeric citation

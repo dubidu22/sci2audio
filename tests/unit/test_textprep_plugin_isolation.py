@@ -19,6 +19,7 @@ from pathlib import Path
 
 import broken_text_plugins as broken
 import pytest
+from frozen_heap import heap_frozen
 
 from sci2audio.app import JobRunner, JobSettings
 from sci2audio.core import BlockKind
@@ -92,7 +93,8 @@ def start_quiet(monkeypatch: pytest.MonkeyPatch, bound: float = 10.0) -> None:
 def calls(monkeypatch):
     start_quiet(monkeypatch)
     broken.CALLS.clear()
-    yield broken.CALLS
+    with heap_frozen():
+        yield broken.CALLS
     broken.CALLS.clear()
     # what this test let go ends here, while monkeypatch still holds the guard's state: a
     # breeding worker sets `_breeding_failed`, and one let go may do so as it ends

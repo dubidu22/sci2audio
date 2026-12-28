@@ -79,6 +79,7 @@ from sci2audio.app.job import (
     read_document,
 )
 from sci2audio.app.lock import HeldFolder, work_folder_lock
+from sci2audio.app.personal import personal_data, recorded_personal
 from sci2audio.app.playable import RECORD as CHAPTER_RECORD
 from sci2audio.app.playable import (
     ChapterRecord,
@@ -131,9 +132,12 @@ from sci2audio.output.ffmpeg import LOCAL_ONLY
 from sci2audio.textprep import (
     BUILT_IN_STEPS,
     DEFAULT_MAX_CHARS,
+    Category,
     TextStep,
     Utterance,
 )
+from sci2audio.textprep.acronyms import matching_entries
+from sci2audio.textprep.personal import Abbreviation
 from sci2audio.voices import (
     Engine,
     EngineError,
@@ -672,6 +676,7 @@ def run_audio_job(
     held: HeldFolder | None = None,
     again: bool = False,
     earlier: Collection[RecordedFile] = (),
+    personal: tuple[Abbreviation, ...] = (),
 ) -> AudioJob:
     """Turn `source` into an audiobook in the output folder; see the module docstring.
 
@@ -750,6 +755,7 @@ def run_audio_job(
         if keep_settings and same:
             assert record is not None  # noqa: S101 (same implies a record)
             given = settings
+            personal = _kept_personal(record)
             settings, output_settings, steps = _kept(record, settings, output_settings, steps)
             _check_voice_name(settings, voice)
             if settings.language != given.language:  # the layout follows the language
@@ -769,7 +775,12 @@ def run_audio_job(
                 "run the voice download for that language"
             )
         book = book_info(document)
-        made = MadeWith.for_run(settings, voice, voice_id, output_settings, book)
+        personal = (
+            ()
+            if Category.ACRONYMS in settings.switched_off
+            else matching_entries(document, personal)
+        )
+        made = MadeWith.for_run(settings, voice, voice_id, output_settings, book, personal)
         key = made.key
         chosen, ignored = selected(find_chapters(document), settings.chapters)
         order = reading_order(chosen)
@@ -792,7 +803,9 @@ def run_audio_job(
         # would be paid for and never heard
         asks = whole.verdict is not BookVerdict.FINISHED
         chooser = _chooser(settings, work, decider if asks else None, tell, cancel)
-        result = prepare_script(document, settings, steps, max_chars, chooser=chooser)
+        result = prepare_script(
+            document, settings, steps, max_chars, chooser=chooser, personal=personal
+        )
         _check_cancel(cancel)  # a cancel while the decider was asked: its answers are kept
         # the union holds only chapters the document has: the numbers it does not have are
         # the person's choice, reported as in a fresh run (#810)
@@ -1130,6 +1143,19 @@ def _noted_earlier(
     return tuple(ReplacedFile(f) for f in dict.fromkeys(files) if bare_name(f.name))
 
 
+def _kept_personal(record: ChapterRecord) -> tuple[Abbreviation, ...]:
+    try:
+        return recorded_personal(record.made or {})
+    except ValueError as error:
+        raise OutputExistsError("Cannot read the book's abbreviation choices") from error
+
+
+def kept_personal(work: Path) -> tuple[Abbreviation, ...]:
+    """The matching meanings stored with the chapters whose script is being finished."""
+    record = read_record(work)
+    return _kept_personal(record) if record is not None else ()
+
+
 def kept_settings(work: Path, settings: JobSettings) -> JobSettings:
     """The settings the project's chapters were made with, read from the working folder's
     record (#783): only `settings`' chapter choice and output folder are kept from it. The
@@ -1166,6 +1192,7 @@ def finished_audiobook(
     steps: Sequence[TextStep] = BUILT_IN_STEPS,
     max_chars: int = DEFAULT_MAX_CHARS,
     held: HeldFolder | None = None,
+    personal: tuple[Abbreviation, ...] = (),
 ) -> tuple[int, ...] | None:
     """The chapters of the finished audiobook in place, in the order it reads them, when it
     is what this run would make: the record finished, this book's, made with the same
@@ -1187,6 +1214,7 @@ def finished_audiobook(
         if record is None or not _finished_record(record):
             return None
         if keep_settings:
+            personal = _kept_personal(record)
             settings, output_settings, steps = _kept(record, settings, output_settings, steps)
         out_folder = (settings.output_folder or source.absolute().parent).absolute()
         document = _named_as_made(read_document(source, settings, progress), record, out_folder)
@@ -1194,7 +1222,12 @@ def finished_audiobook(
         book = book_info(document)
         output_settings = replace(output_settings or JOB_OUTPUT, subtitles=settings.subtitles)
         voice_id = voice.voice_for(settings.voice, document_language(document))
-        made = MadeWith.for_run(settings, voice, voice_id, output_settings, book)
+        personal = (
+            ()
+            if Category.ACRONYMS in settings.switched_off
+            else matching_entries(document, personal)
+        )
+        made = MadeWith.for_run(settings, voice, voice_id, output_settings, book, personal)
         chosen, _ = selected(find_chapters(document), settings.chapters)
         vouched = _vouched(record)
         this_book = _same_book(record, book, out_folder)
@@ -1223,7 +1256,12 @@ def finished_audiobook(
         settings = replace(settings, chapters=record.planned)
         # the audiobook was made with the answers stored then; asking is the audio job's
         result = prepare_script(
-            document, settings, steps, max_chars, chooser=stored_only(settings, work)
+            document,
+            settings,
+            steps,
+            max_chars,
+            chooser=stored_only(settings, work),
+            personal=personal,
         )
         voices = (voice, voice_id)
         job = (settings, output_settings)
@@ -1876,6 +1914,7 @@ def _record(
         "sci2audio": __version__,
         "source": {"name": source.name, "format": str(source.format), "sha256": source.sha256},
         "settings": record_form(settings),
+        **personal_data(result.context.personal),
         "engine": voice.engine_of(voice_id),
         "engine_version": voice.version_of(voice_id),
         "voice": voice_id,
