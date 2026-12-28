@@ -15035,3 +15035,26 @@ expected = [
     "This was shown by Smith.",
     "Smith showed it, and it holds.",
 ]
+
+[[case]]
+id = "en-roman-part-numbers-times-a-week-and-half-years"
+audit = 0
+issue = 2898
+language = "en"
+goal = "A part number that opens with a Roman numeral, times a week and a number and a half before a hyphen (#2898)"
+blocks = [
+    { kind = "paragraph", text = "Section IV.2 shows it, as Sections II.1 and II.3 do." },
+    { kind = "paragraph", text = "See Chapter II.3.1 and §IV.2." },
+    { kind = "paragraph", text = "Fig. III.4 and Table II.1 show it." },
+    { kind = "paragraph", text = "They met 3x/week, then 3×/day." },
+    { kind = "paragraph", text = "They met 3-4x/week." },
+    { kind = "paragraph", text = "A 2 1/2-year-old child in a 1½-hour session." },
+]
+expected = [
+    "Section 4.2 shows it, as Sections 2.1 and 2.3 do.",
+    "See Chapter 2.3.1 and §4.2.",
+    "Figure 3.4 and Table 2.1 show it.",
+    "They met 3 times per week, then 3 times per day.",
+    "They met 3 to 4 times per week.",
+    "A 2 and a half-year-old child in a 1 and a half-hour session.",
+]

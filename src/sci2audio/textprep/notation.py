@@ -754,7 +754,9 @@ _FRACTION_SIGNS = {
 _MIXED = re.compile(
     r"(?<![\w.,/:^\u2013\u2212-])(?<!\d )(?P<whole>[1-9]\d?)"
     rf"(?:[ \u00a0]?(?P<sign>[{''.join(_FRACTION_SIGNS)}])|[ \u00a0](?P<n>[1-7])/(?P<d>[2348]))"
-    r"(?![\w/:\u207a\u207b^-]|[.,]\d)"
+    # before a hyphen in "2 1/2-year-old", "2\u00bd-j\u00e4hrig" (#2898)
+    r"(?![\w/:\u207a\u207b^]|-(?!(?:year|month|week|day|hour|minute|mile|inch|foot|fold)(?!\w)"
+    r"|(?:j\u00e4hrig|monatig|w\u00f6chig|t\u00e4gig|st\u00fcndig|min\u00fctig|fach))|[.,]\d)"
 )
 
 
@@ -970,6 +972,50 @@ def roman_candidates(
             words = slash if sep == "/" else dash
             reason = f'"{sep}" between Roman numerals read as "{words.strip()}"'
             found.append(Candidate(start, end, words, reason))
+    return found
+
+
+# "Section IV.2", "Kap. IV.2 und IV.3" (#2898): the numbers of a part, whose first is Roman
+_PART_LABELS = {
+    "en": r"[Ss]ections?|[Cc]hapters?|[Pp]arts?|[Tt]ables?|[Ff]igures?|[Aa]ppendix|[Tt]heorems?"
+    r"|[Ll]emmas?|[Pp]ropositions?|[Cc]orollary|[Dd]efinitions?|[Ee]quations?"
+    r"|(?:[Ss]ects?|[Ss]ecs?|[Cc]h|[Cc]hap|[Ff]igs?|[Tt]abs?|[Aa]pp|[Ee]qs?)\.",
+    "de": r"Abschnitten?|Abschnitte?|Kapiteln?|Tabellen?|Abbildung(?:en)?|Anhang|Teil|Satz"
+    r"|Definition|Beispiel|Gleichung(?:en)?|Formel|(?:Abb|Tab|Kap|Abschn|Anh|Gl)\.",
+}
+
+
+@cache
+def _part_numbers(language: str) -> re.Pattern[str]:
+    number = rf"{ROMAN}(?:\.\d{{1,2}}){{1,3}}"
+    joint = r"und|oder|bis" if language == "de" else r"and|or|to"
+    sign = "" if language == "de" else r"|(?<!\u00a7)(?<!\u00a7\s)\u00a7"
+    return re.compile(
+        rf"(?:(?<![\w.-])(?:{_PART_LABELS[language]}){sign})[ \u00a0]?"
+        rf"(?P<run>{number}(?:(?:,? (?:{joint}) |, ?|[\u2013-]){number})*)"
+        r"(?![\w%/:^\u00b0\u00d7\u207a\u207b\u2013-]|[.,]\d"
+        r"| ?[%\u00b0\u00d7])"
+    )
+
+
+_PART_PIECE = re.compile(rf"(?P<number>(?P<numeral>{ROMAN})(?P<rest>[.\d]+))|(?P<dash>[\u2013-])")
+
+
+def part_numbers(text: str, language: str) -> list[Candidate]:
+    """Each part number that opens with a Roman numeral, in digits (`_PART_LABELS`)."""
+    found = []
+    for match in _part_numbers(language).finditer(text):
+        for piece in _PART_PIECE.finditer(match["run"]):
+            at = match.start("run")
+            if piece["dash"]:
+                words = " bis " if language == "de" else " to "
+            elif value := roman_value(piece["numeral"]):
+                rest = piece["rest"]
+                words = f"{value}{rest.replace('.', ' Punkt ') if language == 'de' else rest}"
+            else:
+                break
+            reason = f'"{piece.group()}" read as "{words.strip()}"'
+            found.append(Candidate(at + piece.start(), at + piece.end(), words, reason))
     return found
 
 
