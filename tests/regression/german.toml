@@ -8731,6 +8731,19 @@ expected = [
 ]
 
 [[case]]
+id = "de-undated-after-link"
+audit = 0
+issue = 2262
+goal = "The citation takes the full stop only when the leading link changes its context."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "https://example.org/daten, = (Müller, o. J.). Die" },
+    { kind = "paragraph", text = "x, = (Müller, o. J.). Die" },
+    { kind = "paragraph", text = "x, = (Müller, 2019). Die" },
+]
+expected = ["gleich Die", "x, =. Die", "x, =. Die"]
+
+[[case]]
 id = "de-sign-removal-nested"
 audit = 0
 issue = 2272
@@ -8742,6 +8755,18 @@ blocks = [
 expected = [
     "x ≤ / Tabelle.",
 ]
+
+[[case]]
+id = "de-derivation-past-signs"
+audit = 0
+issue = 2280
+goal = "A final numeric citation after three signs does not hide the operand."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Eine Ablei​tung endet." },
+    { kind = "paragraph", text = "A ∗⇒[1]=>⇒⇒[1]AAAA" },
+]
+expected = ["Eine Ableitung endet.", "A ergibt in mehreren Schritten =>⇒⇒AAAA"]
 
 [[case]]
 id = "de-sign-removal-arrow"
