@@ -791,6 +791,23 @@ def _is_dates_year(text: str, number: re.Match[str], unit: str, language: str) -
 _INITIALS = re.compile(r"(?P<name>[EGMPT]J|MN|PB)(?=\s[A-Z][a-z])")
 
 
+# "para. 2 cl. 1" is a clause, "50 fl. und 3 kr." guilders and kreuzers (#2962)
+_CLAUSE = re.compile(r"cls?\.\s\d")
+_REFERENCE = re.compile(
+    r"(?:\u00a7|(?<!\w)(?:para|art|sec|sched|abs|s)(?:s?\.|agraphs?|icles?|tions?|ule|atz)|Artikel)"
+    r"\s\Z",
+    re.IGNORECASE,
+)
+_GUILDERS = re.compile(r"fl\.\s(?:[a-z\u00e4\u00f6\u00fc]|\d+\s(?:kr|Kr|x|\u00df))")
+
+
+def _is_no_unit(text: str, number: int, start: int, language: str) -> bool:
+    """True if the letters at `start` are a clause or old money."""
+    if _CLAUSE.match(text, start):
+        return _REFERENCE.search(text, max(0, number - 12), number) is not None
+    return language == "de" and _GUILDERS.match(text, start) is not None
+
+
 def _initial_after_year(text: str, number: re.Match[str], start: int, language: str) -> bool:
     """True if the letter at `start` is an initial after a year: "In 2019 A. Smith wrote" is no
     "2019 amperes" (#2199). A word that opens a sentence is no name, so "bis 2000 V. Danach"
@@ -997,6 +1014,7 @@ def _found(text: str, table: _Table, editions: bool = False) -> Iterator[Reading
             start in listed_starts
             or _is_dates_year(text, match, text[start:end], table.language)
             or _initial_after_year(text, match, start, table.language)
+            or _is_no_unit(text, match.start(), start, table.language)
         ):
             continue
         units_found.append((start, end))

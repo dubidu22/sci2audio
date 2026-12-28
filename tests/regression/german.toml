@@ -7474,7 +7474,7 @@ expected = [
     "Es dauert 5 h.u.a. lang.",
     "Es waren 5 m.u.a. hier.",
     "Es waren 5 g.u.a. hier.",
-    "Siehe Randnummer 5 m.w.N. dazu.",
+    "Siehe Randnummer 5 mit weiteren Nachweisen dazu.",
     "Es waren 0 Komma 0 5 siehe unten hier.",
     "Es waren 5 siehe oben hier.",
     "Es ist Seite 5 meines Erachtens richtig.",
@@ -13377,6 +13377,66 @@ expected = [
     "Die Arbeit ist wissenschaftlich. Danach kam mehr.",
     "Zeitschr. f. Phys. Chem. 12, 3.",
     "Die medizinischen Daten stimmen.",
+]
+
+[[case]]
+id = "de-gulden-befunde-und-loesungen"
+audit = 0
+issue = 2962
+language = "de"
+goal = "Old money is no femtolitre, and case notes and solutions are read in full (#2962)."
+blocks = [
+    { kind = "paragraph", text = "Er zahlte 50 fl. und 3 kr." },
+    { kind = "paragraph", text = "Er zahlte 50 fl. 3 kr. im Mai." },
+    { kind = "paragraph", text = "Das MCV lag bei 90 fl." },
+    { kind = "paragraph", text = "Das MCV lag bei 90 fl. Danach kam mehr." },
+    { kind = "paragraph", text = "Er nahm 5 mg b. Bed. ein." },
+    { kind = "paragraph", text = "Die Pat. war o. B. bei Aufnahme." },
+    { kind = "paragraph", text = "Er ist 65-j. und gesund." },
+    { kind = "paragraph", text = "Nach der Op. am Knie ging es ihm gut." },
+    { kind = "paragraph", text = "Die Unters. war normal." },
+    { kind = "paragraph", text = "Mit verd. Salzsäure und wäss. Lösung." },
+    { kind = "paragraph", text = "Die ges. NaCl-Lösung war kalt." },
+    { kind = "paragraph", text = "Die ges. Menge stimmt." },
+]
+expected = [
+    "Er zahlte 50 Gulden und 3 Kreuzer.",
+    "Er zahlte 50 Gulden 3 Kreuzer im Mai.",
+    "Das MCV lag bei 90 Femtoliter.",
+    "Das MCV lag bei 90 Femtoliter. Danach kam mehr.",
+    "Er nahm 5 Milligramm bei Bedarf ein.",
+    "Die Patientin war ohne Befund bei Aufnahme.",
+    "Er ist 65-jährig und gesund.",
+    "Nach der Operation am Knie ging es ihm gut.",
+    "Die Untersuchung war normal.",
+    "Mit verdünnter Salzsäure und wässriger Lösung.",
+    "Die gesättigte NaCl-Lösung war kalt.",
+    "Die ges. Menge stimmt.",
+]
+
+[[case]]
+id = "de-ansichten-und-nachweise"
+audit = 0
+issue = 2962
+language = "de"
+goal = "Short forms of legal texts are read in full (#2962)."
+blocks = [
+    { kind = "paragraph", text = "Vgl. Müller, S. 5 m. w. N." },
+    { kind = "paragraph", text = "Die a. A. überzeugt nicht." },
+    { kind = "paragraph", text = "A. A. ist Müller." },
+    { kind = "paragraph", text = "A. A. Müller kam." },
+    { kind = "paragraph", text = "I. V. m. § 5 gilt das." },
+    { kind = "paragraph", text = "Der Kl. und der Bekl. stritten." },
+    { kind = "paragraph", text = "Das kostet 5 Rp. Danach kam mehr." },
+]
+expected = [
+    "Vergleiche Müller, Seite 5 mit weiteren Nachweisen.",
+    "Die andere Ansicht überzeugt nicht.",
+    "Anderer Ansicht ist Müller.",
+    "A. A. Müller kam.",
+    "In Verbindung mit § 5 gilt das.",
+    "Der Kläger und der Beklagte stritten.",
+    "Das kostet 5 Rappen. Danach kam mehr.",
 ]
 
 [[case]]

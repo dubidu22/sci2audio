@@ -121,6 +121,11 @@ _TITLED = (
 _PLAINLY_TITLED = (
     r"(?<![\w.])(?P<short>{title}\.\s)(?=(?:[A-Z]\.\s?){{0,2}}[A-Z][\w'\u2019-]*[a-z](?!\w))"
 )
+# a paragraph or an article a clause belongs to: "\u00a7 5 para. 2 cl. 1" (#2962)
+_REFERRED = (
+    r"(?:\u00a7|\b[Pp]ara(?:s?\.|graphs?)|\b[Aa]rt(?:s?\.|icles?)|\b[Ss]ec(?:\.|tions?)|\b[Ss]\."
+    r"|\b[Ss]ched(?:ule|\.))\s[\w()]+,?\s"
+)
 _TAKEN = r"(?=\s(?:[bt]\.i|q|p\.o|daily|twice|once|every))"
 # "the approx. date" is an adjective, "approx. 5 km" none
 _APPROXIMATE = re.compile(
@@ -364,6 +369,63 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\b(?:[Tt]he|in)\s(?P<short>vol\.)(?=\sof\s(?:the|an?)\s)"), "volume"),
     (re.compile(r"\b(?:[Tt]he|in)\s(?P<short>dia\.)(?=\sof\s)"), "diameter"),
     (re.compile(r"(?<=\d)\smi(?P<short>\.)(?=\s(?:[NS]{1,2}[EW]|[NSEW]|[EW][NS][EW])\sof\s)"), ""),
+    # clauses, chemistry and case notes (#2962)
+    (re.compile(rf"{_REFERRED}(?P<short>cl\.)(?=\s\d)"), "clause"),
+    (re.compile(rf"{_REFERRED}(?P<short>cls\.)(?=\s\d)"), "clauses"),
+    (re.compile(r"(?<![\w.])(?P<short>paras\.)(?=\s\d)"), "paragraphs"),
+    (re.compile(r"(?<![\w.])(?P<short>reg\.)(?=\s(?:[Nn]o\.|[Nn]umber))"), "registration"),
+    (re.compile(r"(?<![\w.])(?P<short>Reg\.)(?=\s(?:[Nn]o\.|[Nn]umber))"), "Registration"),
+    (
+        re.compile(
+            r"\d(?P<short>[ -]yo)"
+            r"(?=\s(?:\w+\s)?(?:man|woman|male|female|boy|girl|patient|lady|gentleman|child)(?!\w))"
+        ),
+        "-year-old",
+    ),
+    (re.compile(r"\d\s(?P<short>gtts?\.)(?=\s[a-z])"), "drops"),
+    (re.compile(r"\d\s(?P<short>gtts?)(?![\w.])"), "drops"),
+    (re.compile(r"(?<![\w.])(?P<short>Hx)(?=\sof\s)"), "History"),
+    (re.compile(r"(?<![\w.])(?P<short>hx)(?=\sof\s)"), "history"),
+    (re.compile(r"\b(?:[Tt]he|[Aa]|[Hh]is|[Hh]er|[Ff]inal)\s(?P<short>[Dd]x)(?!\w)"), "diagnosis"),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>conc\.\s)(?=(?:HCl|HNO|HF|HBr|H2SO|H\u2082SO|H3PO|NH3|NH4OH|hydrochloric|nitric|sul(?:f|ph)uric|acetic|aqueous|ammonia))"
+        ),
+        "concentrated ",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>sat\.\s)(?=(?:aq\.|aqueous|brine|solutions?|[A-Z][A-Za-z]*\d|NaCl|NaOH|HCl|KCl|KOH|LiCl|\w+\ssolutions?))"
+        ),
+        "saturated ",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>satd\.\s)(?=(?:aq\.|aqueous|brine|solutions?|[A-Z][A-Za-z]*\d|NaCl|NaOH|HCl|KCl|KOH|LiCl|\w+\ssolutions?))"
+        ),
+        "saturated ",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>aq\.\s)(?=(?:phases?|layers?|solutions?|extracts?|medi(?:um|a)|buffers?|workup|[A-Z][A-Za-z]*\d|NaCl|NaOH|HCl|KCl|KOH|LiCl)(?!\w))"
+        ),
+        "aqueous ",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>org\.\s)(?=(?:phases?|layers?|solvents?|extracts?|chemistry|compounds?|carbon)(?!\w))"
+        ),
+        "organic ",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>mol\.\s?wt\.)(?=\s[a-z(=\d]|[,;)])"), "molecular weight"),
+    (re.compile(r"(?<![\w.])(?P<short>Calcd\.?)(?=\s(?:for|\())"), "Calculated"),
+    (re.compile(r"(?<![\w.])(?P<short>calcd\.?)(?=\s(?:for|\())"), "calculated"),
+    (re.compile(r"(?:\u00b0C|Celsius)\s\((?P<short>dec\.)(?=\))"), "with decomposition"),
+    (re.compile(r"\b(?:[Aa]t|to)\s(?P<short>r\.\s?t\.)(?=\s[a-z(]|[,;)])"), "room temperature"),
+    (
+        re.compile(r"\b(?:by|rose|fell|up|down|cut)\s(?:about\s)?\d{1,3}(?P<short>\sbps)(?!\w)"),
+        " basis points",
+    ),
     # everyday words (#2960)
     (re.compile(r"\b[Tt]he\s(?P<short>pop\.)(?=\sof\s)"), "population"),
     (re.compile(r"\b[Tt]he\s(?P<short>trans\.)(?=\s(?:of|by|is|was)\s)"), "translation"),
@@ -1187,6 +1249,75 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
         ),
         "Patientin",
     ),
+    # old money, case notes and the law (#2962)
+    (
+        re.compile(r"\d\s(?P<short>fl\.)(?=\s(?:[a-z\u00e4\u00f6\u00fc]|\d+\s(?:kr|Kr|x|\u00df)))"),
+        "Gulden",
+    ),
+    (
+        re.compile(
+            r"(?:Gulden|fl\.),?\s(?:und\s)?\d+\s(?P<short>kr\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d]|[,;)])"
+        ),
+        "Kreuzer",
+    ),
+    (
+        re.compile(
+            r"(?:Gulden|fl\.),?\s(?:und\s)?\d+\s(?P<short>kr)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"
+        ),
+        "Kreuzer",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>b\.\s?Bed\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d]|[,;)])"),
+        "bei Bedarf",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>b\.\s?Bed)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"),
+        "bei Bedarf",
+    ),
+    (
+        re.compile(
+            r"\b(?:war|waren|ist|sind|weiter|Befund|weitgehend|klinisch|sonst)\s(?P<short>o\.\s?B\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d]|[,;)])"
+        ),
+        "ohne Befund",
+    ),
+    (
+        re.compile(
+            r"\b(?:war|waren|ist|sind|weiter|Befund|weitgehend|klinisch|sonst)\s(?P<short>o\.\s?B)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"
+        ),
+        "ohne Befund",
+    ),
+    (re.compile(r"\d(?P<short>-j\.)(?=\s[a-z\u00e4\u00f6\u00fc(]|[,;)])"), "-j\u00e4hrig"),
+    (re.compile(r"(?<![\w.])(?P<short>Bds\.)(?=\s[a-z\u00e4\u00f6\u00fc])"), "Beidseits"),
+    (
+        re.compile(r"(?<![\w.])(?P<short>m\.\s?w\.\s?N\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d]|[,;)])"),
+        "mit weiteren Nachweisen",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>m\.\s?w\.\s?N)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"),
+        "mit weiteren Nachweisen",
+    ),
+    (re.compile(r"\b[Dd]ie\s(?P<short>a\.\s?A\.)(?=\s[a-z\u00fc(]|[,;)])"), "andere Ansicht"),
+    (
+        re.compile(r"\b(?:[Dd]er|[Ee]iner)\s(?P<short>a\.\s?A\.)(?=\s[a-z\u00fc(]|[,;)])"),
+        "anderen Ansicht",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>a\.\s?A\.)(?=\s(?:ist|sind|war|aber|noch|wohl)(?!\w))"),
+        "anderer Ansicht",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>A\.\s?A\.)(?=\s(?:ist|sind|war|aber|noch|wohl)(?!\w))"),
+        "Anderer Ansicht",
+    ),
+    (re.compile(r"\d\s(?P<short>a\.\s?E\.)(?=\s[a-z\u00fc(]|[,;)])"), "am Ende"),
+    (
+        re.compile(r"(?<![\w.])(?P<short>I\.\s?V\.\s?m\.)(?=\s(?:\u00a7|Art|Abs|Paragraf))"),
+        "In Verbindung mit",
+    ),
+    (re.compile(r"\b(?:[Dd]er|[Dd]ie)\s(?P<short>Bekl\.)(?=\s[a-z\u00fc(]|[,;)])"), "Beklagte"),
+    (re.compile(r"\b(?:[Dd]e[mns])\s(?P<short>Bekl\.)(?=\s[a-z\u00fc(]|[,;)])"), "Beklagten"),
+    (re.compile(r"\d\s(?P<short>Rp\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d]|[,;)])"), "Rappen"),
+    (re.compile(r"\d\s(?P<short>Rp)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"), "Rappen"),
     # everyday words after an article, and names (#2960)
     (
         re.compile(
@@ -1210,6 +1341,10 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
             ("Slg", "Sammlung"),
             ("Lfg", "Lieferung"),
             ("Bibl", "Bibliothek"),
+            ("Beh", "Behandlung"),
+            ("Unters", "Untersuchung"),
+            ("Th", "Therapie"),
+            ("Op", "Operation"),
             ("\u00dcbers", "\u00dcbersetzung"),
         )
     ),
@@ -2436,6 +2571,11 @@ _OF_THE = (
     r"(?:(?:\s(?:und|bis|oder|u\.)\s|\s?[\u2013-]\s?)\d{1,2}\.)?\s"
 )
 # "die pH-abh. Aktivit\u00e4t", "mo. u. mi." (#2950)
+# "die ges. NaCl-L\u00f6sung": saturated, where "ges." is mostly "gesamt" (#2962)
+_SATURATED = re.compile(
+    r"(?<![\w.])ges\.\s(?=(?:[\w\u2080-\u2089]+-)?L\u00f6sung|Kochsalz"
+    r"|(?:NaCl|NaHCO|NH4Cl|K2CO|KCl|w\u00e4ss))"
+)
 # "die med. Daten", but "Dr. med. Meier" (#2960)
 _MEDICAL = re.compile(rf"(?<![\w.])(?<!Dr\.\s)(?<!Doktor\s)med\.\s(?={_A_NAME})")
 _DEPENDING = re.compile(r"(?<![\w-])[\w-]+-(?P<short>abh\.\s)(?=[A-Z\u00c4\u00d6\u00dc])")
@@ -3104,6 +3244,12 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
                 declined("abh\u00e4ngige", text, m.start(), m.end() - 1) + " ",
             )
             for m in _DEPENDING.finditer(text)
+        ]
+        found += [
+            ShortForm(
+                m.start(), m.end(), declined("ges\u00e4ttigte", text, m.start(), m.end() - 1) + " "
+            )
+            for m in _SATURATED.finditer(text)
         ]
         found += [
             ShortForm(

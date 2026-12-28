@@ -862,6 +862,39 @@ exact_case = true
 declined = true
 ends_before_opener = true
 
+# solutions (#2962)
+[[abbreviation]]
+printed = ["wäss."]
+reads = "wässrig"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["wässr."]
+reads = "wässrig"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["verd."]
+reads = "verdünnt"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["sinngem."]
+reads = "sinngemäß"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
 # an edition and its editor (#2721)
 [[abbreviation]]
 printed = ["überarb."]

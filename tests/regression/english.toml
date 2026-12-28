@@ -15090,6 +15090,66 @@ expected = [
 ]
 
 [[case]]
+id = "clauses-and-doses-by-route"
+audit = 0
+issue = 2962
+language = "en"
+goal = "A clause after its paragraph is no centilitre, and the route of a dose is read after given (#2962)."
+blocks = [
+    { kind = "paragraph", text = "See § 5 para. 2 cl. 1." },
+    { kind = "paragraph", text = "See art. 5 cl. 2 of the Act." },
+    { kind = "paragraph", text = "See paras. 3-5." },
+    { kind = "paragraph", text = "It has reg. no. 12345." },
+    { kind = "paragraph", text = "The 33 cl bottle and 5 cl of rum." },
+    { kind = "paragraph", text = "The bottle holds 33 cl. It is full." },
+    { kind = "paragraph", text = "It was given s.c. and i.v. twice." },
+    { kind = "paragraph", text = "It was given i.v. Then he slept." },
+    { kind = "paragraph", text = "A 65-yo man came." },
+    { kind = "paragraph", text = "He got 2 gtt. in each eye." },
+    { kind = "paragraph", text = "Hx of MI was noted." },
+]
+expected = [
+    "See § 5 paragraph 2 clause 1.",
+    "See article 5 clause 2 of the Act.",
+    "See paragraphs 3 to 5.",
+    "It has registration no. 12345.",
+    "The 33 centilitres bottle and 5 centilitres of rum.",
+    "The bottle holds 33 centilitres. It is full.",
+    "It was given subcutaneously and intravenously twice.",
+    "It was given intravenously. Then he slept.",
+    "A 65-year-old man came.",
+    "He got 2 drops in each eye.",
+    "History of MI was noted.",
+]
+
+[[case]]
+id = "solutions-and-melting-points"
+audit = 0
+issue = 2962
+language = "en"
+goal = "Short forms of the chemical laboratory are read in full before what they name (#2962)."
+blocks = [
+    { kind = "paragraph", text = "We added 5 mL conc. HCl dropwise." },
+    { kind = "paragraph", text = "The aq. phase and the org. phase were split." },
+    { kind = "paragraph", text = "The sat. NaCl solution was cold." },
+    { kind = "paragraph", text = "He sat. The dog ran." },
+    { kind = "paragraph", text = "The mol. wt. is 180 g/mol." },
+    { kind = "paragraph", text = "It melts at 120 °C (dec.)." },
+    { kind = "paragraph", text = "Calcd. for C6H12O6: 180.16." },
+    { kind = "paragraph", text = "It rose 25 bps to 3%." },
+]
+expected = [
+    "We added 5 millilitres concentrated HCl dropwise.",
+    "The aqueous phase and the organic phase were split.",
+    "The saturated NaCl solution was cold.",
+    "He sat. The dog ran.",
+    "The molecular weight is 180 grams per mole.",
+    "It melts at 120 degrees Celsius (with decomposition).",
+    "Calculated for C6H12O6: 180.16.",
+    "It rose 25 basis points to 3%.",
+]
+
+[[case]]
 id = "everyday-nouns-and-adverbs"
 audit = 0
 issue = 2960
