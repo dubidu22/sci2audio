@@ -13450,6 +13450,85 @@ expected = [
 ]
 
 [[case]]
+id = "de-short-forms-of-money"
+audit = 0
+issue = 2970
+language = "de"
+goal = "Currencies and yearly prices are read in full (#2970)."
+blocks = [
+    { kind = "paragraph", text = "Es kostet 5 Mio. US-$ und 3 Mrd. A$." },
+    { kind = "paragraph", text = "Es kostet 5 TEUR und 3 MEUR im Jahr." },
+    { kind = "paragraph", text = "Es kostet 5 Rbl. und 3 Kop. dort." },
+    { kind = "paragraph", text = "Es kostet 50 Ct. und 5 ct pro Stück." },
+    { kind = "paragraph", text = "Es kostet 5 €/Mon. und 60 €/J. im Schnitt." },
+    { kind = "paragraph", text = "Es kostet 60 €/J. im Schnitt." },
+    { kind = "paragraph", text = "Das BIP p. c. lag bei 5.000 $ p. a. im Jahr." },
+]
+expected = [
+    "Es kostet 5 Millionen US-Dollar und 3 Milliarden australische Dollar.",
+    "Es kostet 5 Tausend Euro und 3 Millionen Euro im Jahr.",
+    "Es kostet 5 Rubel und 3 Kopeken dort.",
+    "Es kostet 50 Cent und 5 Cent pro Stück.",
+    "Es kostet 5 Euro pro Monat und 60 Euro pro Jahr im Schnitt.",
+    "Es kostet 60 Euro pro Jahr im Schnitt.",
+    "Das BIP pro Kopf lag bei 5000 Dollar pro Jahr im Jahr.",
+]
+
+[[case]]
+id = "de-short-forms-of-laws-and-papers"
+audit = 0
+issue = 2970
+language = "de"
+goal = "A paper of parliament keeps its number and is no fraction (#2970)."
+blocks = [
+    { kind = "paragraph", text = "Siehe BT-Drs. 19/5 und BR-Drucks. 7/18." },
+    { kind = "paragraph", text = "Siehe BR-Drs. 7/18 und BT-Drucks. 19/5." },
+    { kind = "paragraph", text = "Siehe Drs. 7/18 und Drucks. 7/18." },
+    { kind = "paragraph", text = "Siehe VO (EU) Nr. 5/2016 und RL 95/46/EG." },
+    { kind = "paragraph", text = "Siehe BGBl. I S. 5 und ABl. L 119." },
+    { kind = "paragraph", text = "Es waren 7/18 der Leute da." },
+]
+expected = [
+    "Siehe Bundestagsdrucksache 19/5 und Bundesratsdrucksache 7/18.",
+    "Siehe Bundesratsdrucksache 7/18 und Bundestagsdrucksache 19/5.",
+    "Siehe Drucksache 7/18 und Drucksache 7/18.",
+    "Siehe Verordnung (EU) Nummer 5/2016 und Richtlinie 95/46/EG.",
+    "Siehe Bundesgesetzblatt I Seite 5 und Amtsblatt L 119.",
+    "Es waren 7 von 18 der Leute da.",
+]
+
+[[case]]
+id = "de-short-forms-of-kitchens-and-railways"
+audit = 0
+issue = 2970
+language = "de"
+goal = "Kitchen measures, platforms, towns and faiths are read in full (#2970)."
+blocks = [
+    { kind = "paragraph", text = "Er ist led. und kath. wie sie." },
+    { kind = "paragraph", text = "Er ist ev.-luth. und sie röm.-kath. getauft." },
+    { kind = "paragraph", text = "Man nehme 1 EL Öl, 2 TL Salz und 1 Msp. Zimt." },
+    { kind = "paragraph", text = "Man nehme 1 Bd. Petersilie und 2 St. Eier." },
+    { kind = "paragraph", text = "Man nehme 1 Bd. Goethe und lese." },
+    { kind = "paragraph", text = "Abf. 9.05 Uhr, Ank. 10.10 Uhr, Gl. 5." },
+    { kind = "paragraph", text = "Ank. 10.10 Uhr, Gl. 5." },
+    { kind = "paragraph", text = "Der Zug hält in Frankfurt a. M. und Halle a. d. S. kurz." },
+    { kind = "paragraph", text = "Er kam aus Rothenburg o. d. T. und Freiburg i. Br. her." },
+    { kind = "paragraph", text = "Die Fl. mit 0,75 l kostet 5 €." },
+]
+expected = [
+    "Er ist ledig und katholisch wie sie.",
+    "Er ist evangelisch-lutherisch und sie römisch-katholisch getauft.",
+    "Man nehme 1 Esslöffel Öl, 2 Teelöffel Salz und 1 Messerspitze Zimt.",
+    "Man nehme 1 Bund Petersilie und 2 Stück Eier.",
+    "Man nehme 1 Bd. Goethe und lese.",
+    "Abfahrt 9 Uhr 5, Ankunft 10 Uhr 10, Gleis 5.",
+    "Ankunft 10 Uhr 10, Gleis 5.",
+    "Der Zug hält in Frankfurt am Main und Halle an der Saale kurz.",
+    "Er kam aus Rothenburg ob der Tauber und Freiburg im Breisgau her.",
+    "Die Flasche mit 0 Komma 7 5 Liter kostet 5 Euro.",
+]
+
+[[case]]
 id = "de-short-forms-of-offices-and-orders"
 audit = 0
 issue = 2968

@@ -134,6 +134,12 @@ _BELOW_A_SPECIES = (
     r"(?:(?:subsp\.|ssp\.|subspecies|Subspezies)\s[a-z]+\s(?:(?:and|und)\s)?)?"
 )
 _TAKEN = r"(?=\s(?:[bt]\.i|q|p\.o|daily|twice|once|every))"
+# what a cook measures by the cup and the spoon: "1 c. flour, 2 T. oil" (#2970)
+_IN_A_BOWL = (
+    r"(?=\s(?:(?:of|chopped|grated|brown|white|warm|cold|hot|olive|dried|fresh)\s)*(?:flour|sugar|milk|water|butter|rice|oil|c"
+    r"ream|broth|stock|salt|pepper|oats|honey|vinegar|cocoa|yeast|cinnamon|vanilla|juice|cheese|"
+    r"nuts|raisins|onions?|parsley|soda|starch|yog(?:h)?urt)(?!\w))"
+)
 # what a workshop names by its size: "a 1/2\" bolt", "the 5 in. pipe" (#2968)
 _PARTS_BY_INCH = (
     r"(?:bolts?|screws?|pipes?|holes?|nails?|rods?|tubes?|plates?|drills?|screens?|displays?|gaps?"
@@ -382,6 +388,64 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\b(?:[Tt]he|in)\s(?P<short>vol\.)(?=\sof\s(?:the|an?)\s)"), "volume"),
     (re.compile(r"\b(?:[Tt]he|in)\s(?P<short>dia\.)(?=\sof\s)"), "diameter"),
     (re.compile(r"(?<=\d)\smi(?P<short>\.)(?=\s(?:[NS]{1,2}[EW]|[NSEW]|[EW][NS][EW])\sof\s)"), ""),
+    # money, law, offices and kitchens (#2970)
+    (re.compile(r"\d\s(?P<short>cts\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d]|[,;:)])"), "cents"),
+    (re.compile(r"\d\s(?P<short>cts)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"), "cents"),
+    (
+        re.compile(
+            r"\b(?:GDP|GNP|GNI|[Ii]ncome|[Cc]onsumption|[Ee]missions|[Ss]pending|[Oo]utput)\s(?P<short>p\.\s?c\.)(?!\s?\w\.)(?=\s[a-z(\[]|[,;)])"
+        ),
+        "per capita",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>subsec\.)(?=\s[\d(])"), "subsection"),
+    (re.compile(r"(?<![\w.])(?P<short>subsecs\.)(?=\s[\d(])"), "subsections"),
+    (re.compile(r"(?<![\w.])(?P<short>cls\.)(?=\s\d)"), "clauses"),
+    (
+        re.compile(r"\b(?:[Ss]ee|[Uu]nder|[Ii]n|[Bb]y|[Tt]o|and|of)\s(?P<short>cl\.)(?=\s\d)"),
+        "clause",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>sched\.)(?=\s\d)"), "schedule"),
+    (re.compile(r"(?<![\w.])(?P<short>Sched\.)(?=\s\d)"), "Schedule"),
+    (
+        re.compile(r"\b(?:[Ss]ee|[Uu]nder|[Ii]n|[Bb]y|[Tt]o|and|of)\s(?P<short>Reg\.)(?=\s\d)"),
+        "Regulation",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Reg\.\s)(?=\((?:EU|EC|EEC)\))"), "Regulation "),
+    (re.compile(r"(?<![\w.])(?P<short>Regs\.)(?=\s\d)"), "Regulations"),
+    (re.compile(r"(?<![\w.])(?P<short>Dir\.)(?=\s\d+/\d+)"), "Directive"),
+    (re.compile(r"(?<![\w.])(?P<short>Dir\.\s)(?=\((?:EU|EC|EEC)\))"), "Directive "),
+    (re.compile(r"\b[Tt]he\s(?P<short>Ct\.\sApp\.)(?=\s[a-z])"), "Court of Appeals"),
+    (re.compile(r"\b[Tt]he\s(?P<short>Sup\.\sCt\.)(?=\s[a-z])"), "Supreme Court"),
+    (re.compile(r"\b[Tt]he\s(?P<short>Hon\.\s)(?=(?:[A-Z]\.\s)*[A-Z][a-z])"), "Honourable "),
+    (
+        re.compile(
+            r"(?:\b[a-z]+|,)\s(?P<short>Rep\.\s)(?=[A-Z][a-z]+(?:\s[a-z(\[]|[,;)]|\.?\s*\Z))"
+        ),
+        "Representative ",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Assn\.)(?=\s(?:of|for)\s)"), "Association"),
+    (re.compile(r"(?<![\w.])(?P<short>Natl\.\s)(?=[A-Z])"), "National "),
+    (re.compile(r"\b[Tt]he\s(?P<short>Comm\.)(?=\son\s)"), "Committee"),
+    (re.compile(rf"(?<![\w.,/])1\s(?P<short>[cC]\.){_IN_A_BOWL}"), "cup"),
+    (re.compile(rf"(?<![\w.,/])(?:[2-9]|1\d)\s(?P<short>[cC]\.){_IN_A_BOWL}"), "cups"),
+    (re.compile(rf"(?<![\w.,/])1\s(?P<short>T\.){_IN_A_BOWL}"), "tablespoon"),
+    (re.compile(rf"(?<![\w.,/])(?:[2-9]|1\d)\s(?P<short>T\.){_IN_A_BOWL}"), "tablespoons"),
+    (re.compile(rf"(?<![\w.,/])1\s(?P<short>t\.){_IN_A_BOWL}"), "teaspoon"),
+    (re.compile(rf"(?<![\w.,/])(?:[2-9]|1\d)\s(?P<short>t\.){_IN_A_BOWL}"), "teaspoons"),
+    (
+        re.compile(
+            r"(?<![\w.,])(?:[2-9]|\d\d+)\s(?P<short>sts\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d]|[,;:)])"
+        ),
+        "stitches",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.,])(?:[2-9]|\d\d+)\s(?P<short>sts)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"
+        ),
+        "stitches",
+    ),
+    (re.compile(r"\d\s(?P<short>kts\.?)(?=\s(?:in|of|at|and|from|to|with)(?!\w)|[,;)])"), "knots"),
+    (re.compile(r"\d\s(?P<short>fms?\.)(?=\s(?:of|deep)(?!\w))"), "fathoms"),
     # books, addresses, workshops and computing (#2968)
     (re.compile(r"\bp\.?\s?\d+,\s(?:and\s)?(?P<short>n\.)(?=\s\d)"), "note"),
     (re.compile(r"\bpage\s\d+,\s(?:and\s)?(?P<short>n\.)(?=\s\d)"), "note"),
@@ -1497,6 +1561,79 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
             r"|konnte|musste|gab|berichtete|starb|kam|nahm)(?!\w))"
         ),
         "Patientin",
+    ),
+    # money, law, kitchens and railways (#2970)
+    (re.compile(r"(?<![\w$])(?P<short>US-\$)(?!\w|\s?\d)"), "US-Dollar"),
+    (
+        re.compile(r"(?:\d|Mio\.|Mrd\.|Millionen|Milliarden|Tausend)\s(?P<short>A\$)(?!\w)"),
+        "australische Dollar",
+    ),
+    (
+        re.compile(r"(?:\d|Mio\.|Mrd\.|Millionen|Milliarden|Tausend)\s(?P<short>C\$)(?!\w)"),
+        "kanadische Dollar",
+    ),
+    (re.compile(r"\d\s(?P<short>MEUR)(?!\w)"), "Millionen Euro"),
+    (re.compile(r"\d\s(?P<short>Rbl\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d]|[,;:)])"), "Rubel"),
+    (re.compile(r"\d\s(?P<short>Rbl)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"), "Rubel"),
+    (re.compile(r"\d\s(?P<short>Kop\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d]|[,;:)])"), "Kopeken"),
+    (re.compile(r"\d\s(?P<short>Kop)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"), "Kopeken"),
+    (re.compile(r"\d\s(?P<short>Ct\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d]|[,;:)])"), "Cent"),
+    (re.compile(r"\d\s(?P<short>Ct)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"), "Cent"),
+    (
+        re.compile(
+            r"\b(?:BIP|BSP|BNE|Einkommen|Verbrauch|Konsum|Emissionen)\s(?P<short>p\.\s?c\.)(?!\s?\w\.)(?=\s[a-z(\[]|[,;)])"
+        ),
+        "pro Kopf",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>BT-Dr(?:uck)?s\.)(?=\s(?:Nr\.\s)?\d+/\d+)"),
+        "Bundestagsdrucksache",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>BR-Dr(?:uck)?s\.)(?=\s(?:Nr\.\s)?\d+/\d+)"),
+        "Bundesratsdrucksache",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>LT-Dr(?:uck)?s\.)(?=\s(?:Nr\.\s)?\d+/\d+)"),
+        "Landtagsdrucksache",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Dr(?:uck)?s\.)(?=\s(?:Nr\.\s)?\d+/\d+)"), "Drucksache"),
+    (
+        re.compile(r"(?<![\w.])(?P<short>VO)(?=\s(?:\((?:EU|EG|EWG)\)|Nr\.\s\d|\d+/\d+))"),
+        "Verordnung",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>RL)(?=\s(?:\((?:EU|EG|EWG)\)\s)?\d+/\d+)"), "Richtlinie"),
+    (re.compile(r"(?<![\w.])(?P<short>ABl\.\s)(?=(?:[LC]\s?\d|Nr\.|\d|E[UG]))"), "Amtsblatt "),
+    (
+        re.compile(r"\b(?:ist|war|sind|waren|noch|und|oder)\s(?P<short>led\.)(?=\s[a-z(\[]|[,;)])"),
+        "ledig",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>ev\.-luth\.)(?=\s[a-z\u00fc]|[,;)])"),
+        "evangelisch-lutherisch",
+    ),
+    (re.compile(r"(?<![\w.,])1\s(?P<short>Msp\.\s)(?=[A-Z])"), "Messerspitze "),
+    (re.compile(r"(?:[2-9])\s(?P<short>Msp\.\s)(?=[A-Z])"), "Messerspitzen "),
+    (
+        re.compile(
+            r"\d\s(?P<short>Bd\.\s)(?=(?:Petersilie|Schnittlauch|Dill|Basilikum|Minze|Koriander|Radieschen|Suppengr\u00fcn|Fr\u00fchlingszwiebeln|M\u00f6hren|Kr\u00e4uter)(?!\w))"
+        ),
+        "Bund ",
+    ),
+    (
+        re.compile(
+            r"\d\s(?P<short>St\.\s)(?=(?:Eier|\u00c4pfel|Zwiebeln|Tomaten|Kuchen|Butter|K\u00e4se|Brot)(?!\w))"
+        ),
+        "St\u00fcck ",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Abf\.)(?=\s\d{1,2}[.:]\d\d(?!\d))"), "Abfahrt"),
+    (re.compile(r"(?<![\w.])(?P<short>Ank\.)(?=\s\d{1,2}[.:]\d\d(?!\d))"), "Ankunft"),
+    (re.compile(r"\bHalle\s(?P<short>a\.\s?d\.\s?S\.)(?=\s[a-z(\[]|[,;)])"), "an der Saale"),
+    (re.compile(r"\bRothenburg\s(?P<short>o\.\s?d\.\s?T\.)(?=\s[a-z(\[]|[,;)])"), "ob der Tauber"),
+    (re.compile(r"\bFreiburg\s(?P<short>i\.\s?Br\.)(?=\s[a-z(\[]|[,;)])"), "im Breisgau"),
+    (
+        re.compile(r"\b(?:[Dd]ie|[Ee]iner?|[Pp]ro|[Jj]e|1)\s(?P<short>Fl\.)(?=\s[a-zA-Z(])"),
+        "Flasche",
     ),
     # books, offices and workshops (#2968)
     (re.compile(r"(?<![\w.])(?P<short>Spp\.)(?=\s\d)"), "Spalten"),
@@ -3054,6 +3191,8 @@ _DOCTORS = (
     (r"phil\.\shabil", "phil habil"),
 )
 _BEFORE_THE_LIST = (
+    # a train's platform after its time, no equation (#2970)
+    (re.compile(r"\bUhr(?:\s\d{1,2})?(?:,|\s(?:auf|von|an))?\s(?P<short>Gl\.)(?=\s\d)"), "Gleis"),
     # a book without a place and a year, whose "u." the list reads (#2968)
     (
         re.compile(

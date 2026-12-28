@@ -15203,6 +15203,91 @@ expected = [
 ]
 
 [[case]]
+id = "en-great-amounts-after-a-currency"
+audit = 0
+issue = 2970
+language = "en"
+goal = "A magnitude set apart from its amount stands before the currency (#2970)."
+blocks = [
+    { kind = "paragraph", text = "It cost A$3 bn in 2019." },
+    { kind = "paragraph", text = "It cost A$3 bn. The rest was free." },
+    { kind = "paragraph", text = "It cost US$3 bn." },
+    { kind = "paragraph", text = "It cost A$3 mn and C$5 m." },
+    { kind = "paragraph", text = "It cost Rs. 500 and ₹300 in India." },
+    { kind = "paragraph", text = "It cost Rs. 5 crore in all." },
+    { kind = "paragraph", text = "It cost 50 cts. and 5 ct. each." },
+    { kind = "paragraph", text = "The GDP p.c. was $5,000 p.a. in 2019." },
+    { kind = "paragraph", text = "We used CAD 2 M in the cell." },
+]
+expected = [
+    "It cost 3 billion Australian dollars in 2019.",
+    "It cost 3 billion Australian dollars. The rest was free.",
+    "It cost 3 billion US dollars.",
+    "It cost 3 million Australian dollars and 5 million Canadian dollars.",
+    "It cost 500 rupees and 300 rupees in India.",
+    "It cost 5 crore rupees in all.",
+    "It cost 50 cents and 5 ct. each.",
+    "The GDP per capita was $5,000 per year in 2019.",
+    "We used CAD 2 M in the cell.",
+]
+
+[[case]]
+id = "en-short-forms-of-law-and-offices"
+audit = 0
+issue = 2970
+language = "en"
+goal = "Clauses, regulations, courts and titles are read in full (#2970)."
+blocks = [
+    { kind = "paragraph", text = "See subsec. 3 and subsecs. 4 and 5." },
+    { kind = "paragraph", text = "See cl. 5 and cls. 6-8." },
+    { kind = "paragraph", text = "See Reg. 5 and Regs. 6-8." },
+    { kind = "paragraph", text = "See Dir. 95/46/EC and Reg. (EU) 2016/679." },
+    { kind = "paragraph", text = "See sched. 3 and Sched. 4." },
+    { kind = "paragraph", text = "Under cl. 5 it is void." },
+    { kind = "paragraph", text = "The Ct. App. and the Sup. Ct. ruled." },
+    { kind = "paragraph", text = "The Hon. J. Smith and Rev. J. Lee came." },
+    { kind = "paragraph", text = "Gov. Smith and Sen. Lee met Rep. Kim." },
+    { kind = "paragraph", text = "The Assn. of Nurses and the Natl. Inst. met." },
+    { kind = "paragraph", text = "The Comm. on Law and the Subcomm. met." },
+]
+expected = [
+    "See subsection 3 and subsections 4 and 5.",
+    "See clause 5 and clauses 6 to 8.",
+    "See Regulation 5 and Regulations 6 to 8.",
+    "See Directive 95/46/EC and Regulation (EU) 2016/679.",
+    "See schedule 3 and Schedule 4.",
+    "Under clause 5 it is void.",
+    "The Court of Appeals and the Supreme Court ruled.",
+    "The Honourable J. Smith and Reverend J. Lee came.",
+    "Governor Smith and Senator Lee met Representative Kim.",
+    "The Association of Nurses and the National Inst. met.",
+    "The Committee on Law and the Subcomm. met.",
+]
+
+[[case]]
+id = "en-short-forms-of-kitchens-and-knitting"
+audit = 0
+issue = 2970
+language = "en"
+goal = "Cups and spoons are read in full before what goes into a bowl only (#2970)."
+blocks = [
+    { kind = "paragraph", text = "Add 1 c. flour, 2 T. oil and 1 t. salt." },
+    { kind = "paragraph", text = "Add 2 T. brown sugar and 1 c. warm milk." },
+    { kind = "paragraph", text = "Knit 5 sts. and purl 3 sts. in each row." },
+    { kind = "paragraph", text = "The boat made 12 kts. in 5 fms. of water." },
+    { kind = "paragraph", text = "It has 5 t. of steel and 1 t. of coal." },
+    { kind = "paragraph", text = "The cl. was filled at 5 cl. volume." },
+]
+expected = [
+    "Add 1 cup flour, 2 tablespoons oil and 1 teaspoon salt.",
+    "Add 2 tablespoons brown sugar and 1 cup warm milk.",
+    "Knit 5 stitches and purl 3 stitches in each row.",
+    "The boat made 12 knots in 5 fathoms of water.",
+    "It has 5 t. of steel and 1 t. of coal.",
+    "The cl. was filled at 5 centilitres volume.",
+]
+
+[[case]]
 id = "en-short-forms-of-addresses-and-workshops"
 audit = 0
 issue = 2968
