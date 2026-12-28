@@ -15104,6 +15104,23 @@ expected = [
 ]
 
 [[case]]
+id = "en-short-year-ranges-after-a-numeral"
+audit = 0
+issue = 2914
+language = "en"
+goal = "A short year range after a Roman numeral or a business year is read, after a code it stays (#2914)"
+blocks = [
+    { kind = "paragraph", text = "World War II 1939-45 and World War I 1914-18 were wars." },
+    { kind = "paragraph", text = "In FY 2019-20 and AY 2020-21 it rose." },
+    { kind = "paragraph", text = "It follows ISO 1990-95 and Part II 2019-07." },
+]
+expected = [
+    "World War II 1939 to 45 and World War I 1914 to 18 were wars.",
+    "In FY 2019 to 20 and AY 2020 to 21 it rose.",
+    "It follows ISO 1990-95 and Part II 2019-07.",
+]
+
+[[case]]
 id = "en-with-before-a-sign"
 audit = 0
 issue = 2860
