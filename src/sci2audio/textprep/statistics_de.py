@@ -194,7 +194,7 @@ _HYPHEN_JOINED = "-%-"  # "95-%-KI": the hyphens join it all, as the bracketed r
 _SENTENCE_STOP = re.compile(r"[.!?](?!\d)")
 _SPACES = re.compile(r"\s*")
 _LINK_HINT = re.compile(r"https?://|www\.|@|doi|arxiv", re.IGNORECASE)
-_SIGNED = r"[−-]?(?:\d+(?:[.,]\d+)?|[.,]\d+)"
+_SIGNED = r"[−\u2013-]?(?:\d+(?:[.,]\d+)?|[.,]\d+)"
 _INTERVAL = re.compile(
     r"\s*(?:[=:]\s*)?(?P<open>[\[(]\s*)(?P<a>" + _SIGNED + r")(?P<sep>" + _PAIR + r")"
     r"(?P<b>" + _SIGNED + r")(?P<close>\s*[\])])"

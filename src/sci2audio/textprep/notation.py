@@ -447,6 +447,35 @@ def bracket_powers(text: str) -> Iterator[re.Match[str]]:
             yield match
 
 
+# a minus printed as an en dash, glued to its number (#2887), unless a dash after the number
+# closes a pair round words ("\u20133 of 5\u2013"); one between two numbers is a range ...
+_DASH_NUMBER = re.compile(
+    r"\u2013(?=[.,]?\d)"
+    r"(?!\d*(?:[.,]\d+)?(?:[ \u00a0][^\W_]+){0,3}[ \u00a0]?[\u2013\u2014](?![.,]?\d))"
+)
+# ... it stands right after a comparison sign, an opening bracket, a comma inside one or a short
+# word that a number follows
+_BEFORE_DASH_NUMBER = re.compile(
+    r"(?:(?:[=<>\u2264\u2265\u2a7d\u2a7e\u2248\u2260~]|(?<!\w)(?i:"
+    r"between|from|of|to|by|at|than|and|or|was|is|CI"
+    r"|von|zwischen|bei|auf|um|bis|als|und|oder|war|ist|KI))[ \u00a0]?"
+    r"|[(\[]|[(\[][^()\[\]]{1,60}[,;][ \u00a0]?)\Z"
+)
+_LOOK_DASH = 64  # characters looked through for that
+# a year alone in its bracket is a life's end: "(\u20131945)"
+_DEATH_YEAR = re.compile(r"\(\u2013\d{4}\)")
+
+
+def dash_minuses(text: str) -> list[Candidate]:
+    """The en dashes that print a number's minus, each read as "minus"."""
+    return [
+        Candidate(*match.span(), "minus ", '"\u2013" before a number read as "minus"')
+        for match in _DASH_NUMBER.finditer(text)
+        if _BEFORE_DASH_NUMBER.search(text, max(0, match.start() - _LOOK_DASH), match.start())
+        and not _DEATH_YEAR.match(text, max(0, match.start() - 1))
+    ]
+
+
 # a minus sign glued to a number before a power's base joins the two ("10−4⁻⁴")
 GLUED_MINUS = re.compile(r"\d\u2212\Z")
 # the squared letters the statistics step reads ("R squared", "R Quadrat"), as no power
