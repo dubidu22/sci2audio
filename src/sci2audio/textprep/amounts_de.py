@@ -25,6 +25,8 @@ _RHYTHM = (
     r"wöchentlich|monatlich|jährlich|stündlich|pro|am Tag|im (?:Jahr|Monat)"
     r"|in der Woche|je)"
 )
+# "So 10\u201312 h schlief er" is no Sunday (#2882)
+_SUNDAY = r"\.?:? [\d:.]+ ?[\u2013-] ?[\d:.]+ ?(?:h|Uhr)(?:[.,;)]|\s*\Z|\s?[\[(])"
 _SHORT = [
     (re.compile(rf"{_NUMBER}(?P<short> ?k)(?= [A-ZÄÖÜ][a-zäöüß])"), " Tausend"),
     (re.compile(rf"{_NUMBER}(?P<short> ?B){_SIZE}"), " Milliarden"),
@@ -35,6 +37,16 @@ _SHORT = [
     # "2k" alone is algebra, and "um 3 h" may be a length ("um 3 h verlängert")
     (re.compile(rf"(?<!\w)(?:[Aa]b|[Gg]egen) {_HOUR}(?P<short> ?h)(?![\w/]|\.\w)"), " Uhr"),
     (re.compile(rf"(?<!\w)[Vv]on {_HOUR}(?P<short> ?h)(?= bis {_HOUR} ?h(?![\w/]))"), " Uhr"),
+    # opening hours: "Mo\u2013Fr 9\u201318 h", "ge\u00f6ffnet 9\u201318 h" (#2882)
+    (
+        re.compile(
+            rf"(?<!\w)(?:Mo|Di|Mi|Do|Fr|Sa|So(?={_SUNDAY})|(?:Mon|Diens|Donners|Frei|Sams|Sonn)tags?"
+            rf"|Mittwochs?|[Gg]e\u00f6ffnet|\u00d6ffnungszeiten|Sprechstunden?|[Oo]ffen)[.:]?,?"
+            rf" (?:von )?{_HOUR}(?:[:.][0-5]\d)?(?: ?[\u2013-] ?| bis )"
+            rf"{_HOUR}(?:[:.][0-5]\d)?(?P<short> ?h)(?![\w/]|\.\w)"
+        ),
+        " Uhr",
+    ),
     (re.compile(rf"(?<=\dh bis ){_HOUR}(?P<short> ?h)(?![\w/])"), " Uhr"),
     (re.compile(r"(?<![\w.])(?:1\d|20)\d0er(?P<short> ?[-\u2013] ?)(?=\d0er(?!\w))"), " bis "),
 ]

@@ -251,6 +251,9 @@ class Document:
     # recorded (a document built by hand, a job saved before v1.1)
     language_source: LanguageSource | None = None
     language_guess: LanguageGuess | None = None  # set whenever the text was looked at
+    # the title page 1 prints, where the file states none (#2849); "" when none was found, and
+    # in a document saved before v1.7
+    title: str = ""
 
     def __post_init__(self) -> None:
         if not self.language:

@@ -46,6 +46,9 @@ class Abbreviation:
     after_sentence: bool = False  # read only after a sentence's number: "S. 1 Hs. 2" (#264)
     inside_citation: bool = False  # no sentence end before "BDSG", "§", "Abs." (#264)
     declined: bool = False  # an adjective, its ending set by the words around it (#2665)
+    # keeps its full stop at the block's end and before a sentence opener only, as a capital
+    # after it may be its own noun: "5 Pers. Danach", "5 Stk. Eier" (#2876)
+    ends_before_opener: bool = False
 
 
 @dataclass(frozen=True)
@@ -305,6 +308,7 @@ def parse_abbreviations(where: str, text: str) -> tuple[Abbreviation, ...]:
                 "before_year",
                 "after_page",
                 "after_number",
+                "ends_before_opener",
                 "after_paragraph",
                 "after_sentence",
                 "inside_citation",
@@ -333,6 +337,7 @@ def parse_abbreviations(where: str, text: str) -> tuple[Abbreviation, ...]:
                 _flag(at, entry, "after_sentence"),
                 _flag(at, entry, "inside_citation"),
                 _flag(at, entry, "declined"),
+                ends_before_opener=_flag(at, entry, "ends_before_opener"),
             )
         )
     # a form found in any case may not share its letters with another form; forms found only

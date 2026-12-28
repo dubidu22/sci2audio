@@ -49,6 +49,11 @@ _SHARE = re.compile(
     r"(?:(?<=\()|(?<=%[ \u00a0])|(?<=:\d[ \u00a0]))(?P<all>(?P<a>v|vol|w|wt|m)/(?P<b>v|vol|w|wt|m))"
     r"(?![\w/])"
 )
+# "sales rose 0.2% m/m" is growth, "a 5% m/m solution" a share of mass (#2888)
+_GROWN = re.compile(
+    r"(?i:\b(?:rose|risen|rises?|rising|fell|fallen|falls?|grew|grown|grows?|growth|gain(?:ed|s)?|climbed"
+    r"|dropped|slipped|declined?|declines|up|down|cpi|ppi|gdp|inflation|sales|prices)\b)[^.;!?]*(?:\.\d[^.;!?]*)*\Z"
+)
 # no bare "than" and no sign: "3x < 2y" is "3 times less than 2y" on a second run
 _AGE_WORD = (
     r"(?:[Aa]ged?(?: of| range| between)?|for|after|within|over|under|every|last|past|least"
@@ -56,7 +61,8 @@ _AGE_WORD = (
 )
 # "45 y/o", "a 45 y/o man" (#2776)
 _YEARS_OLD = re.compile(
-    r"(?<![\w.,/])\d{1,3}(?P<all>[ \u00a0-]?y/o)(?!\w)"
+    r"(?<![\w.,/])\d{1,3}"
+    r"(?P<all>[ \u00a0-]?(?:y/o|y\.[ \u00a0]?o(?:\.(?=[ \u00a0][a-z]|[,;:)]))?))(?!\w)"
     r"(?P<noun>(?=[ \u00a0](?:man|woman|male|female|boy|girl|child|patient|infant)(?!\w)))?"
 )
 # "aged \u226565 y", printed or with the sign's words, as a second run sees it (#2816)
@@ -144,10 +150,16 @@ _POINT_TIME = re.compile(
 # "230 V/50 Hz", "7.5 L/100 km"
 _MAINS = re.compile(r"(?<=\d[ \u00a0]V)(?P<all>/(?P<n>[56]0)[ \u00a0]?Hz)(?!\w)")
 _USED_UP = re.compile(r"(?<=\d[ \u00a0](?:l|L))(?P<all>/100[ \u00a0]?km)(?![\w/])")
+# "25 \u00b0C/60% RH" (#2835)
+_AT_HUMIDITY = re.compile(
+    r"(?<=\u00b0C)(?P<all>[ \u00a0]?/[ \u00a0]?(?P<n>\d\d?)[ \u00a0]?%)"
+    r"(?=[ \u00a0]?(?:RH|rh|r\. ?[FH]\.|rF)(?!\w))"
+)
 _SQUARE = re.compile(
-    r"(?<=\d)(?P<all>[ \u00a0]sq\.?[ \u00a0](?P<unit>km|cm|m|ft|mi|in|yd))(?![\w/])"
+    r"(?<=\d)(?P<all>[ \u00a0](?P<power>sq|cu)\.?[ \u00a0](?P<unit>km|cm|m|ft|mi|in|yd))(?![\w/])"
 )
 _A_NUMBER = re.compile(r"(?<!\w)an?[ \u00a0][\d.,]+\Z")  # "a 5 sq m room"
+_ONE = re.compile(r"(?<![\w.,/-])1\Z")
 _A_THING = re.compile(r"[ \u00a0][a-z]{3}")
 _SQUARES = {
     **{"m": "metres", "km": "kilometres", "cm": "centimetres"},
@@ -166,13 +178,17 @@ def _everyday(text: str, language: str) -> Iterator[Candidate]:
         )
     for match in _USED_UP.finditer(text):
         yield _read(match, "all", "pro 100 Kilometer" if german else "per 100 kilometres")
+    for match in _AT_HUMIDITY.finditer(text):
+        yield _read(match, "all", f"bei {match['n']} Prozent" if german else f"at {match['n']}%")
     if german:
         return
     for match in _SQUARE.finditer(text):
         unit = _SQUARES[match["unit"]]
-        if _A_NUMBER.search(text, 0, match.start()) and _A_THING.match(text, match.end()):
+        if _ONE.search(text, max(0, match.start() - 2), match.start()) or (
+            _A_NUMBER.search(text, 0, match.start()) and _A_THING.match(text, match.end())
+        ):
             unit = {"feet": "foot", "inches": "inch"}.get(unit, unit.removesuffix("s"))
-        yield _read(match, "all", f"square {unit}")
+        yield _read(match, "all", f"{'square' if match['power'] == 'sq' else 'cubic'} {unit}")
 
 
 def _lab_words(text: str, language: str) -> Iterator[Candidate]:
@@ -398,6 +414,10 @@ def lab_amounts(text: str, language: str) -> Iterator[Candidate]:
     names, per = _PARTS[language], "per" if language == "en" else "pro"
     for match in _SHARE.finditer(text):
         said = f"{names[match['a']]} {per} {names[match['b']]}"
+        if language == "en" and match["all"] == "m/m":
+            before = text[max(0, match.start() - 60) : match.start()]
+            if _GROWN.search(before):
+                said = "month over month"
         yield Candidate(*match.span("all"), said, f'"{match["all"]}" read as "{said}"')
     yield from _short_forms(text, language)
     yield from _lab_words(text, language)
@@ -410,7 +430,9 @@ def lab_amounts(text: str, language: str) -> Iterator[Candidate]:
         return
     for match in _YEARS_OLD.finditer(text):
         said = "-year-old" if match["noun"] is not None else " years old"
-        yield Candidate(*match.span("all"), said, f'"y/o" read as "{said.strip(" -")}"')
+        yield Candidate(
+            *match.span("all"), said, f'"{match["all"].strip(" -")}" read as "{said.strip(" -")}"'
+        )
     read = set()  # "aged ≥65 y old" is told twice, and read once
     for match in _AGED_BEYOND.finditer(text):
         read.add(match.start("y"))

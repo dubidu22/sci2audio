@@ -278,6 +278,11 @@ singular = "won"
 plural = "won"
 
 [[unit]]
+printed = ["mi/gal", "mpg"]
+singular = "mile per gallon"
+plural = "miles per gallon"
+
+[[unit]]
 printed = ["mph"]
 singular = "mile per hour"
 plural = "miles per hour"
@@ -798,3 +803,8 @@ plural = "gigabits per second"
 printed = ["Tbit/s", "Tbps"]
 singular = "terabit per second"
 plural = "terabits per second"
+
+[[unit]]
+printed = ["ha"]
+singular = "hectare"
+plural = "hectares"

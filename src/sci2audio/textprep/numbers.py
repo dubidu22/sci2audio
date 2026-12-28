@@ -66,10 +66,9 @@ from sci2audio.textprep.doubts import Doubt, Findings, Option, doubt_id
 from sci2audio.textprep.footnotes import as_superscripts, raised_exponents
 from sci2audio.textprep.fraction_units import fractions_with_units
 from sci2audio.textprep.lab_amounts import lab_amounts
-from sci2audio.textprep.measures import per_body_surface, primes_read, rates_by_area
+from sci2audio.textprep.measures import per_body_surface, primes_read, rates_by_area, running_times
 from sci2audio.textprep.money import CURRENCIES, short_amounts_en
 from sci2audio.textprep.notation import (
-    BRACKET_POWER,
     GLUED_MINUS,
     POWER_RANGE,
     RANGE_TO_EN,
@@ -86,6 +85,7 @@ from sci2audio.textprep.notation import (
     after_standard,
     arrows,
     as_one_arrow,
+    bracket_powers,
     bracket_ranges,
     e_numbers,
     english_ranges,
@@ -95,6 +95,7 @@ from sci2audio.textprep.notation import (
     glued_to_a_word,
     iso_dates,
     outside_glued_runs,
+    part_numbers,
     pick,
     ratios,
     roman_candidates,
@@ -240,7 +241,7 @@ _LABEL_WORD = re.compile(r"(?<![\w.])(?P<word>[^\W\d_][\w.]*)\s+\(?\Z")
 _LISTED_AFTER = re.compile(
     r"(?<![\w.])(?P<number>\d+(?:\.\d+)?)\)?"
     r"(?:(?P<comma>\s*,\s*)|\s*&\s*|,?\s+(?:and|or)\s+"
-    r"|(?P<range>\s*[\u2013\u2012-]\s*|\u2014|\s+(?:to|through)\s+))\(?\Z"
+    r"|(?P<range>\s*[\u2013\u2012:-]\s*|\u2014|\s+(?:to|through)\s+))\(?\Z"
 )
 # from a run's first space, so a long run of spaces is tried once
 _WORD_RANGE = re.compile(r"(?<!\s)\s+(?:to|through)\s+")
@@ -417,7 +418,9 @@ _STOP_LIST = r"\.(?=" + _LIST_JOINT + ROMAN + r"\.(?!\w))"
 _COMMA_JOINT = re.compile(r",\s*")
 _WORD_JOINT = re.compile(r"\s+(?:and|or|&)\s+")
 _ROMAN_RUN = re.compile(
-    r"\b(?P<keyword>[A-Za-z]+)(?P<dot>\.)?(?(dot)\s*|\s+)(?P<run>"
+    r"(?:\b(?P<keyword>[A-Za-z]+)(?P<dot>\.)?(?(dot)\s*|\s+)"
+    # "§II-D" as "Section II-D"; "§§" is the short forms' before a digit
+    r"|(?<!§)(?<!§\s)(?P<sign>§)\s?)(?P<run>"
     + ROMAN
     + r"(?:(?:"
     + STOP_DASH  # "Chapters I. — II.", read as "Chapters I — II" (#1300)
@@ -676,11 +679,13 @@ def find_numbers(
         x_read = _x_read_or_borrowed(numbered, [x for _, x in borrowed])
         powers = _unjoined(text, _powers(numbered, numbered_plain, x_read), POWER_RANGE)
         read_powers = set(powers)
+        ratio_colons = ratios(numbered, x_read)
         found = pick(
             [
                 *found_arrows,
                 *signs_read(text),
                 *primes_read(text, "en"),
+                *running_times(text, "en"),
                 *fractions_with_units(text, language),
                 *per_body_surface(text, language),
                 *rates_by_area(text, language),
@@ -690,6 +695,7 @@ def find_numbers(
                 *bracket_ranges(text, RANGE_TO_EN),
                 *fraction_powers(text, "en", words("en").signs["^"]),
                 *mixed_with_units(text, "en"),
+                *part_numbers(text, "en"),
                 *e_numbers(text, "en", "times", words("en").signs["^"], RANGE_TO_EN),
                 *dates,
                 *slash_dates,
@@ -698,9 +704,9 @@ def find_numbers(
                 *powers,
                 *_minus_signs(text),
                 *ranges,
-                *_trailing_zeros(text, _range_joins(text, ranges)),
+                *_trailing_zeros(text, _range_joins(text, [*ranges, *ratio_colons])),
                 *_counts(text, forced, spots, editions),
-                *ratios(numbered, x_read),
+                *ratio_colons,
                 *fractions,
             ]
         )
@@ -1142,8 +1148,10 @@ def _ends_in_pronoun(parts: Sequence[re.Match[str]], run: str, plural: bool) -> 
 def _roman_numerals(plain: str, text: str) -> list[Candidate]:
     found = []
     for match in _ROMAN_RUN.finditer(plain):
-        keyword = match["keyword"]
-        if match["dot"]:
+        keyword = match["keyword"] or match["sign"]
+        if match["sign"]:
+            plural = False
+        elif match["dot"]:
             if keyword.lower() not in _ABBREVIATED_KEYWORDS:
                 continue  # "the end. II": a sentence end, not a short keyword
             plural = keyword.lower().endswith("s")
@@ -1164,7 +1172,7 @@ def _roman_numerals(plain: str, text: str) -> list[Candidate]:
         if read == len(parts) and _ends_in_pronoun(parts, match["run"], plural):
             read -= 1
         parts = parts[:read]  # "Chapter II — I argue": the run ends before the dash
-        if match["run"][: parts[-1].end("numeral")] == "I" and not keyword[0].isupper():
+        if match["run"][: parts[-1].end("numeral")] == "I" and keyword[0].islower():
             continue  # "the part I think": a lone "I" after a lowercase word is the pronoun
         found += roman_candidates(parts, offset, keyword, " and ", " to ")
     return found
@@ -1219,7 +1227,7 @@ def _powers(text: str, plain: str, x_read: Callable[[str, int], bool]) -> list[C
                     match.start("base"),
                 )
             )
-    for match in BRACKET_POWER.finditer(text):
+    for match in bracket_powers(text):
         start, end = match.span("exp")
         words = f" to the power of {exponent_words(match['exp'])}"
         found.append((Candidate(start, end, words, _power_reason(text, match, words)), None))
@@ -1648,8 +1656,9 @@ def _plural(word: str) -> bool:
 
 
 def _range_joins(text: str, ranges: list[Candidate]) -> frozenset[tuple[int, int]]:
-    """The spans that join a label's range: N2's range dashes, the printed "to" and
-    "through", and a range dash before a bracket (#1380)."""
+    """The spans that join a label's range: N2's range dashes and a ratio's colon, which a
+    second run finds as "to" (#2250), the printed "to" and "through", and a range dash before
+    a bracket (#1380)."""
     return frozenset(
         {(c.start, c.end) for c in ranges}
         | {m.span() for m in _WORD_RANGE.finditer(text)}

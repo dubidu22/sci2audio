@@ -534,12 +534,13 @@ def _watch(memory: int, step_limit: float) -> None:
 def peak_memory() -> int:
     """The memory this process holds, in bytes, as the watch reads it: on Linux the peak
     resident memory since the program started (`VmHWM`; `getrusage` would also count the
-    parent's memory from before the child's start), on macOS the resident memory now, on
+    parent's memory from before the child's start), on macOS the peak footprint, which
+    counts what the system has compressed where the resident memory does not (#2890), on
     Windows the peak committed private memory, which is what Windows charges."""
     if sys.platform == "win32":
         return _windows_peak()
     if sys.platform == "darwin":
-        return _mac_resident()
+        return _mac_peak()
     with open("/proc/self/status", "rb") as status:
         for line in status:
             if line.startswith(b"VmHWM:"):
@@ -628,7 +629,7 @@ if sys.platform == "win32":  # pragma: no cover (run by the Windows CI job)
     _JOB_EXTENDED_LIMITS = 9  # JobObjectExtendedLimitInformation
     _jobs: list[int] = []  # kept open for the child's life
 
-    def _mac_resident() -> int:
+    def _mac_peak() -> int:
         raise NotImplementedError
 
     def _windows_peak() -> int:
@@ -657,16 +658,18 @@ elif sys.platform == "darwin":  # pragma: no cover (run by the macOS CI job)
     import ctypes
     import ctypes.util
 
-    class _TaskInfo(ctypes.Structure):  # mach_task_basic_info
+    class _TaskInfo(ctypes.Structure):  # task_vm_info, up to its third revision
         _pack_ = 4
         _fields_ = [
             ("virtual_size", ctypes.c_uint64),
+            ("region_count", ctypes.c_int32),
+            ("page_size", ctypes.c_int32),
             ("resident_size", ctypes.c_uint64),
-            ("resident_size_max", ctypes.c_uint64),
-            ("user_time", ctypes.c_int32 * 2),
-            ("system_time", ctypes.c_int32 * 2),
-            ("policy", ctypes.c_int32),
-            ("suspend_count", ctypes.c_int32),
+            ("resident_size_peak_to_compressed_lifetime", ctypes.c_uint64 * 15),
+            ("phys_footprint", ctypes.c_uint64),
+            ("min_and_max_address", ctypes.c_uint64 * 2),
+            ("ledger_phys_footprint_peak", ctypes.c_int64),
+            ("ledger_rest", ctypes.c_int64 * 20),
         ]
 
     _libc = ctypes.CDLL(ctypes.util.find_library("c"))
@@ -677,15 +680,16 @@ elif sys.platform == "darwin":  # pragma: no cover (run by the macOS CI job)
         ctypes.POINTER(ctypes.c_uint32),
     ]
     _libc.task_info.restype = ctypes.c_int
-    _MACH_TASK_BASIC_INFO = 20
+    _TASK_VM_INFO = 22
 
-    def _mac_resident() -> int:
+    def _mac_peak() -> int:
         info = _TaskInfo()
         count = ctypes.c_uint32(ctypes.sizeof(info) // 4)
         task = ctypes.c_uint32.in_dll(_libc, "mach_task_self_").value
-        if _libc.task_info(task, _MACH_TASK_BASIC_INFO, ctypes.byref(info), ctypes.byref(count)):
+        if _libc.task_info(task, _TASK_VM_INFO, ctypes.byref(info), ctypes.byref(count)):
             return 0
-        return int(info.resident_size)
+        # a system that knows no peak leaves it 0
+        return int(max(info.ledger_phys_footprint_peak, info.phys_footprint))
 
     def _windows_peak() -> int:
         raise NotImplementedError
@@ -695,7 +699,7 @@ elif sys.platform == "darwin":  # pragma: no cover (run by the macOS CI job)
 
 else:
 
-    def _mac_resident() -> int:
+    def _mac_peak() -> int:
         raise NotImplementedError
 
     def _windows_peak() -> int:

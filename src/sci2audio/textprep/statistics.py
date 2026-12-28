@@ -892,6 +892,8 @@ def _operators(
             or (_arrow_after(seen, end, line_ends) and not minus_read)
         ):
             continue
+        if op == "=" and plain[:start].rstrip().endswith(":="):
+            continue  # "A := = B": read, its word would be what ":=" defines on a second run
         # German (`word_stop`) reads "=" whatever comes before it: what comes before can be
         # a link, a citation or a sentence that another step removes, so a second run would
         # see "=" at the block start or after a full stop (#101); "Jh.=1" is read too (#130)
@@ -1157,7 +1159,7 @@ def _past_signs(plain: str, position: int, language: str) -> int:
         if sign is None:
             break
         position = _SPACE.match(plain, sign.end()).end()  # type: ignore[union-attr]
-    # At the sign limit a citation can still hide the next word (#2280).
+    # past the citation after the last of them too ("A ∗⇒=>⇒⇒[1]A", #2859)
     return _past_citations(plain, position, language)
 
 

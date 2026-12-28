@@ -250,6 +250,20 @@ printed = ["allg."]
 reads = "allgemein"
 before = "anything"
 
+# clinical (#2835)
+[[abbreviation]]
+printed = ["bds."]
+reads = "beidseits"
+before = "anything"
+exact_case = true
+can_end_sentence = true
+
+[[abbreviation]]
+printed = ["UAbs."]
+reads = "Unterabsatz"
+before = "number"
+exact_case = true
+
 [[abbreviation]]
 printed = ["sog."]
 reads = "sogenannte"
@@ -295,34 +309,39 @@ exact_case = true
 can_end_sentence = true
 
 [[abbreviation]]
-printed = ["tgl."]
+printed = ["tgl.", "tägl."]
 reads = "täglich"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["stündl."]
 reads = "stündlich"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["wöchentl."]
 reads = "wöchentlich"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["monatl."]
 reads = "monatlich"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["jährl."]
 reads = "jährlich"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["durchschn."]
@@ -577,6 +596,7 @@ before = "anything"
 printed = ["z. Z.", "z.Z."]
 reads = "zurzeit"
 before = "anything"
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["i. e. S.", "i.e.S."]
@@ -595,6 +615,12 @@ before = "anything"
 can_end_sentence = true
 
 [[abbreviation]]
+printed = ["Kto.-Nr."]
+reads = "Kontonummer"
+before = "anything"
+exact_case = true
+
+[[abbreviation]]
 printed = ["Tel.-Nr."]
 reads = "Telefonnummer"
 before = "anything"
@@ -605,18 +631,21 @@ printed = ["Pers."]
 reads = "Personen"
 before = "anything"
 exact_case = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["Stk.", "Stck."]
 reads = "Stück"
 before = "anything"
 exact_case = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["Hj."]
 reads = "Halbjahr"
 before = "anything"
 exact_case = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["v. H.", "v.H."]
@@ -694,6 +723,7 @@ before = "anything"
 printed = ["z. Zt.", "z.Zt."]
 reads = "zurzeit"
 before = "anything"
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["o. g.", "o.g."]

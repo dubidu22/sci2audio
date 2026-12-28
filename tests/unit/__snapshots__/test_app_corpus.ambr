@@ -94,7 +94,7 @@
         'publisher': False,
         'references': False,
         'selected': True,
-        'title': 'acl2023-hardt-ellipsis',
+        'title': 'Ellipsis-Dependent Reasoning: a New Challenge for Large Language Models',
         'utterances': 3,
       }),
       dict({
@@ -4409,7 +4409,7 @@
   
   | No. | Chapter | Page | Read | Utterances |
   |---|---|---|---|---|
-  | 1 | acl2023-hardt-ellipsis | 1 | yes | 3 |
+  | 1 | Ellipsis-Dependent Reasoning: a New Challenge for Large Language Models | 1 | yes | 3 |
   | 2 | Abstract | 1 | yes | 4 |
   | 3 | 1 Introduction | 1 | yes | 24 |
   | 4 | 2 Related Work | 1 | yes | 36 |
@@ -4806,7 +4806,7 @@
     ]),
     'counts': dict({
       'abbreviations': dict({
-        'applied': 148,
+        'applied': 149,
         'kept_short': 0,
         'label': 'Abbreviations',
         'not_spoken': 0,
@@ -4878,7 +4878,7 @@
         'switched_off': 0,
       }),
       'numbers-and-units': dict({
-        'applied': 28,
+        'applied': 29,
         'kept_short': 0,
         'label': 'Numbers, symbols, units and statistics',
         'not_spoken': 0,
@@ -7530,6 +7530,22 @@
         'said': 'fünfundzwanzigsten August 2000',
         'spoken': True,
         'start': 15,
+        'status': 'accepted',
+        'step': 'numbers',
+      }),
+      dict({
+        'block': 60,
+        'category': 'numbers-and-units',
+        'chapter': 6,
+        'end': 60,
+        'kind': 'replace',
+        'original': '13.01.15',
+        'page': 7,
+        'printed_page': '7',
+        'reason': 'date "13.01.15" read as "dreizehnten Januar 15"',
+        'said': 'dreizehnten Januar 15',
+        'spoken': True,
+        'start': 52,
         'status': 'accepted',
         'step': 'numbers',
       }),
@@ -10386,6 +10402,22 @@
         'block': 91,
         'category': 'abbreviations',
         'chapter': 6,
+        'end': 503,
+        'kind': 'replace',
+        'original': 'UAbs.',
+        'page': 12,
+        'printed_page': '12',
+        'reason': 'abbreviation "UAbs." read as "Unterabsatz"',
+        'said': 'Unterabsatz',
+        'spoken': True,
+        'start': 498,
+        'status': 'accepted',
+        'step': 'abbreviations',
+      }),
+      dict({
+        'block': 91,
+        'category': 'abbreviations',
+        'chapter': 6,
         'end': 510,
         'kind': 'replace',
         'original': 'lit.',
@@ -12188,9 +12220,9 @@
   | Tables and figures | 1 | 0 | 0 | 0 | 0 |
   | Code blocks | 0 | 0 | 0 | 0 | 0 |
   | Reference list | 0 | 9 | 0 | 0 | 0 |
-  | Abbreviations | 148 | 0 | 5 | 0 | 0 |
+  | Abbreviations | 149 | 0 | 5 | 0 | 0 |
   | Acronyms | 4 | 0 | 0 | 0 | 0 |
-  | Numbers, symbols, units and statistics | 28 | 0 | 7 | 0 | 0 |
+  | Numbers, symbols, units and statistics | 29 | 0 | 7 | 0 | 0 |
   
   ## Page furniture (13)
   
@@ -12431,7 +12463,7 @@
   - page 13, chapter 9, not spoken (chapter not chosen): “\[Ro17\] Roßnagel, A.: Rechtsfragen eines Smart Data-Austauschs – Datengetriebene Kooperation in der Industrie. Neue Juristische Wochenschrift (NJW), 70:10–15, 2017.” → left out. Reason: the reference list is not read. Step: reference-list.
   - page 13, chapter 9, not spoken (chapter not chosen): “\[Ze15\] Zech, H.: Industrie 4.0 – Rechtsrahmen für eine Datenwirtschaft im digitalen Binnenmarkt. GRUR, S. 1151–1160, 2015.” → left out. Reason: the reference list is not read. Step: reference-list.
   
-  ## Abbreviations (153)
+  ## Abbreviations (154)
   
   - page 2, chapter 2, applied: “z. B.” → read as “zum Beispiel”. Reason: abbreviation "z. B." read as "zum Beispiel". Step: abbreviations.
   - page 1, chapter 1, applied: “str.” → read as “straße”. Reason: short form "str." read as "straße". Step: abbreviations.
@@ -12573,6 +12605,7 @@
   - page 12, chapter 7, applied: “Abs.” → read as “Absatz”. Reason: abbreviation "Abs." read as "Absatz". Step: abbreviations.
   - page 12, chapter 7, applied: “Art.” → read as “Artikel”. Reason: abbreviation "Art." read as "Artikel". Step: abbreviations.
   - page 12, chapter 7, applied: “Abs.” → read as “Absatz”. Reason: abbreviation "Abs." read as "Absatz". Step: abbreviations.
+  - page 12, chapter 7, applied: “UAbs.” → read as “Unterabsatz”. Reason: abbreviation "UAbs." read as "Unterabsatz". Step: abbreviations.
   - page 12, chapter 7, applied: “lit.” → read as “Buchstabe”. Reason: abbreviation "lit." read as "Buchstabe". Step: abbreviations.
   - page 12, chapter 7, applied: “Art.” → read as “Artikel”. Reason: abbreviation "Art." read as "Artikel". Step: abbreviations.
   - page 12, chapter 7, applied: “Abs.” → read as “Absatz”. Reason: abbreviation "Abs." read as "Absatz". Step: abbreviations.
@@ -12594,10 +12627,11 @@
   - page 5, chapter 5, applied: “(DNS)” → read as “, kurz DNS”. Reason: the definition "(DNS)" is read ", kurz DNS". Step: acronyms.
   - page 5, chapter 5, applied: “(CDNs)” → read as “, kurz CDNs”. Reason: the definition "(CDNs)" is read ", kurz CDNs". Step: acronyms.
   
-  ## Numbers, symbols, units and statistics (35)
+  ## Numbers, symbols, units and statistics (36)
   
   - page 7, chapter 7, applied: “28.08.2008” → read as “achtundzwanzigsten August 2008”. Reason: date "28.08.2008" read as "achtundzwanzigsten August 2008". Step: numbers.
   - page 7, chapter 7, applied: “25.08.2000” → read as “fünfundzwanzigsten August 2000”. Reason: date "25.08.2000" read as "fünfundzwanzigsten August 2000". Step: numbers.
+  - page 7, chapter 7, applied: “13.01.15” → read as “dreizehnten Januar 15”. Reason: date "13.01.15" read as "dreizehnten Januar 15". Step: numbers.
   - page 7, chapter 7, applied: “10.06.2008” → read as “zehnten Juni 2008”. Reason: date "10.06.2008" read as "zehnten Juni 2008". Step: numbers.
   - page 7, chapter 7, applied: “05.03.2009” → read as “fünften März 2009”. Reason: date "05.03.2009" read as "fünften März 2009". Step: numbers.
   - page 7, chapter 7, applied: “24.10.2012” → read as “vierundzwanzigsten Oktober 2012”. Reason: date "24.10.2012" read as "vierundzwanzigsten Oktober 2012". Step: numbers.
@@ -14500,7 +14534,7 @@
   Source: acl2023-hardt-ellipsis.pdf
   Language: en
   
-  # 1. acl2023-hardt-ellipsis
+  # 1. Ellipsis-Dependent Reasoning: a New Challenge for Large Language Models
   
   Ellipsis-Dependent Reasoning: a New Challenge for Large Language Models
   
@@ -15110,7 +15144,7 @@
   LG Hamburg vom achtundzwanzigsten August 2008, Az. 315 O 326/08.
   
   Fußnote 15.
-  OLG Köln vom fünfundzwanzigsten August 2000, Az. 19 U 2/00; LG Ulm vom 13.01.15, Az. 2 O 8/15; OLG Hamm vom zehnten Juni 2008, Az. 4 U 37/08.
+  OLG Köln vom fünfundzwanzigsten August 2000, Az. 19 U 2/00; LG Ulm vom dreizehnten Januar 15, Az. 2 O 8/15; OLG Hamm vom zehnten Juni 2008, Az. 4 U 37/08.
   
   Fußnote 16.
   OLG Frankfurt vom fünften März 2009, Az. 6 U 221/09; OLG Hamburg vom vierundzwanzigsten Oktober 2012, Az. 5 U 38/10.
@@ -15261,7 +15295,7 @@
   
   Aus Artikel 17 Absatz 1 DSGVO könnte dem Betroffenen in diesem Zusammenhang ein Löschungsanspruch zustehen, soweit die gespeicherten Daten personenbezogen sind und deren Speicherung unzulässig ist.
   Eine Datenverarbeitung ist gemäß Artikel 5 Absatz 1 Buchstabe a und Artikel 6 Absatz 1 DSGVO dann rechtmäßig, wenn eine Einwilligung des Betroffenen vorliegt, was regelmäßig nicht der Fall sein wird, oder eine andere Bedingung des Artikel 6 Absatz 1 DSGVO erfüllt ist.
-  In Betracht käme als Erlaubnistatbestand Artikel 6 Absatz 1 UAbs. 1 Buchstabe f DSGVO.
+  In Betracht käme als Erlaubnistatbestand Artikel 6 Absatz 1 Unterabsatz 1 Buchstabe f DSGVO.
   Dazu müsste die Verarbeitung der Daten „zur Wahrung der berechtigten Interessen des Verantwortlichen oder eines Dritten erforderlich“ sein, „sofern nicht die Interessen oder Grundrechte der betroffenen Person überwiegen“.
   Im Rahmen der durchzuführenden Interessenabwägung kann aufgrund der eben angeführten Argumente regelmäßig ein Überwiegen des Kommunikationsinteresses gegenüber dem Recht des Betroffenen auf informationelle Selbstbestimmung angenommen und ein Löschungsanspruch verneint werden.
   

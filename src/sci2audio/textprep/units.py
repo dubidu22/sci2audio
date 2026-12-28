@@ -819,7 +819,64 @@ _SEX_LISTS = {
     )
     for language, letters in (("en", "mfMF"), ("de", "mwfdMWFD"))
 }
+# "(14 w., 10 m.)": the letters with their full stops, in brackets (#2884)
+_SEXES_WITH_STOPS = re.compile(
+    rf"(?<=\()(?:[^()]{{0,40}}?\s)??(?P<list>(?:{_COUNT})\s?[mwfd]\."
+    rf"(?:(?:,\s?|\s(?:und|u\.)\s)(?:{_COUNT})\s?[mwfd]\.)+)(?=\))"
+)
+_SEX_WITH_STOP = re.compile(r"(?<=[\d\s])(?P<letter>[mwfd])\.")
 _SEX_LETTER = re.compile(r"(?<=[\d\s])(?P<letter>[A-Za-z])(?P<slash>\s?/\s?)?(?![A-Za-z])")
+
+
+# shares of them, "(52 % w, 48 % m)", "51.5% F": German reads a small one alone too, as no metre
+# stands after a percent sign; an English one alone needs people before it, as "10% F" may be a mix
+# (#2876)
+_PERCENT = r"\d{1,3}(?:[.,]\d+)?\s?%\s?"
+_SHARE_BEFORE = r"(?<![\w.,/\u2013-])"
+_SHARE_END = r"(?![\w\u00b0-\u00b3\u00b7\u207a-\u207f/^*%-]|\.\w)"
+_SHARES = {
+    language: re.compile(
+        rf"{_SHARE_BEFORE}{_PERCENT}[{letters}]{_SHARE_END}"
+        rf"(?P<more>(?:(?:{_SEX_JOIN[language]}){_PERCENT}[{letters}]{_SHARE_END})*)"
+    )
+    for language, letters in (("en", "mfMF"), ("de", "mwdMWD"))
+}
+_SHARE_LETTER = re.compile(r"(?<=[%\s])[A-Za-z](?![A-Za-z])")
+_PEOPLE = re.compile(
+    r"\b(?:adults?|patients?|participants?|people|students?|children|volunteers?|respondents?"
+    r"|subjects?|men|women|persons|teachers?|workers?|[Nn]\s?=)(?!\w)[^.;:!?]{0,60}\Z"
+)
+_WINDOW_OF_PEOPLE = 90
+# "(w, 8 J.)", "(F, 34 y)"
+_SEX_AND_AGE = {
+    "en": re.compile(r"(?<=\()(?P<letter>[mfMF])(?=,\s\d{1,3}\s?(?:y|yrs?\.?|years?)(?:\sold)?\))"),
+    "de": re.compile(r"(?<=\()(?P<letter>[mwdMWD])(?=,\s\d{1,3}\s?(?:J\.|Jahre)\))"),
+}
+_YEARS_OF = re.compile(r"(?<=\([mfMF],\s)\d{1,3}(?P<short>\s?y)(?=\))")
+
+
+def _sex_shares(text: str, language: str) -> Iterator[Reading]:
+    """The letters of shares of men and women, and of one person and their age."""
+    words = _SEXES.get(language)
+    if words is None:
+        return
+    for found in _SHARES[language].finditer(text):
+        listed = {letter[0] for letter in _SHARE_LETTER.finditer(text, *found.span())}
+        both = {"m"} < {"f" if letter in "wWfF" else letter.lower() for letter in listed}
+        if language == "de" and not both and not listed <= {"m", "w"}:
+            continue  # "12 % d. Fälle" is "der Fälle", "18 % W" tungsten
+        if language == "en" and not both:
+            before = text[max(0, found.start() - _WINDOW_OF_PEOPLE) : found.start()]
+            if text[found.end() : found.end() + 1] != ")" or _PEOPLE.search(before) is None:
+                continue
+        for letter in _SHARE_LETTER.finditer(text, *found.span()):
+            lead = "" if text[letter.start() - 1].isspace() else " "
+            yield _reads(*letter.span(), lead + words[letter[0].lower()])
+    for match in _SEX_AND_AGE[language].finditer(text):
+        yield _reads(*match.span(), words[match["letter"].lower()])
+    if language == "en":
+        for match in _YEARS_OF.finditer(text):
+            yield _reads(*match.span("short"), " years")
 
 
 def _sexes(text: str, language: str) -> Iterator[Reading]:
@@ -827,6 +884,13 @@ def _sexes(text: str, language: str) -> Iterator[Reading]:
     words = _SEXES.get(language)
     if words is None:
         return
+    if language == "de":
+        for found in _SEXES_WITH_STOPS.finditer(text):
+            stopped = list(_SEX_WITH_STOP.finditer(text, *found.span("list")))
+            if "m" in {match["letter"] for match in stopped} and len(stopped) > 1:
+                for match in stopped:
+                    lead = "" if text[match.start() - 1].isspace() else " "
+                    yield _reads(*match.span(), lead + words[match["letter"]])
     for found in _SEX_LISTS[language].finditer(text):
         letters = list(_SEX_LETTER.finditer(text, *found.span()))
         printed = {match["letter"] for match in letters}
@@ -877,7 +941,14 @@ def _molar(text: str) -> Iterator[Reading]:
 
 
 def _found(text: str, table: _Table, editions: bool = False) -> Iterator[Reading]:
-    listed = [*_sexes(text, table.language), *_pressures(text, table), *_molar(text)]
+    shares = list(_sex_shares(text, table.language))
+    share_letters = {reading.start for reading in shares}
+    listed = [
+        *_sexes(text, table.language),
+        *shares,
+        *_pressures(text, table),
+        *_molar(text),
+    ]
     yield from listed
     units_found: list[tuple[int, int]] = [(reading.start, reading.end) for reading in listed]
     listed_starts = {reading.start for reading in listed}
@@ -904,6 +975,11 @@ def _found(text: str, table: _Table, editions: bool = False) -> Iterator[Reading
         if k < len(kept) and kept[k][0] <= match.start():
             continue  # "Az. 13 W 17/12": a court's file number, no "13 Watt" (#243)
         found = _unit_after(text, match, table, dashes, removed)
+        if found is not None and (
+            letter := next((at for at in sorted(share_letters) if found[0] < at < found[1]), None)
+        ):
+            # "48 % m": the percent sign's unit stops before the letter (#2876)
+            found = _unit_after(text[:letter].rstrip(), match, table, dashes, removed)
         if found is None:
             continue
         start, end, reads, gender = found
@@ -954,7 +1030,12 @@ def _found(text: str, table: _Table, editions: bool = False) -> Iterator[Reading
         # "5~10" stays; after a unit, its power included ("5 m3~5", "Å³~5"), "~" is "about"
         head = text[max(0, match.start() - 3) : match.start()].rstrip(" \u00a0")
         after_number = head[-1:].isascii() and head[-1:].isdigit()
-        if not after_number or max(0, match.start() - 3) + len(head) in unit_ends:
+        said_already = _ABOUT_BEFORE.search(text, max(0, match.start() - 16), match.start())
+        if said_already and not after_number:
+            # "about ~50" is "about 50", not said twice (#2835)
+            after = re.compile(r"[ \u00a0]*").match(text, match.end())
+            yield _reads(match.start() - 1, after.end() if after else match.end(), " ")
+        elif not after_number or max(0, match.start() - 3) + len(head) in unit_ends:
             yield _symbol(text, match.start(), words["about"], before_number=True)
     for x, said in letter_x.items():
         yield _symbol(text, x, said)
@@ -1096,6 +1177,13 @@ def _around_decimals(
 
 def _reads(start: int, end: int, words: str) -> Reading:
     return Reading(start, end, words, UnitStep.category)
+
+
+# a word for "about" right before a "~", printed or as the abbreviations step reads it
+_ABOUT_BEFORE = re.compile(
+    r"(?<!\w)(?:[Aa]bout|[Rr]oughly|[Aa]pproximately|[Aa]pprox\.|[Aa]round|[Cc]irca|[Cc]a\.|[Ee]twa|[Zz]irka"
+    r"|[Uu]ngef\u00e4hr|[Rr]und)[ \u00a0]\Z"
+)
 
 
 def _symbol(text: str, position: int, word: str, *, before_number: bool = False) -> Reading:

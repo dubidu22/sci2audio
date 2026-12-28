@@ -17,6 +17,7 @@ import broken_text_plugins as broken
 import pytest
 from core_strategies import documents
 from example_text_plugin import AmpersandStep
+from frozen_heap import heap_frozen
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -42,6 +43,12 @@ from sci2audio.textprep.api import (
 from sci2audio.textprep.plugins import guarded, installed_steps
 
 EN = StepContext("en")
+
+
+@pytest.fixture(autouse=True)
+def small_heap():
+    with heap_frozen():
+        yield
 
 
 def point(name: str, value: str) -> EntryPoint:
@@ -522,32 +529,18 @@ def test_the_guards_sample_set_gives_every_built_in_step_work(step) -> None:
 @pytest.mark.deep
 @pytest.mark.parametrize("step", BUILT_IN_STEPS, ids=lambda step: step.id)
 def test_a_guarded_built_in_step_keeps_the_contract(step) -> None:
-    with heap_frozen():  # a full collection late in a macOS shard took over 5 s (#2443)
-        check_text_step(guarded(step), GUARD_DOCUMENTS, allow_ask=False)
-
-
-@contextmanager
-def heap_frozen():
-    """Every guarded call ends in full collections, which scan every object the process
-    holds: alone this test takes 3 s, late in a CI shard over 60 s (#2067). Frozen, what the
-    process held before the block is left out of them; what the block makes is not."""
-    gc.freeze()
-    try:
-        yield
-    finally:
-        gc.unfreeze()
+    check_text_step(guarded(step), GUARD_DOCUMENTS, allow_ask=False)
 
 
 @given(st.sampled_from(BUILT_IN_STEPS), documents())
 def test_the_guard_changes_no_edit(step, document) -> None:
-    with heap_frozen():
-        try:
-            plain = step.find(document, EN)
-        except Exception as error:
-            with pytest.raises(type(error)):
-                guarded(step).find(document, EN)
-            return
-        assert guarded(step).find(document, EN) == plain
+    try:
+        plain = step.find(document, EN)
+    except Exception as error:
+        with pytest.raises(type(error)):
+            guarded(step).find(document, EN)
+        return
+    assert guarded(step).find(document, EN) == plain
 
 
 # None of the 100 documents Hypothesis draws under `ci` gives its step an edit, so there the
@@ -560,9 +553,8 @@ def test_the_guard_passes_on_every_edit_of_the_samples(step) -> None:
         if not step.handles(document.language):
             continue
         context = StepContext(document.language)
-        with heap_frozen():
-            plain = step.find(document, context)
-            assert guarded(step).find(document, context) == plain
+        plain = step.find(document, context)
+        assert guarded(step).find(document, context) == plain
         compared += len(plain)
     assert compared
 
