@@ -11646,7 +11646,7 @@ expected = [
     "Der Draht (Durchmesser 0 Komma 5 Millimeter) riss.",
     "Es fielen 800 Millimeter pro Jahr Regen.",
     "Der Ort liegt 1200 Meter über dem Meer im Süden.",
-    "Der See liegt 500 Meter über NN.",
+    "Der See liegt 500 Meter über Normalnull.",
     "Ludwig der Vierzehnte (regierte 16 hundert 43 bis 17 hundert 15) herrschte.",
     "Wir trafen uns in Raum 12B dort.",
 ]
@@ -13412,6 +13412,58 @@ expected = [
     "Mit verdünnter Salzsäure und wässriger Lösung.",
     "Die gesättigte NaCl-Lösung war kalt.",
     "Die ges. Menge stimmt.",
+]
+
+[[case]]
+id = "de-handschriften-arten-und-statistik"
+audit = 0
+issue = 2965
+language = "de"
+goal = "Short forms of manuscripts, taxa and mathematics are read in full (#2965)."
+blocks = [
+    { kind = "paragraph", text = "Siehe Hs. 5 und Hss. 7 und 8." },
+    { kind = "paragraph", text = "Das gilt nach § 5 S. 1 Hs. 2 nicht." },
+    { kind = "paragraph", text = "Siehe Bl. 3 der Akte." },
+    { kind = "paragraph", text = "Quercus sp. und Pinus spp. wachsen hier." },
+    { kind = "paragraph", text = "Quercus robur ssp. robur wächst hier." },
+    { kind = "paragraph", text = "Die Standardabw. war 5." },
+    { kind = "paragraph", text = "Das gilt f. ü. und f. s." },
+    { kind = "paragraph", text = "Das gilt gdw. x gleich 5 ist." },
+    { kind = "paragraph", text = "Der Def.-Bereich ist offen." },
+    { kind = "paragraph", text = "Das gilt i. A. nicht." },
+    { kind = "paragraph", text = "Er handelte i. A. des Chefs." },
+]
+expected = [
+    "Siehe Handschrift 5 und Handschriften 7 und 8.",
+    "Das gilt nach § 5 Satz 1 Halbsatz 2 nicht.",
+    "Siehe Blatt 3 der Akte.",
+    "Quercus Spezies und Pinus Spezies wachsen hier.",
+    "Quercus robur Subspezies robur wächst hier.",
+    "Die Standardabweichung war 5.",
+    "Das gilt fast überall und fast sicher.",
+    "Das gilt genau dann wenn x gleich 5 ist.",
+    "Der Definitionsbereich ist offen.",
+    "Das gilt im Allgemeinen nicht.",
+    "Er handelte i. A. des Chefs.",
+]
+
+[[case]]
+id = "de-preise-je-person-und-erdgeschoss"
+audit = 0
+issue = 2965
+language = "de"
+goal = "Prices per person and month and the ground floor are read in full (#2965)."
+blocks = [
+    { kind = "paragraph", text = "Das kostet 5 € p. P. und 3 € p. M." },
+    { kind = "paragraph", text = "Er wohnt im EG. Danach kam sie." },
+    { kind = "paragraph", text = "Im EG-Vertrag steht es." },
+    { kind = "paragraph", text = "Die EG zahlte." },
+]
+expected = [
+    "Das kostet 5 Euro pro Person und 3 Euro pro Monat.",
+    "Er wohnt im Erdgeschoss. Danach kam sie.",
+    "Im EG-Vertrag steht es.",
+    "Die EG zahlte.",
 ]
 
 [[case]]
