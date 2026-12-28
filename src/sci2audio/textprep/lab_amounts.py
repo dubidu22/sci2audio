@@ -300,6 +300,11 @@ _GIVEN = re.compile(
     r"[ \u00a0](?:injections?|infusions?|administration|bolus|doses?|dosing|route|treatment"
     r"|therapy|fluids?|antibiotics?|catheters?|access|line)(?!\w)"
 )
+# "was given i.v.", "was injected s.c. or i.m." (#2962)
+_GIVEN_BEFORE = re.compile(
+    r"(?<!\w)(?:given|administered|injected|infused|delivered|applied)[ \u00a0]"
+    r"(?:[\w.,]+[ \u00a0]){0,4}\Z"
+)
 _STOPS = re.compile(r"\Z|[ \u00a0](?!(?:BID|TID|QID|QD)\b)[A-Z]")
 _TWO_VALUES = re.compile(
     r"(?<![\w.,/])(?P<a>\d+)/(?P<b>\d+)[ \u00a0](?P<unit>ms|V|mg|kHz|MHz|Hz)"
@@ -327,7 +332,8 @@ def _doses(text: str, language: str) -> Iterator[Candidate]:
     for match in _DOSING.finditer(text):
         form, given = match["all"], _GIVEN.match(text, match.end())
         dose = _DOSE_BEFORE.search(text, max(0, match.start() - 40), match.start())
-        if form not in _OFTEN and dose is None and given is None:
+        how = _GIVEN_BEFORE.search(text, max(0, match.start() - 60), match.start())
+        if form not in _OFTEN and dose is None and given is None and how is None:
             continue
         said = _OFTEN.get(form) or (
             ("oral" if given else "by mouth")
