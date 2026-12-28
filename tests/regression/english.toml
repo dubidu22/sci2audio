@@ -14803,6 +14803,25 @@ expected = [
 ]
 
 [[case]]
+id = "en-parts-of-months-births-and-languages"
+audit = 0
+issue = 2935
+language = "en"
+goal = "A month after early, mid or late is a date, a year after was b. is a birth, and a language stands before a word of it."
+blocks = [
+    { kind = "paragraph", text = "It rained in mid-Sept. and in late Nov. The sun came in early Mar. 2020." },
+    { kind = "paragraph", text = "He was b. 1879 in Ulm and d. 1955." },
+    { kind = "paragraph", text = "The word comes from Lat. amare, cf. Gk. logos." },
+    { kind = "paragraph", text = "Give the Lat. and long. to Fr. Brown." },
+]
+expected = [
+    "It rained in mid-September and in late November. The sun came in early March 2020.",
+    "He was born 1879 in Ulm and died 1955.",
+    "The word comes from Latin amare, compare Greek logos.",
+    "Give the Lat. and long. to Fr. Brown.",
+]
+
+[[case]]
 id = "en-the-day-nine-eleven"
 audit = 0
 issue = 2882

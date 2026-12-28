@@ -128,7 +128,14 @@ _CALIBRATED_YEARS = re.compile(r"(?<![\w.])(?P<short>cal\.?\s(?:a|yrs?))(?=\s" +
 _CALIBRATED_THOUSANDS = re.compile(r"(?<![\w.])(?P<short>cal\.?\s(?:ka|kyrs?))(?=\s" + _ERA + ")")
 _CARBON_YEARS = re.compile(r"(?<=\d\s14C\s)(?P<short>yrs?)(?=\sBP(?!\w))")
 
+# "from Lat. amare": a language before a word of it, no "Lat. and long." or "Fr. Brown" (#2935)
+_LANGUAGES = {"Lat": "Latin", "Gk": "Greek", "Ger": "German", "Fr": "French", "Skt": "Sanskrit"}
+_A_WORD_OF_IT = (
+    r"(?:(?<=[(,;=<]\s)|(?<=\()|(?<=\bfrom\s)|(?<=\bcf\.\s)|(?<=\bcompare\s)|(?<=\band\s))"
+    r"(?P<short>{name}\.)(?=\s(?!(?:and|or|of|is|was|by|in|at|to|from|long|north|south)(?!\w))[a-z])"
+)
 _ENGLISH = (
+    *((re.compile(_A_WORD_OF_IT.format(name=name)), said) for name, said in _LANGUAGES.items()),
     (re.compile(r"\b\d+(?:st|nd|rd|th)\s(?P<short>St\.)(?=\s[a-z]|,|\Z)"), "Street"),  # "42nd St."
     *((re.compile(_TITLED.format(title=title)), f"{said} ") for title, said in _TITLES.items()),
     (re.compile(r"(?<![\w.])(?P<short>ca?\.)(?=\sAD\s\d)"), "circa"),
@@ -483,6 +490,11 @@ _LIFE_YEAR = (
     r"(?:1\d|20)\d\d\b"
 )
 _LIFE = re.compile(rf"(?P<lead>[(;,]\s?)(?P<short>[bd]\.\s?)(?={_LIFE_YEAR})")
+# "He was b. 1879 in Ulm and d. 1955." (#2935)
+_WAS_BORN = re.compile(rf"\b(?:was|were)\s(?P<short>b\.\s?)(?={_LIFE_YEAR})")
+_AND_DIED = re.compile(
+    rf"\b(?:b\.|born)\s?{_LIFE_YEAR}[^.;()]{{0,40}}\sand\s(?P<short>d\.\s?)(?={_LIFE_YEAR})"
+)
 _BORN = {"b": "born ", "d": "died "}
 
 # a book's extent: "300 S. m. 20 Abb. u. 5 Tab."; a label has its number after it ("Abb. 3")
@@ -497,7 +509,7 @@ _EXTENT = re.compile(
 # ... but the number of a power, a source or a label counts nothing: "10 hoch 2 Abb.", "Quelle 1
 # Abb.", "Kapitel 2 Abb.", "S. 3 Abb." (#2860)
 _NO_COUNT = re.compile(
-    r"\b(?:hoch|Quellen?)(?:,? (?:\d+|minus|Komma|bis|und))+ \Z"
+    r"\b(?:hoch|Quellen?)(?:,? (?:\d+|minus|Komma|bis|und|oder|beziehungsweise))+ \Z"
     r"|(?<!\d )\b(?:Kapitel|Kap\.|Abschnitt|Tabelle|Tab\.|Abbildung|Abb\.|Teil|Band|Bd\.|Nummer"
     r"|Nr\.) \d+ \Z"
     r"|(?<!\d )\b(?:Seiten?|S\.) \d+(?: ?[\u2013-] ?\d+| bis \d+)? \Z"
@@ -524,6 +536,19 @@ _FORMER = (
 )
 _ON_A_DATE = r"(?=\s\d{1,2}\.\s?(?:\d{1,2}\.|Jan|Feb|März|Apr|Mai|Jun|Jul|Aug|Sep|Okt|Nov|Dez))"
 _GERMAN = (
+    # "Anf. Mai", "Anf. 2020", "Anf. der 1990er Jahre"; "bes. für Kinder" (#2935)
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>Anf\.\s)(?=(?:(?:d\.|der|des|dieses|1\d{3}|20\d\d)(?!\w)"
+            rf"|(?:{_MONTHS})(?!\w)|(?:Jan|Febr?|Mrz|Apr|Jun|Jul|Aug|Sept?|Okt|Nov|Dez)\.))"
+        ),
+        "Anfang ",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>bes\.)(?=\s(?!von?(?!\w))[a-zäöü]{2})"), "besonders"),
+    (
+        re.compile(r"(?<=[a-zäöüß\d][,(]\s)(?P<short>bes\.\s)(?=(?:[A-ZÄÖÜ][a-zäöü]|S\.\s\d))"),
+        "besonders ",
+    ),
     # "bis z. 31.12.2025", "n. d. Essen", "2. Etg.", "im 3. OG", "3-Zi.-Whg." (#2928)
     (re.compile(r"(?<=[a-zäöüß]\s)(?P<short>z\.)(?=\s\d{1,2}\.(?:\s?\d|\s[A-ZÄÖÜ]))"), "zum"),
     (
@@ -693,7 +718,7 @@ _GERMAN = (
     (re.compile(r"(?<=\d\.\s)(?P<short>d\.\s?M\.)(?!\w)"), "dieses Monats"),
     (
         re.compile(
-            rf"\b(?:{_MONTHS}|Anfang|Mitte|Ende|Frühjahr|Frühling|Sommer|Herbst|Winter|Quartal"
+            rf"\b(?:{_MONTHS}|Anfang|Anf\.|Mitte|Ende|Frühjahr|Frühling|Sommer|Herbst|Winter|Quartal"
             r"|Halbjahr)\s(?P<short>d\.\s?J\.)(?!\w)"
         ),
         "dieses Jahres",
@@ -1159,6 +1184,11 @@ _LARGEST = re.compile(
     r"(?=[A-ZÄÖÜ][a-zäöüß]{3})(?(told)|(?=\w*(?:ung|heit|keit|tion|tät|tur|zahl|tiefe|höhe|länge"
     r"|breite|dauer|größe|last|menge|Tiefe|Höhe|Länge|Breite|Dauer|Größe|Last|Menge)(?!\w)))"
 )
+# "eine bes. Rolle", "in den bes. Fällen"; after "die" and "ein" the ending is unclear (#2935)
+_SPECIAL = re.compile(
+    r"\b(?:(?P<one>[Ee]ine)|[Dd]e[mns]|k?ein(?:e[mns])|[Ee]iner)\s(?P<short>bes\.\s)"
+    r"(?=[A-ZÄÖÜ][a-zäöüß]{3})"
+)
 _LARGEST_WORDS = {"max": "maximale", "min": "minimale"}
 _OF_YEARS = re.compile(
     r"(?<![\w.,/-])(?P<age>\d{1,3}-?)(?P<short>(?:j|j\u00e4hr)\.\s)(?=[A-Z\u00c4\u00d6\u00dc][a-z])"
@@ -1252,6 +1282,13 @@ def certain_forms(text: str, language: str) -> Iterator[ShortForm]:
         found += (
             ShortForm(
                 *match.span("short"),
+                "besondere " if match["one"] else "besonderen ",
+            )
+            for match in _SPECIAL.finditer(text)
+        )
+        found += (
+            ShortForm(
+                *match.span("short"),
                 declined("j\u00e4hrige", text, match.start("age"), match.end("short") - 1) + " ",
             )
             for match in _OF_YEARS.finditer(text)
@@ -1319,6 +1356,11 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
             ShortForm(*match.span("short"), _BORN[match["short"][0]])
             for match in _LIFE.finditer(text)
             if text.rfind("(", max(0, match.start() - 80), match.start() + 1) >= 0
+        ]
+        found += [
+            ShortForm(*match.span("short"), _BORN[match["short"][0]])
+            for pattern in (_WAS_BORN, _AND_DIED)
+            for match in pattern.finditer(text)
         ]
         found += _scenes(text)
         found += [ShortForm(*match.span("stop"), "") for match in _unit_stop().finditer(text)]

@@ -12850,6 +12850,29 @@ expected = [
 ]
 
 [[case]]
+id = "de-anfang-des-monats-und-besonders"
+audit = 0
+issue = 2935
+language = "de"
+goal = "Ein Monat nach Anfang, Mitte oder Ende ist ein Datum, 'bes.' ist 'besonders' oder hat eine klare Endung."
+blocks = [
+    { kind = "paragraph", text = "Er kam Anf. Mai oder Ende Jun. nach Bonn." },
+    { kind = "paragraph", text = "Anf. 2020 und Anf. d. J. war es kalt." },
+    { kind = "paragraph", text = "Das gilt bes. für Kinder, bes. Schüler." },
+    { kind = "paragraph", text = "Er hat eine bes. Rolle in den bes. Fällen." },
+    { kind = "paragraph", text = "Das ist ein bes. Merkmal, bes. v. Karl." },
+    { kind = "paragraph", text = "[1] bzw. [3] https://x.org Abb. fehlen." },
+]
+expected = [
+    "Er kam Anfang Mai oder Ende Juni nach Bonn.",
+    "Anfang 2020 und Anfang dieses Jahres war es kalt.",
+    "Das gilt besonders für Kinder, besonders Schüler.",
+    "Er hat eine besondere Rolle in den besonderen Fällen.",
+    "Das ist ein bes. Merkmal, bes. v. Karl.",
+    "Quellen 1 beziehungsweise 3 Abb. fehlen.",
+]
+
+[[case]]
 id = "de-datum-mit-d-und-groesste-werte"
 audit = 0
 issue = 2930
