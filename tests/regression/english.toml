@@ -14980,6 +14980,52 @@ expected = [
 ]
 
 [[case]]
+id = "excluded-patients-and-rates-that-go-on"
+audit = 0
+issue = 2956
+language = "en"
+goal = "Patients are excluded and prices exclude; a rate's full stop inside a sentence is none (#2956)."
+blocks = [
+    { kind = "paragraph", text = "Three patients were excl. from the trial." },
+    { kind = "paragraph", text = "Prices are excl. VAT." },
+    { kind = "paragraph", text = "It pumps 5 L/min. at 2 bar and beats at 180 bpm. during the test." },
+]
+expected = [
+    "Three patients were excluded from the trial.",
+    "Prices are excluding VAT.",
+    "It pumps 5 litres per minute at 2 bars and beats at 180 beats per minute during the test.",
+]
+
+[[case]]
+id = "proofs-grammar-and-buildings-in-full"
+audit = 0
+issue = 2956
+language = "en"
+goal = "Short forms of proofs, grammar, engineering and buildings that the words around them settle (#2956)."
+blocks = [
+    { kind = "paragraph", text = "The r.v. X converges a.s. to 0." },
+    { kind = "paragraph", text = "The rhs. of (4) is 1, whereas the lhs. is 2." },
+    { kind = "paragraph", text = "In each grp. the function f is cont. on [0, 1]." },
+    { kind = "paragraph", text = "The noun is masc. and the pl. ends in s." },
+    { kind = "paragraph", text = "The min. temp. was 12 °C and the mean diff. was 2." },
+    { kind = "paragraph", text = "The op. amp. sits on a plate 10 mm thk. in Bldg. 12." },
+    { kind = "paragraph", text = "They ate 60 g of prot. and had a hx of asthma." },
+    { kind = "paragraph", text = "The ms. was rev. in 2019." },
+    { kind = "paragraph", text = "They won 3–1 on agg. and paid $50 per doz." },
+]
+expected = [
+    "The random variable X converges almost surely to 0.",
+    "The right-hand side of (4) is 1, whereas the left-hand side is 2.",
+    "In each group the function f is continuous on [0, 1].",
+    "The noun is masculine and the plural ends in s.",
+    "The minimum temperature was 12 degrees Celsius and the mean difference was 2.",
+    "The operational amplifier sits on a plate 10 millimetres thick in Building 12.",
+    "They ate 60 grams of protein and had a history of asthma.",
+    "The manuscript was revised in 2019.",
+    "They won 3 to 1 on aggregate and paid $50 per dozen.",
+]
+
+[[case]]
 id = "laboratory-and-business-forms-in-full"
 audit = 0
 issue = 2954
