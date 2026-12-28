@@ -257,6 +257,13 @@ def test_open_list_folder_creates_only_an_empty_list_on_request(
         assert path.read_text(encoding="utf-8") == (existing or "version = 1\n")
     assert opened == [path.parent, path.parent]
 
+    def unavailable(folder: Path) -> None:
+        raise OSError("no desktop")
+
+    monkeypatch.setattr("sci2audio.web.api.open_config_folder", unavailable)
+    assert client.post("/api/v1/abbreviations/folder", json={}).status_code == 500
+    assert path.read_text(encoding="utf-8") == "version=1\n# my own notes\n"
+
 
 def test_invalid_list_can_be_corrected_or_skipped_for_one_analysis(tmp_path: Path) -> None:
     client, config = server(tmp_path)
