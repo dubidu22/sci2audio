@@ -15232,6 +15232,47 @@ expected = [
 ]
 
 [[case]]
+id = "en-a-plain-minus-one-after-a-single-unit"
+audit = 0
+issue = 2973
+language = "en"
+goal = "A raised minus one that a PDF gave as plain digits is per its unit (#2973)."
+blocks = [
+    { kind = "paragraph", text = "The peak at 1650 cm-1 is broad." },
+    { kind = "paragraph", text = "Peaks lie at 1650, 1540 and 1240 cm-1 here." },
+    { kind = "paragraph", text = "A rate of 5 s-1 and 3 min-1 was seen." },
+    { kind = "paragraph", text = "A flux of 5 mol m-2 s-1 was seen." },
+    { kind = "paragraph", text = "It held 5 mg L-1 and 3 g kg-1." },
+    { kind = "paragraph", text = "It is 2 × 10^5 M⁻¹ s⁻¹ in all." },
+    { kind = "paragraph", text = "It is 5 M⁻¹ in all." },
+    { kind = "paragraph", text = "It is 5 M^-1 s^-1 in all." },
+    { kind = "paragraph", text = "It is 5 M-1 in all." },
+    { kind = "paragraph", text = "It lasts 5 min-1 h in all." },
+    { kind = "paragraph", text = "It is 5 cm-1 m wide." },
+    { kind = "paragraph", text = "It is 5 mM-1 s-1 here." },
+    { kind = "paragraph", text = "The 5 s-1 step and the 5 cm-1 shift." },
+    { kind = "paragraph", text = "A shift of 20 cm-1. Then it fell." },
+    { kind = "paragraph", text = "Room 5 s-10 is odd and 5 m-1 stays." },
+]
+expected = [
+    "The peak at 1,650 per centimetre is broad.",
+    "Peaks lie at 1650, 1540 and 1,240 per centimetre here.",
+    "A rate of 5 per second and 3 per minute was seen.",
+    "A flux of 5 moles per square metre per second was seen.",
+    "It held 5 milligrams per litre and 3 grams per kilogram.",
+    "It is 2 times 10 to the power of 5 per molar per second in all.",
+    "It is 5 per molar in all.",
+    "It is 5 per molar per second in all.",
+    "It is 5 per molar in all.",
+    "It lasts 5 minutes-1 h in all.",
+    "It is 5 centimetres-1 m wide.",
+    "It is 5 per millimolar per second here.",
+    "The 5 per second step and the 5 per centimetre shift.",
+    "A shift of 20 per centimetre. Then it fell.",
+    "Room 5 seconds-10 is odd and 5 metres-1 stays.",
+]
+
+[[case]]
 id = "en-verses-of-exodus-and-revelation"
 audit = 0
 issue = 2972

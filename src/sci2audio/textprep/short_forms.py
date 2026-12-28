@@ -1608,6 +1608,15 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
         ),
         "Patientin",
     ),
+    # a doctorate's grade, percentage points (#2973)
+    (
+        re.compile(r"\b(?:[Ss]umma|[Mm]agna)\s(?P<short>c\.\s?l\.)(?=\s[a-z(\[\u00fc]|[,;)])"),
+        "cum laude",
+    ),
+    (
+        re.compile(r"\b(?:[Ss]umma|[Mm]agna)\s(?P<short>c\.\s?l)(?=\.(?:\s*\Z|\s[A-Z]))"),
+        "cum laude",
+    ),
     # religion, shipping, crafts and art (#2972)
     (
         re.compile(
