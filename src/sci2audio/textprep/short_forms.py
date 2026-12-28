@@ -126,6 +126,13 @@ _REFERRED = (
     r"(?:\u00a7|\b[Pp]ara(?:s?\.|graphs?)|\b[Aa]rt(?:s?\.|icles?)|\b[Ss]ec(?:\.|tions?)|\b[Ss]\."
     r"|\b[Ss]ched(?:ule|\.))\s[\w()]+,?\s"
 )
+# "B-flat min." (#2965)
+_IN_A_KEY = r"(?<![\w-])[A-G](?:[- ](?:flat|sharp)|[\u266d\u266f#b])?\s"
+# "Quercus robur subsp. robur and var. alba" (#2965)
+_BELOW_A_SPECIES = (
+    r"\b[A-Z][a-z]+\.?\s[a-z]{3,}\s"
+    r"(?:(?:subsp\.|ssp\.|subspecies|Subspezies)\s[a-z]+\s(?:(?:and|und)\s)?)?"
+)
 _TAKEN = r"(?=\s(?:[bt]\.i|q|p\.o|daily|twice|once|every))"
 # "the approx. date" is an adjective, "approx. 5 km" none
 _APPROXIMATE = re.compile(
@@ -369,6 +376,172 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\b(?:[Tt]he|in)\s(?P<short>vol\.)(?=\sof\s(?:the|an?)\s)"), "volume"),
     (re.compile(r"\b(?:[Tt]he|in)\s(?P<short>dia\.)(?=\sof\s)"), "diameter"),
     (re.compile(r"(?<=\d)\smi(?P<short>\.)(?=\s(?:[NS]{1,2}[EW]|[NSEW]|[EW][NS][EW])\sof\s)"), ""),
+    # history, music, biology and statistics (#2965)
+    (
+        re.compile(
+            r"(?:\(|\b(?:[Hh]e|[Ss]he|[Tt]hey|[Ww]ho|[Rr]eigned|[Ll]ived|,)\s)(?P<short>fl\.)(?=\s(?:c\.\s|ca\.\s|circa\s)?\d{3,4}(?!\d))"
+        ),
+        "flourished",
+    ),
+    (
+        re.compile(
+            r"(?:\(|\b(?:[Hh]e|[Ss]he|[Ww]ho)\s)(?P<short>r\.)(?=\s(?:c\.\s|ca\.\s|circa\s)?\d{3,4}(?!\d))"
+        ),
+        "reigned",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>fols\.)(?=\s\d)"), "folios"),
+    (re.compile(r"(?<![\w.])(?P<short>MSS\.)(?=\s\d)"), "manuscripts"),
+    (
+        re.compile(
+            r"(?:\b(?:[Ss]ee|in|of|from|and|the|[Tt]he|[Ii]n|as|to)\s|[(,]\s?)(?P<short>MS\.)(?=\s\d)"
+        ),
+        "manuscript",
+    ),
+    (
+        re.compile(
+            r"(?:\bch\.|\bchapter|\bbk\.|\bbook|\bvol\.|\bvolume)\s\d+,?\s(?:and\s)?(?P<short>pt\.)(?=\s(?:\d|[IVX]+\b))"
+        ),
+        "part",
+    ),
+    (re.compile(r"\d\s(?P<short>secs)(?![\w.])"), "seconds"),
+    (re.compile(r"\d\s(?P<short>secs\.)(?=\s[a-z(\[]|[,;)])"), "seconds"),
+    (re.compile(r"\d\s(?P<short>secs)(?=\.(?:\s*\Z|\s[A-Z]))"), "seconds"),
+    *(
+        (re.compile(rf"{_IN_A_KEY}(?P<short>{short}){after}"), said)
+        for short, said in (("maj", "major"), ("min", "minor"))
+        for short, after in (
+            (rf"{short}\.", r"(?=\s[a-z(\[\u00b1]|[,;:)])"),
+            (short, r"(?=\.(?:\s*\Z|\s[A-Z]))"),
+        )
+    ),
+    (re.compile(r"\d\s?(?:m|ft|metres|meters|feet)\s(?P<short>asl)(?!\w)"), "above sea level"),
+    (
+        re.compile(
+            r"\b[A-Z][a-z]{3,}\s(?P<short>spp\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d\u00b1=<>]|[,;:)])"
+        ),
+        "species",
+    ),
+    (
+        re.compile(r"\b[A-Z][a-z]{3,}\s(?P<short>spp)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"),
+        "species",
+    ),
+    (
+        re.compile(r"\b[A-Z][a-z]{3,}\s(?P<short>sp\.)(?=\s(?!z\s|nov|n\.)[a-z(\[]|[,;:)])"),
+        "species",
+    ),
+    (re.compile(r"\b[A-Z][a-z]{3,}\s(?P<short>sp)(?=\.(?:\s*\Z|\s[A-Z]))"), "species"),
+    (re.compile(rf"{_BELOW_A_SPECIES}(?P<short>subsp\.)(?=\s[a-z]{{3}})"), "subspecies"),
+    (re.compile(rf"{_BELOW_A_SPECIES}(?P<short>ssp\.)(?=\s[a-z]{{3}})"), "subspecies"),
+    (re.compile(rf"{_BELOW_A_SPECIES}(?P<short>var\.)(?=\s[a-z]{{3}})"), "variety"),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>sp\.\s?nov\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d\u00b1=<>]|[,;:)])"
+        ),
+        "new species",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>sp\.\s?nov)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"),
+        "new species",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>gen\.\s?nov\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d\u00b1=<>]|[,;:)])"
+        ),
+        "new genus",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>gen\.\s?nov)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"),
+        "new genus",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>[Cc]hrs\.)(?=\s\d)"), "chromosomes"),
+    (re.compile(r"\d\s?(?P<short>dpf)(?!\w)"), "days post-fertilization"),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>s\.\s?e\.\s?m\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d\u00b1=<>]|[,;:)])"
+        ),
+        "standard error of the mean",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>s\.\s?e\.\s?m)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"),
+        "standard error of the mean",
+    ),
+    (
+        re.compile(
+            r"(?:\u00b1\s?|\b(?:[Tt]he|minus|and|or|one|1|2|[Aa])\s|[(,]\s?)(?P<short>s\.\s?d\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d\u00b1=<>]|[,;:)])"
+        ),
+        "standard deviation",
+    ),
+    (
+        re.compile(
+            r"(?:\u00b1\s?|\b(?:[Tt]he|minus|and|or|one|1|2|[Aa])\s|[(,]\s?)(?P<short>s\.\s?d)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"
+        ),
+        "standard deviation",
+    ),
+    (
+        re.compile(r"(?:\d\s|\b[Tt]he\s|\(|\bwith\s)(?P<short>d\.\s?f\.)(?=\s(?:=|[a-z])|[,;)])"),
+        "degrees of freedom",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>d\.\s?f\.)(?=\s=)"), "degrees of freedom"),
+    (
+        re.compile(
+            r"(?:[2-9]|\d\d|\.\d)\s(?P<short>s\.\s?d\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d\u00b1=<>]|[,;:)])"
+        ),
+        "standard deviations",
+    ),
+    (
+        re.compile(
+            r"(?:[2-9]|\d\d|\.\d)\s(?P<short>s\.\s?d)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"
+        ),
+        "standard deviations",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Tt]he|[Oo]ur|[Ii]ts|and|[Oo]n)\s(?P<short>r\.\s?h\.\s?s\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d\u00b1=<>]|[,;:)])"
+        ),
+        "right-hand side",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Tt]he|[Oo]ur|[Ii]ts|and|[Oo]n)\s(?P<short>r\.\s?h\.\s?s)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"
+        ),
+        "right-hand side",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Tt]he|[Oo]ur|[Ii]ts|and|[Oo]n)\s(?P<short>l\.\s?h\.\s?s\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d\u00b1=<>]|[,;:)])"
+        ),
+        "left-hand side",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Tt]he|[Oo]ur|[Ii]ts|and|[Oo]n)\s(?P<short>l\.\s?h\.\s?s)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"
+        ),
+        "left-hand side",
+    ),
+    (
+        re.compile(
+            r"\b(?:holds?|converges?|equal|finite|defined|zero|true|vanish(?:es)?|unique|differentiable|continuous)\s(?P<short>a\.\s?e\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d\u00b1=<>]|[,;:)])"
+        ),
+        "almost everywhere",
+    ),
+    (
+        re.compile(
+            r"\b(?:holds?|converges?|equal|finite|defined|zero|true|vanish(?:es)?|unique|differentiable|continuous)\s(?P<short>a\.\s?e)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"
+        ),
+        "almost everywhere",
+    ),
+    (
+        re.compile(
+            r"(?:a\.\s?e\.|everywhere)\s(?:and|or)\s(?P<short>a\.\s?s\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d\u00b1=<>]|[,;:)])"
+        ),
+        "almost surely",
+    ),
+    (
+        re.compile(
+            r"(?:a\.\s?e\.|everywhere)\s(?:and|or)\s(?P<short>a\.\s?s)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"
+        ),
+        "almost surely",
+    ),
     # clauses, chemistry and case notes (#2962)
     (re.compile(rf"{_REFERRED}(?P<short>cl\.)(?=\s\d)"), "clause"),
     (re.compile(rf"{_REFERRED}(?P<short>cls\.)(?=\s\d)"), "clauses"),
@@ -686,7 +859,12 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
     # ships, genes, offices and family trees (#2944)
     (re.compile(r"(?<=\bper\s)(?:yr|hr|sec|min|wk|mo)(?P<short>\.)(?=\s[a-z])"), ""),
     (re.compile(r"(?<=\d)\s(?P<short>in\.)(?=\sper\s|\sof\s(?:rain|snow|water)(?!\w))"), "inches"),
-    (re.compile(r"(?<![\w.])(?P<short>[Cc]hr\.)(?=\s?(?:\d{1,2})(?:[pq]|\b))"), "chromosome"),
+    (re.compile(r"(?<![\w.])(?P<short>chr\.)(?=\s?(?:\d{1,2})(?:[pq]|\b))"), "chromosome"),
+    (re.compile(r"(?:\A|[.!?]\s)(?P<short>Chr\.)(?=\s?(?:\d{1,2})(?:[pq]|\b))"), "Chromosome"),
+    (
+        re.compile(r"(?<![\w.])(?<![.!?]\s)(?<!\A)(?P<short>Chr\.)(?=\s?(?:\d{1,2})(?:[pq]|\b))"),
+        "chromosome",
+    ),
     (re.compile(r"(?<![\w.])(?P<short>chr\.\s?)(?=[XY](?:[pq]|\b))"), "chromosome "),
     (re.compile(r"(?<=\d)(?P<short>\sac\.)(?=\s(?:in|of|and)\s|[,;)])"), " acres"),
     *(
@@ -1248,6 +1426,89 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
             r"|konnte|musste|gab|berichtete|starb|kam|nahm)(?!\w))"
         ),
         "Patientin",
+    ),
+    # manuscripts, biology, statistics and prices (#2965)
+    (re.compile(r"(?:\u00fc\.|\u00fcber)\s(?P<short>NN)(?![\w-])"), "Normalnull"),
+    (re.compile(r"(?<![\w.])(?P<short>Bl\.)(?=\s\d)"), "Blatt"),
+    (
+        re.compile(
+            r"\b(?:[Ss]iehe|[Ii]n|[Aa]us|[Vv]gl\.|[Vv]ergleiche|[Dd]ie|[Dd]er|[Dd]en|und)\s(?P<short>Hss\.)(?=\s\d)"
+        ),
+        "Handschriften",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Ss]iehe|[Ii]n|[Aa]us|[Vv]gl\.|[Vv]ergleiche|[Dd]ie|[Dd]er|[Dd]en)\s(?P<short>Hs\.)(?=\s\d)"
+        ),
+        "Handschrift",
+    ),
+    (
+        re.compile(
+            r"\b[A-Z][a-z]{3,}\s(?P<short>spp\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d\u00b1=<>]|[,;:)])"
+        ),
+        "Spezies",
+    ),
+    (
+        re.compile(r"\b[A-Z][a-z]{3,}\s(?P<short>spp)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"),
+        "Spezies",
+    ),
+    (
+        re.compile(
+            r"\b[A-Z][a-z]{3,}\s(?P<short>sp\.)(?=\s(?!z\s|nov|n\.)[a-z\u00e4\u00f6\u00fc(\[]|[,;:)])"
+        ),
+        "Spezies",
+    ),
+    (
+        re.compile(r"\b[A-Z][a-z]{3,}\s(?P<short>sp)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"),
+        "Spezies",
+    ),
+    (re.compile(rf"{_BELOW_A_SPECIES}(?P<short>subsp\.)(?=\s[a-z]{{3}})"), "Subspezies"),
+    (re.compile(rf"{_BELOW_A_SPECIES}(?P<short>ssp\.)(?=\s[a-z]{{3}})"), "Subspezies"),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>Standardabw\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d\u00b1=<>]|[,;:)])"
+        ),
+        "Standardabweichung",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>Standardabw)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"),
+        "Standardabweichung",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Gleichg\.)(?=\s(?:\d|\(\d))"), "Gleichung"),
+    (re.compile(r"(?<![\w.])(?P<short>gdw\.)(?=\s)"), "genau dann wenn"),
+    (re.compile(r"(?<![\w.])(?P<short>Def\.-Bereich)"), "Definitionsbereich"),
+    (re.compile(r"(?<![\w.])(?P<short>bezgl\.)(?!\w)"), "bez\u00fcglich"),
+    (
+        re.compile(
+            r"\b(?:gilt|gelten|ist|sind|wird|werden|kann|muss|hat)\s(?P<short>i\.\s?A\.)(?=\s(?:nicht|kein\w*|nur|auch|schon|immer|gr\u00f6\u00dfer|kleiner|gleich|falsch|wahr)(?!\w))"
+        ),
+        "im Allgemeinen",
+    ),
+    (
+        re.compile(
+            r"(?:\u20ac|Euro)\s(?P<short>p\.\s?P\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d\u00b1=<>]|[,;:)])"
+        ),
+        "pro Person",
+    ),
+    (
+        re.compile(r"(?:\u20ac|Euro)\s(?P<short>p\.\s?P)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"),
+        "pro Person",
+    ),
+    (
+        re.compile(
+            r"(?:\u20ac|Euro)\s(?P<short>p\.\s?M\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d\u00b1=<>]|[,;:)])"
+        ),
+        "pro Monat",
+    ),
+    (
+        re.compile(r"(?:\u20ac|Euro)\s(?P<short>p\.\s?M)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"),
+        "pro Monat",
+    ),
+    (
+        re.compile(
+            r"\b[Ii]m\s(?P<short>EG)(?=\s(?:und|oder|sowie|ist|sind|liegt|befinde\w+|wohnt|links|rechts)(?!\w)|\s?[(\[]|[.,;)]|\s*\Z)"
+        ),
+        "Erdgeschoss",
     ),
     # old money, case notes and the law (#2962)
     (
@@ -2685,6 +2946,12 @@ _BEFORE_THE_LIST = (
         "fast sicher",
     ),
     (re.compile(r"(?<![\w.])(?P<short>f\.\s?\u00fc\.)(?!\w)"), "fast \u00fcberall"),
+    (
+        re.compile(
+            r"(?:f\.\s?\u00fc\.|fast\s\u00fcberall)\s(?:und|oder)\s(?P<short>f\.\s?s\.)(?!\w)"
+        ),
+        "fast sicher",
+    ),
     (
         re.compile(
             r"\b(?:wurden?|worden|ist|sind)\s(?:(?:\d{4}|\w+\.?)\s){0,3}(?P<short>\u00fcberarb\.)(?!\w|\s(?:Aufl|Ausg|Fass|Vers|Neu))"

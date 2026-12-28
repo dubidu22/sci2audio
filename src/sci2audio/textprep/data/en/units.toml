@@ -1208,7 +1208,7 @@ singular = "tebibyte"
 plural = "tebibytes"
 
 [[unit]]
-printed = ["yd"]
+printed = ["yd", "yds"]
 singular = "yard"
 plural = "yards"
 

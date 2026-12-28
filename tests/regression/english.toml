@@ -15123,6 +15123,68 @@ expected = [
 ]
 
 [[case]]
+id = "history-music-and-taxa"
+audit = 0
+issue = 2965
+language = "en"
+goal = "Short forms of history, music and biology are read in full beside what settles them (#2965)."
+blocks = [
+    { kind = "paragraph", text = "Chr. 5 is long, and chrs. 7 and 9 are not." },
+    { kind = "paragraph", text = "Vincent (fl. 1450) and Louis (r. 1450–1470) met." },
+    { kind = "paragraph", text = "See fols. 3-5 and MSS. 7 and 8." },
+    { kind = "paragraph", text = "He got an MS. 3 years later he left." },
+    { kind = "paragraph", text = "See bk. 3, ch. 5, and pt. 2." },
+    { kind = "paragraph", text = "It is in B-flat min. and G maj." },
+    { kind = "paragraph", text = "He was a maj. donor." },
+    { kind = "paragraph", text = "Quercus sp. and Pinus spp. grow here." },
+    { kind = "paragraph", text = "Smith sp. z o.o. is a firm." },
+    { kind = "paragraph", text = "Quercus robur subsp. robur and var. alba." },
+    { kind = "paragraph", text = "The sp. nov. is new." },
+    { kind = "paragraph", text = "At 5 dpf the larvae swim." },
+    { kind = "paragraph", text = "At 500 m asl it grows." },
+    { kind = "paragraph", text = "He ran 100 yds. in 10 secs." },
+]
+expected = [
+    "Chromosome 5 is long, and chromosomes 7 and 9 are not.",
+    "Vincent (flourished 1450) and Louis (reigned 1450 to 1470) met.",
+    "See folios 3 to 5 and manuscripts 7 and 8.",
+    "He got an MS. 3 years later he left.",
+    "See book 3, chapter 5, and part 2.",
+    "It is in B-flat minor and G major.",
+    "He was a maj. donor.",
+    "Quercus species and Pinus species grow here.",
+    "Smith sp. z o.o. is a firm.",
+    "Quercus robur subspecies robur and variety alba.",
+    "The new species is new.",
+    "At 5 days post-fertilization the larvae swim.",
+    "At 500 metres above sea level it grows.",
+    "He ran 100 yards in 10 seconds.",
+]
+
+[[case]]
+id = "statistics-with-full-stops"
+audit = 0
+issue = 2965
+language = "en"
+goal = "Dotted short forms of statistics and mathematics are read in full (#2965)."
+blocks = [
+    { kind = "paragraph", text = "The s.d. was 5 and the s.e.m. 2." },
+    { kind = "paragraph", text = "The error is ±5 s.d. from it." },
+    { kind = "paragraph", text = "Bars show s.e.m. The mean was 5." },
+    { kind = "paragraph", text = "We had d.f. = 5." },
+    { kind = "paragraph", text = "This holds a.e. and a.s." },
+    { kind = "paragraph", text = "The r.h.s. and the l.h.s. agree." },
+]
+expected = [
+    "The standard deviation was 5 and the standard error of the mean 2.",
+    "The error is plus or minus 5 standard deviations from it.",
+    "Bars show standard error of the mean. The mean was 5.",
+    "We had degrees of freedom equals 5.",
+    "This holds almost everywhere and almost surely.",
+    "The right-hand side and the left-hand side agree.",
+]
+
+[[case]]
 id = "solutions-and-melting-points"
 audit = 0
 issue = 2962
