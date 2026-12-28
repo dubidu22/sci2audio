@@ -13038,6 +13038,23 @@ expected = [
 ]
 
 [[case]]
+id = "de-eine-klammer-nach-einer-genannten-quelle"
+audit = 0
+issue = 2900
+language = "de"
+goal = "Eine Klammer mit Namen und Jahr, die ein Bindewort an eine genannte Quelle knüpft, wird mit ihren Namen gelesen (#2900)"
+blocks = [
+    { kind = "paragraph", text = "Das zeigen Smith (2019) und (Meier et al., 2020), aber nicht hier." },
+    { kind = "paragraph", text = "Das zeigen Smith (2019) sowie (Meier, 2020)." },
+    { kind = "paragraph", text = "Das zeigt Smith (2019) (Meier, 2020)." },
+]
+expected = [
+    "Das zeigen Smith und Meier et al., aber nicht hier.",
+    "Das zeigen Smith sowie Meier.",
+    "Das zeigt Smith.",
+]
+
+[[case]]
 id = "de-saisons-kapitelnummern-und-unterschriften"
 audit = 0
 issue = 2898

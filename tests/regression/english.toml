@@ -15012,6 +15012,31 @@ expected = [
 ]
 
 [[case]]
+id = "en-a-bracket-joined-to-a-named-citation"
+audit = 0
+issue = 2900
+language = "en"
+goal = "An author-year bracket that a join word ties to a citation the sentence names is read with its names; with no join word it stays an aside (#2900)"
+blocks = [
+    { kind = "paragraph", text = "This was shown by Smith (2019) and (Jones, 2020)." },
+    { kind = "paragraph", text = "Shown by Smith (2019), Lee (2020), and (Jones, 2020)." },
+    { kind = "paragraph", text = "See Smith et al. (2019, p. 5) or (Jones & Lee, 2020; Kim, 2021) here." },
+    { kind = "paragraph", text = "This was shown by Smith (2019)[p. 8], and (Jones, 2020)." },
+    { kind = "paragraph", text = "As (Smith, 2019)[p. 8] and (Lee, 2020) say, it holds (Kim, 2018)[p. 8] and [12]." },
+    { kind = "paragraph", text = "This was shown by Smith (2019) (Jones, 2020)." },
+    { kind = "paragraph", text = "Smith (2019) showed it, and it holds (Jones, 2020)." },
+]
+expected = [
+    "This was shown by Smith and Jones.",
+    "Shown by Smith, Lee, and Jones.",
+    "See Smith et al. or Jones & Lee and Kim here.",
+    "This was shown by Smith, and Jones.",
+    "As Smith and Lee say, it holds.",
+    "This was shown by Smith.",
+    "Smith showed it, and it holds.",
+]
+
+[[case]]
 id = "en-roman-part-numbers-times-a-week-and-half-years"
 audit = 0
 issue = 2898
