@@ -2144,6 +2144,27 @@ def _bynames(text: str) -> Iterator[ShortForm]:
         yield ShortForm(*match.span("short"), f"{article} {_BYNAMES[match['which']]}{ending}")
 
 
+# a "short" group that is plain letters and stops, with at most a space after them
+_PLAIN_SHORT = re.compile(
+    r"\(\?P<short>(?P<letters>(?:[^\W\d_]|\\\.|-)+)(?:\\s|\[ \\u00a0\]|\[ \u00a0\])?\)"
+)
+
+
+@cache
+def _printed(pattern: re.Pattern[str]) -> str:
+    """The letters each match of `pattern` has in its "short" group, "" if they are not plain."""
+    plain = _PLAIN_SHORT.search(pattern.pattern)
+    if plain is None or pattern.flags & (re.IGNORECASE | re.VERBOSE) or "(?i" in pattern.pattern:
+        return ""
+    return plain["letters"].replace("\\.", ".")
+
+
+def _matches(pattern: re.Pattern[str], text: str) -> Iterator[re.Match[str]]:
+    """The matches of `pattern`. Hundreds of rules each scan the whole text, and few of their
+    short forms are in it: looking for the letters first is many times faster (#2952)."""
+    return pattern.finditer(text) if _printed(pattern) in text else iter(())
+
+
 def _apart(found: list[ShortForm]) -> Iterator[ShortForm]:
     """The short forms in text order without one that overlaps the form before it: edits of one
     step that overlap make the whole step fail ("c. 1500 people", two rules, #2925)."""
@@ -2221,7 +2242,7 @@ def certain_forms(text: str, language: str) -> Iterator[ShortForm]:
         found += (
             ShortForm(*match.span("short"), words)
             for pattern, words in _BEFORE_THE_LIST
-            for match in pattern.finditer(text)
+            for match in _matches(pattern, text)
         )
         yield from _apart(found)
 
@@ -2275,7 +2296,7 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
         found += [
             ShortForm(*match.span("short"), words)
             for pattern, words in _ENGLISH
-            for match in pattern.finditer(text)
+            for match in _matches(pattern, text)
         ]
         found += [
             ShortForm(*match.span("short"), _BORN[match["short"][0]])
@@ -2306,7 +2327,7 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
         found += [
             ShortForm(*match.span("short"), words)
             for pattern, words in _GERMAN
-            for match in pattern.finditer(text)
+            for match in _matches(pattern, text)
             if not any(day.start < match.end() and match.start() < day.end for day in days)
         ]
         found += [
