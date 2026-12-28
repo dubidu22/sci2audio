@@ -138,6 +138,20 @@ printed = ["ca."]
 reads = "zirka"  # "circa" is read "kirka"; "zirka" is the other spelling
 before = "anything"
 
+# before "a. a. O.", listed whole so that "vgl. a." and "u. a." are not found at the start (#2916)
+[[abbreviation]]
+printed = ["vgl. a. a. O.", "vgl. a.a.O.", "vgl.a.a.O."]
+reads = "vergleiche am angegebenen Ort"
+before = "anything"
+can_end_sentence = true
+
+[[abbreviation]]
+printed = ["u. a. a. O.", "u. a.a.O."]
+reads = "und am angegebenen Ort"
+before = "anything"
+exact_case = true
+can_end_sentence = true
+
 [[abbreviation]]
 printed = ["vgl. a.", "vgl.a."]
 reads = "vergleiche auch"

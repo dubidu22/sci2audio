@@ -97,11 +97,12 @@ def month_readings(text: str, language: str) -> Iterator[MonthReading]:
         first, second = match["first"], match["second"]
         stops = first.endswith(".") and second.endswith(".")
         full = not any(_name(month) in names for month in (first, second))
-        # "3. Jan.-5. März": a day after the dash (#2876)
-        day = match.end("join") < match.start("second") and all(
-            month.endswith(".") or month not in names for month in (first, second)
-        )
-        if not (match["year"] or stops or full or day):
+        # "3. Jan.-5. März": a day after the dash (#2876); "von Jan.-März", "from Jan. to March":
+        # one name in full (#2916), but "Jan. and March" may be two people
+        clear = all(month.endswith(".") or month not in names for month in (first, second))
+        day = match.end("join") < match.start("second")
+        ranged = match["join"].strip() not in ("/", "and", "or", "und", "oder")
+        if not (match["year"] or stops or full or (clear and (day or ranged))):
             continue
         dates |= {match.start("first"), match.start("second")}
         if match["join"].strip() in ("\u2013", "\u2014", "-"):
