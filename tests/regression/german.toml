@@ -13195,6 +13195,91 @@ expected = [
 ]
 
 [[case]]
+id = "de-jahre-krieg-und-subkutan"
+audit = 0
+issue = 2947
+language = "de"
+goal = "Jahre nach einer Präposition sind kein Joule, 's. c.' keine Sekunden (#2947)."
+blocks = [
+    { kind = "paragraph", text = "Der Friede kam nach 30 J. Krieg." },
+    { kind = "paragraph", text = "Nach 30 J. Haft kam er frei." },
+    { kind = "paragraph", text = "Das mittlere Alter betrug 45,3 (SD 12,1) J., die Spanne war groß." },
+    { kind = "paragraph", text = "Man gab es 12 Pat. i. v., 8 s. c. und 5 i. m. am Tag." },
+    { kind = "paragraph", text = "Eine i. v. Injektion half." },
+    { kind = "paragraph", text = "Vpn. erhielten 10 € am Tag." },
+    { kind = "paragraph", text = "Sie erhielten 5 mg/kg KG/Tag in 2 ED." },
+    { kind = "paragraph", text = "Pat. mit Fieber wurden ausgeschl." },
+]
+expected = [
+    "Der Friede kam nach 30 Jahren Krieg.",
+    "Nach 30 Jahren Haft kam er frei.",
+    "Das mittlere Alter betrug 45 Komma 3 (SD 12 Komma 1) Jahre, die Spanne war groß.",
+    "Man gab es 12 Patienten intravenös, 8 subkutan und 5 intramuskulär am Tag.",
+    "Eine intravenöse Injektion half.",
+    "Versuchspersonen erhielten 10 Euro am Tag.",
+    "Sie erhielten 5 Milligramm pro Kilogramm Körpergewicht pro Tag in 2 Einzeldosen.",
+    "Patienten mit Fieber wurden ausgeschlossen.",
+]
+
+[[case]]
+id = "de-grammatik-und-handschriften"
+audit = 0
+issue = 2947
+language = "de"
+goal = "Kurzformen aus Grammatik und Textkritik, die ihre Umgebung festlegt (#2947)."
+blocks = [
+    { kind = "paragraph", text = "Das Verb bildet das Prät. mit Ablaut, das Part. Perf. mit ge-." },
+    { kind = "paragraph", text = "Im Ahd. und Mhd. lautet die Form anders." },
+    { kind = "paragraph", text = "Die Form ist unregelm., die andere nicht." },
+    { kind = "paragraph", text = "Das ist als hist. Präs. zu verstehen, im hist. Präs. steht es oft." },
+    { kind = "paragraph", text = "Der Text folgt der frz. Ausg. von 1785." },
+    { kind = "paragraph", text = "Die Hs. A ist alt, Hs. B ist jünger." },
+    { kind = "paragraph", text = "Der Beleg steht in V. 1423 des Lieds." },
+    { kind = "paragraph", text = "Er schrieb es wörtl. ab." },
+]
+expected = [
+    "Das Verb bildet das Präteritum mit Ablaut, das Partizip Perfekt mit ge-.",
+    "Im Althochdeutschen und Mittelhochdeutschen lautet die Form anders.",
+    "Die Form ist unregelmäßig, die andere nicht.",
+    "Das ist als historisches Präsens zu verstehen, im historischen Präsens steht es oft.",
+    "Der Text folgt der französischen Ausgabe von 17 hundert 85.",
+    "Die Handschrift A ist alt, Handschrift B ist jünger.",
+    "Der Beleg steht in Vers 1423 des Lieds.",
+    "Er schrieb es wörtlich ab.",
+]
+
+[[case]]
+id = "de-recht-technik-und-beweis"
+audit = 0
+issue = 2947
+language = "de"
+goal = "Kurzformen aus Recht, Technik, Statistik und Beweisen, die ihre Umgebung festlegt (#2947)."
+blocks = [
+    { kind = "paragraph", text = "Die Rspr. ist eindeutig, a. A. ist nur Müller." },
+    { kind = "paragraph", text = "Gen. Moltke hatte 28.000 Mann." },
+    { kind = "paragraph", text = "Der Vertrag wurde 1648 geschl., danach war Ruhe." },
+    { kind = "paragraph", text = "O. B. d. A. sei x positiv, sodass f(x) def. ist." },
+    { kind = "paragraph", text = "Man bewertete es auf einer 7-stuf. Skala." },
+    { kind = "paragraph", text = "Die Jahresmitteltemp. beträgt 9 °C." },
+    { kind = "paragraph", text = "Die Brücke mit einer Spannw. von 120 m trägt 40.000 Kfz/24 h." },
+    { kind = "paragraph", text = "Die Stichpr. ist klein, die Tab. zeigt M je Gr." },
+    { kind = "paragraph", text = "Laut Stat. Bundesamt wuchs die Zahl." },
+    { kind = "paragraph", text = "In der Ggw. ist das anders." },
+]
+expected = [
+    "Die Rechtsprechung ist eindeutig, anderer Ansicht ist nur Müller.",
+    "General Moltke hatte 28000 Mann.",
+    "Der Vertrag wurde 16 hundert 48 geschlossen, danach war Ruhe.",
+    "Ohne Beschränkung der Allgemeinheit sei x positiv, sodass f(x) definiert ist.",
+    "Man bewertete es auf einer 7-stufigen Skala.",
+    "Die Jahresmitteltemperatur beträgt 9 Grad Celsius.",
+    "Die Brücke mit einer Spannweite von 120 Meter trägt 40000 Kfz pro 24 Stunden.",
+    "Die Stichprobe ist klein, die Tabelle zeigt M je Gruppe.",
+    "Laut Statistischem Bundesamt wuchs die Zahl.",
+    "In der Gegenwart ist das anders.",
+]
+
+[[case]]
 id = "de-amt-haus-und-strom"
 audit = 0
 issue = 2944

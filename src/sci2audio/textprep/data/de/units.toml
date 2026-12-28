@@ -336,6 +336,24 @@ gender = "f"
 
 # frequency
 [[unit]]
+printed = ["Jy"]
+singular = "Jansky"
+plural = "Jansky"
+gender = "n"
+
+[[unit]]
+printed = ["mJy"]
+singular = "Millijansky"
+plural = "Millijansky"
+gender = "n"
+
+[[unit]]
+printed = ["µJy", "μJy"]
+singular = "Mikrojansky"
+plural = "Mikrojansky"
+gender = "n"
+
+[[unit]]
 printed = ["Hz"]
 singular = "Hertz"
 plural = "Hertz"

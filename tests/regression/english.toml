@@ -5419,7 +5419,7 @@ audit = 0
 issue = 590
 goal = "A long double arrow printed as two glyphs ('=⇒', '⇐=', '⇐=⇒') is read as one arrow ('⇒', '⇐', '⇔'), also glued to its letters, never 'equals', which flips the meaning. Between two operands each is then read as words: 'implies', 'is implied by', 'if and only if' (#796)."
 blocks = [{ kind = "paragraph", text = "So A =⇒ B and C⇐=D, and x = 3 holds iff P ⇐=⇒ Q and X=⇒Y." }]
-expected = ["So A implies B and C is implied by D, and x equals 3 holds iff P if and only if Q and X implies Y."]
+expected = ["So A implies B and C is implied by D, and x equals 3 holds if and only if P if and only if Q and X implies Y."]
 
 # ---- implication arrows read as words (#796) ---------------------------------------------------
 
@@ -14939,6 +14939,52 @@ expected = [
     "Add half a cup sugar, half a teaspoon salt and 3 quarters of a cup of milk.",
     "The bolt is 3 eighths of an inch wide.",
     "Rainfall is 25 inches per year in the hills.",
+]
+
+[[case]]
+id = "maths-and-grammar-in-full"
+audit = 0
+issue = 2947
+language = "en"
+goal = "Short forms of proofs, grammar and old texts that the words around them settle are read in full (#2947)."
+blocks = [
+    { kind = "paragraph", text = "The set is finite iff every subset is." },
+    { kind = "paragraph", text = "In Lat. and Gk. the ending differs." },
+    { kind = "paragraph", text = "It occurs in Beowulf l. 1423 and in Lucan ll. 12–15." },
+    { kind = "paragraph", text = "The 3sg. form is irregular; the 1pl. form is not." },
+    { kind = "paragraph", text = "The effect is small (s.e. = 0.08)." },
+]
+expected = [
+    "The set is finite if and only if every subset is.",
+    "In Latin and Greek the ending differs.",
+    "It occurs in Beowulf line 1423 and in Lucan lines 12 to 15.",
+    "The third person singular form is irregular; the first person plural form is not.",
+    "The effect is small (standard error equals 0.08).",
+]
+
+[[case]]
+id = "trials-ages-and-rates-in-full"
+audit = 0
+issue = 2947
+language = "en"
+goal = "Ages after a bracket, patients, a rating scale, a flux and a rate per day are read in full; points stay (#2947)."
+blocks = [
+    { kind = "paragraph", text = "Mean age was 45.3 (SD 12.1) yr, range 18–79." },
+    { kind = "paragraph", text = "Pts. with an eGFR below 30 were excluded." },
+    { kind = "paragraph", text = "The drug was given to 12 pts. in Bonn." },
+    { kind = "paragraph", text = "The team scored 12 pts. in Bonn." },
+    { kind = "paragraph", text = "Items were rated on a 7-pt. scale." },
+    { kind = "paragraph", text = "The flux density was 25 mJy at 1.4 GHz." },
+    { kind = "paragraph", text = "The bridge carries 40,000 vehicles/d on average." },
+]
+expected = [
+    "Mean age was 45.3 (SD 12.1) years, range 18 to 79.",
+    "Patients with an eGFR below 30 were excluded.",
+    "The drug was given to 12 patients in Bonn.",
+    "The team scored 12 pts. in Bonn.",
+    "Items were rated on a 7-point scale.",
+    "The flux density was 25 millijanskys at 1.4 gigahertz.",
+    "The bridge carries 40,000 vehicles per day on average.",
 ]
 
 [[case]]

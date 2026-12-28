@@ -366,6 +366,21 @@ per_only = true
 
 # frequency
 [[unit]]
+printed = ["Jy"]
+singular = "jansky"
+plural = "janskys"
+
+[[unit]]
+printed = ["mJy"]
+singular = "millijansky"
+plural = "millijanskys"
+
+[[unit]]
+printed = ["µJy", "μJy"]
+singular = "microjansky"
+plural = "microjanskys"
+
+[[unit]]
 printed = ["Hz"]
 singular = "hertz"
 plural = "hertz"
