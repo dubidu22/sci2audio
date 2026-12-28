@@ -1118,6 +1118,16 @@ def _bynames(text: str) -> Iterator[ShortForm]:
         yield ShortForm(*match.span("short"), f"{article} {_BYNAMES[match['which']]}{ending}")
 
 
+def _apart(found: list[ShortForm]) -> Iterator[ShortForm]:
+    """The short forms in text order without one that overlaps the form before it: edits of one
+    step that overlap make the whole step fail ("c. 1500 people", two rules, #2925)."""
+    end = 0
+    for form in sorted(found):
+        if form.start >= end:
+            yield form
+            end = form.end
+
+
 def certain_forms(text: str, language: str) -> Iterator[ShortForm]:
     """The short forms read before the word list's own reading of them, in text order."""
     if language == "de":
@@ -1149,7 +1159,7 @@ def certain_forms(text: str, language: str) -> Iterator[ShortForm]:
             for pattern, words in _BEFORE_THE_LIST
             for match in pattern.finditer(text)
         )
-        yield from sorted(found)
+        yield from _apart(found)
 
 
 # "428-348 BC": the years before an era count down, so nothing else reads their hyphen (#2826)
@@ -1235,7 +1245,7 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
         ]
         found += _bynames(text)
         found += [ShortForm(*m.span(), "im Sinne der") for m in _IN_THE_SENSE.finditer(text)]
-    yield from sorted(found)
+    yield from _apart(found)
 
 
 @cache
