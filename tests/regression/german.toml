@@ -5382,6 +5382,30 @@ expected = [
 ]
 
 [[case]]
+id = "de-power-after-raised-digit"
+audit = 0
+issue = 2833
+goal = "An x after a raised digit keeps its power and sign together on both runs."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "5¹ x²⁺" },
+    { kind = "paragraph", text = "5¹x²⁺" },
+    { kind = "paragraph", text = "5¹ x²⁻" },
+]
+expected = ["5¹ x²⁺", "5¹x²⁺", "5¹ x²⁻"]
+
+[[case]]
+id = "de-accent-after-hidden-hyphen"
+audit = 0
+issue = 2287
+goal = "After a soft hyphen disappears the X reads as multiplication and its orphan accent goes."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "3.5\u00adX¨" },
+]
+expected = ["3.5 mal"]
+
+[[case]]
 id = "de-an-accent-beside-text-another-step-rewrites-reads-the-same-twice"
 audit = 0
 issue = 1329
@@ -11156,6 +11180,21 @@ blocks = [
 expected = [
     "Hier stehen Σ-Dach hoch minus 1, U-Dach hoch 4 und x-quer Quadrat.",
 ]
+
+[[case]]
+id = "de-unit-before-a-charge"
+audit = 0
+issue = 2839
+goal = "A raised digit followed by a charge belongs to that sign. The preceding unit is read on the first run. A square and a chain of powers stay distinct."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "1 cm²⁺" },
+    { kind = "paragraph", text = "2 cm³⁻" },
+    { kind = "paragraph", text = "1 cm²" },
+    { kind = "paragraph", text = "1 cm²⁻¹" },
+    { kind = "paragraph", text = "1 Ca²⁺" },
+]
+expected = ["ein Zentimeter 2 plus", "2 Zentimeter 3 minus", "ein Quadratzentimeter", "1 cm²⁻¹", "1 Ca 2 plus"]
 
 [[case]]
 id = "de-numbers-the-sign-of-a-cell-a-genotype-or-an-ion"

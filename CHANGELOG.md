@@ -13,6 +13,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ### Fixed
 
 - German comparisons after a link and derivation arrows before several signs now read consistently when citations disappear (#2262, #2280).
+- A unit before a raised charge now reads in full on the first pass, as in “1 cm²⁺” (#2839).
+
+- A raised digit before x keeps its power and sign together. A hidden soft hyphen before X no longer leaves an accent after “times” or “mal” (#2833, #2287).
 
 - Comparisons beside removed citations and links now read consistently. In English, a negative number after an arrow keeps its spoken “minus” when a citation drops out (#2255, #2265, #2266, #2272, #2290).
 - In WebKit, pausing just after a jump to a saved position now holds until you resume. Pressing Space again plays from that position (#2679).
