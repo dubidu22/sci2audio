@@ -116,6 +116,11 @@ plural = "angstroms"
 length = true
 
 [[unit]]
+printed = ["lb-ft", "lbf-ft", "lb·ft"]
+singular = "pound-foot"
+plural = "pound-feet"
+
+[[unit]]
 printed = ["ft-lb", "ft-lbs", "ft·lb", "ft⋅lb"]
 singular = "foot-pound"
 plural = "foot-pounds"

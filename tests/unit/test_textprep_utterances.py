@@ -786,7 +786,7 @@ def cut_read(text: str, language: str = "de") -> list[str]:
         ("Er wurde 3. Sieger.", ["Er wurde 3. Sieger."]),
         ("Er war 2. Vorsitzender.", ["Er war 2. Vorsitzender."]),
         ("Siehe abb. 3 dazu.", ["Siehe abb. 3 dazu."]),
-        ("Es gilt o. J. als Datum.", ["Es gilt o. J. als Datum."]),
+        ("Es gilt o. J. als Datum.", ["Es gilt ohne Jahr als Datum."]),  # read since #2968
         ("Gemessen in Tsd. Euro.", ["Gemessen in Tausend Euro."]),  # read since #2753
         # listed since #264, so read in full: still one utterance each
         ("Werk i. S. v. § 2 UrhG.", ["Werk im Sinne von § 2 UrhG."]),
@@ -903,6 +903,11 @@ def test_german_sentences_end_where_german_ends_them(text: str, sentences: list[
 
 def test_a_date_left_as_printed_is_no_end_of_a_sentence() -> None:
     text = "Am 3. 4. 2019 kam es."  # as with the numbers step switched off
+    assert cut(text, language="de") == [text]
+
+
+def test_a_year_left_out_as_printed_is_no_end_of_a_sentence() -> None:
+    text = "Es gilt o. J. als Datum."  # as with the abbreviations step switched off
     assert cut(text, language="de") == [text]
 
 

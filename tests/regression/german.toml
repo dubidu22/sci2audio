@@ -1634,12 +1634,12 @@ blocks = [
 ]
 expected = [
     "Er wurde 3. Sieger. Es folgt 2. Teilnehmer Gruppe B.",
-    "Am dritten April 2019 kam es. Es gilt o. J. als Datum. Gemessen in Tausend Euro.",
+    "Am dritten April 2019 kam es. Es gilt ohne Jahr als Datum. Gemessen in Tausend Euro.",
     "Es waren 3. Die Studie lief.",
 ]
 utterances = [
     "Er wurde 3. Sieger.", "Es folgt 2. Teilnehmer Gruppe B.",
-    "Am dritten April 2019 kam es.", "Es gilt o. J. als Datum.", "Gemessen in Tausend Euro.",
+    "Am dritten April 2019 kam es.", "Es gilt ohne Jahr als Datum.", "Gemessen in Tausend Euro.",
     "Es waren 3.", "Die Studie lief.",
 ]
 
@@ -13412,6 +13412,111 @@ expected = [
     "Mit verdünnter Salzsäure und wässriger Lösung.",
     "Die gesättigte NaCl-Lösung war kalt.",
     "Die ges. Menge stimmt.",
+]
+
+[[case]]
+id = "de-short-forms-of-books-and-theses"
+audit = 0
+issue = 2968
+language = "de"
+goal = "A book without place or year, a message and a thesis are read in full (#2968)."
+blocks = [
+    { kind = "paragraph", text = "Vgl. Sp. 3 und Spp. 4-5." },
+    { kind = "paragraph", text = "Übers. v. J. Müller 1990." },
+    { kind = "paragraph", text = "Das Buch ist o. J. und o. O. erschienen." },
+    { kind = "paragraph", text = "Müller, pers. Mitt., 1990." },
+    { kind = "paragraph", text = "Müller, unveröff. Daten, 1990." },
+    { kind = "paragraph", text = "Müller, in Vorb., und Huber, im Druck." },
+    { kind = "paragraph", text = "Phil. Diss. Bonn 1990, masch." },
+    { kind = "paragraph", text = "Berlin o. J. Danach kam mehr." },
+    { kind = "paragraph", text = "Berlin, o. O. u. J., S. 5." },
+    { kind = "paragraph", text = "Berlin o. O. u. J." },
+    { kind = "paragraph", text = "O. J. Simpson und J. O. Meier kamen." },
+    { kind = "paragraph", text = "Die unveröff. Arbeit und unveröff. Danach." },
+]
+expected = [
+    "Vergleiche Spalte 3 und Spalten 4 bis 5.",
+    "Übersetzt von J. Müller 1990.",
+    "Das Buch ist ohne Jahr und ohne Ort erschienen.",
+    "Müller, persönliche Mitteilung, 1990.",
+    "Müller, unveröffentlichte Daten, 1990.",
+    "Müller, in Vorbereitung, und Huber, im Druck.",
+    "Philosophische Dissertation Bonn 1990, maschinenschriftlich.",
+    "Berlin ohne Jahr. Danach kam mehr.",
+    "Berlin, ohne Ort und Jahr, Seite 5.",
+    "Berlin ohne Ort und Jahr.",
+    "O. J. Simpson und J. O. Meier kamen.",
+    "Die unveröffentlichte Arbeit und unveröffentlicht. Danach.",
+]
+
+[[case]]
+id = "de-short-forms-of-offices-and-orders"
+audit = 0
+issue = 2968
+language = "de"
+goal = "Offices, orders, terms and addresses are read in full (#2968)."
+blocks = [
+    { kind = "paragraph", text = "Er ist Dipl.-Kfm. und Dr. h. c. in Bonn." },
+    { kind = "paragraph", text = "Er wohnt am Bahnhofspl. 3 und in der Goethestr. 5." },
+    { kind = "paragraph", text = "Tel. 555 und Fax. 777, Durchw. 12." },
+    { kind = "paragraph", text = "Z. Hd. Herrn Müller, c/o Huber." },
+    { kind = "paragraph", text = "Inst. f. Phys., Univ. Bonn." },
+    { kind = "paragraph", text = "Das Min. f. Wirtsch. tagte." },
+    { kind = "paragraph", text = "Das Bundesmin. für Umwelt tagte." },
+    { kind = "paragraph", text = "Der Bgm. und der Vizebgm. kamen." },
+    { kind = "paragraph", text = "Der Reg.-Präs. und der MdB Müller kamen." },
+    { kind = "paragraph", text = "Die Stadtverw. und die Verw. zahlten." },
+    { kind = "paragraph", text = "Best.-Nr. 5 und Art.-Nr. 7 fehlen." },
+    { kind = "paragraph", text = "Rechn.-Nr. 5 und Kd.-Nr. 7 fehlen." },
+    { kind = "paragraph", text = "Das Institut f. Physik und das Amt f. Statistik." },
+    { kind = "paragraph", text = "Der Art. 5 und die Art.-Nr. 5." },
+]
+expected = [
+    "Er ist Diplom-Kaufmann und Dr. honoris causa in Bonn.",
+    "Er wohnt am Bahnhofsplatz 3 und in der Goethestraße 5.",
+    "Telefon 555 und Fax. 777, Durchwahl 12.",
+    "Zu Händen Herrn Müller, c/o Huber.",
+    "Inst. für Phys., Universität Bonn.",
+    "Das Ministerium für Wirtsch. tagte.",
+    "Das Bundesministerium für Umwelt tagte.",
+    "Der Bürgermeister und der Vizebürgermeister kamen.",
+    "Der Regierungspräsident und der MdB Müller kamen.",
+    "Die Stadtverwaltung und die Verwaltung zahlten.",
+    "Bestell-Nummer 5 und Artikel-Nummer 7 fehlen.",
+    "Rechnungs-Nummer 5 und Kunden-Nummer 7 fehlen.",
+    "Das Institut für Physik und das Amt für Statistik.",
+    "Der Artikel 5 und die Artikel-Nummer 5.",
+]
+
+[[case]]
+id = "de-short-forms-of-workshops"
+audit = 0
+issue = 2968
+language = "de"
+goal = "Turns per minute, diameters and speeds are read in full (#2968)."
+blocks = [
+    { kind = "paragraph", text = "Er dreht mit 5000 1/min im Test." },
+    { kind = "paragraph", text = "Das Rohr, Durchm. 5 cm, Lg. 3 m." },
+    { kind = "paragraph", text = "Die Höchstgeschw. ist 120 km/h." },
+    { kind = "paragraph", text = "Die Umlaufgeschw. war hoch." },
+    { kind = "paragraph", text = "Die max. zul. Last ist 5 t." },
+    { kind = "paragraph", text = "Der max. zul. Druck ist 5 bar." },
+    { kind = "paragraph", text = "Mit max. zul. Druck lief es." },
+    { kind = "paragraph", text = "Er läuft mit 50 1/s im Kreis." },
+    { kind = "paragraph", text = "Der Druck fiel bei 50 1/s und 20 1/h ab." },
+    { kind = "paragraph", text = "Mit dem Reg.-Präs. und dem Vizebgm. sprach er." },
+]
+expected = [
+    "Er dreht mit 5000 pro Minute im Test.",
+    "Das Rohr, Durchmesser 5 Zentimeter, Lg. 3 Meter.",
+    "Die Höchstgeschwindigkeit ist 120 Kilometer pro Stunde.",
+    "Die Umlaufgeschwindigkeit war hoch.",
+    "Die maximal zulässige Last ist 5 t.",
+    "Der maximal zulässige Druck ist 5 Bar.",
+    "Mit max. zul. Druck lief es.",
+    "Er läuft mit 50 pro Sekunde im Kreis.",
+    "Der Druck fiel bei 50 pro Sekunde und 20 pro Stunde ab.",
+    "Mit dem Reg.-Präs. und dem Vizebürgermeister sprach er.",
 ]
 
 [[case]]

@@ -862,6 +862,15 @@ exact_case = true
 declined = true
 ends_before_opener = true
 
+# data nobody has printed (#2968)
+[[abbreviation]]
+printed = ["unveröff."]
+reads = "unveröffentlicht"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
 # solutions (#2962)
 [[abbreviation]]
 printed = ["wäss."]

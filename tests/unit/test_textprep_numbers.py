@@ -812,6 +812,8 @@ def test_a_letter_that_is_no_unit_keeps_its_power_after_a_number(printed: str) -
 @example(
     make_document([(BlockKind.PARAGRAPH, "3–3"), (BlockKind.PARAGRAPH, "⇐=03/02/2019")], "en-GB")
 )
+@example(make_document([(BlockKind.PARAGRAPH, "03/02/2019\u201205/02/2019")], "en-GB"))
+@example(make_document([(BlockKind.PARAGRAPH, "03/02/2019 \u2012 05/02/2019")], "en-US"))
 def test_the_step_keeps_the_contract_on_any_document(document: Document) -> None:
     check_text_step(STEP, [document], allow_ask=False)
 

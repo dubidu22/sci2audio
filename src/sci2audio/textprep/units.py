@@ -1676,6 +1676,10 @@ def _may_be_maths(text: str, number: re.Match[str], start: int) -> bool:
     return len(re.sub(r"\D", "", number.group())) < 2
 
 
+# "5000 1/min", how many turns a minute has, whose "1" counts nothing (#2968)
+_ONE_PER = re.compile(r"(?<=\d\d[ \u00a0])1/(?=(?:min|s|h)(?![\w/^\u207a\u207b-]))")
+
+
 def _rate_after(
     text: str, number: re.Match[str], end: int, table: _Table
 ) -> tuple[int, int, str, str] | None:
@@ -1684,6 +1688,8 @@ def _rate_after(
     if text[end : end + 1] != "/":
         return None
     per, start = table.words.words["per"], end + 1
+    if _ONE_PER.match(text, number.start()) and (one := _unit_after_per(text, start, table)):
+        return number.start(), one[1], f"{per} {one[2]}", ""
     words = _RATE_WORDS.get(table.language)
     if words is not None and (word := words.match(text, start)) is not None:
         return end, word.end(), f" {per} {word.group()}", ""

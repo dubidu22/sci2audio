@@ -1047,6 +1047,8 @@ def _slash_date_words(
         return None  # "13/13/2019", "29/02/2019": no date
     before, after = _signs_beside()
     window = text_before(text, match.start())
+    if not opens_run:  # a figure dash between two dates is their range's, no minus sign (#2967)
+        window = window.rstrip().removesuffix("\u2012")
     if before.search(window) or after.match(text, match.end()):
         return None
     if opens_run and _NUMBER_BEFORE_DATE.search(window):

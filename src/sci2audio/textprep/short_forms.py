@@ -134,9 +134,15 @@ _BELOW_A_SPECIES = (
     r"(?:(?:subsp\.|ssp\.|subspecies|Subspezies)\s[a-z]+\s(?:(?:and|und)\s)?)?"
 )
 _TAKEN = r"(?=\s(?:[bt]\.i|q|p\.o|daily|twice|once|every))"
+# what a workshop names by its size: "a 1/2\" bolt", "the 5 in. pipe" (#2968)
+_PARTS_BY_INCH = (
+    r"(?:bolts?|screws?|pipes?|holes?|nails?|rods?|tubes?|plates?|drills?|screens?|displays?|gaps?"
+    r"|boards?|tapes?|hoses?|wheels?|disks?|monitors?|fittings?|valves?)"
+    r"(?!\w)"
+)
 # "the approx. date" is an adjective, "approx. 5 km" none
 _APPROXIMATE = re.compile(
-    r"(?<![\w.])(?P<short>[Aa]pprox\.)(?=\s(?:dates?|values?|sizes?|numbers?|costs?|times?|locations?"
+    r"(?<![\w.])(?P<short>[Aa]pprox\.)(?=\s(?:wt\.|dates?|values?|sizes?|numbers?|costs?|times?|locations?"
     r"|positions?|ages?|lengths?|distances?|amounts?|solutions?|weights?|areas?|ranges?|durations?"
     r"|percentages?|ratios?|prices?|totals?|equivalents?|dimensions?|heights?|widths?|depths?)(?!\w))"
 )
@@ -376,6 +382,71 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\b(?:[Tt]he|in)\s(?P<short>vol\.)(?=\sof\s(?:the|an?)\s)"), "volume"),
     (re.compile(r"\b(?:[Tt]he|in)\s(?P<short>dia\.)(?=\sof\s)"), "diameter"),
     (re.compile(r"(?<=\d)\smi(?P<short>\.)(?=\s(?:[NS]{1,2}[EW]|[NSEW]|[EW][NS][EW])\sof\s)"), ""),
+    # books, addresses, workshops and computing (#2968)
+    (re.compile(r"\bp\.?\s?\d+,\s(?:and\s)?(?P<short>n\.)(?=\s\d)"), "note"),
+    (re.compile(r"\bpage\s\d+,\s(?:and\s)?(?P<short>n\.)(?=\s\d)"), "note"),
+    (re.compile(r"(?<![\w.])(?P<short>nn\.)(?=\s\d)"), "notes"),
+    (re.compile(r"(?<![\w.])(?P<short>cols\.)(?=\s\d)"), "columns"),
+    (re.compile(r"(?<![\w.])(?P<short>tbl\.)(?=\s\d)"), "table"),
+    (re.compile(r"(?<![\w.])(?P<short>Tbl\.)(?=\s\d)"), "Table"),
+    (re.compile(r"(?<![\w.])(?P<short>apps\.\s)(?=[A-Z\d](?!\w))"), "appendices "),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>suppl\.)(?=\s(?:tables?|figures?|figs?\.|materials?|data|files?|notes?|text)(?!\w))"
+        ),
+        "supplementary",
+    ),
+    (re.compile(r"\b(?:Suppl\.|Supplementary)\s(?P<short>Mat\.)(?!\w)"), "Material"),
+    (re.compile(r"\d,\s(?P<short>iss\.)(?=\s\d)"), "issue"),
+    (re.compile(r"(?<![\w.])(?P<short>Repr\.)(?=\s(?:in\s)?\d{4})"), "Reprinted"),
+    (re.compile(r"(?<![\w.])(?P<short>repr\.)(?=\s(?:in\s)?\d{4})"), "reprinted"),
+    (
+        re.compile(r"(?<![\w.])(?P<short>orig\.\spubl\.)(?=\s(?:in|as|by|\d))"),
+        "originally published",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Trans\.)(?=\sby\s)"), "Translated"),
+    (re.compile(r"[a-z,;(\d]\s?(?P<short>trans\.)(?=\sby\s)"), "translated"),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>pers\.\s?comm\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d]|[,;:)])"
+        ),
+        "personal communication",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>pers\.\s?comm)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"),
+        "personal communication",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>unpubl\.)(?=\s(?:data|results?|manuscripts?|observations?|work|thesis|report)(?!\w))"
+        ),
+        "unpublished",
+    ),
+    (re.compile(r"[,;]\s(?P<short>in\sprep\.)(?=\s[a-z]|[,;)]|\s*\Z)"), "in preparation"),
+    (re.compile(r"\bPh\.?D\.?\s(?P<short>diss\.)(?!\w)"), "dissertation"),
+    (re.compile(r"\d(?:st|nd|rd|th)\s(?P<short>fl\.)(?=\s[a-z(\[]|[,;)]|\s*\Z)"), "floor"),
+    (re.compile(r"\b[A-Z][a-z]+\s(?P<short>Rd\.)(?=\s[a-z(]|[,;)])"), "Road"),
+    (re.compile(r"\b[A-Z][a-z]+\s(?P<short>Blvd\.)(?=\s[a-z(]|[,;)])"), "Boulevard"),
+    (re.compile(r"(?<![\w.])(?P<short>Apt\.)(?=\s\d)"), "Apartment"),
+    (re.compile(r"(?<![\w.])(?P<short>tel\.)(?=\s(?:no\.\s)?[+(\d])"), "telephone"),
+    (re.compile(r"(?<![\w.])(?P<short>ext\.)(?=\s\d)"), "extension"),
+    (re.compile(r"(?<![\w.])(?P<short>Attn\.?\s)(?=[A-Z])"), "Attention "),
+    (re.compile(r"(?<![\w.])(?P<short>Attn\.?)(?=:)"), "Attention"),
+    (re.compile(r"(?<![\w/])(?P<short>c/o)(?=\s[A-Z])"), "care of"),
+    (re.compile(r"\d\s?(?P<short>VDC)(?!\w)"), "volts DC"),
+    (re.compile(r"\d\s?(?P<short>VAC)(?!\w)"), "volts AC"),
+    (re.compile(r"\d\s?(?P<short>req/s)(?!\w)"), "requests per second"),
+    (re.compile(r"\d\s?[a-z\u00b5\u03bc]{1,3}(?P<short>/op)(?![\w/-]|\.\w)"), " per operation"),
+    (re.compile(r"\d\s?[a-z\u00b5\u03bc]{1,3}(?P<short>/iter)(?![\w/-]|\.\w)"), " per iteration"),
+    (re.compile(r"\d\s(?P<short>pcs\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d]|[,;:)])"), "pieces"),
+    (re.compile(r"\d\s(?P<short>pcs)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"), "pieces"),
+    (re.compile(r"\b(?:[Tt]he|[Aa]|[Ii]n)\s(?P<short>qty\.)(?!\w)"), "quantity"),
+    (re.compile(r"(?<![\w.])(?P<short>acct\.)(?=\s(?:no\.|number))"), "account"),
+    (re.compile(r"(?<![\w.])(?P<short>Acct\.)(?=\s(?:no\.|number))"), "Account"),
+    (re.compile(r"(?<![\w.])(?P<short>inv\.)(?=\s(?:no\.|number))"), "invoice"),
+    (re.compile(r"\bapprox(?:\.|imate)\s(?P<short>wt\.)(?!\w)"), "weight"),
+    (re.compile(rf"\d\s(?P<short>in\.)(?=\s{_PARTS_BY_INCH})"), "inch"),
+    (re.compile(rf"\d/(?:2|4|8|16|32)(?P<short>[\"\u2033\u201d])(?=\s{_PARTS_BY_INCH})"), " inch"),
     # history, music, biology and statistics (#2965)
     (
         re.compile(
@@ -1427,6 +1498,96 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
         ),
         "Patientin",
     ),
+    # books, offices and workshops (#2968)
+    (re.compile(r"(?<![\w.])(?P<short>Spp\.)(?=\s\d)"), "Spalten"),
+    (re.compile(r"(?<![\w.])(?P<short>\u00dcbers\.\sv\.\s)(?=[A-Z])"), "\u00dcbersetzt von "),
+    (
+        re.compile(r"(?<![\w.(\[])(?P<short>o\.\s?J\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d]|[,;:)])"),
+        "ohne Jahr",
+    ),
+    (
+        re.compile(r"(?<![\w.(\[])(?P<short>o\.\s?J)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"),
+        "ohne Jahr",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.(\[])(?P<short>o\.\s?O\.)(?=\s(?!u\.\s?J)[a-z\u00e4\u00f6\u00fc(\d]|[,;)])"
+        ),
+        "ohne Ort",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>pers\.\s?Mitt\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d]|[,;:)])"
+        ),
+        "pers\u00f6nliche Mitteilung",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>pers\.\s?Mitt)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"),
+        "pers\u00f6nliche Mitteilung",
+    ),
+    (
+        re.compile(r",\s[Ii]n\s(?P<short>Vorb\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d]|[,;:)])"),
+        "Vorbereitung",
+    ),
+    (
+        re.compile(r",\s[Ii]n\s(?P<short>Vorb)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"),
+        "Vorbereitung",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Phil\.\s)(?=Diss)"), "Philosophische "),
+    (
+        re.compile(r"\d{4},\s(?P<short>masch\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d]|[,;:)])"),
+        "maschinenschriftlich",
+    ),
+    (
+        re.compile(r"\d{4},\s(?P<short>masch)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"),
+        "maschinenschriftlich",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Dipl\.-Kfm\.)(?!\w)"), "Diplom-Kaufmann"),
+    (re.compile(r"[a-z\u00e4\u00f6\u00fc\u00df]{3}(?P<short>pl\.)(?=\s\d)"), "platz"),
+    (re.compile(r"(?<![\w.])(?P<short>Durchw\.)(?=\s\d)"), "Durchwahl"),
+    (re.compile(r"(?<![\w.])(?P<short>Z\.\s?Hd\.\s)"), "Zu H\u00e4nden "),
+    (
+        re.compile(
+            r"\b(?:Min\.|Ministerium|Bundesmin\.|Bundesministerium|Inst\.|Institut|Abt\."
+            r"|Abteilung|Zentrum|Lehrstuhl|Verband|Verein|Gesellschaft|Ges\.|Amt|Bundesamt|Landesamt)"
+            r"\s(?P<short>f\.)(?=\s[A-Z\u00c4\u00d6\u00dc])"
+        ),
+        "f\u00fcr",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Bundesmin\.)(?!\w)"), "Bundesministerium"),
+    (re.compile(r"(?<!\bdes\s)(?<![\w.])(?P<short>Vizebgm\.)(?!\w)"), "Vizeb\u00fcrgermeister"),
+    (
+        re.compile(
+            r"(?<!\b[Dd]e[mns]\s)(?<!\b(?:vom|zum)\s)(?<!\bbeim\s)(?<![\w.])(?P<short>Reg\.-Pr\u00e4s\.)(?!\w)"
+        ),
+        "Regierungspr\u00e4sident",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Dd]ie|[Dd]er)\s(?P<short>Stadtverw\.)(?=\s[a-z\u00e4\u00f6\u00fc(]|[,;)])"
+        ),
+        "Stadtverwaltung",
+    ),
+    (
+        re.compile(r"\b(?:[Dd]ie|[Dd]er)\s(?P<short>Verw\.)(?=\s[a-z\u00e4\u00f6\u00fc(]|[,;)])"),
+        "Verwaltung",
+    ),
+    (re.compile(r"[a-z](?P<short>geschw\.)(?=\s[a-z(]|[,;)])"), "geschwindigkeit"),
+    (re.compile(r"(?<![\w.])(?P<short>Durchm\.)(?!\w)"), "Durchmesser"),
+    (
+        re.compile(r"\b[Dd]ie\s(?P<short>max\.\szul\.\s)(?=[A-Z\u00c4\u00d6\u00dc])"),
+        "maximal zul\u00e4ssige ",
+    ),
+    (
+        re.compile(r"\bDer\s(?P<short>max\.\szul\.\s)(?=[A-Z\u00c4\u00d6\u00dc])"),
+        "maximal zul\u00e4ssige ",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Best\.)(?=-N(?:r\.|ummer))"), "Bestell"),
+    (re.compile(r"(?<![\w.])(?P<short>Art\.)(?=-N(?:r\.|ummer))"), "Artikel"),
+    (re.compile(r"(?<![\w.])(?P<short>Rechn\.)(?=-N(?:r\.|ummer))"), "Rechnungs"),
+    (re.compile(r"(?<![\w.])(?P<short>Kd\.)(?=-N(?:r\.|ummer))"), "Kunden"),
+    (re.compile(r"(?<![\w.])(?P<short>Wi\.-Sem\.)(?!\w)"), "Wintersemester"),
+    (re.compile(r"(?<![\w.])(?P<short>So\.-Sem\.)(?!\w)"), "Sommersemester"),
     # manuscripts, biology, statistics and prices (#2965)
     (re.compile(r"(?:\u00fc\.|\u00fcber)\s(?P<short>NN)(?![\w-])"), "Normalnull"),
     (re.compile(r"(?<![\w.])(?P<short>Bl\.)(?=\s\d)"), "Blatt"),
@@ -2893,6 +3054,19 @@ _DOCTORS = (
     (r"phil\.\shabil", "phil habil"),
 )
 _BEFORE_THE_LIST = (
+    # a book without a place and a year, whose "u." the list reads (#2968)
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>o\.\s?O\.\su\.\s?J\.)(?!\w|\s*\Z|\s[A-Z\u00c4\u00d6\u00dc])"
+        ),
+        "ohne Ort und Jahr",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>o\.\s?O\.\su\.\s?J)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"
+        ),
+        "ohne Ort und Jahr",
+    ),
     # what the list would read "und", and a doctor's subject (#2960)
     (re.compile(r"\b(?:[Dd]ie|[Dd]er|[Ee]iner?|[Zz]ur)\s(?P<short>Einl\.)(?!\w)"), "Einleitung"),
     (
