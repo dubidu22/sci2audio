@@ -88,7 +88,27 @@ _LEAF = r"\d{1,3}[rv](?!\w)"
 _DOSED = (
     r"(?<![\w.,])\d[\d.,]*\s?(?:m?g|[\u00b5\u03bcm]cg|[\u00b5\u03bc]g|mL|ml|IU|units?|tablets?)\s"
 )
+# an age in years before today, as geology and archaeology print it (#2923): "12.5 ka BP",
+# "12,500 cal BP", "9500 14C yr BP". "BP" after a small number of years is blood pressure
+_YEARS_BP = (
+    r"(?:(?:\bk[ay]|\bkyrs?|\bM[ay]|\bMyrs?|\b14C|\u00b9\u2074C|\bcal\.?)"
+    r"(?:\s(?:yrs?|years|a|cal\.?|BP))?"
+    r"|(?<![\w.,])(?:\d{4,5}|\d{1,3}[,.\s]\d{3})(?:\s(?:yrs?|years|a|Jahre|J\.|14C|cal\.?|calibrated|kalibrierte)){0,2})\s"
+)
+_ERA = r"(?:BP|BCE?|AD|CE|[vn]\.\s?Chr\.|(?:vor|nach)\sChristus)(?!\w)"
+_CALIBRATED = r"(?<![\w.])cal\.?(?=\s(?:(?:years|Jahre|J\.)\s)?" + _ERA + ")"
+# "4500 cal yr BP": the units step leaves the "yr" after a "cal" that is no calorie
+_CALIBRATED_YEARS = re.compile(r"(?<![\w.])(?P<short>cal\.?\s(?:a|yrs?))(?=\s" + _ERA + ")")
+_CALIBRATED_THOUSANDS = re.compile(r"(?<![\w.])(?P<short>cal\.?\s(?:ka|kyrs?))(?=\s" + _ERA + ")")
+_CARBON_YEARS = re.compile(r"(?<=\d\s14C\s)(?P<short>yrs?)(?=\sBP(?!\w))")
+
 _ENGLISH = (
+    (_CALIBRATED_YEARS, "calibrated years"),
+    (_CALIBRATED_THOUSANDS, "calibrated thousand years"),
+    (re.compile(rf"(?P<short>{_CALIBRATED})"), "calibrated"),
+    (_CARBON_YEARS, "years"),
+    (re.compile(_YEARS_BP + r"(?P<short>BP)(?!\w)"), "before present"),
+    (re.compile(r"\bka\s(?P<short>b2k)(?!\w)"), "before the year 2000"),
     _AND_MORE,
     # "7 lbs. 3 oz.", "2 hrs. 30 min." (#2878)
     (re.compile(r"(?<=\d)\slbs?(?P<short>\.)(?=\s\d{1,2}\soz)"), ""),
@@ -472,6 +492,16 @@ _FORMER = (
     r"|\w*[Kk]anzler(?:in)?|\w*[Pp]räsident(?:in)?|Staatssekretär(?:in)?)\s"
 )
 _GERMAN = (
+    (_CALIBRATED_YEARS, "kalibrierte Jahre"),
+    (_CALIBRATED_THOUSANDS, "kalibrierte tausend Jahre"),
+    (re.compile(rf"(?P<short>{_CALIBRATED})"), "kalibriert"),
+    (re.compile(_YEARS_BP + r"(?P<short>BP)(?!\w)"), "vor heute"),
+    (
+        re.compile(
+            r"(?:\b(?:ka|kyr|Ma|Jahren?)|\bJ\.|\d{3} a)\s(?P<short>v\.\s?h\.)(?!\s?[A-ZÄÖÜ]?\w)"
+        ),
+        "vor heute",
+    ),
     # "3x/Woche" and a signature (#2898); "i. A." elsewhere may be "im Allgemeinen"
     (
         re.compile(rf"(?<![\w.,/^])\d{{1,2}}(?P<short>-)(?=\d{{1,2}}[ \u00a0]?[x\u00d7]/{_JE})"),
