@@ -129,6 +129,7 @@ _CALIBRATED_THOUSANDS = re.compile(r"(?<![\w.])(?P<short>cal\.?\s(?:ka|kyrs?))(?
 _CARBON_YEARS = re.compile(r"(?<=\d\s14C\s)(?P<short>yrs?)(?=\sBP(?!\w))")
 
 _ENGLISH = (
+    (re.compile(r"\b\d+(?:st|nd|rd|th)\s(?P<short>St\.)(?=\s[a-z]|,|\Z)"), "Street"),  # "42nd St."
     *((re.compile(_TITLED.format(title=title)), f"{said} ") for title, said in _TITLES.items()),
     (re.compile(r"(?<![\w.])(?P<short>ca?\.)(?=\sAD\s\d)"), "circa"),
     (re.compile(rf"(?<![\w.])1\s(?P<short>tab\.){_TAKEN}"), "tablet"),
@@ -521,6 +522,7 @@ _FORMER = (
     r"|Direktor(?:in)?|Richter(?:in)?|Bürgermeister(?:in)?|General\w*|\w*[Mm]inister(?:in)?"
     r"|\w*[Kk]anzler(?:in)?|\w*[Pp]räsident(?:in)?|Staatssekretär(?:in)?)\s"
 )
+_ON_A_DATE = r"(?=\s\d{1,2}\.\s?(?:\d{1,2}\.|Jan|Feb|März|Apr|Mai|Jun|Jul|Aug|Sep|Okt|Nov|Dez))"
 _GERMAN = (
     # "bis z. 31.12.2025", "n. d. Essen", "2. Etg.", "im 3. OG", "3-Zi.-Whg." (#2928)
     (re.compile(r"(?<=[a-zäöüß]\s)(?P<short>z\.)(?=\s\d{1,2}\.(?:\s?\d|\s[A-ZÄÖÜ]))"), "zum"),
@@ -964,6 +966,16 @@ _GERMAN = (
     (re.compile(r"(?<![\w.])(?P<short>BGBl\.\s)(?=I|\d)"), "Bundesgesetzblatt "),
     (re.compile(r"(?<![\w.])(?P<short>gest\.)(?=\s(?:am\s)?\d)"), "gestorben"),
     (re.compile(r"(?<![\w.])(?P<short>lfd\.\s?)(?=Nr\.|Nummer)"), "laufende "),
+    (re.compile(r"(?<![\w.])(?P<short>Lfd\.\s?)(?=Nr\.|Nummer)"), "Laufende "),
+    (re.compile(r"(?:(?<=\b[lL]fd\.\s)|(?<=\b[lL]aufende\s))(?P<short>Nr\.)(?!\s?\d)"), "Nummer"),
+    # "am Do., d. 5. Mai", "Bonn, d. 5. Mai 2019", "die Anz. der Fälle", "Bj. 1995" (#2930)
+    (re.compile(rf"\b[Aa]m\s[A-Z][a-z]+\.?,\s(?P<short>d\.){_ON_A_DATE}"), "dem"),
+    (re.compile(rf"(?<=\b[Aa]m\s[A-Z][a-z]\.,\s)(?P<short>d\.){_ON_A_DATE}"), "dem"),
+    (re.compile(rf"[a-zäöüß],\s(?P<short>d\.){_ON_A_DATE}"), "den"),
+    (re.compile(r"(?<![\w.])(?P<short>Anz\.)(?=\s(?:der|d\.|an|von)\s)"), "Anzahl"),
+    (re.compile(r"(?<![\w.])(?P<short>Bj\.)(?=\s(?:19|20)\d\d(?!\d))"), "Baujahr"),
+    (re.compile(r"(?<=\d\s)(?P<short>Bft)(?!\w)"), "Beaufort"),
+    (re.compile(r"\bKap(?:\.|itel)\s\d+(?:\.\d+)*\s(?P<short>f\.)(?!\s?\w\.)"), "folgende"),
     (
         re.compile(r"(?<![\w.])(?P<short>KW)(?=\s?(?:[1-9]|[1-4]\d|5[0-3])(?![\w.,]\w))"),
         "Kalenderwoche",
@@ -1139,6 +1151,15 @@ _SIDE_AFTER = re.compile(
 )
 _SIDES = {"li": "linke", "re": "rechte"}
 # "ein 54-j. Mann", "die 54-j\u00e4hr. Frau" (#2835)
+# "die max. Tiefe", "ein min. Abstand"; with no such word before it only a noun that tells its
+# gender: "(max. Tiefe 251 m)" (#2930)
+_LARGEST = re.compile(
+    r"(?<![\w.])(?<!\d\s)(?:(?P<told>(?<=\b(?:der|die|das|dem|den|des|ein)\s)|(?<=\beine\s)"
+    r"|(?<=\beine[rmns]\s)))?(?P<short>(?P<word>max|min)\.\s)"
+    r"(?=[A-ZÄÖÜ][a-zäöüß]{3})(?(told)|(?=\w*(?:ung|heit|keit|tion|tät|tur|zahl|tiefe|höhe|länge"
+    r"|breite|dauer|größe|last|menge|Tiefe|Höhe|Länge|Breite|Dauer|Größe|Last|Menge)(?!\w)))"
+)
+_LARGEST_WORDS = {"max": "maximale", "min": "minimale"}
 _OF_YEARS = re.compile(
     r"(?<![\w.,/-])(?P<age>\d{1,3}-?)(?P<short>(?:j|j\u00e4hr)\.\s)(?=[A-Z\u00c4\u00d6\u00dc][a-z])"
 )
@@ -1220,6 +1241,13 @@ def certain_forms(text: str, language: str) -> Iterator[ShortForm]:
             for match in _ONE_SIDE.finditer(text)
             for start, end in (match.span("short"),)
             if _SIDE_AFTER.search(text, max(0, start - 16), start)
+        )
+        found += (
+            ShortForm(
+                *match.span("short"),
+                declined(_LARGEST_WORDS[match["word"]], text, match.start(), match.end() - 1) + " ",
+            )
+            for match in _LARGEST.finditer(text)
         )
         found += (
             ShortForm(
@@ -1334,7 +1362,7 @@ def _unit_stop() -> re.Pattern[str]:
         if form.isalpha() and len(form) > 1 and not unit.per_only
     }
     names = "|".join(sorted(forms, key=len, reverse=True))
-    return re.compile(rf"(?<=\d)[\s-]?(?:{names})(?P<stop>\.)(?=\s[a-z])")
+    return re.compile(rf"(?:(?<=\d)[\s-]?|(?<=\d/))(?:{names})(?P<stop>\.)(?=\s[a-z])")
 
 
 @cache

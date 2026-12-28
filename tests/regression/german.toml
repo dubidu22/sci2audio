@@ -12850,6 +12850,31 @@ expected = [
 ]
 
 [[case]]
+id = "de-datum-mit-d-und-groesste-werte"
+audit = 0
+issue = 2930
+language = "de"
+goal = "'d.' vor einem Datum ist 'dem' oder 'den', 'max.' und 'min.' vor einem Nomen haben ihre Endung."
+blocks = [
+    { kind = "paragraph", text = "Er kam am Do., d. 5. Mai, nach Bonn." },
+    { kind = "paragraph", text = "Bonn, d. 5. Mai 2019" },
+    { kind = "paragraph", text = "Die max. Tiefe und ein min. Abstand gelten." },
+    { kind = "paragraph", text = "Nach 5 min. Pause und max. 5 Tagen kam er." },
+    { kind = "paragraph", text = "Lfd. Nr. 5 und die lfd. Nr. fehlen." },
+    { kind = "paragraph", text = "Die Anz. der Autos, Bj. 1995, stieg bei 5 Bft Wind." },
+    { kind = "paragraph", text = "Siehe Kap. 3 f. und 5." },
+]
+expected = [
+    "Er kam am Donnerstag, dem fünften Mai, nach Bonn.",
+    "Bonn, den fünften Mai 2019",
+    "Die maximale Tiefe und ein minimaler Abstand gelten.",
+    "Nach 5 Minuten Pause und maximal 5 Tagen kam er.",
+    "Laufende Nummer 5 und die laufende Nummer fehlen.",
+    "Die Anzahl der Autos, Baujahr 1995, stieg bei 5 Beaufort Wind.",
+    "Siehe Kapitel 3 folgende und 5.",
+]
+
+[[case]]
 id = "de-kurzformen-aus-dem-labor"
 audit = 0
 issue = 2884

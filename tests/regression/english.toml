@@ -14822,6 +14822,25 @@ expected = [
 ]
 
 [[case]]
+id = "en-rows-of-scores-and-prices-per-month"
+audit = 0
+issue = 2930
+language = "en"
+goal = "A row of scores with a falling pair holds no range, and a unit's full stop after a slash ends no sentence."
+blocks = [
+    { kind = "paragraph", text = "She won 6-4, 3-6, 7-5 in Paris." },
+    { kind = "paragraph", text = "See pages 3-6, 9-12 for ages 3-5 and 6-9." },
+    { kind = "paragraph", text = "It costs £5/mo. or £50/yr. in shops." },
+    { kind = "paragraph", text = "The shop on 42nd St. is near 42nd St. Louis." },
+]
+expected = [
+    "She won 6-4, 3-6, 7-5 in Paris.",
+    "See pages 3 to 6, 9 to 12 for ages 3 to 5 and 6 to 9.",
+    "It costs £5 per month or £50 per year in shops.",
+    "The shop on 42nd Street is near 42nd St. Louis.",
+]
+
+[[case]]
 id = "en-hours-wars-and-yearly-sums"
 audit = 0
 issue = 2882

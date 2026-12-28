@@ -652,6 +652,23 @@ def outside_glued_runs(
 _CASE_NUMBER = re.compile(r"(?<!\w)No\.\s\d\d-\d{3,5}(?![\w-])")
 
 
+# "6-4, 3-6, 7-5" and "3-6 7-6(5) 6-4": a row of scores if one of its pairs falls (#2930)
+_SCORES = re.compile(
+    r"(?<![\w.,/-])\d{1,2}-\d{1,2}(?:\(\d{1,2}\))?"
+    r"(?:(?:,\s|,?\sand\s|\s)\d{1,2}-\d{1,2}(?:\(\d{1,2}\))?)+(?![\w%-]|[.,]\d)"
+)
+
+
+def _scores(text: str) -> list[tuple[int, int]]:
+    """The spans of the rows of scores in `text`, whose pairs are no ranges."""
+    found = []
+    for match in _SCORES.finditer(text):
+        pairs = re.findall(r"(\d+)-(\d+)", match.group())
+        if any(int(a) > int(b) for a, b in pairs):
+            found.append(match.span())
+    return found
+
+
 def english_ranges(text: str, unit_at: Callable[[int], bool] = lambda _: False) -> list[Candidate]:
     """Each English range's dash read as " to " ("3–5" as "3 to 5"), but in a run of numbers
     glued to a word's full stop (`glued_to_a_word`). A hyphen range with a letter glued to it
@@ -666,8 +683,9 @@ def english_ranges(text: str, unit_at: Callable[[int], bool] = lambda _: False) 
             Candidate(start, end, f" {RANGE_TO_EN} ", range_reason(text, start, end, RANGE_TO_EN))
         )
     cases = {match.end() for match in _CASE_NUMBER.finditer(text)}
+    scores = _scores(text)
     for match in _HYPHEN_RANGE.finditer(text):
-        if match.end() in cases:
+        if match.end() in cases or in_a_glued_run(scores, match.start("dash")):
             continue
         first = float(match["a"])
         if first >= float(match["b"]) and not short_year_range(
