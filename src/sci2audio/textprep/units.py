@@ -863,7 +863,7 @@ _SEX_LISTS = {
 # "(14 w., 10 m.)": the letters with their full stops, in brackets (#2884)
 _SEXES_WITH_STOPS = re.compile(
     rf"(?<=\()(?:[^()]{{0,40}}?\s)??(?P<list>(?:{_COUNT})\s?[mwfd]\."
-    rf"(?:(?:,\s?|\s(?:und|u\.)\s)(?:{_COUNT})\s?[mwfd]\.)+)(?=\))"
+    rf"(?:(?:,\s?|\s(?:und|u\.|and|&)\s)(?:{_COUNT})\s?[mwfd]\.)+)(?=\))"
 )
 _SEX_WITH_STOP = re.compile(r"(?<=[\d\s])(?P<letter>[mwfd])\.")
 _SEX_LETTER = re.compile(r"(?<=[\d\s])(?P<letter>[A-Za-z])(?P<slash>\s?/\s?)?(?![A-Za-z])")
@@ -928,13 +928,13 @@ def _sexes(text: str, language: str) -> Iterator[Reading]:
     words = _SEXES.get(language)
     if words is None:
         return
-    if language == "de":
-        for found in _SEXES_WITH_STOPS.finditer(text):
-            stopped = list(_SEX_WITH_STOP.finditer(text, *found.span("list")))
-            if "m" in {match["letter"] for match in stopped} and len(stopped) > 1:
-                for match in stopped:
-                    lead = "" if text[match.start() - 1].isspace() else " "
-                    yield _reads(*match.span(), lead + words[match["letter"]])
+    for found in _SEXES_WITH_STOPS.finditer(text):
+        stopped = list(_SEX_WITH_STOP.finditer(text, *found.span("list")))
+        printed = {match["letter"] for match in stopped}
+        if "m" in printed and len(printed) > 1 and printed <= words.keys():
+            for match in stopped:
+                lead = "" if text[match.start() - 1].isspace() else " "
+                yield _reads(*match.span(), lead + words[match["letter"]])
     for found in _SEX_LISTS[language].finditer(text):
         letters = list(_SEX_LETTER.finditer(text, *found.span()))
         printed = {match["letter"] for match in letters}

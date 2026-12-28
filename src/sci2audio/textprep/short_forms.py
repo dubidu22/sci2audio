@@ -1381,6 +1381,30 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
         "year over year",
     ),
     (re.compile(r"(?<=[a-z]\s)(?P<short>a\.\s?s\.\s?l\.)(?!\w)"), "above sea level"),
+    # music, schools (#2975)
+    (
+        re.compile(
+            r"(?<=\b[A-G])(?P<short>\u266d)(?=[\s-](?:minor|major|clarinets?|trumpets?|horns?)(?!\w))"
+        ),
+        " flat",
+    ),
+    (re.compile(r"(?<!\w)(?P<short>\u2669\s?=\s?)(?=\d)"), "quarter note equals "),
+    (
+        re.compile(
+            r"\b(?:[Ii]n|[Aa]t|[Ff]rom|[Uu]ntil)\s(?P<short>m\.)(?=\s\d{1,4}(?!\w|[.,]\d|\s?[%/]))"
+        ),
+        "measure",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Gr\.)(?=\s(?:[1-9]|1[0-2])\s?[\u2013-]\s?\d)"), "Grades"),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>Gr\.)(?=\s(?:[1-9]|1[0-2])(?![\w\u2013-]|[.,]\d|\s?[%/\u2013-]))"
+        ),
+        "Grade",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Yrs\.?)(?=\s\d{1,2}(?!\d))"), "Years"),
+    (re.compile(r"(?<=\d\s)(?P<short>cr\.\s?hrs\.)(?!\s*\Z|\s[A-Z]|\w)"), "credit hours"),
+    (re.compile(r"(?<=\d\s)(?P<short>cr\.\s?hrs)(?=\.(?:\s*\Z|\s[A-Z]))"), "credit hours"),
     # a key, a work, a school year, a clock time, a compound's constants (#2783)
     (re.compile(r"(?<=\b[A-G])(?P<short>[#♯])(?=[\s-](?:minor|major)(?!\w))"), " sharp"),
     (re.compile(r"(?<![\w.])(?P<short>[Oo]p\.)(?=\s?\d)"), "opus"),
@@ -1607,6 +1631,44 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
             r"|konnte|musste|gab|berichtete|starb|kam|nahm)(?!\w))"
         ),
         "Patientin",
+    ),
+    # music and ball games (#2975)
+    (
+        re.compile(
+            r"\b(?:Streicher|Bl\u00e4ser|Thema|Motiv|Melodie|Akkord|Dominante|Tonika|Partitur|Klavier|Violinen?|Orchester|Coda|Reprise|Exposition|Durchf\u00fchrung|Kadenz|Sonate|Fuge|Bass|Sopran|Tenor)(?:[^.;!?]|(?<=\d)\.|\.(?!\s[A-Z][a-z])){0,90}?\bden\s(?P<short>T\.)(?=\s\d)"
+        ),
+        "Takten",
+    ),
+    (
+        re.compile(
+            r"\b(?:Streicher|Bl\u00e4ser|Thema|Motiv|Melodie|Akkord|Dominante|Tonika|Partitur|Klavier|Violinen?|Orchester|Coda|Reprise|Exposition|Durchf\u00fchrung|Kadenz|Sonate|Fuge|Bass|Sopran|Tenor)(?:[^.;!?]|(?<=\d)\.|\.(?!\s[A-Z][a-z])){0,90}?\bT\.\s\d[^.;:!?]{0,40}?\bden\s(?P<short>T\.)(?=\s\d)"
+        ),
+        "Takten",
+    ),
+    (
+        re.compile(
+            r"\b(?:Streicher|Bl\u00e4ser|Thema|Motiv|Melodie|Akkord|Dominante|Tonika|Partitur|Klavier|Violinen?|Orchester|Coda|Reprise|Exposition|Durchf\u00fchrung|Kadenz|Sonate|Fuge|Bass|Sopran|Tenor)(?:[^.;!?]|(?<=\d)\.|\.(?!\s[A-Z][a-z])){0,90}?\bT\.\s\d[^.;:!?]{0,40}?(?<!\bden)\s(?P<short>T\.)(?=\s\d)"
+        ),
+        "Takt",
+    ),
+    (
+        re.compile(
+            r"\b(?:Streicher|Bl\u00e4ser|Thema|Motiv|Melodie|Akkord|Dominante|Tonika|Partitur|Klavier|Violinen?|Orchester|Coda|Reprise|Exposition|Durchf\u00fchrung|Kadenz|Sonate|Fuge|Bass|Sopran|Tenor)(?:[^.;!?]|(?<=\d)\.|\.(?!\s[A-Z][a-z])){0,90}?(?<!\bden)\s(?P<short>T\.)(?=\s\d)"
+        ),
+        "Takt",
+    ),
+    (re.compile(r"(?<!\w)(?P<short>\u2669\s?=\s?)(?=\d)"), "Viertelnote gleich "),
+    (
+        re.compile(
+            r"\b(?:zur|[Dd]er|[12]\.|ersten?|zweiten?)\s(?P<short>Hz\.)(?!\s*\Z|\s[A-Z]|\w)"
+        ),
+        "Halbzeit",
+    ),
+    (
+        re.compile(
+            r"\b(?:zur|[Dd]er|[12]\.|ersten?|zweiten?)\s(?P<short>Hz)(?=\.(?:\s*\Z|\s[A-Z]))"
+        ),
+        "Halbzeit",
     ),
     # a doctorate's grade, percentage points (#2973)
     (

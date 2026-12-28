@@ -203,7 +203,7 @@ _RUNNING = {
         + hours
         + r")|(?P<m>\d{1,3}):(?P<s>[0-5]\d)\s?(?:min|"
         + minutes
-        + r"))(?:\.(?=\s[a-z\u00e4\u00f6\u00fc]))?(?!\w|/(?!km|mi))"
+        + r"))(?:\.(?=\s[a-z\u00e4\u00f6\u00fc]|[,;)]))?(?!\w|/(?!km|mi))"
     )
     for language, hours, minutes in (
         ("en", "hrs?|hours?", "mins?|minutes?"),
@@ -240,6 +240,26 @@ _RACE_IN = re.compile(
 )
 
 
+# "a pace of 2:53/km": minutes and seconds for each kilometre (#2975)
+_PACE = re.compile(
+    r"(?<![\w.,:/\u2013-])(?P<m>\d{1,2}):(?P<s>[0-5]\d)\s?/\s?(?:(?P<km>km)|mi(?:le)?)(?!\w|[/\u00b2\u00b3^])"
+)
+_PACE_PER = {
+    "en": ("per kilometre", "per mile"),
+    "de": ("pro Kilometer", "pro Meile"),
+}
+
+
+def _paces(text: str, language: str) -> Iterator[Candidate]:
+    for match in _PACE.finditer(text):
+        per = _PACE_PER[language][0 if match["km"] else 1]
+        said = " ".join(
+            read.replacement for read in _duration(match, (None, match["m"], match["s"]), language)
+        )
+        if said:
+            yield Candidate(*match.span(), f"{said} {per}", "a pace")
+
+
 def _race_times(text: str, language: str) -> Iterator[Candidate]:
     for match in _RACE.finditer(text):
         one, many = _RUNNING_WORDS[language][1]
@@ -252,6 +272,7 @@ def _race_times(text: str, language: str) -> Iterator[Candidate]:
                 end, said = match.end(), f"{said} {seconds}"
         after = "" if end == match.end() else " "
         yield Candidate(match.start("colon"), end, f" {said}{after}", "a race time")
+    yield from _paces(text, language)
     for match in _RACE_IN.finditer(text):
         parts = (match["h"], match["hm"] or match["m"], match["hs"] or match["s"])
         for read in _duration(match, parts, language):
