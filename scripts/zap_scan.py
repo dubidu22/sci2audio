@@ -521,6 +521,8 @@ def local_server(work: Path) -> Iterator[tuple[Any, Any, Any]]:
     """The real server on 127.0.0.1 with the browser tests' fakes; yields (app, config,
     fetch)."""
     sys.path[:0] = [str(ROOT / "tests" / "unit"), str(ROOT / "tests" / "browser")]
+    from unittest.mock import patch
+
     import uvicorn
     from audio_fakes import FakeVoice
     from chooser_helpers import MemoryKeys
@@ -564,7 +566,9 @@ def local_server(work: Path) -> Iterator[tuple[Any, Any, Any]]:
         time.sleep(0.02)
     state = app.state.sci2audio
     try:
-        yield app, config, fetch
+        # Exercise the real list file in the temporary config, with no desktop on CI.
+        with patch.object(api, "open_config_folder"):
+            yield app, config, fetch
     finally:
         state.stopping.set()
         state.board.shutdown(5)
@@ -863,6 +867,15 @@ def _every_api_route(context: Any, origin: str, ids: Ids) -> None:
         return answer
 
     api = "/api/v1"
+    call("POST", f"{api}/abbreviations/folder", 204, data={}, headers=same)
+    for fields in ({"say": "letters"}, {}):
+        call(
+            "PUT",
+            f"{api}/documents/{ids.paper}/abbreviation",
+            204,
+            data={"language": "en", "short": "XYZ", "fields": fields},
+            headers=same,
+        )
     document = call("GET", f"{api}/documents/{ids.paper}", 200).json()
     call("GET", f"{api}/documents", 200)
     call("GET", f"{api}/documents/{ids.paper}/report", 200)

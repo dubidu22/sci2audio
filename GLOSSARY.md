@@ -116,8 +116,11 @@ _Avoid_: acronym dictionary, glossary, meanings list
 A short form written with a dot between its letters ("W.E.I.R.D"), so the voice says its letters one by one; letter pace slows it like a spelled word (#1704).
 _Avoid_: respelling with periods, initialism
 
+**Personal abbreviation list**:
+The listener's own `abbreviations.toml` in the settings folder. Each entry gives a language, a short form, its meaning and optionally how to pronounce the short form. sci2audio supplies no meanings (#347).
+
 **Paper's glossary**:
-The terms a paper defines, each with its long form as said and as printed, where it is first defined, and every use with what the listener hears there (`full`, `introduced`, `short`, `printed`, `not_read`); `glossary.json` in the working folder, written by the script job and replaced on every run (#1705). It holds only what the paper itself defines, never a meaning sci2audio supplies.
+The terms a paper defines, each with its long form as said and as printed, where it is first defined, and every use with what the listener hears there (`full`, `introduced`, `short`, `printed`, `not_read`); `glossary.json` in the working folder, written by the script job and replaced on every run (#1705). It also records matching terms from the listener's list with their source and no invented location (#347).
 _Avoid_: acronym list, dictionary, abbreviation table
 
 **Edition signal**:

@@ -517,6 +517,8 @@ _NOT_200 = {
     ("POST", "/documents/text"): (201,),
     ("POST", "/cancel"): (409,),
     ("POST", "/book"): (202,),
+    ("POST", "/abbreviations/folder"): (204,),
+    ("PUT", "/abbreviation"): (204,),
     ("POST", "/voices/preview"): (202,),
     ("DELETE", "/chunks"): (204,),
     ("DELETE", "/player/layout"): (204,),
@@ -581,6 +583,8 @@ def test_the_stub_server_passes_the_real_walk_when_the_markdown_holds_captures()
     server = _Server(empty_for=None)
     zap._every_api_route(type("Context", (), {"request": server})(), "http://127.0.0.1:1", ids)
     assert ("GET", "/language?language=en&back=https://elsewhere.example/") in server.asked
+    assert ("POST", "/api/v1/abbreviations/folder") in server.asked
+    assert server.asked.count(("PUT", f"/api/v1/documents/{ids.paper}/abbreviation")) == 2
 
 
 def test_the_walks_uploads_are_the_same_bytes_on_every_call() -> None:

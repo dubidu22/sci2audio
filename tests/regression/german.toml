@@ -13128,6 +13128,25 @@ expected = [
 ]
 
 [[case]]
+id = "de-ein-minus-als-halbgeviertstrich"
+audit = 0
+issue = 2887
+language = "de"
+goal = "Ein Halbgeviertstrich vor einer Zahl ist nach Vergleichszeichen, Klammer oder kurzem Wort ein Minus, sonst bleibt er (#2887)"
+blocks = [
+    { kind = "paragraph", text = "Es galt r = –0,34 und p < ,05." },
+    { kind = "paragraph", text = "Das 95%-KI [–0,5; 0,3] liegt bei –3 °C." },
+    { kind = "paragraph", text = "Werte von –2 bis 2 und S. 3–5." },
+    { kind = "paragraph", text = "Das Ergebnis – 3 von 5 – hielt, auch bei Lee (–1945)." },
+]
+expected = [
+    "Es galt r gleich minus 0 Komma 3 4 und p kleiner als 0 Komma 0 5.",
+    "Das 95% Konfidenzintervall minus 0 Komma 5 bis 0 Komma 3 liegt bei minus 3 Grad Celsius.",
+    "Werte von minus 2 bis 2 und Seite 3 bis 5.",
+    "Das Ergebnis – 3 von 5 – hielt, auch bei Lee (–1945).",
+]
+
+[[case]]
 id = "de-punkte-einer-aufzaehlung"
 audit = 0
 issue = 2902

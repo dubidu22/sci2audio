@@ -15060,6 +15060,27 @@ expected = [
 ]
 
 [[case]]
+id = "en-a-minus-printed-as-an-en-dash"
+audit = 0
+issue = 2887
+language = "en"
+goal = "An en dash before a number is a minus after a comparison sign, a bracket or a short word, and stays elsewhere (#2887)"
+blocks = [
+    { kind = "paragraph", text = "It held, r = –.34 and t(58) = –2.31, p < .05." },
+    { kind = "paragraph", text = "We found b = –0.12, 95% CI [–0.5, 0.3] and 95% CI (–0.5, –0.1)." },
+    { kind = "paragraph", text = "It fell to –3 °C, between –2 and –1.5 points (–3)." },
+    { kind = "paragraph", text = "Here x is in {–1, 0, 1} or {0, –2}." },
+    { kind = "paragraph", text = "The result – 3 of 5 – held on pages 3–5, for Lee (–1945) and the group –3 of 5–." },
+]
+expected = [
+    "It held, r equals minus .34 and t of 58 equals minus 2.31, p less than .05.",
+    "We found b equals minus 0.12, 95% confidence interval minus 0.5 to 0.3 and 95% confidence interval minus 0.5 to minus 0.1.",
+    "It fell to minus 3 degrees Celsius, between minus 2 and minus 1.5 points (minus 3).",
+    "Here x is in {minus 1, 0, 1} or {0, minus 2}.",
+    "The result – 3 of 5 – held on pages 3 to 5, for Lee (–1945) and the group –3 of 5–.",
+]
+
+[[case]]
 id = "en-dots-of-a-list"
 audit = 0
 issue = 2902

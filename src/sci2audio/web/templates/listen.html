@@ -313,6 +313,7 @@
         since sentences are no tab stops (D-298). It holds no control, so it takes the focus
         itself. Not a tab of its own: the tabs stay on one line (#889, #1000) -#}
     <section class="glossary" id="glossary" aria-labelledby="glossary-heading" tabindex="0">
+      {% if not document.outside %}<a id="edit-glossary" href="/documents/{{ document.id }}#document-glossary">{{ t('glossary.edit') }}</a>{% endif %}
       <h2 id="glossary-heading">{{ t('listen.glossary') }}</h2>
       {%- if view.glossary %}
       <p class="hint">{{ t('listen.glossary_hint') }}</p>
