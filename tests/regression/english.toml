@@ -14926,6 +14926,29 @@ expected = [
 ]
 
 [[case]]
+id = "en-phones-titles-and-doses"
+audit = 0
+issue = 2928
+language = "en"
+goal = "A telephone number is no range, 'approx.' before a noun is an adjective, and a title is read before a name but never in a journal's name."
+blocks = [
+    { kind = "paragraph", text = "Tel. 555-1234 is for sales." },
+    { kind = "paragraph", text = "The approx. date is ca. AD 79, approx. 5 km away." },
+    { kind = "paragraph", text = "The president met Gen. Petraeus, Sen. McCain and Lt. Col. Smith." },
+    { kind = "paragraph", text = "It is in Phys. Rev. Lett. and in Gen. Psychiatry 62 too." },
+    { kind = "paragraph", text = "Take 2.4 mcg/day or 1 tab. b.i.d. p.o. with food." },
+    { kind = "paragraph", text = "The room is 12' x 15' and a 45-y/o man lives there." },
+]
+expected = [
+    "Tel. 555-1234 is for sales.",
+    "The approximate date is circa AD 79, approximately 5 kilometres away.",
+    "The president met General Petraeus, Senator McCain and Lieutenant Colonel Smith.",
+    "It is in Phys. Rev. Lett. and in Gen. Psychiatry 62 too.",
+    "Take 2.4 micrograms per day or 1 tablet twice daily by mouth with food.",
+    "The room is 12 feet by 15 feet and a 45-year-old man lives there.",
+]
+
+[[case]]
 id = "en-growth-music-and-rooms"
 audit = 0
 issue = 2888
@@ -15043,6 +15066,31 @@ expected = [
     "Section I-hat shows it, §I-hat too.",
     "Part V-bar shows it.",
     "Section 1 shows it.",
+]
+
+[[case]]
+id = "en-ages-in-geology-and-archaeology"
+audit = 0
+issue = 2923
+language = "en"
+goal = "An age is read in years, a calibrated one is no count of calories, and the surname Ma, blood pressure and gallium stay."
+blocks = [
+    { kind = "paragraph", text = "Approx. 5 Ma ago, the ice melted." },
+    { kind = "paragraph", text = "The genus arose 2.8 Mya and spread over 250 kyr." },
+    { kind = "paragraph", text = "The layer dates to 12.5 ka BP." },
+    { kind = "paragraph", text = "Charcoal gave 12,500 cal BP and 4500 cal yr BP." },
+    { kind = "paragraph", text = "Rates were 0.3 km/Myr after a 5-Myr gap." },
+    { kind = "paragraph", text = "In 2019 Ma et al. used 68 Ga." },
+    { kind = "paragraph", text = "In people aged 60 years BP was high after 100 cal of food." },
+]
+expected = [
+    "Approximately 5 million years ago, the ice melted.",
+    "The genus arose 2.8 million years ago and spread over 250 thousand years.",
+    "The layer dates to 12.5 thousand years before present.",
+    "Charcoal gave 12,500 calibrated before present and 4500 calibrated years before present.",
+    "Rates were 0.3 kilometres per million years after a 5-million year gap.",
+    "In 2019 Ma et al. used 68 Ga.",
+    "In people aged 60 years BP was high after 100 calories of food.",
 ]
 
 [[case]]

@@ -88,8 +88,58 @@ _LEAF = r"\d{1,3}[rv](?!\w)"
 _DOSED = (
     r"(?<![\w.,])\d[\d.,]*\s?(?:m?g|[\u00b5\u03bcm]cg|[\u00b5\u03bc]g|mL|ml|IU|units?|tablets?)\s"
 )
+# a title before a name in running text; after a full stop or a capital it may be a journal's
+# word: "Phys. Rev. Lett.", "Arch. Gen. Psychiatry" (#2928)
+_TITLES = {
+    "Pres": "President",
+    "Gen": "General",
+    "Sen": "Senator",
+    "Gov": "Governor",
+    "Rev": "Reverend",
+    "Capt": "Captain",
+    "Sgt": "Sergeant",
+    "Col": "Colonel",
+    "Lt": "Lieutenant",
+    "Maj": "Major",
+}
+_TITLED = (
+    r"(?:(?<=[a-z,;(\u2014\u201c]\s)|(?<=[(\u201c])|(?<![^\n])|(?<=\bLt\.\s)|(?<=\bMaj\.\s)"
+    r"|(?<=\bLieutenant\s)|(?<=\bMajor\s))(?P<short>{title}\.\s)"
+    r"(?=(?:Col\.\s|Gen\.\s)?(?:[A-Z]\.\s?){{0,2}}[A-Z][\w'\u2019-]*[a-z](?!\w)(?!\.\s?[A-Z\d]|\s\d))"
+)
+_TAKEN = r"(?=\s(?:[bt]\.i|q|p\.o|daily|twice|once|every))"
+# "the approx. date" is an adjective, "approx. 5 km" none
+_APPROXIMATE = re.compile(
+    r"(?<![\w.])(?P<short>[Aa]pprox\.)(?=\s(?:dates?|values?|sizes?|numbers?|costs?|times?|locations?"
+    r"|positions?|ages?|lengths?|distances?|amounts?|solutions?|weights?|areas?|ranges?|durations?"
+    r"|percentages?|ratios?|prices?|totals?|equivalents?|dimensions?|heights?|widths?|depths?)(?!\w))"
+)
+# an age in years before today, as geology and archaeology print it (#2923): "12.5 ka BP",
+# "12,500 cal BP", "9500 14C yr BP". "BP" after a small number of years is blood pressure
+_YEARS_BP = (
+    r"(?:(?:\bk[ay]|\bkyrs?|\bM[ay]|\bMyrs?|\b14C|\u00b9\u2074C|\bcal\.?)"
+    r"(?:\s(?:yrs?|years|a|cal\.?|BP))?"
+    r"|(?<![\w.,])(?:\d{4,5}|\d{1,3}[,.\s]\d{3})(?:\s(?:yrs?|years|a|Jahre|J\.|14C|cal\.?|calibrated|kalibrierte)){0,2})\s"
+)
+_ERA = r"(?:BP|BCE?|AD|CE|[vn]\.\s?Chr\.|(?:vor|nach)\sChristus)(?!\w)"
+_CALIBRATED = r"(?<![\w.])cal\.?(?=\s(?:(?:years|Jahre|J\.)\s)?" + _ERA + ")"
+# "4500 cal yr BP": the units step leaves the "yr" after a "cal" that is no calorie
+_CALIBRATED_YEARS = re.compile(r"(?<![\w.])(?P<short>cal\.?\s(?:a|yrs?))(?=\s" + _ERA + ")")
+_CALIBRATED_THOUSANDS = re.compile(r"(?<![\w.])(?P<short>cal\.?\s(?:ka|kyrs?))(?=\s" + _ERA + ")")
+_CARBON_YEARS = re.compile(r"(?<=\d\s14C\s)(?P<short>yrs?)(?=\sBP(?!\w))")
+
 _ENGLISH = (
     (re.compile(r"\b\d+(?:st|nd|rd|th)\s(?P<short>St\.)(?=\s[a-z]|,|\Z)"), "Street"),  # "42nd St."
+    *((re.compile(_TITLED.format(title=title)), f"{said} ") for title, said in _TITLES.items()),
+    (re.compile(r"(?<![\w.])(?P<short>ca?\.)(?=\sAD\s\d)"), "circa"),
+    (re.compile(rf"(?<![\w.])1\s(?P<short>tab\.){_TAKEN}"), "tablet"),
+    (re.compile(rf"\d\s(?P<short>tabs?\.){_TAKEN}"), "tablets"),
+    (_CALIBRATED_YEARS, "calibrated years"),
+    (_CALIBRATED_THOUSANDS, "calibrated thousand years"),
+    (re.compile(rf"(?P<short>{_CALIBRATED})"), "calibrated"),
+    (_CARBON_YEARS, "years"),
+    (re.compile(_YEARS_BP + r"(?P<short>BP)(?!\w)"), "before present"),
+    (re.compile(r"\bka\s(?P<short>b2k)(?!\w)"), "before the year 2000"),
     _AND_MORE,
     # "7 lbs. 3 oz.", "2 hrs. 30 min." (#2878)
     (re.compile(r"(?<=\d)\slbs?(?P<short>\.)(?=\s\d{1,2}\soz)"), ""),
@@ -474,6 +524,26 @@ _FORMER = (
 )
 _ON_A_DATE = r"(?=\s\d{1,2}\.\s?(?:\d{1,2}\.|Jan|Feb|März|Apr|Mai|Jun|Jul|Aug|Sep|Okt|Nov|Dez))"
 _GERMAN = (
+    # "bis z. 31.12.2025", "n. d. Essen", "2. Etg.", "im 3. OG", "3-Zi.-Whg." (#2928)
+    (re.compile(r"(?<=[a-zäöüß]\s)(?P<short>z\.)(?=\s\d{1,2}\.(?:\s?\d|\s[A-ZÄÖÜ]))"), "zum"),
+    (
+        re.compile(r"(?<![\w.])(?P<short>n\.\s?d\.\s)(?=(?:Essen|Frühstück)(?!\w))"),
+        "nach dem ",
+    ),
+    (re.compile(r"(?<=\d\.\s)(?P<short>Etg\.)(?!\w)"), "Etage"),
+    (re.compile(r"(?<=\d\.\s)(?P<short>OG)(?!\w)"), "Obergeschoss"),
+    (re.compile(r"(?<=\d\.\s)(?P<short>UG)(?!\w)"), "Untergeschoss"),
+    (re.compile(r"(?<=Zi\.-|mer-)(?P<short>Whg\.)(?!\w)"), "Wohnung"),
+    (_CALIBRATED_YEARS, "kalibrierte Jahre"),
+    (_CALIBRATED_THOUSANDS, "kalibrierte tausend Jahre"),
+    (re.compile(rf"(?P<short>{_CALIBRATED})"), "kalibriert"),
+    (re.compile(_YEARS_BP + r"(?P<short>BP)(?!\w)"), "vor heute"),
+    (
+        re.compile(
+            r"(?:\b(?:ka|kyr|Ma|Jahren?)|\bJ\.|\d{3} a)\s(?P<short>v\.\s?h\.)(?!\s?[A-ZÄÖÜ]?\w)"
+        ),
+        "vor heute",
+    ),
     # "3x/Woche" and a signature (#2898); "i. A." elsewhere may be "im Allgemeinen"
     (
         re.compile(rf"(?<![\w.,/^])\d{{1,2}}(?P<short>-)(?=\d{{1,2}}[ \u00a0]?[x\u00d7]/{_JE})"),
@@ -1151,6 +1221,10 @@ def _apart(found: list[ShortForm]) -> Iterator[ShortForm]:
 
 def certain_forms(text: str, language: str) -> Iterator[ShortForm]:
     """The short forms read before the word list's own reading of them, in text order."""
+    if language == "en":
+        for match in _APPROXIMATE.finditer(text):
+            words = "Approximate" if match["short"][0] == "A" else "approximate"
+            yield ShortForm(*match.span("short"), words)
     if language == "de":
         not_significant = (match.span("short") for match in _NOT_SIGNIFICANT.finditer(text))
         found = [

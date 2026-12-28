@@ -99,6 +99,7 @@ from sci2audio.textprep.notation import (
     iso_dates,
     mixed_numbers,
     part_numbers,
+    phone_numbers,
     pick,
     range_reason,
     roman_candidates,
@@ -1480,7 +1481,10 @@ def _before_read(text: str, start: int) -> str:
 
 
 # "am 3.5. und 4.5.2019": the second date takes the case of the first (#2772)
-_DATE_AND = re.compile(r"(?<![\w.,/:\u2013-])\d{1,2}\.(?:\d{1,2}\.(?:\d{4})?)?\s(?:und|oder)\s\Z")
+_DATE_AND = re.compile(
+    r"(?<![\w.,/:\u2013-])\d{1,2}\.(?:(?:\s?\d{1,2}\.(?:\s?\d{4})?)?\s(?:und|oder)"
+    r"|\s?\d{1,2}\.(?:\s?\d{4})?,)\s\Z"
+)
 
 
 # "am Montag, 3. Mai", "seit Mi., 1.2.2023": the date stands in the weekday's case (#2824)
@@ -1706,7 +1710,7 @@ def _dates(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
                 at = match.start() - 1
                 reason = range_reason(text, at, match.start(), "bis")
                 found.append(Candidate(at, match.start(), " bis ", reason))
-    return found + _short_dates(text)
+    return found + _short_dates(text) + _spaced_dates(text)
 
 
 # a date with its year in two digits, not in a run of numbers; "15 000" and "15 %" go together
@@ -1735,6 +1739,83 @@ def _short_dates(text: str) -> list[Candidate]:
         if words is None or words.split()[0].endswith("er") or _year_left_alone(text, match.end()):
             continue
         found.append(_date(match, f"{words.removesuffix(year_words(2000))}{match['y']}"))
+    return found
+
+
+# a date printed with spaces, "5. 8. 2019" (#2922), and one without its year before it that it
+# gives its year to: "3. 5. bis 4. 6. 2019"
+_DAY_AND_MONTH = r"(?P<d{0}>0?[1-9]|[12]\d|3[01])\.{1}(?P<m{0}>0?[1-9]|1[0-2])\."
+_NOT_IN_A_RUN = r"(?<![\w.,/:^\u2212\u2013\u2014-])(?<!\d\.\s)(?<!\d\s)"
+_SPACED_YEAR = r"(?P<y{}>1[5-9]\d\d|20\d\d)(?![\w\u207a\u207b^]|[.,:/-]\d)"
+_DATE_JOIN = r"\s?[\u2013\u2014-]\s?|,\s|\s(?:bis(?:\szum)?|und|oder)\s"
+_SPACED_DATE = re.compile(
+    _NOT_IN_A_RUN
+    + r"(?:"
+    + _DAY_AND_MONTH.format(1, r"\s")
+    + r"(?:\s?(?P<y1>1[5-9]\d\d|20\d\d))?(?P<join>"
+    + _DATE_JOIN
+    + r"))?(?:"
+    + _DAY_AND_MONTH.format(2, r"\s")
+    + r"\s?"
+    + _SPACED_YEAR.format(2)
+    + "|"
+    + _DAY_AND_MONTH.format(3, "")
+    + r"\s?"
+    + _SPACED_YEAR.format(3)
+    + ")"
+)
+# without a year only "am", "vom" and "zum" make it a date, or a date before it, and only where
+# the sentence goes on with no other day: "am 3. 4. Mai" is a list of days (#1374)
+_ON_A_SPACED_DAY = re.compile(r"(?<!\w)(?:[Aa]m|[Vv]om|v\.|[Zz]um)\s(?=\d{1,2}\.\s\d)")
+_SPACED_DAY = re.compile(
+    _DAY_AND_MONTH.format("", r"\s")
+    + rf"(?:(?P<join>{_DATE_JOIN})(?={_DAY_AND_MONTH.format(4, chr(92) + 's')})"
+    + rf"|(?=[,;)]|\s(?!(?:[a-zäöüß]+\s)?(?:{'|'.join(MONTHS)}))"
+    # ... "zum 1. 2. und 3. Mal" and "1/2", also as a second run sees them
+    + r"(?!(?:und|oder|bis)\s(?:zum\s)?(?:\d|[a-zäöüß]+te[nrs]?\s)|ein\s(?:halb|[a-zäöüß]+tel)\b)"
+    + r"[a-zäöü]))"
+)
+
+
+def _spaced_dates(text: str) -> list[Candidate]:
+    """ "am 5. 8. 2019" and "vom 3. 5. bis 4. 6. 2019", read as without the spaces (#2922)."""
+    found = []
+
+    def add(span: tuple[int, int], day: str, month: str, year: str | None, paired: bool) -> bool:
+        if int(day) > calendar.monthrange(int(year or 2000), int(month))[1]:
+            return False
+        words = _date_words(text, span[0], int(day), int(month), year, paired=paired)
+        if words is None or _year_left_alone(text, span[1]):
+            return False
+        reason = f'date "{text[slice(*span)]}" read as "{words}"'
+        found.append(Candidate(*span, words, reason))
+        return True
+
+    for m in _SPACED_DATE.finditer(text):
+        n = "2" if m["d2"] else "3"
+        dash = (m["join"] or "").strip() in ("-", "\u2013", "\u2014")
+        if not m["d1"] and not re.search(r"\s", m.group()):
+            continue  # "5.8.2019", read above
+        end = m.end("y1") if m["y1"] else m.end("m1") + 1
+        first = m["d1"] and add((m.start("d1"), end), m["d1"], m["m1"], m["y1"], False)
+        if dash and not first:
+            continue
+        read = add((m.start(f"d{n}"), m.end(f"y{n}")), m[f"d{n}"], m[f"m{n}"], m[f"y{n}"], dash)
+        if dash and read:
+            at = m.span("join")
+            found.append(Candidate(*at, " bis ", range_reason(text, *at, "bis")))
+    for lead in _ON_A_SPACED_DAY.finditer(text):
+        at = lead.end()
+        while (m := _SPACED_DAY.match(text, at)) is not None:
+            dash = text[at - 2 : at].strip()[-1:] in ("-", "\u2013", "\u2014")
+            if not add((at, m.end("m") + 1), m["d"], m["m"], None, dash):
+                break
+            if (m["join"] or "").strip() in ("-", "\u2013", "\u2014"):
+                reason = range_reason(text, *m.span("join"), "bis")
+                found.append(Candidate(*m.span("join"), " bis ", reason))
+            at = m.end()
+            if not m["join"]:
+                break
     return found
 
 
@@ -2925,7 +3006,11 @@ def find_numbers_de(
     # a range glued to a word's full stop is left whole too, for the citations step (#1807),
     # but not after an abbreviation's: "Max..3-5" is no word and its sources
     kept = sorted(
-        kept + _file_numbers(text) + glued_to_a_word(joined, "de") + unsaid_unit_powers(text, "de")
+        kept
+        + phone_numbers(text)
+        + _file_numbers(text)
+        + glued_to_a_word(joined, "de")
+        + unsaid_unit_powers(text, "de")
     )
     dates = _dates(text, after)
     found = pick(

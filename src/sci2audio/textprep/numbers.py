@@ -98,6 +98,7 @@ from sci2audio.textprep.notation import (
     iso_dates,
     outside_glued_runs,
     part_numbers,
+    phone_numbers,
     pick,
     ratios,
     roman_candidates,
@@ -726,7 +727,9 @@ def find_numbers(
             break
         power_xs += more
     # a range glued to a word's full stop is left whole, for the citations step (#1807)
-    glued = sorted(glued_to_a_word(text, "en") + unsaid_unit_powers(text, "en"))
+    glued = sorted(
+        phone_numbers(text) + glued_to_a_word(text, "en") + unsaid_unit_powers(text, "en")
+    )
     found = outside_glued_runs(found, glued)
     kept = set(found)
     xs = [x for c, x in (*date_xs, *roman_xs, *fraction_xs, *power_xs) if c in kept]
