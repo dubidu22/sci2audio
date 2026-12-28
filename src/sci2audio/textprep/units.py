@@ -787,11 +787,15 @@ def _is_dates_year(text: str, number: re.Match[str], unit: str, language: str) -
     )
 
 
+# "In 2019 PJ Smith wrote": two initials that are a unit too (#2958)
+_INITIALS = re.compile(r"(?P<name>[EGMPT]J|MN|PB)(?=\s[A-Z][a-z])")
+
+
 def _initial_after_year(text: str, number: re.Match[str], start: int, language: str) -> bool:
     """True if the letter at `start` is an initial after a year: "In 2019 A. Smith wrote" is no
     "2019 amperes" (#2199). A word that opens a sentence is no name, so "bis 2000 V. Danach"
     keeps its volts."""
-    initial = _INITIAL.match(text, start)
+    initial = _INITIAL.match(text, start) or _INITIALS.match(text, start)
     if (
         initial is None
         or not initial["name"].isupper()
@@ -1688,6 +1692,8 @@ def _unit_after_per(text: str, start: int, table: _Table) -> tuple[int, int, str
     if parsed is None:
         return _raised_after_per(text, start, table)
     terms, stop = parsed
+    if text[start:stop] == "a":
+        return None  # "per a given area": the article, no year (#2958)
     # a single capital ("pro A") is never read here, so neither is "A" as a word ("1 A note");
     # a power ends the unit before a hyphen ("per m^4-x", "pro m²-Gruppe"), as a second run
     # reads it after the power's words (#2174, #2249)
@@ -1902,6 +1908,8 @@ def _is_label(
         word = _WORD_BEFORE.search(text, max(0, start - 24), start)
     if word is None:  # a digit read alone: "Figure 0 point 5 0"
         return _label_point(text, start, table, dashes)
+    if word.group(1) == "s." and text[word.start() - 1 : word.start()] == "/":
+        return False  # "12 m/s. 65 kg": seconds, no "siehe" (#2958)
     return _names_a_label(word.group(1), table) or _label_point(text, start, table, dashes)
 
 

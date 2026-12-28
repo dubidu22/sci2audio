@@ -284,6 +284,59 @@ reads = "sogenannte"
 before = "anything"
 declined = true
 
+# stages of a language and times around an operation (#2958)
+[[abbreviation]]
+printed = ["mhd."]
+reads = "mittelhochdeutsche"
+before = "anything"
+exact_case = true
+declined = true
+
+[[abbreviation]]
+printed = ["ahd."]
+reads = "althochdeutsche"
+before = "anything"
+exact_case = true
+declined = true
+
+[[abbreviation]]
+printed = ["nhd."]
+reads = "neuhochdeutsche"
+before = "anything"
+exact_case = true
+declined = true
+
+[[abbreviation]]
+printed = ["mnd."]
+reads = "mittelniederdeutsche"
+before = "anything"
+exact_case = true
+declined = true
+
+[[abbreviation]]
+printed = ["postop."]
+reads = "postoperative"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["präop."]
+reads = "präoperative"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["intraop."]
+reads = "intraoperative"
+before = "anything"
+declined = true
+
+[[abbreviation]]
+printed = ["periop."]
+reads = "perioperative"
+before = "anything"
+declined = true
+
 # an edition and its editor (#2721)
 [[abbreviation]]
 printed = ["überarb."]

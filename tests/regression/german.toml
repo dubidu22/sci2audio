@@ -13101,7 +13101,7 @@ expected = [
     "Bei 12 Prozent männlich und 14 Prozent weiblich war es so.",
     "Der Spieler (19 Jahre/1,88 m) traf.",
     "Das Konzert beginnt um 20 Uhr.",
-    "Die Hs. stammt aus dem zwölften Jahrhundert.",
+    "Die Handschrift stammt aus dem zwölften Jahrhundert.",
     "Es ist der höchste Berg Deutschlands.",
     "Die Befragten (62 Prozent weiblich, 34 Jahre) kamen.",
     "Geöffnet Montag bis Freitag 9 bis 18 Uhr, Sonntag geschlossen.",
@@ -13257,6 +13257,136 @@ expected = [
     "Das Manuskript wurde 2019 überarbeitet und publiziert.",
     "Die überarbeitete Auflage erschien.",
     "Die maximale Temperatur und die minimale Temperatur stiegen.",
+]
+
+[[case]]
+id = "de-raten-je-jahrzehnt-und-jahr"
+audit = 0
+issue = 2958
+language = "de"
+goal = "A rate per decade or year is said with pro, and rad/s ends no sentence with siehe (#2958)."
+blocks = [
+    { kind = "paragraph", text = "Der Trend liegt bei 0,2 K/Dekade im Winter." },
+    { kind = "paragraph", text = "Der Trend liegt bei 0,2 °C/Jahrzehnt im Winter." },
+    { kind = "paragraph", text = "Die Dosis liegt bei 2,4 mSv/a im Mittel." },
+    { kind = "paragraph", text = "Die Fracht liegt bei 5 kg/a im See." },
+    { kind = "paragraph", text = "Der Verbrauch lag bei 5 TWh/a im Land." },
+    { kind = "paragraph", text = "Die Gabe lag bei 12 kg/Kuh am Tag." },
+    { kind = "paragraph", text = "Es dreht mit 12 rad/s." },
+    { kind = "paragraph", text = "Er lief 12 m/s. 65 kg wog er." },
+]
+expected = [
+    "Der Trend liegt bei 0 Komma 2 Kelvin pro Dekade im Winter.",
+    "Der Trend liegt bei 0 Komma 2 Grad Celsius pro Jahrzehnt im Winter.",
+    "Die Dosis liegt bei 2 Komma 4 Millisievert pro Jahr im Mittel.",
+    "Die Fracht liegt bei 5 Kilogramm pro Jahr im See.",
+    "Der Verbrauch lag bei 5 Terawattstunden pro Jahr im Land.",
+    "Die Gabe lag bei 12 Kilogramm pro Kuh am Tag.",
+    "Es dreht mit 12 Radiant pro Sekunde.",
+    "Er lief 12 Meter pro Sekunde. 65 Kilogramm wog er.",
+]
+
+[[case]]
+id = "de-einheiten-in-physik-und-medizin"
+audit = 0
+issue = 2958
+language = "de"
+goal = "Units of energy, electricity, light, sound and radiation are read in full (#2958)."
+blocks = [
+    { kind = "paragraph", text = "Der Lärm lag bei 65 dB in der Nacht." },
+    { kind = "paragraph", text = "Der Lärm lag bei 65 dB(A) in der Nacht." },
+    { kind = "paragraph", text = "Die Dosis betrug 2 Gy, danach 5 mSv." },
+    { kind = "paragraph", text = "Es wurden 370 MBq gespritzt." },
+    { kind = "paragraph", text = "Der Transformator hat 630 kVA." },
+    { kind = "paragraph", text = "Der Speicher fasst 25 GJ." },
+    { kind = "paragraph", text = "Das Feld lag bei 1,5 mT." },
+    { kind = "paragraph", text = "Ein Kondensator mit 10 nF wurde verbaut." },
+    { kind = "paragraph", text = "Der Bildschirm hat 500 cd/m² Helligkeit." },
+    { kind = "paragraph", text = "Die Lampe hat 90 lm/W." },
+    { kind = "paragraph", text = "Die Straße hat 5 mph Tempolimit." },
+    { kind = "paragraph", text = "Er lief 26 mi durch New York." },
+    { kind = "paragraph", text = "Die Platte hat 500 GB." },
+]
+expected = [
+    "Der Lärm lag bei 65 Dezibel in der Nacht.",
+    "Der Lärm lag bei 65 Dezibel A in der Nacht.",
+    "Die Dosis betrug 2 Gray, danach 5 Millisievert.",
+    "Es wurden 370 Megabecquerel gespritzt.",
+    "Der Transformator hat 630 Kilovoltampere.",
+    "Der Speicher fasst 25 Gigajoule.",
+    "Das Feld lag bei 1 Komma 5 Millitesla.",
+    "Ein Kondensator mit 10 Nanofarad wurde verbaut.",
+    "Der Bildschirm hat 500 Candela pro Quadratmeter Helligkeit.",
+    "Die Lampe hat 90 Lumen pro Watt.",
+    "Die Straße hat 5 Meilen pro Stunde Tempolimit.",
+    "Er lief 26 Meilen durch New York.",
+    "Die Platte hat 500 GB.",
+]
+
+[[case]]
+id = "de-tage-mit-komma"
+audit = 0
+issue = 2958
+language = "de"
+goal = "A number of days with the letter d is read with its decimal (#2958)."
+blocks = [
+    { kind = "paragraph", text = "Es dauert 3,5 d." },
+    { kind = "paragraph", text = "Die Halbwertszeit beträgt 8,02 d." },
+    { kind = "paragraph", text = "Nach 3,5 d war sie weg." },
+    { kind = "paragraph", text = "Die Umlaufzeit liegt bei 3,5 d und ist kurz." },
+    { kind = "paragraph", text = "Er umkreist ihn in 12 d." },
+    { kind = "paragraph", text = "Geb. 1856 in Freiberg, gest. 1939 in London." },
+]
+expected = [
+    "Es dauert 3 Komma 5 Tage.",
+    "Die Halbwertszeit beträgt 8 Komma 0 2 Tage.",
+    "Nach 3 Komma 5 Tagen war sie weg.",
+    "Die Umlaufzeit liegt bei 3 Komma 5 Tagen und ist kurz.",
+    "Er umkreist ihn in 12 Tagen.",
+    "Geboren 18 hundert 56 in Freiberg, gestorben 19 hundert 39 in London.",
+]
+
+[[case]]
+id = "de-musik-station-und-handschriften"
+audit = 0
+issue = 2958
+language = "de"
+goal = "Short forms of music, wards, manuscripts, buildings and meetings are read in full (#2958)."
+blocks = [
+    { kind = "paragraph", text = "Die Melodie spielen Vl. und Vc. unisono." },
+    { kind = "paragraph", text = "Der Abfluss beträgt i. M. 1.200 m³/s." },
+    { kind = "paragraph", text = "Der Pat. wurde am 3. Tag postop. mobilisiert." },
+    { kind = "paragraph", text = "Der postop. Verlauf war gut." },
+    { kind = "paragraph", text = "Das Wort ist mhd. stein, ahd. stein." },
+    { kind = "paragraph", text = "Die 1. Pers. Pl. Präs. Ind. endet auf -mus." },
+    { kind = "paragraph", text = "Die Hs. ist datiert und umfasst 212 Bl." },
+    { kind = "paragraph", text = "Der Käufer ist zur Zahlung verpfl." },
+    { kind = "paragraph", text = "Die Beschl. wurden gefasst, s. Prot. S. 12." },
+    { kind = "paragraph", text = "Das Haus wurde 1890 err. und 1952 umgeb." },
+    { kind = "paragraph", text = "Die Lsg. wurde auf pH 7,4 eingest. und gerührt." },
+    { kind = "paragraph", text = "Der Rückstand wurde getrocknet (Ausb. 82 % d. Th.)." },
+    { kind = "paragraph", text = "Die Gde. Bonn wuchs tlw. schnell." },
+    { kind = "paragraph", text = "Die Veranst. findet jew. am 1. Mo. im Monat statt." },
+    { kind = "paragraph", text = "Die Kinder besuchten die Kl. 2–4." },
+    { kind = "paragraph", text = "Er wohnt im Geb. 1234 am Rand." },
+]
+expected = [
+    "Die Melodie spielen Violine und Violoncello unisono.",
+    "Der Abfluss beträgt im Mittel 1200 Kubikmeter pro Sekunde.",
+    "Der Patient wurde am dritten Tag postoperativ mobilisiert.",
+    "Der postoperative Verlauf war gut.",
+    "Das Wort ist mittelhochdeutsch stein, althochdeutsch stein.",
+    "Die erste Person Plural Präsens Indikativ endet auf -mus.",
+    "Die Handschrift ist datiert und umfasst 212 Blatt.",
+    "Der Käufer ist zur Zahlung verpflichtet.",
+    "Die Beschlüsse wurden gefasst, siehe Protokoll Seite 12.",
+    "Das Haus wurde 18 hundert 90 errichtet und 19 hundert 52 umgebaut.",
+    "Die Lösung wurde auf pH 7 Komma 4 eingestellt und gerührt.",
+    "Der Rückstand wurde getrocknet (Ausbeute 82 Prozent der Theorie).",
+    "Die Gemeinde Bonn wuchs teilweise schnell.",
+    "Die Veranstaltung findet jeweils am ersten Montag im Monat statt.",
+    "Die Kinder besuchten die Klassen 2 bis 4.",
+    "Er wohnt im Gebäude 1234 am Rand.",
 ]
 
 [[case]]

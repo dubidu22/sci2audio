@@ -2386,6 +2386,23 @@ def test_superscripts_go_only_where_they_name_half_of_the_list_or_more(
 
 
 @pytest.mark.parametrize(
+    ("language", "word"),
+    [
+        *(("en", word) for word in ("century", "decade", "Weber", "lumen")),
+        *(("de", word) for word in ("Jahrhundert", "Jahrzehnt", "Atmosphäre", "Weber")),
+    ],
+)
+def test_a_citation_after_a_word_that_is_also_a_unit_never_squared_goes(
+    language: str, word: str
+) -> None:
+    # units listed for "K/decade", "0.2 Wb" and the like, everyday words and a name here (#2958)
+    printed = f"Shown before.¹ Then more, as in {word}². Again.¹"
+    said = f"Shown before. Then more, as in {word}. Again."
+    document = _with_list([(BlockKind.PARAGRAPH, printed)], 4, language, backed=False)
+    assert _read_twice(document, StepContext(language)) == (said, said)
+
+
+@pytest.mark.parametrize(
     ("entries", "printed"),
     [
         # two places name half of the list or all of it, but two places are too few (#1506)

@@ -89,6 +89,7 @@ WORDS = {
             "francs", "yen", "metre", "metres", "meter", "meters", "kilometre", "kilometres",
             "kilometer", "kilometers", "mile", "miles", "litre", "litres", "liter", "liters",
             "gram", "grams", "kilogram", "kilograms", "calories", "kilocalories",
+            "hours", "joules", "kilojoules", "megajoules", "gigajoules", "tonnes",
         }),
         per="per",
         counted=frozenset({
@@ -103,6 +104,7 @@ WORDS = {
             "question", "row", "run", "sheet", "shot", "step", "task", "team", "ticket", "trip",
             "vehicle", "word", "worker", "employee", "farm", "school", "family", "village",
             "colony", "branch", "leaf", "flower", "seed", "egg", "embryo", "customer", "article",
+            "cow", "sow", "pig", "hen", "bird", "calf", "ewe", "horse", "fish",
         }),
         plurals=re.compile(r"[a-z]{2,}s|mice|people|children|men|women|bacteria|larvae"),
     ),
@@ -142,6 +144,7 @@ WORDS = {
             "familie", "schule", "betrieb", "mitarbeiter", "fahrzeug", "packung", "flasche",
             "glas", "tasse", "kapsel", "zyklus", "versuch", "test", "zeile", "blatt", "blüte",
             "kolonie", "gemeinde", "kunde", "artikel", "team", "termin",
+            "kuh", "sau", "schwein", "huhn", "henne", "kalb", "schaf", "pferd", "vogel",
         }),
         plurals=re.compile(r"[A-ZÄÖÜ][a-zäöüß]+"),  # any noun: "5 Mäuse/Gruppe"
         suffixes=frozenset({"innen", "in", "inn"}),  # "inn" of a double form: "Kolleg/inn/en"
@@ -174,6 +177,7 @@ _CITED_AFTER = {
 # "3 dollars/user"; a section number, a label's number, a year or a count of people is no
 # quantity ("2 Theory/Practice", "Table 2 inputs/outputs", "30 parents/teachers")
 _NUMBER_BEFORE = re.compile(r"\d[ \u00a0]+\Z")
+_WATTS = re.compile(r"\d[ \u00a0]+[a-z]*watt[ \u00a0]\Z")  # "3 kilowatt hours/person" (#2958)
 # "100 cells/well", "100 viable cells/well"; a label's number counts nothing
 _COUNT_BEFORE = re.compile(
     r"(?<![\w.])(?:\d[\d.,]*[\u00b2\u00b3\u00b9\u2070\u2074-\u2079]*"
@@ -338,7 +342,7 @@ def _per(text: str, start: int, parts: Sequence[str], words: SlashWords, languag
     if second not in words.counted | words.rates or _LABEL.search(before):
         return ""
     if first.lower() in words.quantities | _measures(language):
-        return words.per if _NUMBER_BEFORE.search(before) else ""
+        return words.per if _NUMBER_BEFORE.search(before) or _WATTS.search(before) else ""
     counts = words.plurals.fullmatch(first) and first.lower() not in _BOUNDS
     return words.per if counts and _COUNT_BEFORE.search(before) else ""
 

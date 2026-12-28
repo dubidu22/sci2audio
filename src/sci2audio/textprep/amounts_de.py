@@ -61,8 +61,9 @@ _SHORT = [
 ]
 _EURO = re.compile(r"(?<=\d)(?P<short> ?(?:T€|k€|M€|TEUR))(?!\w)")
 _DAYS = re.compile(
-    r"(?<!\w)(?:(?P<dative>nach|seit|vor|in|binnen|innerhalb von|von)|alle|für|über|etwa|ca\.)"
-    r" (?P<n>\d+(?:,\d+)?(?: ?(?:bis|und|[-\u2013]) ?\d+)?)(?P<short> d)(?!\w|\. ?\w)",
+    r"(?<!\w)(?:(?P<dative>nach|seit|vor|in|binnen|innerhalb von|von|bei|mit)|alle|für|über"
+    r"|etwa|ca\.|dauerte?(?: es)?|beträgt|betrug|brauchte?|dafür|nur|rund|zirka)"
+    r" (?P<n>\d+(?:,\d+)?(?: ?(?:bis|und|[-\u2013]) ?\d+(?:,\d+)?)?)(?P<short> d)(?!\w|\. ?\w)",
     re.IGNORECASE,
 )
 # a Roman ordinal before one of the few nouns that are numbered so in running text
@@ -110,6 +111,11 @@ def amounts_de(text: str, ordinals: Callable[[str], list[Candidate]]) -> Iterato
     for match in _DAYS.finditer(text):
         days = "Tag" if match["n"] == "1" else "Tagen" if match["dative"] else "Tage"
         yield _short(match, f" {days}")
+        # the number step leaves "3,5" alone before a letter that is no unit (#2958)
+        for number in re.finditer(r"(\d+),(\d+)", match["n"]):
+            at, said = match.start("n"), f"{number[1]} Komma {' '.join(number[2])}"
+            reason = f'"{number[0]}" read as "{said}"'
+            yield Candidate(at + number.start(), at + number.end(), said, reason)
     for match in _AGES.finditer(text):
         if match["unit"] not in ("ka", "kyr", "Ma", "Myr", "Ga", "Gyr"):
             continue  # "in 5 MA": megaamperes

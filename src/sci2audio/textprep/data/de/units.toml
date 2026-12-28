@@ -314,6 +314,34 @@ plural = "Jahre"
 per_only = true
 gender = "n"
 
+[[unit]]
+printed = ["Dekade", "Dek"]
+singular = "Dekade"
+plural = "Dekaden"
+per_only = true
+gender = "f"
+
+[[unit]]
+printed = ["Jahrzehnt"]
+singular = "Jahrzehnt"
+plural = "Jahrzehnte"
+per_only = true
+gender = "n"
+
+[[unit]]
+printed = ["Jahrhundert"]
+singular = "Jahrhundert"
+plural = "Jahrhunderte"
+per_only = true
+gender = "n"
+
+[[unit]]
+printed = ["a"]
+singular = "Jahr"
+plural = "Jahre"
+per_only = true
+gender = "n"
+
 # ages and spans of time in geology and archaeology; "Ga" is gallium too, and `amounts_de`
 # reads the dative ("vor 5 Ma", #2923)
 [[unit]]
@@ -967,3 +995,453 @@ printed = ["px"]
 singular = "Pixel"
 plural = "Pixel"
 gender = "n"
+
+# energy, electricity, light, angles, laboratories and data (#2958); not "dpi", which counts days
+# after an infection too, nor a lone "G", "F", "H" and "S"
+
+[[unit]]
+printed = ["kVA"]
+singular = "Kilovoltampere"
+plural = "Kilovoltampere"
+gender = "n"
+
+[[unit]]
+printed = ["MVA"]
+singular = "Megavoltampere"
+plural = "Megavoltampere"
+gender = "n"
+
+[[unit]]
+printed = ["GJ"]
+singular = "Gigajoule"
+plural = "Gigajoule"
+gender = "n"
+
+[[unit]]
+printed = ["TJ"]
+singular = "Terajoule"
+plural = "Terajoule"
+gender = "n"
+
+[[unit]]
+printed = ["PJ"]
+singular = "Petajoule"
+plural = "Petajoule"
+gender = "n"
+
+[[unit]]
+printed = ["EJ"]
+singular = "Exajoule"
+plural = "Exajoule"
+gender = "n"
+
+[[unit]]
+printed = ["erg"]
+singular = "Erg"
+plural = "Erg"
+gender = "n"
+
+[[unit]]
+printed = ["nT"]
+singular = "Nanotesla"
+plural = "Nanotesla"
+gender = "n"
+
+[[unit]]
+printed = ["µT", "μT"]
+singular = "Mikrotesla"
+plural = "Mikrotesla"
+gender = "n"
+
+[[unit]]
+printed = ["mT"]
+singular = "Millitesla"
+plural = "Millitesla"
+gender = "n"
+
+[[unit]]
+printed = ["Oe"]
+singular = "Oersted"
+plural = "Oersted"
+gender = "n"
+
+[[unit]]
+printed = ["Wb"]
+singular = "Weber"
+plural = "Weber"
+gender = "n"
+
+[[unit]]
+printed = ["nH"]
+singular = "Nanohenry"
+plural = "Nanohenry"
+gender = "n"
+
+[[unit]]
+printed = ["µH", "μH"]
+singular = "Mikrohenry"
+plural = "Mikrohenry"
+gender = "n"
+
+[[unit]]
+printed = ["mH"]
+singular = "Millihenry"
+plural = "Millihenry"
+gender = "n"
+
+[[unit]]
+printed = ["pF"]
+singular = "Pikofarad"
+plural = "Pikofarad"
+gender = "n"
+
+[[unit]]
+printed = ["nF"]
+singular = "Nanofarad"
+plural = "Nanofarad"
+gender = "n"
+
+[[unit]]
+printed = ["µF", "μF"]
+singular = "Mikrofarad"
+plural = "Mikrofarad"
+gender = "n"
+
+[[unit]]
+printed = ["µS", "μS"]
+singular = "Mikrosiemens"
+plural = "Mikrosiemens"
+gender = "n"
+
+[[unit]]
+printed = ["mS"]
+singular = "Millisiemens"
+plural = "Millisiemens"
+gender = "n"
+
+[[unit]]
+printed = ["mAs"]
+singular = "Milliamperesekunde"
+plural = "Milliamperesekunden"
+gender = "f"
+
+[[unit]]
+printed = ["kVp"]
+singular = "Kilovolt Spitze"
+plural = "Kilovolt Spitze"
+gender = "n"
+
+[[unit]]
+printed = ["lx"]
+singular = "Lux"
+plural = "Lux"
+gender = "n"
+
+[[unit]]
+printed = ["lm"]
+singular = "Lumen"
+plural = "Lumen"
+gender = "n"
+
+[[unit]]
+printed = ["cd"]
+singular = "Candela"
+plural = "Candela"
+gender = "f"
+
+[[unit]]
+printed = ["kNm"]
+singular = "Kilonewtonmeter"
+plural = "Kilonewtonmeter"
+gender = "m"
+
+[[unit]]
+printed = ["MN"]
+singular = "Meganewton"
+plural = "Meganewton"
+gender = "n"
+
+[[unit]]
+printed = ["TPa"]
+singular = "Terapascal"
+plural = "Terapascal"
+gender = "n"
+
+[[unit]]
+printed = ["Torr"]
+singular = "Torr"
+plural = "Torr"
+gender = "n"
+
+[[unit]]
+printed = ["cP"]
+singular = "Centipoise"
+plural = "Centipoise"
+gender = "n"
+
+[[unit]]
+printed = ["cSt"]
+singular = "Centistokes"
+plural = "Centistokes"
+gender = "n"
+
+[[unit]]
+printed = ["arcsec"]
+singular = "Bogensekunde"
+plural = "Bogensekunden"
+length = true
+gender = "f"
+
+[[unit]]
+printed = ["arcmin"]
+singular = "Bogenminute"
+plural = "Bogenminuten"
+length = true
+gender = "f"
+
+[[unit]]
+printed = ["rad"]
+singular = "Radiant"
+plural = "Radiant"
+gender = "m"
+
+[[unit]]
+printed = ["mrad"]
+singular = "Milliradiant"
+plural = "Milliradiant"
+gender = "m"
+
+[[unit]]
+printed = ["deg"]
+singular = "Grad"
+plural = "Grad"
+length = true
+gender = "m"
+
+[[unit]]
+printed = ["mU"]
+singular = "Millieinheit"
+plural = "Millieinheiten"
+gender = "f"
+
+[[unit]]
+printed = ["mEq"]
+singular = "Milliäquivalent"
+plural = "Milliäquivalente"
+gender = "n"
+
+[[unit]]
+printed = ["mOsm"]
+singular = "Milliosmol"
+plural = "Milliosmol"
+gender = "n"
+
+[[unit]]
+printed = ["kbit"]
+singular = "Kilobit"
+plural = "Kilobit"
+gender = "n"
+
+[[unit]]
+printed = ["Mbit"]
+singular = "Megabit"
+plural = "Megabit"
+gender = "n"
+
+[[unit]]
+printed = ["Gbit"]
+singular = "Gigabit"
+plural = "Gigabit"
+gender = "n"
+
+[[unit]]
+printed = ["Tbit"]
+singular = "Terabit"
+plural = "Terabit"
+gender = "n"
+
+[[unit]]
+printed = ["MWp"]
+singular = "Megawatt Peak"
+plural = "Megawatt Peak"
+gender = "n"
+
+[[unit]]
+printed = ["GWp"]
+singular = "Gigawatt Peak"
+plural = "Gigawatt Peak"
+gender = "n"
+
+[[unit]]
+printed = ["fps"]
+singular = "Bild pro Sekunde"
+plural = "Bilder pro Sekunde"
+gender = "n"
+
+[[unit]]
+printed = ["pkm"]
+singular = "Personenkilometer"
+plural = "Personenkilometer"
+gender = "m"
+
+[[unit]]
+printed = ["tkm"]
+singular = "Tonnenkilometer"
+plural = "Tonnenkilometer"
+gender = "m"
+
+[[unit]]
+printed = ["dBm"]
+singular = "Dezibel Milliwatt"
+plural = "Dezibel Milliwatt"
+gender = "n"
+
+[[unit]]
+printed = ["TBq"]
+singular = "Terabecquerel"
+plural = "Terabecquerel"
+gender = "n"
+
+[[unit]]
+printed = ["dB"]
+singular = "Dezibel"
+plural = "Dezibel"
+gender = "n"
+
+[[unit]]
+printed = ["dB(A)", "dBA"]
+singular = "Dezibel A"
+plural = "Dezibel A"
+gender = "n"
+
+[[unit]]
+printed = ["Gy"]
+singular = "Gray"
+plural = "Gray"
+gender = "n"
+
+[[unit]]
+printed = ["mGy"]
+singular = "Milligray"
+plural = "Milligray"
+gender = "n"
+
+[[unit]]
+printed = ["cGy"]
+singular = "Zentigray"
+plural = "Zentigray"
+gender = "n"
+
+[[unit]]
+printed = ["Sv"]
+singular = "Sievert"
+plural = "Sievert"
+gender = "n"
+
+[[unit]]
+printed = ["mSv"]
+singular = "Millisievert"
+plural = "Millisievert"
+gender = "n"
+
+[[unit]]
+printed = ["µSv", "μSv"]
+singular = "Mikrosievert"
+plural = "Mikrosievert"
+gender = "n"
+
+[[unit]]
+printed = ["Bq"]
+singular = "Becquerel"
+plural = "Becquerel"
+gender = "n"
+
+[[unit]]
+printed = ["kBq"]
+singular = "Kilobecquerel"
+plural = "Kilobecquerel"
+gender = "n"
+
+[[unit]]
+printed = ["MBq"]
+singular = "Megabecquerel"
+plural = "Megabecquerel"
+gender = "n"
+
+[[unit]]
+printed = ["GBq"]
+singular = "Gigabecquerel"
+plural = "Gigabecquerel"
+gender = "n"
+
+[[unit]]
+printed = ["mi"]
+singular = "Meile"
+plural = "Meilen"
+gender = "f"
+
+[[unit]]
+printed = ["mph"]
+singular = "Meile pro Stunde"
+plural = "Meilen pro Stunde"
+gender = "f"
+
+[[unit]]
+printed = ["ft"]
+singular = "Fuß"
+plural = "Fuß"
+gender = "m"
+
+[[unit]]
+printed = ["yd"]
+singular = "Yard"
+plural = "Yards"
+gender = "n"
+
+[[unit]]
+printed = ["oz"]
+singular = "Unze"
+plural = "Unzen"
+gender = "f"
+
+[[unit]]
+printed = ["psi"]
+singular = "Pfund pro Quadratzoll"
+plural = "Pfund pro Quadratzoll"
+gender = "n"
+
+[[unit]]
+printed = ["atm"]
+singular = "Atmosphäre"
+plural = "Atmosphären"
+gender = "f"
+
+[[unit]]
+printed = ["dpt"]
+singular = "Dioptrie"
+plural = "Dioptrien"
+gender = "f"
+
+[[unit]]
+printed = ["°dH"]
+singular = "Grad deutscher Härte"
+plural = "Grad deutscher Härte"
+gender = "m"
+
+[[unit]]
+printed = ["IU"]
+singular = "internationale Einheit"
+plural = "internationale Einheiten"
+gender = "f"
+
+[[unit]]
+printed = ["ly"]
+singular = "Lichtjahr"
+plural = "Lichtjahre"
+gender = "n"
+
+[[unit]]
+printed = ["fL", "fl"]
+singular = "Femtoliter"
+plural = "Femtoliter"
+gender = "m"

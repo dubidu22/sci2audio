@@ -133,6 +133,11 @@ AMERICAN = {
     "hL": ("hectoliter", "hectoliters"),
     "nL": ("nanoliter", "nanoliters"),
     "mmHg": ("millimeter of mercury", "millimeters of mercury"),
+    "kNm": ("kilonewton meter", "kilonewton meters"),
+    "pkm": ("passenger kilometer", "passenger kilometers"),
+    "tkm": ("tonne kilometer", "tonne kilometers"),
+    "fL": ("femtoliter", "femtoliters"),
+    "cL": ("centiliter", "centiliters"),
 }
 
 

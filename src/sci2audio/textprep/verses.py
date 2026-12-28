@@ -18,6 +18,7 @@ _SHORT = {
         **{"Lam": "Lamentations", "Ezek": "Ezekiel", "Hos": "Hosea", "Zech": "Zechariah"},
         **{"Matt": "Matthew", "Rom": "Romans", "Gal": "Galatians", "Eph": "Ephesians"},
         **{"Phil": "Philippians", "Heb": "Hebrews", "Jas": "James"},
+        **{"Mk": "Mark", "Lk": "Luke", "Jn": "John"},
     },
     "de": {
         **{"Lev": "Levitikus", "Dtn": "Deuteronomium", "Jos": "Josua", "Neh": "Nehemia"},

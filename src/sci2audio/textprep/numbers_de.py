@@ -380,6 +380,11 @@ def _year_or_count(
 _BARE_YEAR_CAPITALS = frozenset(
     {"der", "die", "das", "den", "dem", "des", "in", "erst", "bereits", "schon", "noch"}
     | {"auch", "damals", "spätestens", "frühestens", "nach", "vor", "gegen"}
+    | {"geboren", "gestorben"}  # (#2958)
+)
+# the articles after which the abbreviations step reads "Geb." "Gebäude" (#2950)
+_BUILDING_BEFORE = re.compile(
+    r"\b(?:das|im|vom|dem|ins|zum|beim|ein|einem|des|eines)\s\Z", re.IGNORECASE
 )
 # lowercase words that mark an approximate count, printed or as the abbreviations step reads
 # "ca."
@@ -517,6 +522,8 @@ def _bare_year(
         return False  # their own rule (`_is_year`): "1 bis 1234" is a range
     if previous["dot"] and _roman_read_at(seen_before, len(seen_before) - len(before), previous):
         return True  # "Kapitel XIV. 1234" is "Kapitel 14. 1234" then, a number's full stop
+    if word == "Geb" and previous["dot"]:  # "Geb. 1856", but "im Geb. 1234" is a building (#2958)
+        return _BUILDING_BEFORE.search(before, 0, previous.start()) is None
     if word[0].isupper():
         return word.lower() in _BARE_YEAR_CAPITALS
     # a power's "hoch" has no full stop after it: "Es war hoch. 1987" starts a sentence
