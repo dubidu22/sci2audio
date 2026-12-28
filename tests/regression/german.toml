@@ -1634,12 +1634,12 @@ blocks = [
 ]
 expected = [
     "Er wurde 3. Sieger. Es folgt 2. Teilnehmer Gruppe B.",
-    "Am 3. 4. 2019 kam es. Es gilt o. J. als Datum. Gemessen in Tausend Euro.",
+    "Am dritten April 2019 kam es. Es gilt o. J. als Datum. Gemessen in Tausend Euro.",
     "Es waren 3. Die Studie lief.",
 ]
 utterances = [
     "Er wurde 3. Sieger.", "Es folgt 2. Teilnehmer Gruppe B.",
-    "Am 3. 4. 2019 kam es.", "Es gilt o. J. als Datum.", "Gemessen in Tausend Euro.",
+    "Am dritten April 2019 kam es.", "Es gilt o. J. als Datum.", "Gemessen in Tausend Euro.",
     "Es waren 3.", "Die Studie lief.",
 ]
 
@@ -13150,6 +13150,33 @@ expected = [
     "Quelle 12, Seite 3 Abb. fehlt.",
     "120 Seiten, 3 Abbildungen und 2 Tabellen.",
     "Siehe Seite 3 Abbildung 2.",
+]
+
+[[case]]
+id = "de-a-date-printed-with-spaces"
+audit = 0
+issue = 2922
+language = "de"
+goal = "Ein Datum mit Leerzeichen liest sich wie eines ohne; ohne Jahr nur nach 'am', 'vom' und 'zum' und nie vor einem weiteren Tag."
+blocks = [
+    { kind = "paragraph", text = "Am 5. 8. 2019 begann es." },
+    { kind = "paragraph", text = "Die Schau lief vom 3. 5. bis 4. 6. 2019 in Bonn." },
+    { kind = "paragraph", text = "Er lebte 5. 8. 1890–3. 2. 1950 dort." },
+    { kind = "paragraph", text = "Sie tagten am 5. 8., 6. 8. und 7. 8. 2019 hier." },
+    { kind = "paragraph", text = "Es gilt vom 5. 8. – 6. 8. auch hier." },
+    { kind = "paragraph", text = "Er kam am 5.8. 2019 und am 05. 08. 2020." },
+    { kind = "paragraph", text = "Er kam am 31. 2. 2019 und am 5. 8. 2019/20." },
+    { kind = "paragraph", text = "Er kam am 3. 4. Mai und zum 1. 2. und 3. Mal." },
+]
+expected = [
+    "Am fünften August 2019 begann es.",
+    "Die Schau lief vom dritten Mai bis vierten Juni 2019 in Bonn.",
+    "Er lebte fünfter August 18 hundert 90 bis dritten Februar 19 hundert 50 dort.",
+    "Sie tagten am fünften August, sechsten August und siebten August 2019 hier.",
+    "Es gilt vom fünften August bis sechsten August auch hier.",
+    "Er kam am fünften August 2019 und am fünften August 2020.",
+    "Er kam am 31. 2. 2019 und am 5. 8. 2019/20.",
+    "Er kam am dritten vierten Mai und zum 1. 2. und drittes Mal.",
 ]
 
 [[case]]
