@@ -1144,6 +1144,51 @@ _CITED = (
     r"(?:\[\d[\d\s,;.\u2013A-Za-z-]*\]|\([^()]{0,80}\d{4}[a-z]?\)"
     r"|\[[A-Z][^\[\]()]{0,80}\s\d{4}[a-z]?\])"
 )
+# a minus printed as an en dash, glued to its number (#2887); one between two numbers is a range.
+# It stands right after a comparison sign ...
+_DASH_NUMBER = re.compile(r"\u2013(?=[.,]?\d)")
+_SIGN_BEFORE_DASH = re.compile(r"[=<>\u2264\u2265\u2a7d\u2a7e\u2248\u2260~][ \u00a0]?\Z")
+# ... or an opening bracket, a comma inside one or a short word that a number follows, unless a
+# dash after the number closes a pair round words ("\u20133 of 5\u2013")
+_PLACE_BEFORE_DASH = re.compile(
+    r"(?:(?<!\w)(?i:between|from|of|to|by|at|than|and|or|was|is|CI"
+    r"|von|zwischen|bei|auf|um|bis|als|und|oder|war|ist|KI)[ \u00a0]?"
+    r"|[(\[{]|[(\[{][^()\[\]{}]{1,60}[,;][ \u00a0]?)\Z"
+)
+_PAIR_OF_DASHES = re.compile(
+    r"\u2013\d*(?:[.,]\d+|(?: (?:point|Komma))(?: \d)+)?(?:[ \u00a0][^\W_]+){0,3}"
+    r"[ \u00a0]?[\u2013\u2014](?![ \u00a0]?[\u2212\u2013-]?[.,]?\d)"
+)
+# a year alone in its bracket is a life's end: "(\u20131945)"
+_DEATH_YEAR = re.compile(r"\(\u2013\d{4}\)")
+# a citation or a link between goes, and a second run no longer sees it; a dash glued to a bracket
+# ("KI [1; 2]\u20133") is no minus
+_GONE_BEFORE_DASH = re.compile(rf"[ \u00a0](?:{_CITED}|https?://\S{{1,120}})[ \u00a0]\Z")
+_LOOK_DASH = 200  # characters looked through for all of that
+
+
+def dash_minuses(text: str) -> list[Candidate]:
+    """The en dashes that print a number's minus, each read as "minus"."""
+    return [
+        Candidate(*match.span(), "minus ", '"\u2013" before a number read as "minus"')
+        for match in _DASH_NUMBER.finditer(text)
+        if _is_minus(text, match.start())
+    ]
+
+
+def _is_minus(text: str, dash: int) -> bool:
+    before = text[max(0, dash - _LOOK_DASH) : dash]
+    while (gone := _GONE_BEFORE_DASH.search(before)) is not None:
+        before = before[: gone.start()] + " "
+    if _SIGN_BEFORE_DASH.search(before):
+        return True
+    return (
+        _PLACE_BEFORE_DASH.search(before) is not None
+        and _PAIR_OF_DASHES.match(text, dash) is None
+        and not _DEATH_YEAR.match(text, max(0, dash - 1))
+    )
+
+
 # a letter with its mark in one character, which is read "I-hat" before a number too
 _HATTED = "".join(
     letter

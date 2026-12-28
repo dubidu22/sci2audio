@@ -150,10 +150,11 @@ _UNIT_SIGNS = "×≈~"
 # an accent printed apart before its letter is that letter once the Unicode step joins them,
 # and so are accents doubled before it: the step joins them or the last, and drops the ones
 # before it, so a second run sees a letter ("A⇒¨¨A" is "A⇒Ä" then, #1913, #1350); a figure
-# dash before a number is a minus sign, which the numbers step reads "minus" (#1034)
+# dash or an en dash before a number is a minus sign, which the numbers step reads "minus"
+# (#1034, #2887)
 _OPERAND = re.compile(
     r"[\w(\[{|√+\-−⟨" + _QUANTITY_SIGNS + _UNIT_SIGNS + re.escape(_SIGNS) + r"]|\.\d"
-    r"|[" + "".join(ACCENTS) + r"]+[^\W\d_]|\u2012(?=\.?\d)"
+    r"|[" + "".join(ACCENTS) + r"]+[^\W\d_]|\u2012(?=\.?\d)|\u2013(?=[.,]?\d)"
 )
 # a bracket after a comparison sign is compared, glued to it or not ("x >(a + b)"): it may
 # be a citation the citations step removes, which a second run no longer sees (#1233)
@@ -222,14 +223,14 @@ _LEFT_OF_ARROW = re.compile(
 )
 _LINE_BREAKS = frozenset("\n\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029")
 _SPACE = re.compile(r"\s*")
-_NUMBER_START = re.compile(r"[−+-]?\.?\d")
-_COMMA_START = re.compile(r"[−+-]?,\d")  # a German number after a sign: "p < ,05" (#2656)
+_NUMBER_START = re.compile(r"[−\u2013+-]?\.?\d")
+_COMMA_START = re.compile(r"[−\u2013+-]?,\d")  # a German number after a sign: "p < ,05" (#2656)
 # a minus sign the numbers step reads "minus" with a space or line break before its number
 # (its N1, `numbers._MINUS`); glued to the number it starts one (`_NUMBER_START`)
 _MINUS_READ = re.compile(r"[\u2212\u2012](?: |\n)\.?\d")
 _TAG = re.compile(r"</?[A-Za-z][\w-]*(?:\s[^<>]*)?>")
 _NUMBER = r"\d+(?:\.\d+)?"
-_SIGNED = r"[−-]?(?:\d+(?:,\d{3})*(?:\.\d+)?|\.\d+)"
+_SIGNED = r"[−\u2013-]?(?:\d+(?:,\d{3})*(?:\.\d+)?|\.\d+)"
 
 # S2: a test statistic, its df in a parenthesis (two numbers at most, or a chi-square's
 # "1, N = 100"), then an operator
