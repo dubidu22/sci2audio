@@ -14803,6 +14803,119 @@ expected = [
 ]
 
 [[case]]
+id = "a-race-time-is-no-ratio"
+audit = 0
+issue = 2939
+language = "en"
+goal = "A time after 'ran the mile in' or 'lasts' is minutes and seconds, a time signature two numbers, and the pages of a book after its Roman ones no percentage (#2939)."
+blocks = [
+    { kind = "paragraph", text = "She ran the mile in 4:35." },
+    { kind = "paragraph", text = "He ran 5 km in 17:20 and won." },
+    { kind = "paragraph", text = "He finished in 2:03:59." },
+    { kind = "paragraph", text = "The video lasts 4:35." },
+    { kind = "paragraph", text = "The odds were 4:35." },
+    { kind = "paragraph", text = "The team won 4:3." },
+    { kind = "paragraph", text = "The song is in 3/4 time." },
+    { kind = "paragraph", text = "It moves from 4/4 to 7/8 time." },
+    { kind = "paragraph", text = "The book has xii + 340 pp." },
+    { kind = "paragraph", text = "Growth fell by 3 pp in May." },
+    { kind = "paragraph", text = "The ratio of men : women was 2 : 1." },
+]
+expected = [
+    "She ran the mile in 4 minutes 35 seconds.",
+    "He ran 5 kilometres in 17 minutes 20 seconds and won.",
+    "He finished in 2 hours 3 minutes 59 seconds.",
+    "The video lasts 4 minutes 35 seconds.",
+    "The odds were 4 to 35.",
+    "The team won 4 to 3.",
+    "The song is in three-four time.",
+    "It moves from four-four to seven-eight time.",
+    "The book has xii + 340 pp.",
+    "Growth fell by 3 percentage points in May.",
+    "The ratio of men to women was 2 to 1.",
+]
+
+[[case]]
+id = "miles-northwest-and-suns"
+audit = 0
+issue = 2939
+language = "en"
+goal = "A unit's full stop before a compass point ends no sentence, and the sign of the sun after M, R or L is the sun's own unit (#2939)."
+blocks = [
+    { kind = "paragraph", text = "It lies 5 mi. NW of Bonn." },
+    { kind = "paragraph", text = "It is 12 mi. N of here." },
+    { kind = "paragraph", text = "Its luminosity is 5 L☉." },
+    { kind = "paragraph", text = "It has 12 M☉ and 3 R☉." },
+    { kind = "paragraph", text = "A 10 M☉ star explodes." },
+    { kind = "paragraph", text = "The tank holds 5 L." },
+]
+expected = [
+    "It lies 5 miles NW of Bonn.",
+    "It is 12 miles N of here.",
+    "Its luminosity is 5 solar luminosities.",
+    "It has 12 solar masses and 3 solar radii.",
+    "A 10 solar mass star explodes.",
+    "The tank holds 5 litres.",
+]
+
+[[case]]
+id = "studies-and-farms-in-full"
+audit = 0
+issue = 2939
+language = "en"
+goal = "Short forms of studies, regiments, kitchens and farms that the words around them settle are read in full (#2939)."
+blocks = [
+    { kind = "paragraph", text = "The wt.% of carbon was 0.45, and the at.% of nickel was 12." },
+    { kind = "paragraph", text = "Over 12,345 person-yrs of follow-up, 87 events occurred." },
+    { kind = "paragraph", text = "The median follow-up was 4.5 y (IQR 3.2–6.1)." },
+    { kind = "paragraph", text = "The median age was 4.5 y (Smith, 2019)." },
+    { kind = "paragraph", text = "Let 2 y be the sum." },
+    { kind = "paragraph", text = "She was b. in York and d. in Leeds." },
+    { kind = "paragraph", text = "The king reigned from 1327 and d. at Sheen." },
+    { kind = "paragraph", text = "See panels b. and d. in the figure." },
+    { kind = "paragraph", text = "See parts and d. in Fig. 3." },
+    { kind = "paragraph", text = "He was promoted to Lt. Col. in 1916 and to Brig. Gen. in 1918." },
+    { kind = "paragraph", text = "Brig. Gen. Jones retired." },
+    { kind = "paragraph", text = "As noted [12] Lt. Col. Smith left." },
+    { kind = "paragraph", text = "The 101st Airborne Div. landed at dawn." },
+    { kind = "paragraph", text = "Mean annual precip. is 640 mm." },
+    { kind = "paragraph", text = "The precip. was filtered." },
+    { kind = "paragraph", text = "Boil 2 qt. of water and 1 qt. of milk." },
+    { kind = "paragraph", text = "It holds 5 fl. oz. of milk." },
+    { kind = "paragraph", text = "The verb is in the pres. tense." },
+    { kind = "paragraph", text = "Inflation hit 9.1% y-o-y in June." },
+    { kind = "paragraph", text = "The vol. of a sphere is known." },
+    { kind = "paragraph", text = "Mice were housed 5/cage." },
+    { kind = "paragraph", text = "They got 20 g protein/day." },
+    { kind = "paragraph", text = "N input was 120 kg N/ha." },
+]
+expected = [
+    "The weight percent of carbon was 0.45, and the atomic percent of nickel was 12.",
+    "Over 12,345 person-years of follow-up, 87 events occurred.",
+    "The median follow-up was 4.5 years (IQR 3.2 to 6.1).",
+    "The median age was 4.5 years.",
+    "Let 2 y be the sum.",
+    "She was born in York and died in Leeds.",
+    "The king reigned from 1327 and died at Sheen.",
+    "See panels b. and d. in the figure.",
+    "See parts and d. in Figure 3.",
+    "He was promoted to Lieutenant Colonel in 1916 and to Brigadier General in 1918.",
+    "Brigadier General Jones retired.",
+    "As noted Lieutenant Colonel Smith left.",
+    "The 101st Airborne Division landed at dawn.",
+    "Mean annual precipitation is 640 millimetres.",
+    "The precip. was filtered.",
+    "Boil 2 quarts of water and 1 quart of milk.",
+    "It holds 5 fluid ounces of milk.",
+    "The verb is in the present tense.",
+    "Inflation hit 9.1% year over year in June.",
+    "The volume of a sphere is known.",
+    "Mice were housed 5 per cage.",
+    "They got 20 grams protein per day.",
+    "N input was 120 kilograms N per hectare.",
+]
+
+[[case]]
 id = "a-transcription-in-slashes-is-no-list"
 audit = 0
 issue = 2937

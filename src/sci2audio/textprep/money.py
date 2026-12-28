@@ -176,12 +176,15 @@ _POINTS = re.compile(
     r"(?:\d+(?:\.\d+)?(?: ?(?:to|and|[\u2013-]) ?))?\d+(?:\.\d+)?"
     r"|(?<![\w.,])\d+(?:\.\d+)?)(?P<pp> ?pp)(?!\w|\. ?\d)"
 )
+_FRONT_PAGES = re.compile(r"(?<!\w)[ivxlcIVXLC]+,? \Z")
 _CHANGED = re.compile(rf" (?:\w+ )?(?:{_CHANGE})(?!\w)|,? (?:higher|lower|more|less)(?!\w)")
 
 
 def points_en(text: str) -> Iterator[Candidate]:
     """ "5 pp" of a change, read "5 percentage points"."""
     for match in _POINTS.finditer(text):
+        if _FRONT_PAGES.search(text, max(0, match.start() - 12), match.start()):
+            continue  # "xii + 340 pp.": a book's pages (#2939)
         end = match.end()
         before = _CHANGED.match(text, end)
         if not (match["by"] or before or "." in match[0]):

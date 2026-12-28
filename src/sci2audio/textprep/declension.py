@@ -88,6 +88,7 @@ _ONE_FEMININE = re.compile(
     r"|literatur|zeit|haft|hand|kraft|sicht|macht|schrift|kunst|[^\W\d_]{2}e)",
     re.IGNORECASE,
 )
+_ACIDS_AND_LYES = frozenset({"HCl", "HNO", "H", "HF", "HBr", "NaOH", "KOH"})  # "H" of "H2SO4"
 _IN_ONE_PHRASE = re.compile(
     r"(?<!\w)(?P<word>[Mm]it|[Vv]on|[Bb]ei|[Aa]us|[Nn]ach|[Ss]eit|[Ii]n|[Aa]n)\s"
     r"[a-z\u00e4\u00f6\u00fc\u00df]+(?:\.|e[nrm])\s[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df]+\s(?:und|oder|sowie)\s\Z"
@@ -123,6 +124,26 @@ _NOUN_AHEAD = re.compile(
 )
 
 
+# "die dt. Wirtschaft wuchs um 1 %, die frz. um 2 %" (#2939)
+_NATIONS = frozenset(
+    {"deutsch", "englisch", "franz\u00f6sisch", "italienisch", "griechisch", "lateinisch"}
+    | {"\u00f6sterreichisch"}
+)
+# "die dt. gef\u00fchrte Firma": how it is led
+_DONE_SO = re.compile(
+    r"\s(?:gef\u00fchrt|geschrieben|gesprochen|besetzt|finanziert|verfasst|sprechend|sprachig|kontrolliert)"
+    r"e[mnrs]?(?!\w)"
+)
+_AFTER_ARTICLE = re.compile(
+    r"(?<!\w)(?P<word>[Dd](?:er|ie|as|en|em|es)|[Ii]m|[Vv]om|[Zz]u[mr])\s\Z"
+)
+_NOUN_LEFT_OUT = re.compile(
+    r"[,;)]|\s(?:um|auf|mit|bei|von|in|ist|sind|war|waren|hat|haben|nicht|dagegen|hingegen|jedoch|aber|nur"
+    r"|sogar|wuchs|stieg|sank|fiel|lag)(?!\w)"
+    r"|\s(?:und|oder|u\.|bzw\.)\s(?:d(?:er|ie|as|en|em|es)|im|vom|zu[mr])\s"
+)
+
+
 def declined(reads: str, text: str, start: int, end: int) -> str:
     """`reads`, an adjective with the ending "-e", with the ending it takes at `start`. One
     listed without an ending ("durchschnittlich") takes one before a noun only: "die durchschn.
@@ -130,8 +151,16 @@ def declined(reads: str, text: str, start: int, end: int) -> str:
     if _IN_AN_EDITION.search(text[max(0, start - _LOOK_BACK) : start]):
         return reads.removesuffix("e") + "en"
     if not reads.endswith("e"):
-        if not _NOUN_AHEAD.match(text, end):
+        if reads in _NATIONS and _DONE_SO.match(text, end):
             return reads
+        if not _NOUN_AHEAD.match(text, end):
+            alone = reads in _NATIONS and _NOUN_LEFT_OUT.match(text, end)
+            if not (alone and _AFTER_ARTICLE.search(text, max(0, start - 16), start)):
+                return reads
+            reads += "e"
+            before = _AFTER_ARTICLE.search(text, max(0, start - 16), start)
+            weak = before is not None and before["word"].lower() in ("der", "die", "das")
+            return reads if weak else reads + "n"
         reads += "e"
         if reads == "geborene":  # a woman's name at birth: "Anna Schmidt, geb. M\u00fcller"
             return reads
@@ -188,6 +217,8 @@ def _ending(text: str, start: int, end: int) -> str:
     if word in ("in", "an") and noun.lower().endswith(_PLURALS):
         return "e"  # "in dt. St\u00e4dte ziehen"
     if word in _DATIVE:
+        if noun in _ACIDS_AND_LYES:
+            return "er"  # "mit konz. HCl", an acid or a lye (#2939)
         if _ONE_FEMININE.fullmatch(noun) and not noun.lower().endswith(_PLURALS):
             return "er"
         return "em" if neuter_one else "en"

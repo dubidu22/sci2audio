@@ -61,6 +61,13 @@ _NUMBERED = re.compile(
     rf"(?<![\w.])(?P<number>{ROMAN})\.(?= (?:Weltkriege?s?|Vatikanische[nsr]? Konzils?"
     r"|Republik|Punische[nrs]? Krieg)(?!\w))"
 )
+# ... and after an article before one of these, as "Karl V. Reich" may be a ruler's (#2939)
+_NUMBERED_AFTER = re.compile(
+    r"(?:(?<=\b[Dd](?:er|as|es|em|ie|en) )|(?<=\b[IiAa]m )|(?<=\b[VvZz][ou]m ))"
+    rf"(?P<number>{ROMAN})\."
+    r"(?= (?:Armeekorps|Korps|Reichs?|Jahrhunderts?|Jhs?\.|Parteitage?s?|Kongress(?:es)?"
+    r"|Internationalen?|Dynastie|Olympischen?)(?!\w))"
+)
 
 
 # "vor 5 Ma", "seit etwa 12,5 ka", "vor 5\u201310 Ma": ages in the dative; the units step reads
@@ -103,7 +110,7 @@ def amounts_de(text: str, ordinals: Callable[[str], list[Candidate]]) -> Iterato
         yield _short(match, f" {many} Jahren")
     for match in _MANY_YEARS.finditer(text):
         yield _short(match, " Jahren" if match["before"] else " Jahre")
-    for match in _NUMBERED.finditer(text):
+    for match in (*_NUMBERED.finditer(text), *_NUMBERED_AFTER.finditer(text)):
         value = roman_value(match["number"])
         at = max(0, match.start() - 40)
         window = f"{text[at : match.start()]}{value}.{text[match.end() : match.end() + 40]}"
