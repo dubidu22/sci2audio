@@ -1150,7 +1150,8 @@ _CITED = (
 )
 # a minus printed as an en dash, glued to its number (#2887); one between two numbers is a range.
 # It stands right after a comparison sign ...
-_DASH_NUMBER = re.compile(r"\u2013(?=[.,]?\d)")
+# a dash glued to a digit is a range's: ruled out first, as a long run has many (#2920)
+_DASH_NUMBER = re.compile(r"(?<!\d)\u2013(?=[.,]?\d)")
 _SIGN_BEFORE_DASH = re.compile(r"[=<>\u2264\u2265\u2a7d\u2a7e\u2248\u2260~][ \u00a0]?\Z")
 # ... or an opening bracket, a comma inside one or a short word that a number follows, unless a
 # dash after the number closes a pair round words ("\u20133 of 5\u2013")
