@@ -51,6 +51,7 @@ _BEFORE_EN = {
     "RMB": _Currency("yuan", "yuan"),
     "CNY": _Currency("yuan", "yuan"),
     "\u20b9": _Currency("rupee", "rupees"),
+    "Rs.": _Currency("rupee", "rupees"),
     "INR": _Currency("Indian rupee", "Indian rupees"),
     "\u20a9": _Currency("won", "won"),
     "KRW": _Currency("won", "won"),
@@ -61,6 +62,7 @@ _BEFORE_EN = {
 # codes that a paper may use for something else, each a disease, a drug, a ratio, a cell line or a
 # population: read only with a magnitude or a grouped amount ("CHF 1,200", "EUR 5 million")
 _UNSURE = frozenset({"EUR", "GBP", "CHF", "AUD", "CAD", "INR", "DKK", "SEK", "NOK"})
+_MOLAR = _UNSURE - {"EUR", "GBP", "CHF"}
 CURRENCIES = frozenset(name for sign in _BEFORE_EN.values() for name in (sign.one, sign.many))
 _MAGNITUDES = {
     "k": "thousand",
@@ -90,11 +92,12 @@ _PER = {
 _NUMBER = r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?"
 _SIGNS = "|".join(sorted(map(re.escape, _BEFORE_EN), key=len, reverse=True))
 _GREAT = "|".join(sorted(_MAGNITUDES, key=len, reverse=True))
-_WORDS = "hundred|thousand|million|billion|trillion"
+_WORDS = "hundred|thousand|million|billion|trillion|crore|lakh"
 _AMOUNT = re.compile(
     rf"(?<![\w$.])(?P<sign>{_SIGNS}) ?(?P<low>{_NUMBER})"
     rf"(?: ?(?:[\u2013\u2014-] ?(?:(?:{_SIGNS}|\$) ?)?|to )(?P<high>{_NUMBER}))?"
-    rf"(?:[ -]?(?P<words>{_WORDS})(?!\w)|(?P<great>{_GREAT})(?!\w))?"
+    # "US$3 bn" with a space, and "bn." inside a sentence (#2970)
+    rf"(?:[ -]?(?P<words>{_WORDS})(?!\w)|[ \u00a0]?(?P<great>{_GREAT})(?!\w)(?:\.(?=\s[a-z]))?)?"
     r"(?![\w$]|[.,]\d|\s?(?:%|per ?cent))(?:/(?P<per>[A-Za-z]+)(?![\w/^]))?"
 )
 # "(in 2010 US$)", "million US$": the sign alone, after a number or in a bracket
@@ -132,6 +135,8 @@ def amounts_en(text: str) -> Iterator[Candidate]:
         low, high, end = match["low"], match["high"], match.end()
         if match["sign"] in _UNSURE and not great and "," not in low:
             continue
+        if match["sign"] in _MOLAR and re.search(r"\d[ \u00a0][mM]\.?\Z", match[0]):
+            continue  # "CAD 2 M" may be a solution
         # "a US$5 million grant": the currency stands before a noun
         lead = _A.search(text, max(0, match.start() - 4), match.start())
         one = lead is not None and _A_NOUN.match(text, end) is not None

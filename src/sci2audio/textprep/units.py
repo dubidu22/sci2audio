@@ -81,7 +81,7 @@ import bisect
 import re
 import unicodedata
 from collections.abc import Collection, Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 from itertools import pairwise
 from types import MappingProxyType
@@ -2049,6 +2049,11 @@ def _expression(
     return terms, end if last is None else last.start()
 
 
+_PRICE_A_YEAR = re.compile(
+    r"(?:\u20ac|(?<=EU)R|\$)/J(?!\w)(?:\.(?=\s[a-z\u00e4\u00f6\u00fc(]|[,;:)]))?"
+)
+
+
 def _joined_terms(text: str, first: _Term, end: int, table: _Table) -> tuple[list[_Term], int]:
     """The terms from `first` on, which ends at `end`, and where the last one ends."""
     terms = [first]
@@ -2074,6 +2079,9 @@ def _joined_terms(text: str, first: _Term, end: int, table: _Table) -> tuple[lis
         if found is None:
             break
         term, after = found
+        if joint == "/" and (year := _PRICE_A_YEAR.match(text, end - 1)):
+            # nobody pays by the joule: "60 \u20ac/J." is a year's price (#2970)
+            term, after = replace(term, unit=table.by_form["Jahr"]), year.end()
         if joint == " " and term.power == 1 and not term.per and _capital(text, end + 1, after):
             break  # "5 m A": a capital letter after a space is not joined
         if joint == " " and _starts_chain(text, end + 1, after, table.language):
