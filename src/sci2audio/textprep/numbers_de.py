@@ -71,6 +71,7 @@ from sci2audio.textprep.notation import (
     FILE_NUMBER_DE,
     GLUED_LETTER,
     GLUED_MINUS,
+    PERCENT_POINTS,
     ROMAN,
     ROMAN_PART,
     RUN_SEP,
@@ -777,7 +778,10 @@ def _unit_left_alone(text: str, end: int) -> bool:
     """True if a unit follows the number that the units step leaves as printed ("Kapitel
     2,55 m"): read "2 Komma 5 5 m", a second run would read "5 m" as "5 Meter". An "x" the
     units step reads after it is no such unit ("12,5x": the x is "mal"). A unit glued by a
-    hyphen counts too: "Kapitel 2,5-%" read "2 Komma 5-%" would be "5-Prozent" next time (#1340)."""
+    hyphen counts too: "Kapitel 2,5-%" read "2 Komma 5-%" would be "5-Prozent" next time (#1340).
+    "%-Pkt." is no such unit: the abbreviations step reads it "Prozentpunkte" (#2918)."""
+    if PERCENT_POINTS.match(text, end):
+        return False
     follows = _unit_follows(text, end) or (
         text[end : end + 1] == "-" and unit_starts_at(text, end + 1, "de")
     )

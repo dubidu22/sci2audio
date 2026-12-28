@@ -492,6 +492,28 @@ singular = "Megajoule"
 plural = "Megajoule"
 gender = "n"
 
+# "pc" is left out: pieces, as well (#2918)
+[[unit]]
+printed = ["kpc"]
+singular = "Kiloparsec"
+plural = "Kiloparsec"
+length = true
+gender = "n"
+
+[[unit]]
+printed = ["Mpc"]
+singular = "Megaparsec"
+plural = "Megaparsec"
+length = true
+gender = "n"
+
+[[unit]]
+printed = ["Gpc"]
+singular = "Gigaparsec"
+plural = "Gigaparsec"
+length = true
+gender = "n"
+
 [[unit]]
 printed = ["eV"]
 singular = "Elektronenvolt"
