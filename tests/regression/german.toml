@@ -13107,3 +13107,22 @@ expected = [
     "im Auftrag Doktor Meier",
     "in Vertretung Meier",
 ]
+
+[[case]]
+id = "de-punkte-einer-aufzaehlung"
+audit = 0
+issue = 2902
+language = "de"
+goal = "Die Punkte einer mathematischen Aufzählung werden gelesen, die im Text bleiben (#2902)"
+blocks = [
+    { kind = "paragraph", text = "Dabei gilt k = 0, …, N für w1 · · · wN." },
+    { kind = "paragraph", text = "Für t in {0, 1, . . . , T − 1} gilt es." },
+    { kind = "paragraph", text = "Die Summe x1 + ... + xn ist 5." },
+    { kind = "paragraph", text = "Na ja ... da war er (...) in der Tat." },
+]
+expected = [
+    "Dabei gilt k gleich 0 bis N für w1 bis wN.",
+    "Für t in {0, 1 und so weiter bis T − 1} gilt es.",
+    "Die Summe x1 plus und so weiter plus xn ist 5.",
+    "Na ja ... da war er (...) in der Tat.",
+]
