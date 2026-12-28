@@ -1153,7 +1153,7 @@ _SIGN_BEFORE_DASH = re.compile(r"[=<>\u2264\u2265\u2a7d\u2a7e\u2248\u2260~][ \u0
 _PLACE_BEFORE_DASH = re.compile(
     r"(?:(?<!\w)(?i:between|from|of|to|by|at|than|and|or|was|is|CI"
     r"|von|zwischen|bei|auf|um|bis|als|und|oder|war|ist|KI)[ \u00a0]?"
-    r"|[(\[]|[(\[][^()\[\]]{1,60}[,;][ \u00a0]?)\Z"
+    r"|[(\[{]|[(\[{][^()\[\]{}]{1,60}[,;][ \u00a0]?)\Z"
 )
 _PAIR_OF_DASHES = re.compile(
     r"\u2013\d*(?:[.,]\d+|(?: (?:point|Komma))(?: \d)+)?(?:[ \u00a0][^\W_]+){0,3}"
