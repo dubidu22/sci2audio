@@ -102,6 +102,9 @@ _TITLES = {
     "Lt": "Lieutenant",
     "Maj": "Major",
     "Adm": "Admiral",
+}
+# titles no journal's name has, so they are read after a full stop or a citation too (#2960)
+_PLAIN_TITLES = {
     "Supt": "Superintendent",
     "Insp": "Inspector",
     "Det": "Detective",
@@ -114,6 +117,9 @@ _TITLED = (
     r"(?:(?<=[a-z,;(\u2014\u201c]\s)|(?<=[(\u201c])|(?<![^\n])|(?<=\bLt\.\s)|(?<=\bMaj\.\s)"
     r"|(?<=\bLieutenant\s)|(?<=\bMajor\s))(?P<short>{title}\.\s)(?!(?:Col|Gen)\.\s(?![A-Z]))"
     r"(?=(?:Col\.\s|Gen\.\s)?(?:[A-Z]\.\s?){{0,2}}[A-Z][\w'\u2019-]*[a-z](?!\w)(?!\.\s?[A-Z\d]|\s\d))"
+)
+_PLAINLY_TITLED = (
+    r"(?<![\w.])(?P<short>{title}\.\s)(?=(?:[A-Z]\.\s?){{0,2}}[A-Z][\w'\u2019-]*[a-z](?!\w))"
 )
 _TAKEN = r"(?=\s(?:[bt]\.i|q|p\.o|daily|twice|once|every))"
 # "the approx. date" is an adjective, "approx. 5 km" none
@@ -702,6 +708,10 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
     *_SUNS["en"],
     *_PER_ONE["en"],
     *((re.compile(_TITLED.format(title=title)), f"{said} ") for title, said in _TITLES.items()),
+    *(
+        (re.compile(_PLAINLY_TITLED.format(title=title)), f"{said} ")
+        for title, said in _PLAIN_TITLES.items()
+    ),
     (re.compile(r"(?<![\w.])(?P<short>ca?\.)(?=\sAD\s\d)"), "circa"),
     (re.compile(rf"(?<![\w.])1\s(?P<short>tab\.){_TAKEN}"), "tablet"),
     (re.compile(rf"\d\s(?P<short>tabs?\.){_TAKEN}"), "tablets"),
@@ -1300,7 +1310,7 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
     ),
     (
         re.compile(
-            r"(?<![\w.])(?P<short>Ing\.\s)(?=[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df])"
+            r"(?<![\w.])(?<!Die\s)(?<!die\s)(?P<short>Ing\.\s)(?=[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df])"
         ),
         "Ingenieur ",
     ),
@@ -2880,7 +2890,7 @@ _NOUNS_EN = {
     **{"yr": "year", "mo": "month", "wk": "week", "hr": "hour", "amt": "amount"},
     **{"conc": "concentration", "freq": "frequency", "wt": "weight", "ht": "height"},
     **{"transl": "translation", "publ": "publication"},
-    **{"eds": "editors", "mkt": "market", "obs": "observations", "diff": "difference"},
+    **{"eds": "editors", "mkt": "market", "diff": "difference"},
     **{"capt": "captain"},
 }
 _NO_NOUN_NEXT = (
