@@ -73,6 +73,7 @@ _EACH = r"(?:hour|day|night|week|month|year)(?!\w)"
 _JE = r"(?:Stunde|Tag|Nacht|Woche|Monat|Jahr)(?!\w)"
 _ONE_SQUARE = {"ft": "foot", "m": "metre", "mi": "mile", "km": "kilometre", "yd": "yard"}
 _COUNTS = ("two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "few", "several")
+_SIGN_AND_NUMBER = r"[<>\u2264\u2265\u2a7d\u2a7e~\u2248\u00b1\u2213]\s?\.?\d"
 _AFTER_A_COUNT = "|".join(rf"(?<=\b(?i:{count})\s)" for count in _COUNTS)
 # "aged 18+", "50+ countries": two digits or more, as "Ca2+" is a charge (#2862)
 _AND_MORE = (
@@ -352,6 +353,10 @@ _ENGLISH = (
     # not "w/w", "w/v" (by weight) nor "5 w/ 3"
     (re.compile(r"(?<![\w/])(?<!\d\s)(?P<short>w/\s)(?=[^\W\d_][^\W_]|\d)"), "with "),
     (re.compile(r"(?<![\w/])(?<!\d\s)(?P<short>w/)(?=[^\W\d_]{4})(?!out\b)"), "with "),
+    # before a sign another step reads as words ("w/ \u22653"), as a second run sees it; a space
+    # there is that step's (#2860)
+    (re.compile(rf"(?<![\w/])(?<!\d\s)(?P<short>w/)(?=\s{_SIGN_AND_NUMBER})"), "with"),
+    (re.compile(rf"(?<![\w/])(?<!\d\s)(?P<short>w/)(?={_SIGN_AND_NUMBER})"), "with "),
     (re.compile(rf"(?:(?<=\d\s)|{_AFTER_A_COUNT})(?P<short>mos\.)"), "months"),
     # "max. 5 days", "max. temperature", "min. 3 weeks", but "at min. 3" and "5 min." (#2835)
     (re.compile(r"(?<![\w.])(?P<short>max\.)(?=\s(?:\d|[a-z]{3}))"), "maximum"),
