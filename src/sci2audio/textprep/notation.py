@@ -1161,8 +1161,9 @@ _PAIR_OF_DASHES = re.compile(
 )
 # a year alone in its bracket is a life's end: "(\u20131945)"
 _DEATH_YEAR = re.compile(r"\(\u2013\d{4}\)")
-# a citation or a link between goes, and a second run no longer sees it
-_GONE_BEFORE_DASH = re.compile(rf"[ \u00a0](?:{_CITED}|https?://\S{{1,120}})[ \u00a0]?\Z")
+# a citation or a link between goes, and a second run no longer sees it; a dash glued to a bracket
+# ("KI [1; 2]\u20133") is no minus
+_GONE_BEFORE_DASH = re.compile(rf"[ \u00a0](?:{_CITED}|https?://\S{{1,120}})[ \u00a0]\Z")
 _LOOK_DASH = 200  # characters looked through for all of that
 
 
