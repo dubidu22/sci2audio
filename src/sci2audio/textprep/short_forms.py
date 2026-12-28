@@ -1357,7 +1357,9 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"(?<![\w/.,-])(?P<short>1/10th)(?![\w/-])"), "one tenth"),
     (re.compile(r"(?<![\w/.,-])(?P<short>1/100th)(?![\w/-])"), "one hundredth"),
     (
-        re.compile(r"(?<![\w.,])(?!1\u00a2)\d{1,2}(?P<short>[ \u00a0]?\u00a2)(?!\w|/[a-zA-Z])"),
+        re.compile(
+            r"(?<![\w.,])(?!1\u00a2)\d{1,2}(?:\.\d{1,3})?(?P<short>\s?\u00a2)(?!\w|/[a-zA-Z])"
+        ),
         " cents",
     ),
     # "09:30 h", "the 2nd/3rd grade" (#2771)
@@ -1548,17 +1550,17 @@ _BORN = {"b": "born ", "d": "died "}
 _BOOK = {"S.": "Seiten", "m.": "mit", "Abb.": "Abbildungen", "Tab.": "Tabellen"}
 _COUNTED = r"(?:zahlr\. |\d+ )(?:farb\. )?(?:Abb|Tab)\."
 _EXTENT = re.compile(
-    r"(?<=[\d\]] )(?P<short>(?:Abb|Tab)\.)(?!\s?\d)"
+    r"(?:(?<=\d )|(?<=\d\] ))(?P<short>(?:Abb|Tab)\.)(?!\s?\d)"
     rf"|(?<=\d )(?P<pages>S\.)(?=,? (?:(?:m\.|mit|u\.|und) )?{_COUNTED})"
     rf"|(?<=\d S\. )(?P<with>m\.)(?= {_COUNTED})"
 )
 
 # ... but the number of a power, a source or a label counts nothing: "10 hoch 2 Abb.", "Quelle 1
-# Abb.", "Kapitel 2 Abb.", "S. 3 Abb." (#2860)
+# Abb.", "Kapitel 2 Abb.", "Kapitel 2 und 3 Abb.", "S. 3 Abb." (#2860)
 _NO_COUNT = re.compile(
     r"\b(?:hoch|Quellen?)(?:,? (?:\d+|minus|Komma|bis|und|oder|beziehungsweise))+ \Z"
     r"|(?<!\d )\b(?:Kapitel|Kap\.|Abschnitt|Tabelle|Tab\.|Abbildung|Abb\.|Teil|Band|Bd\.|Nummer"
-    r"|Nr\.) \d+ \Z"
+    r"|Nr\.) \d+(?:(?:,| und| oder| bis|,? beziehungsweise) \d+)* \Z"
     r"|(?<!\d )\b(?:Seiten?|S\.) \d+(?: ?[\u2013-] ?\d+| bis \d+)? \Z"
 )
 

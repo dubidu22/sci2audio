@@ -13415,6 +13415,31 @@ expected = [
 ]
 
 [[case]]
+id = "de-figures-after-a-list-of-chapters-or-a-bracket"
+audit = 0
+issue = 2860
+language = "de"
+goal = "The numbers of chapters and a bracket that ends in a word count no figures, on the first run as on the second (#2860)."
+blocks = [
+    { kind = "paragraph", text = "Kapitel II und III Abb." },
+    { kind = "paragraph", text = "Kapitel 1, 2 und 3 Abb. fehlen." },
+    { kind = "paragraph", text = "[2x] https://x.org Abb. fehlen" },
+    { kind = "paragraph", text = "[2x] (Lee, 2020) Abb. fehlen" },
+    { kind = "paragraph", text = "[1] bzw. [3] https://x.org Abb. fehlen" },
+    { kind = "paragraph", text = "Das Buch hat 3 [1] Abb. im Text." },
+    { kind = "paragraph", text = "Das Buch hat 300 S. m. 20 Abb. u. 5 Tab." },
+]
+expected = [
+    "Kapitel 2 und 3 Abb.",
+    "Kapitel 1, 2 und 3 Abb. fehlen.",
+    "[2 mal] Abb. fehlen",
+    "[2 mal] Abb. fehlen",
+    "Quellen 1 beziehungsweise 3 Abb. fehlen",
+    "Das Buch hat 3 Abbildungen im Text.",
+    "Das Buch hat 300 Seiten mit 20 Abbildungen und 5 Tabellen.",
+]
+
+[[case]]
 id = "de-short-forms-of-books-and-theses"
 audit = 0
 issue = 2968
