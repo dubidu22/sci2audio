@@ -13109,6 +13109,25 @@ expected = [
 ]
 
 [[case]]
+id = "de-eine-seitenzahl-zaehlt-keine-abbildungen"
+audit = 0
+issue = 2860
+language = "de"
+goal = "Die Zahl einer Seite zählt keine Abbildungen, ein Umfang schon (#2860)"
+blocks = [
+    { kind = "paragraph", text = "Auf S. 3 Abb. und Text, auf Seite 3–5 Abb. und Text." },
+    { kind = "paragraph", text = "Quelle [12, S. 3] https://x.org Abb. fehlt." },
+    { kind = "paragraph", text = "120 S., 3 Abb. und 2 Tab." },
+    { kind = "paragraph", text = "Siehe S. 3 Abb. 2." },
+]
+expected = [
+    "Auf Seite 3 Abb. und Text, auf Seite 3 bis 5 Abb. und Text.",
+    "Quelle 12, Seite 3 Abb. fehlt.",
+    "120 Seiten, 3 Abbildungen und 2 Tabellen.",
+    "Siehe Seite 3 Abbildung 2.",
+]
+
+[[case]]
 id = "de-ein-minus-als-halbgeviertstrich"
 audit = 0
 issue = 2887

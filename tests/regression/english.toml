@@ -15102,3 +15102,20 @@ expected = [
     "Let X1 to Xn be here.",
     "Well ... maybe I ... a man said \"[...] and so on\" (...) then.",
 ]
+
+[[case]]
+id = "en-with-before-a-sign"
+audit = 0
+issue = 2860
+language = "en"
+goal = 'A short "w/" before a sign and a number is "with" on the first run too (#2860)'
+blocks = [
+    { kind = "paragraph", text = "Patients w/ ≥3 lesions and those w/≤2 lesions took part." },
+    { kind = "paragraph", text = "Samples w/ ~5 cells, w/ <10 cells or w/ ±3 cells." },
+    { kind = "paragraph", text = "It was 5% w/w and 2 w/v." },
+]
+expected = [
+    "Patients with greater than or equal to 3 lesions and those with less than or equal to 2 lesions took part.",
+    "Samples with about 5 cells, with less than 10 cells or with plus or minus 3 cells.",
+    "It was 5% weight per weight and 2 w/v.",
+]
