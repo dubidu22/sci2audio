@@ -374,6 +374,19 @@ def unit_follows(text: str, end: int, language: str) -> bool:
     return token is not None and _unit_base(language).match(upright(token.group(1))) is not None
 
 
+# a telephone number after the word that says it is one, left whole: "Tel. 555-1234" (#2928)
+_PHONE = re.compile(
+    r"(?<!\w)(?:Tel\.|[Tt]elephone|Telefon(?:nummer)?|[Pp]hone(?:\snumber)?|[Ff]ax|Telefax|Faxnummer|Mobil"
+    r"|Mobile|Handy|Hotline)(?:-?(?:Nr\.|Nummer|No\.|number))?:?\s?"
+    r"(?P<number>[+(]?\d[\d()/.\u2010-\u2013 \u00a0-]{3,}\d)(?![\w%])"
+)
+
+
+def phone_numbers(text: str) -> list[tuple[int, int]]:
+    """The spans of the telephone numbers in `text`, where no range or grouped number is read."""
+    return [match.span("number") for match in _PHONE.finditer(text)]
+
+
 # "12,500 cal BP", "4500 cal yr BP", "3200 cal BC": a calibrated age, no calories (#2923)
 CALIBRATED = re.compile(
     r"(?<![\w.])cal\.?(?=\s(?:(?P<unit>k?a|kyrs?|yrs?|years|Jahre|J\.)\s)?"

@@ -61,7 +61,7 @@ _AGE_WORD = (
 )
 # "45 y/o", "a 45 y/o man" (#2776)
 _YEARS_OLD = re.compile(
-    r"(?<![\w.,/])\d{1,3}"
+    r"(?<![\w.,/])(?P<a>(?<=\ba )|(?<=\ban ))?\d{1,3}"
     r"(?P<all>[ \u00a0-]?(?:y/o|y\.[ \u00a0]?o(?:\.(?=[ \u00a0][a-z]|[,;:)]))?))(?!\w)"
     r"(?P<noun>(?=[ \u00a0](?:man|woman|male|female|boy|girl|child|patient|infant)(?!\w)))?"
 )
@@ -272,7 +272,8 @@ def _amounts_told(text: str, language: str) -> Iterator[Candidate]:
 # how often and by which way a dose is given (#2757); the capitals without full stops only
 # right after a dose, where "BID" and "QD" are no names
 _UNIT_OF_DOSE = (
-    r"(?:(?:mg|g|mL|ml|L|IU|U|[\u00b5\u03bcm]g)(?:/(?:kg|m\u00b2|m2|day|d|h)){0,2}|units?|tablets?)"
+    r"(?:(?:mg|g|mL|ml|L|IU|U|[\u00b5\u03bcm]g)(?:/(?:kg|m\u00b2|m2|day|d|h)){0,2}"
+    r"|units?|tablets?|tabs?\.)"
 )
 _OFTEN = {"q.d.": "once daily", "b.i.d.": "twice daily", "t.i.d.": "three times daily"}
 _OFTEN |= {"q.i.d.": "four times daily"}
@@ -284,7 +285,7 @@ _DOSING_CAPITALS = re.compile(
     rf"(?<=\d)[ \u00a0]?{_UNIT_OF_DOSE}[ \u00a0](?P<all>BID|TID|QID|QD|bid|tid|qid|qd)(?!\w)"
 )
 _EVERY = re.compile(r"(?<![\w.])(?P<all>q(?P<n>[2-9]|[1-9]\d)h)(?!\w)")  # "q8h" (#2776)
-_DOSE_BEFORE = re.compile(rf"\d[ \u00a0]?{_UNIT_OF_DOSE}(?:[ \u00a0]\w+)?[ \u00a0]\Z")
+_DOSE_BEFORE = re.compile(rf"\d[ \u00a0]?{_UNIT_OF_DOSE}(?:[ \u00a0][\w.]+)?[ \u00a0]\Z")
 _GIVEN = re.compile(
     r"[ \u00a0](?:injections?|infusions?|administration|bolus|doses?|dosing|route|treatment"
     r"|therapy|fluids?|antibiotics?|catheters?|access|line)(?!\w)"
@@ -429,7 +430,8 @@ def lab_amounts(text: str, language: str) -> Iterator[Candidate]:
     if language != "en":
         return
     for match in _YEARS_OLD.finditer(text):
-        said = "-year-old" if match["noun"] is not None else " years old"
+        before_noun = match["noun"] is not None or match["a"] is not None
+        said = "-year-old" if before_noun else " years old"
         yield Candidate(
             *match.span("all"), said, f'"{match["all"].strip(" -")}" read as "{said.strip(" -")}"'
         )
