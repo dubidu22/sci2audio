@@ -471,6 +471,25 @@ printed = ["MJ"]
 singular = "megajoule"
 plural = "megajoules"
 
+# "pc" is left out: pieces, as well (#2918)
+[[unit]]
+printed = ["kpc"]
+singular = "kiloparsec"
+plural = "kiloparsecs"
+length = true
+
+[[unit]]
+printed = ["Mpc"]
+singular = "megaparsec"
+plural = "megaparsecs"
+length = true
+
+[[unit]]
+printed = ["Gpc"]
+singular = "gigaparsec"
+plural = "gigaparsecs"
+length = true
+
 [[unit]]
 printed = ["eV"]
 singular = "electronvolt"

@@ -374,6 +374,10 @@ def unit_follows(text: str, end: int, language: str) -> bool:
     return token is not None and _unit_base(language).match(upright(token.group(1))) is not None
 
 
+# "2,5 %-Pkt.", which the abbreviations step reads "Prozentpunkte" (#2918)
+PERCENT_POINTS = re.compile(r"\s?%-Pkte?\.")
+
+
 def unit_starts_at(text: str, position: int, language: str) -> bool:
     """True if a unit of the language's list starts at `position`, maybe with a power ("s"
     in "s⁻¹", "m" in "m²"), an upright maths letter as the plain one ("𝐦")."""
