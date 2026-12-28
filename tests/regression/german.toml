@@ -13147,6 +13147,23 @@ expected = [
 ]
 
 [[case]]
+id = "de-kurze-jahresspannen-nach-einer-ziffer"
+audit = 0
+issue = 2914
+language = "de"
+goal = "Eine kurze Jahresspanne nach einer römischen Zahl oder einem Semester wird gelesen, nach einem Code nicht (#2914)"
+blocks = [
+    { kind = "paragraph", text = "Kapitel IV 2019-20 und Teil II 1919-20 fehlen." },
+    { kind = "paragraph", text = "Es war im WS 2019-20 und im GJ 2020-21." },
+    { kind = "paragraph", text = "Nach ISO 1990-95 und BWV 2019-20." },
+]
+expected = [
+    "Kapitel 4 2019 bis 20 und Teil 2 1919 bis 20 fehlen.",
+    "Es war im Wintersemester 2019 bis 20 und im Geschäftsjahr 2020 bis 21.",
+    "Nach ISO 1990-95 und BWV 2019-20.",
+]
+
+[[case]]
 id = "de-punkte-einer-aufzaehlung"
 audit = 0
 issue = 2902
