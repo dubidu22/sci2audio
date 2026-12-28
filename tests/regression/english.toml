@@ -15121,6 +15121,25 @@ expected = [
 ]
 
 [[case]]
+id = "en-months-with-one-short-name-and-supplements"
+audit = 0
+issue = 2916
+language = "en"
+goal = "A range of months with one short name, supplements, people and circa before a count (#2916)"
+blocks = [
+    { kind = "paragraph", text = "It ran from Jan. to March and Oct.–December." },
+    { kind = "paragraph", text = "See Supp. Table S2 and Suppl. Fig. 3." },
+    { kind = "paragraph", text = "Some 2,000–3,000 ppl. came, c. 500 soldiers and c. 30k men, not 1500 ppl. or c. 40 ppl. there." },
+    { kind = "paragraph", text = "Jan. and March met." },
+]
+expected = [
+    "It ran from January to March and October to December.",
+    "See Supplementary Table S2 and Supplementary Figure 3.",
+    "Some 2,000 to 3,000 people came, circa 500 soldiers and circa 30 thousand men, not 1500 people or circa 40 people there.",
+    "Jan. and March met.",
+]
+
+[[case]]
 id = "en-within-significant-and-scenes"
 audit = 0
 issue = 2912

@@ -96,7 +96,7 @@ _ENGLISH = (
     (re.compile(r"(?<=\d)\smins?(?P<short>\.)(?=\s\d{1,2}\ssec)"), ""),
     (
         re.compile(
-            r"(?<=\d)(?P<short>m)(?=\s(?:people|users|inhabitants|residents|children|women|men"
+            r"(?<=\d)(?P<short>m)(?=\s(?:people|ppl|users|inhabitants|residents|children|women|men"
             r"|workers|voters|adults|jobs|households|customers|copies|refugees|deaths|years)(?!\w))"
         ),
         " million",
@@ -300,7 +300,8 @@ _ENGLISH = (
     (
         re.compile(
             r"(?<![\w.])(?<!\d[a-z]{2}\s)(?P<short>c\.\s?)"
-            r"(?=\d[\d,.]*(?:\s?%|\s(?:percent|per cent|BCE?|AD|CE|years|people)(?!\w)))"
+            r"(?=\d[\d,.]*(?:\s?%|k?\s(?:percent|per cent|BCE?|AD|CE|years|people|men|women"
+            r"|ppl\.|children|soldiers|inhabitants|patients|copies|members|deaths)(?!\w)))"
         ),
         "circa ",
     ),
@@ -354,6 +355,14 @@ _ENGLISH = (
     # not "w/w", "w/v" (by weight) nor "5 w/ 3"
     (re.compile(r"(?<![\w/])(?<!\d\s)(?P<short>w/\s)(?=[^\W\d_][^\W_]|\d)"), "with "),
     (re.compile(r"(?<![\w/])(?<!\d\s)(?P<short>w/)(?=[^\W\d_]{4})(?!out\b)"), "with "),
+    (re.compile(r"(?<![\w.])(?P<short>ppl\.)(?!\w)"), "people"),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>Suppl?\.\s)(?=(?:Tables?|Tabs?\.|Fig(?:ure)?s?(?!\w)|Materials?"
+            r"|Methods|Data|Notes?|Files?|Information)(?!\w))"
+        ),
+        "Supplementary ",
+    ),
     # after a name's own number: "an A100 w/ 80 GB", "GPT-4 w/ 8 heads" (#2912)
     (
         re.compile(r"\b[A-Za-z]+-?\d{1,4}\s(?P<short>w/\s)(?=[^\W\d_][^\W_]|\d)"),
@@ -620,6 +629,12 @@ _GERMAN = (
             r"\s(?P<short>Pat\.)(?!\w)"
         ),
         "Patienten",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Ii]m|[Dd]e[mnr]|[Ss]iehe|[Ss]\.|[Vv]gl\.)\s(?P<short>Anh\.)(?!\w|\s?\d)"
+        ),
+        "Anhang",
     ),
     # "30 % der Pat.", "die Pat. wurden", "12 Bde.", "in 2 Bdn.", "Anl. 3", "die Anl. zu" (#2912)
     (re.compile(r"[\d%]\sder\s(?P<short>Pat\.)(?!\w)"), "Patienten"),
@@ -888,6 +903,33 @@ _BEFORE_THE_LIST = (
     (
         re.compile(r"(?:\d\sUhr\s|\d[\u2013-]\d{1,2}\s|\b[Uu]m\s\d{1,2}\s)(?P<short>s\.\s?t\.)"),
         "sine tempore",
+    ),
+    # "vgl. a. F. des \u00a7 3", "vgl. a. A. BGH", which the list reads "vergleiche auch" (#2916)
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>vgl\.\s?a\.\s?F\.)(?=\s(?:des|der|von|\u00a7|Art\.|Abs\.)|[),;])"
+        ),
+        "vergleiche alte Fassung",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>vgl\.\s?a\.\s?A\.\s)"
+            r"(?=(?:[A-Z\u00c4\u00d6\u00dc]{2,}|etwa|wohl|noch|aber|hingegen|jedoch|nur)(?!\w))"
+        ),
+        "vergleiche andere Ansicht ",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>Vgl\.\s?a\.\s?F\.)(?=\s(?:des|der|von|\u00a7|Art\.|Abs\.)|[),;])"
+        ),
+        "Vergleiche alte Fassung",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>Vgl\.\s?a\.\s?A\.\s)"
+            r"(?=(?:[A-Z\u00c4\u00d6\u00dc]{2,}|etwa|wohl|noch|aber|hingegen|jedoch|nur)(?!\w))"
+        ),
+        "Vergleiche andere Ansicht ",
     ),
     # "s. o. S. 9": the sentence goes on (#2888)
     (re.compile(rf"(?<![\w.])(?P<short>s\.\s?o\.){_PLACE}"), "siehe oben"),

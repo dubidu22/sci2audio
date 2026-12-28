@@ -13166,6 +13166,27 @@ expected = [
 ]
 
 [[case]]
+id = "de-vergleiche-am-angegebenen-ort"
+audit = 0
+issue = 2916
+language = "de"
+goal = "Vgl. vor a. a. O., a. F. und a. A. liest kein auch, Monatsspannen mit einem kurzen Namen, der Anhang (#2916)"
+blocks = [
+    { kind = "paragraph", text = "Vgl. a. a. O., S. 12, vgl. a.a.O. und Meier u. a. a. O." },
+    { kind = "paragraph", text = "Vgl. a. F. des § 3 und vgl. a. A. BGH (vgl. a. F.)." },
+    { kind = "paragraph", text = "Vgl. a. A. Smith 2010 und vgl. a. Müller 2010." },
+    { kind = "paragraph", text = "Es lief von Jan.–März und von Mai bis Sept. dort." },
+    { kind = "paragraph", text = "Es steht im Anh. und in Tab. 2, siehe Anh. dort." },
+]
+expected = [
+    "Vergleiche am angegebenen Ort, Seite 12, vergleiche am angegebenen Ort und Meier und am angegebenen Ort.",
+    "Vergleiche alte Fassung des § 3 und vergleiche andere Ansicht BGH (vergleiche alte Fassung).",
+    "Vergleiche auch A. Smith 2010 und vergleiche auch Müller 2010.",
+    "Es lief von Januar bis März und von Mai bis September dort.",
+    "Es steht im Anhang und in Tabelle 2, siehe Anhang dort.",
+]
+
+[[case]]
 id = "de-jahrespaare-mit-u-baende-und-anlagen"
 audit = 0
 issue = 2912

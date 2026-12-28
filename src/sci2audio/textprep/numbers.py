@@ -195,8 +195,10 @@ _NOT_PLURAL = frozenset(
     {"is", "was", "has", "his", "its", "this", "thus", "as", "yes", "does", "goes", "whereas"}
     | {"versus", "plus", "minus", "less", "unless", "always", "perhaps", "towards", "besides"}
 )
-# "1234 feet" is a count, as "1234 ft" and "1234 miles" are (#1287)
-_PLURALS = frozenset({"people", "children", "men", "women", "mice", "data", "persons", "feet"})
+# "1234 feet" is a count, as "1234 ft" and "1234 miles" are (#1287); "ppl." is "people" (#2916)
+_PLURALS = frozenset(
+    {"people", "ppl", "children", "men", "women", "mice", "data", "persons", "feet"}
+)
 _MONTHS = {name.lower() for name in calendar.month_name[1:] + calendar.month_abbr[1:]}
 _YEAR_WORDS = frozenset(
     {"in", "since", "from", "until", "till", "to", "by", "during", "of", "before", "after"}
