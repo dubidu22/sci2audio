@@ -15055,6 +15055,74 @@ expected = [
 ]
 
 [[case]]
+id = "everyday-adjectives-after-an-article"
+audit = 0
+issue = 2960
+language = "en"
+goal = "An everyday adjective cut short is read in full after an article and before its noun (#2960)."
+blocks = [
+    { kind = "paragraph", text = "The std. value rose." },
+    { kind = "paragraph", text = "An est. value was used." },
+    { kind = "paragraph", text = "Its rel. humidity was high." },
+    { kind = "paragraph", text = "The asst. manager left." },
+    { kind = "paragraph", text = "The intl. market grew." },
+    { kind = "paragraph", text = "The Brit. army left." },
+    { kind = "paragraph", text = "The Lat. word is old." },
+    { kind = "paragraph", text = "The conc. acid was added." },
+    { kind = "paragraph", text = "He read the orig. Then he left." },
+    { kind = "paragraph", text = "The chem. of life is rich." },
+    { kind = "paragraph", text = "Phys. Rev. Lett. 12, 3." },
+    { kind = "paragraph", text = "The adj. ends in -y." },
+]
+expected = [
+    "The standard value rose.",
+    "An estimated value was used.",
+    "Its relative humidity was high.",
+    "The assistant manager left.",
+    "The international market grew.",
+    "The British army left.",
+    "The Latin word is old.",
+    "The concentrated acid was added.",
+    "He read the orig. Then he left.",
+    "The chem. of life is rich.",
+    "Phys. Rev. Lett. 12, 3.",
+    "The adj. ends in -y.",
+]
+
+[[case]]
+id = "everyday-nouns-and-adverbs"
+audit = 0
+issue = 2960
+language = "en"
+goal = "Everyday nouns after an article, adverbs and titles cut short are read in full (#2960)."
+blocks = [
+    { kind = "paragraph", text = "The dir. of sales left the univ. in May." },
+    { kind = "paragraph", text = "The refs. on tax are good." },
+    { kind = "paragraph", text = "The conc. of acid was high." },
+    { kind = "paragraph", text = "It took an hr. or a yr. to do." },
+    { kind = "paragraph", text = "This is usu. small and was prob. the first." },
+    { kind = "paragraph", text = "It failed b/c the pump broke." },
+    { kind = "paragraph", text = "The b/c ratio was 3." },
+    { kind = "paragraph", text = "He asked Det. Smith and Insp. Jones." },
+    { kind = "paragraph", text = "Assoc. Prof. Smith left." },
+    { kind = "paragraph", text = "The ed. of the book left." },
+    { kind = "paragraph", text = "The trans. fat is bad." },
+]
+expected = [
+    "The director of sales left the university in May.",
+    "The references on tax are good.",
+    "The concentration of acid was high.",
+    "It took an hour or a year to do.",
+    "This is usually small and was probably the first.",
+    "It failed because the pump broke.",
+    "The b/c ratio was 3.",
+    "He asked Detective Smith and Inspector Jones.",
+    "Associate Professor Smith left.",
+    "The ed. of the book left.",
+    "The trans. fat is bad.",
+]
+
+[[case]]
 id = "new-units-that-are-something-else"
 audit = 0
 issue = 2958
@@ -15308,7 +15376,7 @@ expected = [
     "The odds were 11 to 17.",
     "The plural of ox is oxen.",
     "The adjective follows the noun.",
-    "The adj. p value was low.",
+    "The adjusted p value was low.",
 ]
 
 [[case]]

@@ -284,58 +284,583 @@ reads = "sogenannte"
 before = "anything"
 declined = true
 
-# stages of a language and times around an operation (#2958)
+# subjects, nations and other everyday adjectives (#2960), stages of a language and times around
+# an operation (#2958)
 [[abbreviation]]
-printed = ["mhd."]
-reads = "mittelhochdeutsche"
+printed = ["techn."]
+reads = "technisch"
 before = "anything"
 exact_case = true
 declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["chem."]
+reads = "chemisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["phys."]
+reads = "physikalisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["physik."]
+reads = "physikalisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["physikal."]
+reads = "physikalisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["math."]
+reads = "mathematisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["mathem."]
+reads = "mathematisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["biol."]
+reads = "biologisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["polit."]
+reads = "politisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["wirtsch."]
+reads = "wirtschaftlich"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["soz."]
+reads = "sozial"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["jur."]
+reads = "juristisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["städt."]
+reads = "städtisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["amtl."]
+reads = "amtlich"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["zahlr."]
+reads = "zahlreich"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["verschied."]
+reads = "verschieden"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["gleichn."]
+reads = "gleichnamig"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["landw."]
+reads = "landwirtschaftlich"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["span."]
+reads = "spanisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["russ."]
+reads = "russisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["schweiz."]
+reads = "schweizerisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["jüd."]
+reads = "jüdisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["eigtl."]
+reads = "eigentlich"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["ugs."]
+reads = "umgangssprachlich"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["poln."]
+reads = "polnisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["niederl."]
+reads = "niederländisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["portug."]
+reads = "portugiesisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["türk."]
+reads = "türkisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["arab."]
+reads = "arabisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["chin."]
+reads = "chinesisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["jap."]
+reads = "japanisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["hebr."]
+reads = "hebräisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["schwed."]
+reads = "schwedisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["dän."]
+reads = "dänisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["norw."]
+reads = "norwegisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["tschech."]
+reads = "tschechisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["ungar."]
+reads = "ungarisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["geogr."]
+reads = "geographisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["geol."]
+reads = "geologisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["statist."]
+reads = "statistisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["philos."]
+reads = "philosophisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["psychol."]
+reads = "psychologisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["pädag."]
+reads = "pädagogisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["theol."]
+reads = "theologisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["literar."]
+reads = "literarisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["mündl."]
+reads = "mündlich"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["schriftl."]
+reads = "schriftlich"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["persönl."]
+reads = "persönlich"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["ausführl."]
+reads = "ausführlich"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["hauptsächl."]
+reads = "hauptsächlich"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["erforderl."]
+reads = "erforderlich"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["gewöhnl."]
+reads = "gewöhnlich"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["regelm."]
+reads = "regelmäßig"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["mehrf."]
+reads = "mehrfach"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["kirchl."]
+reads = "kirchlich"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["königl."]
+reads = "königlich"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["kaiserl."]
+reads = "kaiserlich"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["bürgerl."]
+reads = "bürgerlich"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["berufl."]
+reads = "beruflich"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["natürl."]
+reads = "natürlich"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["ländl."]
+reads = "ländlich"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["industr."]
+reads = "industriell"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["mhd."]
+reads = "mittelhochdeutsch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["ahd."]
-reads = "althochdeutsche"
+reads = "althochdeutsch"
 before = "anything"
 exact_case = true
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["nhd."]
-reads = "neuhochdeutsche"
+reads = "neuhochdeutsch"
 before = "anything"
 exact_case = true
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["mnd."]
-reads = "mittelniederdeutsche"
+reads = "mittelniederdeutsch"
 before = "anything"
 exact_case = true
 declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["got."]
+reads = "gotisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
+printed = ["germ."]
+reads = "germanisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["postop."]
-reads = "postoperative"
+reads = "postoperativ"
 before = "anything"
+exact_case = true
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["präop."]
-reads = "präoperative"
+reads = "präoperativ"
 before = "anything"
+exact_case = true
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["intraop."]
-reads = "intraoperative"
+reads = "intraoperativ"
 before = "anything"
+exact_case = true
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["periop."]
-reads = "perioperative"
+reads = "perioperativ"
 before = "anything"
+exact_case = true
 declined = true
+ends_before_opener = true
 
 # an edition and its editor (#2721)
 [[abbreviation]]
@@ -519,114 +1044,133 @@ printed = ["durchschn."]
 reads = "durchschnittlich"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["urspr."]
 reads = "ursprünglich"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["entspr."]
 reads = "entsprechend"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["versch."]
 reads = "verschieden"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["wiss."]
 reads = "wissenschaftlich"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["hist."]
 reads = "historisch"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["dt."]
 reads = "deutsch"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["engl."]
 reads = "englisch"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["griech."]
 reads = "griechisch"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["lat."]
 reads = "lateinisch"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["kath."]
 reads = "katholisch"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["evang."]
 reads = "evangelisch"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["östl."]
 reads = "östlich"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["westl."]
 reads = "westlich"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["nördl."]
 reads = "nördlich"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["nordöstl."]
 reads = "nordöstlich"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["nordwestl."]
 reads = "nordwestlich"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["südöstl."]
 reads = "südöstlich"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["südwestl."]
 reads = "südwestlich"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["mittl."]
@@ -651,108 +1195,126 @@ printed = ["südl."]
 reads = "südlich"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["röm."]
 reads = "römisch"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["europ."]
 reads = "europäisch"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["ital."]
 reads = "italienisch"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["österr."]
 reads = "österreichisch"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["amerik."]
 reads = "amerikanisch"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["internat."]
 reads = "international"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["gesetzl."]
 reads = "gesetzlich"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["öffentl."]
 reads = "öffentlich"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["staatl."]
 reads = "staatlich"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["wirtschaftl."]
 reads = "wirtschaftlich"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["gesellschaftl."]
 reads = "gesellschaftlich"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["erhebl."]
 reads = "erheblich"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["wesentl."]
 reads = "wesentlich"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["zusätzl."]
 reads = "zusätzlich"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["unterschiedl."]
 reads = "unterschiedlich"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["vorauss."]
 reads = "voraussichtlich"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["frz.", "franz."]
 reads = "französisch"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 [[abbreviation]]
 printed = ["ehem."]
@@ -1104,6 +1666,7 @@ printed = ["geb."]
 reads = "geboren"
 before = "anything"
 declined = true
+ends_before_opener = true
 
 # ---- before a date ---------------------------------------------------------------------------
 
