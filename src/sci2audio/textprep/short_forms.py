@@ -212,6 +212,9 @@ _PER_ONE = {
     )
 }
 
+_CASES_DE = (
+    ("Nom", "Nominativ "), ("Gen", "Genitiv "), ("Dat", "Dativ "), ("Akk", "Akkusativ "),
+)  # fmt: skip
 # "from Lat. amare": a language before a word of it, no "Lat. and long." or "Fr. Brown" (#2935)
 _LANGUAGES = {"Lat": "Latin", "Gk": "Greek", "Ger": "German", "Fr": "French", "Skt": "Sanskrit"}
 _A_WORD_OF_IT = (
@@ -291,6 +294,43 @@ _ENGLISH = (
     (re.compile(r"\b(?:[Tt]he|in)\s(?P<short>vol\.)(?=\sof\s(?:the|an?)\s)"), "volume"),
     (re.compile(r"\b(?:[Tt]he|in)\s(?P<short>dia\.)(?=\sof\s)"), "diameter"),
     (re.compile(r"(?<=\d)\smi(?P<short>\.)(?=\s(?:[NS]{1,2}[EW]|[NSEW]|[EW][NS][EW])\sof\s)"), ""),
+    # doses, roads, vases and grammar (#2941)
+    (
+        re.compile(
+            r"(?:daily|weekly|hourly|[bt]\.?i\.?d\.?|q\.?[id]\.?d?\.?|tab(?:let)?s?\.?)\s(?P<short>x\s)"
+            r"(?=\d+\s(?:days?|d|weeks?|wks?\.?|months?)(?!\w))"
+        ),
+        "for ",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>p\.\s?r\.\s?n\.)(?!\w)"), "as needed"),
+    (re.compile(r"\bin\s(?P<short>dia\.)(?=\s[a-z(\[]|[,;)]|\s*\Z|\s[A-Z][a-z])"), "diameter"),
+    (re.compile(r"(?<=\d)(?P<short>\shp)(?![\w/])"), " horsepower"),
+    (re.compile(r"(?<![\w.])(?P<short>Hwy\.)(?=\s\d)"), "Highway"),
+    (re.compile(r"(?<=[a-z]\s)(?P<short>btw\.)(?=\s(?:[\w.]+\s){1,3}and\s)"), "between"),
+    (
+        re.compile(r"(?<![\w.])(?P<short>Rep\.\s)(?=(?:[A-Z][\w'\u2019-]*\.?\s){1,3}\([RDI]-)"),
+        "Representative ",
+    ),
+    *(
+        (re.compile(rf"(?:(?<=\()|(?<=,\s)){short}(?=\s\d+(?:\.\d+)?\s(?:cm|mm|m|in|ft)\b)"), said)
+        for short, said in (
+            (r"(?P<short>h\.)", "height"),
+            (r"(?P<short>w\.)", "width"),
+            (r"(?P<short>l\.)", "length"),
+            (r"(?P<short>diam\.)", "diameter"),
+        )
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>ver\.)(?=\s\d)"), "version"),
+    (re.compile(r"\b\d+(?:st|nd|rd|th)\s(?P<short>Fl\.)(?=\s[a-z(\[]|[,;)]|\s*\Z)"), "Floor"),
+    (re.compile(r"\b[Tt]he\s(?P<short>pl\.)(?=\sof\s)"), "plural"),
+    (re.compile(r"\b[Tt]he\s(?P<short>sing\.)(?=\sof\s)"), "singular"),
+    (
+        re.compile(
+            r"\b(?:[Tt]he|[Aa]n|[Tt]his)\s(?P<short>adj\.)"
+            r"(?=\s(?:follows|precedes|is|comes|takes|agrees|modifies|has|stands)\s)"
+        ),
+        "adjective",
+    ),
     *_SUNS["en"],
     *_PER_ONE["en"],
     *((re.compile(_TITLED.format(title=title)), f"{said} ") for title, said in _TITLES.items()),
@@ -639,7 +679,18 @@ _ENGLISH = (
         "per year",
     ),
     (re.compile(r"(?<![\w.])(?<!\d[a-z]{2}\s)(?P<short>c\.\s?)(?=(?:1\d|20)\d\d\b)"), "circa "),
-    (re.compile(r"(?<=\d(?:st|nd|rd|th)[\s-])(?P<short>c(?:ent)?\.)(?!\s?\d)"), "century"),
+    (
+        re.compile(
+            r"(?<=\d(?:st|nd|rd|th)[\s-])(?P<short>c(?:ent)?\.)(?!\s?\d|\s?(?:A\.?D|B\.?C|C\.?E))"
+        ),
+        "century",
+    ),
+    (
+        re.compile(
+            r"(?<=\d(?:st|nd|rd|th)[\s-])(?P<short>c(?:ent)?\.\s)(?=(?:A\.?D|B\.?C|C\.?E)(?!\w))"
+        ),
+        "century ",
+    ),
 )
 _LIFE_YEAR = (
     r"(?:c\.\s?|ca\.\s?|circa\s)?(?:\d{1,2}\s[A-Z][a-z]+\s|[A-Z][a-z]+\s\d{1,2},\s)?"
@@ -734,6 +785,116 @@ _GERMAN = (
             r"|konnte|musste|gab|berichtete|starb|kam|nahm)(?!\w))"
         ),
         "Patientin",
+    ),
+    # court, church, museum, grammar, kitchen and sport (#2941)
+    (re.compile(r"(?<=\d\s)(?P<short>EW)(?![\w/])"), "Einwohner"),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>a\.\s?d\.\s)(?=(?:Elbe|Donau|Saale|Weser|Oder|Ruhr|Mosel|Lahn|Isar|Iller"
+            r"|Spree|Havel|Aller|Ilm|Unstrut|Mulde|Sieg|Fulda|Werra|Aisch|Dosse|Enns|Ybbs|Drau|Mur)(?!\w))"
+        ),
+        "an der ",
+    ),
+    *(
+        (re.compile(rf"\b{article}\s(?P<short>Kl\.)(?=[^.;:!?]*\sBekl\.)"), said)
+        for article, said in (
+            ("[Dd]er", "Kl\u00e4ger"),
+            ("[Dd]ie", "Kl\u00e4gerin"),
+            ("[Dd]em", "Kl\u00e4ger"),
+        )
+    ),
+    (re.compile(r"(?:(?<=\d\s)|(?<=\d\.\s))(?P<short>i\.\s?K\.)(?!\w)"), "in Kraft"),
+    (re.compile(r"(?<=\d\s)(?P<short>Pp\.)(?!\w)"), "Prozentpunkte"),
+    (re.compile(r"(?<=\d\s[mcdk]m\s)(?P<short>lg\.)(?!\w)"), "lang"),
+    (re.compile(r"(?<=\d\s[mcdk]m\s)(?P<short>br\.)(?!\w)"), "breit"),
+    (re.compile(r"(?<=\d\sm\s)(?P<short>lg\.)(?!\w)"), "lang"),
+    (re.compile(r"(?<=\d\sm\s)(?P<short>br\.)(?!\w)"), "breit"),
+    (re.compile(r"(?<![\w.])(?P<short>a(?:uf|\.)\sLwd\.)(?!\w)"), "auf Leinwand"),
+    (re.compile(r"(?<![\w.])(?P<short>Dm\.)(?=\s\d)"), "Durchmesser"),
+    *(
+        (re.compile(rf"(?:(?<=\()|(?<=,\s)){short}(?=\s\d+(?:,\d+)?\s(?:cm|mm|m)\b)"), said)
+        for short, said in (
+            (r"(?P<short>H\.)", "H\u00f6he"),
+            (r"(?P<short>B\.)", "Breite"),
+            (r"(?P<short>L\.)", "L\u00e4nge"),
+            (r"(?P<short>T\.)", "Tiefe"),
+        )
+    ),
+    *(
+        (re.compile(rf"(?<![\w.])(?P<short>{short}\.\s)(?=(?:Sg|Pl|Singular|Plural)(?!\w))"), said)
+        for short, said in _CASES_DE
+    ),
+    *(
+        (
+            re.compile(
+                rf"\b(?:Nom\.|Gen\.|Dat\.|Akk\.|Nominativ|Genitiv|Dativ|Akkusativ)\s(?P<short>{short}\.)(?!\w)"
+            ),
+            said,
+        )
+        for short, said in (("Sg", "Singular"), ("Pl", "Plural"))
+    ),
+    (re.compile(r"\b(?:ist|sind)\s(?P<short>mask\.)(?!\w)"), "maskulin"),
+    (re.compile(r"\b(?:ist|sind)\s(?P<short>fem\.)(?!\w)"), "feminin"),
+    (
+        re.compile(r"\b(?:[Dd]as|[Dd]em|[Ee]in|[Ee]inem|[Jj]edes)\s(?P<short>Adj\.)(?!\w)"),
+        "Adjektiv",
+    ),
+    (
+        re.compile(r"\b(?:[Dd]as|[Dd]em|[Ee]in|[Ee]inem|[Jj]edes)\s(?P<short>Subst\.)(?!\w)"),
+        "Substantiv",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Pfr\.\s)(?=[A-Z\u00c4\u00d6\u00dc][a-z])"), "Pfarrer "),
+    (re.compile(r"(?<![\w.])(?P<short>Kpl\.\s)(?=[A-Z\u00c4\u00d6\u00dc][a-z])"), "Kaplan "),
+    (
+        re.compile(
+            r"\b(?:hl\.|[Hh]eilige[nr]?)\s[A-Z]\w+\s(?P<short>v\.\s)(?=[A-Z\u00c4\u00d6\u00dc][a-z])"
+        ),
+        "von ",
+    ),
+    (re.compile(r"(?<!\b1\s)(?<=\d\s)(?P<short>Wdh\.)(?!\w)"), "Wiederholungen"),
+    (re.compile(r"(?<=\b1\s)(?P<short>Wdh\.)(?!\w)"), "Wiederholung"),
+    (
+        re.compile(r"(?<=\b1\s)(?P<short>Pr\.\s)(?=(?:Salz|Zucker|Pfeffer|Zimt|Muskat)(?!\w))"),
+        "Prise ",
+    ),
+    (
+        re.compile(r"(?<=\d\s)(?P<short>Pr\.\s)(?=(?:Salz|Zucker|Pfeffer|Zimt|Muskat)(?!\w))"),
+        "Prisen ",
+    ),
+    (
+        re.compile(
+            r"(?<=\d\s)(?P<short>P(?:c?k|ck?)\.\s)"
+            r"(?=(?:Hefe|Trockenhefe|Backpulver|Vanillezucker|Vanillinzucker|Puddingpulver|Sahnesteif)(?!\w))"
+        ),
+        "P\u00e4ckchen ",
+    ),
+    (
+        re.compile(
+            r"\d(?::|\szu\s)\d{1,2}(?:\s\(\d{1,2}(?::|\szu\s)\d{1,2}(?:[,;]\s?\d{1,2}(?::|\szu\s)\d{1,2})*\))?"
+            r"\s(?P<short>n\.\s?V\.)(?!\w)"
+        ),
+        "nach Verl\u00e4ngerung",
+    ),
+    (
+        re.compile(r"\b(?:Min\.|Minuten|Std\.|Stunden?)\s(?P<short>Versp\.)(?!\w)"),
+        "Versp\u00e4tung",
+    ),
+    (
+        re.compile(
+            r"\b(?:[ABLK]\s?\d+|\w*(?:[Ss]tra\u00dfe|[Ss]trecke|[Bb]r\u00fccke|[Tt]unnel|[Ww]eg))\s(?:ist|war|bleibt)\s"
+            r"(?P<short>gesp\.)(?!\w)"
+        ),
+        "gesperrt",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>So\.)(?=\s(?:\d{1,2}(?:[.:]\d\d)?\sUhr|geschl)(?!\w))"),
+        "Sonntag",
+    ),
+    (
+        re.compile(
+            r"\b(?:(?:Mo|Di|Mi|Do|Fr|Sa|So)\.?|\w+tags?|Mittwochs?)\s(?P<short>geschl\.)(?!\w)"
+        ),
+        "geschlossen",
     ),
     *_SUNS["de"],
     *_PER_ONE["de"],
@@ -1267,6 +1428,33 @@ _OF_A_TIME = (
     r"(?:H\u00e4lfte|Drittel|Viertel|Anfang|Ende|Mitte|Beginn|Wende|Verlauf|Lauf|Laufe|Zeit|Tag)"
 )
 _BEFORE_THE_LIST = (
+    # a parish, no "gem\u00e4\u00df" (#2941)
+    (
+        re.compile(
+            r"\b(?:[Dd](?:ie|er)|[Ee]iner?|[Jj]eder?)\s(?P<short>Gem\.)"
+            r"(?!\s?\u00a7|\s[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc])"
+        ),
+        "Gemeinde",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Dd](?:ie|er)|[Ee]iner?|[Jj]eder?)\s(?P<short>Gem\.\s)"
+            r"(?=[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc])"
+        ),
+        "Gemeinde ",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Aa]us|[Ss]eit|[Vv]or|[Nn]ach|[Ii]n|[Mm]it)\s(?P<short>d\.\s)(?=\d{1,2}\.\s(?:Jh|Jahrhundert))"
+        ),
+        "dem ",
+    ),
+    (
+        re.compile(
+            r"\b\w+[s\u00df]te[nrms]?\s(?:[A-Z\u00c4\u00d6\u00dc][\w-]+\s)?(?P<short>Dtl(?:d)?\.)"
+        ),
+        "Deutschlands",
+    ),
     # "1. H\u00e4lfte d. 18. Jh.", "Mitte d. Jahres" (#2939)
     (
         re.compile(
@@ -1438,6 +1626,10 @@ _SPECIAL = re.compile(
     r"\b(?:(?P<one>[Ee]ine)|[Dd]e[mns]|k?ein(?:e[mns])|[Ee]iner)\s(?P<short>bes\.\s)"
     r"(?=[A-ZÄÖÜ][a-zäöüß]{3})"
 )
+# "der hl. Franz", "in dest. Wasser", but "5 hl. Wein" is hectolitres (#2941)
+_BEFORE_ITS_NOUN = re.compile(
+    r"(?<![\w.])(?<!\d\s)(?P<short>(?:(?P<holy>[Hh]l\.)|dest\.)\s)(?=[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc])"
+)
 # "die ev. Kirche"; "ev." elsewhere may be "eventuell" (#2939)
 _PROTESTANT = re.compile(
     r"(?<![\w.])(?P<short>ev\.\s)(?=(?:\w*[Kk]irchen?|Gemeinden?|Pfarr\w+|Theolog\w+|Christen)(?!\w))"
@@ -1538,6 +1730,13 @@ def certain_forms(text: str, language: str) -> Iterator[ShortForm]:
             )
             for match in _PROTESTANT.finditer(text)
         )
+        for match in _BEFORE_ITS_NOUN.finditer(text):
+            reads = "heilige" if match["holy"] else "destillierte"
+            said = declined(reads, text, *match.span("short")) + " "
+            capital = match["short"][0] == "H"
+            found.append(
+                ShortForm(*match.span("short"), said[0].upper() + said[1:] if capital else said)
+            )
         found += (
             ShortForm(
                 *match.span("short"),
@@ -1664,7 +1863,11 @@ def _unit_stop() -> re.Pattern[str]:
         if form.isalpha() and len(form) > 1 and not unit.per_only
     }
     names = "|".join(sorted(forms, key=len, reverse=True))
-    return re.compile(rf"(?:(?<=\d)[\s-]?|(?<=\d/))(?:{names})(?P<stop>\.)(?=\s[a-z])")
+    # ... before a comma, and before any noun after a hyphen: "10-yr. Treasuries" (#2941)
+    return re.compile(
+        rf"(?:(?:(?<=\d)[\s-]?|(?<=\d/))(?:{names})(?=\.(?:\s[a-z]|[,;]))"
+        rf"|(?<=\d)-(?:{names})(?=\.\s[A-Z][a-z]))(?P<stop>\.)"
+    )
 
 
 @cache

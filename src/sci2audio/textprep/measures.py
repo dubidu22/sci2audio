@@ -17,7 +17,7 @@ from sci2audio.textprep.wordlists import units
 # not in the unit list, whose amounts get a comma: "1920 by 1,080 pixels"
 _PIXELS = re.compile(r"(?P<n>\d+)(?P<i> ?px)(?!\w)")
 # the voice says "two zero one"; "1.2.3-4" is left, its parts are no plain numbers
-_VERSION = re.compile(r"(?i:\bversion|\brelease) (?P<n>\d+(?:\.\d+){2,3})(?![\w-]|\.\w)")
+_VERSION = re.compile(r"(?i:\bversion|\bver\.|\brelease) (?P<n>\d+(?:\.\d+){2,3})(?![\w-]|\.\w)")
 _V = re.compile(r"(?<![\w.\-/])v(?P<n>\d+(?:\.\d+){1,3})(?![\w-]|\.\w)")
 # a program's version, whose points are said too (#2740)
 _PROGRAM = re.compile(

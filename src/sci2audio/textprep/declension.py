@@ -99,7 +99,7 @@ _NEUTER_BOTH = ("chen", "lein", "verfahren", "nis", "spiel")
 _NEUTER_ONE = (
     *("um", "ment", "recht", "werk", "wort", "modell", "system", "problem", "buch", "land"),
     *("reich", "ziel", "bild", "gebiet", "institut", "projekt", "konzept", "material"),
-    *("personal", "gesetz"),
+    *("personal", "gesetz", "wasser"),
 )
 _NEUTER = (*_NEUTER_BOTH, *_NEUTER_ONE)
 _WEAK_NEUTER = frozenset({"das", "dieses", "jenes", "jedes", "welches", "manches"})
@@ -202,7 +202,8 @@ def _ending(text: str, start: int, end: int) -> str:
         return "en"
     if word == "der":
         genitive = earlier[:1].isupper() or earlier.lower() in _WITH_DER
-        return "en" if genitive or noun.endswith(_FEMININE) else "e"
+        feminine = noun.endswith(_FEMININE) and noun != "Franz"  # "der hl. Franz" (#2941)
+        return "en" if genitive or feminine else "e"
     if _EITHER.fullmatch(word):
         if noun.endswith(("en", "ln", "rn", "s")) and not noun.endswith("is"):
             return "en"

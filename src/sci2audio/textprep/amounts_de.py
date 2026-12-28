@@ -47,6 +47,15 @@ _SHORT = [
         ),
         " Uhr",
     ),
+    # "Das Konzert beginnt um 20 h." (#2941)
+    (
+        re.compile(
+            r"\b(?:beginnt|begann|beginnen|startet|\u00f6ffnet|schlie\u00dft|endet|Beginn|Einlass"
+            rf"|Treffpunkt|Abfahrt|Ankunft):?\s(?:um\s)?{_HOUR}(?P<short> ?h)"
+            r"(?=[,;)]|\.?\s*\Z|\.\s[A-Z\u00c4\u00d6\u00dc]|\s(?:und|im|in)\s)"
+        ),
+        " Uhr",
+    ),
     (re.compile(rf"(?<=\dh bis ){_HOUR}(?P<short> ?h)(?![\w/])"), " Uhr"),
     (re.compile(r"(?<![\w.])(?:1\d|20)\d0er(?P<short> ?[-\u2013] ?)(?=\d0er(?!\w))"), " bis "),
 ]
