@@ -36,6 +36,11 @@ _AND = {"en": r"to|and|or|through|until", "de": r"bis|und|oder"}
 _CITED_BEFORE = re.compile(r"[(;][^()]*[^\W\d_],\s\Z")
 _CITED_AFTER = re.compile(rf"\s{_YEAR}[a-z]?\s?[);]")
 _WINDOW = 96
+# "late Nov.", "mid-Sept.", "Ende Jun.", "Anf. Okt.": a part of a month is a date too (#2935)
+_PART_BEFORE = {
+    "en": re.compile(r"\b(?:[Ee]arly\s|[Mm]id[\s-]|[Ll]ate\s)\Z"),
+    "de": re.compile(r"\b(?:Anfang|Anf\.|Mitte|Ende)\s\Z"),
+}
 
 
 class MonthReading(NamedTuple):
@@ -61,7 +66,7 @@ def _patterns(language: str) -> _Patterns:
     day = _DAY[language]
     month = rf"(?:(?:{full})(?!\w)|(?:{shorts})(?:\.|(?!\w)))"
     return _Patterns(
-        re.compile(rf"(?<![\w.-])(?P<month>{shorts})(?P<stop>\.)?(?!\w)"),
+        re.compile(rf"(?:(?<![\w.-])|(?<=\b[Mm]id-))(?P<month>{shorts})(?P<stop>\.)?(?!\w)"),
         re.compile(
             rf"(?<![\w.-])(?P<first>{month})"
             rf"(?P<join>\s?[\u2013\u2014-]\s?|\s?/\s?|\s(?:{_AND[language]})\s)"
@@ -133,6 +138,8 @@ def _is_date(text: str, match: re.Match[str], patterns: _Patterns, language: str
     ):
         return False
     if patterns.year_after.match(text, end):
+        return True
+    if stop and _PART_BEFORE[language].search(text, max(0, match.start() - 8), match.start()):
         return True
     if language == "en" and (after := patterns.day_after.match(text, end)) is not None:
         return stop or after.group()[-4:].isdigit()
