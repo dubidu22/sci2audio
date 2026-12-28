@@ -15203,6 +15203,41 @@ expected = [
 ]
 
 [[case]]
+id = "en-sport-music-and-schools"
+audit = 0
+issue = 2975
+language = "en"
+goal = "A pace, a bar, a key with a flat, an exposure and a list of men and women with full stops are read (#2975)."
+blocks = [
+    { kind = "paragraph", text = "He ran the marathon in 2:01:09, a pace of 2:53/km." },
+    { kind = "paragraph", text = "The Prelude in B♭ major (BWV 866) is in 4/4 time." },
+    { kind = "paragraph", text = "Play it at ♩ = 120 bpm." },
+    { kind = "paragraph", text = "The strings enter in m. 45 and again in mm. 60-72." },
+    { kind = "paragraph", text = "The low deepened to 965 hPa (28.5 inHg)." },
+    { kind = "paragraph", text = "Pupils in Yrs 7-9 and Gr. 4 took the test." },
+    { kind = "paragraph", text = "The course has 3 cr. hrs. and meets Tues./Thurs. 2-3:15 p.m." },
+    { kind = "paragraph", text = "The class (n = 28; 15 f., 13 m.) was tested twice." },
+    { kind = "paragraph", text = "Exposure was 1/250 s at f/2.8, ISO 400." },
+    { kind = "paragraph", text = "About 3/250 patients left." },
+    { kind = "paragraph", text = "The wall is 13 m. It is old." },
+    { kind = "paragraph", text = "He ran at 4:30/mile. Play in E♭ major." },
+]
+expected = [
+    "He ran the marathon in 2 hours 1 minute 9 seconds, a pace of 2 minutes 53 seconds per kilometre.",
+    "The Prelude in B flat major (BWV 866) is in four-four time.",
+    "Play it at quarter note equals 120 beats per minute.",
+    "The strings enter in measure 45 and again in measures 60 to 72.",
+    "The low deepened to 965 hectopascals (28.5 inches of mercury).",
+    "Pupils in Years 7 to 9 and Grade 4 took the test.",
+    "The course has 3 credit hours and meets Tuesday and Thursday 2-3:15 p.m.",
+    "The class (n equals 28; 15 female, 13 male) was tested twice.",
+    "Exposure was a two-hundred-and-fiftieth of a second at f/2.8, ISO 400.",
+    "About 3 out of 250 patients left.",
+    "The wall is 13 metres. It is old.",
+    "He ran at 4 minutes 30 seconds per mile. Play in E flat major.",
+]
+
+[[case]]
 id = "en-great-amounts-after-a-currency"
 audit = 0
 issue = 2970

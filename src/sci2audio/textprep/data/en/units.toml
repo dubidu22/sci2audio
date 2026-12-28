@@ -728,6 +728,11 @@ singular = "bar"
 plural = "bars"
 
 [[unit]]
+printed = ["inHg", "in Hg"]
+singular = "inch of mercury"
+plural = "inches of mercury"
+
+[[unit]]
 printed = ["mmHg", "mm Hg"]
 singular = "millimetre of mercury"
 plural = "millimetres of mercury"

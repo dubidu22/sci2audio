@@ -20,6 +20,8 @@ _PARTS = {
         9: "ninth", 10: "tenth", 100: "hundredth", 1000: "thousandth", 12: "twelfth",
         15: "fifteenth", 16: "sixteenth", 20: "twentieth", 25: "twenty-fifth", 30: "thirtieth",
         32: "thirty-second", 40: "fortieth", 50: "fiftieth", 60: "sixtieth", 64: "sixty-fourth",
+        125: "hundred-and-twenty-fifth", 200: "two-hundredth", 250: "two-hundred-and-fiftieth",
+        500: "five-hundredth", 2000: "two-thousandth",
     },
     "de": {
         3: "Drittel", 4: "Viertel", 5: "Fünftel", 6: "Sechstel", 7: "Siebtel", 8: "Achtel",
@@ -27,6 +29,8 @@ _PARTS = {
         15: "Fünfzehntel", 16: "Sechzehntel", 20: "Zwanzigstel", 25: "Fünfundzwanzigstel",
         30: "Dreißigstel", 32: "Zweiunddreißigstel", 40: "Vierzigstel", 50: "Fünfzigstel",
         60: "Sechzigstel", 64: "Vierundsechzigstel",
+        125: "Hundertfünfundzwanzigstel", 200: "Zweihundertstel", 250: "Zweihundertfünfzigstel",
+        500: "Fünfhundertstel", 2000: "Zweitausendstel",
     },
 }  # fmt: skip
 _PRINTED = (
@@ -60,7 +64,7 @@ def _pattern(language: str) -> re.Pattern[str]:
     return re.compile(
         r"(?<![\w.,/:^\u2010-\u2015\u2212-])(?<!\d[ \u00a0])"
         r"(?:(?P<first>[1-9]/[2-9])(?P<to>[ \u00a0]?[\u2013-][ \u00a0]?))?"
-        rf"(?:(?P<n>[1-9]\d?)/(?P<d>[2-9]|10{{1,3}}|1[256]|2[05]|3[02]|[45]0|6[04])|(?P<sign>[{''.join(_SIGNS)}]))"
+        rf"(?:(?P<n>[1-9]\d?)/(?P<d>[2-9]|10{{1,3}}|125|2[05]0|500|2000|1[256]|2[05]|3[02]|[45]0|6[04])|(?P<sign>[{''.join(_SIGNS)}]))"
         rf"(?P<joint>[ \u00a0]?|-)(?:(?P<unit>{printed}|(?P<letter>[{_LETTERS}]))"
         rf"(?:/(?P<per>{'|'.join(_PER)}))?|(?P<word>{_WORDS[language]}))"
         r"(?![\w/^\u207a\u207b\u00b2\u00b3\u00b9\u2070-\u2079-])"
@@ -69,7 +73,7 @@ def _pattern(language: str) -> re.Pattern[str]:
 
 _FRACTION = {language: _pattern(language) for language in _WORDS}
 _FORMULA_BEFORE = re.compile(r"[=+*\u00d7\u00b7<>\u2264\u2265\u2248]\s?\Z")
-_PROSE_AFTER = re.compile(r"\Z|[.,;:!?)\]](?!\w)|\s(?:[A-Za-zÄÖÜäöüß]{2}|\()")
+_PROSE_AFTER = re.compile(r"\Z|[.,;:!?)\]](?!\w)|\s(?:[A-Za-zÄÖÜäöüß]{2}|\(|\[\d)")
 _ARTICLE = re.compile(r"(?<!\w)(?:an?|the|this|that|each|every|one|per)[ \u00a0]\Z", re.IGNORECASE)
 _NOUN_AFTER = re.compile(
     r"[ \u00a0](?!(?:of|in|at|on|to|and|or|is|was|were|are|for|from|with|than|by|after|before"

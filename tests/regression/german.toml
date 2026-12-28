@@ -13450,6 +13450,29 @@ expected = [
 ]
 
 [[case]]
+id = "de-sport-music-and-exposure"
+audit = 0
+issue = 2975
+language = "de"
+goal = "A running time before a comma, the bars of a score, an exposure and half-time are read (#2975)."
+blocks = [
+    { kind = "paragraph", text = "Er lief den Marathon in 2:01:09 Std., also 2:53 min/km." },
+    { kind = "paragraph", text = "Die Streicher setzen in T. 45 und in den T. 60-72 ein." },
+    { kind = "paragraph", text = "Die Klasse (n = 28; 15 w., 13 m.) wurde zweimal getestet." },
+    { kind = "paragraph", text = "Die Belichtung war 1/250 s bei f/2,8 und ISO 400." },
+    { kind = "paragraph", text = "Im Hinspiel vor 12.000 Zuschauern stand es 0:0 zur Hz." },
+    { kind = "paragraph", text = "Pro Monat T. 45 verkauft." },
+]
+expected = [
+    "Er lief den Marathon in 2 Stunden 1 Minute 9 Sekunden, also 2 Minuten 53 Sekunden pro Kilometer.",
+    "Die Streicher setzen in Takt 45 und in den Takten 60 bis 72 ein.",
+    "Die Klasse (n gleich 28; 15 weiblich, 13 männlich) wurde zweimal getestet.",
+    "Die Belichtung war ein Zweihundertfünfzigstel Sekunde bei f/2,8 und ISO 400.",
+    "Im Hinspiel vor 12000 Zuschauern stand es 0 zu 0 zur Halbzeit.",
+    "Pro Monat T. 45 verkauft.",
+]
+
+[[case]]
 id = "de-short-forms-of-money"
 audit = 0
 issue = 2970
