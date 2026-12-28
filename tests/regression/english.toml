@@ -15090,6 +15090,25 @@ expected = [
 ]
 
 [[case]]
+id = "en-cents-with-a-decimal"
+audit = 0
+issue = 2860
+language = "en"
+goal = "A price in cents with a decimal is read, on the first run as on the second (#2860)."
+blocks = [
+    { kind = "paragraph", text = "It costs 0.5¢ a page." },
+    { kind = "paragraph", text = "It costs 3.0¢ a page." },
+    { kind = "paragraph", text = "It costs 12.5¢ and 5¢ now." },
+    { kind = "paragraph", text = "It costs 0.0 ¢ now." },
+]
+expected = [
+    "It costs 0.5 cents a page.",
+    "It costs 3 point 0 cents a page.",
+    "It costs 12.5 cents and 5 cents now.",
+    "It costs 0 point 0 cents now.",
+]
+
+[[case]]
 id = "clauses-and-doses-by-route"
 audit = 0
 issue = 2962
