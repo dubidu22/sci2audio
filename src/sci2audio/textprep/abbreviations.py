@@ -481,7 +481,10 @@ _LINK_START = re.compile(r"(?:https?:|ftp:|mailto:|www\.|doi|[\w-]+(?:\.[\w-]+)+
 
 
 def _key(printed: str) -> str:
-    return " ".join(printed.split()).casefold()
+    """The form as `_compiled` lists it. Its pattern ignores case, for which Python also takes
+    a dotless and a dotted capital i for an "i", and `casefold` does not (#2932)."""
+    plain = printed.replace("\u0131", "i").replace("\u0130", "i")
+    return " ".join(plain.split()).casefold()
 
 
 @cache
