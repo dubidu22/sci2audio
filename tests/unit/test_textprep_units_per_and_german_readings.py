@@ -328,7 +328,7 @@ def test_after_page_is_read_from_the_abbreviation_list() -> None:
         # N1: "Hs." only after a sentence's number; "S." before one is "Satz"
         ("Nach § 3 S. 1 Hs. 2 gilt das.", "Nach § 3 Satz 1 Halbsatz 2 gilt das."),
         ("Nach § 3 Satz 1 Hs. 2 gilt das.", "Nach § 3 Satz 1 Halbsatz 2 gilt das."),
-        ("Die Hs. B und Hs. 12 sind alt.", "Die Hs. B und Hs. 12 sind alt."),
+        ("Die Hs. B und Hs. 12 sind alt.", "Die Handschrift B und Hs. 12 sind alt."),  # (#2947)
         ("Siehe S. 12 und Hs. 2 hier.", "Siehe Seite 12 und Hs. 2 hier."),
     ],
 )

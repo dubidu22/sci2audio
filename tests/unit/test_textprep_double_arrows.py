@@ -28,7 +28,7 @@ def first_and_second_run(text: str, language: str) -> tuple[str, str]:
     ("language", "printed", "said"),
     [
         ("en", "So A =⇒ B, and C⇐=D iff P ⇐=⇒ Q.",
-         "So A implies B, and C is implied by D iff P if and only if Q."),
+         "So A implies B, and C is implied by D if and only if P if and only if Q."),
         ("en", "Then X=⇒Y and Y ⇐⇒ Z.", "Then X implies Y and Y if and only if Z."),
         ("de", "Also gilt A =⇒ B und C⇐=D.", "Also gilt A daraus folgt B und C folgt aus D."),
         ("de", "Dann gilt P ⇐=⇒ Q und X=⇒Y.",

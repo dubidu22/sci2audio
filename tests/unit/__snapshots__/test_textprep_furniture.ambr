@@ -39,7 +39,7 @@
 # ---
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[acl2023-nowak-prefix-probabilities]
   dict({
-    'abbreviations: accepted': 45,
+    'abbreviations: accepted': 46,
     'abbreviations: set-aside': 1,
     'acronyms: accepted': 43,
     'characters: accepted': 43,
