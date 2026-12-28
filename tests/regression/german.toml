@@ -13195,6 +13195,73 @@ expected = [
 ]
 
 [[case]]
+id = "de-gebaeude-und-zeitraeume"
+audit = 0
+issue = 2950
+language = "de"
+goal = "Ein Haus ist nicht geboren, und ein Zeitraum reicht von einem Tag bis zu einem anderen (#2950)."
+blocks = [
+    { kind = "paragraph", text = "Das Geb. ist alt, im Geb. ist es kalt." },
+    { kind = "paragraph", text = "Müller (geb. 1950) lebt." },
+    { kind = "paragraph", text = "Die Schüler der 7. Jgst. lernten." },
+    { kind = "paragraph", text = "Das Projekt läuft v. 1.1.2020 b. 31.12.2023." },
+    { kind = "paragraph", text = "Der Kurs findet mo. u. mi. v. 10–12 Uhr statt." },
+    { kind = "paragraph", text = "Bzgl. d. Kosten gilt das." },
+]
+expected = [
+    "Das Gebäude ist alt, im Gebäude ist es kalt.",
+    "Müller (geboren 19 hundert 50) lebt.",
+    "Die Schüler der siebten Jahrgangsstufe lernten.",
+    "Das Projekt läuft vom ersten Januar 2020 bis einunddreißigsten Dezember 2023.",
+    "Der Kurs findet montags und mittwochs von 10 bis 12 Uhr statt.",
+    "Bezüglich der Kosten gilt das.",
+]
+
+[[case]]
+id = "de-von-halb-neun-bis-zehn"
+audit = 0
+issue = 2950
+language = "de"
+goal = "Eine Uhrzeit mit Minuten vor einer vollen Stunde ist kein Verhältnis (#2950)."
+blocks = [
+    { kind = "paragraph", text = "Es ist 8:30–10 Uhr offen." },
+    { kind = "paragraph", text = "Der Kurs geht v. 8:30–10 Uhr." },
+    { kind = "paragraph", text = "Es ist von 8.30 bis 10 Uhr offen." },
+    { kind = "paragraph", text = "Das Spiel endete 3:1, um 10 Uhr war Schluss." },
+]
+expected = [
+    "Es ist 8 Uhr 30 bis 10 Uhr offen.",
+    "Der Kurs geht von 8 Uhr 30 bis 10 Uhr.",
+    "Es ist von 8 Uhr 30 bis 10 Uhr offen.",
+    "Das Spiel endete 3 zu 1, um 10 Uhr war Schluss.",
+]
+
+[[case]]
+id = "de-statistik-und-bilder"
+audit = 0
+issue = 2950
+language = "de"
+goal = "Kurzformen aus Statistik, Labor, Bibliothek und Bauwesen, die ihre Umgebung festlegt (#2950)."
+blocks = [
+    { kind = "paragraph", text = "Die Std.-Fehler sind robust bei 200 Beob. im Jahr." },
+    { kind = "paragraph", text = "Firmen m. weniger als 50 Leuten zahlen halbj. im Voraus." },
+    { kind = "paragraph", text = "Die pH-abh. Aktivität folgt aus unabh. Läufen." },
+    { kind = "paragraph", text = "Die Hdschr. liegt in der Staatsbibl. in Berlin." },
+    { kind = "paragraph", text = "Die Abb. re. zeigt das Haus v. außen." },
+    { kind = "paragraph", text = "Das Werk entst. um 1800 und wurde 1850 veröff." },
+    { kind = "paragraph", text = "Die Wohnfl. beträgt 85 qm." },
+]
+expected = [
+    "Die Standardfehler sind robust bei 200 Beobachtungen im Jahr.",
+    "Firmen mit weniger als 50 Leuten zahlen halbjährlich im Voraus.",
+    "Die pH-abhängige Aktivität folgt aus unabhängigen Läufen.",
+    "Die Handschrift liegt in der Staatsbibliothek in Berlin.",
+    "Die Abbildung rechts zeigt das Haus von außen.",
+    "Das Werk entstand um 18 hundert und wurde 18 hundert 50 veröffentlicht.",
+    "Die Wohnfläche beträgt 85 Quadratmeter.",
+]
+
+[[case]]
 id = "de-jahre-krieg-und-subkutan"
 audit = 0
 issue = 2947

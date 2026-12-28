@@ -14942,6 +14942,50 @@ expected = [
 ]
 
 [[case]]
+id = "millions-of-people-and-stops-after-units"
+audit = 0
+issue = 2950
+language = "en"
+goal = "A population in m is millions, and a unit's or a magnitude's full stop inside a sentence is none (#2950)."
+blocks = [
+    { kind = "paragraph", text = "The city (pop. 3.4 m) grew." },
+    { kind = "paragraph", text = "The wall is 3.4 m high." },
+    { kind = "paragraph", text = "It sold 2 bn. units and 3 mn. cars." },
+    { kind = "paragraph", text = "Output per hr. worked rose." },
+]
+expected = [
+    "The city (population 3.4 million) grew.",
+    "The wall is 3.4 metres high.",
+    "It sold 2 billion units and 3 million cars.",
+    "Output per hour worked rose.",
+]
+
+[[case]]
+id = "errors-doses-and-places-in-full"
+audit = 0
+issue = 2950
+language = "en"
+goal = "Short forms of statistics, doses and maps that the words around them settle are read in full (#2950)."
+blocks = [
+    { kind = "paragraph", text = "Std. errors are clustered; 12% of obs. were dropped." },
+    { kind = "paragraph", text = "The effect is 0.12 std. dev. in size (N = 1,204 obs.)." },
+    { kind = "paragraph", text = "Aspirin 81 mg PO qd was continued." },
+    { kind = "paragraph", text = "Temp. 38.5 °C was noted; the Pt. was tired." },
+    { kind = "paragraph", text = "Temps. of 20 °C are common." },
+    { kind = "paragraph", text = "It lies at lat. 52.5° N, long. 13.4° E." },
+    { kind = "paragraph", text = "The pH-dep. activity was seen in 3 indep. runs." },
+]
+expected = [
+    "Standard errors are clustered; 12% of observations were dropped.",
+    "The effect is 0.12 standard deviations in size (N equals 1,204 observations).",
+    "Aspirin 81 milligrams by mouth once daily was continued.",
+    "Temperature 38.5 degrees Celsius was noted; the Patient was tired.",
+    "Temperatures of 20 degrees Celsius are common.",
+    "It lies at latitude 52.5 degrees north, longitude 13.4 degrees east.",
+    "The pH-dependent activity was seen in 3 independent runs.",
+]
+
+[[case]]
 id = "maths-and-grammar-in-full"
 audit = 0
 issue = 2947

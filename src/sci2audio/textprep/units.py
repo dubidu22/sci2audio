@@ -1491,6 +1491,12 @@ def _unit_after_quantity(
         return None  # "5 L\u2609": the sun's luminosity, no litres (#2939)
     if table.language == "de" and _UNDER_THE_SKIN.match(text, start):
         return None
+    if (
+        table.language == "en"
+        and _MILLIONS.match(text, start)
+        and _POPULATION.search(text, max(0, number.start() - 16), number.start())
+    ):
+        return None
     if (years := _years_after(text, number, start, end, table)) is not None:
         return years
     if not apart and (rate := _rate_after(text, number, end, table)) is not None:
@@ -1556,6 +1562,9 @@ def _unit_after_quantity(
     return None
 
 
+# "(pop. 3.4 m)": millions, no metres (#2950)
+_MILLIONS = re.compile(r"m(?![\w/^\u00b2\u00b3])")
+_POPULATION = re.compile(r"\b[Pp]op(?:\.|ulation)\s(?:of\s)?\Z")
 # "12 Pat. i. v., 8 s. c.": under the skin, no seconds (#2947)
 _UNDER_THE_SKIN = re.compile(r"s\.\s?c\.(?!\s?\w\.)")
 # "J." with its full stop where the sentence goes on is "Jahre", no joule: "12 J., 52 % w",
