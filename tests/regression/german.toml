@@ -12653,7 +12653,7 @@ expected = [
     "Befragt wurden 51 Komma 5 Prozent weiblich, 47 Komma 5 Prozent männlich und ein Prozent divers.",
     "Die Stichprobe (N gleich 80, 60 Prozent weiblich) war klein.",
     "Das Kind (weiblich, 8 Jahre) kam.",
-    "Das sind 12 Prozent d. Fälle.",
+    "Das sind 12 Prozent der Fälle.",
     "Der Stahl hat 18 Prozent W und 4 Prozent Cr.",
 ]
 
@@ -13148,6 +13148,79 @@ expected = [
     "Bayern gewann 3 zu 1 (1 zu 0) nach Verlängerung.",
     "Der Zug hat 5 Minuten Verspätung.",
     "Die B 9 ist gesperrt.",
+]
+
+[[case]]
+id = "de-halbe-tasse-und-erschien"
+audit = 0
+issue = 2944
+language = "de"
+goal = "Eine halbe Tasse, ein Buch, das erschien, und zwei Wochentage (#2944)."
+blocks = [
+    { kind = "paragraph", text = "Man gebe 1/2 Tasse Zucker und 1/2 TL Salz hinzu." },
+    { kind = "paragraph", text = "Mit 1/2 Tasse Milch verrühren." },
+    { kind = "paragraph", text = "Es ersch. 1899 und wurde 1950 nachgedr." },
+    { kind = "paragraph", text = "Die Bücher ersch. 1899 in Wien." },
+    { kind = "paragraph", text = "Die Vorl. findet Mo. u. Mi. statt." },
+]
+expected = [
+    "Man gebe eine halbe Tasse Zucker und einen halben Teelöffel Salz hinzu.",
+    "Mit einer halben Tasse Milch verrühren.",
+    "Es erschien 18 hundert 99 und wurde 19 hundert 50 nachgedruckt.",
+    "Die Bücher erschienen 18 hundert 99 in Wien.",
+    "Die Vorlesung findet Montag und Mittwoch statt.",
+]
+
+[[case]]
+id = "de-zahl-der-faelle"
+audit = 0
+issue = 2944
+language = "de"
+goal = "'d.' nach einer Zahl oder einem Anteil und 'i. d.' vor einem Ort (#2944)."
+blocks = [
+    { kind = "paragraph", text = "Die Zahl d. Fälle stieg, 5 % d. Patienten gingen." },
+    { kind = "paragraph", text = "Er wohnt i. d. Nähe." },
+    { kind = "paragraph", text = "Im Jan. war es kalt." },
+    { kind = "paragraph", text = "Johann Schmidt heir. 1845 Maria Meier." },
+    { kind = "paragraph", text = "Der FC gewann 2:1 i. E." },
+    { kind = "paragraph", text = "Der Hund ist 45 cm gr." },
+]
+expected = [
+    "Die Zahl der Fälle stieg, 5 Prozent der Patienten gingen.",
+    "Er wohnt in der Nähe.",
+    "Im Januar war es kalt.",
+    "Johann Schmidt heiratete 1845 Maria Meier.",
+    "Der FC gewann 2 zu 1 im Elfmeterschießen.",
+    "Der Hund ist 45 Zentimeter groß.",
+]
+
+[[case]]
+id = "de-amt-haus-und-strom"
+audit = 0
+issue = 2944
+language = "de"
+goal = "Kurzformen aus Amt, Haus, Verein, Buchhandel und Technik, die ihre Umgebung festlegt (#2944)."
+blocks = [
+    { kind = "paragraph", text = "Die Anlage hat 9,8 kWp, der Akku 7 Ah." },
+    { kind = "paragraph", text = "Der Wind wehte mit 25 kn." },
+    { kind = "paragraph", text = "Die Firma wurde 1923 gegr." },
+    { kind = "paragraph", text = "Band 1 ist vergr., die Auflage hatte 5.000 Ex." },
+    { kind = "paragraph", text = "Der Min.-Präs. sprach mit dem Bgm." },
+    { kind = "paragraph", text = "Der Eintr. ist frei, Einl. ab 19 Uhr." },
+    { kind = "paragraph", text = "Die Mitgl. zahlen 5 € mtl." },
+    { kind = "paragraph", text = "Der Kurs hat 30 UE." },
+    { kind = "paragraph", text = "Die Wfl. beträgt 85 m², das Grdst. 450 m²." },
+]
+expected = [
+    "Die Anlage hat 9 Komma 8 Kilowatt Peak, der Akku 7 Amperestunden.",
+    "Der Wind wehte mit 25 Knoten.",
+    "Die Firma wurde 19 hundert 23 gegründet.",
+    "Band 1 ist vergriffen, die Auflage hatte 5000 Exemplare.",
+    "Der Ministerpräsident sprach mit dem Bürgermeister.",
+    "Der Eintritt ist frei, Einlass ab 19 Uhr.",
+    "Die Mitglieder zahlen 5 Euro monatlich.",
+    "Der Kurs hat 30 Unterrichtseinheiten.",
+    "Die Wohnfläche beträgt 85 Quadratmeter, das Grundstück 450 Quadratmeter.",
 ]
 
 [[case]]

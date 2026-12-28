@@ -116,6 +116,11 @@ plural = "angstroms"
 length = true
 
 [[unit]]
+printed = ["ft-lb", "ft-lbs", "ft·lb", "ft⋅lb"]
+singular = "foot-pound"
+plural = "foot-pounds"
+
+[[unit]]
 printed = ["ft"]
 singular = "foot"
 plural = "feet"
@@ -451,6 +456,26 @@ plural = "milliwatts"
 printed = ["µW", "μW"]
 singular = "microwatt"
 plural = "microwatts"
+
+[[unit]]
+printed = ["Ah"]
+singular = "ampere hour"
+plural = "ampere hours"
+
+[[unit]]
+printed = ["mAh"]
+singular = "milliampere hour"
+plural = "milliampere hours"
+
+[[unit]]
+printed = ["Wp"]
+singular = "watt peak"
+plural = "watts peak"
+
+[[unit]]
+printed = ["kWp"]
+singular = "kilowatt peak"
+plural = "kilowatts peak"
 
 [[unit]]
 printed = ["kW"]

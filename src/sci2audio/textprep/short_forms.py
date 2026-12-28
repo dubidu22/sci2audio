@@ -41,7 +41,7 @@ _OPEN = {
         r"\s\d{1,2}(?:[:.]\d\d)?\s?(?:[\u2013-]|bis)\s?\d{1,2}(?:[:.]\d\d)?\s?(?:h|Uhr)(?!\w)"
     ),
 }
-_AND = {"en": "to|and|or|through|until", "de": "bis|und|oder"}
+_AND = {"en": "to|and|or|through|until", "de": r"bis|und|oder|u\."}
 # a date between two days of a list: "Mo., 5.3., und Di."
 _DATE = {
     "en": r"\d{1,2}(?:/\d{1,2})?",
@@ -170,6 +170,48 @@ _RATIO_NAMED = {
 _SPACED_COLON = re.compile(r"(?<=\w)\s:\s(?=\w)")
 
 
+# a unit that a word earlier in its sentence settles: knots of a wind, kilobases of a gene (#2944)
+_SETTLED: dict[str, tuple[tuple[re.Pattern[str], re.Pattern[str], str], ...]] = {
+    "en": (
+        (
+            re.compile(
+                r"\b(?:[Ww]inds?|[Gg]usts?|[Ss]peeds?|[Ss]ailed|[Ss]teamed|[Cc]ruis\w+)(?!\w)[^;!?\n]{0,80}"
+            ),
+            re.compile(r"(?<=\d)\skts?(?![\w/])"),
+            " knots",
+        ),
+        (
+            re.compile(
+                r"\b(?:[Gg]enes?|[Gg]enomes?|DNA|[Cc]hromosomes?|chr\.|[Pp]lasmids?|[Dd]eletions?|exons?"
+                r"|introns?|locus|loci)(?!\w)[^;!?\n]{0,80}"
+            ),
+            re.compile(r"(?<=\d)\skb(?![\w/])"),
+            " kilobases",
+        ),
+    ),
+    "de": (
+        (
+            re.compile(
+                r"\b(?:[Ww]ind\w*|B\u00f6en?|[Ss]chiffe?|[Ff]ahrt|[Ff]\u00e4hrt|[Ll]\u00e4uft|[Tt]empo)(?!\w)"
+                r"[^;!?\n]{0,80}"
+            ),
+            re.compile(r"(?<=\d)\skn(?![\w/])"),
+            " Knoten",
+        ),
+    ),
+}
+
+
+def _settled_units(text: str, language: str) -> Iterator[ShortForm]:
+    for near, unit, said in _SETTLED[language]:
+        spans = {
+            found.span()
+            for place in near.finditer(text)
+            for found in unit.finditer(text, *place.span())
+        }
+        yield from (ShortForm(*span, said) for span in sorted(spans))
+
+
 def _spaced_ratios(text: str, language: str) -> Iterator[ShortForm]:
     if " : " not in text:
         return
@@ -221,7 +263,7 @@ _A_WORD_OF_IT = (
     r"(?:(?<=[(,;=<]\s)|(?<=\()|(?<=\bfrom\s)|(?<=\bcf\.\s)|(?<=\bcompare\s)|(?<=\band\s))"
     r"(?P<short>{name}\.)(?=\s(?!(?:and|or|of|is|was|by|in|at|to|from|long|north|south)(?!\w))[a-z])"
 )
-_ENGLISH = (
+_ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
     *((re.compile(_A_WORD_OF_IT.format(name=name)), said) for name, said in _LANGUAGES.items()),
     (re.compile(r"\b\d+(?:st|nd|rd|th)\s(?P<short>St\.)(?=\s[a-z]|,|\Z)"), "Street"),  # "42nd St."
     # studies, regiments, kitchens and farms (#2939)
@@ -294,6 +336,53 @@ _ENGLISH = (
     (re.compile(r"\b(?:[Tt]he|in)\s(?P<short>vol\.)(?=\sof\s(?:the|an?)\s)"), "volume"),
     (re.compile(r"\b(?:[Tt]he|in)\s(?P<short>dia\.)(?=\sof\s)"), "diameter"),
     (re.compile(r"(?<=\d)\smi(?P<short>\.)(?=\s(?:[NS]{1,2}[EW]|[NSEW]|[EW][NS][EW])\sof\s)"), ""),
+    # ships, genes, offices and family trees (#2944)
+    (re.compile(r"(?<=\bper\s)yr(?P<short>\.)(?=\s[a-z])"), ""),
+    (re.compile(r"(?<=\d)\s(?P<short>in\.)(?=\sper\s|\sof\s(?:rain|snow|water)(?!\w))"), "inches"),
+    (re.compile(r"(?<![\w.])(?P<short>[Cc]hr\.)(?=\s?(?:\d{1,2})(?:[pq]|\b))"), "chromosome"),
+    (re.compile(r"(?<![\w.])(?P<short>chr\.\s?)(?=[XY](?:[pq]|\b))"), "chromosome "),
+    (re.compile(r"(?<=\d)(?P<short>\sac\.)(?=\s(?:in|of|and)\s|[,;)])"), " acres"),
+    *(
+        (
+            re.compile(
+                rf"\b(?:[Ii]n|[Ss]ince|[Uu]ntil|[Bb]y|[Ff]rom|and|to)\s(?P<short>{short}\.)(?=\s[a-z])"
+            ),
+            month,
+        )
+        for short, month in (
+            ("Jan", "January"),
+            ("Feb", "February"),
+            ("Apr", "April"),
+            ("Aug", "August"),
+            ("Sept?", "September"),
+            ("Oct", "October"),
+            ("Nov", "November"),
+            ("Dec", "December"),
+        )
+    ),
+    *(
+        (re.compile(rf"\b[Tt]he\s(?P<short>{short}\.)(?=\s(?:{after})(?!\w))"), said)
+        for short, after, said in (
+            ("max", "is|was|of", "maximum"),
+            ("min", "is|was|of", "minimum"),
+            ("co", "is|was|has|had|will|grew|made", "company"),
+            ("dept", "is|was|has|had|chair|head|of", "department"),
+            ("anon", "reviewers?|referees?|author|reader", "anonymous"),
+        )
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>repr\.)(?=\s(?:in|by|from|as)\s)"), "reprinted"),
+    (
+        re.compile(
+            r"\b(?:[Tt]heir|[Hh]is|[Hh]er|[Aa]|[Tt]he|only|eldest|youngest)\s(?P<short>dau\.\s)(?=[A-Z][a-z])"
+        ),
+        "daughter ",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Tt]heir|[Hh]is|[Hh]er|[Aa]|[Tt]he|only|eldest|youngest)\s(?P<short>dau\.)(?=\sof\s)"
+        ),
+        "daughter",
+    ),
     # doses, roads, vases and grammar (#2941)
     (
         re.compile(
@@ -742,7 +831,7 @@ _FORMER = (
     r"|\w*[Kk]anzler(?:in)?|\w*[Pp]räsident(?:in)?|Staatssekretär(?:in)?)\s"
 )
 _ON_A_DATE = r"(?=\s\d{1,2}\.\s?(?:\d{1,2}\.|Jan|Feb|März|Apr|Mai|Jun|Jul|Aug|Sep|Okt|Nov|Dez))"
-_GERMAN = (
+_GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
     # "Anf. Mai", "Anf. 2020", "Anf. der 1990er Jahre"; "bes. für Kinder" (#2935)
     (
         re.compile(
@@ -786,6 +875,79 @@ _GERMAN = (
         ),
         "Patientin",
     ),
+    # offices, houses, clubs and the book trade (#2944)
+    (
+        re.compile(
+            r"\b(?:[Ee]s|[Ee]r|[Dd](?:as|er)\s[A-Z\u00c4\u00d6\u00dc]\w+)\s(?P<short>ersch\.)"
+            r"(?=\s(?:in\s|im\s)?(?:1[5-9]|20)\d\d(?!\d))"
+        ),
+        "erschien",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>nachgedr\.)(?!\w)"), "nachgedruckt"),
+    (re.compile(r"(?<![\w.])(?P<short>ungedr\.)(?!\w)"), "ungedruckt"),
+    (re.compile(r"\b(?:[Dd]ie|[Dd]er|[Ee]ine[rn]?)\s(?P<short>Vorl\.)(?=\s[a-z])"), "Vorlesung"),
+    (
+        re.compile(
+            r"(?:\b(?:[Aa]nz|Z)ahl|\bAnteil|%|\bProzent)\s(?P<short>d\.\s)(?=[A-Z\u00c4\u00d6\u00dc]\w{2,}|[a-z]+n\s[A-Z\u00c4\u00d6\u00dc])"
+        ),
+        "der ",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>i\.\s?d\.\s)"
+            r"(?=(?:N\u00e4he|Stadt|Schweiz|T\u00fcrkei|Schule|Klinik|Kirche|Praxis|Literatur|Forschung|Mitte|Nacht|Woche)(?!\w))"
+        ),
+        "in der ",
+    ),
+    *(
+        (
+            re.compile(
+                rf"\b(?:[Ii]m|[Aa]b|[Ss]eit|[Bb]is|[Ee]nde|[Aa]nfang|[Mm]itte)\s(?P<short>{short}\.)(?=\s[a-z\u00e4\u00f6\u00fc])"
+            ),
+            month,
+        )
+        for short, month in (
+            ("Jan", "Januar"),
+            ("Febr?", "Februar"),
+            ("Apr", "April"),
+            ("Aug", "August"),
+            ("Sept?", "September"),
+            ("Okt", "Oktober"),
+            ("Nov", "November"),
+            ("Dez", "Dezember"),
+        )
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>heir\.)(?=\s(?:\d{4}|am\s|in\s|im\s))"), "heiratete"),
+    (
+        re.compile(r"\d(?::|\szu\s)\d{1,2}\s(?P<short>i\.\s?E\.)(?!\w)"),
+        "im Elfmeterschie\u00dfen",
+    ),
+    (re.compile(r"(?<=\d\s[mcd]m\s)(?P<short>gr\.)(?!\w)"), "gro\u00df"),
+    (re.compile(r"(?<=\d\sm\s)(?P<short>gr\.)(?!\w)"), "gro\u00df"),
+    (re.compile(r"\b(?:wurde|worden|\d{4})\s(?P<short>gegr\.)(?!\s\d|\w)"), "gegr\u00fcndet"),
+    (re.compile(r"\b(?:ist|sind|bereits|war|waren)\s(?P<short>vergr\.)(?!\w)"), "vergriffen"),
+    (re.compile(r"(?<=\d\s)(?P<short>Ex\.)(?=\s[a-z]|[,;)]|\s*\Z)"), "Exemplare"),
+    (re.compile(r"(?<![\w.])(?P<short>Min\.-Pr\u00e4s\.)(?!\w)"), "Ministerpr\u00e4sident"),
+    (
+        re.compile(r"\b(?:[Dd]e[rmn]|[Zz]um|[Vv]om)\s(?P<short>Bgm\.)(?!\w|\s[A-Z])"),
+        "B\u00fcrgermeister",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Dd]e[rmn]|[Zz]um|[Vv]om)\s(?P<short>Bgm\.\s)(?=[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc])"
+        ),
+        "B\u00fcrgermeister ",
+    ),
+    (re.compile(r"\b(?:[Dd]e[rmn]|[Ff]reier)\s(?P<short>Eintr\.)(?=\s[a-z])"), "Eintritt"),
+    (re.compile(r"(?<![\w.])(?P<short>Einl\.)(?=\s(?:ab|um|ist)\s)"), "Einlass"),
+    (
+        re.compile(r"\b(?:[Dd]ie|[Aa]lle|[Uu]nsere|[Vv]iele)\s(?P<short>Mitgl\.)(?=\s[a-z])"),
+        "Mitglieder",
+    ),
+    (re.compile(r"(?:\u20ac|\bEUR|\bEuro)\s(?P<short>mtl\.)(?!\w)"), "monatlich"),
+    (re.compile(r"(?<!\b1\s)(?<=\d\s)(?P<short>UE)(?!\w)"), "Unterrichtseinheiten"),
+    (re.compile(r"(?<![\w.])(?P<short>Wfl\.)(?!\w)"), "Wohnfl\u00e4che"),
+    (re.compile(r"(?<![\w.])(?P<short>Gr(?:un)?dst\.)(?!\w)"), "Grundst\u00fcck"),
     # court, church, museum, grammar, kitchen and sport (#2941)
     (re.compile(r"(?<=\d\s)(?P<short>EW)(?![\w/])"), "Einwohner"),
     (
@@ -1828,6 +1990,7 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
             found.append(ShortForm(*match.span("short"), words.capitalize() if capital else words))
     if language in ("en", "de"):
         found += _spaced_ratios(text, language)
+        found += _settled_units(text, language)
         found += _hyphens_read_to(text, language)
         for match in _SECTIONS.finditer(text):
             starts = _SENTENCE_START.search(text[max(0, match.start() - 2) : match.start()])
@@ -1860,7 +2023,7 @@ def _unit_stop() -> re.Pattern[str]:
         form
         for unit in (listed.units if listed else ())
         for form in unit.printed
-        if form.isalpha() and len(form) > 1 and not unit.per_only
+        if form.replace("-", "").isalpha() and len(form) > 1 and not unit.per_only
     }
     names = "|".join(sorted(forms, key=len, reverse=True))
     # ... before a comma, and before any noun after a hyphen: "10-yr. Treasuries" (#2941)

@@ -1460,6 +1460,8 @@ def _counts(
         last = run[-1]
         if len(run) == 1 and int(last.group()) % 100 == 0:
             continue  # "1000", "1200": read right as a year and as a number
+        if _hours_of_a_clock(text, run):
+            continue
         judged = _judged(removed, text_before(text, run[0].start()), last)
         if judged is None:
             continue
@@ -1479,6 +1481,22 @@ def _counts(
             reason = f'"{number}" read as a number, not a year'
             found.append(Candidate(*match.span(), words, reason))
     return found
+
+
+# "arrived at 1745 hrs", "from 1615 to 1745 hrs": a time of day, no count (#2944)
+_CLOCK_BEFORE = re.compile(
+    r"\b(?:[Aa]t|[Uu]ntil|[Tt]ill|[Ff]rom|[Bb]etween|\d{4}\s(?:to|and|or)|\d{4}\s?[\u2013-])\s?\Z"
+)
+_CLOCK_AFTER = re.compile(r"\s?(?:hrs?\b\.?|hours\b|h\b)(?!\s(?:of|per)\b)")
+_CLOCK = re.compile(r"(?:[01]\d|2[0-4])[0-5]\d")
+
+
+def _hours_of_a_clock(text: str, run: list[re.Match[str]]) -> bool:
+    return (
+        all(_CLOCK.fullmatch(number.group()) for number in run)
+        and _CLOCK_AFTER.match(text, run[-1].end()) is not None
+        and _CLOCK_BEFORE.search(text_before(text, run[0].start())) is not None
+    )
 
 
 def _unit_glued_at(text: str) -> Callable[[int], bool]:
