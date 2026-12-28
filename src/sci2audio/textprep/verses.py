@@ -1,7 +1,9 @@
 """Bible verses: "John 3:16" is "John 3, 16", no ratio, and "Joh 3,16" "Johannes 3, 16", no
 decimal (#2668). Only after the name of a book. A short form that is also a common word or a
-name is not listed: English "Col" (a column), "Ex", "Rev", "Num" and "Dan", German "Am", "Mal",
-"Ri" and "Dan"; German "Gen" and "Ex" count with their full stop only (#2880)."""
+name is not listed: English "Col" (a column) and "Num", German "Am", "Mal",
+"Ri" and "Dan"; English "Ex", "Rev" and "Dan" and German "Gen" and "Ex" count with their
+full stop only (#2880, #2972), the German two without it where the text refers to a place
+("siehe Gen 1,1"), and "Phys. Rev. 21:1" is a journal."""
 
 from __future__ import annotations
 
@@ -42,12 +44,26 @@ _PARTS = {
     },
 }
 _WHOLE = {
-    "en": ("Mark", "Luke", "John", "Acts", "Job", "Daniel", "Colossians", "Titus", "Revelation"),
-    "de": ("Genesis", "Exodus", "Hiob", "Ijob", "Daniel", "Titus", "Psalmen"),
+    "en": (
+        "Mark",
+        "Luke",
+        "John",
+        "Acts",
+        "Job",
+        "Daniel",
+        "Colossians",
+        "Titus",
+        "Revelation",
+        "Qur['\u2019]an",
+        "Quran",
+        "Koran",
+        "Surah?",
+    ),
+    "de": ("Genesis", "Exodus", "Hiob", "Ijob", "Daniel", "Titus", "Psalmen", "Koran", "Sure"),
 }
 # short only with a full stop: "Gen. 1,1", but "das Gen 1,1 kb lang" (#2880)
 _DOTTED = {
-    "en": {},
+    "en": {"Ex": "Exodus", "Rev": "Revelation", "Dan": "Daniel"},  # #2972
     "de": {
         "Gen": "Genesis",
         "Ex": "Exodus",
@@ -74,7 +90,12 @@ class Verse(NamedTuple):
 def _pattern(language: str) -> re.Pattern[str]:
     short, parts = _SHORT[language], _PARTS[language]
     dotted = _DOTTED[language]
-    only_with_stop = rf"|(?P<dotted>{'|'.join(dotted)})\." if dotted else ""
+    only_with_stop = rf"|(?<![a-z]\.\s)(?P<dotted>{'|'.join(dotted)})\."
+    if language == "de":  # "das Gen 1,1 kb lang" is no Genesis
+        only_with_stop += (
+            r"|(?:(?<=[Ss]iehe\s)|(?<=[Vv]gl\.\s)|(?<=[Vv]ergleiche\s)|(?<=und\s)|(?<=[;(]\s)|(?<=\())"
+            r"(?P<referred>Gen|Ex)(?=\s\d+,\d+(?:[\u2013-]\d+)?(?:[;).]|\s(?:und|bis)\s|\s*\Z))"
+        )
     moses = r"|[1-5]\.\sMose" if language == "de" else ""
     whole = sorted({*_WHOLE[language], *short.values()}, key=len, reverse=True)
     pair = rf"[1-9]\d{{0,2}}{_MARK[language]}[1-9]\d{{0,2}}"
@@ -91,8 +112,8 @@ def verses(text: str, language: str) -> Iterator[Verse]:
         return
     names = _SHORT[language] | _PARTS[language] | _DOTTED[language]
     for match in _pattern(language).finditer(text):
-        dotted = match.groupdict().get("dotted")
-        kind = "short" if match["short"] else "dotted" if dotted else "part"
+        kinds = ("short", "dotted", "referred", "part")
+        kind = next((kind for kind in kinds if match.groupdict().get(kind)), "part")
         start, end = match.span(kind)
         if start >= 0 and text[end] == ".":
             end += 1

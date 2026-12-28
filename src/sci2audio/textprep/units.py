@@ -231,6 +231,15 @@ _LAST_DECIMAL = re.compile(r"(?<=[\^\u2212-])[0-9]+[.,][0-9]+\Z")  # one that en
 _NUMBER_HERE = "\0"  # in a reading: where a decimal power's number stands inside its compound
 _PLAIN_POWER = re.compile(r"[23]")  # "5 m2": a superscript the PDF gave as a plain digit
 _PLAIN_NEGATIVE = re.compile(rf"[{_MINUS}]([123])")  # "m s-1", after another unit only
+# ... and after a first unit that such a power is common on, unless the "1" starts a second
+# amount ("5 min-1 h"): "1650 cm-1", "5 s-1", "10^5 M-1 s-1"; "5 m-1" stays (#2973)
+_RECIPROCAL = frozenset({
+    *("cm", "mm", "nm", "\u00b5m", "\u03bcm", "s", "ms", "min", "h", "d", "yr", "K", "kg", "mol"),
+    *("M", "mM", "\u00b5M", "\u03bcM", "nM", "mL", "ml", "L"),
+})  # fmt: skip
+_FIRST_NEGATIVE = re.compile(
+    rf"[{_MINUS}](1)(?![{_MINUS}\w\u2013/]|[.,]\d|\s(?:[cmk]?m|h|min|s|d|k?g|m?[Ll])(?![{_MINUS}\w]))"
+)
 # the word right before a number; an abbreviation's glued to it too, which only a number kept
 # after its full stop (`_numbers`) has: "Abb.452,5 m" is a label's, as "Abb. 452,5 m" (#2172)
 _WORD_BEFORE = re.compile(r"([^\W\d_][\w.]*)(?:\s+|(?<=\.))\Z")
@@ -801,8 +810,16 @@ _REFERENCE = re.compile(
 _GUILDERS = re.compile(r"fl\.\s(?:[a-z\u00e4\u00f6\u00fc]|\d+\s(?:kr|Kr|x|\u00df))")
 
 
+# "5 nm off the coast" (#2972)
+_AT_SEA = re.compile(
+    r"nm\s(?:off(?:shore)?(?!\w)|(?:from|(?:north|south|east|west)\w*\sof)\s(?:the\s)?(?:coast|shore|port|harbou?r))"
+)
+
+
 def _is_no_unit(text: str, number: int, start: int, language: str) -> bool:
-    """True if the letters at `start` are a clause or old money."""
+    """True if the letters at `start` are a clause, old money or miles at sea."""
+    if language == "en" and _AT_SEA.match(text, start):
+        return True
     if _CLAUSE.match(text, start):
         return _REFERENCE.search(text, max(0, number - 12), number) is not None
     return language == "de" and _GUILDERS.match(text, start) is not None
@@ -961,6 +978,27 @@ _REAGENT = (
 _MOLAR = re.compile(rf"(?<=\d)[ \u00a0](?P<unit>M)(?=[ \u00a0]{_REAGENT}(?![^\W\d_]))")
 
 
+# "10^5 M\u207b\u00b9 s\u207b\u00b9", how fast molecules bind: "M" is no million here (#2973)
+_INVERSE = r"(?:\u207b\u00b9|\^[-\u2212]1|\^\{[-\u2212]1\}|[-\u2212]1)"
+_THIN = "[ \u00a0\u202f\u2009]"
+_PER_MOLAR = re.compile(
+    rf"(?<=[\d\u2070\u00b9\u00b2\u00b3\u2074-\u2079\}}])"
+    rf"(?P<gap>{_THIN}?)"
+    rf"(?P<unit>M{_INVERSE})"
+    rf"(?:(?:{_THIN}|[\u00b7\u22c5])?(?P<next>s|cm|min|h){_INVERSE})?"
+    r"(?![\w\u207a\u207b^/]|[.,]\d)"
+)
+
+
+def _per_molar(text: str, table: _Table) -> Iterator[Reading]:
+    per = table.words.words["per"]
+    for found in _PER_MOLAR.finditer(text):
+        said = f"{per} molar"
+        if found["next"]:
+            said += f" {per} {table.by_form[found['next']].singular}"
+        yield _reads(found.start("unit"), found.end(), said if found["gap"] else f" {said}")
+
+
 def _molar(text: str) -> Iterator[Reading]:
     """Each "M" after a number and before a reagent: "1 M NaOH" is "1 molar NaOH" (#2694)."""
     for found in _MOLAR.finditer(text):
@@ -975,6 +1013,7 @@ def _found(text: str, table: _Table, editions: bool = False) -> Iterator[Reading
         *shares,
         *_pressures(text, table),
         *_molar(text),
+        *_per_molar(text, table),
     ]
     yield from listed
     units_found: list[tuple[int, int]] = [(reading.start, reading.end) for reading in listed]
@@ -1606,6 +1645,7 @@ _PEOPLE_BEFORE = re.compile(
 # ... or after "ab", "M =" or a range, where no energy is told: "ab 18 J.", "18-65 J." (#2832)
 _AGE_LIKELY = re.compile(
     r"(?:(?<!\w)(?:[Aa]b|[Uu]nter|[Üü]ber|[Bb]is|[Mm]it|[Nn]ach|[Ss]eit|[Vv]or)\s+|(?<!\w)(?:M|MW|Mdn)\s?=\s?"
+    r"|(?<!\w)(?:Median|Mittel|Durchschnitt|Schnitt)\s"
     r"|(?<![\w.,])[1-9]\d\s?[\u2013-]\s?)\Z"
 )
 _ENERGY = re.compile(
@@ -2011,6 +2051,12 @@ def _term(
         return None  # "cm⁻¹²", "s⁻⁵:3": never the unit without its power
     elif not first and (found := _PLAIN_NEGATIVE.match(text, end)):
         power, end = -int(found.group(1)), found.end()
+    elif (
+        match.group() in _RECIPROCAL
+        and text[position - 1 : position] != "("  # "3 J/(kg-1)" is left as printed
+        and (found := _FIRST_NEGATIVE.match(text, end))
+    ):
+        power, end = -1, found.end()
     elif (unit.length or (per and match.group() == "s")) and (
         found := _PLAIN_POWER.match(text, end)
     ):

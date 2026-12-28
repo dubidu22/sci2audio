@@ -13475,6 +13475,97 @@ expected = [
 ]
 
 [[case]]
+id = "de-a-plain-minus-one-after-a-single-unit"
+audit = 0
+issue = 2973
+language = "de"
+goal = "A raised minus one that a PDF gave as plain digits is pro its unit, a median of years no energy (#2973)."
+blocks = [
+    { kind = "paragraph", text = "Die Bande bei 1650 cm-1 ist breit." },
+    { kind = "paragraph", text = "Eine Rate von 5 s-1 und 3 min-1 trat auf." },
+    { kind = "paragraph", text = "Es enthielt 5 mg L-1 und 3 g kg-1." },
+    { kind = "paragraph", text = "Es lief mit 5 m s-1 dort." },
+    { kind = "paragraph", text = "Es ist 2 × 10^5 M⁻¹ s⁻¹ und 5 M-1 s-1." },
+    { kind = "paragraph", text = "Zwischen 1600-1700 cm-1 ist sie breit." },
+    { kind = "paragraph", text = "Die HR lag nach im Median 3,4 J." },
+    { kind = "paragraph", text = "Die Energie betrug im Mittel 5 J." },
+    { kind = "paragraph", text = "Er promovierte 1998 summa c. l. in Köln." },
+    { kind = "paragraph", text = "Er promovierte magna c. l." },
+]
+expected = [
+    "Die Bande bei 1650 pro Zentimeter ist breit.",
+    "Eine Rate von 5 pro Sekunde und 3 pro Minute trat auf.",
+    "Es enthielt 5 Milligramm pro Liter und 3 Gramm pro Kilogramm.",
+    "Es lief mit 5 Meter pro Sekunde dort.",
+    "Es ist 2 mal 10 hoch 5 pro molar pro Sekunde und 5 pro molar pro Sekunde.",
+    "Zwischen 1600 bis 1700 pro Zentimeter ist sie breit.",
+    "Die HR lag nach im Median 3 Komma 4 Jahre.",
+    "Die Energie betrug im Mittel 5 Joule.",
+    "Er promovierte 19 hundert 98 summa cum laude in Köln.",
+    "Er promovierte magna cum laude.",
+]
+
+[[case]]
+id = "de-verses-of-genesis-and-exodus"
+audit = 0
+issue = 2972
+language = "de"
+goal = "A chapter and verse after siehe is no decimal, a gene keeps its length (#2972)."
+blocks = [
+    { kind = "paragraph", text = "Siehe Gen 1,1 und Ex 3,14." },
+    { kind = "paragraph", text = "Siehe 1 Kor 13,4 und Offb 21,1." },
+    { kind = "paragraph", text = "Siehe Ps 23 und Röm 8,28 f." },
+    { kind = "paragraph", text = "Das Gen 1,1 kb lang ist und das Gen 1,5 auch." },
+    { kind = "paragraph", text = "Der hl. Paulus und die hll. Peter und Paul." },
+    { kind = "paragraph", text = "Die Hll. Drei Könige kamen." },
+    { kind = "paragraph", text = "Bf. Müller und Ebf. Huber trafen P. Karl." },
+    { kind = "paragraph", text = "Es war Psalm 23 und Ps 23." },
+]
+expected = [
+    "Siehe Genesis 1, 1 und Exodus 3, 14.",
+    "Siehe 1 Korinther 13, 4 und Offenbarung 21, 1.",
+    "Siehe Psalm 23 und Römer 8, 28 f.",
+    "Das Gen 1 Komma 1 kb lang ist und das Gen 1 Komma 5 auch.",
+    "Der heilige Paulus und die heiligen Peter und Paul.",
+    "Die Heiligen Drei Könige kamen.",
+    "Bf. Müller und Erzbischof Huber trafen P. Karl.",
+    "Es war Psalm 23 und Psalm 23.",
+]
+
+[[case]]
+id = "de-short-forms-of-shipping-knitting-and-art"
+audit = 0
+issue = 2972
+language = "de"
+goal = "Miles at sea, coordinates, stitches and drawings are read in full (#2972)."
+blocks = [
+    { kind = "paragraph", text = "Das Schiff lag 5 sm vor der Küste." },
+    { kind = "paragraph", text = "Es fuhr mit 12 kn nach Norden." },
+    { kind = "paragraph", text = "Es lag auf 5° n. Br. und 7° w. L. im Sturm." },
+    { kind = "paragraph", text = "Der Wert liegt bei 5 sm." },
+    { kind = "paragraph", text = "Er kam auf Pl. 3 und Rg. 5." },
+    { kind = "paragraph", text = "Den Ofen auf Gas St. 3 stellen." },
+    { kind = "paragraph", text = "Man stricke 5 M. re. und 3 M. li. dann." },
+    { kind = "paragraph", text = "In der 5. R. 3 M. abn. und wenden." },
+    { kind = "paragraph", text = "Das Werk BWV 1001 und Hob. I:5." },
+    { kind = "paragraph", text = "Das Bild, Öl a. Lw., 50 x 70 cm." },
+    { kind = "paragraph", text = "Das Blatt, Bleist. a. Pap., sign. u. dat. 1920." },
+]
+expected = [
+    "Das Schiff lag 5 Seemeilen vor der Küste.",
+    "Es fuhr mit 12 Knoten nach Norden.",
+    "Es lag auf 5 Grad nördlicher Breite und 7 Grad westlicher Länge im Sturm.",
+    "Der Wert liegt bei 5 sm.",
+    "Er kam auf Platz 3 und Rang 5.",
+    "Den Ofen auf Gas Stufe 3 stellen.",
+    "Man stricke 5 Maschen rechts und 3 Maschen links dann.",
+    "In der fünften Reihe 3 Maschen abnehmen und wenden.",
+    "Das Werk BWV 1001 und Hoboken I:5.",
+    "Das Bild, Öl auf Leinwand, 50 mal 70 Zentimeter.",
+    "Das Blatt, Bleistift auf Papier, signiert und datiert 19 hundert 20.",
+]
+
+[[case]]
 id = "de-short-forms-of-laws-and-papers"
 audit = 0
 issue = 2970
