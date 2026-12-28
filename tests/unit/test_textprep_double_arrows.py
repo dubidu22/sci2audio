@@ -736,6 +736,7 @@ _NAMES = ["A derivation ends.", "A self-\nderivation ends.", "A deriv\u200bation
 @example("A self-\nderivation ends.", "So S ∗⇒ NP.", "en")  # the word split at a line end
 @example("A deriv\u200bation ends.", "So S ∗⇒ NP.", "en")
 @example("Eine Ablei\u200btung endet.", "Also S ∗⇒ NP.", "de")
+@example("Eine Ablei\u200btung endet.", "A ∗⇒[1]=>⇒⇒[1]AAAA", "de")
 def test_the_signal_reads_the_same_on_a_second_run(names: str, text: str, language: str) -> None:
     """The signal is searched as a second run reads the block (#845)."""
     first, second = runs_in_a_derivation(text, language, names)
