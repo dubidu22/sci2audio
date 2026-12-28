@@ -15162,6 +15162,21 @@ expected = [
 ]
 
 [[case]]
+id = "two-dates-joined-by-a-figure-dash"
+audit = 0
+issue = 2967
+language = "en-GB"
+goal = "A figure dash between two slash dates is the dash of a range, no minus sign (#2967)."
+blocks = [
+    { kind = "paragraph", text = "It ran 03/02/2019‒05/02/2019 there." },
+    { kind = "paragraph", text = "It ran 03/02/2019 ‒ 05/02/2019 there." },
+]
+expected = [
+    "It ran 3 February 2019 to 5 February 2019 there.",
+    "It ran 3 February 2019 to 5 February 2019 there.",
+]
+
+[[case]]
 id = "statistics-with-full-stops"
 audit = 0
 issue = 2965

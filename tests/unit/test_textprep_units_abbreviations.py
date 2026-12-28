@@ -739,15 +739,17 @@ def _digits(text: str) -> str:
 
 
 @given(unit_documents())
+@example(make_document([(BlockKind.PARAGRAPH, "5 5 mg/kg, e.g. 5mg^25")]))  # #2967
 def test_no_step_adds_or_moves_a_digit(document: Document) -> None:
-    """Replacements hold no digit; `units` removes only the digits of a unit's power, and
-    `abbreviations` never touches one."""
+    """Replacements hold no digit but those of a power above 3, which `units` reads with its
+    number ("to the power of 25", #2176); `units` removes only the digits of a unit's power,
+    and `abbreviations` never touches one."""
     for edit in ABBREVIATIONS.find(document, EN) + UNITS.find(document, EN):
-        assert not _digits(edit.replacement), edit
         removed = document.blocks[edit.span.block].text[edit.span.start : edit.span.end]
         if edit.step == "abbreviations":
-            assert not _digits(removed), edit
+            assert not _digits(removed) + _digits(edit.replacement), edit
         else:
+            assert _digits(edit.replacement) in ("", _digits(removed)), edit
             assert removed[:1] not in "0123456789", edit  # never the number itself
 
 
