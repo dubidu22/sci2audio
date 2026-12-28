@@ -14949,6 +14949,21 @@ expected = [
 ]
 
 [[case]]
+id = "en-two-rules-for-one-short-form"
+audit = 0
+issue = 2925
+language = "en"
+goal = "Two rules that read the same 'c.' make one reading, and the step does not fail."
+blocks = [
+    { kind = "paragraph", text = "It had c. 1500 people, approx. half of them farmers." },
+    { kind = "paragraph", text = "A town of c. 1800 inhabitants, c. 2000 years old." },
+]
+expected = [
+    "It had circa 1500 people, approximately half of them farmers.",
+    "A town of circa 1800 inhabitants, circa 2000 years old.",
+]
+
+[[case]]
 id = "en-a-citation-with-a-roman-chapter-or-section"
 audit = 0
 issue = 2892
