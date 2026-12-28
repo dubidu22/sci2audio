@@ -13164,3 +13164,24 @@ expected = [
     "Die Summe x1 plus und so weiter plus xn ist 5.",
     "Na ja ... da war er (...) in der Tat.",
 ]
+
+[[case]]
+id = "de-jahrespaare-mit-u-baende-und-anlagen"
+audit = 0
+issue = 2912
+language = "de"
+goal = "Jahre mit u. verbunden, Statist. nach Lt., Bände, Patienten und Anlagen (#2912)"
+blocks = [
+    { kind = "paragraph", text = "Zwischen 1933 u. 1945 lebte er dort. Von 1920 u. 1930 ist die Rede." },
+    { kind = "paragraph", text = "Lt. Statist. Bundesamt sind es viele." },
+    { kind = "paragraph", text = "Es sind 12 Bde. in 2 Bdn. erschienen." },
+    { kind = "paragraph", text = "Etwa 30 % der Pat. kamen, die Pat. wurden befragt." },
+    { kind = "paragraph", text = "Siehe Anl. 3 und die Anl. zu § 3, in Anl. zu investieren." },
+]
+expected = [
+    "Zwischen 19 hundert 33 und 19 hundert 45 lebte er dort. Von 19 hundert 20 und 19 hundert 30 ist die Rede.",
+    "Laut Statistischem Bundesamt sind es viele.",
+    "Es sind 12 Bände in 2 Bänden erschienen.",
+    "Etwa 30 Prozent der Patienten kamen, die Patienten wurden befragt.",
+    "Siehe Anlage 3 und die Anlage zu § 3, in Anl. zu investieren.",
+]

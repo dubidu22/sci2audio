@@ -244,9 +244,9 @@ _NUMBER_OR_HUNDREDS_BEFORE = re.compile(r"\d(?: hundert)?\s*\Z")
 # a power's exponent counts too: "10⁶–1234" reads "10⁶ bis 1234" (#253)
 # and a year read in hundreds: "1500-1998" reads "15 hundert bis 1998" (#253)
 _RANGE_BEFORE = re.compile(r"(?:\d[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]{0,2}|\bUhr|\d hundert)\s*\Z")
-_JOINED_YEAR = re.compile(r"(?:\s*[\u2013\u2012\u2014-]\s*|\s+(?:und|oder|bis|bzw\.)\s+)\Z")
+_JOINED_YEAR = re.compile(r"(?:\s*[\u2013\u2012\u2014-]\s*|\s+(?:und|u\.|oder|bis|bzw\.)\s+)\Z")
 _JOINED_NEXT = re.compile(
-    r"(?:\s*[\u2013\u2012\u2014-]\s*|\s+(?:und|oder|bis|bzw\.)\s+)"
+    r"(?:\s*[\u2013\u2012\u2014-]\s*|\s+(?:und|u\.|oder|bis|bzw\.)\s+)"
     # a full stop or a comma after the run ends it ("Auflage 1998 und 1999.", #806), as ")"
     # does; a decimal ("1999,5") does not
     r"(?:1[1-9]\d\d|\d{1,2}\.\d{3})(?!\d|[.,]\d)"
@@ -314,7 +314,8 @@ def _is_year(
 _YEAR_OR_COUNT = range(1500, 2000)
 # a number, or a year a first run read in hundreds, joined on before this one
 _NUMBER_JOINED_ON = re.compile(
-    r"(?:\d hundert|(?P<digit>\d))(?:\s*[\u2013\u2012\u2014-]\s*|\s+(?:und|oder|bis|bzw\.)\s+)\Z"
+    r"(?:\d hundert|(?P<digit>\d))"
+    r"(?:\s*[\u2013\u2012\u2014-]\s*|\s+(?:und|u\.|oder|bis|bzw\.)\s+)\Z"
 )
 
 

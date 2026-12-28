@@ -15119,3 +15119,24 @@ expected = [
     "Samples with about 5 cells, with less than 10 cells or with plus or minus 3 cells.",
     "It was 5% weight per weight and 2 w/v.",
 ]
+
+[[case]]
+id = "en-within-significant-and-scenes"
+audit = 0
+issue = 2912
+language = "en"
+goal = "Within, with after a name's number, per year after an amount, significant, coefficients and a play's scenes (#2912)"
+blocks = [
+    { kind = "paragraph", text = "They relapsed w/in 6 months on an A100 w/ 80 GB and a GPT-4 w/ 8 heads, not 5 w/ 3." },
+    { kind = "paragraph", text = "It cost €3.4m p.a. in total and $3 million p.a. there." },
+    { kind = "paragraph", text = "It was sig. at the 5% level, was sig. (p < .05) and not sig. different, with a sig. effect at a sig. level." },
+    { kind = "paragraph", text = "The Gini coef. and the coefs. of variation rose w/in [4] days." },
+    { kind = "paragraph", text = "In Act III, sc. ii, l. 56, and Act IV, scene 1, he speaks, as in Act III, not in Act IIX, scene ii." },
+]
+expected = [
+    "They relapsed within 6 months on an A100 with 80 gigabytes and a GPT-4 with 8 heads, not 5 w/ 3.",
+    "It cost €3.4 million per year in total and $3 million per year there.",
+    "It was significant at the 5% level, was significant (p less than .05) and not significantly different, with a significant effect at a significance level.",
+    "The Gini coefficient and the coefficients of variation rose within days.",
+    "In Act 3, Scene 2, line 56, and Act 4, scene 1, he speaks, as in Act III, not in Act IIX, scene ii.",
+]
