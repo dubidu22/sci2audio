@@ -101,11 +101,25 @@ _TITLES = {
     "Col": "Colonel",
     "Lt": "Lieutenant",
     "Maj": "Major",
+    "Adm": "Admiral",
+}
+# titles no journal's name has, so they are read after a full stop or a citation too (#2960)
+_PLAIN_TITLES = {
+    "Supt": "Superintendent",
+    "Insp": "Inspector",
+    "Det": "Detective",
+    "Cpl": "Corporal",
+    "Pvt": "Private",
+    "Mme": "Madame",
+    "Mlle": "Mademoiselle",
 }
 _TITLED = (
     r"(?:(?<=[a-z,;(\u2014\u201c]\s)|(?<=[(\u201c])|(?<![^\n])|(?<=\bLt\.\s)|(?<=\bMaj\.\s)"
     r"|(?<=\bLieutenant\s)|(?<=\bMajor\s))(?P<short>{title}\.\s)(?!(?:Col|Gen)\.\s(?![A-Z]))"
     r"(?=(?:Col\.\s|Gen\.\s)?(?:[A-Z]\.\s?){{0,2}}[A-Z][\w'\u2019-]*[a-z](?!\w)(?!\.\s?[A-Z\d]|\s\d))"
+)
+_PLAINLY_TITLED = (
+    r"(?<![\w.])(?P<short>{title}\.\s)(?=(?:[A-Z]\.\s?){{0,2}}[A-Z][\w'\u2019-]*[a-z](?!\w))"
 )
 _TAKEN = r"(?=\s(?:[bt]\.i|q|p\.o|daily|twice|once|every))"
 # "the approx. date" is an adjective, "approx. 5 km" none
@@ -350,6 +364,87 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\b(?:[Tt]he|in)\s(?P<short>vol\.)(?=\sof\s(?:the|an?)\s)"), "volume"),
     (re.compile(r"\b(?:[Tt]he|in)\s(?P<short>dia\.)(?=\sof\s)"), "diameter"),
     (re.compile(r"(?<=\d)\smi(?P<short>\.)(?=\s(?:[NS]{1,2}[EW]|[NSEW]|[EW][NS][EW])\sof\s)"), ""),
+    # everyday words (#2960)
+    (re.compile(r"\b[Tt]he\s(?P<short>pop\.)(?=\sof\s)"), "population"),
+    (re.compile(r"\b[Tt]he\s(?P<short>trans\.)(?=\s(?:of|by|is|was)\s)"), "translation"),
+    (
+        re.compile(r"\b(?:[Tt]he|[Tt]his)\s(?P<short>para\.)(?=\s(?:of|on|is|was|above|below)\s)"),
+        "paragraph",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>med\.)(?=\s(?:schools?|students?|staff|history|records?|care)(?!\w))"
+        ),
+        "medical",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>usu\.)(?=\s[a-z(])"), "usually"),
+    (re.compile(r"(?<![\w.])(?P<short>occas\.)(?=\s[a-z(])"), "occasionally"),
+    (
+        re.compile(
+            r"\b(?:is|are|was|were|will|would|has|have|had|it|and|most)\s(?P<short>prob\.)(?=\s[a-z(])"
+        ),
+        "probably",
+    ),
+    (
+        re.compile(
+            r"\b(?:is|are|was|were|will|would|has|have|had|it|and|most)\s(?P<short>poss\.)(?=\s[a-z(])"
+        ),
+        "possibly",
+    ),
+    (
+        re.compile(r"\b(?:is|are|was|were|has\sbeen|have\sbeen)\s(?P<short>freq\.)(?=\s[a-z])"),
+        "frequently",
+    ),
+    (
+        re.compile(
+            r"\b(?:is|are|was|were|has\sbeen|have\sbeen)\s(?P<short>orig\.)(?=\s(?:\w+(?:ed|en|wn|lt|ld)|from|a|an|the|in|by)\s)"
+        ),
+        "originally",
+    ),
+    (re.compile(r"(?<![\w/])(?P<short>b/c)(?=\s(?!ratio|curve)[a-z])"), "because"),
+    (re.compile(r"(?<![\w/])(?P<short>w/in)(?=\s)"), "within"),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>abs\.)(?=\s(?:values?|errors?|differences?|zero|numbers?|risks?|temperatures?|terms|humidity)(?!\w))"
+        ),
+        "absolute",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>adj\.)(?=\s(?:values?|means?|models?|odds|rates?|p(?:-values?)?|r)(?!\w))"
+        ),
+        "adjusted",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>gen\.)(?=\s(?:managers?|rules?|public|ideas?|elections?|population|theory|practitioners?|hospitals?|assembly)(?!\w))"
+        ),
+        "general",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>corr\.)(?=\sauthors?(?!\w))"), "corresponding"),
+    (re.compile(r"(?<![\w.])(?P<short>corr\.)(?=\scoeff)"), "correlation"),
+    (re.compile(r"\b[Tt]he\s(?P<short>pct\.)(?=\sof\s)"), "percentage"),
+    (re.compile(r"\b[Tt]he\s(?P<short>nos\.)(?=\sof\s)"), "numbers"),
+    (re.compile(r"\b[Tt]he\s(?P<short>assoc\.)(?=\sof\s)"), "association"),
+    (
+        re.compile(
+            r"\b(?:[Tt]he|[Aa]n)\s(?P<short>assoc\.)(?=\s(?:editors?|professors?|directors?|members?)(?!\w))"
+        ),
+        "associate",
+    ),
+    (re.compile(r"\b(?:[Tt]he|[Aa])\s(?P<short>pres\.)(?=\sof\s)"), "president"),
+    (
+        re.compile(
+            r"\b(?:[Tt]he|[Aa])\s(?P<short>sec\.)(?=\sof\s(?:state|defen[cs]e|the\s(?:treasury|interior))(?!\w))"
+        ),
+        "secretary",
+    ),
+    (re.compile(r"\b[Tt]he\s(?P<short>ch\.)(?=\s(?:on|about)\s)"), "chapter"),
+    (re.compile(r"\b[Tt]he\s(?P<short>hist\.)(?=\sof\s)"), "history"),
+    (re.compile(r"\b[Tt]he\s(?P<short>geog\.)(?=\sof\s)"), "geography"),
+    (re.compile(r"(?<![\w.])(?P<short>Assoc\.\s)(?=Prof\b)"), "Associate "),
+    (re.compile(r"(?<![\w.])(?P<short>Asst\.\s)(?=Prof\b)"), "Assistant "),
+    (re.compile(r"[a-z],\s(?P<short>Esq\.)(?!\w)"), "Esquire"),
     # music, wards, words and weather (#2958)
     (re.compile(r"\b1-in-\d+-(?P<short>yr)(?!\w)"), "year"),
     (re.compile(r"\bmm\.\s\d[\d\s,\u2013-]*(?:and|&)\s(?P<short>m\.)(?=\s\d)"), "measure"),
@@ -613,6 +708,10 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
     *_SUNS["en"],
     *_PER_ONE["en"],
     *((re.compile(_TITLED.format(title=title)), f"{said} ") for title, said in _TITLES.items()),
+    *(
+        (re.compile(_PLAINLY_TITLED.format(title=title)), f"{said} ")
+        for title, said in _PLAIN_TITLES.items()
+    ),
     (re.compile(r"(?<![\w.])(?P<short>ca?\.)(?=\sAD\s\d)"), "circa"),
     (re.compile(rf"(?<![\w.])1\s(?P<short>tab\.){_TAKEN}"), "tablet"),
     (re.compile(rf"\d\s(?P<short>tabs?\.){_TAKEN}"), "tablets"),
@@ -1088,6 +1187,145 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
         ),
         "Patientin",
     ),
+    # everyday words after an article, and names (#2960)
+    (
+        re.compile(
+            r"(?<![\w.])(?<!Dr\.\s)(?<!Doktor\s)(?P<short>med\.)(?=\s(?!dent\.|vet\.|habil\.)[a-z\u00e4\u00f6\u00fc])"
+        ),
+        "medizinisch",
+    ),
+    *(
+        (
+            re.compile(
+                rf"\b(?:[Dd]ie|[Dd]er|[Ee]iner?|[Zz]ur|[Dd]ieser?|[Ii]hre[r]?|[Ss]einer?)\s(?P<short>{short}\.)(?=\s[a-z\u00e4\u00f6\u00fc(]|[,;)])"
+            ),
+            full,
+        )
+        for short, full in (
+            ("Entf", "Entfernung"),
+            ("Geschw", "Geschwindigkeit"),
+            ("Ges", "Gesellschaft"),
+            ("Zschr", "Zeitschrift"),
+            ("Ztg", "Zeitung"),
+            ("Slg", "Sammlung"),
+            ("Lfg", "Lieferung"),
+            ("Bibl", "Bibliothek"),
+            ("\u00dcbers", "\u00dcbersetzung"),
+        )
+    ),
+    *(
+        (
+            re.compile(
+                rf"\b(?:[Dd]er|[Dd]e[nm]|[Ii]m|[Vv]om|[Zz]um|[Bb]eim|[Ee]in|[Ee]ine[nm]|[Aa]m|[Dd]iese[rnm]|[Aa]nderen)\s(?P<short>{short}\.)(?=\s[a-z\u00e4\u00f6\u00fc(]|[,;)])"
+            ),
+            full,
+        )
+        for short, full in (
+            ("Ldkr", "Landkreis"),
+            ("Lkr", "Landkreis"),
+            ("Nachm", "Nachmittag"),
+            ("Vorm", "Vormittag"),
+            ("Stellv", "Stellvertreter"),
+            ("Sekr", "Sekret\u00e4r"),
+            ("Zeitr", "Zeitraum"),
+            ("Verl", "Verlag"),
+            ("Schriftst", "Schriftsteller"),
+        )
+    ),
+    *(
+        (
+            re.compile(
+                rf"\b(?:[Dd]as|[Dd]em|[Ii]m|[Vv]om|[Zz]um|[Bb]eim|[Aa]m|[Ee]in|[Ee]inem|[Dd]iese[sm])\s(?P<short>{short}\.)(?=\s[a-z\u00e4\u00f6\u00fc(]|[,;)])"
+            ),
+            full,
+        )
+        for short, full in (
+            ("Inst", "Institut"),
+            ("Sem", "Seminar"),
+            ("Zit", "Zitat"),
+            ("Exempl", "Exemplar"),
+            ("Min", "Ministerium"),
+        )
+    ),
+    (re.compile(r"\b[Dd]er\s(?P<short>Vors\.)(?=\s[a-z(]|[,;)])"), "Vorsitzende"),
+    (re.compile(r"\b[Dd]er\s(?P<short>Min\.)(?=\s[a-z(]|[,;)])"), "Minister"),
+    (re.compile(r"\b[Dd]er\s(?P<short>Pr\u00e4s\.)(?=\s[a-z(]|[,;)])"), "Pr\u00e4sident"),
+    (
+        re.compile(
+            r"\b[Dd]er\s(?P<short>Art\.)(?=\s(?:ist|war|wurde|wird|hat|zeigt|beschreibt)\s)"
+        ),
+        "Artikel",
+    ),
+    (
+        re.compile(r"\b[Dd]er\s(?P<short>Abs\.)(?=\s(?:ist|war|wurde|wird|hat|regelt|lautet)\s)"),
+        "Absatz",
+    ),
+    (
+        re.compile(r"\b[Dd]as\s(?P<short>Stat\.\s)(?=(?:Bundesamt|Landesamt|Amt|Jahrbuch))"),
+        "Statistische ",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Reg\.-Bez\.)(?=\s[a-z]|[,;)])"), "Regierungsbezirk"),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>Reg\.-Bez\.\s)(?=[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df])"
+        ),
+        "Regierungsbezirk ",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Lit\.-Verz\.)(?!\w)"), "Literaturverzeichnis"),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>Lkr\.\s)(?=[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df])"
+        ),
+        "Landkreis ",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>Ldkr\.\s)(?=[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df])"
+        ),
+        "Landkreis ",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Dd]er|[Ii]m)\s(?P<short>Bez\.\s)(?=[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df])"
+        ),
+        "Bezirk ",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>Fam\.\s)(?=[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df])"
+        ),
+        "Familie ",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>Gebr\.\s)(?=[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df])"
+        ),
+        "Gebr\u00fcder ",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>Mag\.\s)(?=[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df])"
+        ),
+        "Magister ",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?<!Die\s)(?<!die\s)(?P<short>Ing\.\s)(?=[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df])"
+        ),
+        "Ingenieur ",
+    ),
+    (
+        re.compile(
+            r"\b[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df-]+\s(?P<short>jun\.)(?=\s[a-z\u00e4\u00f6\u00fc(]|[,;)])"
+        ),
+        "junior",
+    ),
+    (
+        re.compile(
+            r"\b[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df-]+\s(?P<short>sen\.)(?=\s[a-z\u00e4\u00f6\u00fc(]|[,;)])"
+        ),
+        "senior",
+    ),
     # music, wards, manuscripts, buildings and meetings (#2958)
     (re.compile(r"(?<![\w.])(?P<short>i\.\s?M\.)(?=\s\d(?!:\d))"), "im Mittel"),
     (re.compile(r"(?<![\w.])(?P<short>i\.\s?M\.)(?=\s1\s?:\s?\d)"), "im Ma\u00dfstab"),
@@ -1490,7 +1728,7 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
         for before, said in (
             ("(?:[Ll]aut|[Nn]ach|[Vv]on)", "Statistischem"),
             ("(?:[Vv]om|[Dd]e[ms]|[Bb]eim|[Ii]m|[Zz]um)", "Statistischen"),
-            ("[Dd]as", "Statistische"),
+            ("[Dd]as", "Statistische "),
         )
     ),
     # offices, houses, clubs and the book trade (#2944)
@@ -2198,6 +2436,8 @@ _OF_THE = (
     r"(?:(?:\s(?:und|bis|oder|u\.)\s|\s?[\u2013-]\s?)\d{1,2}\.)?\s"
 )
 # "die pH-abh. Aktivit\u00e4t", "mo. u. mi." (#2950)
+# "die med. Daten", but "Dr. med. Meier" (#2960)
+_MEDICAL = re.compile(rf"(?<![\w.])(?<!Dr\.\s)(?<!Doktor\s)med\.\s(?={_A_NAME})")
 _DEPENDING = re.compile(r"(?<![\w-])[\w-]+-(?P<short>abh\.\s)(?=[A-Z\u00c4\u00d6\u00dc])")
 _SMALL_DAYS = re.compile(
     r"(?<![\w.])(?<!\bbis\s)(?:mo|di|mi|do|fr|sa)\.(?:,\s(?:di|mi|do|fr|sa)\.)*\s(?:u\.|und|oder|bis)\s(?:di|mi|do|fr|sa|so)\.(?!\w)"
@@ -2236,31 +2476,66 @@ _RANKS_DE = {
 _OF_A_TIME = (
     r"(?:H\u00e4lfte|Drittel|Viertel|Anfang|Ende|Mitte|Beginn|Wende|Verlauf|Lauf|Laufe|Zeit|Tag)"
 )
+_DOCTORS = (
+    ("med", "med"),
+    (r"med\.\sdent", "med dent"),
+    (r"med\.\svet", "med vet"),
+    ("phil", "phil"),
+    ("jur", "jur"),
+    ("iur", "jur"),
+    ("theol", "theol"),
+    (r"rer\.\snat", "rer nat"),
+    (r"rer\.\spol", "rer pol"),
+    (r"rer\.\soec", "rer oec"),
+    (r"rer\.\snat\.\shabil", "rer nat habil"),
+    (r"med\.\shabil", "med habil"),
+    (r"phil\.\shabil", "phil habil"),
+)
 _BEFORE_THE_LIST = (
+    # what the list would read "und", and a doctor's subject (#2960)
+    (re.compile(r"\b(?:[Dd]ie|[Dd]er|[Ee]iner?|[Zz]ur)\s(?P<short>Einl\.)(?!\w)"), "Einleitung"),
+    (
+        re.compile(
+            r"\b(?:[Dd]ie|[Dd]er|[Ee]iner?|[Zz]ur|[Hh]ohe[rn]?|[Nn]iedrige[rn]?)\s(?P<short>Konz\.)(?!\w|\s[A-Z\u00c4\u00d6\u00dc])"
+        ),
+        "Konzentration",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>u\.\s?E\.)(?!\w|\s[A-Z\u00c4\u00d6\u00dc])"),
+        "unseres Erachtens",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>m\.\s?W\.)(?!\w|\s[A-Z\u00c4\u00d6\u00dc])"),
+        "meines Wissens",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>u\.\s?dgl\.)(?!\w)"), "und dergleichen"),
+    *(
+        rule
+        for subject, said in _DOCTORS
+        for rule in (
+            # the full stop stays where the sentence ends: "Sie ist Dr. med."
+            (
+                re.compile(
+                    rf"(?<![\w.])(?P<short>Dr\.\s{subject})(?=\.(?:\s*\Z|\s(?!{_A_NAME})[A-Z\u00c4\u00d6\u00dc]))"
+                ),
+                f"Doktor {said}",
+            ),
+            (
+                re.compile(rf"(?<![\w.])(?P<short>Dr\.\s{subject}\.\s)(?={_A_NAME})"),
+                f"Doktor {said} ",
+            ),
+            (
+                re.compile(
+                    rf"(?<![\w.])(?P<short>Dr\.\s{subject}\.)(?=\s(?!dent\.|vet\.|habil\.)[a-z\u00e4\u00f6\u00fc(\[]|[,;)])"
+                ),
+                f"Doktor {said}",
+            ),
+        )
+    ),
     (re.compile(rf"(?<![\w.])(?P<short>s\.\s?c\.){_NO_LONGER}(?!\s{_A_NAME})"), "subkutan"),
     *(
         (re.compile(rf"(?<![\w.])(?P<short>{tense}\.\s)(?=(?:Ind|Konj|Akt|Pass)\.)"), f"{full} ")
         for tense, full in _TENSES
-    ),
-    # adverbs, where the list reads the adjective: "postop. mobilisiert", "mhd. stein" (#2958)
-    *(
-        (
-            re.compile(
-                rf"(?<![\w.])(?P<short>{short}\.)(?=\s[a-z\u00e4\u00f6\u00fc]|[,;:)]|\s*\Z)"
-            ),
-            full,
-        )
-        for short, full in (
-            ("mhd", "mittelhochdeutsch"),
-            ("ahd", "althochdeutsch"),
-            ("nhd", "neuhochdeutsch"),
-            ("mnd", "mittelniederdeutsch"),
-            ("got", "gotisch"),
-            ("postop", "postoperativ"),
-            ("pr\u00e4op", "pr\u00e4operativ"),
-            ("intraop", "intraoperativ"),
-            ("periop", "perioperativ"),
-        )
     ),
     # almost surely, what was revised, and a tense after its number (#2956)
     (
@@ -2591,6 +2866,57 @@ def _matches(pattern: re.Pattern[str], text: str) -> Iterator[re.Match[str]]:
     return pattern.finditer(text) if _printed(pattern) in text else iter(())
 
 
+# adjectives read after an article and before a noun: "the std. value", "a rel. increase" (#2960)
+_ADJECTIVES_EN = {
+    **{"orig": "original", "std": "standard", "est": "estimated", "rel": "relative"},
+    **{"equiv": "equivalent", "tot": "total", "cum": "cumulative", "asst": "assistant"},
+    **{"intl": "international", "natl": "national", "tech": "technical", "sci": "scientific"},
+    **{"chem": "chemical", "biol": "biological", "phys": "physical", "math": "mathematical"},
+    **{"econ": "economic", "pol": "political", "soc": "social", "psych": "psychological"},
+    **{"Brit": "British", "Amer": "American", "Eur": "European", "Ital": "Italian"},
+    **{"Lat": "Latin", "Gk": "Greek", "Heb": "Hebrew", "Skt": "Sanskrit", "Russ": "Russian"},
+    **{"Jap": "Japanese", "Chin": "Chinese", "Ger": "German", "Fr": "French", "Eng": "English"},
+    **{"Span": "Spanish", "mfg": "manufacturing"},
+}
+# nouns read after an article: "the dir. of sales"; not "ed." (edition, editor) or "vol."
+_NOUNS_EN = {
+    **{"univ": "university", "inst": "institute", "assn": "association", "mgr": "manager"},
+    **{"dir": "director", "intro": "introduction", "bibliog": "bibliography"},
+    **{"biblio": "bibliography", "chap": "chapter", "sect": "section"},
+    **{"fig": "figure", "eq": "equation", "ref": "reference", "refs": "references"},
+    **{"def": "definition", "defs": "definitions", "expt": "experiment", "expts": "experiments"},
+    **{"calc": "calculation", "meas": "measurement", "lang": "language", "co": "company"},
+    **{"corp": "corporation", "hosp": "hospital", "rm": "room", "apt": "apartment"},
+    **{"yr": "year", "mo": "month", "wk": "week", "hr": "hour", "amt": "amount"},
+    **{"conc": "concentration", "freq": "frequency", "wt": "weight", "ht": "height"},
+    **{"transl": "translation", "publ": "publication"},
+    **{"eds": "editors", "mkt": "market", "diff": "difference"},
+    **{"capt": "captain"},
+}
+_NO_NOUN_NEXT = (
+    r"(?:is|was|are|were|has|had|have|of|and|or|in|on|at|for|to|from|by|with|that|which|will|would|can"
+    r"|could|may|might|must|then|than|as|but|because|if|when|while|so|not|also|rose|fell|grew|left|ends?)"
+)
+_ARTICLE_EN = (
+    r"\b(?:[Tt]he|[Aa]n?|[Tt]his|[Tt]hese|[Tt]hose|[Ii]ts|[Tt]heir|[Hh]is|[Hh]er|[Oo]ur|[Mm]y|[Ee]ach"
+    r"|[Ee]very|[Nn]o|[Aa]nother)\s"
+)
+_AFTER_ARTICLE_EN = (
+    (
+        re.compile(
+            rf"{_ARTICLE_EN}(?P<short>(?P<word>{'|'.join(_ADJECTIVES_EN)})\.)"
+            rf"(?=\s(?!{_NO_NOUN_NEXT}\b)[a-z]{{3}})"
+        ),
+        _ADJECTIVES_EN,
+    ),
+    (
+        re.compile(rf"{_ARTICLE_EN}(?P<short>(?P<word>{'|'.join(_NOUNS_EN)})\.)(?=\s[a-z(]|[,;)])"),
+        _NOUNS_EN,
+    ),
+)
+_CONCENTRATED = re.compile(r"\s(?:\w+ic\s)?(?:acids?|solutions?|ammonia|hydrochloric|nitric)\b")
+
+
 def _apart(found: list[ShortForm]) -> Iterator[ShortForm]:
     """The short forms in text order without one that overlaps the form before it: edits of one
     step that overlap make the whole step fail ("c. 1500 people", two rules, #2925)."""
@@ -2725,6 +3051,16 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
             for match in _matches(pattern, text)
         ]
         found += [
+            ShortForm(
+                *match.span("short"),
+                "concentrated"
+                if match["word"] == "conc" and _CONCENTRATED.match(text, match.end())
+                else words[match["word"]],
+            )
+            for pattern, words in _AFTER_ARTICLE_EN
+            for match in pattern.finditer(text)
+        ]
+        found += [
             ShortForm(*match.span("short"), _BORN[match["short"][0]])
             for match in _LIFE.finditer(text)
             if text.rfind("(", max(0, match.start() - 80), match.start() + 1) >= 0
@@ -2768,6 +3104,12 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
                 declined("abh\u00e4ngige", text, m.start(), m.end() - 1) + " ",
             )
             for m in _DEPENDING.finditer(text)
+        ]
+        found += [
+            ShortForm(
+                m.start(), m.end(), declined("medizinische", text, m.start(), m.end() - 1) + " "
+            )
+            for m in _MEDICAL.finditer(text)
         ]
         found += [
             ShortForm(pair.start() + day.start(), pair.start() + day.end(), _ON_DAYS[day[0]])

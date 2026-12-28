@@ -13347,6 +13347,78 @@ expected = [
 ]
 
 [[case]]
+id = "de-adjektive-des-alltags"
+audit = 0
+issue = 2960
+language = "de"
+goal = "An everyday adjective cut short takes its ending before a noun and none elsewhere (#2960)."
+blocks = [
+    { kind = "paragraph", text = "Die techn. Daten stimmen." },
+    { kind = "paragraph", text = "Die chem. Formel stimmt." },
+    { kind = "paragraph", text = "Ein chem. Element ist neu." },
+    { kind = "paragraph", text = "Mit städt. Hilfe gelang es." },
+    { kind = "paragraph", text = "Die russ. und poln. Texte fehlen." },
+    { kind = "paragraph", text = "Er sprach russ. und poln. fließend." },
+    { kind = "paragraph", text = "Sie wurden schriftl. und mündl. befragt." },
+    { kind = "paragraph", text = "Sie ist chem. rein." },
+    { kind = "paragraph", text = "Die Arbeit ist wiss. Danach kam mehr." },
+    { kind = "paragraph", text = "Zeitschr. f. Phys. Chem. 12, 3." },
+    { kind = "paragraph", text = "Die med. Daten stimmen." },
+]
+expected = [
+    "Die technischen Daten stimmen.",
+    "Die chemische Formel stimmt.",
+    "Ein chemisches Element ist neu.",
+    "Mit städtischer Hilfe gelang es.",
+    "Die russischen und polnischen Texte fehlen.",
+    "Er sprach russisch und polnisch fließend.",
+    "Sie wurden schriftlich und mündlich befragt.",
+    "Sie ist chemisch rein.",
+    "Die Arbeit ist wissenschaftlich. Danach kam mehr.",
+    "Zeitschr. f. Phys. Chem. 12, 3.",
+    "Die medizinischen Daten stimmen.",
+]
+
+[[case]]
+id = "de-nomen-und-titel-des-alltags"
+audit = 0
+issue = 2960
+language = "de"
+goal = "Everyday nouns after an article and titles cut short are read in full (#2960)."
+blocks = [
+    { kind = "paragraph", text = "Das ist u. E. nicht so." },
+    { kind = "paragraph", text = "Dr. med. Meier kam mit Dr. rer. nat. Huber." },
+    { kind = "paragraph", text = "Sie ist Dr. med. Danach kam mehr." },
+    { kind = "paragraph", text = "Karl Meier jun. und Karl Meier sen. kamen." },
+    { kind = "paragraph", text = "Die Entf. ist groß." },
+    { kind = "paragraph", text = "Er wohnt im Lkr. Celle." },
+    { kind = "paragraph", text = "Am Nachm. regnete es." },
+    { kind = "paragraph", text = "Im Inst. für Physik lief es." },
+    { kind = "paragraph", text = "Das Stat. Bundesamt meldet es." },
+    { kind = "paragraph", text = "Die Einl. ist kurz." },
+    { kind = "paragraph", text = "Einl. ist um 19 Uhr." },
+    { kind = "paragraph", text = "Die Konz. ist hoch." },
+    { kind = "paragraph", text = "Die konz. Lösung war klar." },
+    { kind = "paragraph", text = "Die Bez. ist neu." },
+]
+expected = [
+    "Das ist unseres Erachtens nicht so.",
+    "Doktor med Meier kam mit Doktor rer nat Huber.",
+    "Sie ist Doktor med. Danach kam mehr.",
+    "Karl Meier junior und Karl Meier senior kamen.",
+    "Die Entfernung ist groß.",
+    "Er wohnt im Landkreis Celle.",
+    "Am Nachmittag regnete es.",
+    "Im Institut für Physik lief es.",
+    "Das Statistische Bundesamt meldet es.",
+    "Die Einleitung ist kurz.",
+    "Einlass ist um 19 Uhr.",
+    "Die Konzentration ist hoch.",
+    "Die konzentrierte Lösung war klar.",
+    "Die Bez. ist neu.",
+]
+
+[[case]]
 id = "de-musik-station-und-handschriften"
 audit = 0
 issue = 2958
