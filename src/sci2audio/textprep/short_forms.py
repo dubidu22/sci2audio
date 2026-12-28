@@ -1383,6 +1383,98 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
         "year over year",
     ),
     (re.compile(r"(?<=[a-z]\s)(?P<short>a\.\s?s\.\s?l\.)(?!\w)"), "above sea level"),
+    # rocks, stars, languages and manuscripts (#2979)
+    (
+        re.compile(
+            r"\b(?:old|[Aa]ges?|aged|dated|zircons?|gneiss(?:es)?|granites?|crust|cratons?|million\syears|billion\syears|Archa?ean|Proterozoic)\b(?:[^.;!?]|\.(?!\s[A-Z][a-z])){0,90}?\d\s?(?P<short>Ga)(?!\w|\s?(?:%|content|doping|atoms?|ions?))"
+        ),
+        "billion years",
+    ),
+    (
+        re.compile(
+            r"\b(?:old|[Aa]ges?|aged|dated|zircons?|gneiss(?:es)?|granites?|crust|cratons?|million\syears|billion\syears|Archa?ean|Proterozoic)\b(?:[^.;!?]|\.(?!\s[A-Z][a-z])){0,90}?\d\s?Ga\b(?:[^.;!?]|\.(?!\s[A-Z][a-z])){0,90}?\d\s?(?P<short>Ga)(?!\w|\s?(?:%|content|doping|atoms?|ions?))"
+        ),
+        "billion years",
+    ),
+    (
+        re.compile(
+            r"(?<=\d\s)(?P<short>Ga)(?=\s(?:old|ago|zircons?|gneiss(?:es)?|crust|granites?|rocks?)(?!\w))"
+        ),
+        "billion years",
+    ),
+    (
+        re.compile(
+            r"\b(?:magnitudes?|brightness|[UBVRIJHK]-band)\b(?:[^.;!?]|\.(?!\s[A-Z][a-z])){0,90}?\d\s(?P<short>mag)(?!\w)"
+        ),
+        "magnitudes",
+    ),
+    (re.compile(r"(?<=\d%\s)(?P<short>CrI)(?!\w)"), "credible interval"),
+    (re.compile(r"(?<=\d%\s)(?P<short>CrIs)(?!\w)"), "credible intervals"),
+    (re.compile(r"(?<![\w.,/])\d(?:\.\d)?(?P<short>/)(?=(?:5|10)\sstars?(?!\w))"), " out of "),
+    (
+        re.compile(
+            r"\b(?:masc\.|fem\.|neut\.|masculine|feminine|neuter)\s(?P<short>sg\.)(?!\s*\Z|\s[A-Z]|\w)"
+        ),
+        "singular",
+    ),
+    (
+        re.compile(
+            r"\b(?:masc\.|fem\.|neut\.|masculine|feminine|neuter)\s(?P<short>sg)(?=\.(?:\s*\Z|\s[A-Z]))"
+        ),
+        "singular",
+    ),
+    (
+        re.compile(
+            r"\b(?:masc\.|fem\.|neut\.|masculine|feminine|neuter)\s(?P<short>pl\.)(?!\s*\Z|\s[A-Z]|\w)"
+        ),
+        "plural",
+    ),
+    (
+        re.compile(
+            r"\b(?:masc\.|fem\.|neut\.|masculine|feminine|neuter)\s(?P<short>pl)(?=\.(?:\s*\Z|\s[A-Z]))"
+        ),
+        "plural",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>1\s?sg\.)(?!\s*\Z|\s[A-Z]|\w)"), "first person singular"),
+    (re.compile(r"(?<![\w.])(?P<short>1\s?sg)(?=\.(?:\s*\Z|\s[A-Z]))"), "first person singular"),
+    (re.compile(r"(?<![\w.])(?P<short>1\s?pl\.)(?!\s*\Z|\s[A-Z]|\w)"), "first person plural"),
+    (re.compile(r"(?<![\w.])(?P<short>1\s?pl)(?=\.(?:\s*\Z|\s[A-Z]))"), "first person plural"),
+    (re.compile(r"(?<![\w.])(?P<short>2\s?sg\.)(?!\s*\Z|\s[A-Z]|\w)"), "second person singular"),
+    (re.compile(r"(?<![\w.])(?P<short>2\s?sg)(?=\.(?:\s*\Z|\s[A-Z]))"), "second person singular"),
+    (re.compile(r"(?<![\w.])(?P<short>2\s?pl\.)(?!\s*\Z|\s[A-Z]|\w)"), "second person plural"),
+    (re.compile(r"(?<![\w.])(?P<short>2\s?pl)(?=\.(?:\s*\Z|\s[A-Z]))"), "second person plural"),
+    (re.compile(r"(?<![\w.])(?P<short>3\s?sg\.)(?!\s*\Z|\s[A-Z]|\w)"), "third person singular"),
+    (re.compile(r"(?<![\w.])(?P<short>3\s?sg)(?=\.(?:\s*\Z|\s[A-Z]))"), "third person singular"),
+    (re.compile(r"(?<![\w.])(?P<short>3\s?pl\.)(?!\s*\Z|\s[A-Z]|\w)"), "third person plural"),
+    (re.compile(r"(?<![\w.])(?P<short>3\s?pl)(?=\.(?:\s*\Z|\s[A-Z]))"), "third person plural"),
+    (re.compile(r"(?:(?<=\()|(?<=,\s))(?P<short>pst\.)(?=\s[a-z])"), "past tense"),
+    (
+        re.compile(
+            r"\b(?:[Ii]n|[Ff]rom|and|or)\s(?P<short>Gk\.)(?=\s(?:and|or|the|is|it|this|we)(?!\w)|[,;)])"
+        ),
+        "Greek",
+    ),
+    (
+        re.compile(
+            r"\b(?:had|has|have|with|numbered|held)\s(?P<short>c\.\s)(?=\d{1,3}(?:,\d{3})+(?!\d))"
+        ),
+        "circa ",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>c\.\s)(?=\d[\d,]*\sinh\.)"), "circa "),
+    (re.compile(r"(?<=\d\s)(?P<short>inh\.)(?!\s*\Z|\s[A-Z]|\w)"), "inhabitants"),
+    (re.compile(r"(?<=\d\s)(?P<short>inh)(?=\.(?:\s*\Z|\s[A-Z]))"), "inhabitants"),
+    (
+        re.compile(
+            r"\b(?:has|have|had|with|contains|comprises)\s\d{1,4}\s(?P<short>ff\.)(?!\s*\Z|\s[A-Z]|\w)"
+        ),
+        "folios",
+    ),
+    (
+        re.compile(
+            r"\b(?:has|have|had|with|contains|comprises)\s\d{1,4}\s(?P<short>ff)(?=\.(?:\s*\Z|\s[A-Z]))"
+        ),
+        "folios",
+    ),
     # music, schools (#2975)
     (
         re.compile(
@@ -1634,6 +1726,70 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
         ),
         "Patientin",
     ),
+    # rocks, stars, languages and archives (#2979)
+    (
+        re.compile(
+            r"\b(?:alt|Alter|datiert|Zirkone?n?|Gneise?|Granite?|Kruste|Kratons?|Millionen\sJahre|Milliarden\sJahre|Archaikum|Proterozoikum)\b(?:[^.;!?]|\.(?!\s[A-Z][a-z])){0,90}?\d\s?(?P<short>Ga)(?!\w|\s?(?:%|content|doping|atoms?|ions?))"
+        ),
+        "Milliarden Jahre",
+    ),
+    (
+        re.compile(
+            r"\b(?:alt|Alter|datiert|Zirkone?n?|Gneise?|Granite?|Kruste|Kratons?|Millionen\sJahre|Milliarden\sJahre|Archaikum|Proterozoikum)\b(?:[^.;!?]|\.(?!\s[A-Z][a-z])){0,90}?\d\s?Ga\b(?:[^.;!?]|\.(?!\s[A-Z][a-z])){0,90}?\d\s?(?P<short>Ga)(?!\w|\s?(?:%|content|doping|atoms?|ions?))"
+        ),
+        "Milliarden Jahre",
+    ),
+    (
+        re.compile(
+            r"\b(?:Helligkeit|Magnituden?|Stern)\b(?:[^.;!?]|\.(?!\s[A-Z][a-z])){0,90}?\d\s(?P<short>mag)(?!\w)"
+        ),
+        "Magnituden",
+    ),
+    (re.compile(r"(?<![\w.,/])\d(?P<short>/)(?=(?:5|10)\sSterne?n?(?!\w))"), " von "),
+    (
+        re.compile(
+            r"\b(?:ist|sind|war|waren|Subst\.|Substantiv|Nomen|Wort|immer|meist)\s(?P<short>mask\.)(?!\s*\Z|\s[A-Z]|\w)"
+        ),
+        "maskulin",
+    ),
+    (
+        re.compile(
+            r"\b(?:ist|sind|war|waren|Subst\.|Substantiv|Nomen|Wort|immer|meist)\s(?P<short>mask)(?=\.(?:\s*\Z|\s[A-Z]))"
+        ),
+        "maskulin",
+    ),
+    (
+        re.compile(r"\b(?:[Dd]er|[Zz]ur|[Dd]ieser|[Jj]ener)\s(?P<short>Zt\.)(?!\s*\Z|\s[A-Z]|\w)"),
+        "Zeit",
+    ),
+    (
+        re.compile(r"\b(?:[Dd]er|[Zz]ur|[Dd]ieser|[Jj]ener)\s(?P<short>Zt)(?=\.(?:\s*\Z|\s[A-Z]))"),
+        "Zeit",
+    ),
+    (
+        re.compile(r"\b(?:[Dd]as|[Dd]em|[Ee]in|[Ii]m|[Jj]edes)\s(?P<short>Obj\.)(?=\s[a-z]|[,;)])"),
+        "Objekt",
+    ),
+    (re.compile(r"\b(?:[Dd]as|[Dd]em|[Ee]in|[Ii]m|[Jj]edes)\s(?P<short>Obj\.\s)(?=\()"), "Objekt "),
+    (re.compile(r"(?<=\d\s)(?P<short>Frgm\.)(?!\s*\Z|\s[A-Z]|\w)"), "Fragmente"),
+    (re.compile(r"(?<=\d\s)(?P<short>Frgm)(?=\.(?:\s*\Z|\s[A-Z]))"), "Fragmente"),
+    (re.compile(r"(?<=\d\s)(?P<short>Bll\.)(?!\s*\Z|\s[A-Z]|\w)"), "Blätter"),
+    (re.compile(r"(?<=\d\s)(?P<short>Bll)(?=\.(?:\s*\Z|\s[A-Z]))"), "Blätter"),
+    (re.compile(r"(?<![\w.])(?P<short>auf\sLw\.)(?!\w)"), "auf Leinwand"),
+    (re.compile(r"(?<![\w.])(?P<short>gest\.)(?=\seb(?:d\.|enda))"), "gestorben"),
+    (re.compile(r"(?<=\d\s)(?P<short>lfd\.\s?m)(?![\w.])"), "laufende Meter"),
+    (re.compile(r"(?<=\d\s)(?P<short>lfd\.\s?m)(?=\.(?:\s*\Z|\s[A-Z]))"), "laufende Meter"),
+    (
+        re.compile(r"\b(?:ist|sind|war|waren|wurden?)\s(?P<short>verz\.)(?!\s*\Z|\s[A-Z]|\w)"),
+        "verzeichnet",
+    ),
+    (
+        re.compile(r"\b(?:ist|sind|war|waren|wurden?)\s(?P<short>verz)(?=\.(?:\s*\Z|\s[A-Z]))"),
+        "verzeichnet",
+    ),
+    (re.compile(r"\b[Dd](?:ie|er|iese[rn]?)\s(?P<short>Hs\.)(?=\s[a-z])"), "Handschrift"),
+    (re.compile(r"\b[Dd](?:ie|er|iese[rn]?)\s(?P<short>Hs\.\s)(?=Cod\.)"), "Handschrift "),
+    (re.compile(r"\b(?:[Dd](?:ie|er|en|iese[rn]?)|\d)\s(?P<short>Hss\.)(?!\w)"), "Handschriften"),
     # music and ball games (#2975)
     (
         re.compile(
@@ -3402,6 +3558,19 @@ _DOCTORS = (
     (r"phil\.\shabil", "phil habil"),
 )
 _BEFORE_THE_LIST = (
+    # before the list reads "Lat.", "germ." and "Nr." (#2979)
+    (
+        re.compile(
+            r"\b(?:[Ii]m|[Vv]om|[Zz]um|[Bb]eim|[Dd]em)\s\w+(?:\.|en)\s(?:und|oder|u\.)\s(?P<short>Lat\.)(?=\s[a-z(]|[,;)])"
+        ),
+        "Lateinischen",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>Cod\.\sPal\.\sgerm\.)(?=\s\d)"),
+        "Codex Palatinus germanicus",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Cod\.\sPal\.\slat\.)(?=\s\d)"), "Codex Palatinus latinus"),
+    (re.compile(r"(?<![\w.])(?P<short>Inv\.-Nr\.)(?=\s?[\dA-Z])"), "Inventarnummer"),
     # a drawing with its artist's name and year (#2972)
     (re.compile(r"(?<![\w.])(?P<short>sign\.\s(?:u\.|und)\sdat\.)(?!\w)"), "signiert und datiert"),
     # a train's platform after its time, no equation (#2970)

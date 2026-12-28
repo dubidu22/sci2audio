@@ -823,6 +823,14 @@ declined = true
 ends_before_opener = true
 
 [[abbreviation]]
+printed = ["ndl."]
+reads = "niederländisch"
+before = "anything"
+exact_case = true
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
 printed = ["germ."]
 reads = "germanisch"
 before = "anything"

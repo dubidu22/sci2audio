@@ -159,9 +159,9 @@ _ACCENT_CHARS = "".join(ACCENTS)
 # a glued "x" or "X" is let through, before a digit too: the units step may read it "times"
 # ("1234x larger", "1234x5", "1234X", #844, #870), and any glued letter: only a unit the units
 # step reads there makes a count of it ("2019kg", #563), since no word or sign follows the
-# number otherwise
+# number otherwise; the slash of "389 kcal/1628 kJ" parts two amounts (#2979)
 _FOUR_DIGITS = re.compile(
-    r"(?<![\w.,/])[1-9]\d{3}"
+    r"(?:(?<![\w.,/])|(?<=\bkcal/)|(?<=\bkJ/))[1-9]\d{3}"
     r"(?:(?!(?![xX])\w|[xX](?!\d)\w|[.,]\d|\s+point\s+\d)|(?=[^\W\d_]))"
 )
 _DOUBT = "year-or-count"

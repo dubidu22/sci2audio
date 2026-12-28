@@ -13324,6 +13324,47 @@ expected = [
 ]
 
 [[case]]
+id = "de-rocks-food-languages-and-archives"
+audit = 0
+issue = 2979
+language = "de"
+goal = "Ages in Ga, a food's energy in two units and short forms of languages and archives are read (#2979)."
+blocks = [
+    { kind = "paragraph", text = "Die scheinbare Helligkeit beträgt 7,65 mag." },
+    { kind = "paragraph", text = "Der Basalt ist 145 ± 2 Ma alt, der Gneis 2,7 Ga." },
+    { kind = "paragraph", text = "Pro 100 g: 389 kcal/1628 kJ, 16,9 g Eiweiß, 6,9 g Fett." },
+    { kind = "paragraph", text = "Im Griech. und Lat. ist das Subst. mask." },
+    { kind = "paragraph", text = "Vgl. ahd. hūs, engl. house, ndl. huis." },
+    { kind = "paragraph", text = "Die Hs. Cod. Pal. germ. 848, Bl. 23r-24v, liegt in der UB." },
+    { kind = "paragraph", text = "Er misst 24 × 18 cm und hat 312 Bll." },
+    { kind = "paragraph", text = "Die Grabung erbrachte 45 Frgm. aus der Zt. um 500 n. Chr." },
+    { kind = "paragraph", text = "Das Obj. (Inv.-Nr. 1234, H. 12 cm, B. 8 cm, T. 3 cm) ist aus Bronze." },
+    { kind = "paragraph", text = "Das Bild, Öl auf Lw., 60 x 80 cm, ist sign. u. dat. 1887." },
+    { kind = "paragraph", text = "Geb. am 3.4.1801 in Köln, gest. ebd. 1865." },
+    { kind = "paragraph", text = "Die Akten (4 lfd. m) sind verz." },
+    { kind = "paragraph", text = "Die Legierung enthält 5 % Ga." },
+    { kind = "paragraph", text = "Die App bekam 4/5 Sternen." },
+    { kind = "paragraph", text = "Die Hs. A ist alt, die Hs. stammt aus Rom." },
+]
+expected = [
+    "Die scheinbare Helligkeit beträgt 7 Komma 6 5 Magnituden.",
+    "Der Basalt ist 145 plus minus 2 Millionen Jahre alt, der Gneis 2 Komma 7 Milliarden Jahre.",
+    "Pro 100 Gramm: 389 Kilokalorien, 1628 Kilojoule, 16 Komma 9 Gramm Eiweiß, 6 Komma 9 Gramm Fett.",
+    "Im Griechischen und Lateinischen ist das Substantiv maskulin.",
+    "Vergleiche althochdeutsch hūs, englisch house, niederländisch huis.",
+    "Die Handschrift Codex Palatinus germanicus 848, Blatt 23r bis 24v, liegt in der UB.",
+    "Er misst 24 mal 18 Zentimeter und hat 312 Blätter.",
+    "Die Grabung erbrachte 45 Fragmente aus der Zeit um 500 nach Christus.",
+    "Das Objekt (Inventarnummer 1234, Höhe 12 Zentimeter, Breite 8 Zentimeter, Tiefe 3 Zentimeter) ist aus Bronze.",
+    "Das Bild, Öl auf Leinwand, 60 mal 80 Zentimeter, ist signiert und datiert 18 hundert 87.",
+    "Geboren am dritten April 18 hundert 1 in Köln, gestorben ebenda 18 hundert 65.",
+    "Die Akten (4 laufende Meter) sind verzeichnet.",
+    "Die Legierung enthält 5 Prozent Ga.",
+    "Die App bekam 4 von 5 Sternen.",
+    "Die Handschrift A ist alt, die Handschrift stammt aus Rom.",
+]
+
+[[case]]
 id = "de-tage-mit-komma"
 audit = 0
 issue = 2958

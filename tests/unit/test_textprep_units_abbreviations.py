@@ -7,6 +7,7 @@ corpus snapshots show them on the papers.
 
 import os
 import random
+import unicodedata
 
 import pytest
 from hypothesis import example, given
@@ -740,6 +741,7 @@ def _digits(text: str) -> str:
 
 @given(unit_documents())
 @example(make_document([(BlockKind.PARAGRAPH, "5 5 mg/kg, e.g. 5mg^25")]))  # #2967
+@example(make_document([(BlockKind.PARAGRAPH, "Per 100 g: 389 kcal/1628 kJ")]))  # #2979
 def test_no_step_adds_or_moves_a_digit(document: Document) -> None:
     """Replacements hold no digit but those of a power above 3, which `units` reads with its
     number ("to the power of 25", #2176); `units` removes only the digits of a unit's power,
@@ -1190,16 +1192,19 @@ def test_both_steps_keep_the_contract_on_any_german_document(document: Document)
 # the "1" that opens a hyphenated compound inside a sentence (#1589)
 @example(make_document([(BlockKind.PARAGRAPH, "5 nach 1 h, 2,5 mg/kg, z. B. 1-m-")], "de"))
 @example(make_document([(BlockKind.PARAGRAPH, "die 1 %-Hürde")], "de"))
+@example(make_document([(BlockKind.PARAGRAPH, "z. B. 55/m⁻¹ und 389 kcal/1628 kJ")], "de"))
 def test_german_edits_add_no_digit_and_take_a_number_only_for_one(document: Document) -> None:
-    """Replacements hold no digit except a unit's "hoch 2"; the only number a unit edit
+    """Replacements hold no digit except a unit's "hoch 2" and those of the power a unit is
+    printed with ("m\u207b\u00b9" is "Meter hoch minus 1" after "pro"); the only number a unit edit
     takes is a bare "1", read "ein", "eine", "einem", "einer" or "einen", or "Ein" where it
     opens a hyphenated compound noun, which German writes with a capital ("Ein-Meter-Stab",
     "Ein-Prozent-Hürde") wherever it stands in the sentence (#1589)."""
     unit_edits = UNITS.find(document, DE)
     for edit in ABBREVIATIONS.find(document, DE) + unit_edits:
-        assert not _digits(edit.replacement.replace("hoch 2", "").replace("hoch 3", "")), edit
         text = document.blocks[edit.span.block].text
         removed = text[edit.span.start : edit.span.end]
+        said = _digits(edit.replacement.replace("hoch 2", "").replace("hoch 3", ""))
+        assert said in ("", _digits(unicodedata.normalize("NFKC", removed))), edit
         if edit.step == "abbreviations":
             assert not _digits(removed), edit
         elif removed[:1] in "0123456789":
