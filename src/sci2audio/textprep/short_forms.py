@@ -350,6 +350,22 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\b(?:[Tt]he|in)\s(?P<short>vol\.)(?=\sof\s(?:the|an?)\s)"), "volume"),
     (re.compile(r"\b(?:[Tt]he|in)\s(?P<short>dia\.)(?=\sof\s)"), "diameter"),
     (re.compile(r"(?<=\d)\smi(?P<short>\.)(?=\s(?:[NS]{1,2}[EW]|[NSEW]|[EW][NS][EW])\sof\s)"), ""),
+    # laboratories, proofs and firms (#2954)
+    (re.compile(r"\d\.\d+\spp(?P<short>\.)(?=\s[a-z])"), ""),
+    (re.compile(r"\b[Aa]d\s(?P<short>lib\.)(?!\w)"), "libitum"),
+    (
+        re.compile(
+            r"\b(?:[Cc]olumn|[Ll]iquid|[Gg]as|[Gg]el|[Ff]lash|[Ll]ayer|[Aa]ffinity|[Ee]xclusion)\s"
+            r"(?P<short>chromatogr\.)(?!\w)"
+        ),
+        "chromatography",
+    ),
+    (re.compile(r"\((?P<short>lit\.)(?=\s\d[^()]{0,24}(?:\u00b0|degrees))"), "literature"),
+    (re.compile(r"(?<![\w.])(?P<short>w\.\s?h\.\s?p\.)(?!\w)"), "with high probability"),
+    (re.compile(r"\b(?:1st|2nd|3rd|4th)\s(?P<short>qtr\.)(?!\w)"), "quarter"),
+    (re.compile(r"\d\s(?P<short>empl\.)(?!\w)"), "employees"),
+    (re.compile(r"(?<![\w.])(?P<short>coll\.\sno\.)(?=\s[A-Z]{0,3}\d)"), "collection number"),
+    (re.compile(r"(?<![\w.])(?P<short>Coll\.\sno\.)(?=\s[A-Z]{0,3}\d)"), "Collection number"),
     # papers in economics, medicine and geography (#2950)
     (re.compile(r"(?:\d|\b(?:of|all|the))\s(?P<short>obs\.)(?!\w)"), "observations"),
     (re.compile(r"(?<![\w.])(?P<short>Std\.)(?=\s(?:errors?|dev|deviations?)(?!\w))"), "Standard"),
@@ -962,6 +978,70 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
             r"|konnte|musste|gab|berichtete|starb|kam|nahm)(?!\w))"
         ),
         "Patientin",
+    ),
+    # laboratories, medicine, law and schools (#2954)
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>a\.\s?d\.)(?=\s(?:\w+ten\sJahrhundert|\d{1,2}\.\s?(?:Jh|Jahrh)))"
+        ),
+        "aus dem",
+    ),
+    *(
+        (
+            re.compile(
+                rf"\b(?:[1-4]\.|(?:erste|zweite|dritte|vierte)[ns]?)\s(?P<short>{quarter})(?=\s\d)"
+            ),
+            "Quartal",
+        )
+        for quarter in (r"Qu\.", r"Quart\.", r"Qrt\.")
+    ),
+    *(
+        (re.compile(rf"(?<![\w.])(?P<short>{side})(?=\s(?:von|vom|des|der|davon)(?!\w))"), said)
+        for side, said in (
+            (r"sw\.", "s\u00fcdwestlich"),
+            (r"nw\.", "nordwestlich"),
+            (r"s\u00f6\.", "s\u00fcd\u00f6stlich"),
+            (r"n\u00f6\.", "nord\u00f6stlich"),
+        )
+    ),
+    (re.compile(r"(?:%|\bProzent)\s(?P<short>Ausb\.)(?!\w)"), "Ausbeute"),
+    (re.compile(r"\((?P<short>Lit\.)(?=\s\d[^()]{0,24}(?:\u00b0|Grad))"), "Literatur"),
+    (re.compile(r"(?<![\w.])(?P<short>i\.\s?Vak\.)(?!\w)"), "im Vakuum"),
+    (re.compile(r"\bpH(?:-Wert)?\s(?P<short>v\.)(?=\s\d)"), "von"),
+    (
+        re.compile(r"(?<![\w.])(?P<short>jew\.)(?=\s(?:\d|eine?[mnrs]?\s|zwei|drei|vier))"),
+        "jeweils",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Ii]n|[Nn]ach|[Gg]em\u00e4\u00df)\s(?P<short>st\.\s)(?=Rspr\.|Rechtsprechung)"
+        ),
+        "st\u00e4ndiger ",
+    ),
+    (re.compile(r"\b(?:[Dd]ie|ist)\s(?P<short>st\.\s)(?=Rspr\.|Rechtsprechung)"), "st\u00e4ndige "),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>Ma\u00dfn\.)(?=\s(?:wurde|wird|ist|war|gilt|tritt|dient)\s)"
+        ),
+        "Ma\u00dfnahme",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>Ma\u00dfn\.)(?=\s(?:wurden|werden|sind|waren|gelten|treten|dienen)\s)"
+        ),
+        "Ma\u00dfnahmen",
+    ),
+    (
+        re.compile(
+            r"\b(?:wurden?|wird|werden)\s(?:nochmals\s|erneut\s)?(?:bis|um)\s(?:[^.;:!?]|(?<=\d)\.){1,40}\s(?P<short>verl\.)(?!\w)"
+        ),
+        "verl\u00e4ngert",
+    ),
+    (re.compile(r"\d\s(?P<short>Sch\u00fcl\.)(?!\w)"), "Sch\u00fcler"),
+    (re.compile(r"\d\s(?P<short>Lehrkr\.)(?!\w)"), "Lehrkr\u00e4fte"),
+    (
+        re.compile(r"(?<![\w.])(?P<short>fragm\.)(?=\s(?:erhalten|\u00fcberliefert))"),
+        "fragmentarisch",
     ),
     # papers in statistics, laboratories, libraries and buildings (#2950)
     (re.compile(r"(?<=\d\s)(?P<short>Beob\.)(?!\w)"), "Beobachtungen"),
@@ -2365,9 +2445,11 @@ def _unit_stop() -> re.Pattern[str]:
         if form.replace("-", "").isalpha() and len(form) > 1 and not unit.per_only
     }
     names = "|".join(sorted(forms, key=len, reverse=True))
-    # ... before a comma, and before any noun after a hyphen: "10-yr. Treasuries" (#2941)
+    # ... before a comma, and before any noun after a hyphen: "10-yr. Treasuries" (#2941);
+    # before a bracket that ends inside the sentence, and in a rate: "850 mm/yr. in" (#2954)
     return re.compile(
-        rf"(?:(?:(?<=\d)[\s-]?|(?<=\d/))(?:{names})(?=\.(?:\s[a-z]|[,;]))"
+        rf"(?:(?:(?<=\d)[\s-]?|(?<=\d/))(?:{names})(?=\.(?:\)?\s[a-z]|[,;]))"
+        rf"|(?<=[a-z\u00b2\u00b3]/)(?:{names}|[smhd])(?=\.\s[a-z])"
         rf"|(?<=\d)-(?:{names})(?=\.\s[A-Z][a-z]))(?P<stop>\.)"
     )
 

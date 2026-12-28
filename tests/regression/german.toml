@@ -13218,6 +13218,67 @@ expected = [
 ]
 
 [[case]]
+id = "de-aus-dem-jahrhundert-und-quartale"
+audit = 0
+issue = 2954
+language = "de"
+goal = "Ein Jahrhundert, ein Quartal und eine Himmelsrichtung in Kurzform (#2954)."
+blocks = [
+    { kind = "paragraph", text = "Der Text stammt a. d. 12. Jh. und ist fragm. erhalten." },
+    { kind = "paragraph", text = "Er lebte in Frankfurt a. d. Oder." },
+    { kind = "paragraph", text = "Im 1. Qu. 2020 sank der Umsatz." },
+    { kind = "paragraph", text = "Der Fundort liegt 5 km sw. des Dorfes." },
+]
+expected = [
+    "Der Text stammt aus dem zwölften Jahrhundert und ist fragmentarisch erhalten.",
+    "Er lebte in Frankfurt an der Oder.",
+    "Im ersten Quartal 2020 sank der Umsatz.",
+    "Der Fundort liegt 5 Kilometer südwestlich des Dorfes.",
+]
+
+[[case]]
+id = "de-die-kurzform-vor-einer-mehrzahl"
+audit = 0
+issue = 2954
+language = "de"
+goal = "Eine Kurzform vor einer Mehrzahl auf -e oder -er bekommt deren Endung (#2954)."
+blocks = [
+    { kind = "paragraph", text = "Die weibl. Tiere und die dt. Kinder schliefen." },
+    { kind = "paragraph", text = "Die zusätzl. Experimente und die unabh. Merkmale zählen." },
+    { kind = "paragraph", text = "Mir gefiel die weibl. Stimme, ihm die dt. Montage." },
+]
+expected = [
+    "Die weiblichen Tiere und die deutschen Kinder schliefen.",
+    "Die zusätzlichen Experimente und die unabhängigen Merkmale zählen.",
+    "Mir gefiel die weibliche Stimme, ihm die deutsche Montage.",
+]
+
+[[case]]
+id = "de-labor-recht-und-schule"
+audit = 0
+issue = 2954
+language = "de"
+goal = "Kurzformen aus Labor, Medizin, Recht und Schule, die ihre Umgebung festlegt (#2954)."
+blocks = [
+    { kind = "paragraph", text = "Das Produkt wurde in 85 % Ausb. erhalten (Lit. 135 °C)." },
+    { kind = "paragraph", text = "Es wurde i. Vak. bei einem pH v. 5,5 getrocknet." },
+    { kind = "paragraph", text = "Von den Befragten waren 52 % weibl. und jew. 45 Jahre alt." },
+    { kind = "paragraph", text = "Der BGH hat dies in st. Rspr. bestätigt." },
+    { kind = "paragraph", text = "Er nahm abds. 10 mg ein." },
+    { kind = "paragraph", text = "Die Maßn. wurde bis zum 30. Juni verl." },
+    { kind = "paragraph", text = "Die Schule hat 650 Schül. und 48 Lehrkr." },
+]
+expected = [
+    "Das Produkt wurde in 85 Prozent Ausbeute erhalten (Literatur 135 Grad Celsius).",
+    "Es wurde im Vakuum bei einem pH von 5 Komma 5 getrocknet.",
+    "Von den Befragten waren 52 Prozent weiblich und jeweils 45 Jahre alt.",
+    "Der BGH hat dies in ständiger Rechtsprechung bestätigt.",
+    "Er nahm abends 10 Milligramm ein.",
+    "Die Maßnahme wurde bis zum dreißigsten Juni verlängert.",
+    "Die Schule hat 650 Schüler und 48 Lehrkräfte.",
+]
+
+[[case]]
 id = "de-von-halb-neun-bis-zehn"
 audit = 0
 issue = 2950

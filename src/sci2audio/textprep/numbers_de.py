@@ -1525,6 +1525,10 @@ _ON_A_WEEKDAY = re.compile(
 )
 
 
+# "a. d. 12. Jh.": "aus dem" (#2954)
+_OUT_OF_THE = re.compile(r"(?<![\w.])a\.\s?d\.\s\Z")
+
+
 def _ending(text: str, start: int, *, day: bool = False) -> str | None:
     """The ending an ordinal at `start` takes from the word before it, if one decides it."""
     before = _before_read(text, start)
@@ -1541,6 +1545,8 @@ def _ending(text: str, start: int, *, day: bool = False) -> str | None:
         return "en"  # "v. 1.1.2020 b. 31.12.2023": "b." is "bis" (#2950)
     if day and previous is not None and previous["word"].lower() in ("einschl", "einschließlich"):
         return "en"  # "bis einschl. 31.12.2027" (#2791)
+    if _OUT_OF_THE.search(before):
+        return "en"
     if previous is None or previous["dot"]:
         return "er" if day else None
     word = previous["word"].lower()
