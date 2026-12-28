@@ -143,6 +143,8 @@ class AbbreviationStep(TextStep):
             printed = match.group()
             if _in_dotted_chain(text, match.start(), printed):
                 continue
+            if printed == "s." and _RATE_BEFORE.search(text, 0, match.start()):
+                continue  # "12 rad/s.": seconds, no "siehe" (#2958)
             entry = next(
                 (
                     entry
@@ -313,6 +315,7 @@ def _months(index: int, text: str, language: str, any_capital: bool) -> Iterator
         )
 
 
+_RATE_BEFORE = re.compile(r"\d[ \u00a0][^\W\d_]{1,6}/\Z")
 _ERA = re.compile(r"\s(?:BCE?|CE|AD)\b")  # "the 12th c. BC" goes on
 
 

@@ -1730,7 +1730,7 @@ blocks = [
 ]
 sections = [{ title = "References", level = 1, start = 10, end = 25 }]
 expected = [
-    "The area is 10 to the power of 2 square metres or 5 cubic centimetres, and x squared and (a+b)² grow; it spans 100 deg² and 5 cubic megaparsecs.",
+    "The area is 10 to the power of 2 square metres or 5 cubic centimetres, and x squared and (a+b)² grow; it spans 100 square degrees and 5 cubic megaparsecs.",
     "The ¹⁴C and Ca 2 plus levels rose on the 1ˢᵗ day.",
     "2Then the effect (3) was small.",
     "It runs in time N3, grows as mc2, as 10 to the power of 4 and as 5 square kilometres in total.",
@@ -14939,6 +14939,140 @@ expected = [
     "Add half a cup sugar, half a teaspoon salt and 3 quarters of a cup of milk.",
     "The bolt is 3 eighths of an inch wide.",
     "Rainfall is 25 inches per year in the hills.",
+]
+
+[[case]]
+id = "rates-per-decade-and-per-year"
+audit = 0
+issue = 2958
+language = "en"
+goal = "A rate per decade, century, year or animal is said with per (#2958)."
+blocks = [
+    { kind = "paragraph", text = "Annual temperature rose by 0.18 °C/decade." },
+    { kind = "paragraph", text = "The trend is 5 mm/decade in winter." },
+    { kind = "paragraph", text = "It warmed by 3 °C/century on land." },
+    { kind = "paragraph", text = "The slope is 60 mV/dec at room temperature." },
+    { kind = "paragraph", text = "The load is 5 kg/a in the lake." },
+    { kind = "paragraph", text = "The dose is 2.4 mSv/a on average." },
+    { kind = "paragraph", text = "The glacier thinned by 5 mm a⁻¹ until then." },
+    { kind = "paragraph", text = "They ate 5 kg a week." },
+    { kind = "paragraph", text = "The feed was 12 kg/cow." },
+    { kind = "paragraph", text = "Each used 3 GJ/person in 2019." },
+]
+expected = [
+    "Annual temperature rose by 0.18 degrees Celsius per decade.",
+    "The trend is 5 millimetres per decade in winter.",
+    "It warmed by 3 degrees Celsius per century on land.",
+    "The slope is 60 millivolts per decade at room temperature.",
+    "The load is 5 kilograms per year in the lake.",
+    "The dose is 2.4 millisieverts per year on average.",
+    "The glacier thinned by 5 millimetres per year until then.",
+    "They ate 5 kilograms a week.",
+    "The feed was 12 kilograms per cow.",
+    "Each used 3 gigajoules per person in 2019.",
+]
+
+[[case]]
+id = "units-of-electricity-light-and-radiation"
+audit = 0
+issue = 2958
+language = "en"
+goal = "Units of energy, electricity, light, radiation and laboratories are read in full (#2958)."
+blocks = [
+    { kind = "paragraph", text = "The transformer is rated at 630 kVA." },
+    { kind = "paragraph", text = "The field was 1.5 mT and the gradient 40 nT." },
+    { kind = "paragraph", text = "A capacitor of 10 nF and a coil of 5 mH were used." },
+    { kind = "paragraph", text = "The screen shows 500 cd/m2 at 300 lx." },
+    { kind = "paragraph", text = "The lamp gives 90 lm/W." },
+    { kind = "paragraph", text = "The pressure was 5 Torr." },
+    { kind = "paragraph", text = "A seeing of 0.8 arcsec was reached." },
+    { kind = "paragraph", text = "It rotates at 12 rad/s." },
+    { kind = "paragraph", text = "MCV was 88 fL." },
+    { kind = "paragraph", text = "Serum K was 4.2 mEq/L." },
+    { kind = "paragraph", text = "The osmolality was 290 mOsm/kg." },
+    { kind = "paragraph", text = "The scan ran at 120 kVp and 200 mAs." },
+    { kind = "paragraph", text = "We used 139 fb⁻¹ of data." },
+    { kind = "paragraph", text = "The luminosity is 3 erg/s in X-rays." },
+    { kind = "paragraph", text = "The noise was 65 dB(A) at night." },
+    { kind = "paragraph", text = "The mice were killed at 14 dpi." },
+]
+expected = [
+    "The transformer is rated at 630 kilovolt-amperes.",
+    "The field was 1.5 millitesla and the gradient 40 nanotesla.",
+    "A capacitor of 10 nanofarads and a coil of 5 millihenries were used.",
+    "The screen shows 500 candelas per square metre at 300 lux.",
+    "The lamp gives 90 lumens per watt.",
+    "The pressure was 5 torr.",
+    "A seeing of 0.8 arcseconds was reached.",
+    "It rotates at 12 radians per second.",
+    "MCV was 88 femtolitres.",
+    "Serum K was 4.2 milliequivalents per litre.",
+    "The osmolality was 290 milliosmoles per kilogram.",
+    "The scan ran at 120 kilovolts peak and 200 milliampere seconds.",
+    "We used 139 inverse femtobarns of data.",
+    "The luminosity is 3 ergs per second in X-rays.",
+    "The noise was 65 decibels A at night.",
+    "The mice were killed at 14 dpi.",
+]
+
+[[case]]
+id = "music-wards-words-and-weather"
+audit = 0
+issue = 2958
+language = "en"
+goal = "Short forms of music, wards, grammar, libraries and weather are read in full (#2958)."
+blocks = [
+    { kind = "paragraph", text = "See mm. 12–16 and m. 24, where the vn. and vc. double the melody." },
+    { kind = "paragraph", text = "The room was kept at 45–55% r.h. during the test." },
+    { kind = "paragraph", text = "Depths are given in m b.s.l. and heights in m a.s.l." },
+    { kind = "paragraph", text = "Two pts. were lost to f/u and one withdrew consent." },
+    { kind = "paragraph", text = "The pt. had a h/o MI." },
+    { kind = "paragraph", text = "The team scored 200 pts. and won." },
+    { kind = "paragraph", text = "The word is stressed on the 2nd syl. in most dialects." },
+    { kind = "paragraph", text = "The 1st pers. pl. pres. ind. ends in -mus." },
+    { kind = "paragraph", text = "The wind reached 85 kt. in gusts." },
+    { kind = "paragraph", text = "It was the 1-in-50-yr. event." },
+    { kind = "paragraph", text = "The manuscript has 212 fols." },
+    { kind = "paragraph", text = "The treaty was signed on 24 Oct. 1648 N.S." },
+    { kind = "paragraph", text = "Compare Plato, Rep. 514a–520a." },
+    { kind = "paragraph", text = "Lk. 6:20–23 differs in several points." },
+]
+expected = [
+    "See measures 12 to 16 and measure 24, where the violin and cello double the melody.",
+    "The room was kept at 45 to 55% relative humidity during the test.",
+    "Depths are given in metres below sea level and heights in metres above sea level.",
+    "Two patients were lost to follow-up and one withdrew consent.",
+    "The patient had a history of MI.",
+    "The team scored 200 pts. and won.",
+    "The word is stressed on the 2nd syllable in most dialects.",
+    "The 1st person plural present indicative ends in -mus.",
+    "The wind reached 85 knots in gusts.",
+    "It was the 1-in-50-year event.",
+    "The manuscript has 212 folios.",
+    "The treaty was signed on 24 October 1648 New Style.",
+    "Compare Plato, Rep. 514a to 520a.",
+    "Luke 6, 20 to 23 differs in several points.",
+]
+
+[[case]]
+id = "new-units-that-are-something-else"
+audit = 0
+issue = 2958
+language = "en"
+goal = "A letter pair that is a name, an ounce or an article is no new unit (#2958)."
+blocks = [
+    { kind = "paragraph", text = "In 2019 PJ Smith left." },
+    { kind = "paragraph", text = "The bottle holds 12 fl oz of water." },
+    { kind = "paragraph", text = "It costs 5 per a given area." },
+    { kind = "paragraph", text = "The field covers 100 deg² and 5 arcsec2." },
+    { kind = "paragraph", text = "The image has 300 dpi." },
+]
+expected = [
+    "In 2019 PJ Smith left.",
+    "The bottle holds 12 fluid ounces of water.",
+    "It costs 5 per a given area.",
+    "The field covers 100 square degrees and 5 square arcseconds.",
+    "The image has 300 dpi.",
 ]
 
 [[case]]

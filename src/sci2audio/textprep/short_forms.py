@@ -350,6 +350,65 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\b(?:[Tt]he|in)\s(?P<short>vol\.)(?=\sof\s(?:the|an?)\s)"), "volume"),
     (re.compile(r"\b(?:[Tt]he|in)\s(?P<short>dia\.)(?=\sof\s)"), "diameter"),
     (re.compile(r"(?<=\d)\smi(?P<short>\.)(?=\s(?:[NS]{1,2}[EW]|[NSEW]|[EW][NS][EW])\sof\s)"), ""),
+    # music, wards, words and weather (#2958)
+    (re.compile(r"\b1-in-\d+-(?P<short>yr)(?!\w)"), "year"),
+    (re.compile(r"\bmm\.\s\d[\d\s,\u2013-]*(?:and|&)\s(?P<short>m\.)(?=\s\d)"), "measure"),
+    (re.compile(r"\bmeasures\s\d[\d\s,to]*(?:and|&)\s(?P<short>m\.)(?=\s\d)"), "measure"),
+    (re.compile(r"\b(?:[Tt]he|and|&|first|second|solo)\s(?P<short>vn\.)(?!\w)"), "violin"),
+    (re.compile(r"\b(?:[Tt]he|and|&|solo)\s(?P<short>vc\.)(?!\w)"), "cello"),
+    (re.compile(r"(?:%|\bpercent)\s(?P<short>r\.\s?h\.)(?!\w)"), "relative humidity"),
+    (
+        re.compile(
+            r"\bin\s(?P<short>m)(?=\s(?:a\.\s?s\.\s?l\.|b\.\s?s\.\s?l\.|(?:above|below)\ssea\slevel))"
+        ),
+        "metres",
+    ),
+    (re.compile(r"(?<=[a-z]\s)(?P<short>b\.\s?s\.\s?l\.)(?!\w)"), "below sea level"),
+    (re.compile(r"(?<![\w/])(?P<short>f/u)(?![\w/])"), "follow-up"),
+    (re.compile(r"(?<![\w/])(?P<short>h/o)(?=\s[A-Za-z])"), "history of"),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>pts\.)(?=\s(?:(?:were|was)\s(?:lost|randomi[sz]ed|enrolled|treated|excluded"
+            r"|recruited|followed|discharged|admitted)|received|underwent|died|withdrew|developed|presented)(?!\w))"
+        ),
+        "patients",
+    ),
+    (
+        re.compile(
+            r"\b(?:1st|2nd|3rd|\dth|first|second|third|last|final|stressed|unstressed)\s(?P<short>syl\.)(?!\w)"
+        ),
+        "syllable",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>pres\.\sind\.)(?!\w)"), "present indicative"),
+    (re.compile(r"(?<![\w.])(?P<short>pres\.\ssubj\.)(?!\w)"), "present subjunctive"),
+    (re.compile(r"(?<![\w.])(?P<short>pres\.\spart\.)(?!\w)"), "present participle"),
+    (
+        re.compile(
+            r"\b(?:[Aa]nnual|[Aa]ir|[Ss]urface|[Ww]ater|[Rr]oom|[Bb]ody|[Aa]mbient|[Mm]ax\.|[Mm]aximum|[Gg]lobal)\s(?P<short>temp\.)(?!\w)"
+        ),
+        "temperature",
+    ),
+    (re.compile(r"(?<=\d\s)(?P<short>fols\.)(?!\s?\d|\w)"), "folios"),
+    (
+        re.compile(
+            r"\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s(?:\d{1,2},?\s)?1[5-9]\d\d,?\s\(?"
+            r"(?P<short>N\.\s?S\.)(?!\w)"
+        ),
+        "New Style",
+    ),
+    (
+        re.compile(
+            r"\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s(?:\d{1,2},?\s)?1[5-9]\d\d,?\s\(?"
+            r"(?P<short>O\.\s?S\.)(?!\w)"
+        ),
+        "Old Style",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.,\u2013-])\d{2,4}[a-f]\d?(?P<short>\u2013)(?=\d{2,4}[a-f]\d?(?![\w\u2013-]))"
+        ),
+        " to ",
+    ),
     # proofs, grammar, engineering and buildings (#2956)
     (re.compile(r"\b(?:was|were|been|be)\s(?P<short>excl\.)(?!\sof\s)(?!\w)"), "excluded"),
     (
@@ -708,6 +767,7 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(rf"{_DOSED}(?P<short>PO)(?!\w)"), "by mouth"),
     (re.compile(rf"{_DOSED}(?P<short>IV)(?!\w|\s(?:and|or|to)\s[IVX])"), "intravenously"),
     (re.compile(rf"(?<![\w.])(?P<short>fol\.|f\.)(?=\s?{_LEAF}(?!\s?[\u2013-]\s?\d))"), "folio"),
+    (re.compile(rf"(?<![\w.])(?P<short>Fol\.)(?=\s?{_LEAF}(?!\s?[\u2013-]\s?\d))"), "Folio"),
     (re.compile(rf"(?<![\w.])(?P<short>fols\.|ff\.)(?=\s?{_LEAF})"), "folios"),
     (
         re.compile(rf"(?<![\w.])(?P<short>fol\.|f\.)(?=\s?{_LEAF}\s?[\u2013-]\s?\d)"),
@@ -978,6 +1038,12 @@ _FORMER = (
     r"|\w*[Kk]anzler(?:in)?|\w*[Pp]räsident(?:in)?|Staatssekretär(?:in)?)\s"
 )
 _ON_A_DATE = r"(?=\s\d{1,2}\.\s?(?:\d{1,2}\.|Jan|Feb|März|Apr|Mai|Jun|Jul|Aug|Sep|Okt|Nov|Dez))"
+_TENSES = (
+    ("Pr\u00e4s", "Pr\u00e4sens"),
+    ("Pr\u00e4t", "Pr\u00e4teritum"),
+    ("Perf", "Perfekt"),
+    ("Fut", "Futur"),
+)
 _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
     # "Anf. Mai", "Anf. 2020", "Anf. der 1990er Jahre"; "bes. für Kinder" (#2935)
     (
@@ -1022,6 +1088,115 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
         ),
         "Patientin",
     ),
+    # music, wards, manuscripts, buildings and meetings (#2958)
+    (re.compile(r"(?<![\w.])(?P<short>i\.\s?M\.)(?=\s\d(?!:\d))"), "im Mittel"),
+    (re.compile(r"(?<![\w.])(?P<short>i\.\s?M\.)(?=\s1\s?:\s?\d)"), "im Ma\u00dfstab"),
+    (
+        re.compile(
+            r"\b(?:[Dd]ie|[Dd]er|[Ee]ine[r]?|[Dd]iese[r]?)\s(?P<short>Hs\.)(?=\s[a-z]|[,;)])"
+        ),
+        "Handschrift",
+    ),
+    (re.compile(r"(?<=\d\s)(?P<short>Bl\.)(?!\w|\s?\d)"), "Blatt"),
+    (re.compile(r"\b1[5-9]\d\d\s\(?(?P<short>n\.\s?St\.)(?!\w)"), "neuen Stils"),
+    (re.compile(r"\b1[5-9]\d\d\s\(?(?P<short>a\.\s?St\.)(?!\w)"), "alten Stils"),
+    (
+        re.compile(
+            r"\b(?:ist|sind|war|waren|wird|werden|wurden?)\s[^.;:!?]{0,60}\s(?P<short>verpfl\.)(?!\w)"
+        ),
+        "verpflichtet",
+    ),
+    (
+        re.compile(r"\b[Dd]ie\s(?P<short>Beschl\.)(?=\s(?:wurden|werden|sind|waren)\s)"),
+        "Beschl\u00fcsse",
+    ),
+    (re.compile(r"\b[Dd]er\s(?P<short>Beschl\.)(?=\s(?:wurde|wird|ist|war)\s)"), "Beschluss"),
+    (
+        re.compile(
+            r"(?:\b[Ii]m|\b[Dd]as|\b[Ll]t\.|\b[Ss]\.|\bsiehe|\b[Ll]aut|\b[Vv]gl\.)\s(?P<short>Prot\.)(?!\w|\sS\.\s?\d)"
+        ),
+        "Protokoll",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Prot\.\s)(?=S\.\s?\d)"), "Protokoll "),
+    (re.compile(r"\b(?:1\d|20)\d\d\s(?P<short>err\.)(?!\w)"), "errichtet"),
+    (re.compile(r"\b(?:1\d|20)\d\d\s(?P<short>umgeb\.)(?!\w)"), "umgebaut"),
+    (re.compile(r"\b(?:1\d|20)\d\d\s(?P<short>abger\.)(?!\w)"), "abgerissen"),
+    (re.compile(r"\b(?:1\d|20)\d\d\s(?P<short>renov\.)(?!\w)"), "renoviert"),
+    (
+        re.compile(r"\bauf\s(?:pH\s)?\d[\d,]*\s(?:\S{1,4}\s)?(?P<short>eingest\.)(?!\w)"),
+        "eingestellt",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Dd]ie|[Dd]er|[Ee]iner?|[Dd]ieser?)\s(?P<short>Gde\.)(?!\w|\s[A-Z\u00c4\u00d6\u00dc])"
+        ),
+        "Gemeinde",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>Gde\.\s)(?=[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc])"
+        ),
+        "Gemeinde ",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>tlw\.)(?!\w)"), "teilweise"),
+    (
+        re.compile(
+            r"\b(?:[Dd]ie|[Ee]ine|[Dd]iese|[Dd]er)\s(?P<short>Veranst\.)(?=\s(?:ist|findet|fand|beginnt|war|wird)\s)"
+        ),
+        "Veranstaltung",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>jew\.)(?=\s(?:am|im|um|in|von|vom|f\u00fcr|mit|nach|zu|zum|zur|bei|ab)\s)"
+        ),
+        "jeweils",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>Vl\.)(?=\s(?:und|u\.)\s(?:Vc|Va|Vla|Br)\.|,\s(?:Va|Vla|Vc|Br)\.)"
+        ),
+        "Violine",
+    ),
+    (
+        re.compile(
+            r"(?:\bVl\.|\bV[l]?a\.|\bBr\.|\bVioline)\s?(?:und|u\.|,)\s(?P<short>Vc\.)(?!\w)"
+        ),
+        "Violoncello",
+    ),
+    (
+        re.compile(
+            r"\b(?:h\u00e4ngt|steht|findet|fand|tagt|sitzt|Sitzung|Seminar|Vorlesung|Sprechstunde|Unterricht|B\u00fcro)(?!\w)[^.;!?]{0,40}\s(?P<short>R\.)(?=\s\d)"
+        ),
+        "Raum",
+    ),
+    *(
+        (
+            re.compile(rf"(?<=\d\.\s)(?P<short>{day}\.)(?=\s(?:im|des|eines|jeden)\s)"),
+            full,
+        )
+        for day, full in (
+            ("Mo", "Montag"),
+            ("Di", "Dienstag"),
+            ("Mi", "Mittwoch"),
+            ("Do", "Donnerstag"),
+            ("Fr", "Freitag"),
+            ("Sa", "Samstag"),
+        )
+    ),
+    *(
+        (
+            re.compile(
+                rf"(?:\b(?:Pr\u00e4[st]|Perf|Fut)\.|\b(?:Pr\u00e4sens|Pr\u00e4teritum|Perfekt|Futur))\s(?P<short>{mood}\.)(?!\w)"
+            ),
+            full,
+        )
+        for mood, full in (
+            ("Ind", "Indikativ"),
+            ("Konj", "Konjunktiv"),
+            ("Akt", "Aktiv"),
+            ("Pass", "Passiv"),
+        )
+    ),
     # mathematics, grammar, food and law (#2956)
     (re.compile(r"(?<![\w.])(?P<short>konv\.)(?=\s(?:gegen|f\.\s?[s\u00fc]\.))"), "konvergiert"),
     (
@@ -1037,7 +1212,12 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
         "eingestellt",
     ),
     (re.compile(r"\b[Dd]as\s(?P<short>Ms\.)(?!\w)"), "Manuskript"),
-    (re.compile(r"\b(?:Sg\.|Pl\.|Singular|Plural)\s(?P<short>Pr\u00e4s\.)(?!\w)"), "Pr\u00e4sens"),
+    (
+        re.compile(
+            r"\b(?:Sg\.|Pl\.|Singular|Plural)\s(?P<short>Pr\u00e4s\.)(?!\w|\s(?:Ind|Konj|Akt|Pass)\.)"
+        ),
+        "Pr\u00e4sens",
+    ),
     (
         re.compile(
             r"\b[Ii]m\s(?P<short>Pl\.)(?!\w|\s(?:Pr\u00e4[st]|Perf|Fut|Ind|Konj|Akt|Pass)\.)"
@@ -1230,7 +1410,7 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
     ),
     (
         re.compile(
-            r"\b(?:Part\.|Partizip|Ind\.|Indikativ|Konj\.|Konjunktiv)\s(?P<short>Pr\u00e4s\.)(?!\w)"
+            r"\b(?:Part\.|Partizip|Ind\.|Indikativ|Konj\.|Konjunktiv)\s(?P<short>Pr\u00e4s\.)(?!\w|\s(?:Ind|Konj|Akt|Pass)\.)"
         ),
         "Pr\u00e4sens",
     ),
@@ -1581,7 +1761,10 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\bSatz,\s(?P<short>T\.)(?=\s\d)"), "Takt"),
     # lab reports and news (#2884)
     (re.compile(r"%\s(?P<short>d\.\s?Th\.)"), "der Theorie"),
-    (re.compile(r"(?<![\w.])(?P<short>Ausb\.)(?=:|\s(?:\d|betrug|lag|von|war)(?!\w))"), "Ausbeute"),
+    (
+        re.compile(r"(?<![\w.])(?P<short>Ausb\.)(?=:|\s\d|\s(?:betrug|lag|von|war)(?!\w))"),
+        "Ausbeute",
+    ),
     (re.compile(r"(?<![\d,])1\s(?P<short>\u00c4q\.)"), "\u00c4quivalent"),
     (re.compile(r"(?<=\d\s)(?<!(?<![\d,])1\s)(?P<short>\u00c4q\.)"), "\u00c4quivalente"),
     (re.compile(r"(?<![\w.])(?P<short>Schmelzpkt\.)"), "Schmelzpunkt"),
@@ -1805,7 +1988,18 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"(?<=\()(?P<short>reg\.\s)(?=(?:(?:von|ab|seit)\s)?\d{3})"), "regierte "),
     # a work, a class, a school year, a match, a telephone, a compound's constants (#2783)
     (re.compile(r"(?<![\w.])(?P<short>[Oo]p\.)(?=\s?\d)"), "Opus"),
-    (re.compile(r"(?<![\w.])(?P<short>Kl\.)(?=\s(?:[1-9]|1[0-3])(?![\d.,]\d))"), "Klasse"),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>Kl\.)(?=\s(?:[1-9]|1[0-3])(?![\d.,]\d|\s?[\u2013-]\s?\d|\s(?:und|bis|u\.)\s\d))"
+        ),
+        "Klasse",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>Kl\.)(?=\s(?:[1-9]|1[0-3])(?:\s?[\u2013-]\s?|\s(?:und|bis|u\.)\s)(?:[1-9]|1[0-3])(?!\d|\sJahre?\b))"
+        ),
+        "Klassen",
+    ),
     (re.compile(r"(?<![\w.])(?P<short>SJ|Schulj\.)(?=\s(?:19|20)\d\d/)"), "Schuljahr"),
     (re.compile(r"(?<=\d:\d\s)(?P<short>n\.\s?V\.)(?!\w)"), "nach Verlängerung"),
     (re.compile(r"(?<=\d:\d\s)(?P<short>n\.\s?E\.)(?!\w)"), "nach Elfmeterschießen"),
@@ -2044,6 +2238,30 @@ _OF_A_TIME = (
 )
 _BEFORE_THE_LIST = (
     (re.compile(rf"(?<![\w.])(?P<short>s\.\s?c\.){_NO_LONGER}(?!\s{_A_NAME})"), "subkutan"),
+    *(
+        (re.compile(rf"(?<![\w.])(?P<short>{tense}\.\s)(?=(?:Ind|Konj|Akt|Pass)\.)"), f"{full} ")
+        for tense, full in _TENSES
+    ),
+    # adverbs, where the list reads the adjective: "postop. mobilisiert", "mhd. stein" (#2958)
+    *(
+        (
+            re.compile(
+                rf"(?<![\w.])(?P<short>{short}\.)(?=\s[a-z\u00e4\u00f6\u00fc]|[,;:)]|\s*\Z)"
+            ),
+            full,
+        )
+        for short, full in (
+            ("mhd", "mittelhochdeutsch"),
+            ("ahd", "althochdeutsch"),
+            ("nhd", "neuhochdeutsch"),
+            ("mnd", "mittelniederdeutsch"),
+            ("got", "gotisch"),
+            ("postop", "postoperativ"),
+            ("pr\u00e4op", "pr\u00e4operativ"),
+            ("intraop", "intraoperativ"),
+            ("periop", "perioperativ"),
+        )
+    ),
     # almost surely, what was revised, and a tense after its number (#2956)
     (
         re.compile(
@@ -2577,8 +2795,9 @@ def _unit_stop() -> re.Pattern[str]:
     # before a bracket that ends inside the sentence, and in a rate: "850 mm/yr. in" (#2954)
     return re.compile(
         rf"(?:(?:(?<=\d)[\s-]?|(?<=\d/))(?:{names})(?=\.(?:\)?\s[a-z]|[,;]))"
-        rf"|(?<=[A-Za-z\u00b2\u00b3]/)(?:{names}|[smhd])(?=\.\s[a-z])"
-        r"|(?<=\d)\s?[br]pm(?=\.\s[a-z])"
+        rf"|(?<=[A-Za-z\u00b2\u00b3]/)(?:{names}|dec|[smhd])(?=\.\s[a-z])"
+        r"|(?<=\d)\s?(?:[br]pm|kts?)(?=\.\s[a-z])"
+        r"|(?<=\d)\sm(?=\.\s(?:long|wide|high|tall|deep|thick|away|across|above|below)\b)"
         rf"|(?<=\d)-(?:{names})(?=\.\s[A-Z][a-z]))(?P<stop>\.)"
     )
 

@@ -231,6 +231,12 @@ _MEGATONNES = re.compile(
     r"(?=[ \u00a0](?:CO|C(?!\w)|of|carbon|oil|coal|methane|Kohle|Öl|Methan))"
 )
 
+# how much a collider has measured: "139 fb\u207b\u00b9" (#2958)
+_LUMINOSITY = re.compile(
+    r"(?<=\d)(?P<all>[ \u00a0](?P<many>[afpn])b(?:\u207b\u00b9|\^?[-\u2212]1))(?![\w^\u00b7])"
+)
+_BARNS = {"a": "atto", "f": "femto", "p": "pico", "n": "nano"}
+
 
 # distances in space (#2785); "AU" is also a unit of absorbance
 _LIGHT_YEARS = re.compile(r"(?<=\d)(?P<all>[ \u00a0](?P<many>[kMG]?)ly)(?![\w/^\u00b2\u00b3])")
@@ -263,6 +269,10 @@ def _amounts_told(text: str, language: str) -> Iterator[Candidate]:
         yield _read(match, "all", "Ampere" if german else "amperes")
     for match in () if german else _TURNS.finditer(text):
         yield _read(match, "all", f"revolutions per {_PER_TIME[match['per']]}")
+    for match in _LUMINOSITY.finditer(text):
+        barn = _BARNS[match["many"]]
+        inverse = f"inverse {barn.capitalize()}barn" if german else f"inverse {barn}barns"
+        yield _read(match, "all", inverse)
     for match in _DAYS_ABOUT.finditer(text) if german else ():
         yield _read(match, "all", "Tag" if match["n"] == "1" else "Tage")
     for match in _MEGATONNES.finditer(text):

@@ -364,6 +364,24 @@ singular = "year"
 plural = "years"
 per_only = true
 
+[[unit]]
+printed = ["decade", "dec"]
+singular = "decade"
+plural = "decades"
+per_only = true
+
+[[unit]]
+printed = ["century"]
+singular = "century"
+plural = "centuries"
+per_only = true
+
+[[unit]]
+printed = ["a"]
+singular = "year"
+plural = "years"
+per_only = true
+
 # frequency
 [[unit]]
 printed = ["Jy"]
@@ -904,3 +922,314 @@ plural = "terabits per second"
 printed = ["ha"]
 singular = "hectare"
 plural = "hectares"
+
+# energy, electricity, light, angles, laboratories and data (#2958); not "dpi", which counts days
+# after an infection too, nor a lone "G", "F", "H" and "S"
+
+[[unit]]
+printed = ["kVA"]
+singular = "kilovolt-ampere"
+plural = "kilovolt-amperes"
+
+[[unit]]
+printed = ["MVA"]
+singular = "megavolt-ampere"
+plural = "megavolt-amperes"
+
+[[unit]]
+printed = ["GJ"]
+singular = "gigajoule"
+plural = "gigajoules"
+
+[[unit]]
+printed = ["TJ"]
+singular = "terajoule"
+plural = "terajoules"
+
+[[unit]]
+printed = ["PJ"]
+singular = "petajoule"
+plural = "petajoules"
+
+[[unit]]
+printed = ["EJ"]
+singular = "exajoule"
+plural = "exajoules"
+
+[[unit]]
+printed = ["erg"]
+singular = "erg"
+plural = "ergs"
+
+[[unit]]
+printed = ["nT"]
+singular = "nanotesla"
+plural = "nanotesla"
+
+[[unit]]
+printed = ["µT", "μT"]
+singular = "microtesla"
+plural = "microtesla"
+
+[[unit]]
+printed = ["mT"]
+singular = "millitesla"
+plural = "millitesla"
+
+[[unit]]
+printed = ["Oe"]
+singular = "oersted"
+plural = "oersted"
+
+[[unit]]
+printed = ["Wb"]
+singular = "weber"
+plural = "webers"
+
+[[unit]]
+printed = ["nH"]
+singular = "nanohenry"
+plural = "nanohenries"
+
+[[unit]]
+printed = ["µH", "μH"]
+singular = "microhenry"
+plural = "microhenries"
+
+[[unit]]
+printed = ["mH"]
+singular = "millihenry"
+plural = "millihenries"
+
+[[unit]]
+printed = ["pF"]
+singular = "picofarad"
+plural = "picofarads"
+
+[[unit]]
+printed = ["nF"]
+singular = "nanofarad"
+plural = "nanofarads"
+
+[[unit]]
+printed = ["µF", "μF"]
+singular = "microfarad"
+plural = "microfarads"
+
+[[unit]]
+printed = ["µS", "μS"]
+singular = "microsiemens"
+plural = "microsiemens"
+
+[[unit]]
+printed = ["mS"]
+singular = "millisiemens"
+plural = "millisiemens"
+
+[[unit]]
+printed = ["mAs"]
+singular = "milliampere second"
+plural = "milliampere seconds"
+
+[[unit]]
+printed = ["kVp"]
+singular = "kilovolt peak"
+plural = "kilovolts peak"
+
+[[unit]]
+printed = ["lx"]
+singular = "lux"
+plural = "lux"
+
+[[unit]]
+printed = ["lm"]
+singular = "lumen"
+plural = "lumens"
+
+[[unit]]
+printed = ["cd"]
+singular = "candela"
+plural = "candelas"
+
+[[unit]]
+printed = ["kNm"]
+singular = "kilonewton metre"
+plural = "kilonewton metres"
+region.US = { singular = "kilonewton meter", plural = "kilonewton meters" }
+
+[[unit]]
+printed = ["MN"]
+singular = "meganewton"
+plural = "meganewtons"
+
+[[unit]]
+printed = ["TPa"]
+singular = "terapascal"
+plural = "terapascals"
+
+[[unit]]
+printed = ["Torr"]
+singular = "torr"
+plural = "torr"
+
+[[unit]]
+printed = ["cP"]
+singular = "centipoise"
+plural = "centipoise"
+
+[[unit]]
+printed = ["cSt"]
+singular = "centistokes"
+plural = "centistokes"
+
+[[unit]]
+printed = ["arcsec"]
+singular = "arcsecond"
+plural = "arcseconds"
+length = true
+
+[[unit]]
+printed = ["arcmin"]
+singular = "arcminute"
+plural = "arcminutes"
+length = true
+
+[[unit]]
+printed = ["rad"]
+singular = "radian"
+plural = "radians"
+
+[[unit]]
+printed = ["mrad"]
+singular = "milliradian"
+plural = "milliradians"
+
+[[unit]]
+printed = ["deg"]
+singular = "degree"
+plural = "degrees"
+length = true
+
+[[unit]]
+printed = ["mU"]
+singular = "milliunit"
+plural = "milliunits"
+
+[[unit]]
+printed = ["mEq"]
+singular = "milliequivalent"
+plural = "milliequivalents"
+
+[[unit]]
+printed = ["mOsm"]
+singular = "milliosmole"
+plural = "milliosmoles"
+
+[[unit]]
+printed = ["kbit"]
+singular = "kilobit"
+plural = "kilobits"
+
+[[unit]]
+printed = ["Mbit"]
+singular = "megabit"
+plural = "megabits"
+
+[[unit]]
+printed = ["Gbit"]
+singular = "gigabit"
+plural = "gigabits"
+
+[[unit]]
+printed = ["Tbit"]
+singular = "terabit"
+plural = "terabits"
+
+[[unit]]
+printed = ["MWp"]
+singular = "megawatt peak"
+plural = "megawatts peak"
+
+[[unit]]
+printed = ["GWp"]
+singular = "gigawatt peak"
+plural = "gigawatts peak"
+
+[[unit]]
+printed = ["fps"]
+singular = "frame per second"
+plural = "frames per second"
+
+[[unit]]
+printed = ["pkm"]
+singular = "passenger kilometre"
+plural = "passenger kilometres"
+region.US = { singular = "passenger kilometer", plural = "passenger kilometers" }
+
+[[unit]]
+printed = ["tkm"]
+singular = "tonne kilometre"
+plural = "tonne kilometres"
+region.US = { singular = "tonne kilometer", plural = "tonne kilometers" }
+
+[[unit]]
+printed = ["dBm"]
+singular = "decibel milliwatt"
+plural = "decibel milliwatts"
+
+[[unit]]
+printed = ["TBq"]
+singular = "terabecquerel"
+plural = "terabecquerels"
+
+[[unit]]
+printed = ["PB"]
+singular = "petabyte"
+plural = "petabytes"
+
+[[unit]]
+printed = ["KiB"]
+singular = "kibibyte"
+plural = "kibibytes"
+
+[[unit]]
+printed = ["MiB"]
+singular = "mebibyte"
+plural = "mebibytes"
+
+[[unit]]
+printed = ["GiB"]
+singular = "gibibyte"
+plural = "gibibytes"
+
+[[unit]]
+printed = ["TiB"]
+singular = "tebibyte"
+plural = "tebibytes"
+
+[[unit]]
+printed = ["yd"]
+singular = "yard"
+plural = "yards"
+
+[[unit]]
+printed = ["gal"]
+singular = "gallon"
+plural = "gallons"
+
+[[unit]]
+printed = ["dB(A)", "dBA"]
+singular = "decibel A"
+plural = "decibels A"
+
+[[unit]]
+printed = ["fL"]
+singular = "femtolitre"
+plural = "femtolitres"
+region.US = { singular = "femtoliter", plural = "femtoliters" }
+
+[[unit]]
+printed = ["cL", "cl"]
+singular = "centilitre"
+plural = "centilitres"
+region.US = { singular = "centiliter", plural = "centiliters" }
