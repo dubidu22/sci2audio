@@ -15045,6 +15045,7 @@ blocks = [
     { kind = "paragraph", text = "For all t in {0, 1, . . . , T − 1} and k in 0 . . . N − 1 it holds." },
     { kind = "paragraph", text = "The points x1, x2, ..., xn and (X1, Y1), … , (Xn, Yn) count." },
     { kind = "paragraph", text = "The sum x1 + ... + xn is 5." },
+    { kind = "paragraph", text = "Let 𝑋1, … , 𝑋𝑛 be here." },
     { kind = "paragraph", text = "Well ... maybe I ... a man said \"[...] and so on\" (...) then." },
 ]
 expected = [
@@ -15052,5 +15053,6 @@ expected = [
     "For all t in {0, 1, and so on to T minus 1} and k in 0 to N minus 1 it holds.",
     "The points x1, x2, and so on to xn and (X1, Y1) to (Xn, Yn) count.",
     "The sum x1 plus and so on plus xn is 5.",
+    "Let X1 to Xn be here.",
     "Well ... maybe I ... a man said \"[...] and so on\" (...) then.",
 ]

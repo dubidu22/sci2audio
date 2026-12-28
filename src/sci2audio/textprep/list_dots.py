@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 
-from sci2audio.textprep.notation import Candidate
+from sci2audio.textprep.notation import Candidate, fold
 
 _GAP = r"[ \u00a0]"
 _POINT = r"[\u00b7\u22c5]"
@@ -46,6 +46,7 @@ def list_dots(text: str, language: str) -> Iterator[Candidate]:
     """What the dots of each mathematical list are read as."""
     if not re.search(r"[.\u2026\u22ef\u00b7\u22c5]", text):
         return
+    text = fold(text)  # slanted letters are plain on a second run
     german = language == "de"
     for match in _LISTS[language].finditer(text):
         dots = match["dots"]
