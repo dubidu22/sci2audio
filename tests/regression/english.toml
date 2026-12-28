@@ -15050,6 +15050,31 @@ expected = [
 ]
 
 [[case]]
+id = "en-ages-in-geology-and-archaeology"
+audit = 0
+issue = 2923
+language = "en"
+goal = "An age is read in years, a calibrated one is no count of calories, and the surname Ma, blood pressure and gallium stay."
+blocks = [
+    { kind = "paragraph", text = "Approx. 5 Ma ago, the ice melted." },
+    { kind = "paragraph", text = "The genus arose 2.8 Mya and spread over 250 kyr." },
+    { kind = "paragraph", text = "The layer dates to 12.5 ka BP." },
+    { kind = "paragraph", text = "Charcoal gave 12,500 cal BP and 4500 cal yr BP." },
+    { kind = "paragraph", text = "Rates were 0.3 km/Myr after a 5-Myr gap." },
+    { kind = "paragraph", text = "In 2019 Ma et al. used 68 Ga." },
+    { kind = "paragraph", text = "In people aged 60 years BP was high after 100 cal of food." },
+]
+expected = [
+    "Approximately 5 million years ago, the ice melted.",
+    "The genus arose 2.8 million years ago and spread over 250 thousand years.",
+    "The layer dates to 12.5 thousand years before present.",
+    "Charcoal gave 12,500 calibrated before present and 4500 calibrated years before present.",
+    "Rates were 0.3 kilometres per million years after a 5-million year gap.",
+    "In 2019 Ma et al. used 68 Ga.",
+    "In people aged 60 years BP was high after 100 calories of food.",
+]
+
+[[case]]
 id = "en-a-bracket-joined-to-a-named-citation"
 audit = 0
 issue = 2900

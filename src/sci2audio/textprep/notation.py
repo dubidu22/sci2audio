@@ -387,6 +387,12 @@ def phone_numbers(text: str) -> list[tuple[int, int]]:
     return [match.span("number") for match in _PHONE.finditer(text)]
 
 
+# "12,500 cal BP", "4500 cal yr BP", "3200 cal BC": a calibrated age, no calories (#2923)
+CALIBRATED = re.compile(
+    r"(?<![\w.])cal\.?(?=\s(?:(?P<unit>k?a|kyrs?|yrs?|years|Jahre|J\.)\s)?"
+    r"(?:BP|BCE?|AD|CE|[vn]\.\s?Chr\.|(?:vor|nach)\sChristus)(?!\w))"
+)
+
 # "2,5 %-Pkt.", which the abbreviations step reads "Prozentpunkte" (#2918)
 PERCENT_POINTS = re.compile(r"\s?%-Pkte?\.")
 
