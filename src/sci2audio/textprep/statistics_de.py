@@ -231,6 +231,8 @@ _JOINED_NUMBER = re.compile(r"\s*[\u2013\u2014\u2012:/-]\s*[\u2212-]?[.,]?\d|\s?
 
 def say_decimal(number: str) -> str:
     """A number as German reads it: "2,45" and "2.45" are "2 Komma 4 5", ".05" "0 Komma 0 5"."""
+    if number.startswith("\u2013"):  # a minus printed as an en dash (#2887)
+        return f"minus {say_decimal(number[1:])}"
     sign = number[0] if number[:1] in "\u2212-" else ""
     body = number[len(sign) :]
     if not re.fullmatch(r"\d*[.,]\d+", body):
