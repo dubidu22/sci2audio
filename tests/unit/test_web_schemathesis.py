@@ -17,6 +17,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 import schemathesis
@@ -97,7 +98,9 @@ def test_the_api_matches_its_schema(case: Any, served: dict[str, Any]) -> None:
         # only into the run's own folder
         served["exports"].mkdir(exist_ok=True)
         case.body = {**body, "folder": str(served["exports"])}
-    with no_network():
+    # Generated requests may create the temporary list, but must never launch
+    # a real file manager. The folder route has its own success and failure tests.
+    with no_network(), patch("sci2audio.web.api.open_config_folder"):
         case.call_and_validate(headers=headers, excluded_checks=[positive_data_acceptance])
         known = {
             "document_id": served["document"],

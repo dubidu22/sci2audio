@@ -1,0 +1,24 @@
+<fieldset id="document-glossary" tabindex="-1" data-unused="{{ t('glossary.unused') }}" data-rows="{{ personal_list.rows|tojson|forceescape }}">
+  <legend>{{ t('glossary.local') }}</legend>
+  <p class="hint">{{ t('glossary.guide') }}</p>
+  <div id="override-saved" class="buttons"></div>
+  <label>{{ t('glossary.lang') }}
+    <select id="override-language"><option value="en">English</option><option value="de"{% if text_language and text_language.startswith('de') %} selected{% endif %}>Deutsch</option></select>
+  </label>
+  <label>{{ t('glossary.short') }} <input id="override-short" list="known-forms" autocomplete="off"></label>
+  <datalist id="known-forms">{% if acronyms %}{% for row in acronyms.terms %}<option value="{{ row.short }}"></option>{% endfor %}{% endif %}</datalist>
+  <label>{{ t('glossary.meaning') }} <input id="override-meaning" autocomplete="off"></label>
+  {% for key, options in [('full', [('always', t('glossary.always')), ('never', t('glossary.never'))]), ('say', [('voice', t('glossary.voice')), ('letters', t('glossary.letters')), ('word', t('glossary.word'))])] %}
+  <label>{{ t('glossary.' ~ key) }}
+    <select id="override-{{ key }}">
+      <option value="">{{ t('glossary.inherit') }}</option>
+      {% for option, label in options %}<option value="{{ option }}">{{ label }}</option>{% endfor %}
+    </select>
+  </label>
+  {% endfor %}
+  <p class="buttons">
+    <button class="sm" type="button" id="override-save" disabled>{{ t('glossary.save') }}</button>
+    <button class="sm" type="button" id="override-reset" disabled>{{ t('glossary.reset') }}</button>
+  </p>
+  <p id="override-status" role="status" data-saved="{{ t('glossary.pending') }}"></p>
+</fieldset>

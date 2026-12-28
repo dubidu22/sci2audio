@@ -31,6 +31,7 @@ from sci2audio.textprep.wordlists import acronym_list
 
 GLOSSARY_FORMAT = "sci2audio-glossary"
 GLOSSARY_VERSION = 1
+PERSONAL_GLOSSARY_VERSION = 2
 
 
 class GlossaryError(ValueError):
@@ -83,8 +84,10 @@ class GlossaryTerm:
     plural: str | None  # as said, where a rule is sure of it
     source: str  # "paper": defined in the text
     say: str  # "voice", "word" (the list's [said] table) or "letters" (its [spelled] table)
-    defined_at: DefinedAt
+    defined_at: DefinedAt | None
     uses: tuple[TermUse, ...]  # in printed order
+    provenance: str = "paper"
+    frequency: str | None = None
 
 
 @dataclass(frozen=True)
@@ -114,9 +117,19 @@ def build_glossary(
     for outcome in run.outcomes:
         if outcome.edit.step == AcronymStep.id:
             mine.setdefault(outcome.edit.span.block, []).append(outcome)
-    where = _Where(run, chapters, chosen, pieces, mine, Category.ACRONYMS in context.switched_off)
+    where = _Where(
+        run,
+        chapters,
+        chosen,
+        pieces,
+        mine,
+        Category.ACRONYMS in context.switched_off,
+        {entry.short: entry.say for entry in context.personal if entry.pronunciation},
+    )
     listed = acronym_list(language)
     out = []
+    entries = {entry.short: entry for entry in context.personal}
+    definitions = {(t.short, span.block, span.start) for t in terms for span in t.definitions}
     for term in terms:
         uses = (
             where.uses(term, language)
@@ -132,10 +145,18 @@ def build_glossary(
                 long=term.singular or term.said,
                 long_as_printed=term.printed,
                 plural=term.plural,
-                source="paper",
-                say=say,
-                defined_at=_defined_at(document, term.first),
-                uses=tuple(uses),
+                source="paper" if term.first else "user",
+                say=where.preferences.get(term.short, say),
+                defined_at=_defined_at(document, term.first) if term.first else None,
+                uses=tuple(
+                    u
+                    for u in uses
+                    if term.first or (term.short, u.block, u.start) not in definitions
+                ),
+                provenance="paper" if term.first else entries[term.short].source,
+                frequency=entries[term.short].full
+                if term.short in entries and term.in_full
+                else None,
             )
         )
     return Glossary(document.language, tuple(out))
@@ -152,7 +173,9 @@ class _Where:
         pieces: Mapping[int, list[ScriptPiece]],
         mine: Mapping[int, list[Outcome]],
         off: bool,
+        preferences: Mapping[str, str],
     ) -> None:
+        self.preferences = preferences
         self.run, self.chapters, self.chosen = run, chapters, chosen
         self.pieces, self.mine, self.off = pieces, mine, off
 
@@ -215,15 +238,15 @@ class _Where:
                 definition and edit.start <= span.end and span.start <= edit.end
             ):
                 continue
-            what = heard(text, outcome.edit, language)
+            what = heard(text, outcome.edit, language, self.preferences.get(term.short))
             if what is not None and what.definition == definition:
                 statuses.add(outcome.status)
         if definition:
             return UseHeard.INTRODUCED if Status.ACCEPTED in statuses else UseHeard.SHORT
-        if Status.ACCEPTED in statuses:
-            return UseHeard.FULL
         if Status.KEPT_SHORT in statuses:
             return UseHeard.SHORT
+        if Status.ACCEPTED in statuses:
+            return UseHeard.FULL
         return UseHeard.FULL if in_full else UseHeard.SHORT
 
     def said(self, span: Span) -> str:
@@ -264,9 +287,10 @@ def _defined_at(document: Document, span: Span) -> DefinedAt:
 
 def glossary_data(glossary: Glossary) -> dict[str, Any]:
     """The glossary as JSON data (`glossary.json`)."""
+    personal = any(term.source == "user" or term.frequency is not None for term in glossary.terms)
     return {
         "format": GLOSSARY_FORMAT,
-        "version": GLOSSARY_VERSION,
+        "version": PERSONAL_GLOSSARY_VERSION if personal else GLOSSARY_VERSION,
         "language": glossary.language,
         "terms": [
             {
@@ -276,7 +300,12 @@ def glossary_data(glossary: Glossary) -> dict[str, Any]:
                 "plural": term.plural,
                 "source": term.source,
                 "say": term.say,
-                "defined_at": {
+                **(
+                    {"provenance": term.provenance, "frequency": term.frequency} if personal else {}
+                ),
+                "defined_at": None
+                if term.defined_at is None
+                else {
                     "block": term.defined_at.block,
                     "start": term.defined_at.start,
                     "end": term.defined_at.end,
@@ -306,14 +335,15 @@ def glossary_from_data(data: object) -> Glossary:
     if not isinstance(data, dict) or data.get("format") != GLOSSARY_FORMAT:
         raise GlossaryError("this file is not a sci2audio glossary")
     version = data.get("version")
-    if version != GLOSSARY_VERSION:
+    if type(version) is not int or version not in (GLOSSARY_VERSION, PERSONAL_GLOSSARY_VERSION):
         raise GlossaryError(
             f"the glossary is of version {version!r}, and this sci2audio reads version "
-            f"{GLOSSARY_VERSION} only: prepare the script again to write it anew"
+            f"{GLOSSARY_VERSION} or {PERSONAL_GLOSSARY_VERSION}: "
+            "prepare the script again to write it anew"
         )
     try:
         return Glossary(
-            _text(data["language"]), tuple(_term(term) for term in _list(data["terms"]))
+            _text(data["language"]), tuple(_term(term, version) for term in _list(data["terms"]))
         )
     except (KeyError, TypeError, ValueError) as error:
         raise GlossaryError(
@@ -321,12 +351,24 @@ def glossary_from_data(data: object) -> Glossary:
         ) from error
 
 
-def _term(data: object) -> GlossaryTerm:
+def _term(data: object, version: int) -> GlossaryTerm:
     if not isinstance(data, dict):
         raise TypeError("a term is not an object")
     at = data["defined_at"]
-    if not isinstance(at, dict):
+    provenance = "paper" if version == GLOSSARY_VERSION else _text(data["provenance"])
+    if provenance not in ("paper", "list", "document"):
+        raise ValueError("unknown provenance")
+    if data["source"] != ("paper" if provenance == "paper" else "user"):
+        raise ValueError("source and provenance disagree")
+    if not isinstance(at, dict) and (at is not None or provenance == "paper"):
         raise TypeError("defined_at is not an object")
+    frequency = None if version == GLOSSARY_VERSION else data.get("frequency")
+    if frequency not in (None, "default", "always", "never") or data["say"] not in (
+        "letters",
+        "voice",
+        "word",
+    ):
+        raise ValueError("invalid abbreviation settings")
     plural = data["plural"]
     return GlossaryTerm(
         short=_text(data["short"]),
@@ -335,7 +377,11 @@ def _term(data: object) -> GlossaryTerm:
         plural=None if plural is None else _text(plural),
         source=_text(data["source"]),
         say=_text(data["say"]),
-        defined_at=DefinedAt(
+        provenance=provenance,
+        frequency=frequency,
+        defined_at=None
+        if at is None
+        else DefinedAt(
             _number(at["block"]),
             _number(at["start"]),
             _number(at["end"]),

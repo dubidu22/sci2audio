@@ -6,7 +6,10 @@
 <dl class="glossary-list">
 {%- for row in rows %}
 <div class="term-row" id="{{ prefix }}-{{ loop.index0 }}"><dt lang="{{ language }}">{{ row.short }}</dt><dd class="long" lang="{{ language }}">{{ row.long }}</dd>
-{%- if row.page or row.chapter %}<dd class="where">{% if row.page %}{{ t('glossary.defined_page', page=row.page) }}{% if row.chapter %} · {% endif %}{% else %}{{ t('glossary.defined_in') }} {% endif %}{% if row.chapter %}<span lang="{{ language }}">{{ row.chapter }}</span>{% endif %}</dd>{% endif %}</div>
+{%- if row.provenance == "list" %}<dd class="where">{{ t('glossary.my_list') }}</dd>
+{%- elif row.provenance == "document" %}<dd class="where">{{ t('glossary.local') }}</dd>
+{%- elif row.page or row.chapter %}<dd class="where">{% if row.page %}{{ t('glossary.defined_page', page=row.page) }}{% if row.chapter %} · {% endif %}{% else %}{{ t('glossary.defined_in') }} {% endif %}{% if row.chapter %}<span lang="{{ language }}">{{ row.chapter }}</span>{% endif %}</dd>{% endif %}
+{% if row.say %}<dd class="where">{{ t('glossary.say') }} · {{ t('glossary.' ~ row.say) }}{% if row.frequency in ('always', 'never') %} · {{ t('glossary.full') }} · {{ t('glossary.' ~ row.frequency) }}{% endif %}</dd>{% endif %}</div>
 {%- endfor %}
 </dl>
 {%- endmacro %}

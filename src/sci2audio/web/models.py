@@ -343,7 +343,14 @@ class JobSettingsIn(Strict):
     )
 
 
+class AbbreviationIn(Strict):
+    language: Literal["en", "de"]
+    short: str
+    fields: dict[str, str]
+
+
 class JobIn(Strict):
+    ignore_personal: StrictBool = False
     kind: Literal["script", "audio"]
     document: str = Field(max_length=64)
     settings: JobSettingsIn = Field(default_factory=JobSettingsIn)

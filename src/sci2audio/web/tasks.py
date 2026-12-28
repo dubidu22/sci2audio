@@ -61,6 +61,7 @@ from sci2audio.app.playable import RecordedFile
 from sci2audio.app.report import document_language
 from sci2audio.core import Content
 from sci2audio.output import BookKind, Ffmpeg, OutputSettings, book_subtitles
+from sci2audio.textprep.personal import Abbreviation
 from sci2audio.voices import (
     DownloadError,
     DownloadPlan,
@@ -154,7 +155,11 @@ def _keep_embedded(document: StoredDocument, content: Content) -> None:
 
 
 def script_work(
-    runner: JobRunner, document: StoredDocument, settings: JobSettings
+    runner: JobRunner,
+    document: StoredDocument,
+    settings: JobSettings,
+    *,
+    personal: tuple[Abbreviation, ...] = (),
 ) -> Callable[[JobRecord], Sequence[Path]]:
     def work(job: JobRecord) -> Sequence[Path]:
         def progress(phase: Phase) -> None:
@@ -165,7 +170,13 @@ def script_work(
 
         own = replace(settings, output_folder=document.script_folder)
         result = runner.run_script(
-            document.source, own, document.folder, overwrite=True, progress=progress, pages=pages
+            document.source,
+            own,
+            document.folder,
+            overwrite=True,
+            progress=progress,
+            pages=pages,
+            personal=personal,
         )
         _keep_embedded(document, result.result.document.content)
         # what the library lists (#389); writing it never fails the job
@@ -195,6 +206,7 @@ def audio_work(
     into: Path | None = None,
     again: Path | None = None,
     on_failure: Callable[[], None] = lambda: None,
+    personal: tuple[Abbreviation, ...] = (),
     decider: DeciderSource | None = None,
 ) -> Callable[[JobRecord], Sequence[Path]]:
     """`settings.output_folder` must be set (the server fills in its default): the
@@ -299,6 +311,7 @@ def audio_work(
                 decider=decider,
                 again=again is not None,
                 earlier=_noted(document, folder),
+                personal=personal,
             )
         except (JobCancelledError, OutputExistsError, ChaptersDifferError, JobBusyError):
             raise  # the engine is fine
