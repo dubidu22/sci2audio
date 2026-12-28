@@ -15,6 +15,7 @@ from itertools import pairwise
 from typing import NamedTuple
 
 from sci2audio.textprep.declension import declined
+from sci2audio.textprep.notation import roman_value
 from sci2audio.textprep.verses import verses
 from sci2audio.textprep.wordlists import units
 
@@ -280,7 +281,7 @@ _ENGLISH = (
         "lines",
     ),
     (
-        re.compile(r"\bAct[ \u00a0][\dIV]+,[ \u00a0](?P<short>[Ss]c\.)(?=[ \u00a0]?[\dIV])"),
+        re.compile(r"\bAct[ \u00a0][\dIV]+,[ \u00a0](?P<short>[Ss]c\.)(?=[ \u00a0]?[\dIVXivx])"),
         "Scene",
     ),
     (re.compile(r"(?<![\w/.,-])(?P<short>1/10th)(?![\w/-])"), "one tenth"),
@@ -353,6 +354,35 @@ _ENGLISH = (
     # not "w/w", "w/v" (by weight) nor "5 w/ 3"
     (re.compile(r"(?<![\w/])(?<!\d\s)(?P<short>w/\s)(?=[^\W\d_][^\W_]|\d)"), "with "),
     (re.compile(r"(?<![\w/])(?<!\d\s)(?P<short>w/)(?=[^\W\d_]{4})(?!out\b)"), "with "),
+    # after a name's own number: "an A100 w/ 80 GB", "GPT-4 w/ 8 heads" (#2912)
+    (
+        re.compile(r"\b[A-Za-z]+-?\d{1,4}\s(?P<short>w/\s)(?=[^\W\d_][^\W_]|\d)"),
+        "with ",
+    ),
+    (re.compile(r"(?<![\w/])(?P<short>w/in)(?![\w/-])"), "within"),
+    # "sig." where what follows tells its form
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>sig\.)(?=\s(?:different|higher|lower|greater|larger|smaller|more"
+            r"|less|better|worse|correlated|associated|related|increased|decreased|improved"
+            r"|reduced)(?!\w))"
+        ),
+        "significantly",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>sig\.)(?=\s(?:at|difference|effect|increase|decrease"
+            r"|interaction|correlation|predictor|result|main|change|improvement)s?(?!\w))"
+        ),
+        "significant",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>sig\.)(?=\slevels?(?!\w))"), "significance"),
+    (
+        re.compile(r"\b(?:is|are|was|were|not|be|been)\s(?P<short>sig\.)(?=\s?[(,;])"),
+        "significant",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>coef\.)(?!\w)"), "coefficient"),
+    (re.compile(r"(?<![\w.])(?P<short>coefs\.)(?!\w)"), "coefficients"),
     # before a sign another step reads as words ("w/ \u22653"), as a second run sees it; a space
     # there is that step's (#2860)
     (re.compile(rf"(?<![\w/])(?<!\d\s)(?P<short>w/)(?=\s{_SIGN_AND_NUMBER})"), "with"),
@@ -368,7 +398,10 @@ _ENGLISH = (
     (re.compile(r"(?<=\b1\s)(?P<short>sec\.)(?=\s[a-z])"), "second"),
     (re.compile(r"(?<=\d\s)(?<!\b1\s)(?P<short>secs?\.)(?=\s[a-z])"), "seconds"),
     (
-        re.compile(r"(?:(?<=[%\d]\s)|(?<=percent\s)|(?<=per\scent\s))(?P<short>p\.\s?a\.)"),
+        re.compile(
+            r"(?:(?<=[%\d]\s)|(?<=percent\s)|(?<=per\scent\s)"
+            r"|(?<=[mb]illion\s)|(?<=\d[mkMKB]\s)|(?<=\dbn\s))(?P<short>p\.\s?a\.)"
+        ),
         "per year",
     ),
     (re.compile(r"(?<![\w.])(?<!\d[a-z]{2}\s)(?P<short>c\.\s?)(?=(?:1\d|20)\d\d\b)"), "circa "),
@@ -491,7 +524,9 @@ _GERMAN = (
     (re.compile(r"\bauf\s(?P<short>Pl\.)(?=\s\d)"), "Platz"),
     (re.compile(r"(?<=\bEU-)(?P<short>Komm\.)"), "Kommission"),
     (
-        re.compile(r"\b(?:[Ll]aut|[Nn]ach|[Vv]on|[Bb]ei)\s(?P<short>Statist\.\s)(?=Bundesamt)"),
+        re.compile(
+            r"\b(?:[Ll]aut|[Ll]t\.|[Nn]ach|[Vv]on|[Bb]ei)\s(?P<short>Statist\.\s)(?=Bundesamt)"
+        ),
         "Statistischem ",
     ),
     (re.compile(r"\b[Dd]as\s(?P<short>Statist\.\s)(?=Bundesamt)"), "Statistische "),
@@ -586,6 +621,19 @@ _GERMAN = (
         ),
         "Patienten",
     ),
+    # "30 % der Pat.", "die Pat. wurden", "12 Bde.", "in 2 Bdn.", "Anl. 3", "die Anl. zu" (#2912)
+    (re.compile(r"[\d%]\sder\s(?P<short>Pat\.)(?!\w)"), "Patienten"),
+    (
+        re.compile(
+            r"\b[Dd]ie\s(?P<short>Pat\.)(?=\s(?:wurden|waren|hatten|haben|sind|werden|erhielten"
+            r"|bekamen|zeigten|litten|konnten|mussten|sollten|nahmen|gaben)(?!\w))"
+        ),
+        "Patienten",
+    ),
+    (re.compile(r"(?<=\d\s)(?P<short>Bde\.)(?!\w|\s?\d)"), "B\u00e4nde"),
+    (re.compile(r"(?<![\w.])(?P<short>Bdn\.)(?!\w)"), "B\u00e4nden"),
+    (re.compile(r"(?<![\w.])(?P<short>Anl\.)(?=\s\d)"), "Anlage"),
+    (re.compile(r"\b(?:[Dd]ie|[Dd]er|[Zz]ur)\s(?P<short>Anl\.)(?=\szu[mr]?\s)"), "Anlage"),
     (re.compile(rf"(?<![\w.])(?P<short>p\.\s?o\.){_NO_LONGER}"), "per os"),
     # a manuscript's leaves, a letter's reader, a station, a direction, an office left
     (re.compile(rf"(?<![\w.])(?P<short>Bl\.)(?=\s?{_LEAF})"), "Blatt"),
@@ -1031,6 +1079,25 @@ def _hyphens_read_to(text: str, language: str) -> Iterator[ShortForm]:
                 yield ShortForm(end, end + 1, words)
 
 
+# "Act III, sc. ii, l. 56": beside its scene an act's numeral is a number (#2912)
+_SCENE = re.compile(
+    r"\bAct[ \u00a0](?P<act>[IVX]{1,5}|\d{1,2}),?[ \u00a0](?:[Ss]c\.|[Ss]cene)[ \u00a0]?"
+    r"(?P<scene>[IVX]{1,5}|[ivx]{1,5}|\d{1,2})(?!\w)(?:,?[ \u00a0](?P<line>l\.)(?=[ \u00a0]?\d))?"
+)
+
+
+def _scenes(text: str) -> Iterator[ShortForm]:
+    for match in _SCENE.finditer(text):
+        numerals = [part for part in ("act", "scene") if not match[part].isdecimal()]
+        values = [roman_value(match[part].upper()) for part in numerals]
+        if 0 in values:
+            continue  # "Act IIX": a misprint stays as printed
+        for part, value in zip(numerals, values, strict=True):
+            yield ShortForm(*match.span(part), str(value))
+        if match["line"]:
+            yield ShortForm(*match.span("line"), "line")
+
+
 def short_forms(text: str, language: str) -> Iterator[ShortForm]:
     """The short forms of `text` whose surroundings make them certain, each with its full stop
     and the words read, in text order."""
@@ -1046,6 +1113,7 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
             for match in _LIFE.finditer(text)
             if text.rfind("(", max(0, match.start() - 80), match.start() + 1) >= 0
         ]
+        found += _scenes(text)
         found += [ShortForm(*match.span("stop"), "") for match in _unit_stop().finditer(text)]
         for match in _ARTICLE.finditer(text):
             words = "articles " if "s" in match[0] else "article "
