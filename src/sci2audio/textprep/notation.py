@@ -509,8 +509,12 @@ _HYPHEN_RANGE = re.compile(
     r"(?:(?![\w/:-]|[.,]\d)|(?=" + GLUED_LETTER.pattern + "))"
 )
 # a year and the last two digits of a later one ("the 2019-20 season", "1914-18"). "2010-12" may
-# be a month, and after a name in capitals ("ISO 1990-95") it is a number of its own
-_NAME_IN_CAPITALS = re.compile(r"(?<![^\W\d_])[A-Z]{2,}[ \u00a0]\Z")
+# be a month, and after a name in capitals ("ISO 1990-95") it is a number of its own; a Roman
+# numeral ("World War II 1939-45") or a semester's or business year's short form is no such name
+# (#2914)
+_NAME_IN_CAPITALS = re.compile(
+    r"(?<![^\W\d_])(?!(?:[IVX]+|WS|SS|GJ|SJ|FY|AY)[ \u00a0])[A-Z]{2,}[ \u00a0]\Z"
+)
 
 
 def short_year_range(text: str, start: int, first: float, second: str) -> bool:
