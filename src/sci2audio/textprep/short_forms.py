@@ -354,6 +354,17 @@ _ENGLISH = (
     # not "w/w", "w/v" (by weight) nor "5 w/ 3"
     (re.compile(r"(?<![\w/])(?<!\d\s)(?P<short>w/\s)(?=[^\W\d_][^\W_]|\d)"), "with "),
     (re.compile(r"(?<![\w/])(?<!\d\s)(?P<short>w/)(?=[^\W\d_]{4})(?!out\b)"), "with "),
+    # "stirred at r.t.", "the melting pt.", "see st. 3" (#2918)
+    (re.compile(r"\b(?:at|to|from|below|above)\s(?P<short>r\.\s?t\.)(?!\w)"), "room temperature"),
+    (
+        re.compile(r"\b(?:[Mm]elting|[Bb]oiling|[Ff]reezing|[Ff]lash)\s(?P<short>pt\.)(?!\w)"),
+        "point",
+    ),
+    (
+        re.compile(r"(?:\b(?:[Ss]ee|[Ii]n|and)\s|\bcf\.\s|\()(?P<short>st\.)(?=\s\d{1,2}(?!\d))"),
+        "stanza",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>sts\.)(?=\s\d)"), "stanzas"),
     # after a name's own number: "an A100 w/ 80 GB", "GPT-4 w/ 8 heads" (#2912)
     (
         re.compile(r"\b[A-Za-z]+-?\d{1,4}\s(?P<short>w/\s)(?=[^\W\d_][^\W_]|\d)"),
@@ -574,7 +585,10 @@ _GERMAN = (
     ),
     (re.compile(r"(?:(?<=\d\s)|(?<=Mio\.\s))(?P<short>Ew\.)"), "Einwohner"),
     (re.compile(r"(?<![\w.])(?P<short>gegr\.)(?=\s(?:\d|im\s|am\s|von\s|durch\s))"), "gegründet"),
-    (re.compile(r"(?<![\w.])(?P<short>erb\.)(?=\s(?:\d|im\s|am\s|von\s|durch\s))"), "erbaut"),
+    (
+        re.compile(r"(?<![\w.])(?P<short>erb\.)(?=\s(?:\d|um\s\d|im\s|am\s|von\s|durch\s))"),
+        "erbaut",
+    ),
     (re.compile(r"(?<![\w.])(?P<short>wg\.)(?=\s(?:[A-ZÄÖÜ]|de[rs]\s|einer))"), "wegen"),
     (re.compile(r"(?<![\w.])(?P<short>zzt\.)"), "zurzeit"),
     (re.compile(r"(?<![\w.])(?P<short>Zzt\.)"), "Zurzeit"),
@@ -735,6 +749,23 @@ _GERMAN = (
     (re.compile(r"(?<![\w.])(?P<short>Schmp\.|Smp\.)(?!\w)"), "Schmelzpunkt"),
     (re.compile(r"(?<![\w.])(?P<short>Sdp\.)(?!\w)"), "Siedepunkt"),
     (re.compile(r"(?<![\w.])(?P<short>Temp\.)(?=\s(?:[a-zäöü]|\d))"), "Temperatur"),
+    # a dose, percentage points, the author; "der Verf." may be "der Verfassung" (#2918)
+    (re.compile(r"(?<![\w.,])1\s(?P<short>Tbl\.)(?!\s?\d|\w)"), "Tablette"),
+    (
+        re.compile(r"(?<![\w.,])(?:[02-9]|\d{2,}|\d+[.,]\d+)\s(?P<short>Tbl\.)(?!\s?\d|\w)"),
+        "Tabletten",
+    ),
+    (re.compile(r"(?<![\w.,])1(?P<short>\s?%-Pkt\.)(?!\w)"), " Prozentpunkt"),
+    (
+        re.compile(
+            r"(?<![\w.,])(?:[02-9]|\d{2,}|\d+[.,]\d+|\d+[\u2013-]\d+)(?P<short>\s?%-Pkte?\.)(?!\w)"
+        ),
+        " Prozentpunkte",
+    ),
+    (re.compile(r"(?<!\w)(?:Der|[Dd]em|[Vv]om)\s(?P<short>Verf\.)(?!\w)"), "Verfasser"),
+    (re.compile(r"\b[Dd]es\s(?P<short>Verf\.)(?!\w)"), "Verfassers"),
+    (re.compile(r"(?<=\d\s)(?P<short>Mitarb\.)(?!\w)"), "Mitarbeiter"),
+    (re.compile(r"(?<=\()(?P<short>V\.)(?=\s\d{1,5}(?:\s?[\u2013-]\s?\d|\sff?\.))"), "Vers"),
     # light years, the year before, points, people of a study and their mean (#2785)
     (
         re.compile(
@@ -797,7 +828,7 @@ _GERMAN = (
     ),
     (re.compile(r"(?<![\w.])(?P<short>Urt\.)(?=\s(?:v\.|vom)\s)"), "Urteil"),
     (re.compile(r"(?<![\w.])(?P<short>Rdnr\.|Rdn\.)(?=\s\d)"), "Randnummer"),
-    (re.compile(r"(?<![\w.])(?P<short>Pkt\.)(?=\s\d)"), "Punkt"),
+    (re.compile(r"(?<![\w.])(?<!%-)(?P<short>Pkt\.)(?=\s\d)"), "Punkt"),
     (re.compile(r"(?<![\w.])(?P<short>Pos\.)(?=\s\d)"), "Position"),
     (re.compile(r"(?<![\w.])(?P<short>Std\./)(?=(?:Woche|Tag|Monat)(?!\w))"), "Stunden pro "),
     (
@@ -818,7 +849,29 @@ _GERMAN = (
     (re.compile(r"(?<=\bTyp-)(?P<short>IV)(?=-[A-ZÄÖÜ])"), "4"),
     # a place, a street and its number, titles and taxes (#2757); "5 St." are pieces
     (re.compile(r"(?<![\w.])(?<!\d\s)(?P<short>St\.\s)(?=[A-ZÄÖÜ][a-zäöüß]{2})"), "Sankt "),
-    (re.compile(r"(?<![\w.])(?P<short>Str\.)(?=\s\d)"), "Straße"),
+    (
+        re.compile(
+            r"(?<![\w.])(?<!siehe\s)(?<!Siehe\s)(?<!s\.\s)(?<!gl\.\s)(?<!\b[Ii]n\s)"
+            r"(?P<short>Str\.)(?=\s\d)(?!\s\d{1,2},\sV\.|\s\d+[a-z]?,\s\d{5}(?!\d))"
+        ),
+        "Straße",
+    ),
+    (re.compile(r"(?P<short>Str\.)(?=\s\d+[a-z]?,\s\d{5}(?!\d))"), "Straße"),
+    # a poem's stanza, after "siehe" or before its verse (#2918)
+    (
+        re.compile(
+            r"(?:(?<=siehe\s)|(?<=Siehe\s)|(?<=s\.\s)|(?<=gl\.\s)|(?<=\b[Ii]n\s))"
+            r"(?P<short>Str\.)(?=\s\d)(?!\s\d{1,2},\sV\.|\s\d+[a-z]?,\s\d{5})"
+        ),
+        "Strophe",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Str\.)(?=\s\d{1,2},\sV\.)"), "Strophe"),
+    (
+        re.compile(
+            r"(?<![\w.])Str\.\s\d{1,2},\s(?P<short>V\.)(?=\s\d{1,3}(?!\s?[\u2013-]|\sf|\d))"
+        ),
+        "Vers",
+    ),
     (re.compile(r"(?<=[a-zäöüß])(?P<short>str\.)(?=\s\d)"), "straße"),
     (re.compile(r"(?<![\w.])(?P<short>Dipl\.-Ing\.\s)(?=[A-ZÄÖÜ][a-zäöüß])"), "Diplom-Ingenieur "),
     (re.compile(r"(?<![\w.])(?P<short>Univ\.-)(?=Prof\.)"), "Universitäts-"),

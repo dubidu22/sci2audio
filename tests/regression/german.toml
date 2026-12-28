@@ -13109,6 +13109,31 @@ expected = [
 ]
 
 [[case]]
+id = "de-strophen-prozentpunkte-und-tabletten"
+audit = 0
+issue = 2918
+language = "de"
+goal = "Strophen eines Gedichts, Prozentpunkte, Tabletten, der Verfasser und Parsec (#2918)"
+blocks = [
+    { kind = "paragraph", text = "Das Gedicht (V. 1–14) ist schön; s. Str. 3 und Str. 4, V. 5." },
+    { kind = "paragraph", text = "Er wohnt Berliner Str. 5, sie Str. 5, 10115 Berlin." },
+    { kind = "paragraph", text = "Es stieg um 2 %-Pkt. auf 5 %, dann 3%-Pkte. mehr, um 2,5 %-Pkt. 2019 und 5–10 %-Pkt." },
+    { kind = "paragraph", text = "Sie nahm 2 Tbl. tgl. und 1 Tbl. nachts." },
+    { kind = "paragraph", text = "Der Verf. zeigt nach Ansicht des Verf., dass Art. 3 der Verf. gilt." },
+    { kind = "paragraph", text = "Das Haus (erb. um 1120) hat 500 Mitarb. dort." },
+    { kind = "paragraph", text = "Es sind 70 km/s/Mpc und 25 kpc." },
+]
+expected = [
+    "Das Gedicht (Vers 1 bis 14) ist schön; siehe Strophe 3 und Strophe 4, Vers 5.",
+    "Er wohnt Berliner Straße 5, sie Straße 5, 10115 Berlin.",
+    "Es stieg um 2 Prozentpunkte auf 5 Prozent, dann 3 Prozentpunkte mehr, um 2 Komma 5 Prozentpunkte 2019 und 5 bis 10 Prozentpunkte.",
+    "Sie nahm 2 Tabletten täglich und 1 Tablette nachts.",
+    "Der Verfasser zeigt nach Ansicht des Verfassers, dass Artikel 3 der Verf. gilt.",
+    "Das Haus (erbaut um 11 hundert 20) hat 500 Mitarbeiter dort.",
+    "Es sind 70 Kilometer pro Sekunde pro Megaparsec und 25 Kiloparsec.",
+]
+
+[[case]]
 id = "de-eine-seitenzahl-zaehlt-keine-abbildungen"
 audit = 0
 issue = 2860

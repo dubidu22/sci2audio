@@ -1730,7 +1730,7 @@ blocks = [
 ]
 sections = [{ title = "References", level = 1, start = 10, end = 25 }]
 expected = [
-    "The area is 10 to the power of 2 square metres or 5 cubic centimetres, and x squared and (a+b)² grow; it spans 100 deg² and 5 Mpc³.",
+    "The area is 10 to the power of 2 square metres or 5 cubic centimetres, and x squared and (a+b)² grow; it spans 100 deg² and 5 cubic megaparsecs.",
     "The ¹⁴C and Ca 2 plus levels rose on the 1ˢᵗ day.",
     "2Then the effect (3) was small.",
     "It runs in time N3, grows as mc2, as 10 to the power of 4 and as 5 square kilometres in total.",
@@ -15057,6 +15057,25 @@ expected = [
     "They met 3 times per week, then 3 times per day.",
     "They met 3 to 4 times per week.",
     "A 2 and a half-year-old child in a 1 and a half-hour session.",
+]
+
+[[case]]
+id = "en-parsecs-room-temperature-and-stanzas"
+audit = 0
+issue = 2918
+language = "en"
+goal = "Parsecs, room temperature, melting points and a poem's stanzas (#2918)"
+blocks = [
+    { kind = "paragraph", text = "H0 is 70 km/s/Mpc, and it lies 25 kpc or 780 Mpc away." },
+    { kind = "paragraph", text = "It was stirred at r.t. for 2 h and cooled to r.t. again." },
+    { kind = "paragraph", text = "The melting pt. and the boiling pt. of water differ." },
+    { kind = "paragraph", text = "The poet, see st. 3 and sts. 4–5, lived in St. Ives." },
+]
+expected = [
+    "H0 is 70 kilometres per second per megaparsec, and it lies 25 kiloparsecs or 780 megaparsecs away.",
+    "It was stirred at room temperature for 2 hours and cooled to room temperature again.",
+    "The melting point and the boiling point of water differ.",
+    "The poet, see stanza 3 and stanzas 4 to 5, lived in St. Ives.",
 ]
 
 [[case]]

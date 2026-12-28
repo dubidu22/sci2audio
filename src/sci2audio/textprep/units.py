@@ -98,6 +98,7 @@ from sci2audio.textprep.notation import (
     FILE_NUMBER_DE,
     FRACTION_POWER,
     LEFT_ARROW_TAIL,
+    PERCENT_POINTS,
     RANGE_TO_EN,
     SCALE,
     SEE_CHAIN_DE,
@@ -1495,6 +1496,7 @@ def _unit_after_quantity(
             (single and glued and not powered)
             or (single and not hyphen and _starts_compound(text, start, stop, table.language))
             or _word_not_unit(text, terms, stop)
+            or PERCENT_POINTS.match(text, stop - 1)
             or _starts_abbreviation(text, start, stop, table.language)
             or _starts_chain(text, start, stop, table.language)
         ):
