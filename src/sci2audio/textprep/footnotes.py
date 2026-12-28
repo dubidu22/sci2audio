@@ -185,6 +185,15 @@ _MIN_WORD = 3  # "mc²", "cm³", "xy²": a shorter word is maths or a unit
 _UNIT_AFTER_NUMBER = 4  # letters a word right after a number may have and be a unit: "5 lux²"
 # units whose powers print in superscript that the units step does not list
 _POWERED_UNITS = frozenset({"deg", "rad", "arcmin", "arcsec", "kpc", "Mpc", "Gpc"})
+# unit names nobody squares that are everyday words or a name, so a raised 2 or 3 after one is a
+# citation: "in the last century²", "as Weber³ argues" (#2958)
+_NEVER_RAISED = frozenset(
+    [
+        *("century", "centuries", "decade", "decades", "lux", "lumen", "lumens", "weber"),
+        *("jahrhundert", "jahrhunderte", "jahrzehnt", "jahrzehnte", "dekade", "dekaden"),
+        *("webers", "atmosphäre", "atmosphären"),
+    ]
+)
 
 
 class FootnoteTextStep(TextStep):
@@ -594,7 +603,7 @@ def _unit_names() -> frozenset[str]:
                 names.add(name.lower())
                 if listed.joined_powers:
                     names.update(f"{power}{name}".lower() for power in powers)
-    return frozenset(names)
+    return frozenset(names) - _NEVER_RAISED
 
 
 @cache

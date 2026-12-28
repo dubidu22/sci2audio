@@ -795,7 +795,7 @@ def test_a_number_glued_to_a_full_stop_reads_the_same_on_a_second_run(text: str)
 @pytest.mark.parametrize(
     ("printed", "said"),
     [
-        ("Es dauerte 2,5 d lang.", "Es dauerte 2,5 d lang."),
+        ("Es dauerte 2,5 d lang.", "Es dauerte 2 Komma 5 Tage lang."),
         ("Es dauerte 10⁻³ d lang.", "Es dauerte 10⁻³ d lang."),
         ("Es dauerte 12/20 d lang.", "Es dauerte 12/20 d lang."),
         ("Wir warteten 2,5 d. Dann mehr.", "Wir warteten 2,5 d. Dann mehr."),
@@ -805,7 +805,8 @@ def test_a_number_glued_to_a_full_stop_reads_the_same_on_a_second_run(text: str)
 )
 def test_the_day_unit_after_a_number_keeps_its_reading(printed: str, said: str) -> None:
     # the units step reads "d" only after "pro" or with a negative power, so a number before a
-    # bare "d" stays as printed; only the "d" of "d. h." is no unit (#614)
+    # bare "d" stays as printed; only the "d" of "d. h." is no unit (#614). After a word that
+    # names a duration ("dauerte") it is days (#2958)
     assert read_all(printed) == said
     assert read_all(said) == said
 
