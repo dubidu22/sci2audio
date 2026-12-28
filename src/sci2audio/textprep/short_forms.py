@@ -391,11 +391,12 @@ _EXTENT = re.compile(
 )
 
 # ... but the number of a power, a source or a label counts nothing: "10 hoch 2 Abb.", "Quelle 1
-# Abb.", "Kapitel 2 Abb." (#2860)
+# Abb.", "Kapitel 2 Abb.", "S. 3 Abb." (#2860)
 _NO_COUNT = re.compile(
     r"\b(?:hoch|Quellen?)(?:,? (?:\d+|minus|Komma|bis|und))+ \Z"
     r"|(?<!\d )\b(?:Kapitel|Kap\.|Abschnitt|Tabelle|Tab\.|Abbildung|Abb\.|Teil|Band|Bd\.|Nummer"
     r"|Nr\.) \d+ \Z"
+    r"|(?<!\d )\b(?:Seiten?|S\.) \d+(?: ?[\u2013-] ?\d+| bis \d+)? \Z"
 )
 
 
