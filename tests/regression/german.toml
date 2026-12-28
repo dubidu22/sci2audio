@@ -13063,6 +13063,29 @@ expected = [
 ]
 
 [[case]]
+id = "de-ages-in-geology-and-archaeology"
+audit = 0
+issue = 2923
+language = "de"
+goal = "Ein Alter liest sich in Jahren, nach 'vor' und 'seit' im Dativ; Massenprozent und der Name Ma bleiben."
+blocks = [
+    { kind = "paragraph", text = "Vor 5 Ma schmolz das Eis." },
+    { kind = "paragraph", text = "Die Schicht ist 12,5 ka alt." },
+    { kind = "paragraph", text = "Vor ca. 5 Mio. J. begann es." },
+    { kind = "paragraph", text = "Die Kohle ergab 9500 cal BP in Bonn." },
+    { kind = "paragraph", text = "Zwischen 5 und 10 Ma war es warm." },
+    { kind = "paragraph", text = "Es enthielt 5 Ma.-% Kupfer." },
+]
+expected = [
+    "Vor 5 Millionen Jahren schmolz das Eis.",
+    "Die Schicht ist 12 Komma 5 tausend Jahre alt.",
+    "Vor zirka 5 Millionen Jahren begann es.",
+    "Die Kohle ergab 9500 kalibriert vor heute in Bonn.",
+    "Zwischen 5 und 10 Millionen Jahren war es warm.",
+    "Es enthielt 5 Massenprozent Kupfer.",
+]
+
+[[case]]
 id = "de-eine-klammer-nach-einer-genannten-quelle"
 audit = 0
 issue = 2900

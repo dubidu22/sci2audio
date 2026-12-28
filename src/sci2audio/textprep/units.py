@@ -94,6 +94,7 @@ from sci2audio.textprep.footnotes import as_superscripts, raised_exponents, rais
 from sci2audio.textprep.hyphens import HYPHENS, LineEndHyphenStep
 from sci2audio.textprep.notation import (
     ARROW_JOINS,
+    CALIBRATED,
     DOUBLE_ARROW,
     FILE_NUMBER_DE,
     FRACTION_POWER,
@@ -1499,6 +1500,8 @@ def _unit_after_quantity(
             or PERCENT_POINTS.match(text, stop - 1)
             or _starts_abbreviation(text, start, stop, table.language)
             or _starts_chain(text, start, stop, table.language)
+            or CALIBRATED.match(text, start)
+            or _is_surname(text, number, start)
         ):
             parsed = None
         else:
@@ -1514,6 +1517,8 @@ def _unit_after_quantity(
                 # Danach" before a sentence opener (#229); "2 Std. Fahrt" is one sentence
                 stop -= 1
             reads = _reading(terms, plural, table)
+            if attributive and len(terms) == 1 and reads.endswith("ion years"):
+                reads = reads.removesuffix("s")  # "a 5-Myr gap" is "a 5-million year gap"
             gender = first.gender if one and not terms[0].per else ""
             compound = text[stop : stop + 1] == "-" and text[stop + 1 : stop + 2].isalpha()
             if hyphen and gender and text[stop : stop + 1] == "-":
@@ -1760,6 +1765,19 @@ _STREET = re.compile(
 def _in_address(text: str, start: int, end: int) -> bool:
     """True for a number and its letter in an address, no "thousand" or "billion"."""
     return bool(_ROOM.search(text, max(0, start - 16), start) or _STREET.match(text, end))
+
+
+# "in 2019 Ma et al.", "12 Ma J, Li K": the surname, no million years (#2923)
+_SURNAME = re.compile(
+    r"Ma(?:,?\s(?:et\sal|[A-ZÄÖÜ](?!P(?!\w))|(?:and|und|&)\s[A-ZÄÖÜ])|,\s[A-Z]\.|\s?\((?:19|20)\d\d)"
+)
+
+
+def _is_surname(text: str, number: re.Match[str], start: int) -> bool:
+    """True for "Ma" after a year or before what follows an author's name."""
+    if not re.compile(r"Ma(?!\w)").match(text, start):
+        return False
+    return bool(re.fullmatch(r"(?:19|20)\d\d", number.group()) or _SURNAME.match(text, start))
 
 
 def _starts_with_joint(text: str, at: int) -> bool:

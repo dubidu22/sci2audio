@@ -297,6 +297,37 @@ printed = ["yr", "yrs"]
 singular = "year"
 plural = "years"
 
+# ages and spans of time in geology and archaeology; "Ga" is gallium too (#2923)
+[[unit]]
+printed = ["ka", "kyr", "kyrs"]
+singular = "thousand years"
+plural = "thousand years"
+
+[[unit]]
+printed = ["Ma", "Myr", "Myrs"]
+singular = "million years"
+plural = "million years"
+
+[[unit]]
+printed = ["Gyr", "Gyrs"]
+singular = "billion years"
+plural = "billion years"
+
+[[unit]]
+printed = ["kya"]
+singular = "thousand years ago"
+plural = "thousand years ago"
+
+[[unit]]
+printed = ["Mya", "mya"]
+singular = "million years ago"
+plural = "million years ago"
+
+[[unit]]
+printed = ["Gya", "bya"]
+singular = "billion years ago"
+plural = "billion years ago"
+
 # words that are units only after "per" or with a negative exponent
 [[unit]]
 printed = ["day"]

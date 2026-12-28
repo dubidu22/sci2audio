@@ -63,6 +63,26 @@ _NUMBERED = re.compile(
 )
 
 
+# "vor 5 Ma", "seit etwa 12,5 ka", "vor 5\u201310 Ma": ages in the dative; the units step reads
+# the others (#2923)
+_AGES = re.compile(
+    r"(?<!\w)(?:vor|seit|nach|von|mit|bei|ab|aus|unter|in|zwischen)"
+    r"(?: (?:etwa|rund|ca\.|zirka|circa|ungefähr|fast|knapp|gut|über|mehr als|weniger als))?"
+    r" (?:\d+(?:,\d+)?(?: ?[-\u2013] ?| bis | und | oder ))?(?P<n>\d+(?:,\d+)?)"
+    r"(?P<short> ?(?P<unit>ka|kyr|Ma|Myr|Ga|Gyr))(?!\w|[./\u2212-]?\w|\.?-?%)",
+    re.IGNORECASE,
+)
+_AGE_WORDS = {"k": "tausend", "M": "Millionen", "G": "Milliarden"}
+# "vor 5 Mio. J.", "ca. 3 Mrd. J. alt"
+_MANY_YEARS = re.compile(
+    r"(?P<before>(?<!\w)(?:[Vv]or|[Ss]eit|[Nn]ach|[Vv]on|[Mm]it|[Aa]b|[Ii]n)"
+    r" (?:(?:etwa|rund|ca\.|zirka) )?)?"
+    r"(?<![\w,.])\d+(?:,\d+)?(?: ?[-\u2013] ?\d+(?:,\d+)?)?"
+    r" (?:Mio\.|Mrd\.|Tsd\.|Millionen|Milliarden|Tausend)"
+    r"(?P<short> J(?:\.(?=\s*[,;:)\]]|\s+[(\u2013a-zäöüß])|(?=\.)))"
+)
+
+
 def amounts_de(text: str, ordinals: Callable[[str], list[Candidate]]) -> Iterator[Candidate]:
     """The readings of this module in `text`; `ordinals` finds the ordinals of a text that
     writes them in digits, whose endings a Roman one takes."""
@@ -74,6 +94,15 @@ def amounts_de(text: str, ordinals: Callable[[str], list[Candidate]]) -> Iterato
     for match in _DAYS.finditer(text):
         days = "Tag" if match["n"] == "1" else "Tagen" if match["dative"] else "Tage"
         yield _short(match, f" {days}")
+    for match in _AGES.finditer(text):
+        if match["unit"] not in ("ka", "kyr", "Ma", "Myr", "Ga", "Gyr"):
+            continue  # "in 5 MA": megaamperes
+        many = _AGE_WORDS[match["unit"][0]]
+        if match["n"] == "1" and many != "tausend":
+            many = many.removesuffix("en") if many == "Millionen" else "Milliarde"
+        yield _short(match, f" {many} Jahren")
+    for match in _MANY_YEARS.finditer(text):
+        yield _short(match, " Jahren" if match["before"] else " Jahre")
     for match in _NUMBERED.finditer(text):
         value = roman_value(match["number"])
         at = max(0, match.start() - 40)

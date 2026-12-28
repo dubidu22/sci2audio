@@ -308,6 +308,26 @@ plural = "Jahre"
 per_only = true
 gender = "n"
 
+# ages and spans of time in geology and archaeology; "Ga" is gallium too, and `amounts_de`
+# reads the dative ("vor 5 Ma", #2923)
+[[unit]]
+printed = ["ka", "kyr"]
+singular = "tausend Jahre"
+plural = "tausend Jahre"
+gender = "n"
+
+[[unit]]
+printed = ["Ma", "Myr"]
+singular = "Million Jahre"
+plural = "Millionen Jahre"
+gender = "f"
+
+[[unit]]
+printed = ["Gyr"]
+singular = "Milliarde Jahre"
+plural = "Milliarden Jahre"
+gender = "f"
+
 # frequency
 [[unit]]
 printed = ["Hz"]
