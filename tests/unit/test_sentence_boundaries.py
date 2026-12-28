@@ -37,6 +37,7 @@ NATURAL = {
     "acl2023-hardt-ellipsis": "papers/acl2023-hardt-ellipsis.pdf",
     "acl2023-chi-plue": "papers/acl2023-chi-plue.pdf",
     "arxiv2017-maass-privacyscore": "papers/arxiv2017-maass-privacyscore.pdf",
+    "zfpp2026-bartmann-klimaethik": "papers/zfpp2026-bartmann-klimaethik.pdf",
     "sci2audio-sample-plain": "text/sci2audio-sample-plain.txt",
     "sci2audio-sample-note": "markdown/sci2audio-sample-note.md",
     "sci2audio-beispiel-text": "text/sci2audio-beispiel-text.txt",
@@ -62,7 +63,7 @@ def scored(name: str, tmp: Path | None = None) -> tuple[str, Score]:
         source = tmp / f"{name}.txt"
         source.write_text(stress_source(truth), encoding="utf-8")
         language, score = score_file(truth, source)
-    return language.split("-", 1)[0], score
+    return language.split("-", 1)[0].lower(), score  # a PDF may state "DE-DE"
 
 
 @pytest.fixture(scope="module")

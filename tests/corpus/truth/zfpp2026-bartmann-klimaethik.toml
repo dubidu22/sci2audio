@@ -1,0 +1,138 @@
+# Ground truth for papers/zfpp2026-bartmann-klimaethik.pdf. Format: README.md.
+file = "papers/zfpp2026-bartmann-klimaethik.pdf"
+# Drafted from the PDF alone: the text pdfium gives for each page, read against the pages as
+# printed. No author's source is public. The German humanities paper of the corpus (#468):
+# author-year citations with a bare page after a comma, quotes in „…“, block quotations in
+# English, a second title and an abstract in English, a reference list without numbers.
+drafted_from = ["pdf"]
+# The title ends in the mark "1" of the note at the foot of page 1, left out here. Under it
+# stands the English title, "How climate ethics is rethinking its subject matter: On the
+# conceptualization of climate change", which is read as text and is no heading.
+title = "Wie die Klimaethik ihren Gegenstand neu denkt: Zur Konzeptualisierung des Klimawandels"
+
+pages = 24
+# One text column on every page. Page 24 is blank.
+columns = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+nested_columns = []  # no page column is cut again
+
+# "Zusammenfassung:", "Schlagwörter:" (page 1), "Abstract:" and "Keywords:" (page 2) are
+# run-in heads at the start of a paragraph, not headings (README.md).
+headings = [
+  { level = 1, text = "1 Einleitung" },
+  { level = 1, text = "2 Der Klimawandel – ein „Hyperobjekt“?" },
+  { level = 1, text = "3 Ethik des Klimawandels – Das distributive Paradigma" },
+  { level = 1, text = "4 Klimaverantwortung und strukturelle Ungerechtigkeit" },
+  { level = 1, text = "5 Nonanthropozentrismus und Biodiversität" },
+  { level = 1, text = "6 Fazit" },
+  { level = 1, text = "Literatur" },
+]
+
+# Must not be read aloud: after layout only in furniture blocks (README.md).
+# Page 1 has the journal's block above the title and the licence line under the note, no
+# running head. From page 2 on, even pages print the page number before the short title, odd
+# pages the author before the page number. Page 24 is blank.
+furniture = [
+  { kind = "footer", pages = [1], text = "Zeitschrift für Praktische Philosophie" },
+  { kind = "footer", pages = [1], text = "Band 13, Heft 1, 2026, S. 27–50" },
+  { kind = "footer", pages = [1], text = "www.praktische-philosophie.org" },
+  { kind = "footer", pages = [1], text = "https://doi.org/10.22613/zfpp/13.1.2" },
+  { kind = "footer", pages = [1], text = "Alle Inhalte der Zeitschrift für Praktische Philosophie sind lizensiert unter einer Creative Commons Namensnennung 4.0 international Lizenz." },
+  { kind = "running-head", pages = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22], text = "Wie die Klimaethik ihren Gegenstand neu denkt" },
+  { kind = "running-head", pages = [3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23], text = "Marius Bartmann" },
+  { kind = "page-number", pages = [2], text = "28" },
+  { kind = "page-number", pages = [3], text = "29" },
+  { kind = "page-number", pages = [4], text = "30" },
+  { kind = "page-number", pages = [5], text = "31" },
+  { kind = "page-number", pages = [6], text = "32" },
+  { kind = "page-number", pages = [7], text = "33" },
+  { kind = "page-number", pages = [8], text = "34" },
+  { kind = "page-number", pages = [9], text = "35" },
+  { kind = "page-number", pages = [10], text = "36" },
+  { kind = "page-number", pages = [11], text = "37" },
+  { kind = "page-number", pages = [12], text = "38" },
+  { kind = "page-number", pages = [13], text = "39" },
+  { kind = "page-number", pages = [14], text = "40" },
+  { kind = "page-number", pages = [15], text = "41" },
+  { kind = "page-number", pages = [16], text = "42" },
+  { kind = "page-number", pages = [17], text = "43" },
+  { kind = "page-number", pages = [18], text = "44" },
+  { kind = "page-number", pages = [19], text = "45" },
+  { kind = "page-number", pages = [20], text = "46" },
+  { kind = "page-number", pages = [21], text = "47" },
+  { kind = "page-number", pages = [22], text = "48" },
+  { kind = "page-number", pages = [23], text = "49" },
+]
+
+formula_numbers = []  # no display formulas
+footnotes = [
+  { page = 1, marks = ["1"] },  # the only note, on the title
+]
+tables = []
+figures = []  # the Creative Commons mark at the foot of page 1 is a logo
+algorithms = []
+unnumbered_formulas = []
+code_blocks = []
+
+# One column throughout, so no column-break sentence.
+[[verbatim]]
+where = "plain"
+page = 12
+text = "Der Grund hierfür besteht in dem schlichten Verstreichen der Zeit."
+
+[[verbatim]]
+# "Biodiversitäts-verlust" is split across lines.
+where = "hyphenation"
+page = 4
+text = "Vom massiven Biodiversitätsverlust ganz zu schweigen (IPBES 2019, 10)."
+
+[[verbatim]]
+# "Zeitspanne" ends page 6; "hat die" opens page 7 under its head.
+where = "page-break"
+page = 6
+text = "Die THG-Konzentration in der Atmosphäre hat durch menschliche Aktivitäten in den letzten 200 Jahren um 50 % zugenommen und beträgt aktuell ca. 431 parts per million (ppm) – zum Vergleich: vor dieser Zeitspanne hat die THG-Konzentration nie den Wert von 300 ppm überschritten (NASA 2026)."
+
+[[verbatim]]
+# The paper's only mark stands on the title, so this is the title's end, not a sentence.
+where = "footnote-mark"
+page = 1
+text = "neu denkt: Zur Konzeptualisierung des Klimawandels1"
+
+[[verbatim]]
+# "CO2" with a subscript 2.
+where = "inline-maths"
+page = 7
+text = "Sollen daher künftige Klimawandelschäden abgewendet bzw. minimiert werden, muss der anthropogene THG-Ausstoß in Form eines CO2-Budgets begrenzt werden."
+
+[[verbatim]]
+where = "plain"
+page = 16
+text = "In weniger polemischer Art stellt Ott darüber hinaus die in der Tat schwer zu beantwortende und völlig berechtigte Frage, warum „der Wandelbarkeit intrinsischer Wert zukommen“ (Ott 2021, 87) solle?"
+
+# Abbreviations the paper explains (README.md): the short form as printed where it is
+# explained, the words it stands for as printed there, and the page of the first such place.
+# Not listed: PRACC, a project's name with a description after a dash; FKZ, IPBES, WHO, NASA
+# and UNFCCC, never written out in the text; IGBP, only in the reference list.
+[[abbreviation]]
+short = "BMFTR"
+long = "Bundesministerium für Forschung, Technologie und Raumfahrt"
+page = 1
+
+[[abbreviation]]
+short = "IPCC"
+long = "Intergovernmental Panel on Climate Change"
+page = 3
+
+[[abbreviation]]
+short = "THG"
+long = "Treibhausgase"
+page = 5
+
+[[abbreviation]]
+short = "CO2"
+long = "Kohlenstoffdioxid"
+page = 5
+
+[[abbreviation]]
+short = "ppm"
+long = "parts per million"
+page = 6

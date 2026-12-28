@@ -35,7 +35,10 @@ GERMAN_CORPUS = [
     CORPUS / "text" / "sci2audio-beispiel-text.txt",
 ]
 # Real German papers: their scripts are golden in test_app_corpus.py (#235).
-GERMAN_PAPERS = [CORPUS / "papers" / "arxiv2017-maass-privacyscore.pdf"]
+GERMAN_PAPERS = [
+    CORPUS / "papers" / "arxiv2017-maass-privacyscore.pdf",
+    CORPUS / "papers" / "zfpp2026-bartmann-klimaethik.pdf",
+]
 ENGLISH_CORPUS = sorted(
     path
     for folder in ("papers", "epub", "markdown", "text")

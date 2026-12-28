@@ -1048,7 +1048,7 @@ def test_every_corpus_line_end_hyphen_reads_as_checked_by_hand(paper: Path) -> N
 def test_the_readings_file_covers_every_paper_and_the_misses_are_real() -> None:
     named = sorted(p["name"] for readings in (READINGS, READINGS_DE) for p in readings["paper"])
     assert named == [paper.stem for paper in PAPERS]
-    for readings, total, most in ((READINGS, 653, 4), (READINGS_DE, 38, 0)):
+    for readings, total, most in ((READINGS, 653, 4), (READINGS_DE, 308, 0)):
         assert sum(len(p["hyphens"]) for p in readings["paper"]) == total
         for miss in readings.get("miss", []):
             (paper,) = [p for p in readings["paper"] if p["name"] == miss["paper"]]
@@ -1084,8 +1084,13 @@ def test_each_written_case_reads_as_given_on_both_runs(
 
 # A paper that came into the corpus with misses of its own (#1697): the rule reads 3 of the
 # Jones paper's 35 line-end hyphens differently from the hand-checked reading (#1950), and 1
-# of the eLife paper's 65, hyphenated by InDesign (#1871, #2097).
-MISSES_BROUGHT = {"arxiv2021-jones-scaling-laws": 3, "elife2026-fine-theory": 1}
+# of the eLife paper's 65, hyphenated by InDesign (#1871, #2097), and 3 of the philosophy
+# paper's 270, hyphenated by Word, all in web addresses (#468).
+MISSES_BROUGHT = {
+    "arxiv2021-jones-scaling-laws": 3,
+    "elife2026-fine-theory": 1,
+    "zfpp2026-bartmann-klimaethik": 3,
+}
 
 
 def truth_sentences() -> list[tuple[Path, str]]:
@@ -1113,10 +1118,10 @@ def test_the_hyphenation_truth_sentences_read_word_for_word(paper: Path, sentenc
     assert any(sentence in block for block in blocks), sentence
 
 
-def test_eleven_papers_have_a_hyphenation_truth_sentence() -> None:
+def test_twelve_papers_have_a_hyphenation_truth_sentence() -> None:
     # the German paper's since #235, Jones's since #1697, regMMD's since #1698, Qiu's since
-    # #1699, the eLife paper's since #1871
-    assert len({paper for paper, _ in SENTENCES}) == 11
+    # #1699, the eLife paper's since #1871, the philosophy paper's since #468
+    assert len({paper for paper, _ in SENTENCES}) == 12
 
 
 def test_characters_and_hyphenation_run_last() -> None:

@@ -14,6 +14,7 @@ length limit cut), and compares where they start with the sentences here
 | `acl2023-hardt-ellipsis.txt` | en | `tests/corpus/papers/acl2023-hardt-ellipsis.pdf` (Daniel Hardt, ACL 2023) | CC-BY-4.0, as the paper |
 | `acl2023-chi-plue.txt` | en | `tests/corpus/papers/acl2023-chi-plue.pdf` (Chi, Ahmad, Tian, Chang, ACL 2023) | CC-BY-4.0, as the paper |
 | `arxiv2017-maass-privacyscore.txt` | de | `tests/corpus/papers/arxiv2017-maass-privacyscore.pdf` (Maass, Laubach, Herrmann, arXiv:1705.08889v2) | CC-BY-4.0, as the paper |
+| `zfpp2026-bartmann-klimaethik.txt` | de | `tests/corpus/papers/zfpp2026-bartmann-klimaethik.pdf` (Marius Bartmann, Zeitschrift für Praktische Philosophie 13 (1), 2026) | CC-BY-4.0, as the paper |
 | `sci2audio-sample-plain.txt`, `sci2audio-sample-note.txt` | en | the own English samples in `tests/corpus/text/` and `markdown/` | CC0-1.0 |
 | `sci2audio-beispiel-text.txt`, `sci2audio-beispiel-notiz.txt` | de | the own German samples | CC0-1.0 |
 | `stress-en.txt`, `stress-de.txt` | en, de | written for sci2audio: shapes a sentence rule can get wrong | CC0-1.0 |

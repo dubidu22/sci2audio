@@ -96,7 +96,8 @@ def cutter_end(sample: Path, mark: Span) -> int:
     return end
 
 
-# 74 in all; the IEEE sample's since #1765, Jones's three since #1697, regMMD's since #1961.
+# 75 in all; the IEEE sample's since #1765, Jones's three since #1697, regMMD's since #1961,
+# the philosophy paper's since #468.
 # Counted per paper: one test over all of them reads every paper on its worker.
 LABELLED_NOTES = {
     "acl2023-chi-plue": 6,
@@ -107,6 +108,7 @@ LABELLED_NOTES = {
     "arxiv2024-arsiwalla-qualia-meaning": 20,
     "computo2025-alquier-regmmd": 1,
     "sci2audio-ieee-sample": 1,
+    "zfpp2026-bartmann-klimaethik": 1,
 }
 
 
