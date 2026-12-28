@@ -39,10 +39,20 @@ _PER = ("kg", "mL", "ml", "L", "l", "min", "h", "g", "day", "d", "Tag")
 # a unit written out, which a fraction leaves alone in digits only: "1/2 hour", "a 1/2-inch pipe"
 _WORDS = {
     "en": r"inch|(?<=-)in\.(?=\s[a-z])|hour|mile|minute|second|litre|liter|metre|meter"
-    r"|pound|ounce|foot",
-    "de": "Stunden?|Liter|Meter|Tage?|Jahre?|Kilogramm",
+    r"|pound|ounce|foot|cup|teaspoon|tablespoon|tsp\.?|tbsp\.?"
+    r"|in\.(?=\s(?:dia|diam|thick|long|wide|high|deep|tall)(?!\w))",
+    "de": "Stunden?|Liter|Meter|Tage?|Jahre?|Kilogramm|Tasse|Flasche|Packung|Dose|Zwiebel|Zitrone"
+    "|Gurke|Glas|Pfund|Becher|Apfel|Bund|Teel\u00f6ffel|Essl\u00f6ffel|TL|EL",
 }
-_GENDERS = {"Stunde": "f", "Liter": "m", "Meter": "m", "Tag": "m", "Jahr": "n", "Kilogramm": "n"}
+_GENDERS = {
+    **dict.fromkeys(("Liter", "Meter", "Tag", "Becher", "Apfel", "Bund"), "m"),
+    **dict.fromkeys(("Teel\u00f6ffel", "Essl\u00f6ffel"), "m"),
+    **dict.fromkeys(("Stunde", "Tasse", "Flasche", "Packung", "Dose", "Zwiebel", "Zitrone"), "f"),
+    **dict.fromkeys(("Gurke",), "f"),
+    **dict.fromkeys(("Jahr", "Kilogramm", "Glas", "Pfund"), "n"),
+}
+# what a cook is told to take stands in the accusative: "Man gebe einen halben Teel\u00f6ffel"
+_SPOONS = frozenset({"Teel\u00f6ffel", "Essl\u00f6ffel", "Becher", "Apfel", "Bund"})
 
 
 def _pattern(language: str) -> re.Pattern[str]:
@@ -191,6 +201,8 @@ def _named(match: re.Match[str], listed: UnitList) -> Unit | None:
     if word is None:
         return _unit(match["unit"], listed)
     said = {"Stunden": "Stunde", "Tage": "Tag", "Jahre": "Jahr", "in.": "inch"}
+    said |= {"TL": "Teel\u00f6ffel", "EL": "Essl\u00f6ffel"}
+    said |= {"tsp": "teaspoon", "tsp.": "teaspoon", "tbsp": "tablespoon", "tbsp.": "tablespoon"}
     one = said.get(word, word)
     return Unit((), one, word, gender=_GENDERS.get(one, ""))
 
@@ -230,7 +242,11 @@ def _said_de(text: str, match: re.Match[str], n: int, d: int, unit: Unit, listed
     case = "nominative"
     if before in listed.dative:
         case = "dative"
-    elif before in listed.accusative or _MEASURED.match(text, match.end()):
+    elif (
+        before in listed.accusative
+        or _MEASURED.match(text, match.end())
+        or unit.singular in _SPOONS
+    ):
         case = "accusative"
     ones = listed.ones[case]
     if d == 2:

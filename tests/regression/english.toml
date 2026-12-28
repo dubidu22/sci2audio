@@ -13901,7 +13901,7 @@ blocks = [
 expected = [
     "Of these, 128 were over 65 years and 12 were under 18 years old.",
     "We had 980 controls greater than or equal to 18 years.",
-    "Add 2 tablespoons of oil and 1 half teaspoon of salt.",
+    "Add 2 tablespoons of oil and half a teaspoon of salt.",
     "Bake it for 25 to 30 minutes at noon.",
     "See Table 2, column 3.",
     "It explained much (adjusted R squared equals .41).",
@@ -14912,6 +14912,72 @@ expected = [
     "He works on the 5th Floor of the tower.",
     "The engine makes 300 horsepower at full load.",
     "The vase (height 23 centimetres, diameter 12 centimetres) is Attic.",
+]
+
+[[case]]
+id = "hours-of-the-clock-and-half-a-cup"
+audit = 0
+issue = 2944
+language = "en"
+goal = "A time of day in four digits is no count, and a fraction of a cup or a spoon is said as a cook says it (#2944)."
+blocks = [
+    { kind = "paragraph", text = "She sailed at 0630 hrs. and arrived at 1745 hrs." },
+    { kind = "paragraph", text = "It rained from 1615 to 1745 hrs." },
+    { kind = "paragraph", text = "The lamp burned for 1745 hours." },
+    { kind = "paragraph", text = "Torque it to 25 ft-lb." },
+    { kind = "paragraph", text = "It gives 25 ft-lb. of torque." },
+    { kind = "paragraph", text = "Add 1/2 cup sugar, 1/2 tsp. salt and 3/4 cup of milk." },
+    { kind = "paragraph", text = "The bolt is 3/8 in. wide." },
+    { kind = "paragraph", text = "Rainfall is 25 in. per yr. in the hills." },
+]
+expected = [
+    "She sailed at 0630 hours and arrived at 1745 hours.",
+    "It rained from 1615 to 1745 hours.",
+    "The lamp burned for 1,745 hours.",
+    "Torque it to 25 foot-pounds.",
+    "It gives 25 foot-pounds of torque.",
+    "Add half a cup sugar, half a teaspoon salt and 3 quarters of a cup of milk.",
+    "The bolt is 3 eighths of an inch wide.",
+    "Rainfall is 25 inches per year in the hills.",
+]
+
+[[case]]
+id = "winds-genes-and-offices-in-full"
+audit = 0
+issue = 2944
+language = "en"
+goal = "Short forms of ships, batteries, genes, offices and family trees that the words around them settle are read in full (#2944)."
+blocks = [
+    { kind = "paragraph", text = "Winds of 25 kt blew from the south." },
+    { kind = "paragraph", text = "The bomb had a yield of 25 kt." },
+    { kind = "paragraph", text = "The battery holds 7 Ah, and the panel yields 400 Wp." },
+    { kind = "paragraph", text = "The gene (chr. 7q31) spans 189 kb." },
+    { kind = "paragraph", text = "The gene on chr. X has an exon of 2 kb and one of 5 kb." },
+    { kind = "paragraph", text = "The file is 189 kb." },
+    { kind = "paragraph", text = "The lot is 0.25 ac. in size." },
+    { kind = "paragraph", text = "It is cold in Jan. and dry in Aug. here." },
+    { kind = "paragraph", text = "The max. is 3, and the min. is 1." },
+    { kind = "paragraph", text = "The co. was founded in 1923." },
+    { kind = "paragraph", text = "The dept. chair resigned." },
+    { kind = "paragraph", text = "It was printed in 1899 and repr. in 1950." },
+    { kind = "paragraph", text = "We thank the anon. reviewers." },
+    { kind = "paragraph", text = "Their dau. Anne died young." },
+]
+expected = [
+    "Winds of 25 knots blew from the south.",
+    "The bomb had a yield of 25 kt.",
+    "The battery holds 7 ampere hours, and the panel yields 400 watts peak.",
+    "The gene (chromosome 7q31) spans 189 kilobases.",
+    "The gene on chromosome X has an exon of 2 kilobases and one of 5 kilobases.",
+    "The file is 189 kb.",
+    "The lot is 0.25 acres in size.",
+    "It is cold in January and dry in August here.",
+    "The maximum is 3, and the minimum is 1.",
+    "The company was founded in 1923.",
+    "The department chair resigned.",
+    "It was printed in 1899 and reprinted in 1950.",
+    "We thank the anonymous reviewers.",
+    "Their daughter Anne died young.",
 ]
 
 [[case]]

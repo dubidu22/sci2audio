@@ -446,6 +446,30 @@ plural = "Mikrowatt"
 gender = "n"
 
 [[unit]]
+printed = ["Ah"]
+singular = "Amperestunde"
+plural = "Amperestunden"
+gender = "f"
+
+[[unit]]
+printed = ["mAh"]
+singular = "Milliamperestunde"
+plural = "Milliamperestunden"
+gender = "f"
+
+[[unit]]
+printed = ["Wp"]
+singular = "Watt Peak"
+plural = "Watt Peak"
+gender = "n"
+
+[[unit]]
+printed = ["kWp"]
+singular = "Kilowatt Peak"
+plural = "Kilowatt Peak"
+gender = "n"
+
+[[unit]]
 printed = ["kW"]
 singular = "Kilowatt"
 plural = "Kilowatt"
