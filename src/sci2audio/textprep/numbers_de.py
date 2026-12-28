@@ -1346,6 +1346,28 @@ _NOUN_ENDINGS = {
 }
 
 
+# "der" before a feminine noun is its genitive or dative: "Sch\u00fcler der neunten Klasse" (#2937)
+_FEMININE_NOUN = re.compile(
+    r"\w*(?:(?<![Ss]pr)(?<![Ss]chw)ung|heit|keit|schaft|t\u00e4t|tion|sion|(?i:klasse|stufe|woche|stunde"
+    r"|minute|sekunde|reihe|strophe|etappe|etage|zeile|spalte|frage|aufgabe|gruppe|liga|szene"
+    r"|periode|phase|epoche|dekade|studie|serie|folge|staffel|h\u00e4lfte|halbzeit|zeit|nacht|armee"
+    r"|kompanie|republik|dynastie|auflage|ausgabe|person|ebene|schicht|lage|s\u00e4ule|kammer"
+    r"|instanz|potenz|sonate|sinfonie|symphonie|novelle|frau|tochter|ehe|geburt|reise|runde|welle"
+    r"|stelle|hypothese|ableitung|division|linie|spur|bahn|tabelle|figur|karte|wahl|geige|violine"
+    r"|stimme|silbe|konjugation|deklination|ziffer|alternative|variante|version|schule|brigade"
+    r"|flotte|br\u00fccke|stra\u00dfe|seite|note|platte|rolle|kurve|krise|reform|dosis|gabe|wurzel|regel"
+    r"|kategorie|chance|pause|fahrt|mannschaft))|Art|Tat|Front|Norm|Wand|Hand"
+)
+
+
+def _case_told(ending: str | None, text: str, start: int, noun: str) -> str | None:
+    """`ending`, but "en" after "der" before a feminine noun."""
+    if ending != "e" or not _FEMININE_NOUN.fullmatch(noun):
+        return ending
+    previous = _PREVIOUS_WORD.search(_before_read(text, start))
+    return "en" if previous and previous["word"].lower() in _LIKE_DER else ending
+
+
 def _label(word: str, dot: str | bool | None) -> str:
     """The noun an abbreviation with its full stop stands for ("Kap." is "Kapitel")."""
     return _ABBREVIATED_NOUNS.get(word, word) if dot else word
@@ -1365,7 +1387,7 @@ def _abbreviated_nouns() -> dict[str, str]:
 
 
 # "3. Pers." is a person, which the list reads "Personen" after a count (#2880)
-_ABBREVIATED_NOUNS = _abbreviated_nouns() | {"Pers": "Person"}
+_ABBREVIATED_NOUNS = _abbreviated_nouns() | {"Pers": "Person", "Kl": "Klasse"}
 # "13 Uhr 30. Jahr" is a second run of "13:30. Jahr": the number after "Uhr" is the minutes.
 # Not after a clock time's own "Uhr" ("13:30 Uhr 3. Mai", any space between): there "3." is
 # a day, read as a second run reads it after "13 Uhr 30" (#557, #593)
@@ -2123,7 +2145,8 @@ def _ordinals(
             # run, as "Kapitel XIV. Kap. 3" is; where the abbreviations step leaves "Kap."
             # ("Kap. drei") it is the same label on both runs alike (#1082)
             continue
-        ending = set_by_word = _ending(seen, at, day=month)
+        told = _ending(seen, at, day=month)
+        ending = set_by_word = _case_told(told, seen, at, _label(noun, noun_dot))
         if ending is None and following is not None:
             ending = _bare_ending(seen, at, _label(noun, noun_dot), text[following.end() :][:3])
         if (
@@ -2222,7 +2245,8 @@ def _ordinal_lists(text: str, footnote: str | None = None) -> list[Candidate]:
         previous = _PREVIOUS_WORD.search(before)
         if (previous and previous["word"] in not_before) or _NUMBER_LIST_BEFORE.search(before):
             continue
-        ending = _ending(text, match.start(), day=month) or _bare_ending(
+        told = _ending(text, match.start(), day=month)
+        ending = _case_told(told, text, match.start(), _label(word, dot)) or _bare_ending(
             text, match.start(), _label(word, dot), text[match.end("word") + dot :][:3]
         )
         if ending is None and (previous is None or previous["word"].islower()):

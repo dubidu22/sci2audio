@@ -72,12 +72,25 @@ _PLURALS = (
         "bilder",
         "w\u00f6rter",
         "worte",
+        "h\u00e4nde",
+        "h\u00e4user",
+        "d\u00f6rfer",
     ),
 )
 _VERB_AFTER = re.compile(r"\s(?P<verb>[a-z\u00e4\u00f6\u00fc\u00df]+en|sind)(?![\w-])")
 _NO_VERBS = frozenset(
     {"zwischen", "neben", "gegen", "wegen", "oben", "unten", "au\u00dfen", "innen", "eben", "neuen"}
     | {"morgen", "inzwischen", "dagegen", "deswegen", "hingegen", "wen", "den"}
+)
+# feminine nouns that no plural shares: "in engl. Sprache", "aus dt. Produktion" (#2937)
+_ONE_FEMININE = re.compile(
+    r"\w*(?:(?<![Ss]pr)(?<![Ss]chw)ung|heit|keit|schaft|tion|sion|t\u00e4t|ik|ie|enz|(?<!t)(?<!T)anz|kultur|natur"
+    r"|literatur|zeit|haft|hand|kraft|sicht|macht|schrift|kunst|[^\W\d_]{2}e)",
+    re.IGNORECASE,
+)
+_IN_ONE_PHRASE = re.compile(
+    r"(?<!\w)(?P<word>[Mm]it|[Vv]on|[Bb]ei|[Aa]us|[Nn]ach|[Ss]eit|[Ii]n|[Aa]n)\s"
+    r"[a-z\u00e4\u00f6\u00fc\u00df]+(?:\.|e[nrm])\s[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df]+\s(?:und|oder|sowie)\s\Z"
 )
 _FEMININE = ("ung", "heit", "keit", "schaft", "ion", "tät", "ik", "ie", "enz", "anz", "ur", "e")
 # neuter nouns by their last letters, the second with a plural of its own form (#2689)
@@ -151,6 +164,11 @@ def _ending(text: str, start: int, end: int) -> str:
     if before is None:
         return "es" if neuter_one else "e"
     word, earlier = before["word"].lower(), before["earlier"] or ""
+    if word in ("und", "oder", "sowie") and (
+        noun.endswith("n") or _ONE_FEMININE.fullmatch(noun)
+    ):  # "aus griech. St\u00e4dten und dt. L\u00e4ndern" (#2937)
+        phrase = _IN_ONE_PHRASE.search(text, max(0, start - _LOOK_BACK), start)
+        word = phrase["word"].lower() if phrase else word
     if word in _ALWAYS_EN or _EIN_EN.fullmatch(word):
         return "en"
     if word == "der":
@@ -167,7 +185,11 @@ def _ending(text: str, start: int, end: int) -> str:
         return "en" if verb and verb["verb"] not in _NO_VERBS else "e"
     if _EIN_BARE.fullmatch(word):
         return "es" if noun.lower().endswith(_NEUTER) else "er"
+    if word in ("in", "an") and noun.lower().endswith(_PLURALS):
+        return "e"  # "in dt. St\u00e4dte ziehen"
     if word in _DATIVE:
+        if _ONE_FEMININE.fullmatch(noun) and not noun.lower().endswith(_PLURALS):
+            return "er"
         return "em" if neuter_one else "en"
     return "es" if neuter_one and word not in _WEAK_NEUTER else "e"
 

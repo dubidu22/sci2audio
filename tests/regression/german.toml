@@ -12850,6 +12850,164 @@ expected = [
 ]
 
 [[case]]
+id = "de-eine-umschrift-in-schraegstrichen"
+audit = 0
+issue = 2937
+language = "de"
+goal = "A transcription in slashes keeps them in German too (#2937)."
+blocks = [
+    { kind = "paragraph", text = "Der Vokal /iː/ steht im Kontrast zu /ɪ/." },
+    { kind = "paragraph", text = "Man hört /haʊs/ oder /hus/." },
+    { kind = "paragraph", text = "Die Schulen/Vereine/Gruppen kamen." },
+]
+expected = [
+    "Der Vokal /iː/ steht im Kontrast zu /ɪ/.",
+    "Man hört /haʊs/ oder /hus/.",
+    "Die Schulen, Vereine und Gruppen kamen.",
+]
+
+[[case]]
+id = "de-der-9-klasse"
+audit = 0
+issue = 2937
+language = "de"
+goal = "'der' before a feminine noun is its genitive or dative, so its ordinal ends in '-en' ('der neunten Klasse'); before a masculine noun it stays 'der dritte Platz' (#2937)."
+blocks = [
+    { kind = "paragraph", text = "Die Schüler der 9. Klasse lasen den Text." },
+    { kind = "paragraph", text = "Schüler der 5. und 6. Klasse nahmen teil." },
+    { kind = "paragraph", text = "Die SuS der 9. Kl. lasen den Text." },
+    { kind = "paragraph", text = "In der 9. Kl. lernt man das." },
+    { kind = "paragraph", text = "Der Text der 3. Strophe fehlt." },
+    { kind = "paragraph", text = "Der Sieger der 2. Etappe kam." },
+    { kind = "paragraph", text = "Das Ende der 2. Sitzung war spät." },
+    { kind = "paragraph", text = "Jeder 2. Frau fehlte es daran." },
+    { kind = "paragraph", text = "Der 3. Platz blieb leer." },
+    { kind = "paragraph", text = "Der 3. Sprung war weit." },
+    { kind = "paragraph", text = "Der 2. Name fehlt." },
+    { kind = "paragraph", text = "Der Zeuge der 1. Tat kam." },
+    { kind = "paragraph", text = "Der 8. Jahrgang der 2. Realschule fehlt." },
+    { kind = "paragraph", text = "Die 9. Klasse fuhr nach Rom." },
+]
+expected = [
+    "Die Schüler der neunten Klasse lasen den Text.",
+    "Schüler der fünften und sechsten Klasse nahmen teil.",
+    "Die SuS der neunten Klasse lasen den Text.",
+    "In der neunten Klasse lernt man das.",
+    "Der Text der dritten Strophe fehlt.",
+    "Der Sieger der zweiten Etappe kam.",
+    "Das Ende der zweiten Sitzung war spät.",
+    "Jeder zweiten Frau fehlte es daran.",
+    "Der dritte Platz blieb leer.",
+    "Der dritte Sprung war weit.",
+    "Der zweite Name fehlt.",
+    "Der Zeuge der ersten Tat kam.",
+    "Der achte Jahrgang der zweiten Realschule fehlt.",
+    "Die neunte Klasse fuhr nach Rom.",
+]
+
+[[case]]
+id = "de-in-engl-sprache"
+audit = 0
+issue = 2937
+language = "de"
+goal = "With no article an adjective before a feminine noun takes the ending of the dative after 'in', 'mit', 'von' ('in englischer Sprache'); a plural keeps '-en' (#2937)."
+blocks = [
+    { kind = "paragraph", text = "Ein Text in engl. Sprache liegt vor." },
+    { kind = "paragraph", text = "Es entstand mit dt. Hilfe." },
+    { kind = "paragraph", text = "Autos aus dt. Produktion fahren." },
+    { kind = "paragraph", text = "Von dt. Seite kam nichts." },
+    { kind = "paragraph", text = "Er lebt in dt. Städten." },
+    { kind = "paragraph", text = "Er schreibt nach dt. Recht." },
+    { kind = "paragraph", text = "Er zog in dt. Städte." },
+    { kind = "paragraph", text = "Sie kam aus griech. Städten und dt. Ländern." },
+    { kind = "paragraph", text = "Er schrieb von dt. Politik und dt. Politikern." },
+    { kind = "paragraph", text = "Er stand in dt. Haft." },
+]
+expected = [
+    "Ein Text in englischer Sprache liegt vor.",
+    "Es entstand mit deutscher Hilfe.",
+    "Autos aus deutscher Produktion fahren.",
+    "Von deutscher Seite kam nichts.",
+    "Er lebt in deutschen Städten.",
+    "Er schreibt nach deutschem Recht.",
+    "Er zog in deutsche Städte.",
+    "Sie kam aus griechischen Städten und deutschen Ländern.",
+    "Er schrieb von deutscher Politik und deutschen Politikern.",
+    "Er stand in deutscher Haft.",
+]
+
+[[case]]
+id = "de-aus-dem-frz"
+audit = 0
+issue = 2937
+language = "de"
+goal = "A language after its article is a noun and takes its ending ('aus dem Französischen', 'ins Deutsche'); before a name it stays an adjective (#2937)."
+blocks = [
+    { kind = "paragraph", text = "Das Wort stammt aus dem Frz. und ist alt." },
+    { kind = "paragraph", text = "Es kommt aus dem Frz. Das Wort ist alt." },
+    { kind = "paragraph", text = "Im Engl. heißt es anders, im Dt. auch." },
+    { kind = "paragraph", text = "Er übersetzte es vom Lat. ins Dt. und schwieg." },
+    { kind = "paragraph", text = "Das Engl. ist leicht." },
+    { kind = "paragraph", text = "Er sprach Frz. und Engl. fließend." },
+    { kind = "paragraph", text = "Im Engl. Garten war es kühl." },
+]
+expected = [
+    "Das Wort stammt aus dem Französischen und ist alt.",
+    "Es kommt aus dem Französischen. Das Wort ist alt.",
+    "Im Englischen heißt es anders, im Deutschen auch.",
+    "Er übersetzte es vom Lateinischen ins Deutsche und schwieg.",
+    "Das Englische ist leicht.",
+    "Er sprach Französisch und Englisch fließend.",
+    "Im Englischen Garten war es kühl.",
+]
+
+[[case]]
+id = "de-generalleutnant"
+audit = 0
+issue = 2937
+language = "de"
+goal = "'Lt.' in an officer's rank is 'Leutnant', not 'laut' (#2937)."
+blocks = [
+    { kind = "paragraph", text = "Gen.-Lt. Müller übernahm das Korps." },
+    { kind = "paragraph", text = "Der Gen.-Lt. war krank." },
+    { kind = "paragraph", text = "Oberst-Lt. Meier kam später." },
+    { kind = "paragraph", text = "Gen.-Maj. Schulze blieb." },
+    { kind = "paragraph", text = "Der Brief ging an Lt. d. R. Meier." },
+    { kind = "paragraph", text = "Lt. Bericht ist das richtig." },
+]
+expected = [
+    "Generalleutnant Müller übernahm das Korps.",
+    "Der Generalleutnant war krank.",
+    "Oberstleutnant Meier kam später.",
+    "Generalmajor Schulze blieb.",
+    "Der Brief ging an Leutnant der Reserve Meier.",
+    "Laut Bericht ist das richtig.",
+]
+
+[[case]]
+id = "de-kinder-unter-5-jahren"
+audit = 0
+issue = 2937
+language = "de"
+goal = "'<' before an age reads 'unter', which asks for 'Jahren'; a second age of the same sentence is no energy (#2937)."
+blocks = [
+    { kind = "paragraph", text = "Kinder <5 J. sind gefährdet." },
+    { kind = "paragraph", text = "Kinder <1 J. und >2 J. fehlten." },
+    { kind = "paragraph", text = "Untersucht wurden Kinder <3 J. und >6 J." },
+    { kind = "paragraph", text = "Die Energie betrug 5 J." },
+    { kind = "paragraph", text = "Bei Patienten >65 J. ist das Risiko höher." },
+    { kind = "paragraph", text = "Kinder <5 J. alt" },
+]
+expected = [
+    "Kinder unter 5 Jahren sind gefährdet.",
+    "Kinder unter einem Jahr und über 2 Jahre fehlten.",
+    "Untersucht wurden Kinder unter 3 Jahren und über 6 Jahre.",
+    "Die Energie betrug 5 Joule.",
+    "Bei Patienten über 65 Jahre ist das Risiko höher.",
+    "Kinder unter 5 Jahre alt",
+]
+
+[[case]]
 id = "de-anfang-des-monats-und-besonders"
 audit = 0
 issue = 2935

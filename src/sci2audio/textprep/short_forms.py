@@ -1051,7 +1051,46 @@ _PLACE = (
     r"(?=\s(?:S\.|Seiten?|Kap\.|Kapitel|Abschn\.|Abschnitt|Abb\.|Tab\."
     r"|Anm\.|Fn\.|Rn\.|Nr\.|\u00a7)\s?\d)"
 )
+# a language as a noun after its article: "aus dem Frz.", "ins Dt."; "im Engl. Garten" (#2937)
+_LANGUAGES_DE = {
+    **{"Frz": "Franz\u00f6sisch", "Franz": "Franz\u00f6sisch", "Engl": "Englisch", "Dt": "Deutsch"},
+    **{"Lat": "Lateinisch", "Griech": "Griechisch", "Ital": "Italienisch", "Span": "Spanisch"},
+    **{"Russ": "Russisch", "Poln": "Polnisch", "Hebr": "Hebr\u00e4isch", "Arab": "Arabisch"},
+    **{"Niederl": "Niederl\u00e4ndisch", "Port": "Portugiesisch", "T\u00fcrk": "T\u00fcrkisch"},
+    **{"Ahd": "Althochdeutsch", "Mhd": "Mittelhochdeutsch", "Nhd": "Neuhochdeutsch"},
+}
+# officers, whose "Lt." is no "laut"
+_RANKS_DE = {
+    r"Gen\.-Lt\.": "Generalleutnant",
+    r"Gen\.-Maj\.": "Generalmajor",
+    r"Gen\.-Oberst": "Generaloberst",
+    r"Oberst-?[Ll]t\.": "Oberstleutnant",
+    r"Lt\.\sd\.\s?R\.": "Leutnant der Reserve",
+    r"Oblt\.": "Oberleutnant",
+    r"Hptm\.": "Hauptmann",
+    r"Uffz\.": "Unteroffizier",
+}
 _BEFORE_THE_LIST = (
+    *(
+        (
+            re.compile(rf"\b{article}\s(?P<short>{short}\.)(?!\w|\s{_A_NAME})"),
+            f"{name}e{ending}",
+        )
+        for article, ending in (
+            (r"(?:[IiAa]m|[VvBb](?:om|eim)|[Zz]um|[Dd]e[ms])", "n"),
+            (r"(?:[Dd]as|[Ii]ns|[Aa]ufs|[Ff]\u00fcrs)", ""),
+        )
+        for short, name in _LANGUAGES_DE.items()
+    ),
+    *(
+        (re.compile(rf"(?<![\w.-])(?P<short>{short}\s)(?={_A_NAME})"), f"{rank} ")
+        for short, rank in _RANKS_DE.items()
+    ),
+    *(
+        (re.compile(rf"(?<![\w.-])(?P<short>{short})(?!\w|\s{_A_NAME})"), rank)
+        for short, rank in _RANKS_DE.items()
+    ),
+    (re.compile(r"(?<=\d\.\s)(?P<short>Kl\.)(?!\w|\s\d)"), "Klasse"),
     # "Hrsg. von Meier", but "die Hrsg. von Band 2" (#2895)
     (re.compile(rf"(?<![\w.]){_NO_EDITOR}(?P<short>(?:Hrsg|Hg)\.)(?=\svon\s)"), "Herausgegeben"),
     (re.compile(r"(?<![\w.])(?P<short>(?:hrsg|hg)\.)(?=\svon\s)"), "herausgegeben"),

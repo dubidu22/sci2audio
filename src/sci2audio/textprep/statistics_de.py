@@ -271,10 +271,24 @@ _TIME_SPAN = re.compile(
 # "sank auf <500": an amount after a preposition; and people by their age, "waren >65 J." (#2786)
 _AFTER_PREPOSITION = re.compile(r"\b(?:auf|um|bei|in|mit|von)\s(?P<all>(?P<sign>[<>])\s?)(?=\d)")
 _AGES = re.compile(
-    r"\b(?:war|waren|ist|sind|und|oder|Alter|Patient(?:en|innen)|Personen|Kinder|Frauen|Männer)\s"
+    r"\b(?:war|waren|ist|sind|und|oder|Alter|Patient(?:en|innen)|Personen|Kindern?|Frauen|Männern?"
+    r"|Mädchen|Jungen|Jugendlichen?|Erwachsenen?|Probanden|Teilnehmern?)\s"
     r"(?:\d[\d.]*\s(?:\([^()]{1,12}\)\s)?)?"
     r"(?P<all>(?P<sign>[<>])\s?)(?=\d{1,3}\s?(?:J\.|Jahren?(?!\w)))"
 )
+
+
+_YEARS_OLD = re.compile(r"\d+\s?(?:J\.|Jahre?)\salt(?!\w)")
+
+
+def under_an_age(text: str, number: int) -> bool:
+    """True if the "<" before the number at `number` is read "unter", which asks for the dative:
+    "Kinder unter 5 Jahren", but "unter 5 Jahre alt" (#2937)."""
+    return any(
+        match.end("all") == number and match["sign"] == "<"
+        for match in _AGES.finditer(text, max(0, number - 48), number + 12)
+        if not _YEARS_OLD.match(text, number)
+    )
 
 
 def _time_spans(plain: str) -> list[Candidate]:

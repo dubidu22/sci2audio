@@ -259,7 +259,8 @@ def _found(
     )
     step = AbbreviationStep()
     certain = list(_short_forms(index, text, certain_forms(text, base), any_capital))
-    first = {edit.span.start for edit in certain}
+    # the "Lt." inside "Gen.-Lt." too: edits of one step that overlap make the step fail (#2937)
+    sure = [(edit.span.start, edit.span.end) for edit in certain]
     listed = [
         *certain,
         *(
@@ -267,7 +268,7 @@ def _found(
             for edit in step._edits(
                 index, text, pattern, by_form, any_capital, removals, kept, language
             )
-            if edit.span.start not in first
+            if not any(start < edit.span.end and edit.span.start < end for start, end in sure)
         ),
     ]
     months = list(_months(index, text, base, any_capital))
