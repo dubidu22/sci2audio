@@ -129,3 +129,8 @@
   list([
   ])
 # ---
+# name: test_every_footnote_is_introduced_and_its_mark_left_out[zfpp2026-bartmann-klimaethik]
+  list([
+    'Klimawandels[1]',
+  ])
+# ---
