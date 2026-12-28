@@ -401,6 +401,25 @@ def test_abbreviations_read(text: str, expected: str) -> None:
     assert said(ABBREVIATIONS, text) == expected
 
 
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_a_listed_form_with_an_i_of_another_alphabet_never_fails_the_step(language: str) -> None:
+    """The pattern ignores case, so it also finds "\u0131.e." and "\u0130.E." (#2932)."""
+    listed = abbreviations(language)
+    assert listed is not None
+    forms = [form for entry in listed for form in entry.printed if "i" in form.lower()]
+    assert forms
+    for letter in "\u0131\u0130":
+        for form in forms:
+            printed = form.replace("i", letter).replace("I", letter)
+            document = make_document([(BlockKind.PARAGRAPH, f"So 5 {printed} 12, {printed} da.")])
+            check_edits(document, ABBREVIATIONS.find(document, StepContext(language)))
+
+
+@pytest.mark.parametrize("text", ["This is \u0131.e. fine.", "This is i.e. fine."])
+def test_a_dotless_i_reads_as_the_listed_form(text: str) -> None:
+    assert said(ABBREVIATIONS, text) == "This is that is fine."
+
+
 def test_an_abbreviation_edit_names_the_printed_form_and_its_reading() -> None:
     document = make_document([(BlockKind.PARAGRAPH, "Children, e.g., toddlers (Fig. 1).")])
     edits = ABBREVIATIONS.find(document, EN)
