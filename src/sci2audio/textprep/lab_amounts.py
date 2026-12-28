@@ -18,7 +18,7 @@ _TIMES_G = re.compile(
     r"(?<![\w.,/])(?P<at>(?:at|bei|mit|with|@)[ \u00a0])?(?P<n>\d[\d.,]*)(?P<g>[ \u00a0]?g)"
     r"(?![\w/^\u00b7\u207a\u207b\u00b2\u00b3\u00b9-])(?![ \u00a0](?:of|\d))"
 )
-_SENTENCE_END = re.compile(r"[.!?][ \u00a0\n]+(?=[^\W\d_a-z])")
+_SENTENCE_END = re.compile(r"(?<!\d-yr)[.!?][ \u00a0\n]+(?=[^\W\d_a-z])")
 _SPEED = {
     "en": (re.compile(r"(?<=\d)(?P<speed>[ \u00a0]?rpm)(?!\w)"), "revolutions per minute"),
     "de": (

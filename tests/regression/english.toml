@@ -14859,6 +14859,81 @@ expected = [
 ]
 
 [[case]]
+id = "a-stop-that-ends-no-sentence"
+audit = 0
+issue = 2941
+language = "en"
+goal = "A short form's full stop before a noun, a comma or an era ends no sentence, and a time before UTC is no ratio (#2941)."
+blocks = [
+    { kind = "paragraph", text = "The yield on 10-yr. Treasuries fell 5 bps to 4.25%." },
+    { kind = "paragraph", text = "The interview (30 mins., Mar. 2020) was recorded." },
+    { kind = "paragraph", text = "The ms. dates from the 12th c. A.D." },
+    { kind = "paragraph", text = "The quake struck at 04:17 local time (01:17 UTC)." },
+    { kind = "paragraph", text = "The odds (1:17) were long." },
+]
+expected = [
+    "The yield on 10-year Treasuries fell 5 basis points to 4.25%.",
+    "The interview (30 minutes, March 2020) was recorded.",
+    "The ms. dates from the 12th century A.D.",
+    "The quake struck at 04:17 local time (01:17 UTC).",
+    "The odds (1 to 17) were long.",
+]
+
+[[case]]
+id = "senate-ward-and-road-in-full"
+audit = 0
+issue = 2941
+language = "en"
+goal = "Short forms of the house, the ward, the road and the laboratory that the words around them settle are read in full (#2941)."
+blocks = [
+    { kind = "paragraph", text = "Sen. Warren (D-MA) and Rep. Cole (R-OK) objected." },
+    { kind = "paragraph", text = "Rep. Prog. Phys. printed it." },
+    { kind = "paragraph", text = "She took 2 tabs. b.i.d. x 7 days." },
+    { kind = "paragraph", text = "He was given 10 mg p.r.n. for pain." },
+    { kind = "paragraph", text = "The telescope is 8.2 m in dia." },
+    { kind = "paragraph", text = "They made 500 hl of wine, about 60 hl/ha." },
+    { kind = "paragraph", text = "The pH was adjusted w/ 1 N NaOH." },
+    { kind = "paragraph", text = "The ver. 2.0.1 release fixes this." },
+    { kind = "paragraph", text = "Hwy. 101 is closed btw. exits 5 and 9." },
+    { kind = "paragraph", text = "He works on the 5th Fl. of the tower." },
+    { kind = "paragraph", text = "The engine makes 300 hp at full load." },
+    { kind = "paragraph", text = "The vase (h. 23 cm, diam. 12 cm) is Attic." },
+]
+expected = [
+    "Senator Warren (D-MA) and Representative Cole (R-OK) objected.",
+    "Rep. Prog. Phys. printed it.",
+    "She took 2 tablets twice daily for 7 days.",
+    "He was given 10 milligrams as needed for pain.",
+    "The telescope is 8.2 metres in diameter.",
+    "They made 500 hectolitres of wine, about 60 hectolitres per hectare.",
+    "The pH was adjusted with 1 normal NaOH.",
+    "The version 2 point 0 point 1 release fixes this.",
+    "Highway 101 is closed between exits 5 and 9.",
+    "He works on the 5th Floor of the tower.",
+    "The engine makes 300 horsepower at full load.",
+    "The vase (height 23 centimetres, diameter 12 centimetres) is Attic.",
+]
+
+[[case]]
+id = "grammar-and-odds-in-full"
+audit = 0
+issue = 2941
+language = "en"
+goal = "Short forms of grammar after their article, and odds beside a time of day (#2941)."
+blocks = [
+    { kind = "paragraph", text = "The odds were 11:17." },
+    { kind = "paragraph", text = "The pl. of ox is oxen." },
+    { kind = "paragraph", text = "The adj. follows the noun." },
+    { kind = "paragraph", text = "The adj. p value was low." },
+]
+expected = [
+    "The odds were 11 to 17.",
+    "The plural of ox is oxen.",
+    "The adjective follows the noun.",
+    "The adj. p value was low.",
+]
+
+[[case]]
 id = "studies-and-farms-in-full"
 audit = 0
 issue = 2939

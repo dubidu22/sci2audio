@@ -13073,6 +13073,111 @@ expected = [
 ]
 
 [[case]]
+id = "de-gemeinde-uhr-und-jahre"
+audit = 0
+issue = 2941
+language = "de"
+goal = "Eine Gemeinde, ein Alter vor einem Schrägstrich und eine Uhrzeit (#2941)."
+blocks = [
+    { kind = "paragraph", text = "Die Gem. hat 3.400 EW und liegt a. d. Elbe." },
+    { kind = "paragraph", text = "Gem. § 7 StVG haftet der Halter." },
+    { kind = "paragraph", text = "Er sagt, die Gem. Köln zahlt." },
+    { kind = "paragraph", text = "Das Fass fasst 5 hl Wein, der Ertrag lag bei 60 hl/ha." },
+    { kind = "paragraph", text = "In den größten Städten Dtl. gilt es." },
+    { kind = "paragraph", text = "Bei 12 % m. und 14 % w. war es so." },
+    { kind = "paragraph", text = "Der Spieler (19 J./1,88 m) traf." },
+    { kind = "paragraph", text = "Das Konzert beginnt um 20 h." },
+    { kind = "paragraph", text = "Die Hs. stammt aus d. 12. Jh." },
+    { kind = "paragraph", text = "Es ist der höchste Berg Dtl." },
+    { kind = "paragraph", text = "Die Befragten (62 % w., 34 Jahre) kamen." },
+    { kind = "paragraph", text = "Geöffnet Mo.–Fr. 9–18 Uhr, So. geschl." },
+]
+expected = [
+    "Die Gemeinde hat 3400 Einwohner und liegt an der Elbe.",
+    "Gemäß § 7 StVG haftet der Halter.",
+    "Er sagt, die Gemeinde Köln zahlt.",
+    "Das Fass fasst 5 Hektoliter Wein, der Ertrag lag bei 60 Hektoliter pro Hektar.",
+    "In den größten Städten Deutschlands gilt es.",
+    "Bei 12 Prozent männlich und 14 Prozent weiblich war es so.",
+    "Der Spieler (19 Jahre/1,88 m) traf.",
+    "Das Konzert beginnt um 20 Uhr.",
+    "Die Hs. stammt aus dem zwölften Jahrhundert.",
+    "Es ist der höchste Berg Deutschlands.",
+    "Die Befragten (62 Prozent weiblich, 34 Jahre) kamen.",
+    "Geöffnet Montag bis Freitag 9 bis 18 Uhr, Sonntag geschlossen.",
+]
+
+[[case]]
+id = "de-gericht-kirche-und-spiel"
+audit = 0
+issue = 2941
+language = "de"
+goal = "Kurzformen aus Gericht, Kirche, Museum, Grammatik, Küche und Sport, die ihre Umgebung festlegt (#2941)."
+blocks = [
+    { kind = "paragraph", text = "Der Kl. verlangt vom Bekl. 5.000 EUR." },
+    { kind = "paragraph", text = "Die Kl. verlangt vom Bekl. 5.000 EUR." },
+    { kind = "paragraph", text = "Das Gesetz trat am 1.1.2020 i. K." },
+    { kind = "paragraph", text = "Die Partei erhielt 23,5 % (+2,1 Pp.)." },
+    { kind = "paragraph", text = "Der Träger ist 6 m lg. und 0,3 m br." },
+    { kind = "paragraph", text = "Das Gemälde (Öl a. Lwd., um 1890) hängt hier." },
+    { kind = "paragraph", text = "Die Vase (H. 23 cm, Dm. 12 cm) ist attisch." },
+    { kind = "paragraph", text = "Das Wort steht im Nom. Sg. und im Gen. Pl." },
+    { kind = "paragraph", text = "Das Adj. steht vor dem Subst." },
+    { kind = "paragraph", text = "Pfr. Meier feierte die Messe." },
+    { kind = "paragraph", text = "Der hl. Franz v. Assisi half, der Tag der hl. Anna kam." },
+    { kind = "paragraph", text = "Die Parzellen waren groß (3 Wdh.)." },
+    { kind = "paragraph", text = "Man nehme 1 Pr. Salz und 2 Pk. Hefe." },
+    { kind = "paragraph", text = "Bayern gewann 3:1 (1:0) n. V." },
+    { kind = "paragraph", text = "Der Zug hat 5 Min. Versp." },
+    { kind = "paragraph", text = "Die B 9 ist gesp." },
+]
+expected = [
+    "Der Kläger verlangt vom Beklagten 5000 Euro.",
+    "Die Klägerin verlangt vom Beklagten 5000 Euro.",
+    "Das Gesetz trat am ersten Januar 2020 in Kraft.",
+    "Die Partei erhielt 23 Komma 5 Prozent (+2 Komma 1 Prozentpunkte).",
+    "Der Träger ist 6 Meter lang und 0 Komma 3 Meter breit.",
+    "Das Gemälde (Öl auf Leinwand, um 18 hundert 90) hängt hier.",
+    "Die Vase (Höhe 23 Zentimeter, Durchmesser 12 Zentimeter) ist attisch.",
+    "Das Wort steht im Nominativ Singular und im Genitiv Plural.",
+    "Das Adjektiv steht vor dem Substantiv.",
+    "Pfarrer Meier feierte die Messe.",
+    "Der heilige Franz von Assisi half, der Tag der heiligen Anna kam.",
+    "Die Parzellen waren groß (3 Wiederholungen).",
+    "Man nehme 1 Prise Salz und 2 Päckchen Hefe.",
+    "Bayern gewann 3 zu 1 (1 zu 0) nach Verlängerung.",
+    "Der Zug hat 5 Minuten Verspätung.",
+    "Die B 9 ist gesperrt.",
+]
+
+[[case]]
+id = "de-heilige-messe-und-wasser"
+audit = 0
+issue = 2941
+language = "de"
+goal = "Heilige, Laborwasser und Wörter der Grammatik, die ihre Umgebung festlegt (#2941)."
+blocks = [
+    { kind = "paragraph", text = "Der Zug kam um 3 h verspätet an." },
+    { kind = "paragraph", text = "Der Berg ist der höchste Dtl." },
+    { kind = "paragraph", text = "Das Leben des hl. Martin ist bekannt." },
+    { kind = "paragraph", text = "Hl. Messe: So. 10 Uhr." },
+    { kind = "paragraph", text = "Pfr. Meier und Kpl. Schulz feierten." },
+    { kind = "paragraph", text = "Es wurden 5 ml dest. Wasser zugegeben." },
+    { kind = "paragraph", text = "Man spült mit dest. Wasser." },
+    { kind = "paragraph", text = "Das Wort ist mask. und steht im Nom. Sg." },
+]
+expected = [
+    "Der Zug kam um 3 Stunden verspätet an.",
+    "Der Berg ist der höchste Deutschlands.",
+    "Das Leben des heiligen Martin ist bekannt.",
+    "Heilige Messe: Sonntag 10 Uhr.",
+    "Pfarrer Meier und Kaplan Schulz feierten.",
+    "Es wurden 5 Milliliter destilliertes Wasser zugegeben.",
+    "Man spült mit destilliertem Wasser.",
+    "Das Wort ist maskulin und steht im Nominativ Singular.",
+]
+
+[[case]]
 id = "de-wetter-labor-und-hof"
 audit = 0
 issue = 2939

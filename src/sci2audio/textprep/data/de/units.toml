@@ -225,6 +225,12 @@ plural = "Deziliter"
 gender = "m"
 
 [[unit]]
+printed = ["hl", "hL"]
+singular = "Hektoliter"
+plural = "Hektoliter"
+gender = "m"
+
+[[unit]]
 printed = ["cl"]
 singular = "Zentiliter"
 plural = "Zentiliter"

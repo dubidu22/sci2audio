@@ -1452,7 +1452,10 @@ _RATIO = re.compile(
 _TIME_BEFORE = re.compile(
     r"(?i:\b(?:at|from|until|till|by|before|after|around|between|and|to)\s+)\Z"
 )
-_TIME_AFTER = re.compile(r"\s*(?:[ap]\.?m\b\.?|h\b|hrs?\b|hours?\b|o'clock)", re.IGNORECASE)
+_TIME_AFTER = re.compile(
+    r"\s*(?:[ap]\.?m\b\.?|h\b|hrs?\b|hours?\b|o'clock|(?:UTC|GMT|CES?T|E[SD]T|P[SD]T)\b)",
+    re.IGNORECASE,
+)
 # the start of a range of clock times: "9:15\u201317:30" (#2694)
 _TIME_RANGE_BEFORE = re.compile(r"(?<![\w.:,/-])(?:[01]?\d|2[0-4]):[0-5]\d\s*[\u2013\u2014]\s*\Z")
 # a range after "8:64" makes it a volume and its pages; "to" is how the numbers step reads

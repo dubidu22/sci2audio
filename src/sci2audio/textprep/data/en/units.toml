@@ -204,6 +204,12 @@ singular = "decilitre"
 plural = "decilitres"
 region.US = { singular = "deciliter", plural = "deciliters" }
 
+[[unit]]
+printed = ["hL", "hl"]
+singular = "hectolitre"
+plural = "hectolitres"
+region.US = { singular = "hectoliter", plural = "hectoliters" }
+
 # time
 [[unit]]
 printed = ["s"]

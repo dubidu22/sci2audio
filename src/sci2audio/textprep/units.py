@@ -845,6 +845,7 @@ _SHARES = {
     for language, letters in (("en", "mfMF"), ("de", "mwdMWD"))
 }
 _SHARE_LETTER = re.compile(r"(?<=[%\s])[A-Za-z](?![A-Za-z])")
+_STOP_WITHIN = re.compile(r"\.(?=[,;)]|\s[a-zäöü])")
 _PEOPLE = re.compile(
     r"\b(?:adults?|patients?|participants?|people|students?|children|volunteers?|respondents?"
     r"|subjects?|men|women|persons|teachers?|workers?|[Nn]\s?=)(?!\w)[^.;:!?]{0,60}\Z"
@@ -874,7 +875,9 @@ def _sex_shares(text: str, language: str) -> Iterator[Reading]:
                 continue
         for letter in _SHARE_LETTER.finditer(text, *found.span()):
             lead = "" if text[letter.start() - 1].isspace() else " "
-            yield _reads(*letter.span(), lead + words[letter[0].lower()])
+            stop = language == "de" and _STOP_WITHIN.match(text, letter.end())
+            end = letter.end() + bool(stop)  # "62 % w., M = 34 J."
+            yield _reads(letter.start(), end, lead + words[letter[0].lower()])
     for match in _SEX_AND_AGE[language].finditer(text):
         yield _reads(*match.span(), words[match["letter"].lower()])
     if language == "en":
@@ -1553,7 +1556,7 @@ def _unit_after_quantity(
 
 # "J." with its full stop where the sentence goes on is "Jahre", no joule: "12 J., 52 % w",
 # "5 J. beobachtet" (#2664)
-_YEARS_DE = re.compile(r"J\.(?=\s*[,;:)\]]|\s+[(\u2013a-zäöüß])")
+_YEARS_DE = re.compile(r"J\.(?=\s*[,;:)\]]|/\d|\s+[(\u2013a-zäöüß])")
 # ... and anywhere after a word that tells an age: "ü. 60 J.", "Alter 60 J." (#2687)
 _AGE_BEFORE = re.compile(
     r"(?:(?<!\w)[üÜ]\.|(?<!\w)i\.\s?A\.\s?v\."

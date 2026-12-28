@@ -130,6 +130,7 @@ AMERICAN = {
     "mL": ("milliliter", "milliliters"),
     "µL": ("microliter", "microliters"),
     "dL": ("deciliter", "deciliters"),
+    "hL": ("hectoliter", "hectoliters"),
     "nL": ("nanoliter", "nanoliters"),
     "mmHg": ("millimeter of mercury", "millimeters of mercury"),
 }
