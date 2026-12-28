@@ -13237,6 +13237,58 @@ expected = [
 ]
 
 [[case]]
+id = "de-fast-sicher-und-ueberarbeitet"
+audit = 0
+issue = 2956
+language = "de"
+goal = "Fast sicher ist kein Verweis, und was überarbeitet wurde, hat kein Substantiv nach sich (#2956)."
+blocks = [
+    { kind = "paragraph", text = "Die Reihe konv. f. s. gegen null." },
+    { kind = "paragraph", text = "Die Gleichung gilt f. ü. auf dem Rand." },
+    { kind = "paragraph", text = "Das gilt, s. Abb. 2." },
+    { kind = "paragraph", text = "Das Ms. wurde 2019 überarb. und publ." },
+    { kind = "paragraph", text = "Die überarb. Aufl. erschien." },
+    { kind = "paragraph", text = "Die max. Temp. und die min. Temp. stiegen." },
+]
+expected = [
+    "Die Reihe konvergiert fast sicher gegen null.",
+    "Die Gleichung gilt fast überall auf dem Rand.",
+    "Das gilt, siehe Abbildung 2.",
+    "Das Manuskript wurde 2019 überarbeitet und publiziert.",
+    "Die überarbeitete Auflage erschien.",
+    "Die maximale Temperatur und die minimale Temperatur stiegen.",
+]
+
+[[case]]
+id = "de-grammatik-kost-und-recht"
+audit = 0
+issue = 2956
+language = "de"
+goal = "Kurzformen aus Grammatik, Ernährung, Mathematik und Recht, die ihre Umgebung festlegt (#2956)."
+blocks = [
+    { kind = "paragraph", text = "Das Verb steht in der 3. Pers. Sg. Präs." },
+    { kind = "paragraph", text = "Das Wort steht im Pl. und ist seit dem 14. Jh. bel." },
+    { kind = "paragraph", text = "Die Fkt. f ist stet. auf dem Intervall." },
+    { kind = "paragraph", text = "Die Herzfr. stieg im Ø auf 180 Schläge/min. bei Last." },
+    { kind = "paragraph", text = "Sie aßen 60 g Eiw. am Tag." },
+    { kind = "paragraph", text = "Die mittl. Diff. betrug 2 bei Asthma i. d. Anamn." },
+    { kind = "paragraph", text = "Es kostet 5 € je St. und 50 € das Dtzd." },
+    { kind = "paragraph", text = "Die Abt. zog um, und der Mindestl. stieg." },
+    { kind = "paragraph", text = "Das Verf. wurde 2020 eingest." },
+]
+expected = [
+    "Das Verb steht in der dritten Person Singular Präsens.",
+    "Das Wort steht im Plural und ist seit dem vierzehnten Jahrhundert belegt.",
+    "Die Funktion f ist stetig auf dem Intervall.",
+    "Die Herzfrequenz stieg im Durchschnitt auf 180 Schläge pro Minute bei Last.",
+    "Sie aßen 60 Gramm Eiweiß am Tag.",
+    "Die mittlere Differenz betrug 2 bei Asthma in der Anamnese.",
+    "Es kostet 5 Euro je Stück und 50 Euro das Dutzend.",
+    "Die Abteilung zog um, und der Mindestlohn stieg.",
+    "Das Verfahren wurde 2020 eingestellt.",
+]
+
+[[case]]
 id = "de-die-kurzform-vor-einer-mehrzahl"
 audit = 0
 issue = 2954

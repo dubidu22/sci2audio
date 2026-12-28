@@ -350,6 +350,49 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\b(?:[Tt]he|in)\s(?P<short>vol\.)(?=\sof\s(?:the|an?)\s)"), "volume"),
     (re.compile(r"\b(?:[Tt]he|in)\s(?P<short>dia\.)(?=\sof\s)"), "diameter"),
     (re.compile(r"(?<=\d)\smi(?P<short>\.)(?=\s(?:[NS]{1,2}[EW]|[NSEW]|[EW][NS][EW])\sof\s)"), ""),
+    # proofs, grammar, engineering and buildings (#2956)
+    (re.compile(r"\b(?:was|were|been|be)\s(?P<short>excl\.)(?!\sof\s)(?!\w)"), "excluded"),
+    (
+        re.compile(
+            r"\b(?:converges?|holds?|bounded|finite|continuous|unique)\s(?P<short>a\.s\.)(?!\w)"
+        ),
+        "almost surely",
+    ),
+    (
+        re.compile(r"\b(?:[Tt]he|[Aa]|[Ee]ach)\s(?P<short>r\.v\.\s)(?=[A-Z](?:[\s_,)]|\Z))"),
+        "random variable ",
+    ),
+    (re.compile(r"\b[Tt]he\s(?P<short>rhs\.?)(?!\w)"), "right-hand side"),
+    (re.compile(r"\b[Tt]he\s(?P<short>lhs\.?)(?!\w)"), "left-hand side"),
+    (re.compile(r"(?<![\w.])(?P<short>grp\.)(?!\w)"), "group"),
+    (re.compile(r"(?<![\w.])(?P<short>grps\.)(?!\w)"), "groups"),
+    (re.compile(r"\bis\s(?P<short>cont\.)(?=\s(?:on|at|in|for)\s)"), "continuous"),
+    (re.compile(r"\b(?:is|are|was|were)\s(?P<short>masc\.)(?!\w)"), "masculine"),
+    (re.compile(r"\b(?:is|are|was|were)\s(?P<short>fem\.)(?!\w)"), "feminine"),
+    (re.compile(r"\b(?:is|are|was|were)\s(?P<short>neut\.)(?!\w)"), "neuter"),
+    (re.compile(r"\b[Tt]he\s(?P<short>pl\.)(?=\s(?:ends?|is|of|form|has|takes)\s)"), "plural"),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>min\.)(?=\s(?:temp\.|temperature|wage|value|number|age|distance|pressure)(?!\w))"
+        ),
+        "minimum",
+    ),
+    (re.compile(r"\b(?:min\.|minimum|mean)\s(?P<short>temp\.)(?!\w)"), "temperature"),
+    (re.compile(r"\b[Mm]ean\s(?P<short>diff\.)(?!\w)"), "difference"),
+    (re.compile(r"(?<![\w.])(?P<short>op\.\samps?\.)(?!\w)"), "operational amplifier"),
+    (re.compile(r"\d\s?g(?:rams)?\sof\s(?P<short>prot\.)(?!\w)"), "protein"),
+    (re.compile(r"\bon\s(?P<short>agg\.)(?!\w)"), "aggregate"),
+    (re.compile(r"\b(?:a|no|any|with)\s(?P<short>hx)(?=\sof\s)"), "history"),
+    (re.compile(r"\b[Tt]he\s(?P<short>ms\.)(?=\s(?:was|is|has)\s)"), "manuscript"),
+    (
+        re.compile(
+            r"\b(?:was|were|been)\s(?P<short>rev\.)(?=\s(?:in|by|and|for|twice)\s|[,;)]|\s*\Z)"
+        ),
+        "revised",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Bldg\.)(?=\s[A-Z]?\d)"), "Building"),
+    (re.compile(r"\b(?:per|a|\d)\s(?P<short>doz\.)(?!\w)"), "dozen"),
+    (re.compile(r"\d\s?(?:mm|cm|m|in)\s(?P<short>thk\.)(?!\w)"), "thick"),
     # laboratories, proofs and firms (#2954)
     (re.compile(r"\d\.\d+\spp(?P<short>\.)(?=\s[a-z])"), ""),
     (re.compile(r"\b[Aa]d\s(?P<short>lib\.)(?!\w)"), "libitum"),
@@ -979,6 +1022,54 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
         ),
         "Patientin",
     ),
+    # mathematics, grammar, food and law (#2956)
+    (re.compile(r"(?<![\w.])(?P<short>konv\.)(?=\s(?:gegen|f\.\s?[s\u00fc]\.))"), "konvergiert"),
+    (
+        re.compile(
+            r"\b(?:wurden?|worden|ist|sind)\s(?:(?:\d{4}|\w+\.?)\s){0,3}(?P<short>publ\.)(?!\w)"
+        ),
+        "publiziert",
+    ),
+    (
+        re.compile(
+            r"\b(?:wurden?|worden|ist|sind)\s(?:(?:\d{4}|\w+\.?)\s){0,3}(?P<short>eingest\.)(?!\w)"
+        ),
+        "eingestellt",
+    ),
+    (re.compile(r"\b[Dd]as\s(?P<short>Ms\.)(?!\w)"), "Manuskript"),
+    (re.compile(r"\b(?:Sg\.|Pl\.|Singular|Plural)\s(?P<short>Pr\u00e4s\.)(?!\w)"), "Pr\u00e4sens"),
+    (
+        re.compile(
+            r"\b[Ii]m\s(?P<short>Pl\.)(?!\w|\s(?:Pr\u00e4[st]|Perf|Fut|Ind|Konj|Akt|Pass)\.)"
+        ),
+        "Plural",
+    ),
+    (re.compile(r"\b(?:Jh\.|Jahrhundert|\d{4})\s(?P<short>bel\.)(?!\w)"), "belegt"),
+    (
+        re.compile(r"\b(?:[Dd]ie|[Ee]ine|[Dd]er)\s(?P<short>Fkt\.)(?=\s(?:[a-zA-Z]\s|ist\s))"),
+        "Funktion",
+    ),
+    (re.compile(r"\bist\s(?P<short>stet\.)(?!\w)"), "stetig"),
+    (re.compile(r"(?<![\w.])(?P<short>Herzfr\.)(?!\w)"), "Herzfrequenz"),
+    (re.compile(r"\b[Ii]m\s(?P<short>\u00d8)(?!\w)"), "Durchschnitt"),
+    (
+        re.compile(
+            r"\d\s[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc]+/min(?P<short>(?<=[a-z]/min)\.)(?=\s[a-z\u00e4\u00f6\u00fc])"
+        ),
+        "",
+    ),
+    (re.compile(r"\d\s?g\s(?P<short>Eiw\.)(?!\w)"), "Eiwei\u00df"),
+    (re.compile(r"\d\s?g\s(?P<short>Ballastst\.)(?!\w)"), "Ballaststoffe"),
+    (
+        re.compile(r"\b(?:mittl\.|mittleren?|durchschnittlichen?)\s(?P<short>Diff\.)(?!\w)"),
+        "Differenz",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>i\.\s?d\.\sAnamn\.)(?!\w)"), "in der Anamnese"),
+    (re.compile(r"\b(?:je|pro)\s(?P<short>St\.)(?!\w)"), "St\u00fcck"),
+    (re.compile(r"(?<![\w.])(?P<short>Dtzd\.)(?!\w)"), "Dutzend"),
+    (re.compile(r"\b(?:[Dd]ie|[Dd]er|[Ee]ine)\s(?P<short>Abt\.)(?=\s[a-z])"), "Abteilung"),
+    (re.compile(r"(?<![\w.])(?P<short>Mindestl\.)(?!\w)"), "Mindestlohn"),
+    (re.compile(r"\b(?:[Dd]as|[Dd]iese[sm]|[Ii]m)\s(?P<short>Verf\.)(?!\w)"), "Verfahren"),
     # laboratories, medicine, law and schools (#2954)
     (
         re.compile(
@@ -1953,6 +2044,28 @@ _OF_A_TIME = (
 )
 _BEFORE_THE_LIST = (
     (re.compile(rf"(?<![\w.])(?P<short>s\.\s?c\.){_NO_LONGER}(?!\s{_A_NAME})"), "subkutan"),
+    # almost surely, what was revised, and a tense after its number (#2956)
+    (
+        re.compile(
+            r"\b(?:konv\.|konvergier\w+|gilt|gelten|endlich|stetig|=\s0)\s(?P<short>f\.\s?s\.)(?!\w)"
+        ),
+        "fast sicher",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>f\.\s?\u00fc\.)(?!\w)"), "fast \u00fcberall"),
+    (
+        re.compile(
+            r"\b(?:wurden?|worden|ist|sind)\s(?:(?:\d{4}|\w+\.?)\s){0,3}(?P<short>\u00fcberarb\.)(?!\w|\s(?:Aufl|Ausg|Fass|Vers|Neu))"
+        ),
+        "\u00fcberarbeitet",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>Sg\.\s)(?=(?:Pr\u00e4[st]|Perf|Fut|Ind|Konj|Akt|Pass)\.)"),
+        "Singular ",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>Pl\.\s)(?=(?:Pr\u00e4[st]|Perf|Fut|Ind|Konj|Akt|Pass)\.)"),
+        "Plural ",
+    ),
     # a building, no birth (#2950)
     (
         re.compile(
@@ -2083,9 +2196,24 @@ _BEFORE_THE_LIST = (
         "Gleis",
     ),
     # "die 3. Pers. Sg." (#2880)
-    (re.compile(r"(?<=\d\.\s)(?P<short>Pers\.\sSg\.)"), "Person Singular"),
-    (re.compile(r"(?<=\d\.\s)(?P<short>Pers\.\sPl\.)"), "Person Plural"),
-    (re.compile(r"(?<=\d\.\s)(?P<short>Pers\.\s)(?=Singular|Plural)"), "Person "),
+    (
+        re.compile(
+            r"(?<=\d\.\s)(?P<short>Pers\.\sSg\.)(?!\s(?:Pr\u00e4[st]|Perf|Fut|Ind|Konj|Akt|Pass)\.)"
+        ),
+        "Person Singular",
+    ),
+    (
+        re.compile(
+            r"(?<=\d\.\s)(?P<short>Pers\.\sPl\.)(?!\s(?:Pr\u00e4[st]|Perf|Fut|Ind|Konj|Akt|Pass)\.)"
+        ),
+        "Person Plural",
+    ),
+    (
+        re.compile(
+            r"(?<=\d\.\s)(?P<short>Pers\.\s)(?=Singular|Plural|(?:Sg|Pl)\.\s(?:Pr\u00e4[st]|Perf|Fut|Ind|Konj|Akt|Pass)\.)"
+        ),
+        "Person ",
+    ),
     (re.compile(r"(?<=\d\.\s)(?P<short>Pers\.)(?!\s(?:Sg\.|Pl\.|Singular|Plural))"), "Person"),
     (re.compile(rf"(?<![\w.])(?P<short>V\.\s?a\.\s)(?={_DIAGNOSIS})"), "Verdacht auf "),  # (#2828)
     # "Die S. 12\u201315 fehlen" (#2812)
@@ -2156,8 +2284,8 @@ _SIDES = {"li": "linke", "re": "rechte"}
 # "die max. Tiefe", "ein min. Abstand"; with no such word before it only a noun that tells its
 # gender: "(max. Tiefe 251 m)" (#2930)
 _LARGEST = re.compile(
-    r"(?<![\w.])(?<!\d\s)(?:(?P<told>(?<=\b(?:der|die|das|dem|den|des|ein)\s)|(?<=\beine\s)"
-    r"|(?<=\beine[rmns]\s)))?(?P<short>(?P<word>max|min)\.\s)"
+    r"(?<![\w.])(?<!\d\s)(?:(?P<told>(?<=\b(?i:der|die|das|dem|den|des|ein)\s)|(?<=\b(?i:eine)\s)"
+    r"|(?<=\b(?i:eine[rmns])\s)))?(?P<short>(?P<word>max|min)\.\s)"
     r"(?=[A-ZÄÖÜ][a-zäöüß]{3})(?(told)|(?=\w*(?:ung|heit|keit|tion|tät|tur|zahl|tiefe|höhe|länge"
     r"|breite|dauer|größe|last|menge|Tiefe|Höhe|Länge|Breite|Dauer|Größe|Last|Menge)(?!\w)))"
 )
@@ -2449,7 +2577,8 @@ def _unit_stop() -> re.Pattern[str]:
     # before a bracket that ends inside the sentence, and in a rate: "850 mm/yr. in" (#2954)
     return re.compile(
         rf"(?:(?:(?<=\d)[\s-]?|(?<=\d/))(?:{names})(?=\.(?:\)?\s[a-z]|[,;]))"
-        rf"|(?<=[a-z\u00b2\u00b3]/)(?:{names}|[smhd])(?=\.\s[a-z])"
+        rf"|(?<=[A-Za-z\u00b2\u00b3]/)(?:{names}|[smhd])(?=\.\s[a-z])"
+        r"|(?<=\d)\s?[br]pm(?=\.\s[a-z])"
         rf"|(?<=\d)-(?:{names})(?=\.\s[A-Z][a-z]))(?P<stop>\.)"
     )
 
