@@ -99,6 +99,7 @@ from sci2audio.textprep.notation import (
     iso_dates,
     mixed_numbers,
     part_numbers,
+    phone_numbers,
     pick,
     range_reason,
     roman_candidates,
@@ -2925,7 +2926,11 @@ def find_numbers_de(
     # a range glued to a word's full stop is left whole too, for the citations step (#1807),
     # but not after an abbreviation's: "Max..3-5" is no word and its sources
     kept = sorted(
-        kept + _file_numbers(text) + glued_to_a_word(joined, "de") + unsaid_unit_powers(text, "de")
+        kept
+        + phone_numbers(text)
+        + _file_numbers(text)
+        + glued_to_a_word(joined, "de")
+        + unsaid_unit_powers(text, "de")
     )
     dates = _dates(text, after)
     found = pick(

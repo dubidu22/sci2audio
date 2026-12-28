@@ -149,7 +149,7 @@ singular = "milligram"
 plural = "milligrams"
 
 [[unit]]
-printed = ["µg", "μg"]
+printed = ["µg", "μg", "mcg"]
 singular = "microgram"
 plural = "micrograms"
 

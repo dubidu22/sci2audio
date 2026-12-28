@@ -88,7 +88,38 @@ _LEAF = r"\d{1,3}[rv](?!\w)"
 _DOSED = (
     r"(?<![\w.,])\d[\d.,]*\s?(?:m?g|[\u00b5\u03bcm]cg|[\u00b5\u03bc]g|mL|ml|IU|units?|tablets?)\s"
 )
+# a title before a name in running text; after a full stop or a capital it may be a journal's
+# word: "Phys. Rev. Lett.", "Arch. Gen. Psychiatry" (#2928)
+_TITLES = {
+    "Pres": "President",
+    "Gen": "General",
+    "Sen": "Senator",
+    "Gov": "Governor",
+    "Rev": "Reverend",
+    "Capt": "Captain",
+    "Sgt": "Sergeant",
+    "Col": "Colonel",
+    "Lt": "Lieutenant",
+    "Maj": "Major",
+}
+_TITLED = (
+    r"(?:(?<=[a-z,;(\u2014\u201c]\s)|(?<=[(\u201c])|(?<![^\n])|(?<=\bLt\.\s)|(?<=\bMaj\.\s)"
+    r"|(?<=\bLieutenant\s)|(?<=\bMajor\s))(?P<short>{title}\.\s)"
+    r"(?=(?:Col\.\s|Gen\.\s)?(?:[A-Z]\.\s?){{0,2}}[A-Z][\w'\u2019-]*[a-z](?!\w)(?!\.\s?[A-Z\d]|\s\d))"
+)
+_TAKEN = r"(?=\s(?:[bt]\.i|q|p\.o|daily|twice|once|every))"
+# "the approx. date" is an adjective, "approx. 5 km" none
+_APPROXIMATE = re.compile(
+    r"(?<![\w.])(?P<short>[Aa]pprox\.)(?=\s(?:dates?|values?|sizes?|numbers?|costs?|times?|locations?"
+    r"|positions?|ages?|lengths?|distances?|amounts?|solutions?|weights?|areas?|ranges?|durations?"
+    r"|percentages?|ratios?|prices?|totals?|equivalents?|dimensions?|heights?|widths?|depths?)(?!\w))"
+)
+
 _ENGLISH = (
+    *((re.compile(_TITLED.format(title=title)), f"{said} ") for title, said in _TITLES.items()),
+    (re.compile(r"(?<![\w.])(?P<short>ca?\.)(?=\sAD\s\d)"), "circa"),
+    (re.compile(rf"(?<![\w.])1\s(?P<short>tab\.){_TAKEN}"), "tablet"),
+    (re.compile(rf"\d\s(?P<short>tabs?\.){_TAKEN}"), "tablets"),
     _AND_MORE,
     # "7 lbs. 3 oz.", "2 hrs. 30 min." (#2878)
     (re.compile(r"(?<=\d)\slbs?(?P<short>\.)(?=\s\d{1,2}\soz)"), ""),
@@ -472,6 +503,16 @@ _FORMER = (
     r"|\w*[Kk]anzler(?:in)?|\w*[Pp]räsident(?:in)?|Staatssekretär(?:in)?)\s"
 )
 _GERMAN = (
+    # "bis z. 31.12.2025", "n. d. Essen", "2. Etg.", "im 3. OG", "3-Zi.-Whg." (#2928)
+    (re.compile(r"(?<=[a-zäöüß]\s)(?P<short>z\.)(?=\s\d{1,2}\.(?:\s?\d|\s[A-ZÄÖÜ]))"), "zum"),
+    (
+        re.compile(r"(?<![\w.])(?P<short>n\.\s?d\.\s)(?=(?:Essen|Frühstück)(?!\w))"),
+        "nach dem ",
+    ),
+    (re.compile(r"(?<=\d\.\s)(?P<short>Etg\.)(?!\w)"), "Etage"),
+    (re.compile(r"(?<=\d\.\s)(?P<short>OG)(?!\w)"), "Obergeschoss"),
+    (re.compile(r"(?<=\d\.\s)(?P<short>UG)(?!\w)"), "Untergeschoss"),
+    (re.compile(r"(?<=Zi\.-|mer-)(?P<short>Whg\.)(?!\w)"), "Wohnung"),
     # "3x/Woche" and a signature (#2898); "i. A." elsewhere may be "im Allgemeinen"
     (
         re.compile(rf"(?<![\w.,/^])\d{{1,2}}(?P<short>-)(?=\d{{1,2}}[ \u00a0]?[x\u00d7]/{_JE})"),
@@ -1130,6 +1171,10 @@ def _apart(found: list[ShortForm]) -> Iterator[ShortForm]:
 
 def certain_forms(text: str, language: str) -> Iterator[ShortForm]:
     """The short forms read before the word list's own reading of them, in text order."""
+    if language == "en":
+        for match in _APPROXIMATE.finditer(text):
+            words = "Approximate" if match["short"][0] == "A" else "approximate"
+            yield ShortForm(*match.span("short"), words)
     if language == "de":
         not_significant = (match.span("short") for match in _NOT_SIGNIFICANT.finditer(text))
         found = [

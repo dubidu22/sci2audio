@@ -14907,6 +14907,29 @@ expected = [
 ]
 
 [[case]]
+id = "en-phones-titles-and-doses"
+audit = 0
+issue = 2928
+language = "en"
+goal = "A telephone number is no range, 'approx.' before a noun is an adjective, and a title is read before a name but never in a journal's name."
+blocks = [
+    { kind = "paragraph", text = "Tel. 555-1234 is for sales." },
+    { kind = "paragraph", text = "The approx. date is ca. AD 79, approx. 5 km away." },
+    { kind = "paragraph", text = "The president met Gen. Petraeus, Sen. McCain and Lt. Col. Smith." },
+    { kind = "paragraph", text = "It is in Phys. Rev. Lett. and in Gen. Psychiatry 62 too." },
+    { kind = "paragraph", text = "Take 2.4 mcg/day or 1 tab. b.i.d. p.o. with food." },
+    { kind = "paragraph", text = "The room is 12' x 15' and a 45-y/o man lives there." },
+]
+expected = [
+    "Tel. 555-1234 is for sales.",
+    "The approximate date is circa AD 79, approximately 5 kilometres away.",
+    "The president met General Petraeus, Senator McCain and Lieutenant Colonel Smith.",
+    "It is in Phys. Rev. Lett. and in Gen. Psychiatry 62 too.",
+    "Take 2.4 micrograms per day or 1 tablet twice daily by mouth with food.",
+    "The room is 12 feet by 15 feet and a 45-year-old man lives there.",
+]
+
+[[case]]
 id = "en-growth-music-and-rooms"
 audit = 0
 issue = 2888

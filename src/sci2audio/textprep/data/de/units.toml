@@ -176,7 +176,7 @@ plural = "Milligramm"
 gender = "n"
 
 [[unit]]
-printed = ["µg", "μg"]
+printed = ["µg", "μg", "mcg"]
 singular = "Mikrogramm"
 plural = "Mikrogramm"
 gender = "n"

@@ -12927,6 +12927,27 @@ expected = [
 ]
 
 [[case]]
+id = "de-telefonnummern-und-kurzformen"
+audit = 0
+issue = 2928
+language = "de"
+goal = "In einer Telefonnummer steht kein 'bis', und 'z.', 'n. d.', 'Etg.', 'OG' und 'Whg.' lesen sich in Worten."
+blocks = [
+    { kind = "paragraph", text = "Tel.: 0711 / 123 45-67 ist besetzt." },
+    { kind = "paragraph", text = "Der Vertrag gilt bis z. 31.12.2025 weiter." },
+    { kind = "paragraph", text = "Nimm es n. d. Essen mit Wasser." },
+    { kind = "paragraph", text = "Eine 3-Zi.-Whg. im 3. OG kostet mehr." },
+    { kind = "paragraph", text = "Er nahm 5 mcg/Tag ein." },
+]
+expected = [
+    "Telefon: 0711 / 123 45-67 ist besetzt.",
+    "Der Vertrag gilt bis zum einunddreißigsten Dezember 2025 weiter.",
+    "Nimm es nach dem Essen mit Wasser.",
+    "Eine 3-Zimmer-Wohnung im dritten Obergeschoss kostet mehr.",
+    "Er nahm 5 Mikrogramm pro Tag ein.",
+]
+
+[[case]]
 id = "de-recht-vers-und-takt"
 audit = 0
 issue = 2888
