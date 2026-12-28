@@ -6,10 +6,11 @@ check the listening script through the runner."""
 import ast
 import re
 from collections.abc import Callable, Iterator
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
-from hypothesis import assume, given
+from hypothesis import assume, example, given
 from hypothesis import strategies as st
 
 from sci2audio import textprep
@@ -33,9 +34,11 @@ from sci2audio.textprep.readings import (
     Unread,
     read_in_place,
     readings_of,
+    second_run,
     unread_spans,
     words_of,
 )
+from sci2audio.textprep.statistics import OPERATORS
 from sci2audio.textprep.steps import Category
 
 UNITS = Category.NUMBERS_AND_UNITS
@@ -276,7 +279,17 @@ def _statistics_blocks(draw: st.DrawFn) -> tuple[str, str]:
     return "".join(token + gap for token, gap in pieces), draw(st.sampled_from(["en", "de"]))
 
 
+def test_only_the_document_can_see_the_removed_operand() -> None:
+    text = "∓[1, 3]"
+    doc = make_document([(BlockKind.PARAGRAPH, text)], "en")
+    assert list(StatisticsStep().find(doc, StepContext("en"))) == []
+    assert [(r.start, r.end, r.words) for r in readings_of("statistics", text, "en")] == [
+        (0, 1, "minus or plus ")
+    ]
+
+
 @given(_statistics_blocks())
+@example(("∓[1, 3]", "en"))
 def test_the_statistics_step_edits_are_its_readings(block: tuple[str, str]) -> None:
     text, language = block
     document = make_document([(BlockKind.PARAGRAPH, text)], language)
@@ -285,9 +298,19 @@ def test_the_statistics_step_edits_are_its_readings(block: tuple[str, str]) -> N
     assume(read_as_prose(document.blocks[0], context) and not _marked(document, context))
     edits = StatisticsStep().find(document, context)
     found = readings_of("statistics", text, language)
-    assert [(e.span.start, e.span.end, e.replacement) for e in edits] == [
-        (r.start, r.end, r.words) for r in found
-    ]
+    # Only the document can look past a removed citation or link (#2792).
+    # Still compare every unrelated reading in the same block (#2805).
+    kept = second_run("statistics", document, context).block(0).through("operands").kept
+    affected = {len(text[: a + 1].rstrip()) for a, b in pairwise(kept) if text[a + 1 : b].strip()}
+
+    def comparable(start: int, end: int) -> bool:
+        return end not in affected or text[start:end] not in OPERATORS
+
+    assert [
+        (e.span.start, e.span.end, e.replacement)
+        for e in edits
+        if comparable(e.span.start, e.span.end)
+    ] == [(r.start, r.end, r.words) for r in found if comparable(r.start, r.end)]
     assert {r.category for r in found} <= {StatisticsStep.category}
 
 
