@@ -365,6 +365,41 @@ declined = true
 ends_before_opener = true
 
 [[abbreviation]]
+printed = ["Hdschr."]
+reads = "Handschrift"
+before = "anything"
+exact_case = true
+can_end_sentence = true
+
+[[abbreviation]]
+printed = ["Staatsbibl."]
+reads = "Staatsbibliothek"
+before = "anything"
+exact_case = true
+can_end_sentence = true
+
+[[abbreviation]]
+printed = ["Wohnfl."]
+reads = "Wohnfläche"
+before = "anything"
+exact_case = true
+can_end_sentence = true
+
+[[abbreviation]]
+printed = ["Jgst."]
+reads = "Jahrgangsstufe"
+before = "anything"
+exact_case = true
+can_end_sentence = true
+
+[[abbreviation]]
+printed = ["unabh."]
+reads = "unabhängig"
+before = "anything"
+declined = true
+ends_before_opener = true
+
+[[abbreviation]]
 printed = ["Lsg."]
 reads = "Lösung"
 before = "anything"

@@ -350,6 +350,41 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\b(?:[Tt]he|in)\s(?P<short>vol\.)(?=\sof\s(?:the|an?)\s)"), "volume"),
     (re.compile(r"\b(?:[Tt]he|in)\s(?P<short>dia\.)(?=\sof\s)"), "diameter"),
     (re.compile(r"(?<=\d)\smi(?P<short>\.)(?=\s(?:[NS]{1,2}[EW]|[NSEW]|[EW][NS][EW])\sof\s)"), ""),
+    # papers in economics, medicine and geography (#2950)
+    (re.compile(r"(?:\d|\b(?:of|all|the))\s(?P<short>obs\.)(?!\w)"), "observations"),
+    (re.compile(r"(?<![\w.])(?P<short>Std\.)(?=\s(?:errors?|dev|deviations?)(?!\w))"), "Standard"),
+    (re.compile(r"(?<![\w.])(?P<short>std\.)(?=\s(?:errors?|dev|deviations?)(?!\w))"), "standard"),
+    (re.compile(r"\d\s(?:std\.|standard)\s(?P<short>dev\.)(?!\w)"), "deviations"),
+    (re.compile(r"(?<!\d\s)\b(?:[Ss]td\.|[Ss]tandard)\s(?P<short>dev\.)(?!\w)"), "deviation"),
+    *(
+        (
+            re.compile(
+                rf"\d\s?(?:mg|mcg|g|mL|ml|U|units|milligrams?|grams?|micrograms?)\s(?:(?:PO|SC|IV|IM|by\smouth)\s)?(?P<short>{often})(?!\w)"
+            ),
+            said,
+        )
+        for often, said in (
+            ("qd", "once daily"),
+            ("bid", "twice daily"),
+            ("tid", "three times daily"),
+            ("qid", "four times daily"),
+        )
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Temp\.)(?=\s\d)"), "Temperature"),
+    (re.compile(r"(?<![\w.])(?P<short>Temps\.)(?=\s(?:\d|[a-z]))"), "Temperatures"),
+    (re.compile(r"(?<![\w.])(?P<short>temps\.)(?=\s(?:\d|[a-z]))"), "temperatures"),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>Pt\.)(?=\s(?:was|is|had|has|presented|reported|denie[ds]|complained)\s)"
+        ),
+        "Patient",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Lat\.)(?=\s\d+(?:\.\d+)?\s?\u00b0)"), "Latitude"),
+    (re.compile(r"(?<![\w.])(?P<short>lat\.)(?=\s\d+(?:\.\d+)?\s?\u00b0)"), "latitude"),
+    (re.compile(r"(?<![\w.])(?P<short>Long\.)(?=\s\d+(?:\.\d+)?\s?\u00b0)"), "Longitude"),
+    (re.compile(r"(?<![\w.])(?P<short>long\.)(?=\s\d+(?:\.\d+)?\s?\u00b0)"), "longitude"),
+    (re.compile(r"(?<=\w-)(?P<short>dep\.)(?=\s[a-z])"), "dependent"),
+    (re.compile(r"(?<![\w.])(?P<short>indep\.)(?=\s[a-z])"), "independent"),
     # trials, grammar and proofs (#2947)
     (re.compile(r"(?<![\w./-])(?P<short>iff)(?=\s\S)"), "if and only if"),
     (re.compile(r"(?<![\w.])(?P<short>s\.e\.)(?=\s?=|\sof\s|\))"), "standard error"),
@@ -374,7 +409,7 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"(?<=\d-)(?P<short>pt\.)(?=\s(?:scale|Likert|rating|font|type)(?!\w))"), "point"),
     (re.compile(r"\d\s[a-z]{3,}s(?P<short>/d)(?![\w/])"), " per day"),
     # ships, genes, offices and family trees (#2944)
-    (re.compile(r"(?<=\bper\s)yr(?P<short>\.)(?=\s[a-z])"), ""),
+    (re.compile(r"(?<=\bper\s)(?:yr|hr|sec|min|wk|mo)(?P<short>\.)(?=\s[a-z])"), ""),
     (re.compile(r"(?<=\d)\s(?P<short>in\.)(?=\sper\s|\sof\s(?:rain|snow|water)(?!\w))"), "inches"),
     (re.compile(r"(?<![\w.])(?P<short>[Cc]hr\.)(?=\s?(?:\d{1,2})(?:[pq]|\b))"), "chromosome"),
     (re.compile(r"(?<![\w.])(?P<short>chr\.\s?)(?=[XY](?:[pq]|\b))"), "chromosome "),
@@ -641,7 +676,23 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"(?<![\w.])(?P<short>repr\.)(?=[ \u00a0](?:1[5-9]|20)\d\d(?!\d))"), "reprinted"),
     (re.compile(r"(?<![\w.])(?P<short>bk\.)(?=[ \u00a0]\d)"), "book"),
     (re.compile(r"(?<![\w.])(?P<short>Bk\.)(?=[ \u00a0]\d)"), "Book"),
-    (re.compile(r"(?<![\w.,])\d+(?:[.,]\d+)*(?P<short>[ \u00a0]bn)(?![\w/^-])"), " billion"),
+    (
+        re.compile(
+            r"(?<![\w.,])\d+(?:[.,]\d+)*(?P<short>[ \u00a0]bn(?:\.(?=\s[a-z]))?)(?![\w/^-])"
+        ),
+        " billion",
+    ),
+    (
+        re.compile(r"(?<![\w.,])\d+(?:[.,]\d+)*(?P<short>[ \u00a0]mn\.)(?=\s[a-z])"),
+        " million",
+    ),
+    (
+        re.compile(
+            r"\b[Pp]op(?:\.|ulation)\s(?:of\s)?\d+(?:\.\d+)?"
+            r"(?P<short>[ \u00a0]m)(?![\w/^\u00b2\u00b3])"
+        ),
+        " million",
+    ),
     (re.compile(rf"(?<![\w.,/^])\d{{1,2}}(?P<short>-)(?=\d{{1,2}}[ \u00a0]?x{_OFTEN})"), " to "),
     (
         re.compile(rf"(?<![\w.,/^])\d{{1,2}}[\u2013-]\d{{1,2}}(?P<short>[ \u00a0]?x){_OFTEN}"),
@@ -911,6 +962,65 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
             r"|konnte|musste|gab|berichtete|starb|kam|nahm)(?!\w))"
         ),
         "Patientin",
+    ),
+    # papers in statistics, laboratories, libraries and buildings (#2950)
+    (re.compile(r"(?<=\d\s)(?P<short>Beob\.)(?!\w)"), "Beobachtungen"),
+    (re.compile(r"(?<![\w.])(?P<short>Std\.-F)(?=ehler)"), "Standardf"),
+    (re.compile(r"(?<![\w.])(?P<short>Std\.-A)(?=bweichung)"), "Standarda"),
+    (re.compile(r"(?<![\w.])(?P<short>Std\.-Abw\.)(?!\w)"), "Standardabweichung"),
+    (
+        re.compile(
+            r"(?<![\w.])(?<!\d\s)(?P<short>m\.)(?=\s(?:weniger|mehr|mindestens|wenig|viel|dem|der|den|einem|einer)\s)"
+        ),
+        "mit",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>halbj\.)(?=\s[a-z]|[,;)]|\s*\Z)"), "halbj\u00e4hrlich"),
+    (
+        re.compile(
+            r"\b[Dd]ie\s(?P<short>Abb\.)(?=\s(?:zeigt|ist|stellt|gibt|re\.|li\.|rechts|links|oben|unten)(?!\w))"
+        ),
+        "Abbildung",
+    ),
+    (
+        re.compile(r"\b(?:Abb\.|Abbildung|Bild|Foto|oben|unten)\s(?P<short>re\.)(?=\s[a-z]|[,;)])"),
+        "rechts",
+    ),
+    (
+        re.compile(r"\b(?:Abb\.|Abbildung|Bild|Foto|oben|unten)\s(?P<short>li\.)(?=\s[a-z]|[,;)])"),
+        "links",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>v\.)(?=\s(?:au\u00dfen|innen|oben|unten|hinten|vorne?|rechts|links|dort|hier)(?!\w))"
+        ),
+        "von",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>v\.)(?=\s\d{1,2}(?:[:.]\d\d)?(?:\sUhr)?\s?(?:[\u2013-]|bis)\s?\d{1,2}(?:[:.]\d\d)?\s(?:Uhr|h)(?!\w))"
+        ),
+        "von",
+    ),
+    (
+        re.compile(r"\d{4}\s(?P<short>b\.)(?=\s\d{1,2}\.\s?(?:\d{1,2}\.|[A-Z]))"),
+        "bis",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Bb]zgl\.|[Bb]ez\u00fcglich|[Ww]egen|[Ww]g\.|[Tt]rotz|[Ww]\u00e4hrend|[Hh]insichtlich)\s(?P<short>d\.\s)"
+            r"(?=[A-Z\u00c4\u00d6\u00dc]\w+(?:en|ung|heit|keit|tion|t\u00e4t)(?!\w))"
+        ),
+        "der ",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Ee]s|[Ee]r|[Dd](?:as|er)\s[A-Z\u00c4\u00d6\u00dc]\w+)\s(?P<short>entst\.)(?=\s(?:um|im|in|aus|durch|nach|vor|ab|zwischen|\d{4})(?!\w))"
+        ),
+        "entstand",
+    ),
+    (
+        re.compile(r"\b(?:wurden?|worden|bereits|\d{4})\s(?P<short>ver\u00f6ff\.)(?!\w)"),
+        "ver\u00f6ffentlicht",
     ),
     # trials, grammar, manuscripts, law and proofs (#2947)
     (
@@ -1722,6 +1832,15 @@ _OF_THE = (
     r"\b(?:[Dd]es|(?:H\u00e4lfte|Anfang|Ende|Mitte|Beginn|Wende)\sd\.)\s\d{1,2}\."
     r"(?:(?:\s(?:und|bis|oder|u\.)\s|\s?[\u2013-]\s?)\d{1,2}\.)?\s"
 )
+# "die pH-abh. Aktivit\u00e4t", "mo. u. mi." (#2950)
+_DEPENDING = re.compile(r"(?<![\w-])[\w-]+-(?P<short>abh\.\s)(?=[A-Z\u00c4\u00d6\u00dc])")
+_SMALL_DAYS = re.compile(
+    r"(?<![\w.])(?<!\bbis\s)(?:mo|di|mi|do|fr|sa)\.(?:,\s(?:di|mi|do|fr|sa)\.)*\s(?:u\.|und|oder|bis)\s(?:di|mi|do|fr|sa|so)\.(?!\w)"
+)
+_ON_DAYS = {
+    **{"mo.": "montags", "di.": "dienstags", "mi.": "mittwochs", "do.": "donnerstags"},
+    **{"fr.": "freitags", "sa.": "samstags", "so.": "sonntags"},
+}
 # "eine i. v. Injektion", before what is given (#2947)
 _WAY_OF_A_DOSE = re.compile(rf"(?<![\w.])(?:i\.\s?[vm]\.|s\.\s?c\.)\s(?={_A_NAME})")
 _WAYS = {"iv": "intraven\u00f6se", "im": "intramuskul\u00e4re", "sc": "subkutane"}
@@ -1754,6 +1873,14 @@ _OF_A_TIME = (
 )
 _BEFORE_THE_LIST = (
     (re.compile(rf"(?<![\w.])(?P<short>s\.\s?c\.){_NO_LONGER}(?!\s{_A_NAME})"), "subkutan"),
+    # a building, no birth (#2950)
+    (
+        re.compile(
+            r"\b(?:[Dd]as|[Ii]m|[Vv]om|[Dd]em|[Ii]ns|[Zz]um|[Bb]eim|[Ee]in|[Ee]inem)\s(?P<short>Geb\.)(?!\w)"
+        ),
+        "Geb\u00e4ude",
+    ),
+    (re.compile(r"\b(?:[Dd]es|[Ee]ines)\s(?P<short>Geb\.)(?!\w)"), "Geb\u00e4udes"),
     # the tense and an office (#2947)
     (re.compile(r"\b[Ii]m\s(?P<short>hist\.\sPr\u00e4s\.)(?!\w)"), "historischen Pr\u00e4sens"),
     (re.compile(r"\b[Dd]as\s(?P<short>hist\.\sPr\u00e4s\.)(?!\w)"), "historische Pr\u00e4sens"),
@@ -2186,6 +2313,19 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
             ShortForm(*match.span(), _BOOK[match[0]])
             for match in _EXTENT.finditer(text)
             if not _NO_COUNT.search(text, max(0, match.start() - 40), match.start())
+        ]
+        found += [
+            ShortForm(
+                m.start("short"),
+                m.end(),
+                declined("abh\u00e4ngige", text, m.start(), m.end() - 1) + " ",
+            )
+            for m in _DEPENDING.finditer(text)
+        ]
+        found += [
+            ShortForm(pair.start() + day.start(), pair.start() + day.end(), _ON_DAYS[day[0]])
+            for pair in _SMALL_DAYS.finditer(text)
+            for day in re.finditer(r"(?:mo|di|mi|do|fr|sa|so)\.", pair[0])
         ]
         found += _bynames(text)
         found += [ShortForm(*m.span(), "im Sinne der") for m in _IN_THE_SENSE.finditer(text)]

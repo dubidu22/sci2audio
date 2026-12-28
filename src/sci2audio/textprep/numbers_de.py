@@ -1391,7 +1391,11 @@ def _abbreviated_nouns() -> dict[str, str]:
 
 
 # "3. Pers." is a person, which the list reads "Personen" after a count (#2880)
-_ABBREVIATED_NOUNS = _abbreviated_nouns() | {"Pers": "Person", "Kl": "Klasse"}
+_ABBREVIATED_NOUNS = _abbreviated_nouns() | {
+    "Pers": "Person",
+    "Kl": "Klasse",
+    "Jgst": "Jahrgangsstufe",
+}
 # "13 Uhr 30. Jahr" is a second run of "13:30. Jahr": the number after "Uhr" is the minutes.
 # Not after a clock time's own "Uhr" ("13:30 Uhr 3. Mai", any space between): there "3." is
 # a day, read as a second run reads it after "13 Uhr 30" (#557, #593)
@@ -1533,6 +1537,8 @@ def _ending(text: str, start: int, *, day: bool = False) -> str | None:
     previous = _PREVIOUS_WORD.search(before)
     if previous is not None and previous["dot"] and previous["word"] == "v":
         return "en"  # "BGH v. 22.06.2011": "v." is "vom"
+    if day and previous is not None and previous["dot"] and previous["word"] == "b":
+        return "en"  # "v. 1.1.2020 b. 31.12.2023": "b." is "bis" (#2950)
     if day and previous is not None and previous["word"].lower() in ("einschl", "einschließlich"):
         return "en"  # "bis einschl. 31.12.2027" (#2791)
     if previous is None or previous["dot"]:
@@ -2362,7 +2368,9 @@ _TIME = re.compile(
 # the first time of a range whose "Uhr" stands after the second: "von 9.00 bis 12.30 Uhr" (#2692)
 _CLOCK = r"(?:[01]?\d|2[0-4])[:.][0-5]\d"
 _TIME_AHEAD = re.compile(
-    r"(?:\s*[\u2013\u2014]\s*|\s+(?:bis|und|oder)\s+|(?P<hyphen>-))" + _CLOCK + r"\s+Uhr\b"
+    r"(?:\s*[\u2013\u2014]\s*|\s+(?:bis|und|oder)\s+|(?P<hyphen>-))"
+    # "8:30\u201310 Uhr": the second may be a full hour (#2950)
+    + r"(?:[01]?\d|2[0-4])(?:[:.][0-5]\d)?\s+Uhr\b"
 )
 _TIME_BEFORE = re.compile(r"\b(?:um|ab|gegen|von|bis|zwischen|seit|und)\s+\Z", re.IGNORECASE)
 
