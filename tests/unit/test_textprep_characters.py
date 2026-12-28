@@ -396,6 +396,7 @@ NOT_LEFT = {SOFT_HYPHEN, *INVISIBLE, "\ufb00", "\ufb01", "\ufb03", "\U0001d400",
 
 @given(st.lists(texts, min_size=1, max_size=3))
 @example(blocks=["\ufb00\u00ad1\U0001d465"])  # a soft hyphen is no gap before "1𝑥" (#1780)
+@example(blocks=["\u00b4\u0131.e."])  # its look ahead met a form not listed (#2932)
 def test_the_step_keeps_the_contract_on_any_text(blocks: list[str]) -> None:
     document = make_document([(BlockKind.PARAGRAPH, text) for text in blocks])
     check_text_step(STEP, [document], allow_ask=False)  # valid spans, same edits, idempotent

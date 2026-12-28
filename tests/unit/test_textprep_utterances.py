@@ -802,7 +802,7 @@ def cut_read(text: str, language: str = "de") -> list[str]:
             "Siehe Abbildung 1. PrivacyScore ist gut.",
             ["Siehe Abbildung 1.", "PrivacyScore ist gut."],
         ),
-        ("Am 3. 4. 2019 kam es.", ["Am 3. 4. 2019 kam es."]),
+        ("Am 3. 4. 2019 kam es.", ["Am dritten April 2019 kam es."]),  # read since #2922
         # ... while a sentence opener after the number still starts a sentence
         ("Es waren 3. Die Studie lief.", ["Es waren 3.", "Die Studie lief."]),
         ("Es waren 3. „Die Studie“ lief.", ["Es waren 3.", "„Die Studie“ lief."]),
@@ -899,6 +899,11 @@ def cut_read(text: str, language: str = "de") -> list[str]:
 )
 def test_german_sentences_end_where_german_ends_them(text: str, sentences: list[str]) -> None:
     assert cut_read(text) == sentences
+
+
+def test_a_date_left_as_printed_is_no_end_of_a_sentence() -> None:
+    text = "Am 3. 4. 2019 kam es."  # as with the numbers step switched off
+    assert cut(text, language="de") == [text]
 
 
 def _single(text: str) -> str:
