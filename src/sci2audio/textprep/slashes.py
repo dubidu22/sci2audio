@@ -156,6 +156,9 @@ _PART = r"[^\W\d_]{2,}"
 # a hyphen ("Sozial-/")
 _LIST = re.compile(rf"(?<![\w@\\/.:\-])(?:{_PART}-?{_SLASH})+{_PART}(?![\w@\\]|{_SLASH}|[.:]\w)")
 _SEPARATOR = re.compile(_SLASH)
+# "/k\u00e6t/ in", "file /etc/hosts": a slash with a space before it only opens a transcription or a
+# path, which the next slash, with none before it, closes or goes on with (#2937)
+_OPENED = re.compile(rf"[ \u00a0]/{_PART}-?/")
 # names before a bracket of years are the citations step's ("Heydorn/Koneffke (1964)", #455):
 # glued to the slash they are no name to it and the bracket stays; read "und", a second run
 # would take "Heydorn und Koneffke (1964)" for a citation and drop the bracket. A stand-in for
@@ -274,7 +277,7 @@ def _found(index: int, text: str, words: SlashWords, language: str) -> Iterator[
         if start is not None and end is not None and match["one"].lower() in words.counted:
             yield _said_per(index, start, end, match.group(), words.per)
     for match in _LIST.finditer(view.text):
-        if any(match.start() < at < match.end() for at in read):
+        if any(match.start() < at < match.end() for at in read) or _OPENED.search(match.group()):
             continue
         shown = re.split(_SLASH, match.group())  # "Sozial-", "Kulturpädagogik"
         parts = [part.removesuffix("-") for part in shown]

@@ -14803,6 +14803,35 @@ expected = [
 ]
 
 [[case]]
+id = "a-transcription-in-slashes-is-no-list"
+audit = 0
+issue = 2937
+language = "en"
+goal = "A transcription in slashes ('/kæt/') and a path ('/etc/hosts') keep their slashes: a slash with a space before it only, and the next with none, opens something and joins no words; a slash between words still reads 'and' (#2937)."
+blocks = [
+    { kind = "paragraph", text = "The vowel /iː/ contrasts with /ɪ/ in minimal pairs." },
+    { kind = "paragraph", text = "The word is pronounced /kæt/ in English." },
+    { kind = "paragraph", text = "In /kæt/ the vowel is short." },
+    { kind = "paragraph", text = "Children say /wabɪt/ for rabbit." },
+    { kind = "paragraph", text = "Edit the file /etc/hosts and restart." },
+    { kind = "paragraph", text = "The path /usr/local/bin is set." },
+    { kind = "paragraph", text = "The schools /clubs were shut." },
+    { kind = "paragraph", text = "The schools/clubs/teams were shut." },
+    { kind = "paragraph", text = "The schools / clubs / teams were shut." },
+]
+expected = [
+    "The vowel /iː/ contrasts with /ɪ/ in minimal pairs.",
+    "The word is pronounced /kæt/ in English.",
+    "In /kæt/ the vowel is short.",
+    "Children say /wabɪt/ for rabbit.",
+    "Edit the file /etc/hosts and restart.",
+    "The path /usr/local/bin is set.",
+    "The schools and clubs were shut.",
+    "The schools, clubs and teams were shut.",
+    "The schools, clubs and teams were shut.",
+]
+
+[[case]]
 id = "en-parts-of-months-births-and-languages"
 audit = 0
 issue = 2935

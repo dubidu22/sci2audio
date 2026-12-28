@@ -134,6 +134,7 @@ from sci2audio.textprep.readings import (
     unread_in,
     words_of,
 )
+from sci2audio.textprep.statistics_de import under_an_age
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 from sci2audio.textprep.wording import wording_for
 from sci2audio.textprep.wordlists import Unit, UnitList, opens_sentence, units
@@ -1559,7 +1560,7 @@ _AGE_BEFORE = re.compile(
 # ... or in a sentence about people: "Kinder von 3-5 J." (#2779)
 _PEOPLE_BEFORE = re.compile(
     r"\b(?:Kinder[ns]?|Jugendlichen?|Patient(?:en|innen)?|Personen|Proband(?:en|innen)|Männern?"
-    r"|Frauen|Mädchen|Jungen|Erwachsenen?|Teilnehmer(?:n|innen)?)\b[^.;:!?]{0,40}\Z"
+    r"|Frauen|Mädchen|Jungen|Erwachsenen?|Teilnehmer(?:n|innen)?)\b(?:[^.;:!?]|\bJ\.(?=\s[a-z])){0,40}\Z"
 )
 # ... or after "ab", "M =" or a range, where no energy is told: "ab 18 J.", "18-65 J." (#2832)
 _AGE_LIKELY = re.compile(
@@ -1592,7 +1593,9 @@ def _years_after(
     if not years:
         return None
     one = _exactly_one(text, number)
-    dative = _DATIVE_BEFORE.search(text, max(0, number.start() - 24), number.start())
+    dative = _DATIVE_BEFORE.search(
+        text, max(0, number.start() - 24), number.start()
+    ) or under_an_age(text, number.start())
     words = "Jahr" if one else "Jahren" if dative else "Jahre"
     return start, years.end(), (" " if start == end else "") + words, "n" if one else ""
 
@@ -1723,6 +1726,8 @@ def _one(text: str, number: re.Match[str], table: _Table, gender: str) -> str | 
         case = "dative"
     elif before in table.words.accusative:
         case = "accusative"
+    elif sign in ("<", " ") and table.language == "de" and under_an_age(text, number.start()):
+        case = "dative"  # "Kinder <1 J." is "unter einem Jahr" (#2937)
     return ones.get(case, ones["nominative"])[gender]
 
 
