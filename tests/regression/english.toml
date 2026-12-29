@@ -6673,7 +6673,7 @@ expected = [
 id = "an-acute-after-its-letter-is-not-read"
 audit = 0
 issue = 127
-goal = "A lone acute right after a letter, with a space or punctuation after it, composes onto nothing and is not read (ruled by Colin, 26 Nov 2026); a superscript digit counts as a letter ('R²´'), and an acute used as a prime before a bracket or a spaced sign goes too ('f´(x) = 2', 'x´ = 3'), as the ruling's 'white space or punctuation' reads. The steps that read a name, a link or a sign beside it read it without the acute ('00X´ = 3' reads '00X equals 3'); after a superscript digit a tilde stays ('x²˜ y'). A grave is never dropped (#1332)."
+goal = "A lone acute right after a letter, with a space or punctuation after it, composes onto nothing and is not read (ruled by Colin, 26 Nov 2026); a superscript digit counts as a letter ('R²´'), but an acute after one letter that is a prime ('f´(x) = 2', 'x´ = 3') is read as one (#1330). The steps that read a name, a link or a sign beside it read it without the acute ('00X´ = 3' reads '00X equals 3'); after a superscript digit a tilde stays ('x²˜ y'). A grave is never dropped (#1332)."
 blocks = [
     { kind = "paragraph", text = "Ana Marasovic´ Swabha" },
     { kind = "paragraph", text = "Ana Marasovic´, Swabha" },
@@ -6698,8 +6698,8 @@ expected = [
     "As Marasovic showed, it holds.",
     "It is 3 times faster, as Marasovic showed.",
     "R squared equals 0.5",
-    "f(x) equals 2",
-    "x equals 3",
+    "f prime (x) equals 2",
+    "x prime equals 3",
     "As shown, it holds.",
     "Smith's work holds.",
     "See Marasovic here.",
@@ -13258,7 +13258,7 @@ expected = [
     '''He is 6 feet 2 inches tall, or 6 feet 2 inches tall, with a 3.5 inch disk 5 inches long.''',
     '''It lies at 52 degrees 31 minutes north, 13 degrees 24 minutes east, near 52.5 degrees north and 1 degree 1 minute south.''',
     '''The line has 10 gigabits per second or 100 megabits per second for 1920 by 1080 pixels.''',
-    '''He said "in 1995" that f'(x) at 20 degrees C and the 45 degrees N-terminal stay.''',
+    '''He said "in 1995" that f prime (x) at 20 degrees C and the 45 degrees N-terminal stay.''',
 ]
 
 [[case]]
@@ -15114,6 +15114,91 @@ expected = [
     "The current is 3.5 amperes.",
     "It took 3 and 4 years.",
     "Each paid $12 divided by $3 here.",
+]
+
+[[case]]
+id = "en-primes-typed-with-an-apostrophe-or-an-acute"
+audit = 0
+issue = 1330
+language = "en"
+goal = "A prime typed as an apostrophe or an acute after one letter is read before its bracket or a sign; an apostrophe, a quote, feet and a stray accent are not (#1330)."
+blocks = [
+    { kind = "paragraph", text = "We have f'(x) = 2 here." },
+    { kind = "paragraph", text = "We have f’(x) and g’(t)." },
+    { kind = "paragraph", text = "We have f´(x) = 2 here." },
+    { kind = "paragraph", text = "It holds that f''(x) > 0." },
+    { kind = "paragraph", text = "It holds that f´´(x) > 0." },
+    { kind = "paragraph", text = "F'(x_0) and f'(0) = 1." },
+    { kind = "paragraph", text = "The equation y'' + y = 0 is linear." },
+    { kind = "paragraph", text = "We solve y' = 2y and x´ = 3." },
+    { kind = "paragraph", text = "The derivative f' is continuous." },
+    { kind = "paragraph", text = "The function f´ is continuous." },
+    { kind = "paragraph", text = "The derivative 'f' is short." },
+    { kind = "paragraph", text = "The value 'f'(x) stays." },
+    { kind = "paragraph", text = "John's (2019) and the authors' (2020) view." },
+    { kind = "paragraph", text = "The wall is 6' + 2' long." },
+    { kind = "paragraph", text = "It is 5 m' = 3." },
+    { kind = "paragraph", text = "Marasovic´ (2019) and Smith´ [2] said." },
+    { kind = "paragraph", text = "We call it `x' = 3." },
+    { kind = "paragraph", text = "x´<3 and x´ ≥ 3 and x´ ± 1." },
+    { kind = "paragraph", text = "R²´ = 0.5" },
+    { kind = "paragraph", text = "p´<.05" },
+    { kind = "paragraph", text = "The map A'(n) and Σ'(k)." },
+    { kind = "paragraph", text = "rock 'n' (roll)" },
+    { kind = "paragraph", text = "Plan 'B' = the rest." },
+    { kind = "paragraph", text = "f'(x)g'(x)" },
+    { kind = "paragraph", text = "(f'(x), g'(x))" },
+    { kind = "paragraph", text = "f'(g(x))" },
+    { kind = "paragraph", text = "We have x´=3 and x’ = 3." },
+    { kind = "paragraph", text = "The slope f´(2.5) and f'(1,000)." },
+    { kind = "paragraph", text = "See Smith's f' (page 3)." },
+    { kind = "paragraph", text = "The dog's 'x' > 3 rule." },
+    { kind = "paragraph", text = "Let a', b' = 1 here." },
+    { kind = "paragraph", text = "John´s (2019) and O´Brien (2020)." },
+    { kind = "paragraph", text = "the 1980s' (long)" },
+    { kind = "paragraph", text = "He was 5' (tall) = 3." },
+    { kind = "paragraph", text = "f'(x) = lim g(h)" },
+    { kind = "paragraph", text = "The l'(x) of the model." },
+    { kind = "paragraph", text = "x'(t) = Ax(t) + Bu(t)" },
+]
+expected = [
+    "We have f prime (x) equals 2 here.",
+    "We have f prime (x) and g prime (t).",
+    "We have f prime (x) equals 2 here.",
+    "It holds that f double prime (x) greater than 0.",
+    "It holds that f double prime (x) greater than 0.",
+    "F prime (x_0) and f prime (0) equals 1.",
+    "The equation y double prime + y equals 0 is linear.",
+    "We solve y prime equals 2y and x prime equals 3.",
+    "The derivative f prime is continuous.",
+    "The function f prime is continuous.",
+    "The derivative 'f' is short.",
+    "The value 'f'(x) stays.",
+    "John's and the authors' (2020) view.",
+    "The wall is 6' + 2' long.",
+    "It is 5 metres' equals 3.",
+    "Marasovic and Smith said.",
+    "We call it `x' equals 3.",
+    "x prime less than 3 and x prime greater than or equal to 3 and x plus or minus 1.",
+    "R squared equals 0.5",
+    "p less than .05",
+    "The map A prime (n) and Σ prime (k).",
+    "rock 'n' (roll)",
+    "Plan 'B' equals the rest.",
+    "f prime (x)g prime (x)",
+    "(f prime (x), g prime (x))",
+    "f prime (g(x))",
+    "We have x prime equals 3 and x prime equals 3.",
+    "The slope f prime (2.5) and f prime (1,000).",
+    "See Smith's f' (page 3).",
+    "The dog's 'x' greater than 3 rule.",
+    "Let a', b prime equals 1 here.",
+    "John´s (2019) and O´Brien (2020).",
+    "the 1980s' (long)",
+    "He was 5' (tall) equals 3.",
+    "f prime (x) equals lim g(h)",
+    "The l prime (x) of the model.",
+    "x prime (t) equals Ax(t) + Bu(t)",
 ]
 
 [[case]]

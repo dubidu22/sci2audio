@@ -1149,6 +1149,19 @@ _PRIME = re.compile(
     r"(?<![\w\u2032\u2033])(?P<symbol>[^\W\d_][^\W_]{0,3})(?P<mark>\u2032{1,2}|\u2033)"
     r"(?![\u2032\u2033])(?!(?:[a-z]{2}|[A-Z][a-z]|[stmd]\b))"
 )
+# the same typed with an apostrophe or, as Word does, with an acute ("f'(x)", "y'' + y = 0",
+# "f´(x)", #1330): only after one letter that no quote opens and no number counts, and before
+# its bracket or a sign, or after the word for a function. Elsewhere it is an apostrophe, a quote
+# or feet, and an acute there is a stray accent (#127)
+_TYPED_PRIME = re.compile(
+    r"(?:(?<=[Ff]unction )|(?<=derivative )|(?<=Funktion )|(?<=ableitung )|(?<=Ableitung )"
+    r"|(?<=funktion ))[A-Za-z\u0391-\u03c9](?P<named>['\u2019\u00b4]{1,2})(?=[ .,;:)](?!['\u2019]))"
+    r"|(?<![\w'\u2018\u2019\u201a\u201b`\u00b4\u2032.])(?<!\d[ \u00a0])"
+    # "p´<.05" is a p value with a stray accent
+    r"(?![pP]['\u2019\u00b4]{1,2} ?[=<>\u2264\u2265])[A-Za-z\u0391-\u03c9]"
+    r"(?P<mark>['\u2019\u00b4]{1,2})(?=\([^\W_][^()]{0,15}(?:\([^()]{0,10}\)[^()]{0,6})?\)"
+    r"|[ \u00a0]?[=<>\u2264\u2265](?![=<>])|[ \u00a0][+\u2212-][ \u00a0][^\W_])"
+)
 # the ends of a strand of DNA: "5′-end", "3′ UTR", "5′ to 3′"; "6′" alone is feet or minutes
 _STRAND_END = re.compile(
     r"(?<![\w.,\u00b0])(?<!\u00b0 )[2-5](?P<mark>\u2032)"
@@ -1367,6 +1380,16 @@ def _marks_over(plain: str, said: SilentMarks) -> Iterator[tuple[int, int, str]]
 _H_BAR = re.compile(r"(?<![^\W\d_]{2})\u0127(?![^\W\d_]{2})")
 
 
+def is_typed_prime(text: str, at: int) -> bool:
+    """True for the character at `at` that is a prime typed as an apostrophe or an acute, which
+    is read, so the acute there is no stray accent (#1330)."""
+    for start in (at - 1, at - 2):
+        match = _TYPED_PRIME.match(text, start) if start >= 0 else None
+        if match and match.start(match.lastgroup or "mark") <= at < match.end():
+            return True
+    return False
+
+
 def silent_marks(plain: str, said: SilentMarks) -> list[Candidate]:
     """The marks both voices skip read as words (#2701): the prime of a symbol and of a strand's
     end, a check mark and a cross, and "\u223c" between two operands."""
@@ -1388,6 +1411,9 @@ def silent_marks(plain: str, said: SilentMarks) -> list[Candidate]:
         if len(symbol) > 2 and symbol.islower() and symbol.isascii():
             continue
         add(*m.span("mark"), said.prime if m["mark"] == "\u2032" else said.double_prime)
+    for m in _TYPED_PRIME.finditer(plain):
+        mark = m.lastgroup or "mark"
+        add(*m.span(mark), said.prime if len(m[mark]) == 1 else said.double_prime)
     pairs = [m for m in _STRANDS.finditer(plain) if m["first"] != m["last"]]
     for m in pairs:
         between = f" {said.towards} " if m["towards"] else m["both"] or ", "

@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 
 from sci2audio.core import Document, Edit, EditKind, Span
-from sci2audio.textprep.notation import SLANTED_LETTERLIKE, upright
+from sci2audio.textprep.notation import SLANTED_LETTERLIKE, is_typed_prime, upright
 from sci2audio.textprep.readings import (
     Unread,
     edition_signal,
@@ -117,7 +117,7 @@ def is_stray(text: str, i: int, before: str, after: str, *, read_as_words: bool 
     words ("00X¸" is "00 times"), and those steps read through this.
     """
     after, beyond = after[:1], after[1:2]
-    if text[i] not in ACCENTS:
+    if text[i] not in ACCENTS or (text[i] == _ACUTE and is_typed_prime(text, i)):
         return False
     if after in ACCENTS:
         # judged without the readings of other steps: the accent after it joins the letter
@@ -412,6 +412,8 @@ def _accent(text: str, i: int, language: str | None, editions: bool = False) -> 
     through (and taken into the edit), since they are not read either.
     """
     char = text[i]
+    if char == _ACUTE and is_typed_prime(text, i):
+        return None
     j = _skip_forward(text, i + 1)
     k = _skip_back(text, i - 1)
     if k >= 0 and text[k] in ACCENTS:

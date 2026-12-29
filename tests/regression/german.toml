@@ -13386,6 +13386,57 @@ expected = [
 ]
 
 [[case]]
+id = "de-primes-typed-with-an-apostrophe-or-an-acute"
+audit = 0
+issue = 1330
+language = "de"
+goal = "A prime typed as an apostrophe or an acute after one letter is read before its bracket or a sign; an apostrophe, a quote and a stray accent are not (#1330)."
+blocks = [
+    { kind = "paragraph", text = "Es gilt f'(x) = 2." },
+    { kind = "paragraph", text = "Es gilt f’(x) und g’(t)." },
+    { kind = "paragraph", text = "Es gilt f´(x) = 2." },
+    { kind = "paragraph", text = "Es gilt f''(x) > 0." },
+    { kind = "paragraph", text = "Es gilt f´´(x) > 0." },
+    { kind = "paragraph", text = "Die Gleichung y'' + y = 0 ist linear." },
+    { kind = "paragraph", text = "Wir lösen y' = 2y und x´ = 3." },
+    { kind = "paragraph", text = "Die Ableitung f' ist stetig." },
+    { kind = "paragraph", text = "Die Funktion f´ ist stetig." },
+    { kind = "paragraph", text = "Die Stammfunktion F´, die wir suchen." },
+    { kind = "paragraph", text = "Marasovic´ (2019) sagt." },
+    { kind = "paragraph", text = "x´<3 und x´ ≥ 3." },
+    { kind = "paragraph", text = "Das 'a' (kurz) bleibt." },
+    { kind = "paragraph", text = "Er sagt ‚x' = 3." },
+    { kind = "paragraph", text = "Mit x´=3 und x’ = 3." },
+    { kind = "paragraph", text = "Peter´s (2019) Buch." },
+    { kind = "paragraph", text = "Hans' (2020) Werk." },
+    { kind = "paragraph", text = "Der Wert f'(2,5) ist 3." },
+    { kind = "paragraph", text = "s'(t) = v(t)" },
+    { kind = "paragraph", text = "Die 5' (UTR) = 3." },
+]
+expected = [
+    "Es gilt f Strich (x) gleich 2.",
+    "Es gilt f Strich (x) und g Strich (t).",
+    "Es gilt f Strich (x) gleich 2.",
+    "Es gilt f zwei Strich (x) größer als 0.",
+    "Es gilt f zwei Strich (x) größer als 0.",
+    "Die Gleichung y zwei Strich + y gleich 0 ist linear.",
+    "Wir lösen y Strich gleich 2y und x Strich gleich 3.",
+    "Die Ableitung f Strich ist stetig.",
+    "Die Funktion f Strich ist stetig.",
+    "Die Stammfunktion F Strich, die wir suchen.",
+    "Marasovic sagt.",
+    "x Strich kleiner als 3 und x Strich größer oder gleich 3.",
+    "Das 'a' (kurz) bleibt.",
+    "Er sagt ‚x' gleich 3.",
+    "Mit x Strich gleich 3 und x Strich gleich 3.",
+    "Peter´s (2019) Buch.",
+    "Hans' Werk.",
+    "Der Wert f Strich (2 Komma 5) ist 3.",
+    "s Strich (t) gleich v(t)",
+    "Die 5' (UTR) gleich 3.",
+]
+
+[[case]]
 id = "de-shapes-that-read-alike-twice"
 audit = 0
 issue = 2860
