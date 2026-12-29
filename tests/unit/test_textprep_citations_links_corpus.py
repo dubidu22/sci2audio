@@ -159,43 +159,60 @@ def test_narrative_citations_keep_their_names(paper: Path) -> None:
             assert names.group(1).split()[-1] in on[edit.span.block], edit.reason
 
 
-def test_the_corpus_has_the_citations_and_links_the_plan_counted() -> None:
-    # accepted edits outside reference lists, Liu's list without a heading included (#92,
-    # D-646). A subject citation is two or more edits.
-    counts = {"links": 0, "citations": 0, "read as references": 0, "names kept": 0}
-    for paper in PAPERS:
-        skip = reference_list(document(paper))
-        for outcome in run(paper).outcomes:
-            edit = outcome.edit
-            if (
-                edit.step not in STEPS
-                or edit.span.block in skip
-                or outcome.status is not Status.ACCEPTED
-            ):
-                continue
-            counts[edit.step] += 1
-            counts["read as references"] += (
-                edit.reason.endswith("(TP-04)") and "read as" in edit.reason
-            )
-            counts["names kept"] += edit.reason.startswith("year of the citation")
-    # the German paper (#101) adds 15 links and 10 alphanumeric keys ("[MH17]", #254), three
-    # of them read ("in Quelle MH17"); Waskom's two grant numbers in brackets go too (#285).
-    # The IEEE sample (#799) adds its three citations; its reference list, under its
-    # "References" heading since #1763, adds none. The superscript-citation sample (#1505)
-    # adds its 18 raised citations, which name all 32 entries of its list. Jones (#1697) adds
-    # its e-mail address and the URL of footnote 1, and 46 bracketed citations in its running
-    # text, none of them a name. regMMD (#1698) adds the e-mail address of its page 1 (its
-    # DOI there is a footer since #1960), and 71 edits of its author-year citations in
-    # brackets, "(Huber 1992)". Qiu (#1699) adds the three e-mail addresses of its page 1,
-    # and 57 bracketed citations in its running text and appendix, none of them a name. The
-    # eLife paper (#1871) adds the two e-mail addresses and five ORCID links of its author
-    # notes on page 5, and 37 edits of its author-year citations in brackets, "(Popper,
-    # 1992)", none of them a name: the one on page 4 whose paragraph was cut inside it is read
-    # whole since #2100. Two of Qiu's are read since #2580, the subjects of "For
-    # example, [28] approximates" and "In particular, [37] develop". The philosophy paper (#468)
-    # adds 87 edits of its author-year citations with a bare page, "(Jamieson 2014, 4)"
-    # (#2846), one of them a name's, "Dunja Krause (2018, 509)".
-    assert counts == {"links": 39, "citations": 574, "read as references": 25, "names kept": 39}
+# Accepted edits outside reference lists, Liu's list without a heading included (#92, D-646):
+# links, citations, of the citations those read as references, and names kept. A subject
+# citation is two or more edits.
+COUNTS = {
+    "acl2023-chi-plue": (4, 48, 0, 15),
+    "acl2023-hardt-ellipsis": (3, 17, 0, 8),
+    "acl2023-nowak-prefix-probabilities": (2, 29, 0, 15),
+    # 10 alphanumeric keys ("[MH17]", #254), three of them read ("in Quelle MH17")
+    "arxiv2017-maass-privacyscore": (15, 10, 3, 0),
+    # its e-mail address and the URL of footnote 1; bracketed citations in its running text
+    "arxiv2021-jones-scaling-laws": (2, 46, 0, 0),
+    "arxiv2024-arsiwalla-qualia-meaning": (1, 93, 16, 0),
+    "arxiv2024-liu-orbital-hall": (0, 43, 4, 0),
+    # the three e-mail addresses of its page 1; two citations are read since #2580, the
+    # subjects of "For example, [28] approximates" and "In particular, [37] develop"
+    "arxiv2026-qiu-bilevel": (3, 57, 2, 0),
+    # the e-mail address of its page 1 (its DOI there is a footer since #1960), and its
+    # author-year citations in brackets, "(Huber 1992)"
+    "computo2025-alquier-regmmd": (1, 71, 0, 0),
+    # the two e-mail addresses and five ORCID links of its author notes on page 5; the
+    # citation on page 4 whose paragraph was cut inside it is read whole since #2100
+    "elife2026-fine-theory": (7, 37, 0, 0),
+    # its two grant numbers in brackets go too (#285)
+    "joss2021-waskom-seaborn": (1, 10, 0, 0),
+    "joss2022-biggs-pymedphys": (0, 5, 0, 0),
+    # its reference list, under its "References" heading since #1763, adds none
+    "sci2audio-ieee-sample": (0, 3, 0, 0),
+    # the raised citations, which name all 32 entries of its list
+    "sci2audio-sample-superscript-citations": (0, 18, 0, 0),
+    # author-year citations with a bare page, "(Jamieson 2014, 4)" (#2846), one of them a
+    # name's, "Dunja Krause (2018, 509)"
+    "zfpp2026-bartmann-klimaethik": (0, 87, 0, 1),
+}
+
+
+# One case per paper: reading them all in one took 17 to 21 s and, on a slow runner, more
+# than a fast test may (#3008).
+@pytest.mark.parametrize("paper", PAPERS, ids=IDS)
+def test_the_paper_has_the_citations_and_links_the_plan_counted(paper: Path) -> None:
+    links = citations = references = names = 0
+    skip = reference_list(document(paper))
+    for outcome in run(paper).outcomes:
+        edit = outcome.edit
+        if (
+            edit.step not in STEPS
+            or edit.span.block in skip
+            or outcome.status is not Status.ACCEPTED
+        ):
+            continue
+        links += edit.step == "links"
+        citations += edit.step == "citations"
+        references += edit.reason.endswith("(TP-04)") and "read as" in edit.reason
+        names += edit.reason.startswith("year of the citation")
+    assert (links, citations, references, names) == COUNTS[paper.stem]
 
 
 # The superscript-citation sample (#1505): every citation as the page prints it, in reading
