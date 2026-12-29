@@ -18,6 +18,13 @@ updates:
     schedule:
       interval: weekly
     labels: [chore]
+    ignore:
+      # version 6 searches the licence text a package gives, and the GPL's own text names the
+      # Affero GPL, so the licence check would refuse the GPL (#2990)
+      - dependency-name: pip-licenses
+        update-types: ["version-update:semver-major"]
     groups:
       dev-tools:
         dependency-type: development
+        # the AI chooser runs on it: its update is a pull request of its own (#2990)
+        exclude-patterns: ["anthropic"]
