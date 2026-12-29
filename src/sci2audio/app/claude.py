@@ -7,9 +7,9 @@ a stand-in.
 
 What a request may depend on is fixed here, not left to the surroundings: the key comes
 from the mapping handed in, else from the key store handed in (#1689), the address is
-`HOST`, and the client library is told to take no proxy, no other address and no other
-credential from the environment, to follow no redirect and to record no telemetry, so the
-privacy page can name one host and be right.
+`HOST`, and the client library is told to take no proxy, no other address, no header and no
+other credential from the environment, to follow no redirect and to record no telemetry, so
+the privacy page can name one host and be right.
 
 The client library is the optional extra `ai`. It is imported inside the functions that
 need it, so sci2audio starts and runs without it; then the source is not available and
@@ -122,6 +122,10 @@ class ClaudeDecider:
                 open_telemetry=False,
                 http_client=self._http_client or _direct_client(),
             )
+            # The library has no switch for the lines of ANTHROPIC_CUSTOM_HEADERS: meant for
+            # a gateway of other programs, they would go out with every request, a credential
+            # among them included, and could replace the key (#3005).
+            self._client._custom_headers = {}
         client: anthropic.Anthropic = self._client
         try:
             message = client.messages.create(
