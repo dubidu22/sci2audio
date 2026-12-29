@@ -15055,6 +15055,25 @@ expected = [
 ]
 
 [[case]]
+id = "en-roman-part-number-before-more"
+audit = 0
+issue = 2860
+language = "en"
+goal = "A Roman part number that a first run leaves as printed is left by a second run too (#2860)."
+blocks = [
+    { kind = "paragraph", text = "Chapter XIV.10⁶" },
+    { kind = "paragraph", text = "Chapter XIV.1–.45" },
+    { kind = "paragraph", text = "See Section IV.2 to 5." },
+    { kind = "paragraph", text = "Section IV.2 to the reader." },
+]
+expected = [
+    "Chapter XIV.10⁶",
+    "Chapter XIV.1 to .45",
+    "See Section 4.2 to 5.",
+    "Section 4.2 to the reader.",
+]
+
+[[case]]
 id = "en-water-fields-animals-and-flight"
 audit = 0
 issue = 2982

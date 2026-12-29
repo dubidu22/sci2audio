@@ -13324,6 +13324,31 @@ expected = [
 ]
 
 [[case]]
+id = "de-roman-part-number-before-more"
+audit = 0
+issue = 2860
+language = "de"
+goal = "A Roman part number that a first run leaves as printed is left by a second run too (#2860)."
+blocks = [
+    { kind = "paragraph", text = "Kapitel XIV.1–.45" },
+    { kind = "paragraph", text = "Kapitel XIV.2,5" },
+    { kind = "paragraph", text = "Kapitel XIV.10⁶" },
+    { kind = "paragraph", text = "Kapitel XIV.1:1" },
+    { kind = "paragraph", text = "Siehe Kapitel XIV.2 bis 5." },
+    { kind = "paragraph", text = "Kapitel XIV.2 zu Fragen der Ethik." },
+    { kind = "paragraph", text = "Kapitel XIV.1:10" },
+]
+expected = [
+    "Kapitel XIV.1 bis 0 Komma 4 5",
+    "Kapitel XIV.2 Komma 5",
+    "Kapitel XIV.10 hoch 6",
+    "Kapitel XIV.1 zu 1",
+    "Siehe Kapitel 14 Punkt 2 bis 5.",
+    "Kapitel 14 Punkt 2 zu Fragen der Ethik.",
+    "Kapitel XIV.1 zu 10",
+]
+
+[[case]]
 id = "de-heights-forests-soils-and-animals"
 audit = 0
 issue = 2982

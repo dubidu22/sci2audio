@@ -1034,12 +1034,15 @@ _PART_LABELS = {
 def _part_numbers(language: str) -> re.Pattern[str]:
     number = rf"{ROMAN}(?:\.\d{{1,2}}){{1,3}}"
     joint = r"und|oder|bis" if language == "de" else r"and|or|to"
+    # what a first run says for "XIV.2,5", "XIV.1:1", "XIV.10\u2076" and "XIV.1\u2013.45":
+    # no part numbers on a second run either (#2860)
+    said = {"de": r"Komma \d|zu \d|hoch\b|bis \d+ Komma", "en": r"to the power\b|to \.\d"}[language]
     sign = "" if language == "de" else r"|(?<!\u00a7)(?<!\u00a7\s)\u00a7"
     return re.compile(
         rf"(?:(?<![\w.-])(?:{_PART_LABELS[language]}){sign})[ \u00a0]?"
         rf"(?P<run>{number}(?:(?:,? (?:{joint}) |, ?|[\u2013-]){number})*)"
         r"(?![\w%/:^\u00b0\u00d7\u207a\u207b\u2013-]|[.,]\d"
-        r"| ?[%\u00b0\u00d7])"
+        rf"| ?[%\u00b0\u00d7]| (?:{said}))"
     )
 
 
