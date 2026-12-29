@@ -13324,6 +13324,72 @@ expected = [
 ]
 
 [[case]]
+id = "de-currency-between-amount-and-year"
+audit = 0
+issue = 2985
+language = "de"
+goal = "A currency sign after its amount stays with it when a year follows (#2985)."
+blocks = [
+    { kind = "paragraph", text = "Es stieg von 500 € 2019 auf 600 € 2020." },
+    { kind = "paragraph", text = "Es waren 1,2 Mrd. € 2019 und 3 Bio. € 2020." },
+    { kind = "paragraph", text = "Umsatz 5 Mio. US$ 2019 und 6 Mio. EUR 2020." },
+    { kind = "paragraph", text = "Es waren 5 € 2019 und 1 € 1950." },
+    { kind = "paragraph", text = "Im Jahr 2020 $ 5 Mio. und 2019 € 2000 Kosten." },
+    { kind = "paragraph", text = "Kosten: € 500 und € 2000." },
+    { kind = "paragraph", text = "Es waren 500 €, 2019 aber 600 €." },
+]
+expected = [
+    "Es stieg von 500 Euro 2019 auf 600 Euro 2020.",
+    "Es waren 1 Komma 2 Milliarden Euro 2019 und 3 Billionen Euro 2020.",
+    "Umsatz 5 Millionen US-Dollar 2019 und 6 Millionen Euro 2020.",
+    "Es waren 5 Euro 2019 und ein Euro 1950.",
+    "Im Jahr 2020 5 Millionen Dollar und 2019 2000 Euro Kosten.",
+    "Kosten: 500 Euro und 2000 Euro.",
+    "Es waren 500 Euro, 2019 aber 600 Euro.",
+]
+
+[[case]]
+id = "de-computing-economics-and-theology"
+audit = 0
+issue = 2984
+language = "de"
+goal = "Verses over chapters, pages with a glued f., trillions and comparisons with a quarter are read (#2984)."
+blocks = [
+    { kind = "paragraph", text = "In Gen 1,1–2,4 steht es; auch Gen 1,1–2,4a." },
+    { kind = "paragraph", text = "Der Ausdruck steht in Röm 3,21 u. ö." },
+    { kind = "paragraph", text = "Es kostet 1,2 Bio. €, 3 Bio. Euro und 1 Bio. Dollar." },
+    { kind = "paragraph", text = "Bio. Landwirtschaft ist gesund." },
+    { kind = "paragraph", text = "Siehe S. 145f., 200ff. und 301 f." },
+    { kind = "paragraph", text = "Vgl. Kant, KrV; ders., KpV, S. 5; dies., Texte." },
+    { kind = "paragraph", text = "Thomas v. Aquin und Meister Eckhart lasen es." },
+    { kind = "paragraph", text = "Ggü. Vq. stieg es, ggü. Vm. sank es, ggü. d. Vj. auch." },
+    { kind = "paragraph", text = "Mt 5,3–12 par. Lk 6,20–23; Mk 4,1 par." },
+    { kind = "paragraph", text = "Es dauerte 12 ms/Token und 3 s/Bild." },
+    { kind = "paragraph", text = "das Gen 1,1 kb lang" },
+    { kind = "paragraph", text = "Der Export sank um 3 % ggü. Vm., saisonber. um 2 %." },
+    { kind = "paragraph", text = "Der Zins liegt bei 3,5 % p.a., eff. 3,6 %." },
+    { kind = "paragraph", text = "Der Gini-Koeff. stieg von 0,32 auf 0,35." },
+    { kind = "paragraph", text = "STh I-II, q. 94, a. 2, begründet das." },
+]
+expected = [
+    "In Genesis 1, 1 bis 2, 4 steht es; auch Genesis 1, 1 bis 2, 4a.",
+    "Der Ausdruck steht in Römer 3, 21 und öfter.",
+    "Es kostet 1 Komma 2 Billionen Euro, 3 Billionen Euro und eine Billion Dollar.",
+    "Bio. Landwirtschaft ist gesund.",
+    "Siehe Seite 145 folgende, 200 folgende und 301 folgende.",
+    "Vergleiche Kant, KrV; derselbe, KpV, Seite 5; dies., Texte.",
+    "Thomas von Aquin und Meister Eckhart lasen es.",
+    "Gegenüber Vorquartal stieg es, gegenüber Vormonat sank es, gegenüber dem Vorjahr auch.",
+    "Matthäus 5, 3 bis 12 parallel Lukas 6, 20 bis 23; Markus 4, 1 par.",
+    "Es dauerte 12 Millisekunden pro Token und 3 Sekunden pro Bild.",
+    "das Gen 1 Komma 1 kb lang",
+    "Der Export sank um 3 Prozent gegenüber Vormonat, saisonbereinigt um 2 Prozent.",
+    "Der Zins liegt bei 3 Komma 5 Prozent pro Jahr, effektiv 3 Komma 6 Prozent.",
+    "Der Gini-Koeffizient stieg von 0 Komma 3 2 auf 0 Komma 3 5.",
+    "STh I-II, Quaestio 94, Artikel 2, begründet das.",
+]
+
+[[case]]
 id = "de-roman-part-number-before-more"
 audit = 0
 issue = 2860

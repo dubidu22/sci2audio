@@ -95,6 +95,8 @@ def _pattern(language: str) -> re.Pattern[str]:
         only_with_stop += (
             r"|(?:(?<=[Ss]iehe\s)|(?<=[Vv]gl\.\s)|(?<=[Vv]ergleiche\s)|(?<=und\s)|(?<=[;(]\s)|(?<=\())"
             r"(?P<referred>Gen|Ex)(?=\s\d+,\d+(?:[\u2013-]\d+)?(?:[;).]|\s(?:und|bis)\s|\s*\Z))"
+            # a range over chapters is no length: "In Gen 1,1\u20132,4a" (#2984)
+            r"|(?P<ranged>Gen|Ex)(?=\s\d+,\d+\s?[\u2013-]\s?\d+,\d+[a-z]?(?!\s?(?:[kMG]?bp?|cM|%)(?!\w)|\w))"
         )
     moses = r"|[1-5]\.\sMose" if language == "de" else ""
     whole = sorted({*_WHOLE[language], *short.values()}, key=len, reverse=True)
@@ -112,7 +114,7 @@ def verses(text: str, language: str) -> Iterator[Verse]:
         return
     names = _SHORT[language] | _PARTS[language] | _DOTTED[language]
     for match in _pattern(language).finditer(text):
-        kinds = ("short", "dotted", "referred", "part")
+        kinds = ("short", "dotted", "referred", "ranged", "part")
         kind = next((kind for kind in kinds if match.groupdict().get(kind)), "part")
         start, end = match.span(kind)
         if start >= 0 and text[end] == ".":

@@ -91,7 +91,7 @@ def test_the_english_and_german_lists_load_and_other_languages_have_none() -> No
     assert table is not None
     assert len(table.units) > 80
     assert table.magnitudes == {"K": "thousand", "k": "thousand", "M": "million",
-                                "B": "billion", "bn": "billion"}  # fmt: skip
+                                "B": "billion", "bn": "billion", "tn": "trillion"}  # fmt: skip
     assert abbreviations("fr") is None
     assert units("fr") is None
     german = units("de-AT")

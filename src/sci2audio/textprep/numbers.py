@@ -190,6 +190,10 @@ _NEXT_WORD = re.compile(r"\s+(?P<word>[a-z][a-z'-]*(?:(?<=-)\n[a-z][a-z'-]*)*)")
 # a quarter, a half or a financial year, which a year follows: "Q3 2020 vs.", "H1 2019 sales"
 # (#2655)
 _PERIOD_BEFORE = re.compile(r"(?<![\w-])(?:Q[1-4]|[1-4]Q|H[12]|FY)\s+\Z")
+# a price, whose year follows: "3 US dollars 2020 vs. 4 US dollars 2021" (#2985)
+_PRICE_BEFORE = re.compile(
+    rf"\d(?: (?:thousand|million|billion|trillion))? (?:{'|'.join(sorted(CURRENCIES))})\s+\Z"
+)
 _PREVIOUS_WORD = re.compile(r"(?P<word>[A-Za-z]+)\.?\s+\Z")
 # words ending in "s" that are not plural nouns: "ACL 2023 is", "in 2019 was"
 _NOT_PLURAL = frozenset(
@@ -1637,7 +1641,7 @@ def _counted(text: str, end: int, before: str, value: int) -> tuple[bool, bool]:
             return False, False
     if not 1500 <= value <= 2099:
         return True, False
-    if _PERIOD_BEFORE.search(before) or after_standard(before):
+    if _PERIOD_BEFORE.search(before) or _PRICE_BEFORE.search(before) or after_standard(before):
         return False, False
     previous = _PREVIOUS_WORD.search(before)
     if previous is None:
