@@ -1169,10 +1169,11 @@ _EXPECTATION = re.compile(r"(?<!\w)[E\U0001d53c][^\W_]{1,5}\Z")
 
 
 # an operator between two operands, or "about" before a number alone ("(≲5 %)"); ":=" is one, but
-# before a square bracket it is left to the citations step as "=" is
+# before a square bracket it is left to the citations step as "=" is. A sign that is read as
+# words may follow: "6 \u00f7 ~2" is "6 divided by about 2" (#2860)
 _AFTER_OPERATOR = (
     r"(?=[\w(\[{\u27e8|\u2016\u2225\u00ac\u2200\u2203\u2211\u220f\u2207\u2202\u221a\u221e"
-    r"\u2205+\u2212-]|[.,]\d)"
+    r"\u2205+\u2212-]|[.,]\d|[~\u2248\u2264\u2265\u00d7])"
 )
 _BETWEEN = re.compile(
     r"(?<=[\w)\]}\u27e9\u2032\u2033|\u2016\u2225\u22a4])\s?"

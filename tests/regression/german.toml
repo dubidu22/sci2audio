@@ -13324,6 +13324,23 @@ expected = [
 ]
 
 [[case]]
+id = "de-division-sign-before-another-sign"
+audit = 0
+issue = 2860
+language = "de"
+goal = "A division sign or a definition sign before a sign that is read as words is read on the first run too (#2860)."
+blocks = [
+    { kind = "paragraph", text = "Das Verhältnis ist 6 ÷ ~2 hier." },
+    { kind = "paragraph", text = "A:=≤A" },
+    { kind = "paragraph", text = "Es ist 6 ÷ 2 hier." },
+]
+expected = [
+    "Das Verhältnis ist 6 geteilt durch etwa 2 hier.",
+    "A ist definiert als kleiner oder gleich A",
+    "Es ist 6 geteilt durch 2 hier.",
+]
+
+[[case]]
 id = "de-rocks-food-languages-and-archives"
 audit = 0
 issue = 2979

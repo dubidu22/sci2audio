@@ -15055,6 +15055,25 @@ expected = [
 ]
 
 [[case]]
+id = "en-division-sign-before-another-sign"
+audit = 0
+issue = 2860
+language = "en"
+goal = "A division sign or a definition sign before a sign that is read as words is read on the first run too (#2860)."
+blocks = [
+    { kind = "paragraph", text = "The ratio is 6 ÷ ~2 here." },
+    { kind = "paragraph", text = "The ratio is 6÷≈2 here." },
+    { kind = "paragraph", text = "A:=≤A" },
+    { kind = "paragraph", text = "It is 6 ÷ 2 here." },
+]
+expected = [
+    "The ratio is 6 divided by about 2 here.",
+    "The ratio is 6 divided by approximately 2 here.",
+    "A is defined as less than or equal to A",
+    "It is 6 divided by 2 here.",
+]
+
+[[case]]
 id = "en-rocks-food-languages-and-manuscripts"
 audit = 0
 issue = 2979
