@@ -210,6 +210,11 @@ _SIZES = {
 _CARBON = {"C": ("carbon", "Kohlenstoff"), "N": ("nitrogen", "Stickstoff")}
 
 
+def emission_at(text: str, at: int) -> bool:
+    """True if a mass of a gas is read right after the number that ends at `at` ("2,5tCO2")."""
+    return _EMITTED.match(text, at) is not None
+
+
 def _emissions(text: str, language: str) -> Iterator[Candidate]:
     german = language == "de"
     for match in _EMITTED.finditer(text):
