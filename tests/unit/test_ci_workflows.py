@@ -225,6 +225,29 @@ def test_the_nightly_runs_the_plugin_guard_tests_on_python_3_14() -> None:
     assert "      py314:" in block(NIGHTLY, "on:")
 
 
+def test_the_nightly_lets_a_new_installation_speak() -> None:
+    """#3004: every other job tests the versions of uv.lock, and a new installation gets the
+    newest its bounds allow, so torch 2.16 broke its English voice unseen. The cache is only
+    read: this job fetches no whisper model, and what it saved would stay without one."""
+    job = block(NIGHTLY, "  fresh-install:")
+    assert "    runs-on: ubuntu-latest" in job
+    code = code_of(job)
+    assert "uv sync" not in code
+    assert "uv run" not in code
+    assert "uv tool install --python" in code
+    assert "enable-cache: false" in code
+    assert "actions/cache/restore@" in code
+    keys = re.findall(r"^\s+key: (test-models-.*)$", NIGHTLY, re.M)
+    assert len(keys) == 3, keys  # the slow tests', the benchmarks' and this job's
+    assert len(set(keys)) == 1, keys
+    for note in ("sci2audio-sample-note", "sci2audio-beispiel-notiz"):
+        assert note in code
+        assert (ROOT / "tests" / "corpus" / "markdown" / f"{note}.md").is_file()
+    switch = r"^    if: github\.event_name != 'workflow_dispatch' \|\| inputs\.install$"
+    assert re.search(switch, job, re.M), job
+    assert "      install:" in block(NIGHTLY, "on:")
+
+
 def load_ci_passed():
     path = ROOT / ".github" / "scripts" / "ci_passed.py"
     spec = importlib.util.spec_from_file_location("sci2audio_ci_passed", path)

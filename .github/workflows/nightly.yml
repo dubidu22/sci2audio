@@ -2,8 +2,8 @@ name: Nightly
 
 # Slow tests (voices, models, the whole corpus, speech-recognition round-trip),
 # benchmarks, the fast tests on Python 3.13 (#1138), the plugin guard's tests on 3.14
-# (#1428), and how long pull requests wait for "gate passed" (#1133, #1464). Not required
-# for merging; a red nightly run is a P1 Issue.
+# (#1428), a new installation that speaks (#3004), and how long pull requests wait for
+# "gate passed" (#1133, #1464). Not required for merging; a red nightly run is a P1 Issue.
 # A run by hand can leave parts out (D-759), so a branch check that needs only the
 # browsers holds no runners for the slow tests; the scheduled run always runs every part.
 # The pull-request wait has no switch: it only reads the gate's runs, for about a minute.
@@ -34,6 +34,10 @@ on:
         default: true
       py314:
         description: The plugin guard's tests on Python 3.14 (Linux)
+        type: boolean
+        default: true
+      install:
+        description: A new installation with the newest packages speaks (Linux)
         type: boolean
         default: true
 
@@ -162,6 +166,48 @@ jobs:
         run: uv run python -c "import sys; print(sys.version); assert sys.version_info[:2] == (3, 14)"
       - name: The plugin guard's tests on Python 3.14
         run: uv run pytest tests/unit/test_textprep_plugin_isolation.py -n 0 -v
+
+  # What a person gets who installs sci2audio today: the wheel through `uv tool install`, as the
+  # README says, so with the newest packages its bounds allow, not with those of uv.lock that
+  # every other job tests. torch 2.16 took the English voices from each new installation and
+  # no job saw it (#3004).
+  fresh-install:
+    name: new installation speaks (ubuntu-latest)
+    if: github.event_name != 'workflow_dispatch' || inputs.install
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false  # the newest packages of today
+      - name: Install the wheel with uv tool, as the README says
+        run: |
+          uv build --wheel --out-dir "$RUNNER_TEMP/dist"
+          python=$(cat .python-version)
+          cd "$RUNNER_TEMP"  # outside the checkout: nothing can be imported from the source tree
+          uv tool install --python "$python" --torch-backend cpu dist/sci2audio-*.whl
+      - name: The versions it got
+        run: uv pip list --python "$(uv tool dir)/sci2audio"
+      # Only read: the slow tests keep this cache, and theirs holds the whisper model too.
+      - name: The voice files from the cache of the slow tests
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/test-models
+          key: test-models-${{ runner.os }}-kokoro-f3ff357-spacy-3.8.0-de-734e593-whisper-536b066
+      - name: Fetch the voice files (skips files already cached)
+        run: |
+          "$(uv tool dir --bin)/sci2audio" voices download --yes --models-folder "$RUNNER_TEMP/test-models/voices"
+      - name: An English and a German audiobook
+        run: |
+          notes="$GITHUB_WORKSPACE/tests/corpus/markdown"
+          cd "$RUNNER_TEMP"
+          for note in sci2audio-sample-note sci2audio-beispiel-notiz; do
+            "$(uv tool dir --bin)/sci2audio" convert "$notes/$note.md" --format m4b --ignore-settings \
+              -o "out/$note" --work-folder "work/$note" --models-folder "$RUNNER_TEMP/test-models/voices"
+            test -s "$(ls "out/$note"/*.m4b)"
+          done
 
   browsers:
     name: browser (${{ matrix.browser }}, ${{ matrix.os }}, ${{ matrix.shard }}/2)

@@ -4,6 +4,41 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-29
+
+A fix for installations with uv or pipx: since 17 December 2026 a new one had no English voice. The Mac app, the Windows installer and the Linux files were never affected. One reading error is fixed too, on every system. Nothing else changed. Feedback is very welcome: [open a tester report](https://github.com/dubidu22/sci2audio/issues/new?template=tester-report.yml).
+
+### Download
+
+| Your computer | File | Size |
+|---|---|---|
+| Mac with an Apple chip, macOS 14 (Sonoma) or newer | `sci2audio-1.6.1-macos-arm64.dmg` | about 400 MB |
+| Windows 10 (1809 or newer) or 11, 64-bit | `sci2audio-1.6.1-windows-x64-setup.exe` | about 290 MB |
+| Linux x86_64 (Ubuntu 22.04, Debian 12, Fedora 36 or newer) | `sci2audio-1.6.1-linux-x86_64.AppImage` | about 450 MB |
+| Ubuntu 22.04, Debian 12 or newer, as a package | `sci2audio_1.6.1_amd64.deb` | about 490 MB |
+| Fedora 39 or newer, as a package | `sci2audio-1.6.1-1.x86_64.rpm` | about 500 MB |
+
+Intel Macs are not supported: PyTorch has no builds for them. `SHA256SUMS.txt` lists every file's checksum; `gh attestation verify <file> --repo dubidu22/sci2audio` checks that this repository's release workflow built it. With uv instead: `uv tool install sci2audio` (see the README).
+
+### Updating
+
+- **uv:** `uv tool upgrade sci2audio`. **pipx:** `pipx upgrade sci2audio`. Either one also puts the right PyTorch version in place, and the English voices load again.
+- **The installers:** quit sci2audio, then install the new file over the old one. On a Mac, drag the new sci2audio onto Applications and choose Replace.
+- Your voices, library, captures, settings and audiobooks stay. As after every update, the audiobooks you have play as before, but the Listen page no longer marks the changes in their text and offers "Regenerate…" for them. Only an audiobook whose abbreviations were not read out needs that (see Fixed).
+
+### First start
+
+The installers are not signed with a paid certificate, so the first start warns once:
+
+- **macOS:** open the app, click Done, then **System Settings → Privacy & Security → Open Anyway** (or run `xattr -dr com.apple.quarantine /Applications/sci2audio.app`).
+- **Windows:** "Windows protected your PC" → **More info → Run anyway**. The installer needs no administrator rights.
+- **Linux:** `chmod +x` the AppImage and run it, or install the package (`sudo apt install ./<file>.deb`, `sudo dnf install ./<file>.rpm`); it opens in your browser, with **Quit sci2audio** in the menu.
+
+### Fixed
+
+- A new installation with uv or pipx gets a PyTorch version the English voices load with. Since 17 December 2026 it got version 2.16, and every new English audiobook stopped with "the voice could not be loaded". German voices were not affected (#3004).
+- An "i" of another alphabet in a short form ("ı.e.", as some PDFs give it) no longer leaves every abbreviation of the document unread (#2932).
+
 ## [1.6.0] - 2026-12-26
 
 See the figures while you listen. The Listen page now opens with a figures pane beside the text, where each figure, table, formula and code block appears as the voice reaches it, and a footnote strip below, which shows the note being read; "Skip footnotes" passes over the notes' texts. An audiobook an older version made can be made again with one button, and its captures and your place in it are kept. Terms a paper defines are said in full, about 280 fixes make numbers, units, citations and signs read as a person would read them, and Macs with an Apple chip can add two more German voices. Also new: cards for review and for Anki, "Open with" from the file manager, a `.deb` and an `.rpm` for Linux, and an optional AI chooser, off until you turn it on. Feedback is very welcome: [open a tester report](https://github.com/dubidu22/sci2audio/issues/new?template=tester-report.yml).
@@ -461,7 +496,8 @@ The first release. sci2audio turns a scientific text (PDF, EPUB, Markdown or pla
 - Development and process (no change for users): core data objects for extracted content and the reading document (#17); corpus truth sentences with footnote marks and inline maths (#39); test strategies that build overlapping spans (#47); axe-core waits for the page's stylesheet (#129); the same-day quarantine of flaky tests (D-374) and the fixes that emptied it (#138, #147, #157, #161, #166); layout properties for sections without positions and tagged base levels (#195, #199); review, merge and plan rules for agents in `CLAUDE.md` (D-68 to D-72, D-80).
 - The release workflow installs the built package on Linux, macOS and Windows and runs it on a corpus PDF before it publishes to PyPI, then installs the release from PyPI on all three (#80).
 
-[Unreleased]: https://github.com/dubidu22/sci2audio/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/dubidu22/sci2audio/compare/v1.6.1...HEAD
+[1.6.1]: https://github.com/dubidu22/sci2audio/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/dubidu22/sci2audio/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/dubidu22/sci2audio/compare/v1.4.1...v1.5.0
 [1.4.1]: https://github.com/dubidu22/sci2audio/compare/v1.4.0...v1.4.1
