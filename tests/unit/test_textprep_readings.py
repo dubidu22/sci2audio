@@ -290,6 +290,10 @@ def test_only_the_document_can_see_the_removed_operand() -> None:
 
 @given(_statistics_blocks())
 @example(("∓[1, 3]", "en"))
+@example(("p ∓[1, 3]", "en"))  # #2934
+@example(("<https://x.org ⇒p", "en"))  # #2860
+@example(("≤https://x.org<=>", "en"))  # #2860
+@example(("< https://x.org(2, 57)", "en"))  # #2860
 def test_the_statistics_step_edits_are_its_readings(block: tuple[str, str]) -> None:
     text, language = block
     document = make_document([(BlockKind.PARAGRAPH, text)], language)
@@ -304,7 +308,9 @@ def test_the_statistics_step_edits_are_its_readings(block: tuple[str, str]) -> N
     affected = {len(text[: a + 1].rstrip()) for a, b in pairwise(kept) if text[a + 1 : b].strip()}
 
     def comparable(start: int, end: int) -> bool:
-        return end not in affected or text[start:end] not in OPERATORS
+        # a sign may take the space before or after it ("p ∓[1, 3]", #2934)
+        sign = text[start:end]
+        return start + len(sign.rstrip()) not in affected or sign.strip() not in OPERATORS
 
     assert [
         (e.span.start, e.span.end, e.replacement)

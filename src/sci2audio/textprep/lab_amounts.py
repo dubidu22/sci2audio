@@ -87,10 +87,13 @@ _YEARS = re.compile(
     r"(?<![\w.,])(?:\d+(?:\.\d+)?(?P<to> ?[\u2013-] ?"
     r"| to | and | or ))?(?P<n>\d+(?:\.\d+)?)(?P<y>[ \u00a0]?y)(?![\w/^\u00b2\u00b3\u207a\u207b-])"
     r"(?P<after> (?:old|follow|of (?:age|follow|treatment)|later|ago|earlier|duration|survival)"
-    r"|(?=\Z|[.,;:)](?!\w)"
+    r"|(?=\Z|[.,;:)](?!\w)| (?:https?://|[(\[])"  # a bracket, or a link or citation that goes
     r"| (?:and|or|in|with|were|was|had|after|before|at|from|on|to|the|who)(?!\w)))?"
 )
 
+
+# "[3] [4] y" is "references 3 and 4 y", a source's number and no time (#2860)
+_OF_SOURCES = re.compile(r"\breferences? (?:\d+(?:, | and | or | to ))*\Z")
 
 # basis points where the sentence tells of interest; "bps" is also bits per second (#2750)
 _POINTS = {
@@ -552,7 +555,7 @@ def lab_amounts(text: str, language: str) -> Iterator[Candidate]:
             read.add(match.start("y"))
             yield _read(match, "y", "years")
     for match in _YEARS.finditer(text):
-        if match.start("y") in read:
+        if match.start("y") in read or _OF_SOURCES.search(text[: match.start("n")][-64:]):
             continue
         # "for 5 y", "5 y old", "18 to 65 y"; not "5 y + 3", nor "for 5 y values"
         if match["after"] or (match["after"] is not None and (match["before"] or match["to"])):

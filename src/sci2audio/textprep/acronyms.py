@@ -1061,6 +1061,9 @@ def _found(
     yield from sorted(edits, key=lambda edit: edit.span.start)
 
 
+_DECIMAL_AFTER_A_NUMBER = re.compile(r"\d\)[.,]\d")
+
+
 def _bridge(
     index: int, text: str, found: Definition, language: str
 ) -> tuple[list[Edit], list[tuple[int, int]]]:
@@ -1073,6 +1076,9 @@ def _bridge(
     glued = text[found.end : found.end + 1]
     raised = unicodedata.category(glued) == "Lm" if glued else False
     if comma and (glued.isdecimal() or (glued.isalpha() and not raised)):
+        comma = ", "
+    # and so is a decimal glued to it after a number: "15),5" is no "15,5" (#2860)
+    if _DECIMAL_AFTER_A_NUMBER.match(text, found.end - 2):
         comma = ", "
     form = text[slice(*found.short_span)]
     short = _said_form(form, language, defined=True)

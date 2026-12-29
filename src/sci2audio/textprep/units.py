@@ -93,6 +93,7 @@ from sci2audio.textprep.doubts import Doubt, Findings, Option, doubt_id
 from sci2audio.textprep.footnotes import as_superscripts, raised_exponents, raised_numbers
 from sci2audio.textprep.hyphens import HYPHENS, LineEndHyphenStep
 from sci2audio.textprep.notation import (
+    ACCENT_IN_A_WORD,
     ARROW_JOINS,
     CALIBRATED,
     DOUBLE_ARROW,
@@ -198,7 +199,7 @@ _POWER = re.compile("|".join(sorted(map(re.escape, _POWERS), key=len, reverse=Tr
 # numbers step judges the power.
 _CARET_POWER = re.compile(
     r"\^(?:\{(?P<braced>[-\u2212]?[1-9][0-9]*)\}|(?P<bare>[-\u2212]?[1-9][0-9]*))"
-    r"(?![\w\u207a\u207b^]|[.,]\w|:\d)"
+    r"(?!(?![xX]\d)[\w\u207a\u207b^]|[.,]\w|:\d)"
 )
 # a superscript negative power with no form in `_POWERS`: a raised minus is no footnote mark,
 # so "s⁻⁵" reads as "s^-5" does (#2247). One digit only: in "cm⁻¹²" the last may be a mark,
@@ -1488,6 +1489,8 @@ def _boundary(text: str, position: int) -> bool:
     char = text[position]
     if char == "\u0338":
         return True  # the slash of "≠" written as two characters: the statistics step's sign
+    if ACCENT_IN_A_WORD.match(text, position):
+        return False
     return not (char.isalnum() or char == "_" or unicodedata.category(char).startswith("M"))
 
 
@@ -1587,7 +1590,7 @@ def _unit_after_quantity(
         if (
             (single and glued and not powered)
             or (single and not hyphen and _starts_compound(text, start, stop, table.language))
-            or _word_not_unit(text, terms, stop)
+            or _word_not_unit(text, terms, stop, table.language)
             or PERCENT_POINTS.match(text, stop - 1)
             or _starts_abbreviation(text, start, stop, table.language)
             or _starts_chain(text, start, stop, table.language)
@@ -1925,14 +1928,24 @@ def _in_name(text: str, start: int) -> bool:
     return text[start - 1 : start] == "-" and text[start - 2 : start - 1].isalpha()
 
 
-def _word_not_unit(text: str, terms: list[_Term], stop: int) -> bool:
-    """True for a lone unit that is also a word, before a word in lower case ("1 A note")."""
+def _word_not_unit(text: str, terms: list[_Term], stop: int, language: str) -> bool:
+    """True for a lone unit that is also a word, before a word in lower case ("1 A note"), but
+    not before a sign the statistics step says with a capital: "3 A \u03b7\u00b2" is "3 Ampere
+    Eta-Quadrat" (#2860)."""
     return (
         len(terms) == 1
         and terms[0].unit.not_before_word
         and terms[0].power == 1
         and text[stop : stop + 1] == " "
         and text[stop + 1 : stop + 2].islower()
+        and not text.startswith(("http://", "https://", "www."), stop + 1)  # a link goes
+        and not (
+            text[stop + 1] >= "\u0370"
+            and (said := first_from(readings_of("statistics", text, language), stop + 1))
+            is not None
+            and said.start == stop + 1
+            and said.words[:1].isupper()
+        )
     )
 
 
@@ -2042,6 +2055,9 @@ def _exactly_one(text: str, number: re.Match[str]) -> bool:
     return not (before[-1:] in _DASHES and before[-2:-1].isdigit())
 
 
+_X_AND_A_NUMBER = re.compile(r"[xX]\d")
+
+
 class _UnsaidPower(Exception):
     """A unit's power that is left as printed with the whole expression it stands in."""
 
@@ -2092,7 +2108,8 @@ def _term(
         power, end = int(found.group()), found.end()
         if text[end : end + 1] == "^":
             raise _UnsaidPower  # "m2^3", a chain as "m^2^3" is
-    if not _boundary(text, end):
+    # "5 m^2x86": the x after a caret power is read "times" before a number (#2860)
+    if not _boundary(text, end) and not (caret and _X_AND_A_NUMBER.match(text, end)):
         return None
     term = _Term(unit, -power, per=not per) if power < 0 else _Term(unit, power, per=per)
     if unit.per_only and not term.per:

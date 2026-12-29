@@ -253,6 +253,11 @@ GLUED = [
         "de",
         "Das Telemediengesetz, kurz TMG; 15, 5 Kilometer gilt.",
     ),
+    (  # a decimal glued on after the bracket (#2860)
+        "Das Telemediengesetz (TMG; § 15).5 km gilt.",
+        "de",
+        "Das Telemediengesetz, kurz TMG; § 15, 0 Komma 5 Kilometer gilt.",
+    ),
     (
         "Das Telemediengesetz (TMG)5 km gilt.",
         "de",

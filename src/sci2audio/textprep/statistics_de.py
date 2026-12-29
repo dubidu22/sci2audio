@@ -197,7 +197,7 @@ _LINK_HINT = re.compile(r"https?://|www\.|@|doi|arxiv", re.IGNORECASE)
 _SIGNED = r"[−\u2013-]?(?:\d+(?:[.,]\d+)?|[.,]\d+)"
 _INTERVAL = re.compile(
     r"\s*(?:[=:]\s*)?(?P<open>[\[(]\s*)(?P<a>" + _SIGNED + r")(?P<sep>" + _PAIR + r")"
-    r"(?P<b>" + _SIGNED + r")(?P<close>\s*[\])])"
+    r"(?P<b>" + _SIGNED + r")(?P<close>\s*[\])])(?!\s?[\u00bc-\u00be\u2150-\u215e])"
 )
 # what makes a "KI" without a percentage a confidence interval and not "Künstliche Intelligenz"
 # (#2652): an interval in brackets, "=" and a number, ":" and a range, a range of decimals in

@@ -227,6 +227,8 @@ def test_long_and_pathological_blocks_take_linear_time(
 
 
 @given(notation_documents())
+@example(make_document([(BlockKind.PARAGRAPH, "A⇒\u00a8 where⇒Det")]))  # #2860
+@example(make_document([(BlockKind.PARAGRAPH, "3–3\x1bA\u00af÷0")]))  # #2860
 def test_the_step_keeps_the_contract_on_any_document(document: Document) -> None:
     check_text_step(STEP, [document], allow_ask=False)
 

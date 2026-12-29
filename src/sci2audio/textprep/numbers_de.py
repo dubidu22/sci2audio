@@ -1095,7 +1095,7 @@ def _thousands(
 # run, "1687,5" is "1687 Komma 5": a year has no decimal part, #2127)
 _YEAR = re.compile(
     r"(?<![^\WxX])(?<![,/:^\u2212-])" + STOP_DE + r"(?P<year>1[1-9]\d\d)(?P<er>er)?"
-    r"(?![^\WxX]|[/:]|[.,]\d|\s+zu\s+[.,]?\d|\s+" + _DECIMAL_WORD + r"\s+\d)"
+    r"(?![^\WxX]|/|:(?!=)|[.,]\d|\s+zu\s+[.,]?\d|\s+" + _DECIMAL_WORD + r"\s+\d)"
 )
 _DECADE = re.compile(
     r"(?<![^\WxX])(?<![,/:^\u2212])" + STOP_DE + r"(?P<year>1[1-9]\d0)er(?![^\W\d_])"
@@ -2372,7 +2372,8 @@ _RATIO = re.compile(
     + r"):(?P<b>(?:(?<=(?<!\d)1:)\d{1,3}(?:\.\d{3})+|"
     + _UNSIGNED
     + r"))"
-    r"(?![^\WxX]|[:/^⁺⁻]|[.,]\d|-\n?\d|\s+Uhr\b)"
+    # not before another ":", but before a ":=", which is read as words ("2:1:=q", #2860)
+    r"(?![^\WxX]|[/^⁺⁻]|:(?!=)|[.,]\d|-\n?\d|\s+Uhr\b)"
 )
 _TIME = re.compile(
     r"(?<![^\WxX])(?<![:/,-])"
@@ -2814,7 +2815,9 @@ _LIST_WORDS = r"und|oder|&|sowie|u\.|bzw\.|beziehungsweise"
 # a number joined after a Roman numeral or a label's number; unlike `_JOINED_AFTER` not by a
 # space, since German has no rule that joins "1 395" (and "Kapitel I 12.03.2019" reads the
 # date as words)
-_CLOSE_JOINED_AFTER = re.compile(r"\s*[\u2013\u2014\u2012:/-]\s*[.,]?\d|[.,]?\d|[⁺⁻^⁰¹²³⁴⁵⁶⁷⁸⁹]")
+_CLOSE_JOINED_AFTER = re.compile(
+    r"\s*[\u2013\u2014\u2012:/-]\s*\u2212?[.,]?\d|[.,]?\d|[⁺⁻^⁰¹²³⁴⁵⁶⁷⁸⁹]"
+)
 
 
 @cache

@@ -888,7 +888,8 @@ class Removed:
 
     def _removal_ending(self, end: int) -> int | None:
         """The start of a citation or link removed that ends at `end`, if one does."""
-        if end and self._text[end - 1] in ")]":
+        # a removal at a block's start takes the space after it: "[3] 1.234" (#2860)
+        if self._text[max(0, end - 2) : end].rstrip()[-1:] in (")", "]"):
             if self._citations is None:
                 self._citations = unread_in(
                     Unread.CITATION_GUESS, self._text, self._language, editions=self._editions
@@ -1286,7 +1287,18 @@ class _Made:
         end = self.kept[span.end - 1] + 1 if span.end > span.start else start
         accent_at = self.accent_at
         placed = []
-        for number, (piece_start, piece_end) in enumerate(_pieces(start, end, self.cut)):
+        pieces = _pieces(start, end, self.cut)
+        if (
+            len(pieces) > 1
+            and pieces[-1] == (end - 1, end)
+            and self.read[span.end - 1] == " "
+            and edit.replacement.endswith(" ")
+        ):
+            # the space the words end with stays printed beyond what is left out: the step alone
+            # leaves the accent of "A⇒¨ where" before it, no "¨where" (#2860)
+            pieces.pop()
+            edit = replace(edit, replacement=edit.replacement[:-1])
+        for number, (piece_start, piece_end) in enumerate(pieces):
             if piece_start in accent_at:
                 at = accent_at[piece_start]
                 piece_start, piece_end = at, piece_end if piece_end > piece_start else at

@@ -155,6 +155,8 @@ _UNIT_SIGNS = "×≈~"
 _OPERAND = re.compile(
     r"[\w(\[{|√+\-−⟨" + _QUANTITY_SIGNS + _UNIT_SIGNS + re.escape(_SIGNS) + r"]|\.\d"
     r"|[" + "".join(ACCENTS) + r"]+[^\W\d_]|\u2012(?=\.?\d)|\u2013(?=[.,]?\d)"
+    # an amount after its currency and a numbered item: "p = \u20ac5", "n = #3" (#2860, #2905)
+    r"|[$\u00a3\u20ac\u00a5#]\d"
 )
 # a bracket after a comparison sign is compared, glued to it or not ("x >(a + b)"): it may
 # be a citation the citations step removes, which a second run no longer sees (#1233)
@@ -316,7 +318,7 @@ _CI = re.compile(r"(?<![\w′'])CI(?P<plural>s)?(?![\w′']|-[^\W\d_])")
 _AFTER_PERCENT = re.compile(r"\d[\])]?\s?%\s*\Z")
 _INTERVAL = re.compile(
     r"\s*(?:[=:]\s*)?(?P<open>[\[(]\s*)(?P<a>" + _SIGNED + r")(?P<sep>\s*[,;]\s*)"
-    r"(?P<b>" + _SIGNED + r")(?P<close>\s*[\])])"
+    r"(?P<b>" + _SIGNED + r")(?P<close>\s*[\])])(?!\s?[\u00bc-\u00be\u2150-\u215e])"
 )
 _SENTENCE_STOP = re.compile(r"[.!?](?!\d)")
 _JOIN = re.compile(r"\s*(?:,\s*)?(?:and|or)(?=[\s\[(])|\s*,")  # "[1, 3] and [2, 4]"
@@ -407,7 +409,10 @@ def _after_removals(
             # actually read there leaves a word after the comparison (#2290).
             if spoken is None:
                 spoken = rules(view.read)
-            result[end] = any(c.start <= next_at < c.end for c in spoken)
+            # an arrow in ASCII starts with a sign, an operand read or not ("\u2264 <=>")
+            result[end] = _operand_at(plain, at, language) or any(
+                c.start <= next_at < c.end for c in spoken
+            )
         else:
             result[end] = _operand_at(plain, at, language)
     return result
