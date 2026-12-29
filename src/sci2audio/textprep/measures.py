@@ -16,6 +16,9 @@ from sci2audio.textprep.wordlists import units
 
 # not in the unit list, whose amounts get a comma: "1920 by 1,080 pixels"
 _PIXELS = re.compile(r"(?P<n>\d+)(?P<i> ?px)(?!\w)")
+_PIXELS_PER = re.compile(
+    r"\d ?px(?P<all>/(?P<length>cm|mm))(?![\w^/\u00b2\u00b3])"
+)  # "96 px/cm" (#2982)
 # the voice says "two zero one"; "1.2.3-4" is left, its parts are no plain numbers
 _VERSION = re.compile(r"(?i:\bversion|\bver\.|\brelease) (?P<n>\d+(?:\.\d+){2,3})(?![\w-]|\.\w)")
 _V = re.compile(r"(?<![\w.\-/])v(?P<n>\d+(?:\.\d+){1,3})(?![\w-]|\.\w)")
@@ -145,6 +148,10 @@ def per_body_surface(text: str, language: str) -> Iterator[Candidate]:
     )
     for match in _BODY.finditer(text):
         yield _read(match, "all", f"{listed.words['per']} {area}")
+    if language.lower().startswith("en"):  # German has pixels in its unit list
+        for match in _PIXELS_PER.finditer(text):
+            length = {"cm": "centi", "mm": "milli"}[match["length"]] + metre.removesuffix("s")
+            yield _read(match, "all", f" {listed.words['per']} {length}")
 
 
 def primes_read(text: str, language: str) -> Iterator[Candidate]:

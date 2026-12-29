@@ -104,6 +104,7 @@ WORDS = {
             "question", "row", "run", "sheet", "shot", "step", "task", "team", "ticket", "trip",
             "vehicle", "word", "worker", "employee", "farm", "school", "family", "village",
             "colony", "branch", "leaf", "flower", "seed", "egg", "embryo", "customer", "article",
+            "tooth", "root", "quadrant",  # #2982
             "cow", "sow", "pig", "hen", "bird", "calf", "ewe", "horse", "fish",
         }),
         plurals=re.compile(r"[a-z]{2,}s|mice|people|children|men|women|bacteria|larvae"),
@@ -144,6 +145,7 @@ WORDS = {
             "familie", "schule", "betrieb", "mitarbeiter", "fahrzeug", "packung", "flasche",
             "glas", "tasse", "kapsel", "zyklus", "versuch", "test", "zeile", "blatt", "blüte",
             "kolonie", "gemeinde", "kunde", "artikel", "team", "termin",
+            "zahn", "wurzel", "quadrant",  # #2982
             "kuh", "sau", "schwein", "huhn", "henne", "kalb", "schaf", "pferd", "vogel",
         }),
         plurals=re.compile(r"[A-ZÄÖÜ][a-zäöüß]+"),  # any noun: "5 Mäuse/Gruppe"

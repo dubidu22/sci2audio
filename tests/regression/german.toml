@@ -13324,6 +13324,55 @@ expected = [
 ]
 
 [[case]]
+id = "de-heights-forests-soils-and-animals"
+audit = 0
+issue = 2982
+language = "de"
+goal = "Heights under and over a level, timber measures, amounts per day, per tooth and per hectare are read (#2982)."
+blocks = [
+    { kind = "paragraph", text = "Die Bodenproben (0–15 cm) hatten 2,3 % Humus und eine KAK von 15 cmolc/kg." },
+    { kind = "paragraph", text = "Der Pegel stand bei 4,35 m ü. PN." },
+    { kind = "paragraph", text = "Die Fläche von 3,5 ha liegt i. M. auf 420 m Höhe." },
+    { kind = "paragraph", text = "Die Bohrung endet 45 m u. GOK, der Mast 30 m ü. GOK." },
+    { kind = "paragraph", text = "Der Grundwasserstand liegt 3,5 m u. GOF." },
+    { kind = "paragraph", text = "Die Insel liegt 2 m u. NN und 1 m u. NHN." },
+    { kind = "paragraph", text = "Äpfel u. Birnen u. GOK sind Wörter." },
+    { kind = "paragraph", text = "Der Zuwachs beträgt 9 Efm/ha/a und 5 kg/ha/a." },
+    { kind = "paragraph", text = "Es wurden 120 Fm und 30 Rm Holz verkauft." },
+    { kind = "paragraph", text = "Der Vorrat ist 410 Vfm, je ha 300 Vfm." },
+    { kind = "paragraph", text = "Er lebt in Neustadt i. M. seit Jahren." },
+    { kind = "paragraph", text = "Heu gab es ad lib. und Wasser ad lib." },
+    { kind = "paragraph", text = "Der Hund (w.k.) und der Kater (m. k.) kamen." },
+    { kind = "paragraph", text = "Sie gaben 32 l Milch/d und 5 kg TM/d." },
+    { kind = "paragraph", text = "Die Leitfähigkeit lag bei 1,2 dS/m." },
+    { kind = "paragraph", text = "Die KAK betrug 15 cmol(+)/kg und 12 cmolc/kg." },
+    { kind = "paragraph", text = "Bei 65 % rel. LF und 20 °C wurde gelagert." },
+    { kind = "paragraph", text = "Es waren 4 Wurzeln/Zahn und 45 t C/ha." },
+    { kind = "paragraph", text = "Der Wind 10 m ü. Gr. und die Höhe 120 m ü. G. sind gleich." },
+]
+expected = [
+    "Die Bodenproben (0 bis 15 Zentimeter) hatten 2 Komma 3 Prozent Humus und eine KAK von 15 Zentimol Ladung pro Kilogramm.",
+    "Der Pegel stand bei 4 Komma 3 5 Meter über Pegelnull.",
+    "Die Fläche von 3 Komma 5 Hektar liegt im Mittel auf 420 Meter Höhe.",
+    "Die Bohrung endet 45 Meter unter Geländeoberkante, der Mast 30 Meter über Geländeoberkante.",
+    "Der Grundwasserstand liegt 3 Komma 5 Meter unter Geländeoberfläche.",
+    "Die Insel liegt 2 Meter unter NN und ein Meter unter NHN.",
+    "Äpfel und Birnen und GOK sind Wörter.",
+    "Der Zuwachs beträgt 9 Erntefestmeter pro Hektar pro Jahr und 5 Kilogramm pro Hektar pro Jahr.",
+    "Es wurden 120 Festmeter und 30 Raummeter Holz verkauft.",
+    "Der Vorrat ist 410 Vorratsfestmeter, je Hektar 300 Vorratsfestmeter.",
+    "Er lebt in Neustadt i. M. seit Jahren.",
+    "Heu gab es ad libitum und Wasser ad libitum.",
+    "Der Hund (weiblich kastriert) und der Kater (männlich kastriert) kamen.",
+    "Sie gaben 32 Liter Milch pro Tag und 5 Kilogramm TM pro Tag.",
+    "Die Leitfähigkeit lag bei 1 Komma 2 Dezisiemens pro Meter.",
+    "Die KAK betrug 15 Zentimol Ladung pro Kilogramm und 12 Zentimol Ladung pro Kilogramm.",
+    "Bei 65 Prozent relativer Luftfeuchte und 20 Grad Celsius wurde gelagert.",
+    "Es waren 4 Wurzeln pro Zahn und 45 Tonnen C pro Hektar.",
+    "Der Wind 10 Meter über Grund und die Höhe 120 Meter über Grund sind gleich.",
+]
+
+[[case]]
 id = "de-division-sign-before-another-sign"
 audit = 0
 issue = 2860

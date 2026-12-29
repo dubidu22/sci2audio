@@ -15055,6 +15055,53 @@ expected = [
 ]
 
 [[case]]
+id = "en-water-fields-animals-and-flight"
+audit = 0
+issue = 2982
+language = "en"
+goal = "Heights over ground, yields per acre, amounts per day, per tooth and per hectare and soil units are read (#2982)."
+blocks = [
+    { kind = "paragraph", text = "Winds of 25 kt (13 m/s) from the NNW were recorded at 10 m a.g.l." },
+    { kind = "paragraph", text = "The station lies at 1,250 m a.s.l. and the borehole reached 45 m b.g.l." },
+    { kind = "paragraph", text = "Visibility was 10 SM and the ceiling 2,500 ft AGL." },
+    { kind = "paragraph", text = "It yielded 135 bu/ac in 5 ac of land and 150 lb/ac of N." },
+    { kind = "paragraph", text = "They used 5 kg N/ha and 30 kg P ha-1." },
+    { kind = "paragraph", text = "Stocks of 120 Mg C ha-1 and 12 Mg/ha were found." },
+    { kind = "paragraph", text = "The value was 1.2 dS m-1." },
+    { kind = "paragraph", text = "CEC was 15 cmol(+) kg-1 and 12 cmolc/kg." },
+    { kind = "paragraph", text = "A 4-y-old dog and 5-d-old chicks." },
+    { kind = "paragraph", text = "Feed intake was 2.5 kg DM/d and 20 kg DM/cow." },
+    { kind = "paragraph", text = "Animals were fed ad lib until day 5." },
+    { kind = "paragraph", text = "At 500 ft AGL the wind was 20 kt." },
+    { kind = "paragraph", text = "The well is 45 m bgl and the tower 30 m agl." },
+    { kind = "paragraph", text = "Resolution was 2.5 cm/px and 96 px/cm." },
+    { kind = "paragraph", text = "Two sites/tooth were probed and 4 roots/tooth seen." },
+    { kind = "paragraph", text = "The farm has 40 ac. The yield was 60 bu. per acre." },
+    { kind = "paragraph", text = "They own 1 ac. of land." },
+    { kind = "paragraph", text = "A 230 V ac supply was used." },
+]
+expected = [
+    "Winds of 25 knots (13 metres per second) from the NNW were recorded at 10 metres above ground level.",
+    "The station lies at 1,250 metres above sea level and the borehole reached 45 metres below ground level.",
+    "Visibility was 10 SM and the ceiling 2,500 feet above ground level.",
+    "It yielded 135 bushels per acre in 5 acres of land and 150 pounds per acre of N.",
+    "They used 5 kilograms N per hectare and 30 kilograms P per hectare.",
+    "Stocks of 120 megagrams C per hectare and 12 megagrams per hectare were found.",
+    "The value was 1.2 decisiemens per metre.",
+    "CEC was 15 centimoles of charge per kilogram and 12 centimoles of charge per kilogram.",
+    "A 4-year-old dog and 5-day-old chicks.",
+    "Feed intake was 2.5 kilograms DM per day and 20 kilograms DM per cow.",
+    "Animals were fed ad lib until day 5.",
+    "At 500 feet above ground level the wind was 20 knots.",
+    "The well is 45 metres below ground level and the tower 30 metres above ground level.",
+    "Resolution was 2.5 centimetres per pixel and 96 pixels per centimetre.",
+    "Two sites per tooth were probed and 4 roots per tooth seen.",
+    "The farm has 40 acres. The yield was 60 bushels per acre.",
+    "They own 1 acre of land.",
+    "A 230 volt ac supply was used.",
+]
+
+[[case]]
 id = "en-division-sign-before-another-sign"
 audit = 0
 issue = 2860

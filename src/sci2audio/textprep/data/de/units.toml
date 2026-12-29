@@ -1451,3 +1451,35 @@ printed = ["fL", "fl"]
 singular = "Femtoliter"
 plural = "Femtoliter"
 gender = "m"
+
+# fields, soils and forests (#2982)
+
+[[unit]]
+printed = ["Vfm"]
+singular = "Vorratsfestmeter"
+plural = "Vorratsfestmeter"
+gender = "m"
+
+[[unit]]
+printed = ["Efm"]
+singular = "Erntefestmeter"
+plural = "Erntefestmeter"
+gender = "m"
+
+[[unit]]
+printed = ["Fm"]
+singular = "Festmeter"
+plural = "Festmeter"
+gender = "m"
+
+[[unit]]
+printed = ["Rm"]
+singular = "Raummeter"
+plural = "Raummeter"
+gender = "m"
+
+[[unit]]
+printed = ["dS"]
+singular = "Dezisiemens"
+plural = "Dezisiemens"
+gender = "n"

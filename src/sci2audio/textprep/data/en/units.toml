@@ -1243,3 +1243,15 @@ printed = ["cL", "cl"]
 singular = "centilitre"
 plural = "centilitres"
 region.US = { singular = "centiliter", plural = "centiliters" }
+
+# fields, soils and forests (#2982)
+
+[[unit]]
+printed = ["bu", "bu."]
+singular = "bushel"
+plural = "bushels"
+
+[[unit]]
+printed = ["dS"]
+singular = "decisiemens"
+plural = "decisiemens"
