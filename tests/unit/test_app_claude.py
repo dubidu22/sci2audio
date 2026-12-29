@@ -157,8 +157,8 @@ def test_the_key_sent_is_the_one_handed_in_whatever_the_environment_holds(
     reply, service = ask(message(answers({0: "a"})), count=1)
     assert reply.failure == ""
     (request,) = service.requests
-    assert request.headers["x-api-key"] == KEY
-    assert "authorization" not in request.headers
+    assert request.headers["authorization"] == f"Bearer {KEY}"
+    assert "x-api-key" not in request.headers
     assert request.url.host == claude.HOST
     assert OTHER not in str(request.headers) + request.content.decode()
 
@@ -481,7 +481,7 @@ def test_the_key_is_in_no_reply_no_text_of_the_decider_and_no_log_record(
         failure(401, "authentication_error"),
         failure(500),
         httpx2.ConnectError(f"could not send {KEY}"),
-        RuntimeError(f"header x-api-key: {KEY}"),
+        RuntimeError(f"header authorization: Bearer {KEY}"),
     )
     for outcome in outcomes:
         decider = Service(outcome).decider()
