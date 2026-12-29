@@ -70,6 +70,7 @@ from sci2audio.textprep.notation import (
     empty_sets,
     fold,
     in_ascii_run,
+    is_typed_prime,
     odds_ratios,
     padded,
     pick,
@@ -971,6 +972,7 @@ def _operand_before_equals(
     return (
         left == read_end
         or bool(left and _LEFT_OF_EQUALS.match(plain[left - 1]))
+        or is_typed_prime(plain, left - 1)
         or _read_abbreviation_before(plain, left, language, abbreviations)
         # "Ca\u00b2\u207a = 5": a charge is read as words, so a second run sees a word there (#2736)
         or any(sign.end == left for sign in signs_read(plain))

@@ -13339,6 +13339,58 @@ expected = [
 ]
 
 [[case]]
+id = "de-a-number-glued-to-a-mass-of-a-gas"
+audit = 0
+issue = 2988
+language = "de"
+goal = "A decimal or grouped number glued to a mass of a gas is read as before a space ('2,5tCO2'); before a glued unit that is not read it stays as printed (#2988)."
+blocks = [
+    { kind = "paragraph", text = "1–2,5tN" },
+    { kind = "paragraph", text = "Es waren 2,5tCO2 pro Jahr." },
+    { kind = "paragraph", text = "Rund 2,5tCO₂ fielen an." },
+    { kind = "paragraph", text = "Etwa 2,5GtCO2 und 1.500tCO2." },
+    { kind = "paragraph", text = "Mit 2,5tC und 1,5t Holz." },
+    { kind = "paragraph", text = "Je 2,5kgN/ha" },
+    { kind = "paragraph", text = "Es sind 12.500tCO2e." },
+    { kind = "paragraph", text = "36,8 GtCO2/a" },
+    { kind = "paragraph", text = "0,5tN2O" },
+    { kind = "paragraph", text = "Es waren 1,0tCO2." },
+    { kind = "paragraph", text = "1500tCO2 im Jahr 2019" },
+    { kind = "paragraph", text = "2,5tCO2-Äq." },
+]
+expected = [
+    "1 bis 2 Komma 5 Tonnen Stickstoff",
+    "Es waren 2 Komma 5 Tonnen CO2 pro Jahr.",
+    "Rund 2 Komma 5 Tonnen CO₂ fielen an.",
+    "Etwa 2 Komma 5 Gigatonnen CO2 und 1500 Tonnen CO2.",
+    "Mit 2 Komma 5 Tonnen Kohlenstoff und 1,5t Holz.",
+    "Je 2,5kgN/ha",
+    "Es sind 12500 Tonnen CO2-Äquivalente.",
+    "36 Komma 8 Gigatonnen CO2 pro Jahr",
+    "0 Komma 5 Tonnen N2O",
+    "Es waren 1 Komma 0 Tonnen CO2.",
+    "1500 Tonnen CO2 im Jahr 2019",
+    "2 Komma 5 Tonnen CO2-Äquivalente",
+]
+
+[[case]]
+id = "de-no-year-before-a-hyphen-and-a-decimal"
+audit = 0
+issue = 2860
+language = "de"
+goal = "A number before a glued hyphen and a decimal is no year and stays as printed; a range of years and a decimal after a comma are read (#2860)."
+blocks = [
+    { kind = "paragraph", text = "Das war im 1500-1,0 so." },
+    { kind = "paragraph", text = "Von 1500-1998 galt das." },
+    { kind = "paragraph", text = "Seit 1500, 1,5 Meter hoch." },
+]
+expected = [
+    "Das war im 1500-1,0 so.",
+    "Von 15 hundert bis 19 hundert 98 galt das.",
+    "Seit 15 hundert, 1 Komma 5 Meter hoch.",
+]
+
+[[case]]
 id = "de-beside-citations-links-and-accents"
 audit = 0
 issue = 2860
@@ -13383,6 +13435,57 @@ expected = [
     "Der Mittelwert x-quer geteilt durch 2 ist klein.",
     "Der Strom ist 3 Komma 5 Ampere und mehr.",
     "Der Strom ist 5 Ampere.",
+]
+
+[[case]]
+id = "de-primes-typed-with-an-apostrophe-or-an-acute"
+audit = 0
+issue = 1330
+language = "de"
+goal = "A prime typed as an apostrophe or an acute after one letter is read before its bracket or a sign; an apostrophe, a quote and a stray accent are not (#1330)."
+blocks = [
+    { kind = "paragraph", text = "Es gilt f'(x) = 2." },
+    { kind = "paragraph", text = "Es gilt f’(x) und g’(t)." },
+    { kind = "paragraph", text = "Es gilt f´(x) = 2." },
+    { kind = "paragraph", text = "Es gilt f''(x) > 0." },
+    { kind = "paragraph", text = "Es gilt f´´(x) > 0." },
+    { kind = "paragraph", text = "Die Gleichung y'' + y = 0 ist linear." },
+    { kind = "paragraph", text = "Wir lösen y' = 2y und x´ = 3." },
+    { kind = "paragraph", text = "Die Ableitung f' ist stetig." },
+    { kind = "paragraph", text = "Die Funktion f´ ist stetig." },
+    { kind = "paragraph", text = "Die Stammfunktion F´, die wir suchen." },
+    { kind = "paragraph", text = "Marasovic´ (2019) sagt." },
+    { kind = "paragraph", text = "x´<3 und x´ ≥ 3." },
+    { kind = "paragraph", text = "Das 'a' (kurz) bleibt." },
+    { kind = "paragraph", text = "Er sagt ‚x' = 3." },
+    { kind = "paragraph", text = "Mit x´=3 und x’ = 3." },
+    { kind = "paragraph", text = "Peter´s (2019) Buch." },
+    { kind = "paragraph", text = "Hans' (2020) Werk." },
+    { kind = "paragraph", text = "Der Wert f'(2,5) ist 3." },
+    { kind = "paragraph", text = "s'(t) = v(t)" },
+    { kind = "paragraph", text = "Die 5' (UTR) = 3." },
+]
+expected = [
+    "Es gilt f Strich (x) gleich 2.",
+    "Es gilt f Strich (x) und g Strich (t).",
+    "Es gilt f Strich (x) gleich 2.",
+    "Es gilt f zwei Strich (x) größer als 0.",
+    "Es gilt f zwei Strich (x) größer als 0.",
+    "Die Gleichung y zwei Strich + y gleich 0 ist linear.",
+    "Wir lösen y Strich gleich 2y und x Strich gleich 3.",
+    "Die Ableitung f Strich ist stetig.",
+    "Die Funktion f Strich ist stetig.",
+    "Die Stammfunktion F Strich, die wir suchen.",
+    "Marasovic sagt.",
+    "x Strich kleiner als 3 und x Strich größer oder gleich 3.",
+    "Das 'a' (kurz) bleibt.",
+    "Er sagt ‚x' gleich 3.",
+    "Mit x Strich gleich 3 und x Strich gleich 3.",
+    "Peter´s (2019) Buch.",
+    "Hans' Werk.",
+    "Der Wert f Strich (2 Komma 5) ist 3.",
+    "s Strich (t) gleich v(t)",
+    "Die 5' (UTR) gleich 3.",
 ]
 
 [[case]]

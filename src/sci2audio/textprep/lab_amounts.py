@@ -83,7 +83,9 @@ _A_TIME = re.compile(
 )
 _YEARS = re.compile(
     # "of 3 y" in "to the power of 3 y" is no time by itself (#2816)
-    rf"(?:(?<!\w)(?<!power )(?P<before>{_AGE_WORD}(?:[ \u00a0](?:was|is))?)[ \u00a0]?)?"
+    rf"(?:(?<!\w)(?<!power )(?P<before>{_AGE_WORD}(?:[ \u00a0](?:was|is))?)[ \u00a0]?"
+    # signs read "about", "approximately" and "is implied by": "~3.5y" (#2860)
+    r"|(?P<sign>[~\u223c\u2248\u21d0])[ \u00a0]?)?"
     r"(?<![\w.,])(?:\d+(?:\.\d+)?(?P<to> ?[\u2013-] ?"
     r"| to | and | or ))?(?P<n>\d+(?:\.\d+)?)(?P<y>[ \u00a0]?y)(?![\w/^\u00b2\u00b3\u207a\u207b-])"
     r"(?P<after> (?:old|follow|of (?:age|follow|treatment)|later|ago|earlier|duration|survival)"
@@ -208,6 +210,11 @@ _SIZES = {
     **{"Pg": ("petagram", "Petagramm")},
 }
 _CARBON = {"C": ("carbon", "Kohlenstoff"), "N": ("nitrogen", "Stickstoff")}
+
+
+def emission_at(text: str, at: int) -> bool:
+    """True if a mass of a gas is read right after the number that ends at `at` ("2,5tCO2")."""
+    return _EMITTED.match(text, at) is not None
 
 
 def _emissions(text: str, language: str) -> Iterator[Candidate]:
@@ -558,7 +565,8 @@ def lab_amounts(text: str, language: str) -> Iterator[Candidate]:
         if match.start("y") in read or _OF_SOURCES.search(text[: match.start("n")][-64:]):
             continue
         # "for 5 y", "5 y old", "18 to 65 y"; not "5 y + 3", nor "for 5 y values"
-        if match["after"] or (match["after"] is not None and (match["before"] or match["to"])):
+        told = match["before"] or match["sign"] or match["to"]
+        if match["after"] or (match["after"] is not None and told):
             yield _read(match, "y", "year" if match["n"] == "1" else "years")
 
 
