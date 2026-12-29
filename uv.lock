@@ -3795,8 +3795,8 @@ requires-dist = [
     { name = "requests", specifier = ">=2.32" },
     { name = "spacy", specifier = ">=3.8,<4" },
     { name = "starlette", specifier = ">=1.10,<2" },
-    { name = "torch", marker = "sys_platform != 'linux'", specifier = ">=2.6" },
-    { name = "torch", marker = "sys_platform == 'linux'", specifier = ">=2.6", index = "https://download.pytorch.org/whl/cpu" },
+    { name = "torch", marker = "sys_platform != 'linux'", specifier = ">=2.6,<2.16" },
+    { name = "torch", marker = "sys_platform == 'linux'", specifier = ">=2.6,<2.16", index = "https://download.pytorch.org/whl/cpu" },
     { name = "uvicorn", specifier = ">=0.54,<1" },
 ]
 provides-extras = ["ai", "window"]
