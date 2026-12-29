@@ -1596,8 +1596,10 @@ def _unit_after_quantity(
         ):
             parsed = None
         else:
-            attributive = (hyphen and table.words.hyphen_singular) or _after_article(
-                text, number.start(), table
+            attributive = (
+                (hyphen and table.words.hyphen_singular)
+                or _after_article(text, number.start(), table)
+                or (table.language == "en" and _A_RACE.match(text, stop) is not None)
             )
             one = _exactly_one(text, number)
             plural = not attributive and not one
@@ -1685,6 +1687,13 @@ _YEARS_FILLED = re.compile(
 
 # "5;11 J.": years and months, which the abbreviations step reads (#2986)
 _OF_A_CHILD = re.compile(r"(?<=\d);\d\d?\sJ\.")
+
+
+# "the 4 \u00d7 100 m relay", "the 10 m platform" (#2988)
+_A_RACE = re.compile(
+    r"\s(?:relay|platform|springboard|sprint|dash|hurdles|freestyle|butterfly|backstroke"
+    r"|breaststroke|medley|final|heat|race|steeplechase|pool)(?!\w)"
+)
 
 
 def _years_after(

@@ -15043,7 +15043,7 @@ expected = [
     "Depths are given in metres below sea level and heights in metres above sea level.",
     "Two patients were lost to follow-up and one withdrew consent.",
     "The patient had a history of MI.",
-    "The team scored 200 pts. and won.",
+    "The team scored 200 points and won.",
     "The word is stressed on the 2nd syllable in most dialects.",
     "The 1st person plural present indicative ends in -mus.",
     "The wind reached 85 knots in gusts.",
@@ -15052,6 +15052,53 @@ expected = [
     "The treaty was signed on 24 October 1648 New Style.",
     "Compare Plato, Rep. 514a to 520a.",
     "Luke 6, 20 to 23 differs in several points.",
+]
+
+[[case]]
+id = "en-climate-music-art-and-sport"
+audit = 0
+issue = 2988
+language = "en"
+goal = "Time signatures at a tempo, strings, emissions per year, signed pictures and relays are read (#2988)."
+blocks = [
+    { kind = "paragraph", text = "The waltz is in 3/4 and the jig in 6/8." },
+    { kind = "paragraph", text = "The song is in 4/4 at ♩ = 120, then ♪ = 90." },
+    { kind = "paragraph", text = "He scored 4/4 on the test, and 3/4 of them left." },
+    { kind = "paragraph", text = "In time, prices fell to 3/4 and rose." },
+    { kind = "paragraph", text = "Op. 27 No. 2 is known. Op. 5 is not." },
+    { kind = "paragraph", text = "The quartet has 2 vlns., vla., vc.; parts for vln. I are lost." },
+    { kind = "paragraph", text = "The film (dir. A. Smith, 1954) and the play (dir. by B. Lee) won." },
+    { kind = "paragraph", text = "A b/w photo and a film (120 min., b/w)." },
+    { kind = "paragraph", text = "The gap b/w A and B was small." },
+    { kind = "paragraph", text = "The work is signed l.r. and dated l.l. 'Smith 1880'." },
+    { kind = "paragraph", text = "The MS (late 12th c., 210 ff., 250 × 170 mm) is lost." },
+    { kind = "paragraph", text = "Emissions were 36 GtCO2/yr, 10 GtC/yr, 5 MtCO2e and 2.1 tCO2/a." },
+    { kind = "paragraph", text = "They emit 50 Gt CO2-eq/yr and 5 TgN/yr at 2,500 dbar." },
+    { kind = "paragraph", text = "Warming rel. to 1850–1900 and to pre-ind. times." },
+    { kind = "paragraph", text = "The 4 × 100 m relay and the 10 m platform; the 100 m was run." },
+    { kind = "paragraph", text = "Fat gave 45 E%." },
+    { kind = "paragraph", text = "He won 3 pts., 5 rebs. and 7 asts. in 30 min." },
+    { kind = "paragraph", text = "She ran w/ +1.8 m/s of wind, at Bft 6 or 3 Bft." },
+]
+expected = [
+    "The waltz is in three-four and the jig in six-eight.",
+    "The song is in four-four at quarter note equals 120, then eighth note equals 90.",
+    "He scored 4 out of 4 on the test, and 3 quarters of them left.",
+    "In time, prices fell to 3 quarters and rose.",
+    "Opus 27 number 2 is known. Opus 5 is not.",
+    "The quartet has 2 violins, viola, cello; parts for violin I are lost.",
+    "The film (directed by A. Smith, 1954) and the play (directed by B. Lee) won.",
+    "A black and white photo and a film (120 minutes, black and white).",
+    "The gap b/w A and B was small.",
+    "The work is signed lower right and dated lower left 'Smith 1880'.",
+    "The MS (late 12th century, 210 folios, 250 times 170 millimetres) is lost.",
+    "Emissions were 36 gigatonnes CO2 per year, 10 gigatonnes carbon per year, 5 megatonnes CO2 equivalent and 2.1 tonnes CO2 per year.",
+    "They emit 50 gigatonnes CO2 equivalent per year and 5 teragrams nitrogen per year at 2,500 decibars.",
+    "Warming relative to 1850 to 1900 and to pre-industrial times.",
+    "The 4 times 100 metre relay and the 10 metre platform; the 100 metres was run.",
+    "Fat gave 45 energy percent.",
+    "He won 3 points, 5 rebounds and 7 assists in 30 minutes.",
+    "She ran with +1.8 metres per second of wind, at Beaufort 6 or 3 Beaufort.",
 ]
 
 [[case]]
@@ -16014,7 +16061,7 @@ id = "trials-ages-and-rates-in-full"
 audit = 0
 issue = 2947
 language = "en"
-goal = "Ages after a bracket, patients, a rating scale, a flux and a rate per day are read in full; points stay (#2947)."
+goal = "Ages after a bracket, patients, a rating scale, a flux and a rate per day are read in full; points scored are no patients (#2947)."
 blocks = [
     { kind = "paragraph", text = "Mean age was 45.3 (SD 12.1) yr, range 18–79." },
     { kind = "paragraph", text = "Pts. with an eGFR below 30 were excluded." },
@@ -16028,7 +16075,7 @@ expected = [
     "Mean age was 45.3 (SD 12.1) years, range 18 to 79.",
     "Patients with an eGFR below 30 were excluded.",
     "The drug was given to 12 patients in Bonn.",
-    "The team scored 12 pts. in Bonn.",
+    "The team scored 12 points in Bonn.",
     "Items were rated on a 7-point scale.",
     "The flux density was 25 millijanskys at 1.4 gigahertz.",
     "The bridge carries 40,000 vehicles per day on average.",

@@ -187,6 +187,43 @@ _BESIDE = {
     },
 }
 _GAUGE = re.compile(r"(?<=\d[ \u00a0]bar)(?P<all>[ \u00a0]?\((?P<kind>[ga])\))")
+# "36 GtCO2/yr", "10 GtC/yr"; of "36 Gt CO2/a", whose "Gt" is a unit, the rate alone (#2988)
+_A_GAS = r"(?:CO[2\u2082]|CH[4\u2084]|N[2\u2082]O)"
+_EMITTED = re.compile(
+    r"(?<=\d)(?P<all>[ \u00a0]?(?P<size>[kMG]?t|[GTP]g)"
+    rf"(?P<what>{_A_GAS}|[CN](?![A-Za-z]))(?P<eq>[ -]?(?:eq\.?|\u00c4q\.?|e)(?!\w))?"
+    r"(?P<rate>/(?:yr|a)(?![\w/])|[ \u00a0](?:yr|a)[\u2212-]1(?!\d))?)(?!\w)"
+)
+_GAS_RATE = re.compile(
+    rf"(?<=\d)[ \u00a0](?:[kMG]?t|[GTP]g)[ \u00a0]{_A_GAS}(?:[ -]?(?:eq\.?|\u00c4q\.?|e))?"
+    r"(?P<all>/(?:yr|a)(?![\w/]))"
+)
+_SIZES = {
+    **{"t": ("tonne", "Tonne"), "kt": ("kilotonne", "Kilotonne")},
+    **{"Mt": ("megatonne", "Megatonne"), "Gt": ("gigatonne", "Gigatonne")},
+    **{"Gg": ("gigagram", "Gigagramm"), "Tg": ("teragram", "Teragramm")},
+    **{"Pg": ("petagram", "Petagramm")},
+}
+_CARBON = {"C": ("carbon", "Kohlenstoff"), "N": ("nitrogen", "Stickstoff")}
+
+
+def _emissions(text: str, language: str) -> Iterator[Candidate]:
+    german = language == "de"
+    for match in _EMITTED.finditer(text):
+        size = _SIZES[match["size"]][german]
+        if not _ONE.search(text, max(0, match.start() - 2), match.start()):
+            size += ("" if size.endswith("gramm") else "n") if german else "s"
+        gas = _CARBON.get(match["what"], (match["what"],) * 2)[german]
+        said = f"{size} {gas}"
+        if match["eq"]:
+            said += "-\u00c4quivalente" if german else " equivalent"
+        if match["rate"]:
+            said += " pro Jahr" if german else " per year"
+        yield _read(match, "all", said)
+    for match in _GAS_RATE.finditer(text):
+        yield _read(match, "all", "pro Jahr" if german else "per year")
+
+
 _SQUARE = re.compile(
     r"(?<=\d)(?P<all>[ \u00a0](?P<power>sq|cu)\.?[ \u00a0](?P<unit>km|cm|m|ft|mi|in|yd))(?![\w/])"
 )
@@ -212,6 +249,7 @@ def _everyday(text: str, language: str) -> Iterator[Candidate]:
         yield _read(match, "all", "pro 100 Kilometer" if german else "per 100 kilometres")
     for match in _AT_HUMIDITY.finditer(text):
         yield _read(match, "all", f"bei {match['n']} Prozent" if german else f"at {match['n']}%")
+    yield from _emissions(text, language)
     for match in _LONE_POWER.finditer(text):
         exponent = match["low"] or match["molar"] or match["hyphen"]
         yield _read(match, "all", f"{'hoch' if german else 'to the power of'} minus {exponent}")

@@ -13324,6 +13324,53 @@ expected = [
 ]
 
 [[case]]
+id = "de-climate-music-art-and-sport"
+audit = 0
+issue = 2988
+language = "de"
+goal = "Notes, bars, strings, emissions per year, signed pictures and training are read (#2988)."
+blocks = [
+    { kind = "paragraph", text = "Das Tempo ist ♩ = 60, dann ♪ = 120." },
+    { kind = "paragraph", text = "Vgl. T. 12–16 und T. 24 des 2. Satzes." },
+    { kind = "paragraph", text = "In T. 24 setzt die Oboe ein, in den T. 30–35 das Horn." },
+    { kind = "paragraph", text = "Bis T. 5 des Projekts und T. 7 der Reihe." },
+    { kind = "paragraph", text = "Besetzung: 2 Vl., Va., Vc. und Kb." },
+    { kind = "paragraph", text = "Für Vl. I und Vl. II sowie Va. geschrieben." },
+    { kind = "paragraph", text = "Der Film (s/w, 120 Min.) und ein s/w-Foto." },
+    { kind = "paragraph", text = "Signiert u. r. „Müller“, datiert u. l. 1880, bez. o. l." },
+    { kind = "paragraph", text = "Sign. u. dat. u. r.: „Müller 1880“." },
+    { kind = "paragraph", text = "Öl/Lw., 65 × 81 cm; Öl auf Leinw.; Aquarell auf Pap." },
+    { kind = "paragraph", text = "Emissionen von 36 GtCO2/a, 10 GtC/a und 5 Mt CO2-Äq./a." },
+    { kind = "paragraph", text = "Es waren 36 Gt CO2/a und 800 Mt CO2e bei 2.500 dbar." },
+    { kind = "paragraph", text = "Das vorind. Niveau und die vorind. Zeit (vorind. 280 ppm)." },
+    { kind = "paragraph", text = "Fett lieferte 45 E% und Eiweiß 15 En%." },
+    { kind = "paragraph", text = "Bei Bft 6 und Bft 7–8, um 14.00 Uhr OZ." },
+    { kind = "paragraph", text = "Training an 5 Tg./Wo. und 2 x/Wo." },
+    { kind = "paragraph", text = "Erb. 1230, rest. 1890, umgeb. 1950." },
+    { kind = "paragraph", text = "Ein Kreuz wurde 1230 err. und 1650 zerst." },
+]
+expected = [
+    "Das Tempo ist Viertelnote gleich 60, dann Achtelnote gleich 120.",
+    "Vergleiche Takt 12 bis 16 und Takt 24 des zweiten Satzes.",
+    "In Takt 24 setzt die Oboe ein, in den Takten 30 bis 35 das Horn.",
+    "Bis T. 5 des Projekts und T. 7 der Reihe.",
+    "Besetzung: 2 Violinen, Viola, Violoncello und Kontrabass.",
+    "Für Violine I und Violine II sowie Viola geschrieben.",
+    "Der Film (schwarz-weiß, 120 Minuten) und ein Schwarz-Weiß-Foto.",
+    "Signiert unten rechts „Müller“, datiert unten links 18 hundert 80, bezeichnet oben links.",
+    "Signiert und datiert unten rechts: „Müller 1880“.",
+    "Öl auf Leinwand, 65 mal 81 Zentimeter; Öl auf Leinwand; Aquarell auf Papier.",
+    "Emissionen von 36 Gigatonnen CO2 pro Jahr, 10 Gigatonnen Kohlenstoff pro Jahr und 5 Megatonnen CO2-Äquivalente pro Jahr.",
+    "Es waren 36 Gigatonnen CO2 pro Jahr und 800 Megatonnen CO2-Äquivalente bei 2500 Dezibar.",
+    "Das vorindustrielle Niveau und die vorindustrielle Zeit (vorindustriell 280 ppm).",
+    "Fett lieferte 45 Energieprozent und Eiweiß 15 Energieprozent.",
+    "Bei Beaufort 6 und Beaufort 7 bis 8, um 14 Uhr Ortszeit.",
+    "Training an 5 Tagen pro Woche und 2 mal pro Woche.",
+    "Erbaut 1230, restauriert 18 hundert 90, umgebaut 19 hundert 50.",
+    "Ein Kreuz wurde 12 hundert 30 errichtet und 16 hundert 50 zerstört.",
+]
+
+[[case]]
 id = "de-workshops-studies-and-history"
 audit = 0
 issue = 2986
