@@ -15055,6 +15055,113 @@ expected = [
 ]
 
 [[case]]
+id = "en-a-ratio-glued-to-the-sign-is-defined-as"
+audit = 0
+issue = 2860
+language = "en"
+goal = "A ratio right before ':=' is read as one, as a second run finds it; three numbers with colons stay as printed (#2860)."
+blocks = [
+    { kind = "paragraph", text = "The ratio 2:1:=q holds." },
+    { kind = "paragraph", text = "The code 2:1:3 stays." },
+]
+expected = [
+    "The ratio 2 to 1 is defined as q holds.",
+    "The code 2:1:3 stays.",
+]
+
+[[case]]
+id = "en-beside-citations-links-and-accents"
+audit = 0
+issue = 2860
+language = "en"
+goal = "A citation glued to an address with brackets is no part of it; short forms beside a citation and accents printed apart read the same twice (#2860)."
+blocks = [
+    { kind = "paragraph", text = "The data are at https://a.org/x[2](Marasovic, 2019) and free." },
+    { kind = "paragraph", text = "The data are at https://a.org/x[2](Lee et al., 2019)." },
+    { kind = "paragraph", text = "See Fig. (Smith, 2019) 3 and Smith et al. [12] here." },
+    { kind = "paragraph", text = "It fell by approx. [12] 5% vs. (Lee, 2020) 3%." },
+    { kind = "paragraph", text = "The 2nd Bn. [12] came and the 1st Regt. (Lee, 2020) left." },
+    { kind = "paragraph", text = "He scored 3 pts. [12] and 5 rebs. (Lee, 2020)." },
+    { kind = "paragraph", text = "It took 3 and 4 y in total." },
+    { kind = "paragraph", text = "References 3 and 4 y" },
+    { kind = "paragraph", text = "Table 5 K¨ohler and 3 M¨uller agree." },
+    { kind = "paragraph", text = "See part I.05 and Section II.3 of it." },
+    { kind = "paragraph", text = "The set A⇒¨ where B holds." },
+    { kind = "paragraph", text = "It rose from 2 to 5 m² and 3x² here." },
+    { kind = "paragraph", text = "The mean x¯ ÷ 2 is small." },
+    { kind = "paragraph", text = "We take x¯÷2 and A¯⊕B." },
+    { kind = "paragraph", text = "The follow-up took 3 and 4 y (Lee, 2019) in both trials." },
+    { kind = "paragraph", text = "The current is 3.5 A https://a.org/x." },
+    { kind = "paragraph", text = "It took 3 and 4 y https://a.org/x." },
+    { kind = "paragraph", text = "Each paid $12 ÷ $3 here." },
+]
+expected = [
+    "The data are and free.",
+    "The data are.",
+    "See Figure 3 and Smith et al. here.",
+    "It fell by approximately 5% vs. 3%.",
+    "The 2nd Battalion Reference 12 came and the 1st Regiment. Lee left.",
+    "He scored 3 points Reference 12 and 5 rebounds.",
+    "It took 3 and 4 years in total.",
+    "References 3 and 4 years",
+    "Table 5 Köhler and 3 Müller agree.",
+    "See part 1.05 and Section 2.3 of it.",
+    "The set A implies where B holds.",
+    "It rose from 2 to 5 square metres and 3x² here.",
+    "The mean x-bar divided by 2 is small.",
+    "We take x-bar divided by 2 and A-bar circled plus B.",
+    "The follow-up took 3 and 4 years in both trials.",
+    "The current is 3.5 amperes.",
+    "It took 3 and 4 years.",
+    "Each paid $12 divided by $3 here.",
+]
+
+[[case]]
+id = "en-shapes-that-read-alike-twice"
+audit = 0
+issue = 2860
+language = "en"
+goal = "Shapes the property tests found read the same on both runs (#2860)."
+blocks = [
+    { kind = "paragraph", text = "¬[1] [1]A" },
+    { kind = "paragraph", text = "00´¼L" },
+    { kind = "paragraph", text = "≤https://x.org<=>" },
+    { kind = "paragraph", text = "A⇒¨ where⇒Det" },
+    { kind = "paragraph", text = "( [3] [3] y" },
+    { kind = "paragraph", text = "Refs. (Smith, 2019) https://x.org (RNN)" },
+    { kind = "paragraph", text = "0{w/±0" },
+    { kind = "paragraph", text = "0=#1" },
+    { kind = "paragraph", text = "0:¥0" },
+    { kind = "paragraph", text = "5°^25" },
+    { kind = "paragraph", text = "0Â²Ô" },
+    { kind = "paragraph", text = "< https://x.org(2, 57)" },
+    { kind = "paragraph", text = "p ∓[1, 3]" },
+    { kind = "paragraph", text = "part I.05" },
+    { kind = "paragraph", text = "about 5 m^2x86 and 5°^2x86" },
+    { kind = "paragraph", text = "0±¥0" },
+    { kind = "paragraph", text = "0÷~0" },
+]
+expected = [
+    "not A",
+    "00a quarter of a litre",
+    "less than or equal to <=>",
+    "A implies where⇒Det",
+    "( references 3 and 3 y",
+    "References (RNN)",
+    "0{with plus or minus 0",
+    "0 equals number 1",
+    "0:¥0",
+    "5 degrees to the power of 25",
+    "0A-hat squared O-hat",
+    "less than (2, 57)",
+    "p ∓",
+    "part 1.05",
+    "about 5 square metres times 86 and 5 degrees squared times 86",
+    "0 plus or minus 0 yen",
+    "0 divided by about 0",
+]
+
+[[case]]
 id = "en-climate-music-art-and-sport"
 audit = 0
 issue = 2988

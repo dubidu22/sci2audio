@@ -461,6 +461,9 @@ def _accent(text: str, i: int, language: str | None, editions: bool = False) -> 
             # reads the letter, so none is left for the accent (#1329)
             return _Run("stray", i, i + 1, "")
         return _Run("accent", i, j + 1, composed + rest)
+    if language is not None and after.isnumeric() and _read_by_another(text, i, j, language):
+        # "\u00b4\u00bcL" reads "a quarter of a litre", whose letter a second run would join (#2860)
+        return _Run("stray", i, i + 1, "")
     # only an accent after a letter or digit asks how other steps read it (#550);
     # `language` is None where the asker is one of the steps those readings ask
     words = language is not None and (

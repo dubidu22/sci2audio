@@ -276,7 +276,7 @@ def padded(text: str, start: int, end: int, words: str) -> str:
 # The chamber never starts inside a longer number joined by a hyphen: "03-12 Die 1/12" in
 # "2019-03-12 Die 1/12" is a date's end, and a second run would read the fraction (#1128).
 FILE_NUMBER_DE = (
-    r"(?<![\w/.,])(?<!\d-)(?:[IVX]{1,6}|\d{1,3}(?:-\d{1,3})?)\s+[A-ZÄÖÜ][A-Za-zäöü]{0,4}"
+    r"(?<![\w/.,])(?<!\d-)(?:[IVX]{1,6}|\d{1,3}(?:-\d{1,3})?)\s+(?!Uhr\b)[A-ZÄÖÜ][A-Za-zäöü]{0,4}"
     r"\s+\d{1,5}/\d{2}(?:\d{2})?(?![\w/])"
 )
 
@@ -336,6 +336,10 @@ def iso_dates(text: str, language: str) -> Iterator[re.Match[str]]:
 
 
 _NEXT_TOKEN = re.compile(r"\s{1,2}(\S+)")
+# an accent printed apart that goes on a word, as a PDF gives it: "4 m\u00a8annliche" (#2860)
+ACCENT_IN_A_WORD = re.compile(
+    "[\u00a8\u00b4][aeiouyAEIOUY]|\u02dc[nNaoAO]|\u00b8[cCsS]|\u02c7[a-zA-Z]"
+)
 _UNIT_LOOK = 40  # longer than any unit's printed form and the letter after it
 
 
@@ -371,7 +375,10 @@ def unit_follows(text: str, end: int, language: str) -> bool:
         return True  # a sign glued on: "[1; 2]%"
     token = _NEXT_TOKEN.match(text, end)
     # an upright maths letter is the unit it shows: "𝐦" is "m" to the units step (#1083)
-    return token is not None and _unit_base(language).match(upright(token.group(1))) is not None
+    if token is None:
+        return False
+    base = _unit_base(language).match(upright(token.group(1)))
+    return base is not None and not ACCENT_IN_A_WORD.match(text, token.start(1) + base.end())
 
 
 # a telephone number after the word that says it is one, left whole: "Tel. 555-1234" (#2928)
@@ -797,7 +804,7 @@ _FRACTION_SIGNS = {
     "\u2154": (2, 3),
 }
 _MIXED = re.compile(
-    r"(?<![\w.,/:^\u2013\u2212-])(?<!\d )(?P<whole>[1-9]\d?)"
+    r"(?<![\w.,/:^\u2013\u2212-])(?<!\d )(?<!\d hundert )(?P<whole>[1-9]\d?)"
     rf"(?:[ \u00a0]?(?P<sign>[{''.join(_FRACTION_SIGNS)}])|[ \u00a0](?P<n>[1-7])/(?P<d>[2348]))"
     # before a hyphen in "2 1/2-year-old", "2\u00bd-j\u00e4hrig" (#2898)
     r"(?![\w/:\u207a\u207b^]|-(?!(?:year|month|week|day|hour|minute|mile|inch|foot|fold)(?!\w)"
@@ -970,7 +977,7 @@ OVER_DE = {
 # Roman numerals
 # not a letter with a mark over it, printed or read: "Section \u00ce" is "Section I-hat" (#2895)
 _MARK_WORDS = "|".join(sorted({*OVER_EN.values(), *OVER_DE.values()}))
-_NO_MARK = rf"(?![\u0300-\u036f\u20d7]|-(?:{_MARK_WORDS})(?!\w))"
+_NO_MARK = rf"(?!(?!\u0338\s?=)[\u0300-\u036f\u20d7]|-(?:{_MARK_WORDS})(?!\w))"
 ROMAN = r"[IVX]{1,6}" + _NO_MARK
 # a hyphen, an en dash, an em dash or any other dash (the Unicode hyphens, the figure dash,
 # the horizontal bar and the minus sign, as #1239 lists them for citations), spaced or not,
@@ -1062,6 +1069,13 @@ def part_numbers(text: str, language: str) -> list[Candidate]:
                 words = f"{value}{rest.replace('.', ' Punkt ') if language == 'de' else rest}"
             else:
                 break
+            if piece["numeral"] and language != "de":
+                numeral = piece["numeral"]
+                start, end = at + piece.start("numeral"), at + piece.end("numeral")
+                digits = str(roman_value(numeral))
+                reason = f'Roman numeral "{numeral}" in "{piece.group()}" read as "{digits}"'
+                found.append(Candidate(start, end, digits, reason))
+                continue
             reason = f'"{piece.group()}" read as "{words.strip()}"'
             found.append(Candidate(at + piece.start(), at + piece.end(), words, reason))
     return found
@@ -1176,10 +1190,12 @@ _EXPECTATION = re.compile(r"(?<!\w)[E\U0001d53c][^\W_]{1,5}\Z")
 # words may follow: "6 \u00f7 ~2" is "6 divided by about 2" (#2860)
 _AFTER_OPERATOR = (
     r"(?=[\w(\[{\u27e8|\u2016\u2225\u00ac\u2200\u2203\u2211\u220f\u2207\u2202\u221a\u221e"
-    r"\u2205+\u2212-]|[.,]\d|[~\u2248\u2264\u2265\u00d7])"
+    r"\u2205+\u2212-]|[.,]\d|[~\u2248\u2264\u2265\u00d7]|[$\u00a3\u20ac\u00a5]\d)"
 )
 _BETWEEN = re.compile(
-    r"(?<=[\w)\]}\u27e9\u2032\u2033|\u2016\u2225\u22a4])\s?"
+    # a letter's mark, loose or combined, stands between it and the sign ("x\u00af \u00f7 2", #2860)
+    r"(?:(?<=[\w)\]}\u27e9\u2032\u2033|\u2016\u2225\u22a4])"
+    r"|(?<=[^\W\d_][\u02c6\u00af\u02dc\u0302-\u0304\u0307]))\s?"
     r"(?P<sign>[\u2227\u2228\u2218\u00f7\u2272\u2273\u2243\u2245\u2295\u2297\u2299\u21a6\u27fc\u2254\u225c\u225d"
     r"\u227b\u227a\u2ab0\u2aaf\u227d\u227c]|:=(?!\s?\[))"
     rf"(?:(?=\s?\[)|\s?{_AFTER_OPERATOR})"
@@ -1265,7 +1281,7 @@ _TRANSPOSED = re.compile(r"(?<=[^\W_)\]])\u22a4")
 def marked_symbols(language: str) -> str:
     """A pattern of a number and a symbol with the mark over it said ("5 m-hat")."""
     words = "|".join(sorted({*(OVER_DE if language == "de" else OVER_EN).values()}))
-    return rf"(?<![\d.,])\d+(?:[.,]\d+)*[ \u00a0\n]?[^\W\d_]-(?:{words})(?!\w)"
+    return rf"(?<![\d.,])\d+(?:[.,]\d+)*[ \u00a0\u2009\u202f\u2007\n]?[^\W\d_]-(?:{words})(?!\w)"
 
 
 # A mark over a symbol tells an estimate or a mean from the value itself (#2709): over a single
@@ -1294,10 +1310,10 @@ _AFTER_NUMBER = re.compile(
 )
 # not a name's initial ("Â. Smith"), nor "ñ", which is a letter of its own
 _MARKED_LETTER = re.compile(
-    r"(?<![^\W\d_])(?<![\u00a8\u00af\u00b4\u00b8\u02c6\u02c7\u02d8-\u02dd])(?![\u00f1\u00d1])[^\x00-\x7f\W\d_](?![^\W\d_\u00b2\u00b3\u00b9\u2070\u2074-\u2079]|[\u0300-\u036f'\u2019])"
-    # nor before a number and its "x", which its words would part from the letter, so that a
-    # second run read "times" there: "\u00d40X" (#2855)
-    r"(?!\d+(?:[.,]\d+)*(?:[xX]|\sx\s?\d))"
+    r"(?<![^\W\d_\u00b2\u00b3\u00b9\u2070-\u209c])(?<![\u00a8\u00af\u00b4\u00b8\u02c6\u02c7\u02d8-\u02dd])(?![\u00f1\u00d1])[^\x00-\x7f\W\d_](?![^\W\d_\u00b2\u00b3\u00b9\u2070\u2074-\u2079]|[\u0300-\u036f'\u2019])"
+    # nor before a number with its "x", unit, fraction or currency, which its words would part
+    # from the letter, so that a second run read those: "\u00d40X", "\u00c20K" (#2855, #2860)
+    r"(?!\d+(?:[.,]\d+)*(?:[^\W\d_\u00b2\u00b3\u00b9\u2070-\u209c]|[$\u00a3\u20ac\u00a5%\u2030\u00b0]|\sx\s?\d))"
 )
 _POWER_AFTER = re.compile(
     r"[\u207a\u207b]?[\u00b2\u00b3\u00b9\u2070\u2074-\u2079]+(?![\d_\u2070-\u207f])"
@@ -1451,7 +1467,8 @@ _RATIO = re.compile(
     r"(?:(?<![\w.:/,-])(?<!-\n)"
     r"|(?<=[\d" + SUPERSCRIPTS + r"})][xX])|(?<=[\d" + SUPERSCRIPTS + r"})] [xX]))"
     r"(?P<a>" + UNSIGNED + r"):(?P<b>(?<=(?<!\d)1:)" + SCALE + "|" + UNSIGNED + r")"
-    r"(?:(?![\w:/^]|[.,]\d)|(?P<x>(?=[xX])))"
+    # not before another ":", but before a ":=", which is read as words ("2:1:=q", #2860)
+    r"(?:(?![\w/^]|:(?!=)|[.,]\d)|(?P<x>(?=[xX])))"
 )
 _TIME_BEFORE = re.compile(
     r"(?i:\b(?:at|from|until|till|by|before|after|around|between|and|to)\s+)\Z"

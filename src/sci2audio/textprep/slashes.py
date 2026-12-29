@@ -407,9 +407,9 @@ def _spoken(parts: Sequence[str], said: Sequence[str]) -> str:
 
 
 class _View:
-    """The block's text with what the statistics, units and abbreviations steps read there put
-    in, as a second run sees it ("z. B./u. a." as "zum Beispiel/unter anderem"), without the
-    accents the Unicode step drops, and the way back to the printed text."""
+    """The block's text with what the statistics, numbers, units and abbreviations steps read
+    there put in, as a second run sees it ("z. B./u. a." as "zum Beispiel/unter anderem"),
+    without the accents the Unicode step drops, and the way back to the printed text."""
 
     def __init__(self, text: str, language: str) -> None:
         pieces: list[str] = []
@@ -451,12 +451,12 @@ class _View:
 
 
 def _readings(text: str, language: str) -> list[Reading]:
-    """The readings of the statistics, units and abbreviations steps, apart, the earlier
+    """The readings of the statistics, numbers, units and abbreviations steps, apart, an earlier
     step's where they overlap, as the steps run in that order, and the accents the Unicode
     step drops beside them."""
     taken: list[Reading] = []
     starts: list[int] = []
-    for step in ("statistics", "units", "abbreviations"):
+    for step in ("statistics", "numbers", "units", "abbreviations"):
         for reading in readings_of(step, text, language):
             at = bisect.bisect_right(starts, reading.start)
             if (at and taken[at - 1].end > reading.start) or (

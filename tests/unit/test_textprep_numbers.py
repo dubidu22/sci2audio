@@ -977,6 +977,7 @@ _MIXED = re.compile(
 @example(make_document([(BlockKind.PARAGRAPH, "2\u00bd-3 and 2 1/2-3 3/4")]))  # #2895
 @example(make_document([(BlockKind.PARAGRAPH, "3\u20133 0e0")]))
 @example(make_document([(BlockKind.PARAGRAPH, "in 12:05 min or 1:00:30 h")]))  # #2878
+@example(make_document([(BlockKind.PARAGRAPH, "part I.05 and Section II.3")]))  # #2860
 def test_the_step_keeps_every_digit_except_where_it_says_why(document: Document) -> None:
     for edit in STEP.find(document, StepContext(document.language)):
         printed = document.text_of(edit.span)

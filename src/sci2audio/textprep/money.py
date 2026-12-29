@@ -94,7 +94,7 @@ _SIGNS = "|".join(sorted(map(re.escape, _BEFORE_EN), key=len, reverse=True))
 _GREAT = "|".join(sorted(_MAGNITUDES, key=len, reverse=True))
 _WORDS = "hundred|thousand|million|billion|trillion|crore|lakh"
 _AMOUNT = re.compile(
-    rf"(?<![\w$.])(?P<sign>{_SIGNS}) ?(?P<low>{_NUMBER})"
+    rf"(?<![\w$.])(?<!\d:)(?P<sign>{_SIGNS}) ?(?P<low>{_NUMBER})"
     rf"(?: ?(?:[\u2013\u2014-] ?(?:(?:{_SIGNS}|\$) ?)?|to )(?P<high>{_NUMBER}))?"
     # "US$3 bn" with a space, and "bn." inside a sentence (#2970)
     rf"(?:[ -]?(?P<words>{_WORDS})(?!\w)|[ \u00a0]?(?P<great>{_GREAT})(?!\w)(?:\.(?=\s[a-z]))?)?"
@@ -292,10 +292,11 @@ _GREAT_DE = {
 }
 _NUMBER_DE = r"\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:,\d+)?"
 _AMOUNT_DE = re.compile(
-    rf"(?<![\w$.])(?P<sign>{'|'.join(sorted(map(re.escape, _BEFORE_DE), key=len, reverse=True))})"
+    r"(?<![\w$.])(?<!\d:)"
+    rf"(?P<sign>{'|'.join(sorted(map(re.escape, _BEFORE_DE), key=len, reverse=True))})"
     rf"[ \u00a0]?(?P<low>{_NUMBER_DE})(?: ?(?:[\u2013\u2014-]|bis) ?(?P<high>{_NUMBER_DE}))?"
     rf"(?: (?P<great>{'|'.join(sorted(map(re.escape, _GREAT_DE), key=len, reverse=True))})(?!\w))?"
-    r"(?![\w$]|[.,]\d|\s?(?:%|Prozent)|/\w)"
+    r"(?![^\WxX]|[xX][^\W\d]|\$|[.,]\d|\s?(?:%|Prozent)|/\w)"
 )
 
 

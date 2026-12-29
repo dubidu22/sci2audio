@@ -1027,22 +1027,25 @@ def _opened_inside(text: str, start: int, end: int, stops: frozenset[str]) -> in
     https://x.org/c) stört" ends before "(siehe", as with a space before the bracket, so no
     lone ")" is left (#2002). A bracket closed inside stays ("https://x.org/d(v2)"), and so
     does one the sentence never closes ("https://x.org/d(v2 here."), one glued after a
-    closing bracket, which `_closed_before` judges (#326), and one inside a bracket of its
+    bracket that closes one opened before the address, which `_closed_before` judges (#326; not
+    "https://x.org/d[2](Smith, 2019)", #2860), and one inside a bracket of its
     kind opened before the address, whose closer may be that bracket's: "(see
     https://x.org/a(Smith, 2019)" keeps "(Smith" (D-630). Only the first open bracket is
     looked at, so each address costs one look ahead."""
     unclosed: dict[str, list[int]] = {opener: [] for opener in _OPENERS}
+    own = set()  # the closing brackets of the address's own
     for position in range(start, end):
         char = text[position]
         if char in _OPENERS:
             unclosed[char].append(position)
         elif char in _PAIRS and unclosed[_PAIRS[char]]:
             unclosed[_PAIRS[char]].pop()
+            own.add(position)
     open_at = [(stack[0], len(stack)) for stack in unclosed.values() if stack]
     if not open_at:
         return end
     at, depth = min(open_at)
-    if text[at - 1] in _PAIRS or _open_before(text, start, text[at]):
+    if (text[at - 1] in _PAIRS and at - 1 not in own) or _open_before(text, start, text[at]):
         return end
     return at if _closed_later(text, end, text[at], depth, stops) else end
 

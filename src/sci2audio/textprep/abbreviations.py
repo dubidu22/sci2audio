@@ -38,7 +38,8 @@ from __future__ import annotations
 
 import re
 from bisect import bisect_left
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
+from dataclasses import replace
 from functools import cache
 
 from sci2audio.core import BlockKind, Document, Edit, EditKind, Span
@@ -283,8 +284,67 @@ def _found(
         for edit in _short_forms(index, text, short_forms(text, base), any_capital)
         if not any(start < edit.span.end and edit.span.start < end for start, end in taken)
     ]
-    others = (edit for edit in (*listed, *months, *shorts) if edit.span.start not in named)
-    return sorted((*others, *books), key=lambda edit: edit.span.start)
+    others = [edit for edit in (*listed, *months, *shorts) if edit.span.start not in named]
+    found = [*others, *books]
+    if removals is not None and past_citations:
+        # what only a second run would find, once citations and links are gone (#2860)
+        found += _beside_removals(
+            index, text, removals, found, (pattern, by_form), any_capital, kept, language
+        )
+    return sorted(found, key=lambda edit: edit.span.start)
+
+
+# a removal with a short form's full stop before it, or a short form after it
+_FORM_BEFORE = re.compile(r"[^\W\d_]\.[)\]]?\s?\Z")
+_FORM_AFTER = re.compile(r"\s*[^\W\d_]{1,10}\.")
+
+
+def _beside_removals(
+    index: int,
+    text: str,
+    removals: _Removals,
+    found: Sequence[Edit],
+    entries: tuple[re.Pattern[str], dict[str, tuple[Abbreviation, ...]]],
+    any_capital: bool,
+    kept: re.Pattern[str] | None,
+    language: str,
+) -> Iterator[Edit]:
+    """The short forms that read in full once the citations and links beside them are gone:
+    "das 2. Btl. [12] kam" is "das 2. Btl. kam" to a second run. Those the printed text gives
+    (`found`) stand; a form that a removal cuts in two is left to them."""
+    gone = removals.everywhere()
+    if not any(
+        _FORM_BEFORE.search(text, max(0, start - 4), start) or _FORM_AFTER.match(text, end)
+        for start, end in gone
+    ):
+        return
+    places = []
+    at = 0
+    for start, end in gone:
+        places += range(at, start)
+        at = max(at, end)
+    places += range(at, len(text))
+    seen = "".join(text[place] for place in places)
+    base = language.split("-", 1)[0].lower()
+    taken = [(edit.span.start, edit.span.end) for edit in found]
+    pattern, by_form = entries
+    for edits in (
+        _short_forms(index, seen, certain_forms(seen, base), any_capital),
+        AbbreviationStep()._edits(index, seen, pattern, by_form, any_capital, None, kept, language),
+        _short_forms(index, seen, short_forms(seen, base), any_capital),
+    ):
+        added = []
+        for edit in edits:
+            if edit.span.end == edit.span.start:
+                continue
+            start, end = places[edit.span.start], places[edit.span.end - 1] + 1
+            if end - start != edit.span.end - edit.span.start:
+                continue
+            if any(first < end and start < last for first, last in taken):
+                continue
+            added.append((start, end))
+            yield replace(edit, span=Span(index, start, end))
+        taken += added
 
 
 def _books(index: int, text: str, language: str) -> Iterator[Edit]:
@@ -417,6 +477,31 @@ class _Removals:
             if start <= position < stop:
                 return stop
         return None
+
+    def everywhere(self) -> list[tuple[int, int]]:
+        """Every citation and link removed in the block, in text order, apart."""
+        text = self._text
+        language = self._language.split("-", 1)[0].lower()
+        if self._citations is None:
+            self._citations = (
+                unread_in(Unread.CITATION_GUESS, text, language, editions=self._editions)
+                if "(" in text or "[" in text
+                else ()
+            )
+        if self._spans is None:
+            self._spans = (
+                unread_in(Unread.LINKS, text, language, self._kind, self._label)
+                if _LINK_START.search(text)
+                else ()
+            )
+            self._starts = [start for start, _ in self._spans]
+        gone: list[tuple[int, int]] = []
+        for start, end in sorted((*self._citations, *self._spans)):
+            if gone and start < gone[-1][1]:
+                gone[-1] = gone[-1][0], max(end, gone[-1][1])
+            else:
+                gone.append((start, end))
+        return gone
 
     def without_citation(self, end: int) -> str | None:
         """What follows `end` once the citation that starts right after it is gone, white
