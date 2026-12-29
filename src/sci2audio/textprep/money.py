@@ -127,6 +127,26 @@ def _said(number: str) -> str:
     return f"{grouped}.{decimals}"
 
 
+# the end of an amount before a currency sign, and a year after it: "500 \u20ac 2019" (#2985)
+_AN_AMOUNT = re.compile(
+    r"(?:(?P<great>(?:[Mm]illion|[Bb]illion|[Tt]rillion|thousand|Millionen|Milliarden?|Billionen"
+    r"|Tausend|(?<!\w)(?:mn|bn|tn)|M(?:io|rd)\.?|Bio\.|Tsd\.?))|(?P<number>(?<![\w.,])\d[\d.,]*))"
+    r"[ \u00a0]\Z"
+)
+_YEAR = re.compile(r"(?:19|20)\d\d")
+
+
+def _of_the_amount_before(text: str, sign: int, number: str, more: bool) -> bool:
+    """Whether the currency at `sign` belongs to the amount before it: always after a magnitude,
+    and after a number if the `number` that follows is a year, with no `more` to it (a magnitude
+    or a second number)."""
+    before = _AN_AMOUNT.search(text, max(0, sign - 24), sign)
+    if before is None or before["great"]:
+        return before is not None
+    # "In 2019 \u20ac 2000": after a year the sign goes with what follows
+    return not more and bool(_YEAR.fullmatch(number)) and not _YEAR.fullmatch(before["number"])
+
+
 def amounts_en(text: str) -> Iterator[Candidate]:
     """Each amount after a currency, read "5 million US dollars"."""
     for match in _AMOUNT.finditer(text):
@@ -134,6 +154,19 @@ def amounts_en(text: str) -> Iterator[Candidate]:
         great = match["words"] or _MAGNITUDES.get(match["great"] or "")
         low, high, end = match["low"], match["high"], match.end()
         if match["sign"] in _UNSURE and not great and "," not in low:
+            continue
+        if _of_the_amount_before(text, match.start(), low, bool(great or high)):
+            sign_end = match.end("sign")
+            whole_amounts = _GREAT_BEFORE.finditer(text, max(0, match.start() - 24), sign_end)
+            if any(found.end() == sign_end for found in whole_amounts):
+                continue  # "5 bn USD 2019": read below, magnitude and all
+            said = f"{currency.many} "
+            yield Candidate(
+                match.start(),
+                match.start("low"),
+                said,
+                f'"{match["sign"]}" read as "{currency.many}"',
+            )
             continue
         if match["sign"] in _MOLAR and re.search(r"\d[ \u00a0][mM]\.?\Z", match[0]):
             continue  # "CAD 2 M" may be a solution
@@ -250,6 +283,7 @@ _GREAT_DE = {
     "Mio": ("Million", "Millionen"),
     "Millionen": ("Million", "Millionen"),
     "Million": ("Million", "Millionen"),
+    "Bio.": ("Billion", "Billionen"),
     "Mrd.": ("Milliarde", "Milliarden"),
     "Mrd": ("Milliarde", "Milliarden"),
     "Milliarden": ("Milliarde", "Milliarden"),
@@ -279,6 +313,8 @@ def amounts_before_de(text: str) -> Iterator[Candidate]:
             match["great"],
             _BEFORE_DE[match["sign"]],
         )
+        if _of_the_amount_before(text, match.start(), low, bool(great or high)):
+            continue  # the units step reads "500 €" and "1,2 Mrd. €" whole
         said = _said_de(low) + (f" bis {_said_de(high)}" if high else "")
         if great:
             one, many = _GREAT_DE[great]

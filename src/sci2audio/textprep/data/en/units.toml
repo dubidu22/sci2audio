@@ -56,6 +56,10 @@ printed = ["M"]
 reads = "million"
 
 [[magnitude]]
+printed = ["tn"]
+reads = "trillion"
+
+[[magnitude]]
 printed = ["B", "bn"]
 reads = "billion"
 

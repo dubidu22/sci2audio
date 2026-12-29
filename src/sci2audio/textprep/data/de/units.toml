@@ -80,6 +80,13 @@ gender = "f"
 magnitude = true
 
 [[unit]]
+printed = ["Bio."]
+singular = "Billion"
+plural = "Billionen"
+gender = "f"
+magnitude = true
+
+[[unit]]
 printed = ["Mrd.", "Mrd"]
 singular = "Milliarde"
 plural = "Milliarden"

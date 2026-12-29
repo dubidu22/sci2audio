@@ -15055,6 +15055,58 @@ expected = [
 ]
 
 [[case]]
+id = "en-currency-between-amount-and-year"
+audit = 0
+issue = 2985
+language = "en"
+goal = "A currency sign after its amount stays with it when a year follows (#2985)."
+blocks = [
+    { kind = "paragraph", text = "It was 5 million US$ 2019." },
+    { kind = "paragraph", text = "It cost 3 USD 2020 and 4 USD 2021." },
+    { kind = "paragraph", text = "In 2020 US$5 million was spent." },
+    { kind = "paragraph", text = "In 2019 US$ 2000 was paid." },
+    { kind = "paragraph", text = "It rose from 5 bn USD 2019 to 6 bn USD 2020." },
+    { kind = "paragraph", text = "It paid US$2000 and US$ 1999 each." },
+    { kind = "paragraph", text = "It cost 3 USD 2020 vs. 4 USD 2021." },
+]
+expected = [
+    "It was 5 million US dollars 2019.",
+    "It cost 3 US dollars 2020 and 4 US dollars 2021.",
+    "In 2020 5 million US dollars was spent.",
+    "In 2019 2,000 US dollars was paid.",
+    "It rose from 5 billion US dollars 2019 to 6 billion US dollars 2020.",
+    "It paid 2,000 US dollars and 1,999 US dollars each.",
+    "It cost 3 US dollars 2020 vs. 4 US dollars 2021.",
+]
+
+[[case]]
+id = "en-computing-economics-and-theology"
+audit = 0
+issue = 2984
+language = "en"
+goal = "Times per token, trillions, accuracies, coefficients and the parts of a summa are read (#2984)."
+blocks = [
+    { kind = "paragraph", text = "It took 12 ms/token, 3 s/image and 0.2 s/sample." },
+    { kind = "paragraph", text = "Speed was 35 tok/s and 35 tokens/s." },
+    { kind = "paragraph", text = "Overall acc. was 81%, val. acc. 79%." },
+    { kind = "paragraph", text = "The corr. coeff. was 0.35 and the Gini coeff. 0.3." },
+    { kind = "paragraph", text = "Exports (s.a.) fell; sales rose 3% m/m, s.a." },
+    { kind = "paragraph", text = "Aquinas, ST I, q. 2, a. 3 and q. 94, aa. 2–4." },
+    { kind = "paragraph", text = "It was 3 pts higher and 1 pt lower." },
+    { kind = "paragraph", text = "The deficit was 3.4% of GDP, or $1.2tn." },
+]
+expected = [
+    "It took 12 milliseconds per token, 3 seconds per image and 0.2 seconds per sample.",
+    "Speed was 35 tokens per second and 35 tokens per second.",
+    "Overall accuracy was 81%, validation accuracy 79%.",
+    "The correlation coefficient was 0.35 and the Gini coefficient 0.3.",
+    "Exports (s.a.) fell; sales rose 3% month over month, seasonally adjusted.",
+    "Aquinas, ST I, question 2, article 3 and q. 94, articles 2 to 4.",
+    "It was 3 points higher and 1 point lower.",
+    "The deficit was 3.4% of GDP, or $1.2 trillion.",
+]
+
+[[case]]
 id = "en-roman-part-number-before-more"
 audit = 0
 issue = 2860

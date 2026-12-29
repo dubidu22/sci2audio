@@ -1455,6 +1455,39 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
     ),
     (re.compile(r"\d\s?(?:km|m|cm|mm|\u00b5m|\u03bcm|nm)(?P<short>/px)(?!\w)"), " per pixel"),
     (re.compile(r"(?<![\w.,/-])\d{1,3}(?P<short>-y)(?=-old(?!\w))"), "-year"),
+    # computing, economics, theology (#2984)
+    (
+        re.compile(r"(?<![\w.])(?P<short>[Vv]al\.)(?=\s(?:acc|loss|accuracy|set|error)(?!\w))"),
+        "validation",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Tt]op-\d+|[Oo]verall|[Vv]al\.|[Vv]alidation|[Tt]est|[Tt]rain|[Tt]raining|[Mm]ean|[Bb]alanced|[Cc]lassification|[Bb]est)\s(?P<short>acc\.)(?=\s(?:[a-z(\[\d$€£]|US\$)|[,;)])"
+        ),
+        "accuracy",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>coeff\.)(?=\s(?:[a-z(\[=\d$€£]|US\$)|[,;)])"), "coefficient"),
+    (re.compile(r"(?<![\w.])(?P<short>coeffs\.)(?=\s[a-z(=]|[,;)])"), "coefficients"),
+    (
+        re.compile(r"(?:m/m|q/q|y/y|over\s(?:month|quarter|year)),?\s(?P<short>s\.a\.)(?!\w)"),
+        "seasonally adjusted",
+    ),
+    (
+        re.compile(
+            r"\d\s(?P<short>pts)(?=\s(?:higher|lower|above|below|more|less|better|worse|ahead|behind)(?!\w))"
+        ),
+        "points",
+    ),
+    (
+        re.compile(
+            r"(?<![\d.,])1\s(?P<short>pt)(?=\s(?:higher|lower|above|below|more|less|better|worse|ahead|behind)(?!\w))"
+        ),
+        "point",
+    ),
+    (re.compile(r"\d\s?(?P<short>tok/s)(?!\w)"), "tokens per second"),
+    (re.compile(r"\bST\s(?:I{1,3}(?:-I{1,2})?|Suppl\.),?\s(?P<short>q\.)(?=\s\d)"), "question"),
+    (re.compile(r"\bq\.\s\d{1,3},\s(?P<short>a\.)(?=\s\d)"), "article"),
+    (re.compile(r"\bq\.\s\d{1,3},\s(?P<short>aa\.)(?=\s\d)"), "articles"),
     # rocks, stars, languages and manuscripts (#2979)
     (
         re.compile(
@@ -1818,6 +1851,50 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
         re.compile(r"\b[Bb]ei\s[\d.,\u2013-]+\s?%\s(?P<short>rel\.\sLF)(?!\w)"),
         "relativer Luftfeuchte",
     ),
+    # computing, economics, theology (#2984)
+    (re.compile(r"\b(?:[Gg]gü\.|[Gg]egenüber)\s(?P<short>d\.\s)(?=V[jqm]\.)"), "dem "),
+    (
+        re.compile(r"\b(?:[Gg]gü\.|[Gg]egenüber)\s(?:(?:d\.|dem)\s)?(?P<short>Vj\.)(?!\w)"),
+        "Vorjahr",
+    ),
+    (
+        re.compile(r"\b(?:[Gg]gü\.|[Gg]egenüber)\s(?:(?:d\.|dem)\s)?(?P<short>Vq\.)(?!\w)"),
+        "Vorquartal",
+    ),
+    (
+        re.compile(r"\b(?:[Gg]gü\.|[Gg]egenüber)\s(?:(?:d\.|dem)\s)?(?P<short>Vm\.)(?!\w)"),
+        "Vormonat",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>saisonber\.)(?=\s(?:um|auf|bei|nur|stieg|sank|lag|fiel|\d|\[|€)|[,;)])"
+        ),
+        "saisonbereinigt",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>eff\.)(?=\s\d[\d.,]*\s?%)"), "effektiv"),
+    (re.compile(r"(?<![\w.])(?P<short>ders\.)(?=[,:]\s)"), "derselbe"),
+    (re.compile(r"(?<![\w.])(?P<short>Ders\.)(?=[,:]\s)"), "Derselbe"),
+    (
+        re.compile(
+            r"\b(?:Thomas|Anselm|Nikolaus|Nicolaus|Bernhard|Wilhelm|Albert|Hildegard|Erasmus|Franz|Hugo|Isidor|Duns|Johannes)\s(?P<short>v\.\s)(?=(?:Aquin|Canterbury|Kues|Cues|Clairvaux|Ockham|Köln|Bingen|Rotterdam|Assisi|Sankt|St\.|Sevilla|Salisbury)(?!\w))"
+        ),
+        "von ",
+    ),
+    (
+        re.compile(
+            r"\d[a-z]?(?:\sff?\.)?\s(?P<short>par\.\s)(?=(?:Mt|Mk|Lk|Joh|Matthäus|Markus|Lukas|Johannes)\s\d)"
+        ),
+        "parallel ",
+    ),
+    (re.compile(r"\b[Dd]er\s(?:[A-ZÄÖÜ]\w+-)(?P<short>Koeff\.)(?=\s[a-z(]|[,;)])"), "Koeffizient"),
+    (
+        re.compile(
+            r"\bS(?:Th|\.\s?th\.|T)\s(?:I{1,3}(?:-I{1,2})?|Suppl\.),?\s(?P<short>q\.)(?=\s\d)"
+        ),
+        "Quaestio",
+    ),
+    (re.compile(r"\bq\.\s\d{1,3},\s(?P<short>a\.)(?=\s\d)"), "Artikel"),
+    (re.compile(r"\bq\.\s\d{1,3},\s(?P<short>aa\.)(?=\s\d)"), "Artikel"),
     # rocks, stars, languages and archives (#2979)
     (
         re.compile(
@@ -3650,6 +3727,11 @@ _DOCTORS = (
     (r"phil\.\shabil", "phil habil"),
 )
 _BEFORE_THE_LIST = (
+    # before the list reads "u." as "und"; pages with their "f." glued on (#2984)
+    (re.compile(r"(?<![\w.])(?P<short>u\.\s?ö\.)(?!\w)"), "und öfter"),
+    (re.compile(r"(?:\bSS?\.\s?|\bSeiten?\s)\d{1,4}(?P<short>ff?\.)(?!\w)"), " folgende"),
+    (re.compile(r"\d\s?ff?\.(?:,|\sund|\su\.)\s\d{1,4}(?P<short>ff?\.)(?!\w)"), " folgende"),
+    (re.compile(r"\d\s?ff?\.(?:,|\sund|\su\.)\s\d{1,4}\s(?P<short>ff?\.)(?!\w)"), "folgende"),
     # a height, before the list reads "u." as "und" (#2982)
     (
         re.compile(r"(?:(?<=Meter\s)|(?<=Metern\s)|(?<=\d\sm\s))(?P<short>u\.\s?)(?=NN|NHN)"),
