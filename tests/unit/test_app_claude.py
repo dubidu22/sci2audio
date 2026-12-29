@@ -163,6 +163,18 @@ def test_the_key_sent_is_the_one_handed_in_whatever_the_environment_holds(
     assert OTHER not in str(request.headers) + request.content.decode()
 
 
+def test_no_header_of_the_environment_goes_out(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The client library adds the lines of ANTHROPIC_CUSTOM_HEADERS to every request; they
+    are meant for a gateway of the person's other programs and may hold its credential."""
+    _, plain = ask(message(answers({0: "a"})), count=1)
+    lines = (f"X-Gateway-Key: {OTHER}", f"X-Api-Key: {OTHER}", f"Authorization: Bearer {OTHER}")
+    monkeypatch.setenv("ANTHROPIC_CUSTOM_HEADERS", "\n".join(lines))
+    reply, service = ask(message(answers({0: "a"})), count=1)
+    assert reply.failure == ""
+    (before,), (request,) = plain.requests, service.requests
+    assert dict(request.headers) == dict(before.headers)
+
+
 def test_the_client_it_builds_itself_asks_the_one_host_and_no_proxy(
     monkeypatch: pytest.MonkeyPatch, nothing_leaves: list[str]
 ) -> None:
