@@ -1313,6 +1313,7 @@ _NOUN_ENDINGS = {
             "Klasse",
             "Stelle",
             "Sitzung",
+            "Sitzg",
             "Welle",
             "Messung",
             "Stufe",

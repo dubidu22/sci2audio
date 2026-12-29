@@ -1572,6 +1572,8 @@ def _unit_after_quantity(
         and _POPULATION.search(text, max(0, number.start() - 16), number.start())
     ):
         return None
+    if table.language == "de" and _OF_A_CHILD.match(text, max(0, number.start() - 1)):
+        return None
     if (years := _years_after(text, number, start, end, table)) is not None:
         return years
     if not apart and (rate := _rate_after(text, number, end, table)) is not None:
@@ -1679,6 +1681,10 @@ _YEARS_FILLED = re.compile(
     r"|Bis|Ab|Aus|Unter|\u00dcber|Vor|Zwischen|W\u00e4hrend|Dieses|Jede[rsnm]?|Beide|Nur|Kein\w*|Insgesamt)"
     r"(?!\w))[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df]+(?!\w|\s(?:ist|sind|war|waren|wurden?|haben|hatten?)(?!\w)))"
 )
+
+
+# "5;11 J.": years and months, which the abbreviations step reads (#2986)
+_OF_A_CHILD = re.compile(r"(?<=\d);\d\d?\sJ\.")
 
 
 def _years_after(

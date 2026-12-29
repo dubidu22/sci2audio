@@ -337,6 +337,79 @@ _A_WORD_OF_IT = (
     r"(?P<short>{name}\.)(?=\s(?!(?:and|or|of|is|was|by|in|at|to|from|long|north|south)(?!\w))[a-z])"
 )
 _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
+    # studies, workshops and regiments (#2986)
+    (re.compile(r"(?<!\w)(?P<short>Mage)(?=\s?[=(])"), "M age"),
+    (re.compile(r"(?<!\w)(?P<short>SDage)(?=\s?[=(])"), "SD age"),
+    (re.compile(r"(?<!\w)(?P<short>Mdnage)(?=\s?[=(])"), "Median age"),
+    (re.compile(r"\d\s(?P<short>r/min)(?![\w/])"), "revolutions per minute"),
+    (re.compile(r"\b(?:was|were)\s(?P<short>b\.)(?=\s(?:in\s)?1\d\d\d(?!\d))"), "born"),
+    (
+        re.compile(
+            r"\b(?:b\.|born)\s(?:in\s)?1\d\d\d[^.;]{0,40}?(?:,|\sand)\s(?P<short>m\.)(?=\s(?:in\s)?1\d\d\d(?!\d))"
+        ),
+        "married",
+    ),
+    (
+        re.compile(
+            r"\b(?:b\.|born)\s(?:in\s)?1\d\d\d[^.;]{0,40}?(?:,\sm\.\s(?:in\s)?1\d\d\d[^.;]{0,40}?)?(?:,|\sand)\s(?P<short>d\.)(?=\s(?:in\s)?1\d\d\d(?!\d))"
+        ),
+        "died",
+    ),
+    (
+        re.compile(
+            r"\d(?:st|nd|rd|th)\s(?P<short>Bn\.?)(?=\s[a-z(\d]|\s?\[[^\]]*\]\s?[a-z(\d,;]|[,;)])"
+        ),
+        "Battalion",
+    ),
+    (
+        re.compile(r"\d(?:st|nd|rd|th)\s(?P<short>Bn)(?=\.\s*(?:\[[^\]]*\]\s*)?(?:\Z|[A-Z]))"),
+        "Battalion",
+    ),
+    (
+        re.compile(
+            r"\d(?:st|nd|rd|th)\s(?P<short>Regt\.?)(?=\s[a-z(\d]|\s?\[[^\]]*\]\s?[a-z(\d,;]|[,;)])"
+        ),
+        "Regiment",
+    ),
+    (
+        re.compile(r"\d(?:st|nd|rd|th)\s(?P<short>Regt)(?=\.\s*(?:\[[^\]]*\]\s*)?(?:\Z|[A-Z]))"),
+        "Regiment",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Tt]he|[Hh]is|[Tt]heir|[Oo]ur|[Aa]|[Ee]ach)\s(?P<short>regt\.)(?=\s[a-z(]|[,;)])"
+        ),
+        "regiment",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>cols)(?=\s\d+\s?[\u2013-]\s?\d)"), "columns"),
+    (re.compile(r"(?<![\w.])(?P<short>fos?\.)(?=\s\d{1,3}[rv]?\s?[\u2013-]\s?\d)"), "folios"),
+    (re.compile(r"(?<![\w.])(?P<short>fo\.)(?=\s\d{1,3}[rv]?(?![\w\u2013-]))"), "folio"),
+    (
+        re.compile(
+            r"\d\s(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)(?P<short>\.\sN\.\s?S\.)(?!\w)"
+        ),
+        " New Style",
+    ),
+    (
+        re.compile(
+            r"\d\s(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)(?P<short>\.\sO\.\s?S\.)(?!\w)"
+        ),
+        " Old Style",
+    ),
+    (
+        re.compile(
+            r"\d\s(?:January|February|March|April|May|June|July|August|September|October|November|December)\s(?P<short>N\.\s?S\.)(?!\w)"
+        ),
+        "New Style",
+    ),
+    (
+        re.compile(
+            r"\d\s(?:January|February|March|April|May|June|July|August|September|October|November|December)\s(?P<short>O\.\s?S\.)(?!\w)"
+        ),
+        "Old Style",
+    ),
+    (re.compile(r"\b1[5-9]\d\d\s\(?(?P<short>N\.\s?S\.)(?!\w)"), "New Style"),
+    (re.compile(r"\b1[5-9]\d\d\s\(?(?P<short>O\.\s?S\.)(?!\w)"), "Old Style"),
     *((re.compile(_A_WORD_OF_IT.format(name=name)), said) for name, said in _LANGUAGES.items()),
     (re.compile(r"\b\d+(?:st|nd|rd|th)\s(?P<short>St\.)(?=\s[a-z]|,|\Z)"), "Street"),  # "42nd St."
     # studies, regiments, kitchens and farms (#2939)
@@ -1895,6 +1968,48 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
     ),
     (re.compile(r"\bq\.\s\d{1,3},\s(?P<short>a\.)(?=\s\d)"), "Artikel"),
     (re.compile(r"\bq\.\s\d{1,3},\s(?P<short>aa\.)(?=\s\d)"), "Artikel"),
+    # studies, workshops and regiments (#2986)
+    (re.compile(r"(?<!\w)(?P<short>MAlter)(?=\s?[=(])"), "M Alter"),
+    (re.compile(r"(?<!\w)(?P<short>SDAlter)(?=\s?[=(])"), "SD Alter"),
+    (re.compile(r"\d\s(?P<short>Rtlr\.)(?!\w)"), "Reichstaler"),
+    (re.compile(r"(?:Rtlr\.|Reichstaler)\s\d{1,2}\s(?P<short>Gr\.)(?!\w)"), "Groschen"),
+    (
+        re.compile(
+            r"(?:Rtlr\.|Reichstaler)\s\d{1,2}\s(?:Gr\.|Groschen)\s\d{1,2}\s(?P<short>Pf\.)(?!\w)"
+        ),
+        "Pfennig",
+    ),
+    (
+        re.compile(
+            r"\d\s(?P<short>Mg\.\s)(?=(?:Land|Wald|Acker|Wiesen?|Weide|Heide|Moor|gro\u00df|Ackerland|Garten)(?!\w))"
+        ),
+        "Morgen ",
+    ),
+    (
+        re.compile(
+            r"(?:\d\.|\b[IVX]+\.|\b[Dd]as|\b[Ee]in|\b[Dd]em|\w+te)\s(?P<short>Btl(?:\.(?=\s[a-z(\d]|\s?\[[^\]]*\]\s?[a-z(\d,;]|[,;)])|(?=\.\s*(?:\[[^\]]*\]\s*)?\Z)))"
+        ),
+        "Bataillon",
+    ),
+    (
+        re.compile(
+            r"(?:\d\.|\b[IVX]+\.|\b[Dd]as|\b[Ee]in|\b[Dd]em|\w+te)\s(?P<short>Rgt(?:\.(?=\s[a-z(\d]|\s?\[[^\]]*\]\s?[a-z(\d,;]|[,;)])|(?=\.\s*(?:\[[^\]]*\]\s*)?\Z)))"
+        ),
+        "Regiment",
+    ),
+    (re.compile(r"\b[Dd]ie\s(?:1\d)?\d0er\s(?:u\.|und)\s(?:1\d)?\d0er\s(?P<short>J\.)"), "Jahre"),
+    (
+        re.compile(
+            r"\b(?:Jan|Feb|Apr|Jun|Jul|Aug|Sept?|Okt|Nov|Dez)\.\s(?P<short>d\.\s?J\.)(?!\w)"
+        ),
+        "dieses Jahres",
+    ),
+    (re.compile(r"(?<!\w)(?P<short>Westdtl\.)(?!\w)"), "Westdeutschland"),
+    (re.compile(r"(?<!\w)(?P<short>Ostdtl\.)(?!\w)"), "Ostdeutschland"),
+    (
+        re.compile(r"(?:\d\.|\b[Dd]er|\b[Dd]ie|\b[Ee]iner|\w+te)\s(?P<short>Sitzg\.)(?!\w)"),
+        "Sitzung",
+    ),
     # rocks, stars, languages and archives (#2979)
     (
         re.compile(
@@ -3264,8 +3379,14 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
         "P\u00e4ckchen",
     ),
     (re.compile(r"(?<=\d\.\s)(?P<short>Abschn\.)(?!\s\d)"), "Abschnitt"),
-    (re.compile(r"\b[Dd]en\s(?:19)?\d0er\s(?P<short>J\.)"), "Jahren"),
-    (re.compile(r"(?<!\b[Dd]en\s)(?<!\w)\d0er\s(?P<short>J\.)"), "Jahre"),
+    (
+        re.compile(r"\b[Dd]en\s(?:(?:1\d)?\d0er\s(?:u\.|und)\s)?(?:1\d)?\d0er\s(?P<short>J\.)"),
+        "Jahren",
+    ),
+    (
+        re.compile(r"(?<!\b[Dd]en\s)(?<!0er\su\.\s)(?<!0er\sund\s)(?<!\w)\d0er\s(?P<short>J\.)"),
+        "Jahre",
+    ),
     (re.compile(r"\b[Dd]es\s[12]\.\s(?P<short>WK)(?!\w)"), "Weltkriegs"),
     (re.compile(r"(?<!\b[Dd]es\s)[12]\.\s(?P<short>WK)(?!\w)"), "Weltkrieg"),
     (re.compile(r"(?<![\w.])(?P<short>Kg\.\sv\.)(?=\s[A-Z\u00c4\u00d6\u00dc])"), "K\u00f6nig von"),
@@ -3727,6 +3848,13 @@ _DOCTORS = (
     (r"phil\.\shabil", "phil habil"),
 )
 _BEFORE_THE_LIST = (
+    # "Vertrag v. 24. Okt. 1648" (#2986)
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>v\.\s)(?=\d{1,2}\.\s(?:Jan|Feb|M\u00e4r|Apr|Jun|Jul|Aug|Sept?|Okt|Nov|Dez)\.)"
+        ),
+        "vom ",
+    ),
     # before the list reads "u." as "und"; pages with their "f." glued on (#2984)
     (re.compile(r"(?<![\w.])(?P<short>u\.\s?ö\.)(?!\w)"), "und öfter"),
     (re.compile(r"(?:\bSS?\.\s?|\bSeiten?\s)\d{1,4}(?P<short>ff?\.)(?!\w)"), " folgende"),
@@ -4353,6 +4481,62 @@ def _scenes(text: str) -> Iterator[ShortForm]:
             yield ShortForm(*match.span("line"), "line")
 
 
+# "£3 4s. 6d.", "12s. a week", "6d. a day": shillings and pence (#2986)
+_A_TIME = r"(?=\s(?:an?|per|each|the)(?!\w))"
+_SHILLINGS = re.compile(
+    r"(?P<pounds>£\d[\d,]*(?P<gap>,?\s))?(?<![\w.,/])(?P<s>\d{1,2})(?P<shillings>s\.)"
+    r"(?:(?P<and>\s)(?P<d>\d{1,2})(?P<pence>d\.))?(?!\w)"
+)
+_PENCE = re.compile(rf"(?<![\w.,/])(?P<d>\d{{1,2}})(?P<pence>d\.){_A_TIME}")
+_A_RATE = re.compile(_A_TIME)
+
+
+def _old_money(text: str) -> Iterator[ShortForm]:
+    for match in _SHILLINGS.finditer(text):
+        if not match["pounds"] and not match["d"] and not _A_RATE.match(text, match.end()):
+            continue  # "12s." alone may be seconds
+        if match["pounds"]:
+            yield ShortForm(*match.span("gap"), ", ")
+        yield ShortForm(
+            *match.span("shillings"), " shilling" if match["s"] == "1" else " shillings"
+        )
+        if match["d"]:
+            yield ShortForm(*match.span("and"), " and ")
+            yield ShortForm(*match.span("pence"), " penny" if match["d"] == "1" else " pence")
+    for match in _PENCE.finditer(text):
+        yield ShortForm(*match.span("pence"), " penny" if match["d"] == "1" else " pence")
+
+
+# "children aged 3;6 to 5;11": years and months, as studies of child language print them (#2986)
+_OF_AGE = re.compile(
+    r"\b(?:M|SD)?(?:[Aa]ges?|[Aa]ged|[Aa]lters?|[Cc]hild(?:ren)?|[Kk]ind(?:er|ern)?)\b[^.!?]{0,60}?\d;\d"
+    r"|\d;\d{1,2}\s(?:years|Jahre|J\.)"
+)
+_AGE = re.compile(
+    r"(?<![\w;.,])(?P<years>[1-9]|1\d)(?P<mark>;)(?P<months>\d|1[01])(?!\w|;|[.,]\d)"
+    r"(?P<unit>\s(?:years|Jahren?|J\.(?!\s*\Z|\s+[A-Z])|J(?=\.))(?!\w))?"
+)
+# "scored 3;4 and 5;12 points": a year has twelve months
+_NO_AGE = re.compile(r"\d;(?:1[2-9]|[2-9]\d)(?!\d)|\d;\d\d?\s(?:points?|Punkten?)(?!\w)")
+_TO_AGE = re.compile(r"\b(?:von|bis|mit|ab|nach|unter|über|zwischen|und)\s\Z")
+
+
+def _ages(text: str, language: str) -> Iterator[ShortForm]:
+    if ";" not in text or not _OF_AGE.search(text) or _NO_AGE.search(text):
+        return
+    for match in _AGE.finditer(text):
+        one_year, one_month = match["years"] == "1", match["months"] == "1"
+        if language == "en":
+            years, months = "year" if one_year else "years", "month" if one_month else "months"
+        else:
+            dative = "n" if _TO_AGE.search(text, max(0, match.start() - 12), match.start()) else ""
+            years = "Jahr" if one_year else f"Jahre{dative}"
+            months = "Monat" if one_month else f"Monate{dative}"
+        yield ShortForm(*match.span("mark"), f" {years} ")
+        end = match.end("months")
+        yield ShortForm(end, match.end(), f" {months}")
+
+
 def short_forms(text: str, language: str) -> Iterator[ShortForm]:
     """The short forms of `text` whose surroundings make them certain, each with its full stop
     and the words read, in text order."""
@@ -4384,6 +4568,7 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
             for match in pattern.finditer(text)
         ]
         found += _scenes(text)
+        found += _old_money(text)
         found += [ShortForm(*match.span("stop"), "") for match in _unit_stop().finditer(text)]
         for match in _ARTICLE.finditer(text):
             words = "articles " if "s" in match[0] else "article "
@@ -4391,6 +4576,7 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
             found.append(ShortForm(*match.span("short"), words.capitalize() if capital else words))
     if language in ("en", "de"):
         found += _spaced_ratios(text, language)
+        found += _ages(text, language)
         found += _settled_units(text, language)
         found += _hyphens_read_to(text, language)
         for match in _SECTIONS.finditer(text):
