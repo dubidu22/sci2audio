@@ -15055,6 +15055,55 @@ expected = [
 ]
 
 [[case]]
+id = "en-workshops-studies-and-history"
+audit = 0
+issue = 2986
+language = "en"
+goal = "Lone powers of ten, ages of children, shillings, Old Style dates and regiments are read (#2986)."
+blocks = [
+    { kind = "paragraph", text = "The rate was 10−3 s−1, then 10-4 s-1 and 10⁻⁵ s⁻¹." },
+    { kind = "paragraph", text = "A dose of 10−6 M and 10−9 mol/L was used." },
+    { kind = "paragraph", text = "A 12 V/5 A charger gave 12 V/5 A." },
+    { kind = "paragraph", text = "Aged at 540 °C/4 h and 180 °C/30 min." },
+    { kind = "paragraph", text = "Pressure was 2.5 bar(g), 3 bar (g) and 5 bar(a)." },
+    { kind = "paragraph", text = "Mage = 21.4 years; SDage = 3.2; Mdnage = 20." },
+    { kind = "paragraph", text = "The motor ran at 1,500 r/min." },
+    { kind = "paragraph", text = "Rooms 10-3 and 10-4 were used, a gap 10−12 m wide on 230 V/50 Hz." },
+    { kind = "paragraph", text = "Children aged 3;6 to 5;11 were tested (mean age 4;8)." },
+    { kind = "paragraph", text = "Smith (2019;3) and Lee 3;4 did not say so." },
+    { kind = "paragraph", text = "Children scored 3;4 and 5;12 points." },
+    { kind = "paragraph", text = "On 5 Feb. O.S. and 24 Oct. N.S. it changed." },
+    { kind = "paragraph", text = "On 24 October 1648 (N.S.) and 14 October O. S. it changed." },
+    { kind = "paragraph", text = "He was b. in 1812, m. 1840 and d. in 1888." },
+    { kind = "paragraph", text = "It cost £3 4s. 6d. and £1 12s., or 5s. 6d. each." },
+    { kind = "paragraph", text = "Wages were 12s. a week and 6d. a day; 1s. 1d. a pound." },
+    { kind = "paragraph", text = "The delay was 5s. and 12s. in all." },
+    { kind = "paragraph", text = "See vol. 712, cols 45–50, fo. 12r and fos. 12–14." },
+    { kind = "paragraph", text = "The 2nd Bn. and the 1st Regt. fought; the regt. lost." },
+]
+expected = [
+    "The rate was 10 to the power of minus 3 per second, then 10 to the power of minus 4 per second and 10 to the power of minus 5 per second.",
+    "A dose of 10 to the power of minus 6 M and 10 to the power of minus 9 moles per litre was used.",
+    "A 12 volt, 5 ampere charger gave 12 volts, 5 amperes.",
+    "Aged at 540 degrees Celsius, 4 hours and 180 degrees Celsius, 30 minutes.",
+    "Pressure was 2.5 bars gauge, 3 bars gauge and 5 bars absolute.",
+    "M age equals 21.4 years; SD age equals 3.2; Median age equals 20.",
+    "The motor ran at 1,500 revolutions per minute.",
+    "Rooms 10-3 and 10-4 were used, a gap 10−12 metres wide on 230 volts at 50 hertz.",
+    "Children aged 3 years 6 months to 5 years 11 months were tested (mean age 4 years 8 months).",
+    "Smith (2019;3) and Lee 3;4 did not say so.",
+    "Children scored 3;4 and 5;12 points.",
+    "On 5 February Old Style and 24 October New Style it changed.",
+    "On 24 October 1648 (New Style) and 14 October Old Style it changed.",
+    "He was born in 1812, married 1840 and died in 1888.",
+    "It cost £3, 4 shillings and 6 pence and £1, 12 shillings, or 5 shillings and 6 pence each.",
+    "Wages were 12 shillings a week and 6 pence a day; 1 shilling and 1 penny a pound.",
+    "The delay was 5s. and 12s. in all.",
+    "See vol. 712, columns 45 to 50, folio 12r and folios 12 to 14.",
+    "The 2nd Battalion and the 1st Regiment fought; the regiment lost.",
+]
+
+[[case]]
 id = "en-currency-between-amount-and-year"
 audit = 0
 issue = 2985

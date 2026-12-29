@@ -13324,6 +13324,57 @@ expected = [
 ]
 
 [[case]]
+id = "de-workshops-studies-and-history"
+audit = 0
+issue = 2986
+language = "de"
+goal = "Lone powers of ten, ages of children, old coins, dates after v. and regiments are read (#2986)."
+blocks = [
+    { kind = "paragraph", text = "Die Rate war 10−3 s−1, dann 10-4 s-1 und 5 × 10−3 s−1." },
+    { kind = "paragraph", text = "Eine Dosis von 10−6 M und 10−9 mol/l." },
+    { kind = "paragraph", text = "Ein Lader mit 12 V/5 A und ein Netz mit 230 V/50 Hz." },
+    { kind = "paragraph", text = "Geglüht bei 540 °C/4 h und 180 °C/30 min." },
+    { kind = "paragraph", text = "Der Druck war 2,5 bar(g) und 5 bar(a)." },
+    { kind = "paragraph", text = "MAlter = 21,4; SDAlter = 3,2 Jahre." },
+    { kind = "paragraph", text = "Kinder von 3;6 bis 5;11 J. wurden getestet." },
+    { kind = "paragraph", text = "Die Kinder waren 4;8 J. alt; das jüngste war 1;1 J. alt." },
+    { kind = "paragraph", text = "Sie waren 5;11 J. Danach begann die Schule." },
+    { kind = "paragraph", text = "Die Kinder bekamen 3;6 Punkte." },
+    { kind = "paragraph", text = "Der Vertrag v. 24. Okt. 1648 und das Gesetz v. 3. Mai 1892." },
+    { kind = "paragraph", text = "Das Gesetz v. 3.5.1892 und v. 24. Okt. d. J." },
+    { kind = "paragraph", text = "Vgl. 12. Sitzg. v. 3.5.1892." },
+    { kind = "paragraph", text = "Es kostete 3 Rtlr. 4 Gr. 6 Pf. oder 5 Rtlr. im Jahr." },
+    { kind = "paragraph", text = "Das Gut hatte 1.200 Mg. Land und 3 Mg. Wald." },
+    { kind = "paragraph", text = "In den 1780er J. und den 90er J. stieg es." },
+    { kind = "paragraph", text = "In den 1780er u. 90er J. stiegen die Preise." },
+    { kind = "paragraph", text = "Die 1780er und 90er J. waren teuer." },
+    { kind = "paragraph", text = "Sie führten das II. Btl. und das 5. Rgt." },
+    { kind = "paragraph", text = "In Westdtl. und Ostdtl. lebten 80 Mio." },
+]
+expected = [
+    "Die Rate war 10 hoch minus 3 pro Sekunde, dann 10 hoch minus 4 pro Sekunde und 5 mal 10 hoch minus 3 pro Sekunde.",
+    "Eine Dosis von 10 hoch minus 6 M und 10 hoch minus 9 Mol pro Liter.",
+    "Ein Lader mit 12 Volt, 5 Ampere und ein Netz mit 230 Volt bei 50 Hertz.",
+    "Geglüht bei 540 Grad Celsius, 4 Stunden und 180 Grad Celsius, 30 Minuten.",
+    "Der Druck war 2 Komma 5 Bar Überdruck und 5 Bar absolut.",
+    "M Alter gleich 21 Komma 4; SD Alter gleich 3 Komma 2 Jahre.",
+    "Kinder von 3 Jahren 6 Monaten bis 5 Jahren 11 Monaten wurden getestet.",
+    "Die Kinder waren 4 Jahre 8 Monate alt; das jüngste war 1 Jahr 1 Monat alt.",
+    "Sie waren 5 Jahre 11 Monate. Danach begann die Schule.",
+    "Die Kinder bekamen 3;6 Punkte.",
+    "Der Vertrag vom vierundzwanzigsten Oktober 16 hundert 48 und das Gesetz vom dritten Mai 18 hundert 92.",
+    "Das Gesetz vom dritten Mai 18 hundert 92 und vom vierundzwanzigsten Oktober dieses Jahres.",
+    "Vergleiche zwölfte Sitzung vom dritten Mai 18 hundert 92.",
+    "Es kostete 3 Reichstaler 4 Groschen 6 Pfennig oder 5 Reichstaler im Jahr.",
+    "Das Gut hatte 1200 Morgen Land und 3 Morgen Wald.",
+    "In den 17 hundert 80er Jahren und den 90er Jahren stieg es.",
+    "In den 17 hundert 80er und 90er Jahren stiegen die Preise.",
+    "Die 17 hundert 80er und 90er Jahre waren teuer.",
+    "Sie führten das II. Bataillon und das fünfte Regiment.",
+    "In Westdeutschland und Ostdeutschland lebten 80 Millionen.",
+]
+
+[[case]]
 id = "de-currency-between-amount-and-year"
 audit = 0
 issue = 2985

@@ -155,6 +155,38 @@ _AT_HUMIDITY = re.compile(
     r"(?<=\u00b0C)(?P<all>[ \u00a0]?/[ \u00a0]?(?P<n>\d\d?)[ \u00a0]?%)"
     r"(?=[ \u00a0]?(?:RH|rh|r\. ?[FH]\.|rF)(?!\w))"
 )
+# "a rate of 10\u22123 s\u22121": a power set small in print; it falls, so it is no range, which
+# "10\u221212 m" may be. A hyphen counts only before a unit that has a power itself (#2986)
+_LONE_POWER = re.compile(
+    r"(?<![\w.,/^:\u2013\u2212-])10(?P<all>(?:"
+    r"\u2212(?P<low>[1-9])(?=[ \u00a0](?:s|min|h|d|M|mol|m|cm|g|kg|Pa|mbar|bar|Torr|S|W|J|K|N|C)"
+    r"(?!\w))"
+    r"|\u2212(?P<molar>[1-9]\d?)(?=[ \u00a0](?:M|mol)(?!\w))"
+    r"|-(?P<hyphen>[1-9])(?=[ \u00a0](?:(?:s|min|h|d|m|cm|M|yr|a) ?[\u2212-]1(?!\d)"
+    r"|mol/[Ll](?!\w)))"
+    r"))"
+)
+# "aged at 540 \u00b0C/4 h", "a 5 V/2 A supply" (#2986)
+_FOR_A_TIME = re.compile(
+    r"(?<=\d[ \u00a0]\u00b0C)(?P<all>[ \u00a0]?/[ \u00a0]?(?P<n>\d+(?:[.,]\d+)?)"
+    r"[ \u00a0]?(?P<unit>h|min))(?![\w/])"
+)
+_VOLTS_AMPERES = re.compile(
+    r"(?<=\d[ \u00a0]V)(?P<all>[ \u00a0]?/[ \u00a0]?(?P<n>\d+(?:[.,]\d+)?)"
+    r"[ \u00a0]?(?P<unit>m?A))(?![\w/])"
+)
+_A_NUMBER_OF_VOLTS = re.compile(r"(?<!\w)[Aa]n?[ \u00a0][\d.,]+[ \u00a0]V\Z")
+_BESIDE = {
+    "en": {
+        **{"h": ("hour", "hours"), "min": ("minute", "minutes")},
+        **{"A": ("ampere", "amperes"), "mA": ("milliampere", "milliamperes")},
+    },
+    "de": {
+        **{"h": ("Stunde", "Stunden"), "min": ("Minute", "Minuten")},
+        **{"A": ("Ampere", "Ampere"), "mA": ("Milliampere", "Milliampere")},
+    },
+}
+_GAUGE = re.compile(r"(?<=\d[ \u00a0]bar)(?P<all>[ \u00a0]?\((?P<kind>[ga])\))")
 _SQUARE = re.compile(
     r"(?<=\d)(?P<all>[ \u00a0](?P<power>sq|cu)\.?[ \u00a0](?P<unit>km|cm|m|ft|mi|in|yd))(?![\w/])"
 )
@@ -180,6 +212,21 @@ def _everyday(text: str, language: str) -> Iterator[Candidate]:
         yield _read(match, "all", "pro 100 Kilometer" if german else "per 100 kilometres")
     for match in _AT_HUMIDITY.finditer(text):
         yield _read(match, "all", f"bei {match['n']} Prozent" if german else f"at {match['n']}%")
+    for match in _LONE_POWER.finditer(text):
+        exponent = match["low"] or match["molar"] or match["hyphen"]
+        yield _read(match, "all", f"{'hoch' if german else 'to the power of'} minus {exponent}")
+    for match in (*_FOR_A_TIME.finditer(text), *_VOLTS_AMPERES.finditer(text)):
+        one, many = _BESIDE["de" if german else "en"][match["unit"]]
+        number = match["n"].replace(".", ",") if german else match["n"]
+        whole, _, decimals = number.partition(",") if german else (number, "", "")
+        said = f"{whole} Komma {' '.join(decimals)}" if decimals else number
+        # "a 5 V/2 A supply"
+        thing = _A_NUMBER_OF_VOLTS.search(text, max(0, match.start() - 14), match.start())
+        said = f", {said} {one if number == '1' or thing else many}"
+        yield Candidate(*match.span("all"), said, f'"{match["all"]}" read as "{said}"')
+    for match in _GAUGE.finditer(text):
+        words = ("\u00dcberdruck", "absolut") if german else ("gauge", "absolute")
+        yield _read(match, "all", words[match["kind"] == "a"])
     if german:
         return
     for match in _SQUARE.finditer(text):
