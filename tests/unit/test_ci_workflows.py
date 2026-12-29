@@ -1758,11 +1758,13 @@ def test_dependabot_bumps_every_codeql_step_in_one_pr() -> None:
 
 def test_dependabot_holds_back_the_updates_that_would_block_the_dev_tools() -> None:
     """#2990: `anthropic` runs the AI chooser, so its update is a pull request of its own;
-    pip-licenses 6 reads whole licence texts, and the GPL's own names the Affero GPL."""
+    pip-licenses 6 reads whole licence texts, and the GPL's own names the Affero GPL.
+    #3004: no English voice loads with torch 2.16."""
     dependabot = (ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8")
     uv = block(dependabot, "  - package-ecosystem: uv")
     assert code_of(block(uv, "    ignore:")) == (
-        '- dependency-name: pip-licenses\nupdate-types: ["version-update:semver-major"]'
+        '- dependency-name: pip-licenses\nupdate-types: ["version-update:semver-major"]\n'
+        '- dependency-name: torch\nversions: [">=2.16"]'
     )
 
 

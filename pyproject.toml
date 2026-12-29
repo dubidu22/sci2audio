@@ -47,7 +47,10 @@ dependencies = [
     "requests>=2.32",
     "spacy>=3.8,<4",
     "starlette>=1.10,<2",
-    "torch>=2.6",
+    # Bounded because spaCy imports every installed plugin, misaki's English part brings
+    # spacy-curated-transformers, and that runs torch.jit.script on import, which torch 2.16
+    # took out: no English voice loads with it (#3004).
+    "torch>=2.6,<2.16",
     "uvicorn>=0.54,<1",
 ]
 

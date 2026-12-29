@@ -23,6 +23,9 @@ updates:
       # Affero GPL, so the licence check would refuse the GPL (#2990)
       - dependency-name: pip-licenses
         update-types: ["version-update:semver-major"]
+      # no English voice loads with torch 2.16: the bound in pyproject.toml says why (#3004)
+      - dependency-name: torch
+        versions: [">=2.16"]
     groups:
       dev-tools:
         dependency-type: development
