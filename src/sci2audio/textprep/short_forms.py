@@ -275,33 +275,54 @@ def _spaced_ratios(text: str, language: str) -> Iterator[ShortForm]:
 
 # "housed 5/cage", "20 g protein/day", "120 kg N/ha" (#2939)
 _WEIGHED = r"\d[\d.,]*\s?(?:kg|g|mg|t|L|l|ml|mL|lbs?|Mg)\s"
+_ELEMENT = r"(?:N|P|K|C|S|CO[2\u2082]|CH[4\u2084]|N[2\u2082]O|NO[3\u2083])"
+_A_HECTARE = r"(?:/ha|\sha\s?(?:[-\u2212\u2013]1|\u207b\u00b9))(?!\w)"
 _PER_ONE = {
     language: (
         (re.compile(rf"(?<![\w.,/^])\d{{1,3}}(?P<short>/)(?=(?:{ones})(?!\w))"), f" {per} "),
-        (re.compile(rf"{_WEIGHED}{noun}(?P<short>/)(?=(?:{times})(?!\w))"), f" {per} "),
+        (re.compile(rf"{_WEIGHED}(?:{noun}|{dry})(?P<short>/)(?=(?:{times})(?!\w))"), f" {per} "),
+        (
+            re.compile(rf"{_WEIGHED}{_ELEMENT}(?P<short>/ha)(?![\w/^-])"),
+            f" {per} {hectare}",
+        ),
+        # "45 t C/ha", "120 Mg C ha-1", "6 L milk/d" (#2982)
+        (
+            re.compile(rf"(?<![\d.,])(?!1\s)\d[\d.,]*\s(?P<short>t)(?=\s{_ELEMENT}{_A_HECTARE})"),
+            tonnes,
+        ),
+        (re.compile(rf"\d\s(?P<short>Mg)(?=\s{_ELEMENT}{_A_HECTARE})"), megagrams),
         (
             re.compile(
-                rf"{_WEIGHED}(?:N|P|K|C|S|CO[2\u2082]|CH[4\u2084]|N[2\u2082]O|NO[3\u2083])(?P<short>/ha)(?![\w/^-])"
+                rf"{_WEIGHED}{_ELEMENT}(?P<short>\sha\s?(?:[-\u2212\u2013]1|\u207b\u00b9))(?!\w)"
             ),
             f" {per} {hectare}",
         ),
+        (re.compile(rf"{_WEIGHED}(?:{noun}|{dry})(?P<short>/d)(?![\w^/-]|\.\w)"), f" {per} {day}"),
     )
-    for language, ones, times, noun, per, hectare in (
+    for language, ones, times, noun, dry, per, day, hectare, tonnes, megagrams in (
         (
             "en",
             "cage|well|dish|plate|flask|vial|litter|nest",
             "day|week|month|year|person|capita|meal|animal|plant|cow",
             r"[a-z]{3,}",
+            "DMI?",
             "per",
+            "day",
             "hectare",
+            "tonnes",
+            "megagrams",
         ),
         (
             "de",
             "K\u00e4fig|Well|Schale|Platte|Kolben|Wurf|Nest",
             "Tag|Woche|Monat|Jahr|Person|Kopf|Mahlzeit|Tier|Pflanze|Kuh",
             r"[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df]{2,}",
+            "TM|TS",
             "pro",
+            "Tag",
             "Hektar",
+            "Tonnen",
+            "Megagramm",
         ),
     )
 }
@@ -1047,7 +1068,7 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
         "chromosome",
     ),
     (re.compile(r"(?<![\w.])(?P<short>chr\.\s?)(?=[XY](?:[pq]|\b))"), "chromosome "),
-    (re.compile(r"(?<=\d)(?P<short>\sac\.)(?=\s(?:in|of|and)\s|[,;)])"), " acres"),
+    (re.compile(r"(?<=\d)(?<!\s1)(?P<short>\sac\.)(?=\s(?:in|of|and)\s|[,;)])"), " acres"),
     *(
         (
             re.compile(
@@ -1383,6 +1404,57 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
         "year over year",
     ),
     (re.compile(r"(?<=[a-z]\s)(?P<short>a\.\s?s\.\s?l\.)(?!\w)"), "above sea level"),
+    # water, fields, animals and flight (#2982)
+    (
+        re.compile(
+            r"\d\s?(?:m|ft|metres|meters|feet|foot)\s(?P<short>a\.\s?g\.\s?l\.|agl|AGL)(?!\w)"
+        ),
+        "above ground level",
+    ),
+    (
+        re.compile(
+            r"\d\s?(?:m|ft|metres|meters|feet|foot)\s(?P<short>b\.\s?g\.\s?l\.|bgl|BGL)(?!\w)"
+        ),
+        "below ground level",
+    ),
+    (
+        re.compile(
+            r"\d\s?(?:bu\.?|lbs?|oz|kg|g|t|tons?|tonnes?|gal|plants?|trees?|seeds?|head|cows?)(?P<short>/ac)(?![\w/^]|\.\s[a-z(]|\.[,;)])"
+        ),
+        " per acre",
+    ),
+    (
+        re.compile(
+            r"\d\s?(?:bu\.?|lbs?|oz|kg|g|t|tons?|tonnes?|gal|plants?|trees?|seeds?|head|cows?)(?P<short>/ac\.)(?=\s[a-z(]|[,;)])"
+        ),
+        " per acre",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.,/-])1\s(?P<short>ac)(?=(?:\s(?:[(\[]|(?:of|and|or|in|with|were|was|is|are|at|per|plots?|fields?|farms?|sites?|lots?|parcels?|tracts?)(?!\w))|[,;:)])|\.(?:\s*\Z|\s[A-Z]))"
+        ),
+        "acre",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.,/-])(?!1\s)\d[\d.,]*\s(?P<short>ac)(?=(?:\s(?:[(\[]|(?:of|and|or|in|with|were|was|is|are|at|per|plots?|fields?|farms?|sites?|lots?|parcels?|tracts?)(?!\w))|[,;:)])|\.(?:\s*\Z|\s[A-Z]))"
+        ),
+        "acres",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.,/-])1\s(?P<short>ac\.)(?=(?:\s(?:[(\[]|(?:of|and|or|in|with|were|was|is|are|at|per|plots?|fields?|farms?|sites?|lots?|parcels?|tracts?)(?!\w))|[,;:)]))"
+        ),
+        "acre",
+    ),
+    (
+        re.compile(
+            r"(?<=\d\s)(?P<short>cmol(?:\(\+\)|c)(?:/kg|\skg\s?(?:[-\u2212\u2013]1|\u207b\u00b9)))(?!\w)"
+        ),
+        "centimoles of charge per kilogram",
+    ),
+    (re.compile(r"\d\s?(?:km|m|cm|mm|\u00b5m|\u03bcm|nm)(?P<short>/px)(?!\w)"), " per pixel"),
+    (re.compile(r"(?<![\w.,/-])\d{1,3}(?P<short>-y)(?=-old(?!\w))"), "-year"),
     # rocks, stars, languages and manuscripts (#2979)
     (
         re.compile(
@@ -1725,6 +1797,26 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
             r"|konnte|musste|gab|berichtete|starb|kam|nahm)(?!\w))"
         ),
         "Patientin",
+    ),
+    # water, fields, animals and flight (#2982)
+    (
+        re.compile(
+            r"(?<=\d\s)(?P<short>cmol(?:\(\+\)|c)(?:/kg|\skg\s?(?:[-\u2212\u2013]1|\u207b\u00b9)))(?!\w)"
+        ),
+        "Zentimol Ladung pro Kilogramm",
+    ),
+    (
+        re.compile(
+            r"\b(?:liegt|liegen|lag|lagen|betr\u00e4gt|betragen|betrug|betrugen|ist|sind|war|waren|fielen|fallen|erreicht|erreichte)\s(?P<short>i\.\s?M\.)(?=\s[a-z])"
+        ),
+        "im Mittel",
+    ),
+    (re.compile(r"\b[Aa]d\s(?P<short>lib\.)(?!\w)"), "libitum"),
+    (re.compile(r"(?<=\()(?P<short>m\.\s?k\.)(?=[,)])"), "männlich kastriert"),
+    (re.compile(r"(?<=\()(?P<short>w\.\s?k\.)(?=[,)])"), "weiblich kastriert"),
+    (
+        re.compile(r"\b[Bb]ei\s[\d.,\u2013-]+\s?%\s(?P<short>rel\.\sLF)(?!\w)"),
+        "relativer Luftfeuchte",
     ),
     # rocks, stars, languages and archives (#2979)
     (
@@ -3558,6 +3650,43 @@ _DOCTORS = (
     (r"phil\.\shabil", "phil habil"),
 )
 _BEFORE_THE_LIST = (
+    # a height, before the list reads "u." as "und" (#2982)
+    (
+        re.compile(r"(?:(?<=Meter\s)|(?<=Metern\s)|(?<=\d\sm\s))(?P<short>u\.\s?)(?=NN|NHN)"),
+        "unter ",
+    ),
+    (
+        re.compile(
+            r"(?:(?<=Meter\s)|(?<=Metern\s)|(?<=\d\sm\s))(?P<short>u\.\s?(?:d\.\s?)?M\.)(?!\w)"
+        ),
+        "unter dem Meer",
+    ),
+    (
+        re.compile(r"(?:(?<=Meter\s)|(?<=Metern\s)|(?<=\d\sm\s))(?P<short>u\.\s?GOK)(?!\w)"),
+        "unter Geländeoberkante",
+    ),
+    (
+        re.compile(r"(?:(?<=Meter\s)|(?<=Metern\s)|(?<=\d\sm\s))(?P<short>u\.\s?GOF)(?!\w)"),
+        "unter Geländeoberfläche",
+    ),
+    (
+        re.compile(r"(?:(?<=Meter\s)|(?<=Metern\s)|(?<=\d\sm\s))(?P<short>ü\.\s?GOK)(?!\w)"),
+        "über Geländeoberkante",
+    ),
+    (
+        re.compile(r"(?:(?<=Meter\s)|(?<=Metern\s)|(?<=\d\sm\s))(?P<short>ü\.\s?GOF)(?!\w)"),
+        "über Geländeoberfläche",
+    ),
+    (
+        re.compile(
+            r"(?:(?<=Meter\s)|(?<=Metern\s)|(?<=\d\sm\s))(?P<short>\u00fc\.\s?(?:Gr|G)\.)(?!\w)"
+        ),
+        "über Grund",
+    ),
+    (
+        re.compile(r"(?:(?<=Meter\s)|(?<=Metern\s)|(?<=\d\sm\s))(?P<short>\u00fc\.\s?PN)(?!\w)"),
+        "über Pegelnull",
+    ),
     # before the list reads "Lat.", "germ." and "Nr." (#2979)
     (
         re.compile(
