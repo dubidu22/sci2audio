@@ -176,7 +176,30 @@ _TIME_SIGNATURE = {
 }
 
 
+# "The waltz is in 3/4 and the jig in 6/8." (#2988)
+_A_PIECE = re.compile(
+    r"\b(?:[Ww]altz|[Jj]ig|[Mm]inuet|march|[Mm]azurka|[Pp]olonaise|[Ss]cherzo|[Gg]igue|[Ss]arabande"
+    r"|[Rr]ondo|[Pp]iece|[Ss]ong|[Mm]elody|[Rr]hythm|[Tt]empo)\b"
+)
+_IN_BEATS = re.compile(
+    r"\b(?:in|to|from|into)\s(?P<n>[2-9]|1[0-2])/(?P<d>4|8)(?=\s*[.,;:)]|\s(?:and|to|in\sbar|at|with)\s)"
+)
+
+_AT_A_TEMPO = re.compile(r"\sat\s(?:[\u2669\u266a]|quarter\snote|eighth\snote)")
+
+
+def _pieces(text: str) -> Iterator[Candidate]:
+    for match in _IN_BEATS.finditer(text):
+        if _AT_A_TEMPO.match(text, match.end()) or _A_PIECE.search(
+            text, max(0, match.start() - 60), match.start()
+        ):
+            said = f"{_BEATS['en'][int(match['n'])]}-{_BEAT['en'][match['d']]}"
+            yield Candidate(match.start("n"), match.end("d"), said, "a time signature")
+
+
 def time_signatures(text: str, language: str) -> Iterator[Candidate]:
+    if language == "en":
+        yield from _pieces(text)
     for match in _TIME_SIGNATURE[language].finditer(text):
         said = f"{_BEATS[language][int(match['n'])]}-{_BEAT[language][match['d']]}"
         said += "-" if match["gap"] else ""

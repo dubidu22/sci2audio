@@ -1090,6 +1090,12 @@ declined = true
 ends_before_opener = true
 
 [[abbreviation]]
+printed = ["vorind."]
+reads = "vorindustriell"
+before = "anything"
+declined = true
+
+[[abbreviation]]
 printed = ["durchschn."]
 reads = "durchschnittlich"
 before = "anything"

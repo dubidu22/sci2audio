@@ -337,6 +337,124 @@ _A_WORD_OF_IT = (
     r"(?P<short>{name}\.)(?=\s(?!(?:and|or|of|is|was|by|in|at|to|from|long|north|south)(?!\w))[a-z])"
 )
 _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
+    # climate, music, art and sport (#2988)
+    (re.compile(r"(?:\A|[.!?]\s)(?P<short>Op\.)(?=\s?\d)"), "Opus"),
+    (re.compile(r"(?<!\w)(?P<short>\u266a\s?=\s?)(?=\d)"), "eighth note equals "),
+    (re.compile(r"(?<![\w.])(?P<short>rel\.)(?=\sto\s(?:\d|the\s))"), "relative"),
+    (re.compile(r"(?<![\w.])(?P<short>pre-ind\.)(?=\s[a-z])"), "pre-industrial"),
+    (
+        re.compile(
+            r"\b(?:[Ss]igned|dated|inscribed|inscr\.)(?:\s(?:and|&)\s\w+)?\s(?P<short>l\.\s?r\.)(?=\s[a-z(\d\u2669\u266a]|\s?\[[^\]]*\]\s?[a-z(\d,;\u2669\u266a]|[,;:)])"
+        ),
+        "lower right",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Ss]igned|dated|inscribed|inscr\.)(?:\s(?:and|&)\s\w+)?\s(?P<short>l\.\s?r\.\s)(?=['\u2018\u201c])"
+        ),
+        "lower right ",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Ss]igned|dated|inscribed|inscr\.)(?:\s(?:and|&)\s\w+)?\s(?P<short>l\.\s?r)(?=\.\s*(?:\[[^\]]*\]\s*)?(?:\Z|[A-Z]))"
+        ),
+        "lower right",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Ss]igned|dated|inscribed|inscr\.)(?:\s(?:and|&)\s\w+)?\s(?P<short>l\.\s?l\.)(?=\s[a-z(\d\u2669\u266a]|\s?\[[^\]]*\]\s?[a-z(\d,;\u2669\u266a]|[,;:)])"
+        ),
+        "lower left",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Ss]igned|dated|inscribed|inscr\.)(?:\s(?:and|&)\s\w+)?\s(?P<short>l\.\s?l\.\s)(?=['\u2018\u201c])"
+        ),
+        "lower left ",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Ss]igned|dated|inscribed|inscr\.)(?:\s(?:and|&)\s\w+)?\s(?P<short>l\.\s?l)(?=\.\s*(?:\[[^\]]*\]\s*)?(?:\Z|[A-Z]))"
+        ),
+        "lower left",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Ss]igned|dated|inscribed|inscr\.)(?:\s(?:and|&)\s\w+)?\s(?P<short>u\.\s?r\.)(?=\s[a-z(\d\u2669\u266a]|\s?\[[^\]]*\]\s?[a-z(\d,;\u2669\u266a]|[,;:)])"
+        ),
+        "upper right",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Ss]igned|dated|inscribed|inscr\.)(?:\s(?:and|&)\s\w+)?\s(?P<short>u\.\s?r\.\s)(?=['\u2018\u201c])"
+        ),
+        "upper right ",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Ss]igned|dated|inscribed|inscr\.)(?:\s(?:and|&)\s\w+)?\s(?P<short>u\.\s?r)(?=\.\s*(?:\[[^\]]*\]\s*)?(?:\Z|[A-Z]))"
+        ),
+        "upper right",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Ss]igned|dated|inscribed|inscr\.)(?:\s(?:and|&)\s\w+)?\s(?P<short>u\.\s?l\.)(?=\s[a-z(\d\u2669\u266a]|\s?\[[^\]]*\]\s?[a-z(\d,;\u2669\u266a]|[,;:)])"
+        ),
+        "upper left",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Ss]igned|dated|inscribed|inscr\.)(?:\s(?:and|&)\s\w+)?\s(?P<short>u\.\s?l\.\s)(?=['\u2018\u201c])"
+        ),
+        "upper left ",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Ss]igned|dated|inscribed|inscr\.)(?:\s(?:and|&)\s\w+)?\s(?P<short>u\.\s?l)(?=\.\s*(?:\[[^\]]*\]\s*)?(?:\Z|[A-Z]))"
+        ),
+        "upper left",
+    ),
+    (re.compile(r"(?:[(,]\s?)(?P<short>b/w)(?=\s?[,;)])"), "black and white"),
+    (
+        re.compile(
+            r"\b(?:[Aa]n?|[Tt]he|\d+|[Ii]n)\s(?P<short>b/w)(?=\s(?:films?|photos?|photographs?|photography|prints?|images?|movies?|pictures?|plates?|illustrations?|version|footage)(?!\w))"
+        ),
+        "black and white",
+    ),
+    (re.compile(r"\((?P<short>dir\.\s)(?=[A-Z]\.|[A-Z][a-z]+\s[A-Z])"), "directed by "),
+    (re.compile(r"\((?P<short>dir\.)(?=\sby\s[A-Z])"), "directed"),
+    (re.compile(r"(?<=\d\s)(?P<short>ff\.)(?=,\s\d+\s?[\u00d7x]\s?\d)"), "folios"),
+    (
+        re.compile(
+            r"\b(?:scored|added|averaged|won\sby|lost\sby)\s\d+(?:\.\d+)?\s(?P<short>pts\.)(?=\s[a-z(\d\u2669\u266a]|\s?\[[^\]]*\]\s?[a-z(\d,;\u2669\u266a]|[,;:)])"
+        ),
+        "points",
+    ),
+    (
+        re.compile(
+            r"\b(?:scored|added|averaged|won\sby|lost\sby)\s\d+(?:\.\d+)?\s(?P<short>pts)(?=\.\s*(?:\[[^\]]*\]\s*)?(?:\Z|[A-Z]))"
+        ),
+        "points",
+    ),
+    (
+        re.compile(
+            r"(?<=\d\s)(?P<short>rebs\.)(?=\s[a-z(\d\u2669\u266a]|\s?\[[^\]]*\]\s?[a-z(\d,;\u2669\u266a]|[,;:)])"
+        ),
+        "rebounds",
+    ),
+    (re.compile(r"(?<=\d\s)(?P<short>rebs)(?=\.\s*(?:\[[^\]]*\]\s*)?(?:\Z|[A-Z]))"), "rebounds"),
+    (
+        re.compile(
+            r"(?<=\d\s)(?P<short>asts\.)(?=\s[a-z(\d\u2669\u266a]|\s?\[[^\]]*\]\s?[a-z(\d,;\u2669\u266a]|[,;:)])"
+        ),
+        "assists",
+    ),
+    (re.compile(r"(?<=\d\s)(?P<short>asts)(?=\.\s*(?:\[[^\]]*\]\s*)?(?:\Z|[A-Z]))"), "assists"),
+    (re.compile(r"(?<=\d\s)(?P<short>pts\.)(?=,\s\d+\s(?:reb|ast))"), "points"),
+    (re.compile(r"(?<![\w/])(?<!\d\s)(?P<short>w/)(?=\s[+\u2212-]\d)"), "with"),
+    (re.compile(r"(?<![\w.])(?P<short>Bft)(?=\s(?:\d|1[0-2])(?!\d))"), "Beaufort"),
+    (re.compile(r"(?<=\d\s)(?P<short>Bft)(?!\w)"), "Beaufort"),
+    (re.compile(r"(?<=\d)(?P<short>\s(?:E|en|En)%)(?!\w|\s?\[)"), " energy percent"),
     # studies, workshops and regiments (#2986)
     (re.compile(r"(?<!\w)(?P<short>Mage)(?=\s?[=(])"), "M age"),
     (re.compile(r"(?<!\w)(?P<short>SDage)(?=\s?[=(])"), "SD age"),
@@ -1968,6 +2086,92 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
     ),
     (re.compile(r"\bq\.\s\d{1,3},\s(?P<short>a\.)(?=\s\d)"), "Artikel"),
     (re.compile(r"\bq\.\s\d{1,3},\s(?P<short>aa\.)(?=\s\d)"), "Artikel"),
+    # climate, music, art and sport (#2988)
+    (re.compile(r"(?<!\w)(?P<short>\u2669)(?=\s?=\s?\d|\sgleich\s\d)"), "Viertelnote"),
+    (re.compile(r"(?<!\w)(?P<short>\u266a)(?=\s?=\s?\d|\sgleich\s\d)"), "Achtelnote"),
+    (re.compile(r"(?<=\d\sUhr\s)(?P<short>OZ)(?!\w)"), "Ortszeit"),
+    (re.compile(r"(?<![\w.])(?P<short>Bft)(?=\s(?:\d|1[0-2])(?!\d))"), "Beaufort"),
+    (re.compile(r"(?<=\d)(?P<short>\s(?:E|En)%)(?!\w|\s?\[)"), " Energieprozent"),
+    (
+        re.compile(
+            r"\b(?:an|in|mit|nach|von)\s\d\s(?P<short>Tg\./Wo\.)(?=\s[a-z(\d\u2669\u266a]|\s?\[[^\]]*\]\s?[a-z(\d,;\u2669\u266a]|[,;:)])"
+        ),
+        "Tagen pro Woche",
+    ),
+    (
+        re.compile(
+            r"\b(?:an|in|mit|nach|von)\s\d\s(?P<short>Tg\./Wo)(?=\.\s*(?:\[[^\]]*\]\s*)?(?:\Z|[A-Z]))"
+        ),
+        "Tagen pro Woche",
+    ),
+    (
+        re.compile(
+            r"(?<!\ban\s)(?<!\bin\s)(?<!\bmit\s)(?<!\bnach\s)(?<!\bvon\s)\b[2-7]\s(?P<short>Tg\./Wo\.)(?=\s[a-z(\d\u2669\u266a]|\s?\[[^\]]*\]\s?[a-z(\d,;\u2669\u266a]|[,;:)])"
+        ),
+        "Tage pro Woche",
+    ),
+    (
+        re.compile(
+            r"(?<!\ban\s)(?<!\bin\s)(?<!\bmit\s)(?<!\bnach\s)(?<!\bvon\s)\b[2-7]\s(?P<short>Tg\./Wo)(?=\.\s*(?:\[[^\]]*\]\s*)?(?:\Z|[A-Z]))"
+        ),
+        "Tage pro Woche",
+    ),
+    (
+        re.compile(
+            r"\d(?P<short>\s?x/Wo\.)(?=\s[a-z(\d\u2669\u266a]|\s?\[[^\]]*\]\s?[a-z(\d,;\u2669\u266a]|[,;:)])"
+        ),
+        " mal pro Woche",
+    ),
+    (re.compile(r"\d(?P<short>\s?x/Wo)(?=\.\s*(?:\[[^\]]*\]\s*)?(?:\Z|[A-Z]))"), " mal pro Woche"),
+    (
+        re.compile(r"(?<![\w.])(?P<short>rest\.)(?=\s(?:\d{1,2}\.\s?\d{1,2}\.\s?)?1\d\d\d(?!\d))"),
+        "restauriert",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>umgeb\.)(?=\s(?:\d{1,2}\.\s?\d{1,2}\.\s?)?1\d\d\d(?!\d))"),
+        "umgebaut",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>Erb\.)(?=\s(?:\d{1,2}\.\s?\d{1,2}\.\s?)?1\d\d\d(?!\d))"),
+        "Erbaut",
+    ),
+    (
+        re.compile(
+            r"\b1\d\d\d\s(?P<short>zerst\.)(?=\s[a-z(\d\u2669\u266a]|\s?\[[^\]]*\]\s?[a-z(\d,;\u2669\u266a]|[,;:)])"
+        ),
+        "zerstört",
+    ),
+    (re.compile(r"\b1\d\d\d\s(?P<short>zerst)(?=\.\s*(?:\[[^\]]*\]\s*)?(?:\Z|[A-Z]))"), "zerstört"),
+    (re.compile(r"(?<=\u00d6l)(?P<short>/(?:Lw|Lwd|Leinw)\.)(?!\w)"), " auf Leinwand"),
+    (re.compile(r"\bauf\s(?P<short>Leinw\.)(?!\w)"), "Leinwand"),
+    (
+        re.compile(
+            r"\b(?:Aquarell|Kreide|Bleistift|Tusche|Gouache|Kohle|Pastell|\u00d6l|Feder|Tempera)\sauf\s(?P<short>Pap\.)(?!\w)"
+        ),
+        "Papier",
+    ),
+    (re.compile(r"(?<![\w/])(?P<short>s/w)(?=\s?[,;)])"), "schwarz-weiß"),
+    (
+        re.compile(
+            r"(?<![\w/])(?P<short>s/w)(?=-(?:Foto|Film|Bild|Abb|Aufnahme|Kopie|Druck|Version|Fernseh)\w*)"
+        ),
+        "Schwarz-Weiß",
+    ),
+    (
+        re.compile(
+            r"\bden\s(?P<short>T\.)(?=\s\d{1,3}(?:[^.;!?]|\bT\.|\d\.(?=\s[a-zS])){0,50}?\b(?:Satz(?:es)?|Oboen?|Fl\u00f6ten?|Horn|H\u00f6rner|Klarinetten?|Fagott|Trompeten?|Pauken?|Celli|Bratschen?|Violinen?)(?!\w))"
+        ),
+        "Takten",
+    ),
+    (
+        re.compile(
+            r"(?<!\bden\s)(?<![\w.])(?P<short>T\.)(?=\s\d{1,3}(?:[^.;!?]|\bT\.|\d\.(?=\s[a-zS])){0,50}?\b(?:Satz(?:es)?|Oboen?|Fl\u00f6ten?|Horn|H\u00f6rner|Klarinetten?|Fagott|Trompeten?|Pauken?|Celli|Bratschen?|Violinen?)(?!\w))"
+        ),
+        "Takt",
+    ),
+    (re.compile(r"\d\s(?:[kMG]?t|[GTP]g)\sCO[2\u2082](?P<short>e)(?!\w)"), "-Äquivalente"),
+    (re.compile(r"(?<![\w.])(?P<short>sign\.)(?=\s(?:[ou]\.\s?[rl]\.|unten|oben))"), "signiert"),
+    (re.compile(r"(?<![\w.])(?P<short>bez\.)(?=\s(?:[ou]\.\s?[rl]\.|oben|unten))"), "bezeichnet"),
     # studies, workshops and regiments (#2986)
     (re.compile(r"(?<!\w)(?P<short>MAlter)(?=\s?[=(])"), "M Alter"),
     (re.compile(r"(?<!\w)(?P<short>SDAlter)(?=\s?[=(])"), "SD Alter"),
@@ -3848,6 +4052,80 @@ _DOCTORS = (
     (r"phil\.\shabil", "phil habil"),
 )
 _BEFORE_THE_LIST = (
+    # where a picture is signed, before the list reads "u." as "und" (#2988)
+    (re.compile(r"(?<![\w.])(?P<short>Sign\.\s(?:u\.|und)\sdat\.)(?!\w)"), "Signiert und datiert"),
+    (
+        re.compile(
+            r"\b(?:[Ss]igniert|[Ss]ign\.|[Dd]atiert|[Dd]at\.|[Bb]ezeichnet|[Bb]ez\.)\s(?P<short>u\.\s?r\.)(?=\s[a-z(\d\u2669\u266a]|\s?\[[^\]]*\]\s?[a-z(\d,;\u2669\u266a]|[,;:)])"
+        ),
+        "unten rechts",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Ss]igniert|[Ss]ign\.|[Dd]atiert|[Dd]at\.|[Bb]ezeichnet|[Bb]ez\.)\s(?P<short>u\.\s?r\.\s)(?=[\u201e\u201a\u00bb])"
+        ),
+        "unten rechts ",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Ss]igniert|[Ss]ign\.|[Dd]atiert|[Dd]at\.|[Bb]ezeichnet|[Bb]ez\.)\s(?P<short>u\.\s?r)(?=\.\s*(?:\[[^\]]*\]\s*)?(?:\Z|[A-Z]))"
+        ),
+        "unten rechts",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Ss]igniert|[Ss]ign\.|[Dd]atiert|[Dd]at\.|[Bb]ezeichnet|[Bb]ez\.)\s(?P<short>u\.\s?l\.)(?=\s[a-z(\d\u2669\u266a]|\s?\[[^\]]*\]\s?[a-z(\d,;\u2669\u266a]|[,;:)])"
+        ),
+        "unten links",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Ss]igniert|[Ss]ign\.|[Dd]atiert|[Dd]at\.|[Bb]ezeichnet|[Bb]ez\.)\s(?P<short>u\.\s?l\.\s)(?=[\u201e\u201a\u00bb])"
+        ),
+        "unten links ",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Ss]igniert|[Ss]ign\.|[Dd]atiert|[Dd]at\.|[Bb]ezeichnet|[Bb]ez\.)\s(?P<short>u\.\s?l)(?=\.\s*(?:\[[^\]]*\]\s*)?(?:\Z|[A-Z]))"
+        ),
+        "unten links",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Ss]igniert|[Ss]ign\.|[Dd]atiert|[Dd]at\.|[Bb]ezeichnet|[Bb]ez\.)\s(?P<short>o\.\s?r\.)(?=\s[a-z(\d\u2669\u266a]|\s?\[[^\]]*\]\s?[a-z(\d,;\u2669\u266a]|[,;:)])"
+        ),
+        "oben rechts",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Ss]igniert|[Ss]ign\.|[Dd]atiert|[Dd]at\.|[Bb]ezeichnet|[Bb]ez\.)\s(?P<short>o\.\s?r\.\s)(?=[\u201e\u201a\u00bb])"
+        ),
+        "oben rechts ",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Ss]igniert|[Ss]ign\.|[Dd]atiert|[Dd]at\.|[Bb]ezeichnet|[Bb]ez\.)\s(?P<short>o\.\s?r)(?=\.\s*(?:\[[^\]]*\]\s*)?(?:\Z|[A-Z]))"
+        ),
+        "oben rechts",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Ss]igniert|[Ss]ign\.|[Dd]atiert|[Dd]at\.|[Bb]ezeichnet|[Bb]ez\.)\s(?P<short>o\.\s?l\.)(?=\s[a-z(\d\u2669\u266a]|\s?\[[^\]]*\]\s?[a-z(\d,;\u2669\u266a]|[,;:)])"
+        ),
+        "oben links",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Ss]igniert|[Ss]ign\.|[Dd]atiert|[Dd]at\.|[Bb]ezeichnet|[Bb]ez\.)\s(?P<short>o\.\s?l\.\s)(?=[\u201e\u201a\u00bb])"
+        ),
+        "oben links ",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Ss]igniert|[Ss]ign\.|[Dd]atiert|[Dd]at\.|[Bb]ezeichnet|[Bb]ez\.)\s(?P<short>o\.\s?l)(?=\.\s*(?:\[[^\]]*\]\s*)?(?:\Z|[A-Z]))"
+        ),
+        "oben links",
+    ),
     # "Vertrag v. 24. Okt. 1648" (#2986)
     (
         re.compile(
@@ -4521,6 +4799,57 @@ _NO_AGE = re.compile(r"\d;(?:1[2-9]|[2-9]\d)(?!\d)|\d;\d\d?\s(?:points?|Punkten?
 _TO_AGE = re.compile(r"\b(?:von|bis|mit|ab|nach|unter|über|zwischen|und)\s\Z")
 
 
+# the strings of a score: "2 vlns., vla., vc.", "2 Vl., Va., Vc. und Kb." (#2988)
+_STRINGS: dict[str, tuple[re.Pattern[str], dict[str, str]]] = {
+    "en": (
+        re.compile(
+            r"(?P<n>(?<![\w.,])\d\s)?(?<![\w.])(?P<short>vlns?\.?|vns?\.?|vlas?\.?|vcs?\.?|db\.?)"
+            r"(?=\s*(?P<next>[,;:)&]|\Z|and\s|II?(?!\w)))"
+        ),
+        {
+            "vl": "violin",
+            "vn": "violin",
+            "vln": "violin",
+            "vla": "viola",
+            "vc": "cello",
+            "db": "double bass",
+        },
+    ),
+    "de": (
+        re.compile(
+            r"(?P<n>(?<![\w.,])\d\s)?(?<![\w.])(?P<short>(?:Vln|Vl|Vla|Va|Vc|Kb)\.)"
+            r"(?=\s*(?P<next>[,;:)&]|\Z|und\s|u\.\s|sowie\s|II?(?!\w)|geschrieben))"
+        ),
+        {
+            **{"vl": "Violine", "vln": "Violine", "vla": "Viola", "va": "Viola"},
+            **{"vc": "Violoncello", "kb": "Kontrabass"},
+        },
+    ),
+}
+_MORE_STRINGS = {"Violoncello": "Violoncelli", "Kontrabass": "Kontrab\u00e4sse", "Viola": "Violen"}
+
+
+def _strings(text: str, language: str) -> Iterator[ShortForm]:
+    """The strings where two different ones are printed: "vc." alone may be anything."""
+    pattern, names = _STRINGS[language]
+    found: list[tuple[re.Match[str], str]] = []
+    for match in pattern.finditer(text):
+        letters = match["short"].rstrip(".").lower()
+        found.append((match, names.get(letters.rstrip("s")) or names["vl"]))
+    if len({name for _, name in found}) < 2 and not re.search(r"\bvln\.?\sII?(?!\w)", text):
+        return
+    for match, name in found:
+        many = (match["n"] or "1").strip() != "1"
+        if many:
+            name = _MORE_STRINGS.get(name, name + ("s" if language == "en" else "n"))
+        # the full stop that ends the text stays; one before "I" would, with its space outside
+        start, end = match.span("short")
+        if (match["next"] or "").startswith("I"):
+            yield ShortForm(start, match.start("next"), f"{name} ")
+        else:
+            yield ShortForm(start, end - (not match["next"] and text[end - 1] == "."), name)
+
+
 def _ages(text: str, language: str) -> Iterator[ShortForm]:
     if ";" not in text or not _OF_AGE.search(text) or _NO_AGE.search(text):
         return
@@ -4577,6 +4906,7 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
     if language in ("en", "de"):
         found += _spaced_ratios(text, language)
         found += _ages(text, language)
+        found += _strings(text, language)
         found += _settled_units(text, language)
         found += _hyphens_read_to(text, language)
         for match in _SECTIONS.finditer(text):

@@ -743,6 +743,11 @@ plural = "millimetres of mercury"
 region.US = { singular = "millimeter of mercury", plural = "millimeters of mercury" }
 
 [[unit]]
+printed = ["dbar"]
+singular = "decibar"
+plural = "decibars"
+
+[[unit]]
 printed = ["mbar"]
 singular = "millibar"
 plural = "millibars"
