@@ -15016,6 +15016,37 @@ expected = [
 ]
 
 [[case]]
+id = "en-years-after-a-sign-read-about"
+audit = 0
+issue = 2860
+language = "en"
+goal = "A 'y' after a number behind a sign read as about is years, as it is after the printed word; before a sum or a noun it stays as printed (#2860)."
+blocks = [
+    { kind = "paragraph", text = "Follow-up was ~3.5y." },
+    { kind = "paragraph", text = "Follow-up was ~3.5 y, then ended." },
+    { kind = "paragraph", text = "It lasted ≈3y." },
+    { kind = "paragraph", text = "The mean is ∼ 2 y (Lee, 2019)." },
+    { kind = "paragraph", text = "A⇐3.5y" },
+    { kind = "paragraph", text = "Here x ~ 3 y + 2." },
+    { kind = "paragraph", text = "It is ~3 y values." },
+    { kind = "paragraph", text = "We set z = 3y." },
+    { kind = "paragraph", text = "A ~1y delay was seen." },
+    { kind = "paragraph", text = "Is x ≥ 3.5y?" },
+]
+expected = [
+    "Follow-up was about 3.5 years.",
+    "Follow-up was about 3.5 years, then ended.",
+    "It lasted approximately 3 years.",
+    "The mean is about 2 years.",
+    "A is implied by 3.5 years",
+    "Here x about 3 y + 2.",
+    "It is about 3 y values.",
+    "We set z equals 3y.",
+    "A about 1y delay was seen.",
+    "Is x greater than or equal to 3.5y?",
+]
+
+[[case]]
 id = "music-wards-words-and-weather"
 audit = 0
 issue = 2958
