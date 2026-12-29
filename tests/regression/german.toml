@@ -13339,6 +13339,23 @@ expected = [
 ]
 
 [[case]]
+id = "de-no-year-before-a-hyphen-and-a-decimal"
+audit = 0
+issue = 2860
+language = "de"
+goal = "A number before a glued hyphen and a decimal is no year and stays as printed; a range of years and a decimal after a comma are read (#2860)."
+blocks = [
+    { kind = "paragraph", text = "Das war im 1500-1,0 so." },
+    { kind = "paragraph", text = "Von 1500-1998 galt das." },
+    { kind = "paragraph", text = "Seit 1500, 1,5 Meter hoch." },
+]
+expected = [
+    "Das war im 1500-1,0 so.",
+    "Von 15 hundert bis 19 hundert 98 galt das.",
+    "Seit 15 hundert, 1 Komma 5 Meter hoch.",
+]
+
+[[case]]
 id = "de-beside-citations-links-and-accents"
 audit = 0
 issue = 2860

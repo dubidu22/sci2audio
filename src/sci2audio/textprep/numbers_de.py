@@ -1092,10 +1092,11 @@ def _thousands(
 
 # --- N-de-3 years ----------------------------------------------------------------------------
 # not before a ratio or a decimal, printed or read ("1234:1" is "1234 zu 1" after the first
-# run, "1687,5" is "1687 Komma 5": a year has no decimal part, #2127)
+# run, "1687,5" is "1687 Komma 5": a year has no decimal part, #2127), nor before a hyphen and
+# a decimal ("1500-1,0", #2860)
 _YEAR = re.compile(
     r"(?<![^\WxX])(?<![,/:^\u2212-])" + STOP_DE + r"(?P<year>1[1-9]\d\d)(?P<er>er)?"
-    r"(?![^\WxX]|/|:(?!=)|[.,]\d|\s+zu\s+[.,]?\d|\s+" + _DECIMAL_WORD + r"\s+\d)"
+    r"(?![^\WxX]|/|:(?!=)|[.,]\d|-\d+,\d|\s+zu\s+[.,]?\d|\s+" + _DECIMAL_WORD + r"\s+\d)"
 )
 _DECADE = re.compile(
     r"(?<![^\WxX])(?<![,/:^\u2212])" + STOP_DE + r"(?P<year>1[1-9]\d0)er(?![^\W\d_])"
