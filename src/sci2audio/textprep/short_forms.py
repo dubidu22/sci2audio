@@ -100,6 +100,16 @@ _AND_MORE = (
 )
 # a leaf's front or back: "12r", "13v"
 _LEAF = r"\d{1,3}[rv](?!\w)"
+_PER_KILOGRAM_EN = r"(?:/kg|\bper\skilogram)\s"
+_KEPT_EN = (
+    r"(?:[Ss]tirred|[Ii]ncubated|[Kk]ept|[Ss]tored|[Hh]eld|[Dd]ried|[Ll]eft|[Cc]ooled|[Ww]armed"
+    r"|[Tt]hawed|[Ff]ixed|[Ww]ashed|[Ss]haken|[Bb]locked|[Pp]erformed|[Ii]ncubation|[Ss]torage"
+    r"|h|min|hours?|minutes?|overnight)"
+)
+_KEPT_DE = (
+    r"(?:h|min|Std\.?|Stunden?|Minuten?|Tage?|Nacht|[Ll]agerung|[Ii]nkubation|Reaktion|R\u00fchren"
+    r"|Trocknen|ger\u00fchrt|inkubiert|gelagert|getrocknet|aufbewahrt|abgek\u00fchlt)"
+)
 _DOSED = (
     r"(?<![\w.,])\d[\d.,]*\s?(?:m?g|[\u00b5\u03bcm]cg|[\u00b5\u03bc]g|mL|ml|IU|units?|tablets?)\s"
 )
@@ -194,6 +204,11 @@ _SUN, _EARTH = r"[\u2609\u2299]", r"\u2295"
 _SUNS = {
     language: (
         *_SUN_BEFORE_A_STAR[language],
+        # "in units of M\u2609": the sign alone, as astronomers say it (#3088)
+        (
+            re.compile(rf"(?<![\w.,])(?<!\d\s)[MRL](?P<short>{_SUN})(?![\w(])"),
+            " sun" if language == "en" else " Sonne",
+        ),
         # "1 M\u2609 = 1.99 \u00d7 10\u00b3\u2070 kg", "5 M\u2295" (#3056)
         *(
             (re.compile(rf"(?<![\d.,])1(?P<short>\s?{letter}{body})(?!\w)"), f" {one}")
@@ -2299,6 +2314,28 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
     ),
     # "stirred at r.t.", "the melting pt.", "see st. 3" (#2918)
     (re.compile(r"\b(?:at|to|from|below|above)\s(?P<short>r\.\s?t\.)(?!\w)"), "room temperature"),
+    # "stirred at RT for 2 h", "10 mg/kg b.w.", "p.o. or i.v. daily" (#3088)
+    (
+        re.compile(rf"\b{_KEPT_EN}\b[^.;()]{{0,40}}?\s(?:at|to)\s(?P<short>RT|rt)(?!\w)"),
+        "room temperature",
+    ),
+    (
+        re.compile(
+            r"\b(?:at|to)\s(?P<short>RT|rt)(?=\sovernight|\sfor\s\d[\d.\u2013-]*\s?(?:h|min|d|hours?"
+            r"|minutes?|days?)(?!\w)|\s\(\d)"
+        ),
+        "room temperature",
+    ),
+    (re.compile(rf"{_PER_KILOGRAM_EN}(?P<short>b\.\s?w\.)(?=\s[a-z(\d]|[,;)])"), "body weight"),
+    (re.compile(rf"{_PER_KILOGRAM_EN}(?P<short>b\.\s?w)(?=\.(?:\s*\Z|\s[A-Z]))"), "body weight"),
+    (re.compile(rf"{_PER_KILOGRAM_EN}(?P<short>bw|BW)(?!\w)"), "body weight"),
+    (
+        re.compile(
+            r"(?<!\w)(?:p\.\s?o\.|i\.\s?p\.|s\.\s?c\.|i\.\s?m\.|orally|by\smouth|intraperitoneally"
+            r"|subcutaneously)\s(?:or|and)\s(?P<short>i\.\s?v\.)(?=\s[a-z(]|[,;)])"
+        ),
+        "intravenously",
+    ),
     (
         re.compile(r"\b(?:[Mm]elting|[Bb]oiling|[Ff]reezing|[Ff]lash)\s(?P<short>pt\.)(?!\w)"),
         "point",
@@ -3887,7 +3924,19 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
         re.compile(r"(?:/kg|\bpro\sKilogramm)\s(?P<short>KG/(?:Tag|d))(?!\w)"),
         "K\u00f6rpergewicht pro Tag",
     ),
-    (re.compile(r"(?:/kg|\bpro\sKilogramm)\s(?P<short>KG)(?![\w/])"), "K\u00f6rpergewicht"),
+    (re.compile(r"(?:/kg|\bpro\sKilogramm)\s(?P<short>KGW?)(?![\w/])"), "K\u00f6rpergewicht"),
+    # "2 h bei RT ger\u00fchrt" (#3088)
+    (
+        re.compile(rf"\b{_KEPT_DE}\b[^.;()]{{0,40}}?\s(?:bei|auf)\s(?P<short>RT)(?!\w)"),
+        "Raumtemperatur",
+    ),
+    (
+        re.compile(
+            r"\bbei\s(?P<short>RT)(?=\s(?:\u00fcber\sNacht|f\u00fcr\s\d|\(\d|[a-z\u00e4\u00f6\u00fc]{0,12}"
+            r"(?:ger\u00fchrt|inkubiert|gelagert|getrocknet|aufbewahrt)\b))"
+        ),
+        "Raumtemperatur",
+    ),
     (re.compile(r"\b(?:in|auf)\s[2-9]\s(?P<short>ED)(?!\w)"), "Einzeldosen"),
     (
         re.compile(
@@ -4629,7 +4678,11 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"(?<![\w.])(?P<short>WS|WiSe)(?=\s\d\d/\d\d(?![\d/]))"), "Wintersemester"),
     (re.compile(r"(?<=\b[Ii]m\s)(?P<short>SS|SoSe)(?=\s\d\d(?![\d/]))"), "Sommersemester"),
     (
-        re.compile(r"(?P<short>(?<=\b[Ii]m\s)SS|(?<![\w.])SoSe)(?=\s(?:19|20)\d\d)"),
+        # "WS 2019/20, SS 2020": from 2000 on it is no other SS (#3088)
+        re.compile(
+            r"(?P<short>(?<=\b[Ii]m\s)SS|(?<![\w.])(?:SoSe|(?<!\b[Dd]ie\s)(?<!\b[Dd]er\s)SS(?=\s20)))"
+            r"(?=\s(?:19|20)\d\d(?!\d))"
+        ),
         "Sommersemester",
     ),
     (re.compile(r"(?<=\bTyp-)(?P<short>I)(?=-[A-ZÄÖÜ])"), "1"),

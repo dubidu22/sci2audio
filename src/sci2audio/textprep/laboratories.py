@@ -29,7 +29,10 @@ _SPUN = re.compile(
 
 ENGLISH: tuple[Rule, ...] = (
     (re.compile(r"\d\s?[m\u00b5\u03bc]?g/kg\s\((?P<short>p\.\s?o\.)(?=\))"), "by mouth"),
-    (re.compile(r"\d\s?M[\u2609\u2299]\s(?P<short>yr\u207b\u00b9|yr-1|/\s?yr)(?!\w)"), "per year"),
+    (
+        re.compile(r"\d\s?M[\u2609\u2299]\s(?P<short>yr\u207b\u00b9|yr[-\u2212]1|/\s?yr)(?!\w)"),
+        "per year",
+    ),
     (re.compile(r"\d(?P<short>\s?RJ)(?!\w)"), " Jupiter radii"),
     (
         re.compile(rf"{_FREE}(?P<short>RA)(?=:?\s\d\d\s?h(?!\w)|:?\s\d\d:\d\d:\d\d)"),

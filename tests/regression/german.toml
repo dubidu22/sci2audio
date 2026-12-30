@@ -16358,3 +16358,26 @@ expected = [
     "Es kostete etwa 5 Dollar pro Stück.",
     "Wir zahlten kleiner als 300 Euro dafür.",
 ]
+
+[[case]]
+id = "de-absaetze-sonnenmassen-und-semester"
+audit = 0
+issue = 3088
+language = "de"
+goal = "A statute's paragraph after its section, the Sun's sign, 'RT' beside laboratory words and 'SS 2020' are read in words"
+blocks = [
+    { kind = "paragraph", text = "Nach § 280 I BGB und § 280 I S. 1 BGB haftet er." },
+    { kind = "paragraph", text = "Der Anspruch aus §§ 280 I 1, 241 II BGB besteht." },
+    { kind = "paragraph", text = "Nach Art. 2 I GG gilt es, in Art. 2 II wird es gezeigt." },
+    { kind = "paragraph", text = "Ein Stern von 1,4 M⊙ kollabiert." },
+    { kind = "paragraph", text = "Es wurde 2 h bei RT gerührt." },
+    { kind = "paragraph", text = "Kurse im WS 2019/20 und SS 2020 fielen aus." },
+]
+expected = [
+    "Nach § 280 Absatz 1 BGB und § 280 Absatz 1 Satz 1 BGB haftet er.",
+    "Der Anspruch aus Paragrafen 280 Absatz 1 Satz 1, 241 Absatz 2 BGB besteht.",
+    "Nach Artikel 2 Absatz 1 GG gilt es, in Artikel 2 II wird es gezeigt.",
+    "Ein Stern von 1 Komma 4 Sonnenmassen kollabiert.",
+    "Es wurde 2 Stunden bei Raumtemperatur gerührt.",
+    "Kurse im Wintersemester 2019/20 und Sommersemester 2020 fielen aus.",
+]
