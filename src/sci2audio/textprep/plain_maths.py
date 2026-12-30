@@ -18,7 +18,7 @@ _WORDS = {
     "en": {
         **{"times": " times ", "over": " over ", "power": " to the power of ", "minus": "minus "},
         **{
-            "transpose": " transpose",
+            "transpose": " transposed",
             "either": "plus or minus",
             "by": " by ",
             "partial": "partial",

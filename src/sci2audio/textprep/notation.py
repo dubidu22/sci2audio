@@ -1299,7 +1299,9 @@ _HATTED = "".join(
 _BEFORE = re.compile(
     rf"(?<!(?<![-=])[<>])(?P<sign>\u00ac)(?=\u00ac{{0,9}}(?:{_CITED}(?:\s{_CITED})*)*(?:[{_HATTED}](?=\d)|[^\W\d_]"
     r"(?![^\W\u00b2\u00b3\u00b9\u2070-\u209c])))"
-    r"|(?P<large>[\u2211\u220f])(?:(?=\s?=)|\s?(?=[\w(\[{\u27e8|\u2200\u2203]))"
+    # one with its index is read whole ("the sum over i of", `inline_maths`)
+    r"|(?P<large>[\u2211\u220f])(?![\u1d62-\u1d65\u2090-\u209c\u2c7c][\s\u208c\w(|])"
+    r"(?:(?=\s?=)|\s?(?=[\w(\[{\u27e8|\u2200\u2203]))"
 )
 # a dot is a product between two numbers or single letters with a space on each side: "3·4" is a
 # decimal in British journals, "Nature · 2020" a line of a masthead, "· · ·" an omission,
@@ -1308,8 +1310,8 @@ _DOT = re.compile(
     r"(?:(?<=\d)|(?<=(?<![^\W_])(?<!\d\s)[^\W\d_]))(?: [\u00b7\u22c5] |\u22c5)"
     r"(?=\d|[^\W\d_](?!\w|\.\s?[^\W\d_]))"
 )
-# "x\u22a4y", "(AB)\u22a4"
-_TRANSPOSED = re.compile(r"(?<=[^\W_)\]])\u22a4")
+# "x\u22a4y", "(AB)\u22a4", "A\u1d40"
+_TRANSPOSED = re.compile(r"(?<=[^\W_)\]])[\u22a4\u1d40]")
 
 
 def marked_symbols(language: str) -> str:

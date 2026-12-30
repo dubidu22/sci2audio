@@ -1592,7 +1592,7 @@ audit = 0
 issue = 66
 goal = "Maths, intervals and statistics in square brackets are not citations (D-171); the confidence interval is then read as words (#67)."
 blocks = [{ kind = "paragraph", text = "Let p: R → [0, 1], the interval [2, 5], 95% CI [1, 3] and Tr[ρ] be given." }]
-expected = ["Let p: R → [0, 1], the interval [2, 5], 95% confidence interval 1 to 3 and Tr[ρ] be given."]
+expected = ["Let p from R to [0, 1], the interval [2, 5], 95% confidence interval 1 to 3 and Tr[ρ] be given."]
 
 # Superscript numeric citations (Nature style, #100): a superscript number that stands where a
 # footnote mark could stand, matches no footnote and names entries of the document's numbered
@@ -17160,7 +17160,7 @@ blocks = [
 ]
 expected = [
     "The sum takes O(2 to the power of n) steps, or n over 2 if a times b equals 3 times 4 and x squared less than 10 to the power of minus 3.",
-    "With d y by d x equals e to the power of minus x, the 1 over f noise of an m times n matrix A transpose falls by 1 over n at π over 2.",
+    "With d y by d x equals e to the power of minus x, the 1 over f noise of an m times n matrix A transposed falls by 1 over n at π over 2.",
     "The mean was 5.2 plus or minus 0.3 millimetres (plus or minus SD), plus or minus 5% in all.",
     "HLA-A*02, the x/y plane, S/N, A/2, w/o, 9/e, 1/2n, x^k and a**2/8 stay; 5 * p less than 0.05.",
 >>>>>>> 1953d48 (textprep: formulas typed in plain text are said with their signs ("n/2", "2^n", "a * b", "5 +/- 2") (#3038))
@@ -17468,4 +17468,83 @@ expected = [
     "We used a 7-point Likert scale and a 5-point Likert item with P1 to P7 and H1–H2.",
     "EPS was $1.27 vs. $1.15 estimated; the slope is 0.45 (standard error 0.11) from April 2020 to June 2021.",
     "Cells were kept at 37 degrees Celsius and 5% CO₂ and fed 3 times per week.",
+]
+
+[[case]]
+id = "en-norms-and-absolute-values"
+audit = 0
+issue = 3051
+language = "en"
+goal = "The signs of a norm and of an absolute value are said; a bar around a capital letter only where the text tells of a size (#3051)"
+blocks = [
+    { kind = "paragraph", text = "We bound ‖x‖ ≤ 1, ‖x‖₂² and ∥Ax − b∥ < ε." },
+    { kind = "paragraph", text = "If |x| < 1, then |a − b| is small and |r| > .7." },
+    { kind = "paragraph", text = "Here |N| is the number of rules. But |A| was not given." },
+]
+expected = [
+    "We bound the norm of x less than or equal to 1, the 2-norm of x squared and the norm of Ax − b less than ε.",
+    "If the absolute value of x less than 1, then the absolute value of a − b is small and the absolute value of r greater than .7.",
+    "Here the size of N is the number of rules. But |A| was not given.",
+]
+
+[[case]]
+id = "en-given-and-such-that"
+audit = 0
+issue = 3051
+language = "en"
+goal = "The bar in a probability is given, in a set such that (#3051)"
+blocks = [
+    { kind = "paragraph", text = "The posterior p(y|x, θ) and P(A | B) equal E[X | Y]." },
+    { kind = "paragraph", text = "The set {x | x > 0} is {n : n > 0}." },
+]
+expected = [
+    "The posterior p(y given x, θ) and P(A given B) equal E[X given Y].",
+    "The set {x such that x greater than 0} is {n such that n greater than 0}.",
+]
+
+[[case]]
+id = "en-limits-and-maps"
+audit = 0
+issue = 3051
+language = "en"
+goal = "An arrow towards a limit and one of a map are told apart (#3051)"
+blocks = [
+    { kind = "paragraph", text = "The mean converges as n → ∞ and x → 0." },
+    { kind = "paragraph", text = "Let f : X → Y and φ: ℝ → ℝ be given, and x 7→ y(x) too." },
+    { kind = "paragraph", text = "The rule X → Y Z stays." },
+]
+expected = [
+    "The mean converges as n goes to ∞ and x goes to 0.",
+    "Let f from X to Y and φ from R to R be given, and x maps to y(x) too.",
+    "The rule X → Y Z stays.",
+]
+
+[[case]]
+id = "en-integrals-sums-and-indices"
+audit = 0
+issue = 3051
+language = "en"
+goal = "Limits of an integral, the index of a sum and a letter's index are said (#3051)"
+blocks = [
+    { kind = "paragraph", text = "The integral ∫₀¹ f(x) dx is finite." },
+    { kind = "paragraph", text = "So Σᵢ xᵢ and ∑ᵢ₌₁ⁿ yᵢ are equal." },
+    { kind = "paragraph", text = "Its transpose Aᵀ and A⁻¹b with N(0, σ²I) and σ²/n are used." },
+]
+expected = [
+    "The integral from 0 to 1 of f(x) dx is finite.",
+    "So the sum over i of x i and the sum from i equals 1 to n of y i are equal.",
+    "Its transpose A transposed and A to the power of minus 1 b with N(0, σ squared I) and σ squared over n are used.",
+]
+
+[[case]]
+id = "en-rounded-up-and-down"
+audit = 0
+issue = 3051
+language = "en"
+goal = "The brackets of rounding are said (#3051)"
+blocks = [
+    { kind = "paragraph", text = "Take ⌈n/2⌉ or ⌊n/2⌋ points." },
+]
+expected = [
+    "Take n over 2 rounded up or n over 2 rounded down points.",
 ]

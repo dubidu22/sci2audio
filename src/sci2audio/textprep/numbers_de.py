@@ -65,6 +65,7 @@ from sci2audio.textprep.fraction_units import (
     fractions_with_units,
     time_signatures,
 )
+from sci2audio.textprep.inline_maths import limits
 from sci2audio.textprep.lab_amounts import emission_at, lab_amounts
 from sci2audio.textprep.list_dots import list_dots
 from sci2audio.textprep.measure_ranges import measure_ranges
@@ -3163,6 +3164,7 @@ def find_numbers_de(
             *decimal_scores(text, "de"),
             *bracket_ranges(text, "bis"),
             *measure_ranges(text, "de"),
+            *limits(text, "de"),
             *months_of_a_year(text, "de"),
             *fraction_powers(text, "de", "hoch"),
             *mixed_with_units(text, "de"),

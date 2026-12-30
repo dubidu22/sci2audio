@@ -28,7 +28,7 @@ def runs(text: str, language: str) -> tuple[str, str]:
         ("e^x", "e to the power of x"),
         ("2^{n}", "2 to the power of n"),
         ("e^(-t)", "e to the power of minus t"),
-        ("X^T y", "X transpose y"),
+        ("X^T y", "X transposed y"),
         ("2^T", "2 to the power of T"),
         ("(n+1)/2", "(n+1) over 2"),
         ("2\u03c0/3", "2\u03c0 over 3"),

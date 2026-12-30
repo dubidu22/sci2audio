@@ -45,6 +45,7 @@ from functools import cache
 from sci2audio.core import BlockKind, Document, Edit, EditKind, SourceFormat, Span
 from sci2audio.textprep.boxes import boxes
 from sci2audio.textprep.declension import declined
+from sci2audio.textprep.inline_maths import inline_maths
 from sci2audio.textprep.links import find_links
 from sci2audio.textprep.months import month_readings
 from sci2audio.textprep.notation import SEE_CHAIN_DE
@@ -275,13 +276,15 @@ def _found(
         *_short_forms(index, text, boxes(text, base, in_a_task_list=tasks), any_capital),
         *_short_forms(index, text, certain_forms(text, base), any_capital),
     ]
-    certain += [
-        edit
-        for edit in _short_forms(index, text, plain_maths(text, base), any_capital)
-        if not any(
-            sure.span.start < edit.span.end and edit.span.start < sure.span.end for sure in certain
-        )
-    ]
+    for forms in (plain_maths(text, base), inline_maths(text, base)):
+        certain += [
+            edit
+            for edit in _short_forms(index, text, forms, any_capital)
+            if not any(
+                sure.span.start < edit.span.end and edit.span.start < sure.span.end
+                for sure in certain
+            )
+        ]
     # the "Lt." inside "Gen.-Lt." too: edits of one step that overlap make the step fail (#2937)
     sure = [(edit.span.start, edit.span.end) for edit in certain]
     listed = [

@@ -168,7 +168,11 @@ _UNIT_SIGNS = "×≈~"
 # dash or an en dash before a number is a minus sign, which the numbers step reads "minus"
 # (#1034, #2887)
 _OPERAND = re.compile(
-    r"[\w(\[{|√+\-−⟨" + _QUANTITY_SIGNS + _UNIT_SIGNS + re.escape(_SIGNS) + r"]|\.\d"
+    r"[\w(\[{|\u2016\u2225\u222b√+\-−⟨"
+    + _QUANTITY_SIGNS
+    + _UNIT_SIGNS
+    + re.escape(_SIGNS)
+    + r"]|\.\d"
     r"|[" + "".join(ACCENTS) + r"]+[^\W\d_]|\u2012(?=\.?\d)|\u2013(?=[.,]?\d)"
     # an amount after its currency and a numbered item: "p = \u20ac5", "n = #3" (#2860, #2905)
     r"|[$\u00a3\u20ac\u00a5#]\d"
@@ -195,7 +199,11 @@ _WORD_START = re.compile(r"[^\W\d_]{2}")
 _ARROW_AHEAD = re.compile(DOUBLE_ARROW)
 _STARRED_ARROW_AHEAD = re.compile(f"[∗*]?(?:{DOUBLE_ARROW})")
 _LEFT_OF_EQUALS = re.compile(
-    r"[\w)\]}%'′″|⟩\u0300-\u036f\u20d7ˆ¯˜" + _QUANTITY_SIGNS + _UNIT_SIGNS + re.escape(_SIGNS) + "]"
+    r"[\w)\]}%'′″|\u2016\u2225⟩\u0300-\u036f\u20d7ˆ¯˜"
+    + _QUANTITY_SIGNS
+    + _UNIT_SIGNS
+    + re.escape(_SIGNS)
+    + "]"
 )
 
 # S6 (#796): the double arrows of logic (`DOUBLE_ARROW`); an ASCII one after "<", ">" or "="
@@ -236,7 +244,7 @@ _SIGN = re.compile(f"(?P<arrow>{DOUBLE_ARROW})|{_OPERATOR.pattern}")
 # what ends an operand before an arrow: not a sign this step reads, unless it was read (a sign
 # left as printed would be read on a second run, where the arrow is a word after it)
 _LEFT_OF_ARROW = re.compile(
-    r"[\w)\]}%'′|⟩" + _QUANTITY_SIGNS + _UNIT_SIGNS + re.escape("".join(ACCENTS)) + "]"
+    r"[\w)\]}%'′|\u2016\u2225⟩" + _QUANTITY_SIGNS + _UNIT_SIGNS + re.escape("".join(ACCENTS)) + "]"
 )
 _LINE_BREAKS = frozenset("\n\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029")
 _SPACE = re.compile(r"\s*")

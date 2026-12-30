@@ -15599,3 +15599,35 @@ expected = [
     "Siehe Abbildung 3 und Tafel 4; das Studium hat 6 Semester.",
     "Die Interviews (I1 bis I12) dauerten im Durchschnitt 52 Minuten (P7, Zeilen 112 bis 118), seit April 2020.",
 ]
+
+[[case]]
+id = "de-normen-betraege-und-grenzwerte"
+audit = 0
+issue = 3051
+language = "de"
+goal = "Zeichen für Norm, Betrag, Bedingung, Grenzwert, Abbildung, Integral und Summe werden gesagt (#3051)"
+blocks = [
+    { kind = "paragraph", text = "Es gilt ‖x‖₂ ≤ 1 und |a − b| < ε." },
+    { kind = "paragraph", text = "Die Verteilung p(y|x) konvergiert für n → ∞." },
+    { kind = "paragraph", text = "Sei f : X → Y und M = {x | x > 0}." },
+    { kind = "paragraph", text = "Mit ∫₀¹ f(x) dx und Σᵢ xᵢ und Aᵀ." },
+]
+expected = [
+    "Es gilt 2-Norm von x kleiner oder gleich 1 und Betrag von a − b kleiner als ε.",
+    "Die Verteilung p(y gegeben x) konvergiert für n gegen ∞.",
+    "Sei f von X nach Y und M gleich {x mit x größer als 0}.",
+    "Mit Integral von 0 bis 1 über f(x) dx und Summe über i von x i und A transponiert.",
+]
+
+[[case]]
+id = "de-auf-und-abgerundet"
+audit = 0
+issue = 3051
+language = "de"
+goal = "Die Klammern des Rundens werden gesagt (#3051)"
+blocks = [
+    { kind = "paragraph", text = "Man nimmt ⌈n/2⌉ oder ⌊x⌋ Punkte." },
+]
+expected = [
+    "Man nimmt n durch 2 aufgerundet oder x abgerundet Punkte.",
+]
