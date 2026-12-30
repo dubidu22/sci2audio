@@ -29,7 +29,7 @@ def _said(text: str, language: str) -> str:
         ("5 mg\u201310 mg/kg", "5 mg to 10 mg/kg"),
         ("1/2 inch\u20131 inch", "1/2 inch to 1 inch"),
         ("3rd\u20134th centuries", "3rd to 4th centuries"),
-        ("1.5x\u20132x faster", "1.5xto 2x faster"),
+        ("1.5x\u20132x faster", "1.5 to 2 times faster"),
         ("100%\u201350%", "100% to 50%"),
     ],
 )

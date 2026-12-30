@@ -1230,9 +1230,10 @@ _CROSSES = "\u2717\u2718\u2612"
 # ("EX∼P(...)") nor before a bracket of prose ("A ∼ B (see Fig. 2)"); any other "∼" between two
 # operands may mean "of the order of" or an equivalence, so it keeps its name
 _TILDE_BETWEEN = re.compile(
-    r"(?:(?<=[^\W\d_])|(?<=[|\u2016\u2225\u2309\u230b]))(?P<space>\s?)(?P<sign>[\u223c~])\s?"
-    r"(?=(?P<drawn>[^\W\d_a-z][^\W\d_]{0,11}\s?\((?![A-Za-z]{2,}[\s.]))|[^\W\d_]"
-    r"|[|\u2016\u2225])"
+    r"(?:(?<=[^\W\d_])|(?<=[|\u2016\u2225\u2309\u230b]))(?P<space>\s?)(?P<sign>[\u223c~])"
+    # the space is the next sign's, which is read in words itself
+    r"(?:(?=\s?[\u2207\u2211\u222b])|\s?(?=(?P<drawn>[^\W\d_a-z][^\W\d_]{0,11}\s?\((?![A-Za-z]{2,}[\s.]))|[^\W\d_]"
+    r"|[|\u2016\u2225]))"
 )
 
 
@@ -1331,7 +1332,9 @@ _DOT = re.compile(
     r"(?:(?:(?<=\d)|(?<=(?<![^\W_])(?<!\d\s)[^\W\d_]))(?: [\u00b7\u22c5] |\u22c5)"
     r"(?=\d|[^\W\d_](?!\w|\.\s?[^\W\d_]))"
     # an index, a norm or a value beside it (#3051)
-    rf"|(?:(?<=[^\W\d_][{_INDEXES}])|(?<=[|\u2016\u2225\u22a4\u1d40]))\s?\u22c5\s?(?=[^\W\d_](?![^\W\d_])"
+    rf"|(?:(?<=[^\W\d_][{_INDEXES}])|(?<=[\u22a4\u1d40])"
+    # ... but "\u2016 \u22c5 \u2016" is the norm itself
+    r"|(?<=[^\s(,;][|\u2016\u2225]))\s?\u22c5\s?(?=[^\W\d_](?![^\W\d_])"
     rf"|[^\W\d_][{_INDEXES}]|[|\u2016\u2225\u2207])"
     rf"|(?<=(?<![^\W_])(?<!\d\s)[^\W\d_])\s?\u22c5\s?(?=[^\W\d_][{_INDEXES}\u1d40\u22a4]|[|\u2016\u2225\u2207]))"
 )
@@ -1451,7 +1454,11 @@ def silent_marks(plain: str, said: SilentMarks) -> list[Candidate]:
             found.append(Candidate(start, end, padded(plain, start, end, words) + apart, reason))
             return
         lead = " " if re.match(r"[^\s(\[{]", plain[max(0, start - 1) : start]) else ""
-        trail = " " if re.match(r"[\w(\[{|\u2016\u2225]", plain[end : end + 1]) else ""
+        trail = (
+            " "
+            if re.match(r"[\w(\[{|\u2016\u2225\u2207\u2211\u222b]", plain[end : end + 1])
+            else ""
+        )
         found.append(Candidate(start, end, f"{lead}{words}{trail}", reason))
 
     for m in _PRIME.finditer(plain):

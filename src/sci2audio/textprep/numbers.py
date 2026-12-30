@@ -66,7 +66,7 @@ from sci2audio.textprep.day_pairs import day_pairs, months_of_a_year
 from sci2audio.textprep.doubts import Doubt, Findings, Option, doubt_id
 from sci2audio.textprep.footnotes import as_superscripts, raised_exponents
 from sci2audio.textprep.fraction_units import fractions_with_units, time_signatures
-from sci2audio.textprep.inline_maths import limits
+from sci2audio.textprep.inline_maths import numbered_maths
 from sci2audio.textprep.lab_amounts import lab_amounts, years_told
 from sci2audio.textprep.list_dots import list_dots
 from sci2audio.textprep.measure_ranges import measure_ranges
@@ -709,6 +709,7 @@ def find_numbers(
         ratio_colons = ratios(numbered, x_read)
         found = pick(
             [
+                *numbered_maths(text, "en"),
                 *found_arrows,
                 *signs_read(text),
                 *primes_read(text, "en"),
@@ -724,7 +725,6 @@ def find_numbers(
                 *decimal_scores(text, "en"),
                 *bracket_ranges(text, RANGE_TO_EN),
                 *measure_ranges(text, language),
-                *limits(text, language),
                 *typed_powers(text, "en"),
                 *_numeral_sections(text, romans),
                 *fraction_powers(text, "en", words("en").signs["^"]),

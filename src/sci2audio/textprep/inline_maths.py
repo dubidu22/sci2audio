@@ -100,7 +100,8 @@ _LOW = "".join(_LOWERED)
 _LOW_LETTERS = "".join(low for low, plain in _LOWERED.items() if plain.isalpha())
 _HIGH = "".join(_RAISED)
 
-_OPERAND = r"[\w(\[{|\u2016\u2225\u2207\u2202\u222b\u2211\u220f\u221a\u2212-]"
+_OPERAND = r"[\w(\[{|\u2016\u2225\u2308\u230a\u2207\u2202\u222b\u2211\u220f\u221a\u2212-]"
+_DIGIT = re.compile(r"[0-9]")
 _NORM = re.compile("[\u2016\u2225]")
 # the square after a lowered digit is the numbers step's
 _NORM_END = re.compile(
@@ -147,12 +148,15 @@ _MAPS_TO = re.compile(
 )
 # an algorithm's step, "x \u2190 x + 1", "S \u2190 0"; "A \u2190 B" may be a reaction (#3052)
 _BECOMES = re.compile(
-    rf"(?<![\w.])(?P<name>[A-Za-z{_GREEK}][\w{_LOW}\u2032]{{0,2}})(?P<arrow>\s?\u2190\s?)"
-    r"(?=(?P=name)(?!\w)|[01\u2205]\s?(?:[.,;)]|\Z))"
+    rf"(?<![\w.])(?P<name>[A-Za-z{_GREEK}][\w{_LOW}\u2032]{{0,2}})(?:"
+    # a PDF's long arrow is printed in pieces, "\u2190\u2212"; glued, the minus is the value's
+    r"(?P<arrow>\s\u2190[\u2212-]*\s)(?=[\u2212-]?(?P=name)(?![^\W\u00b2\u00b3])|[01\u2205]\s?(?:[.,;)]|\Z))"
+    r"|(?P<glued>\u2190)(?=[\u2212-]?(?P=name)(?![^\W\u00b2\u00b3])))"
 )
 # simple limits only: "\u222b_{e^x}^{n/2}" stays for the eye
 _LIMIT = (
-    r"\{{(?P<{0}b>[A-Za-z0-9\u0391-\u03c9\u221e\u2212+,() \u2080-\u209c\u1d62-\u1d65-]{{1,8}})\}}"
+    r"\{{(?![^{{}}]*[A-Za-z]{{3}})"  # nor a word: "y-hat" is a second run's
+    r"(?P<{0}b>[A-Za-z0-9\u0391-\u03c9\u221e\u2212+,() \u2080-\u209c\u1d62-\u1d65-]{{1,8}})\}}"
     r"|(?P<{0}w>[A-Za-z0-9\u0391-\u03c9\u221e])"
 )
 _INTEGRAL = re.compile(
@@ -181,7 +185,12 @@ _SQUARE_OVER = re.compile(rf"(?<!\w)[a-zA-Z{_GREEK}]\u00b2(?P<short>/)(?=[nNkKmT
 
 
 def inline_maths(text: str, language: str) -> list[ShortForm]:
-    """The signs of the formulas inside `text`, in words, none over another."""
+    """The signs of the formulas inside `text`, in words, none over another. Those said with a
+    digit are the numbers step's (`numbered_maths`): no other step adds one."""
+    return [form for form in _all_signs(text, language) if not _DIGIT.search(form.words)]
+
+
+def _all_signs(text: str, language: str) -> list[ShortForm]:
     kept: list[ShortForm] = []
     for whole in sorted(_read(plain_letters(text), language)):
         form = _before_the_space(text, whole)
@@ -193,7 +202,7 @@ def inline_maths(text: str, language: str) -> list[ShortForm]:
 def _said_whole(text: str, language: str) -> str:
     """`text` with its signs in words: a limit is read in one piece with its integral."""
     said, at = "", 0
-    for form in inline_maths(text, language):
+    for form in _all_signs(text, language):
         said += text[at : form.start] + form.words
         at = form.end
     return said + text[at:]
@@ -224,9 +233,6 @@ def _read(text: str, language: str) -> Iterator[ShortForm]:
             yield ShortForm(*match.span("arrow"), words["into"])
         for match in _MAPS_TO.finditer(text):
             yield ShortForm(*match.span("arrow"), words["maps"])
-    if "\u2190" in text:
-        for match in _BECOMES.finditer(text):
-            yield ShortForm(*match.span("arrow"), words["becomes"])
     for match in _SUM.finditer(text):
         kind = words["sum" if match["sign"] in "\u2211\u03a3" else "product"]
         index = _LOWERED[match["index"]]
@@ -315,9 +321,17 @@ def _bars(text: str, language: str) -> Iterator[ShortForm]:
         yield ShortForm(*match.span("bar" if match["bar"] else "colon"), words["such"])
 
 
-def limits(text: str, language: str) -> Iterator[Candidate]:
-    """An integral's sign with both limits, for the numbers step, which reads raised digits."""
-    for match in _INTEGRAL.finditer(plain_letters(text)):
+def numbered_maths(text: str, language: str) -> Iterator[Candidate]:
+    """The signs said with a digit, an integral's limits, and an algorithm's arrow, which the
+    numbers step would else join out of its pieces."""
+    plain = plain_letters(text)
+    for form in _all_signs(text, language):
+        if _DIGIT.search(form.words):
+            yield _candidate(text, form)
+    for match in _BECOMES.finditer(plain) if "\u2190" in plain else ():
+        span = match.span("arrow" if match["arrow"] else "glued")
+        yield _candidate(text, ShortForm(*span, _WORDS[language]["becomes"]))
+    for match in _INTEGRAL.finditer(plain) if "\u222b" in plain else ():
         if match["low"]:
             low, high = _plain(match["low"], _LOWERED), _plain(match["high"], _RAISED)
         else:
@@ -327,8 +341,12 @@ def limits(text: str, language: str) -> Iterator[Candidate]:
         low, high = (re.sub(r"\A[\u2212-]", minus, limit) for limit in (low, high))
         said = _WORDS[language]["integral"].format(low, high)
         form = _once(text, match.start(), match.end(), said, language)
-        form = _before_the_space(text, form)
-        yield Candidate(*form, f'"{match[0].strip()}" read as "{form.words.strip()}"')
+        yield _candidate(text, _before_the_space(text, form))
+
+
+def _candidate(text: str, form: ShortForm) -> Candidate:
+    printed = text[form.start : form.end].strip()
+    return Candidate(*form, f'"{printed}" read as "{form.words.strip()}"')
 
 
 def _once(text: str, start: int, end: int, said: str, language: str) -> ShortForm:

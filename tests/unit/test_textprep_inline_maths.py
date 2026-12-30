@@ -7,12 +7,14 @@ import pytest
 from sci2audio.core import BlockKind
 from sci2audio.testing import make_document, rebuilt_from_script
 from sci2audio.textprep import StepContext, run_steps, spoken_text
-from sci2audio.textprep.inline_maths import inline_maths, limits
+from sci2audio.textprep.inline_maths import inline_maths, numbered_maths
 
 
 def _spoken(text: str, language: str = "en") -> str:
     forms = [(form.start, form.end, form.words) for form in inline_maths(text, language)]
-    forms += [(found.start, found.end, found.replacement) for found in limits(text, language)]
+    forms += [
+        (found.start, found.end, found.replacement) for found in numbered_maths(text, language)
+    ]
     for start, end, words in sorted(forms, reverse=True):
         text = text[:start] + words + text[end:]
     return text
@@ -178,7 +180,7 @@ def test_the_rules_take_time_in_step_with_the_length(piece: str) -> None:
         for _ in range(3):
             start = time.perf_counter()
             inline_maths(text, "en")
-            list(limits(text, "en"))
+            list(numbered_maths(text, "en"))
             best = min(best, time.perf_counter() - start)
         return best
 
@@ -198,6 +200,28 @@ def test_the_rules_take_time_in_step_with_the_length(piece: str) -> None:
 )
 def test_an_italic_maths_letter_counts_as_the_plain_one(text: str, said: str) -> None:
     document, context = make_document([(BlockKind.PARAGRAPH, text)], "en"), StepContext("en")
+    first = run_steps(document, context, strict=True).script()
+    second = run_steps(rebuilt_from_script(document, first), context, strict=True).script()
+    assert (spoken_text(first), spoken_text(second)) == (said, said)
+
+
+@pytest.mark.parametrize(
+    ("text", "language", "said"),
+    [
+        ("x \u2190\u2212 x + 1", "en", "x becomes x + 1"),
+        ("x \u2190\u2212 x + 1", "de", "x wird zu x + 1"),
+        ("x\u2190\u2212x", "en", "x becomes \u2212x"),
+        ("a \u2190\u22121", "en", "a \u21901"),
+        ("\u222b\u2080\u00b9 f", "en-US", "the integral from 0 to 1 of f"),
+        ("\u2016 \u22c5 \u2016H", "en", "the norm H"),
+        ("\u2016x\u2016 \u22c5 \u2016y\u2016", "en", "the norm of x times the norm of y"),
+    ],
+)
+def test_the_numbers_step_reads_the_signs_with_digits(text: str, language: str, said: str) -> None:
+    document, context = (
+        make_document([(BlockKind.PARAGRAPH, text)], language),
+        StepContext(language),
+    )
     first = run_steps(document, context, strict=True).script()
     second = run_steps(rebuilt_from_script(document, first), context, strict=True).script()
     assert (spoken_text(first), spoken_text(second)) == (said, said)

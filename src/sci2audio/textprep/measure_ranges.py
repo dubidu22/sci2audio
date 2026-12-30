@@ -80,8 +80,9 @@ def _times_over(text: str, language: str) -> Iterator[Candidate]:
 
 def measure_ranges(text: str, language: str) -> Iterator[Candidate]:
     """Each dash between two measures of one kind, read "to" or "bis"."""
-    yield from _times_over(text, language)
-    seen: set[int] = set()
+    times = list(_times_over(text, language))
+    yield from times
+    seen = {at for one in times for at in range(one.start, one.end)}
     for pattern in (_MONEY, *_RANGES):
         at = 0
         while (match := pattern.search(text, at)) is not None:
