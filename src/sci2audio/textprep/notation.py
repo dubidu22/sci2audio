@@ -1563,6 +1563,8 @@ _RATIO = re.compile(
 )
 _TIME_BEFORE = re.compile(
     r"(?i:\b(?:at|from|until|till|by|before|after|around|between|and|to)\s+)\Z"
+    # "dep. FRA 10:15" and, as a second run sees it, "departing FRA 10:15" (#3059)
+    r"|\b(?i:dep\.|arr\.|depart(?:s|ing|ure)|arriv(?:es|ing|al)):?\s(?:[A-Z]{3}\s)?\Z"
 )
 _TIME_AFTER = re.compile(
     r"\s*(?:[ap]\.?m\b\.?|h\b|hrs?\b|hours?\b|o'clock|(?:UTC|GMT|CES?T|E[SD]T|P[SD]T)\b)",

@@ -16002,7 +16002,7 @@ expected = [
     "He put 5 in. Pipes were laid.",
     "He works per op-ed and per op.",
     "O. J. Simpson and J. O. O. Smith came.",
-    "Tel. 555 works.",
+    "Telephone 555 works.",
 ]
 
 [[case]]
@@ -16605,7 +16605,7 @@ blocks = [
     { kind = "paragraph", text = "The room is 12' x 15' and a 45-y/o man lives there." },
 ]
 expected = [
-    "Tel. 555-1234 is for sales.",
+    "Telephone 555-1234 is for sales.",
     "The approximate date is circa AD 79, approximately 5 kilometres away.",
     "The president met General Petraeus, Senator McCain and Lieutenant Colonel Smith.",
     "It is in Phys. Rev. Lett. and in Gen. Psychiatry 62 too.",
@@ -17802,4 +17802,60 @@ expected = [
     "Drill a half inch hole, then fit the 1 and a half inch pipe with a quarter inch bolt.",
     "The camera films in 4K and 8K at a resolution of 4K.",
     "The slit in the door is 2 inches wide.",
+]
+
+[[case]]
+id = "courts-and-companies"
+audit = 0
+issue = 3059
+language = "en"
+goal = "short forms of a suit, a sum and an address are read in words"
+blocks = [
+    { kind = "paragraph", text = "Pursuant to Fed. R. Civ. P. 12(b)(6), the court dismissed the compl. with prejudice." },
+    { kind = "paragraph", text = "The deft. filed a mot. to dismiss on Mar. 3 and pltf. opposed it." },
+    { kind = "paragraph", text = "EBITDA rose 8% to $4.2bn; capex was flat at $310mm." },
+    { kind = "paragraph", text = "Rm. 204, 2nd fl., Bldg. C, 123 N. Main St., Apt. 5B." },
+    { kind = "paragraph", text = "Tel. +1 (555) 010-1234 ext. 12, fax -1235." },
+    { kind = "paragraph", text = "The novel (London: Faber, 1954; repr. 1996), pp. 12–15, 34f." },
+    { kind = "paragraph", text = "Mon.–Fri. 9 a.m.–5 p.m., Sat. 10–2, closed Sun. & hols." },
+]
+expected = [
+    "Pursuant to Federal Rule of Civil Procedure 12(b)(6), the court dismissed the complaint with prejudice.",
+    "The defendant filed a motion to dismiss on March 3 and plaintiff opposed it.",
+    "EBITDA rose 8% to $4.2 billion; capex was flat at $310 million.",
+    "Room 204, 2nd floor, Building C, 123 North Main Street, Apartment 5B.",
+    "Telephone +1 (555) 010-1234 extension 12, fax -1235.",
+    "The novel (London: Faber, 1954; reprinted 1996), pages 12 to 15, 34 and following.",
+    "Monday to Friday 9 a.m. to 5 p.m., Saturday 10 to 2, closed Sunday & holidays.",
+]
+
+[[case]]
+id = "matches-clinics-and-journeys"
+audit = 0
+issue = 3059
+language = "en"
+goal = "short forms of a match, a patient and a flight are read in words"
+blocks = [
+    { kind = "paragraph", text = "The team won 3–1 (2–0 at HT) with goals in the 12th, 34th and 90+2 min." },
+    { kind = "paragraph", text = "She won 6–4, 7–6(5) in the final (QF: 6–2, 6–1)." },
+    { kind = "paragraph", text = "BP 120/80 mmHg, HR 72 bpm, RR 16/min, SpO2 98% on RA." },
+    { kind = "paragraph", text = "Pt. is a 54 y/o M w/ hx of HTN and T2DM, c/o SOB × 3 days." },
+    { kind = "paragraph", text = "Rx: metformin 500 mg PO BID, #60, refills × 2." },
+    { kind = "paragraph", text = "Rev. 21:1–4 and 1 Cor. 13:4–7 were read at the svc." },
+    { kind = "paragraph", text = "Flight LH 456 dep. FRA 10:15, arr. LAX 13:05 (local), T1, Gate B42." },
+    { kind = "paragraph", text = "The car does 0–60 mph in 3.2 s and gets 32 mpg city/40 mpg hwy." },
+    { kind = "paragraph", text = "A 5-ft. 10-in. man weighing 180 lbs. has a BMI of 25.8." },
+    { kind = "paragraph", text = "Temps. in the low 60s; 40% chance of precip." },
+]
+expected = [
+    "The team won 3 to 1 (2 to 0 at half-time) with goals in the 12th, 34th and 90+2 minutes.",
+    "She won 6 to 4, 7 to 6(5) in the final (quarter-final: 6 to 2, 6 to 1).",
+    "BP 120 over 80 millimetres of mercury, HR 72 beats per minute, RR 16 per minute, SpO2 98% on room air.",
+    "Patient is a 54-year-old male with history of HTN and T2DM, complaining of SOB for 3 days.",
+    "Rx: metformin 500 milligrams by mouth twice a day, number 60, refills times 2.",
+    "Revelation 21, 1 to 4 and 1 Corinthians 13, 4 to 7 were read at the service.",
+    "Flight LH 456 departing FRA 10:15, arriving LAX 13:05 (local), T1, Gate B42.",
+    "The car does 0 to 60 miles per hour in 3.2 seconds and gets 32 miles per gallon city and 40 miles per gallon highway.",
+    "A 5-foot 10-inch man weighing 180 pounds has a BMI of 25.8.",
+    "Temperatures in the low 60s; 40% chance of precipitation.",
 ]

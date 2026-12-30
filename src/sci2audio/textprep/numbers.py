@@ -63,6 +63,7 @@ from sci2audio.textprep.adverts import road_directions
 from sci2audio.textprep.characters import ACCENTS
 from sci2audio.textprep.charges import signs_read
 from sci2audio.textprep.citations import edition_readings, edition_signal
+from sci2audio.textprep.daily_life import amounts_of_a_day
 from sci2audio.textprep.day_pairs import day_pairs, months_of_a_year
 from sci2audio.textprep.doubts import Doubt, Findings, Option, doubt_id
 from sci2audio.textprep.footnotes import as_superscripts, raised_exponents
@@ -737,6 +738,7 @@ def find_numbers(
                 *slash_dates,
                 *day_pairs(text),
                 *road_directions(text),
+                *amounts_of_a_day(text, "en"),
                 *months_of_a_year(text, language),
                 *fine_prices_en(text),
                 *romans,

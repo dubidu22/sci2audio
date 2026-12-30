@@ -59,6 +59,7 @@ from itertools import pairwise
 
 from sci2audio.textprep.amounts_de import amounts_de
 from sci2audio.textprep.charges import signs_read
+from sci2audio.textprep.daily_life import amounts_of_a_day
 from sci2audio.textprep.day_pairs import months_of_a_year
 from sci2audio.textprep.fraction_units import (
     fractions_in_compounds,
@@ -3218,6 +3219,7 @@ def find_numbers_de(
             *paired_amounts(text, "de"),
             *part_numbers(text, "de"),
             *amounts_before_de(text),
+            *amounts_of_a_day(text, "de"),
             *_quarters(text),
             *e_numbers(text, "de", "mal", "hoch", "bis"),
             *dates,

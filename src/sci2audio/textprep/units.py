@@ -2123,11 +2123,13 @@ _GLUED_BEFORE = {
     "en": re.compile(
         r"(?<!\w)(?:[Ww]ithin|[Aa]fter|[Ee]very|took|takes?|lasted|lasts?|lasting|waited|waits?"
         r"|(?:at|for)[ \u00a0](?:least|most|about|up[ \u00a0]to)"
-        r"|(?P<loose>[Ff]or|[Aa]bout))[ \u00a0]\Z"
+        # "after ~5h": the sign is read "about", which a second run finds there (#3059)
+        r"|(?P<loose>[Ff]or|[Aa]bout))[ \u00a0]\Z|(?<!\d)(?P<sign>[~\u223c])[ \u00a0]?\Z"
     ),
     "de": re.compile(
         r"(?<!\w)(?:[Nn]ach|[Ff]ür|[Aa]lle|[Bb]innen|[Ii]nnerhalb[ \u00a0]von|[Dd]auert(?:e|en)?"
         r"|[Ss]eit|[Vv]or|[Uu]nter|[Üü]ber|[Mm]indestens|[Hh]öchstens|etwa|rund|ca\.)[ \u00a0]\Z"
+        r"|(?<!\d)[~\u223c][ \u00a0]?\Z"
     ),
 }
 _DECADE = re.compile(r"(?:1[5-9]|20)?[1-9]0")
@@ -2146,7 +2148,7 @@ def _glued_unit(text: str, number: re.Match[str], start: int, stop: int, table: 
     if before is None:
         return False
     decade = table.language == "en" and letter == "s" and _DECADE.fullmatch(number.group())
-    return not (decade and before["loose"])
+    return not (decade and (before["loose"] or before["sign"]))
 
 
 def _single_letter(printed: str, unit: Unit) -> bool:

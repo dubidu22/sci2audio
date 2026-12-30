@@ -15799,3 +15799,67 @@ expected = [
     "Laufräder in 28 Zoll und Reifen von 26 Zoll mal 2 Komma 1 Zoll sind lieferbar.",
     "Zwischen den Läufen lagen 30″ Pause.",
 ]
+
+[[case]]
+id = "de-gericht-und-kueche"
+audit = 0
+issue = 3059
+language = "de"
+goal = "Kurzformen vor Gericht, in der Küche und in der Klinik werden gelesen"
+blocks = [
+    { kind = "paragraph", text = "Vgl. BGH NJW 2015, 1234 Rn. 12 f.; a. A. Palandt/Grüneberg, § 280 Rz. 5." },
+    { kind = "paragraph", text = "Die StA erhob Ankl. wg. Betrugs gem. § 263 StGB in 3 Fällen." },
+    { kind = "paragraph", text = "Der Ofen wird auf 180 °C O/U (160 °C Umluft) vorgeheizt." },
+    { kind = "paragraph", text = "Pro Port. ca. 450 kcal, 12 g E, 20 g F, 50 g KH." },
+    { kind = "paragraph", text = "Der FCB gewann 3:1 (2:0) durch Tore in der 12., 34. und 90.+2 Min." },
+    { kind = "paragraph", text = "54-j. Pat. m. Z. n. Myokardinfarkt u. art. Hypertonie, V. a. LE." },
+    { kind = "paragraph", text = "Die Rendite 10-j. Bundesanl. fiel um 5 BP auf 2,12 %." },
+    { kind = "paragraph", text = "Offb 21,1–4 und 1 Kor 13,4–7 wurden im Gottesd. gelesen." },
+    { kind = "paragraph", text = "Ps 23; vgl. Jes 40,11 u. Joh 10,11–16." },
+]
+expected = [
+    "Vergleiche BGH NJW 2015, 1234 Randnummer 12 folgende; anderer Ansicht Palandt und Grüneberg, § 280 Randziffer 5.",
+    "Die Staatsanwaltschaft erhob Anklage wegen Betrugs gemäß § 263 StGB in 3 Fällen.",
+    "Der Ofen wird auf 180 Grad Celsius Ober- und Unterhitze (160 Grad Celsius Umluft) vorgeheizt.",
+    "Pro Portion zirka 450 Kilokalorien, 12 Gramm Eiweiß, 20 Gramm Fett, 50 Gramm Kohlenhydrate.",
+    "Der FCB gewann 3 zu 1 (2 zu 0) durch Tore in der 12., 34. und 90.+2 Minute.",
+    "54-jährige Pat. m. Zustand nach Myokardinfarkt und arterielle Hypertonie, Verdacht auf LE.",
+    "Die Rendite 10-jährige Bundesanleihen fiel um 5 Basispunkte auf 2 Komma 1 2 Prozent.",
+    "Offenbarung 21, 1 bis 4 und 1 Korinther 13, 4 bis 7 wurden im Gottesdienst gelesen.",
+    "Psalm 23; vergleiche Jesaja 40, 11 und Johannes 10, 11 bis 16.",
+]
+
+[[case]]
+id = "de-reise-wetter-und-wohnung"
+audit = 0
+issue = 3059
+language = "de"
+goal = "Kurzformen von Reisen, Wetter und Wohnungen werden gelesen"
+blocks = [
+    { kind = "paragraph", text = "Akt II, 2. Sz., V. 33–36 ist die Balkonszene." },
+    { kind = "paragraph", text = "Das Stück moduliert in T. 45 von B-Dur nach Es-Dur (♩ = 120)." },
+    { kind = "paragraph", text = "Flug LH 456, Abfl. FRA 10:15 Uhr, Ank. LAX 13:05 Uhr Ortsz., Terminal 1, Flugst. B42." },
+    { kind = "paragraph", text = "ICE 599 nach München Hbf fährt heute 10 Min. später von Gl. 7." },
+    { kind = "paragraph", text = "Mo.–Fr. 9–17 Uhr, Sa. 10–14 Uhr, So. u. Feiert. geschl." },
+    { kind = "paragraph", text = "Ein 1,78 m gr. Mann mit 81 kg hat einen BMI von 25,6 kg/m²." },
+    { kind = "paragraph", text = "Geogr. Lage: 50° 56′ N, 6° 57′ O; 53 m ü. NHN." },
+    { kind = "paragraph", text = "Wind NW 5–6 Bft, in Böen 8; See 2–3 m." },
+    { kind = "paragraph", text = "Tiefstw. 3 °C, Höchstw. 12 °C, Regenwahrsch. 40 %." },
+    { kind = "paragraph", text = "Er wurde 1845 in Bath geb., heir. 1870 Anna Hügel u. verst. 1901." },
+    { kind = "paragraph", text = "Zi. 12, Whg. 3, EG li., Kaltm. 650 € zzgl. NK." },
+    { kind = "paragraph", text = "Die Sitzung beginnt um 9 h c. t. im HS 3, Geb. 12." },
+]
+expected = [
+    "Akt II, 2. Szene, Vers 33 bis 36 ist die Balkonszene.",
+    "Das Stück moduliert in Takt 45 von B-Dur nach Es-Dur (Viertelnote gleich 120).",
+    "Flug LH 456, Abflug FRA 10 Uhr 15, Ankunft LAX 13 Uhr 5 Ortszeit, Terminal 1, Flugsteig B42.",
+    "ICE 599 nach München Hauptbahnhof fährt heute 10 Minuten später von Gleis 7.",
+    "Montag bis Freitag 9 bis 17 Uhr, Samstag 10 bis 14 Uhr, Sonntag und Feiertag geschlossen.",
+    "Ein 1 Komma 7 8 Meter großer Mann mit 81 Kilogramm hat einen BMI von 25 Komma 6 Kilogramm pro Quadratmeter.",
+    "Geografische Lage: 50 Grad 56 Minuten Nord, 6 Grad 57 Minuten Ost; 53 Meter über NHN.",
+    "Wind Nordwest 5 bis 6 Beaufort, in Böen 8; See 2 bis 3 Meter.",
+    "Tiefstwert 3 Grad Celsius, Höchstwert 12 Grad Celsius, Regenwahrscheinlichkeit 40 Prozent.",
+    "Er wurde 18 hundert 45 in Bath geboren, heiratete 1870 Anna Hügel und verstarb 19 hundert 1.",
+    "Zimmer 12, Wohnung 3, EG links, Kaltmiete 650 Euro zuzüglich Nebenkosten.",
+    "Die Sitzung beginnt um 9 Uhr cum tempore im Hörsaal 3, Gebäude 12.",
+]
