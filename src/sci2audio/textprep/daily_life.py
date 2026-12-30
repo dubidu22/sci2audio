@@ -1358,7 +1358,7 @@ _GRAVITY = re.compile(
 )
 _FREESTYLE = re.compile(
     r"(?<![\w.,x\u00d7])(?:50|[1248]00|1500)(?P<short>\s?m)(?=\s(?:free|freestyle|back|backstroke|breast"
-    r"|breaststroke|fly|butterfly|IM|medley|hurdles|sprint|dash|final|race|relay)(?!\w))"
+    r"|breaststroke|fly|butterfly|IM|medley|hurdles|sprint|dash|final|race)(?!\w))"
 )
 _FISCAL = re.compile(r"(?<!\w)(?P<short>FY['\u2019]?)(?=[12]\d(?![\w/]))")
 _HALF_YEAR = re.compile(
