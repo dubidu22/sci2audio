@@ -382,6 +382,9 @@ _UNIT_OF_DOSE = (
 )
 _OFTEN = {"q.d.": "once daily", "b.i.d.": "twice daily", "t.i.d.": "three times daily"}
 _OFTEN |= {"q.i.d.": "four times daily"}
+_OFTEN |= {"b.i.w.": "twice a week", "t.i.w.": "three times a week"}  # #3024
+_OFTEN |= {"q.o.d.": "every other day", "q.a.m.": "every morning", "q.p.m.": "every evening"}
+_OFTEN |= {"q.h.s.": "at bedtime"}
 _ROUTES = {"i.v.": "intravenous", "i.m.": "intramuscular", "s.c.": "subcutaneous"}
 _ROUTES |= {"i.p.": "intraperitoneal", "i.t.": "intrathecal"}
 _DOTTED = "|".join(re.escape(form) for form in (*_OFTEN, *_ROUTES, "p.o."))
@@ -389,7 +392,8 @@ _DOSING = re.compile(rf"(?<![\w.])(?P<all>{_DOTTED})(?!\w)")
 _DOSING_CAPITALS = re.compile(
     rf"(?<=\d)[ \u00a0]?{_UNIT_OF_DOSE}[ \u00a0](?P<all>BID|TID|QID|QD|bid|tid|qid|qd)(?!\w)"
 )
-_EVERY = re.compile(r"(?<![\w.])(?P<all>q(?P<n>[2-9]|[1-9]\d)h)(?!\w)")  # "q8h" (#2776)
+# "q8h" (#2776), "q3w", "q6wk" (#3024)
+_EVERY = re.compile(r"(?<![\w.])(?P<all>q(?P<n>[2-9]|[1-9]\d)(?P<unit>h|d|wk?))(?!\w)")
 _DOSE_BEFORE = re.compile(rf"\d[ \u00a0]?{_UNIT_OF_DOSE}(?:[ \u00a0][\w.]+)?[ \u00a0]\Z")
 _GIVEN = re.compile(
     r"[ \u00a0](?:injections?|infusions?|administration|bolus|doses?|dosing|route|treatment"
@@ -420,7 +424,7 @@ def _doses(text: str, language: str) -> Iterator[Candidate]:
     if german:
         return
     for match in _EVERY.finditer(text):
-        said = f"every {match['n']} hours"
+        said = f"every {match['n']} { {'h': 'hours', 'd': 'days'}.get(match['unit'], 'weeks') }"
         yield Candidate(*match.span("all"), said, f'"{match["all"]}" read as "{said}"')
     for match in _DOSING_CAPITALS.finditer(text):
         yield Candidate(*match.span("all"), _OFTEN[".".join(match["all"].lower()) + "."], "a dose")

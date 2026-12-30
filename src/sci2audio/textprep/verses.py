@@ -1,9 +1,10 @@
 """Bible verses: "John 3:16" is "John 3, 16", no ratio, and "Joh 3,16" "Johannes 3, 16", no
-decimal (#2668). Only after the name of a book. A short form that is also a common word or a
-name is not listed: English "Col" (a column) and "Num", German "Am", "Mal",
-"Ri" and "Dan"; English "Ex", "Rev" and "Dan" and German "Gen" and "Ex" count with their
-full stop only (#2880, #2972), the German two without it where the text refers to a place
-("siehe Gen 1,1"), and "Phys. Rev. 21:1" is a journal."""
+decimal (#2668); so are the Qur'an's ("Q 2:255"), the Mishnah's ("m. Ber. 1:1") and a German
+verse with a colon (#3023). Only after the name of a book. A short form that is also a common
+word or a name is not listed: English "Col" (a column) and "Num", German "Am", "Mal", "Ri" and
+"Dan"; English "Ex", "Rev" and "Dan" and German "Gen" and "Ex" count with their full stop only
+(#2880, #2972), the German two without it where the text refers to a place ("siehe Gen 1,1"),
+and "Phys. Rev. 21:1" is a journal."""
 
 from __future__ import annotations
 
@@ -72,9 +73,20 @@ _DOTTED = {
         "Weish": "Weisheit",
     },
 }
-_MARK = {"en": ":", "de": ","}
-# a German capital, a unit or "%" after it makes it a decimal: "Johannes 3,5 Punkte"
-_NOT_AFTER = {"en": r"(?![\d:]|\.\d)", "de": r"(?![\d%]|[.,]\d|\s?[%°]|\s[A-ZÄÖÜ])"}
+# the Qur'an has 114 chapters; its "Q" and the Mishnah's "m. Ber." stay as printed
+_BY_LETTER = (
+    r"|Q\.?(?=\s(?:[1-9]\d?|10\d|11[0-4]):)(?!\s\d+:\d+\s(?:dilution|mixture|ratio|solution)s?(?!\w))"
+    r"|(?<!\d\s)[mty]\.\s(?:Ber|Peah|Shabb?|[\u2018\u2019']?Eruv|Pes(?:ah)?|Yoma|Suk(?:kah)?|Be[tz]ah|RH|Ta\u2018?an"
+    r"|Meg|Hag|Yeb(?:am)?|Yev|Ket(?:ub)?|Ned|Naz|Sot(?:ah)?|Git(?:t)?|Qidd?|Kidd?|Sanh|Mak(?:k)?|Shev|Shebu|Ed"
+    r"|[\u2018\u2019']?[AE]duy|[\u2018\u2019']?A[bv]ot|Hor|Zeb|Men(?:ah)?|Hul(?:l)?|Bekh?|Arak|Tem|Ker|Me[\u2018\u2019']il|Tam(?:id)?"
+    r"|Mid(?:dot)?|Kel(?:im)?|Ohal|Neg|Par(?:ah)?|Toh|Miqw?|Nid(?:dah)?|Yad|Uq)\.?(?=\s\d)"
+)
+_MARK = {"en": ":", "de": "[,:]"}
+# a German capital, a unit or "%" after a comma makes it a decimal: "Johannes 3,5 Punkte"
+_NOT_AFTER = {
+    "en": r"(?![\d:]|\.\d)",
+    "de": r"(?![\d%:]|[.,]\d)(?:(?<=:\d)|(?<=:\d\d)|(?<=:\d\d\d)|(?!\s?[%°]|\s[A-ZÄÖÜ]))",
+}
 
 
 class Verse(NamedTuple):
@@ -103,7 +115,7 @@ def _pattern(language: str) -> re.Pattern[str]:
     pair = rf"[1-9]\d{{0,2}}{_MARK[language]}[1-9]\d{{0,2}}"
     return re.compile(
         rf"(?<![\w.,-])(?:(?P<short>{'|'.join(sorted(short, key=len, reverse=True))})\.?"
-        rf"|(?:{'|'.join(whole)}){only_with_stop}{moses}"
+        rf"|(?:{'|'.join(whole)}){only_with_stop}{moses}{_BY_LETTER}"
         rf"|(?:[123]|I{{1,3}})\.?\s(?:(?P<part>{'|'.join(parts)})\.?|(?:{'|'.join(parts.values())})))"
         rf"\s(?P<first>{pair})(?:\s?[\u2013-]\s?(?P<second>{pair}))?{_NOT_AFTER[language]}"
     )

@@ -128,7 +128,7 @@ from sci2audio.textprep.readings import (
     words_of,
 )
 from sci2audio.textprep.rulers import rulers_de
-from sci2audio.textprep.slash_pairs import pair_unit_de
+from sci2audio.textprep.slash_pairs import decimal_scores, pair_unit_de
 from sci2audio.textprep.wording import wording_for
 from sci2audio.textprep.wordlists import abbreviations, opens_sentence, units
 
@@ -3079,6 +3079,7 @@ def find_numbers_de(
         [
             *found_arrows,
             *verse_candidates(text, "de"),
+            *decimal_scores(text, "de"),
             *bracket_ranges(text, "bis"),
             *fraction_powers(text, "de", "hoch"),
             *mixed_with_units(text, "de"),
