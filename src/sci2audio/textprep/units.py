@@ -298,6 +298,10 @@ _A_BEAM = re.compile(
     # "a 4x4 truck", "a 2x4 board" (#3107)
     r"|(?<![\w.,])4(?P<x4>[xX\u00d7])4(?=\s(?:trucks?|vehicles?|cars?|pickups?|SUVs?|vans?|drive)(?!\w))"
     r"|(?<![\w.,])2(?P<x2>[xX\u00d7])[46](?=\s(?:studs?|boards?|lumber|beams?|planks?)(?!\w))"
+    # "a 9x13 pan", "the 4x100m relay" (#3111)
+    r"|(?<![\w.,])\d{1,2}(?P<pan>[xX\u00d7])\d{1,2}(?=(?:-inch)?\s(?:baking\s)?(?:pans?|dish(?:es)?|tins?|trays?)(?!\w))"
+    r"|(?<![\w.,])4(?P<legs>\s?[xX\u00d7]\s?)[1-8]00(?=\s?(?:-\s?)?m(?:et(?:er|re)s?)?\s"
+    r"(?:(?:mixed|medley|free|freestyle|women's|men's)\s){0,2}(?:relays?|teams?)(?!\w))"
 )
 _SIZE_WITH_UNIT = re.compile(
     rf"{_SIDES}{{1,2}}[ \u00a0]?(?:in\.|inch(?:es)?|ft|feet|foot)(?!\w)"
@@ -332,9 +336,10 @@ _AN_X = re.compile(r"(?<=[\d \u2032\u2033'\"])[xX\u00d7](?=[ \d])")
 
 # the strength of a stock solution, "1\u00d7 PBS", "10x TBS buffer": the letter, no "times" (#3094)
 _STRENGTH = re.compile(
+    # "5x Puffer" in German (#3111)
     r"(?<![\w.,/-])\d{1,3}(?:\.\d)?[ \u00a0]?(?P<x>[xX\u00d7])[ \u00a0]"
     r"(?=(?:PBST?|TBST?|SSCT?|SSPE|TAE|TBE|TE|HBSS|HBS|RIPA|Laemmli|MOPS|SYBR"
-    r"|(?:\w+[ \u00a0])?(?:buffer|master mix|loading dye))(?!\w))"
+    r"|(?:\w+[ \u00a0])?(?:buffer|master mix|loading dye|Puffer|Ladepuffer|Mastermix))(?!\w))"
 )
 
 
@@ -1111,7 +1116,7 @@ def _found(text: str, table: _Table, editions: bool = False) -> Iterator[Reading
     words = table.words.words
     english = table.language == "en"
     sizes = _size_xs(text) if english else set()
-    strengths = {match.start("x") for match in _STRENGTH.finditer(text)} if english else set()
+    strengths = {match.start("x") for match in _STRENGTH.finditer(text)}
     letter_x = _letter_x(text, table, sizes, editions)
     letter_x.update({x: "X" for x in strengths if text[x] in "xX"})
     if english:

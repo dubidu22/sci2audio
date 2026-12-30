@@ -183,6 +183,11 @@ singular = "pound"
 plural = "pounds"
 
 [[unit]]
+printed = ["bbl"]
+singular = "barrel"
+plural = "barrels"
+
+[[unit]]
 printed = ["oz"]
 singular = "ounce"
 plural = "ounces"

@@ -1418,6 +1418,12 @@ plural = "Yards"
 gender = "n"
 
 [[unit]]
+printed = ["bbl"]
+singular = "Barrel"
+plural = "Barrel"
+gender = "n"
+
+[[unit]]
 printed = ["oz"]
 singular = "Unze"
 plural = "Unzen"

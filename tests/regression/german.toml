@@ -16790,3 +16790,22 @@ expected = [
     "Der Schritt x t minus 1 kommt, der Betrag von a minus b ist klein.",
     "Für x gegen 0 gilt es.",
 ]
+
+[[case]]
+id = "de-schwerefeld-puffer-und-barrel"
+audit = 0
+issue = 3111
+language = "de"
+goal = "'300 x g' ist das Vielfache der Erdbeschleunigung, '5x Puffer' die Stärke einer Lösung und '$/bbl' der Preis je Barrel"
+blocks = [
+    { kind = "paragraph", text = "Bei 300 x g für 5 min zentrifugieren." },
+    { kind = "paragraph", text = "10 µl 5x Puffer zugeben." },
+    { kind = "paragraph", text = "Öl kostet 80 $/bbl." },
+    { kind = "paragraph", text = "Der Club hat 34 Sp., 78 Pkt." },
+]
+expected = [
+    "Bei 300 mal g für 5 Minuten zentrifugieren.",
+    "10 Mikroliter 5 X Puffer zugeben.",
+    "Öl kostet 80 Dollar pro Barrel.",
+    "Der Club hat 34 Spiele, 78 Punkte.",
+]

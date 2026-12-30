@@ -18877,3 +18877,48 @@ expected = [
     "The set A equals {1, 2} is small.",
     "Let 0 less than x less than 1 hold.",
 ]
+
+[[case]]
+id = "relays-pans-pulls-of-gravity-and-half-years"
+audit = 0
+issue = 3111
+language = "en"
+goal = "The shorthand of a laboratory, a market, sports, a recipe, a road and an advert is read where its neighbours name the field"
+blocks = [
+    { kind = "paragraph", text = "Spin at 300 x g for 5 min." },
+    { kind = "paragraph", text = "Brent at $80/bbl fell." },
+    { kind = "paragraph", text = "In FY24 and 1H24 sales fell." },
+    { kind = "paragraph", text = "The €/$ rate fell." },
+    { kind = "paragraph", text = "A 3-pt shot won it." },
+    { kind = "paragraph", text = "The 4x100m relay and the 200m free are next." },
+    { kind = "paragraph", text = "He hit .300 with 30 HR." },
+    { kind = "paragraph", text = "Add 1/2 c sugar in a 9x13 pan." },
+    { kind = "paragraph", text = "At the light, turn L." },
+    { kind = "paragraph", text = "Turn R at the church." },
+    { kind = "paragraph", text = "Open M-F 9am-5pm." },
+    { kind = "paragraph", text = "Open Tu-Th 10-4." },
+    { kind = "paragraph", text = "The game is at 7:30p ET." },
+    { kind = "paragraph", text = "Call Ext. 123 now." },
+    { kind = "paragraph", text = "Encl.: 2 forms." },
+    { kind = "paragraph", text = "1 BR apt., $900/mo + util." },
+    { kind = "paragraph", text = "Ref. req'd." },
+]
+expected = [
+    "Spin at 300 times g for 5 minutes.",
+    "Brent at $80 per barrel fell.",
+    "In fiscal year 2024 and the first half of 2024 sales fell.",
+    "The euro-dollar rate fell.",
+    "A 3-point shot won it.",
+    "The 4 by 100 metre relay and the 200 metres free are next.",
+    "He hit .300 with 30 home runs.",
+    "Add 1 half cup sugar in a 9 by 13 pan.",
+    "At the light, turn left.",
+    "Turn right at the church.",
+    "Open Monday to Friday 9am to 5pm.",
+    "Open Tuesday to Thursday 10 to 4.",
+    "The game is at 7:30 p.m. ET.",
+    "Call Extension 123 now.",
+    "Enclosures: 2 forms.",
+    "1 bedroom apartment, $900 per month + utilities.",
+    "References required.",
+]

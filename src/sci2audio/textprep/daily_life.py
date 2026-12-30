@@ -7,6 +7,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 
+from sci2audio.textprep.fraction_units import IN_A_BOWL
 from sci2audio.textprep.notation import Candidate
 from sci2audio.textprep.stitches import one_stitch
 
@@ -286,6 +287,82 @@ def _keys(names: dict[str, str]) -> tuple[Rule, ...]:
 
 
 CERTAIN_ENGLISH: tuple[Rule, ...] = (
+    # sports, roads, hours, letters and adverts (#3111)
+    (
+        re.compile(
+            r"(?<=\d)(?P<short>-pt)(?=\s(?:shots?|shooters?|shooting|lines?|range|game|percentage"
+            r"|field|attempts?|play)(?!\w))"
+        ),
+        "-point",
+    ),
+    (
+        re.compile(
+            r"\b(?:hit|hits|hitting|batted|batting)\s(?:\.?\d{1,3}\s(?:with\s|and\s)?){1,3}(?P<short>HRs?)(?!\w)"
+        ),
+        "home runs",
+    ),
+    *(
+        (
+            re.compile(
+                rf"\b(?:[Tt]urn|[Kk]eep|[Bb]ear|[Vv]eer|[Tt]hen|[Gg]o)\s(?P<short>{side})"
+                r"(?=[.,;]?(?:\s(?:at|on|onto|after|and|then|past)(?!\w)|\s*\Z))"
+            ),
+            word,
+        )
+        for side, word in (("L", "left"), ("R", "right"))
+    ),
+    *(
+        rule
+        for days, words in (
+            *(("M[-\u2013]F", "Monday to Friday"), ("M[-\u2013]Th", "Monday to Thursday")),
+            *(("M[-\u2013]Sa?", "Monday to Saturday"), ("Tu[-\u2013]Th", "Tuesday to Thursday")),
+            *(("Tu[-\u2013]F", "Tuesday to Friday"), ("Tu[-\u2013]Sa?", "Tuesday to Saturday")),
+            *(("Sa[-\u2013]Su", "Saturday to Sunday"), ("MWF", "Monday, Wednesday, Friday")),
+            ("Tu/Th", "Tuesday and Thursday"),
+        )
+        for rule in (
+            (
+                re.compile(
+                    rf"(?<![\w.])(?P<short>{days})(?=:?,?\s(?:from\s)?\d{{1,2}}(?::\d\d)?\s?"
+                    r"(?:[ap]\.?m\.?)?\s?(?:[\u2013-]|to\s)\s?\d)"
+                ),
+                words,
+            ),
+            # "10-4": the hours, which fall
+            (
+                re.compile(
+                    rf"(?<![\w.]){days}:?,?\s\d{{1,2}}(?P<short>[-\u2013])(?=\d{{1,2}}(?![\w:]))"
+                ),
+                " to ",
+            ),
+        )
+    ),
+    (
+        re.compile(
+            r"\d\s?(?P<short>a)(?=(?:\s[ECMP][SD]?T|\s?[-\u2013]\s?\d{1,2}(?::\d\d)?p)(?!\w))"
+        ),
+        " a.m.",
+    ),
+    (re.compile(r"\d:\d\d(?P<short>p)(?=\s[ECMP][SD]?T(?!\w))"), " p.m."),
+    (re.compile(r"\da\s?[-\u2013]\s?\d{1,2}(?::\d\d)?(?P<short>p)(?=\.?(?:\s|\Z))"), " p.m."),
+    (re.compile(r"\da(?P<short>\s?[-\u2013]\s?)(?=\d{1,2}(?::\d\d)?p(?!\w))"), " to "),
+    (re.compile(r"(?<![\w.])(?P<short>Ext\.)(?=\s\d{2,5}(?!\d))"), "Extension"),
+    (re.compile(r"(?<![\w.])(?P<short>ext\.)(?=\s\d{2,5}(?!\d))"), "extension"),
+    (re.compile(r"(?:\A|\n)(?P<short>Encl\.)(?=:)"), "Enclosures"),
+    (
+        re.compile(
+            r"(?<![\w.])1\s(?P<short>BR)(?=\s(?:apt|apartment|flat|condo|house|unit)(?!\w))"
+        ),
+        "bedroom",
+    ),
+    (re.compile(r"\bBR\s(?P<short>apt\.)(?=,|\s[a-z])"), "apartment"),
+    (re.compile(r"(?<![\w.])(?P<short>Ref\.)(?=\sreq(?:['\u2019]d|uired))"), "References"),
+    (re.compile(r"(?<!\w)(?P<short>req['\u2019]d)(?!\w)"), "required"),
+    (re.compile(r"(?<=\+\s)(?P<short>util(?=\.\s*(?:\Z|[A-Z]))|util\.)(?!\w)"), "utilities"),
+    *(
+        (re.compile(rf"\b(?:[Tt]he|an?)\s(?P<short>{pair})(?=\s(?:rate|exchange|pair))"), words)
+        for pair, words in (("\u20ac/\\$", "euro-dollar"), ("\u00a3/\\$", "pound-dollar"))
+    ),
     *_keys(
         {
             **{"\u2318": "Command", "\u21e7": "Shift", "\u2325": "Option", "\u2303": "Control"},
@@ -690,6 +767,10 @@ _NOMINATIVE = (
     r"\s(?:auch\s|hier\s|nun\s)?der\s"
 )
 CERTAIN_GERMAN: tuple[Rule, ...] = (
+    (
+        re.compile(r"\d\s(?P<short>Sp\.)(?=,?\s\d+\s(?:Pkt|Punkte|Tore|Siege|S\.))"),
+        "Spiele",
+    ),  # #3111
     *_keys(
         {
             **{"\u2318": "Befehl", "\u21e7": "Umschalt", "\u2325": "Option", "\u2303": "Control"},
@@ -1271,6 +1352,23 @@ _ON_SUNDAY_AT = re.compile(
     r"\b(?:(?:Mo|Di|Mi|Do|Fr|Sa|So)\.|(?:Mon|Diens|Donners|Frei|Sams|Sonn)tag|Mittwoch|Sonnabend),\s"
     r"(?:[01]?\d|2[0-4])(?P<short>\s?h)(?!\w)(?!\s(?:lang|Dauer|Fahrt|Arbeit))"
 )
+# "300 x g": the pull of the Earth, no unknown (#3111)
+_GRAVITY = re.compile(
+    r"(?<![\w.,/])\d{1,3}(?:[.,]?\d{3})?(?P<short>\s?[xX\u00d7]\s?)(?=g(?=[,;.)]|\s(?:for|at|and|to|in|f\u00fcr|bei|und|zentrif|abzentrif|\(|4)|\Z))"
+)
+_FREESTYLE = re.compile(
+    r"(?<![\w.,x\u00d7])(?:50|[1248]00|1500)(?P<short>\s?m)(?=\s(?:free|freestyle|back|backstroke|breast"
+    r"|breaststroke|fly|butterfly|IM|medley|hurdles|sprint|dash|final|race|relay)(?!\w))"
+)
+_FISCAL = re.compile(r"(?<!\w)(?P<short>FY['\u2019]?)(?=[12]\d(?![\w/]))")
+_HALF_YEAR = re.compile(
+    r"(?<!\w)(?P<short>(?:(?P<n>[12])H['\u2019]?|H(?P<m>[12])['\u2019])(?P<year>1[5-9]|[23]\d))(?![\w/]|\s(?:NMR|spectr|HSQC|signal|COSY))"
+)
+_RELAY = re.compile(
+    r"(?<![\w.,])4\s?[xX\u00d7]\s?[1-8]00(?P<short>\s?m)"
+    r"(?=\s(?:(?:mixed|medley|free|freestyle|women's|men's)\s){0,2}(?:relays?|teams?)(?!\w))"
+)
+_HALF_A_CUP = re.compile(rf"(?<!\d\s)\d/\d\s(?P<short>c){IN_A_BOWL}")
 _MAINS = re.compile(r"(?<![\w.,])\d+(?P<short>\s?V\s?~)(?![\w~])")
 # "Kl. 10b, 5. Std., R. 204"
 _NTH_LESSON = re.compile(r"(?<=,\s)(?P<short>(?P<n>[1-9]|1[0-2])\.\sStd\.)(?=[,;)])")
@@ -1381,6 +1479,20 @@ def tonnes(text: str, language: str) -> Iterator[tuple[int, int, str]]:
 
 def amounts_of_a_day(text: str, language: str) -> Iterator[Candidate]:
     """Forms beside a number that the units would take for theirs."""
+    for match in _GRAVITY.finditer(text):
+        yield _said(match, "short", " mal " if language == "de" else " times ")
+    if language == "en":
+        for match in _FREESTYLE.finditer(text):
+            yield _said(match, "short", " metres")
+        for match in _RELAY.finditer(text):
+            yield _said(match, "short", " metre")
+        for match in _FISCAL.finditer(text):
+            yield _said(match, "short", "fiscal year 20")
+        for match in _HALF_YEAR.finditer(text):
+            half = "first" if "1" in (match["n"], match["m"]) else "second"
+            yield _said(match, "short", f"the {half} half of 20{match['year']}")
+        for match in _HALF_A_CUP.finditer(text):
+            yield _said(match, "short", "cup")
     for match in _MAINS.finditer(text):
         yield _said(match, "short", " Volt Wechselspannung" if language == "de" else " volts AC")
     if language == "de":
