@@ -13235,7 +13235,7 @@ blocks = [
 ]
 expected = [
     "It runs on 110/220 volts, 50/60 hertz or a 12/24 volt supply.",
-    "It sends in the 5/6 gigahertz bands at 10/100 megabits per second.",
+    "It sends in the 5 and 6 gigahertz bands at 10/100 megabits per second.",
     "After 9 11, the 9 11 Commission met.",
     "They want 20 20 vision and a 50 50 mix.",
     "It helped 5 out of 10 patients and 3 out of 4 (75%), with a score of 7 out of 10.",
@@ -15741,7 +15741,7 @@ expected = [
     "The strings enter in measure 45 and again in measures 60 to 72.",
     "The low deepened to 965 hectopascals (28.5 inches of mercury).",
     "Pupils in Years 7 to 9 and Grade 4 took the test.",
-    "The course has 3 credit hours and meets Tuesday and Thursday 2-3:15 p.m.",
+    "The course has 3 credit hours and meets Tuesday and Thursday 2 to 3:15 p.m.",
     "The class (n equals 28; 15 female, 13 male) was tested twice.",
     "Exposure was a two-hundred-and-fiftieth of a second at f/2.8, ISO 400.",
     "About 3 out of 250 patients left.",
@@ -17641,4 +17641,94 @@ blocks = [
 expected = [
     "Let φ from X to H. As n goes to 0 it converges.",
     "If the absolute value of x less than 1 and ε is distributed as N(0, σ squared), then n over 2 points stay.",
+]
+
+[[case]]
+id = "patents-reports-and-catalogues"
+audit = 0
+issue = 3053
+language = "en"
+goal = "the short forms of patents, company reports and auction catalogues are read in words where the words beside them settle them"
+blocks = [
+    { kind = "paragraph", text = "U.S. Pat. No. 5,123,456 discloses such a valve." },
+    { kind = "paragraph", text = "The company bought back 1.2m shares; the road is 4.5m wide." },
+    { kind = "paragraph", text = "Oil on canvas, 60 x 80 cm, signed." },
+    { kind = "paragraph", text = "We need 3 x 10 cm of it." },
+    { kind = "paragraph", text = "Late work costs -10%/day, and the fund grew 2.5%/yr." },
+]
+expected = [
+    "U.S. Patent number 5,123,456 discloses such a valve.",
+    "The company bought back 1.2 million shares; the road is 4.5m wide.",
+    "Oil on canvas, 60 by 80 centimetres, signed.",
+    "We need 3 times 10 centimetres of it.",
+    "Late work costs -10% per day, and the fund grew 2.5% per year.",
+]
+
+[[case]]
+id = "field-notes-and-unit-histories"
+audit = 0
+issue = 3053
+language = "en"
+goal = "ages before the present, quakes, strikes and military units are read in words"
+blocks = [
+    { kind = "paragraph", text = "The unit is of Late Cretaceous age (ca. 72-66 Ma)." },
+    { kind = "paragraph", text = "A M7.8 quake struck, then an M6.5 aftershock; use an M4.5 screw." },
+    { kind = "paragraph", text = "The bed strikes N45°E and dips 30° SE." },
+    { kind = "paragraph", text = "The site lies at 40° N 45° E." },
+    { kind = "paragraph", text = "The 7th Inf. Regt. joined the 101st Abn. Div." },
+    { kind = "paragraph", text = "It flew at 160 kt IAS in 5 kt winds; the bomb had 5 kt." },
+    { kind = "paragraph", text = "John Smith (b. 1823, d. 4 Jul 1891) m. Mary Jones." },
+]
+expected = [
+    "The unit is of Late Cretaceous age (circa 72 to 66 million years).",
+    "A magnitude 7.8 quake struck, then a magnitude 6.5 aftershock; use an M4.5 screw.",
+    "The bed strikes north 45 degrees east and dips 30 degrees southeast.",
+    "The site lies at 40 degrees north 45 degrees east.",
+    "The 7th Infantry Regiment joined the 101st Airborne Division.",
+    "It flew at 160 knots IAS in 5 knot winds; the bomb had 5 kt.",
+    "John Smith (born 1823, died 4 July 1891) married Mary Jones.",
+]
+
+[[case]]
+id = "workshops-courses-and-roads"
+audit = 0
+issue = 3053
+language = "en"
+goal = "torques, washers, class times, roads and appointments are read in words"
+blocks = [
+    { kind = "paragraph", text = "Tighten to 18 ft·lbf with a 0.5\" washer." },
+    { kind = "paragraph", text = "The trail (4.2 mi. RT, a 1,200' gain) is steep." },
+    { kind = "paragraph", text = "CHEM 101 (3 cr., 9-9:50 a.m.) is a prereq. for CHEM 201." },
+    { kind = "paragraph", text = "Office hrs: 2-3 p.m. or by appt." },
+    { kind = "paragraph", text = "Take I-95 N to Rte. 9 S, a push of 9 N." },
+    { kind = "paragraph", text = "Bake at 350F/180C or at 400°F/200°C." },
+    { kind = "paragraph", text = "Wi-Fi 6 uses 2.4/5 GHz; the clock ran at 3/4 GHz." },
+]
+expected = [
+    "Tighten to 18 foot-pounds with a 0.5 inch washer.",
+    "The trail (4.2 miles round trip, a 1,200 foot gain) is steep.",
+    "CHEM 101 (3 credits, 9 to 9:50 a.m.) is a prerequisite for CHEM 201.",
+    "Office hours: 2 to 3 p.m. or by appointment.",
+    "Take I-95 north to Route 9 south, a push of 9 newtons.",
+    "Bake at 350 degrees Fahrenheit, 180 degrees Celsius or at 400 degrees Fahrenheit, 200 degrees Celsius.",
+    "Wi-Fi 6 uses 2.4 and 5 gigahertz; the clock ran at 3/4 gigahertz.",
+]
+
+[[case]]
+id = "homes-and-wards"
+audit = 0
+issue = 3053
+language = "en"
+goal = "what a home has and how a dose is given are read in words"
+blocks = [
+    { kind = "paragraph", text = "3 bd/2 ba, w/ A/C; $1,250/mo plus util." },
+    { kind = "paragraph", text = "A flat with 1 BR/1 BA." },
+    { kind = "paragraph", text = "The barley was stored at 14% m.c." },
+    { kind = "paragraph", text = "The patient was A&O x3 on 400 mg po bid prn." },
+]
+expected = [
+    "3 bedrooms, 2 bathrooms, with A/C; $1,250 per month plus utilities.",
+    "A flat with 1 bedroom, 1 bathroom.",
+    "The barley was stored at 14% moisture content.",
+    "The patient was alert and oriented times 3 on 400 milligrams by mouth twice daily as needed.",
 ]

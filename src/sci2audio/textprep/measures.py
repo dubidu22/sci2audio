@@ -64,7 +64,8 @@ _INCHES = re.compile(
     rf"(?<![\w.,'′’°])(?P<inches>\d{{1,2}}(?:\.\d+)?)(?P<i>[\"″”])(?=(?P<tall>{_TALL})"
     r"| (?:disks?|disc|floppy|screens?|displays?|monitors?|pipes?|wafers?|tablets?|laptops?|TVs?"
     r"|nails?|plates?|telescopes?|tubes?|drives?|wheels?|diameter|valves?|bolts?|planks?|boards?"
-    r"|rods?|hoses?|layers?)(?!\w)|-[a-z]{3})"
+    r"|rods?|hoses?|layers?|washers?|screws?|nuts?|sockets?|bores?|fittings?|gaps?|lens(?:es)?"
+    r"|margins?|seams?)(?!\w)|-[a-z]{3})"
 )
 # "planks of 2\" \u00d7 4\" \u00d7 8'", "a wall 8' high", "12'6\" long" (#3024)
 _SIDES = re.compile(

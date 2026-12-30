@@ -13629,7 +13629,7 @@ expected = [
     "In den 17 hundert 80er Jahren und den 90er Jahren stieg es.",
     "In den 17 hundert 80er und 90er Jahren stiegen die Preise.",
     "Die 17 hundert 80er und 90er Jahre waren teuer.",
-    "Sie führten das II. Bataillon und das fünfte Regiment.",
+    "Sie führten das zweite Bataillon und das fünfte Regiment.",
     "In Westdeutschland und Ostdeutschland lebten 80 Millionen.",
 ]
 
@@ -15651,4 +15651,83 @@ expected = [
     "Eine 24-Megapixel-Kamera mit 24 Megapixel und ein Widerstand mit einem Viertel Watt.",
     "Er leistet 3 Kilowatt pro Einheit und ist 2 bis 3 mal schneller.",
     "Schritt 3: x wird zu x + 1.",
+]
+
+[[case]]
+id = "de-patente-kataloge-und-ahnentafeln"
+audit = 0
+issue = 3053
+language = "de"
+goal = "Kurzformen von Patenten, Katalogen und Ahnentafeln werden gelesen, wo ihre Nachbarn sie klären"
+blocks = [
+    { kind = "paragraph", text = "Das Ventil nach Anspr. 3 zeigt die Figur." },
+    { kind = "paragraph", text = "Öl auf Leinwand, u. r. sign. und dat. 1885, Gew. 1240 g." },
+    { kind = "paragraph", text = "Hrsg. v. d. Akad. d. Wiss., Bd. 3, 2. Hlbbd., Bln. 1912." },
+    { kind = "paragraph", text = "Johann Müller, gest. 1891, verh. m. Anna Schmidt, wanderte 1850 n. Amerika aus." },
+    { kind = "paragraph", text = "Er ging 40 n. Chr. fort." },
+    { kind = "paragraph", text = "Oberstlt. a. D. Hans Meier übernahm das Kdo. der 1. Div." },
+    { kind = "paragraph", text = "Das II. Btl. griff an." },
+    { kind = "paragraph", text = "Die Fdst. liegt 1,2 km sw. v. Bonn." },
+]
+expected = [
+    "Das Ventil nach Anspruch 3 zeigt die Figur.",
+    "Öl auf Leinwand, unten rechts signiert und datiert 18 hundert 85, Gewicht 1240 Gramm.",
+    "Herausgegeben von der Akademie der Wissenschaften, Band 3, 2. Halbband, Berlin 1912.",
+    "Johann Müller, gestorben 18 hundert 91, verheiratet mit Anna Schmidt, wanderte 18 hundert 50 nach Amerika aus.",
+    "Er ging 40 nach Christus fort.",
+    "Oberstleutnant außer Dienst Hans Meier übernahm das Kommando der ersten Division.",
+    "Das zweite Bataillon griff an.",
+    "Die Fundstelle liegt 1 Komma 2 Kilometer südwestlich von Bonn.",
+]
+
+[[case]]
+id = "de-kurse-wege-und-wohnungen"
+audit = 0
+issue = 3053
+language = "de"
+goal = "Kurzformen von Kursen, Wegen, Sport und Wohnungsanzeigen werden gelesen, wo ihre Nachbarn sie klären"
+blocks = [
+    { kind = "paragraph", text = "Anm. bis 15.1." },
+    { kind = "paragraph", text = "Vgl. Anm. 3 auf S. 5." },
+    { kind = "paragraph", text = "Sprechstunde in Rm. 214 o. n. V." },
+    { kind = "paragraph", text = "Auf der A 3 Köln Ri. Frankfurt 5 km Stau." },
+    { kind = "paragraph", text = "Die Wanderung (Gz. 4 Std.) ist leicht." },
+    { kind = "paragraph", text = "Wartezeit 28 Tg." },
+    { kind = "paragraph", text = "Sie kam auf 19 Pkt., 8 Reb. und 6 Ass." },
+    { kind = "paragraph", text = "WLAN 6 nutzt das 2,4-/5-GHz-Band." },
+    { kind = "paragraph", text = "3-Zi.-Whg., EBK, Blk., 950 € KM zzgl. NK, 2 MM Kaution." },
+    { kind = "paragraph", text = "Bei KM 5 ist der Draht 3 MM dick." },
+    { kind = "paragraph", text = "Tel. 0221/123-0, Fax -457." },
+]
+expected = [
+    "Anmeldung bis fünfzehnten Januar",
+    "Vergleiche Anmerkung 3 auf Seite 5.",
+    "Sprechstunde in Raum 214 oder nach Vereinbarung.",
+    "Auf der A 3 Köln Richtung Frankfurt 5 Kilometer Stau.",
+    "Die Wanderung (Gehzeit 4 Stunden) ist leicht.",
+    "Wartezeit 28 Tage.",
+    "Sie kam auf 19 Punkte, 8 Rebounds und 6 Assists.",
+    "WLAN 6 nutzt das 2 Komma 4- und 5-Gigahertz-Band.",
+    "3-Zimmer-Wohnung, Einbauküche, Balkon, 950 Euro Kaltmiete zuzüglich Nebenkosten, 2 Monatsmieten Kaution.",
+    "Bei KM 5 ist der Draht 3 MM dick.",
+    "Telefon 0221/123-0, Fax Durchwahl 457.",
+]
+
+[[case]]
+id = "de-datum-am-ende-eines-satzes"
+audit = 0
+issue = 3054
+language = "de"
+goal = "ein Datum ohne Jahr behält den Punkt, der auch den Satz beendet"
+blocks = [
+    { kind = "paragraph", text = "Der Kurs beginnt am 3.4. Die Anmeldung ist offen." },
+    { kind = "paragraph", text = "Er war vom 3.4.–5.6. Das reicht." },
+    { kind = "paragraph", text = "Er kommt am 15.1. an." },
+    { kind = "paragraph", text = "Er kam am 3.4.2019. Danach ging er." },
+]
+expected = [
+    "Der Kurs beginnt am dritten April. Die Anmeldung ist offen.",
+    "Er war vom dritten April bis fünften Juni. Das reicht.",
+    "Er kommt am fünfzehnten Januar an.",
+    "Er kam am dritten April 2019. Danach ging er.",
 ]

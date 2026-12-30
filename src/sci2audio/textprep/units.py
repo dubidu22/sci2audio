@@ -295,7 +295,7 @@ _SIZE_WITH_UNIT = re.compile(
     rf"{_SIDES}{{1,2}}[ \u00a0]?(?:in\.|inch(?:es)?|ft|feet|foot)(?!\w)"
     rf"|{_SIDES}{{2}}[ \u00a0]?(?:cm|mm|m)(?!\w)"
     r"|(?:(?<=\ba )|(?<=\bthe )|(?<=\beach )|(?<=\bis )|(?<=\bmeasured )|(?<=\bmeasures )"
-    r"|(?<=\bmeasuring ))"
+    r"|(?<=\bmeasuring )|(?<=\bcanvas, )|(?<=\bpanel, )|(?<=\bpaper, )|(?<=\bboard, ))"
     rf"{_SIDES}[ \u00a0]?(?:cm|mm)(?!\w)"
 )
 # "a 4 x 6 ft. rug" is "a 4 by 6 foot rug", as "a 6 ft rug" is

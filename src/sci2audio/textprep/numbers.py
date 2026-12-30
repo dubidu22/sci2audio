@@ -59,6 +59,7 @@ from itertools import pairwise
 from types import MappingProxyType
 
 from sci2audio.core import Document, Edit, Span
+from sci2audio.textprep.adverts import road_directions
 from sci2audio.textprep.characters import ACCENTS
 from sci2audio.textprep.charges import signs_read
 from sci2audio.textprep.citations import edition_readings, edition_signal
@@ -735,6 +736,7 @@ def find_numbers(
                 *dates,
                 *slash_dates,
                 *day_pairs(text),
+                *road_directions(text),
                 *months_of_a_year(text, language),
                 *fine_prices_en(text),
                 *romans,

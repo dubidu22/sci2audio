@@ -14,7 +14,7 @@ from functools import cache
 from itertools import pairwise
 from typing import NamedTuple
 
-from sci2audio.textprep import classics
+from sci2audio.textprep import adverts, classics
 from sci2audio.textprep.declension import declined
 from sci2audio.textprep.fraction_units import IN_A_BOWL
 from sci2audio.textprep.notation import roman_value
@@ -1607,7 +1607,7 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
     *(
         (
             re.compile(
-                rf"\d\s?(?:mg|mcg|g|mL|ml|U|units|milligrams?|grams?|micrograms?)\s(?:(?:PO|SC|IV|IM|by\smouth)\s)?(?P<short>{often})(?!\w)"
+                rf"\d\s?(?:mg|mcg|g|mL|ml|U|units|milligrams?|grams?|micrograms?)\s(?:(?:PO|SC|IV|IM|po|sc|iv|im|by\smouth)\s)?(?P<short>{often})(?!\w)"
             ),
             said,
         )
@@ -2385,7 +2385,8 @@ _A_NAME = (
     r"[A-ZÄÖÜ][a-zäöüß]"
 )
 _FORMER = (
-    r"\b(?:Oberst|Oberstleutnant|Hauptmann|Major|Leutnant|Admiral|Botschafter(?:in)?"
+    r"\b(?:Oberst|Oberstleutnant|Oberstlt\.|Hauptmann|Hptm\.|Major|Maj\.|Leutnant|Lt\.|Olt\.|Gen\."
+    r"|Admiral|Botschafter(?:in)?"
     r"|Direktor(?:in)?|Richter(?:in)?|Bürgermeister(?:in)?|General\w*|\w*[Mm]inister(?:in)?"
     r"|\w*[Kk]anzler(?:in)?|\w*[Pp]räsident(?:in)?|Staatssekretär(?:in)?)\s"
 )
@@ -5328,6 +5329,9 @@ def _lettered(rules: str) -> tuple[tuple[tuple[str, ...], re.Pattern[str], str],
     table = {
         **{"en": _ENGLISH, "de": _GERMAN, "before the list": _BEFORE_THE_LIST},
         **{"classics en": classics.names("en"), "classics de": classics.names("de")},
+        **{"adverts en": adverts.ENGLISH, "adverts de": adverts.GERMAN},
+        **{"adverts before the list": adverts.CERTAIN_GERMAN, "homes": adverts.HOMES},
+        "adverts en before the list": adverts.CERTAIN_ENGLISH,
     }[rules]
     return tuple((printed_ways(pattern), pattern, words) for pattern, words in table)
 
@@ -5433,6 +5437,10 @@ def certain_forms(text: str, language: str) -> Iterator[ShortForm]:
             )
             for match in _BREATHS.finditer(text)
         ]
+        ancient += [
+            ShortForm(*match.span("short"), words)
+            for match, words in _matches("adverts en before the list", text)
+        ]
         yield from _apart(ancient)
     if language == "de":
         not_significant = (match.span("short") for match in _NOT_SIGNIFICANT.finditer(text))
@@ -5494,7 +5502,8 @@ def certain_forms(text: str, language: str) -> Iterator[ShortForm]:
         )
         found += (
             ShortForm(*match.span("short"), words)
-            for match, words in _matches("before the list", text)
+            for rules in ("before the list", "adverts before the list")
+            for match, words in _matches(rules, text)
         )
         yield from _apart(found + ancient)
 
@@ -5727,7 +5736,11 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
     and the words read, in text order."""
     found = list(_weekdays(text, language)) if language in _DAYS else []
     if language == "en":
-        found += [ShortForm(*match.span("short"), words) for match, words in _matches("en", text)]
+        found += [
+            ShortForm(*match.span("short"), words)
+            for rules in ("adverts en", "en")
+            for match, words in _matches(rules, text)
+        ]
         found += [
             ShortForm(
                 *match.span("short"),
@@ -5772,7 +5785,8 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
         days = tuple(found)  # "am Fr. Danach": the day, no person
         found += [
             ShortForm(*match.span("short"), words)
-            for match, words in _matches("de", text)
+            for rules in ("adverts de", *(("homes",) if adverts.lets_a_home(text) else ()), "de")
+            for match, words in _matches(rules, text)
             if not any(day.start < match.end() and match.start() < day.end for day in days)
         ]
         found += [
