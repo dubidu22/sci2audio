@@ -19008,6 +19008,7 @@ issue = 3115
 language = "en"
 goal = "Both voices drop the slash between letters, so after an equals sign or 'ratio' it is said 'over'; codes, words and units keep it; a patient's F and M, tablets and kilobases are read"
 blocks = [
+    { kind = "paragraph", text = "A term ∝ τ (i.e. ∝ 1/n) is small." },
     { kind = "paragraph", text = "We know v = d/t." },
     { kind = "paragraph", text = "So T = 2π/ω and F = Gm₁m₂/r² hold." },
     { kind = "paragraph", text = "So x = -b/2a holds." },
@@ -19020,6 +19021,7 @@ blocks = [
     { kind = "paragraph", text = "A 1.5 kb band is seen." },
 ]
 expected = [
+    "A term ∝ τ (that is ∝ 1 over n) is small.",
     "We know v equals d over t.",
     "So T equals 2π over ω and F equals Gm₁m₂ over r squared hold.",
     "So x equals minus b over 2a holds.",

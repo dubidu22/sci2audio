@@ -22,10 +22,12 @@ _TOKEN = re.compile(
     r"|(?P<open>\u221a?[(\[])|(?P<close>[)\]][\u00b2\u00b3]?)|(?P<over>/)"
     r"|(?P<sign>[+\u2212\u00b1\u00b7\u22c5*\u00d7-]))"
 )
-# "KE =", "x\u2081 =", "f(x) ="; a longer word before the sign names no quantity: "status = on/off"
+# "KE =", "x\u2081 =", "f(x) ="; a longer word before the sign names no quantity ("state = on/off"),
+# nor does "that is =", the reading of "i.e. =". Another sign of mathematics needs nothing before
+# it: "(i.e. \u221d 1/n)"
 _RELATION = re.compile(
-    rf"(?:(?<![\w.?&/])[\u0394\u2206\u221a]?[A-Za-z{_GREEK}](?:\w|{_MARKS}){{0,3}}|[)\]|])"
-    r"\s?(?:=|\u2248|\u221d|\u2261|:=|\u2264|\u2265)(?![=>])"
+    rf"(?:(?:(?<![\w.?&/])(?!ist?\s)[\u0394\u2206\u221a]?[A-Za-z{_GREEK}](?:\w|{_MARKS}){{0,3}}|[)\]|])"
+    r"\s?:?=|[\u2248\u221d\u2261\u2264\u2265])(?![=>])"
 )
 _RATIO = {
     "en": re.compile(r"\b(?:[Rr]atio|[Qq]uotient|[Ff]raction)s?\s(?:of\s)?(?=\S{1,9}/)"),

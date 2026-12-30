@@ -32,7 +32,7 @@ def _both_runs(text: str, language: str) -> tuple[str, str]:
         ("We paid 4K at 60 sites.", "We paid 4 thousand at 60 sites."),
         ("VA was 20/40 OD and 20/25 OS.", "VA was 20 40 OD and 20 25 OS."),
         ("The vision of 20/40 patients improved.", "The vision of 20 out of 40 patients improved."),
-        ("A 2x4 grid of plots.", "A 2 times 4 grid of plots."),
+        ("A 2x4 grid of plots.", "A 2 by 4 grid of plots."),
         ("Use 2x4 wooden posts.", "Use 2 by 4 wooden posts."),
         ("Studs stand 16 in. o.c. in a wall.", "Studs stand 16 inches on centre in a wall."),
         ("The office is at 12 E. 42d St.", "The office is at 12 East 42nd Street."),
