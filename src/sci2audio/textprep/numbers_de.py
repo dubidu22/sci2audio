@@ -121,6 +121,7 @@ from sci2audio.textprep.notation import (
     unit_starts_at,
     verse_candidates,
 )
+from sci2audio.textprep.numeral_nouns import named_by_custom, numbered_names, numbers_things
 from sci2audio.textprep.paired_amounts import paired_amounts
 from sci2audio.textprep.plain_maths import typed_powers
 from sci2audio.textprep.prices_de import prices_de
@@ -3094,7 +3095,9 @@ def _roman_numerals(plain: str) -> list[Candidate]:
     for match in _roman_run().finditer(plain):
         keyword = match["keyword"]
         known = _ABBREVIATED_KEYWORDS if match["dot"] else _KEYWORDS
-        if keyword.lower() not in known:
+        if keyword.lower() not in known and (
+            match["dot"] or not numbers_things(plain, keyword, match.span("run"), "de")
+        ):
             continue
         keyword += match["dot"] or ""
         offset = match.start("run")
@@ -3115,7 +3118,10 @@ def _roman_numerals(plain: str) -> list[Candidate]:
             if all(r is None or r.start != stop + 1 for r in (sign, unit)):
                 continue  # "Kapitel IV.==1": the sign stays as printed, so does the numeral
         if plain[stop : stop + 1] == "." and (
-            match["keyword"].lower() not in _PART_KEYWORDS
+            not (
+                match["keyword"].lower() in _PART_KEYWORDS
+                or named_by_custom(match["keyword"], "de")
+            )
             or len(parts) > 1
             or _LIST_AFTER_STOP.match(plain, stop)
             or _ordinal_on_a_second_run(plain, offset, stop, str(roman_value(run)))
@@ -3211,6 +3217,7 @@ def find_numbers_de(
     found = pick(
         [
             *numbered_maths(after.printed, "de"),
+            *numbered_names(after.printed, "de"),
             *found_arrows,
             *verse_candidates(text, "de"),
             *decimal_scores(text, "de"),

@@ -16940,7 +16940,7 @@ expected = [
     "It cost €3.4 million per year in total and $3 million per year there.",
     "It was significant at the 5% level, was significant (p less than .05) and not significantly different, with a significant effect at a significance level.",
     "The Gini coefficient and the coefficients of variation rose within days.",
-    "In Act 3, Scene 2, line 56, and Act 4, scene 1, he speaks, as in Act III, not in Act IIX, scene ii.",
+    "In Act 3, Scene 2, line 56, and Act 4, scene 1, he speaks, as in Act 3, not in Act IIX, scene ii.",
 ]
 
 [[case]]
@@ -18034,4 +18034,27 @@ expected = [
     "The norm of x is at most 1, and X independent of Y given Z holds.",
     "We take the minimum over x element of X of f(x) if a and b.",
     "The terms x i,j and V out and x_i squared are zero.",
+]
+
+[[case]]
+id = "roman-numerals-after-more-nouns"
+audit = 0
+issue = 3068
+language = "en"
+goal = "A Roman numeral after a noun that is numbered so is read as its number (#3068)"
+blocks = [
+    { kind = "paragraph", text = "The factor VIII level fell, and in lead II the wave is high." },
+    { kind = "paragraph", text = "The cranial nerves III, IV and VI were intact." },
+    { kind = "paragraph", text = "Act II begins, and Article V and Title IX follow." },
+    { kind = "paragraph", text = "Apollo XI landed, Saturn V flew, and Super Bowl LIV was played." },
+    { kind = "paragraph", text = "Copper(II) sulfate and Fe(III) oxide are salts." },
+    { kind = "paragraph", text = "The Act I cited, factor V and group X stay, and so does case XXX." },
+]
+expected = [
+    "The factor 8 level fell, and in lead 2 the wave is high.",
+    "The cranial nerves 3, 4 and 6 were intact.",
+    "Act 2 begins, and Article 5 and Title 9 follow.",
+    "Apollo 11 landed, Saturn 5 flew, and Super Bowl 54 was played.",
+    "Copper(2) sulfate and Fe(3) oxide are salts.",
+    "The Act I cited, factor V and group X stay, and so does case XXX.",
 ]

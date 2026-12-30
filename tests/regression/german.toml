@@ -4530,7 +4530,7 @@ expected = [
 id = "de-a-range-of-part-numbers-in-roman-numerals"
 audit = 0
 issue = 1010
-goal = "A range of Roman numerals after a part keyword joined by 'bis' ('Kapitel I bis III') is left as printed as a whole, as 'Kapitel I. bis III.' is (#996): never only its first numeral. A list joined by 'und' reads both, as before (#1010)."
+goal = "A range of Roman numerals after a part keyword joined by 'bis' ('Kapitel I bis III') is read whole since #3068 (before, #1010, left whole): never only its first numeral. A list joined by 'und' reads both, as before."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "Kapitel I bis III" },
@@ -4539,9 +4539,9 @@ blocks = [
     { kind = "paragraph", text = "Kapitel I und II" },
 ]
 expected = [
-    "Kapitel I bis III",
-    "Siehe Kapitel II bis IV hier.",
-    "Kapitel I bis III",
+    "Kapitel 1 bis 3",
+    "Siehe Kapitel 2 bis 4 hier.",
+    "Kapitel 1 bis 3",
     "Kapitel 1 und 2",
 ]
 
@@ -15765,7 +15765,7 @@ expected = [
     "Die Deckschicht wuchs von zirka 20 Meter im August auf mehr als 200 Meter im Februar.",
     "Die Wirksamkeit lag bei 67 Prozent (95 Prozent Konfidenzintervall: 54 bis 76) größer oder gleich 14 Tage nach der zweiten Dosis.",
     "Zu einer Lösung von 1 (1 Komma 2 0 Gramm, 5 Komma 0 Millimol, 1 Komma 0 Äquivalente) in absolutem THF (20 Milliliter) wurde bei −78 Grad Celsius n-BuLi getropft.",
-    "Holzkohle aus Schicht IV ergab 3450 plus minus 40 BP (1870 bis 1690 kalibriert vor Christus, 2σ).",
+    "Holzkohle aus Schicht 4 ergab 3450 plus minus 40 BP (1870 bis 1690 kalibriert vor Christus, 2σ).",
     "Die Grube Befund 23 (Durchmesser 1 Komma 2 Meter, Tiefe 0 Komma 6 Meter) enthielt 14 Scherben.",
     "Das Beil (Länge 12 Komma 4 Zentimeter, Breite 5 Komma 1 Zentimeter, Dicke 2 Komma 2 Zentimeter) besteht aus Basalt.",
     "Die Proben wurden 10 Minuten bei 12000 mal g zentrifugiert, der Überstand abgenommen.",
@@ -15850,7 +15850,7 @@ blocks = [
     { kind = "paragraph", text = "Die Sitzung beginnt um 9 h c. t. im HS 3, Geb. 12." },
 ]
 expected = [
-    "Akt II, 2. Szene, Vers 33 bis 36 ist die Balkonszene.",
+    "Akt 2, 2. Szene, Vers 33 bis 36 ist die Balkonszene.",
     "Das Stück moduliert in Takt 45 von B-Dur nach Es-Dur (Viertelnote gleich 120).",
     "Flug LH 456, Abflug FRA 10 Uhr 15, Ankunft LAX 13 Uhr 5 Ortszeit, Terminal 1, Flugsteig B42.",
     "ICE 599 nach München Hauptbahnhof fährt heute 10 Minuten später von Gleis 7.",
@@ -16042,4 +16042,25 @@ expected = [
     "Der Faktor e hoch iπ und x hoch n+1 wachsen.",
     "Die Norm von x ist kleiner als n Fakultät für große n.",
     "Die Gleichung del t u gleich Δu braucht Nabla Quadrat φ.",
+]
+
+[[case]]
+id = "de-roemische-zahlen-nach-mehr-woertern"
+audit = 0
+issue = 3068
+language = "de"
+goal = "A Roman numeral after more German nouns, and before them as an ordinal (#3068)"
+blocks = [
+    { kind = "paragraph", text = "In Akt II sinkt der Faktor VIII." },
+    { kind = "paragraph", text = "Hartz IV und das SGB XII gelten für die Steuerklasse III hier." },
+    { kind = "paragraph", text = "Der II. Akt ist kurz, und der XII. Zivilsenat entschied." },
+    { kind = "paragraph", text = "Verbrennungen II. Grades und eine Umwandlung II. Ordnung kommen vor." },
+    { kind = "paragraph", text = "Kupfer(II)-sulfat ist blau." },
+]
+expected = [
+    "In Akt 2 sinkt der Faktor VIII.",
+    "Hartz 4 und das SGB 12 gelten für die Steuerklasse 3 hier.",
+    "Der zweite Akt ist kurz, und der zwölfte Zivilsenat entschied.",
+    "Verbrennungen zweiten Grades und eine Umwandlung zweiter Ordnung kommen vor.",
+    "Kupfer(2)-sulfat ist blau.",
 ]

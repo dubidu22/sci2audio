@@ -129,6 +129,7 @@ from sci2audio.textprep.numbers_de import (
     unsaid_unit_powers,
     x_read_after,
 )
+from sci2audio.textprep.numeral_nouns import numbered_names, numbers_things
 from sci2audio.textprep.paired_amounts import paired_amounts
 from sci2audio.textprep.plain_maths import typed_powers
 from sci2audio.textprep.raised_powers import closed_powers
@@ -434,7 +435,7 @@ _ABBREVIATED_KEYWORDS = {
     "exp": "experiment",
     "app": "appendix",
 }
-_LIST_JOINT = r"(?:" + RUN_SEP + r"|,\s*|\s+(?:and|or|&)\s+)"
+_LIST_JOINT = r"(?:" + RUN_SEP + r"|,\s*|\s+(?:and|or|&|to|through)\s+)"
 # a full stop between a numeral and a slash, a comma or a lower-case list word, where the next
 # numeral has a full stop too, as "Chapters I. and II." prints a list: it goes with the
 # numeral's reading, as before a dash (#2089). A numeral after the joint with no full stop of
@@ -715,6 +716,7 @@ def find_numbers(
         found = pick(
             [
                 *numbered_maths(text, "en"),
+                *numbered_names(text, "en"),
                 *found_arrows,
                 *signs_read(text),
                 *primes_read(text, "en"),
@@ -1210,7 +1212,11 @@ def _roman_numerals(plain: str, text: str) -> list[Candidate]:
             base = keyword.lower()
             base = _PLURAL_KEYWORDS.get(base, base[:-1] if base.endswith("s") else base)
             plural = keyword.lower() not in _KEYWORDS
-            if plural and base not in _KEYWORDS:
+            if (
+                plural
+                and base not in _KEYWORDS
+                and not numbers_things(plain, keyword, match.span("run"), "en")
+            ):
                 continue
         offset = match.start("run")
         parts = list(ROMAN_PART.finditer(match["run"]))
