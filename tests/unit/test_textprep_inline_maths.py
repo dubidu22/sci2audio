@@ -117,7 +117,7 @@ def test_an_arrow_is_said_where_one_meaning_is_left(text: str, said: str) -> Non
         ("⌈n/2⌉ or ⌊n/2⌋", "n/2 rounded up or n/2 rounded down"),
         ("A⁻¹b", "A to the power of minus 1 b"),
         ("N(0, \u03c3²I)", "N(0, \u03c3 squared I)"),
-        ("\u03c3²/n", "\u03c3² over n"),
+        ("\u03c3²/n", "\u03c3 squared over n"),
         ("Σ₁ and x₁", "Σ₁ and x₁"),
         ("5 W⁻¹m and cm²/N", "5 W⁻¹m and cm²/N"),
     ],
