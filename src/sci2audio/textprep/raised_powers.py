@@ -7,7 +7,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 
-from sci2audio.textprep.notation import SUPER_DIGIT
+from sci2audio.textprep.notation import SUPER_DIGIT, Candidate
 
 _GREEK = "\u03b1-\u03c9"
 _LETTERS = f"a-zA-Z{_GREEK}\u211d\u2102\u2124\u2115"
@@ -65,6 +65,59 @@ _BEFORE_A_LETTER = re.compile(
     rf"(?![a-zA-Z{_GREEK}\d_])|[\u2090-\u209c\u1d62-\u1d65\u2c7c])"
 )
 _AFTER_AN_AMOUNT = re.compile(r"\d\s[A-Zdhs]\Z")
+
+
+# "a C\u00b2 function", "f is C\u00b9", "C\u00b9(\u03a9)": how often a function can be derived,
+# no power; "C^{1,1}" is one by its comma
+# (#3074)
+_CLASS = re.compile(
+    r"(?<![\w.,/^])C(?P<exp>[\u2070\u00b9\u00b2\u00b3\u2074-\u2079]|\^(?:[0-9k\u221e]"
+    r"|\{[0-9k\u221e](?:,\s?[\w\u221e])?\}))"
+    r"(?![\w^])"
+)
+_OF_A_CLASS = re.compile(
+    r"[ -](?:functions?|maps?|mappings?|curves?|surfaces?|diffeomorphisms?|smooth(?:ness)?"
+    r"|regularity"
+    r"|norms?|manifolds?|bound(?:ary|aries)|paths?|class|continu\w+|solutions?|vector fields?"
+    r"|Funktion(?:en)?|Abbildung(?:en)?|Kurven?|Norm|Fl\u00e4chen?|L\u00f6sung(?:en)?"
+    r"|Diffeomorphismus|Rand"
+    r"|Mannigfaltigkeit(?:en)?)(?!\w)|\((?:\[|[\u03a9\u211dUK]\)?|\\bar)"
+)
+_CLASS_BEFORE = re.compile(
+    r"(?:\b(?:class|Klasse|smoothness|piecewise|st\u00fcckweise|locally|lokal)"
+    r"|(?<!\w)[f-hu-w\u03c6\u03c8\u03b3] (?:is|be|are|ist|sei)(?: (?:also|only|even|auch|nur"
+    r"|sogar|in))?"
+    r"|\b(?:functions?|maps?|curves?|Funktion|Abbildung|Kurve|boundary) (?:is|be|are|ist|sei)) \Z"
+)
+_G_IS = re.compile(r"(?<!\w)[f-hu-w\u03c6\u03c8\u03b3] \Z")
+_GOES_ON = re.compile(r"\s?[+\u2212*/=<>\u00b7\u22c5-]")
+
+
+def function_classes(text: str, language: str) -> Iterator[Candidate]:
+    """The class of a smooth function, "C\u00b9" as "C 1" and "C^\u221e" as "C infinity"."""
+    endless = "unendlich" if language == "de" else "infinity"
+    for match in _CLASS.finditer(text):
+        before = (max(0, match.start() - 24), match.start())
+        named = (
+            "," in match["exp"]
+            or _OF_A_CLASS.match(text, match.end())
+            or (
+                not _GOES_ON.match(text, match.end())
+                and (
+                    _CLASS_BEFORE.search(text, *before)
+                    or (
+                        language == "de"
+                        and re.match(
+                            r" (?:ist|sei|sind)(?!\w)", text[match.end() : match.end() + 6]
+                        )
+                        and _G_IS.search(text, *before)
+                    )
+                )
+            )
+        )
+        if named:
+            words = f" {exponent_printed(match).replace(chr(0x221E), endless)}"
+            yield Candidate(*match.span("exp"), words, f'class "{match[0]}" read as "C{words}"')
 
 
 def is_power(text: str, start: int, end: int) -> bool:

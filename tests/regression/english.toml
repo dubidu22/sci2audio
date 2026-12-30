@@ -18209,3 +18209,26 @@ expected = [
     "Floyd–Warshall takes O(the size of V cubed) time and O(the size of V squared) space.",
     "The bound is the absolute value of x to the power of p + the absolute value of y to the power of minus 1.",
 ]
+
+[[case]]
+id = "nine-eleven-smooth-classes-and-shares-of-three"
+audit = 0
+issue = 3074
+language = "en"
+goal = "9/11 as a day, a smoothness class, a ratio of three, and a way after miles (#3074)"
+blocks = [
+    { kind = "paragraph", text = "Security changed after Sept. 11, 2001, a.k.a. 9/11." },
+    { kind = "paragraph", text = "Response was seen in 9/11 patients." },
+    { kind = "paragraph", text = "Let f be C¹ and convex; the bound is C² + 1." },
+    { kind = "paragraph", text = "Mice were randomised 1:1:1 to three groups." },
+    { kind = "paragraph", text = "Turn left, then go 0.5 mi. N on I-95." },
+    { kind = "paragraph", text = "Her GPA was 3.8/4.0." },
+]
+expected = [
+    "Security changed after September 11, 2001, also known as 9 11.",
+    "Response was seen in 9 out of 11 patients.",
+    "Let f be C 1 and convex; the bound is C squared + 1.",
+    "Mice were randomised 1 to 1 to 1 to three groups.",
+    "Turn left, then go 0.5 miles north on I-95.",
+    "Her GPA was 3.8 out of 4 point 0.",
+]

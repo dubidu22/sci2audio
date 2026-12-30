@@ -16212,3 +16212,26 @@ expected = [
     "Es gilt Betrag von x Quadrat + Betrag von y hoch 3 kleiner als 1.",
     "Mit Betrag von x hoch 2 Komma 5 wächst es.",
 ]
+
+[[case]]
+id = "de-neun-elf-klassen-und-kurzformen"
+audit = 0
+issue = 3074
+language = "de"
+goal = "9/11 als Tag, Differenzierbarkeitsklasse, Verhältnis aus drei Zahlen und Kurzformen (#3074)"
+blocks = [
+    { kind = "paragraph", text = "Seit 9/11 gilt das, bei 9/11 Patienten nicht." },
+    { kind = "paragraph", text = "Es gilt f ∈ C¹(Ω)." },
+    { kind = "paragraph", text = "Die Mäuse wurden 1:1:1 randomisiert." },
+    { kind = "paragraph", text = "Bei 180° O/U-Hitze ca. 25 Min. backen." },
+    { kind = "paragraph", text = "Pat. (m, 45 J.) kam a. d. Schweiz." },
+    { kind = "paragraph", text = "Der Vertrag gilt v. 1.1. b. 31.12.2024." },
+]
+expected = [
+    "Seit 9 11 gilt das, bei 9 von 11 Patienten nicht.",
+    "Es gilt f Element von C 1(Ω).",
+    "Die Mäuse wurden 1 zu 1 zu 1 randomisiert.",
+    "Bei 180 Grad Ober- und Unterhitze zirka 25 Minuten backen.",
+    "Patient (männlich, 45 Jahre) kam aus der Schweiz.",
+    "Der Vertrag gilt vom ersten Januar bis einunddreißigsten Dezember 2024.",
+]

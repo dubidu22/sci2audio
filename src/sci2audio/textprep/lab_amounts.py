@@ -56,8 +56,10 @@ _SHARE = re.compile(
 )
 # "sales rose 0.2% m/m" is growth, "a 5% m/m solution" a share of mass (#2888)
 _GROWN = re.compile(
-    r"(?i:\b(?:rose|risen|rises?|rising|fell|fallen|falls?|grew|grown|grows?|growth|gain(?:ed|s)?|climbed"
-    r"|dropped|slipped|declined?|declines|up|down|cpi|ppi|gdp|inflation|sales|prices)\b)[^.;!?]*(?:\.\d[^.;!?]*)*\Z"
+    r"(?i:\b(?:rose|risen|rises?|rising|fell|fallen|falls?|grew|grown|grows?|growth|gain(?:ed"
+    r"|s)?|climbed"
+    r"|dropped|slipped|declined?|declines|up|down|cpi|ppi|gdp|inflation|sales"
+    r"|prices)\b)[^.;!?]*(?:\.\d[^.;!?]*)*\Z"
 )
 # no bare "than" and no sign: "3x < 2y" is "3 times less than 2y" on a second run
 _AGE_WORD = (
@@ -126,7 +128,8 @@ _ORDER = re.compile(
     r"(?<![\w.,])(?P<all>(?P<n>[123])[ \u00a0]?\u00b0)"
     r"(?=(?:(?:[ \u00a0](?:and|or)[ \u00a0]|/)[123][ \u00a0]?\u00b0)?"
     r"[ \u00a0](?:(?P<burn>burns?(?!\w))|(?:antibod(?:y|ies)|Abs?"
-    r"|amines?|amides?|alcohols?|carbocations?|carbons?|metabolites?|infections?|prevention|endpoints?"
+    r"|amines?|amides?|alcohols?|carbocations?|carbons?|metabolites?|infections?|prevention"
+    r"|endpoints?"
     r"|outcomes?|hyperparathyroidism|hypothyroidism)(?!\w)))"
 )
 _ORDERS = ("primary", "secondary", "tertiary"), ("first-degree", "second-degree", "third-degree")
@@ -164,7 +167,8 @@ _TIME_DE = re.compile(
 # "2 N HCl": the strength of an acid or a base, no force (#2753)
 _NORMAL = re.compile(
     r"(?<=\d)(?P<all>[ \u00a0]N)(?=[ \u00a0](?:HCl|NaOH|KOH|LiOH|H[2\u2082]SO[4\u2084]|HNO[3\u2083]"
-    r"|HClO[4\u2084]|NH[4\u2084]OH|TFA|[Aa]cetic|[Hh]ydrochloric|[Ss]ulfuric|[Nn]itric|[Pp]erchloric"
+    r"|HClO[4\u2084]|NH[4\u2084]OH|TFA|[Aa]cetic|[Hh]ydrochloric|[Ss]ulfuric|[Nn]itric"
+    r"|[Pp]erchloric"
     r"|[Ss]odium|[Pp]otassium|Salz|Schwefel|Salpeter|Essig|Natronlauge|Kalilauge))"
 )
 _SCANNER = r"(?:scanner|MR|magnet|Magnet|Scanner|field|system|whole|head|Feld|Tomograph|Ganzkörper)"
@@ -355,7 +359,8 @@ _SHARES = re.compile(
 )
 _MIXED = re.compile(
     r"(?i:\b(?:ratios?|mixtures?|mixed|molar|proportions?|\w*verhältnis\w*|mischung\w*|gemischt|im"
-    r" molverhältnis)\b|v/v|w/w)"
+    r" molverhältnis|randomi[sz]\w*|allocat\w+|assigned|splits?|zugeteilt|aufgeteilt|zuordnung"
+    r"|allokation)\b|v/v|w/w)"
 )
 # "12 A at 230 V": a current beside its voltage; "50 rev/s"; German "(±2 d)" (#2791)
 _CURRENT = {

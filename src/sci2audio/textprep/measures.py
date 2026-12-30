@@ -39,7 +39,7 @@ _N = r"\d{1,2}(?:[.,]\d+)?"
 _COORDINATE = re.compile(
     rf"(?<![\w.,])(?P<degrees>\d{{1,3}}(?:[.,]\d+)?)(?P<d> ?[°º˚] ?)"
     rf"(?:(?P<minutes>{_N})(?P<m> ?{_ONE} ?)(?:(?P<seconds>{_N})(?P<s> ?{_TWO} ?))?)?"
-    r"(?:(?P<to>[NSEWO])(?![\w'′’°-]|\. ?[a-zäöü])(?P<stop>\.(?=[,;]))?)?"
+    r"(?:(?P<to>[NSEWO])(?![\w'′’°-]|/U|\. ?[a-zäöü])(?P<stop>\.(?=[,;]))?)?"
 )
 _DEGREES = {
     "en": (("degree", "degrees"), ("minute", "minutes"), ("second", "seconds")),

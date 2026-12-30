@@ -80,6 +80,13 @@ ENGLISH: tuple[Rule, ...] = (
     *_signs("en"),
     (re.compile(rf"[(;,]\s?(?P<short>b\.\s)(?={_DAY_EN})"), "born "),
     (re.compile(rf"[(;,]\s?(?P<short>d\.\s)(?={_DAY_EN})"), "died "),
+    # "b. 1952 in St. Louis, Mo., and d. 2011" (#3074)
+    (
+        re.compile(
+            r"(?:\bborn|(?<!\w)b\.)\s[^;()\n]{4,60}\band\s(?P<short>d\.\s)(?=(?:in\s)?(?:1\d|20)\d\d(?!\d))"
+        ),
+        "died ",
+    ),
 )
 GERMAN: tuple[Rule, ...] = (
     *_signs("de"),

@@ -128,7 +128,7 @@ from sci2audio.textprep.paired_amounts import paired_amounts
 from sci2audio.textprep.plain_maths import typed_powers
 from sci2audio.textprep.prices_de import prices_de
 from sci2audio.textprep.quantities_de import francs_before
-from sci2audio.textprep.raised_powers import closed_powers, exponent_printed
+from sci2audio.textprep.raised_powers import closed_powers, exponent_printed, function_classes
 from sci2audio.textprep.readings import (
     Reading,
     Removed,
@@ -141,7 +141,7 @@ from sci2audio.textprep.readings import (
     words_of,
 )
 from sci2audio.textprep.rulers import rulers_de
-from sci2audio.textprep.slash_pairs import decimal_scores, pair_unit_de
+from sci2audio.textprep.slash_pairs import decimal_scores, nine_eleven_de, pair_unit_de
 from sci2audio.textprep.tongues import bearings_de
 from sci2audio.textprep.wording import wording_for
 from sci2audio.textprep.wordlists import abbreviations, opens_sentence, units
@@ -3238,6 +3238,8 @@ def find_numbers_de(
             *found_arrows,
             *verse_candidates(text, "de"),
             *decimal_scores(text, "de"),
+            *nine_eleven_de(text),
+            *function_classes(text, "de"),
             *bracket_ranges(text, "bis"),
             *measure_ranges(text, "de"),
             *formula_amounts(text, "de"),

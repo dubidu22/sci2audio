@@ -133,7 +133,7 @@ from sci2audio.textprep.numbers_de import (
 from sci2audio.textprep.numeral_nouns import numbered_names, numbers_things
 from sci2audio.textprep.paired_amounts import paired_amounts
 from sci2audio.textprep.plain_maths import typed_powers
-from sci2audio.textprep.raised_powers import closed_powers, exponent_printed
+from sci2audio.textprep.raised_powers import closed_powers, exponent_printed, function_classes
 from sci2audio.textprep.readings import (
     BlockView,
     Reading,
@@ -747,6 +747,7 @@ def find_numbers(
                 *road_directions(text),
                 *amounts_of_a_day(text, "en"),
                 *formula_amounts(text, "en"),
+                *function_classes(text, "en"),
                 *months_of_a_year(text, "en"),
                 *fine_prices_en(text),
                 *romans,

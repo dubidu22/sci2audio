@@ -132,7 +132,7 @@ _SENAT = (
     r"|[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df]+"
     r"(?:/[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df]+)?,)"
 )
-_HEAT = r"\d\s?\u00b0\s?C\s\(?"
+_HEAT = r"\d\s?\u00b0(?:\s?C)?\s\(?"
 _TRAIN = r"\b(?:\w*[Zz]\u00fcge?|ICE|IC|EC|RE|RB|S-Bahn|Bahnhof|Bf\.|Hbf\.?|Uhr|Min\.|Abf\w*)(?!\w)"
 
 GERMAN: tuple[Rule, ...] = (
@@ -279,6 +279,24 @@ _TO_THE = {
 _DAY_SHORT = r"(?:Mo|Di|Mi|Do|Fr|Sa|So)(?:\.|(?=\s))"
 
 CERTAIN_GERMAN: tuple[Rule, ...] = (
+    # "Pat. (m, 45 J.)", "v. 1.1. b. 31.12.", "a. d. Schweiz" (#3074)
+    (re.compile(r"(?<![\w.])(?P<short>Pat\.)(?=\s\(m[\u00e4,.\s])"), "Patient"),
+    (re.compile(r"(?<![\w.])(?P<short>Pat\.)(?=\s\([wf][e,.\s])"), "Patientin"),
+    (
+        re.compile(r"\d\.\s(?P<short>b\.\s)(?=\d{1,2}\.\s?(?:\d{1,2}\.|[JFMASOND][a-z\u00e4]))"),
+        "bis ",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>a\.\s?d\.\s)(?=(?:Schweiz|T\u00fcrkei|Ukraine|Slowakei|Mongolei|Steiermark"
+            r"|Lausitz|Toskana|Bretagne|Normandie|Provence|Karibik|Region|Umgebung|Stadt|Gegend)(?!\w))"
+        ),
+        "aus der ",
+    ),
+    *(
+        (re.compile(rf"\b(?:Stock|Etage|[EODU]G)\s(?P<short>{short}){_ENDS}"), words)
+        for short, words in (("li", "links"), ("re", "rechts"))
+    ),
     *(
         (
             re.compile(
