@@ -41,7 +41,7 @@ _ENGLISH = [
     ("\u2207^2 \u03c6 and \u2207\u00b7F", "nabla squared \u03c6 and nabla dot F"),
     # slashes
     ("v\u00b2/c\u00b2 is", "v squared over c squared is"),
-    ("exp(-x^2/2\u03c3^2) is", "exp(-x squared over 2\u03c3 squared) is"),
+    ("exp(-x^2/2\u03c3^2) is", "exp(minus x squared over 2\u03c3 squared) is"),
     ("E = 1/2 mv^2 is", "E equals 1 half mv squared is"),
     ("x^* = \u221b8", "x star equals the cube root of 8"),
     ("p/(1 \u2212 p) is", "p over (1 \u2212 p) is"),

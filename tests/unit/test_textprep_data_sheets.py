@@ -45,8 +45,9 @@ def runs(text: str, language: str) -> tuple[str, str]:
         ("a gap (2 in.) was", "a gap (2 inches) was"),
         ("2x-3x", "2 to 3 times"),
         ("1.5x\u20132.5x", "1.5 to 2.5 times"),
-        ("3x-5x = 4", "3x-5x equals 4"),
-        ("y = 2x-3x", "y equals 2x-3x"),
+        # a formula beside an equals sign, no range: its hyphen is a minus (#3105)
+        ("3x-5x = 4", "3x minus 5x equals 4"),
+        ("y = 2x-3x", "y equals 2x minus 3x"),
         ("S \u2190 0", "S becomes 0"),
         ("\u03b8 \u2190 \u03b8 + 1", "\u03b8 becomes \u03b8 + 1"),
         ("A \u2190 B \u2190 C", "A \u2190 B \u2190 C"),
