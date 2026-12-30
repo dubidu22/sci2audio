@@ -6,10 +6,10 @@ Hypothesis profiles (select with the HYPOTHESIS_PROFILE environment variable):
 - nightly: many more examples to find rare edge cases
 """
 
-import copy
 import hashlib
 import logging
 import os
+import pickle
 import re
 import sys
 import tempfile
@@ -318,15 +318,58 @@ def _fresh_textprep_caches_under_mutmut() -> None:
 # --- PDF reader processes (D-581) ----------------------------------------------------------
 # Every PDF is read in a child process, about 0.2 s each; the job, web and command-line tests
 # read the same few files hundreds of times. Each distinct file (its bytes, name and the
-# limits in force) is read in a real child once per test worker, and later reads of it get
-# a fresh copy of that result, as from the child. Tests marked `every_pdf_read`
-# (the reader's own tests) or `benchmark` (speed measurements) always start a child.
+# limits in force) is read in a real child once per run, and so are its page labels; later
+# reads of it get a fresh copy of that result, as from the child. The workers of a run share
+# the results in the run's temporary folder (#3022): the sample papers alone take 25 s on
+# Linux CI, and a dozen modules read them. Tests marked `every_pdf_read` (the reader's own
+# tests) or `benchmark` (speed measurements) always start a child.
 
-_PDF_READS: dict[tuple[object, ...], object] = {}
+_PDF_READS: dict[tuple[object, ...], bytes] = {}
+
+
+class _SharedReads:
+    """The reads the workers of this run share, a file each; none in a run without workers
+    (nor under mutmut, whose mutants would answer for each other)."""
+
+    def __init__(self, factory: pytest.TempPathFactory) -> None:
+        self._folder: Path | None = None
+        if "PYTEST_XDIST_WORKER" in os.environ:
+            self._folder = factory.getbasetemp().parent / "pdf-reads"
+            self._folder.mkdir(exist_ok=True)
+
+    def _file(self, key: tuple[object, ...]) -> Path | None:
+        target, *rest = key
+        # a test's own stand-in for a reader stays with the test's worker
+        if self._folder is None or getattr(target, "__module__", "") != "sci2audio.extraction.pdf":
+            return None
+        name = repr((target.__qualname__, *rest))  # type: ignore[attr-defined]
+        return self._folder / hashlib.sha256(name.encode()).hexdigest()
+
+    def get(self, key: tuple[object, ...]) -> bytes | None:
+        file = self._file(key)
+        try:
+            return None if file is None else file.read_bytes()
+        except OSError:  # not read yet, or on Windows just being put there
+            return None
+
+    def put(self, key: tuple[object, ...], read: bytes) -> None:
+        file = self._file(key)
+        if file is None:
+            return
+        part = file.with_suffix(f".{os.getpid()}")
+        try:
+            part.write_bytes(read)
+            part.replace(file)  # whole or not at all: another worker may be looking
+        except OSError:  # another worker was first and has it open (Windows)
+            part.unlink(missing_ok=True)
 
 
 @pytest.fixture(autouse=True)
-def _each_pdf_read_once(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+def _each_pdf_read_once(
+    request: pytest.FixtureRequest,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
     if request.node.get_closest_marker("every_pdf_read") or request.node.get_closest_marker(
         "benchmark"
     ):
@@ -334,6 +377,8 @@ def _each_pdf_read_once(request: pytest.FixtureRequest, monkeypatch: pytest.Monk
     from sci2audio.extraction import isolate, pdf
 
     real = pdf._isolated
+    labels = pdf._labels_of_file
+    shared = _SharedReads(tmp_path_factory)
 
     def once(
         target: Callable[..., object],
@@ -343,27 +388,31 @@ def _each_pdf_read_once(request: pytest.FixtureRequest, monkeypatch: pytest.Monk
         cancel: threading.Event | None = None,
         extra: tuple[object, ...] = (),
     ) -> object:
-        if extra:  # regions of a page (#293): what is asked differs from call to call
+        # regions of a page (#293): what is asked differs from call to call
+        if extra and target is not labels:
             return real(target, path, on_step=on_step, cancel=cancel, extra=extra)
         try:
             data = Path(path).read_bytes()
         except OSError:
-            return real(target, path, on_step=on_step, cancel=cancel)
+            return real(target, path, on_step=on_step, cancel=cancel, extra=extra)
         if cancel is not None and cancel.is_set():  # the real reader's answer to a cancel
-            return real(target, path, on_step=on_step, cancel=cancel)
+            return real(target, path, on_step=on_step, cancel=cancel, extra=extra)
         limits = tuple(getattr(pdf, name) for name in pdf._LIMITS)
         key = (target, hashlib.sha256(data).digest(), Path(path).name, limits)
-        key += (pdf.MAX_MEMORY, pdf.STEP_SECONDS)
-        if key not in _PDF_READS:
+        key += (pdf.MAX_MEMORY, pdf.STEP_SECONDS, *extra)
+        read = _PDF_READS.get(key) or shared.get(key)
+        if read is None:
             steps: list[str] = []
             # an error is raised, and not kept
-            result = real(target, path, on_step=steps.append, cancel=cancel)
+            result = real(target, path, on_step=steps.append, cancel=cancel, extra=extra)
             if isinstance(result, isolate.Stopped):
                 return result
-            _PDF_READS[key] = (result, tuple(steps))
-        result, steps = _PDF_READS[key]  # type: ignore[misc]
+            read = pickle.dumps((result, steps), pickle.HIGHEST_PROTOCOL)
+            shared.put(key, read)
+        _PDF_READS[key] = read
+        result, steps = pickle.loads(read)  # noqa: S301 - this run wrote it, in its own folder
         for step in steps:  # the child's steps, as it reported them (#343)
             isolate._tell(on_step, step)
-        return copy.deepcopy(result)
+        return result
 
     monkeypatch.setattr(pdf, "_isolated", once)

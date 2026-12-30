@@ -12,6 +12,7 @@ from __future__ import annotations
 import dataclasses
 import struct
 from collections.abc import Callable
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -24,6 +25,7 @@ from sci2audio.extraction import (
     PageLegibility,
     extract_epub,
     extract_markdown,
+    extract_pdf,
     extract_text,
     glyphs,
     legibility,
@@ -362,28 +364,37 @@ def test_private_use_and_replacement_characters_are_foreign_letters(text: str) -
 # ---- the corpus (AC-442.4) -------------------------------------------------------------------
 
 
-def corpus() -> list[Content]:
-    found = [read_pdf(path.read_bytes(), path.name) for path in sorted(CORPUS.glob("papers/*.pdf"))]
-    found += [extract_epub(path) for path in sorted(CORPUS.glob("epub/*.epub"))]
-    found += [extract_markdown(path) for path in sorted(CORPUS.glob("markdown/*.md"))]
-    found += [extract_text(path) for path in sorted(CORPUS.glob("text/*.txt"))]
-    return found
+SAMPLES = [
+    path
+    for pattern in ("papers/*.pdf", "epub/*.epub", "markdown/*.md", "text/*.txt")
+    for path in sorted(CORPUS.glob(pattern))
+]
+READERS = {".epub": extract_epub, ".md": extract_markdown, ".txt": extract_text}
+
+
+@cache
+def document(path: Path) -> Content:
+    return READERS.get(path.suffix, extract_pdf)(path)
 
 
 def untouched(*args: object) -> None:
     raise AssertionError("a corpus file read a font program or the letter drawings")
 
 
-@pytest.fixture(scope="module")
-def documents() -> list[Content]:
-    """The corpus, read with letter recognition's font reader and drawings made to fail:
-    no corpus file has a font with no Unicode source, so none loads them (#618,
-    AC-442.10)."""
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(glyphs, "read_font", untouched)
-        patch.setattr(letters, "references", untouched)
-        patch.setattr(letters, "recognise", untouched)
-        return corpus()
+@pytest.mark.parametrize("path", SAMPLES, ids=lambda path: path.stem)
+def test_no_corpus_file_loads_the_font_reader_or_the_letter_drawings(
+    path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No corpus file has a font with no Unicode source, so none loads letter recognition
+    (#618, AC-442.10). A PDF is read in this process, where the patches hold."""
+    monkeypatch.setattr(glyphs, "read_font", untouched)
+    monkeypatch.setattr(letters, "references", untouched)
+    monkeypatch.setattr(letters, "recognise", untouched)
+    if path.suffix == ".pdf":
+        content = read_pdf(path.read_bytes(), path.name)
+    else:
+        content = READERS[path.suffix](path)
+    assert content.pages
 
 
 # Corpus pages called unreadable though their text is right, as (file, page), each with the
@@ -391,22 +402,27 @@ def documents() -> list[Content]:
 NOT_YET_READABLE: dict[tuple[str, int], int] = {}
 
 
-def test_no_corpus_page_has_glyph_numbers_or_is_unreadable(documents: list[Content]) -> None:
+def test_every_corpus_file_is_measured() -> None:
     # 15 papers (the IEEE sample since #799, the superscript-citation sample since #1505,
     # Jones since #1697, regMMD since #1698, Qiu since #1699, the eLife paper since #1871,
     # the climate-ethics paper since #468), 1 EPUB, 4 own samples
-    assert len(documents) == 20
+    assert len(SAMPLES) == 20
+    assert {name for name, _ in NOT_YET_READABLE} <= {path.name for path in SAMPLES}
+
+
+@pytest.mark.parametrize("path", SAMPLES, ids=lambda path: path.stem)
+def test_no_corpus_page_has_glyph_numbers_or_is_unreadable(path: Path) -> None:
+    content = document(path)
     called = set()
-    for content in documents:
-        for page, measured in zip(content.pages, legibility(content), strict=True):
-            assert page.unmapped == 0, (content.source.name, page.number)
-            key = (content.source.name, page.number)
-            if key in NOT_YET_READABLE and measured.unreadable:
-                called.add(key)
-                continue
-            assert not measured.unreadable, (content.source.name, measured)
+    for page, measured in zip(content.pages, legibility(content), strict=True):
+        assert page.unmapped == 0, (path.name, page.number)
+        key = (path.name, page.number)
+        if key in NOT_YET_READABLE and measured.unreadable:
+            called.add(key)
+            continue
+        assert not measured.unreadable, (path.name, measured)
     # a gap that closes shows here, so its entry is taken out
-    assert called == set(NOT_YET_READABLE)
+    assert called == {key for key in NOT_YET_READABLE if key[0] == path.name}
 
 
 def shifted(text: str) -> str:
@@ -414,12 +430,10 @@ def shifted(text: str) -> str:
     return "".join(chr(ord(c) - 29) if "!" <= c <= "~" else c for c in text)
 
 
-def test_every_corpus_page_read_through_glyph_numbers_is_unreadable(
-    documents: list[Content],
-) -> None:
+def test_every_corpus_page_read_through_glyph_numbers_is_unreadable() -> None:
     """The letter pairs alone (no count): every page with enough of them."""
     checked = 0
-    for content in documents:
+    for content in map(document, SAMPLES):
         for page in content.pages:
             lines = tuple(
                 TextLine(

@@ -926,7 +926,7 @@ def test_a_deep_nest_of_brackets_does_not_crash() -> None:  # M3
         ("It holds [1], [2] and [3] here. ", 4000),
         ("[1], ", 20_000),
         ("It holds [1], [2] or [3] here. ", 4000),
-        ("[1]; ", 20_000),
+        ("[1]; ", 10_000),  # half of the 100,000 characters: the most work per character (#3022)
         ("[1]; (Lee, 2020); ", 4000),
         ("((Smith, 2019) (Lee, 2018)) is cited. ", 3000),
         ("(see (Smith, 2019); and (Lee, 2018)) is cited. ", 2500),
