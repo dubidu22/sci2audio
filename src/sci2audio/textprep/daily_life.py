@@ -1092,7 +1092,7 @@ CERTAIN_GERMAN: tuple[Rule, ...] = (
     (re.compile(r"(?<![\w.])(?P<short>Flste\.)(?=\s(?:Nr\.\s?|Nummer\s)?\d)"), "Flurst\u00fccke"),
     (
         re.compile(
-            r"(?<![\w.])(?P<short>Gr\.\s)(?=(?:X{0,3}[SL]|M|[2-6]\d(?:/[2-6]\d)?)(?:\s?[,;)]|\s(?:und|u\.|oder|bis)\s))"
+            r"(?<![\w.])(?P<short>Gr\.\s)(?=(?:X{0,3}[SL]|M|[2-6]\d(?:\s?\u00bd|/[2-6]\d)?)(?:\s?[,;)]|\s(?:und|u\.|oder|bis)\s))"
         ),
         "Gr\u00f6\u00dfe ",
     ),

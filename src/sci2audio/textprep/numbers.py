@@ -1894,6 +1894,8 @@ def _range_to_fraction(text: str, end: int) -> bool:
 _DUE_BY = re.compile(
     r"\b(?:RSVP|[Rr]espond|[Rr]eply|[Dd]ue|[Ss]ubmit\w*|[Rr]egister|[Aa]pply|[Pp]ay|[Rr]eturn|[Dd]eadline)"
     r"(?:\s(?:by|on|before|until)|:|\sis)\s\Z"
+    # "on Mon., 3/4" (#3123)
+    r"|\b(?:Mon|Tues?|Wed|Thu(?:rs?)?|Fri|Sat|Sun)(?:day|nesday|urday)?(?:\.,?|,)\s\Z"
 )
 
 

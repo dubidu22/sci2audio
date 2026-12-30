@@ -48,6 +48,14 @@ _SHORT = [
     ),
     (re.compile(rf"(?<=\dh bis ){_HOUR}(?P<short> ?h)(?![\w/])"), " Uhr"),
     (re.compile(r"(?<![\w.])(?:1\d|20)\d0er(?P<short> ?[-\u2013] ?)(?=\d0er(?!\w))"), " bis "),
+    # "um 15 h MEZ/14 h GMT" (#3123)
+    (
+        re.compile(
+            rf"(?<![\w.,:\u2013-]){_HOUR}(?P<short> ?h)"
+            r"(?=\s(?:ME[SZ]?Z|GMT|UTC|CES?T|WEZ|OEZ)(?!\w))"
+        ),
+        " Uhr",
+    ),
     # "in den 1920er/30er Jahren" (#3091)
     (
         re.compile(

@@ -423,7 +423,10 @@ def _a_rate(text: str, start: int, parts: Sequence[str], words: SlashWords) -> b
 
 def _said(parts: Sequence[str], words: SlashWords) -> list[str]:
     """What each slash reads as: ", " between the parts of a list, then "and"."""
-    either = frozenset(part.lower() for part in parts) in words.opposites
+    low = [part.lower() for part in parts]
+    # "2 Std./\u00fcber Nacht" is a choice too (#3123)
+    overnight = low[-1] == "\u00fcber" and low[0] in ("std.", "std", "stunden", "stunde")
+    either = frozenset(low) in words.opposites or overnight
     last = words.either if either else words.joined
     return [", "] * (len(parts) - 2) + [f" {last} "]
 

@@ -301,7 +301,7 @@ _A_BEAM = re.compile(
     r"|(?<![\w.,])4(?P<x4>[xX\u00d7])4(?=\s(?:trucks?|vehicles?|cars?|pickups?|SUVs?|vans?|drive)(?!\w))"
     r"|(?<![\w.,])2(?P<x2>[xX\u00d7])[46](?=\s(?:studs?|boards?|lumber|beams?|planks?)(?!\w))"
     # "a 9x13 pan", "the 4x100m relay" (#3111)
-    r"|(?<![\w.,])\d{1,2}(?P<pan>[xX\u00d7])\d{1,2}(?=(?:-inch)?\s(?:baking\s)?(?:pans?|dish(?:es)?|tins?|trays?)(?!\w))"
+    r"|(?<![\w.,])\d{1,2}(?P<pan>[xX\u00d7])\d{1,2}(?=(?:-inch|-in\.|[\"\u2033])?\s(?:baking\s)?(?:pans?|dish(?:es)?|tins?|trays?)(?!\w))"
     r"|(?<![\w.,])4\s?(?P<legs>[xX\u00d7])\s?[1-8]00(?=\s?(?:-\s?)?m(?:et(?:er|re)s?)?\s"
     r"(?:(?:mixed|medley|free|freestyle|women's|men's)\s){0,2}(?:relays?|teams?)(?!\w))"
 )

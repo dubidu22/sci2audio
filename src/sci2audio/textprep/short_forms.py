@@ -20,6 +20,7 @@ from sci2audio.textprep import (
     daily_life,
     laboratories,
     lives,
+    notices,
     paperwork,
     stitches,
     tongues,
@@ -3420,12 +3421,14 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
     ),
     (
         re.compile(
-            r"(?:\u20ac|Euro)\s(?P<short>p\.\s?P\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d\u00b1=<>]|[,;:)])"
+            r"(?:\u20ac|Euro|St\.|St\u00fcck)\s(?P<short>p\.\s?P\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d\u00b1=<>]|[,;:)])"
         ),
         "pro Person",
     ),
     (
-        re.compile(r"(?:\u20ac|Euro)\s(?P<short>p\.\s?P)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"),
+        re.compile(
+            r"(?:\u20ac|Euro|St\.|St\u00fcck)\s(?P<short>p\.\s?P)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"
+        ),
         "pro Person",
     ),
     (
@@ -5458,11 +5461,16 @@ def _lettered(rules: str) -> tuple[tuple[tuple[str, ...], re.Pattern[str], str],
         **{"adverts en": adverts.ENGLISH, "adverts de": adverts.GERMAN},
         **{"adverts before the list": adverts.CERTAIN_GERMAN, "homes": adverts.HOMES},
         "adverts en before the list": (
+            *notices.ENGLISH,
             *paperwork.ENGLISH,
             *adverts.CERTAIN_ENGLISH,
             *daily_life.CERTAIN_ENGLISH,
         ),
-        "daily life before the list": (*paperwork.GERMAN, *daily_life.CERTAIN_GERMAN),
+        "daily life before the list": (
+            *notices.GERMAN,
+            *paperwork.GERMAN,
+            *daily_life.CERTAIN_GERMAN,
+        ),
         **{"laboratories en": laboratories.ENGLISH, "laboratories de": laboratories.GERMAN},
         **{"daily life en": daily_life.ENGLISH, "daily life de": daily_life.GERMAN},
         **{"tongues en": tongues.ENGLISH, "tongues de": tongues.GERMAN},
@@ -5939,6 +5947,7 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
         found += _hyphens_read_to(text, language)
         found += [ShortForm(*form) for form in laboratories.of_a_field(text, language)]
         found += [ShortForm(*form) for form in stitches.stitches(text, language)]
+        found += [ShortForm(*form) for form in notices.sides(text, language)]
         found += [ShortForm(*form) for form in typed_minus(plain_letters(text))]
         if language == "de":
             found += [ShortForm(*form) for form in adverts.inches_in_german(text)]

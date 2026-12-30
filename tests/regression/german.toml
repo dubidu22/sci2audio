@@ -16977,3 +16977,34 @@ expected = [
     "Im dritten Quartal 2024 stieg er.",
     "Mittelhochdeutsch „hûs“ ist alt.",
 ]
+
+[[case]]
+id = "de-rezepte-aushaenge-und-bestellungen"
+audit = 0
+issue = 3123
+language = "de"
+goal = "Kurzformen aus Rezepten, Aushängen und Bestellungen werden gelesen; '15 h MEZ' ist eine Uhrzeit und 'Geb. C' ein Gebäude"
+blocks = [
+    { kind = "paragraph", text = "250 g Mehl m. 1 TL Salz mischen." },
+    { kind = "paragraph", text = "2 Std./über Nacht kühlen." },
+    { kind = "paragraph", text = "Mit S. u. Pf. abschm." },
+    { kind = "paragraph", text = "500 g Hackfl. (gem.) anbr." },
+    { kind = "paragraph", text = "Treffen um 15 h MEZ/14 h GMT." },
+    { kind = "paragraph", text = "Zi. 204, Geb. C." },
+    { kind = "paragraph", text = "Fr. Müller, Pers.-Abt." },
+    { kind = "paragraph", text = "Gr. 42½, 30 x 20 x 10 cm (BxHxT)." },
+    { kind = "paragraph", text = "Haltb. bis 12/26." },
+    { kind = "paragraph", text = "Vorauss.: 2 J. Erf." },
+]
+expected = [
+    "250 Gramm Mehl mit 1 Teelöffel Salz mischen.",
+    "2 Stunden oder über Nacht kühlen.",
+    "Mit Salz und Pfeffer abschmecken.",
+    "500 Gramm Hackfleisch (gemischt) anbraten.",
+    "Treffen um 15 Uhr MEZ/14 Uhr GMT.",
+    "Zimmer 204, Gebäude C.",
+    "Frau Müller, Personalabteilung.",
+    "Größe 42 und ein halb, 30 mal 20 mal 10 Zentimeter (Breite mal Höhe mal Tiefe).",
+    "Haltbar bis Dezember 2026.",
+    "Voraussetzung: 2 Jahre Erfahrung.",
+]
