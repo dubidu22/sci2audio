@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 
+from sci2audio.textprep.fractions_in_context import fractions_in_context
 from sci2audio.textprep.notation import unit_follows
 from sci2audio.textprep.short_forms import ShortForm
 
@@ -83,7 +84,7 @@ def plain_maths(text: str, language: str) -> list[ShortForm]:
     if not _ANY_SIGN.search(text):
         return []
     kept: list[ShortForm] = []
-    for form in sorted(_read(text, language)):
+    for form in sorted([*_read(text, language), *fractions_in_context(text, language)]):
         if not kept or kept[-1].end <= form.start:
             kept.append(form)
     return kept

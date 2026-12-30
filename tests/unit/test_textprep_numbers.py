@@ -1065,7 +1065,7 @@ def _read_all(text: str) -> str:
         ("It is −17/20 here.", "It is minus 17 out of 20 here."),
         # a minus glued after a number, or the ASCII hyphen, is not read: nor the fraction
         ("It is 5−1/2 here.", "It is 5−1/2 here."),
-        ("It is -1/2 here.", "It is -1/2 here."),
+        ("It is -1/2 here.", "It is -1 half here."),  # heard "minus one two" before (#3041)
         ("It is a−1/2 here.", "It is a−1/2 here."),
         ("It is (a)−1/2 here.", "It is (a)−1/2 here."),  # #527: glued to a bracket
         ("It is [a]−1/2 here.", "It is [a]−1/2 here."),

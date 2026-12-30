@@ -15436,3 +15436,22 @@ blocks = [
 expected = [
     "Nach DIN 276-2008 und IEEE 754-2008 gilt es, siehe Seite 75 bis 174 und 30(2): 136 bis 145.",
 ]
+
+[[case]]
+id = "de-fractions-with-a-sign-a-hyphen-or-over-one"
+audit = 0
+issue = 3041
+language = "de"
+goal = "A signed fraction, one joined to a word that takes it and one over one where the text says it is a number are read (#3041)"
+blocks = [
+    { kind = "paragraph", text = "Er liegt zwischen -1/2 und 1/2, in [-3/2, 5/2] oder bei x = −2/3." },
+    { kind = "paragraph", text = "Spin-1/2-Teilchen haben S = 1/2, Spin-3/2-Teilchen S = 3/2." },
+    { kind = "paragraph", text = "Eine 3/2-Näherung braucht eine 2/3-Mehrheit; die Steigung von -5/3 bleibt." },
+    { kind = "paragraph", text = "Der 24/7-Dienst und k-1/2 bleiben." },
+]
+expected = [
+    "Er liegt zwischen minus ein halb und ein halb, in [minus 3 Halbe, 5 Halbe] oder bei x gleich minus 2 Drittel.",
+    "Spin-einhalb-Teilchen haben S gleich ein halb, Spin-Drei-Halbe-Teilchen S gleich 3 Halbe.",
+    "Eine Drei-Halbe-Näherung braucht eine Zwei-Drittel-Mehrheit; die Steigung von minus 5 Drittel bleibt.",
+    "Der 24/7-Dienst und k-1/2 bleiben.",
+]

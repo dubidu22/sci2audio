@@ -850,7 +850,35 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
         "Representative ",
     ),
     (re.compile(r"(?<![\w.])(?P<short>Assn\.)(?=\s(?:of|for)\s)"), "Association"),
+    # a journal's name, whole before its parts (#3041)
+    (
+        re.compile(r"(?<![\w.])(?P<short>Proc\.\sNatl\.\sAcad\.\sSci\.\s)(?=U\.?S)"),
+        "Proceedings of the National Academy of Sciences ",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>Proc\.\sNatl\.\sAcad\.\sSci\.)(?!\sU\.?S)"),
+        "Proceedings of the National Academy of Sciences",
+    ),
     (re.compile(r"(?<![\w.])(?P<short>Natl\.\s)(?=[A-Z])"), "National "),
+    # a volume's editors and a conference's papers: the voice does not say "eds" and "Symp" (#3041)
+    (re.compile(r"\((?P<short>[Ee]ds\.?)(?=\))"), "editors"),
+    (re.compile(r"\((?P<short>[Ee]d\.)(?=\))"), "editor"),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>Proc\.\s)(?=(?:of\s|\d{1,3}(?:st|nd|rd|th)\s|(?:IEEE|ACM|AAAI)(?!\w)"
+            r"|Int\.|Symp\.|Conf\.))"
+        ),
+        "Proceedings ",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Int\.\s)(?=Conf\.|Symp\.|Workshop)"), "International "),
+    (
+        re.compile(
+            r"(?:\d(?:st|nd|rd|th)|Int\.|Proc\.|Annual|IEEE|ACM)\s(?P<short>Conf\.\s)(?=[A-Za-z])"
+        ),
+        "Conference ",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Symp\.\s)(?=[A-Za-z])"), "Symposium "),
+    (re.compile(r"(?:IEEE|ACM)\s(?P<short>Trans\.)(?=\son\s)"), "Transactions"),
     (re.compile(r"\b[Tt]he\s(?P<short>Comm\.)(?=\son\s)"), "Committee"),
     (re.compile(rf"(?<![\w.,/])1\s(?P<short>[cC]\.){IN_A_BOWL}"), "cup"),
     (re.compile(rf"(?<![\w.,/])(?:[2-9]|1\d)\s(?P<short>[cC]\.){IN_A_BOWL}"), "cups"),

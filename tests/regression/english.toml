@@ -3259,7 +3259,7 @@ expected = [
 id = "numbers-a-fraction-after-a-minus-sign"
 audit = 0
 issue = 304
-goal = "A fraction after a minus sign that is read 'minus' is read as a fraction on the first run, as a second run reads it after 'minus' (D-577). A minus glued after a number, and the ASCII hyphen, stay as printed."
+goal = "A fraction after a minus sign that is read 'minus' is read as a fraction on the first run, as a second run reads it after 'minus' (D-577). A minus glued after a number stays as printed; after a hyphen typed as a sign the fraction is read too, since the voice says 'minus one two' (#3041)."
 blocks = [
     { kind = "paragraph", text = "It is −1/2 here." },
     { kind = "paragraph", text = "It is 5 −1/2 here." },
@@ -3272,7 +3272,7 @@ expected = [
     "It is 5 minus 1 half here.",
     "3 to 33 to 3 minus 3 out of 3",
     "It is 5−1/2 here.",
-    "It is -1/2 here.",
+    "It is -1 half here.",
 ]
 
 [[case]]
@@ -17183,4 +17183,42 @@ expected = [
     "IEEE Std 754-2008 and ANSI/IEEE 754-1985 define it, on page 8 and pages 5 to 8.",
     "It is in Social Networks 30(2): 136 to 145, pages 75 to 174, 11:366 to 369 and Number 5 of the set. Call (212) 555-1234 or +1 212 555-1234.",
     "The Dx operator takes 0-d or 1-d arrays in a 5-day trial; the diagnosis of flu came later.",
+]
+
+[[case]]
+id = "en-fractions-with-a-sign-a-hyphen-or-over-one"
+audit = 0
+issue = 3041
+language = "en"
+goal = "A signed fraction, one joined to a word that takes it and one over one where the text says it is a number are read; other pairs stay (#3041)"
+blocks = [
+    { kind = "paragraph", text = "It lies between -1/2 and 1/2, in [-3/2, 5/2] or at x = -2/3." },
+    { kind = "paragraph", text = "For spin-1/2 particles S = 1/2, and spin-3/2 ones have S = 3/2." },
+    { kind = "paragraph", text = "A 3/2-approximation needs a 2/3-majority and a 1/4-wave plate." },
+    { kind = "paragraph", text = "Kolmogorov's -5/3 law has a slope of -5/3, an exponent of 5/3 and the 3/2 power." },
+    { kind = "paragraph", text = "The 24/7 service, a 50/50-split, 10/12-year-olds, k-1/2 and 5 -1/2 stay." },
+]
+expected = [
+    "It lies between -1 half and 1 half, in [-3 halves, 5 halves] or at x equals -2 thirds.",
+    "For spin 1 half particles S equals 1 half, and spin 3 halves ones have S equals 3 halves.",
+    "A 3 halves approximation needs a 2 thirds majority and a 1 quarter wave plate.",
+    "Kolmogorov's -5 thirds law has a slope of -5 thirds, an exponent of 5 thirds and the 3 halves power.",
+    "The 24/7 service, a 50/50-split, 10/12-year-olds, k-1/2 and 5 -1/2 stay.",
+]
+
+[[case]]
+id = "en-editors-symposia-and-proceedings"
+audit = 0
+issue = 3041
+language = "en"
+goal = "The short forms of editors and of a conference's volume are read in full (#3041)"
+blocks = [
+    { kind = "paragraph", text = "See Carrington and Scott (eds) and Lee (eds.), or the text of Smith (ed.) here." },
+    { kind = "paragraph", text = "It is in Proc. of the 5th Int. Conf. on Maths and in Proc. 22nd Symp. Theoretical Aspects." },
+    { kind = "paragraph", text = "It was in Proc. Natl. Acad. Sci. USA and in ACM Trans. on Graphics." },
+]
+expected = [
+    "See Carrington and Scott (editors) and Lee (editors), or the text of Smith (editor) here.",
+    "It is in Proceedings of the 5th International Conference on Maths and in Proceedings 22nd Symposium Theoretical Aspects.",
+    "It was in Proceedings of the National Academy of Sciences USA and in ACM Transactions on Graphics.",
 ]
