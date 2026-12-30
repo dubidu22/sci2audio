@@ -1,5 +1,5 @@
-"""Floors, the time of a day, odds, editions, recipes and catalogue notes (#3096), beside the
-regression cases.
+"""Floors, the time of a day, odds, editions, recipes and catalogue notes (#3096), and a power
+before a letter with a hat (#3098), beside the regression cases.
 """
 
 from __future__ import annotations
@@ -36,6 +36,10 @@ def runs(text: str, language: str) -> tuple[str, str]:
         ("It is 1.2M (est.).", "It is 1.2 million (estimated)."),
         ("It costs 5% (min. $50).", "It costs 5% (minimum $50)."),
         ("Prof. em. Smith spoke.", "Professor emeritus Smith spoke."),
+        # a power before a letter with a hat, and a star after a citation with its page (#3098)
+        ("Here \u03c3\u00b2\u00db is small.", "Here \u03c3 squared U-hat is small."),
+        ("We use x\u00b2x\u0304 here.", "We use x squared x-bar here."),
+        ("The A [12, p. 3]\u2217 here.", "The A star here."),
     ],
 )
 def test_english_texts_are_read(printed: str, spoken: str) -> None:

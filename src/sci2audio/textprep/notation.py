@@ -1340,14 +1340,14 @@ def _is_minus(text: str, dash: int) -> bool:
 
 
 # a letter with its mark in one character, which is read "I-hat" before a number too
-_HATTED = "".join(
+HATTED = "".join(
     letter
     for letter in map(chr, range(0xC0, 0x1EFA))
     if letter not in "\u00f1\u00d1"
     and re.fullmatch("[A-Za-z][\u0302\u0303\u0304\u0307]", unicodedata.normalize("NFD", letter))
 )
 _BEFORE = re.compile(
-    rf"(?<!(?<![-=])[<>])(?P<sign>\u00ac)(?=\u00ac{{0,9}}(?:{_CITED}(?:(?:\s|\s?&\s?){_CITED})*)*(?:[{_HATTED}](?=\d)|[^\W\d_]"
+    rf"(?<!(?<![-=])[<>])(?P<sign>\u00ac)(?=\u00ac{{0,9}}(?:{_CITED}(?:(?:\s|\s?&\s?){_CITED})*)*(?:[{HATTED}](?=\d)|[^\W\d_]"
     r"(?![^\W\u00b2\u00b3\u00b9\u2070-\u209c])))"
     # one with its index is read whole ("the sum over i of", `inline_maths`)
     r"|(?P<large>[\u2211\u220f\u22c2\u22c3\u2a01\u2a02\u22c0\u22c1\u222e])(?!_[{A-Za-z])(?![\u1d62-\u1d65\u2090-\u209c\u2c7c][\s\u208c\w(|])"
@@ -1386,7 +1386,8 @@ def marked_symbols(language: str) -> str:
 _LOOSE = {"\u02c6": "\u0302", "\u00af": "\u0304", "\u02dc": "\u0303"}
 _SYMBOL = r"[^\W\d_\u00b2\u00b3\u00b9\u2070-\u209c]"
 _OVER = re.compile(
-    rf"(?<![^\W\d_]){_SYMBOL}(?P<over>[\u0302\u0303\u0304\u0305\u0307\u20d7])"
+    r"(?<![^\W\d_\u00b2\u00b3\u00b9\u2070-\u209c])"  # "x\u00b2x\u0302" (#3098)
+    rf"{_SYMBOL}(?P<over>[\u0302\u0303\u0304\u0305\u0307\u20d7])"
     rf"(?![\u0300-\u036f]|{_SYMBOL}{{2}})"
     r"|(?<![\w\u00b0])(?<!\d\s)(?![A-Za-z][aeiou][\u02c6\u00af\u02dc])"
     rf"{_SYMBOL}{{1,2}}(?P<after>[\u02c6\u00af\u02dc])"

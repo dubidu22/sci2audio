@@ -235,7 +235,8 @@ _GAUGE = re.compile(r"(?<=\d[ \u00a0]bar)(?P<all>[ \u00a0]?\((?P<kind>[ga])\))")
 # "36 GtCO2/yr", "10 GtC/yr"; of "36 Gt CO2/a", whose "Gt" is a unit, the rate alone (#2988)
 _A_GAS = r"(?:CO[2\u2082]|CH[4\u2084]|N[2\u2082]O)"
 _EMITTED = re.compile(
-    r"(?<=\d)(?P<all>[ \u00a0]?(?P<size>[kMG]?t|[GTP]g)"
+    # not glued to a ratio, "3:3tN": as printed it stays one, a second run reads it (#3098)
+    r"(?<=\d)(?P<all>(?:[ \u00a0]|(?<!\d:\d)(?<!\d:\d\d))(?P<size>[kMG]?t|[GTP]g)"
     rf"(?P<what>{_A_GAS}|[CN](?![A-Za-z]))(?P<eq>[ -]?(?:eq\.?|\u00c4q\.?|e)(?!\w))?"
     r"(?P<rate>/(?:yr|a)(?![\w/])|[ \u00a0](?:yr|a)[\u2212-]1(?!\d))?)(?!\w)"
 )

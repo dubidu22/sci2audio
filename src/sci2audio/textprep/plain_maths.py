@@ -84,7 +84,12 @@ _CLOSED_POWER = re.compile(
     r"(?![\w^({]|[.,]\d|\s(?:squared|cubed|to\sthe\spower|Quadrat|hoch)\b)"
 )
 # "sin\u00b2 2x", "tan\u00b3 x"
-_FUNCTION_POWER = re.compile(rf"(?<![\w\\]){_FUNCTION}(?P<power>[\u00b2\u00b3])(?=\s?[\w(])")
+_FUNCTION_POWER = re.compile(
+    # "2 m per sec\u00b2 here" is a second's
+    rf"(?<![\w\\])(?!(?<=per )sec|(?<=/)sec|sec.\s[^\W\d_]{{2}})"
+    rf"{_FUNCTION}(?P<power>[\u00b2\u00b3])"
+    r"(?=\s?[\w(])"
+)
 _OPERATOR = re.compile(r"[+\u2212\u00b1\u00b7*/\u2215\u221a^]|\s-\s|[=<>]")
 _LOOK_BRACKET = 120
 _TRANSPOSE = re.compile(r"(?:(?<![\w^*.])[A-Zuvwxyb]|[)\]])(?P<short>\^(?:T|\{T\}))(?![\w^({])")

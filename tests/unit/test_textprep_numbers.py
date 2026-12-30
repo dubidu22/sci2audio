@@ -795,6 +795,7 @@ def test_a_letter_that_is_no_unit_keeps_its_power_after_a_number(printed: str) -
 
 @given(notation_documents())
 @example(make_document([(BlockKind.PARAGRAPH, "3^1999-02-01")]))  # #3087
+@example(make_document([(BlockKind.PARAGRAPH, "3:3tN")]))  # #3098
 @example(make_document([(BlockKind.PARAGRAPH, "3\u20133\u20131999-02-01")]))  # #957
 @example(make_document([(BlockKind.PARAGRAPH, "3-3-1999-02-01")]))  # #957
 @example(make_document([(BlockKind.PARAGRAPH, "3\u20143\u20141999-02-01")]))  # #957

@@ -8,7 +8,7 @@ import re
 from collections.abc import Iterator
 from itertools import chain
 
-from sci2audio.textprep.notation import SUPER_DIGIT, Candidate
+from sci2audio.textprep.notation import HATTED, SUPER_DIGIT, Candidate
 
 _GREEK = "\u03b1-\u03c9"
 _LETTERS = f"a-zA-Z{_GREEK}\u211d\u2102\u2124\u2115"
@@ -60,10 +60,12 @@ _OF_A_FUNCTION = re.compile(r"\b(?:sin|cos|tan|log|ln)(?P<exp>[\u00b2\u00b3])(?=
 _BEFORE_A_LETTER = re.compile(
     rf"(?:(?<![\w.,/^\u00b7\u22c5])|(?<=[\u00b2\u00b3])|(?<![\w.,^])\d{{1,3}})"
     rf"(?!H\u00b2O|\u03b7\u00b2)[a-ln-zA-Z{_GREEK}](?P<exp>[\u00b2\u00b3\u2074-\u2079])"
-    # one letter, a product of variables or a function, and no word: the rules for "Phase I" and
-    # "Kapitel I" find none glued to a digit on the first run
+    # one letter, also with a hat ("\u03c3\u00b2\u00db", #3098), a product of variables or a
+    # function, and no word: the rules for "Phase I" and "Kapitel I" find none glued to a digit
+    # on the first run
     rf"(?=(?:[a-zA-Z{_GREEK}]|[abcnuvxyz{_GREEK}]{{2,3}}|sin|cos|tan|log|ln|exp|adj|d[xtyrz])"
-    rf"(?![a-zA-Z{_GREEK}\d_])|[\u2090-\u209c\u1d62-\u1d65\u2c7c])"
+    rf"(?![a-zA-Z{_GREEK}\d_])|[{HATTED}](?![a-zA-Z{_GREEK}\d_'\u2019])"
+    r"|[\u2090-\u209c\u1d62-\u1d65\u2c7c])"
 )
 _AFTER_AN_AMOUNT = re.compile(r"\d\s[A-Zdhs]\Z")
 # "x^2y^2", "a^{3}b", "3x^2y"; "e^2x" may be meant as "e^{2x}" and stays

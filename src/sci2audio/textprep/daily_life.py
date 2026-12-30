@@ -265,7 +265,7 @@ CERTAIN_ENGLISH: tuple[Rule, ...] = (
     (re.compile(r"(?<![\d.,/])(?!1\s)\d[\d.]{0,4}\s(?P<short>qts?\.)(?=\s[a-z(]|[,;)])"), "quarts"),
     (
         re.compile(
-            r"\b(?:esp\.|especially|and|see|See)\s(?P<short>n\.)(?=\s\d{1,3}(?![\w.,]\w|\s[=<>]))"
+            r"\b(?:esp\.|especially|see|See)\s(?P<short>n\.)(?=\s\d{1,3}(?![\w.,]\w|\s[=<>]))"
         ),
         "note",
     ),

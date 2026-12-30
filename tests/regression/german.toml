@@ -16500,3 +16500,16 @@ expected = [
     "Das Buch hat 320 Seiten und 24 Abbildungen.",
     "Zahlbar innerhalb von 14 Tagen netto.",
 ]
+
+[[case]]
+id = "de-potenz-vor-einem-dach"
+audit = 0
+issue = 3098
+language = "de"
+goal = "A power before a letter with a hat or a bar, as in a variance's estimate (#3098)"
+blocks = [
+    { kind = "paragraph", text = "Die Schranke ist σ²Û plus ein Term." },
+]
+expected = [
+    "Die Schranke ist σ Quadrat U-Dach plus ein Term.",
+]

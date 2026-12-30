@@ -18494,3 +18494,18 @@ expected = [
     "See pages 12 to 15, especially note 3.",
     "Translated by J. Smith; edited by A. Brown.",
 ]
+
+[[case]]
+id = "a-power-before-a-hat"
+audit = 0
+issue = 3098
+language = "en"
+goal = "A power before a letter with a hat or a bar, as in a variance's estimate (#3098)"
+blocks = [
+    { kind = "paragraph", text = "The bound is σ²Û plus a term." },
+    { kind = "paragraph", text = "Here x²x̄ is the product." },
+]
+expected = [
+    "The bound is σ squared U-hat plus a term.",
+    "Here x squared x-bar is the product.",
+]
