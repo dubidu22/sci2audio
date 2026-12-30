@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from functools import cache
 
 from sci2audio.core import Edit, EditKind, Span
+from sci2audio.textprep.clock_lists import clock_lists
 from sci2audio.textprep.verses import read_pair, verses
 from sci2audio.textprep.wordlists import abbreviations, opens_sentence, units
 
@@ -406,7 +407,8 @@ def unit_follows(text: str, end: int, language: str) -> bool:
 
 # a telephone number after the word that says it is one, left whole: "Tel. 555-1234" (#2928)
 _PHONE = re.compile(
-    r"(?<!\w)(?:Tel\.|[Tt]elephone|Telefon(?:nummer)?|[Pp]hone(?:\snumber)?|[Ff]ax|Telefax|Faxnummer|Mobil"
+    r"(?<!\w)(?:Tel\.|[Tt]elephone|Telefon(?:nummer)?|[Pp]hone(?:\snumber)?|[Ff]ax|Telefax"
+    r"|Faxnummer|Mobil"
     r"|Mobile|Handy|Hotline)(?:-?(?:Nr\.|Nummer|No\.|number))?:?\s?"
     r"(?P<number>[+(]?\d[\d()/.\u2010-\u2013 \u00a0-]{3,}\d)(?![\w%])"
 )
@@ -1216,7 +1218,8 @@ _TYPED_PRIME = re.compile(
 # the ends of a strand of DNA: "5′-end", "3′ UTR", "5′ to 3′"; "6′" alone is feet or minutes
 _STRAND_END = re.compile(
     r"(?<![\w.,\u00b0])(?<!\u00b0 )[2-5](?P<mark>\u2032)"
-    r"(?=\s?(?:-\s?[^\W\d_]|\u2192|(?:ends?|Enden?|UTRs?|cap|Cap|(?:to|nach|zu)\s[2-5]\u2032)(?!\w)))"
+    r"(?=\s?(?:-\s?[^\W\d_]|\u2192|(?:ends?|Enden?|UTRs?|cap|Cap|(?:to|nach"
+    r"|zu)\s[2-5]\u2032)(?!\w)))"
     r"|(?<=[2-5]\u2032 to )[2-5](?P<last>\u2032)|(?<=[2-5]\u2032\u2192)[2-5](?P<after>\u2032)"
     # typed with an apostrophe (#2720), where neither feet nor a quoted number can stand
     r"|(?<![\w.,'\u2018\u201a])[35](?P<typed>['\u2019])"
@@ -1243,12 +1246,20 @@ _CROSSES = "\u2717\u2718\u2612"
 _TILDE_BETWEEN = re.compile(
     r"(?:(?<=[^\W\d_])|(?<=[|\u2016\u2225\u2309\u230b]))(?P<space>\s?)(?P<sign>[\u223c~])"
     # the space is the next sign's, which is read in words itself
-    r"(?:(?=\s?[\u2207\u2211\u222b])|\s?(?=(?P<drawn>[^\W\d_a-z][^\W\d_]{0,11}\s?\((?![A-Za-z]{2,}[\s.]))|[^\W\d_]"
+    r"(?:(?=\s?[\u2207\u2211\u222b])"
+    r"|\s?(?=(?P<drawn>[^\W\d_a-z][^\W\d_]{0,11}\s?\((?![A-Za-z]{2,}[\s.]))|[^\W\d_]"
     r"|[|\u2016\u2225]))"
 )
 
 
 _EXPECTATION = re.compile(r"(?<!\w)[E\U0001d53c][^\W_]{1,5}\Z")
+# what a sign before the tilde is read as, on the second run: "x \u2264 ~N(0, 1)" (D-577); no
+# variable, so nothing is distributed. A drawn tilde after "times" is left on the first run
+_NO_VARIABLE = re.compile(
+    r"(?<!\w)(?:plus|minus|equals|than|to|of|and|or|all|exists|by"
+    r"|gleich|als|ungleich|von|und|oder|alle|gibt|durch"
+    r"|(?P<left>approximately|times|degrees?|ungef\u00e4hr|mal|Grad))\Z"
+)
 
 
 # an operator between two operands, or "about" before a number alone ("(≲5 %)"); ":=" is one, but
@@ -1264,7 +1275,8 @@ _BETWEEN = re.compile(
     r"|(?<=[^\W\d_][\u02c6\u00af\u02dc\u0302-\u0304\u0307]))\s?"
     # "5 M\u2295 of rock": the sign of the Earth (#3056)
     r"(?!(?:(?<=\d[MR])|(?<=\d\s[MR]))\u2295)"
-    r"(?!(?<=\d)[\u25e6\u2218]|[\u25e6\u2218][CF](?!\w))(?P<sign>[\u2227\u2228\u2218\u00f7\u2272\u2273\u2243\u2245\u2295\u2297\u2299\u21a6\u27fc\u2254\u225c\u225d"
+    r"(?!(?<=\d)[\u25e6\u2218]"
+    r"|[\u25e6\u2218][CF](?!\w))(?P<sign>[\u2227\u2228\u2218\u00f7\u2272\u2273\u2243\u2245\u2295\u2297\u2299\u21a6\u27fc\u2254\u225c\u225d"
     r"\u2296\u25e6\u22c6\u22a2\u22a8\u2216\u228e\u2294\u2293\u22c8\u22c9\u22ca"
     r"\u227b\u227a\u2ab0\u2aaf\u227d\u227c]|:=(?!\s?\[))"
     rf"(?:(?=\s?\[)|\s?{_AFTER_OPERATOR})"
@@ -1350,7 +1362,8 @@ _DOT = re.compile(
     # ... but "\u2016 \u22c5 \u2016" is the norm itself
     r"|(?<=[^\s(,;][|\u2016\u2225]))\s?[\u22c5\u2219]\s?(?=[^\W\d_](?![^\W\d_])"
     rf"|[^\W\d_][{_INDEXES}]|[|\u2016\u2225\u2207])"
-    rf"|(?<=(?<![^\W_])(?<!\d\s)[^\W\d_])\s?[\u22c5\u2219]\s?(?=[^\W\d_][{_INDEXES}\u1d40\u22a4]|[|\u2016\u2225\u2207]))"
+    rf"|(?<=(?<![^\W_])(?<!\d\s)[^\W\d_])\s?[\u22c5\u2219]\s?(?=[^\W\d_][{_INDEXES}\u1d40\u22a4]"
+    rf"|[|\u2016\u2225\u2207]))"
 )
 # "x\u22a4y", "(AB)\u22a4", "A\u1d40"
 _TRANSPOSED = re.compile(r"(?<=[^\W_)\]])[\u22a4\u1d40]")
@@ -1376,7 +1389,8 @@ _OVER = re.compile(
     rf"{_SYMBOL}{{1,2}}(?P<after>[\u02c6\u00af\u02dc])"
     r"(?![\u0300-\u036f]|[^\W\d_]|\s[^\W\d_](?![^\W\d_]))"
     # after the "x" of a product too, which is a word on a second run: "2x¯g" is "2 times bar g"
-    r"|(?:(?<![\w\u0300-\u036f])(?<!\d\s(?=[\u00af\u02dc]))(?<!/(?=[\u00af\u02dc]))|(?<=\d[xX])(?=[\u00af\u02dc]))"
+    r"|(?:(?<![\w\u0300-\u036f])(?<!\d\s(?=[\u00af\u02dc]))(?<!/(?=[\u00af\u02dc]))"
+    r"|(?<=\d[xX])(?=[\u00af\u02dc]))"
     r"(?P<ahead>[\u0302\u0303\u0304\u02c6\u00af\u02dc])"
     r"(?=[\u0370-\u03ff]|[A-Za-z](?![^\W\d_]{2}))"
 )
@@ -1391,7 +1405,8 @@ _MARKED_LETTER = re.compile(
     r"(?<![^\W\d_\u00b2\u00b3\u00b9\u2070-\u209c])(?<![\u00a8\u00af\u00b4\u00b8\u02c6\u02c7\u02d8-\u02dd])(?![\u00f1\u00d1])[^\x00-\x7f\W\d_](?![^\W\d_\u00b2\u00b3\u00b9\u2070\u2074-\u2079]|[\u0300-\u036f'\u2019])"
     # nor before a number with its "x", unit, fraction or currency, which its words would part
     # from the letter, so that a second run read those: "\u00d40X", "\u00c20K" (#2855, #2860)
-    r"(?!\d+(?:[.,]\d+)*(?:[^\W\d_\u00b2\u00b3\u00b9\u2070-\u209c]|[$\u00a3\u20ac\u00a5%\u2030\u00b0]|\sx\s?\d))"
+    r"(?!\d+(?:[.,]\d+)*(?:[^\W\d_\u00b2\u00b3\u00b9\u2070-\u209c]"
+    r"|[$\u00a3\u20ac\u00a5%\u2030\u00b0]|\sx\s?\d))"
 )
 _POWER_AFTER = re.compile(
     r"[\u207a\u207b]?[\u00b2\u00b3\u00b9\u2070\u2074-\u2079]+(?![\d_\u2070-\u207f])"
@@ -1495,10 +1510,14 @@ def silent_marks(plain: str, said: SilentMarks) -> list[Candidate]:
     for m in re.finditer(f"[{_CHECKS}{_CROSSES}]", plain):
         add(*m.span(), said.check if m.group() in _CHECKS else said.cross)
     for m in _TILDE_BETWEEN.finditer(plain):
-        if m["sign"] == "~" and not (m["drawn"] and m["space"]):
+        sign_said = _NO_VARIABLE.search(plain, max(0, m.start() - 16), m.start())
+        if sign_said and sign_said["left"]:
+            continue
+        drawn = m["drawn"] and not sign_said
+        if m["sign"] == "~" and not (drawn and m["space"]):
             continue
         expected = _EXPECTATION.search(plain, max(0, m.start() - 8), m.start())
-        add(*m.span(), said.distributed if m["drawn"] and not expected else said.tilde)
+        add(*m.span(), said.distributed if drawn and not expected else said.tilde)
     for m in _BETWEEN.finditer(plain):
         sign = m["sign"] or m["about"]
         if sign == "\u2245" and _NUMBER_AHEAD.match(plain, m.end()):
@@ -1698,6 +1717,9 @@ def _number_before_x(text: str, start: int) -> int | None:
 
 
 def _is_time(text: str, match: re.Match[str]) -> bool:
+    listed = clock_lists(text, "en").get(match.start("a"))
+    if listed is not None:
+        return listed
     hours, minutes = match["a"], match["b"]
     if not (hours.isdigit() and minutes.isdigit() and len(minutes) == 2):
         return False

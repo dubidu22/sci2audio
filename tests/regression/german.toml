@@ -9518,7 +9518,7 @@ blocks = [
     { kind = "paragraph", text = "Tabelle 3 pM und Gruppe 2 nM, dazu 5 MM und 5 M." },
 ]
 expected = [
-    "Mit 5 Millimolar NaCl, 5 Mikromolar oder 5 Mikromolar ATP, 20 Nanomolar und 3 Pikomolar.",
+    "Mit 5 Millimolar N.A.C.L, 5 Mikromolar oder 5 Mikromolar ATP, 20 Nanomolar und 3 Pikomolar.",
     "Es war ein Millimolar, danach eine 10-Millimolar-Lösung mit 2 Komma 5 Millimolar.",
     "Zwischen 5 und 10 Millimolar, 3 mal 10 hoch minus 3 Millimolar und 5 Mikromolar pro Minute.",
     "Tabelle 3 pM und Gruppe 2 nM, dazu 5 MM und 5 M.",
@@ -10882,7 +10882,7 @@ blocks = [
     { kind = "paragraph", text = "Es kostet 5 M CHF." },
 ]
 expected = [
-    "Mit 1 molar NaOH und 0 Komma 5 molar HCl.",
+    "Mit 1 molar N.A.O.H und 0 Komma 5 molar HCl.",
     "Es kostet 5 M CHF.",
 ]
 
@@ -11194,7 +11194,7 @@ blocks = [
     { kind = "paragraph", text = "1 cm²⁻¹" },
     { kind = "paragraph", text = "1 Ca²⁺" },
 ]
-expected = ["ein Zentimeter 2 plus", "2 Zentimeter 3 minus", "ein Quadratzentimeter", "1 cm²⁻¹", "1 Ca 2 plus"]
+expected = ["ein Zentimeter 2 plus", "2 Zentimeter 3 minus", "ein Quadratzentimeter", "1 cm²⁻¹", "1 C.A 2 plus"]
 
 [[case]]
 id = "de-numbers-the-sign-of-a-cell-a-genotype-or-an-ion"
@@ -11209,7 +11209,7 @@ blocks = [
 ]
 expected = [
     "CD8 minus Zellen, CD8 minus Zellen und p53 minus minus Mäuse wuchsen.",
-    "Der Ca 2 plus Einstrom und der Cl minus Ausstrom sanken.",
+    "Der C.A 2 plus Einstrom und der Cl minus Ausstrom sanken.",
     "Der minus log10(p)-Wert und CD4- und CD8-positive Zellen.",
 ]
 
@@ -13918,7 +13918,7 @@ expected = [
     "Nach der Operation am Knie ging es ihm gut.",
     "Die Untersuchung war normal.",
     "Mit verdünnter Salzsäure und wässriger Lösung.",
-    "Die gesättigte NaCl-Lösung war kalt.",
+    "Die gesättigte N.A.C.L-Lösung war kalt.",
     "Die ges. Menge stimmt.",
 ]
 
@@ -14803,7 +14803,7 @@ expected = [
     "Sie gewann in 1 Minute 1 Komma 2 5.",
     "Es kamen 6 Personen (2 männlich, 3 weiblich, 1 divers) dazu.",
     "Die Ausbeute betrug 78 Prozent der Theorie.",
-    "Dazu kamen 2 Äquivalente NaOH.",
+    "Dazu kamen 2 Äquivalente N.A.O.H.",
     "Der Schmelzpunkt liegt bei 156 Grad Celsius.",
 ]
 
@@ -15774,7 +15774,7 @@ expected = [
     "Die Stichprobe umfasste N gleich 312 Probanden (M gleich 24 Komma 1 Jahre, SD gleich 3 Komma 2; 61 Prozent weiblich).",
     "Der Beton (C30/37, w/z gleich 0 Komma 4 5) wurde 28 Tage unter Wasser gelagert.",
     "Das Tief zog mit 985 Hektopascal von Nordwest nach Südost.",
-    "Pkw mit Euro 6d stoßen kleiner als 80 Milligramm NOx pro Kilometer aus.",
+    "Pkw mit Euro 6d stoßen kleiner als 80 Milligramm N.O.x pro Kilometer aus.",
     "Die Anlage (Pel gleich 2 Komma 5 Megawatt, ηel gleich 42 Prozent) lief 6500 Vollbenutzungsstunden.",
     "Der Heizwert Hi beträgt 10 Komma 4 Kilowattstunden pro Kubikmeter im Normzustand.",
     "Therapie: Amoxicillin 3 mal ein Gramm per os über 7 Tage, Kontrolle in einer Woche.",
@@ -15824,7 +15824,7 @@ expected = [
     "Pro Portion zirka 450 Kilokalorien, 12 Gramm Eiweiß, 20 Gramm Fett, 50 Gramm Kohlenhydrate.",
     "Der FCB gewann 3 zu 1 (2 zu 0) durch Tore in der 12., 34. und 90.+2 Minute.",
     "54-jährige Pat. m. Zustand nach Myokardinfarkt und arterielle Hypertonie, Verdacht auf LE.",
-    "Die Rendite 10-jährige Bundesanleihen fiel um 5 Basispunkte auf 2 Komma 1 2 Prozent.",
+    "Die Rendite 10-jähriger Bundesanleihen fiel um 5 Basispunkte auf 2 Komma 1 2 Prozent.",
     "Offenbarung 21, 1 bis 4 und 1 Korinther 13, 4 bis 7 wurden im Gottesdienst gelesen.",
     "Psalm 23; vergleiche Jesaja 40, 11 und Johannes 10, 11 bis 16.",
 ]
@@ -15963,7 +15963,7 @@ expected = [
     "Antragst. ist die Gemeinde Neustadt, vertreten durch den Bürgermeister.",
     "Die Sitzung des Gemeinderats am Donnerstag, zwölften Oktober, 19 Uhr, ist öffentlich.",
     "Nicht einnehmen bei Überempfindlichkeit gegen Ibuprofen; Erwachsene: 1 bis 2 Tabletten bis zu 3 mal täglich.",
-    "Verkaufe gut erhaltenen Kinderwagen, VB 80 Euro, Selbstabholer, Nichtraucherhaush.",
+    "Verkaufe gut erhaltenen Kinderwagen, Verhandlungsbasis 80 Euro, Selbstabholer, Nichtraucherhaush.",
     "Suche 3-Zimmer-Wohnung ab erstem April, bis 900 Euro Warmmiete, gern mit Balkon.",
     "Zeugnis: Deutsch 2, Mathematik 1, Englisch 2+, Sport befriedigend.",
 ]
@@ -16137,4 +16137,143 @@ blocks = [
 expected = [
     "Der Aufwand ist 3k Quadrat + 1 hier.",
     "Es hat 3 Tausend Parameter und 5 Tausend Quadratmeter.",
+]
+
+[[case]]
+id = "de-uhrzeiten-in-einer-reihe"
+audit = 0
+issue = 3070
+language = "de"
+goal = "Uhrzeiten eines Fahrplans und Verdünnungen (#3070)"
+blocks = [
+    { kind = "paragraph", text = "Der Bus fährt um 7:05, 7:35 und 8:05." },
+    { kind = "paragraph", text = "Züge fahren 9:15, 9:45, 10:15 ab." },
+    { kind = "paragraph", text = "Verdünnungen von 1:10, 1:20 und 1:50." },
+]
+expected = [
+    "Der Bus fährt um 7 Uhr 5, 7 Uhr 35 und 8 Uhr 5.",
+    "Züge fahren 9 Uhr 15, 9 Uhr 45, 10 Uhr 15 ab.",
+    "Verdünnungen von 1 zu 10, 1 zu 20 und 1 zu 50.",
+]
+
+[[case]]
+id = "de-hu-einladung-und-wochentage"
+audit = 0
+issue = 3070
+language = "de"
+goal = "Hauptuntersuchung, Einladung, Wochentage und Mengen in Strichen (#3070)"
+blocks = [
+    { kind = "paragraph", text = "EZ 05/98, HU 03/27, 120.000 km." },
+    { kind = "paragraph", text = "Einladung z. Geburtstag, Bericht z. Lage der Nation." },
+    { kind = "paragraph", text = "Der Kurs läuft v. 3.–5. Mai, v. Mo. bis Fr. ab 9 Uhr." },
+    { kind = "paragraph", text = "Geöffnet di.–fr. 9–17 Uhr, außer mo. auch abends." },
+    { kind = "paragraph", text = "Die Rendite 10-j. Anleihen stieg." },
+    { kind = "paragraph", text = "Der Algorithmus läuft in O(|V||E|) Zeit." },
+]
+expected = [
+    "EZ Mai 19 hundert 98, HU März 2027, 120000 Kilometer.",
+    "Einladung zum Geburtstag, Bericht zur Lage der Nation.",
+    "Der Kurs läuft vom dritten bis fünften Mai, von Montag bis Freitag ab 9 Uhr.",
+    "Geöffnet dienstags bis freitags 9 bis 17 Uhr, außer montags auch abends.",
+    "Die Rendite 10-jähriger Anleihen stieg.",
+    "Der Algorithmus läuft in O(Größe von V mal Größe von E) Zeit.",
+]
+
+[[case]]
+id = "de-chemische-formeln"
+audit = 0
+issue = 3072
+language = "de"
+goal = "Chemische Formeln buchstabiert, Geschlechter und Mengen pro Atom (#3072)"
+blocks = [
+    { kind = "paragraph", text = "Die NaCl-Lösung und das CaCO3-Pulver wurden gemischt." },
+    { kind = "paragraph", text = "Die NO2- und SO2-Werte sanken." },
+    { kind = "paragraph", text = "Von 80 Ratten waren 54 % ♀." },
+    { kind = "paragraph", text = "Die Bindungsenergie beträgt 1,2 eV/Atom." },
+]
+expected = [
+    "Die N.A.C.L-Lösung und das C.A.C.O3-Pulver wurden gemischt.",
+    "Die N.O2- und S.O2-Werte sanken.",
+    "Von 80 Ratten waren 54 Prozent weiblich.",
+    "Die Bindungsenergie beträgt 1 Komma 2 Elektronenvolt pro Atom.",
+]
+
+[[case]]
+id = "de-getippte-potenzen-nach-strichen"
+audit = 0
+issue = 3070
+language = "de"
+goal = "Eine getippte Potenz nach Betragsstrichen wird schon im ersten Lauf gelesen (#3070)"
+blocks = [
+    { kind = "paragraph", text = "Es gilt |x|^2 + |y|^{3} < 1." },
+    { kind = "paragraph", text = "Mit |x|^2,5 wächst es." },
+]
+expected = [
+    "Es gilt Betrag von x Quadrat + Betrag von y hoch 3 kleiner als 1.",
+    "Mit Betrag von x hoch 2 Komma 5 wächst es.",
+]
+
+[[case]]
+id = "de-neun-elf-klassen-und-kurzformen"
+audit = 0
+issue = 3074
+language = "de"
+goal = "9/11 als Tag, Differenzierbarkeitsklasse, Verhältnis aus drei Zahlen und Kurzformen (#3074)"
+blocks = [
+    { kind = "paragraph", text = "Seit 9/11 gilt das, bei 9/11 Patienten nicht." },
+    { kind = "paragraph", text = "Es gilt f ∈ C¹(Ω)." },
+    { kind = "paragraph", text = "Die Mäuse wurden 1:1:1 randomisiert." },
+    { kind = "paragraph", text = "Bei 180° O/U-Hitze ca. 25 Min. backen." },
+    { kind = "paragraph", text = "Pat. (m, 45 J.) kam a. d. Schweiz." },
+    { kind = "paragraph", text = "Der Vertrag gilt v. 1.1. b. 31.12.2024." },
+]
+expected = [
+    "Seit 9 11 gilt das, bei 9 von 11 Patienten nicht.",
+    "Es gilt f Element von C 1(Ω).",
+    "Die Mäuse wurden 1 zu 1 zu 1 randomisiert.",
+    "Bei 180 Grad Ober- und Unterhitze zirka 25 Minuten backen.",
+    "Patient (männlich, 45 Jahre) kam aus der Schweiz.",
+    "Der Vertrag gilt vom ersten Januar bis einunddreißigsten Dezember 2024.",
+]
+
+[[case]]
+id = "de-jahresrenditen-karten-und-anzeigen"
+audit = 0
+issue = 3079
+language = "de"
+goal = "\"10-J.-Rendite\" hat Jahre, ein Auto tausend Kilometer, und Karten und Anzeigen stehen in Worten"
+blocks = [
+    { kind = "paragraph", text = "Die 10-J.-Rendite stieg, bei einer 3-J.-Garantie." },
+    { kind = "paragraph", text = "VW Golf, Bj. 2015, 120 tkm, 7.500 € VB." },
+    { kind = "paragraph", text = "Der Güterverkehr leistete 120 Mrd. tkm." },
+    { kind = "paragraph", text = "Die Karte im M. 1:25 000 zeigt Höhen ü. NN." },
+    { kind = "paragraph", text = "Geöffnet Mo–Do 9–16 Uhr, Fr bis 14 Uhr." },
+    { kind = "paragraph", text = "3 Zi., Kü., Bad; das Lied hat 120 bpm." },
+    { kind = "paragraph", text = "Dann 1 U, 2 M re, 1 U, wdh." },
+]
+expected = [
+    "Die 10-Jahres-Rendite stieg, bei einer 3-Jahres-Garantie.",
+    "VW Golf, Baujahr 2015, 120 tausend Kilometer, 7500 Euro Verhandlungsbasis.",
+    "Der Güterverkehr leistete 120 Milliarden Tonnenkilometer.",
+    "Die Karte im Maßstab 1 zu 25 000 zeigt Höhen über Normalnull.",
+    "Geöffnet Montag bis Donnerstag 9 bis 16 Uhr, Freitag bis 14 Uhr.",
+    "3 Zimmer, Küche, Bad; das Lied hat 120 Schläge pro Minute.",
+    "Dann 1 Umschlag, 2 Maschen rechts, 1 Umschlag, wiederholen.",
+]
+
+[[case]]
+id = "de-klammer-mit-baujahr-ist-keine-quelle"
+audit = 0
+issue = 3080
+language = "de"
+goal = "ein Nomen und ein Jahr in einer Klammer bleiben, Autor und Jahr fallen weg"
+blocks = [
+    { kind = "paragraph", text = "Der Wagen (Bj. 2010) fährt gut." },
+    { kind = "paragraph", text = "Das Haus (Umbau 1998) und die Anlage (Inbetriebnahme 2012) stehen." },
+    { kind = "paragraph", text = "Die Studie (Müller 2010) zeigt es." },
+]
+expected = [
+    "Der Wagen (Baujahr 2010) fährt gut.",
+    "Das Haus (Umbau 1998) und die Anlage (Inbetriebnahme 2012) stehen.",
+    "Die Studie zeigt es.",
 ]

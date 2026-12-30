@@ -37,7 +37,7 @@ def runs(text: str, language: str) -> tuple[str, str]:
         ("It fell in Feb. The rest", "It fell in February. The rest"),
         ("Ask Jan. The rest", "Ask Jan. The rest"),
         ("the sup. was good", "the sup. was good"),
-        ("80 mg NOx/km", "80 milligrams NOx per kilometre"),
+        ("80 mg NOx/km", "80 milligrams N.O.x per kilometre"),
         ("at RA 05:34:32, Dec +22:00:52", "at right ascension 05:34:32, declination +22:00:52"),
         (
             "1 M\u2609 = 2 \u00d7 10\u00b3\u2070 kg",

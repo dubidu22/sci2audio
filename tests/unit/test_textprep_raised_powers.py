@@ -35,7 +35,14 @@ def runs(printed: str, language: str) -> tuple[str, str]:
     ("printed", "spoken"),
     [
         ("We have x^{2} + y^{2} = 1.", "We have x squared + y squared equals 1."),
-        ("It takes O(N^{3}|N|^{3}) steps.", "It takes O(N cubed|N| cubed) steps."),
+        (
+            "It takes O(N^{3}|N|^{3}) steps.",
+            "It takes O(N cubed times the size of N cubed) steps.",
+        ),
+        ("It takes O(|V|^2) steps.", "It takes O(the size of V squared) steps."),
+        ("It takes O(|V|^{3} + |E|).", "It takes O(the size of V cubed + the size of E)."),
+        ("Here |x|^2 is large.", "Here the absolute value of x squared is large."),
+        ("Here |x|^2.5 is odd.", "Here the absolute value of x to the power of 2.5 is odd."),
         ("Here E = mc^{2} holds.", "Here E equals mc squared holds."),
         ("So (x + y)^{2} is small.", "So (x + y) squared is small."),
         ("a cost of O(n^{6}) here", "a cost of O(n to the power of 6) here"),
@@ -97,7 +104,12 @@ def test_a_raised_mark_is_no_power(printed: str) -> None:
     ("printed", "spoken"),
     [
         ("Then (x + y)\u00b2 holds.", "Then (x + y) squared holds."),
-        ("the size |N|\u00b3 of it", "the size of N cubed of it"),
+        ("the size |N|\u00b3 of it", "the size N cubed of it"),
+        ("a term |x|^{-1} here", "a term the absolute value of x to the power of minus 1 here"),
+        ("a term |x|^p here", "a term the absolute value of x to the power of p here"),
+        ("a term |x|^10.", "a term the absolute value of x to the power of 10."),
+        ("in O(|V|^3|E|) here", "in O(the size of V cubed times the size of E) here"),
+        ("in O(|V|^{2} + |E|)", "in O(the size of V squared + the size of E)"),
         ("a term |f(x)|\u00b2 here", "a term the absolute value of f(x) squared here"),
         (
             "a term |x|\u00b2 + |y|\u00b3",
@@ -113,7 +125,7 @@ def test_a_typed_power_after_a_bracket_is_read(printed: str, spoken: str) -> Non
     assert runs(printed, "en") == (spoken, spoken)
 
 
-@pytest.mark.parametrize("piece", ["(x + ", "|N", "2x\u00b3 ", "(((", "|x|\u00b2"])
+@pytest.mark.parametrize("piece", ["(x + ", "|N", "2x\u00b3 ", "(((", "|x|\u00b2", "|x|^2", "|^"])
 def test_the_rules_take_time_in_step_with_the_length(piece: str) -> None:
     assert_linear(
         lambda text: list(closed_powers(text)),

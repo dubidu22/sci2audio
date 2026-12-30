@@ -613,9 +613,12 @@ Utterance(text, span, pause=False, continues=False)</code></pre>
       <tr><td><code>textprep/typed_formulas.py</code></td><td>Formulas typed with braces, bounds and slashes in plain text (“∑_{i=1}^n”, “e^{iπ}”, “∂²u/∂x²”, “n!”): only the marks are put in words, what they hold is left to the other rules (#3066).</td></tr>
       <tr><td><code>textprep/numeral_nouns.py</code></td><td>Which nouns a Roman numeral numbers beyond the parts of a text (“factor VIII”, “Act II”, “class IIa”, “Fe(III)”, “Hartz IV”), and when a lone “I” is the pronoun (#3068).</td></tr>
       <tr><td><code>textprep/quantities_de.py</code></td><td>German quantities shortened with a full stop (“2 Pfd. Mehl”, “mit 2 Pkt. Vorsprung”, “20 Fr. Eintritt”): the word, its number and case, and whether the stop ends the sentence (#3067).</td></tr>
+      <tr><td><code>textprep/clock_lists.py</code></td><td>Which lists of number pairs are clock times and which ratios: “at 7:05, 7:35 and 8:05” is a timetable, “dilutions of 1:10, 1:20 and 1:50” are ratios.</td></tr>
+      <tr><td><code>textprep/chemistry.py</code></td><td>Chemical formulas letter by letter, which the voices say as words: “CaCO3” is “C.A.C.O3”, “NO2” “N.O2”, “Na+” “N.A+”; also “♀”, the half-life “t₁/₂”, “10⁻³ M” and “eV/atom”.</td></tr>
+      <tr><td><code>textprep/stitches.py</code></td><td>The stitches of a knitting pattern: “k2tog, yo” is “knit 2 together, yarn over”.</td></tr>
       <tr><td><code>textprep/boxes.py</code></td><td>The boxes Markdown draws, in words: “[!NOTE]” is “Note:”, a task’s “[x]” is “Done:”.</td></tr>
       <tr><td><code>textprep/inline_maths.py</code></td><td>Signs of a formula inside a sentence: “‖x‖” is “the norm of x”, “p(y|x)” “p(y given x)”, “n → ∞” “n goes to infinity”, “∫₀¹” “the integral from 0 to 1 of”.</td></tr>
-      <tr><td><code>textprep/paired_amounts.py</code></td><td>Two amounts of different things over a slash, as data sheets print them: “8 cores/16 threads”, “5V/2A”.</td></tr>
+      <tr><td><code>textprep/paired_amounts.py</code></td><td>Amounts of different things over a slash, as data sheets print them: “8 cores/16 threads”, “8 GB/16 GB/32 GB”, “60 fps/1080p”.</td></tr>
       <tr><td><code>textprep/plain_maths.py</code></td><td>Formulas typed in plain text: “n/2” is “n over 2”, “2^n” “2 to the power of n”, “a * b” “a times b”, “5 +/- 2” “5 plus or minus 2”.</td></tr>
       <tr><td><code>textprep/fractions_in_context.py</code></td><td>Fractions that only their context makes one: “-1/2” is “-1 half”, “spin-1/2” “spin 1 half”, “S = 3/2” “S equals 3 halves”; “24/7” stays.</td></tr>
       <tr><td><code>textprep/day_pairs.py</code></td><td>Two days printed as month and day: “from 2/1 to 4/30” is “from February 1 to April 30”.</td></tr>

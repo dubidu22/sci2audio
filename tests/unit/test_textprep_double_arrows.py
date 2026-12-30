@@ -170,6 +170,10 @@ def cited_arrow_texts(draw: st.DrawFn) -> str:
 @example("\u00ac[1, S. 3]A", "de")  # #2703
 @example("\u00ac(Smith, 2019)A", "en")  # #2703
 @example("A(Smith, 2019)\u2217", "en")  # #3063: the star is on the letter then
+@example("A [1]\u2217", "en")
+@example("A[1]\u2217[1]", "en")
+@example("A (Smith, 2019)\u2217", "de")
+@example(",[1][1]\u2217,", "en")  # the star is alone then, in no bracket
 def test_an_arrow_before_citations_reads_the_same_on_a_second_run(text: str, language: str) -> None:
     """D-577 for #1302: whether the citations after an arrow leave it an operand depends on
     nothing a first run changes."""
@@ -702,6 +706,7 @@ def derivation_texts(draw: st.DrawFn) -> str:
 
 
 @given(derivation_texts(), st.sampled_from(["en", "de"]))
+@example("A\u2217 \u2217\u21d2A", "en")
 @example("S ∗⇒ NP ⇒ aab", "en")
 @example("(S ∗⇒\u00adDet", "de")
 @example("A ∗⇒[1]∗⇒[1]A", "en")

@@ -91,7 +91,7 @@ _PAIR = re.compile(
     rf"(?<![\w.])(?P<first>{ROMAN})\.(?P<joint> ?[-\u2013] ?| (?:und|oder|bis) )(?P<last>{ROMAN})\."
     r"(?= (?:Grades|Ordnung|Wahl|Weltkriege?s?|Akte?s?|Aufzuge?s?|Szene|Satz(?:es)?|Quartals?"
     r"|(?:Zivil|Straf)?[Ss]enate?s?|Stocke?s?|Stockwerke?s?|Teile?s?|Bande?s?|Klasse|Instanz"
-    r"|Abteilung|Armee|Republik|Jahrhunderts?|Internationalen?|Hauptsatz(?:es)?)(?!\w))"
+    r"|Abteilung|Armee|Republik|Jahrhunderts?|Jhs?\.|Internationalen?|Hauptsatz(?:es)?)(?!\w))"
 )
 
 

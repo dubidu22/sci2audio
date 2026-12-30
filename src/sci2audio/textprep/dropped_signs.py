@@ -81,10 +81,11 @@ _OPERATOR = (
 _STARRED = re.compile(
     rf"{_SYMBOL}(?P<mark>[{_STARS}])(?![\w{_STARS}\u2020^\u2191]|\s?[\u21d2\u21d0\u21d4\u27f9])"
 )
-# "f(x)\u2217"; after a citation in brackets too, which leaves "A\u2217" to a second run
+# "f(x)\u2217"; after a citation too ("A [1]\u2217"), which leaves "A\u2217" to a second run
 _STARRED_CALL = re.compile(
-    rf"(?<![\w.'\u2019])[A-Za-z{_GREEK}](?:\([^()\n]{{1,60}}\)|\[[^\[\]\n]{{1,60}}\])+"
-    rf"(?P<mark>[{_STARS}])(?![\w{_STARS}\u2020^\u2191(\[]|\s?[\u21d2\u21d0\u21d4\u27f9])"
+    rf"(?<![\w.'\u2019])[A-Za-z{_GREEK}](?:\([^()\n]{{1,60}}\)|\[[^\[\]\n]{{1,60}}\]"
+    r"|\s\[\d[\d,;\s\u2013-]{0,20}\]|\s\([^()\n]{1,60}\d{4}[a-z]?\))+"
+    rf"(?P<mark>[{_STARS}])(?![\w{_STARS}\u2020^\u2191(]|\[(?!\d)|\s?[\u21d2\u21d0\u21d4\u27f9])"
 )
 # "a\u2020", "y\u2020(x)", "A\u2020A"
 _DAGGERED = re.compile(rf"{_SYMBOL}(?P<mark>\u2020)(?![{_STARS}\u2020\u2021])")
@@ -148,6 +149,7 @@ _ANY = re.compile(
 
 _MARKS = re.compile(rf"[{_STARS}\u2020\u2032\u2034\u22a5]")
 _LOOK_BRACKET = 200  # characters before a sign looked through for the bracket it stands in
+_OPEN_BRACKET = re.compile(r"[(\u27e8\[{][^()\u27e8\u27e9\[\]{}]*\Z")
 _LOOK = 24  # characters before the end of a mark that tell whether it is read
 
 
@@ -195,12 +197,18 @@ def _read(plain: str, words: Mapping[str, str]) -> Iterator[tuple[int, int, str]
         yield _after(plain, match, words["across" if match["mark"] == "\u22a5" else "along"])
     for pattern in (_THING, _POWER_SET, _LISTED):
         for match in pattern.finditer(plain):
+            if pattern is _LISTED and not _opened(plain, match.start()):
+                continue  # "this,[3]\u2217, too": a second run sees "this,\u2217, too"
             sign = "\u2218" if match["sign"] == "\u25e6" else match["sign"]
             said = words["star"] if sign in _STARS else words[sign]
             yield (*match.span("sign"), padded(plain, *match.span("sign"), said).lstrip())
     for pattern in (_SHAPE, _PARTIAL):
         for match in pattern.finditer(plain):
             yield (*match.span("mark"), padded(plain, *match.span("mark"), words[match["sign"]]))
+
+
+def _opened(plain: str, at: int) -> bool:
+    return _OPEN_BRACKET.search(plain, max(0, at - _LOOK_BRACKET), at) is not None
 
 
 def _is_of_a_norm(plain: str, bars: list[int], at: int) -> bool:

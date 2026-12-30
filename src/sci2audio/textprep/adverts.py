@@ -92,7 +92,8 @@ ENGLISH: tuple[Rule, ...] = (
     *(
         (
             re.compile(
-                rf"\b[Dd]ip(?:s|ping)?\s(?:(?:of|at|about|to)\s)*\d{{1,2}}\s?\u00b0\s(?P<short>{wind})(?!\w)"
+                rf"\b[Dd]ip(?:s|ping)?\s(?:(?:of|at|about"
+                rf"|to)\s)*\d{{1,2}}\s?\u00b0\s(?P<short>{wind})(?!\w)"
             ),
             words,
         )
@@ -272,7 +273,8 @@ CERTAIN_GERMAN: tuple[Rule, ...] = (
     ),
     (
         re.compile(
-            rf"{_FREE}(?P<short>Anm\.)(?=\s(?:bis\s(?:zum\s)?\d\d?\.|erforderlich|erw\u00fcnscht|erbeten|notwendig|online|per\s))"
+            rf"{_FREE}(?P<short>Anm\.)(?=\s(?:bis\s(?:zum\s)?\d\d?\.|erforderlich|erw\u00fcnscht"
+            rf"|erbeten|notwendig|online|per\s))"
         ),
         "Anmeldung",
     ),
@@ -283,7 +285,8 @@ _HOME = re.compile(
     r"\b(?:Whg\.?|\w*[Ww]ohnung|Zi\.|\w*[Zz]immer|Kaltmiete|Warmmiete|Kaution|Miete)(?!\w)"
 )
 _RENT = re.compile(
-    r"(?:\u20ac|\bEuro|\bEUR)\s(?:KM|WM)(?!\w)|\bNK(?!\w)|\bKaution\b|\bEBK\b|\bMiete\sbetr\u00e4gt\b"
+    r"(?:\u20ac|\bEuro|\bEUR)\s(?:KM|WM)(?!\w)|\bNK(?!\w)|\bKaution\b|\bEBK\b"
+    r"|\bMiete\sbetr\u00e4gt\b"
 )
 _RENT_AHEAD = r"(?=:?\s\d[\d.,]*\s?(?:\u20ac|Euro|EUR)(?!\w))"
 HOMES: tuple[Rule, ...] = (
@@ -300,6 +303,7 @@ HOMES: tuple[Rule, ...] = (
         "Monatsmieten",
     ),
     *_shortened(_FREE, "Blk", "Balkon"),
+    (re.compile(r"(?<![\w-])(?P<short>KT)(?=:?\s\d)"), "Kaution"),
     (re.compile(rf"{_FREE}(?P<short>Stp\.)(?=\s\d|[,;)])"), "Stellplatz"),
 )
 
@@ -314,20 +318,33 @@ _ROAD_AND_WAY = re.compile(
 )
 
 
+_MILES_AND_WAY = re.compile(
+    r"(?<![\w.,])(?P<n>\d{1,3}(?:\.\d+)?)\s(?P<short>mi\.?\s(?P<way>[NSEW]))(?=\s(?:on|of|along"
+    r"|to|from)\s|\.(?:\s*\Z|\s+[A-Z]))"
+)
+
+
 def road_directions(text: str) -> Iterator[Candidate]:
     """The way of a road, "Route 9 N", which would be 9 newtons."""
     for match in _ROAD_AND_WAY.finditer(text):
         way, words = match["way"], _WINDS[match["way"]]
         yield Candidate(*match.span("way"), words, f'way of a road "{way}" read as "{words}"')
+    for match in _MILES_AND_WAY.finditer(text):  # "go 0.5 mi. N on I-95" (#3074)
+        words = f"{'mile' if match['n'] == '1' else 'miles'} {_WINDS[match['way']].lower()}"
+        yield Candidate(*match.span("short"), words, f'"{match["short"]}" read as "{words}"')
 
 
 # "ein 27\u2033 Monitor", "Laufr\u00e4der in 28\u2033", "ein 1/2\" Schlauch" (#3058): a
 # training plan's "30\u2033 Pause" is seconds, so a thing measured in inches has to be named
 _THING = (
-    r"(?:Monitore?|Bildschirme?|Displays?|Fernseher|Laptops?|Notebooks?|Tablets?|MacBooks?|iPads?|iMacs?|Panels?"
-    r"|R[a\u00e4]d(?:er)?|Laufr[a\u00e4]d(?:er)?|Fahrr[a\u00e4]d(?:er)?|Felgen?|Reifen|Rahmen|Schl[a\u00e4]uche?"
-    r"|Rohre?n?|Gewinden?|Schrauben?|Bolzen|Muttern?|N[\u00fcu]sse?|Flansche?|Kugelh[a\u00e4]hne?|Anschl[u\u00fc]sse?"
-    r"|Schr[a\u00e4]nke?|Racks?|Festplatten?|Disketten?|Schallplatten?|Singles?|Wafer|Pfannen?|Pizzen|Pizza"
+    r"(?:Monitore?|Bildschirme?|Displays?|Fernseher|Laptops?|Notebooks?|Tablets?|MacBooks?"
+    r"|iPads?|iMacs?|Panels?"
+    r"|R[a\u00e4]d(?:er)?|Laufr[a\u00e4]d(?:er)?|Fahrr[a\u00e4]d(?:er)?|Felgen?|Reifen|Rahmen"
+    r"|Schl[a\u00e4]uche?"
+    r"|Rohre?n?|Gewinden?|Schrauben?|Bolzen|Muttern?|N[\u00fcu]sse?|Flansche?"
+    r"|Kugelh[a\u00e4]hne?|Anschl[u\u00fc]sse?"
+    r"|Schr[a\u00e4]nke?|Racks?|Festplatten?|Disketten?|Schallplatten?|Singles?|Wafer|Pfannen?"
+    r"|Pizzen|Pizza"
     r"|Teleskope?|Refraktor|Okulare?|Bretter|Brett|Zolls?|Bildschirmdiagonale|Diagonale)(?!\w)"
 )
 _NAMED_THING = re.compile(rf"(?<![^\W\d]){_THING}")

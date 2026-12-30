@@ -39,7 +39,7 @@ _N = r"\d{1,2}(?:[.,]\d+)?"
 _COORDINATE = re.compile(
     rf"(?<![\w.,])(?P<degrees>\d{{1,3}}(?:[.,]\d+)?)(?P<d> ?[°º˚] ?)"
     rf"(?:(?P<minutes>{_N})(?P<m> ?{_ONE} ?)(?:(?P<seconds>{_N})(?P<s> ?{_TWO} ?))?)?"
-    r"(?:(?P<to>[NSEWO])(?![\w'′’°-]|\. ?[a-zäöü])(?P<stop>\.(?=[,;]))?)?"
+    r"(?:(?P<to>[NSEWO])(?![\w'′’°-]|/U|\. ?[a-zäöü])(?P<stop>\.(?=[,;]))?)?"
 )
 _DEGREES = {
     "en": (("degree", "degrees"), ("minute", "minutes"), ("second", "seconds")),
@@ -56,6 +56,11 @@ _FEET = re.compile(
 # "a room of 12' x 15'" (#2928)
 _FEET_BY_FEET = re.compile(
     r"(?<![\w.,/])\d{1,3}(?P<by>['\u2019\u2032]\s?[x\u00d7])\s?\d{1,3}(?P<f>['\u2019\u2032])(?![\w'\"\u2019\u2032\u2033])"
+)
+# "a 6 ft. 2 in. man" (#3070)
+_FT_IN_OF_ONE = re.compile(
+    r"(?<=\b[Aa]\s)\d(?P<f>\s(?:ft\.?|foot))\s(?:\d|1[01])(?P<i>\sin\.?)"
+    r"(?=\s(?:man|woman|boy|girl|guy|player|giant|frame|tree|snake|shark|gap|board|doorway|wall)(?!\w))"
 )
 _FT_IN = re.compile(
     rf"(?<=\d) (?:ft\.?|feet|foot) (?P<inches>\d|1[01])(?P<i> in)(?={_TALL}|[,;)]|\.(?! [a-z])|\Z)"
@@ -266,6 +271,9 @@ def primes_read(text: str, language: str) -> Iterator[Candidate]:
     for match in _FEET_BY_FEET.finditer(text):
         yield _read(match, "by", "feet by", " ")
         yield _read(match, "f", "feet")
+    for match in _FT_IN_OF_ONE.finditer(text):
+        yield _read(match, "f", "foot")
+        yield _read(match, "i", "inch")
     for match in _FT_IN.finditer(text):
         yield _read(match, "i", "inch" if match["inches"] == "1" else "inches")
     for match in _INCHES.finditer(text):

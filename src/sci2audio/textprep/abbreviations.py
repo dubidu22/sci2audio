@@ -443,7 +443,9 @@ def _short_forms(
             EditKind.REPLACE if words else EditKind.REMOVE,
             reason=f'short form "{printed.strip()}" read as "{words.strip()}"'
             if words
-            else "the full stop of a unit inside a sentence",
+            else "the full stop of a unit inside a sentence"
+            if printed.strip() == "."
+            else f'"{printed.strip()}" belongs to the words read beside it',
             step=AbbreviationStep.id,
             replacement=words,
         )

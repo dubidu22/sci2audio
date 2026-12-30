@@ -73,8 +73,52 @@ _NAMES = {
 }
 
 
+# the last month of a card or a food, and a car's next inspection: "Expires 03/27", "HU 3/28",
+# "EZ 05/98" (#3070). In English only as printed on cards, since "expires 3/27" is a day
+_LAST_MONTH = {
+    "en": re.compile(
+        r"\b(?i:expir(?:es|ed|y|ation)(?:\sdate)?|exp\.?|valid\s(?:thru|through|until)|use\sby"
+        r"|best\s(?:before|by))(?:\send)?:?\s(?P<all>(?P<m>0[1-9]|1[0-2])/(?P<y>(?:20)?[2-4]\d))"
+        r"(?![\w/-]|[.,]\d)"
+    ),
+    "de": re.compile(
+        r"(?<!\w)(?:HU(?:/AU|\s(?:und|u\.|\+)\sAU)?|AU|T\u00dcV|EZ|Erstzulassung|MHD|Bj\.|Baujahr"
+        r"|[Hh]altbar|[Gg]\u00fcltig)(?:\s(?:neu|bis|bis\sEnde|ca\.))?:?\s"
+        r"(?P<all>(?P<m>0?[1-9]|1[0-2])/(?P<y>(?:19|20)?\d\d))(?![\w/-]|[.,]\d)"
+    ),
+}
+
+
+# "the offer expires 3/27 at noon", the American day (#3070)
+_LAST_DAY = re.compile(
+    r"\b(?i:expires?|expired|ends|ending|due|deadline(?:\sis)?|starts|starting|closes)(?:\son)?:?\s"
+    r"(?P<all>(?P<m>[1-9]|1[0-2])/(?P<d>1[3-9]|2\d|3[01]))"
+    r"(?=\s(?:at|and|in|for|unless|if|after)\s|[;!)]|[.,](?!\d)|\s*\Z)"
+)
+
+
+def _last_months(text: str, language: str) -> Iterator[Candidate]:
+    for match in _LAST_DAY.finditer(text) if language == "en" else ():
+        month, day = int(match["m"]), int(match["d"])
+        if day <= calendar.monthrange(2000, month)[1]:
+            said = f"{calendar.month_name[month]} {day}"
+            yield Candidate(*match.span("all"), said, f'day "{match["all"]}" read as "{said}"')
+    for match in _LAST_MONTH[language].finditer(text):
+        year = int(match["y"])
+        if len(match["y"]) == 2:
+            year += 2000 if year < 60 else 1900
+        said = str(year)
+        if language == "de" and year < 2000:
+            said = f"19 hundert {year % 100}"
+        words = f"{_NAMES[language][int(match['m'])]} {said}"
+        yield Candidate(*match.span("all"), words, f'"{match["all"]}" read as "{words}"')
+
+
 def months_of_a_year(text: str, language: str) -> Iterator[Candidate]:
-    """The month of "since 04/2020" and both of "04/2020\u201306/2021" by name."""
+    """The month of "since 04/2020", both of "04/2020\u201306/2021" and a card's last one, by
+    name."""
+    if "/" in text:
+        yield from _last_months(text, language)
     for match in _MONTHS.finditer(text):
         before = text[max(0, match.start() - 12) : match.start()]
         if not (match["joint"] or _SINCE.search(before)):

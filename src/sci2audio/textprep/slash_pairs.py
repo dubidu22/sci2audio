@@ -7,6 +7,7 @@ the voice passes over, and only the unit is read."""
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
 
 from sci2audio.textprep.notation import Candidate
 
@@ -28,7 +29,8 @@ _UNITS = {
 }
 _UNIT = re.compile(
     rf" ?(?:(?P<unit>{'|'.join(sorted(map(re.escape, _UNITS), key=len, reverse=True))})"
-    rf"|(?:{'|'.join(sorted(set(_UNITS.values())))}|volt|kilovolt|watt|kilowatt))(?![\w/^\u00b2\u00b3\u207a\u207b-])"
+    rf"|(?:{'|'.join(sorted(set(_UNITS.values())))}|volt|kilovolt|watt"
+    rf"|kilowatt))(?![\w/^\u00b2\u00b3\u207a\u207b-])"
 )
 # "a 12/24 volt supply"
 _DEVICE = re.compile(
@@ -40,7 +42,30 @@ _NINE_ELEVEN = re.compile(
 )
 _SINCE = re.compile(r"(?<!\w)(?:after|since|before|on|post|pre)[ -]\Z", re.IGNORECASE)
 # a share stands after neither: "On 9/11 people died" (#2882)
+_OF_THEM = re.compile(r" of (?:them|the|these|those|us)(?!\w)")
 _ON = re.compile(r"(?<!\w)(?:on|since) \Z", re.IGNORECASE)
+# "a.k.a. 9/11", "the attacks (9/11)": the day by its name (#3074)
+_CALLED = re.compile(
+    r"(?:a\.\s?k\.\s?a\.|\baka|\bknown as|\bcalled|\bevents of|\btragedy of"
+    r"|\battacks (?:of|on)) \Z",
+    re.IGNORECASE,
+)
+_THE_DAY = re.compile(
+    r"(?i:\b(?:sept(?:ember|\.)|attacks?|terror\w*|hijack\w*|anschl\u00e4ge?n?"
+    r"|world trade center))[^.!?]{0,60}\(\Z"
+)
+_NINE_ELEVEN_DE = re.compile(
+    r"(?:(?<=\bsog\. )|(?<=\bsogenannten )|(?<=\bsogenannte )|(?<=\bgenannt )|(?<=\b[Ss]eit )"
+    r"|(?<=\b[Nn]ach )"
+    r"|(?<=\b[Vv]or )|(?<=\bPost-)|(?<=\()|(?<=\b[Dd]em ))9(?P<slash>/)11(?![\w/,-]"
+    r"|\.\d)"
+)
+_COUNTED_DE = re.compile(
+    r" (?:[a-z\u00e4\u00f6\u00fc]+en )?(?:Punkte?n?|Patient\w*|F\u00e4lle?n?|Kindern?|Frauen"
+    r"|M\u00e4nnern?|Personen|Proband\w*|Tieren?|M\u00e4usen?"
+    r"|Ratten|Studien|Proben|Teilnehm\w+|Befragten?|Stimmen|L\u00e4ndern?|Spielen?|Tagen?)(?!\w)"
+    r"| \(\d"
+)
 _BOMBINGS = re.compile(r" (?:bombings?|attacks?)(?!\w)")
 _STANDS_ALONE = re.compile(r"\Z|[.,;:!?)]|,? (?:and|the|in|that|was|is|has|had|as|when)(?!\w)")
 _EVEN = re.compile(
@@ -48,9 +73,12 @@ _EVEN = re.compile(
 )
 _COUNTED = re.compile(
     r" (?:patients?|participants?|subjects?|children|women|men|animals?|mice|rats|cases?|trials?"
-    r"|studies|samples?|respondents|students|cells|eyes|runs|questions|items|points|days|nights|sessions|visits"
-    r"|games|matches|races|shots|attempts|teams|schools|countries|plots|sites|tests|experiments|papers|articles)(?!\w)"
-    r"| on (?:the|a|an|this) (?:[\w-]+ ){0,2}scale(?!\w)| score(?!\w)"
+    r"|studies|samples?|respondents|students|cells|eyes|runs|questions|items|points|days|nights"
+    r"|sessions|visits"
+    r"|games|matches|races|shots|attempts|teams|schools|countries|plots|sites|tests|experiments"
+    r"|papers|articles)(?!\w)"
+    r"| on (?:the|a|an|this) (?:[\w-]+ ){0,2}scale(?!\w)"
+    r"| score(?!\w)"
     r"| \(\d{1,3}(?:\.\d+)? ?%\)"
 )
 _SCORED = re.compile(
@@ -80,9 +108,23 @@ def _is_a_score(text: str, match: re.Match[str]) -> bool:
 
 
 _DECIMAL_SCORE = re.compile(r"(?<![\w.,/])\d\.\d{1,2}(?P<slash>/)(?:5|7|10)(?!\w|[.,/]\d)")
+# "a GPA of 3.8/4.0" (#3074)
+_GRADE = re.compile(r"(?<![\w.,/])[0-4]\.\d{1,2}(?P<slash>/)(?P<best>4(?:\.00?)?)(?!\w|[.,/]\d)")
+_GRADE_NAMED = re.compile(r"\b(?:GPA|[Gg]rade|[Aa]verage)(?!\w)")
 _DECIMAL_SCORE_DE = re.compile(
     r"(?<![\w.,/])(?P<whole>\d),(?P<rest>\d{1,2})/(?=(?:5|7|10)(?!\w|[.,/]\d))"
 )
+
+
+def nine_eleven_de(text: str) -> Iterator[Candidate]:
+    """ "seit 9/11", "dem sog. 9/11" as "9 11": the day, no share (#3074)."""
+    for match in _NINE_ELEVEN_DE.finditer(text) if "9/11" in text else ():
+        bracket = text[match.start() - 1 : match.start()] == "("
+        if _COUNTED_DE.match(text, match.end()) or (
+            bracket and not _THE_DAY.search(text, max(0, match.start() - 90), match.start())
+        ):
+            continue
+        yield Candidate(*match.span("slash"), " ", '"9/11" read as "9 11"')
 
 
 def decimal_scores(text: str, language: str) -> list[Candidate]:
@@ -94,6 +136,12 @@ def decimal_scores(text: str, language: str) -> list[Candidate]:
             if _AFTER_A_SCORE.match(text, match.end()) and _SCORE_NAMED.search(before):
                 reason = f'"{match[0]}" read as "{match[0].replace("/", " out of ")}"'
                 found.append(Candidate(*match.span("slash"), " out of ", reason))
+        for match in _GRADE.finditer(text):
+            if _GRADE_NAMED.search(text, max(0, match.start() - 40), match.end() + 20):
+                # the voice drops the point of "4.0": "four zero"
+                words = " out of 4" + " point 0" * ("." in match["best"])
+                start = match.start("slash")
+                found.append(Candidate(start, match.end(), words, f'"{match[0]}" read "{words}"'))
         return found
     for match in _DECIMAL_SCORE_DE.finditer(text):
         before = text[max(0, match.start() - 80) : match.start()]
@@ -130,8 +178,19 @@ def slash_pair(text: str, match: re.Match[str]) -> list[Candidate] | None:
         return [Candidate(*unit.span(), f" {said}", f'"{unit["unit"]}" read as "{said}"')]
     if (n, d) == (9, 11) and (
         _NINE_ELEVEN.match(text, match.end())
-        or (_ON.search(before) and not _COUNTED.match(text, match.end()))
-        or (_SINCE.search(before) and _STANDS_ALONE.match(text, match.end()))
+        or (
+            _ON.search(before)
+            and not _COUNTED.match(text, match.end())
+            and not _OF_THEM.match(text, match.end())
+        )
+        or (
+            (_SINCE.search(before) or _CALLED.search(before))
+            and _STANDS_ALONE.match(text, match.end())
+        )
+        or (
+            text[match.end() : match.end() + 1] == ")"
+            and _THE_DAY.search(text, max(0, match.start() - 90), match.start())
+        )
     ):
         return [Candidate(slash, slash + 1, " ", '"9/11" read as "9 11"')]
     if n == d and (

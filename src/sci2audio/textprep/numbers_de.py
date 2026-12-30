@@ -59,6 +59,8 @@ from itertools import pairwise
 
 from sci2audio.textprep.amounts_de import amounts_de
 from sci2audio.textprep.charges import signs_read
+from sci2audio.textprep.chemistry import formula_amounts
+from sci2audio.textprep.clock_lists import clock_lists
 from sci2audio.textprep.daily_life import amounts_of_a_day
 from sci2audio.textprep.day_pairs import months_of_a_year
 from sci2audio.textprep.fraction_units import (
@@ -126,7 +128,7 @@ from sci2audio.textprep.paired_amounts import paired_amounts
 from sci2audio.textprep.plain_maths import typed_powers
 from sci2audio.textprep.prices_de import prices_de
 from sci2audio.textprep.quantities_de import francs_before
-from sci2audio.textprep.raised_powers import closed_powers
+from sci2audio.textprep.raised_powers import closed_powers, exponent_printed, function_classes
 from sci2audio.textprep.readings import (
     Reading,
     Removed,
@@ -139,7 +141,7 @@ from sci2audio.textprep.readings import (
     words_of,
 )
 from sci2audio.textprep.rulers import rulers_de
-from sci2audio.textprep.slash_pairs import decimal_scores, pair_unit_de
+from sci2audio.textprep.slash_pairs import decimal_scores, nine_eleven_de, pair_unit_de
 from sci2audio.textprep.tongues import bearings_de
 from sci2audio.textprep.wording import wording_for
 from sci2audio.textprep.wordlists import abbreviations, opens_sentence, units
@@ -2618,7 +2620,11 @@ def _fractions(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
 
 def _times(text: str) -> list[Candidate]:
     found = []
+    listed = clock_lists(text, "de")
     for match in _TIME.finditer(text):
+        in_list = listed.get(match.start("h")) if match["uhr"] is None else None
+        if in_list is False:
+            continue
         ahead = None if match["uhr"] else _TIME_AHEAD.match(text, match.end())
         if ahead is not None:
             if _unit_left_alone(text, ahead.end()) or _x_left_alone(text, ahead.end()):
@@ -2635,7 +2641,9 @@ def _times(text: str) -> list[Candidate]:
                 found.append(Candidate(start, end, words, reason))
             continue
         if not (
-            match["uhr"] or (match.group()[len(match["h"])] == ":" and _time_before(text, match))
+            in_list
+            or match["uhr"]
+            or (match.group()[len(match["h"])] == ":" and _time_before(text, match))
         ):
             continue
         if _unit_left_alone(text, match.end()) or _x_left_alone(text, match.end()):
@@ -2661,12 +2669,19 @@ def _hyphen_range_after(words: str, text: str, end: int, digits: int) -> bool:
     return _hyphen_range_at(around, len(words) - digits)
 
 
+# "eine Verd\u00fcnnung von 1:10", "im Verh\u00e4ltnis von 1:20" (#3070)
+_OF_A_RATIO = re.compile(
+    r"(?i:verd\u00fcnnung(?:en)?|verh\u00e4ltnis(?:sen?)?|mischung(?:en)?|ma\u00dfst(?:ab|\u00e4ben?)"
+    r"|quoten?|\u00fcbersetzung|ergebnis|spielstand|score|r\u00fcckstand|ratio|ansatz)\s\Z"
+)
+
+
 def _time_before(text: str, match: re.Match[str]) -> bool:
     """True after "um", "ab", "bis" and the like; not after "bis" or "und" that join it to a
     number before ("1–11:12" reads "1 bis 11:12", and a second run must not see a time)."""
     before = text_before(text, match.start())
     word = _TIME_BEFORE.search(before)
-    if word is None:
+    if word is None or _OF_A_RATIO.search(before, 0, word.start()):
         return False
     joining = word.group().split()[0].lower() in ("bis", "und")
     return not (joining and _DIGIT_BEFORE.search(before, 0, word.start()))
@@ -2720,6 +2735,12 @@ _SIGNED_POWER = re.compile(
     + r"(?P<base>\d+)(?P<exp>[⁺⁻]["
     + SUPERSCRIPTS
     + "]+)(?![⁺⁻^])"
+)
+# "10\u207b\u00b3M", "10^-3M": the letter is read as "Molar" (`formula_amounts`), so the
+# power is read too
+_BEFORE_MOLAR = re.compile(
+    r"(?<![\w,.^])" + STOP_DE + r"(?P<base>10)(?P<exp>\u207b[" + SUPERSCRIPTS + "]{1,2}"
+    r"|\^\{?[\u2212-]\d{1,2}\}?)(?=M(?![\w/-]|\.\w))"
 )
 _CARET = re.compile(
     # after an x glued to a number too, which the units step reads "mal": "1x1^1"
@@ -2821,16 +2842,18 @@ def _joined_before(text: str, at: int) -> bool:
 
 def _powers(text: str, plain: str) -> list[Candidate]:
     found: list[tuple[Candidate, int | None]] = []
-    for pattern in (_POWER_OF_TEN, _SIGNED_POWER, _TIMES_TEN):
+    molar = {match.end() for match in _BEFORE_MOLAR.finditer(text)}
+    for pattern in (_POWER_OF_TEN, _SIGNED_POWER, _TIMES_TEN, _BEFORE_MOLAR):
         for match in pattern.finditer(text):
-            words = f" hoch {exponent_words(match['exp'])}"
+            words = f" hoch {exponent_words(match['exp'].strip('^{}'))}"
             found.append((_power(text, match, words), match.start("base")))
     for match in bracket_powers(text):
         words = f" hoch {exponent_words(match['exp'])}"
         found.append((_power(text, match, words), None))
     for match in closed_powers(text):
-        exponent = "".join(SUPER_DIGIT[c] for c in match["exp"])
-        words = _letter_power(exponent) or f" hoch {exponent}"
+        exponent = exponent_printed(match)
+        said = exponent_words(exponent).replace(",", " Komma ")  # as in "x^2,5"
+        words = _letter_power(exponent) or f" hoch {said}"
         if text[match.end("exp") : match.end("exp") + 1].isalnum():
             # "x\u00b3m" is "x hoch drei m": "3 m" would be metres on a second run
             words = f" hoch {_ONES[int(exponent)]} " if words[-1:].isdigit() else f"{words} "
@@ -2913,7 +2936,7 @@ def _powers(text: str, plain: str) -> list[Candidate]:
             and _DASH_DIGIT.match(text, c.end)
             and not _DASH_RANGE.match(text, c.end)
         )
-        and (c.replacement.endswith(" ") or not _unit_left_alone(text, c.end))
+        and (c.replacement.endswith(" ") or c.end in molar or not _unit_left_alone(text, c.end))
         # "× 10-2 x1": "hoch minus 2 x1" would read "mal" on a second run ("x^2 x^2" is read)
         and not (c.replacement[-1:].isdigit() and _x_left_alone(text, c.end))
         and (
@@ -3222,8 +3245,11 @@ def find_numbers_de(
             *found_arrows,
             *verse_candidates(text, "de"),
             *decimal_scores(text, "de"),
+            *nine_eleven_de(text),
+            *function_classes(text, "de"),
             *bracket_ranges(text, "bis"),
             *measure_ranges(text, "de"),
+            *formula_amounts(text, "de"),
             *months_of_a_year(text, "de"),
             *typed_powers(text, "de"),
             *fraction_powers(text, "de", "hoch"),
