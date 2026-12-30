@@ -1109,7 +1109,9 @@ GUARDED = PRODUCERS | FOUND_BY
 # the fields of the module's producers that find no unread span: which blocks are prose,
 # what the module judges the clean-up characters by itself, and whether a document cites
 # two editions, which the citation guess is told (#2094)
-NOT_PRODUCERS = frozenset({"prose", "invisible", "soft_hyphen", "accents", "is_stray", "signal"})
+NOT_PRODUCERS = frozenset(
+    {"prose", "invisible", "soft_hyphen", "accents", "may_go", "is_stray", "signal"}
+)
 
 # (step module, producer of another step module) it may import, with the reason
 EXCEPTIONS = {
