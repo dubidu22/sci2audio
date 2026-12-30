@@ -743,7 +743,9 @@ def _digits(text: str) -> str:
 @given(unit_documents())
 @example(make_document([(BlockKind.PARAGRAPH, "5 5 mg/kg, e.g. 5mg^25")]))  # #2967
 @example(make_document([(BlockKind.PARAGRAPH, "5°^25")]))  # #2860
+@example(make_document([(BlockKind.PARAGRAPH, "5 mg/kg, e.g. 5^21,000 x**3 10**6")]))  # #3047
 @example(make_document([(BlockKind.PARAGRAPH, "Per 100 g: 389 kcal/1628 kJ")]))  # #2979
+@example(make_document([(BlockKind.PARAGRAPH, "A⁻¹x of ∑ᵢ₌₁ⁿ ‖x‖₂")]))  # #3051
 def test_no_step_adds_or_moves_a_digit(document: Document) -> None:
     """Replacements hold no digit but those of a power above 3, which `units` reads with its
     number ("to the power of 25", #2176); `units` removes only the digits of a unit's power,

@@ -62,13 +62,16 @@ from sci2audio.core import Document, Edit, Span
 from sci2audio.textprep.characters import ACCENTS
 from sci2audio.textprep.charges import signs_read
 from sci2audio.textprep.citations import edition_readings, edition_signal
+from sci2audio.textprep.day_pairs import day_pairs, months_of_a_year
 from sci2audio.textprep.doubts import Doubt, Findings, Option, doubt_id
 from sci2audio.textprep.footnotes import as_superscripts, raised_exponents
 from sci2audio.textprep.fraction_units import fractions_with_units, time_signatures
+from sci2audio.textprep.inline_maths import numbered_maths
 from sci2audio.textprep.lab_amounts import lab_amounts, years_told
 from sci2audio.textprep.list_dots import list_dots
+from sci2audio.textprep.measure_ranges import measure_ranges
 from sci2audio.textprep.measures import per_body_surface, primes_read, rates_by_area, running_times
-from sci2audio.textprep.money import CURRENCIES, short_amounts_en
+from sci2audio.textprep.money import CURRENCIES, fine_prices_en, short_amounts_en
 from sci2audio.textprep.notation import (
     GLUED_MINUS,
     POWER_RANGE,
@@ -100,6 +103,7 @@ from sci2audio.textprep.notation import (
     part_numbers,
     phone_numbers,
     pick,
+    range_reason,
     ratios,
     roman_candidates,
     roman_value,
@@ -123,6 +127,8 @@ from sci2audio.textprep.numbers_de import (
     unsaid_unit_powers,
     x_read_after,
 )
+from sci2audio.textprep.paired_amounts import paired_amounts
+from sci2audio.textprep.plain_maths import typed_powers
 from sci2audio.textprep.readings import (
     BlockView,
     Reading,
@@ -264,6 +270,14 @@ _STRUCTURAL = frozenset(
 _SOFTWARE = frozenset(
     {"Python", "MATLAB", "Matlab", "Stata", "SPSS", "SAS", "Julia", "Java", "Perl", "Ruby"}
     | {"PHP", "Mplus", "JASP", "jamovi", "Octave", "Mathematica", "Ubuntu", "macOS"}
+    | {"NumPy", "numpy", "SciPy", "scipy", "pandas", "PyTorch", "torch", "TensorFlow"}
+    | {"tensorflow", "Django", "CUDA", "CMake", "GCC", "gcc", "Android", "iOS", "PostgreSQL"}
+    | {"MySQL", "SQLite", "Kubernetes", "Docker", "Scala", "Kotlin", "Rust", "Clang"}
+)
+# "Python ≥3.10", "numpy>=1.20" (#3052)
+_SOFTWARE_COMPARED = re.compile(
+    r"(?<![\w.])(?P<word>[^\W\d_][\w.]*)\s?(?:[<>~=!]=|[<>=\u2264\u2265])\s?"
+    r"(?:\d[\d.]*,\s?(?:[<>~=!]=|[<>=\u2264\u2265])\s?)?\Z"
 )
 _LONGEST_LIST = 8  # numbers looked back over, so a long list stays quick
 
@@ -327,7 +341,7 @@ _UNIT_CHAIN = re.compile(
 # printed as two glyphs it is read, as a second run reads it after the one arrow ("←1/2");
 # never after a caret, whose number is a power: "x^2/3" is "x squared/3" (#2673)
 _FRACTION = re.compile(
-    r"(?<![\w.,/:^-])(?<!\^[\u2212-])(?<![\w.,)\]}]\u2212)(?<!-\n)(?P<n>\d{1,3})/(?P<d>\d{1,3})"
+    r"(?<![\w.,/:^*-])(?<!\^[\u2212-])(?<![\w.,)\]}]\u2212)(?<!-\n)(?P<n>\d{1,3})/(?P<d>\d{1,3})"
     r"(?![\w/:⁺⁻^-]|[.,]\d)"
 )
 _FRACTION_WORDS = {
@@ -440,6 +454,10 @@ _ROMAN_RUN = re.compile(
     + ROMAN
     # a power after it is the powers rule's: "Phase II⁻⁴", "Phase I²" (later "I squared")
     + r")*)(?![\w⁺⁻]|\s+(?:squared|cubed|to the power of)\b)"
+)
+
+_SECTIONS_AFTER = re.compile(
+    r"\.\d{1,3}(?P<dash>\s?[\u2012\u2013]\s?|\u2014)(?=\d{1,3}(?!\d|\.\d))"
 )
 
 
@@ -675,7 +693,7 @@ def find_numbers(
     date_xs = _xs_read_after_dates(text, dates)
     # ... and the "x" after a Roman numeral it reads as a number (#2532), whose ratio or power
     # glued after it those rules find only with a number before the x, as a second run has it
-    romans = _unjoined(text, [*_roman_numerals(plain, text), *rulers_en(plain)])
+    romans = _unjoined(text, [*_roman_numerals(plain, text), *rulers_en(plain)], _SECTIONS_AFTER)
     roman_xs = _xs_read_after_romans(text, romans)
     numbered = _numbers_for_numerals(text, [numeral for numeral, _ in roman_xs])
     numbered_plain = plain if numbered == text else fold(numbered)
@@ -691,6 +709,7 @@ def find_numbers(
         ratio_colons = ratios(numbered, x_read)
         found = pick(
             [
+                *numbered_maths(text, "en"),
                 *found_arrows,
                 *signs_read(text),
                 *primes_read(text, "en"),
@@ -700,10 +719,14 @@ def find_numbers(
                 *per_body_surface(text, language),
                 *rates_by_area(text, language),
                 *lab_amounts(text, "en"),
+                *paired_amounts(text, "en"),
                 *short_amounts_en(text),
                 *verse_candidates(text, "en"),
                 *decimal_scores(text, "en"),
                 *bracket_ranges(text, RANGE_TO_EN),
+                *measure_ranges(text, language),
+                *typed_powers(text, "en"),
+                *_numeral_sections(text, romans),
                 *fraction_powers(text, "en", words("en").signs["^"]),
                 *list_dots(text, "en"),
                 *mixed_with_units(text, "en"),
@@ -711,6 +734,9 @@ def find_numbers(
                 *e_numbers(text, "en", "times", words("en").signs["^"], RANGE_TO_EN),
                 *dates,
                 *slash_dates,
+                *day_pairs(text),
+                *months_of_a_year(text, language),
+                *fine_prices_en(text),
                 *romans,
                 *_grouped_digits(text),
                 *powers,
@@ -1192,6 +1218,18 @@ def _roman_numerals(plain: str, text: str) -> list[Candidate]:
         if match["run"][: parts[-1].end("numeral")] == "I" and keyword[0].islower():
             continue  # "the part I think": a lone "I" after a lowercase word is the pronoun
         found += roman_candidates(parts, offset, keyword, " and ", " to ")
+    return found
+
+
+def _numeral_sections(text: str, romans: list[Candidate]) -> list[Candidate]:
+    """The dash of "chapters II.5\u20137", whose numeral is read "2": "2.5 to 7" (#3052)."""
+    found = []
+    for roman in romans:
+        sections = _SECTIONS_AFTER.match(text, roman.end)
+        if sections is not None:
+            start, end = sections.span("dash")
+            reason = range_reason(text, start, end, RANGE_TO_EN)
+            found.append(Candidate(start, end, f" {RANGE_TO_EN} ", reason))
     return found
 
 
@@ -1750,6 +1788,9 @@ def _labelled(text: str, start: int, joins: frozenset[tuple[int, int]]) -> bool:
         listed = _LISTED_AFTER.search(text, max(0, start - WINDOW), start)
         if listed is None:
             word = _LABEL_WORD.search(text, max(0, start - WINDOW), start)
+            if word is None:
+                word = _SOFTWARE_COMPARED.search(text, max(0, start - WINDOW), start)
+                return word is not None and word["word"] in _SOFTWARE
             return word is not None and (
                 word["word"] in _SOFTWARE or word["word"].lower() in _structural_labels()
             )

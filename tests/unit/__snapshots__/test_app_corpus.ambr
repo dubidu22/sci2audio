@@ -260,7 +260,7 @@
         'kept_short': 0,
         'label': 'Abbreviations',
         'not_spoken': 0,
-        'set_aside': 2,
+        'set_aside': 8,
         'switched_off': 0,
       }),
       'acronyms': dict({
@@ -2262,6 +2262,156 @@
         'start': 372,
         'status': 'accepted',
         'step': 'abbreviations',
+      }),
+      dict({
+        'block': 79,
+        'category': 'abbreviations',
+        'chapter': 10,
+        'end': 133,
+        'kind': 'replace',
+        'original': ':',
+        'page': 6,
+        'printed_page': '44',
+        'reason': 'short form ":" read as ":"',
+        'said': ': ',
+        'spoken': False,
+        'start': 132,
+        'status': 'set-aside',
+        'step': 'abbreviations',
+        'won_by': dict({
+          'block': 79,
+          'end': 141,
+          'kind': 'remove',
+          'page': 6,
+          'printed_page': '44',
+          'start': 0,
+          'step': 'reference-list',
+        }),
+      }),
+      dict({
+        'block': 79,
+        'category': 'abbreviations',
+        'chapter': 10,
+        'end': 137,
+        'kind': 'replace',
+        'original': '–',
+        'page': 6,
+        'printed_page': '44',
+        'reason': 'short form "–" read as "to"',
+        'said': ' to ',
+        'spoken': False,
+        'start': 136,
+        'status': 'set-aside',
+        'step': 'abbreviations',
+        'won_by': dict({
+          'block': 79,
+          'end': 141,
+          'kind': 'remove',
+          'page': 6,
+          'printed_page': '44',
+          'start': 0,
+          'step': 'reference-list',
+        }),
+      }),
+      dict({
+        'block': 81,
+        'category': 'abbreviations',
+        'chapter': 10,
+        'end': 110,
+        'kind': 'replace',
+        'original': ':',
+        'page': 6,
+        'printed_page': '44',
+        'reason': 'short form ":" read as ":"',
+        'said': ': ',
+        'spoken': False,
+        'start': 109,
+        'status': 'set-aside',
+        'step': 'abbreviations',
+        'won_by': dict({
+          'block': 81,
+          'end': 118,
+          'kind': 'remove',
+          'page': 6,
+          'printed_page': '44',
+          'start': 0,
+          'step': 'reference-list',
+        }),
+      }),
+      dict({
+        'block': 81,
+        'category': 'abbreviations',
+        'chapter': 10,
+        'end': 114,
+        'kind': 'replace',
+        'original': '–',
+        'page': 6,
+        'printed_page': '44',
+        'reason': 'short form "–" read as "to"',
+        'said': ' to ',
+        'spoken': False,
+        'start': 113,
+        'status': 'set-aside',
+        'step': 'abbreviations',
+        'won_by': dict({
+          'block': 81,
+          'end': 118,
+          'kind': 'remove',
+          'page': 6,
+          'printed_page': '44',
+          'start': 0,
+          'step': 'reference-list',
+        }),
+      }),
+      dict({
+        'block': 88,
+        'category': 'abbreviations',
+        'chapter': 10,
+        'end': 171,
+        'kind': 'replace',
+        'original': ':',
+        'page': 6,
+        'printed_page': '44',
+        'reason': 'short form ":" read as ":"',
+        'said': ': ',
+        'spoken': False,
+        'start': 170,
+        'status': 'set-aside',
+        'step': 'abbreviations',
+        'won_by': dict({
+          'block': 88,
+          'end': 179,
+          'kind': 'remove',
+          'page': 6,
+          'printed_page': '44',
+          'start': 0,
+          'step': 'reference-list',
+        }),
+      }),
+      dict({
+        'block': 88,
+        'category': 'abbreviations',
+        'chapter': 10,
+        'end': 175,
+        'kind': 'replace',
+        'original': '–',
+        'page': 6,
+        'printed_page': '44',
+        'reason': 'short form "–" read as "to"',
+        'said': ' to ',
+        'spoken': False,
+        'start': 174,
+        'status': 'set-aside',
+        'step': 'abbreviations',
+        'won_by': dict({
+          'block': 88,
+          'end': 179,
+          'kind': 'remove',
+          'page': 6,
+          'printed_page': '44',
+          'start': 0,
+          'step': 'reference-list',
+        }),
       }),
       dict({
         'block': 139,
@@ -4487,7 +4637,7 @@
   | Tables and figures | 11 | 0 | 0 | 0 | 0 |
   | Code blocks | 0 | 0 | 0 | 0 | 0 |
   | Reference list | 0 | 17 | 0 | 0 | 0 |
-  | Abbreviations | 10 | 0 | 2 | 0 | 0 |
+  | Abbreviations | 10 | 0 | 8 | 0 | 0 |
   | Acronyms | 4 | 0 | 0 | 0 | 2 |
   | Numbers, symbols, units and statistics | 15 | 0 | 12 | 0 | 0 |
   
@@ -4678,11 +4828,17 @@
   - page 6 (printed 44), chapter 11, not spoken (chapter not chosen): “Wei-Nan Zhang, Yue Zhang, Yuanxing Liu, Donglin Di, and Ting Liu. 2019. A neural network approach to verb phrase ellipsis resolution. In Proceedings of the AAAI Conference on Artificial Intelligence, volume 33, pages 7468–7475.” → left out. Reason: the reference list is not read. Step: reference-list.
   - page 6 (printed 44), chapter 11, not spoken (chapter not chosen): “Zhuosheng Zhang and Hai Zhao. 2022. Tracing origins: Coreference-aware machine reading comprehension. In Proceedings of the 60th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers), pages 1281–1292.” → left out. Reason: the reference list is not read. Step: reference-list.
   
-  ## Abbreviations (12)
+  ## Abbreviations (18)
   
   - page 2 (printed 40), chapter 4, set aside: the remove edit of step citations (page 2 (printed 40)) won: “p.” → read as “page”. Reason: short form "p." read as "page". Step: abbreviations.
   - page 2 (printed 40), chapter 4, set aside: the remove edit of step citations (page 2 (printed 40)) won: “p.” → read as “page”. Reason: short form "p." read as "page". Step: abbreviations.
   - page 2 (printed 40), chapter 4, applied: “i.e.” → read as “that is”. Reason: abbreviation "i.e." read as "that is". Step: abbreviations.
+  - page 6 (printed 44), chapter 11, set aside: the remove edit of step reference-list (page 6 (printed 44)) won: “:” → read as “:”. Reason: short form ":" read as ":". Step: abbreviations.
+  - page 6 (printed 44), chapter 11, set aside: the remove edit of step reference-list (page 6 (printed 44)) won: “–” → read as “to”. Reason: short form "–" read as "to". Step: abbreviations.
+  - page 6 (printed 44), chapter 11, set aside: the remove edit of step reference-list (page 6 (printed 44)) won: “:” → read as “:”. Reason: short form ":" read as ":". Step: abbreviations.
+  - page 6 (printed 44), chapter 11, set aside: the remove edit of step reference-list (page 6 (printed 44)) won: “–” → read as “to”. Reason: short form "–" read as "to". Step: abbreviations.
+  - page 6 (printed 44), chapter 11, set aside: the remove edit of step reference-list (page 6 (printed 44)) won: “:” → read as “:”. Reason: short form ":" read as ":". Step: abbreviations.
+  - page 6 (printed 44), chapter 11, set aside: the remove edit of step reference-list (page 6 (printed 44)) won: “–” → read as “to”. Reason: short form "–" read as "to". Step: abbreviations.
   - page 8 (printed 46), chapter 13, applied: “e.g.” → read as “for example”. Reason: abbreviation "e.g." read as "for example". Step: abbreviations.
   - page 8 (printed 46), chapter 13, applied: “e.g.” → read as “for example”. Reason: abbreviation "e.g." read as "for example". Step: abbreviations.
   - page 9 (printed 47), chapter 13, applied: “e.g.” → read as “for example”. Reason: abbreviation "e.g." read as "for example". Step: abbreviations.
@@ -12821,7 +12977,7 @@
         'kept_short': 0,
         'label': 'Abbreviations',
         'not_spoken': 0,
-        'set_aside': 1,
+        'set_aside': 2,
         'switched_off': 0,
       }),
       'acronyms': dict({
@@ -14193,6 +14349,31 @@
         'block': 56,
         'category': 'abbreviations',
         'chapter': 6,
+        'end': 111,
+        'kind': 'replace',
+        'original': 'Eds.',
+        'page': 4,
+        'printed_page': '4',
+        'reason': 'short form "Eds." read as "editors"',
+        'said': 'editors',
+        'spoken': False,
+        'start': 107,
+        'status': 'set-aside',
+        'step': 'abbreviations',
+        'won_by': dict({
+          'block': 56,
+          'end': 223,
+          'kind': 'remove',
+          'page': 4,
+          'printed_page': '4',
+          'start': 0,
+          'step': 'reference-list',
+        }),
+      }),
+      dict({
+        'block': 56,
+        'category': 'abbreviations',
+        'chapter': 6,
         'end': 170,
         'kind': 'replace',
         'original': 'pp.',
@@ -14490,7 +14671,7 @@
   | Tables and figures | 1 | 0 | 0 | 0 | 0 |
   | Code blocks | 1 | 0 | 0 | 0 | 0 |
   | Reference list | 0 | 9 | 0 | 0 | 0 |
-  | Abbreviations | 1 | 0 | 1 | 0 | 0 |
+  | Abbreviations | 1 | 0 | 2 | 0 | 0 |
   | Acronyms | 0 | 0 | 0 | 0 | 0 |
   | Numbers, symbols, units and statistics | 2 | 0 | 6 | 0 | 0 |
   
@@ -14588,9 +14769,10 @@
   - page 4, chapter 7, not spoken (chapter not chosen): “Wickham, H. (2014). Tidy data. Journal of Statistical Software, Articles, 59(10), 1–23. https://doi.org/10.18637/jss.v059.i10” → left out. Reason: the reference list is not read. Step: reference-list.
   - page 4, chapter 7, not spoken (chapter not chosen): “Wickham, H. (2016). ggplot2: Elegant graphics for data analysis. Springer-Verlag. ISBN: 978-3-319-24277-4” → left out. Reason: the reference list is not read. Step: reference-list.
   
-  ## Abbreviations (2)
+  ## Abbreviations (3)
   
   - page 3, chapter 5, applied: “e.g.” → read as “for example”. Reason: abbreviation "e.g." read as "for example". Step: abbreviations.
+  - page 4, chapter 7, set aside: the remove edit of step reference-list (page 4) won: “Eds.” → read as “editors”. Reason: short form "Eds." read as "editors". Step: abbreviations.
   - page 4, chapter 7, set aside: the remove edit of step reference-list (page 4) won: “pp.” → read as “pages”. Reason: short form "pp." read as "pages". Step: abbreviations.
   
   ## Numbers, symbols, units and statistics (8)

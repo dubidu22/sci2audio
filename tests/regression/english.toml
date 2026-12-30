@@ -1592,7 +1592,7 @@ audit = 0
 issue = 66
 goal = "Maths, intervals and statistics in square brackets are not citations (D-171); the confidence interval is then read as words (#67)."
 blocks = [{ kind = "paragraph", text = "Let p: R → [0, 1], the interval [2, 5], 95% CI [1, 3] and Tr[ρ] be given." }]
-expected = ["Let p: R → [0, 1], the interval [2, 5], 95% confidence interval 1 to 3 and Tr[ρ] be given."]
+expected = ["Let p from R to [0, 1], the interval [2, 5], 95% confidence interval 1 to 3 and Tr[ρ] be given."]
 
 # Superscript numeric citations (Nature style, #100): a superscript number that stands where a
 # footnote mark could stand, matches no footnote and names entries of the document's numbered
@@ -3259,7 +3259,7 @@ expected = [
 id = "numbers-a-fraction-after-a-minus-sign"
 audit = 0
 issue = 304
-goal = "A fraction after a minus sign that is read 'minus' is read as a fraction on the first run, as a second run reads it after 'minus' (D-577). A minus glued after a number, and the ASCII hyphen, stay as printed."
+goal = "A fraction after a minus sign that is read 'minus' is read as a fraction on the first run, as a second run reads it after 'minus' (D-577). A minus glued after a number stays as printed; after a hyphen typed as a sign the fraction is read too, since the voice says 'minus one two' (#3041)."
 blocks = [
     { kind = "paragraph", text = "It is −1/2 here." },
     { kind = "paragraph", text = "It is 5 −1/2 here." },
@@ -3272,7 +3272,7 @@ expected = [
     "It is 5 minus 1 half here.",
     "3 to 33 to 3 minus 3 out of 3",
     "It is 5−1/2 here.",
-    "It is -1/2 here.",
+    "It is -1 half here.",
 ]
 
 [[case]]
@@ -7688,7 +7688,7 @@ expected = [
 id = "numbers-a-caret-power-before-a-sentence-end"
 audit = 0
 issue = 1354
-goal = "A caret power is read before a full stop that no letter or digit follows, as it is before a space (ruling of 4 Dec 2026, #1354): 'Take x^2.' was left as printed, since the caret rule refused any full stop after the exponent so as not to read '10^2.5' (#67). A full stop with a letter or digit after it still keeps the power as printed ('10^2.5 here', 'x^2.e here'); every other guard of the caret rule stays. Each row reads the same on a second run."
+goal = "A caret power is read before a full stop that no letter or digit follows, as it is before a space (ruling of 4 Dec 2026, #1354): 'Take x^2.' was left as printed, since the caret rule refused any full stop after the exponent so as not to read '10^2.5' (#67). A full stop with a letter or digit after it still keeps the power as printed ('x^2.e here'), and '10^2.5' is one power since #3047; every other guard of the caret rule stays. Each row reads the same on a second run."
 blocks = [
     { kind = "paragraph", text = "2x m^2." },
     { kind = "paragraph", text = "It is 2x m^2." },
@@ -7726,8 +7726,8 @@ expected = [
     "2 square metres.",
     "A 2 square metre area.",
     "per square metre.",
-    "It is 10^2.5 here.",
-    "It is x^2.5 here.",
+    "It is 10 to the power of 2.5 here.",
+    "It is x to the power of 2.5 here.",
     "Take x^2.e here.",
     "It weighs 10^2m.",
     "It is 3 times 10−410^2.",
@@ -7774,7 +7774,7 @@ expected = [
 id = "numbers-a-power-glued-after-n-times"
 audit = 0
 issue = 1826
-goal = "A power whose number base is glued after 'Nx' is read on the first run where the units step reads that x ('times', or 'by' in a size), as a second run reads it after the x's words (ruling of 5 Dec 2026, #1826): '1x10^3' was read '1 times 10^3' and then '1 times 10 to the power of 3'. Caret, braced, bracketed and raised exponents alike, before a space, a comma, a sentence-end full stop or the end of the text. Where the units step leaves the x as printed ('0x10^3', '-2x10^3', 'ax10^3'), so is the power, on both runs; every other guard of the power rules stays ('5x10^3.5', '5x10^2m')."
+goal = "A power whose number base is glued after 'Nx' is read on the first run where the units step reads that x ('times', or 'by' in a size), as a second run reads it after the x's words (ruling of 5 Dec 2026, #1826): '1x10^3' was read '1 times 10^3' and then '1 times 10 to the power of 3'. Caret, braced, bracketed and raised exponents alike, before a space, a comma, a sentence-end full stop or the end of the text. Where the units step leaves the x as printed ('0x10^3', '-2x10^3', 'ax10^3'), so is the power, on both runs; every other guard of the power rules stays ('5x10^2m')."
 blocks = [
     { kind = "paragraph", text = "It is 1x10^3 here." },
     { kind = "paragraph", text = "It is 1x10² here." },
@@ -7814,7 +7814,7 @@ expected = [
     "It is 0x10^3 and 0x10² here.",
     "It is -2x10^3 here.",
     "It is ax10^3 here.",
-    "It is 5 times 10^3.5 here.",
+    "It is 5 times 10 to the power of 3.5 here.",
     "It weighs 5 times 10^2m.",
 ]
 
@@ -12020,7 +12020,7 @@ expected = [
     "It costs 12.50 €.",
     "It cost 1,200 US dollars and 50 cents then.",
     "It weighs 12 point 5 0 kilograms.",
-    "The rate is $1 point 5 0 0.",
+    "The rate is 1 point 5 0 0 dollars.",
 ]
 
 [[case]]
@@ -13117,7 +13117,7 @@ expected = [
     "Turnout rose by 5 percentage points in May.",
     "A gain of 2.5 percentage points was seen.",
     "We saw a 3 percentage point increase.",
-    "The book has 120 pp. in all.",
+    "The book has 120 pages in all.",
 ]
 
 [[case]]
@@ -13216,7 +13216,7 @@ expected = [
     "In CD8 minus cells and knock-out (minus minus) mice, Cl minus and SO₄ 2 minus fell.",
     "The Cl minus efflux follows Ca 2 plus dependent currents.",
     "An ER+/PR+/HER2 minus tumour, by its minus log10(p) value.",
-    "CD4- and CD8-positive cells, Cl-containing salts and a mean of 5 +/- 2 stay.",
+    "CD4- and CD8-positive cells, Cl-containing salts and a mean of 5 plus or minus 2 stay.",
 ]
 
 [[case]]
@@ -14830,7 +14830,7 @@ expected = [
     "The team won 4 to 3.",
     "The song is in three-four time.",
     "It moves from four-four to seven-eight time.",
-    "The book has xii + 340 pp.",
+    "The book has xii + 340 pages.",
     "Growth fell by 3 percentage points in May.",
     "The ratio of men to women was 2 to 1.",
 ]
@@ -15538,7 +15538,7 @@ expected = [
     "Per 100 grams: 389 kilocalories, 1,628 kilojoules, 16.9 grams protein, 6.9 grams fat.",
     "The verb take (third person singular takes, past tense took) is irregular.",
     "In Greek and Latin the noun is masculine singular.",
-    "It measures 24 times 18 centimetres and has 312 folios.",
+    "It measures 24 by 18 centimetres and has 312 folios.",
     "In the 3rd century BCE the city had circa 100,000 inhabitants.",
     "The app got 4.5 out of 5 stars from 1.2 thousand users.",
     "Approximately 1 in 10 adults (10.5%, 95% credible interval 9.8 to 11.2) has it.",
@@ -15870,7 +15870,7 @@ expected = [
     "The layer is 5 nanometres from the surface and 5 nanometres thick.",
     "It lay at latitude 5 degrees north, longitude 7 degrees west then.",
     "The magnitude 5.2 quake hit at 05:14 UTC.",
-    "The star has magnitude 5 at RA 5h 14m.",
+    "The star has magnitude 5 at RA 5 hours 14 minutes.",
     "It lies 5 parsecs or 3 kiloparsecs away at z equals 0.5.",
     "The approximate distance is 5 light years.",
     "Set the oven to gas mark 5.",
@@ -17075,7 +17075,7 @@ blocks = [
 ]
 expected = [
     "A 4K display, 8K video and a file at 60 frames per second in 4K. The salary was 4 thousand, and 12 thousand came.",
-    "Add half a cup sugar and 2 cups flour. The page is 8 and a half times 11 inches at 300 dpi, the record 33 and a third revolutions per minute.",
+    "Add half a cup sugar and 2 cups flour. The page is 8 and a half by 11 inches at 300 dpi, the record 33 and a third revolutions per minute.",
     "It rained until December '25 and in October '19. The town lies 5 miles southwest of Bath and 3 kilometres northeast of York; SW is a code.",
     "The house has 3 bedrooms and a 12 point Garamond sign. The 2nd Lieutenant left Fort Worth for Point Reyes.",
     "Take 1 tablet three times daily after meals and at bedtime with 1 and a half cups milk after a 5K run.",
@@ -17145,4 +17145,500 @@ blocks = [
 ]
 expected = [
     "We follow R prime Smith here, and O'Neil (2019) there.",
+]
+
+[[case]]
+id = "en-formulas-typed-in-plain-text"
+audit = 0
+issue = 3038
+language = "en"
+goal = "\"*\", \"**\", \"^\", \"/\" and \"+/-\" typed in a formula are said, where their neighbours leave one meaning (#3038)"
+blocks = [
+    { kind = "paragraph", text = "The sum takes O(2^n) steps, or n/2 if a * b = 3*4 and x**2 < 10**-3." },
+    { kind = "paragraph", text = "With dy/dx = e^{-x}, the 1/f noise of an m x n matrix A^T falls by 1/n at π/2." },
+    { kind = "paragraph", text = "The mean was 5.2 +/- 0.3 mm (+/- SD), +/-5% in all." },
+    { kind = "paragraph", text = "HLA-A*02, the x/y plane, S/N, A/2, w/o, 9/e, 1/2n, x^k and a**2/8 stay; 5 * p < 0.05." },
+]
+expected = [
+    "The sum takes O(2 to the power of n) steps, or n over 2 if a times b equals 3 times 4 and x squared less than 10 to the power of minus 3.",
+    "With d y by d x equals e to the power of minus x, the 1 over f noise of an m times n matrix A transposed falls by 1 over n at π over 2.",
+    "The mean was 5.2 plus or minus 0.3 millimetres (plus or minus SD), plus or minus 5% in all.",
+    "HLA-A*02, the x/y plane, S/N, A/2, w/o, 9/e, 1/2n, x^k and a**2/8 stay; 5 * p less than 0.05.",
+]
+
+[[case]]
+id = "en-volumes-standards-and-pages-of-a-source"
+audit = 0
+issue = 3039
+language = "en"
+goal = "A volume 71B, a source's year 2005k and a title's A are no billion, thousand or ampere, a standard's year no range, and page forms of sources are read (#3039)"
+blocks = [
+    { kind = "paragraph", text = "See J. Res. Bur. Standards 71B (1967), the course 308-250B, winter, and Newman. 2001 A Fast Algorithm." },
+    { kind = "paragraph", text = "IEEE Std 754-2008 and ANSI/IEEE 754-1985 define it, on pg. 8 and pgs. 5-8." },
+    { kind = "paragraph", text = "It is in Social Networks 30(2):136-145, pp. 75--174, 11:366--369 and No.5 of the set. Call (212) 555-1234 or +1 212 555-1234." },
+    { kind = "paragraph", text = "The Dx operator takes 0-d or 1-d arrays in a 5-d trial; the dx of flu came later." },
+]
+expected = [
+    "See J. Res. Bur. Standards 71B (1967), the course 308-250B, winter, and Newman. 2001 A Fast Algorithm.",
+    "IEEE Std 754-2008 and ANSI/IEEE 754-1985 define it, on page 8 and pages 5 to 8.",
+    "It is in Social Networks 30(2): 136 to 145, pages 75 to 174, 11:366 to 369 and Number 5 of the set. Call (212) 555-1234 or +1 212 555-1234.",
+    "The Dx operator takes 0-d or 1-d arrays in a 5-day trial; the diagnosis of flu came later.",
+]
+
+[[case]]
+id = "en-fractions-with-a-sign-a-hyphen-or-over-one"
+audit = 0
+issue = 3041
+language = "en"
+goal = "A signed fraction, one joined to a word that takes it and one over one where the text says it is a number are read; other pairs stay (#3041)"
+blocks = [
+    { kind = "paragraph", text = "It lies between -1/2 and 1/2, in [-3/2, 5/2] or at x = -2/3." },
+    { kind = "paragraph", text = "For spin-1/2 particles S = 1/2, and spin-3/2 ones have S = 3/2." },
+    { kind = "paragraph", text = "A 3/2-approximation needs a 2/3-majority and a 1/4-wave plate." },
+    { kind = "paragraph", text = "Kolmogorov's -5/3 law has a slope of -5/3, an exponent of 5/3 and the 3/2 power." },
+    { kind = "paragraph", text = "The 24/7 service, a 50/50-split, 10/12-year-olds, k-1/2 and 5 -1/2 stay." },
+]
+expected = [
+    "It lies between -1 half and 1 half, in [-3 halves, 5 halves] or at x equals -2 thirds.",
+    "For spin 1 half particles S equals 1 half, and spin 3 halves ones have S equals 3 halves.",
+    "A 3 halves approximation needs a 2 thirds majority and a 1 quarter wave plate.",
+    "Kolmogorov's -5 thirds law has a slope of -5 thirds, an exponent of 5 thirds and the 3 halves power.",
+    "The 24/7 service, a 50/50-split, 10/12-year-olds, k-1/2 and 5 -1/2 stay.",
+]
+
+[[case]]
+id = "en-editors-symposia-and-proceedings"
+audit = 0
+issue = 3041
+language = "en"
+goal = "The short forms of editors and of a conference's volume are read in full (#3041)"
+blocks = [
+    { kind = "paragraph", text = "See Carrington and Scott (eds) and Lee (eds.), or the text of Smith (ed.) here." },
+    { kind = "paragraph", text = "It is in Proc. of the 5th Int. Conf. on Maths and in Proc. 22nd Symp. Theoretical Aspects." },
+    { kind = "paragraph", text = "It was in Proc. Natl. Acad. Sci. USA and in ACM Trans. on Graphics." },
+]
+expected = [
+    "See Carrington and Scott (editors) and Lee (editors), or the text of Smith (editor) here.",
+    "It is in Proceedings of the 5th International Conference on Maths and in Proceedings 22nd Symposium Theoretical Aspects.",
+    "It was in Proceedings of the National Academy of Sciences USA and in ACM Transactions on Graphics.",
+]
+
+[[case]]
+id = "en-one-of-two-forms"
+audit = 0
+issue = 3042
+language = "en"
+goal = "Two forms of one word of which one holds are joined by or (#3042)"
+blocks = [
+    { kind = "paragraph", text = "The owner is/are liable, and he or she has/have an answer." },
+]
+expected = [
+    "The owner is or are liable, and he or she has or have an answer.",
+]
+
+[[case]]
+id = "en-hours-and-minutes-of-a-duration"
+audit = 0
+issue = 3043
+language = "en"
+goal = "A colon pair before hours is a duration unless a word before it tells a time of day (#3043)"
+blocks = [
+    { kind = "paragraph", text = "The trip took 2:43 h, the talk lasted 1:05 hours, and it began at 14:30 hours." },
+]
+expected = [
+    "The trip took 2 hours 43 minutes, the talk lasted 1 hour 5 minutes, and it began at 14:30 hours.",
+]
+
+[[case]]
+id = "en-a-range-with-its-unit-on-both-sides"
+audit = 0
+issue = 3045
+language = "en"
+goal = "The dash between two measures of one kind is read to, whatever sign or unit stands on both sides (#3045)"
+blocks = [
+    { kind = "paragraph", text = "Tickets cost $5–$10 each, and 2.5%–3.5% of buyers paid €1.5m–€2m." },
+    { kind = "paragraph", text = "Use 5 kg–10 kg at 20 °C–25 °C, a film 5 μm–10 μm thick, 10°–20° north." },
+    { kind = "paragraph", text = "Open 8 am–6 pm, or 8:00 am - 5:00 pm; it takes 3 days–5 days, a rest 30 s–5 min." },
+    { kind = "paragraph", text = "It was 1.5x–2x faster with 5K–10K samples at −5 °C–10 °C." },
+]
+expected = [
+    "Tickets cost $5 to $10 each, and 2.5% to 3.5% of buyers paid €1.5 million to €2 million.",
+    "Use 5 kilograms to 10 kilograms at 20 degrees Celsius to 25 degrees Celsius, a film 5 micrometres to 10 micrometres thick, 10 degrees to 20 degrees north.",
+    "Open 8 am to 6 pm, or 8:00 am to 5:00 pm; it takes 3 days to 5 days, a rest 30 seconds to 5 minutes.",
+    "It was 1.5 to 2 times faster with 5 thousand to 10 thousand samples at minus 5 degrees Celsius to 10 degrees Celsius.",
+]
+
+[[case]]
+id = "en-a-dash-between-measures-that-is-no-range"
+audit = 0
+issue = 3045
+language = "en"
+goal = "A formula, nuclei and a dash between two thoughts keep their dash (#3045)"
+blocks = [
+    { kind = "paragraph", text = "The 1H–1H and 13C–15N couplings and the terms 2n–3n + 1 stay." },
+    { kind = "paragraph", text = "It rose 5% – 3% less than before." },
+]
+expected = [
+    "The 1H–1H and 13C–15N couplings and the terms 2n–3n + 1 stay.",
+    "It rose 5% – 3% less than before.",
+]
+
+[[case]]
+id = "en-a-unit-before-its-conversion"
+audit = 0
+issue = 3044
+language = "en"
+goal = "The full stop of a unit before a conversion in brackets, a comma or a rate ends no sentence (#3044)"
+blocks = [
+    { kind = "paragraph", text = "It is 30 mi. (48 km) away, 30 ft. (9 m) high and 5 lb. (2 kg) heavy." },
+    { kind = "paragraph", text = "The flat has 850 sq. ft., 3rd floor; 850 sq. ft. of space cost $1,950/mo. plus tax." },
+    { kind = "paragraph", text = "She works 38.5 hrs./wk. and is 12+ yrs. old." },
+    { kind = "paragraph", text = "They walked 30 mi. (See the map.) Then it rained." },
+]
+expected = [
+    "It is 30 miles (48 kilometres) away, 30 feet (9 metres) high and 5 pounds (2 kilograms) heavy.",
+    "The flat has 850 square feet, 3rd floor; 850 square feet of space cost $1,950 per month plus tax.",
+    "She works 38.5 hours per week and is 12 plus years old.",
+    "They walked 30 miles. (See the map.) Then it rained.",
+]
+
+[[case]]
+id = "en-a-run-of-five-kilometres"
+audit = 0
+issue = 3044
+language = "en"
+goal = "A 5K or 10K that is run is no thousand, and its time is minutes and seconds (#3044)"
+blocks = [
+    { kind = "paragraph", text = "She ran a 5K in 17:15 and won the 10K in 45:10." },
+    { kind = "paragraph", text = "It has 5K users and a 10K limit." },
+]
+expected = [
+    "She ran a 5K in 17 minutes 15 seconds and won the 10K in 45 minutes 10 seconds.",
+    "It has 5 thousand users and a 10 thousand limit.",
+]
+
+[[case]]
+id = "en-exchange-rates-and-dates-of-two-numbers"
+audit = 0
+issue = 3044
+language = "en"
+goal = "A price with four decimals names its currency last, and 4/30 after to is a day when no month 30 exists (#3044)"
+blocks = [
+    { kind = "paragraph", text = "The euro bought $1.0850 on Monday." },
+    { kind = "paragraph", text = "Classes run from 2/1 to 4/30, or 9/15–12/20." },
+    { kind = "paragraph", text = "The score went from 2/5 to 4/5." },
+]
+expected = [
+    "The euro bought 1 point 0 8 5 0 dollars on Monday.",
+    "Classes run from February 1 to April 30, or September 15 to December 20.",
+    "The score went from 2 out of 5 to 4 out of 5.",
+]
+
+[[case]]
+id = "en-sizes-in-inches-and-parts-of-an-acre"
+audit = 0
+issue = 3044
+language = "en"
+goal = "Two sides of a thing are read by, and a part of an acre in words (#3044)"
+blocks = [
+    { kind = "paragraph", text = "A 24 x 36 in. canvas and a 4 x 6 ft. rug lay on a 1/4-acre lot." },
+    { kind = "paragraph", text = "The box is 24 x 34 x 24 inches, the card 3 x 5 inches." },
+    { kind = "paragraph", text = "Compute 4 x 6 and 3 x 10 mg." },
+]
+expected = [
+    "A 24 by 36 inch canvas and a 4 by 6 foot rug lay on a quarter acre lot.",
+    "The box is 24 by 34 by 24 inches, the card 3 by 5 inches.",
+    "Compute 4 times 6 and 3 times 10 milligrams.",
+]
+
+[[case]]
+id = "en-more-everyday-short-forms"
+audit = 0
+issue = 3044
+language = "en"
+goal = "Pages, births, weekdays, packages, winds and blood pressures of everyday texts are read (#3044)"
+blocks = [
+    { kind = "paragraph", text = "The book has 456 pp., hbk., by an author b. 1975 in Ohio." },
+    { kind = "paragraph", text = "Open Sat 9–1, closed Sun. & holidays; winds NW at 10 mph." },
+    { kind = "paragraph", text = "Add 3 lg. eggs and 1 pkg. yeast after 0.25\" of rain." },
+    { kind = "paragraph", text = "BP 135/85 was high, a BP of 120/80 is normal." },
+]
+expected = [
+    "The book has 456 pages, hardback, by an author born 1975 in Ohio.",
+    "Open Saturday 9 to 1, closed Sunday & holidays; winds northwest at 10 miles per hour.",
+    "Add 3 large eggs and 1 package yeast after 0.25 inches of rain.",
+    "BP 135 over 85 was high, a BP of 120 over 80 is normal.",
+]
+
+[[case]]
+id = "en-primary-and-secondary-antibodies"
+audit = 0
+issue = 3047
+language = "en"
+goal = "1° and 2° before an antibody or an alcohol are primary and secondary, before a burn first-degree, else degrees (#3047)"
+blocks = [
+    { kind = "paragraph", text = "A 2° antibody and a 1° antibody were added to a 3° amine." },
+    { kind = "paragraph", text = "He had 3° burns, a 2° slope and 2 °C." },
+]
+expected = [
+    "A secondary antibody and a primary antibody were added to a tertiary amine.",
+    "He had third-degree burns, a 2 degree slope and 2 degrees Celsius.",
+]
+
+[[case]]
+id = "en-bases-changed-and-places-on-a-chromosome"
+audit = 0
+issue = 3047
+language = "en"
+goal = "An exchanged base is read to, and chr is the chromosome (#3047)"
+blocks = [
+    { kind = "paragraph", text = "The SNP rs429358 (T>C) on chr19:44,908,684 and c.76A>T were found." },
+    { kind = "paragraph", text = "Genes on chrX and chr7 were left out, as were A>B and T >> C." },
+]
+expected = [
+    "The SNP rs429358 (T to C) on chromosome 19, 44,908,684 and c.76A to T were found.",
+    "Genes on chromosome X and chromosome 7 were left out, as were A>B and T >> C.",
+]
+
+[[case]]
+id = "en-powers-in-formulas-of-letters"
+audit = 0
+issue = 3047
+language = "en"
+goal = "The square of the last letter of a product, a broken power and c squared are read (#3047)"
+blocks = [
+    { kind = "paragraph", text = "Here E = mc², the area is πr² and the energy ½mv²." },
+    { kind = "paragraph", text = "The mass is 0.24 GeV/c², the momentum 5 MeV/c." },
+    { kind = "paragraph", text = "It scales as x^0.5, Re^0.5 and t^-1.5, and kcat/Km is high." },
+    { kind = "paragraph", text = "The ratio was 0.72 (0.55–0.94), I² = 43%, and I² was low." },
+]
+expected = [
+    "Here E equals mc squared, the area is πr squared and the energy ½mv squared.",
+    "The mass is 0.24 gigaelectronvolts per c squared, the momentum 5 megaelectronvolts per c.",
+    "It scales as x to the power of 0.5, Re to the power of 0.5 and t to the power of minus 1.5, and kcat over Km is high.",
+    "The ratio was 0.72 (0.55 to 0.94), I squared equals 43%, and I squared was low.",
+]
+
+[[case]]
+id = "en-right-ascension-and-yields"
+audit = 0
+issue = 3047
+language = "en"
+goal = "Hours, minutes and seconds of a right ascension and the basis points of a yield are read (#3047)"
+blocks = [
+    { kind = "paragraph", text = "The galaxy lies at RA 12h 29m 06.7s, and a run took 2h 5m 3s." },
+    { kind = "paragraph", text = "The 10-yr yield fell 12 bp to 4.05%, and a 12 bp deletion was seen." },
+]
+expected = [
+    "The galaxy lies at RA 12 hours 29 minutes 06.7 seconds, and a run took 2 hours 5 minutes 3 seconds.",
+    "The 10-year yield fell 12 basis points to 4.05%, and a 12 bp deletion was seen.",
+]
+
+[[case]]
+id = "en-short-forms-of-law-classics-and-linguistics"
+audit = 0
+issue = 3049
+language = "en"
+goal = "Sections, notes, circuits, lines and pages that follow, and a form that becomes another (#3049)"
+blocks = [
+    { kind = "paragraph", text = "Under s 2(1) of the Act and reg. 5, see Smith v. Jones (9th Cir. 1997), at 455 n.12." },
+    { kind = "paragraph", text = "PIE *ph₂tḗr > Lat. pater, Eng. father; but x > y." },
+    { kind = "paragraph", text = "She laughed (l. 112), see Verg. Aen. 4.700ff. and Ps 23 with 1 Cor. 13:4." },
+    { kind = "paragraph", text = "He fl. 350 BC at a site, elev. 1,200 ft." },
+]
+expected = [
+    "Under section 2(1) of the Act and regulation 5, see Smith v. Jones (9th Circuit 1997), at 455 note 12.",
+    "PIE *ph₂tḗr becomes Latin pater, English father; but x greater than y.",
+    "She laughed (line 112), see Virgil, Aeneid 4, 700 and following and Psalm 23 with 1 Corinthians 13, 4.",
+    "He flourished 350 BC at a site, elevation 1,200 feet.",
+]
+
+[[case]]
+id = "en-a-scale-of-points-and-participants-in-a-row"
+audit = 0
+issue = 3049
+language = "en"
+goal = "A 7-pt. scale has no full stop inside, and P1 to P7 is a range (#3049)"
+blocks = [
+    { kind = "paragraph", text = "We used a 7-pt. Likert scale and a 5-pt. Likert item with P1–P7 and H1–H2." },
+    { kind = "paragraph", text = "EPS was $1.27 vs. $1.15 est.; the slope is 0.45 (s.e. 0.11) from 04/2020 to 06/2021." },
+    { kind = "paragraph", text = "Cells were kept at 37 °C/5% CO₂ and fed 3×/wk." },
+]
+expected = [
+    "We used a 7-point Likert scale and a 5-point Likert item with P1 to P7 and H1–H2.",
+    "EPS was $1.27 vs. $1.15 estimated; the slope is 0.45 (standard error 0.11) from April 2020 to June 2021.",
+    "Cells were kept at 37 degrees Celsius and 5% CO₂ and fed 3 times per week.",
+]
+
+[[case]]
+id = "en-norms-and-absolute-values"
+audit = 0
+issue = 3051
+language = "en"
+goal = "The signs of a norm and of an absolute value are said; a bar around a capital letter only where the text tells of a size (#3051)"
+blocks = [
+    { kind = "paragraph", text = "We bound ‖x‖ ≤ 1, ‖x‖₂² and ∥Ax − b∥ < ε." },
+    { kind = "paragraph", text = "If |x| < 1, then |a − b| is small and |r| > .7." },
+    { kind = "paragraph", text = "Here |N| is the number of rules. But |A| was not given." },
+]
+expected = [
+    "We bound the norm of x less than or equal to 1, the 2-norm of x squared and the norm of Ax − b less than ε.",
+    "If the absolute value of x less than 1, then the absolute value of a − b is small and the absolute value of r greater than .7.",
+    "Here the size of N is the number of rules. But |A| was not given.",
+]
+
+[[case]]
+id = "en-given-and-such-that"
+audit = 0
+issue = 3051
+language = "en"
+goal = "The bar in a probability is given, in a set such that (#3051)"
+blocks = [
+    { kind = "paragraph", text = "The posterior p(y|x, θ) and P(A | B) equal E[X | Y]." },
+    { kind = "paragraph", text = "The set {x | x > 0} is {n : n > 0}." },
+]
+expected = [
+    "The posterior p(y given x, θ) and P(A given B) equal E[X given Y].",
+    "The set {x such that x greater than 0} is {n such that n greater than 0}.",
+]
+
+[[case]]
+id = "en-limits-and-maps"
+audit = 0
+issue = 3051
+language = "en"
+goal = "An arrow towards a limit and one of a map are told apart (#3051)"
+blocks = [
+    { kind = "paragraph", text = "The mean converges as n → ∞ and x → 0." },
+    { kind = "paragraph", text = "Let f : X → Y and φ: ℝ → ℝ be given, and x 7→ y(x) too." },
+    { kind = "paragraph", text = "The rule X → Y Z stays." },
+]
+expected = [
+    "The mean converges as n goes to ∞ and x goes to 0.",
+    "Let f from X to Y and φ from R to R be given, and x maps to y(x) too.",
+    "The rule X → Y Z stays.",
+]
+
+[[case]]
+id = "en-integrals-sums-and-indices"
+audit = 0
+issue = 3051
+language = "en"
+goal = "Limits of an integral, the index of a sum and a letter's index are said (#3051)"
+blocks = [
+    { kind = "paragraph", text = "The integral ∫₀¹ f(x) dx is finite." },
+    { kind = "paragraph", text = "So Σᵢ xᵢ and ∑ᵢ₌₁ⁿ yᵢ are equal." },
+    { kind = "paragraph", text = "Its transpose Aᵀ and A⁻¹b with N(0, σ²I) and σ²/n are used." },
+]
+expected = [
+    "The integral from 0 to 1 of f(x) dx is finite.",
+    "So the sum over i of x i and the sum from i equals 1 to n of y i are equal.",
+    "Its transpose A transposed and A to the power of minus 1 b with N(0, σ squared I) and σ squared over n are used.",
+]
+
+[[case]]
+id = "en-rounded-up-and-down"
+audit = 0
+issue = 3051
+language = "en"
+goal = "The brackets of rounding are said (#3051)"
+blocks = [
+    { kind = "paragraph", text = "Take ⌈n/2⌉ or ⌊n/2⌋ points." },
+]
+expected = [
+    "Take n over 2 rounded up or n over 2 rounded down points.",
+]
+
+[[case]]
+id = "en-a-version-after-a-comparison"
+audit = 0
+issue = 3052
+language = "en"
+goal = "The parts of a version are whole numbers after a comparison sign too (#3052)"
+blocks = [
+    { kind = "paragraph", text = "It needs Python ≥3.10, numpy>=1.20 and PyTorch 2.10, and x ≥ 3.10." },
+]
+expected = [
+    "It needs Python greater than or equal to 3 point 10, numpy greater than or equal to 1 point 20 and PyTorch 2 point 10, and x greater than or equal to 3 point 1 0.",
+]
+
+[[case]]
+id = "en-rates-and-prices-per-something"
+audit = 0
+issue = 3052
+language = "en"
+goal = "Rates of benchmarks and prices per user are said (#3052)"
+blocks = [
+    { kind = "paragraph", text = "It serves 100k docs/s, or 500 req/min, at 10 ms/request." },
+    { kind = "paragraph", text = "It costs $5/user/month, 5 €/user, 3 kW/unit and 20 kg/bag." },
+    { kind = "paragraph", text = "The car uses 15.1 kWh/100 km on 10% by vol. ethanol." },
+]
+expected = [
+    "It serves 100 thousand docs per second, or 500 requests per minute, at 10 milliseconds per request.",
+    "It costs $5 per user per month, 5 € per user, 3 kilowatts per unit and 20 kilograms per bag.",
+    "The car uses 15.1 kilowatt hours per 100 kilometres on 10% by volume ethanol.",
+]
+
+[[case]]
+id = "en-two-amounts-over-a-slash"
+audit = 0
+issue = 3052
+language = "en"
+goal = "Two amounts of different kinds over a slash are said one after the other (#3052)"
+blocks = [
+    { kind = "paragraph", text = "The chip has 8 cores/16 threads and 16GB/512GB, at 3.2 GHz/4 cores." },
+    { kind = "paragraph", text = "A 5V/2A supply and 350 hp/400 lb-ft of torque." },
+]
+expected = [
+    "The chip has 8 cores, 16 threads and 16 gigabytes, 512 gigabytes, at 3.2 gigahertz, 4 cores.",
+    "A 5 volt, 2 ampere supply and 350 horsepower, 400 pound-feet of torque.",
+]
+
+[[case]]
+id = "en-watts-megapixels-and-inches"
+audit = 0
+issue = 3052
+language = "en"
+goal = "Fractions of a watt, megapixels, points and inches at the end of a sentence are said (#3052)"
+blocks = [
+    { kind = "paragraph", text = "Use a 1/4 W resistor and a 24.2 MP camera with 12 MP sensors." },
+    { kind = "paragraph", text = "The gap was 0.5 in. It grew from 1/2 in. to 1 in." },
+    { kind = "paragraph", text = "The index rose 2.3 pts. to 34.1 and 12 pts. were seen." },
+    { kind = "paragraph", text = "It is 3x-5x in all, or 2x–3x." },
+    { kind = "paragraph", text = "Step 3: x ← x + 1." },
+]
+expected = [
+    "Use a quarter watt resistor and a 24.2 megapixel camera with 12 megapixel sensors.",
+    "The gap was 0.5 inches. It grew from half an inch to 1 inch.",
+    "The index rose 2.3 points to 34.1 and 12 pts. were seen.",
+    "It is 3 to 5 times in all, or 2 to 3 times.",
+    "Step 3: x becomes x + 1.",
+]
+
+[[case]]
+id = "section-ranges-after-a-roman-numeral"
+audit = 0
+issue = 3052
+language = "en"
+goal = "a chapter in Roman numerals and its sections read as one range"
+blocks = [
+    { kind = "paragraph", text = "The law of chapters II.5–7 differs from that of part VIII.5–7." },
+]
+expected = [
+    "The law of chapters 2.5 to 7 differs from that of part 8.5 to 7.",
+]
+
+[[case]]
+id = "formula-signs-beside-italic-maths-letters"
+audit = 0
+issue = 3051
+language = "en"
+goal = "a PDF's italic maths letters count as plain ones beside a formula's signs"
+blocks = [
+    { kind = "paragraph", text = "Let 𝜙 ∶ 𝑋 → 𝐻. As 𝑛 → 0 it converges." },
+    { kind = "paragraph", text = "If |𝑥| < 1 and 𝜀 ∼ 𝑁(0, 𝜎²), then 𝑛/2 points stay." },
+]
+expected = [
+    "Let φ from X to H. As n goes to 0 it converges.",
+    "If the absolute value of x less than 1 and ε is distributed as N(0, σ squared), then n over 2 points stay.",
 ]

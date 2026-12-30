@@ -65,6 +65,24 @@ class SlashWords:
     suffixes: frozenset[str] = frozenset()  # gender forms after a capital word: "Lehrer/innen"
 
 
+# two forms of one word, of which one holds: "der/die Lizenzgeber ist/sind" (#3042)
+_ONE_FORM_EN = [
+    frozenset(pair.split("/"))
+    for pair in ["is/are", "was/were", "has/have", "does/do", "this/these", "that/those"]
+]
+_ONE_FORM_DE = [
+    frozenset(pair.split("/"))
+    for pairs in (
+        "der/die der/die/das die/das den/die dem/der des/der dessen/deren ein/eine einen/eine",
+        "einem/einer eines/einer kein/keine keinen/keine keinem/keiner dieser/diese diesen/diese",
+        "diesem/dieser dieses/dieser jeder/jede jeden/jede jedem/jeder welcher/welche mein/meine",
+        "dein/deine zum/zur beim/bei ist/sind war/waren hat/haben wird/werden wurde/wurden",
+        "kann/k\u00f6nnen",
+    )
+    for pair in pairs.split()
+]
+
+
 WORDS = {
     "en": SlashWords(
         joined="and",
@@ -76,6 +94,7 @@ WORDS = {
             frozenset({"he", "she"}), frozenset({"his", "her"}), frozenset({"him", "her"}),
             frozenset({"his", "hers"}), frozenset({"himself", "herself"}),
             frozenset({"he", "she", "they"}),
+            *_ONE_FORM_EN,
         }),
         joins=frozenset({"and", "or", "nor", "either", "neither", "respectively"}),
         signs=frozenset({"plus", "minus"}),
@@ -106,6 +125,7 @@ WORDS = {
             "colony", "branch", "leaf", "flower", "seed", "egg", "embryo", "customer", "article",
             "tooth", "root", "quadrant",  # #2982
             "token", "epoch", "iteration", "frame",  # #2984
+            "unit", "bag", "box", "request", "call", "operation", "seat", "core", "server",  # #3052
             "cow", "sow", "pig", "hen", "bird", "calf", "ewe", "horse", "fish",
         }),
         plurals=re.compile(r"[a-z]{2,}s|mice|people|children|men|women|bacteria|larvae"),
@@ -121,6 +141,7 @@ WORDS = {
             frozenset({"seinen", "ihren"}), frozenset({"seinem", "ihrem"}),
             frozenset({"seiner", "ihrer"}), frozenset({"seines", "ihres"}),
             frozenset({"er", "sie", "es"}), frozenset({"ihm", "ihr"}), frozenset({"ihn", "sie"}),
+            *_ONE_FORM_DE,
         }),
         joins=frozenset({
             "und", "oder", "bzw", "beziehungsweise", "sowie", "entweder", "weder", "noch",
@@ -148,6 +169,7 @@ WORDS = {
             "kolonie", "gemeinde", "kunde", "artikel", "team", "termin",
             "zahn", "wurzel", "quadrant",  # #2982
             "token", "epoche", "iteration",  # #2984
+            "einheit", "sack", "aufruf", "kern", "server", "sitzplatz", "karton",  # #3052
             "kuh", "sau", "schwein", "huhn", "henne", "kalb", "schaf", "pferd", "vogel",
         }),
         plurals=re.compile(r"[A-ZÄÖÜ][a-zäöüß]+"),  # any noun: "5 Mäuse/Gruppe"
@@ -194,7 +216,11 @@ _LABEL = re.compile(
 )
 # "10\u2076 cells/mL": a unit after the slash of a count, which the units step reads after a number
 _COUNT_PER_UNIT = re.compile(
-    r"(?<=[\d\u00b2\u00b3\u00b9\u2070\u2074-\u2079][ \u00a0])(?P<noun>[^\W\d_]{3,}|I?U|IE|[CP]FU)"
+    r"(?:(?<=[\d\u00b2\u00b3\u00b9\u2070\u2074-\u2079][ \u00a0])|(?<=\d[kKM][ \u00a0])"
+    # "100k docs/s", and as a second run sees it (#3052)
+    r"|(?<=\bthousand[ \u00a0])|(?<=\bmillion[ \u00a0])"
+    r"|(?<=\bTausend[ \u00a0])|(?<=\bMillionen[ \u00a0]))"
+    r"(?P<noun>[^\W\d_]{3,}|I?U|IE|[CP]FU)"
     r"/(?P<unit>mL|ml|L|l|[µμ][Ll]|dL|dl|min|h|s|kg|mg|g"
     r"|(?:[mcdk]?m)[\u00b2\u00b3]|mm|cm|km|ha|hr|yr|wk)(?![\w/^\u207a\u207b\u00b2\u00b3\u00b9-])"
 )

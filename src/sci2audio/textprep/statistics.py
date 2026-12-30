@@ -145,7 +145,8 @@ OPERATORS = {
 # a typed sign is no part of a longer run ("<=>", ">>=", "=="), and "n!= 6" may be a factorial
 _TYPED = {
     ">=": r"(?<![<>=!-])>=(?![=>])",
-    "<=": r"(?<![<>=!-])<=(?![=>])",
+    # after an arrow's own "=" it stands alone ("A \u21d0=<=3x")
+    "<=": r"(?:(?<![<>=!-])|(?<=\u21d0=))<=(?![=>])",
     "!=": r"(?<=[ \u00a0])!=(?![=>])",
     "==": r"(?<=[ \u00a0])==(?=[ \u00a0])",
 }
@@ -168,7 +169,11 @@ _UNIT_SIGNS = "×≈~"
 # dash or an en dash before a number is a minus sign, which the numbers step reads "minus"
 # (#1034, #2887)
 _OPERAND = re.compile(
-    r"[\w(\[{|√+\-−⟨" + _QUANTITY_SIGNS + _UNIT_SIGNS + re.escape(_SIGNS) + r"]|\.\d"
+    r"[\w(\[{|\u2016\u2225\u222b\u2308\u230a√+\-−⟨"
+    + _QUANTITY_SIGNS
+    + _UNIT_SIGNS
+    + re.escape(_SIGNS)
+    + r"]|\.\d"
     r"|[" + "".join(ACCENTS) + r"]+[^\W\d_]|\u2012(?=\.?\d)|\u2013(?=[.,]?\d)"
     # an amount after its currency and a numbered item: "p = \u20ac5", "n = #3" (#2860, #2905)
     r"|[$\u00a3\u20ac\u00a5#]\d"
@@ -195,7 +200,11 @@ _WORD_START = re.compile(r"[^\W\d_]{2}")
 _ARROW_AHEAD = re.compile(DOUBLE_ARROW)
 _STARRED_ARROW_AHEAD = re.compile(f"[∗*]?(?:{DOUBLE_ARROW})")
 _LEFT_OF_EQUALS = re.compile(
-    r"[\w)\]}%'′″|⟩\u0300-\u036f\u20d7ˆ¯˜" + _QUANTITY_SIGNS + _UNIT_SIGNS + re.escape(_SIGNS) + "]"
+    r"[\w)\]}%'′″|\u2016\u2225\u2309\u230b⟩\u0300-\u036f\u20d7ˆ¯˜"
+    + _QUANTITY_SIGNS
+    + _UNIT_SIGNS
+    + re.escape(_SIGNS)
+    + "]"
 )
 
 # S6 (#796): the double arrows of logic (`DOUBLE_ARROW`); an ASCII one after "<", ">" or "="
@@ -236,7 +245,11 @@ _SIGN = re.compile(f"(?P<arrow>{DOUBLE_ARROW})|{_OPERATOR.pattern}")
 # what ends an operand before an arrow: not a sign this step reads, unless it was read (a sign
 # left as printed would be read on a second run, where the arrow is a word after it)
 _LEFT_OF_ARROW = re.compile(
-    r"[\w)\]}%'′|⟩" + _QUANTITY_SIGNS + _UNIT_SIGNS + re.escape("".join(ACCENTS)) + "]"
+    r"[\w)\]}%'′|\u2016\u2225\u2309\u230b⟩"
+    + _QUANTITY_SIGNS
+    + _UNIT_SIGNS
+    + re.escape("".join(ACCENTS))
+    + "]"
 )
 _LINE_BREAKS = frozenset("\n\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029")
 _SPACE = re.compile(r"\s*")
@@ -750,6 +763,29 @@ def _interval(text: str, plain: str, interval: re.Match[str]) -> list[Candidate]
     ]
 
 
+# a word's history: "PIE *ph\u2082t\u1e17r > Lat. pater" is no comparison (#3049)
+_BECOMES = {
+    "en": {">": "becomes", "<": "from"},
+    "de": {">": "wird zu", "<": "aus"},
+}
+# ... and "*p < 0.05" is a legend's star
+_STARRED_FORM = re.compile(r"(?<![\w*])\*[^\W\d_][^\s*<>\d]+\s?\Z")
+_A_WORD = re.compile(r"\s?\*?[^\W\d_]{2}")
+_LANGUAGE_NAMED = re.compile(
+    r"\s?(?:(?:Lat|Eng|Gk|Skt|Ger|Fr|Goth|Gmc|Sp|Ital|lat|griech|dt|frz|engl|got|ahd|mhd|nhd|idg|germ)\."
+    r"|PIE|PGmc|OE|ME|OHG|MHG|OFr|VL|(?:Old|Middle|Proto|Vulgar)[ -][A-Z]\w+|Latin|Greek|\*)"
+    r"[ \u00a0]?\*?[^\W\d_]"
+)
+
+
+def _of_a_word_history(plain: str, start: int, end: int) -> bool:
+    """True if a reconstructed form, "*wer", or a language stands beside the "<" or ">"."""
+    if _LANGUAGE_NAMED.match(plain, end):
+        return True
+    starred = _STARRED_FORM.search(plain, max(0, start - 30), start)
+    return starred is not None and _A_WORD.match(plain, end) is not None
+
+
 def _operators(
     text: str,
     plain: str,
@@ -945,6 +981,8 @@ def _operators(
         span_start, span_end = _span(plain, left, start, end, right_start, taken, word_stop, cut)
         taken, read_end = span_end, end
         words = said[op]
+        if op in "<>" and _of_a_word_history(plain, start, end):
+            words = _BECOMES[language][op]
         # no space goes before a comma but one that starts a number: "p<,05" (#2656)
         apart = " " if word_stop and plain[span_end : span_end + 1] == "," else ""
         found.append(

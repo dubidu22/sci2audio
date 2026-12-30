@@ -38,7 +38,7 @@ _PRINTED = (
     "µl", "μl", "min", "kV", "mV",
 )  # fmt: skip
 _INCHES = (16, 32, 64)  # "3/16 inch", while "5/15 mL" is a pair
-_LETTERS = "mghsLlV"  # a unit of one letter may be a variable, so more is asked around it
+_LETTERS = "mghsLlVW"  # a unit of one letter may be a variable, so more is asked around it
 _PER = ("kg", "mL", "ml", "L", "l", "min", "h", "g", "day", "d", "Tag")
 # what a cook measures by the cup: "1/2 c. sugar", "2 c. flour"
 IN_A_BOWL = (
@@ -48,12 +48,12 @@ IN_A_BOWL = (
 )
 # a unit written out, which a fraction leaves alone in digits only: "1/2 hour", "a 1/2-inch pipe"
 _WORDS = {
-    "en": r"inch|(?<=-)in\.(?=\s[a-z])|hour|mile|minute|second|litre|liter|metre|meter"
+    "en": r"inch|acre|(?<=-)in\.(?=\s[a-z])|hour|mile|minute|second|litre|liter|metre|meter"
     r"|pound|ounce|foot|cup|teaspoon|tablespoon|tsp\.?|tbsp\.?"
-    r"|in\.(?=\s(?:dia|diam|thick|long|wide|high|deep|tall)(?!\w))"
+    r"|in\.(?=\sto\s\d|\)|\s(?:dia|diam|thick|long|wide|high|deep|tall)(?!\w))"
     rf"|[cC]\.{IN_A_BOWL}",
-    "de": "Stunden?|Liter|Meter|Tage?|Jahre?|Kilogramm|Tasse|Flasche|Packung|Dose|Zwiebel|Zitrone"
-    "|Gurke|Glas|Pfund|Becher|Apfel|Bund|Teel\u00f6ffel|Essl\u00f6ffel|TL|EL",
+    "de": r"Stunden?|Std\.(?=\s[a-z\u00e4\u00f6\u00fc])|Liter|Meter|Tage?|Jahre?|Kilogramm"
+    "|Tasse|Flasche|Packung|Dose|Zwiebel|Zitrone|Gurke|Glas|Pfund|Becher|Apfel|Bund|Teel\u00f6ffel|Essl\u00f6ffel|TL|EL",
 }
 _GENDERS = {
     **dict.fromkeys(("Liter", "Meter", "Tag", "Becher", "Apfel", "Bund"), "m"),
@@ -226,6 +226,12 @@ def fractions_in_compounds(text: str) -> Iterator[Candidate]:
         yield Candidate(*match.span(), "-prozent", f'"{match[0].strip()}" read as "prozent"')
 
 
+def before_a_noun(text: str, start: int, end: int) -> bool:
+    """True where the amount stands between an article and its noun: "a 1/2 mm gap"."""
+    article = _ARTICLE.search(text, max(0, start - 8), start)
+    return article is not None and _NOUN_AFTER.match(text, end) is not None
+
+
 def _unit(printed: str, listed: UnitList) -> Unit | None:
     return next((unit for unit in listed.units if printed in unit.printed), None)
 
@@ -234,7 +240,7 @@ def _named(match: re.Match[str], listed: UnitList) -> Unit | None:
     word = match["word"]
     if word is None:
         return _unit(match["unit"], listed)
-    said = {"Stunden": "Stunde", "Tage": "Tag", "Jahre": "Jahr", "in.": "inch"}
+    said = {"Stunden": "Stunde", "Std.": "Stunde", "Tage": "Tag", "Jahre": "Jahr", "in.": "inch"}
     said |= {"TL": "Teel\u00f6ffel", "EL": "Essl\u00f6ffel"}
     said |= {"c.": "cup", "C.": "cup"}
     said |= {"tsp": "teaspoon", "tsp.": "teaspoon", "tbsp": "tablespoon", "tbsp.": "tablespoon"}

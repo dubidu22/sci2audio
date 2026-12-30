@@ -59,13 +59,16 @@ from itertools import pairwise
 
 from sci2audio.textprep.amounts_de import amounts_de
 from sci2audio.textprep.charges import signs_read
+from sci2audio.textprep.day_pairs import months_of_a_year
 from sci2audio.textprep.fraction_units import (
     fractions_in_compounds,
     fractions_with_units,
     time_signatures,
 )
+from sci2audio.textprep.inline_maths import numbered_maths
 from sci2audio.textprep.lab_amounts import emission_at, lab_amounts
 from sci2audio.textprep.list_dots import list_dots
+from sci2audio.textprep.measure_ranges import measure_ranges
 from sci2audio.textprep.measures import per_body_surface, primes_read, rates_by_area, running_times
 from sci2audio.textprep.money import amounts_before_de
 from sci2audio.textprep.notation import (
@@ -116,6 +119,9 @@ from sci2audio.textprep.notation import (
     unit_starts_at,
     verse_candidates,
 )
+from sci2audio.textprep.paired_amounts import paired_amounts
+from sci2audio.textprep.plain_maths import typed_powers
+from sci2audio.textprep.prices_de import prices_de
 from sci2audio.textprep.readings import (
     Reading,
     Removed,
@@ -665,7 +671,7 @@ def _sign_before() -> re.Pattern[str]:
                 reverse=True,
             )
         )
-        + r")\s*[\u2212-]?\Z"
+        + r")\s*[\u2212\u2013-]?\Z"
     )
 
 
@@ -703,7 +709,9 @@ _SHORT_LABELS = frozenset({"abb", "tab", "kap", "abschn", "gl", "nr", "anh", "bs
 _EXAMPLE_LABELS = frozenset({"beispiel", "bsp"})
 _ZUM_BEFORE = re.compile(r"(?<!\w)[Zz]um\s+\Z")
 _LABEL_RUN = re.compile(
-    r"(?<!\w)(?P<label>[^\W\d_]+)(?P<dot>\.)?(?(dot)\s*|\s+)(?P<run>\d+(?:\.\d+)+"
+    # "§ 2.101" is a section too, no thousands number (#3042)
+    r"(?:(?<!\w)(?P<label>[^\W\d_]+)(?P<dot>\.)?(?(dot)\s*|\s+)|(?<!§)§\s?(?=\d+\.\d{3}(?!\d)))"
+    r"(?P<run>\d+(?:\.\d+)+"
     r"(?:\s*(?:und|oder|bis|[\u2013-])\s*\d+(?:\.\d+)+)*)(?![^\WxX]|[.,]\d)"
 )
 _POINT = re.compile(r"\.")
@@ -933,7 +941,7 @@ _HYPHEN_LEFT = re.compile(r"(?<![\d.,])\d[\d.,]*-\n?\Z")  # a number and a hyphe
 def _hyphen_range_at(text: str, start: int) -> bool:
     """True if `_ranges` reads the hyphen range that starts at `start`."""
     match = _HYPHEN_RANGE.match(text, start)
-    if match is None or _x_left_alone(text, match.end()):
+    if match is None or _x_left_alone(text, match.end()) or standard_year(text, match):
         return False
     end = match.end()
     if GLUED_LETTER.match(text, end) and text[end] not in "xX" and not unit_glued(text, end, "de"):
@@ -981,6 +989,9 @@ def _decimal_reason(printed: str, words: str) -> str:
 def _label_runs(text: str) -> Iterator[re.Match[str]]:
     """The dotted numbers after a label ("Abschnitt 2.5", "Abb. 3.1"), with their label."""
     for match in _LABEL_RUN.finditer(text):
+        if match["label"] is None:
+            yield match
+            continue
         label = match["label"].lower()
         if label in _EXAMPLE_LABELS and _ZUM_BEFORE.search(text, 0, match.start()):
             # "zum Beispiel" is a phrase, not a label: "z. B. 3.5" reads "zum Beispiel 3.5"
@@ -1406,6 +1417,8 @@ _ABBREVIATED_NOUNS = _abbreviated_nouns() | {
     "Kl": "Klasse",
     "Jgst": "Jahrgangsstufe",
 }
+# those nouns as `_stops_as_read` puts them before a second full stop: "Jht" for "Jh.."
+_STOP_TAKEN = {short + noun[-1]: noun for short, noun in _ABBREVIATED_NOUNS.items()}
 # "13 Uhr 30. Jahr" is a second run of "13:30. Jahr": the number after "Uhr" is the minutes.
 # Not after a clock time's own "Uhr" ("13:30 Uhr 3. Mai", any space between): there "3." is
 # a day, read as a second run reads it after "13 Uhr 30" (#557, #593)
@@ -1758,7 +1771,75 @@ def _dates(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
                 at = match.start() - 1
                 reason = range_reason(text, at, match.start(), "bis")
                 found.append(Candidate(at, match.start(), " bis ", reason))
-    return found + _short_dates(text) + _spaced_dates(text)
+    return [
+        *found,
+        *_dates_in_a_sentence(text, {read.end for read in found}),
+        *_short_dates(text),
+        *_spaced_dates(text),
+    ]
+
+
+# a date without its year in the middle of a sentence (#3043): "ab 1.3. frei", "bis 30.4., jeweils",
+# "am 12.1., um 18 Uhr", "Dienstag, 12.1.". At a sentence's end "ab 3.9." may be a version
+_GOES_ON_AFTER = (
+    r"(?=,\s(?:[a-z\u00e4\u00f6\u00fc]|\d{1,2}(?:[.:]\d\d)?\s?(?:Uhr|h)(?!\w))|[;)]"
+    # no "1/4" or "1 kg" as a second run sees it: "seit 1.3. 1/4 Std."
+    r"|\s(?!(?:und|oder|bis|zum)\s(?:zum\s)?\d+\.\s|eine?\s(?:halbe?\b|[A-Z\u00c4\u00d6\u00dc]))"
+    r"[a-z\u00e4\u00f6\u00fc])"
+)
+_DAY_IN_A_SENTENCE = re.compile(
+    r"(?:\b(?P<cue>[Aa]b|[Bb]is|[Ss]eit|[Zz]wischen|[Aa]m|[Vv]om|[Zz]um|[Dd]em|[Dd]en)\s"
+    r"|\b(?P<weekday>(?:Mon|Diens|Donners|Frei|Sams|Sonn)tag|Mittwoch|Sonnabend|(?:Mo|Di|Mi|Do|Fr|Sa|So)\.),\s"
+    r"|(?<=\d\.)\s(?P<joined>und|oder)\s(?:am\s|dem\s|den\s)?)"
+    r"(?P<d>0?[1-9]|[12]\d|3[01])\.(?P<m>0?[1-9]|1[0-2])\." + _GOES_ON_AFTER
+)
+_BEFORE_THE_WEEKDAY = re.compile(r"(?<!\w)(?:am|vom|zum|bis|den|ab)\s\Z", re.IGNORECASE)
+
+
+# "Version 2.1., wie gesagt, bis 2.3. und": the numbers of a version or a chapter
+_NUMBERED = re.compile(
+    r"(?:Version|Release|Kapitel|Abschnitt|Unterabschnitt|Punkt|Ziffer|Anlage|Tabelle|Abbildung)(?:e?n|e)?\b"
+    r"[^;:!?]{0,30}\Z|(?:\bKap|\bAbschn|\bNr|\bZiff|\bTab|\bAbb|\bVers)\.[^;:!?]{0,30}\Z|\u00a7[^;:!?]{0,30}\Z"
+)
+_JOINED_TO_A_DAY = re.compile(r",?\s(?:und|oder|bis)\s\Z")
+
+
+def _dates_in_a_sentence(text: str, read: set[int]) -> list[Candidate]:
+    """The dates without a year that a word before them and the sentence's going on tell."""
+    found = []
+    endings: dict[int, str] = {}  # of the dates read here, by where they end
+    for match in _DAY_IN_A_SENTENCE.finditer(text):
+        day, month = int(match["d"]), int(match["m"])
+        if day > calendar.monthrange(2000, month)[1]:
+            continue
+        before = text[max(0, match.start() - 50) : match.start()]
+        cue = (match["cue"] or "").lower()
+        if not match["joined"] and _NUMBERED.search(before):
+            continue
+        if match["joined"]:
+            if match.start() not in read | endings.keys():
+                continue  # "1.2. und 1.4.": sections
+            ending = endings.get(match.start(), "en")
+        elif match["weekday"]:
+            joint = _JOINED_TO_A_DAY.search(before)
+            day_before = endings.get(match.start() - len(joint[0])) if joint else None
+            ending = "en" if day_before == "en" or _BEFORE_THE_WEEKDAY.search(before) else "er"
+        elif cue in ("ab", "seit", "zwischen"):
+            ending = "em"
+        else:
+            ending = "en"
+        first = match.start() - 1  # where a date before "bis" ends
+        if cue == "bis" and before[-2:] == ". " and before[-3:-2].isdigit() and first not in read:
+            continue  # "1.2. bis 1.4."
+        endings[match.end()] = ending
+        if match.end() not in read:
+            words = f"{ordinal(day, ending)} {MONTHS[month - 1]}"
+            found.append(Candidate(match.start("d"), match.end(), words, _day_reason(match, words)))
+    return found
+
+
+def _day_reason(match: re.Match[str], words: str) -> str:
+    return f'date "{match["d"]}.{match["m"]}." read as "{words}"'
 
 
 # a date with its year in two digits, not in a run of numbers; "15 000" and "15 %" go together
@@ -2149,6 +2230,8 @@ def _ordinals(
         ahead = None  # where the digits of an ordinal read right after this one start
         if following is not None:
             noun, noun_dot = following["word"], bool(following["dot"])
+            if noun in _STOP_TAKEN:  # "3. Jh..45" is "3. Jht.45" here (`_stops_as_read`)
+                noun, noun_dot = _STOP_TAKEN[noun], False
         else:
             # "am 3. < 1" is "am 3. kleiner als 1" after the first run, whose "3." a second
             # run reads "dritten"; a sign the statistics step leaves is no word (#970)
@@ -2562,6 +2645,9 @@ def _slanted_plain(text: str) -> str:
     )
 
 
+_DAY_BEFORE_YEAR = re.compile(r"(?<![\d.,])\d{1,2}\.\s?\d{1,2}\.\s\Z")
+
+
 def _ratios(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
     found = []
     # a unit's slanted letter as the plain one a second run finds: "1:1 𝑝M" is "1:1 pM" (#2843)
@@ -2575,6 +2661,8 @@ def _ratios(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
             continue  # "3:1 N": "1 N" would be the units step's on a second run
         if standard_year(text, match) or is_duration(text, match.end(), "de"):
             continue
+        if len(match["a"]) == 4 and _DAY_BEFORE_YEAR.search(text_before(text, match.start())):
+            continue  # "3.4. 1998:1": the year of a date a second run reads (#3052)
         start = match.end("a")
         words = f"{match['a']} zu {match['b'].replace('.', '')}"
         reason = f'ratio "{match.group()}" read as "{words}"'
@@ -2801,8 +2889,9 @@ _KEYWORDS = frozenset(
     {"kapitel", "teil", "teile", "band", "bände", "phase", "phasen", "typ", "typen", "klasse"}
     | {"klassen", "stufe", "stufen", "studie", "studien", "experiment", "experimente"}
     | {"anhang", "abschnitt", "tabelle", "tabellen", "abbildung", "abbildungen", "weltkrieg"}
+    | {"tafel", "tafeln"}
 )
-_ABBREVIATED_KEYWORDS = frozenset({"abb", "tab", "kap", "abschn", "bd", "anh"})
+_ABBREVIATED_KEYWORDS = frozenset({"abb", "tab", "taf", "kap", "abschn", "bd", "anh"})
 # the keywords that number a part of a text: their one numeral is read before a full stop too
 # ("Kapitel I. Einleitung" as "Kapitel I, Einleitung" is, #976); after any other keyword
 # ("Typ I.", "Phase II.") such a numeral is left as printed, as is "Ludwig XIV.", and so is a
@@ -3077,13 +3166,18 @@ def find_numbers_de(
     dates = _dates(text, after)
     found = pick(
         [
+            *numbered_maths(after.printed, "de"),
             *found_arrows,
             *verse_candidates(text, "de"),
             *decimal_scores(text, "de"),
             *bracket_ranges(text, "bis"),
+            *measure_ranges(text, "de"),
+            *months_of_a_year(text, "de"),
+            *typed_powers(text, "de"),
             *fraction_powers(text, "de", "hoch"),
             *mixed_with_units(text, "de"),
             *_whole_prices(text),
+            *prices_de(text),
             *signs_read(text),
             *primes_read(text, "de"),
             *running_times(text, "de"),
@@ -3095,6 +3189,7 @@ def find_numbers_de(
             *dash_minuses(text),
             *list_dots(text, "de"),
             *lab_amounts(text, "de"),
+            *paired_amounts(text, "de"),
             *part_numbers(text, "de"),
             *amounts_before_de(text),
             *_quarters(text),

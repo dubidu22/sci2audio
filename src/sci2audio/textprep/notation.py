@@ -243,6 +243,22 @@ def upright(text: str) -> str:
     return "".join(_upright_char(char) for char in text)
 
 
+def plain_letters(text: str) -> str:
+    """The text with every maths letter as the plain one, italic too: a formula's sign is judged
+    by the letters beside it ("\U0001d465 \u2192 0"); same length (#3052)."""
+    return text if text.isascii() else text.translate(_plain_letters())
+
+
+@cache
+def _plain_letters() -> dict[int, str]:
+    codes = [
+        *range(0x1D400, 0x1D800),
+        *map(ord, "\u2102\u210d\u2115\u2119\u211a\u211d\u2124\u2113"),
+    ]
+    folded = ((code, unicodedata.normalize("NFKC", chr(code))) for code in codes)
+    return {code: letter for code, letter in folded if len(letter) == 1}
+
+
 @cache
 def _upright_char(char: str) -> str:
     if "\U0001d400" <= char <= "\U0001d7ff":
@@ -394,9 +410,17 @@ _PHONE = re.compile(
 )
 
 
+# ... or whose groups say so: "(212) 555-1234", "+1 212 555-1234", "+44 20 7946 0958" (#3039)
+_PHONE_BY_GROUPS = re.compile(
+    r"(?<![\w.,/-])(?:\(\d{3}\)\s?\d{3}-\d{4}|\+\d{1,3}[ .-]\(?\d{2,4}\)?[ .-]\d{3,4}[.-]\d{4}"
+    r"|\+\d{1,3} \d{2,4} \d{4} ?\d{3,4})(?![\w%-]|[.,]\d)"
+)
+
+
 def phone_numbers(text: str) -> list[tuple[int, int]]:
     """The spans of the telephone numbers in `text`, where no range or grouped number is read."""
-    return [match.span("number") for match in _PHONE.finditer(text)]
+    named = [match.span("number") for match in _PHONE.finditer(text)]
+    return named + [match.span() for match in _PHONE_BY_GROUPS.finditer(text)]
 
 
 # "12,500 cal BP", "4500 cal yr BP", "3200 cal BC": a calibrated age, no calories (#2923)
@@ -574,7 +598,7 @@ _COMMA_LIST = re.compile(
 )
 _LIST_PAIR = re.compile(r"(?P<a>\d+)(?P<dash>[-‒–—])(?P<b>\d+)")
 _WORD_BEFORE = re.compile(r"(?<![\w.])(?P<word>[^\W\d_][\w.]*) \Z")
-_PAGES = frozenset({"p.", "pp."})
+_PAGES = frozenset({"p.", "pp.", "pg.", "pgs.", "no."})
 
 
 # A range glued to a word's full stop ("own.5–8", "bedrooms.9,11–13") is a superscript
@@ -617,8 +641,8 @@ def _is_abbreviation(text: str, stop: int, language: str) -> bool:
 
 
 def _is_glued_label(text: str, stop: int) -> bool:
-    """True if the English text up to `stop` ends in a listed abbreviation or in "p." or "pp.",
-    after which a glued range is a figure's or a page's (#1839, #1883)."""
+    """True if the English text up to `stop` ends in a listed abbreviation or in one of `_PAGES`,
+    after which a glued range is a figure's or a page's (#1839, #1883, #3039)."""
     return _is_abbreviation(text, stop, "en") or any(
         text[max(0, stop - len(form)) : stop].lower() == form
         and not text[max(0, stop - len(form) - 1) : stop - len(form)].isalpha()
@@ -633,6 +657,8 @@ def glued_to_a_word(text: str, language: str) -> list[tuple[int, int]]:
         match.span("numbers")
         for match in _GLUED_TO_A_WORD[language].finditer(text)
         if not _is_abbreviation(text, match.end("word"), language)
+        # "part VIII.5\u20137" numbers a section, as "part II.5\u20137" does (#3052)
+        and not _NUMERAL_END.search(match["word"])
     ]
 
 
@@ -705,6 +731,8 @@ def english_ranges(text: str, unit_at: Callable[[int], bool] = lambda _: False) 
     for match in _HYPHEN_RANGE.finditer(text):
         if match.end() in cases or in_a_glued_run(scores, match.start("dash")):
             continue
+        if standard_year(text, match):
+            continue  # "IEEE Std 754-2008" (#3039)
         first = float(match["a"])
         if first >= float(match["b"]) and not short_year_range(
             text, match.start(), first, match["b"]
@@ -999,6 +1027,7 @@ RUN_SEP = r"\s*[/\u2010-\u2015\u2212-]\s*"
 # a full stop between a numeral and a dash, as "Chapters I. — II." prints a range: it goes
 # with the numeral's reading, so the run reads as "Chapters I — II" does (#1300); only the
 # English run admits it, German leaves "Kapitel I. — II." as printed whole (#996)
+_NUMERAL_END = re.compile(rf"(?:\A|[a-z]){ROMAN}\.\Z")  # "VIII." and "partVIII."
 STOP_DASH = r"\.(?=\s*[\u2010-\u2015\u2212-])"
 # a run never ends in a full stop, so one after a numeral inside it is a stop the English run
 # admits before a dash (`STOP_DASH`) or a list joint (#2089), read with the numeral
@@ -1201,8 +1230,10 @@ _CROSSES = "\u2717\u2718\u2612"
 # ("EX∼P(...)") nor before a bracket of prose ("A ∼ B (see Fig. 2)"); any other "∼" between two
 # operands may mean "of the order of" or an equivalence, so it keeps its name
 _TILDE_BETWEEN = re.compile(
-    r"(?<=[^\W\d_)\]}])(?P<space>\s?)(?P<sign>[\u223c~])\s?"
-    r"(?=(?P<drawn>[^\W\d_a-z][^\W\d_]{0,11}\s?\((?![A-Za-z]{2,}[\s.]))|[^\W\d_])"
+    r"(?:(?<=[^\W\d_])|(?<=[|\u2016\u2225\u2309\u230b]))(?P<space>\s?)(?P<sign>[\u223c~])"
+    # the space is the next sign's, which is read in words itself
+    r"(?:(?=\s?[\u2207\u2211\u222b])|\s?(?=(?P<drawn>[^\W\d_a-z][^\W\d_]{0,11}\s?\((?![A-Za-z]{2,}[\s.]))|[^\W\d_]"
+    r"|[|\u2016\u2225]))"
 )
 
 
@@ -1213,12 +1244,12 @@ _EXPECTATION = re.compile(r"(?<!\w)[E\U0001d53c][^\W_]{1,5}\Z")
 # before a square bracket it is left to the citations step as "=" is. A sign that is read as
 # words may follow: "6 \u00f7 ~2" is "6 divided by about 2" (#2860)
 _AFTER_OPERATOR = (
-    r"(?=[\w(\[{\u27e8|\u2016\u2225\u00ac\u2200\u2203\u2211\u220f\u2207\u2202\u221a\u221e"
+    r"(?=[\w(\[{\u27e8|\u2016\u2225\u2308\u230a\u222b\u00ac\u2200\u2203\u2211\u220f\u2207\u2202\u221a\u221e"
     r"\u2205+\u2212-]|[.,]\d|[~\u2248\u2264\u2265\u00d7]|[$\u00a3\u20ac\u00a5]\d)"
 )
 _BETWEEN = re.compile(
     # a letter's mark, loose or combined, stands between it and the sign ("x\u00af \u00f7 2", #2860)
-    r"(?:(?<=[\w)\]}\u27e9\u2032\u2033|\u2016\u2225\u22a4])"
+    r"(?:(?<=[\w)\]}\u27e9\u2032\u2033|\u2016\u2225\u2309\u230b\u22a4\u00d7])"
     r"|(?<=[^\W\d_][\u02c6\u00af\u02dc\u0302-\u0304\u0307]))\s?"
     r"(?P<sign>[\u2227\u2228\u2218\u00f7\u2272\u2273\u2243\u2245\u2295\u2297\u2299\u21a6\u27fc\u2254\u225c\u225d"
     r"\u227b\u227a\u2ab0\u2aaf\u227d\u227c]|:=(?!\s?\[))"
@@ -1289,17 +1320,26 @@ _HATTED = "".join(
 _BEFORE = re.compile(
     rf"(?<!(?<![-=])[<>])(?P<sign>\u00ac)(?=\u00ac{{0,9}}(?:{_CITED}(?:\s{_CITED})*)*(?:[{_HATTED}](?=\d)|[^\W\d_]"
     r"(?![^\W\u00b2\u00b3\u00b9\u2070-\u209c])))"
-    r"|(?P<large>[\u2211\u220f])(?:(?=\s?=)|\s?(?=[\w(\[{\u27e8|\u2200\u2203]))"
+    # one with its index is read whole ("the sum over i of", `inline_maths`)
+    r"|(?P<large>[\u2211\u220f])(?![\u1d62-\u1d65\u2090-\u209c\u2c7c][\s\u208c\w(|])"
+    r"(?:(?=\s?=)|\s?(?=[\w(\[{\u27e8|\u2200\u2203]))"
 )
 # a dot is a product between two numbers or single letters with a space on each side: "3·4" is a
 # decimal in British journals, "Nature · 2020" a line of a masthead, "· · ·" an omission,
 # "5 N · m" a unit and "A · B. Smith" two names
+_INDEXES = "\u00b2\u00b3\u2080-\u2089\u1d62-\u1d65\u2090-\u209c\u2c7c"
 _DOT = re.compile(
-    r"(?:(?<=\d)|(?<=(?<![^\W_])(?<!\d\s)[^\W\d_]))(?: [\u00b7\u22c5] |\u22c5)"
+    r"(?:(?:(?<=\d)|(?<=(?<![^\W_])(?<!\d\s)[^\W\d_]))(?: [\u00b7\u22c5] |\u22c5)"
     r"(?=\d|[^\W\d_](?!\w|\.\s?[^\W\d_]))"
+    # an index, a norm or a value beside it (#3051)
+    rf"|(?:(?<=[^\W\d_][{_INDEXES}])|(?<=[\u22a4\u1d40])"
+    # ... but "\u2016 \u22c5 \u2016" is the norm itself
+    r"|(?<=[^\s(,;][|\u2016\u2225]))\s?\u22c5\s?(?=[^\W\d_](?![^\W\d_])"
+    rf"|[^\W\d_][{_INDEXES}]|[|\u2016\u2225\u2207])"
+    rf"|(?<=(?<![^\W_])(?<!\d\s)[^\W\d_])\s?\u22c5\s?(?=[^\W\d_][{_INDEXES}\u1d40\u22a4]|[|\u2016\u2225\u2207]))"
 )
-# "x\u22a4y", "(AB)\u22a4"
-_TRANSPOSED = re.compile(r"(?<=[^\W_)\]])\u22a4")
+# "x\u22a4y", "(AB)\u22a4", "A\u1d40"
+_TRANSPOSED = re.compile(r"(?<=[^\W_)\]])[\u22a4\u1d40]")
 
 
 def marked_symbols(language: str) -> str:
@@ -1414,7 +1454,11 @@ def silent_marks(plain: str, said: SilentMarks) -> list[Candidate]:
             found.append(Candidate(start, end, padded(plain, start, end, words) + apart, reason))
             return
         lead = " " if re.match(r"[^\s(\[{]", plain[max(0, start - 1) : start]) else ""
-        trail = " " if re.match(r"[\w(\[{]", plain[end : end + 1]) else ""
+        trail = (
+            " "
+            if re.match(r"[\w(\[{|\u2016\u2225\u2207\u2211\u222b]", plain[end : end + 1])
+            else ""
+        )
         found.append(Candidate(start, end, f"{lead}{words}{trail}", reason))
 
     for m in _PRIME.finditer(plain):
@@ -1518,7 +1562,7 @@ _TIME_AFTER = re.compile(
 _TIME_RANGE_BEFORE = re.compile(r"(?<![\w.:,/-])(?:[01]?\d|2[0-4]):[0-5]\d\s*[\u2013\u2014]\s*\Z")
 # a range after "8:64" makes it a volume and its pages; "to" is how the numbers step reads
 # that range
-_RANGE_AFTER = re.compile(r"\s*(?:[\u2013\u2012\u2014-]|\s+to\s)\s*\d")
+_RANGE_AFTER = re.compile(r"\s*(?:[\u2013\u2012\u2014-]|--|\s+to\s)\s*\d")
 # ... but "1:1,000\u20131:5,000" is a range of scales, both read
 _SCALE_RANGE_AFTER = re.compile(r"\s*[\u2013\u2014]\s*1:(?:\d{3}|\d{1,3},\d{3})")
 
@@ -1578,7 +1622,9 @@ def ratios(text: str, x_read: Callable[[str, int], bool] | None = None) -> list[
 # "ISO 9001:2015", "DIN EN ISO 13485:2016", "ISO/IEC 27001:2022": a standard's number and its
 # year, which are no ratio (#2658)
 _STANDARD_BODY = r"(?:ISO|IEC|DIN|EN|IEEE|ASTM|ANSI|BS|NF|VDE|ÖNORM)"
-_STANDARD_BEFORE = re.compile(rf"(?<![\w-]){_STANDARD_BODY}(?:[ /-]{_STANDARD_BODY})*[ \n]\Z")
+_STANDARD_BEFORE = re.compile(
+    rf"(?<![\w-]){_STANDARD_BODY}(?:[ /-]{_STANDARD_BODY})*[ \n](?:(?:Std\.?|[Ss]tandard)[ \n])?\Z"
+)
 _STANDARD_NUMBER = re.compile(
     rf"(?<![\w-]){_STANDARD_BODY}(?:[ /-]{_STANDARD_BODY})*[ \n]{UNSIGNED}:\Z"
 )
@@ -1586,7 +1632,7 @@ _STANDARD_YEAR = re.compile(r"(?:19|20)\d\d")
 
 
 def standard_year(text: str, match: re.Match[str]) -> bool:
-    """True if the ratio matched is the number of a standard and its year."""
+    """True if the ratio or the hyphen range matched is a standard's number and its year."""
     return bool(
         _STANDARD_YEAR.fullmatch(match["b"])
         and _STANDARD_BEFORE.search(text_before(text, match.start()))

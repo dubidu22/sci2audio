@@ -261,6 +261,73 @@ _RUNNING = {
         ("de", "Std|Stunden?", "Min|Minuten?"),
     )
 }
+# "a trip of 2:43 h", "2:43 Std.": hours and minutes (#3043). "h" and "hours" stand after a time of
+# day too ("at 14:30 hours", "Startzeit 14:30 h"), so they need a word that tells a span of time
+_HOURS = {
+    "en": re.compile(
+        r"(?<![\w.,:/\u2013-])(?P<h>\d{1,2}):(?P<m>[0-5]\d)\s?(?:h|hrs?|hours?)(?!\w|/)"
+    ),
+    "de": re.compile(
+        r"(?<![\w.,:/\u2013-])(?P<h>\d{1,2}):(?P<m>[0-5]\d)\s?"
+        r"(?:h|(?P<sure>Stunden?|Std(?:\.(?=\s[a-z\u00e4\u00f6\u00fc]|[,;)]))?))(?!\w|/)"
+    ),
+}
+_SPAN_BEFORE = {
+    "en": re.compile(
+        r"\b(?:in|within|for|of|another|took|takes?|taking|last(?:s|ed|ing)?|duration"
+        r"|(?:travel|running|flight|driving|total|operating|operation|incubation)\stime)(?!\w)"
+        r"[^.;:!?(\d]{0,30}:?\s\Z"
+    ),
+    "de": re.compile(
+        r"(?:\b(?:in|binnen|innerhalb\svon|brauchte?n?|ben\u00f6tigte?n?|dauer\w*)"
+        r"|(?:Fahr|Flug|Lauf|Reise|Geh|Gesamt|Spiel|Best|Sieger|Betriebs|OP-)[Zz]eit|\w*[Dd]auer)"
+        r"(?!\w)[^.;:!?(\d]{0,30}:?\s\Z"
+    ),
+}
+_AT_A_TIME = re.compile(
+    r"\b(?:at|from|until|till|to|since|before|by|between|and|um|ab|gegen|bis|seit|vor|und)\s\Z",
+    re.IGNORECASE,
+)
+_TO_A_TIME = re.compile(r"\s?(?:[\u2013-]|(?:bis|to|until)\s)")
+
+
+# "12h 29m 06.7s", "2h 5m": beside hours or seconds an "m" is minutes, no metres (#3047)
+_CLOCKWORK = re.compile(
+    r"(?<![\w.,:/])(?:(?P<hours>\d{1,2})(?P<h>[ \u00a0]?h)[ \u00a0]?)?"
+    r"(?P<minutes>[0-5]?\d)(?P<m>[ \u00a0]?m)"
+    r"(?:[ \u00a0]?(?P<seconds>[0-5]?\d(?:[.,]\d+)?)(?P<s>[ \u00a0]?s))?"
+    r"(?![\w/^\u00b2\u00b3\u207b])"
+)
+
+
+def _clockwork(text: str, language: str) -> Iterator[Candidate]:
+    for match in _CLOCKWORK.finditer(text):
+        spaced = any(not match[part].isalpha() for part in "hms" if match[part])
+        if match["hours"] is None and (match["seconds"] is None or spaced):
+            continue  # "5 m 3 s" may be a length and a time
+        if match["seconds"] is None and spaced:
+            continue  # "after 2 h 5 m of the pipe"
+        parts = zip("hms", ("hours", "minutes", "seconds"), _RUNNING_WORDS[language], strict=True)
+        for letter, number, (one, many) in parts:
+            if match[number] is not None:
+                start, end = match.span(letter)
+                said = f" {one if match[number] in ('1', '01') else many}"
+                gap = " " if text[end : end + 1].isdigit() else ""
+                yield Candidate(
+                    start, end, said + gap, f'"{match[letter].strip()}" read as "{said[1:]}"'
+                )
+
+
+def _hours_and_minutes(text: str, language: str) -> Iterator[Candidate]:
+    for match in _HOURS[language].finditer(text):
+        before = text[max(0, match.start() - 60) : match.start()]
+        sure = match.groupdict().get("sure") is not None
+        if _AT_A_TIME.search(before) or _TO_A_TIME.match(text, match.end()):
+            continue  # "at 14:30 hours", "von 8:00 h bis 17:00 h"
+        if sure or _SPAN_BEFORE[language].search(before):
+            yield from _duration(match, (match["h"], match["m"], None), language)
+
+
 _RUN_BEFORE = re.compile(
     r"(?<![\w.,:/\u2013-])(?P<m>\d{1,3}):(?P<s>[0-5]\d)(?=\s(?:to|and|or|bis|und|oder|auf)\s\Z)"
 )
@@ -334,6 +401,8 @@ def running_times(text: str, language: str) -> Iterator[Candidate]:
     """The durations of `text` with their hours, minutes and seconds named, one before "to" or
     "and" too: "from 2:30 to 3:45 min"."""
     yield from _race_times(text, language)
+    yield from _hours_and_minutes(text, language)
+    yield from _clockwork(text, language)
     for match in _RUNNING[language].finditer(text):
         first = None
         if match["h"] is None:

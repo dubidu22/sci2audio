@@ -4606,6 +4606,8 @@ class _Rules:
             return ""
         if self.language == "de" and bare in self.read_words:
             return ""  # "χ² (1998)" reads "Chi-Quadrat (1998)": no author's name
+        if self.language == "de" and re.search(r"(?<!\w)[^\W\d_] Strich\s*\Z", before):
+            return ""  # "x\u2032 (2019)", as a first run says it (#3052)
         if _is_label_word(bare, self.words.numbered) or bare in self.words.ref_words:
             # "Equation (2021)" numbers an equation, as "Eq. (2021)" does before the
             # abbreviations step reads it, so a second run decides the same (#627)

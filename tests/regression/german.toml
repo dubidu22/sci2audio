@@ -6178,7 +6178,7 @@ id = "de-a-caret-power-before-a-full-stop-or-comma"
 audit = 0
 issue = 1354
 language = "de"
-goal = "A caret power is read before a full stop or a comma that no letter or digit follows, as it is before a space (ruling of 4 Dec 2026, #1354): 'Nimm x^2.' and 'Nimm x^2, dann y.' were left as printed, since the caret rule refused any '.' or ',' after the exponent so as not to read '10^2,5'. A '.' or ',' with a letter or digit after it still keeps the power as printed ('10^2,5 hier', '5 m^{2}.45:1'); every other guard stays, and 'Nx' before a letter power keeps its reading ('2 mal m^2.'). Each row reads the same on a second run."
+goal = "A caret power is read before a full stop or a comma that no letter or digit follows, as it is before a space (ruling of 4 Dec 2026, #1354): 'Nimm x^2.' and 'Nimm x^2, dann y.' were left as printed, since the caret rule refused any '.' or ',' after the exponent so as not to read '10^2,5'. A '.' or ',' with a letter or digit after it still keeps the power as printed ('5 m^{2}.45:1'), and '10^2,5' is one power since #3047; every other guard stays, and 'Nx' before a letter power keeps its reading ('2 mal m^2.'). Each row reads the same on a second run."
 blocks = [
     { kind = "paragraph", text = "Nimm x^2." },
     { kind = "paragraph", text = "Nimm x^2, dann y." },
@@ -6191,7 +6191,7 @@ expected = [
     "Nimm x Quadrat.",
     "Nimm x Quadrat, dann y.",
     "Es ist 10 hoch 3.",
-    "Es ist 10^2,5 hier.",
+    "Es ist 10 hoch 2 Komma 5 hier.",
     "Es ist 5 Quadratmeter.45 zu 1 hier.",
     "Das ist 2 mal m^2.",
 ]
@@ -11015,7 +11015,7 @@ blocks = [
     { kind = "paragraph", text = "Er kam am Fr. Danach ging Fr. Müller." },
 ]
 expected = [
-    "Montag, 5.3., und Dienstag ist zu.",
+    "Montag, fünfter März, und Dienstag ist zu.",
     "Montag bis Freitag ist auf, am Donnerstag zu.",
     "Er kam am Freitag. Danach ging Frau Müller.",
 ]
@@ -11429,7 +11429,7 @@ blocks = [
 expected = [
     "Die Zinsen stiegen um 25 Basispunkte auf 4 Prozent.",
     "Mäuse lebten im 12 zu 12 Stunden Hell-Dunkel-Zyklus.",
-    "Um 14 Uhr 5 fuhr der Zug, die Fahrt dauerte 1:30 h.",
+    "Um 14 Uhr 5 fuhr der Zug, die Fahrt dauerte 1 Stunde 30 Minuten.",
 ]
 
 [[case]]
@@ -11976,7 +11976,7 @@ blocks = [
 ]
 expected = [
     "Es dauerte 23 Minuten 45 Sekunden.",
-    "Es dauerte 2:15 Stunden.",
+    "Es dauerte 2 Stunden 15 Minuten.",
     "Er erreichte 7 von 10 Punkten.",
     "Dabei starben 7 von 10 Patienten.",
     "Es sind 3 Fünftel der Punkte.",
@@ -15407,4 +15407,248 @@ blocks = [
 ]
 expected = [
     "Die Methode – wie andere – scheitert mit --help.",
+]
+
+[[case]]
+id = "de-formulas-typed-in-plain-text"
+audit = 0
+issue = 3038
+language = "de"
+goal = "\"*\", \"**\", \"^\", \"/\" and \"+/-\" typed in a formula are said, where their neighbours leave one meaning (#3038)"
+blocks = [
+    { kind = "paragraph", text = "Es braucht 2^n Schritte, oder n/2, wenn a * b = 3*4 und x**2 gilt." },
+    { kind = "paragraph", text = "Mit dy/dx = e^{-x} fällt eine m x n-Matrix um 1/n auf 5,2 +/- 0,3 mm." },
+]
+expected = [
+    "Es braucht 2 hoch n Schritte, oder n durch 2, wenn a mal b gleich 3 mal 4 und x Quadrat gilt.",
+    "Mit d y nach d x gleich e hoch minus x fällt eine m mal n-Matrix um 1 durch n auf 5 Komma 2 plus minus 0 Komma 3 Millimeter.",
+]
+
+[[case]]
+id = "de-standards-and-pages-of-a-source"
+audit = 0
+issue = 3039
+language = "de"
+goal = "A standard's year is no range, and ranges typed as in a source are read (#3039)"
+blocks = [
+    { kind = "paragraph", text = "Nach DIN 276-2008 und IEEE 754-2008 gilt es, siehe S. 75--174 und 30(2):136-145." },
+]
+expected = [
+    "Nach DIN 276-2008 und IEEE 754-2008 gilt es, siehe Seite 75 bis 174 und 30(2): 136 bis 145.",
+]
+
+[[case]]
+id = "de-fractions-with-a-sign-a-hyphen-or-over-one"
+audit = 0
+issue = 3041
+language = "de"
+goal = "A signed fraction, one joined to a word that takes it and one over one where the text says it is a number are read (#3041)"
+blocks = [
+    { kind = "paragraph", text = "Er liegt zwischen -1/2 und 1/2, in [-3/2, 5/2] oder bei x = −2/3." },
+    { kind = "paragraph", text = "Spin-1/2-Teilchen haben S = 1/2, Spin-3/2-Teilchen S = 3/2." },
+    { kind = "paragraph", text = "Eine 3/2-Näherung braucht eine 2/3-Mehrheit; die Steigung von -5/3 bleibt." },
+    { kind = "paragraph", text = "Der 24/7-Dienst und k-1/2 bleiben." },
+]
+expected = [
+    "Er liegt zwischen minus ein halb und ein halb, in [minus 3 Halbe, 5 Halbe] oder bei x gleich minus 2 Drittel.",
+    "Spin-einhalb-Teilchen haben S gleich ein halb, Spin-Drei-Halbe-Teilchen S gleich 3 Halbe.",
+    "Eine Drei-Halbe-Näherung braucht eine Zwei-Drittel-Mehrheit; die Steigung von minus 5 Drittel bleibt.",
+    "Der 24/7-Dienst und k-1/2 bleiben.",
+]
+
+[[case]]
+id = "de-prices-with-cents"
+audit = 0
+issue = 3042
+language = "de"
+goal = "A price with two decimals is said as a price, a range of prices too; other decimals stay decimals (#3042)"
+blocks = [
+    { kind = "paragraph", text = "Es kostet 50,00 €, 99,99 € oder 1.250,00 $, das Los 0,50 €." },
+    { kind = "paragraph", text = "Preis: 19,95 € pro Monat (1,00 € Pfand), dazu € 9,99 und 7,05 Euro." },
+    { kind = "paragraph", text = "Karten gibt es für 10,00–20,00 € oder zwischen 9,99 und 14,99 €, bei CHF 20,00 Gebühr." },
+    { kind = "paragraph", text = "Das sind 1,50 Mio. €, 12,5 € oder 0,123 € je Stück." },
+]
+expected = [
+    "Es kostet 50 Euro, 99 Euro 99 oder 1250 Dollar, das Los 50 Cent.",
+    "Preis: 19 Euro 95 pro Monat (ein Euro Pfand), dazu 9 Euro 99 und 7 Euro 5.",
+    "Karten gibt es für 10 bis 20 Euro oder zwischen 9 Euro 99 und 14 Euro 99, bei 20 Schweizer Franken Gebühr.",
+    "Das sind 1 Komma 5 0 Millionen Euro, 12 Komma 5 Euro oder 0 Komma 1 2 3 Euro je Stück.",
+]
+
+[[case]]
+id = "de-one-of-two-forms-and-sections"
+audit = 0
+issue = 3042
+language = "de"
+goal = "Two forms of one word of which one holds are joined by oder, and a number with a point after a section sign is no thousands number (#3042)"
+blocks = [
+    { kind = "paragraph", text = "Der/die Lizenzgeber ist/sind verantwortlich, ebenso dessen/deren Vertreter, in dem/der du wohnst." },
+    { kind = "paragraph", text = "Nach 48 C.F.R. § 2.101 und §12.212 gilt es; § 5 mit 2.101 Fällen auch." },
+]
+expected = [
+    "Der oder die Lizenzgeber ist oder sind verantwortlich, ebenso dessen oder deren Vertreter, in dem oder der du wohnst.",
+    "Nach 48 C.F.R. § 2 Punkt 101 und §12 Punkt 212 gilt es; § 5 mit 2101 Fällen auch.",
+]
+
+[[case]]
+id = "de-dates-without-a-year-in-a-sentence"
+audit = 0
+issue = 3043
+language = "de"
+goal = "A date without its year is read after ab, bis, seit and zwischen, after a weekday and before a comma; a version or a section stays (#3043)"
+blocks = [
+    { kind = "paragraph", text = "Das Büro ist ab 1.3. frei und bis 30.4., jeweils mittwochs, offen; seit 1.2. gilt das." },
+    { kind = "paragraph", text = "Der Kurs dauert vom 1.2. bis 30.4. und beginnt am 12.1., um 18 Uhr." },
+    { kind = "paragraph", text = "Er tagt am Dienstag, 12.1., um 18 Uhr, am 1.3. und 5.4. sowie zwischen 1.6. und 5.7. nicht." },
+    { kind = "paragraph", text = "Das Programm läuft ab 3.9. Die Liste nennt 1.2. bis 1.4. und ebenso 2.3., wie gesagt." },
+]
+expected = [
+    "Das Büro ist ab erstem März frei und bis dreißigsten April, jeweils mittwochs, offen; seit erstem Februar gilt das.",
+    "Der Kurs dauert vom ersten Februar bis dreißigsten April und beginnt am zwölften Januar, um 18 Uhr.",
+    "Er tagt am Dienstag, zwölften Januar, um 18 Uhr, am ersten März und fünften April sowie zwischen erstem Juni und fünftem Juli nicht.",
+    "Das Programm läuft ab 3.9. Die Liste nennt 1.2. bis 1.4. und ebenso 2.3., wie gesagt.",
+]
+
+[[case]]
+id = "de-half-hours-and-durations"
+audit = 0
+issue = 3043
+language = "de"
+goal = "A fraction before Std. is an amount of hours, a colon pair before hours a duration, and a count before tägl. reads mal on both runs (#3043)"
+blocks = [
+    { kind = "paragraph", text = "Er kam in 1/2 Std. an, nach 1/4 Std. war es aus." },
+    { kind = "paragraph", text = "Die Fahrzeit beträgt 2:43 h, sie dauerte 1:05 Std. im Mittel; um 14:30 h war Schluss." },
+    { kind = "paragraph", text = "Er nimmt 3 x tägl. 1 Tbl. nach dem Essen." },
+]
+expected = [
+    "Er kam in einer halben Stunde an, nach einer Viertelstunde war es aus.",
+    "Die Fahrzeit beträgt 2 Stunden 43 Minuten, sie dauerte 1 Stunde 5 Minuten im Mittel; um 14 Uhr 30 war Schluss.",
+    "Er nimmt 3 mal täglich 1 Tablette nach dem Essen.",
+]
+
+[[case]]
+id = "de-everyday-short-forms"
+audit = 0
+issue = 3043
+language = "de"
+goal = "Adults of a dose, a bound book, winds and more everyday forms are read; Az. stays, since the file number is found by it (#3043)"
+blocks = [
+    { kind = "paragraph", text = "Erw. und Jgdl. ab 12 J. nehmen 2 Tbl., Erw.: 3 Tbl. am Tag." },
+    { kind = "paragraph", text = "Das Buch hat 456 S., geb., 29,90 €; die 2., erw. Aufl. von Hans Meier (geb. 1950) folgt." },
+    { kind = "paragraph", text = "Das Urteil (Az. 3 U 45/19) liegt vor, dh. es gilt." },
+    { kind = "paragraph", text = "Der Wind weht aus NW mit 20 km/h, im SO des Landes schwach; NO entsteht aus NO und O2." },
+    { kind = "paragraph", text = "Offen ist jew. mittwochs, So. u. feiertags nicht; Wdh. am Sonntag." },
+    { kind = "paragraph", text = "Zu sehen sind Köln (li.) und Bonn (re.), Salz n. B. zugeben; er wohnt b. Meier." },
+]
+expected = [
+    "Erwachsene und Jugendliche ab 12 Jahren nehmen 2 Tabletten, Erwachsene: 3 Tabletten am Tag.",
+    "Das Buch hat 456 Seiten, gebunden, 29 Euro 90; die zweite, erweiterte Auflage von Hans Meier (geboren 19 hundert 50) folgt.",
+    "Das Urteil (Az. 3 U 45/19) liegt vor, das heißt es gilt.",
+    "Der Wind weht aus Nordwest mit 20 Kilometer pro Stunde, im Südosten des Landes schwach; NO entsteht aus NO und O2.",
+    "Offen ist jeweils mittwochs, sonntags und feiertags nicht; Wiederholung am Sonntag.",
+    "Zu sehen sind Köln (links) und Bonn (rechts), Salz nach Bedarf zugeben; er wohnt bei Meier.",
+]
+
+[[case]]
+id = "de-a-range-with-its-unit-on-both-sides"
+audit = 0
+issue = 3045
+language = "de"
+goal = "The dash between two measures of one kind is read bis (#3045)"
+blocks = [
+    { kind = "paragraph", text = "Es sind 2,5 %–3,5 % der Fälle, 2%–3% der Kosten, 5 €–10 € je Stück." },
+    { kind = "paragraph", text = "Bei 20 °C–25 °C und 5 kg–10 kg, 5 mm - 10 mm breit, 10°–20° Nord." },
+    { kind = "paragraph", text = "Es dauert 3 Tage–5 Tage, die Pause 30 s–5 min; die 1H–1H-Kopplung bleibt." },
+]
+expected = [
+    "Es sind 2 Komma 5 Prozent bis 3 Komma 5 Prozent der Fälle, 2% bis 3% der Kosten, 5 Euro bis 10 Euro je Stück.",
+    "Bei 20 Grad Celsius bis 25 Grad Celsius und 5 Kilogramm bis 10 Kilogramm, 5 Millimeter bis 10 Millimeter breit, 10 Grad bis 20 Grad Nord.",
+    "Es dauert 3 Tage bis 5 Tage, die Pause 30 Sekunden bis 5 Minuten; die 1H–1H-Kopplung bleibt.",
+]
+
+[[case]]
+id = "de-potenzen-in-formeln-und-basen"
+audit = 0
+issue = 3047
+language = "de"
+goal = "Quadrate am Ende eines Produkts, gebrochene Potenzen und ein Basentausch werden gelesen (#3047)"
+blocks = [
+    { kind = "paragraph", text = "Es gilt E = mc², die Fläche ist πr² und es wächst wie x^0,5." },
+    { kind = "paragraph", text = "Der SNP (T>C) auf chr19 und 0,24 GeV/c² sind genannt, I² = 43 %." },
+]
+expected = [
+    "Es gilt E gleich mc Quadrat, die Fläche ist πr Quadrat und es wächst wie x hoch 0 Komma 5.",
+    "Der SNP (T zu C) auf Chromosom 19 und 0 Komma 2 4 Gigaelektronenvolt pro c Quadrat sind genannt, I Quadrat gleich 43 Prozent.",
+]
+
+[[case]]
+id = "de-kurzformen-der-klinik-und-der-geschichte"
+audit = 0
+issue = 3049
+language = "de"
+goal = "Seiten, Tafeln, Semester, Zeilen und Gaben am Tag werden gelesen (#3049)"
+blocks = [
+    { kind = "paragraph", text = "Verdacht auf Pneumonie re., danach 500 mg 2×/d. Das Knie li. war frei." },
+    { kind = "paragraph", text = "Die Zellen wuchsen bei 37 °C/5 % CO₂ und r = –,32 war gering." },
+    { kind = "paragraph", text = "Siehe Abb. 3 u. Taf. IV; das Studium hat 6 Sem." },
+    { kind = "paragraph", text = "Die Interviews (I1–I12) dauerten Ø 52 Min. (P7, Z. 112–118), seit 04/2020." },
+]
+expected = [
+    "Verdacht auf Pneumonie rechts, danach 500 Milligramm 2 mal pro Tag. Das Knie links war frei.",
+    "Die Zellen wuchsen bei 37 Grad Celsius und 5 Prozent CO₂ und r gleich minus 0 Komma 3 2 war gering.",
+    "Siehe Abbildung 3 und Tafel 4; das Studium hat 6 Semester.",
+    "Die Interviews (I1 bis I12) dauerten im Durchschnitt 52 Minuten (P7, Zeilen 112 bis 118), seit April 2020.",
+]
+
+[[case]]
+id = "de-normen-betraege-und-grenzwerte"
+audit = 0
+issue = 3051
+language = "de"
+goal = "Zeichen für Norm, Betrag, Bedingung, Grenzwert, Abbildung, Integral und Summe werden gesagt (#3051)"
+blocks = [
+    { kind = "paragraph", text = "Es gilt ‖x‖₂ ≤ 1 und |a − b| < ε." },
+    { kind = "paragraph", text = "Die Verteilung p(y|x) konvergiert für n → ∞." },
+    { kind = "paragraph", text = "Sei f : X → Y und M = {x | x > 0}." },
+    { kind = "paragraph", text = "Mit ∫₀¹ f(x) dx und Σᵢ xᵢ und Aᵀ." },
+]
+expected = [
+    "Es gilt 2-Norm von x kleiner oder gleich 1 und Betrag von a − b kleiner als ε.",
+    "Die Verteilung p(y gegeben x) konvergiert für n gegen ∞.",
+    "Sei f von X nach Y und M gleich {x mit x größer als 0}.",
+    "Mit Integral von 0 bis 1 über f(x) dx und Summe über i von x i und A transponiert.",
+]
+
+[[case]]
+id = "de-auf-und-abgerundet"
+audit = 0
+issue = 3051
+language = "de"
+goal = "Die Klammern des Rundens werden gesagt (#3051)"
+blocks = [
+    { kind = "paragraph", text = "Man nimmt ⌈n/2⌉ oder ⌊x⌋ Punkte." },
+]
+expected = [
+    "Man nimmt n durch 2 aufgerundet oder x abgerundet Punkte.",
+]
+
+[[case]]
+id = "de-datenblaetter"
+audit = 0
+issue = 3052
+language = "de"
+goal = "Raten, Preise und Mengenpaare aus Datenblättern werden gesagt (#3052)"
+blocks = [
+    { kind = "paragraph", text = "Das Auto braucht 15 kWh/100 km und kostet 5 €/Nutzer/Monat." },
+    { kind = "paragraph", text = "Mit 8 Kernen, 8 Kerne/16 Threads, 8GB/256GB und 5V/2A." },
+    { kind = "paragraph", text = "Eine 24-MP-Kamera mit 24 MP und ein Widerstand mit 1/4 W." },
+    { kind = "paragraph", text = "Er leistet 3 kW/Einheit und ist 2x–3x schneller." },
+    { kind = "paragraph", text = "Schritt 3: x ← x + 1." },
+]
+expected = [
+    "Das Auto braucht 15 Kilowattstunden pro 100 Kilometer und kostet 5 Euro pro Nutzer pro Monat.",
+    "Mit 8 Kernen, 8 Kerne, 16 Threads, 8 Gigabyte, 256 Gigabyte und 5 Volt, 2 Ampere.",
+    "Eine 24-Megapixel-Kamera mit 24 Megapixel und ein Widerstand mit einem Viertel Watt.",
+    "Er leistet 3 Kilowatt pro Einheit und ist 2 bis 3 mal schneller.",
+    "Schritt 3: x wird zu x + 1.",
 ]
