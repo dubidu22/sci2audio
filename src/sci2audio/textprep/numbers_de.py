@@ -2618,6 +2618,7 @@ _SEASON_BEFORE = re.compile(
 )
 
 
+_SHEET_BEFORE = re.compile(r"(?<!\w)(?:Bl\.|Blatt)\s\Z")  # "Bl. 3/7" (#3108)
 _PAPERS_BEFORE = re.compile(
     r"(?:Dr(?:uck)?s\.|[Dd]rucksache|Verordnung|VO|Richtlinie|RL)(?:\s\((?:EU|EG|EWG)\))?(?:\s(?:Nr\.|Nummer))?\s\Z"
 )
@@ -2635,6 +2636,11 @@ def _fractions(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
             continue  # "24/7", "3/2": no reading that is right everywhere
         if _PAPERS_BEFORE.search(text, max(0, match.start() - 28), match.start()):
             continue  # "BR-Drs. 7/18": a paper's number in its term (#2970)
+        if _SHEET_BEFORE.search(text, max(0, match.start() - 8), match.start()):
+            start, words = match.end("n"), " von "
+            reason = f'"{match.group()}" read as "{n}{words}{d}"'
+            found.append(Candidate(start, start + 1, words, reason))
+            continue
         if d == n + 1 and _SEASON_BEFORE.search(text, max(0, match.start() - 20), match.start()):
             continue  # "Saison 19/20", "im WS 19/20" (#2898)
         if n >= 100 and d == n + 1:

@@ -16695,3 +16695,48 @@ expected = [
     "Niedrigwasser 12 Uhr 30, Sonnenaufgang 6 Uhr 14.",
     "Im dritten Jahrhundert und vierten Jahrhundert war das so.",
 ]
+
+[[case]]
+id = "de-aemter-schule-saetze-und-blaetter"
+audit = 0
+issue = 3108
+language = "de"
+goal = "'Bl. 3/7' ist ein Blatt von sieben, 'So., 10 h' eine Uhrzeit, 's. v.' ein Stichwort; dazu Kurzformen von Sätzen und Algorithmen, Ämtern, Konten, Schule und Studium"
+blocks = [
+    { kind = "paragraph", text = "Maßstab 1:50, Bl. 3/7." },
+    { kind = "paragraph", text = "Hl. Abendmahl So., 10 h, in der Kirche." },
+    { kind = "paragraph", text = "Bd. II/1, Sp. 345, s. v. „Recht“." },
+    { kind = "paragraph", text = "Psalm 23,1-4 und Röm 8,28 ff." },
+    { kind = "paragraph", text = "Das Modell hat 7 Mrd. Param. und mehr." },
+    { kind = "paragraph", text = "Siehe Alg. 1, Z. 7." },
+    { kind = "paragraph", text = "Satz 2 und Lem. 3 ergeben Kor. 4." },
+    { kind = "paragraph", text = "Der Boden hatte 2 % org. C im Mittel." },
+    { kind = "paragraph", text = "Die Spannung beträgt 230 V~ im Netz." },
+    { kind = "paragraph", text = "Bilanz zum 31.12.24 in T€." },
+    { kind = "paragraph", text = "Kto.-Nr. 123 456, BLZ 100 500 00." },
+    { kind = "paragraph", text = "Kfz-Kennz. B-AB 123." },
+    { kind = "paragraph", text = "Inh. Fr. A. Klein und Inh. K. Groß." },
+    { kind = "paragraph", text = "Er war Vors. Ri. am OLG a. D. in Celle." },
+    { kind = "paragraph", text = "Mitgl. d. Bundestags seit 2017." },
+    { kind = "paragraph", text = "Das 3. Fs.-Sem. im WiSe hat 20 SWS." },
+    { kind = "paragraph", text = "Kl. 10b, 5. Std., R. 204." },
+]
+expected = [
+    "Maßstab 1 zu 50, Blatt 3 von 7.",
+    "Heiliges Abendmahl Sonntag, 10 Uhr, in der Kirche.",
+    "Band II/1, Spalte 345, sub voce „Recht“.",
+    "Psalm 23, 1 bis 4 und Römer 8, 28 folgende.",
+    "Das Modell hat 7 Milliarden Parameter und mehr.",
+    "Siehe Algorithmus 1, Zeile 7.",
+    "Satz 2 und Lemma 3 ergeben Korollar 4.",
+    "Der Boden hatte 2 Prozent organischer Kohlenstoff im Mittel.",
+    "Die Spannung beträgt 230 Volt Wechselspannung im Netz.",
+    "Bilanz zum einunddreißigsten Dezember 24 in Tausend Euro.",
+    "Kontonummer 123 456, Bankleitzahl 100 500 00.",
+    "Kfz-Kennzeichen B-AB 123.",
+    "Inhaberin Frau A. Klein und Inhaber K. Groß.",
+    "Er war Vorsitzender Richter am OLG außer Dienst in Celle.",
+    "Mitglied des Bundestags seit 2017.",
+    "Das dritte Fachsemester im Wintersemester hat 20 Semesterwochenstunden.",
+    "Klasse 10b, fünfte Stunde, Raum 204.",
+]

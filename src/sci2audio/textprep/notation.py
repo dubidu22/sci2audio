@@ -961,11 +961,23 @@ def _e_words(number: str, language: str, times: str, power: str) -> str:
     return ten if said == "1" else f"{said} {times} {ten}"
 
 
+# "Psalm 23,1-4": a hyphen before one digit, which the range rule leaves (#3108)
+_TO_A_VERSE = re.compile(r"-[1-9](?![\w,.:/-]\d|\w|-)")
+
+
 def verse_candidates(text: str, language: str) -> list[Candidate]:
     """The chapter and verse of each Bible verse, set apart by a comma (#2668)."""
-    return [
+    found = list(verses(text, language))
+    ranges = [
+        Candidate(end, end + 1, " bis ", f'"-" of verses "{text[start:end]}-" read as "bis"')
+        for verse in found
+        if language == "de"
+        for start, end in verse.pairs[:1]
+        if (_TO_A_VERSE.match(text, end) if len(verse.pairs) == 1 else text[end] == "-")
+    ]
+    return ranges + [
         Candidate(start, end, words, f'verse "{text[start:end]}" read as "{words}"')
-        for verse in verses(text, language)
+        for verse in found
         for start, end in verse.pairs
         if (words := read_pair(text[start:end]))
     ]

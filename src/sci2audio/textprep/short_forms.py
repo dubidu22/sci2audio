@@ -5376,6 +5376,9 @@ _SPECIAL = re.compile(
     r"(?=[A-ZÄÖÜ][a-zäöüß]{3})"
 )
 # "der hl. Franz", "in dest. Wasser", but "5 hl. Wein" is hectolitres (#2941)
+# "Hl. Abendmahl So., 10 h": no article before it (#3108)
+_HOLY_ALONE = re.compile(r"(?:\A|[.:;,(]\s?|\n)\Z")
+_HOLY_THINGS = re.compile(r"\s?(?:Abendmahl|Land|Grab|Kreuz|Jahr)(?!\w)")
 _BEFORE_ITS_NOUN = re.compile(
     r"(?<![\w.])(?<!\d\s)(?P<short>(?:(?P<holy>[Hh]l\.)|dest\.)\s)(?=[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc])"
 )
@@ -5622,6 +5625,11 @@ def certain_forms(text: str, language: str) -> Iterator[ShortForm]:
             reads = "heilige" if match["holy"] else "destillierte"
             said = declined(reads, text, *match.span("short")) + " "
             capital = match["short"][0] == "H"
+            if said == "heilige " and _HOLY_ALONE.search(
+                text, max(0, match.start() - 3), match.start()
+            ):
+                neuter = _HOLY_THINGS.match(text, match.end("short"))
+                said = "heiliges " if neuter else said
             found.append(
                 ShortForm(*match.span("short"), said[0].upper() + said[1:] if capital else said)
             )

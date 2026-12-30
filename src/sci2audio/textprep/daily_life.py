@@ -266,6 +266,31 @@ _TO_PAY = r"[^;\n]{0,40}\b(?:due|paid|unpaid|overdue|payable|billed|payment)\b"
 _LATER = r"(?:Cir|Sess|Dist|Dep|ed|ser|Div|Cong|Inf|Cav|Regt|Ave|St)\."
 _COURT = r"\d(?:st|nd|rd|th|d)\s"
 CERTAIN_ENGLISH: tuple[Rule, ...] = (
+    # a model's penalty, an antibody, a drip and a note on a patient (#3108)
+    (
+        re.compile(
+            r"(?<!\w)(?:L[12]|weight|ridge|lasso|entropy)\s(?P<short>reg\.(?=\s[a-z]|[,;)])|reg(?=\.\s*\Z|\.\s[A-Z]))"
+        ),
+        "regularization",
+    ),
+    (re.compile(r"\b[Aa]nti-[\w-]+\s(?P<short>Ab)(?!\w)"), "antibody"),
+    (re.compile(r"\b[Aa]nti-[\w-]+\s(?P<short>Abs)(?!\w)"), "antibodies"),
+    (re.compile(r"(?<=\d\s)(?P<short>cc/hr?)(?!\w)"), "cubic centimetres per hour"),
+    (
+        re.compile(
+            r"(?<=\d\s)(?P<short>cc)(?![\w/])"
+            r"(?:(?<=(?<![\d.,])1\scc)|(?=\s(?:engine|motor|bike|motorcycle|scooter|syringe|model|class)(?!\w)))"
+        ),
+        "cubic centimetre",
+    ),
+    (re.compile(r"(?<=\d\s)(?<!(?<!\d)1\s)(?P<short>cc)(?![\w/])"), "cubic centimetres"),
+    (
+        re.compile(
+            r"(?:\A|[.!?]\s)(?P<short>Pt\.\s)(?=(?:NPO|is|was|has|had|reports?|reported|denies|denied|states"
+            r"|stated|c/o|presents?|presented|complains?|w/|seen|tolerated)(?!\w))"
+        ),
+        "Patient ",
+    ),
     # tides, a pint, an income statement, a reign and a formula of degrees (#3107)
     (re.compile(r"(?<!\w)(?P<short>HW)(?=:?\s\d\d?:\d\d(?!\d))"), "high water"),
     (re.compile(r"(?<!\w)(?P<short>LW)(?=:?\s\d\d?:\d\d(?!\d))"), "low water"),
@@ -620,6 +645,73 @@ _NOMINATIVE = (
     r"\s(?:auch\s|hier\s|nun\s)?der\s"
 )
 CERTAIN_GERMAN: tuple[Rule, ...] = (
+    # a feast, a headword, a theorem, an account, an office and a school day (#3108)
+    *(
+        (
+            re.compile(
+                rf"(?<![\w.])(?P<short>{short}\.)(?=,\s\d{{1,2}}(?:[.:]\d\d)?\s?(?:h|Uhr)(?!\w))"
+            ),
+            day,
+        )
+        for short, day in (
+            *(("Mo", "Montag"), ("Di", "Dienstag"), ("Mi", "Mittwoch"), ("Do", "Donnerstag")),
+            *(("Fr", "Freitag"), ("Sa", "Samstag"), ("So", "Sonntag")),
+        )
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>s\.\s?v\.\s)(?=[\u201e\"\u00bb\u201c\u201a])"), "sub voce "),
+    (
+        re.compile(
+            r"\b(?:Mio\.|Mrd\.|Millionen|Milliarden|Tsd\.|Tausend)\s(?P<short>Param\.(?=\s[a-z]|[,;)])|Param(?=\.))"
+        ),
+        "Parameter",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Alg\.)(?=\s\d)"), "Algorithmus"),
+    (re.compile(r"\bAlg(?:\.|orithmus)\s\d+,\s(?P<short>Z\.)(?=\s\d)"), "Zeile"),
+    (re.compile(r"(?<![\w.])(?P<short>Lem\.)(?=\s\d)"), "Lemma"),
+    (
+        re.compile(r"(?<![\w.])(?<!\d\s)(?<!\d\.\s)(?P<short>Kor\.)(?=\s\d+(?![\d,:]|\sKomma))"),
+        "Korollar",
+    ),
+    (re.compile(r"(?:%|\bProzent)\s(?P<short>org\.\sC)(?!\w)"), "organischer Kohlenstoff"),
+    (re.compile(r"(?<!\w)(?P<short>T\u20ac|TEUR)(?!\w)"), "Tausend Euro"),
+    (re.compile(r"(?<!\w)(?P<short>BLZ)(?=:?\s\d)"), "Bankleitzahl"),
+    (re.compile(r"\bKfz-(?P<short>Kennz\.\s)(?=[A-Z\u00c4\u00d6\u00dc])"), "Kennzeichen "),
+    (re.compile(r"\bKfz-(?P<short>Kennz\.)(?=\s[a-z\u00e4\u00f6\u00fc]|[,;:)])"), "Kennzeichen"),
+    (re.compile(r"(?<![\w.])(?P<short>Inh\.\s(?:Fr\.|Frau)\s)"), "Inhaberin Frau "),
+    (re.compile(r"(?<!\w)(?P<short>WiSe)(?![\w-])"), "Wintersemester"),
+    (re.compile(r"(?<!\w)(?P<short>SoSe)(?![\w-])"), "Sommersemester"),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>Inh\.\s)(?=(?:(?:Hr\.|Herr|Dr\.)\s|[A-Z\u00c4\u00d6\u00dc]\.\s[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc]))"
+        ),
+        "Inhaber ",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Vors\.\s?Ri\.)(?=\sam\s)"), "Vorsitzender Richter"),
+    (
+        re.compile(
+            r"(?<![\w.])(?<!Vors\.\s)(?P<short>Ri\.)(?=\sam\s(?:AG|LG|OLG|KG|BGH|VG|OVG|SG)(?!\w))"
+        ),
+        "Richter",
+    ),
+    (
+        re.compile(
+            r"\b(?:Ri\.|Richter(?:in)?)\sam\s(?:AG|LG|OLG|KG|BGH|VG|OVG|SG)\s(?P<short>a\.\s?D\.)(?=\s[a-z\u00e4\u00f6\u00fc]|[,;)])"
+        ),
+        "au\u00dfer Dienst",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>Mitgl\.\sd\.\s)(?=[A-Z\u00c4\u00d6\u00dc][\w-]+s(?!\w))"),
+        "Mitglied des ",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Fs\.-Sem\.)(?=\s[a-z]|[,;)])"), "Fachsemester"),
+    (re.compile(r"(?<![\d.,])(?!1\s)\d+\s(?P<short>SWS)(?!\w)"), "Semesterwochenstunden"),
+    (re.compile(r"(?:\bStd\.|\bStunde),\s(?P<short>R\.)(?=\s\d)"), "Raum"),
+    (
+        re.compile(
+            r"\b(?:der|zur|die|jeder|erste|letzten?)\s\d{1,2}\.\s(?P<short>Std\.)(?=,|\s[a-z])"
+        ),
+        "Stunde",
+    ),
     # tides, an extension, an invitation and a flat (#3107)
     (re.compile(r"(?<!\w)(?P<short>HW)(?=:?\s\d\d?:\d\d(?!\d))"), "Hochwasser"),
     (re.compile(r"(?<!\w)(?P<short>NW)(?=:?\s\d\d?:\d\d(?!\d))"), "Niedrigwasser"),
@@ -1089,6 +1181,18 @@ _AT_NINE = re.compile(
     r"\b[Uu]m\s(?:[01]?\d|2[0-4])(?P<short>\s?h)"
     r"(?=\s(?:c\.\s?t\.|s\.\s?t\.|im\s(?:HS|H\u00f6rsaal|Saal|Raum))|\sin\s(?:Raum|Saal))"
 )
+# "So., 10 h" (#3108)
+_ON_SUNDAY_AT = re.compile(
+    r"\b(?:(?:Mo|Di|Mi|Do|Fr|Sa|So)\.|(?:Mon|Diens|Donners|Frei|Sams|Sonn)tag|Mittwoch|Sonnabend),\s"
+    r"(?:[01]?\d|2[0-4])(?P<short>\s?h)(?!\w)(?!\s(?:lang|Dauer|Fahrt|Arbeit))"
+)
+_MAINS = re.compile(r"(?<![\w.,])\d+(?P<short>\s?V\s?~)(?![\w~])")
+# "Kl. 10b, 5. Std., R. 204"
+_NTH_LESSON = re.compile(r"(?<=,\s)(?P<short>(?P<n>[1-9]|1[0-2])\.\sStd\.)(?=[,;)])")
+_NTH = (
+    *("erste", "zweite", "dritte", "vierte", "f\u00fcnfte", "sechste", "siebte", "achte"),
+    *("neunte", "zehnte", "elfte", "zw\u00f6lfte"),
+)
 _SENTENCE_ENDS = re.compile(r"\s*\Z|\s+[A-Z\u00c4\u00d6\u00dc]")
 # "1,5T Parameter" (#3103)
 _TRILLIONS = re.compile(
@@ -1192,9 +1296,14 @@ def tonnes(text: str, language: str) -> Iterator[tuple[int, int, str]]:
 
 def amounts_of_a_day(text: str, language: str) -> Iterator[Candidate]:
     """Forms beside a number that the units would take for theirs."""
+    for match in _MAINS.finditer(text):
+        yield _said(match, "short", " Volt Wechselspannung" if language == "de" else " volts AC")
     if language == "de":
-        for match in _AT_NINE.finditer(text):
-            yield _said(match, "short", " Uhr")
+        for pattern in (_AT_NINE, _ON_SUNDAY_AT):
+            for match in pattern.finditer(text):
+                yield _said(match, "short", " Uhr")
+        for match in _NTH_LESSON.finditer(text):
+            yield _said(match, "short", f"{_NTH[int(match['n']) - 1]} Stunde")
         for match in _TRILLIONS.finditer(text):
             whole, comma, broken = match["n"].partition(",")
             number = whole + (f" Komma {' '.join(broken)}" if comma else "")

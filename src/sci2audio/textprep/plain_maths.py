@@ -90,6 +90,11 @@ _FUNCTION_POWER = re.compile(
     rf"{_FUNCTION}(?P<power>[\u00b2\u00b3])"
     r"(?=\s?[\w(])"
 )
+# "t\u00b2/2", "x^2/2": both signs at once, since the line keeps the square from being read (#3108)
+_SQUARE_OVER = re.compile(
+    rf"(?<![\w/.^])(?<!\d\s)(?!m){_DIVIDED}(?P<power>[\u00b2\u00b3]|\^[23])(?P<over>/)"
+    r"(?=\d{1,3}(?![\w/]|[.,]\d))"
+)
 _OPERATOR = re.compile(r"[+\u2212\u00b1\u00b7*/\u2215\u221a^]|\s-\s|[=<>]")
 _LOOK_BRACKET = 120
 _TRANSPOSE = re.compile(r"(?:(?<![\w^*.])[A-Zuvwxyb]|[)\]])(?P<short>\^(?:T|\{T\}))(?![\w^({])")
@@ -161,6 +166,10 @@ def typed_powers(text: str, language: str) -> Iterator[Candidate]:
         number = exponent.lstrip("\u2212-")
         plain = words["power"] + words["minus"] * (number != exponent) + number
         found.append((*match.span("power"), squares.get(exponent) or plain))
+    for match in _SQUARE_OVER.finditer(text):
+        raised = "2" if match["power"] in ("\u00b2", "^2") else "3"
+        said = (squares.get(raised) or words["power"] + raised) + words["over"]
+        found.append((match.start("power"), match.end("over"), said))
     for match in _FUNCTION_POWER.finditer(text):
         raised = "2" if match["power"] == "\u00b2" else "3"
         said = squares.get(raised) or words["power"] + raised

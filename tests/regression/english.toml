@@ -18759,3 +18759,22 @@ expected = [
     "The 4 times 4 matrix is full.",
     "Reverend Brown spoke by 5 out of 12 of the vote.",
 ]
+
+[[case]]
+id = "regularization-antibodies-and-a-fraction-in-an-exponent"
+audit = 0
+issue = 3108
+language = "en"
+goal = "'L2 reg.', an antibody, a drip rate and a patient at a note's start are read, and a fraction in an exponent keeps its square and its line"
+blocks = [
+    { kind = "paragraph", text = "We use L2 reg. and dropout." },
+    { kind = "paragraph", text = "Pr[X ≥ t] ≤ e^{−t²/2} holds." },
+    { kind = "paragraph", text = "Pt. NPO after midnight, IVF @ 75 cc/hr." },
+    { kind = "paragraph", text = "A 1:1000 dilution of anti-GAPDH Ab was used." },
+]
+expected = [
+    "We use L2 regularization and dropout.",
+    "Pr[X greater than or equal to t] less than or equal to e to the power of minus t squared over 2 holds.",
+    "Patient NPO after midnight, IVF at 75 cubic centimetres per hour.",
+    "A 1 to 1000 dilution of anti-GAPDH antibody was used.",
+]
