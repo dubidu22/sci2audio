@@ -1595,7 +1595,7 @@ def _unit_after_quantity(
         single = _single_letter(text[start:stop], first)
         glued = not spaced and not hyphen
         if (
-            (single and glued and not powered)
+            (single and glued and not powered and not _glued_unit(text, number, start, stop, table))
             or (single and not hyphen and _starts_compound(text, start, stop, table.language))
             or _word_not_unit(text, terms, stop, table.language)
             or PERCENT_POINTS.match(text, stop - 1)
@@ -2026,6 +2026,49 @@ def _starts_compound(text: str, start: int, stop: int, language: str) -> bool:
     """True for one letter that starts a compound of its own after a number."""
     pattern = _LETTER_COMPOUND.get(language)
     return stop - start == 1 and pattern is not None and pattern.match(text, start) is not None
+
+
+# "It took 0.2s", "a 5.2V supply", "2h later", "within 30s" (#3034): a letter glued to a number
+# names a part ("Fig. 2h") or a decade ("the 30s") unless the number has a decimal point, or a
+# word beside it tells a time. "0.3g" may be an acceleration, so grams are of something
+_GLUED_OF = re.compile(
+    r"[ \u00a0](?:of|each|per)[ \u00a0](?!(?:the[ \u00a0])?(?:accel|grav|ground))"
+)
+_GLUED_AFTER = {
+    "en": re.compile(
+        r"(?:[ \u00a0-](?:later|earlier|ago|timeouts?|delays?|intervals?|incubations?|exposures?"
+        r"|pulses?|windows?|pauses?|epochs?|long|longer|shorter|apart|at[ \u00a0]\d))(?!\w)"
+    ),
+    "de": re.compile(r"[ \u00a0](?:später|früher|lang|bei[ \u00a0]\d|Pause|Dauer)(?!\w)"),
+}
+_GLUED_BEFORE = {
+    "en": re.compile(
+        r"(?<!\w)(?:[Ww]ithin|[Aa]fter|[Ee]very|took|takes?|lasted|lasts?|lasting|waited|waits?"
+        r"|(?:at|for)[ \u00a0](?:least|most|about|up[ \u00a0]to)"
+        r"|(?P<loose>[Ff]or|[Aa]bout))[ \u00a0]\Z"
+    ),
+    "de": re.compile(
+        r"(?<!\w)(?:[Nn]ach|[Ff]ür|[Aa]lle|[Bb]innen|[Ii]nnerhalb[ \u00a0]von|[Dd]auert(?:e|en)?"
+        r"|[Ss]eit|[Vv]or|[Uu]nter|[Üü]ber|[Mm]indestens|[Hh]öchstens|etwa|rund|ca\.)[ \u00a0]\Z"
+    ),
+}
+_DECADE = re.compile(r"(?:1[5-9]|20)?[1-9]0")
+
+
+def _glued_unit(text: str, number: re.Match[str], start: int, stop: int, table: _Table) -> bool:
+    """True if the one letter glued to `number` is its unit for certain."""
+    letter = text[start:stop]
+    if re.fullmatch(r"\d+[.,]\d+", number.group()):
+        return letter in "shVWL" or (letter == "g" and _GLUED_OF.match(text, stop) is not None)
+    if letter not in "sh" or not number.group().isdecimal():
+        return False
+    if _GLUED_AFTER[table.language].match(text, stop):
+        return True
+    before = _GLUED_BEFORE[table.language].search(text, max(0, number.start() - 20), number.start())
+    if before is None:
+        return False
+    decade = table.language == "en" and letter == "s" and _DECADE.fullmatch(number.group())
+    return not (decade and before["loose"])
 
 
 def _single_letter(printed: str, unit: Unit) -> bool:

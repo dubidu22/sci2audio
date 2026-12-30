@@ -119,6 +119,11 @@ OPERATORS = {
     "⩾": "greater than or equal to",
     "≧": "greater than or equal to",
     "≠": "not equal to",
+    # as a keyboard types them (#3032)
+    ">=": "greater than or equal to",
+    "<=": "less than or equal to",
+    "!=": "not equal to",
+    "==": "equals",
     "\u0338=": "not equal to",  # how PDFs give ≠: a combining long solidus, then "="
     "=\u0338": "not equal to",
     "±": "plus or minus",
@@ -137,10 +142,19 @@ OPERATORS = {
     "∃": "there exists",
     "∇": "nabla",
 }
-_OPERATOR = re.compile("|".join(sorted(map(re.escape, OPERATORS), key=len, reverse=True)))
+# a typed sign is no part of a longer run ("<=>", ">>=", "=="), and "n!= 6" may be a factorial
+_TYPED = {
+    ">=": r"(?<![<>=!-])>=(?![=>])",
+    "<=": r"(?<![<>=!-])<=(?![=>])",
+    "!=": r"(?<=[ \u00a0])!=(?![=>])",
+    "==": r"(?<=[ \u00a0])==(?=[ \u00a0])",
+}
+_OPERATOR = re.compile(
+    "|".join(_TYPED.get(key, re.escape(key)) for key in sorted(OPERATORS, key=len, reverse=True))
+)
 # a sign this step reads counts as a word next to another sign, since after the first run it
 # is one ("x = ≤ 3" reads both, so a second run on the script finds nothing more)
-_SIGNS = "".join(sorted({key[0] for key in OPERATORS} | {"\u0338"}))
+_SIGNS = "".join(sorted({key[0] for key in OPERATORS if key not in _TYPED} | {"\u0338"}))
 # maths symbols that stand for a quantity: increment, nabla, infinity, the empty set, angle
 # brackets
 # ("∆ = 0.88", "W = ⟨A, ⊕⟩", "⟨x⟩ = 1"; #132)

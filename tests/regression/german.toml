@@ -15367,3 +15367,44 @@ expected = [
     "Zimmer 12 ist frei. Nehmen Sie die Ausfahrt 12 der A 9. Es war im Dezember '25 so.",
     "Aufgabe 3 und Übung 12 dauern insgesamt 3 Stunden; der Luftdruck fiel, der Umsatz stieg gegenüber Vorjahr um 5 Prozent.",
 ]
+
+[[case]]
+id = "de-signs-typed-on-a-keyboard"
+audit = 0
+issue = 3032
+language = "de"
+goal = "A typed >=, <= or != is read like the printed sign, on which the voices are silent too (#3032)"
+blocks = [
+    { kind = "paragraph", text = "Der Effekt fehlte (p >= 0,05) bei n >= 3 und x <= 5, also a != b." },
+]
+expected = [
+    "Der Effekt fehlte (p größer oder gleich 0 Komma 0 5) bei n größer oder gleich 3 und x kleiner oder gleich 5, also a ungleich b.",
+]
+
+[[case]]
+id = "de-glued-units-and-year-first-dates"
+audit = 0
+issue = 3034
+language = "de"
+goal = "A unit's one letter glued to a decimal or beside a word of time is read, a year-first date is a date (#3034)"
+blocks = [
+    { kind = "paragraph", text = "Es dauerte 0,2s statt 3,4s, nach 30s erneut und alle 2h. In Abb. 2h steht es." },
+    { kind = "paragraph", text = "Es hat 1–11 Kapitel I Abb." },
+]
+expected = [
+    "Es dauerte 0 Komma 2 Sekunden statt 3 Komma 4 Sekunden, nach 30 Sekunden erneut und alle 2 Stunden. In Abbildung 2h steht es.",
+    "Es hat 1 bis 11 Kapitel 1 Abbildungen.",
+]
+
+[[case]]
+id = "de-a-dash-typed-as-hyphens"
+audit = 0
+issue = 3036
+language = "de"
+goal = "Hyphens typed between words as a dash are read as one (#3036)"
+blocks = [
+    { kind = "paragraph", text = "Die Methode -- wie andere -- scheitert mit --help." },
+]
+expected = [
+    "Die Methode – wie andere – scheitert mit --help.",
+]

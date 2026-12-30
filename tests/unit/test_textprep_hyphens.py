@@ -1151,3 +1151,22 @@ def test_the_patterns_only_ever_keep_a_hyphen_rule_6_would_join(blocks: list[str
             assert edit == without[span]
         else:
             assert "patterns" in edit.reason
+
+
+@pytest.mark.parametrize(
+    ("printed", "spoken"),
+    [
+        ("They develop-\n\u00adment tools.", "They development tools."),
+        ("They develop-\n\u00ad\nment tools.", "They development tools."),
+        ("The pre-\n\u00ad\n5 row.", "The pre-5 row."),
+        ("The x-\n\u00ad\naxis.", "The x-axis."),
+    ],
+)
+def test_a_soft_hyphen_that_starts_the_next_line_hides_no_word(printed: str, spoken: str) -> None:
+    # the Unicode step takes it away, so a second run sees the word right there (#3034)
+    document = make_document([(BlockKind.PARAGRAPH, printed)], "en")
+    first = run_steps(document, StepContext("en"), strict=True)
+    second = run_steps(
+        rebuilt_from_script(document, first.script()), StepContext("en"), strict=True
+    )
+    assert (spoken_text(first.script()), spoken_text(second.script())) == (spoken, spoken)

@@ -77,7 +77,7 @@ _EACH = r"(?:hour|day|night|week|month|year)(?!\w)"
 _JE = r"(?:Stunde|Tag|Nacht|Woche|Monat|Jahr)(?!\w)"
 _ONE_SQUARE = {"ft": "foot", "m": "metre", "mi": "mile", "km": "kilometre", "yd": "yard"}
 _COUNTS = ("two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "few", "several")
-_SIGN_AND_NUMBER = r"[<>\u2264\u2265\u2a7d\u2a7e~\u2248\u00b1\u2213]\s?\.?\d"
+_SIGN_AND_NUMBER = r"(?:[<>]=|[<>\u2264\u2265\u2a7d\u2a7e~\u2248\u00b1\u2213])\s?\.?\d"
 _AFTER_A_COUNT = "|".join(rf"(?<=\b(?i:{count})\s)" for count in _COUNTS)
 # "aged 18+", "50+ countries": two digits or more, as "Ca2+" is a charge (#2862)
 _AND_MORE = (
@@ -1674,7 +1674,8 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
         "folios",
     ),
     (re.compile(rf"(?<!\w){_LEAF}(?P<short>\s?[\u2013-]\s?)(?={_LEAF})"), " to "),
-    (re.compile(r"(?<![\w.])(?P<short>a\.\s?k\.\s?a\.|aka)(?!\w)"), "also known as"),
+    (re.compile(r"(?<![\w.])(?P<short>a\.\s?k\.\s?a\.|aka\.?)(?!\w)"), "also known as"),
+    (re.compile(r"(?<=\d(?:st|nd|rd|th)\s)(?P<short>[Gg]en\.?)(?=\s[a-zA-Z])"), "generation"),
     (re.compile(r"(?<=\()(?P<short>trans\.\s)(?=[A-Z])"), "translated by "),
     # "the #1 cause", "1st-3rd grade" (#2832)
     (re.compile(r"(?<![\w&#/])(?P<short>#)(?=[1-9]\d{0,2}(?![\w.,/-]\w|\w))"), "number "),
@@ -2109,6 +2110,11 @@ _EXTENT = re.compile(
     r"(?<=\d )(?P<short>(?:Abb|Tab)\.)(?!\s?\d)"
     rf"|(?<=\d )(?P<pages>S\.)(?=,? (?:(?:m\.|mit|u\.|und) )?{_COUNTED})"
     rf"|(?<=\d S\. )(?P<with>m\.)(?= {_COUNTED})"
+)
+
+# "11 Kapitel I Abb.": the numeral is read "1", and a second run counts by it (#3034)
+_EXTENT_AFTER_ROMAN = re.compile(
+    r"\d (?:Kapitel|Abschnitt|Teil|Band) [IVXLC]+ (?P<short>(?:Abb|Tab)\.)(?!\s?\d)"
 )
 
 # ... but the number of a power, a source or a label counts nothing: "10 hoch 2 Abb.", "Quelle 1
@@ -5146,6 +5152,27 @@ _ERA_RANGE = re.compile(
 _VERSE_RANGE = re.compile(r"-(?=[1-9]\d{0,2}(?![\d:]|[.,/-]\d|[^\W\d_]))")
 
 
+# "How-to guides -- recipes" (#3036): the voices make no pause for hyphens typed as a dash. Before
+# a date ("0.5.14 -- 2024/12/16", "5 May -- 2024-12-16") a dash would be read "to", so it is a
+# comma
+_TYPED_DASH = re.compile(
+    r"(?<=[^\W_])(?P<date>\s-{2,3})(?=\s(?:19|20)\d\d(?P<by>[-/])\d\d(?P=by)\d\d(?!\d))"
+    r"|(?<=[^\W\d_])[)\]\"'\u201c\u201d\u2019.!?]?(?P<short>\s-{2,3})(?=\s[^\W_])"
+    r"|(?<=\d)[)\]\"%]?(?P<number>\s-{2,3})(?=\s[^\W\d_])"
+)
+
+
+def _typed_dashes(text: str) -> Iterator[ShortForm]:
+    """The dashes typed as two or three hyphens between words, as the dash they stand for."""
+    for match in _TYPED_DASH.finditer(text):
+        for group, words in (("date", ","), ("short", " \u2013"), ("number", " \u2013")):
+            if match[group]:
+                start, end = match.span(group)
+                # the line break after it is a space, or the line-end hyphen rule takes it away
+                broken = text[end] == "\n"
+                yield ShortForm(start, end + broken, words + " " * broken)
+
+
 def _hyphens_read_to(text: str, language: str) -> Iterator[ShortForm]:
     """The hyphens of a range of years before an era and of Bible verses ("John 3:16-18")."""
     words = {"en": " to ", "de": " bis "}[language]
@@ -5354,6 +5381,7 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
         found += _strings(text, language)
         found += _settled_units(text, language)
         found += _hyphens_read_to(text, language)
+        found += _typed_dashes(text)
         for match in _SECTIONS.finditer(text):
             starts = _SENTENCE_START.search(text[max(0, match.start() - 2) : match.start()])
             words = "Paragrafen " if language == "de" else "Sections " if starts else "sections "
@@ -5369,6 +5397,10 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
             ShortForm(*match.span(), _BOOK[match[0]])
             for match in _EXTENT.finditer(text)
             if not _NO_COUNT.search(text, max(0, match.start() - 40), match.start())
+        ]
+        found += [
+            ShortForm(*match.span("short"), _BOOK[match["short"]])
+            for match in _EXTENT_AFTER_ROMAN.finditer(text)
         ]
         found += [
             ShortForm(

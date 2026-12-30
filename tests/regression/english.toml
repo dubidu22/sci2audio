@@ -5834,7 +5834,7 @@ expected = [
     "Some cases, for example less than 3 times and for example greater than 3 times, were left out.",
     "It is greater than 3 times faster.",
     "We have y greater than 3x and (a) less than 3x.",
-    "So A << 3x and A <= 3x.",
+    "So A << 3x and A less than or equal to 3x.",
 ]
 
 [[case]]
@@ -5934,7 +5934,7 @@ expected = [
     "So 3x minus 2 and 3x minus 2 here.",
     "It was 3x minus 2 here.",
     "It was 3 times minus the rest.",
-    "So 3x >= 2, 3x greater than or equal to 2, 3x >y and 3x − y.",
+    "So 3x greater than or equal to 2, 3x greater than or equal to 2, 3x >y and 3x − y.",
 ]
 
 [[case]]
@@ -10990,7 +10990,7 @@ expected = [
     "− →",
     "⇐ ⇒",
     "x is implied by implies y",
-    "<= [1]=>",
+    "less than or equal to [1]=>",
     "⇐.",
 ]
 
@@ -17079,4 +17079,57 @@ expected = [
     "It rained until December '25 and in October '19. The town lies 5 miles southwest of Bath and 3 kilometres northeast of York; SW is a code.",
     "The house has 3 bedrooms and a 12 point Garamond sign. The 2nd Lieutenant left Fort Worth for Point Reyes.",
     "Take 1 tablet three times daily after meals and at bedtime with 1 and a half cups milk after a 5K run.",
+]
+
+[[case]]
+id = "en-signs-typed-on-a-keyboard"
+audit = 0
+issue = 3032
+language = "en"
+goal = "A typed >=, <= or != is read like the printed sign, on which the voices are silent too (#3032)"
+blocks = [
+    { kind = "paragraph", text = "The effect was gone (p >= 0.05) in the n>=3 trials with x <= 5, and a != b." },
+    { kind = "paragraph", text = "It needs Python >=3.9 and gcc >= 7; patients were aged >= 65 y with 0 <= x <= 1." },
+    { kind = "paragraph", text = "Here x == 5, while n!=120, x >>= 2, y <<= 3 and A ==> B are code." },
+]
+expected = [
+    "The effect was gone (p greater than or equal to 0.05) in the n greater than or equal to 3 trials with x less than or equal to 5, and a not equal to b.",
+    "It needs Python greater than or equal to 3.9 and gcc greater than or equal to 7; patients were aged greater than or equal to 65 years with 0 less than or equal to x less than or equal to 1.",
+    "Here x equals 5, while n!=120, x >>= 2, y <<= 3 and A ==> B are code.",
+]
+
+[[case]]
+id = "en-glued-units-year-first-dates-and-generations"
+audit = 0
+issue = 3034
+language = "en"
+goal = "A unit's one letter glued to a decimal or beside a word of time is read, a year-first date is a date (#3034)"
+blocks = [
+    { kind = "paragraph", text = "It took 0.2s instead of 3.4s, with a 30s timeout, 1.5h later and again after 2h." },
+    { kind = "paragraph", text = "Add 0.5g of salt at 5.2V. The peak was 0.35g in Fig. 2h, for 30s music of the 30s and x2s." },
+    { kind = "paragraph", text = "It was released on 2024/12/16 and 2023/02/03; the path 2024/12/16/log and 2024/13/40 stay." },
+    { kind = "paragraph", text = "Noise (aka. defining noise) is a 13th gen. problem of 2nd gen Intel CPUs." },
+]
+expected = [
+    "It took 0.2 seconds instead of 3.4 seconds, with a 30 second timeout, 1.5 hours later and again after 2 hours.",
+    "Add 0.5 grams of salt at 5.2 volts. The peak was 0.35g in Figure 2h, for 30s music of the 30s and x2s.",
+    "It was released on 16 December 2024 and 3 February 2023; the path 2024/12/16/log and 2024/13/40 stay.",
+    "Noise (also known as defining noise) is a 13th generation problem of 2nd generation Intel CPUs.",
+]
+
+[[case]]
+id = "en-a-dash-typed-as-hyphens"
+audit = 0
+issue = 3036
+language = "en"
+goal = "Hyphens typed between words as a dash are read as one (#3036)"
+blocks = [
+    { kind = "paragraph", text = "The method -- like others --- fails (as shown) --\nit never ends." },
+    { kind = "paragraph", text = "Version 0.5.14 -- 2024/12/16 rose by 5% -- a lot." },
+    { kind = "paragraph", text = "Use slugify --help, 5 -- 8 of xn--a, and a--b." },
+]
+expected = [
+    "The method – like others – fails (as shown) – it never ends.",
+    "Version 0 point 5 point 14, 16 December 2024 rose by 5% – a lot.",
+    "Use slugify --help, 5 -- 8 of xn--a, and a--b.",
 ]

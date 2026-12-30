@@ -234,6 +234,17 @@ class LineEndHyphenStep(TextStep):
                         range(hyphen + 1, line_break)
                     ):
                         continue
+                text, starts = block.text, match.end()
+                if text[starts : starts + 1] and not (
+                    text[starts].isalnum() or text[starts].isspace()
+                ):
+                    # what the Unicode step takes from the next line's start hides no word
+                    # there: "develop-", a soft hyphen, "ment" (#3034)
+                    if removed is None:
+                        removed = _removed(block.text, context.language)
+                    while starts in removed:
+                        starts += 1
+                    text = text[: match.end()] + text[starts:]
                 sign_after = False
                 if language == "de" and _SIGN_AFTER.match(block.text, match.end()):
                     if signs is None:
@@ -241,7 +252,7 @@ class LineEndHyphenStep(TextStep):
                     sign_after = match.end() in signs
                 decisions.append(
                     self._decide(
-                        block.text,
+                        text,
                         hyphen,
                         line_break,
                         index,

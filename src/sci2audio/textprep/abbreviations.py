@@ -42,7 +42,8 @@ from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import replace
 from functools import cache
 
-from sci2audio.core import BlockKind, Document, Edit, EditKind, Span
+from sci2audio.core import BlockKind, Document, Edit, EditKind, SourceFormat, Span
+from sci2audio.textprep.boxes import boxes
 from sci2audio.textprep.declension import declined
 from sci2audio.textprep.links import find_links
 from sci2audio.textprep.months import month_readings
@@ -115,11 +116,18 @@ class AbbreviationStep(TextStep):
         run = second_run(self.id, document, context)
         # a page pair goes as a citation where the document cites two editions (D-812)
         editions = run.editions
+        markdown = document.content.source.format is SourceFormat.MARKDOWN
         for view in run.blocks():
             block = view.block
             edits += view.edits(
                 lambda read, index=view.index, block=block: _found(
-                    index, read, context.language, block.kind, block.label, editions=editions
+                    index,
+                    read,
+                    context.language,
+                    block.kind,
+                    block.label,
+                    editions=editions,
+                    tasks=markdown and block.kind is BlockKind.LIST_ITEM,
                 )
             )
         return edits
@@ -246,10 +254,11 @@ def _found(
     past_citations: bool = True,
     past_links: bool = True,
     editions: bool = False,
+    tasks: bool = False,
 ) -> Iterable[Edit]:
     """The step's one finder: its edits in one block's text. Without `past_links` no
     removal is looked past, the citations' included; `editions` is the document's edition
-    signal, which only the step knows (#2094)."""
+    signal, which only the step knows (#2094); `tasks` is true for a Markdown list's item."""
     entries = abbreviations(language)
     if not entries:
         return ()
@@ -261,7 +270,10 @@ def _found(
         _Removals(text, kind, label, language, past_citations, editions) if past_links else None
     )
     step = AbbreviationStep()
-    certain = list(_short_forms(index, text, certain_forms(text, base), any_capital))
+    certain = [
+        *_short_forms(index, text, boxes(text, base, in_a_task_list=tasks), any_capital),
+        *_short_forms(index, text, certain_forms(text, base), any_capital),
+    ]
     # the "Lt." inside "Gen.-Lt." too: edits of one step that overlap make the step fail (#2937)
     sure = [(edit.span.start, edit.span.end) for edit in certain]
     listed = [
@@ -382,6 +394,7 @@ _ERA = re.compile(r"\s(?:BCE?|CE|AD)\b")  # "the 12th c. BC" goes on
 # prepositions, which end no sentence: "Zit. n. Meier", "Institut f. Physik" (#2876)
 _GOES_ON = frozenset(
     {
+        "also known as",
         "f\u00fcr",
         "zitiert nach",
         "Zitiert nach",
