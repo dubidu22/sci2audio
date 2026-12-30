@@ -15244,3 +15244,28 @@ expected = [
     "Etwa 30 Prozent der Patienten kamen, die Patienten wurden befragt.",
     "Siehe Anlage 3 und die Anlage zu § 3, in Anl. zu investieren.",
 ]
+
+[[case]]
+id = "de-quran-verses-scores-and-bars"
+audit = 0
+issue = 3023
+language = "de"
+goal = "A verse with a colon is no ratio, a score is no fraction, and a bar with \"ff.\" is read (#3023)"
+blocks = [
+    { kind = "paragraph", text = "Der Koran (Q 2:255) wird zitiert. In Koran 2:255 steht der Thronvers, Sure 96:1–5 gilt als erste Offenbarung." },
+    { kind = "paragraph", text = "Das Verhältnis war 2:1, und in Gruppe Q lag es bei 3:1." },
+    { kind = "paragraph", text = "Der Schmerz sank von 7/10 auf 3/10. Der Apgar-Wert betrug 9/10, der Schmerzwert lag bei 8/10." },
+    { kind = "paragraph", text = "Die Zufriedenheit lag bei 4,5/5, die Bewertung bei 4/5." },
+    { kind = "paragraph", text = "Etwa 7/10 der Fläche standen unter Wasser, und der Schmerz verschwand bei 4/5 der Gruppe." },
+    { kind = "paragraph", text = "Vgl. T. 33 ff. des ersten Satzes." },
+    { kind = "paragraph", text = "Joh 3:16 ist bekannt. Markus gewann 3:1. Der Film kam auf 4,5/5 Punkte, der Schmerz nahm um 3/10 ab." },
+]
+expected = [
+    "Der Koran (Q 2, 255) wird zitiert. In Koran 2, 255 steht der Thronvers, Sure 96, 1 bis 5 gilt als erste Offenbarung.",
+    "Das Verhältnis war 2 zu 1, und in Gruppe Q lag es bei 3 zu 1.",
+    "Der Schmerz sank von 7 von 10 auf 3 von 10. Der Apgar-Wert betrug 9 von 10, der Schmerzwert lag bei 8 von 10.",
+    "Die Zufriedenheit lag bei 4 Komma 5 von 5, die Bewertung bei 4 von 5.",
+    "Etwa 7 Zehntel der Fläche standen unter Wasser, und der Schmerz verschwand bei 4 Fünftel der Gruppe.",
+    "Vergleiche Takt 33 folgende des ersten Satzes.",
+    "Johannes 3, 16 ist bekannt. Markus gewann 3 zu 1. Der Film kam auf 4 Komma 5 von 5 Punkte, der Schmerz nahm um 3 Zehntel ab.",
+]

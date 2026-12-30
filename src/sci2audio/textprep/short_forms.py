@@ -2160,13 +2160,13 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
     ),
     (
         re.compile(
-            r"\bden\s(?P<short>T\.)(?=\s\d{1,3}(?:[^.;!?]|\bT\.|\d\.(?=\s[a-zS])){0,50}?\b(?:Satz(?:es)?|Oboen?|Fl\u00f6ten?|Horn|H\u00f6rner|Klarinetten?|Fagott|Trompeten?|Pauken?|Celli|Bratschen?|Violinen?)(?!\w))"
+            r"\bden\s(?P<short>T\.)(?=\s\d{1,3}(?:[^.;!?]|\bT\.|\bff?\.|\d\.(?=\s[a-zS])){0,50}?\b(?:Satz(?:es)?|Oboen?|Fl\u00f6ten?|Horn|H\u00f6rner|Klarinetten?|Fagott|Trompeten?|Pauken?|Celli|Bratschen?|Violinen?)(?!\w))"
         ),
         "Takten",
     ),
     (
         re.compile(
-            r"(?<!\bden\s)(?<![\w.])(?P<short>T\.)(?=\s\d{1,3}(?:[^.;!?]|\bT\.|\d\.(?=\s[a-zS])){0,50}?\b(?:Satz(?:es)?|Oboen?|Fl\u00f6ten?|Horn|H\u00f6rner|Klarinetten?|Fagott|Trompeten?|Pauken?|Celli|Bratschen?|Violinen?)(?!\w))"
+            r"(?<!\bden\s)(?<![\w.])(?P<short>T\.)(?=\s\d{1,3}(?:[^.;!?]|\bT\.|\bff?\.|\d\.(?=\s[a-zS])){0,50}?\b(?:Satz(?:es)?|Oboen?|Fl\u00f6ten?|Horn|H\u00f6rner|Klarinetten?|Fagott|Trompeten?|Pauken?|Celli|Bratschen?|Violinen?)(?!\w))"
         ),
         "Takt",
     ),

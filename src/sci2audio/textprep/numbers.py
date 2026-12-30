@@ -137,7 +137,7 @@ from sci2audio.textprep.readings import (
     words_of,
 )
 from sci2audio.textprep.rulers import rulers_en
-from sci2audio.textprep.slash_pairs import slash_pair
+from sci2audio.textprep.slash_pairs import decimal_scores, slash_pair
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 from sci2audio.textprep.wording import footnote_word
 from sci2audio.textprep.wordlists import region_of, sentence_openers
@@ -702,6 +702,7 @@ def find_numbers(
                 *lab_amounts(text, "en"),
                 *short_amounts_en(text),
                 *verse_candidates(text, "en"),
+                *decimal_scores(text, "en"),
                 *bracket_ranges(text, RANGE_TO_EN),
                 *fraction_powers(text, "en", words("en").signs["^"]),
                 *list_dots(text, "en"),

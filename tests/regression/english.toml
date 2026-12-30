@@ -16942,3 +16942,28 @@ expected = [
     "The Gini coefficient and the coefficients of variation rose within days.",
     "In Act 3, Scene 2, line 56, and Act 4, scene 1, he speaks, as in Act III, not in Act IIX, scene ii.",
 ]
+
+[[case]]
+id = "en-quran-verses-and-scores"
+audit = 0
+issue = 3023
+language = "en"
+goal = "A verse of the Qur'an or the Mishnah is no ratio and a score is no fraction (#3023)"
+blocks = [
+    { kind = "paragraph", text = "The Qur'an says so (Q. 2:255). See Q 4:34 and Q 9:5–7 for the debate, and the Mishnah (m. Ber. 1:1; m. Avot 2:4)." },
+    { kind = "paragraph", text = "The ratio was 2:1 in the ink, and group Q had 3:1." },
+    { kind = "paragraph", text = "Pain fell from 7/10 to 3/10. The pain score was 8/10 at rest, and pain (VAS 6/10) persisted." },
+    { kind = "paragraph", text = "The Apgar score was 9/10. She rated the course 4/5. The satisfaction rating was 4.5/5." },
+    { kind = "paragraph", text = "Muscle strength was 4/5 in both legs, and the team won 9/10 games." },
+    { kind = "paragraph", text = "About 7/10 of the area was flooded, and pain was gone in 4/5 of the group." },
+    { kind = "paragraph", text = "Pain (NRS) was 7/10 (SD 2/10); scores of 4.5/5 and 4.7/5 were given, and pain rose by 3/10." },
+]
+expected = [
+    "The Qur'an says so (Q. 2, 255). See Q 4, 34 and Q 9, 5 to 7 for the debate, and the Mishnah (m. Ber. 1, 1; m. Avot 2, 4).",
+    "The ratio was 2 to 1 in the ink, and group Q had 3 to 1.",
+    "Pain fell from 7 out of 10 to 3 out of 10. The pain score was 8 out of 10 at rest, and pain (VAS 6 out of 10) persisted.",
+    "The Apgar score was 9 out of 10. She rated the course 4 out of 5. The satisfaction rating was 4.5 out of 5.",
+    "Muscle strength was 4 out of 5 in both legs, and the team won 9 out of 10 games.",
+    "About 7 tenths of the area was flooded, and pain was gone in 4 fifths of the group.",
+    "Pain (NRS) was 7 out of 10 (SD 2 out of 10); scores of 4.5 out of 5 and 4.7 out of 5 were given, and pain rose by 3 tenths.",
+]

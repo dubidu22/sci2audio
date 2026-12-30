@@ -48,13 +48,63 @@ _EVEN = re.compile(
 )
 _COUNTED = re.compile(
     r" (?:patients?|participants?|subjects?|children|women|men|animals?|mice|rats|cases?|trials?"
-    r"|studies|samples?|respondents|students|cells|eyes|runs|questions|items|points|days|nights|sessions|visits)(?!\w)"
+    r"|studies|samples?|respondents|students|cells|eyes|runs|questions|items|points|days|nights|sessions|visits"
+    r"|games|matches|races|shots|attempts|teams|schools|countries|plots|sites|tests|experiments|papers|articles)(?!\w)"
     r"| on (?:the|a|an|this) (?:[\w-]+ ){0,2}scale(?!\w)| score(?!\w)"
     r"| \(\d{1,3}(?:\.\d+)? ?%\)"
 )
 _SCORED = re.compile(
     r"(?<!\w)(?:scor(?:e|es|ed|ing)(?: of)?|rat(?:ed|ing)(?: of)?)(?: only)? \Z", re.IGNORECASE
 )
+# "Pain fell from 7/10 to 3/10", "muscle strength was 4/5": a score, not a part of something
+# ("in 4/5 of the group"), after a word for one in the same sentence (#3023)
+_SCALE = (5, 7, 10)
+_SCORE_NAMED = re.compile(
+    r"(?<!\w)(?:[Ss]cor(?:e|es|ed|ing)|[Rr]at(?:ed|ings?)|VAS|NRS|Apgar|[Pp]ain"
+    r"|(?:[Mm]uscle|[Mm]otor)\s(?:strength|power))(?!\w)(?:[^.;!?\n]|\.(?=\d)){0,60}"
+    r"(?<!\bby\s)(?<!\bon\s)(?<!\bthe\s)(?<!\banother\s)\Z"
+)
+_AFTER_A_SCORE = re.compile(
+    r"\Z|[.,;:!?)\]]|\s[(\[]|\s(?:at|on|in|to|and|or|vs|versus|after|before|by|during|with|without"
+    r"|for|from|when|while|as|but|than|overall|compared|was|were|is|are|had|have|each)(?!\w)"
+)
+
+
+def _is_a_score(text: str, match: re.Match[str]) -> bool:
+    before = text[max(0, match.start() - 80) : match.start()]
+    return (
+        int(match["d"]) in _SCALE
+        and _AFTER_A_SCORE.match(text, match.end()) is not None
+        and _SCORE_NAMED.search(before) is not None
+    )
+
+
+_DECIMAL_SCORE = re.compile(r"(?<![\w.,/])\d\.\d{1,2}(?P<slash>/)(?:5|7|10)(?!\w|[.,/]\d)")
+_DECIMAL_SCORE_DE = re.compile(
+    r"(?<![\w.,/])(?P<whole>\d),(?P<rest>\d{1,2})/(?=(?:5|7|10)(?!\w|[.,/]\d))"
+)
+
+
+def decimal_scores(text: str, language: str) -> list[Candidate]:
+    """ "a rating of 4.5/5" as "4.5 out of 5", "4,5/5" as "4 Komma 5 von 5" (#3023)."""
+    found = []
+    if language == "en":
+        for match in _DECIMAL_SCORE.finditer(text):
+            before = text[max(0, match.start() - 80) : match.start()]
+            if _AFTER_A_SCORE.match(text, match.end()) and _SCORE_NAMED.search(before):
+                reason = f'"{match[0]}" read as "{match[0].replace("/", " out of ")}"'
+                found.append(Candidate(*match.span("slash"), " out of ", reason))
+        return found
+    for match in _DECIMAL_SCORE_DE.finditer(text):
+        before = text[max(0, match.start() - 80) : match.start()]
+        scale = _SCALE_DE.match(text, match.end())
+        if scale and (
+            _POINTS_DE.match(text, scale.end())
+            or (not _NO_SCORE_AFTER_DE.match(text, scale.end()) and _SCORE_NAMED_DE.search(before))
+        ):
+            said = f"{match['whole']} Komma {' '.join(match['rest'])} von "
+            found.append(Candidate(*match.span(), said, f'"{match[0]}" read as "{said}"'))
+    return found
 
 
 # "90% (9/10)", "90 Prozent (9/10)": the count behind a percentage (#2812)
@@ -88,7 +138,12 @@ def slash_pair(text: str, match: re.Match[str]) -> list[Candidate] | None:
         _EVEN.match(text, match.end()) or (n == 7 and _BOMBINGS.match(text, match.end()))
     ):
         return [Candidate(slash, slash + 1, " ", f'"{match[0]}" read as "{n} {d}"')]
-    if _COUNTED.match(text, match.end()) or _SCORED.search(before) or _of_a_share(text, match):
+    if (
+        _COUNTED.match(text, match.end())
+        or _SCORED.search(before)
+        or _of_a_share(text, match)
+        or _is_a_score(text, match)
+    ):
         return [Candidate(slash, slash + 1, " out of ", f'"{match[0]}" read as "{n} out of {d}"')]
     return None
 
@@ -117,11 +172,37 @@ _COUNTED_DE = re.compile(
     r"|Proband(?:inn)?en|Teilnehmer(?:n|innen)?|Kindern?|Frauen|Männern?|Fällen?|Proben|Studien"
     r"|Tieren?|Mäusen?|Ratten|Versuchen?|Fragen|Aufgaben|Zellen|Augen)(?!\w)"
 )
+# "Der Schmerz sank von 7/10 auf 3/10", not "bei 4/5 der Gruppe" (#3023)
+_SCORE_NAMED_DE = re.compile(
+    r"(?<!\w)(?:Score|Schmerz\w*|Apgar(?:-\w+)?|VAS|NRS|Zufriedenheit|Bewertung(?:en)?|bewertete?n?"
+    r"|Muskelkraft|Kraftgrad)(?!\w)(?:[^.;!?\n]|\.(?=\d)){0,60}(?<!\bum\s)(?<!\bam\s)(?<!\bdie\s)\Z"
+)
+_NO_SCORE_AFTER_DE = re.compile(
+    r"[%\w\u00b0/]|\s(?:[%\u00b0A-Z\u00c4\u00d6\u00dc]"
+    r"|(?:der|des|aller|davon|dieser|von|mehr|weniger|h\u00f6her|niedriger)(?!\w))"
+)
+
+
+_SCALE_DE = re.compile(r"5|7|10")
+_POINTS_DE = re.compile(r"\s(?:Punkten?|Sternen?)(?!\w)")
+
+
+def _is_a_score_de(text: str, match: re.Match[str]) -> bool:
+    before = text[max(0, match.start() - 80) : match.start()]
+    return (
+        int(match["d"]) in _SCALE
+        and _NO_SCORE_AFTER_DE.match(text, match.end()) is None
+        and _SCORE_NAMED_DE.search(before) is not None
+    )
 
 
 def pair_unit_de(text: str, match: re.Match[str]) -> list[Candidate] | None:
     """The unit after the German pair `match`, "110/230 V", or None if it is a fraction."""
-    counted = _COUNTED_DE.match(text, match.end()) or _of_a_share(text, match)
+    counted = (
+        _COUNTED_DE.match(text, match.end())
+        or _of_a_share(text, match)
+        or _is_a_score_de(text, match)
+    )
     if counted and match[0] != "1/2":
         slash = match.end("n")
         said = f'"{match[0]}" read as "{match["n"]} von {match["d"]}"'
