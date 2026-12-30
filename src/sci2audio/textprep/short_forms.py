@@ -4726,6 +4726,11 @@ _DEPENDING = re.compile(r"(?<![\w-])[\w-]+-(?P<short>abh\.\s)(?=[A-Z\u00c4\u00d6
 _SMALL_DAYS = re.compile(
     r"(?<![\w.])(?<!\bbis\s)(?:mo|di|mi|do|fr|sa)\.(?:,\s(?:di|mi|do|fr|sa)\.)*\s(?:u\.|und|oder|bis)\s(?:di|mi|do|fr|sa|so)\.(?!\w)"
 )
+# "di.\u2013fr.", "au\u00dfer mo." (#3070)
+_FROM_DAY_TO_DAY = re.compile(
+    r"(?<![\w.])(?P<first>(?:mo|di|mi|do|fr|sa)\.)(?:\s?[\u2013-]\s?)(?P<last>(?:di|mi|do|fr|sa|so)\.)(?!\w)"
+)
+_BUT_ON_A_DAY = re.compile(r"\b[Aa]u\u00dfer\s(?P<day>(?:mo|di|mi|do|fr|sa|so)\.)(?!\w)")
 _ON_DAYS = {
     **{"mo.": "montags", "di.": "dienstags", "mi.": "mittwochs", "do.": "donnerstags"},
     **{"fr.": "freitags", "sa.": "samstags", "so.": "sonntags"},
@@ -5304,6 +5309,11 @@ _LARGEST_WORDS = {"max": "maximale", "min": "minimale"}
 _OF_YEARS = re.compile(
     r"(?<![\w.,/-])(?P<age>\d{1,3}-?)(?P<short>(?:j|j\u00e4hr)\.\s)(?=[A-Z\u00c4\u00d6\u00dc][a-z])"
 )
+# "die Rendite 10-j. Anleihen": of several, a genitive without its article (#3070)
+_OF_THE_AGED = re.compile(
+    r"\b(?:Rendite|Zins(?:en|s\u00e4tze|satz)?|Kurse?|Anteil|Zahl|Gruppe|Betreuung|Entwicklung"
+    r"|Behandlung|Verhalten|Eltern|Mutter|M\u00fctter|Versorgung|Leistung(?:en)?)\s\Z"
+)
 _NOT_SIGNIFICANT = re.compile(
     r"(?<![\w.])(?P<short>n\.\s?s\.\s)(?=(?:Effekte?n?|Unterschiede?n?|Ergebnisse?n?|Trends?"
     r"|Korrelation(?:en)?|Interaktion(?:en)?|Zusammenh[aä]nge?n?|Anstieg|Abnahme|Zunahme)(?!\w))"
@@ -5448,6 +5458,12 @@ _BREATHS = re.compile(
 )
 
 
+def _aged(text: str, match: re.Match[str]) -> str:
+    if _OF_THE_AGED.search(text, max(0, match.start() - 40), match.start()):
+        return "j\u00e4hriger"
+    return declined("j\u00e4hrige", text, match.start("age"), match.end("short") - 1)
+
+
 def certain_forms(text: str, language: str) -> Iterator[ShortForm]:
     """The short forms read before the word list's own reading of them, in text order."""
     if language not in ("en", "de"):
@@ -5529,10 +5545,7 @@ def certain_forms(text: str, language: str) -> Iterator[ShortForm]:
             for match in _SPECIAL.finditer(text)
         )
         found += (
-            ShortForm(
-                *match.span("short"),
-                declined("j\u00e4hrige", text, match.start("age"), match.end("short") - 1) + " ",
-            )
+            ShortForm(*match.span("short"), _aged(text, match) + " ")
             for match in _OF_YEARS.finditer(text)
         )
         found += (
@@ -5871,6 +5884,14 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
             ShortForm(pair.start() + day.start(), pair.start() + day.end(), _ON_DAYS[day[0]])
             for pair in _SMALL_DAYS.finditer(text)
             for day in re.finditer(r"(?:mo|di|mi|do|fr|sa|so)\.", pair[0])
+        ]
+        found += [
+            ShortForm(*match.span(), f"{_ON_DAYS[match['first']]} bis {_ON_DAYS[match['last']]}")
+            for match in _FROM_DAY_TO_DAY.finditer(text)
+        ]
+        found += [
+            ShortForm(*match.span("day"), _ON_DAYS[match["day"]])
+            for match in _BUT_ON_A_DAY.finditer(text)
         ]
         found += _bynames(text)
         found += [ShortForm(*m.span(), "im Sinne der") for m in _IN_THE_SENSE.finditer(text)]

@@ -17873,7 +17873,7 @@ blocks = [
     { kind = "paragraph", runs = ["They took vitamin C", { sup = "2" }, " daily, as group A", { sup = "3" }, " did (see above)", { sup = "4" }, " before."] },
 ]
 expected = [
-    "Its original runtime is O(N cubed|N| cubed + the size of N to the power of 4), where N is the length.",
+    "Its original runtime is O(N cubed times the size of N cubed + the size of N to the power of 4), where N is the length.",
     "We know that E equals mc squared and x squared + y squared equals r squared.",
     "The model reached an R squared of 0.91, and (x + y) squared is never negative.",
     "They took vitamin C2 daily, as group A3 did (see above)4 before.",
@@ -18102,4 +18102,61 @@ blocks = [
 expected = [
     "The cost is 3k squared + 1 here.",
     "It has 3 thousand parameters.",
+]
+
+[[case]]
+id = "clock-times-in-a-list"
+audit = 0
+issue = 3070
+language = "en"
+goal = "A timetable's times stay times, and a list of ratios stays one (#3070)"
+blocks = [
+    { kind = "paragraph", text = "The bus leaves at 7:05, 7:35 and 8:05." },
+    { kind = "paragraph", text = "Trains run at 9:15, 9:45, 10:15." },
+    { kind = "paragraph", text = "Ratios of 1:10, 1:20 and 1:50 were used." },
+]
+expected = [
+    "The bus leaves at 7:05, 7:35 and 8:05.",
+    "Trains run at 9:15, 9:45, 10:15.",
+    "Ratios of 1 to 10, 1 to 20 and 1 to 50 were used.",
+]
+
+[[case]]
+id = "sizes-side-by-side"
+audit = 0
+issue = 3070
+language = "en"
+goal = "Sizes in bars are said beside a factor and each other, and before what they count (#3070)"
+blocks = [
+    { kind = "paragraph", text = "Dijkstra runs in O(|V||E|) time, or in O(n|V|)." },
+    { kind = "paragraph", text = "The cost is O(|V|²|E|) here." },
+    { kind = "paragraph", text = "Let G be a graph with |V| vertices and |E| edges." },
+    { kind = "paragraph", text = "The cardinality |A| = 3 holds for a graph of size |V| = 10." },
+]
+expected = [
+    "Dijkstra runs in O(the size of V times the size of E) time, or in O(n times the size of V).",
+    "The cost is O(the size of V squared times the size of E) here.",
+    "Let G be a graph with V vertices and E edges.",
+    "The cardinality of A equals 3 holds for a graph of size V equals 10.",
+]
+
+[[case]]
+id = "cards-sizes-and-frames"
+audit = 0
+issue = 3070
+language = "en"
+goal = "A card's last month, a row of sizes and a picture's rate (#3070)"
+blocks = [
+    { kind = "paragraph", text = "The card expires 03/27, and the offer expires 3/27 at noon." },
+    { kind = "paragraph", text = "Exp. 03/27 is printed on the card." },
+    { kind = "paragraph", text = "Choose 8 GB/16 GB/32 GB of memory at 60 fps/1080p." },
+    { kind = "paragraph", text = "The perf/W and perf/$ are better." },
+    { kind = "paragraph", text = "A 6 ft. 2 in. man came in." },
+]
+expected = [
+    "The card expires March 2027, and the offer expires March 27 at noon.",
+    "Expires March 2027 is printed on the card.",
+    "Choose 8 gigabytes, 16 gigabytes, 32 gigabytes of memory at 60 frames per second, 1080p.",
+    "The performance per watt and performance per dollar are better.",
+    "A 6 foot 2 inch man came in.",
 ]

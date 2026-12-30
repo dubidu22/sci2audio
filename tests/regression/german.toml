@@ -15824,7 +15824,7 @@ expected = [
     "Pro Portion zirka 450 Kilokalorien, 12 Gramm Eiweiß, 20 Gramm Fett, 50 Gramm Kohlenhydrate.",
     "Der FCB gewann 3 zu 1 (2 zu 0) durch Tore in der 12., 34. und 90.+2 Minute.",
     "54-jährige Pat. m. Zustand nach Myokardinfarkt und arterielle Hypertonie, Verdacht auf LE.",
-    "Die Rendite 10-jährige Bundesanleihen fiel um 5 Basispunkte auf 2 Komma 1 2 Prozent.",
+    "Die Rendite 10-jähriger Bundesanleihen fiel um 5 Basispunkte auf 2 Komma 1 2 Prozent.",
     "Offenbarung 21, 1 bis 4 und 1 Korinther 13, 4 bis 7 wurden im Gottesdienst gelesen.",
     "Psalm 23; vergleiche Jesaja 40, 11 und Johannes 10, 11 bis 16.",
 ]
@@ -16137,4 +16137,44 @@ blocks = [
 expected = [
     "Der Aufwand ist 3k Quadrat + 1 hier.",
     "Es hat 3 Tausend Parameter und 5 Tausend Quadratmeter.",
+]
+
+[[case]]
+id = "de-uhrzeiten-in-einer-reihe"
+audit = 0
+issue = 3070
+language = "de"
+goal = "Uhrzeiten eines Fahrplans und Verdünnungen (#3070)"
+blocks = [
+    { kind = "paragraph", text = "Der Bus fährt um 7:05, 7:35 und 8:05." },
+    { kind = "paragraph", text = "Züge fahren 9:15, 9:45, 10:15 ab." },
+    { kind = "paragraph", text = "Verdünnungen von 1:10, 1:20 und 1:50." },
+]
+expected = [
+    "Der Bus fährt um 7 Uhr 5, 7 Uhr 35 und 8 Uhr 5.",
+    "Züge fahren 9 Uhr 15, 9 Uhr 45, 10 Uhr 15 ab.",
+    "Verdünnungen von 1 zu 10, 1 zu 20 und 1 zu 50.",
+]
+
+[[case]]
+id = "de-hu-einladung-und-wochentage"
+audit = 0
+issue = 3070
+language = "de"
+goal = "Hauptuntersuchung, Einladung, Wochentage und Mengen in Strichen (#3070)"
+blocks = [
+    { kind = "paragraph", text = "EZ 05/98, HU 03/27, 120.000 km." },
+    { kind = "paragraph", text = "Einladung z. Geburtstag, Bericht z. Lage der Nation." },
+    { kind = "paragraph", text = "Der Kurs läuft v. 3.–5. Mai, v. Mo. bis Fr. ab 9 Uhr." },
+    { kind = "paragraph", text = "Geöffnet di.–fr. 9–17 Uhr, außer mo. auch abends." },
+    { kind = "paragraph", text = "Die Rendite 10-j. Anleihen stieg." },
+    { kind = "paragraph", text = "Der Algorithmus läuft in O(|V||E|) Zeit." },
+]
+expected = [
+    "EZ Mai 19 hundert 98, HU März 2027, 120000 Kilometer.",
+    "Einladung zum Geburtstag, Bericht zur Lage der Nation.",
+    "Der Kurs läuft vom dritten bis fünften Mai, von Montag bis Freitag ab 9 Uhr.",
+    "Geöffnet dienstags bis freitags 9 bis 17 Uhr, außer montags auch abends.",
+    "Die Rendite 10-jähriger Anleihen stieg.",
+    "Der Algorithmus läuft in O(Größe von V mal Größe von E) Zeit.",
 ]

@@ -19,6 +19,7 @@ _WORDS = {
         "norm": "the {0}norm of ",
         "value": "the absolute value of ",
         "size": "the size of ",
+        "times": " times the size of ",
         "squared": " squared",
         "given": " given ",
         "such": " such that ",
@@ -51,6 +52,7 @@ _WORDS = {
         "norm": "{0}Norm von ",
         "value": "Betrag von ",
         "size": "Gr\u00f6\u00dfe von ",
+        "times": " mal Gr\u00f6\u00dfe von ",
         "squared": " Quadrat",
         "given": " gegeben ",
         "such": " mit ",
@@ -141,11 +143,38 @@ _REST = rf"(?:\s?[\u2212+*-]\s?[\w{_LOW}()^.]{{1,12}}){{0,3}}"
 _OPENED = r"(?<![\w|\]}\u27e9])(?P<open>\|)"
 _CLOSED = r"(?P<close>\|)(?P<power>[\u00b2\u00b3\u2074-\u2079])?(?![\w|\u27e8\u27e9])"
 _VALUE = re.compile(rf"{_OPENED}(?=(?:[\u2212-]?{_ONE}{_REST}|[\u2212-]\d[\d.,]*){_CLOSED})")
-_SIZE = re.compile(rf"{_OPENED}(?=[A-Z][\w{_LOW}]?{_CLOSED})")
-_OF_A_SIZE = re.compile(
-    r"(?i:\b(?:sizes?|cardinalit\w+|number of|length|anzahl|gr\u00f6\u00dfe|l\u00e4nge)\b)"
-    r"|M\u00e4chtigkeit|\bO\("
+_ONE_SIZE = rf"\|[A-Z\u0393-\u03a9][\w{_LOW}]?\|[\u00b2\u00b3\u2074-\u2079]?"
+# one size, or a product of them beside its factor: "O(|V||E|)", "O(n|V|)", "2|E|" (#3070)
+_SIZES = re.compile(
+    rf"(?<![\w|\]}}\u27e9])(?P<factor>[a-zA-Z0-9]{{0,2}}[\u00b2\u00b3\u2074-\u2079]?)"
+    rf"(?P<sizes>(?:{_ONE_SIZE})+)(?![\w|\u27e8\u27e9])"
 )
+_BAR = re.compile(r"\|")
+_OF_A_SIZE = re.compile(
+    r"(?i:\b(?:sizes?|cardinalit\w+|number\s(?:of|(?=\|))|length|anzahl|gr\u00f6\u00dfe|l\u00e4nge"
+    r"|vertices|edges|nodes|states|knoten|kanten|zust\u00e4nde)(?!\w))"
+    r"|M\u00e4chtigkeit|(?<!\w)[O\u0398\u03a9]\("
+)
+_OF_A_DETERMINANT = re.compile(r"(?i:determinant|matri(?:x|ces|zen))")
+# "the cardinality |A|" is the cardinality of A, "a graph of size |V|" one of size V
+_SIZE_NAMED = {
+    "en": re.compile(
+        r"(?P<of>\b(?:of|with)\s(?:\w+\s)?)?\b(?:size|cardinality|length|number|count)\s\Z"
+    ),
+    "de": re.compile(
+        r"(?P<of>\b(?:der|mit)\s)?\b(?:Gr\u00f6\u00dfe|M\u00e4chtigkeit|L\u00e4nge|Anzahl|Zahl)\s\Z"
+    ),
+}
+# "a graph with |V| vertices" has V vertices
+_COUNTED = re.compile(
+    r"\s(?:vertices|nodes|edges|elements|states|symbols|tokens|words|items|samples|points|classes"
+    r"|features|users|actions|Knoten|Kanten|Elementen?|Zust\u00e4nden?|Symbolen?|Klassen"
+    r"|W\u00f6rtern?|Punkten?)(?!\w)"
+)
+_OF_WHAT = {
+    "en": re.compile(r"\sof\s"),
+    "de": re.compile(r"\s(?:de[rs]|von|aller)\s"),
+}
 _SENTENCE = re.compile(r"[.!?]\s+(?=[A-Z\u00c4\u00d6\u00dc])")
 _GIVEN = re.compile(
     rf"(?<!\w)(?:(?:Pr?|[pqEHI\u03c0\u2119\ud835\udd3c]|Var|Cov)[\w{_LOW}]?\s?[(\[]"
@@ -340,22 +369,42 @@ def _norms(text: str, language: str) -> Iterator[ShortForm]:
 
 def _bars(text: str, language: str) -> Iterator[ShortForm]:
     words = _WORDS[language]
-    values = list(_VALUE.finditer(text))
-    if _SIZE.search(text):
+    if _SIZES.search(text):
         start = 0
         for stop in (*(end.end() for end in _SENTENCE.finditer(text)), len(text)):
-            if _OF_A_SIZE.search(text, start, stop):
-                values += _SIZE.finditer(text, start, stop)
+            if _OF_A_SIZE.search(text, start, stop) and not (
+                _OF_A_DETERMINANT.search(text, start, stop)
+            ):
+                for match in _SIZES.finditer(text, start, stop):
+                    yield from _sizes(text, match, language)
             start = stop
-    for match in values:
-        kind = "size" if match.re is _SIZE else "value"
-        yield _once(text, *match.span("open"), words[kind], language)
+    for match in _VALUE.finditer(text):
+        yield _once(text, *match.span("open"), words["value"], language)
         # its power is the numbers step's ("|N|\u00b3", `closed_powers`)
         yield ShortForm(*match.span("close"), "")
     for match in _GIVEN.finditer(text):
         yield ShortForm(*match.span("bar" if match["bar"] else "spaced"), words["given"])
     for match in _SUCH_THAT.finditer(text):
         yield ShortForm(*match.span("bar" if match["bar"] else "colon"), words["such"])
+
+
+def _sizes(text: str, match: re.Match[str], language: str) -> Iterator[ShortForm]:
+    words = _WORDS[language]
+    bars = [bar.start() for bar in _BAR.finditer(text, *match.span("sizes"))]
+    counts = len(bars) == 2 and _COUNTED.match(text, match.end()) is not None
+    for opened, closed in zip(bars[::2], bars[1::2], strict=True):
+        if counts:
+            said = " " if opened > match.start() else ""
+        elif opened > match.start():
+            said = words["times"]
+        elif named := _SIZE_NAMED[language].search(text, max(0, opened - 32), opened):
+            told = named["of"] or _OF_WHAT[language].match(text, match.end())
+            said = "" if told else words["of"].lstrip()
+        else:
+            said = words["size"]
+        yield ShortForm(opened, opened + 1, said)
+        # its power is the numbers step's ("|N|\u00b3", `closed_powers`)
+        yield ShortForm(closed, closed + 1, "")
 
 
 def numbered_maths(text: str, language: str) -> Iterator[Candidate]:

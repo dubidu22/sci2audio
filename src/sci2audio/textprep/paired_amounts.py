@@ -1,4 +1,4 @@
-"""Two amounts of different things over a slash, as data sheets print them (#3052): "8 cores/16
+"""Amounts of different things over a slash, as data sheets print them (#3052): "8 cores/16
 threads", "5V/2A", "16GB/512GB". The voices drop the slash, and the units step reads no unit
 that is glued to one, so "2A" and "512GB" stayed as printed.
 
@@ -61,30 +61,44 @@ _THINGS = {
     "en": "cores?|threads?|nodes?|sockets?|lanes?|slots?|[CGNT]PUs?|vCPUs?|sets?|reps?",
     "de": "Kerne?|Threads?|Knoten|Sockel|Lanes|[CGNT]PUs?|S\u00e4tze|Wiederholungen",
 }
-_COUNT = r"\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d{1,2})?"
+_COUNT = r"(?:\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d{1,2})?)"
 
 
-def _pattern(language: str) -> re.Pattern[str]:
+# "60 fps/1080p", "1080p/60 fps": a picture's lines have no unit to say (#3070)
+_LINES = re.compile(
+    r"(?<![\w.,/:-])(?:(?P<fps>\d{2,3})[ \u00a0]?fps[ \u00a0]?/[ \u00a0]?(?P<lines>\d{3,4}p|[48]K)"
+    r"|(?P<first>\d{3,4}p|[48]K)[ \u00a0]?/[ \u00a0]?(?P<rate>\d{2,3})[ \u00a0]?fps)(?![\w/-])"
+)
+
+
+def _patterns(language: str) -> tuple[re.Pattern[str], re.Pattern[str]]:
+    """A row of two to six amounts, and one amount of it."""
     units = "|".join(sorted(map(re.escape, _UNITS[language]), key=len, reverse=True))
-    one = rf"(?:{units}|{_THINGS[language]})"
-    return re.compile(
-        rf"(?<![\w.,/:^\u2010-\u2015\u2212-])(?P<a>{_COUNT})[ \u00a0]?(?P<of_a>{one})"
-        rf"[ \u00a0]?/[ \u00a0]?(?P<b>{_COUNT})[ \u00a0]?(?P<of_b>{one})(?![\w/^\u00b2\u00b3-])"
+    amount = rf"{_COUNT}[ \u00a0]?(?:{units}|{_THINGS[language]})"
+    row = re.compile(
+        rf"(?<![\w.,/:^\u2010-\u2015\u2212-]){amount}(?:[ \u00a0]?/[ \u00a0]?{amount}){{1,5}}"
+        r"(?![\w/^\u00b2\u00b3-])"
     )
+    return row, re.compile(rf"(?P<count>{_COUNT})[ \u00a0]?(?P<unit>{units}|{_THINGS[language]})")
 
 
-_PAIR = {language: _pattern(language) for language in _UNITS}
+_AMOUNTS = {language: _patterns(language) for language in _UNITS}
 
 
 def paired_amounts(text: str, language: str) -> Iterator[Candidate]:
-    """Each such pair in `text`, said as two amounts with a comma between them."""
-    for match in _PAIR[language].finditer(text):
+    """Each such row of amounts in `text`, said with a comma between them."""
+    row, single = _AMOUNTS[language]
+    for match in row.finditer(text):
         one = before_a_noun(text, match.start(), match.end())
-        first, second = (
-            f"{_said(match[count], language)} {_name(match[unit], match[count], language, one)}"
-            for count, unit in (("a", "of_a"), ("b", "of_b"))
+        words = ", ".join(
+            f"{_said(amount['count'], language)} "
+            f"{_name(amount['unit'], amount['count'], language, one)}"
+            for amount in single.finditer(match[0])
         )
-        words = f"{first}, {second}"
+        yield Candidate(*match.span(), words, f'"{match[0]}" read as "{words}"')
+    for match in _LINES.finditer(text) if "fps" in text else ():
+        rate = f"{match['fps'] or match['rate']} {_UNITS[language]['fps'][1]}"
+        words = f"{rate}, {match['lines']}" if match["fps"] else f"{match['first']}, {rate}"
         yield Candidate(*match.span(), words, f'"{match[0]}" read as "{words}"')
 
 

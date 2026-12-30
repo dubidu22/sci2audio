@@ -250,9 +250,62 @@ GERMAN: tuple[Rule, ...] = (
 
 # read before the word list, whose reading would win
 CERTAIN_ENGLISH: tuple[Rule, ...] = (
+    # a card's or a medicine's last month: "Exp. 03/27" (#3070)
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>(?:Exp|EXP)\.?:?)(?=\s(?:0[1-9]|1[0-2])/(?:20)?[2-4]\d(?![\w/]))"
+        ),
+        "Expires",
+    ),
+    (re.compile(r"(?<![\w/])(?P<short>perf/(?:W(?:att)?|watt))(?!\w)"), "performance per watt"),
+    (re.compile(r"(?<![\w/])(?P<short>perf/\$)(?!\w)"), "performance per dollar"),
     (re.compile(rf"{_PATIENT}(?P<short>c/o)(?=\s)"), "complaining of"),
 )
+# "Einladung z. Geburtstag", "Bericht z. Lage der Nation": the end of a noun tells its gender
+_TO_THE = {
+    "zum ": (
+        "tag|fest|protokoll|gebrauch|zwecke?|thema|film|buch|antrag|vertrag|gesetz|schutz|preis"
+        "|bahnhof|jubil\u00e4um|abschluss|abschied|abitur|ende|wechsel|teil|vergleich|verkauf"
+        "|verzehr|mitnehmen|stand|text|bericht|einsatz|fr\u00fchst\u00fcck|essen|wohl|download"
+        "|projekt|problem|unterricht|konzert|spiel|werk|roman|artikel|beitrag"
+    ),
+    "zur ": (
+        "hochzeit|lage|rechnung|verf\u00fcgung|kenntnis|information|unterschrift|taufe"
+        "|konfirmation|kommunion|geburt|er\u00f6ffnung|einf\u00fchrung|ansicht|anlage|frage|person"
+        "|sache|geschichte|probe|miete|erinnerung|abholung|vorlage|wahl|sitzung|pr\u00fcfung"
+        "|arbeit|schule|kirche|anmeldung|bestellung|reise|fahrt|ausstellung|theorie|studie|methode"
+    ),
+}
+_DAY_SHORT = r"(?:Mo|Di|Mi|Do|Fr|Sa|So)(?:\.|(?=\s))"
+
 CERTAIN_GERMAN: tuple[Rule, ...] = (
+    *(
+        (
+            re.compile(
+                rf"(?<=\w\s)(?P<short>z\.\s)(?=[A-Z\u00c4\u00d6\u00dc])(?=\w*?(?i:{nouns})(?!\w))"
+            ),
+            words,
+        )
+        for words, nouns in _TO_THE.items()
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>Bj\.)(?=:?\s(?:\d{1,2}/\d{2,4}|(?:19|20)\d\d)(?!\d))"),
+        "Baujahr",
+    ),
+    # "v. 3.\u20135. Mai", "v. Mo. bis Fr."
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>v\.\s)(?=\d{1,2}\.(?:\s?[\u2013-]\s?|\s(?:bis|und)\s)\d{1,2}\.\s?"
+            r"(?:\d{1,2}\.|Jan|Feb|M\u00e4r|Apr|Mai|Jun|Jul|Aug|Sep|Okt|Nov|Dez))"
+        ),
+        "vom ",
+    ),
+    (
+        re.compile(
+            rf"(?<![\w.])(?P<short>v\.\s)(?={_DAY_SHORT}\s?(?:[\u2013-]|bis)\s?{_DAY_SHORT})"
+        ),
+        "von ",
+    ),
     (re.compile(r"\d\s(?:h|Uhr)\s(?P<short>s\.\s?t\.)(?!\w)"), "sine tempore"),
     (
         re.compile(rf"{_TRAIN}[^.;:!?]{{0,50}}\b(?:auf|von|an|am|zu)\s(?P<short>Gl\.)(?=\s\d)"),

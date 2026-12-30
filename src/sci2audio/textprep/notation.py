@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from functools import cache
 
 from sci2audio.core import Edit, EditKind, Span
+from sci2audio.textprep.clock_lists import clock_lists
 from sci2audio.textprep.verses import read_pair, verses
 from sci2audio.textprep.wordlists import abbreviations, opens_sentence, units
 
@@ -1698,6 +1699,9 @@ def _number_before_x(text: str, start: int) -> int | None:
 
 
 def _is_time(text: str, match: re.Match[str]) -> bool:
+    listed = clock_lists(text, "en").get(match.start("a"))
+    if listed is not None:
+        return listed
     hours, minutes = match["a"], match["b"]
     if not (hours.isdigit() and minutes.isdigit() and len(minutes) == 2):
         return False
