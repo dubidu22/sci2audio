@@ -43,7 +43,13 @@ from sci2audio.voices import espeak as espeak_module
 from sci2audio.voices import kokoro_engine as kokoro_module
 from sci2audio.voices.download import german_dir
 from sci2audio.voices.kokoro_german import GermanPipeline
-from sci2audio.voices.letters import known_letters, plain_letters
+from sci2audio.voices.letters import (
+    ENGLISH_GREEK,
+    GERMAN_GREEK,
+    greek_apart,
+    known_letters,
+    plain_letters,
+)
 
 
 def request(text: str, voice: str = DEFAULT_VOICE, **parameters: object) -> SynthesisRequest:
@@ -178,6 +184,50 @@ def test_a_letter_no_voice_knows_is_spoken_as_the_one_it_knows(printed: str, spo
     assert known_letters(printed) == spoken
     assert len(spoken) == len(printed)
     assert known_letters(spoken) == spoken
+
+
+@pytest.mark.parametrize(
+    ("printed", "english", "german"),
+    [
+        ("The ΔH and Δt.", "The Δ H and Δ t.", "The Delta H and Delta t."),
+        ("2πr", "2π r", "2 Pi r"),
+        ("αβ and αβγ", "α β and α β γ", "Alpha Beta and Alpha Beta Gamma"),
+        ("ΔΔG", "Δ Δ G", "Delta Delta G"),
+        ("NFκB, TNFα, Aβ42", "NF κ B, TNF α, A β42", "NF Kappa B, TNF Alpha, A Beta 42"),
+        ("β1, η², χ, Ω", "β1, η², chi, Ω", "Beta 1, Eta², Chi, Omega"),
+        ("α-Helix, β's", "α-Helix, β's", "Alpha-Helix, Beta's"),
+        ("µ = 5 and 5 µF", "μ = 5 and 5 µF", "Mü = 5 and 5 µF"),
+        # Greek words stay, their short ones too
+        ("λόγος, ΛΟΓΟΣ and και", "λόγος, ΛΟΓΟΣ and και", "λόγος, ΛΟΓΟΣ and και"),
+        ("ο λόγος με το νερό", "ο λόγος με το νερό", "ο λόγος με το νερό"),
+        ("no Greek at all", "no Greek at all", "no Greek at all"),
+    ],
+)
+def test_a_greek_letter_is_set_apart_from_another_letter(
+    printed: str, english: str, german: str
+) -> None:
+    """#3100: "ΔH" was said "delta" and "2πr" "two pier"; in German "β" was "vita"."""
+    assert greek_apart(printed, ENGLISH_GREEK) == english
+    assert greek_apart(printed, GERMAN_GREEK) == german
+    assert greek_apart(english, ENGLISH_GREEK) == english
+    assert greek_apart(german, GERMAN_GREEK) == german
+
+
+def test_both_voices_get_greek_letters_apart(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    factory = FakeFactory()
+    session = make_fake_engine(tmp_path, monkeypatch, factory).createSession()
+    session.synthesize(request("where ΔH holds.", DEFAULT_VOICE))
+    assert factory.pipelines["a"].calls[-1]["text"] == "where Δ H holds."
+    asked: list[str] = []
+
+    def g2p(text: str) -> tuple[str, None]:
+        asked.append(text)
+        return "a", None
+
+    GermanPipeline(model=SimpleNamespace(vocab={"a": 1}), g2p=g2p).sounds("mit ΔH und β.")
+    assert asked == ["mit Delta H und Beta."]
 
 
 @pytest.mark.parametrize(
