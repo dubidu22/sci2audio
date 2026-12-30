@@ -2959,11 +2959,11 @@ goal = "'UAbs.', 'Fa.' and 'e. V.' end no sentence before what follows them (D-7
 language = "de"
 blocks = [{ kind = "paragraph", text = "Das regelt Art. 6 Abs. 1 UAbs. 1 lit. f DSGVO. Der Brief ging an die Fa. Schmidt in Köln. Digitalcourage e. V. hat dabei geholfen." }]
 expected = [
-    "Das regelt Artikel 6 Absatz 1 Unterabsatz 1 Buchstabe f DSGVO. Der Brief ging an die Fa. Schmidt in Köln. Digitalcourage e. V. hat dabei geholfen.",
+    "Das regelt Artikel 6 Absatz 1 Unterabsatz 1 Buchstabe f DSGVO. Der Brief ging an die Firma Schmidt in Köln. Digitalcourage e. V. hat dabei geholfen.",
 ]
 utterances = [
     "Das regelt Artikel 6 Absatz 1 Unterabsatz 1 Buchstabe f DSGVO.",
-    "Der Brief ging an die Fa. Schmidt in Köln.",
+    "Der Brief ging an die Firma Schmidt in Köln.",
     "Digitalcourage e. V. hat dabei geholfen.",
 ]
 
@@ -15291,4 +15291,33 @@ expected = [
     "König Ludwig der Zweite ließ das Schloss bauen, Königin Luise starb früh, und Kaiser Karl der Fünfte dankte ab. Er wog 80 Kg. Danach nahm er ab.",
     "Die Kette hatte 12 Fäden pro Zentimeter, der Schuss 10 Fäden pro Zentimeter.",
     "Kaiser Franz Joseph der Erste regierte. Ein 27 Zoll-Monitor stand dort, und er sagte \"Raum 12\" -Ende.",
+]
+
+[[case]]
+id = "de-inventory-floors-companies-and-people"
+audit = 0
+issue = 3026
+language = "de"
+goal = "An inventory number is one number, no range; a municipality's compound is no \"gemäß\"; floors, companies, bills and inhabitants are read (#3026)"
+blocks = [
+    { kind = "paragraph", text = "Das Gerät (Inv.-Nr. 12-345) fehlt, siehe Nr. 12-14." },
+    { kind = "paragraph", text = "Das Gem.-Gebiet umfasst 12 qkm, der Gem.-Rat tagte, und gem. § 5 galt das." },
+    { kind = "paragraph", text = "Die 1. Ps. Sg. und die 3. Pers. Pl. sind belegt." },
+    { kind = "paragraph", text = "Die Entfernung betrug 12 km Luftl. nach Norden." },
+    { kind = "paragraph", text = "Das Haus hat 3 OG und 1 UG, das andere 1 OG und 2 UG." },
+    { kind = "paragraph", text = "Eine Stadt mit 3.400 Ew. liegt dort; sie hat 3.400 Ew. und wächst." },
+    { kind = "paragraph", text = "Die Fa. Müller lieferte lt. Rg. Nr. 12, und die Rev. des Kl. wurde zugelassen." },
+    { kind = "paragraph", text = "Der Zins stieg um 25 Bp. auf 3 %. Das Fragment hatte 25 Bp. Länge." },
+    { kind = "paragraph", text = "Ein Stab mit 12 mm Ø wurde benutzt." },
+]
+expected = [
+    "Das Gerät (Inventarnummer 12-345) fehlt, siehe Nummer 12 bis 14.",
+    "Das Gemeinde-Gebiet umfasst 12 Quadratkilometer, der Gemeinde-Rat tagte, und gemäß § 5 galt das.",
+    "Die erste Person Singular und die dritte Person Plural sind belegt.",
+    "Die Entfernung betrug 12 Kilometer Luftlinie nach Norden.",
+    "Das Haus hat 3 Obergeschosse und 1 Untergeschoss, das andere 1 Obergeschoss und 2 Untergeschosse.",
+    "Eine Stadt mit 3400 Einwohnern liegt dort; sie hat 3400 Einwohner und wächst.",
+    "Die Firma Müller lieferte laut Rechnung Nummer 12, und die Revision des Klägers wurde zugelassen.",
+    "Der Zins stieg um 25 Basispunkte auf 3 Prozent. Das Fragment hatte 25 Bp. Länge.",
+    "Ein Stab mit 12 Millimeter Durchmesser wurde benutzt.",
 ]

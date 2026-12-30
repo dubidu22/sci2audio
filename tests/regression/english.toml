@@ -15625,7 +15625,7 @@ expected = [
     "See article 5 clause 2 of the Act.",
     "See paragraphs 3 to 5.",
     "It has registration no. 12345.",
-    "The 33 centilitres bottle and 5 centilitres of rum.",
+    "The 33 centilitre bottle and 5 centilitres of rum.",
     "The bottle holds 33 centilitres. It is full.",
     "It was given subcutaneously and intravenously twice.",
     "It was given intravenously. Then he slept.",
@@ -16989,4 +16989,29 @@ expected = [
     "The theme returns in bars 5 to 8 on G sharp 4, and F sharp 7 resolves to B flat. The key of B flat major is not X♭.",
     "Oak planks of 2 inches times 4 inches times 8 feet were joined to a 2 inch-pipe, 8 feet high and 12 feet 6 inches long. The gauge was 28 stitches times 36 rows. She drifted 200 nautical miles per day past a 6' + 2' long wall.",
     "The temple dates to the 5th century BCE and was fired at circa 900 degrees Celsius over a length of circa 12 kilometres. Add a. 3 grams, b. 4 grams and c. 5 grams.",
+]
+
+[[case]]
+id = "en-laws-parts-points-and-bars"
+audit = 0
+issue = 3026
+language = "en"
+goal = "A law's and a case's number is one number, no range; short forms of law, finance and engineering are read; a unit before a thing is read in the singular, and \"bar\" after a length is the thing, no pressure (#3026)"
+blocks = [
+    { kind = "paragraph", text = "The Act (Pub. L. 111-148) was signed, as Public Law 94-142 and P.L. 104-191 were. Case no. 12-345 was filed; see cases nos. 12-14. In this case no. 5 won." },
+    { kind = "paragraph", text = "He appealed under Fed. R. Civ. P. 12(b)(6) and Fed. R. Evid. 702. See 28 C.F.R. pt. 35, supra n. 14 and ibid., n. 9. A sample of n. 14 was lost." },
+    { kind = "paragraph", text = "The court heard App. no. 5029/71 in 1978." },
+    { kind = "paragraph", text = "The index fell by 120 pts, and accuracy rose (+2.3 pts). We saw 120 pts in the clinic, and lost 12 pts to follow-up." },
+    { kind = "paragraph", text = "Columns stood at 6 m c/c, with bars of 16 mm Ø at 150 mm c/c. A 32-ch coil was used." },
+    { kind = "paragraph", text = "The 5 cm bar marks it, two 12 mm bars broke, and every 12 mm rod held. The tank held 12 bar, and the 5 cm were lost." },
+    { kind = "paragraph", text = "We filled 50 mL tubes and the 5 cm plate over the 12 h light cycle. The 5 mL were removed, and 5 mL samples followed. After 5 min samples were taken; at 5 cm plates were placed." },
+]
+expected = [
+    "The Act (Public Law 111-148) was signed, as Public Law 94-142 and Public Law 104-191 were. Case number 12-345 was filed; see cases numbers 12 to 14. In this case no. 5 won.",
+    "He appealed under Federal Rule of Civil Procedure 12(b)(6) and Federal Rule of Evidence 702. See 28 C.F.R. part 35, supra note 14 and ibid., note 9. A sample of n. 14 was lost.",
+    "The court heard Application number 5029/71 in 1978.",
+    "The index fell by 120 points, and accuracy rose (+2.3 points). We saw 120 pts in the clinic, and lost 12 pts to follow-up.",
+    "Columns stood at 6 metres centre to centre, with bars of 16 millimetres diameter at 150 millimetres centre to centre. A 32-channel coil was used.",
+    "The 5 centimetre bar marks it, two 12 millimetre bars broke, and every 12 millimetre rod held. The tank held 12 bars, and the 5 centimetres were lost.",
+    "We filled 50 millilitre tubes and the 5 centimetre plate over the 12 hour light cycle. The 5 millilitres were removed, and 5 millilitre samples followed. After 5 minutes samples were taken; at 5 centimetres plates were placed.",
 ]

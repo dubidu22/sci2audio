@@ -658,8 +658,14 @@ def outside_glued_runs(
     return kept
 
 
-# "Case No. 19-1392": a year and a running number, no range (#2828)
-_CASE_NUMBER = re.compile(r"(?<!\w)No\.\s\d\d-\d{3,5}(?![\w-])")
+# "Case No. 19-1392": a year and a running number, no range (#2828); "Pub. L. 111-148": a
+# Congress and its law (#3026)
+_CASE_NUMBER = re.compile(
+    r"(?:(?<!\w)No\.\s|\b[Cc]ase\s(?:no\.|[Nn]umber)\s|\b[Dd]ocket\s(?:no\.|[Nn]umber)\s)"
+    r"\d\d-\d{3,5}(?![\w-])"
+    r"|(?:\bPub\.\s?L\.|\bP\.\s?L\.|\bPublic\sLaw)\s(?:(?:[Nn]o\.|[Nn]umber)\s)?"
+    r"\d{2,3}-\d{1,3}(?![\w-])"
+)
 
 
 # "6-4, 3-6, 7-5" and "3-6 7-6(5) 6-4": a row of scores if one of its pairs falls (#2930)

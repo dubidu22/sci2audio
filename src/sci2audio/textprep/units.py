@@ -1603,6 +1603,11 @@ def _unit_after_quantity(
                 (hyphen and table.words.hyphen_singular)
                 or _after_article(text, number.start(), table)
                 or (table.language == "en" and _A_RACE.match(text, stop) is not None)
+                or (
+                    table.language == "en"
+                    and len(terms) == 1
+                    and _before_a_thing(text, number.start(), stop, first.singular)
+                )
             )
             one = _exactly_one(text, number)
             plural = not attributive and not one
@@ -1691,6 +1696,41 @@ _YEARS_FILLED = re.compile(
 # "5;11 J.": years and months, which the abbreviations step reads (#2986)
 _OF_A_CHILD = re.compile(r"(?<=\d);\d\d?\sJ\.")
 
+
+# "the 5 cm bar", "50 mL tubes", "the 12 h light cycle": a thing after a unit, which is said in
+# the singular then; a time only before a word for a span, since "after 5 min samples were
+# taken" says how long, and none right after "at 5 cm", "within", "to" or "by" (#3026)
+_THING = re.compile(
+    r"\s(?:thick\s|long\s|wide\s|steel\s|glass\s|plastic\s|copper\s|light\s|dark\s)?"
+    r"(?:bar|rod|plate|tube|pipe|wire|cable|slab|beam|disc|disk|block|cube|sphere|bead|needle"
+    r"|syringe|flask|vial|bottle|beaker|cuvette|column|filter|pellet|aliquot|sample|tablet"
+    r"|capsule|scanner|magnet|objective|slice|hole|board|plank|nail|screw|bolt|mirror|laser"
+    r"|particle|nanoparticle|voxel|lamp|bulb|battery|dish|lens)(?:s|es)?(?!\w)"
+)
+_SPAN = re.compile(
+    r"\s(?:(?:light|dark|light/dark|light-dark|incubation|recovery|exposure|time)\s)?"
+    r"(?:cycle|interval|period|window|shift|incubation|half-life)s?(?!\w)"
+)
+_HOW_FAR = frozenset(("at", "within", "to", "by", "after", "than"))
+_TIMES = frozenset(
+    ("second", "minute", "hour", "day", "week", "month", "year", "millisecond", "microsecond")
+)
+
+
+def _before_a_thing(text: str, start: int, stop: int, unit: str) -> bool:
+    """True where the quantity from `start` to `stop` says which thing follows: "two 12 mm
+    bars"."""
+    if unit in _TIMES:
+        return _SPAN.match(text, stop) is not None
+    if _THING.match(text, stop) is None:
+        return False
+    word = _WORD_BEFORE.search(text, max(0, start - 24), start)
+    return word is None or word.group(1).lower() not in _HOW_FAR
+
+
+# "a 12 mm bar": a rod, no pressure; "83 cm\u00b3 bar" is one (#3026)
+_A_BAR = re.compile(r"\sbars?(?![\w/\u00b7\u22c5^])")
+_LENGTHS = frozenset(("metre", "centimetre", "millimetre", "micrometre", "nanometre", "inch"))
 
 # "the 4 \u00d7 100 m relay", "the 10 m platform" (#2988)
 _A_RACE = re.compile(
@@ -2166,6 +2206,14 @@ def _joined_terms(text: str, first: _Term, end: int, table: _Table) -> tuple[lis
             terms.append(term)
             continue
         if joint not in "/\u00b7\u22c5 ":
+            break
+        if (
+            table.language == "en"
+            and len(terms) == 1
+            and first.power == 1
+            and first.unit.singular in _LENGTHS
+            and _A_BAR.match(text, end)
+        ):
             break
         found = _term(text, end + 1, table, first=False, per=joint == "/")
         if found is None:

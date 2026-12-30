@@ -338,6 +338,54 @@ _A_WORD_OF_IT = (
     r"(?P<short>{name}\.)(?=\s(?!(?:and|or|of|is|was|by|in|at|to|from|long|north|south)(?!\w))[a-z])"
 )
 _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
+    # law, finance and engineering (#3026)
+    (re.compile(r"(?<![\w.])(?P<short>Pub\.\s?L\.)(?=\s(?:No\.\s)?\d{2,3}-\d)"), "Public Law"),
+    (re.compile(r"(?<![\w.])(?P<short>P\.\s?L\.)(?=\s(?:No\.\s)?\d{2,3}-\d)"), "Public Law"),
+    (
+        re.compile(
+            r"(?<!\bthis\s)(?<!\bthat\s)(?<!\bany\s)(?<!\beach\s)(?<!\bwhich\s)(?<!\bevery\s)(?<!\beither\s)"
+            r"\b[Cc]ase\s(?P<short>no\.)(?=\s\d)"
+        ),
+        "number",
+    ),
+    (re.compile(r"\b[Cc]ases\s(?P<short>nos\.)(?=\s\d)"), "numbers"),
+    (
+        re.compile(r"(?<![\w.])(?P<short>App(?:l)?\.\s[Nn]os?\.)(?=\s\d+/\d\d)"),
+        "Application number",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>Fed\.\s?R\.\s?Civ\.\s?P\.)(?=\s\d)"),
+        "Federal Rule of Civil Procedure",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>Fed\.\s?R\.\s?Crim\.\s?P\.)(?=\s\d)"),
+        "Federal Rule of Criminal Procedure",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>Fed\.\s?R\.\s?Evid\.)(?=\s\d)"),
+        "Federal Rule of Evidence",
+    ),
+    (re.compile(r"\bC\.\s?F\.\s?R\.\s(?P<short>pt\.)(?=\s\d)"), "part"),
+    (re.compile(r"\bC\.\s?F\.\s?R\.\s(?P<short>pts\.)(?=\s\d)"), "parts"),
+    (
+        re.compile(
+            r"\b(?:[Ss]upra|[Ii]nfra|[Ii]bid\.,?|[Oo]p\.\s?cit\.,?)\s(?P<short>n\.)(?=\s\d)"
+        ),
+        "note",
+    ),
+    (
+        re.compile(
+            r"\b(?:by|gained|shed)\s\d[\d,]*(?:\.\d+)?\s(?P<short>pts)(?=[,;)]|\s[a-z]|\.(?:\s|\Z))"
+        ),
+        "points",
+    ),
+    (re.compile(r"[+\u2212-]\d+(?:\.\d+)?\s(?P<short>pts)(?!\w)"), "points"),
+    (re.compile(r"\d\s?m{1,2}\s(?P<short>c/c)(?!\w)"), "centre to centre"),
+    (re.compile(r"\d\s?mm\s(?P<short>\u00d8)(?![\w\d])"), "diameter"),
+    (
+        re.compile(r"(?<=\d)(?P<short>-ch)(?=\s(?:coil|array|head|receive|system|EEG|probe))"),
+        "-channel",
+    ),
     # shipping, music, crafts and history (#3024)
     (re.compile(r"(?<=\d\s)(?P<short>nmi)(?![\w/])"), "nautical miles"),
     (re.compile(r"(?<=\d\s)(?P<short>nmi/d(?:ay)?)(?!\w)"), "nautical miles per day"),
@@ -2008,6 +2056,28 @@ _TENSES = (
     ("Fut", "Futur"),
 )
 _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
+    # law, housing, places and engineering (#3026)
+    (re.compile(r"(?<=\d\.\s)(?P<short>Ps\.\s)(?=(?:Sg|Pl)\.|Singular|Plural)"), "Person "),
+    (re.compile(r"\d\.\sPs\.\s(?P<short>Sg\.)(?!\w)"), "Singular"),
+    (re.compile(r"\d\.\sPs\.\s(?P<short>Pl\.)(?!\w)"), "Plural"),
+    (re.compile(r"\bk?m\s(?P<short>Luftl\.)(?!\w)"), "Luftlinie"),
+    (re.compile(r"(?<![\w.,])1\s(?P<short>OG)(?!\w)"), "Obergeschoss"),
+    (re.compile(r"(?<![\w.,])1\s(?P<short>UG)(?!\w)"), "Untergeschoss"),
+    (re.compile(r"(?<![\w.,])[2-9]\s(?P<short>OG)(?!\w)"), "Obergeschosse"),
+    (re.compile(r"(?<![\w.,])[2-9]\s(?P<short>UG)(?!\w)"), "Untergeschosse"),
+    (re.compile(r"\b(?:[Dd]ie|[Dd]er|[Ee]iner?)\s(?P<short>Fa\.\s)(?=[A-ZÄÖÜ][a-zäöü])"), "Firma "),
+    (re.compile(r"(?<![\w.])(?P<short>Rg\.\s)(?=(?:Nr\.|Nummer)\s\d)"), "Rechnung "),
+    (
+        re.compile(
+            r"\b(?:[Dd]ie|[Dd]er|[Ee]iner?)\s(?P<short>Rev\.\s)(?=(?:des|der|wurde|war|ist|hat)\s)"
+        ),
+        "Revision ",
+    ),
+    (
+        re.compile(r"\bum\s\d+\s(?P<short>Bp\.)(?=\s(?:auf|über|unter|höher|niedriger)\s)"),
+        "Basispunkte",
+    ),
+    (re.compile(r"\d\s?mm\s(?P<short>\u00d8)(?![\w\d])"), "Durchmesser"),
     # shipping, nursing, music, crafts and history (#3024)
     (
         re.compile(
@@ -3956,6 +4026,13 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
     ),
     # people counted, a time, and how a drug is given (#2772)
     (re.compile(r"(?:(?<=\d\s)|(?<=Mio\.\s)|(?<=Millionen\s))(?P<short>Einw\.)"), "Einwohner"),
+    (
+        re.compile(
+            r"\b(?:mit|von|bei)\s(?:(?:rund|etwa|ca\.|knapp|über|fast)\s)?\d[\d.]*"
+            r"(?P<short>\sEw\.|\sEinw\.|\sEW(?![\w/]))"
+        ),
+        " Einwohnern",
+    ),
     (re.compile(r"(?<![\w.])(?P<short>gg\.)(?=\s\d{1,2}(?:[:.]\d\d)?\sUhr)"), "gegen"),
     (re.compile(rf"(?<![\w.])(?P<short>i\.\s?v\.){_NO_LONGER}(?!\s{_A_NAME})"), "intravenös"),
     (
@@ -4381,6 +4458,12 @@ _BEFORE_THE_LIST = (
     (
         re.compile(r"\b(?:als|ein|von)\s(?P<short>hist\.\sPr\u00e4s\.)(?!\w)"),
         "historisches Pr\u00e4sens",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>Gem\.)(?=-[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc])"
+        ),
+        "Gemeinde",
     ),
     # a parish, no "gem\u00e4\u00df" (#2941)
     (

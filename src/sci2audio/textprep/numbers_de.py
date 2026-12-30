@@ -3202,6 +3202,8 @@ _FILE_LABEL = re.compile(
     r"\b(?:Az\.|Aktenzeichen)(?:\s+lautet)?\s*:?\s*(?P<token>[^\s;,()]*\d[^\s;,()]*?)"
     r"(?=[.:]?(?:[\s;,()]|\Z))"
 )
+# "Inv.-Nr. 12-345": a museum's or an owner's number for one thing (#3026)
+_INVENTORY = re.compile(r"\b(?:Inv\.-Nr\.|Inventarnummer)\s?(?P<token>\d+-\d+)(?![\w-])")
 _FILE_AFTER = re.compile(r"\s*" + _FILE_SHAPE)
 
 
@@ -3215,7 +3217,8 @@ def _file_numbers(text: str) -> list[tuple[int, int]]:
         for match in _FILE_LABEL.finditer(text)
         if match.start("token") not in starts
     ]
-    return sorted(shaped + labelled)
+    owned = [match.span("token") for match in _INVENTORY.finditer(text)]
+    return sorted(shaped + labelled + owned)
 
 
 def _outside(found: list[Candidate], kept: list[tuple[int, int]]) -> list[Candidate]:
