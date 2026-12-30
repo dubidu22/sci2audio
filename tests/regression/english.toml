@@ -17989,3 +17989,22 @@ expected = [
     "Charles Darwin (born 12 February 1809; died 19 April 1882) wrote on barnacles.",
     "Marie Curie (born 7 November 1867, died 4 July 1934) won twice.",
 ]
+
+[[case]]
+id = "powers-before-a-letter"
+audit = 0
+issue = 3060
+language = "en"
+goal = "A power with a letter or an index glued after it is said (#3060); a unit's stays the unit's"
+blocks = [
+    { kind = "paragraph", text = "The surface z = x²y has a slope of 3x²y + 2." },
+    { kind = "paragraph", text = "The variance σ²ₓ = 2 and R²adj = 0.5 are given." },
+    { kind = "paragraph", text = "The I²C bus moves 5 W/m²K." },
+    { kind = "paragraph", text = "It takes n²log n steps, or log²n." },
+]
+expected = [
+    "The surface z equals x squared y has a slope of 3x squared y + 2.",
+    "The variance σ squared x equals 2 and R squared adj equals 0.5 are given.",
+    "The I squared C bus moves 5 watts per square metre per kelvin.",
+    "It takes n squared log n steps, or log squared n.",
+]

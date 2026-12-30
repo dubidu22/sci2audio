@@ -2829,6 +2829,9 @@ def _powers(text: str, plain: str) -> list[Candidate]:
     for match in closed_powers(text):
         exponent = "".join(SUPER_DIGIT[c] for c in match["exp"])
         words = _letter_power(exponent) or f" hoch {exponent}"
+        if text[match.end("exp") : match.end("exp") + 1].isalnum():
+            # "x\u00b3m" is "x hoch drei m": "3 m" would be metres on a second run
+            words = f" hoch {_ONES[int(exponent)]} " if words[-1:].isdigit() else f"{words} "
         reason = f'power "{match.group()}" read with "{words.strip()}"'
         found.append((Candidate(*match.span("exp"), words, reason), None))
     for match in _CARET.finditer(plain):
@@ -2908,7 +2911,7 @@ def _powers(text: str, plain: str) -> list[Candidate]:
             and _DASH_DIGIT.match(text, c.end)
             and not _DASH_RANGE.match(text, c.end)
         )
-        and not _unit_left_alone(text, c.end)
+        and (c.replacement.endswith(" ") or not _unit_left_alone(text, c.end))
         # "× 10-2 x1": "hoch minus 2 x1" would read "mal" on a second run ("x^2 x^2" is read)
         and not (c.replacement[-1:].isdigit() and _x_left_alone(text, c.end))
         and (

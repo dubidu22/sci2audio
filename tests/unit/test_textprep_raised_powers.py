@@ -138,3 +138,19 @@ def test_a_macron_after_a_line_break_is_read(printed: str, english: str, german:
     """#3061: the second run read the mark, the first left it."""
     assert runs(printed, "en") == (english, english)
     assert runs(printed, "de") == (german, german)
+
+
+@pytest.mark.parametrize(
+    ("text", "exponents"),
+    [
+        ("x\u00b2y", ["\u00b2"]),
+        ("3x\u00b2y\u00b3z", ["\u00b2", "\u00b3"]),
+        ("\u03c3\u00b2\u2093", ["\u00b2"]),
+        ("W/m\u00b2K", []),
+        ("5 A\u00b2s", []),
+        ("H\u00b2O", []),
+        ("Smith\u00b2a", []),
+    ],
+)
+def test_a_power_before_a_letter_is_no_units(text, exponents):
+    assert [match["exp"] for match in closed_powers(text)] == exponents

@@ -1296,6 +1296,10 @@ def _powers(text: str, plain: str, x_read: Callable[[str, int], bool]) -> list[C
     for match in closed_powers(text):
         start, end = match.span("exp")
         words = _power_words("".join(SUPER_DIGIT[c] for c in match["exp"]))
+        if text[end : end + 1].isalnum():
+            # "x\u2074m" is "x to the power of four m": "4 m" would be metres on a second run
+            digit = words[-1:]
+            words = f"{words[:-1]}{_DIGIT_WORDS[int(digit)] if digit.isdigit() else digit} "
         reason = f'power "{match.group()}" read with "{words.strip()}"'
         found.append((Candidate(start, end, words, reason), None))
     for match in _CARET.finditer(plain):
@@ -1432,6 +1436,9 @@ def _power_said_before() -> re.Pattern[str]:
 
 def _letter_power(exponent: str) -> str | None:
     return {"2": " squared", "3": " cubed"}.get(exponent)
+
+
+_DIGIT_WORDS = ("", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
 
 
 def _power_words(exponent: str) -> str:

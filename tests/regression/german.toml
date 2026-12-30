@@ -16007,3 +16007,18 @@ expected = [
     "Seine Tochter Maria, geboren am zwölften März 19 hundert 1 in Köln, gestorben am vierten Mai 19 hundert 80, schrieb viel.",
     "* 2019 wurden 12 Fälle gezählt.",
 ]
+
+[[case]]
+id = "de-potenz-vor-einem-buchstaben"
+audit = 0
+issue = 3060
+language = "de"
+goal = "A power with a letter glued after it is said in German (#3060)"
+blocks = [
+    { kind = "paragraph", text = "Die Fläche z = x²y und x³y ist glatt." },
+    { kind = "paragraph", text = "Der I²C-Bus und σ²ₓ = 2 sind bekannt." },
+]
+expected = [
+    "Die Fläche z gleich x Quadrat y und x hoch drei y ist glatt.",
+    "Der I Quadrat C-Bus und σ Quadrat x gleich 2 sind bekannt.",
+]

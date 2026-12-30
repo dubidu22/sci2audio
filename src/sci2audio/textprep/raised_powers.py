@@ -47,6 +47,14 @@ _AFTER_BRACKET = re.compile(rf"\)(?P<exp>{_RAISED}){_END}")
 _AFTER_BARS = re.compile(rf"{_BARRED}(?P<exp>{_RAISED}){_END}")
 _AFTER_NUMBER = re.compile(rf"(?<![\w.,^/])\d{{1,3}}[abcknpqrtuvwxyz](?P<exp>{_RAISED}){_END}")
 _OF_A_FUNCTION = re.compile(r"\b(?:sin|cos|tan|log|ln)(?P<exp>[\u00b2\u00b3])(?=\s?[(\w])")
+# "x\u00b2y", "2x\u00b3z", "\u03c3\u00b2y": a letter follows, so the power stands inside a product
+# or before an index. No unit's: "W/m\u00b2K", "5 A\u00b2s"
+_BEFORE_A_LETTER = re.compile(
+    rf"(?:(?<![\w.,/^\u00b7\u22c5])|(?<=[\u00b2\u00b3])|(?<![\w.,^])\d{{1,3}})"
+    rf"(?!H\u00b2O)[a-ln-zA-Z{_GREEK}](?P<exp>[\u00b2\u00b3\u2074-\u2079])"
+    rf"(?=[a-zA-Z{_GREEK}\u2090-\u209c\u1d62-\u1d65\u2c7c])"
+)
+_AFTER_AN_AMOUNT = re.compile(r"\d\s[A-Zdhs]\Z")
 
 
 def is_power(text: str, start: int, end: int) -> bool:
@@ -98,3 +106,6 @@ def closed_powers(text: str) -> Iterator[re.Match[str]]:
             yield match
     for pattern in (_AFTER_BARS, _AFTER_NUMBER, _OF_A_FUNCTION):
         yield from pattern.finditer(text)
+    for match in _BEFORE_A_LETTER.finditer(text):
+        if not _AFTER_AN_AMOUNT.search(text, max(0, match.start("exp") - 4), match.start("exp")):
+            yield match

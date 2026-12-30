@@ -183,7 +183,7 @@ _SUM = re.compile(
     rf"\s?(?={_OPERAND})"
 )
 _INDEX = re.compile(
-    rf"(?<=[A-Za-z{_GREEK}])(?P<index>[{_LOW_LETTERS}](?:[{_LOW_LETTERS}]|[\u208a\u208b\u208c]?[\u2080-\u2089]+)*)"
+    rf"(?<=[A-Za-z{_GREEK}\u00b2\u00b3])(?P<index>[{_LOW_LETTERS}](?:[{_LOW_LETTERS}]|[\u208a\u208b\u208c]?[\u2080-\u2089]+)*)"
 )
 _LIM = re.compile(
     rf"\blim\s?(?:_\{{?)?(?P<of>[a-zA-Z{_GREEK}{_LOW_LETTERS}])\s?\u2192\s?(?P<to>[+\u2212-]?\u221e|0|[a-z]\u2080?)"
