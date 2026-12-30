@@ -10932,7 +10932,7 @@ expected = [
     "Das 5 Strich-Ende bindet hier.",
     "Häkchen Haben Sie es zitiert?",
     "Kreuz Haben Sie gefragt?",
-    "Es sei X ist verteilt wie N(0, 1) gegeben.",
+    "Es sei X verteilt wie N(0, 1) gegeben.",
     "Wir ziehen x Tilde D hier.",
 ]
 
@@ -10979,7 +10979,7 @@ expected = [
     "Es sei a ungefähr gleich b und G kongruent zu H gegeben.",
     "Nimm a Plus im Kreis b Mal im Kreis c Punkt im Kreis d dazu.",
     "Die Abbildung x wird abgebildet auf y ist neu.",
-    "Es sei x ist definiert als 3 und y ist definiert als 4 gegeben.",
+    "Es sei x definiert als 3 und y definiert als 4 gegeben.",
     "Es sei a kommt nach b und A kommt nach oder ist gleich 0 gegeben.",
     "Es sei θ gleich Summe xi und Z gleich Produkt xi gegeben.",
     "Dann ist x transponiert y gleich 1 und X transponiert gleich Y richtig.",
@@ -16760,4 +16760,33 @@ expected = [
     "Sei x definiert als 5 fest.",
     "Setze x gleich 5 ein.",
     "Hier gilt X ist verteilt wie N(0, 1) immer.",
+]
+
+[[case]]
+id = "de-menues-tasten-und-ein-minus-vor-einem-buchstaben"
+audit = 0
+issue = 3110
+language = "de"
+goal = "Das Zeichen zwischen zwei Menüs ist eine Pause; ein Bindestrich vor einem Buchstaben in einer Formel ist ein Minus; 'Strg' ist die Steuerungstaste"
+blocks = [
+    { kind = "paragraph", text = "Gehen Sie zu Einstellungen > Datenschutz > Cookies." },
+    { kind = "paragraph", text = "Klicken Sie auf Datei -> Speichern unter." },
+    { kind = "paragraph", text = "Berlin > Hamburg gilt hier." },
+    { kind = "paragraph", text = "Drücken Sie Strg+S oder Esc." },
+    { kind = "paragraph", text = "Drücke ⌘S oder ⌘⇧P." },
+    { kind = "paragraph", text = "Die Entf-Taste klemmt." },
+    { kind = "paragraph", text = "Es gilt exp(-x) auf [-a, a]." },
+    { kind = "paragraph", text = "Der Schritt x_{t-1} kommt, der Betrag |a - b| ist klein." },
+    { kind = "paragraph", text = "Für x -> 0 gilt es." },
+]
+expected = [
+    "Gehen Sie zu Einstellungen, Datenschutz, Cookies.",
+    "Klicken Sie auf Datei, Speichern unter.",
+    "Berlin größer als Hamburg gilt hier.",
+    "Drücken Sie Steuerung+S oder Escape.",
+    "Drücke Befehl S oder Befehl Umschalt P.",
+    "Die Entfernen-Taste klemmt.",
+    "Es gilt exp(minus x) auf [minus a, a].",
+    "Der Schritt x t minus 1 kommt, der Betrag von a minus b ist klein.",
+    "Für x gegen 0 gilt es.",
 ]

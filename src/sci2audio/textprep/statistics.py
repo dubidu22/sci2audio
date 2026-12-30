@@ -54,6 +54,7 @@ from sci2audio.textprep.hyphens import (
     LineEndHyphenStep,
     kept_next_to_a_digit_or_mark,
 )
+from sci2audio.textprep.menu_paths import menu_joints
 from sci2audio.textprep.notation import (
     ARROW_JOINS,
     BEFORE_CI_THING,
@@ -71,6 +72,7 @@ from sci2audio.textprep.notation import (
     SilentMarks,
     empty_sets,
     fold,
+    in_an_order,
     in_ascii_run,
     is_typed_prime,
     odds_ratios,
@@ -866,7 +868,11 @@ def _operators(
     `links` no link after a sign's white space is looked past (`_seen_after_sign`), nor one
     ending before an English "=" (`_before_link`). With `line_ends` a "-" after a sign at a
     line end is judged as the line-end hyphens step leaves it (`_number_past_line_end`)."""
-    found = []
+    menus = menu_joints(plain)
+    found = [
+        Candidate(start, end, ", ", f'"{plain[start:end].strip()}" between menus read as a pause')
+        for start, end in menus
+    ]
     tags = [m.span() for m in _TAG.finditer(plain)]  # in text order, never overlapping
     tag_starts = [a for a, _ in tags]
     taken = 0  # where the last operator's span ended: two signs never share the space between
@@ -880,6 +886,8 @@ def _operators(
     for match in _SIGN.finditer(plain):
         op = match.group()
         start, end = match.span()
+        if any(first <= start < last for first, last in menus):
+            continue
         inside = bisect.bisect_right(tag_starts, start) - 1
         if inside >= 0 and start < tags[inside][1]:
             continue  # "<i>", "</sup>": markup left in the text, not a comparison
@@ -1036,7 +1044,7 @@ def _operators(
             continue  # "<(1, 2)>", "Array<[string, number]>": angle brackets, no comparison
         span_start, span_end = _span(plain, left, start, end, right_start, taken, word_stop, cut)
         taken, read_end = span_end, end
-        words = said[op]
+        words = in_an_order(plain, start, said[op], language)
         if op in "<>" and _of_a_word_history(plain, start, end):
             words = _BECOMES[language][op]
         # no space goes before a comma but one that starts a number: "p<,05" (#2656)

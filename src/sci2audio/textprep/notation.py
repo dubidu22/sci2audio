@@ -1510,30 +1510,44 @@ def is_typed_prime(text: str, at: int) -> bool:
 
 
 # "Let X ~ N(0, 1)", "Set x := 5", "Sei x := 5": no "is" after the verb (#3109)
-_DEFINED = (":=", "\u2254", "\u225c", "\u225d")
+_NO_WORD = (
+    r"(?![a-z]{3,}(?!\w)|(?:us|be|is|of|to|so|we|it|if|or|as|at|by|in|on|no)(?!\w))"
+    r"[^\s.;:=<>~\u2254\u225c\u225d]{1,24}"
+)
+_NAMED = rf"(?:{_NO_WORD}\s){{0,4}}{_NO_WORD}"
 _ORDERED = re.compile(
-    r"\b(?P<verb>[Ll]et|[Ss]et|[Dd]efine|[Ss]ei(?:en)?|[Ss]etzen?|[Dd]efiniere)\s"
-    r"[^\s.;:=<>~]{1,16}(?:,\s[^\s.;:=<>~]{1,16}){0,4}\s?\Z"
+    # "the set A = {1, 2}" is a thing
+    r"\b(?P<verb>[Ll]et|Set|(?:[Ww]e|[Tt]hen|and|also|can)\sset|[Dd]efine|[Ss]ei(?:en)?|[Ss]etzen?|[Dd]efiniere)\s"
+    # "Let x := 3 and y := 4"
+    rf"(?:{_NAMED}\s?(?::?=|[~\u2254\u225c\u225d<>\u2264\u2265\u2260\u2208\u2272\u2273\u2248\u2282\u2286])\s?{_NAMED}(?:,\s|,?\s(?:and|und)\s)){{0,3}}"
+    rf"(?!\d)(?P<last>{_NAMED})\s?\Z"
 )
 
 
-def _in_an_order(plain: str, start: int, op: str, words: str, language: str) -> str:
-    """The words of a "~" or ":=" as they stand after "Let", "Set" and "Sei"."""
-    if op not in _DEFINED and op != "~":
+# not "equals", which the other steps know as the reading of "=" on a second run
+_A_RELATION = ("is ", "ist ", "less ", "greater ", "element ")
+
+
+def in_an_order(plain: str, start: int, words: str, language: str) -> str:
+    """The words of a sign at `start` as they stand after "Let", "Set" and "Sei"."""
+    if not words.startswith(_A_RELATION):
         return words
-    order = _ORDERED.search(plain, max(0, start - 80), start)
+    order = _ORDERED.search(plain, max(0, start - 120), start)
     if order is None:
         return words
-    verb = order["verb"].lower()
+    verb, defined = order["verb"].lower(), words.endswith(("defined as", "definiert als"))
     if language == "de":
         if verb in ("sei", "seien"):
             return words.removeprefix("ist ")
-        return "gleich" if op in _DEFINED and verb.startswith("setze") else words
+        return "gleich" if defined and verb.startswith("setze") else words
     if verb == "let":
-        return "be" + words.removeprefix("is")
-    if op in _DEFINED:
-        return {"set": "equal to", "define": "as"}.get(verb, words)
-    return words
+        if words.startswith("element "):
+            several = "," in plain[order.start("last") : start]
+            return "be elements of" if several else "be an element of"
+        return "be " + words.removeprefix("is ")
+    if verb.endswith("set") and defined:
+        return "equal to"
+    return "as" if defined and verb == "define" else words
 
 
 def silent_marks(plain: str, said: SilentMarks) -> list[Candidate]:
@@ -1584,12 +1598,12 @@ def silent_marks(plain: str, said: SilentMarks) -> list[Candidate]:
             continue
         expected = _EXPECTATION.search(plain, max(0, m.start() - 8), m.start())
         words = said.distributed if drawn and not expected else said.tilde
-        add(*m.span(), _in_an_order(plain, m.start(), "~", words, said.language))
+        add(*m.span(), in_an_order(plain, m.start(), words, said.language))
     for m in _BETWEEN.finditer(plain):
         sign = m["sign"] or m["about"]
         if sign == "\u2245" and _NUMBER_AHEAD.match(plain, m.end()):
             sign = "\u2243"  # "x ≅ 3" is no congruence
-        words = _in_an_order(plain, m.start(), sign, said.between[sign], said.language)
+        words = in_an_order(plain, m.start(), said.between[sign], said.language)
         add(*m.span(), words, operator=True)
     for m in _BEFORE.finditer(plain):
         words = said.before[m["sign"] or m["large"]]

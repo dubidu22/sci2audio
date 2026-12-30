@@ -17,7 +17,7 @@ _FUNCTION = (
 )
 _CALL = rf"{_LETTER}(?:\({_INSIDE}\)|\[{_INSIDE}\])"
 _SYMBOL = (
-    rf"(?:(?:\d{{1,4}}(?:[.,]\d+)?)?{_LETTER}|[A-Z]?\u0394[A-Z]|[\u03bb\u03bc][A-Z])(?:_\{{\w{{1,3}}\}}|_\w{{1,2}}|[\u2080-\u2089]{{1,3}})?"
+    rf"(?:(?:\d{{1,4}}(?:[.,]\d+)?)?{_LETTER}|[A-Z]?\u0394[A-Z]|[\u03bb\u03bc][A-Z]|\d{{1,2}}[abcxyz]{{2,3}})(?:_\{{\w{{1,3}}\}}|_\w{{1,2}}|[\u2080-\u2089]{{1,3}})?"
     r"['\u2032]?(?:\^\{[\u2212-]?\w{1,2}\}|\^\w|[\u00b2\u00b3])?"
 )
 _NUMBER = r"\d{1,6}(?:[.,]\d{1,6})?"
@@ -64,22 +64,39 @@ _REST_OF_ONE = re.compile(
     r"[pq\u03b1\u03b2\u03b4\u03b5\u03c1](?:\^2|\u00b2)?(?![\w-]|\s?[=<>])"
 )
 _GREEK_OF_A_NAME = re.compile(r"(?:[A-Z]{2}\w*|[Ii]nterleukin|[Ii]ntegrin)\s\Z")
-# "y = -x", "f(-x)"
+_NAMED = r"(?:sin|cos|tan|log|ln|exp|sinh|cosh|tanh|erf|arctan)"
+# "y = -x", "f(-x)", "exp(-x)", "(-b + c)", "[-a, a]", "(-\u221e, 0]", "the -log(p) value"
 _OF_A_LETTER = re.compile(
-    rf"(?:[=<>\u2264\u2265\u2248]\s?|(?<!\w){_LETTER}\()(?P<short>[-\u2013])(?={_LETTER}(?![\w-]))"
+    rf"(?:(?:[=<>\u2264\u2265\u2248]\s?|(?<!\w)(?:{_LETTER}|{_NAMED})\()(?P<short>[-\u2013])(?={_LETTER}(?![\w-]))"
+    rf"|(?<=[(\[])(?P<first>[-\u2013])(?={_LETTER}\s[-+\u2212\u00b1]\s|(?P<end>{_LETTER}),\s?(?P=end)[)\]]|\u221e)"
+    rf"|(?<=\s)(?P<infinite>[-\u2013])(?=\u221e|{_NAMED}(?:_?\d+)?\(|[a-z{_GREEK}]\s[=<>\u2264\u2265]\s))"
 )
+# "|a - b|", "\u2016x - y\u2016"
+_BARS = re.compile(
+    rf"(?<![\w|\u2016])(?P<open>[|\u2016]{{1,2}})(?P<in>{_TERM}(?:{_JOINT}{_TERM}){{1,7}})(?P=open)(?![\w|\u2016])"
+)
+# "x_{t-1}", "a_{i,j-1}"
+_AN_INDEX = re.compile(r"[_^]\{(?:\w(?:[-+\u2013]\d)?,?){1,4}\}")
+_IN_AN_INDEX = re.compile(r"(?<=[a-zA-Z])[-\u2013](?=\d)")
 
 
 def typed_minus(text: str) -> Iterator[tuple[int, int, str]]:
     """Each dash that is a minus, as its start, end and words."""
     if "-" not in text and "\u2013" not in text:
         return
-    found = {span for find in (_chains, _groups, _by_themselves) for span in find(text)}
+    found = {
+        span for find in (_chains, _groups, _between_bars, _by_themselves) for span in find(text)
+    }
     for start, end in sorted(found):
         yield start, end, " minus "
     for match in _OF_A_LETTER.finditer(text):
         if not _linked(text, match.start()):
-            yield *match.span("short"), "minus "
+            yield *match.span(_named(match)), "minus "
+
+
+def _named(match: re.Match[str]) -> str:
+    """The group of the dash that matched; "end" is only the interval's letter."""
+    return next(name for name in ("short", "first", "infinite") if match[name])
 
 
 def _linked(text: str, at: int) -> bool:
@@ -107,6 +124,13 @@ def _groups(text: str) -> Iterator[tuple[int, int]]:
         spaced = all(end - start > 1 for start, end in joints)
         if shown or (spaced and not _PANELS & set(said) and not _all_roman_or_capital(said)):
             yield from _minuses(text, terms, joints)
+
+
+def _between_bars(text: str) -> Iterator[tuple[int, int]]:
+    for match in _BARS.finditer(text) if "|" in text or "\u2016" in text else ():
+        yield from _minuses(text, *_parts(text, *match.span("in")))
+    for match in _AN_INDEX.finditer(text):
+        yield from (dash.span() for dash in _IN_AN_INDEX.finditer(text, *match.span()))
 
 
 def _by_themselves(text: str) -> Iterator[tuple[int, int]]:

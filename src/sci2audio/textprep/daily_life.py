@@ -265,7 +265,52 @@ _RATES = (("yr", "year"), ("hr", "hour"), ("min", "minute"), ("day", "day"), ("s
 _TO_PAY = r"[^;\n]{0,40}\b(?:due|paid|unpaid|overdue|payable|billed|payment)\b"
 _LATER = r"(?:Cir|Sess|Dist|Dep|ed|ser|Div|Cong|Inf|Cav|Regt|Ave|St)\."
 _COURT = r"\d(?:st|nd|rd|th|d)\s"
+
+
+def _keys(names: dict[str, str]) -> tuple[Rule, ...]:
+    """The signs on a Mac's keys: "\u2318S", "\u2318\u21e7P", "the \u2318 key" (#3110)."""
+    signs = "\u2318\u21e7\u2325\u2303"
+    return tuple(
+        rule
+        for sign, name in names.items()
+        for rule in (
+            (
+                re.compile(
+                    rf"(?<!\w)(?<![A-Z]\s)(?P<short>{sign}\s?\+?\s?)(?=[{signs}A-Z\d](?![a-z]))"
+                ),
+                f"{name} ",
+            ),
+            (re.compile(rf"(?<![\w{signs}])(?P<short>{sign})(?=[\s.,;:)-]|\Z)"), name),
+        )
+    )
+
+
 CERTAIN_ENGLISH: tuple[Rule, ...] = (
+    *_keys(
+        {
+            **{"\u2318": "Command", "\u21e7": "Shift", "\u2325": "Option", "\u2303": "Control"},
+            **{
+                "\u21b5": "Enter",
+                "\u23ce": "Return",
+                "\u232b": "Delete",
+                "\u21e5": "Tab",
+                "\u238b": "Escape",
+            },
+        }
+    ),
+    (
+        re.compile(
+            r"(?<!\w)(?P<short>Cmd)(?=\s?[+-]\s?(?:[A-Z\d](?!\w)|Shift|Opt|Alt|Ctrl|Control|Option|Tab|Space|Enter)|\skey)"
+        ),
+        "Command",
+    ),
+    (
+        re.compile(r"(?:\b(?:[Pp]ress|[Hh]it)\s(?:[^.!?\n]{0,40}\s)?|\+\s?)(?P<short>Esc)(?!\w)"),
+        "Escape",
+    ),
+    (re.compile(r"(?<!\w)(?P<short>Esc)(?=\skey)"), "Escape"),
+    (re.compile(r"(?<!\w)(?P<short>PgUp)(?!\w)"), "Page Up"),
+    (re.compile(r"(?<!\w)(?P<short>PgDn)(?!\w)"), "Page Down"),
     # a model's penalty, an antibody, a drip and a note on a patient (#3108)
     (
         re.compile(
@@ -645,6 +690,46 @@ _NOMINATIVE = (
     r"\s(?:auch\s|hier\s|nun\s)?der\s"
 )
 CERTAIN_GERMAN: tuple[Rule, ...] = (
+    *_keys(
+        {
+            **{"\u2318": "Befehl", "\u21e7": "Umschalt", "\u2325": "Option", "\u2303": "Control"},
+            **{
+                "\u21b5": "Enter",
+                "\u23ce": "Enter",
+                "\u232b": "L\u00f6schen",
+                "\u21e5": "Tab",
+                "\u238b": "Escape",
+            },
+        }
+    ),
+    (
+        re.compile(
+            r"(?<!\w)(?P<short>Cmd)(?=\s?[+-]\s?(?:[A-Z\d](?!\w)|Shift|Umschalt|Alt|Strg|Tab|Enter|Taste))"
+        ),
+        "Command",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Strg)(?![\w.])"), "Steuerung"),
+    (
+        re.compile(
+            r"(?:\b[Dd]r\u00fccken?\s(?:[^.!?\n]{0,40}\s)?|\bTaste\s|\+\s?)(?P<short>Esc)(?!\w)"
+        ),
+        "Escape",
+    ),
+    (re.compile(r"(?<!\w)(?P<short>Esc)(?=-Taste)"), "Escape"),
+    (
+        re.compile(
+            r"(?:\b[Dd]r\u00fccken?\s(?:[^.!?\n]{0,40}\s)?|\bTaste\s|\+\s?)(?P<short>Entf)(?!\w)"
+        ),
+        "Entfernen",
+    ),
+    (re.compile(r"(?<!\w)(?P<short>Entf)(?=-Taste)"), "Entfernen"),
+    (
+        re.compile(
+            r"(?:\b[Dd]r\u00fccken?\s(?:[^.!?\n]{0,40}\s)?|\bTaste\s|\+\s?)(?P<short>Einfg)(?!\w)"
+        ),
+        "Einf\u00fcgen",
+    ),
+    (re.compile(r"(?<!\w)(?P<short>Einfg)(?=-Taste)"), "Einf\u00fcgen"),
     # a feast, a headword, a theorem, an account, an office and a school day (#3108)
     *(
         (

@@ -25,6 +25,13 @@ def _read(text: str) -> str:
         ("x+y-z", "x+y minus z"),
         ("y = -x", "y = minus x"),
         ("Then 1 - x = 3", "Then 1 minus x = 3"),
+        ("exp(-x) and cos(-\u03b8)", "exp(minus x) and cos(minus \u03b8)"),
+        ("[-a, a] and (-\u221e, 0]", "[minus a, a] and (minus \u221e, 0]"),
+        ("(-b + c)", "(minus b + c)"),
+        ("(b\u00b2 - 4ac)", "(b\u00b2 minus 4ac)"),
+        ("|a - b| and \u2016x-y\u2016", "|a minus b| and \u2016x minus y\u2016"),
+        ("x_{t-1} and a_{i-1,j-1}", "x_{t minus 1} and a_{i minus 1,j minus 1}"),
+        ("the -log(p) value", "the minus log(p) value"),
     ],
 )
 def test_a_formula_s_dash_is_a_minus(printed: str, read: str) -> None:
@@ -46,12 +53,31 @@ def test_a_formula_s_dash_is_a_minus(printed: str, read: str) -> None:
         "k-1/2",
         "10 kg m-1",
         "omega n-3 fatty acids",
+        "(-a, b)",
+        "| a - b |",
+        "the -a option",
+        "[-h, --help]",
     ],
 )
 def test_a_dash_elsewhere_stays(printed: str) -> None:
     assert _read(printed) == printed
 
 
-@pytest.mark.parametrize("piece", ["a - ", "= a - b ", "(x - ", "f(x) - ", "x_{a - ", "x-", "1 - "])
+@pytest.mark.parametrize(
+    "piece",
+    [
+        "a - ",
+        "= a - b ",
+        "(x - ",
+        "f(x) - ",
+        "x_{a - ",
+        "x-",
+        "1 - ",
+        "|a - ",
+        "[-a, ",
+        "_{a-1,",
+        "(-",
+    ],
+)
 def test_long_rows_of_dashes_take_linear_time(piece: str) -> None:
     assert_linear(lambda text: list(typed_minus(text)), lambda size: piece * size, 4000)
