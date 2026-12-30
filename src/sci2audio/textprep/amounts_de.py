@@ -37,16 +37,6 @@ _SHORT = [
     # "2k" alone is algebra, and "um 3 h" may be a length ("um 3 h verlängert")
     (re.compile(rf"(?<!\w)(?:[Aa]b|[Gg]egen) {_HOUR}(?P<short> ?h)(?![\w/]|\.\w)"), " Uhr"),
     (re.compile(rf"(?<!\w)[Vv]on {_HOUR}(?P<short> ?h)(?= bis {_HOUR} ?h(?![\w/]))"), " Uhr"),
-    # opening hours: "Mo\u2013Fr 9\u201318 h", "ge\u00f6ffnet 9\u201318 h" (#2882)
-    (
-        re.compile(
-            rf"(?<!\w)(?:Mo|Di|Mi|Do|Fr|Sa|So(?={_SUNDAY})|(?:Mon|Diens|Donners|Frei|Sams|Sonn)tags?"
-            rf"|Mittwochs?|[Gg]e\u00f6ffnet|\u00d6ffnungszeiten|Sprechstunden?|[Oo]ffen)[.:]?,?"
-            rf" (?:von )?{_HOUR}(?:[:.][0-5]\d)?(?: ?[\u2013-] ?| bis )"
-            rf"{_HOUR}(?:[:.][0-5]\d)?(?P<short> ?h)(?![\w/]|\.\w)"
-        ),
-        " Uhr",
-    ),
     # "Das Konzert beginnt um 20 h." (#2941)
     (
         re.compile(
@@ -58,7 +48,28 @@ _SHORT = [
     ),
     (re.compile(rf"(?<=\dh bis ){_HOUR}(?P<short> ?h)(?![\w/])"), " Uhr"),
     (re.compile(r"(?<![\w.])(?:1\d|20)\d0er(?P<short> ?[-\u2013] ?)(?=\d0er(?!\w))"), " bis "),
+    # "in den 1920er/30er Jahren" (#3091)
+    (
+        re.compile(
+            r"(?<![\w.,])(?:1\d|20)?\d0er(?P<short> ?/ ?)"
+            r"(?=(?:1\d|20)?\d0er(?!\w))"
+        ),
+        " und ",
+    ),
 ]
+# opening hours: "Mo\u2013Fr 9\u201318 h", "ge\u00f6ffnet 9\u201318 h" (#2882)
+_OPEN = re.compile(
+    rf"(?<!\w)(?:Mo|Di|Mi|Do|Fr|Sa|So(?={_SUNDAY})|(?:Mon|Diens|Donners|Frei|Sams|Sonn)tags?"
+    rf"|Mittwochs?|[Gg]e\u00f6ffnet|\u00d6ffnungszeiten|Sprechstunden?|[Oo]ffen)[.:]?,?"
+    rf" (?:von )?{_HOUR}(?:[:.][0-5]\d)?(?: ?[\u2013-] ?| bis )"
+    rf"(?P<last>(?P<hour>{_HOUR})(?:[:.](?P<minutes>[0-5]\d))?(?P<short> ?h))(?![\w/]|\.\w)"
+)
+# "Di., 3.3., 14\u201316 h", "am 5.10. um 18 h": the time of a day (#3096)
+_ON_A_DAY = re.compile(
+    r"(?<![\w.,])(?:0?[1-9]|[12]\d|3[01])\.\s?(?:0?[1-9]|1[0-2])\.(?:\s?(?:19|20)?\d\d)?,?"
+    rf" (?:um |von |ab )?(?:{_HOUR}(?:[:.][0-5]\d)?(?: ?[\u2013-] ?| bis ))?"
+    rf"(?P<last>(?P<hour>{_HOUR})(?:[:.](?P<minutes>[0-5]\d))?(?P<short> ?h))(?![\w/]|\.\w)"
+)
 _EURO = re.compile(r"(?<=\d)(?P<short> ?(?:T€|k€|M€|TEUR))(?!\w)")
 _DAYS = re.compile(
     r"(?<!\w)(?:(?P<dative>nach|seit|vor|in|binnen|innerhalb von|von|bei|mit)|alle|für|über"
@@ -88,7 +99,8 @@ _NUMBERED_AFTER = re.compile(
 
 # "II.-III. Grades", "der I. und II. Akt": each takes the ending it has alone
 _PAIR = re.compile(
-    rf"(?<![\w.])(?P<first>{ROMAN})\.(?P<joint> ?[-\u2013] ?| (?:und|oder|bis) )(?P<last>{ROMAN})\."
+    rf"(?<![\w.])(?P<first>{ROMAN})\.(?P<joint> ?[-\u2013/] ?| (?:und|oder|bis) )"
+    rf"(?P<last>{ROMAN})\."
     r"(?= (?:Grades|Ordnung|Wahl|Weltkriege?s?|Akte?s?|Aufzuge?s?|Szene|Satz(?:es)?|Quartals?"
     r"|(?:Zivil|Straf)?[Ss]enate?s?|Stocke?s?|Stockwerke?s?|Teile?s?|Bande?s?|Klasse|Instanz"
     r"|Abteilung|Armee|Republik|Jahrhunderts?|Jhs?\.|Internationalen?|Hauptsatz(?:es)?)(?!\w))"
@@ -121,6 +133,13 @@ def amounts_de(text: str, ordinals: Callable[[str], list[Candidate]]) -> Iterato
     for pattern, words in _SHORT:
         for match in pattern.finditer(text):
             yield _short(match, words)
+    for match in (*_OPEN.finditer(text), *_ON_A_DAY.finditer(text)):
+        if match["minutes"] is None:
+            yield _short(match, " Uhr")
+        else:  # as a second run reads "17:30 Uhr" (#3091)
+            minutes = int(match["minutes"])
+            words = f"{int(match['hour'])} Uhr{f' {minutes}' if minutes else ''}"
+            yield Candidate(*match.span("last"), words, f'"{match["last"]}" read as "{words}"')
     for match in _EURO.finditer(text):
         yield _short(match, f" {_EUROS[match['short'].strip()]}")
     for match in _DAYS.finditer(text):
@@ -147,6 +166,8 @@ def amounts_de(text: str, ordinals: Callable[[str], list[Candidate]]) -> Iterato
         if 0 < values[0] < values[1] and all(said):
             paired.add(match.start("last"))
             joint = match["joint"] if match["joint"].strip().isalpha() else " bis "
+            if "/" in match["joint"]:  # "im I./II. Jh." (#3091)
+                joint = " und "
             words = f"{said[0]}{joint}{said[1]}"
             yield Candidate(*match.span(), words, f'"{match[0]}" read as "{words}"')
     for match in (*_NUMBERED.finditer(text), *_NUMBERED_AFTER.finditer(text)):

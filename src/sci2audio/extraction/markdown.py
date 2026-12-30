@@ -10,7 +10,8 @@ front matter; raw HTML is read as HTML; no smart quotes, no automatic links, no 
 anchors (D-339). Notes and maths are rendered with the roles an EPUB uses, so layout finds them
 the same way (D-341): a note mark is ``<sup><a role="doc-noteref">1</a></sup>``, the notes are
 ``<li role="doc-endnote">`` in a ``<section role="doc-endnotes">``, and maths is a ``span`` or
-``div`` with ``role="math"`` holding the TeX as typed. Front matter is not text: its title,
+``div`` with ``role="math"`` holding the TeX as typed; a formula inside a sentence is MathML
+where `tex.mathml` knows its commands (#3089). Front matter is not text: its title,
 authors, date, language and identifier fill `Metadata` (D-342). The outline stays empty: the
 headings are lines (D-343).
 
@@ -62,6 +63,7 @@ from sci2audio.extraction.markup import (
     fold,
     resolve_links,
 )
+from sci2audio.extraction.tex import mathml
 from sci2audio.extraction.text import check_lines, decode_text, source_of
 
 MAX_NESTING = 100  # markdown-it's nesting limit (D-351); far below Python's recursion limit
@@ -378,7 +380,10 @@ def _note_close(self: object, tokens: Sequence[Token], idx: int, *_: object) -> 
 
 
 def _maths_inline(self: object, tokens: Sequence[Token], idx: int, *_: object) -> str:
-    return f'<span role="math">{escapeHtml(tokens[idx].content)}</span>'
+    """`$...$`: as MathML, which the page reader writes as one line of text (#3089), or as typed
+    where it holds no TeX code or some that is not known."""
+    tex = tokens[idx].content
+    return mathml(tex) or f'<span role="math">{escapeHtml(tex)}</span>'
 
 
 def _maths_block(

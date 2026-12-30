@@ -528,6 +528,7 @@ def test_skipping_silently_only_silences_the_accepted_block_edits_of_its_categor
 @example(make_document([(BlockKind.PARAGRAPH, "x =-\n3 y")], "en"))  # #2153
 @example(make_document([(BlockKind.PARAGRAPH, "x <-\n3 y")], "de"))  # #2153
 @example(make_document([(BlockKind.PARAGRAPH, "0<\u00a50")], "en"))  # #3087
+@example(make_document([(BlockKind.PARAGRAPH, "0A\u00b2\u00db")], "en"))  # #3098
 def test_the_built_in_steps_never_fail_and_are_idempotent(document: Document) -> None:
     context = StepContext(document.language)
     first = run_steps(document, context, strict=True)

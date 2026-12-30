@@ -207,7 +207,9 @@ def extract_epub_formulas(
     equation table: they are drawn together, under the group's first line, or not at all.
 
     A record that this reading does not give is tried once more as the reader read before
-    #2479 (`Recorder.older`), so an audiobook made then keeps its drawn formulas."""
+    #2479 (`Recorder.older`), so an audiobook made then keeps its drawn formulas. One made
+    before #3089 has the same lines, their formulas written with other signs of shape
+    (`_without_shape`)."""
     numbers: set[int] = set()
     for line in lines:
         match = _LINE_ID.fullmatch(line)
@@ -220,8 +222,10 @@ def extract_epub_formulas(
         return None
     if hashlib.sha256(data).hexdigest() != sha256:
         return None
+    today = None
     for older in (False, True):
         recorder = Recorder(frozenset(lines), older)
+        today = today or recorder
         try:
             book = _open(data, path.name)
         except ExtractionError:
@@ -235,7 +239,20 @@ def extract_epub_formulas(
         if recorder.texts == dict(lines):
             recorder.join(cells)
             return recorder.found
+    if today is not None and _without_shape(today.texts) == _without_shape(lines):
+        today.join(cells)
+        return today.found
     return None
+
+
+# the signs a formula's fractions, bounds and indexes are written with: "x = a/b" became
+# "x = a\u2215b" and "\u2211 (i = 1) n x i" "\u2211_{i = 1}^{n} x i" (#3089)
+_SHAPE = str.maketrans("", "", " /\u2215_^{}()")
+
+
+def _without_shape(lines: Mapping[str, str]) -> dict[str, str]:
+    """The lines' letters, digits and other signs, in their order."""
+    return {line: text.translate(_SHAPE) for line, text in lines.items()}
 
 
 # ---- the zip -------------------------------------------------------------------------

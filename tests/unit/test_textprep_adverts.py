@@ -34,7 +34,7 @@ def runs(text: str, language: str) -> tuple[str, str]:
         ("Highway 5 S of", "Highway 5 south of"),
         ("Exit 12 N, then", "Exit 12 north, then"),
         ("the 1st Inf. Div.", "the 1st Infantry Division."),
-        ("5 kt of TNT", "5 kt of TNT"),
+        ("5 kt of TNT", "5 kilotonnes of TNT"),  # no knots (#3095)
         ("pages 9-9:50", "pages 9-9:50"),
         ("5-6:30 pm", "5 to 6:30 pm"),
         ("10:30-12 a.m.", "10:30 to 12 a.m."),

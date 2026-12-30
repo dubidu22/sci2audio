@@ -298,6 +298,9 @@ _SIZE_WITH_UNIT = re.compile(
     r"|(?:(?<=\ba )|(?<=\bthe )|(?<=\beach )|(?<=\bis )|(?<=\bmeasured )|(?<=\bmeasures )"
     r"|(?<=\bmeasuring )|(?<=\bcanvas, )|(?<=\bpanel, )|(?<=\bpaper, )|(?<=\bboard, ))"
     rf"{_SIDES}[ \u00a0]?(?:cm|mm)(?!\w)"
+    # "3.5\u2033 \u00d7 5\u2033", "8' x 10'" (#3092)
+    r"|(?<![\w.,])\d+(?:\.\d+)?(?:[ \u00a0]?[\u2032\u2033'\"] ?[xX\u00d7] ?\d+(?:\.\d+)?){1,2}"
+    r"[ \u00a0]?[\u2032\u2033'\"]"
 )
 # "a 4 x 6 ft. rug" is "a 4 by 6 foot rug", as "a 6 ft rug" is
 _A_THING_OF = re.compile(
@@ -317,7 +320,15 @@ def _sides_of_a_thing(text: str, start: int, stop: int) -> bool:
     )
 
 
-_AN_X = re.compile(r"(?<=[\d ])[xX\u00d7](?=[ \d])")
+_AN_X = re.compile(r"(?<=[\d \u2032\u2033'\"])[xX\u00d7](?=[ \d])")
+
+
+# the strength of a stock solution, "1\u00d7 PBS", "10x TBS buffer": the letter, no "times" (#3094)
+_STRENGTH = re.compile(
+    r"(?<![\w.,/-])\d{1,3}(?:\.\d)?[ \u00a0]?(?P<x>[xX\u00d7])[ \u00a0]"
+    r"(?=(?:PBST?|TBST?|SSCT?|SSPE|TAE|TBE|TE|HBSS|HBS|RIPA|Laemmli|MOPS|SYBR"
+    r"|(?:\w+[ \u00a0])?(?:buffer|master mix|loading dye))(?!\w))"
+)
 
 
 def _size_xs(text: str) -> set[int]:
@@ -1084,7 +1095,9 @@ def _found(text: str, table: _Table, editions: bool = False) -> Iterator[Reading
     words = table.words.words
     english = table.language == "en"
     sizes = _size_xs(text) if english else set()
+    strengths = {match.start("x") for match in _STRENGTH.finditer(text)} if english else set()
     letter_x = _letter_x(text, table, sizes, editions)
+    letter_x.update({x: "X" for x in strengths if text[x] in "xX"})
     if english:
         # a ratio by a number's glued x only where this step reads the x, as the numbers step
         # judges it: "5x86:1 mg" is "5 times 86 to 1 milligram" on both runs (#1850, #1875)
@@ -1146,7 +1159,8 @@ def _found(text: str, table: _Table, editions: bool = False) -> Iterator[Reading
         yield _reads(start, end, lead + table.by_form[match.group()].plural)
     for position, char in enumerate(text):
         if char == "\u00d7" and _single(text, position, "\u00d7"):
-            yield _symbol(text, position, _BY if position in sizes else words["times"])
+            said = _BY if position in sizes else "X" if position in strengths else words["times"]
+            yield _symbol(text, position, said)
         elif char == "\u2248" and _single(text, position, "\u2248"):
             yield _symbol(text, position, words["approximately"])
         elif char == MICRO_SIGN and not any(s <= position < e for s, e in units_found):
@@ -1218,7 +1232,13 @@ def _letter_x(
     for match in _X_AFTER_UNIT.finditer(text):
         if match["unit"] in table.by_form:
             read[match.start("x")] = times
+    for x in sizes:
+        if text[x] in "xX" and _INCH_BEFORE.search(text, max(0, x - 3), x):
+            read[x] = _BY  # "8.5\" x 11\"" (#3092)
     return dict(sorted(read.items()))
+
+
+_INCH_BEFORE = re.compile(r"[\u2032\u2033'\"] ?\Z")
 
 
 # the "x" of a size after its first unit, "4 m x 5 m" (#2812)
@@ -1721,7 +1741,10 @@ _POPULATION = re.compile(r"\b[Pp]op(?:\.|ulation)\s(?:of\s)?\Z")
 _UNDER_THE_SKIN = re.compile(r"s\.\s?c\.(?!\s?\w\.)")
 # "J." with its full stop where the sentence goes on is "Jahre", no joule: "12 J., 52 % w",
 # "5 J. beobachtet" (#2664)
-_YEARS_DE = re.compile(r"J\.(?=\s*[,;:)\]]|/\d|\s?[\u2013-]\s?\d+\s?J\.|\s+[(\u2013a-zäöüß])")
+_YEARS_DE = re.compile(
+    r"J\.(?=\s*[,;:)\]]|/\d|\s?[\u2013-]\s?\d+\s?J\.|\s+[(\u2013a-zäöüß]"
+    r"|\s\d{1,2}\s?(?:Mon\.|Mo\.|M\.|Wo\.|Wochen?(?!\w)|Monaten?(?!\w)|Monat(?!\w)))"  # #3095
+)
 # ... and anywhere after a word that tells an age: "ü. 60 J.", "Alter 60 J." (#2687)
 _AGE_BEFORE = re.compile(
     r"(?:(?<!\w)[üÜ]\.|(?<!\w)i\.\s?A\.\s?v\."
@@ -1762,7 +1785,7 @@ _OF_A_CHILD = re.compile(r"(?<=\d);\d\d?\sJ\.")
 # the singular then; a time only before a word for a span, since "after 5 min samples were
 # taken" says how long, and none right after "at 5 cm", "within", "to" or "by" (#3026)
 _THING = re.compile(
-    r"\s(?:thick\s|long\s|wide\s|steel\s|glass\s|plastic\s|copper\s|light\s|dark\s)?"
+    r"\s(?:f/\d(?:[.,]\d)?\s)?(?:thick\s|long\s|wide\s|steel\s|glass\s|plastic\s|copper\s|light\s|dark\s)?"
     r"(?:bar|rod|plate|tube|pipe|wire|cable|slab|beam|disc|disk|block|cube|sphere|bead|needle"
     r"|syringe|flask|vial|bottle|beaker|cuvette|column|filter|pellet|aliquot|sample|tablet"
     r"|capsule|scanner|magnet|objective|slice|hole|board|plank|nail|screw|bolt|mirror|laser"
@@ -2531,6 +2554,11 @@ def _said_patterns(words: str) -> tuple[re.Pattern[str], re.Pattern[str]]:
 
 # "2x\u00b3" as the numbers step reads it, "2x cubed" (#3060)
 _POWER_SAID = re.compile(r" (?:squared|cubed|to the power of|Quadrat|hoch)(?!\w)")
+# what a function is of: "sin 2x", "cos\u00b2 2x", "f(2x)" (#3090)
+_FUNCTION_BEFORE = re.compile(
+    r"(?<![^\W\d_])(?:(?:sin|cos|tan|cot|ln|exp|sinh|cosh|tanh)"
+    r"(?:\u00b2|\u00b3|\^[23]| squared| cubed| Quadrat| hoch 3)? ?\(?|(?:log|[^\W\d_])\()\Z"
+)
 
 
 def _in_algebra(
@@ -2548,6 +2576,8 @@ def _in_algebra(
     ("y = 2x + 1", "3x^2", "= 4x."), so the x is the variable, not "times". The word this
     step reads for "×" counts as that operator, on either side, so "×5x" and its reading
     "times 5x" agree, and "5x×" and "5x times" (#253)."""
+    if _FUNCTION_BEFORE.search(text, max(0, start - 16), start):
+        return True
     # a number that ends a power the numbers step read in words ("= 10 to the power of 3x")
     # is judged by what stands before the power's base too, as it was before the power was
     # read ("= 10³x", #2073)

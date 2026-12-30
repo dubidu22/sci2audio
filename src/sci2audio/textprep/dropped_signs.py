@@ -81,10 +81,11 @@ _OPERATOR = (
 _STARRED = re.compile(
     rf"{_SYMBOL}(?P<mark>[{_STARS}])(?![\w{_STARS}\u2020^\u2191]|\s?[\u21d2\u21d0\u21d4\u27f9])"
 )
+_A_PAGE = r"(?:,\s(?:pp?\.|S\.)\s?\d+(?:\s?[\u2013-]\s?\d+)?)?"
 # "f(x)\u2217"; after a citation too ("A [1]\u2217"), which leaves "A\u2217" to a second run
 _STARRED_CALL = re.compile(
     rf"(?<![\w.'\u2019])[A-Za-z{_GREEK}](?:\([^()\n]{{1,60}}\)|\[[^\[\]\n]{{1,60}}\]"
-    r"|\s\[\d[\d,;\s\u2013-]{0,20}\]|\s\([^()\n]{1,60}\d{4}[a-z]?\))+"
+    rf"|\s\[\d[\d,;\s\u2013-]{{0,20}}{_A_PAGE}\]|\s\([^()\n]{{1,60}}\d{{4}}[a-z]?{_A_PAGE}\))+"
     rf"(?P<mark>[{_STARS}])(?![\w{_STARS}\u2020^\u2191(]|\[(?!\d)|\s?[\u21d2\u21d0\u21d4\u27f9])"
 )
 # "a\u2020", "y\u2020(x)", "A\u2020A"

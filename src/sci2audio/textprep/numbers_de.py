@@ -60,7 +60,7 @@ from itertools import pairwise
 
 from sci2audio.textprep.amounts_de import amounts_de
 from sci2audio.textprep.charges import signs_read
-from sci2audio.textprep.chemistry import formula_amounts
+from sci2audio.textprep.chemistry import formula_amounts, reactions
 from sci2audio.textprep.clock_lists import clock_lists
 from sci2audio.textprep.daily_life import amounts_of_a_day
 from sci2audio.textprep.day_pairs import months_of_a_year
@@ -74,7 +74,13 @@ from sci2audio.textprep.lab_amounts import emission_at, lab_amounts
 from sci2audio.textprep.list_dots import list_dots
 from sci2audio.textprep.lives import LIFE_SIGNS
 from sci2audio.textprep.measure_ranges import measure_ranges
-from sci2audio.textprep.measures import per_body_surface, primes_read, rates_by_area, running_times
+from sci2audio.textprep.measures import (
+    per_body_surface,
+    primes_read,
+    rates_by_area,
+    running_times,
+    scales_of_ten,
+)
 from sci2audio.textprep.money import amounts_before_de
 from sci2audio.textprep.notation import (
     AFTER_A_POWER,
@@ -143,7 +149,7 @@ from sci2audio.textprep.readings import (
 )
 from sci2audio.textprep.rulers import rulers_de
 from sci2audio.textprep.slash_pairs import decimal_scores, nine_eleven_de, pair_unit_de
-from sci2audio.textprep.statutes import paragraphs_of_a_statute
+from sci2audio.textprep.statutes import paragraphs_of_a_statute, parts_of_a_sentence
 from sci2audio.textprep.tongues import bearings_de
 from sci2audio.textprep.wording import wording_for
 from sci2audio.textprep.wordlists import abbreviations, opens_sentence, units
@@ -700,6 +706,12 @@ _POINT_DECIMAL = re.compile(
 )
 # the same printed with a comma, only right after a comparison sign: "p < ,05", "r = −,45"
 # (#2656); a comma anywhere else is no decimal's
+# "lag bei ,85 und ,91" (#3094)
+_VALUE_BEFORE = re.compile(
+    r"(?:(?<!\w)(?:bei|von|auf|unter|\u00fcber|war|betrug|betr\u00e4gt|lag|ist"
+    r"|(?<!oder )etwa|rund|nur)"
+    r"|(?<!\w),\d{1,3}\s(?:und|bis|oder))\s\Z"
+)
 _LEADING_COMMA = re.compile(r"(?<![\w.,/:^×]),(?P<fraction>\d+)(?![\d_]|[⁺⁻^]|[.,:/]\d|-\n?\d)")
 _X_AFTER = re.compile(r" ?[xX]")
 _LINE_END_HYPHEN = re.compile(r"[-\u2010\u2011]\n\Z")
@@ -788,7 +800,8 @@ def _decimals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
     for match in _LEADING_COMMA.finditer(text):
         if _x_left_alone(text, match.end()) or _unit_left_alone(text, match.end()):
             continue
-        if _sign_before().search(text_before(text, match.start())):
+        before = text_before(text, match.start())
+        if _sign_before().search(before) or _VALUE_BEFORE.search(before):
             words = f"0 {_DECIMAL_WORD} {' '.join(match['fraction'])}"
             found.append(Candidate(*match.span(), words, _decimal_reason(match.group(), words)))
     return found
@@ -1123,7 +1136,7 @@ _YEAR = re.compile(
     r"(?![^\WxX]|/|:(?!=)|[.,]\d|-\d+,\d|\s+zu\s+[.,]?\d|\s+" + _DECIMAL_WORD + r"\s+\d)"
 )
 _DECADE = re.compile(
-    r"(?<![^\WxX])(?<![,/:^\u2212])" + STOP_DE + r"(?P<year>1[1-9]\d0)er(?![^\W\d_])"
+    r"(?<![^\WxX])(?:(?<![,/:^\u2212])|(?<=\der/))" + STOP_DE + r"(?P<year>1[1-9]\d0)er(?![^\W\d_])"
 )
 
 
@@ -1800,7 +1813,7 @@ def _dates(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
 # a date without its year in the middle of a sentence (#3043): "ab 1.3. frei", "bis 30.4., jeweils",
 # "am 12.1., um 18 Uhr", "Dienstag, 12.1.". At a sentence's end "ab 3.9." may be a version
 _GOES_ON_AFTER = (
-    r"(?=,\s(?:[a-z\u00e4\u00f6\u00fc]|\d{1,2}(?:[.:]\d\d)?\s?(?:Uhr|h)(?!\w))|[;)]"
+    r"(?=,\s(?:[a-z\u00e4\u00f6\u00fc]|\d{1,2}(?:[.:]\d\d)?(?:(?:\s?[\u2013-]\s?|\sbis\s)\d{1,2}(?:[.:]\d\d)?)?\s?(?:Uhr|h)(?!\w))|[;)]"
     # no "1/4" or "1 kg" as a second run sees it: "seit 1.3. 1/4 Std."
     r"|\s(?!(?:und|oder|bis|zum)\s(?:zum\s)?\d+\.\s|eine?\s(?:halbe?\b|[A-Z\u00c4\u00d6\u00dc]))"
     r"[a-z\u00e4\u00f6\u00fc])"
@@ -1808,6 +1821,7 @@ _GOES_ON_AFTER = (
 _DAY_IN_A_SENTENCE = re.compile(
     r"(?:\b(?P<cue>[Aa]b|[Bb]is|[Ss]eit|[Zz]wischen|[Aa]m|[Vv]om|[Zz]um|[Dd]em|[Dd]en)\s"
     r"|\b(?P<weekday>(?:Mon|Diens|Donners|Frei|Sams|Sonn)tag|Mittwoch|Sonnabend|(?:Mo|Di|Mi|Do|Fr|Sa|So)\.),\s"
+    r"|(?:(?<=tag,\s)|(?<=woch,\s)|(?<=abend,\s)|(?<=\b[MDFS][oiar]\.,\s))d\.\s"  # "Di., d. 5.3."
     r"|(?<=\d\.)\s(?P<joined>und|oder)\s(?:am\s|dem\s|den\s)?)"
     r"(?P<d>0?[1-9]|[12]\d|3[01])\.(?P<m>0?[1-9]|1[0-2])\." + _GOES_ON_AFTER
 )
@@ -1854,6 +1868,22 @@ def _dates_in_a_sentence(text: str, read: set[int]) -> list[Candidate]:
             words = f"{ordinal(day, ending)} {MONTHS[month - 1]}"
             found.append(Candidate(match.start("d"), match.end(), words, _day_reason(match, words)))
     return found
+
+
+# "die 1. Aufl. erschien 1980, die 2. 1985": the other editions, the noun left out (#3091)
+_OTHER_EDITION = re.compile(
+    r"\bAufl(?:\.|age)\s[^.;!?]{0,40}\d(?P<others>(?:(?:,|\sund)\sdie\s(?P<n>[1-9]\d?)\."
+    r"(?=\s(?:1[5-9]|20)\d\d(?!\d))\s\d{4}){1,4})"
+)
+_EDITION_NUMBER = re.compile(r"\bdie\s(?P<n>\d\d?)\.(?=\s\d{4})")
+
+
+def _other_editions(text: str) -> Iterator[Candidate]:
+    for match in _OTHER_EDITION.finditer(text):
+        for number in _EDITION_NUMBER.finditer(text, *match.span("others")):
+            words = ordinal(int(number["n"]), "e")
+            start = number.start("n")
+            yield Candidate(start, number.end(), words, f'"{number["n"]}." read as "{words}"')
 
 
 # "Anmeldung bis 15.1.": what is due by a day, at the sentence's end too (#3053)
@@ -3258,6 +3288,7 @@ def find_numbers_de(
         [
             *numbered_maths(after.printed, "de"),
             *numbered_names(after.printed, "de"),
+            *reactions(text, "de"),
             *found_arrows,
             *verse_candidates(text, "de"),
             *decimal_scores(text, "de"),
@@ -3275,6 +3306,7 @@ def find_numbers_de(
             *francs_before(text),
             *signs_read(text),
             *primes_read(text, "de"),
+            *scales_of_ten(text, "de"),
             *running_times(text, "de"),
             *time_signatures(text, "de"),
             *fractions_with_units(text, "de"),
@@ -3289,6 +3321,8 @@ def find_numbers_de(
             *amounts_before_de(text),
             *amounts_of_a_day(text, "de"),
             *paragraphs_of_a_statute(text),
+            *parts_of_a_sentence(text),
+            *_other_editions(text),
             *bearings_de(text),
             *_quarters(text),
             *e_numbers(text, "de", "mal", "hoch", "bis"),

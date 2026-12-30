@@ -78,6 +78,58 @@ _PER_ONE = {
 }
 
 
+# "2H\u2082 + O\u2082 \u2192 2H\u2082O": the arrow between two formulas of a reaction, which a voice
+# says as "right arrow", and any "\u21cc", which it leaves out (#3095)
+_CHARGE = r"[\u00b2\u00b3\u2074]?[\u207a\u207b]"
+_SPECIES = (
+    rf"(?:\d{{1,2}}\s?)?(?:e\u207b|(?:{_PART}|[(\[](?:{_PART}){{1,4}}[)\]]{_COUNT}?){{1,12}}(?:{_CHARGE})?)"
+    r"(?:\s?\((?:aq|s|l|g)\))?"
+)
+_REACTION = re.compile(
+    rf"(?<![\w.@/\\-])(?P<left>{_SPECIES})\s?(?P<arrow>[\u2212-]{{0,3}}[\u2192\u27f6]|-{{1,2}}>)\s?"
+    rf"(?=(?P<right>{_SPECIES})(?![\w@/\\]|-\w))"
+)
+_BALANCE = re.compile(
+    r"(?<=[A-Z\d\u2080-\u2089\u207a\u207b)\]*])\s?(?P<arrow>[\u21cc\u21cb\u21c4])\s?(?=[A-Z\d(\[])"
+)
+_AFTER_A_BALANCE = re.compile(
+    r"[\u21cc\u21cb\u21c4][^.;:!?\u2192\n]{1,40}?(?<=[A-Z\d\u2080-\u2089\u207a\u207b)\]*])\s?"
+    r"(?P<arrow>\u2192)\s?(?=[A-Z\d(\[])"
+)
+_PARTS = re.compile(_PART)
+_GIVES = {"en": " gives ", "de": " ergibt "}
+_BALANCED = {"en": " in equilibrium with ", "de": " im Gleichgewicht mit "}
+
+
+def _is_compound(species: str) -> bool:
+    """True for "H\u2082O", "NaCl" and "Na\u207a", but not for symbols: "C\u2081", "NP", "K"."""
+    if re.search(_CHARGE, species):
+        return True
+    formula = re.sub(r"\A\d{1,2}\s?|\s?\([a-z]+\)\Z", "", species)
+    return (
+        len(_PARTS.findall(formula)) > 1 and re.search(r"[a-z\d\u2080-\u2089]", formula) is not None
+    )
+
+
+def reactions(text: str, language: str) -> Iterator[Candidate]:
+    """The arrows of chemical reactions, also printed in pieces, before `arrows` joins those."""
+    for match in _REACTION.finditer(text):
+        if _is_compound(match["left"]) or _is_compound(match["right"]):
+            yield _arrow(text, match, _GIVES[language])
+    for match in _BALANCE.finditer(text):
+        yield _arrow(text, match, _BALANCED[language])
+    for match in _AFTER_A_BALANCE.finditer(text):
+        if not _REACTION.search(text, match.start(), match.end() + 12):
+            yield _arrow(text, match, _GIVES[language])
+
+
+def _arrow(text: str, match: re.Match[str], said: str) -> Candidate:
+    """The arrow of `match` read as `said`, with a space on each side."""
+    start, end = match.span("arrow")
+    words = said[text[start - 1].isspace() : -1 if text[end : end + 1].isspace() else None]
+    return Candidate(start, end, words, f'"{match["arrow"]}" read as "{said.strip()}"')
+
+
 def molar_signs(text: str) -> set[int]:
     """Where an "M" that `formula_amounts` reads as molar starts, its space counted."""
     return {match.start("short") for match in _MOLAR.finditer(text)}

@@ -7731,7 +7731,7 @@ expected = [
     "Take x^2.e here.",
     "It weighs 10^2m.",
     "It is 3 times 10−410^2.",
-    "Set f(x)^2.",
+    "Set f(x) squared.",
 ]
 
 [[case]]
@@ -15929,7 +15929,7 @@ expected = [
     "Add 2 tablespoons brown sugar and 1 cup warm milk.",
     "Knit 5 stitches and purl 3 stitches in each row.",
     "The boat made 12 knots in 5 fathoms of water.",
-    "It has 5 t. of steel and 1 t. of coal.",
+    "It has 5 tonnes of steel and 1 tonne of coal.",
     "The cl. was filled at 5 centilitres volume.",
 ]
 
@@ -16987,7 +16987,7 @@ expected = [
     "The class met Monday, Wednesday and Friday, the clinic opens Tuesday and Thursday, and Sun and Moon is a game.",
     "Methotrexate was given twice a week for 6 weeks, then three times a week or every other day as a tablet every morning and two at bedtime. Pembrolizumab was given every 3 weeks and later every 6 weeks, not q3x.",
     "The theme returns in bars 5 to 8 on G sharp 4, and F sharp 7 resolves to B flat. The key of B flat major is not X♭.",
-    "Oak planks of 2 inches times 4 inches times 8 feet were joined to a 2 inch-pipe, 8 feet high and 12 feet 6 inches long. The gauge was 28 stitches times 36 rows. She drifted 200 nautical miles per day past a 6' + 2' long wall.",
+    "Oak planks of 2 inches by 4 inches by 8 feet were joined to a 2 inch-pipe, 8 feet high and 12 feet 6 inches long. The gauge was 28 stitches times 36 rows. She drifted 200 nautical miles per day past a 6' + 2' long wall.",
     "The temple dates to the 5th century BCE and was fired at circa 900 degrees Celsius over a length of circa 12 kilometres. Add a. 3 grams, b. 4 grams and c. 5 grams.",
 ]
 
@@ -18384,4 +18384,128 @@ expected = [
     "Doses of 10 milligrams per kilogram body weight were given by mouth or intravenously daily.",
     "It was stirred at room temperature for 2 hours.",
     "The mean RT was 512 milliseconds.",
+]
+
+[[case]]
+id = "a-power-after-a-bracket"
+audit = 0
+issue = 3090
+language = "en"
+goal = "A power after a bracket or a function is read, and \"2x\" after a function is no \"2 times\" (#3090)"
+blocks = [
+    { kind = "paragraph", text = "The identity (a + b)^2 = a^2 + 2ab + b^2 is old." },
+    { kind = "paragraph", text = "We know that sin^2 θ + cos^2 θ = 1." },
+    { kind = "paragraph", text = "The volume grows as (1 + x)^3, and sin 2x stays small." },
+    { kind = "paragraph", text = "The ratio a∕b is fixed." },
+    { kind = "paragraph", text = "See the remark (Smith)^2 there." },
+]
+expected = [
+    "The identity (a + b) squared equals a squared + 2ab + b squared is old.",
+    "We know that sin squared θ + cos squared θ equals 1.",
+    "The volume grows as (1 + x) cubed, and sin 2x stays small.",
+    "The ratio a over b is fixed.",
+    "See the remark (Smith)^2 there.",
+]
+
+[[case]]
+id = "sizes-in-inches-and-counted-years"
+audit = 0
+issue = 3092
+language = "en"
+goal = "Sides in inches are joined by \"by\", a scale by a power of ten is read, and a counted noun keeps its year (#3092, #3093)"
+blocks = [
+    { kind = "paragraph", text = "The print measures 3.5″ × 5″ and was framed." },
+    { kind = "paragraph", text = "The map scale is 1:10⁶ in the overview." },
+    { kind = "paragraph", text = "A 5′ primer with a 3′ overhang was used." },
+    { kind = "paragraph", text = "The Q3 GDP print of +0.4% q-o-q surprised." },
+    { kind = "paragraph", text = "It is in Bk. II, ch. 3 of the poem." },
+    { kind = "paragraph", text = "The vol. from 1523 is lost." },
+    { kind = "paragraph", text = "About 300 Germans (2020) took part." },
+    { kind = "paragraph", text = "The Clean Air Act (1970) set limits." },
+    { kind = "paragraph", text = "Table 2 Smith (2020) shows it." },
+]
+expected = [
+    "The print measures 3.5 inches by 5 inches and was framed.",
+    "The map scale is 1 to 10 to the power of 6 in the overview.",
+    "A 5′ primer with a 3 prime overhang was used.",
+    "The Q3 GDP print of +0.4% quarter over quarter surprised.",
+    "It is in Book 2, chapter 3 of the poem.",
+    "The volume from 1523 is lost.",
+    "About 300 Germans (2020) took part.",
+    "The Clean Air Act (1970) set limits.",
+    "Table 2 Smith shows it.",
+]
+
+[[case]]
+id = "transposed-brackets-and-strengths"
+audit = 0
+issue = 3094
+language = "en"
+goal = "\"(1, 2)ᵀ\", the strength of a stock solution, and short forms of grammar, history and statistics (#3094)"
+blocks = [
+    { kind = "paragraph", text = "The vector v = (1, 2, 3)ᵀ is given." },
+    { kind = "paragraph", text = "The r² was .85 (adj. r² = .83)." },
+    { kind = "paragraph", text = "We used 1× PBS and 0.05% Tween-20." },
+    { kind = "paragraph", text = "The verb is 3rd pers. sg. pres. indic. here." },
+]
+expected = [
+    "The vector v equals (1, 2, 3) transposed is given.",
+    "The r squared was .85 (adjusted r squared equals .83).",
+    "We used 1 X PBS and 0.05% Tween-20.",
+    "The verb is 3rd person singular present indicative here.",
+]
+
+[[case]]
+id = "reaction-arrows-and-tonnes"
+audit = 0
+issue = 3095
+language = "en"
+goal = "The arrow of a chemical reaction, tonnes of a ship and a load, and a child's age in years and months (#3095)"
+blocks = [
+    { kind = "paragraph", text = "The reaction 2H₂ + O₂ → 2H₂O is exothermic." },
+    { kind = "paragraph", text = "In water, CO₂ + H₂O ⇌ H₂CO₃ is slow." },
+    { kind = "paragraph", text = "The ship displaced 12,000 t and made 18 kn." },
+    { kind = "paragraph", text = "The child (3 yrs 4 mos) weighed 15 kg." },
+    { kind = "paragraph", text = "The camera has a 24–70 mm f/2.8 lens." },
+]
+expected = [
+    "The reaction 2H₂ + O₂ gives 2H₂O is exothermic.",
+    "In water, CO₂ + H₂O in equilibrium with H₂CO₃ is slow.",
+    "The ship displaced 12,000 tonnes and made 18 knots.",
+    "The child (3 years 4 months) weighed 15 kilograms.",
+    "The camera has a 24 to 70 millimetre f/2.8 lens.",
+]
+
+[[case]]
+id = "odds-recipes-and-catalogue-notes"
+audit = 0
+issue = 3096
+language = "en"
+goal = "Odds, the measures of a recipe, and the notes of a catalogue (#3096)"
+blocks = [
+    { kind = "paragraph", text = "The horse won at odds of 7/2." },
+    { kind = "paragraph", text = "Mix 1 pt. cream with 2 qt. milk." },
+    { kind = "paragraph", text = "See pp. 12–15, esp. n. 3." },
+    { kind = "paragraph", text = "Trans. J. Smith; ed. A. Brown." },
+]
+expected = [
+    "The horse won at odds of 7 to 2.",
+    "Mix 1 pint cream with 2 quarts milk.",
+    "See pages 12 to 15, especially note 3.",
+    "Translated by J. Smith; edited by A. Brown.",
+]
+
+[[case]]
+id = "a-power-before-a-hat"
+audit = 0
+issue = 3098
+language = "en"
+goal = "A power before a letter with a hat or a bar, as in a variance's estimate (#3098)"
+blocks = [
+    { kind = "paragraph", text = "The bound is σ²Û plus a term." },
+    { kind = "paragraph", text = "Here x²x̄ is the product." },
+]
+expected = [
+    "The bound is σ squared U-hat plus a term.",
+    "Here x squared x-bar is the product.",
 ]

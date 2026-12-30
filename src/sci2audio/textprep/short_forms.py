@@ -1740,7 +1740,7 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
         )
     ),
     *(
-        (re.compile(rf"\b[Tt]he\s(?P<short>{short}\.)(?=\s(?:{after})(?!\w))"), said)
+        (re.compile(rf"\b(?:[Tt]he|[Aa])\s(?P<short>{short}\.)(?=\s(?:{after})(?!\w))"), said)
         for short, after, said in (
             ("max", "is|was|of", "maximum"),
             ("min", "is|was|of", "minimum"),
@@ -2284,7 +2284,7 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"(?<![\d.,/])(?!1\s)\d[\d.]*\s(?P<short>tbsps?\.?)(?!\w)"), "tablespoons"),
     (re.compile(r"(?<![\d.,/])(?!1\s)\d[\d.]*\s(?P<short>tsps?\.?)(?!\w)"), "teaspoons"),
     (re.compile(r"(?<![\w.])(?P<short>col\.)(?=\s\d)"), "column"),
-    (re.compile(r"(?<![\w.])(?P<short>[Aa]dj\.\s?)(?=R)"), "adjusted "),
+    (re.compile(r"(?<![\w.])(?P<short>[Aa]dj\.\s?)(?=R|r(?:\u00b2|\^2))"), "adjusted "),
     # "60% RH", "3 Gt CO2-eq" (#2779)
     (re.compile(r"(?:(?<=\d%\s)|(?<=percent\s))(?P<short>RH|rh)(?!\w)"), "relative humidity"),
     (re.compile(r"(?<=\bCO[2₂])(?P<short>[-\s]?eq\.?|e)(?!\w)"), " equivalent"),
@@ -5534,7 +5534,14 @@ def certain_forms(text: str, language: str) -> Iterator[ShortForm]:
     if language not in ("en", "de"):
         return
     yield from _apart(
-        [ShortForm(*form) for form in (*spelled_formulas(text), *sexes(text, language))]
+        [
+            ShortForm(*form)
+            for form in (
+                *spelled_formulas(text),
+                *sexes(text, language),
+                *daily_life.tonnes(text, language),
+            )
+        ]
     )
     ancient = [
         ShortForm(*match.span("short"), words)

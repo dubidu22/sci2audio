@@ -1218,7 +1218,8 @@ _TYPED_PRIME = re.compile(
 # the ends of a strand of DNA: "5′-end", "3′ UTR", "5′ to 3′"; "6′" alone is feet or minutes
 _STRAND_END = re.compile(
     r"(?<![\w.,\u00b0])(?<!\u00b0 )[2-5](?P<mark>\u2032)"
-    r"(?=\s?(?:-\s?[^\W\d_]|\u2192|(?:ends?|Enden?|UTRs?|cap|Cap|(?:to|nach"
+    r"(?=\s?(?:-\s?[^\W\d_]|\u2192|(?:ends?|Enden?|UTRs?|cap|Cap|overhangs?|terminus|termini"
+    r"|flank\w*|splice|untranslated|exonuclease|phosphates?|hydroxyl|\u00dcberh\u00e4ng\w*|(?:to|nach"
     r"|zu)\s[2-5]\u2032)(?!\w)))"
     r"|(?<=[2-5]\u2032 to )[2-5](?P<last>\u2032)|(?<=[2-5]\u2032\u2192)[2-5](?P<after>\u2032)"
     # typed with an apostrophe (#2720), where neither feet nor a quoted number can stand
@@ -1339,14 +1340,14 @@ def _is_minus(text: str, dash: int) -> bool:
 
 
 # a letter with its mark in one character, which is read "I-hat" before a number too
-_HATTED = "".join(
+HATTED = "".join(
     letter
     for letter in map(chr, range(0xC0, 0x1EFA))
     if letter not in "\u00f1\u00d1"
     and re.fullmatch("[A-Za-z][\u0302\u0303\u0304\u0307]", unicodedata.normalize("NFD", letter))
 )
 _BEFORE = re.compile(
-    rf"(?<!(?<![-=])[<>])(?P<sign>\u00ac)(?=\u00ac{{0,9}}(?:{_CITED}(?:(?:\s|\s?&\s?){_CITED})*)*(?:[{_HATTED}](?=\d)|[^\W\d_]"
+    rf"(?<!(?<![-=])[<>])(?P<sign>\u00ac)(?=\u00ac{{0,9}}(?:{_CITED}(?:(?:\s|\s?&\s?){_CITED})*)*(?:[{HATTED}](?=\d)|[^\W\d_]"
     r"(?![^\W\u00b2\u00b3\u00b9\u2070-\u209c])))"
     # one with its index is read whole ("the sum over i of", `inline_maths`)
     r"|(?P<large>[\u2211\u220f\u22c2\u22c3\u2a01\u2a02\u22c0\u22c1\u222e])(?!_[{A-Za-z])(?![\u1d62-\u1d65\u2090-\u209c\u2c7c][\s\u208c\w(|])"
@@ -1367,8 +1368,8 @@ _DOT = re.compile(
     rf"|(?<=(?<![^\W_])(?<!\d\s)[^\W\d_])\s?[\u22c5\u2219]\s?(?=[^\W\d_][{_INDEXES}\u1d40\u22a4]"
     rf"|[|\u2016\u2225\u2207]))"
 )
-# "x\u22a4y", "(AB)\u22a4", "A\u1d40"
-_TRANSPOSED = re.compile(r"(?<=[^\W_)\]])[\u22a4\u1d40]")
+# "x\u22a4y", "(AB)\u22a4", "A\u1d40", "(1, 2)\u1d40"
+_TRANSPOSED = re.compile(r"(?<=[^\W_])[\u22a4\u1d40]|(?<=[)\]])[\u22a4\u1d40]")
 
 
 def marked_symbols(language: str) -> str:
@@ -1385,7 +1386,8 @@ def marked_symbols(language: str) -> str:
 _LOOSE = {"\u02c6": "\u0302", "\u00af": "\u0304", "\u02dc": "\u0303"}
 _SYMBOL = r"[^\W\d_\u00b2\u00b3\u00b9\u2070-\u209c]"
 _OVER = re.compile(
-    rf"(?<![^\W\d_]){_SYMBOL}(?P<over>[\u0302\u0303\u0304\u0305\u0307\u20d7])"
+    r"(?<![^\W\d_\u00b2\u00b3\u00b9\u2070-\u209c])"  # "x\u00b2x\u0302" (#3098)
+    rf"{_SYMBOL}(?P<over>[\u0302\u0303\u0304\u0305\u0307\u20d7])"
     rf"(?![\u0300-\u036f]|{_SYMBOL}{{2}})"
     r"|(?<![\w\u00b0])(?<!\d\s)(?![A-Za-z][aeiou][\u02c6\u00af\u02dc])"
     rf"{_SYMBOL}{{1,2}}(?P<after>[\u02c6\u00af\u02dc])"
@@ -1429,6 +1431,15 @@ def _is_initial(plain: str, start: int, end: int, language: str) -> bool:
     return not opens_sentence(plain, end + 1, language)
 
 
+# a letter of a language, no symbol with a hat: "Mhd. \u00e2", "the long vowel \u014d" (#3094)
+_A_SOUND_BEFORE = re.compile(
+    r"(?:(?<!\w)(?:[AaMmNnFf]hd|[Ll]at|[Gg]erm|[Ii]dg|[Gg]ot|[Ss]kr|[Ss]kt|[Ff]rz|[Rr]um|[Pp]ort)\."
+    r"|(?:[Hh]ochdeutsch|(?<!\w)(?:Lateinisch|lateinisch|Germanisch|germanisch|Latin|Romanian|Sanskrit"
+    r"|[Vv]okals?|[Ll]auts?|[Bb]uchstaben?|[Ll]ange[ns]?|[Kk]urze[ns]?|[Ll]etters?|[Vv]owels?|[Ss]ounds?"
+    r"|[Ll]ong|[Ss]hort))(?!\w))\s\Z"
+)
+
+
 def _marks_over(plain: str, said: SilentMarks) -> Iterator[tuple[int, int, str]]:
     """The marks over a symbol, each with the words that replace it. A raised number after
     one goes with it: no other rule sees a power of a word ("\u03a3\u0302\u207b\u00b9")."""
@@ -1454,6 +1465,8 @@ def _marks_over(plain: str, said: SilentMarks) -> Iterator[tuple[int, int, str]]
     for m in _MARKED_LETTER.finditer(plain):
         letter, *marks = unicodedata.normalize("NFD", m.group())
         initial = letter.isupper() and _is_initial(plain, *m.span(), said.language)
+        if _A_SOUND_BEFORE.search(plain, max(0, m.start() - 24), m.start()):
+            continue
         if letter.isascii() and len(marks) == 1 and marks[0] in said.over and not initial:
             yield m.start(), *after(m.end(), f"{letter}-{said.over[marks[0]]}")
 

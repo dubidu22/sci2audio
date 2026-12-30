@@ -30,6 +30,34 @@ _NOT_BETWEEN = frozenset(
 )
 _BETWEEN = frozenset("-\u00b7\u2217")  # signs between two operands that are not Sm
 _LARGE = re.compile("[\u220f-\u2211\u222b-\u2233\u22c0-\u22c3\u2a00-\u2a1c]")  # sums, integrals
+# names of functions that take what stands below them as a sum does
+_BOUNDED = frozenset(
+    {
+        "lim",
+        "liminf",
+        "limsup",
+        "max",
+        "min",
+        "sup",
+        "inf",
+        "argmax",
+        "argmin",
+        "arg max",
+        "arg min",
+    }
+)
+# ... and others that a number may follow: "ln 2", "sin 2x"
+_FUNCTIONS = _BOUNDED | frozenset(
+    {"log", "ln", "lg", "exp", "sin", "cos", "tan", "cot", "sec", "csc", "sinh", "cosh", "tanh"}
+    | {"arcsin", "arccos", "arctan", "det", "gcd", "deg", "dim", "ker", "arg"}
+)
+_CELESTIAL = ("\u2299", "\u2609", "\u2295")  # the Sun's and the Earth's, after M, R or L (#3089)
+_NORM = "\u2016"
+_DIVISION = "\u2215"
+_NUMBER = re.compile(r"[+\u2212-]?[\d.,]+")
+_DERIVATIVE = re.compile(r"(?P<d>[d\u2202])(?: ?[^\W\d_])?/(?P=d) ?[^\W\d_]")
+# an upright letter after a number and a space is its unit ("4 K"), a slanted one a quantity
+_UPRIGHT_UNITS = frozenset("KmsgAVWJNCFHTLhM\u03a9\u2126\u00c5\u212b")
 _SIGNS = "+-\u2212\u00b1\u2213"
 _SPACES = " \t\n\r\f"
 _COMMAS = (",", ";")
@@ -74,6 +102,7 @@ class _Part:
     signed: bool = False  # ends in a sign with nothing before it to stand between
     waiting: bool = False  # ends in a sign that stands between two operands
     comma: str = ""  # ends in a comma: the character before it, or "," for none
+    unit: bool = False  # a unit's letter, or the Sun's mass, as the file sets it
     joined: bool = False  # ends in a number and letters right after it: "2x"
     fraction: bool = False
     raised: bool = False  # ends in an exponent or a root's operand
@@ -171,7 +200,10 @@ def _line(node: _Node | _Text, depth: int, joined: bool) -> _Part:
         return _scripts(name, elements, depth, joined)
     if name in ("munder", "mover", "munderover"):
         base, *beside = elements or [_Node("mrow", {}, depth)]
-        out = _limits(_line(base, depth, joined), beside, depth, "" if joined else " ")
+        written = _line(base, depth, joined)
+        if name != "mover" and beside and _is_bounded(written):
+            return _bounds(written, beside, depth)
+        out = _limits(written, beside, depth, "" if joined else " ")
         out.before = out.after = not joined  # "2k \u00af g" would be read "2 thousand g"
         return out
     if name == "mtable":
@@ -219,6 +251,8 @@ def _token(texts: list[_Text], name: str, attrs: dict[str, str | None], joined: 
     part.last = text[-1]
     part.single = len(text) == 1 or _ONE_WORD.fullmatch(text) is not None
     part.joined = joined and (text in _UNIT_NAMES or (len(text) == 1 and text.isalpha()))
+    if name == "mi" and (attrs.get("mathvariant") or "").strip().lower() == "normal":
+        part.unit = text in _UPRIGHT_UNITS
     if name == "mtext":
         part.before, part.after = texts[0].text[:1] in _SPACES, ended
     elif name == "mo":
@@ -244,8 +278,16 @@ def _run(children: Iterable[_Node | _Text], depth: int, joined: bool) -> _Part:
     """Elements side by side."""
     out = _Part()
     count = 0
-    for child in children:
+    children = list(children)
+    for n, child in enumerate(children):
         part = _line(child, depth, _joins(out) if count else joined)
+        if (
+            part.text == "/"
+            and 0 < n < len(children) - 1
+            and _divides(*children[n - 1 : n + 2 : 2])
+        ):
+            part.pieces[0].text = part.first = part.last = _DIVISION
+        named = isinstance(child, _Node) and part.text in _FUNCTIONS
         if not part.pieces:
             out.after = out.after or part.after
         elif count:
@@ -256,12 +298,35 @@ def _run(children: Iterable[_Node | _Text], depth: int, joined: bool) -> _Part:
             part.before = part.before or out.after
             out = part
         count += bool(part.pieces)
+        if named and n + 1 < len(children) and _digit(_first(children[n + 1])):
+            out.after = True
     return out
+
+
+def _first(node: _Node | _Text) -> str:
+    text = "".join(piece.text for piece in _texts(node)) if isinstance(node, _Node) else node.text
+    return text.strip()[:1]
+
+
+def _divides(over: _Node | _Text, under: _Node | _Text) -> bool:
+    """True if a "/" between the two is heard only when it is said: not in "1/2", "km/h" or
+    "\u2202f/\u2202x", which the steps read as they stand."""
+    if not isinstance(over, _Node) or not isinstance(under, _Node):
+        return False
+    for side in (over, under):
+        if side.name == "mtext":
+            return False
+        text = "".join(piece.text for piece in _texts(side)).strip()
+        upright = (side.attrs.get("mathvariant") or "").strip().lower() == "normal"
+        if side.name == "mi" and (upright or len(text) > 1):
+            return False
+    return not (over.name == under.name == "mn" or _first(under) in "d\u2202")
 
 
 def _joins(out: _Part) -> bool:
     """True if a letter would be joined to a number at the end of `out`."""
-    return (out.joined or _digit(out.last)) and not (out.after or out.fraction or out.raised)
+    parted = out.after or out.fraction or out.raised or out.indexed
+    return (out.joined or _digit(out.last)) and not parted
 
 
 def _add(out: _Part, part: _Part) -> None:
@@ -315,25 +380,53 @@ def _fraction(node: _Node, elements: list[_Node], depth: int, joined: bool) -> _
     over, under = _line(elements[0], depth, joined), _line(elements[1], depth, False)
     if _NO_LINE.fullmatch(node.attrs.get("linethickness") or ""):
         return _spaced([over, under])
-    ohm = joined and over.last in _OHM
+    if _DERIVATIVE.fullmatch(f"{over.text}/{under.text}"):  # "dy/dx", not "(d y)/(d x)"
+        out = _without_spaces(over)
+        out.write("/")
+        out.take(_without_spaces(under))
+        out.single, out.fraction, out.joined = False, True, False
+        return out
+    # "2k/s" may be read "2 thousand", "2\u03a9/m" with its unit
+    apart = joined and over.last.isalpha()
     out = _grouped(over)
-    out.write("/")
+    # the voices leave out the "/" of "a/b", so a fraction of letters gets the sign that the
+    # steps read "over" (#3089); "1/2" is a half, "\u03a9/m" a unit
+    units = over.unit or under.unit or over.last in _OHM or under.last in _OHM
+    numbers = _NUMBER.fullmatch(over.text) and _NUMBER.fullmatch(under.text)
+    out.write("/" if units or numbers else _DIVISION)
     out.take(_grouped(under))
     out.single, out.fraction, out.joined = False, True, False
-    return _bracket(out) if ohm else out
+    return _bracket(out) if apart else out
+
+
+def _without_spaces(part: _Part) -> _Part:
+    for piece in part.pieces:
+        piece.text = piece.text.replace(" ", "")
+    part.pieces = [piece for piece in part.pieces if piece.text]
+    return part
 
 
 def _scripts(name: str, elements: list[_Node], depth: int, joined: bool) -> _Part:
     """An index, an exponent or both beside their base."""
     out = _line(elements[0], depth, joined)
-    if _LARGE.fullmatch(out.last):  # the limits of a sum or an integral
-        return _limits(out, elements[1:], depth, " ")
+    if _is_bounded(out):  # the limits of a sum or an integral
+        if name == "msup":
+            return _limits(out, elements[1:], depth, " ")
+        return _bounds(out, elements[1:], depth)
     if name != "msup":
         joined = _joins(out) if out.pieces else joined
         index = _line(elements[1], depth, joined)
         # "x1^2" is not read as a power, "x 1^2" is
-        index.before = name == "msubsup" and out.last.isalpha() and not joined
-        if out.pieces and index.pieces:
+        charged = name == "msubsup" and _is_charge(elements[2], depth)  # "NO3\u2212"
+        index.before = (
+            name == "msubsup" and out.last.isalpha() and not joined and not charged
+        ) or (out.last in _CLOSING and index.first.isalpha())  # "f(z) i"
+        if out.last == _NORM and index.pieces:  # "\u2016x\u2016_2", "\u2016f\u2016_{L^2}"
+            _braced(out, "_", index, always=not index.single)
+        elif index.text in _CELESTIAL:
+            out.take(index)
+            out.unit = out.before = True
+        elif out.pieces and index.pieces:
             _add(out, index)
         else:
             out.take(index)
@@ -343,6 +436,32 @@ def _scripts(name: str, elements: list[_Node], depth: int, joined: bool) -> _Par
     out.single = out.single and len(out.pieces) == 1
     out.operator = out.signed = out.waiting = False
     return out
+
+
+def _is_charge(exponent: _Node, depth: int) -> bool:
+    return _ION.fullmatch("".join(_line(exponent, depth, False).text.split())) is not None
+
+
+def _is_bounded(base: _Part) -> bool:
+    return _LARGE.fullmatch(base.last) is not None or base.text in _BOUNDED
+
+
+def _bounds(base: _Part, beside: list[_Node], depth: int) -> _Part:
+    """A sum, an integral, a limit or a maximum with what stands below and above it, as it is
+    typed: "\u2211_{i = 1}^{n}" is heard as "the sum from i equals 1 to n of" (#3089)."""
+    out = _Part(before=True, after=True)
+    out.take(base)
+    for sign, element in zip("_^", beside, strict=False):
+        _braced(out, sign, _line(element, depth, False), always=True)
+    return out
+
+
+def _braced(out: _Part, sign: str, part: _Part, *, always: bool) -> None:
+    if part.pieces:
+        out.write(sign + "{" * always)
+        out.take(part)
+        if always:
+            out.write("}")
 
 
 def _limits(base: _Part, beside: list[_Node], depth: int, between: str) -> _Part:
@@ -432,7 +551,9 @@ def _spaced(parts: Iterable[_Part], between: str = " ") -> _Part:
 def _unit(out: _Part, part: _Part) -> bool:
     """True if a letter in `part` would be read as the unit of a number that ends `out`:
     "1 m" is a metre."""
-    return _digit(out.last) and part.first.isalpha() and not part.text[1:2].isalpha()
+    return (
+        not part.unit and _digit(out.last) and part.first.isalpha() and not part.text[1:2].isalpha()
+    )
 
 
 def _fenced(node: _Node, elements: list[_Node]) -> Iterator[_Node]:

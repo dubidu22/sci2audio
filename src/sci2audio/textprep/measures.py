@@ -318,6 +318,19 @@ _HOURS = {
         r"(?:h|(?P<sure>Stunden?|Std(?:\.(?=\s[a-z\u00e4\u00f6\u00fc]|[,;)]))?))(?!\w|/)"
     ),
 }
+# "2:15 bis 3:30 Std.": the unit after the second is the first's too (#3091)
+_HOURS_RANGE = {
+    "en": re.compile(
+        r"(?<![\w.,:/\u2013-])(?P<h>\d{1,2}):(?P<m>[0-5]\d)(?P<join>\s?[\u2013-]\s?|\s(?:to|and|or)\s)"
+        r"(?P<h2>\d{1,2}):(?P<m2>[0-5]\d)\s?(?:h|hrs?|hours?)(?!\w|/)"
+    ),
+    "de": re.compile(
+        r"(?<![\w.,:/\u2013-])(?P<h>\d{1,2}):(?P<m>[0-5]\d)(?P<join>\s?[\u2013-]\s?|\s(?:bis|und|oder)\s)"
+        r"(?P<h2>\d{1,2}):(?P<m2>[0-5]\d)\s?"
+        r"(?:h|(?P<sure>Stunden?|Std(?:\.(?=\s[a-z\u00e4\u00f6\u00fc]|[,;)]))?))(?!\w|/)"
+    ),
+}
+_FROM_A_TIME = re.compile(r"\b(?:at|from|between|um|ab|von|zwischen)\s\Z", re.IGNORECASE)
 _SPAN_BEFORE = {
     "en": re.compile(
         r"\b(?:in|within|for|of|another|took|takes?|taking|last(?:s|ed|ing)?|duration"
@@ -446,6 +459,55 @@ def _race_times(text: str, language: str) -> Iterator[Candidate]:
 def running_times(text: str, language: str) -> Iterator[Candidate]:
     """The durations of `text` with their hours, minutes and seconds named, one before "to" or
     "and" too: "from 2:30 to 3:45 min"."""
+    ranges = list(_ranges_of_hours(text, language))
+    yield from ranges
+    for read in _single_times(text, language):
+        if not any(read.start < whole.end and whole.start < read.end for whole in ranges):
+            yield read
+
+
+# a scale or a dilution by a power of ten: "1:10\u2076", "1:10^4" (#3092)
+_SCALE_OF_TEN = re.compile(
+    r"(?:(?<![\w.,:/^\u2212-])|(?<=[\u2070\u00b9\u00b2\u00b3\u2074-\u2079]-))1:10(?:(?P<raised>[\u2070\u00b9\u00b2\u00b3\u2074-\u2079]{1,2})"
+    r"|\^(?:\{(?P<braced>\d{1,2})\}|(?P<bare>\d{1,2})))(?![\w\u207a\u207b^:/]|[.,]\d)"
+)
+_A_DASH = re.compile(r"\s?[\u2013-]\s?")
+_SCALE_AFTER = re.compile(r"1:10[\u2070\u00b9\u00b2\u00b3\u2074-\u2079^]")
+_RAISED_DIGITS = str.maketrans(
+    "\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079", "0123456789"
+)
+
+
+def scales_of_ten(text: str, language: str) -> Iterator[Candidate]:
+    said = "1 zu 10 hoch" if language == "de" else "1 to 10 to the power of"
+    for match in _SCALE_OF_TEN.finditer(text):
+        raised = match["raised"] or match["braced"] or match["bare"]
+        words = f"{said} {raised.translate(_RAISED_DIGITS)}"
+        yield Candidate(*match.span(), words, f'"{match[0]}" read as "{words}"')
+        dash = _A_DASH.match(text, match.end())
+        if dash is not None and _SCALE_AFTER.match(text, dash.end()):
+            to = " bis " if language == "de" else " to "
+            yield Candidate(*dash.span(), to, f'"{dash[0]}" read as "{to.strip()}"')
+
+
+def _ranges_of_hours(text: str, language: str) -> Iterator[Candidate]:
+    to = {"en": " to ", "de": " bis "}[language]
+    for match in _HOURS_RANGE[language].finditer(text):
+        before = text[max(0, match.start() - 60) : match.start()]
+        sure = match.groupdict().get("sure") is not None and not _FROM_A_TIME.search(before)
+        if not sure and not _SPAN_BEFORE[language].search(before):
+            continue  # "\u00f6ffnet von 8:00 bis 17:00 h"
+        said = [
+            next((read.replacement for read in _duration(match, (h, m, None), language)), "")
+            for h, m in ((match["h"], match["m"]), (match["h2"], match["m2"]))
+        ]
+        if all(said):
+            joint = match["join"] if match["join"].strip().isalpha() else to
+            words = joint.join(said)
+            yield Candidate(*match.span(), words, f'"{match[0]}" read as "{words}"')
+
+
+def _single_times(text: str, language: str) -> Iterator[Candidate]:
     yield from _race_times(text, language)
     yield from _hours_and_minutes(text, language)
     yield from _clockwork(text, language)

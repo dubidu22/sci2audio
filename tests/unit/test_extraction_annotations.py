@@ -311,13 +311,54 @@ def test_a_record_of_today_is_drawn_by_todays_reading(old_book: tuple[Path, str]
         if all("math" in run.tags for run in line.runs)
     }
     # the display formula inside a sentence has a line of its own too
-    assert lines == {"p1-l2": "x = a/b", "p1-l4": "E", "p1-l6": "c/d", "p2-l2": "y"}
+    assert lines == {"p1-l2": "x = a\u2215b", "p1-l4": "E", "p1-l6": "c\u2215d", "p2-l2": "y"}
     assert extract_epub_formulas(path, sha256, lines) == {
         "p1-l2": OLD_DRAWN["p1-l2"],
         "p1-l4": '<math display="block"><mi>E</mi></math>',
         "p1-l6": OLD_DRAWN["p1-l4"],
         "p2-l2": OLD_DRAWN["p2-l4"],
     }
+
+
+def _displayed(formula: str) -> str:
+    return f'<p><math display="block">{formula}</math></p>'
+
+
+# each formula with the line 1.6.1 wrote for it, before "a/b", bounds and "ln 2" were written
+# as the steps read them (#3089)
+BEFORE_3089 = {
+    "x = a/b": "<mi>x</mi><mo>=</mo><mfrac><mi>a</mi><mi>b</mi></mfrac>",
+    "∑ (i = 1) n x i": (
+        "<munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover>"
+        "<msub><mi>x</mi><mi>i</mi></msub>"
+    ),
+    "lim (x → 0) f(x)": (
+        "<munder><mi>lim</mi><mrow><mi>x</mi><mo>→</mo><mn>0</mn></mrow></munder>"
+        "<mi>f</mi><mo>(</mo><mi>x</mi><mo>)</mo>"
+    ),
+    "‖x‖2": ("<msub><mrow><mo>‖</mo><mi>x</mi><mo>‖</mo></mrow><mn>2</mn></msub>"),
+    "(d y)/(d x)": (
+        "<mfrac><mrow><mi>d</mi><mi>y</mi></mrow><mrow><mi>d</mi><mi>x</mi></mrow></mfrac>"
+    ),
+    "∫ 0 (1) x d x": (
+        "<msubsup><mo>∫</mo><mn>0</mn><mn>1</mn></msubsup><mi>x</mi><mi>d</mi><mi>x</mi>"
+    ),
+    "ln2": "<mi>ln</mi><mn>2</mn>",
+}
+
+
+def test_an_audiobook_of_1_6_1_keeps_its_drawn_formulas(tmp_path: Path) -> None:
+    path = tmp_path / "book.epub"
+    path.write_bytes(make_epub(xhtml("".join(map(_displayed, BEFORE_3089.values())))))
+    sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
+    lines = {f"p1-l{n}": text for n, text in enumerate(BEFORE_3089, 1)}
+    drawn = extract_epub_formulas(path, sha256, lines)
+    assert drawn is not None
+    assert drawn.keys() == lines.keys()
+    # another formula, or the same one in another line, is no proof
+    assert extract_epub_formulas(path, sha256, {**lines, "p1-l1": "x = a/c"}) is None
+    assert extract_epub_formulas(path, sha256, {**lines, "p1-l1": "x = b/a"}) is None
+    assert extract_epub_formulas(path, sha256, {**lines, "p1-l7": "x = a/b"}) is None
 
 
 def test_a_line_neither_reading_gives_draws_nothing(old_book: tuple[Path, str]) -> None:
