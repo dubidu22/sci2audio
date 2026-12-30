@@ -48,7 +48,7 @@ IN_A_BOWL = (
 )
 # a unit written out, which a fraction leaves alone in digits only: "1/2 hour", "a 1/2-inch pipe"
 _WORDS = {
-    "en": r"inch|(?<=-)in\.(?=\s[a-z])|hour|mile|minute|second|litre|liter|metre|meter"
+    "en": r"inch|acre|(?<=-)in\.(?=\s[a-z])|hour|mile|minute|second|litre|liter|metre|meter"
     r"|pound|ounce|foot|cup|teaspoon|tablespoon|tsp\.?|tbsp\.?"
     r"|in\.(?=\s(?:dia|diam|thick|long|wide|high|deep|tall)(?!\w))"
     rf"|[cC]\.{IN_A_BOWL}",

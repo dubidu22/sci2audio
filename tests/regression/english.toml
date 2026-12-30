@@ -12020,7 +12020,7 @@ expected = [
     "It costs 12.50 €.",
     "It cost 1,200 US dollars and 50 cents then.",
     "It weighs 12 point 5 0 kilograms.",
-    "The rate is $1 point 5 0 0.",
+    "The rate is 1 point 5 0 0 dollars.",
 ]
 
 [[case]]
@@ -13117,7 +13117,7 @@ expected = [
     "Turnout rose by 5 percentage points in May.",
     "A gain of 2.5 percentage points was seen.",
     "We saw a 3 percentage point increase.",
-    "The book has 120 pp. in all.",
+    "The book has 120 pages in all.",
 ]
 
 [[case]]
@@ -14830,7 +14830,7 @@ expected = [
     "The team won 4 to 3.",
     "The song is in three-four time.",
     "It moves from four-four to seven-eight time.",
-    "The book has xii + 340 pp.",
+    "The book has xii + 340 pages.",
     "Growth fell by 3 percentage points in May.",
     "The ratio of men to women was 2 to 1.",
 ]
@@ -15538,7 +15538,7 @@ expected = [
     "Per 100 grams: 389 kilocalories, 1,628 kilojoules, 16.9 grams protein, 6.9 grams fat.",
     "The verb take (third person singular takes, past tense took) is irregular.",
     "In Greek and Latin the noun is masculine singular.",
-    "It measures 24 times 18 centimetres and has 312 folios.",
+    "It measures 24 by 18 centimetres and has 312 folios.",
     "In the 3rd century BCE the city had circa 100,000 inhabitants.",
     "The app got 4.5 out of 5 stars from 1.2 thousand users.",
     "Approximately 1 in 10 adults (10.5%, 95% credible interval 9.8 to 11.2) has it.",
@@ -17075,7 +17075,7 @@ blocks = [
 ]
 expected = [
     "A 4K display, 8K video and a file at 60 frames per second in 4K. The salary was 4 thousand, and 12 thousand came.",
-    "Add half a cup sugar and 2 cups flour. The page is 8 and a half times 11 inches at 300 dpi, the record 33 and a third revolutions per minute.",
+    "Add half a cup sugar and 2 cups flour. The page is 8 and a half by 11 inches at 300 dpi, the record 33 and a third revolutions per minute.",
     "It rained until December '25 and in October '19. The town lies 5 miles southwest of Bath and 3 kilometres northeast of York; SW is a code.",
     "The house has 3 bedrooms and a 12 point Garamond sign. The 2nd Lieutenant left Fort Worth for Point Reyes.",
     "Take 1 tablet three times daily after meals and at bedtime with 1 and a half cups milk after a 5K run.",
@@ -17281,4 +17281,91 @@ blocks = [
 expected = [
     "The 1H–1H and 13C–15N couplings and the terms 2n–3n + 1 stay.",
     "It rose 5% – 3% less than before.",
+]
+
+[[case]]
+id = "en-a-unit-before-its-conversion"
+audit = 0
+issue = 3044
+language = "en"
+goal = "The full stop of a unit before a conversion in brackets, a comma or a rate ends no sentence (#3044)"
+blocks = [
+    { kind = "paragraph", text = "It is 30 mi. (48 km) away, 30 ft. (9 m) high and 5 lb. (2 kg) heavy." },
+    { kind = "paragraph", text = "The flat has 850 sq. ft., 3rd floor; 850 sq. ft. of space cost $1,950/mo. plus tax." },
+    { kind = "paragraph", text = "She works 38.5 hrs./wk. and is 12+ yrs. old." },
+    { kind = "paragraph", text = "They walked 30 mi. (See the map.) Then it rained." },
+]
+expected = [
+    "It is 30 miles (48 kilometres) away, 30 feet (9 metres) high and 5 pounds (2 kilograms) heavy.",
+    "The flat has 850 square feet, 3rd floor; 850 square feet of space cost $1,950 per month plus tax.",
+    "She works 38.5 hours per week and is 12 plus years old.",
+    "They walked 30 miles. (See the map.) Then it rained.",
+]
+
+[[case]]
+id = "en-a-run-of-five-kilometres"
+audit = 0
+issue = 3044
+language = "en"
+goal = "A 5K or 10K that is run is no thousand, and its time is minutes and seconds (#3044)"
+blocks = [
+    { kind = "paragraph", text = "She ran a 5K in 17:15 and won the 10K in 45:10." },
+    { kind = "paragraph", text = "It has 5K users and a 10K limit." },
+]
+expected = [
+    "She ran a 5K in 17 minutes 15 seconds and won the 10K in 45 minutes 10 seconds.",
+    "It has 5 thousand users and a 10 thousand limit.",
+]
+
+[[case]]
+id = "en-exchange-rates-and-dates-of-two-numbers"
+audit = 0
+issue = 3044
+language = "en"
+goal = "A price with four decimals names its currency last, and 4/30 after to is a day when no month 30 exists (#3044)"
+blocks = [
+    { kind = "paragraph", text = "The euro bought $1.0850 on Monday." },
+    { kind = "paragraph", text = "Classes run from 2/1 to 4/30, or 9/15–12/20." },
+    { kind = "paragraph", text = "The score went from 2/5 to 4/5." },
+]
+expected = [
+    "The euro bought 1 point 0 8 5 0 dollars on Monday.",
+    "Classes run from February 1 to April 30, or September 15 to December 20.",
+    "The score went from 2 out of 5 to 4 out of 5.",
+]
+
+[[case]]
+id = "en-sizes-in-inches-and-parts-of-an-acre"
+audit = 0
+issue = 3044
+language = "en"
+goal = "Two sides of a thing are read by, and a part of an acre in words (#3044)"
+blocks = [
+    { kind = "paragraph", text = "A 24 x 36 in. canvas and a 4 x 6 ft. rug lay on a 1/4-acre lot." },
+    { kind = "paragraph", text = "The box is 24 x 34 x 24 inches, the card 3 x 5 inches." },
+    { kind = "paragraph", text = "Compute 4 x 6 and 3 x 10 mg." },
+]
+expected = [
+    "A 24 by 36 inch canvas and a 4 by 6 foot rug lay on a quarter acre lot.",
+    "The box is 24 by 34 by 24 inches, the card 3 by 5 inches.",
+    "Compute 4 times 6 and 3 times 10 milligrams.",
+]
+
+[[case]]
+id = "en-more-everyday-short-forms"
+audit = 0
+issue = 3044
+language = "en"
+goal = "Pages, births, weekdays, packages, winds and blood pressures of everyday texts are read (#3044)"
+blocks = [
+    { kind = "paragraph", text = "The book has 456 pp., hbk., by an author b. 1975 in Ohio." },
+    { kind = "paragraph", text = "Open Sat 9–1, closed Sun. & holidays; winds NW at 10 mph." },
+    { kind = "paragraph", text = "Add 3 lg. eggs and 1 pkg. yeast after 0.25\" of rain." },
+    { kind = "paragraph", text = "BP 135/85 was high, a BP of 120/80 is normal." },
+]
+expected = [
+    "The book has 456 pages, hardback, by an author born 1975 in Ohio.",
+    "Open Saturday 9 to 1, closed Sunday & holidays; winds northwest at 10 miles per hour.",
+    "Add 3 large eggs and 1 package yeast after 0.25 inches of rain.",
+    "BP 135 over 85 was high, a BP of 120 over 80 is normal.",
 ]

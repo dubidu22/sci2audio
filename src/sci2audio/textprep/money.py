@@ -327,3 +327,37 @@ def amounts_before_de(text: str) -> Iterator[Candidate]:
         stop = great is not None and great.endswith(".") and not text[end:].strip()
         said += f" {currency}{'.' if stop else ''}"
         yield Candidate(match.start(), end, said, f'"{match[0]}" read as "{said}"')
+
+
+# "$0.0025 per token", "$1.0850": the voice says a price of three decimals or more with no
+# currency at all, and "$1 point 0 8 5 0" as one dollar (#3044)
+_FINE = re.compile(
+    r"(?<![\w$\u20ac\u00a3\u00a5])(?P<sign>[$\u20ac\u00a3])(?P<number>\d[\d,]*\.\d{3,})"
+    r"(?P<great>[ \u00a0](?:million|billion|trillion)(?!\w))?"
+    r"(?![\w%]|[.,]\d|[ \u00a0]?(?:bn|mn?)(?!\w))"
+)
+_FINE_NAMES = {
+    "$": ("dollar", "dollars"),
+    "\u20ac": ("euro", "euros"),
+    "\u00a3": ("pound", "pounds"),
+}
+_FINE_BEFORE = re.compile(r"(?<!\w)(?:an?|the|this|that|each|every)[ \u00a0]\Z", re.IGNORECASE)
+_FINE_AFTER = re.compile(
+    r"[ \u00a0](?!(?:per|an?|each|for|in|on|and|or|to|of|at|by|with|from|than|is|was|were|are"
+    r"|when)\b)"
+    r"[a-z]{2}"
+)
+
+
+def fine_prices_en(text: str) -> Iterator[Candidate]:
+    """Each price with three decimals or more, its currency said after it."""
+    for match in _FINE.finditer(text):
+        number, great = match["number"], match["great"] or ""
+        if great and not number.endswith("0"):
+            continue  # "$1.255 million" is said right as printed
+        whole, _, decimals = number.partition(".")
+        said = f"{whole} point {' '.join(decimals)}" if number.endswith("0") else number
+        one = _FINE_BEFORE.search(text, max(0, match.start() - 7), match.start())
+        single = one is not None and _FINE_AFTER.match(text, match.end()) is not None
+        said = f"{said}{great} {_FINE_NAMES[match['sign']][0 if single else 1]}"
+        yield Candidate(*match.span(), said, f'"{match[0]}" read as "{said}"')

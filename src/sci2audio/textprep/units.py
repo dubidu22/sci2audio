@@ -288,6 +288,45 @@ _NUMBER_BEFORE_REMOVED = re.compile(_X_NUMBER + r"(?=[\s(\[])")
 _GLUED_SIZE = re.compile(
     r"(?<![\w\u00d7])(?<!\d[.,])\d{2,}(?P<x>[xX\u00d7])\d{2,}(?![\w\u00d7]|[.,]\d)"
 )
+# ... or with a length after it: "24 x 36 in.", "24 x 34 x 24 cm", "a 5 \u00d7 3 cm piece"; "3 x
+# 10 cm" may be three of them, so a pair in centimetres needs an article or a verb before it (#3044)
+_SIDES = r"(?<![\w.,\u00d7])\d+(?:\.\d+)?(?:[ \u00a0]?[xX\u00d7][ \u00a0]?\d+(?:\.\d+)?)"
+_SIZE_WITH_UNIT = re.compile(
+    rf"{_SIDES}{{1,2}}[ \u00a0]?(?:in\.|inch(?:es)?|ft|feet|foot)(?!\w)"
+    rf"|{_SIDES}{{2}}[ \u00a0]?(?:cm|mm|m)(?!\w)"
+    r"|(?:(?<=\ba )|(?<=\bthe )|(?<=\beach )|(?<=\bis )|(?<=\bmeasured )|(?<=\bmeasures )"
+    r"|(?<=\bmeasuring ))"
+    rf"{_SIDES}[ \u00a0]?(?:cm|mm)(?!\w)"
+)
+# "a 4 x 6 ft. rug" is "a 4 by 6 foot rug", as "a 6 ft rug" is
+_A_THING_OF = re.compile(
+    r"\b(?:an?|the|this|that|each|every|one)\s(?:\d+(?:\.\d+)?\s?[xX\u00d7]\s?){1,2}\Z",
+    re.IGNORECASE,
+)
+_THE_THING = re.compile(
+    r"\.?\s(?!(?:long|wide|high|deep|tall|thick|across|and|or|in|on|by|is|was|are|were|to|for|with"
+    r"|from|at|that|which|when|where|has|had|per)\b)[a-z]{3}"
+)
+
+
+def _sides_of_a_thing(text: str, start: int, stop: int) -> bool:
+    return (
+        _THE_THING.match(text, stop) is not None
+        and _A_THING_OF.search(text, max(0, start - 40), start) is not None
+    )
+
+
+_AN_X = re.compile(r"(?<=[\d ])[xX\u00d7](?=[ \d])")
+
+
+def _size_xs(text: str) -> set[int]:
+    """Where an "x" or a times sign stands between the sides of a thing: English reads it "by"."""
+    sizes = {match.start("x") for match in _GLUED_SIZE.finditer(text)}
+    for match in _SIZE_WITH_UNIT.finditer(text):
+        sizes.update(x.start() for x in _AN_X.finditer(text, *match.span()))
+    return sizes
+
+
 _BY = "by"
 _UNIT_JOINTS = "/^\u00b7\u22c5\u207b\u00b2\u00b3"  # after these, a letter is a unit: "5K/s"
 _GLUED_JOINT = "\u02da\u00c5\u212b"  # a unit glued after another: only the angstrom forms
@@ -1040,7 +1079,7 @@ def _found(text: str, table: _Table, editions: bool = False) -> Iterator[Reading
     removed = Removed(text, table.language, editions=editions)
     words = table.words.words
     english = table.language == "en"
-    sizes = {m.start("x") for m in _GLUED_SIZE.finditer(text)} if english else set()
+    sizes = _size_xs(text) if english else set()
     letter_x = _letter_x(text, table, sizes, editions)
     if english:
         # a ratio by a number's glued x only where this step reads the x, as the numbers step
@@ -1614,6 +1653,7 @@ def _unit_after_quantity(
                 (hyphen and table.words.hyphen_singular)
                 or _after_article(text, number.start(), table)
                 or (table.language == "en" and _A_RACE.match(text, stop) is not None)
+                or (table.language == "en" and _sides_of_a_thing(text, number.start(), stop))
                 or (
                     table.language == "en"
                     and len(terms) == 1
@@ -1655,6 +1695,7 @@ def _unit_after_quantity(
             and not _starts_with_joint(text, magnitude.end())
             and not _in_address(text, number.start(), magnitude.end())
             and not _PICTURE_SIZE.match(text, number.start())
+            and not _is_a_run(text, number.start())
         ):
             words = table.words.magnitudes[magnitude.group()]
             return end, magnitude.end(), f" {words}", ""
@@ -1952,6 +1993,22 @@ _STREET = re.compile(
     r"\s(?:[A-Z][a-z]+\s){1,3}(?:St|Street|Rd|Road|Ave|Avenue|Lane|Drive|Square|Boulevard|Blvd|Court"
     r"|Terrace|Place)(?!\w)"
 )
+
+
+# "She ran a 5K in 17:15", "the 10K": a race of 5 kilometres, no thousand (#3044)
+_A_RUN_BEFORE = re.compile(
+    r"\b(?:ran|runs?|running|won|wins?|finish(?:ed|es)?|jogged|raced?|completed?|walked|entered|PB|PR)"
+    r"\s(?:(?:an?|the|his|her|their|my|our|first|second|another|last|local|annual|charity|for)\s){0,3}\Z"
+)
+_A_RUN = re.compile(
+    r"(?:[358]|1[05]|2[05]|50|100)K(?=[.,;:)!?]|\s*\Z"
+    r"|\s(?:in|on|at|and|or|for|with|by|last|this|yesterday|today|every|before|after|then)(?!\w))"
+)
+
+
+def _is_a_run(text: str, start: int) -> bool:
+    before = _A_RUN_BEFORE.search(text, max(0, start - 45), start)
+    return before is not None and _A_RUN.match(text, start) is not None
 
 
 def _in_address(text: str, start: int, end: int) -> bool:

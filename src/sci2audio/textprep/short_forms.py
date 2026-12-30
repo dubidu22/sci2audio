@@ -355,6 +355,97 @@ _COMPASS_EN = (
 _MORE_OF_IT = r"(?:\s?[\u2013-]\s?\d|\s(?:und|u\.|bis)\s\d|,\s\d+[a-z]?(?:,|\s(?:und|u\.))\s\d)"
 
 _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
+    # everyday texts: adverts, recipes, opening hours, forecasts (#3044)
+    (
+        re.compile(
+            r"\b(?:[Aa]n?|[Tt]he|[Tt]his|[Tt]hat|[Ee]ach|[Ee]very|[Oo]ne)\s(?:\d+(?:\.\d+)?\s?[xX\u00d7]\s?){1,2}\d+(?:\.\d+)?\s"
+            r"(?P<short>in\.)(?=\s(?!(?:long|wide|high|deep|tall|thick|across|and|or|in|on|by|is|was"
+            r"|are|were|to|for|with|from|at|that|which|has|had|per)\b)[a-z]{3})"
+        ),
+        "inch",
+    ),
+    (
+        re.compile(
+            r"(?<![\d.,/\u2013-])1\s(?P<short>in\.)"
+            r"(?=\s(?:long|wide|thick|tall|high|deep|across|in\sdiameter)(?!\w))"
+        ),
+        "inch",
+    ),
+    *(
+        (re.compile(rf"\d\s?(?:hrs?|hours?)(?P<short>\.?/{short}\.?)(?!\w)"), f" per {word}")
+        for short, word in (("wk", "week"), ("mo", "month"), ("yr", "year"))
+    ),
+    (re.compile(r"\d\s?hrs?(?P<short>\./)(?=(?:week|day|month|year)(?!\w))"), " per "),
+    (re.compile(r"\d\+\s(?P<short>yrs?\.?)(?!\w)"), "years"),
+    # ... a book's, while "rose 12 pp. in May" is percentage points
+    (
+        re.compile(
+            r"(?:\b(?:has|have|had|runs?\sto|(?:book|volume|work|total)\sof|ed\.|edition|book|volume"
+            r"|hardback|paperback)|[,;:+(.])"
+            r"\s(?:(?:over|about|some)\s)?[1-9]\d{1,3}\s(?P<short>pp\.)(?=[,;:)]|\s\(|\s(?!to\b)[a-z]|\s*\Z)"
+        ),
+        "pages",
+    ),
+    (re.compile(r"(?:pp\.|pages|\bed\.|\d),\s(?P<short>hbk\.?)(?!\w)"), "hardback"),
+    (re.compile(r"(?:pp\.|pages|\bed\.|\d),\s(?P<short>p(?:p?b|b)k\.?)(?!\w)"), "paperback"),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>b\.)(?=\s(?:1[5-9]|20)\d\d(?:,\s[A-Z]|\s(?:in|at|near)\s))"
+        ),
+        "born",
+    ),
+    *(
+        (re.compile(rf"\b\d+\s(?P<short>{short}\.)(?=\s[a-z])"), word)
+        for short, word in (
+            ("lg", "large"),
+            ("sm", "small"),
+            ("doz", "dozen"),
+            ("pkgs", "packages"),
+        )
+    ),
+    (re.compile(r"(?<![\d.,/])1\s(?P<short>pkg\.)(?=\s[a-z(])"), "package"),
+    (re.compile(r"\d\s(?P<short>pkg\.)(?=\s[a-z(])"), "packages"),
+    (
+        re.compile(
+            r"(?<=\d)(?P<short>\"|\u2033|\u201d)(?=\sof\s(?:rain|snow|water|ice|sleet)(?!\w))"
+        ),
+        " inches",
+    ),
+    (
+        re.compile(r"\bBP\s(?:(?:of|was|is|=)\s)?\d{2,3}(?P<short>/)(?=\d{2,3}(?![\d/]|\smm))"),
+        " over ",
+    ),
+    *(
+        (
+            re.compile(
+                rf"\b[Ww]inds?\s(?:from\s(?:the\s)?)?(?P<short>{sign})(?=\s(?:at|around|to|with|under|\d))"
+            ),
+            word,
+        )
+        for sign, word in (
+            *(("N", "north"), ("S", "south"), ("E", "east"), ("W", "west")),
+            *(("NE", "northeast"), ("NW", "northwest"), ("SE", "southeast"), ("SW", "southwest")),
+        )
+    ),
+    # a day before its hours, "Sat 9\u20131", and before the holidays
+    *(
+        (
+            re.compile(
+                rf"(?<![\w.])(?P<short>{short}\.?)(?=:?\s\d{{1,2}}(?::\d\d)?\s?(?:[ap]\.?m\.?)?\s?(?:[\u2013-]|to\s)\s?\d"
+                r"|\s(?:&|and)\s(?:public\s|bank\s|federal\s)?holidays?(?!\w))"
+            ),
+            word,
+        )
+        for short, word in (
+            *(("Mon", "Monday"), ("Tues?", "Tuesday"), ("Weds?", "Wednesday")),
+            *(
+                ("Thu(?:rs?)?", "Thursday"),
+                ("Fri", "Friday"),
+                ("Sat", "Saturday"),
+                ("Sun", "Sunday"),
+            ),
+        )
+    ),
     # editions (#3029)
     (re.compile(r"\d(?:st|nd|rd|th)\s(?:rev\.\s)?(?P<short>ed\.)(?!\w)"), "edition"),
     (re.compile(r"\d(?:st|nd|rd|th)\s(?P<short>rev\.)(?=\sed\.)"), "revised"),
@@ -5549,11 +5640,14 @@ def _unit_stop() -> re.Pattern[str]:
         if form.replace("-", "").isalpha() and len(form) > 1 and not unit.per_only
     }
     names = "|".join(sorted(forms, key=len, reverse=True))
+    names += r"|sq\.?\s(?:ft|yds?|mi|in|km|cm)|cu\.?\s(?:ft|yds?|in)"
     # ... before a comma, and before any noun after a hyphen: "10-yr. Treasuries" (#2941);
     # before a bracket that ends inside the sentence, and in a rate: "850 mm/yr. in" (#2954)
     return re.compile(
         rf"(?:(?:(?<=\d)[\s-]?|(?<=\d/))(?:{names})(?=\.(?:\)?\s[a-z]|[,;]"
-        r"|\s\((?:[a-z][^()]{0,60}|(?:IQR|SD|SE|CI|95)[^()]{0,60})\)(?:[.,;]|\s[a-z])))"
+        r"|\s\((?:[a-z][^()]{0,60}|(?:IQR|SD|SE|CI|95)[^()]{0,60})\)(?:[.,;]|\s[a-z])"
+        # ... and before the same length or weight in another unit: "30 mi. (48 km)" (#3044)
+        r"|\s\((?:about\s|approx\.\s|ca?\.\s|~)?\d[\d.,]*\s?[a-z\u00b0][^()]{0,20}\)))"
         rf"|(?<=[A-Za-z\u00b2\u00b3]/)(?:{names}|dec|[smhd])(?=\.\s[a-z])"
         r"|(?<=\d)\s?(?:[br]pm|kts?)(?=\.\s[a-z])"
         r"|(?<=\d)\sm(?=\.\s(?:long|wide|high|tall|deep|thick|away|across|above|below)\b)"
