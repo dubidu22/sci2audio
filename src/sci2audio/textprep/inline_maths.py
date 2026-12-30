@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 
-from sci2audio.textprep.notation import Candidate
+from sci2audio.textprep.notation import Candidate, plain_letters
 from sci2audio.textprep.short_forms import ShortForm
 
 _WORDS = {
@@ -100,6 +100,7 @@ _LOW = "".join(_LOWERED)
 _LOW_LETTERS = "".join(low for low, plain in _LOWERED.items() if plain.isalpha())
 _HIGH = "".join(_RAISED)
 
+_OPERAND = r"[\w(\[{|\u2016\u2225\u2207\u2202\u222b\u2211\u220f\u221a\u2212-]"
 _NORM = re.compile("[\u2016\u2225]")
 # the square after a lowered digit is the numbers step's
 _NORM_END = re.compile(
@@ -108,14 +109,15 @@ _NORM_END = re.compile(
 _SAID = re.compile(r"\s(?:[a-z]{2,}|[A-Z][a-z]+)\s|,\s")
 _COMPUTED = re.compile(r"[(+\u2212\u22c5\u00b7\u2207-]")
 # the inside of bars: a small or Greek letter, or a difference; no word ("|name|"), no table cell
-_ONE = rf"[a-z{_GREEK}](?:[\w{_LOW}]|[\u2032'\u0302\u0304](?!\w))?(?:\([^()|]{{1,12}}\))?"
-_VALUE = re.compile(
-    rf"(?<![\w|\]}}\u27e9])(?P<open>\|)(?=(?:[\u2212-]?{_ONE}(?:\s?[\u2212+*/-]\s?[\w{_LOW}()^.]{{1,12}}){{0,3}}"
-    r"|[\u2212-]\d[\d.,]*)(?P<close>\|)(?P<power>\u00b2)?(?![\w|\u27e8\u27e9]))"
+_ONE = (
+    rf"[\u2207\u2202]?[a-z\u00e0-\u017f{_GREEK}](?:[\w{_LOW}]|[\u2032'\u0302\u0304](?!\w))?"
+    r"(?:\([^()|]{1,12}\))?"
 )
-_SIZE = re.compile(
-    rf"(?<![\w|\]}}\u27e9])(?P<open>\|)(?=[A-Z][\w{_LOW}]?(?P<close>\|)(?P<power>\u00b2)?(?![\w|\u27e8\u27e9]))"
-)
+_REST = rf"(?:\s?[\u2212+*-]\s?[\w{_LOW}()^.]{{1,12}}){{0,3}}"
+_OPENED = r"(?<![\w|\]}\u27e9])(?P<open>\|)"
+_CLOSED = r"(?P<close>\|)(?P<power>\u00b2)?(?![\w|\u27e8\u27e9])"
+_VALUE = re.compile(rf"{_OPENED}(?=(?:[\u2212-]?{_ONE}{_REST}|[\u2212-]\d[\d.,]*){_CLOSED})")
+_SIZE = re.compile(rf"{_OPENED}(?=[A-Z][\w{_LOW}]?{_CLOSED})")
 _OF_A_SIZE = re.compile(
     r"(?i:\b(?:sizes?|cardinalit\w+|number of|length|anzahl|gr\u00f6\u00dfe|l\u00e4nge)\b)"
     r"|M\u00e4chtigkeit|\bO\("
@@ -136,43 +138,72 @@ _TO_A_LIMIT = re.compile(
 _MAP = re.compile(
     rf"(?<!\w)[A-Za-z{_GREEK}](?:[\dA-Z{_LOW}]|\u2032)?(?P<colon>\s?[:\u2236]\s?)"
     # no words: "Step a: Go \u2192 next"; a PDF's "Rdu" is a space with its raised letters
-    rf"(?=(?![A-QS-Z][a-z]|[a-z]{{2}})[^\s:\u2192.;)][^:\u2192;.]{{0,30}}?(?P<arrow>\s?\u2192\s?)[\w\[{{])"
+    rf"(?=(?![A-QS-Z][a-z]|[a-z]{{2}})[^\s:\u2192.;)][^:\u2192;.]{{0,30}}?(?P<arrow>\s?\u2192\s?){_OPERAND})"
 )
 # PDF fonts give the arrow with a foot as "7" and "\u2192"
-_MAPS_TO = re.compile(r"(?<=[\w)])(?P<arrow>\s7\u2192\s?)(?=\w)")
+_MAPS_TO = re.compile(
+    r"(?<=[\w)\]\u2032|\u2016\u2225\u2309\u230b])(?P<arrow>\s7\u2192\s?)"
+    rf"(?={_OPERAND})"
+)
 # an algorithm's step, "x \u2190 x + 1", "S \u2190 0"; "A \u2190 B" may be a reaction (#3052)
 _BECOMES = re.compile(
     rf"(?<![\w.])(?P<name>[A-Za-z{_GREEK}][\w{_LOW}\u2032]{{0,2}})(?P<arrow>\s?\u2190\s?)"
     r"(?=(?P=name)(?!\w)|[01\u2205]\s?(?:[.,;)]|\Z))"
 )
-_LIMIT = r"\{{(?P<{0}b>[^{{}}]{{1,8}})\}}|(?P<{0}w>[\w\u221e])"
+# simple limits only: "\u222b_{e^x}^{n/2}" stays for the eye
+_LIMIT = (
+    r"\{{(?P<{0}b>[A-Za-z0-9\u0391-\u03c9\u221e\u2212+,() \u2080-\u209c\u1d62-\u1d65-]{{1,8}})\}}"
+    r"|(?P<{0}w>[A-Za-z0-9\u0391-\u03c9\u221e])"
+)
 _INTEGRAL = re.compile(
     rf"\u222b(?:(?P<low>[{_LOW}]+)(?P<high>[{_HIGH}]+)|_(?:{_LIMIT.format('a')})\^(?:{_LIMIT.format('b')}))\s?"
 )
 _SUM = re.compile(
     rf"(?P<sign>[\u2211\u03a3\u220f\u03a0])(?P<index>[{_LOW_LETTERS}])(?:\u208c(?P<first>[\u2080-\u2089]+)(?P<last>[{_HIGH}]+))?"
-    r"\s?(?=[\w(|])"
+    rf"\s?(?={_OPERAND})"
 )
 _INDEX = re.compile(
     rf"(?<=[A-Za-z{_GREEK}])(?P<index>[{_LOW_LETTERS}](?:[{_LOW_LETTERS}]|[\u208a\u208b\u208c]?[\u2080-\u2089]+)*)"
 )
 _LIM = re.compile(
     rf"\blim\s?(?:_\{{?)?(?P<of>[a-zA-Z{_GREEK}{_LOW_LETTERS}])\s?\u2192\s?(?P<to>[+\u2212-]?\u221e|0|[a-z]\u2080?)"
-    r"\}?\s?(?=[\w(\[|\u222b\u2211\u220f])"
+    rf"\}}?\s?(?={_OPERAND})"
 )
 _ROUNDED = re.compile(r"[\u2308\u230a][^\u2308-\u230b]{1,40}(?P<end>[\u2309\u230b])")
 _INVERSE_BESIDE = re.compile(r"(?<![\w.])(?<!\d )[A-Z](?P<short>\u207b\u00b9)(?=[a-zA-Z](?!\w))")
 _SQUARE_BESIDE = re.compile(r"(?<=[\u03c3\u03a3])(?P<short>\u00b2)(?=I(?!\w))")
+# "N(0, \u03c3\u00b2)": the numbers step takes a power after a comma for a note's number
+_VARIANCE = re.compile(
+    r"(?<!\w)(?:N[a-z]?|LN|Normal|\U0001d4a9)\s?\((?:[^()]|\([^()]{0,20}\)){1,40}?,\s?"
+    r"[\u03c3\u03c4\u03c9\u03b4s](?P<short>\u00b2)(?=\s?\))"
+)
 _SQUARE_OVER = re.compile(rf"(?<!\w)[a-zA-Z{_GREEK}]\u00b2(?P<short>/)(?=[nNkKmT](?!\w))")
 
 
 def inline_maths(text: str, language: str) -> list[ShortForm]:
     """The signs of the formulas inside `text`, in words, none over another."""
     kept: list[ShortForm] = []
-    for form in sorted(_read(text, language)):
+    for whole in sorted(_read(plain_letters(text), language)):
+        form = _before_the_space(text, whole)
         if not kept or kept[-1].end <= form.start:
             kept.append(form)
     return kept
+
+
+def _said_whole(text: str, language: str) -> str:
+    """`text` with its signs in words: a limit is read in one piece with its integral."""
+    said, at = "", 0
+    for form in inline_maths(text, language):
+        said += text[at : form.start] + form.words
+        at = form.end
+    return said + text[at:]
+
+
+def _before_the_space(text: str, form: ShortForm) -> ShortForm:
+    """`form` without its last space, which the next sign's words may take: "\u2211 \u2207f"."""
+    if form.words.endswith(" ") and text[form.start : form.end][-1:].isspace():
+        return ShortForm(form.start, form.end - 1, form.words[:-1])
+    return form
 
 
 def _read(text: str, language: str) -> Iterator[ShortForm]:
@@ -222,6 +253,8 @@ def _read(text: str, language: str) -> Iterator[ShortForm]:
             yield ShortForm(*match.span("end"), words["up" if up else "down"])
     for match in _INVERSE_BESIDE.finditer(text):
         yield ShortForm(*match.span("short"), words["inverse"])
+    for match in _VARIANCE.finditer(text):
+        yield ShortForm(*match.span("short"), words["squared"])
     for match in _SQUARE_BESIDE.finditer(text):
         yield ShortForm(*match.span("short"), words["squared"] + " ")
     for match in _SQUARE_OVER.finditer(text):
@@ -284,15 +317,17 @@ def _bars(text: str, language: str) -> Iterator[ShortForm]:
 
 def limits(text: str, language: str) -> Iterator[Candidate]:
     """An integral's sign with both limits, for the numbers step, which reads raised digits."""
-    for match in _INTEGRAL.finditer(text):
+    for match in _INTEGRAL.finditer(plain_letters(text)):
         if match["low"]:
             low, high = _plain(match["low"], _LOWERED), _plain(match["high"], _RAISED)
         else:
             low, high = match["ab"] or match["aw"], match["bb"] or match["bw"]
+        low, high = _said_whole(low, language), _said_whole(high, language)
         minus = _WORDS[language]["-"] + " "
         low, high = (re.sub(r"\A[\u2212-]", minus, limit) for limit in (low, high))
         said = _WORDS[language]["integral"].format(low, high)
         form = _once(text, match.start(), match.end(), said, language)
+        form = _before_the_space(text, form)
         yield Candidate(*form, f'"{match[0].strip()}" read as "{form.words.strip()}"')
 
 

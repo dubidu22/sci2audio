@@ -11,7 +11,7 @@ import re
 from collections.abc import Iterator
 
 from sci2audio.textprep.fractions_in_context import fractions_in_context
-from sci2audio.textprep.notation import Candidate, unit_follows
+from sci2audio.textprep.notation import Candidate, plain_letters, unit_follows
 from sci2audio.textprep.short_forms import ShortForm
 
 _WORDS = {
@@ -102,6 +102,7 @@ def plain_maths(text: str, language: str) -> list[ShortForm]:
     """The signs of the formulas typed in `text`, in words, none over another."""
     if not _ANY_SIGN.search(text):
         return []
+    text = plain_letters(text)
     kept: list[ShortForm] = []
     for form in sorted([*_read(text, language), *fractions_in_context(text, language)]):
         if not kept or kept[-1].end <= form.start:
@@ -114,6 +115,7 @@ def typed_powers(text: str, language: str) -> Iterator[Candidate]:
     the abbreviations step never touches a digit."""
     if not _ANY_SIGN.search(text):
         return
+    text = plain_letters(text)
     words, squares = _WORDS[language], _SQUARES[language]
     found = []
     for match in _POWER.finditer(text):

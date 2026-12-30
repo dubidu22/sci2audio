@@ -183,3 +183,21 @@ def test_the_rules_take_time_in_step_with_the_length(piece: str) -> None:
         return best
 
     assert seconds(40_000) < 0.02 + 8 * seconds(10_000)
+
+
+@pytest.mark.parametrize(
+    ("text", "said"),
+    [
+        ("let \U0001d719 \u2236 \U0001d44b \u2192 \U0001d43b.", "let \u03c6 from X to H."),
+        ("as \U0001d45b \u2192 0", "as n goes to 0"),
+        ("|\U0001d465| is", "the absolute value of x is"),
+        ("\U0001d45b/2 points", "n over 2 points"),
+        ("\U0001d465**2 holds", "x squared holds"),
+        ("\u222b\u2080\u00b9 \U0001d453", "the integral from 0 to 1 of f"),
+    ],
+)
+def test_an_italic_maths_letter_counts_as_the_plain_one(text: str, said: str) -> None:
+    document, context = make_document([(BlockKind.PARAGRAPH, text)], "en"), StepContext("en")
+    first = run_steps(document, context, strict=True).script()
+    second = run_steps(rebuilt_from_script(document, first), context, strict=True).script()
+    assert (spoken_text(first), spoken_text(second)) == (said, said)

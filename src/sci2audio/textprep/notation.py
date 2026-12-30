@@ -243,6 +243,22 @@ def upright(text: str) -> str:
     return "".join(_upright_char(char) for char in text)
 
 
+def plain_letters(text: str) -> str:
+    """The text with every maths letter as the plain one, italic too: a formula's sign is judged
+    by the letters beside it ("\U0001d465 \u2192 0"); same length (#3052)."""
+    return text if text.isascii() else text.translate(_plain_letters())
+
+
+@cache
+def _plain_letters() -> dict[int, str]:
+    codes = [
+        *range(0x1D400, 0x1D800),
+        *map(ord, "\u2102\u210d\u2115\u2119\u211a\u211d\u2124\u2113"),
+    ]
+    folded = ((code, unicodedata.normalize("NFKC", chr(code))) for code in codes)
+    return {code: letter for code, letter in folded if len(letter) == 1}
+
+
 @cache
 def _upright_char(char: str) -> str:
     if "\U0001d400" <= char <= "\U0001d7ff":
@@ -1211,8 +1227,9 @@ _CROSSES = "\u2717\u2718\u2612"
 # ("EX∼P(...)") nor before a bracket of prose ("A ∼ B (see Fig. 2)"); any other "∼" between two
 # operands may mean "of the order of" or an equivalence, so it keeps its name
 _TILDE_BETWEEN = re.compile(
-    r"(?<=[^\W\d_)\]}])(?P<space>\s?)(?P<sign>[\u223c~])\s?"
-    r"(?=(?P<drawn>[^\W\d_a-z][^\W\d_]{0,11}\s?\((?![A-Za-z]{2,}[\s.]))|[^\W\d_])"
+    r"(?:(?<=[^\W\d_])|(?<=[|\u2016\u2225\u2309\u230b]))(?P<space>\s?)(?P<sign>[\u223c~])\s?"
+    r"(?=(?P<drawn>[^\W\d_a-z][^\W\d_]{0,11}\s?\((?![A-Za-z]{2,}[\s.]))|[^\W\d_]"
+    r"|[|\u2016\u2225])"
 )
 
 
@@ -1223,12 +1240,12 @@ _EXPECTATION = re.compile(r"(?<!\w)[E\U0001d53c][^\W_]{1,5}\Z")
 # before a square bracket it is left to the citations step as "=" is. A sign that is read as
 # words may follow: "6 \u00f7 ~2" is "6 divided by about 2" (#2860)
 _AFTER_OPERATOR = (
-    r"(?=[\w(\[{\u27e8|\u2016\u2225\u00ac\u2200\u2203\u2211\u220f\u2207\u2202\u221a\u221e"
+    r"(?=[\w(\[{\u27e8|\u2016\u2225\u2308\u230a\u222b\u00ac\u2200\u2203\u2211\u220f\u2207\u2202\u221a\u221e"
     r"\u2205+\u2212-]|[.,]\d|[~\u2248\u2264\u2265\u00d7]|[$\u00a3\u20ac\u00a5]\d)"
 )
 _BETWEEN = re.compile(
     # a letter's mark, loose or combined, stands between it and the sign ("x\u00af \u00f7 2", #2860)
-    r"(?:(?<=[\w)\]}\u27e9\u2032\u2033|\u2016\u2225\u22a4\u00d7])"
+    r"(?:(?<=[\w)\]}\u27e9\u2032\u2033|\u2016\u2225\u2309\u230b\u22a4\u00d7])"
     r"|(?<=[^\W\d_][\u02c6\u00af\u02dc\u0302-\u0304\u0307]))\s?"
     r"(?P<sign>[\u2227\u2228\u2218\u00f7\u2272\u2273\u2243\u2245\u2295\u2297\u2299\u21a6\u27fc\u2254\u225c\u225d"
     r"\u227b\u227a\u2ab0\u2aaf\u227d\u227c]|:=(?!\s?\[))"
@@ -1306,9 +1323,14 @@ _BEFORE = re.compile(
 # a dot is a product between two numbers or single letters with a space on each side: "3·4" is a
 # decimal in British journals, "Nature · 2020" a line of a masthead, "· · ·" an omission,
 # "5 N · m" a unit and "A · B. Smith" two names
+_INDEXES = "\u00b2\u00b3\u2080-\u2089\u1d62-\u1d65\u2090-\u209c\u2c7c"
 _DOT = re.compile(
-    r"(?:(?<=\d)|(?<=(?<![^\W_])(?<!\d\s)[^\W\d_]))(?: [\u00b7\u22c5] |\u22c5)"
+    r"(?:(?:(?<=\d)|(?<=(?<![^\W_])(?<!\d\s)[^\W\d_]))(?: [\u00b7\u22c5] |\u22c5)"
     r"(?=\d|[^\W\d_](?!\w|\.\s?[^\W\d_]))"
+    # an index, a norm or a value beside it (#3051)
+    rf"|(?:(?<=[^\W\d_][{_INDEXES}])|(?<=[|\u2016\u2225\u22a4\u1d40]))\s?\u22c5\s?(?=[^\W\d_](?![^\W\d_])"
+    rf"|[^\W\d_][{_INDEXES}]|[|\u2016\u2225\u2207])"
+    rf"|(?<=(?<![^\W_])(?<!\d\s)[^\W\d_])\s?\u22c5\s?(?=[^\W\d_][{_INDEXES}\u1d40\u22a4]|[|\u2016\u2225\u2207]))"
 )
 # "x\u22a4y", "(AB)\u22a4", "A\u1d40"
 _TRANSPOSED = re.compile(r"(?<=[^\W_)\]])[\u22a4\u1d40]")
@@ -1426,7 +1448,7 @@ def silent_marks(plain: str, said: SilentMarks) -> list[Candidate]:
             found.append(Candidate(start, end, padded(plain, start, end, words) + apart, reason))
             return
         lead = " " if re.match(r"[^\s(\[{]", plain[max(0, start - 1) : start]) else ""
-        trail = " " if re.match(r"[\w(\[{]", plain[end : end + 1]) else ""
+        trail = " " if re.match(r"[\w(\[{|\u2016\u2225]", plain[end : end + 1]) else ""
         found.append(Candidate(start, end, f"{lead}{words}{trail}", reason))
 
     for m in _PRIME.finditer(plain):
