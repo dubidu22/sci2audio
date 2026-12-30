@@ -76,7 +76,8 @@ _NUMBERED_AFTER = re.compile(
     r"(?:(?<=\b[Dd](?:er|as|es|em|ie|en) )|(?<=\b[IiAa]m )|(?<=\b[VvZz][ou]m ))"
     rf"(?P<number>{ROMAN})\."
     r"(?= (?:Armeekorps|Korps|Reichs?|Jahrhunderts?|Jhs?\.|Parteitage?s?|Kongress(?:es)?"
-    r"|Internationalen?|Dynastie|Olympischen?)(?!\w))"
+    r"|Internationalen?|Dynastie|Olympischen?|Bataillons?|Btl\.|Regiments?|Rgt\.|Kompanie"
+    r"|Division|Brigade)(?!\w))"
 )
 
 

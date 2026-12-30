@@ -13629,7 +13629,7 @@ expected = [
     "In den 17 hundert 80er Jahren und den 90er Jahren stieg es.",
     "In den 17 hundert 80er und 90er Jahren stiegen die Preise.",
     "Die 17 hundert 80er und 90er Jahre waren teuer.",
-    "Sie führten das II. Bataillon und das fünfte Regiment.",
+    "Sie führten das zweite Bataillon und das fünfte Regiment.",
     "In Westdeutschland und Ostdeutschland lebten 80 Millionen.",
 ]
 
@@ -15651,4 +15651,151 @@ expected = [
     "Eine 24-Megapixel-Kamera mit 24 Megapixel und ein Widerstand mit einem Viertel Watt.",
     "Er leistet 3 Kilowatt pro Einheit und ist 2 bis 3 mal schneller.",
     "Schritt 3: x wird zu x + 1.",
+]
+
+[[case]]
+id = "de-patente-kataloge-und-ahnentafeln"
+audit = 0
+issue = 3053
+language = "de"
+goal = "Kurzformen von Patenten, Katalogen und Ahnentafeln werden gelesen, wo ihre Nachbarn sie klären"
+blocks = [
+    { kind = "paragraph", text = "Das Ventil nach Anspr. 3 zeigt die Figur." },
+    { kind = "paragraph", text = "Öl auf Leinwand, u. r. sign. und dat. 1885, Gew. 1240 g." },
+    { kind = "paragraph", text = "Hrsg. v. d. Akad. d. Wiss., Bd. 3, 2. Hlbbd., Bln. 1912." },
+    { kind = "paragraph", text = "Johann Müller, gest. 1891, verh. m. Anna Schmidt, wanderte 1850 n. Amerika aus." },
+    { kind = "paragraph", text = "Er ging 40 n. Chr. fort." },
+    { kind = "paragraph", text = "Oberstlt. a. D. Hans Meier übernahm das Kdo. der 1. Div." },
+    { kind = "paragraph", text = "Das II. Btl. griff an." },
+    { kind = "paragraph", text = "Die Fdst. liegt 1,2 km sw. v. Bonn." },
+]
+expected = [
+    "Das Ventil nach Anspruch 3 zeigt die Figur.",
+    "Öl auf Leinwand, unten rechts signiert und datiert 18 hundert 85, Gewicht 1240 Gramm.",
+    "Herausgegeben von der Akademie der Wissenschaften, Band 3, 2. Halbband, Berlin 1912.",
+    "Johann Müller, gestorben 18 hundert 91, verheiratet mit Anna Schmidt, wanderte 18 hundert 50 nach Amerika aus.",
+    "Er ging 40 nach Christus fort.",
+    "Oberstleutnant außer Dienst Hans Meier übernahm das Kommando der ersten Division.",
+    "Das zweite Bataillon griff an.",
+    "Die Fundstelle liegt 1 Komma 2 Kilometer südwestlich von Bonn.",
+]
+
+[[case]]
+id = "de-kurse-wege-und-wohnungen"
+audit = 0
+issue = 3053
+language = "de"
+goal = "Kurzformen von Kursen, Wegen, Sport und Wohnungsanzeigen werden gelesen, wo ihre Nachbarn sie klären"
+blocks = [
+    { kind = "paragraph", text = "Anm. bis 15.1." },
+    { kind = "paragraph", text = "Vgl. Anm. 3 auf S. 5." },
+    { kind = "paragraph", text = "Sprechstunde in Rm. 214 o. n. V." },
+    { kind = "paragraph", text = "Auf der A 3 Köln Ri. Frankfurt 5 km Stau." },
+    { kind = "paragraph", text = "Die Wanderung (Gz. 4 Std.) ist leicht." },
+    { kind = "paragraph", text = "Wartezeit 28 Tg." },
+    { kind = "paragraph", text = "Sie kam auf 19 Pkt., 8 Reb. und 6 Ass." },
+    { kind = "paragraph", text = "WLAN 6 nutzt das 2,4-/5-GHz-Band." },
+    { kind = "paragraph", text = "3-Zi.-Whg., EBK, Blk., 950 € KM zzgl. NK, 2 MM Kaution." },
+    { kind = "paragraph", text = "Bei KM 5 ist der Draht 3 MM dick." },
+    { kind = "paragraph", text = "Tel. 0221/123-0, Fax -457." },
+]
+expected = [
+    "Anmeldung bis fünfzehnten Januar",
+    "Vergleiche Anmerkung 3 auf Seite 5.",
+    "Sprechstunde in Raum 214 oder nach Vereinbarung.",
+    "Auf der A 3 Köln Richtung Frankfurt 5 Kilometer Stau.",
+    "Die Wanderung (Gehzeit 4 Stunden) ist leicht.",
+    "Wartezeit 28 Tage.",
+    "Sie kam auf 19 Punkte, 8 Rebounds und 6 Assists.",
+    "WLAN 6 nutzt das 2 Komma 4- und 5-Gigahertz-Band.",
+    "3-Zimmer-Wohnung, Einbauküche, Balkon, 950 Euro Kaltmiete zuzüglich Nebenkosten, 2 Monatsmieten Kaution.",
+    "Bei KM 5 ist der Draht 3 MM dick.",
+    "Telefon 0221/123-0, Fax Durchwahl 457.",
+]
+
+[[case]]
+id = "de-datum-am-ende-eines-satzes"
+audit = 0
+issue = 3054
+language = "de"
+goal = "ein Datum ohne Jahr behält den Punkt, der auch den Satz beendet"
+blocks = [
+    { kind = "paragraph", text = "Der Kurs beginnt am 3.4. Die Anmeldung ist offen." },
+    { kind = "paragraph", text = "Er war vom 3.4.–5.6. Das reicht." },
+    { kind = "paragraph", text = "Er kommt am 15.1. an." },
+    { kind = "paragraph", text = "Er kam am 3.4.2019. Danach ging er." },
+]
+expected = [
+    "Der Kurs beginnt am dritten April. Die Anmeldung ist offen.",
+    "Er war vom dritten April bis fünften Juni. Das reicht.",
+    "Er kommt am fünfzehnten Januar an.",
+    "Er kam am dritten April 2019. Danach ging er.",
+]
+
+[[case]]
+id = "de-sterne-labore-und-grabungen"
+audit = 0
+issue = 3056
+language = "de"
+goal = "Kurzformen der Astronomie, der Labore und der Grabungen werden gelesen"
+blocks = [
+    { kind = "paragraph", text = "Der Stern (V = 12,3 mag) liegt bei RA 05h 34m 32s, Dek. +22° 00′ 52″." },
+    { kind = "paragraph", text = "Die Galaxie bei z ≈ 2,3 hat 10¹¹ M☉ und bildet 50 M☉ pro Jahr." },
+    { kind = "paragraph", text = "Die Deckschicht wuchs von ca. 20 m im Aug. auf >200 m im Febr." },
+    { kind = "paragraph", text = "Die Wirksamkeit lag bei 67 % (95 %-KI: 54–76) ≥14 d nach der 2. Dosis." },
+    { kind = "paragraph", text = "Zu einer Lsg. von 1 (1,20 g, 5,0 mmol, 1,0 Äq.) in abs. THF (20 ml) wurde bei −78 °C n-BuLi getropft." },
+    { kind = "paragraph", text = "Holzkohle aus Schicht IV ergab 3450 ± 40 BP (1870–1690 cal BC, 2σ)." },
+    { kind = "paragraph", text = "Die Grube Bef. 23 (Dm. 1,2 m, T. 0,6 m) enthielt 14 Scherben." },
+    { kind = "paragraph", text = "Das Beil (L. 12,4 cm, B. 5,1 cm, D. 2,2 cm) besteht aus Basalt." },
+    { kind = "paragraph", text = "Die Proben wurden 10 min bei 12.000 × g zentrifugiert, der Überstand abgen." },
+    { kind = "paragraph", text = "Der Wirkungsquerschnitt beträgt 55,0 ± 0,5 (stat.) ± 1,2 (syst.) fb bei √s = 13 TeV." },
+    { kind = "paragraph", text = "Item 3 („Ich fühle mich sicher“) lud mit .72 auf Faktor 1 (EW 3,4; 34 % d. Var.)." },
+    { kind = "paragraph", text = "Die Stichprobe umfasste N = 312 Pbn. (M = 24,1 J., SD = 3,2; 61 % w.)." },
+    { kind = "paragraph", text = "Der Beton (C30/37, w/z = 0,45) wurde 28 d unter Wasser gelagert." },
+    { kind = "paragraph", text = "Das Tief zog mit 985 hPa von NW nach SO." },
+    { kind = "paragraph", text = "Pkw mit Euro 6d stoßen < 80 mg NOx/km aus." },
+    { kind = "paragraph", text = "Die Anlage (Pel = 2,5 MW, ηel = 42 %) lief 6.500 Vbh." },
+    { kind = "paragraph", text = "Der Heizwert Hi beträgt 10,4 kWh/m³ i. N." },
+    { kind = "paragraph", text = "Th.: Amoxicillin 3 × 1 g p. o. über 7 d, Kontrolle in 1 Wo." },
+    { kind = "paragraph", text = "Das Ms. (Perg., 214 Bl., 32 × 23 cm) entstand um 1230 in St. Gallen." },
+]
+expected = [
+    "Der Stern (V gleich 12 Komma 3 Magnituden) liegt bei Rektaszension 05 Stunden 34 Minuten 32 Sekunden, Deklination +22 Grad 00 Minuten 52 Sekunden.",
+    "Die Galaxie bei z ungefähr 2 Komma 3 hat 10 hoch 11 Sonnenmassen und bildet 50 Sonnenmassen pro Jahr.",
+    "Die Deckschicht wuchs von zirka 20 Meter im August auf mehr als 200 Meter im Februar.",
+    "Die Wirksamkeit lag bei 67 Prozent (95 Prozent Konfidenzintervall: 54 bis 76) größer oder gleich 14 Tage nach der zweiten Dosis.",
+    "Zu einer Lösung von 1 (1 Komma 2 0 Gramm, 5 Komma 0 Millimol, 1 Komma 0 Äquivalente) in absolutem THF (20 Milliliter) wurde bei −78 Grad Celsius n-BuLi getropft.",
+    "Holzkohle aus Schicht IV ergab 3450 plus minus 40 BP (1870 bis 1690 kalibriert vor Christus, 2σ).",
+    "Die Grube Befund 23 (Durchmesser 1 Komma 2 Meter, Tiefe 0 Komma 6 Meter) enthielt 14 Scherben.",
+    "Das Beil (Länge 12 Komma 4 Zentimeter, Breite 5 Komma 1 Zentimeter, Dicke 2 Komma 2 Zentimeter) besteht aus Basalt.",
+    "Die Proben wurden 10 Minuten bei 12000 mal g zentrifugiert, der Überstand abgenommen.",
+    "Der Wirkungsquerschnitt beträgt 55 Komma 0 plus minus 0 Komma 5 (statistisch) plus minus 1 Komma 2 (systematisch) Femtobarn bei √s gleich 13 Teraelektronenvolt.",
+    "Item 3 („Ich fühle mich sicher“) lud mit 0 Komma 7 2 auf Faktor 1 (Eigenwert 3 Komma 4; 34 Prozent der Varianz).",
+    "Die Stichprobe umfasste N gleich 312 Probanden (M gleich 24 Komma 1 Jahre, SD gleich 3 Komma 2; 61 Prozent weiblich).",
+    "Der Beton (C30/37, w/z gleich 0 Komma 4 5) wurde 28 Tage unter Wasser gelagert.",
+    "Das Tief zog mit 985 Hektopascal von Nordwest nach Südost.",
+    "Pkw mit Euro 6d stoßen kleiner als 80 Milligramm NOx pro Kilometer aus.",
+    "Die Anlage (Pel gleich 2 Komma 5 Megawatt, ηel gleich 42 Prozent) lief 6500 Vollbenutzungsstunden.",
+    "Der Heizwert Hi beträgt 10 Komma 4 Kilowattstunden pro Kubikmeter im Normzustand.",
+    "Therapie: Amoxicillin 3 mal ein Gramm per os über 7 Tage, Kontrolle in einer Woche.",
+    "Das Manuskript (Pergament, 214 Blatt, 32 mal 23 Zentimeter) entstand um 12 hundert 30 in Sankt Gallen.",
+]
+
+[[case]]
+id = "de-zoll"
+audit = 0
+issue = 3058
+language = "de"
+goal = "Zollangaben werden bei Bildschirmen, Rädern und Rohren gesprochen"
+blocks = [
+    { kind = "paragraph", text = "Der 27″ Monitor steht auf einem 19″ Schrank." },
+    { kind = "paragraph", text = "Ein 1/2\" Schlauch passt auf das 3/4″ Gewinde." },
+    { kind = "paragraph", text = "Laufräder in 28″ und Reifen von 26″ x 2,1″ sind lieferbar." },
+    { kind = "paragraph", text = "Zwischen den Läufen lagen 30″ Pause." },
+]
+expected = [
+    "Der 27 Zoll Monitor steht auf einem 19 Zoll Schrank.",
+    "Ein ein halb Zoll Schlauch passt auf das 3 Viertel Zoll Gewinde.",
+    "Laufräder in 28 Zoll und Reifen von 26 Zoll mal 2 Komma 1 Zoll sind lieferbar.",
+    "Zwischen den Läufen lagen 30″ Pause.",
 ]

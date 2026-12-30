@@ -60,11 +60,20 @@ _FEET_BY_FEET = re.compile(
 _FT_IN = re.compile(
     rf"(?<=\d) (?:ft\.?|feet|foot) (?P<inches>\d|1[01])(?P<i> in)(?={_TALL}|[,;)]|\.(?! [a-z])|\Z)"
 )
+# after a whole number any fraction's sign; alone those that `fraction_units` does not read
+_VULGAR = "(?:\\d{1,2} ?[\u00bc-\u00be\u2150-\u215e]|[\u2150-\u2152\u2155-\u215e])"
 _INCHES = re.compile(
-    rf"(?<![\w.,'′’°])(?P<inches>\d{{1,2}}(?:\.\d+)?)(?P<i>[\"″”])(?=(?P<tall>{_TALL})"
+    rf"(?<![\w.,'′’°])(?P<inches>\d{{1,2}}(?:\.\d+)?|{_VULGAR})"
+    rf"(?P<i>[\"″”])(?=(?P<tall>{_TALL})"
     r"| (?:disks?|disc|floppy|screens?|displays?|monitors?|pipes?|wafers?|tablets?|laptops?|TVs?"
     r"|nails?|plates?|telescopes?|tubes?|drives?|wheels?|diameter|valves?|bolts?|planks?|boards?"
-    r"|rods?|hoses?|layers?)(?!\w)|-[a-z]{3})"
+    r"|rods?|hoses?|layers?|washers?|screws?|nuts?|sockets?|bores?|fittings?|gaps?|lens(?:es)?"
+    r"|margins?|seams?|holes?|drill\sbits?|drills?|bits?|dowels?|hinges?|cables?|tiles?)(?!\w)"
+    r"|-[a-z]{3})"
+)
+# "pipes of \u00bd\u2033": no time and no angle has such a fraction (#3058)
+_PART_OF_AN_INCH = re.compile(
+    rf"(?<![\w.,'\u2032\u2019\u00b0])(?P<inches>{_VULGAR})(?P<i>\u2033)(?=[\s,;:.)]|\Z)"
 )
 # "planks of 2\" \u00d7 4\" \u00d7 8'", "a wall 8' high", "12'6\" long" (#3024)
 _SIDES = re.compile(
@@ -235,6 +244,9 @@ def primes_read(text: str, language: str) -> Iterator[Candidate]:
         yield _read(match, "i", "inch" if match["inches"] == "1" else "inches")
     for match in _INCHES.finditer(text):
         yield _read(match, "i", "inches" if match["tall"] and match["inches"] != "1" else "inch")
+    for match in _PART_OF_AN_INCH.finditer(text):
+        if not _INCHES.match(text, match.start()):
+            yield _read(match, "i", "inches" if match["inches"][0].isdecimal() else "inch")
     for match in _SIDES.finditer(text):
         for sign in _INCH_SIGN.finditer(text, *match.span()):
             yield Candidate(*sign.span(), " inches", f'"{sign[0]}" read as "inches"')
@@ -280,8 +292,8 @@ _SPAN_BEFORE = {
     ),
     "de": re.compile(
         r"(?:\b(?:in|binnen|innerhalb\svon|brauchte?n?|ben\u00f6tigte?n?|dauer\w*)"
-        r"|(?:Fahr|Flug|Lauf|Reise|Geh|Gesamt|Spiel|Best|Sieger|Betriebs|OP-)[Zz]eit|\w*[Dd]auer)"
-        r"(?!\w)[^.;:!?(\d]{0,30}:?\s\Z"
+        r"|(?:Fahr|Flug|Lauf|Reise|Geh|Gesamt|Spiel|Best|Sieger|Betriebs|OP-)[Zz]eit|\w*[Dd]auer"
+        r"|\bGz\.)(?!\w)[^.;:!?(\d]{0,30}:?\s\Z"
     ),
 }
 _AT_A_TIME = re.compile(

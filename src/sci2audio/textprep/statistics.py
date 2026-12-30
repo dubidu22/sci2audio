@@ -58,6 +58,7 @@ from sci2audio.textprep.notation import (
     BEFORE_CI_THING,
     CITATION_ITEM,
     CITATION_NUMBER,
+    DF_OF_A_LOST_INDEX,
     DOUBLE_ARROW,
     LEFT_ARROW_TAIL,
     MAX_JOINED_INTERVALS,
@@ -200,12 +201,14 @@ _WORD_START = re.compile(r"[^\W\d_]{2}")
 _ARROW_AHEAD = re.compile(DOUBLE_ARROW)
 _STARRED_ARROW_AHEAD = re.compile(f"[∗*]?(?:{DOUBLE_ARROW})")
 _LEFT_OF_EQUALS = re.compile(
-    r"[\w)\]}%'′″|\u2016\u2225\u2309\u230b⟩\u0300-\u036f\u20d7ˆ¯˜"
+    r"[\w)\]}%'′″|\u2609\u2016\u2225\u2309\u230b⟩\u0300-\u036f\u20d7ˆ¯˜"
     + _QUANTITY_SIGNS
     + _UNIT_SIGNS
     + re.escape(_SIGNS)
     + "]"
 )
+
+_EARTHS = re.compile(r"\d\s?[MR]\u2295\Z")  # "5 M\u2295 = 3 \u00d7 10\u00b2\u2075 kg" (#3056)
 
 # S6 (#796): the double arrows of logic (`DOUBLE_ARROW`); an ASCII one after "<", ">" or "="
 # ("==>", ">=>") is none (`in_ascii_run`)
@@ -679,7 +682,11 @@ def _ages(plain: str) -> list[Candidate]:
 
 def _degrees_of_freedom(text: str, plain: str) -> list[Candidate]:
     found = []
-    for match in (*_DF.finditer(plain), *_DF_SPACED.finditer(plain)):
+    for match in (
+        *_DF.finditer(plain),
+        *_DF_SPACED.finditer(plain),
+        *DF_OF_A_LOST_INDEX.finditer(plain),
+    ):
         start, end = match.span("paren")
         if match.groupdict().get("gap"):
             start = match.start("gap")  # "t (34)" reads "t of 34", one space
@@ -1025,6 +1032,7 @@ def _operand_before_equals(
         left == read_end
         or bool(left and _LEFT_OF_EQUALS.match(plain[left - 1]))
         or is_typed_prime(plain, left - 1)
+        or _EARTHS.search(plain, max(0, left - 4), left) is not None
         or _read_abbreviation_before(plain, left, language, abbreviations)
         # "Ca\u00b2\u207a = 5": a charge is read as words, so a second run sees a word there (#2736)
         or any(sign.end == left for sign in signs_read(plain))

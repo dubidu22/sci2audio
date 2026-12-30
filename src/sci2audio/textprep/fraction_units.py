@@ -51,7 +51,10 @@ _WORDS = {
     "en": r"inch|acre|(?<=-)in\.(?=\s[a-z])|hour|mile|minute|second|litre|liter|metre|meter"
     r"|pound|ounce|foot|cup|teaspoon|tablespoon|tsp\.?|tbsp\.?"
     r"|in\.(?=\sto\s\d|\)|\s(?:dia|diam|thick|long|wide|high|deep|tall)(?!\w))"
-    rf"|[cC]\.{IN_A_BOWL}",
+    rf"|[cC]\.{IN_A_BOWL}"
+    # "a \u00bd\u2033 pipe" (#3058)
+    "|(?<=[\u00bc-\u00be\u2153\u2154])(?:\u2033"
+    r"|[\"\u201d](?=\s(?:pipe|bolt|screw|hole|drill|bit|hose|board|nail|plywood)))",
     "de": r"Stunden?|Std\.(?=\s[a-z\u00e4\u00f6\u00fc])|Liter|Meter|Tage?|Jahre?|Kilogramm"
     "|Tasse|Flasche|Packung|Dose|Zwiebel|Zitrone|Gurke|Glas|Pfund|Becher|Apfel|Bund|Teel\u00f6ffel|Essl\u00f6ffel|TL|EL",
 }
@@ -242,7 +245,7 @@ def _named(match: re.Match[str], listed: UnitList) -> Unit | None:
         return _unit(match["unit"], listed)
     said = {"Stunden": "Stunde", "Std.": "Stunde", "Tage": "Tag", "Jahre": "Jahr", "in.": "inch"}
     said |= {"TL": "Teel\u00f6ffel", "EL": "Essl\u00f6ffel"}
-    said |= {"c.": "cup", "C.": "cup"}
+    said |= {"c.": "cup", "C.": "cup", '"': "inch", "\u2033": "inch", "\u201d": "inch"}
     said |= {"tsp": "teaspoon", "tsp.": "teaspoon", "tbsp": "tablespoon", "tbsp.": "tablespoon"}
     one = said.get(word, word)
     return Unit((), one, word, gender=_GENDERS.get(one, ""))

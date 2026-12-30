@@ -1416,6 +1416,7 @@ _ABBREVIATED_NOUNS = _abbreviated_nouns() | {
     "Pers": "Person",
     "Kl": "Klasse",
     "Jgst": "Jahrgangsstufe",
+    "Div": "Division",
 }
 # those nouns as `_stops_as_read` puts them before a second full stop: "Jht" for "Jh.."
 _STOP_TAKEN = {short + noun[-1]: noun for short, noun in _ABBREVIATED_NOUNS.items()}
@@ -1759,7 +1760,7 @@ def _dates(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
             continue  # "am 3.4. 1 und 2": no "1" read "ein" before a unit, so the date stays
         words = _date_words(text, match.start(), day, month, match["y"], paired=paired)
         if words and not _year_left_alone(text, match.end()):
-            found.append(_date(match, words))
+            found.append(_date(match, words, ends=not match["y"] and _opens(text, match.end())))
             last_date = match.end()
             if paired and sep is not None and not _DASH_RANGE.match(text, sep.start()):
                 # "3.4.2019-5.4.2019", "3.4.–5.4.", "3.4. – 5.4.": the dash between two dates
@@ -1774,6 +1775,7 @@ def _dates(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
     return [
         *found,
         *_dates_in_a_sentence(text, {read.end for read in found}),
+        *_deadlines(text),
         *_short_dates(text),
         *_spaced_dates(text),
     ]
@@ -1836,6 +1838,22 @@ def _dates_in_a_sentence(text: str, read: set[int]) -> list[Candidate]:
             words = f"{ordinal(day, ending)} {MONTHS[month - 1]}"
             found.append(Candidate(match.start("d"), match.end(), words, _day_reason(match, words)))
     return found
+
+
+# "Anmeldung bis 15.1.": what is due by a day, at the sentence's end too (#3053)
+_DEADLINE = re.compile(
+    r"\b(?:Anmeldung(?:en)?|Anm\.|Abgabe|Bewerbung(?:en)?|Einsendung|Einreichung|R\u00fcckmeldung"
+    r"|Zahlung|zahlbar|g\u00fcltig|ge\u00f6ffnet|geschlossen)\s(?:nur\s|noch\s|sp\u00e4testens\s)?bis\s"
+    r"(?P<d>0?[1-9]|[12]\d|3[01])\.(?P<m>0?[1-9]|1[0-2])\.(?=\s*\Z|[!?])"
+)
+
+
+def _deadlines(text: str) -> Iterator[Candidate]:
+    for match in _DEADLINE.finditer(text):
+        day, month = int(match["d"]), int(match["m"])
+        if day <= calendar.monthrange(2000, month)[1]:
+            words = f"{ordinal(day, 'en')} {MONTHS[month - 1]}"
+            yield Candidate(match.start("d"), match.end(), words, _day_reason(match, words))
 
 
 def _day_reason(match: re.Match[str], words: str) -> str:
@@ -2097,8 +2115,15 @@ def _read_as_ein(text: str) -> set[int]:
     return with_units | {c.start for c in _fractions(text)}
 
 
-def _date(match: re.Match[str], words: str) -> Candidate:
-    return Candidate(*match.span(), words, f'date "{match.group()}" read as "{words}"')
+def _opens(text: str, position: int) -> bool:
+    return opens_sentence(text, position, "de")
+
+
+def _date(match: re.Match[str], words: str, *, ends: bool = False) -> Candidate:
+    """`ends`: the date's last full stop ends its sentence too, and stays (#3054)."""
+    return Candidate(
+        match.start(), match.end() - ends, words, f'date "{match.group()}" read as "{words}"'
+    )
 
 
 # the digits of a decimal read in words ("0 Komma 0 5"): no ordinal ends them ("5. Jahr")
@@ -3164,6 +3189,7 @@ def find_numbers_de(
         + unsaid_unit_powers(text, "de")
     )
     dates = _dates(text, after)
+    rulers = list(rulers_de(plain, ordinal))
     found = pick(
         [
             *numbered_maths(after.printed, "de"),
@@ -3200,7 +3226,7 @@ def find_numbers_de(
             *_ordinal_lists(text, footnote),
             *_ordinals(text, after, footnote),
             *_roman_numerals(plain),
-            *rulers_de(plain, ordinal),
+            *rulers,
             *amounts_de(text, _ordinals),
             *labelled,
             *powers,
@@ -3220,7 +3246,7 @@ def find_numbers_de(
     # arrows rule would only join its pieces
     return pick(
         [
-            *_arrows_read_after_dates(text, after, found, dates),
+            *_arrows_read_after_dates(text, after, found, [*dates, *rulers]),
             *found,
             *tildes_read_after(after.printed, found, "de"),
         ]
@@ -3234,8 +3260,9 @@ def _arrows_read_after_dates(
     this step reads in words, where the statistics step leaves it after the date's full stop:
     a second run reads it after the month ("am 3.4. ⇒ Mai" is "am dritten April daraus folgt
     Mai", as "am 3. April ⇒ Mai" is), so this run does too, with the statistics step's words
-    (#1383). A named arrow ("am 3.4. ⇒ bezeichnet") is left after the month too. Borrowing
-    the statistics step's words is bound by "A step that proposes another step's reading" in
+    (#1383). A ruler's number read in words is one such, too ("Ludwig XIV.=⇒1", #3055).
+    A named arrow ("am 3.4. ⇒ bezeichnet") is left after the month too. Borrowing the
+    statistics step's words is bound by "A step that proposes another step's reading" in
     `readings.py`."""
     read_dates = set(dates)
     arrows = []
@@ -3249,7 +3276,7 @@ def _arrows_read_after_dates(
             continue
         start, end, words = read
         printed = after.printed[start:end]
-        reason = f'arrow "{printed}" after a date read in words read as "{words}"'
+        reason = f'arrow "{printed}" after a number read in words read as "{words}"'
         arrows.append(Candidate(start, end, words, reason))
     return arrows
 

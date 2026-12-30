@@ -295,7 +295,7 @@ _SIZE_WITH_UNIT = re.compile(
     rf"{_SIDES}{{1,2}}[ \u00a0]?(?:in\.|inch(?:es)?|ft|feet|foot)(?!\w)"
     rf"|{_SIDES}{{2}}[ \u00a0]?(?:cm|mm|m)(?!\w)"
     r"|(?:(?<=\ba )|(?<=\bthe )|(?<=\beach )|(?<=\bis )|(?<=\bmeasured )|(?<=\bmeasures )"
-    r"|(?<=\bmeasuring ))"
+    r"|(?<=\bmeasuring )|(?<=\bcanvas, )|(?<=\bpanel, )|(?<=\bpaper, )|(?<=\bboard, ))"
     rf"{_SIDES}[ \u00a0]?(?:cm|mm)(?!\w)"
 )
 # "a 4 x 6 ft. rug" is "a 4 by 6 foot rug", as "a 6 ft rug" is
@@ -2024,7 +2024,10 @@ _PICTURE_SIZE = re.compile(
     r"|movies?|stream(?:s|ing)?|recordings?|projectors?|images?|pictures?|UHD|Blu-ray|content)(?!\w)"
     r"|(?<=(?<!\d)5K)[ \u00a0-](?:run|runs|race|races|walk)(?!\w)"  # and a run of 5 kilometres
     r"|(?<=10K)[ \u00a0-](?:run|runs|race|races|walk)(?!\w)"
-    r"|(?<=\b[Ii]n[ \u00a0][48]K)(?=[.,;:)]|\Z|[ \u00a0](?:at|and|or|with|on)[ \u00a0]))"
+    r"|(?:(?<=\b[Ii]n[ \u00a0][48]K)|(?<=\b[Rr]esolution[ \u00a0]of[ \u00a0][458]K)"  # (#3058)
+    r"|(?<=\b[Ii]n[ \u00a0][48]K[ \u00a0]and[ \u00a0][48]K)"
+    r"|(?<=\b[Ii]n[ \u00a0][48]K[ \u00a0]or[ \u00a0][48]K))"
+    r"(?=[.,;:)]|\Z|[ \u00a0](?:at|and|or|with|on)[ \u00a0]))"
 )
 # "in 2019 Ma et al.", "12 Ma J, Li K": the surname, no million years (#2923)
 _SURNAME = re.compile(
