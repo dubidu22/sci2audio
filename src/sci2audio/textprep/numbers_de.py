@@ -708,7 +708,8 @@ _POINT_DECIMAL = re.compile(
 # (#2656); a comma anywhere else is no decimal's
 # "lag bei ,85 und ,91" (#3094)
 _VALUE_BEFORE = re.compile(
-    r"(?:(?<!\w)(?:bei|von|auf|unter|\u00fcber|war|betrug|betr\u00e4gt|lag|ist|etwa|rund|nur)"
+    r"(?:(?<!\w)(?:bei|von|auf|unter|\u00fcber|war|betrug|betr\u00e4gt|lag|ist"
+    r"|(?<!oder )etwa|rund|nur)"
     r"|(?<!\w),\d{1,3}\s(?:und|bis|oder))\s\Z"
 )
 _LEADING_COMMA = re.compile(r"(?<![\w.,/:^×]),(?P<fraction>\d+)(?![\d_]|[⁺⁻^]|[.,:/]\d|-\n?\d)")

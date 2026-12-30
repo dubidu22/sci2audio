@@ -6731,7 +6731,7 @@ blocks = [
 expected = [
     "Es waren 5 Quadratmeter und 1234 t.",
     "m Quadrat t 1234 t",
-    "Es wog 1234 t, seit 1234 t mehr.",
+    "Es wog 1234 Tonnen, seit 1234 Tonnen mehr.",
     "Die Halbwertszeit ist 1234 Jahre und die Datei 1234 kB groß.",
     "Es waren 5 Quadratmeter und 1234 Kilogramm.",
     "Erst 12 hundert 34 tat er es.",

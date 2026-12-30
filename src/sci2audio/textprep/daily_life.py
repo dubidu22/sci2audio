@@ -491,6 +491,8 @@ CERTAIN_GERMAN: tuple[Rule, ...] = (
     *(
         (
             re.compile(
+                # "Im Ahd. und Mhd. lautet": the language, in its own case
+                r"(?<!\bund\s)(?<!\b[Ii]m\s)(?<!\bdem\s)(?<!\bdes\s)(?<!\bvom\s)(?<!\bins\s)"
                 rf"(?<![\w.])(?P<short>{short}\.\s)(?=[a-z\u00e0-\u00ff\u0101-\u017f*]+(?!\w|\.))"
             ),
             f"{words} ",
@@ -799,12 +801,12 @@ _ON_CENTRE = re.compile(
 # "a lone "t" stays" (#2748) but where the text names a weight, a load or a harvest (#3095)
 _TONNES = re.compile(
     r"(?P<of>\b[Aa]n?\s)?(?<![\w.,/^+*\u00b7\u00d7\u2212-])(?P<number>\d[\d.,]{0,12}|\d{1,4}\sKomma(?:\s\d){1,3})"
-    r"[ \u00a0](?P<short>k?t)(?![\w/^_\u00b2\u00b3\u207b(\[\u00b7\u00d7'\u2032-]"
+    r"[ \u00a0](?P<short>k?t(?:\.(?=\s[a-z]))?)(?![\w/^_\u00b2\u00b3\u207b(\[\u00b7\u00d7'\u2032-]"
     r"|\.\w|\s?[=<>\u2264\u2265+*\u00b7\u00d7\u2212/^]|\s-)"
 )
 _WEIGHED = {
     "en": re.compile(
-        r"(?i:\b(?:weigh(?:s|ed|ing|t|ts)?|displac(?:es|ed|ement)|tonnage|cargo(?:es)?|payloads?|tonnes?|lorr(?:y|ies)"
+        r"(?i:\b(?:weigh(?:s|ed|ing|t)?|displac(?:es|ed|ement)|tonnage|cargo(?:es)?|payloads?|tonnes?|lorr(?:y|ies)"
         r"|trucks?|freight(?:ers?)?|ships?|vessels?|tankers?|harvest(?:s|ed)?|crops?|coal|steel|wheat|grain|cement|gravel|landfill)\b)"
         r"|\d\sk?t\sof\s|\d\st\s(?:CO|carbon|loads?\b|cranes?\b|press(?:es)?\b)"
     ),
@@ -826,7 +828,7 @@ def tonnes(text: str, language: str) -> Iterator[tuple[int, int, str]]:
     if not re.search(r"\d[ \u00a0]k?t(?!\w)", text) or not _WEIGHED[language].search(text):
         return
     for match in _TONNES.finditer(text):
-        kilo = match["short"] == "kt"
+        kilo = match["short"].startswith("k")
         if kilo and language == "en" and not text.startswith(" of ", match.end()):
             continue  # knots
         one = match["number"] == "1" or (
