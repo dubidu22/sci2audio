@@ -5152,6 +5152,27 @@ _ERA_RANGE = re.compile(
 _VERSE_RANGE = re.compile(r"-(?=[1-9]\d{0,2}(?![\d:]|[.,/-]\d|[^\W\d_]))")
 
 
+# "How-to guides -- recipes" (#3036): the voices make no pause for hyphens typed as a dash. Before
+# a date ("0.5.14 -- 2024/12/16", "5 May -- 2024-12-16") a dash would be read "to", so it is a
+# comma
+_TYPED_DASH = re.compile(
+    r"(?<=[^\W_])(?P<date>\s-{2,3})(?=\s(?:19|20)\d\d(?P<by>[-/])\d\d(?P=by)\d\d(?!\d))"
+    r"|(?<=[^\W\d_])[)\]\"'\u201c\u201d\u2019.!?]?(?P<short>\s-{2,3})(?=\s[^\W_])"
+    r"|(?<=\d)[)\]\"%]?(?P<number>\s-{2,3})(?=\s[^\W\d_])"
+)
+
+
+def _typed_dashes(text: str) -> Iterator[ShortForm]:
+    """The dashes typed as two or three hyphens between words, as the dash they stand for."""
+    for match in _TYPED_DASH.finditer(text):
+        for group, words in (("date", ","), ("short", " \u2013"), ("number", " \u2013")):
+            if match[group]:
+                start, end = match.span(group)
+                # the line break after it is a space, or the line-end hyphen rule takes it away
+                broken = text[end] == "\n"
+                yield ShortForm(start, end + broken, words + " " * broken)
+
+
 def _hyphens_read_to(text: str, language: str) -> Iterator[ShortForm]:
     """The hyphens of a range of years before an era and of Bible verses ("John 3:16-18")."""
     words = {"en": " to ", "de": " bis "}[language]
@@ -5360,6 +5381,7 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
         found += _strings(text, language)
         found += _settled_units(text, language)
         found += _hyphens_read_to(text, language)
+        found += _typed_dashes(text)
         for match in _SECTIONS.finditer(text):
             starts = _SENTENCE_START.search(text[max(0, match.start() - 2) : match.start()])
             words = "Paragrafen " if language == "de" else "Sections " if starts else "sections "

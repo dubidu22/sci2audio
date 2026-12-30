@@ -17116,3 +17116,20 @@ expected = [
     "It was released on 16 December 2024 and 3 February 2023; the path 2024/12/16/log and 2024/13/40 stay.",
     "Noise (also known as defining noise) is a 13th generation problem of 2nd generation Intel CPUs.",
 ]
+
+[[case]]
+id = "en-a-dash-typed-as-hyphens"
+audit = 0
+issue = 3036
+language = "en"
+goal = "Hyphens typed between words as a dash are read as one (#3036)"
+blocks = [
+    { kind = "paragraph", text = "The method -- like others --- fails (as shown) --\nit never ends." },
+    { kind = "paragraph", text = "Version 0.5.14 -- 2024/12/16 rose by 5% -- a lot." },
+    { kind = "paragraph", text = "Use slugify --help, 5 -- 8 of xn--a, and a--b." },
+]
+expected = [
+    "The method – like others – fails (as shown) – it never ends.",
+    "Version 0 point 5 point 14, 16 December 2024 rose by 5% – a lot.",
+    "Use slugify --help, 5 -- 8 of xn--a, and a--b.",
+]

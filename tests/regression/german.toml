@@ -15395,3 +15395,16 @@ expected = [
     "Es dauerte 0 Komma 2 Sekunden statt 3 Komma 4 Sekunden, nach 30 Sekunden erneut und alle 2 Stunden. In Abbildung 2h steht es.",
     "Es hat 1 bis 11 Kapitel 1 Abbildungen.",
 ]
+
+[[case]]
+id = "de-a-dash-typed-as-hyphens"
+audit = 0
+issue = 3036
+language = "de"
+goal = "Hyphens typed between words as a dash are read as one (#3036)"
+blocks = [
+    { kind = "paragraph", text = "Die Methode -- wie andere -- scheitert mit --help." },
+]
+expected = [
+    "Die Methode – wie andere – scheitert mit --help.",
+]
