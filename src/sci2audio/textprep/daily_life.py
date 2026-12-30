@@ -337,14 +337,14 @@ CERTAIN_ENGLISH: tuple[Rule, ...] = (
         re.compile(
             r"(?:(?<=\d\u00b0C)|(?<=\d\u00b0F)|(?<=\d\s\u00b0C))(?P<short>/)(?=\d{3}\s?\u00b0?[CF](?!\w))"
         ),
-        " or ",
+        ", ",
     ),
     *(
         (
             re.compile(rf"\d(?:\u00b0F|\u00b0C|F|C|\sfan)(?P<short>/{printed}\s)(?=\d(?!\d|/))"),
             words,
         )
-        for printed, words in (("gas", " or gas mark "), ("gas mark", " or gas mark "))
+        for printed, words in (("gas", ", gas mark "), ("gas mark", ", gas mark "))
     ),
     (re.compile(r"(?<!\w)(?P<short>\u2669\.\s?=\s?)(?=\d)"), "dotted quarter note equals "),
     (re.compile(r"\d(?:\+|\splus)\s(?P<short>GB)(?![\w/])"), "gigabytes"),

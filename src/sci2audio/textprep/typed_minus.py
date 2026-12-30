@@ -28,9 +28,12 @@ _A_FUNCTION = re.compile(rf"{_CALL}|{_FUNCTION}")
 _CHAIN = re.compile(rf"(?<![\w.,:'\u2019/&?=^_\\\u2212\u2013-]){_TERM}(?:{_JOINT}{_TERM}){{1,11}}")
 _AFTER_EQUALS = re.compile(rf"(?<=[=<>\u2264\u2265\u2248])\s?{_TERM}(?:{_JOINT}{_TERM}){{1,11}}")
 _PART = re.compile(rf"(?P<joint>{_JOINT})|(?P<term>{_TERM})")
-# "Team A - B = 3 goals"
-_A_NAME_BEFORE = re.compile(
-    r"\b(?:[Tt]eam|[Gg]roup|[Tt]ype|[Ll]ane|[Pp]anel|[Cc]lass|[Gg]rade|Gruppe|Typ|Klasse|Spur|Tafel)s?\s\Z"
+# "Chapter 1 - X = 3", "Team A - B = 3 goals": a label's, but "Then 1 - x = 3" is none
+_LABEL_BEFORE = re.compile(
+    r"\b(?!(?:Here|Then|So|Now|Thus|Hence|And|But|If|Since|With|Let|Take|Where|When|For|That|Hier"
+    r"|Dann|Also|Wenn|Da|Mit|Sei|Nun|Aus|F\u00fcr)\s)"
+    r"(?:[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc]+|chapter|section|step|figure|table|part|study"
+    r"|experiment|case|phase|day|week|team|group|type|lane|panel|class|grade)s?\.?\s\Z"
 )
 _EQUALS_BEFORE = re.compile(r"(?:[=<>\u2264\u2265\u2248]\s?)\Z")
 _EQUALS_AFTER = re.compile(r"\s?[=<>\u2264\u2265\u2248]")
@@ -134,7 +137,8 @@ def _is_a_formula(text: str, start: int, end: int, terms: _Spans, joints: _Spans
         return True
     said = [text[slice(*term)] for term in terms]
     if _EQUALS_AFTER.match(text, end):
-        return _A_NAME_BEFORE.search(text, max(0, start - 9), start) is None
+        labelled = _LABEL_BEFORE.search(text, max(0, start - 24), start)
+        return labelled is None or not (said[0].isdigit() or said[0].isupper())
     signs = {text[slice(*joint)].strip() for joint in joints}
     if signs & set("+*\u00b7\u00d7"):
         glued = {len(text[slice(*joint)]) == 1 for joint in joints}

@@ -24,6 +24,7 @@ def _read(text: str) -> str:
         ("the (1 - \u03b1) level", "the (1 minus \u03b1) level"),
         ("x+y-z", "x+y minus z"),
         ("y = -x", "y = minus x"),
+        ("Then 1 - x = 3", "Then 1 minus x = 3"),
     ],
 )
 def test_a_formula_s_dash_is_a_minus(printed: str, read: str) -> None:
@@ -35,6 +36,8 @@ def test_a_formula_s_dash_is_a_minus(printed: str, read: str) -> None:
     [
         "p = 0.05 - a common choice",
         "Team A - B = 3 goals",
+        "Chapter 1 - X = 3",
+        "Chapter I \u2013 X = 3",
         "k = 5 - 10 folds",
         "an i - v scale",
         "IL 1-\u03b2 rose",
