@@ -14,7 +14,7 @@ from functools import cache
 from itertools import pairwise
 from typing import NamedTuple
 
-from sci2audio.textprep import adverts, classics, daily_life, laboratories, tongues
+from sci2audio.textprep import adverts, classics, daily_life, laboratories, lives, tongues
 from sci2audio.textprep.declension import declined
 from sci2audio.textprep.fraction_units import IN_A_BOWL
 from sci2audio.textprep.notation import roman_value
@@ -5362,6 +5362,7 @@ def _lettered(rules: str) -> tuple[tuple[tuple[str, ...], re.Pattern[str], str],
         **{"laboratories en": laboratories.ENGLISH, "laboratories de": laboratories.GERMAN},
         **{"daily life en": daily_life.ENGLISH, "daily life de": daily_life.GERMAN},
         **{"tongues en": tongues.ENGLISH, "tongues de": tongues.GERMAN},
+        **{"lives en": lives.ENGLISH, "lives de": lives.GERMAN},
     }[rules]
     return tuple((printed_ways(pattern), pattern, words) for pattern, words in table)
 
@@ -5452,7 +5453,8 @@ def certain_forms(text: str, language: str) -> Iterator[ShortForm]:
         return
     ancient = [
         ShortForm(*match.span("short"), words)
-        for match, words in _matches(f"classics {language}", text)
+        for rules in (f"classics {language}", f"lives {language}")
+        for match, words in _matches(rules, text)
     ]
     ancient += [ShortForm(*word) for word in tongues.cited_words(text, language)]
     if language == "en":

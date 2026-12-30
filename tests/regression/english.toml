@@ -17974,3 +17974,18 @@ expected = [
     "Group A† and vitamin C* carry a note's mark.",
     "X independent of Y | Z, while k perpendicular and KL(p ∥ q) are given.",
 ]
+
+[[case]]
+id = "signs-of-birth-and-death"
+audit = 0
+issue = 3064
+language = "en"
+goal = "The signs of birth and death before a day or a year are said (#3064)"
+blocks = [
+    { kind = "paragraph", text = "Charles Darwin (* 12 February 1809; † 19 April 1882) wrote on barnacles." },
+    { kind = "paragraph", text = "Marie Curie (b. 7 November 1867, d. 4 July 1934) won twice." },
+]
+expected = [
+    "Charles Darwin (born 12 February 1809; died 19 April 1882) wrote on barnacles.",
+    "Marie Curie (born 7 November 1867, died 4 July 1934) won twice.",
+]

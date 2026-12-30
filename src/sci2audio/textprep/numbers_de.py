@@ -69,6 +69,7 @@ from sci2audio.textprep.fraction_units import (
 from sci2audio.textprep.inline_maths import numbered_maths
 from sci2audio.textprep.lab_amounts import emission_at, lab_amounts
 from sci2audio.textprep.list_dots import list_dots
+from sci2audio.textprep.lives import LIFE_SIGNS
 from sci2audio.textprep.measure_ranges import measure_ranges
 from sci2audio.textprep.measures import per_body_surface, primes_read, rates_by_area, running_times
 from sci2audio.textprep.money import amounts_before_de
@@ -523,6 +524,8 @@ def _bare_year(
     offset = len(seen_before) - len(before)
     if _number_joined_on(text, before, offset, worded):
         return False
+    if before.rstrip()[-1:] in LIFE_SIGNS and _read_before(text, start) is not None:
+        return True  # "* 1749" is "geboren 1749" to a second run (#3064)
     previous = _PREVIOUS_WORD.search(before)
     if previous is None:
         return at_start or _SENTENCE_END.search(before) is not None
@@ -1515,12 +1518,16 @@ def _count_letter() -> re.Pattern[str]:
     return re.compile(_COUNT_LETTER.replace("{equals}", re.escape(said)))
 
 
+# what a short form read before a number ends in: its full stop, or it is a life's sign (#3064)
+_READ_BEFORE = frozenset({".", *LIFE_SIGNS})
+
+
 def _read_before(text: str, start: int) -> tuple[int, str] | None:
     """Where an abbreviation the abbreviations step reads ends right before `start`, with
     only white space between, its start and its reading: "i. V. m. 2. Alternative" gives the
     start of "i. V. m." and "in Verbindung mit". The reading is the word before an ordinal,
     as a second run sees it ("mit zweiter", #264)."""
-    if text[:start].rstrip()[-1:] != ".":
+    if text[:start].rstrip()[-1:] not in _READ_BEFORE:
         return None
     found = last_before(readings_of("abbreviations", text, "de"), start)
     if found is None or text[found.end : start].strip():
