@@ -54,6 +54,7 @@ import calendar
 import re
 import unicodedata
 from collections.abc import Callable, Container, Iterator, Mapping, Sequence
+from dataclasses import replace
 from functools import cache
 from itertools import pairwise
 
@@ -2831,6 +2832,20 @@ def unit_powers(
     return found
 
 
+_X_POWER_AHEAD = re.compile(r"\s?[xX](?:[\u207a\u207b\u2070\u00b9\u00b2\u00b3\u2074-\u2079]|\^)")
+
+
+def _before_an_x(text: str, power: Candidate) -> Candidate:
+    """ "x\u2076 x\u2076" as "x hoch sechs x hoch 6": "6 x" would be heard as "6 mal" (#3083)."""
+    if power.replacement[-2:] not in _ONE_DIGIT or not _X_POWER_AHEAD.match(text, power.end):
+        return power
+    words = power.replacement[:-1] + _ONES[int(power.replacement[-1])]
+    return replace(power, replacement=words)
+
+
+_ONE_DIGIT = frozenset(f" {digit}" for digit in range(3, 10))
+
+
 def _letter_power(exponent: str) -> str | None:
     # only the square has a word, "x Quadrat": German says "x hoch 3" where English says "cubed"
     return " Quadrat" if exponent == "2" else None
@@ -2926,7 +2941,7 @@ def _powers(text: str, plain: str) -> list[Candidate]:
                 ratio_colons = {r.start for r in _ratios(text)}
             if c.end in ratio_colons:
                 joined = None
-        kept.append((c, base, joined))
+        kept.append((_before_an_x(text, c), base, joined))
     return [
         c
         for c, base, joined in kept

@@ -18318,3 +18318,30 @@ expected = [
     "She lives at 1420 3rd Avenue, Apartment 4B.",
     "Born circa 1450, died 1516.",
 ]
+
+[[case]]
+id = "the-last-power-of-a-product"
+audit = 0
+issue = 3083
+language = "en"
+goal = "every power of a product is read, the last one too; an exponent that may go on stays as printed"
+blocks = [
+    { kind = "paragraph", text = "f(x) = x²y² + 1" },
+    { kind = "paragraph", text = "The term a³b³c³ is small." },
+    { kind = "paragraph", text = "The term x²y⁻¹ is small." },
+    { kind = "paragraph", text = "The term x^2y^2 is small." },
+    { kind = "paragraph", text = "The term 3x^2y is small." },
+    { kind = "paragraph", text = "The term a^{3}b^{3} is small." },
+    { kind = "paragraph", text = "The term e^2x is small." },
+    { kind = "paragraph", text = "A coefficient of 5 W/m²K is high." },
+]
+expected = [
+    "f(x) equals x squared y squared + 1",
+    "The term a cubed b cubed c cubed is small.",
+    "The term x squared y to the power of minus 1 is small.",
+    "The term x squared y squared is small.",
+    "The term 3x squared y is small.",
+    "The term a cubed b cubed is small.",
+    "The term e^2x is small.",
+    "A coefficient of 5 watts per square metre per kelvin is high.",
+]

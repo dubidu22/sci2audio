@@ -16316,3 +16316,30 @@ expected = [
     "Zimmer mit Frühstück ab 45 Euro pro Person und Nacht.",
     "Wohnung, Baujahr 1975, Kaltmiete 850 Euro, Nebenkosten 200 Euro, Warmmiete 1050 Euro.",
 ]
+
+[[case]]
+id = "de-die-letzte-potenz-eines-produkts"
+audit = 0
+issue = 3083
+language = "de"
+goal = "jede Potenz eines Produkts wird gelesen, und vor einem x steht der Exponent als Wort"
+blocks = [
+    { kind = "paragraph", text = "Der Term x²y² ist klein." },
+    { kind = "paragraph", text = "Der Term x⁶x⁶ ist klein." },
+    { kind = "paragraph", text = "Der Term x⁶ x⁶ ist klein." },
+    { kind = "paragraph", text = "Der Term a⁶ x⁶ ist klein." },
+    { kind = "paragraph", text = "Der Term x^6 x^6 ist klein." },
+    { kind = "paragraph", text = "Der Term x⁶ y⁶ ist klein." },
+    { kind = "paragraph", text = "Der Term a^{3}b^{3} ist klein." },
+    { kind = "paragraph", text = "Der Term e^2x ist klein." },
+]
+expected = [
+    "Der Term x Quadrat y Quadrat ist klein.",
+    "Der Term x hoch sechs x hoch 6 ist klein.",
+    "Der Term x hoch sechs x hoch 6 ist klein.",
+    "Der Term a hoch sechs x hoch 6 ist klein.",
+    "Der Term x hoch sechs x hoch 6 ist klein.",
+    "Der Term x hoch 6 y hoch 6 ist klein.",
+    "Der Term a hoch drei b hoch 3 ist klein.",
+    "Der Term e^2x ist klein.",
+]
