@@ -1269,12 +1269,14 @@ _AFTER_OPERATOR = (
     r"(?=[\w(\[{\u27e8|\u2016\u2225\u2308\u230a\u222b\u00ac\u2200\u2203\u2204\u2211\u220f\u2207\u2202\u221a\u221e\u22a4\u22a5\u2220\u25b3\u22c2\u22c3"
     r"\u2205+\u2212-]|[.,]\d|[~\u2248\u2264\u2265\u00d7]|[$\u00a3\u20ac\u00a5]\d)"
 )
+_RAISED = "\u2070\u00b9\u00b2\u00b3\u2074-\u2079"
 _BETWEEN = re.compile(
     # a letter's mark, loose or combined, stands between it and the sign ("x\u00af \u00f7 2", #2860)
     r"(?:(?<=[\w)\]}\u27e9\u2032\u2033|\u2016\u2225\u2309\u230b\u22a4\u00d7])"
     r"|(?<=[^\W\d_][\u02c6\u00af\u02dc\u0302-\u0304\u0307]))\s?"
-    # "5 M\u2295 of rock": the sign of the Earth (#3056)
-    r"(?!(?:(?<=\d[MR])|(?<=\d\s[MR]))\u2295)"
+    # "5 M\u2295 of rock", "1.4 M\u2299": the signs of the Earth and the Sun (#3056, #3088)
+    rf"(?!(?:(?<=[\d{_RAISED}][MRL])|(?<=[\d{_RAISED}]\s[MRL]))[\u2295\u2299])"
+    r"(?!(?<=(?<!\w)[MRL])\u2299(?![\w(]))"  # "in units of M\u2299"
     r"(?!(?<=\d)[\u25e6\u2218]"
     r"|[\u25e6\u2218][CF](?!\w))(?P<sign>[\u2227\u2228\u2218\u00f7\u2272\u2273\u2243\u2245\u2295\u2297\u2299\u21a6\u27fc\u2254\u225c\u225d"
     r"\u2296\u25e6\u22c6\u22a2\u22a8\u2216\u228e\u2294\u2293\u22c8\u22c9\u22ca"
@@ -1344,7 +1346,7 @@ _HATTED = "".join(
     and re.fullmatch("[A-Za-z][\u0302\u0303\u0304\u0307]", unicodedata.normalize("NFD", letter))
 )
 _BEFORE = re.compile(
-    rf"(?<!(?<![-=])[<>])(?P<sign>\u00ac)(?=\u00ac{{0,9}}(?:{_CITED}(?:\s{_CITED})*)*(?:[{_HATTED}](?=\d)|[^\W\d_]"
+    rf"(?<!(?<![-=])[<>])(?P<sign>\u00ac)(?=\u00ac{{0,9}}(?:{_CITED}(?:(?:\s|\s?&\s?){_CITED})*)*(?:[{_HATTED}](?=\d)|[^\W\d_]"
     r"(?![^\W\u00b2\u00b3\u00b9\u2070-\u209c])))"
     # one with its index is read whole ("the sum over i of", `inline_maths`)
     r"|(?P<large>[\u2211\u220f\u22c2\u22c3\u2a01\u2a02\u22c0\u22c1\u222e])(?!_[{A-Za-z])(?![\u1d62-\u1d65\u2090-\u209c\u2c7c][\s\u208c\w(|])"

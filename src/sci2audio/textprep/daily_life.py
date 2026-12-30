@@ -249,7 +249,7 @@ GERMAN: tuple[Rule, ...] = (
 )
 
 # read before the word list, whose reading would win
-_LATER = r"(?:Cir|Sess|Dist|Dep|ed|ser|Div|Cong|Inf|Cav|Regt)\."
+_LATER = r"(?:Cir|Sess|Dist|Dep|ed|ser|Div|Cong|Inf|Cav|Regt|Ave|St)\."
 _COURT = r"\d(?:st|nd|rd|th|d)\s"
 CERTAIN_ENGLISH: tuple[Rule, ...] = (
     # "2d Cir.", "3d ed.": the ordinals of American courts and books (#3079)
@@ -257,13 +257,45 @@ CERTAIN_ENGLISH: tuple[Rule, ...] = (
     (re.compile(rf"(?<![\w.,/-])(?:\d*[02-9])?3(?P<short>d)(?=\s{_LATER})"), "rd"),
     *(
         rule
-        for short, words in (("Sess", "Session"), ("Cir", "Circuit"), ("ed", "edition"))
+        for short, words in (
+            ("Sess", "Session"),
+            ("Cir", "Circuit"),
+            ("ed", "edition"),
+            ("Ave", "Avenue"),
+        )
         for rule in (
             (re.compile(rf"{_COURT}(?P<short>{short}\.){_GOES_ON}"), words),
             (re.compile(rf"{_COURT}(?P<short>{short}){_ENDS}"), words),
         )
     ),
     (re.compile(r"\d\s?k\s(?P<short>mi\.?)(?=[,;]|\s[a-z(]|\s*\Z)"), "miles"),
+    # a letter of Paul's, no corollary: they have 16 and 13 chapters (#3081)
+    (
+        re.compile(
+            r"(?<!Theorem\s)(?<!Thm\.\s)(?<!Lemma\s)(?<!Prop\.\s)(?<!Proposition\s)(?<!Section\s)"
+            r"(?<!Chapter\s)(?<![\w.,-])[12]\s(?P<short>Cor\.)(?=\s(?:[1-9]|1[0-6])(?![\w:]|\.\d))"
+        ),
+        "Corinthians",
+    ),
+    (
+        re.compile(
+            r"(?:\b[12]\s(?:Cor|Tim|Thess|Pet)\.|\b(?:Corinthians|Timothy|Thessalonians|Peter))\s\d{1,2}"
+            r"(?:,|;|\sand|,\sand)\s(?P<short>Rom\.)(?=\s\d)"
+        ),
+        "Romans",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>Rom\.)(?=\s\d{1,2}(?:,|;|\sand|,\sand)\s[12]\s(?:Cor|Tim|Thess|Pet))"
+        ),
+        "Romans",
+    ),
+    (
+        re.compile(
+            r"\b[Bb]orn\s(?:c\.\s|ca\.\s|circa\s|in\s)?\d{3,4},\s(?P<short>d\.)(?=\s(?:c\.\s|ca\.\s)?\d{3,4}(?!\d))"
+        ),
+        "died",
+    ),
     (
         re.compile(r"[$\u00a3\u20ac]\s?\d[\d,.]*k?\s(?P<short>OBO|obo|o\.b\.o\.)(?!\w)"),
         "or best offer",
@@ -296,7 +328,48 @@ _TO_THE = {
 }
 _DAY_SHORT = r"(?:Mo|Di|Mi|Do|Fr|Sa|So)(?:\.|(?=\s))"
 
+_A_PLACE = r"(?:Ort|Dorf|Stadt|Siedlung|Weiler|Flecken|Name|Familie|Geschlecht)"
 CERTAIN_GERMAN: tuple[Rule, ...] = (
+    # "erw. 1480" of a place or a person is "erw\u00e4hnt", of a house "erweitert" (#3081)
+    (
+        re.compile(
+            rf"(?:\b(?:[Ee]rstm\.|[Ee]rstmals|[Uu]rkundl\.|[Uu]rkundlich|[Zz]uerst)\s"
+            rf"|\b{_A_PLACE}\s(?:wurde|wird|ist)\s"
+            r"|\b(?:[Gg]eb\.|[Gg]est\.|[Gg]eboren|[Gg]estorben)\s(?:um\s)?\d{3,4},\s)"
+            r"(?P<short>erw\.)(?=\s(?:um\s)?\d{3,4}(?!\d))"
+        ),
+        "erw\u00e4hnt",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Ee]rb\.|[Ee]rbaut|[Gg]ebaut)(?:\s(?:um\s)?\d{4})?,\s(?P<short>erw\.)(?=\s(?:um\s)?\d{4}(?!\d))"
+        ),
+        "erweitert",
+    ),
+    (re.compile(r"\bTbl\.\s(?P<short>tgl\.)(?=[,;)])"), "t\u00e4glich"),
+    (re.compile(r"\bTabletten?\s(?P<short>tgl\.)(?=[,;)])"), "t\u00e4glich"),
+    (
+        re.compile(
+            r"\bA\s?\d{1,3},?\s(?P<short>Ausf\.\s)(?=[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc])"
+        ),
+        "Ausfahrt ",
+    ),
+    (re.compile(rf"{_FREE}(?P<short>Rg\.)(?=-N(?:r\.|ummer))"), "Rechnungs"),
+    (re.compile(rf"{_FREE}(?P<short>Vers\.)(?=-N(?:r\.|ummer))"), "Versicherungs"),
+    # "Zimmer m. Fr\u00fchst.", "45 \u20ac p. P./Nacht"
+    (
+        re.compile(
+            rf"{_FREE}(?P<short>m\.\s)(?=(?:Fr\u00fchst|Dusche|Du\.|Bad|Balkon|WC|Meerblick)(?!\w))"
+        ),
+        "mit ",
+    ),
+    *_shortened(r"\b(?:m\.|mit|inkl\.|inklusive|ohne|o\.)\s", "Fr\u00fchst", "Fr\u00fchst\u00fcck"),
+    (
+        re.compile(rf"{_FREE}(?P<short>p\.\s?P\.\s?/\s?)(?=(?:Nacht|Tag|Woche|Monat)(?!\w))"),
+        "pro Person und ",
+    ),
+    (re.compile(rf"{_FREE}(?P<short>BJ)(?=:?\s(?:19|20)\d\d(?!\d))"), "Baujahr"),
+    (re.compile(rf"{_FREE}(?P<short>Lfz\.)(?=:?\s\d)"), "Laufzeit"),
     (re.compile(r"(?:\u20ac|\bEuro|\bEUR)\s(?P<short>VH?B)(?!\w)"), "Verhandlungsbasis"),
     (re.compile(r"(?<!\w)(?P<short>VH?B)(?=:?\s\d[\d.]*\s?(?:\u20ac|Euro))"), "Verhandlungsbasis"),
     (
@@ -416,7 +489,7 @@ CERTAIN_GERMAN: tuple[Rule, ...] = (
 _WINDS = {"N": "North", "S": "South", "E": "East", "W": "West"}
 _STREET = re.compile(
     r"(?<![\w.$\u20ac\u00a3-])\d{1,5}\s(?P<way>(?P<wind>[NSEW])\.)"
-    r"(?=\s(?:[A-Z][a-z]+|\d{1,3}(?:st|nd|rd|th))"
+    r"(?=\s(?:[A-Z][a-z]+|\d{1,3}(?:st|nd|rd|th|d))"
     r"(?:\s[A-Z][a-z]+)?\s(?:St|Ave|Rd|Blvd|Dr|Ln|Pl|Ct|Pkwy|Hwy|Street|Avenue|Road|Boulevard|Drive"
     r"|Lane|Place|Court|Way)(?![a-z]))"
 )
@@ -454,6 +527,32 @@ _IN_THE_MINUTE = re.compile(
 )
 
 
+# "Lfz. 10 J.", "eine Laufzeit von 10 J.": years of a loan, no joules (#3081)
+_TERM = re.compile(
+    r"\b(?:Lfz\.|(?:Rest|Mindest|Vertrags)?[Ll]aufzeit|Zinsbindung|Garantie|Haltbarkeit|Lebensdauer):?\s"
+    r"(?:(?:betr\u00e4gt|betrug|ist|war|\u00fcber|(?P<of>von))\s)?(?:(?:ca|max|mind)\.\s)?"
+    r"\d{1,3}(?P<short>\sJ\.)(?!\w)"
+)
+# "Kinder u. 6 J. frei", "Personen \u00fc. 65 J."
+_UNDER_AGE = re.compile(
+    r"\b(?:Kinder|Jugendliche|Personen|Pers\.|Sch\u00fcler|Besucher|G\u00e4ste|Jungen|M\u00e4dchen|M\u00e4nner"
+    r"|Frauen|Patienten|Erwachsene|Senioren)\s(?:(?P<under>u\.)|(?P<over>\u00fc\.))\s\d{1,2}(?P<short>\sJ\.)(?!\w)"
+)
+_LESSONS = re.compile(
+    r"(?<![\d.,\u00bd]\s)(?<!\w)(?P<short>Std\.\s(?P<n>[1-9])/(?P<d>[2-9]|1[0-2]))(?![\w/.,]\d|\w)"
+)
+_STREAMED = re.compile(
+    r"(?<![\w.,])(?P<short>(?P<what>[248]K|\d{3,4}p)\s?@\s?)(?=\d{2,3}\s?(?:Hz|fps)(?!\w))"
+)
+_TIMBER = re.compile(
+    r"(?<![\w.,/])(?:1|2|4|6|8)(?P<short>\s?[x\u00d7]\s?)(?=(?:2|3|4|6|8|10|12)\s(?:[a-z]+\s)?"
+    r"(?:studs?|posts?|boards?|beams?|joists?|rafters?|planks?|lumber|timbers?|headers?)(?!\w))"
+)
+_ON_CENTRE = re.compile(
+    r"(?<![\w.,])\d{1,2}(?P<short>\s?(?:[\"\u2033\u201d]|in\.|inches)\s?o\.\s?c\.)(?!\w)"
+)
+
+
 def amounts_of_a_day(text: str, language: str) -> Iterator[Candidate]:
     """Forms beside a number that the units would take for theirs."""
     if language == "de":
@@ -466,7 +565,24 @@ def amounts_of_a_day(text: str, language: str) -> Iterator[Candidate]:
             yield _said(match, "short", "-Jahres-")
         for match in _DRIVEN.finditer(text) if _A_CAR.search(text) else ():
             yield _said(match, "short", " tausend Kilometer")
+        for match in _TERM.finditer(text):
+            yield _said(
+                match, "short", _stopped(text, match, " Jahren" if match["of"] else " Jahre")
+            )
+        for match in _UNDER_AGE.finditer(text):
+            under = match["under"] is not None
+            yield _said(match, *(("under", "unter") if under else ("over", "\u00fcber")))
+            yield _said(match, "short", _stopped(text, match, " Jahren" if under else " Jahre"))
+        for match in _LESSONS.finditer(text):
+            if int(match["d"]) == int(match["n"]) + 1:
+                yield _said(match, "short", f"Stunde {match['n']} und {match['d']}")
         return
+    for match in _STREAMED.finditer(text):
+        yield _said(match, "short", f"{match['what']} at ")
+    for match in _TIMBER.finditer(text):
+        yield _said(match, "short", " by ")
+    for match in _ON_CENTRE.finditer(text):
+        yield _said(match, "short", _stopped(text, match, " inches on centre"))
     for match in _MILLIBARS.finditer(text):
         if match["map"] or match.start() < match.start("n"):
             # "a 700 mb trough" is a "700 millibar trough"; "1,032" as other units write it
@@ -484,6 +600,11 @@ def amounts_of_a_day(text: str, language: str) -> Iterator[Candidate]:
         yield _said(match, "inch", "-inch")
     for match in _FOR_DAYS.finditer(text):
         yield _said(match, "short", "for")
+
+
+def _stopped(text: str, match: re.Match[str], words: str) -> str:
+    """The words with the full stop of a sentence that ends after them."""
+    return words + "." * (_SENTENCE_ENDS.match(text, match.end()) is not None)
 
 
 def _said(match: re.Match[str], group: str, words: str) -> Candidate:

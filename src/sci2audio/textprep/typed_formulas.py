@@ -143,12 +143,12 @@ _TH = re.compile(r"(?<![\w\\])[ijkmnN](?P<mark>\^\{?th\}?|\^\{?te[nr]?\}?)(?!\w)
 _LOWERED = re.compile(
     rf"(?<![\\])(?P<base>{_LETTER})(?P<open>_\{{)"
     r"(?P<inside>[^{}\n]{1,16})(?P<close>\})"
-    r"(?P<power>\^\{?[23]\}?(?![\w^])|[\u00b2\u00b3](?![\w^]))?"
+    r"(?P<power>\^\{?[23]\}?(?![\w^}])|[\u00b2\u00b3](?![\w^}]))?"
 )
 # "x_i^2", "x\u2081\u00b2"; "SO\u2084\u00b2\u207b" is an ion
 _POWER_OF_ONE_WITH_AN_INDEX = re.compile(
     rf"(?<![\w\\]){_LETTER}(?:_[A-Za-z0-9]|[\u2080-\u2089\u1d62-\u1d65\u2090-\u209c\u2c7c])"
-    r"(?P<power>\^\{?(?P<typed>[23])\}?|(?P<raised>[\u00b2\u00b3]))(?![\w^\u207a\u207b])"
+    r"(?P<power>\^\{?(?P<typed>[23])\}?|(?P<raised>[\u00b2\u00b3]))(?![\w^}\u207a\u207b])"
 )
 # a slash of a formula: after a computed bracket, a power, an index or a function's value, or
 # before a computed bracket or a root; "(a)/(b)", "author(s)/editor" and "m^2/s" stay
@@ -174,13 +174,13 @@ _POWER_OVER = re.compile(
 )
 
 _POWERED = re.compile(
-    rf"\d{{0,3}}[a-z]?{_LETTER}(?P<power>\^\{{?[23]\}}?|[\u00b2\u00b3])(?![\w^\u207a\u207b/]|[.,]\d)"
+    rf"\d{{0,3}}[a-z]?{_LETTER}(?P<power>\^\{{?[23]\}}?|[\u00b2\u00b3])(?![\w^}}\u207a\u207b/]|[.,]\d)"
 )
 
 # "E = mc^2", "\u03c0r^2", "2x^2 + 3xy^2": the square goes on the last letter; "5 kg^2" is a unit's
 _POWER_IN_A_PRODUCT = re.compile(
     r"(?<![A-Za-z_.,/^\\])(?<!(?<!/)\d\s)(?:\d{0,3}[abcknpqruvwxyz\u03b1-\u03c9]|(?:\d{0,3}(?:mc|\u03c0r|[a-z\u03b1-\u03c9][crtvxyz](?<!yr|hr|ly|ft|pt|kt|ct|cc|ac|qt))))"
-    r"(?P<power>\^\{?(?P<typed>[23])\}?)(?![\w^({/]|[.,]\w)"
+    r"(?P<power>\^\{?(?P<typed>[23])\}?)(?![\w^}({/]|[.,]\w)"
 )
 
 _ORDER = r"(?:[\u00b2\u00b3\u2074\u207f]|\^[2-4n](?!\w)|\^\{[2-4n]\})"

@@ -274,6 +274,7 @@ _LEFT_OF_ARROW = re.compile(
 )
 _LINE_BREAKS = frozenset("\n\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029")
 _SPACE = re.compile(r"\s*")
+_PRICE = re.compile(r"[$\u00a3\u20ac\u00a5]\d")  # "<$500" (#3087)
 _NUMBER_START = re.compile(r"[−\u2013+-]?\.?\d")
 _COMMA_START = re.compile(r"[−\u2013+-]?,\d")  # a German number after a sign: "p < ,05" (#2656)
 # a minus sign the numbers step reads "minus" with a space or line break before its number
@@ -1021,6 +1022,7 @@ def _operators(
             after.isspace()
             or after in _SIGNS + _UNIT_SIGNS + _BRACKETS
             or _starts_number(seen, past)
+            or _PRICE.match(seen, past)
             or (word_stop and _COMMA_START.match(seen, past))
             or _number_past_line_end(seen, past, line_ends)
         ):

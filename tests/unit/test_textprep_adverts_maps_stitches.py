@@ -30,7 +30,7 @@ def _both_runs(text: str, language: str) -> tuple[str, str]:
         ("We need 512 mb of memory.", "We need 512 mb of memory."),
         ("The storm log is 800 mb.", "The storm log is 800 mb."),
         ("Heard in the 2d Cir. He won.", "Heard in the 2nd Circuit. He won."),
-        ("On 3d Ave. he lived.", "On 3d Ave. he lived."),
+        ("On 3d Ave. he lived.", "On 3rd Avenue he lived."),
         ("Drive 5k mi. to it.", "Drive 5 thousand miles to it."),
         ("Sl 1, k1, psso, p2tog.", "Slip 1, knit 1, pass slipped stitch over, purl 2 together."),
         ("Levels of p53 and k2 were high, yo.", "Levels of p53 and k2 were high, yo."),

@@ -727,10 +727,10 @@ _BACK = 32  # how far back a number's label and the number stand: "Seiten 123 bi
 
 
 # a paragraph's number after "Abs." or "Absatz", right before "S." (#264), or a law's section
-# with no paragraph: "§ 6 S. 2 BGB" (#2729)
+# with no paragraph: "§ 6 S. 2 BGB" (#2729), or one in the short form: "§ 280 I S. 1" (#3088)
 _PARAGRAPH_BEFORE = re.compile(
     r"(?:(?<![^\W\d_])Abs\.|\bAbsatz)\s*\d+[a-z]?\s+\Z"
-    r"|(?:§|\bParagrafen)\s*(?:\d+[a-z]?(?:,|\sund)\s+)*\d+[a-z]?\s+\Z"
+    r"|(?:§|\bParagrafen)\s*(?:\d+[a-z]?(?:,|\sund)\s+)*\d+[a-z]?(?:\s[IVX]{1,5})?\s+\Z"
 )
 
 

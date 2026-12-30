@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
+from itertools import chain
 
 from sci2audio.textprep.notation import SUPER_DIGIT, Candidate
 
@@ -65,6 +66,20 @@ _BEFORE_A_LETTER = re.compile(
     rf"(?![a-zA-Z{_GREEK}\d_])|[\u2090-\u209c\u1d62-\u1d65\u2c7c])"
 )
 _AFTER_AN_AMOUNT = re.compile(r"\d\s[A-Zdhs]\Z")
+# "x^2y^2", "a^{3}b", "3x^2y"; "e^2x" may be meant as "e^{2x}" and stays
+_TYPED_BEFORE_A_LETTER = re.compile(
+    rf"(?:(?<![\w.,/^\u00b7\u22c5\\])|(?<=[a-zA-Z{_GREEK}]\^[2-9])|(?<=[a-zA-Z{_GREEK}]\^\{{[2-9]\}})"
+    rf"|(?<![\w.,/^])\d{{1,3}})[a-df-ln-zA-Z{_GREEK}]"
+    rf"(?P<exp>\^(?:[2-9]|\{{[2-9]\}}))(?=[a-zA-Z{_GREEK}](?:\^[\d{{]|(?![\w^/{{])))"
+)
+_LAST_TYPED = re.compile(
+    rf"[a-zA-Z{_GREEK}](?P<exp>\^(?:\d{{1,2}}|\{{\d{{1,2}}\}}))(?![\w^{{}}/]|[.,]\d)"
+)
+# the last letter of "x\u00b2y\u00b2", right after a power read: a second run finds it alone (#3083)
+_LAST_OF_A_PRODUCT = re.compile(
+    rf"(?!H\u00b2O|\u03b7\u00b2)[a-zA-Z{_GREEK}]"
+    r"(?P<exp>[\u207a\u207b]?[\u2070\u00b9\u00b2\u00b3\u2074-\u2079]+)(?![\w\u207a\u207b\u2070\u00b9\u00b2\u00b3\u2074-\u2079])"
+)
 
 
 # "a C\u00b2 function", "f is C\u00b9", "C\u00b9(\u03a9)": how often a function can be derived,
@@ -177,6 +192,11 @@ def closed_powers(text: str) -> Iterator[re.Match[str]]:
         yield from pattern.finditer(text)
     if "|^" in text:
         yield from _TYPED_AFTER_BARS.finditer(text)
-    for match in _BEFORE_A_LETTER.finditer(text):
+    for match in chain(_BEFORE_A_LETTER.finditer(text), _TYPED_BEFORE_A_LETTER.finditer(text)):
         if not _AFTER_AN_AMOUNT.search(text, max(0, match.start("exp") - 4), match.start("exp")):
             yield match
+            last = _LAST_OF_A_PRODUCT.match(text, match.end("exp")) or _LAST_TYPED.match(
+                text, match.end("exp")
+            )
+            if last:
+                yield last

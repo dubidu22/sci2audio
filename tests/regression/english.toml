@@ -17749,7 +17749,7 @@ blocks = [
 ]
 expected = [
     "The star (V equals 12.3 magnitudes, B−V equals 0.65) lies at right ascension 05 hours 34 minutes 32 seconds, declination +22 degrees 00 minutes 52 seconds (J2000).",
-    "At z approximately 2.3 the galaxy has log(M star/M☉) equals 10.8 and an SFR of 50 solar masses per year.",
+    "At z approximately 2.3 the galaxy has log(M star/M sun) equals 10.8 and an SFR of 50 solar masses per year.",
     "We used the 8.2-metre VLT with a 1 arcsecond slit and a seeing of 0.8 arcseconds.",
     "The planet orbits at 0.05 astronomical units with P equals 3.52 days and Rp equals 1.2 Jupiter radii.",
     "CTD casts to 4,000 decibars gave S equals 34.7 practical salinity units and T equals 2.1 degrees Celsius.",
@@ -18286,4 +18286,102 @@ expected = [
     "The house (Built 1998) is empty.",
     "The film (Released 2019) was good.",
     "The study shows it.",
+]
+
+[[case]]
+id = "epistles-eyes-and-timber"
+audit = 0
+issue = 3081
+language = "en"
+goal = "a chapter of a letter is no corollary, an eye test no fraction, and a stud is two by four"
+blocks = [
+    { kind = "paragraph", text = "Read 1 Cor. 13 and Rom. 8." },
+    { kind = "paragraph", text = "By Thm. 2 and Cor. 13 the claim holds." },
+    { kind = "paragraph", text = "Output is 4K@60Hz or 4K@60fps." },
+    { kind = "paragraph", text = "Her vision is 20/20." },
+    { kind = "paragraph", text = "Visual acuity improved from 20/200 to 20/40." },
+    { kind = "paragraph", text = "In 20/40 patients it worked." },
+    { kind = "paragraph", text = "A 2x4 stud and a 4x4 post." },
+    { kind = "paragraph", text = "Set the studs 16\" o.c." },
+    { kind = "paragraph", text = "She lives at 1420 3d Ave., Apt. 4B." },
+    { kind = "paragraph", text = "Born c. 1450, d. 1516." },
+]
+expected = [
+    "Read 1 Corinthians 13 and Romans 8.",
+    "By Theorem 2 and Corollary 13 the claim holds.",
+    "Output is 4K at 60 hertz or 4K at 60 frames per second.",
+    "Her vision is 20 20.",
+    "Visual acuity improved from 20 200 to 20 40.",
+    "In 20 out of 40 patients it worked.",
+    "A 2 by 4 stud and a 4 by 4 post.",
+    "Set the studs 16 inches on centre.",
+    "She lives at 1420 3rd Avenue, Apartment 4B.",
+    "Born circa 1450, died 1516.",
+]
+
+[[case]]
+id = "the-last-power-of-a-product"
+audit = 0
+issue = 3083
+language = "en"
+goal = "every power of a product is read, the last one too; an exponent that may go on stays as printed"
+blocks = [
+    { kind = "paragraph", text = "f(x) = x²y² + 1" },
+    { kind = "paragraph", text = "The term a³b³c³ is small." },
+    { kind = "paragraph", text = "The term x²y⁻¹ is small." },
+    { kind = "paragraph", text = "The term x^2y^2 is small." },
+    { kind = "paragraph", text = "The term 3x^2y is small." },
+    { kind = "paragraph", text = "The term a^{3}b^{3} is small." },
+    { kind = "paragraph", text = "The term e^2x is small." },
+    { kind = "paragraph", text = "A coefficient of 5 W/m²K is high." },
+]
+expected = [
+    "f(x) equals x squared y squared + 1",
+    "The term a cubed b cubed c cubed is small.",
+    "The term x squared y to the power of minus 1 is small.",
+    "The term x squared y squared is small.",
+    "The term 3x squared y is small.",
+    "The term a cubed b cubed is small.",
+    "The term e^2x is small.",
+    "A coefficient of 5 watts per square metre per kelvin is high.",
+]
+
+[[case]]
+id = "a-price-after-a-sign"
+audit = 0
+issue = 3087
+language = "en"
+goal = "A comparison sign or a tilde before a currency sign is read on the first run"
+blocks = [
+    { kind = "paragraph", text = "Tickets for <$20 sell fast." },
+    { kind = "paragraph", text = "Firms with sales >$1 million pay more." },
+    { kind = "paragraph", text = "It cost ~$5 per unit, then <¥500." },
+]
+expected = [
+    "Tickets for less than $20 sell fast.",
+    "Firms with sales greater than $1 million pay more.",
+    "It cost about $5 per unit, then less than 500 yen.",
+]
+
+[[case]]
+id = "suns-body-weight-and-room-temperature"
+audit = 0
+issue = 3088
+language = "en"
+goal = "The Sun's sign after M, R or L, 'b.w.' after a dose and 'RT' beside laboratory words are read in words"
+blocks = [
+    { kind = "paragraph", text = "A star of 1.4 M⊙ has 3 L⊙ within 2 R⊙." },
+    { kind = "paragraph", text = "We use units of M⊙." },
+    { kind = "paragraph", text = "Let A ⊙ B be the product." },
+    { kind = "paragraph", text = "Doses of 10 mg/kg b.w. were given p.o. or i.v. daily." },
+    { kind = "paragraph", text = "It was stirred at RT for 2 h." },
+    { kind = "paragraph", text = "The mean RT was 512 ms." },
+]
+expected = [
+    "A star of 1.4 solar masses has 3 solar luminosities within 2 solar radii.",
+    "We use units of M sun.",
+    "Let A circled dot B be the product.",
+    "Doses of 10 milligrams per kilogram body weight were given by mouth or intravenously daily.",
+    "It was stirred at room temperature for 2 hours.",
+    "The mean RT was 512 milliseconds.",
 ]
