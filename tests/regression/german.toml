@@ -6178,7 +6178,7 @@ id = "de-a-caret-power-before-a-full-stop-or-comma"
 audit = 0
 issue = 1354
 language = "de"
-goal = "A caret power is read before a full stop or a comma that no letter or digit follows, as it is before a space (ruling of 4 Dec 2026, #1354): 'Nimm x^2.' and 'Nimm x^2, dann y.' were left as printed, since the caret rule refused any '.' or ',' after the exponent so as not to read '10^2,5'. A '.' or ',' with a letter or digit after it still keeps the power as printed ('10^2,5 hier', '5 m^{2}.45:1'); every other guard stays, and 'Nx' before a letter power keeps its reading ('2 mal m^2.'). Each row reads the same on a second run."
+goal = "A caret power is read before a full stop or a comma that no letter or digit follows, as it is before a space (ruling of 4 Dec 2026, #1354): 'Nimm x^2.' and 'Nimm x^2, dann y.' were left as printed, since the caret rule refused any '.' or ',' after the exponent so as not to read '10^2,5'. A '.' or ',' with a letter or digit after it still keeps the power as printed ('5 m^{2}.45:1'), and '10^2,5' is one power since #3047; every other guard stays, and 'Nx' before a letter power keeps its reading ('2 mal m^2.'). Each row reads the same on a second run."
 blocks = [
     { kind = "paragraph", text = "Nimm x^2." },
     { kind = "paragraph", text = "Nimm x^2, dann y." },
@@ -6191,7 +6191,7 @@ expected = [
     "Nimm x Quadrat.",
     "Nimm x Quadrat, dann y.",
     "Es ist 10 hoch 3.",
-    "Es ist 10^2,5 hier.",
+    "Es ist 10 hoch 2 Komma 5 hier.",
     "Es ist 5 Quadratmeter.45 zu 1 hier.",
     "Das ist 2 mal m^2.",
 ]
@@ -15564,4 +15564,19 @@ expected = [
     "Es sind 2 Komma 5 Prozent bis 3 Komma 5 Prozent der Fälle, 2% bis 3% der Kosten, 5 Euro bis 10 Euro je Stück.",
     "Bei 20 Grad Celsius bis 25 Grad Celsius und 5 Kilogramm bis 10 Kilogramm, 5 Millimeter bis 10 Millimeter breit, 10 Grad bis 20 Grad Nord.",
     "Es dauert 3 Tage bis 5 Tage, die Pause 30 Sekunden bis 5 Minuten; die 1H–1H-Kopplung bleibt.",
+]
+
+[[case]]
+id = "de-potenzen-in-formeln-und-basen"
+audit = 0
+issue = 3047
+language = "de"
+goal = "Quadrate am Ende eines Produkts, gebrochene Potenzen und ein Basentausch werden gelesen (#3047)"
+blocks = [
+    { kind = "paragraph", text = "Es gilt E = mc², die Fläche ist πr² und es wächst wie x^0,5." },
+    { kind = "paragraph", text = "Der SNP (T>C) auf chr19 und 0,24 GeV/c² sind genannt, I² = 43 %." },
+]
+expected = [
+    "Es gilt E gleich mc Quadrat, die Fläche ist πr Quadrat und es wächst wie x hoch 0 Komma 5.",
+    "Der SNP (T zu C) auf Chromosom 19 und 0 Komma 2 4 Gigaelektronenvolt pro c Quadrat sind genannt, I Quadrat gleich 43 Prozent.",
 ]

@@ -1,5 +1,5 @@
 """Formulas typed in plain text (#3038): "a * b", "x**2", "2^n", "A^T", "n/2", "dy/dx", "5 +/- 2"
-and "an m x n matrix". The voices are silent on "*", "^" and "/", so "n/2" was heard as "n two".
+and "an m x n matrix". The voices do not say these signs as maths: "n/2" was heard as "n two".
 
 Only a sign whose neighbours leave one meaning is read: a letter or a number on its own on each
 side. "HLA-A*02", "x/y plane", "S/N", "w/o", "x^k" (often the k-th step) and "R^n" stay as
@@ -53,6 +53,23 @@ _LETTER_POWER = re.compile(
     r"(?P<power>\^(?:\{(?P<braced>[\u2212-]?[a-zA-Z])\}|\((?P<paren>[\u2212-]?[a-zA-Z])\)"
     r"|(?P<bare>[\u2212-]?[a-zA-Z])))(?![\w^({/]|[.,]\d|\s(?:squared|cubed|to\sthe\spower|Quadrat|hoch)\b)"
 )
+# "x^0.5", "Re^0.5", "t^-1.5": the exponent is left as printed for the numbers step (#3047)
+_NUMBERS_OF_A_FLOW = r"(?:Re|Nu|Pr|Ra|Gr|Pe|Sc|Sh|We)"
+_BROKEN_POWER = re.compile(
+    rf"(?:(?<![\w^*.,\\])(?<!\d[ \u00a0])(?<!\bper )(?<!\bpro )(?<!\bje )(?:[a-zA-Z{_GREEK}]"
+    rf"|{_NUMBERS_OF_A_FLOW}|\d{{1,3}})|(?<![\w.,\u2212-])[1-9]\d{{0,2}}(?:[.,]\d+)?[xX]10)"
+    r"(?P<power>\^(?P<sign>[\u2212-]?))"
+    r"(?P<exponent>\d{1,2}[.,]\d{1,3})(?![\w^*(/:\u00b7\u22c5\u2013-]|[.,]\d)"
+)
+_FLOW_POWER = re.compile(
+    rf"(?<![\w^*.,\\]){_NUMBERS_OF_A_FLOW}(?P<power>\^(?P<sign>[\u2212-]?))"
+    r"(?P<exponent>\d)(?![\w^*(/]|[.,]\d)"
+)
+# "E = mc\u00b2", "\u03c0r\u00b2": the square goes on the last letter; "yr\u00b2" is a unit
+_PRODUCT_POWER = re.compile(
+    rf"(?<![a-zA-Z{_GREEK}/])(?!yr|hr|ly|ft|pt|kt|ct|cc|ac|qt)"
+    rf"[a-zM{_GREEK}][crtvxyz](?P<power>[\u00b2\u00b3])(?!\w)"
+)
 _TRANSPOSE = re.compile(r"(?:(?<![\w^*.])[A-Zuvwxyb]|[)\]])(?P<short>\^(?:T|\{T\}))(?![\w^({])")
 _OVER_A_NUMBER = re.compile(
     rf"(?:{_NOT_IN_A_WORD}(?:\d{{0,2}}(?=\u03c0))?{_DIVIDED}|(?<=[\w)][)\]]))(?P<over>/)"
@@ -70,7 +87,7 @@ _DERIVATIVE = re.compile(
 _PLUS_OR_MINUS = re.compile(
     r"(?<![^\s(\[])(?P<short>\+/?[\u2212-])(?=\s?\d|\s(?:SD|SEM|SE|CI|[a-z](?!\w)))"
 )
-_ANY_SIGN = re.compile(r"[*^/]|\+[\u2212-]| x ")
+_ANY_SIGN = re.compile(r"[*^/\u00b2\u00b3]|\+[\u2212-]| x ")
 _THINGS = (
     r"(?:matri(?:x|ces|zen)|arrays?|grids?|tables?|tensors?|identity|blocks?|sub-?matri(?:x|ces)"
     r"|Matri(?:x|zen)|Tabellen?|Gitter|Einheitsmatrix)"
@@ -107,6 +124,18 @@ def _read(text: str, language: str) -> Iterator[ShortForm]:
             continue
         minus = words["minus"] * (len(exponent) > 1)
         yield ShortForm(*match.span("power"), words["power"] + minus + letter)
+    for pattern in (_BROKEN_POWER, _FLOW_POWER):
+        for match in pattern.finditer(text):
+            said = words["power"] + words["minus"] * bool(match["sign"])
+            whole, comma, broken = match["exponent"].partition(",")
+            if comma:  # which no step reads right after "^" on the first run
+                said += f"{whole} Komma {' '.join(broken)}"
+            end = match.end("exponent" if comma else "power")
+            yield ShortForm(match.start("power"), end, said)
+    for match in _PRODUCT_POWER.finditer(text):
+        exponent = "2" if match["power"] == "\u00b2" else "3"
+        said = _SQUARES[language].get(exponent, words["power"] + exponent)
+        yield ShortForm(*match.span("power"), said)
     for match in _TRANSPOSE.finditer(text):
         yield ShortForm(*match.span("short"), words["transpose"])
     for match in _OVER_A_NUMBER.finditer(text):

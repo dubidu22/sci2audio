@@ -7688,7 +7688,7 @@ expected = [
 id = "numbers-a-caret-power-before-a-sentence-end"
 audit = 0
 issue = 1354
-goal = "A caret power is read before a full stop that no letter or digit follows, as it is before a space (ruling of 4 Dec 2026, #1354): 'Take x^2.' was left as printed, since the caret rule refused any full stop after the exponent so as not to read '10^2.5' (#67). A full stop with a letter or digit after it still keeps the power as printed ('10^2.5 here', 'x^2.e here'); every other guard of the caret rule stays. Each row reads the same on a second run."
+goal = "A caret power is read before a full stop that no letter or digit follows, as it is before a space (ruling of 4 Dec 2026, #1354): 'Take x^2.' was left as printed, since the caret rule refused any full stop after the exponent so as not to read '10^2.5' (#67). A full stop with a letter or digit after it still keeps the power as printed ('x^2.e here'), and '10^2.5' is one power since #3047; every other guard of the caret rule stays. Each row reads the same on a second run."
 blocks = [
     { kind = "paragraph", text = "2x m^2." },
     { kind = "paragraph", text = "It is 2x m^2." },
@@ -7726,8 +7726,8 @@ expected = [
     "2 square metres.",
     "A 2 square metre area.",
     "per square metre.",
-    "It is 10^2.5 here.",
-    "It is x^2.5 here.",
+    "It is 10 to the power of 2.5 here.",
+    "It is x to the power of 2.5 here.",
     "Take x^2.e here.",
     "It weighs 10^2m.",
     "It is 3 times 10−410^2.",
@@ -7774,7 +7774,7 @@ expected = [
 id = "numbers-a-power-glued-after-n-times"
 audit = 0
 issue = 1826
-goal = "A power whose number base is glued after 'Nx' is read on the first run where the units step reads that x ('times', or 'by' in a size), as a second run reads it after the x's words (ruling of 5 Dec 2026, #1826): '1x10^3' was read '1 times 10^3' and then '1 times 10 to the power of 3'. Caret, braced, bracketed and raised exponents alike, before a space, a comma, a sentence-end full stop or the end of the text. Where the units step leaves the x as printed ('0x10^3', '-2x10^3', 'ax10^3'), so is the power, on both runs; every other guard of the power rules stays ('5x10^3.5', '5x10^2m')."
+goal = "A power whose number base is glued after 'Nx' is read on the first run where the units step reads that x ('times', or 'by' in a size), as a second run reads it after the x's words (ruling of 5 Dec 2026, #1826): '1x10^3' was read '1 times 10^3' and then '1 times 10 to the power of 3'. Caret, braced, bracketed and raised exponents alike, before a space, a comma, a sentence-end full stop or the end of the text. Where the units step leaves the x as printed ('0x10^3', '-2x10^3', 'ax10^3'), so is the power, on both runs; every other guard of the power rules stays ('5x10^2m')."
 blocks = [
     { kind = "paragraph", text = "It is 1x10^3 here." },
     { kind = "paragraph", text = "It is 1x10² here." },
@@ -7814,7 +7814,7 @@ expected = [
     "It is 0x10^3 and 0x10² here.",
     "It is -2x10^3 here.",
     "It is ax10^3 here.",
-    "It is 5 times 10^3.5 here.",
+    "It is 5 times 10 to the power of 3.5 here.",
     "It weighs 5 times 10^2m.",
 ]
 
@@ -15870,7 +15870,7 @@ expected = [
     "The layer is 5 nanometres from the surface and 5 nanometres thick.",
     "It lay at latitude 5 degrees north, longitude 7 degrees west then.",
     "The magnitude 5.2 quake hit at 05:14 UTC.",
-    "The star has magnitude 5 at RA 5h 14m.",
+    "The star has magnitude 5 at RA 5 hours 14 minutes.",
     "It lies 5 parsecs or 3 kiloparsecs away at z equals 0.5.",
     "The approximate distance is 5 light years.",
     "Set the oven to gas mark 5.",
@@ -17368,4 +17368,68 @@ expected = [
     "Open Saturday 9 to 1, closed Sunday & holidays; winds northwest at 10 miles per hour.",
     "Add 3 large eggs and 1 package yeast after 0.25 inches of rain.",
     "BP 135 over 85 was high, a BP of 120 over 80 is normal.",
+]
+
+[[case]]
+id = "en-primary-and-secondary-antibodies"
+audit = 0
+issue = 3047
+language = "en"
+goal = "1° and 2° before an antibody or an alcohol are primary and secondary, before a burn first-degree, else degrees (#3047)"
+blocks = [
+    { kind = "paragraph", text = "A 2° antibody and a 1° antibody were added to a 3° amine." },
+    { kind = "paragraph", text = "He had 3° burns, a 2° slope and 2 °C." },
+]
+expected = [
+    "A secondary antibody and a primary antibody were added to a tertiary amine.",
+    "He had third-degree burns, a 2 degree slope and 2 degrees Celsius.",
+]
+
+[[case]]
+id = "en-bases-changed-and-places-on-a-chromosome"
+audit = 0
+issue = 3047
+language = "en"
+goal = "An exchanged base is read to, and chr is the chromosome (#3047)"
+blocks = [
+    { kind = "paragraph", text = "The SNP rs429358 (T>C) on chr19:44,908,684 and c.76A>T were found." },
+    { kind = "paragraph", text = "Genes on chrX and chr7 were left out, as were A>B and T >> C." },
+]
+expected = [
+    "The SNP rs429358 (T to C) on chromosome 19, 44,908,684 and c.76A to T were found.",
+    "Genes on chromosome X and chromosome 7 were left out, as were A>B and T >> C.",
+]
+
+[[case]]
+id = "en-powers-in-formulas-of-letters"
+audit = 0
+issue = 3047
+language = "en"
+goal = "The square of the last letter of a product, a broken power and c squared are read (#3047)"
+blocks = [
+    { kind = "paragraph", text = "Here E = mc², the area is πr² and the energy ½mv²." },
+    { kind = "paragraph", text = "The mass is 0.24 GeV/c², the momentum 5 MeV/c." },
+    { kind = "paragraph", text = "It scales as x^0.5, Re^0.5 and t^-1.5, and kcat/Km is high." },
+    { kind = "paragraph", text = "The ratio was 0.72 (0.55–0.94), I² = 43%, and I² was low." },
+]
+expected = [
+    "Here E equals mc squared, the area is πr squared and the energy ½mv squared.",
+    "The mass is 0.24 gigaelectronvolts per c squared, the momentum 5 megaelectronvolts per c.",
+    "It scales as x to the power of 0.5, Re to the power of 0.5 and t to the power of minus 1.5, and kcat over Km is high.",
+    "The ratio was 0.72 (0.55 to 0.94), I squared equals 43%, and I squared was low.",
+]
+
+[[case]]
+id = "en-right-ascension-and-yields"
+audit = 0
+issue = 3047
+language = "en"
+goal = "Hours, minutes and seconds of a right ascension and the basis points of a yield are read (#3047)"
+blocks = [
+    { kind = "paragraph", text = "The galaxy lies at RA 12h 29m 06.7s, and a run took 2h 5m 3s." },
+    { kind = "paragraph", text = "The 10-yr yield fell 12 bp to 4.05%, and a 12 bp deletion was seen." },
+]
+expected = [
+    "The galaxy lies at RA 12 hours 29 minutes 06.7 seconds, and a run took 2 hours 5 minutes 3 seconds.",
+    "The 10-year yield fell 12 basis points to 4.05%, and a 12 bp deletion was seen.",
 ]

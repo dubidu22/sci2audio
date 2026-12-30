@@ -116,6 +116,32 @@ _INTEREST = re.compile(
 # "raised rates by 25 bp"; a length of DNA is in base pairs (#2776)
 _BP = re.compile(r"(?<=\d)(?P<all>[ \u00a0]?bp)(?!\w)")
 _CHANGED_BY = re.compile(r"\bby[ \u00a0](?:\d+(?:[ \u00a0]?[\u2013-][ \u00a0]?| to | or ))?\d+\Z")
+# ... "the 10-yr yield fell 12 bp to 4.05%": what moved is named before it (#3047)
+_MOVED = re.compile(
+    r"\b(?:yields?|rates?|spreads?)\b[^.;]{0,40}\b(?:fell|rose|up|down|gained|lost|dropped|climbed"
+    r"|widened|narrowed|tightened|eased|slipped|jumped|added|shed)[ \u00a0](?:by[ \u00a0])?\d+\Z"
+)
+# "a 2\u00b0 antibody", "a 1\u00b0 alcohol", "3\u00b0 burns": an order, no angle (#3047)
+_ORDER = re.compile(
+    r"(?<![\w.,])(?P<all>(?P<n>[123])[ \u00a0]?\u00b0)"
+    r"(?=(?:(?:[ \u00a0](?:and|or)[ \u00a0]|/)[123][ \u00a0]?\u00b0)?"
+    r"[ \u00a0](?:(?P<burn>burns?(?!\w))|(?:antibod(?:y|ies)|Abs?"
+    r"|amines?|amides?|alcohols?|carbocations?|carbons?|metabolites?|infections?|prevention|endpoints?"
+    r"|outcomes?|hyperparathyroidism|hypothyroidism)(?!\w)))"
+)
+_ORDERS = ("primary", "secondary", "tertiary"), ("first-degree", "second-degree", "third-degree")
+# "T>C", "c.76A>T" where the block tells of variants; else "A>C" compares two letters (#3047)
+_BASE_CHANGE = re.compile(r"(?<![A-Za-z>])[ACGT](?P<all>>)(?=[ACGT](?![\w>]))")
+# "chr7", "chrX:1,000-2,000" (#3047)
+_CHROMOSOME = re.compile(
+    r"(?<!\w)(?P<chr>chr)(?:\d{1,2}|[XYM])(?!\w)"
+    r"(?:(?P<at>:)(?P<start>\d(?:[\d,.]*\d)?)(?:(?P<to>[\u2013-])(?=\d))?)?"
+)
+_VARIANTS = re.compile(
+    r"\b(?:SNPs?|SNVs?|rs\d{3,}|[cgm]\.\d+)(?![a-z])"
+    r"|(?i:\b(?:variants?|\w*mutation\w*|alleles?|polymorphi\w+|substitutions?|transitions?"
+    r"|transversions?|genotyp\w+|nucleotides?|varianten?|allele?n?|nukleotid\w*)\b)"
+)
 _GENES = re.compile(
     r"(?i:\b(?:\w*dna|rna|pcr|genes?|genom\w*|sequenc\w*|primers?|polymerase|bases?|amplicons?"
     r"|reads?|fragments?|exons?|introns?|deletions?|insertions?|mutation\w*)\b)"
@@ -509,8 +535,29 @@ def _short_forms(text: str, language: str) -> Iterator[Candidate]:
             yield _read(match, "all", "Basispunkte" if german else "basis points")
     for match in () if german else _BP.finditer(text):
         by = _CHANGED_BY.search(text, max(0, match.start() - 24), match.start())
-        if by and _told(_INTEREST, text, match) and not _told(_GENES, text, match):
+        moved = _MOVED.search(text, max(0, match.start() - 80), match.start())
+        moved = moved and not _GENES.search(moved.group())
+        told = by and _told(_INTEREST, text, match) and not _told(_GENES, text, match)
+        if moved or told:
             yield _read(match, "all", "basis points")
+    for match in () if german else _ORDER.finditer(text):
+        said = _ORDERS[match["burn"] is not None][int(match["n"]) - 1]
+        yield Candidate(*match.span("all"), said, f'"{match["all"]}" read as "{said}"')
+    for match in _base_changes(text):
+        said = "zu" if german else "to"
+        yield Candidate(*match.span("all"), f" {said} ", f'">" read as "{said}"')
+    for match in _CHROMOSOME.finditer(text):
+        name = "Chromosom" if german else "chromosome"
+        yield Candidate(*match.span("chr"), f"{name} ", f'"chr" read as "{name}"')
+        if match["at"] and german and "." in match["start"]:
+            place = match["start"].replace(".", "")  # no step reads "1.000" right after ":"
+            said, span = f", {place}", (match.start("at"), match.end("start"))
+            yield Candidate(*span, said, f'":{match["start"]}" read as "{said}"')
+        elif match["at"]:
+            yield Candidate(*match.span("at"), ", ", '":" before a place read as a pause')
+        if match["to"]:
+            said = "bis" if german else "to"
+            yield Candidate(*match.span("to"), f" {said} ", f'"{match["to"]}" read as "{said}"')
     for match in _CYCLE.finditer(text):
         if int(match["a"]) + int(match["b"]) == 24:
             said = f"zu {match['b']} Stunden" if german else f"to {match['b']} hour"
@@ -591,6 +638,15 @@ def years_told(text: str) -> Iterator[Candidate]:
         told = match["before"] or match["sign"] or match["to"]
         if match["after"] or (match["after"] is not None and told):
             yield _read(match, "y", "year" if match["n"] == "1" else "years")
+
+
+def _base_changes(text: str) -> Iterator[re.Match[str]]:
+    """The exchanged bases in the sentences that tell of variants, each sentence asked once."""
+    start = 0
+    for stop in (*(end.end() for end in _SENTENCE_END.finditer(text)), len(text)):
+        if _BASE_CHANGE.search(text, start, stop) and _VARIANTS.search(text, start, stop):
+            yield from _BASE_CHANGE.finditer(text, start, stop)
+        start = stop
 
 
 def _told(pattern: re.Pattern[str], text: str, match: re.Match[str]) -> bool:

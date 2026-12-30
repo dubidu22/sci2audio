@@ -291,6 +291,33 @@ _AT_A_TIME = re.compile(
 _TO_A_TIME = re.compile(r"\s?(?:[\u2013-]|(?:bis|to|until)\s)")
 
 
+# "12h 29m 06.7s", "2h 5m": beside hours or seconds an "m" is minutes, no metres (#3047)
+_CLOCKWORK = re.compile(
+    r"(?<![\w.,:/])(?:(?P<hours>\d{1,2})(?P<h>[ \u00a0]?h)[ \u00a0]?)?"
+    r"(?P<minutes>[0-5]?\d)(?P<m>[ \u00a0]?m)"
+    r"(?:[ \u00a0]?(?P<seconds>[0-5]?\d(?:[.,]\d+)?)(?P<s>[ \u00a0]?s))?"
+    r"(?![\w/^\u00b2\u00b3\u207b])"
+)
+
+
+def _clockwork(text: str, language: str) -> Iterator[Candidate]:
+    for match in _CLOCKWORK.finditer(text):
+        spaced = any(not match[part].isalpha() for part in "hms" if match[part])
+        if match["hours"] is None and (match["seconds"] is None or spaced):
+            continue  # "5 m 3 s" may be a length and a time
+        if match["seconds"] is None and spaced:
+            continue  # "after 2 h 5 m of the pipe"
+        parts = zip("hms", ("hours", "minutes", "seconds"), _RUNNING_WORDS[language], strict=True)
+        for letter, number, (one, many) in parts:
+            if match[number] is not None:
+                start, end = match.span(letter)
+                said = f" {one if match[number] in ('1', '01') else many}"
+                gap = " " if text[end : end + 1].isdigit() else ""
+                yield Candidate(
+                    start, end, said + gap, f'"{match[letter].strip()}" read as "{said[1:]}"'
+                )
+
+
 def _hours_and_minutes(text: str, language: str) -> Iterator[Candidate]:
     for match in _HOURS[language].finditer(text):
         before = text[max(0, match.start() - 60) : match.start()]
@@ -375,6 +402,7 @@ def running_times(text: str, language: str) -> Iterator[Candidate]:
     "and" too: "from 2:30 to 3:45 min"."""
     yield from _race_times(text, language)
     yield from _hours_and_minutes(text, language)
+    yield from _clockwork(text, language)
     for match in _RUNNING[language].finditer(text):
         first = None
         if match["h"] is None:

@@ -355,6 +355,19 @@ _COMPASS_EN = (
 _MORE_OF_IT = r"(?:\s?[\u2013-]\s?\d|\s(?:und|u\.|bis)\s\d|,\s\d+[a-z]?(?:,|\s(?:und|u\.))\s\d)"
 
 _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
+    # a mass in GeV/c\u00b2 (#3047)
+    (re.compile(r"[kMGT]?eV(?P<short>/c)(?![\w\u00b2^])"), " per c"),
+    (re.compile(r"[kMGT]?eV(?P<short>/c(?:\u00b2|\^2))(?!\w)"), " per c squared"),
+    # "I\u00b2" within a sentence; "Phase I\u00b2 was" has a footnote
+    (re.compile(r"[a-z,;:)]\sI(?P<short>\u00b2)(?=\s?[=<>\u2248\u2264\u2265])"), " squared"),
+    (
+        re.compile(
+            r"(?:[,;:]|\b(?:and|the|but|that|where|und|das|dass|aber|wobei))\sI(?P<short>\u00b2)"
+            r"(?=\s(?:was|is|statistics?|values?|war|ist|lag)(?!\w))"
+        ),
+        " squared",
+    ),
+    (re.compile(r"(?<!\w)k(?:cat|_cat)(?P<short>/)(?=K[mM](?!\w))"), " over "),
     # everyday texts: adverts, recipes, opening hours, forecasts (#3044)
     (
         re.compile(
@@ -2285,6 +2298,19 @@ _OF_A_MAN = (
 )
 _WHO_PRINTS = "(?:Wissensch|Akadem|Univers|Autor|Buch|Kunst|Zeitschr|Nation)"
 _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
+    # a mass in GeV/c\u00b2 (#3047)
+    (re.compile(r"[kMGT]?eV(?P<short>/c)(?![\w\u00b2^])"), " pro c"),
+    (re.compile(r"[kMGT]?eV(?P<short>/c(?:\u00b2|\^2))(?!\w)"), " pro c Quadrat"),
+    # "I\u00b2" within a sentence; "Phase I\u00b2 was" has a footnote
+    (re.compile(r"[a-z,;:)]\sI(?P<short>\u00b2)(?=\s?[=<>\u2248\u2264\u2265])"), " Quadrat"),
+    (
+        re.compile(
+            r"(?:[,;:]|\b(?:and|the|but|that|where|und|das|dass|aber|wobei))\sI(?P<short>\u00b2)"
+            r"(?=\s(?:was|is|statistics?|values?|war|ist|lag)(?!\w))"
+        ),
+        " Quadrat",
+    ),
+    (re.compile(r"(?<!\w)k(?:cat|_cat)(?P<short>/)(?=K[mM](?!\w))"), " durch "),
     # screens, homes, roads and school (#3028)
     *(
         (re.compile(rf"(?<![\w.])(?P<short>{short}\.?)(?=\s['\u2019]\d\d(?!\w))"), month)
