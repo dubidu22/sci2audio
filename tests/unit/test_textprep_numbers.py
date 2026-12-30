@@ -991,7 +991,7 @@ def test_the_step_keeps_every_digit_except_where_it_says_why(document: Document)
         elif edit.reason.startswith("Roman numeral"):  # "III" read "3": digits only added
             assert digits(printed) == ""
             assert re.fullmatch(r"\d+", edit.replacement)
-        elif re.search(r'read with "(?:squared|cubed)"', edit.reason):  # "x²": "x squared"
+        elif re.search(r'read (?:with|as) "(?:squared|cubed)"', edit.reason):  # "x²": "x squared"
             assert digits(printed) in ("2", "3")
             assert digits(edit.replacement) == ""
         # "t\u2076t": "t to the power of six t", since a second run would join "6 t"
