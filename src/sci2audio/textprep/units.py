@@ -1352,7 +1352,9 @@ def _symbol(text: str, position: int, word: str, *, before_number: bool = False)
     number ("~.5") the space after it is always put in."""
     before = text[position - 1 : position]
     after = text[position + 1 : position + 2]
-    lead = " " if before and not before.isspace() and before not in _OPENING else ""
+    # what stands before a glued "by" is an inch sign, no opening quote: "5\"x7\"" (#3109)
+    opens = before in _OPENING and word != _BY
+    lead = " " if before and not before.isspace() and not opens else ""
     closing = "" if before_number else _CLOSING
     trail = " " if after and not after.isspace() and after not in closing else ""
     if _HYPHEN_LINE_END.match(text, max(0, position - 2), position):

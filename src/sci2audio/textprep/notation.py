@@ -717,6 +717,13 @@ def _scores(text: str) -> list[tuple[int, int]]:
     return found
 
 
+# "1,000-2,000 people", "$500-1,000": the voice says the second number as a row of zeros (#3109)
+_GROUPED_RANGE = re.compile(
+    r"(?<![\w.,:/\u2212\u2013-])(?P<a>\d{1,3}(?:,\d{3})*)(?P<dash>-)"
+    r"[$\u20ac\u00a3]?(?P<b>\d{1,3}(?:,\d{3})+)(?![\w-]|[.,]\d)"
+)
+
+
 def english_ranges(text: str, unit_at: Callable[[int], bool] = lambda _: False) -> list[Candidate]:
     """Each English range's dash read as " to " ("3–5" as "3 to 5"), but in a run of numbers
     glued to a word's full stop (`glued_to_a_word`). A hyphen range with a letter glued to it
@@ -758,7 +765,12 @@ def english_ranges(text: str, unit_at: Callable[[int], bool] = lambda _: False) 
             Candidate(start, end, f" {RANGE_TO_EN} ", range_reason(text, start, end, RANGE_TO_EN))
         )
     read = {candidate.start for candidate in found}
-    for start in _label_list_hyphens(text):
+    grouped = (
+        match.start("dash")
+        for match in _GROUPED_RANGE.finditer(text)
+        if int(match["a"].replace(",", "")) < int(match["b"].replace(",", ""))
+    )
+    for start in (*grouped, *_label_list_hyphens(text)):
         if start not in read:
             found.append(
                 Candidate(
@@ -1497,6 +1509,33 @@ def is_typed_prime(text: str, at: int) -> bool:
     return False
 
 
+# "Let X ~ N(0, 1)", "Set x := 5", "Sei x := 5": no "is" after the verb (#3109)
+_DEFINED = (":=", "\u2254", "\u225c", "\u225d")
+_ORDERED = re.compile(
+    r"\b(?P<verb>[Ll]et|[Ss]et|[Dd]efine|[Ss]ei(?:en)?|[Ss]etzen?|[Dd]efiniere)\s"
+    r"[^\s.;:=<>~]{1,16}(?:,\s[^\s.;:=<>~]{1,16}){0,4}\s?\Z"
+)
+
+
+def _in_an_order(plain: str, start: int, op: str, words: str, language: str) -> str:
+    """The words of a "~" or ":=" as they stand after "Let", "Set" and "Sei"."""
+    if op not in _DEFINED and op != "~":
+        return words
+    order = _ORDERED.search(plain, max(0, start - 80), start)
+    if order is None:
+        return words
+    verb = order["verb"].lower()
+    if language == "de":
+        if verb in ("sei", "seien"):
+            return words.removeprefix("ist ")
+        return "gleich" if op in _DEFINED and verb.startswith("setze") else words
+    if verb == "let":
+        return "be" + words.removeprefix("is")
+    if op in _DEFINED:
+        return {"set": "equal to", "define": "as"}.get(verb, words)
+    return words
+
+
 def silent_marks(plain: str, said: SilentMarks) -> list[Candidate]:
     """The marks both voices skip read as words (#2701): the prime of a symbol and of a strand's
     end, a check mark and a cross, and "\u223c" between two operands."""
@@ -1544,12 +1583,14 @@ def silent_marks(plain: str, said: SilentMarks) -> list[Candidate]:
         if m["sign"] == "~" and not (drawn and m["space"]):
             continue
         expected = _EXPECTATION.search(plain, max(0, m.start() - 8), m.start())
-        add(*m.span(), said.distributed if drawn and not expected else said.tilde)
+        words = said.distributed if drawn and not expected else said.tilde
+        add(*m.span(), _in_an_order(plain, m.start(), "~", words, said.language))
     for m in _BETWEEN.finditer(plain):
         sign = m["sign"] or m["about"]
         if sign == "\u2245" and _NUMBER_AHEAD.match(plain, m.end()):
             sign = "\u2243"  # "x ≅ 3" is no congruence
-        add(*m.span(), said.between[sign], operator=True)
+        words = _in_an_order(plain, m.start(), sign, said.between[sign], said.language)
+        add(*m.span(), words, operator=True)
     for m in _BEFORE.finditer(plain):
         words = said.before[m["sign"] or m["large"]]
         if m["large"] and plain[: m.start()].endswith(f"{words} "):

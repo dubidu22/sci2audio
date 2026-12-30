@@ -575,9 +575,6 @@ def test_a_comma_list_of_hyphen_ranges_after_a_label_is_read(printed: str, said:
 @pytest.mark.parametrize(
     "printed",
     [
-        "It cost 1,000-2,000 here.",  # no label word, and a grouped number
-        "See pages 1,000-2,000 here.",  # a grouped number: "000" is no label
-        "See pages 1,500-2,500 here.",  # ... and a falling pair "500-2" in it
         "See Figures 1.5-3,5-8 here.",  # a decimal
         "See Figures 1-3,5-8.5 here.",  # ... at its end
         "See Figure 3-1,5-8 here.",  # a falling pair: a score or a code
@@ -590,6 +587,25 @@ def test_a_comma_list_of_hyphen_ranges_after_a_label_is_read(printed: str, said:
 )
 def test_a_comma_list_of_hyphen_ranges_but_a_label_s_is_left(printed: str) -> None:
     assert read_in(printed, "en") == printed
+
+
+# #3109: the voice says "1,000-2,000" as "one, one thousand two zero zero zero"
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        ("It cost 1,000-2,000 here.", "It cost 1,000 to 2,000 here."),
+        ("See pages 1,500-2,500 here.", "See pages 1,500 to 2,500 here."),
+        ("Some 500-1,000 came.", "Some 500 to 1,000 came."),
+        ("It cost $1,000-$2,000 here.", "It cost $1,000 to $2,000 here."),
+        ("The part 2,000-1,000 is left.", "The part 2,000-1,000 is left."),  # it falls
+        ("The part A-1,000-2,000 is left.", "The part A-1,000-2,000 is left."),  # a code
+        ("The part 1,000-2,000-3,000 is left.", "The part 1,000-2,000-3,000 is left."),
+        ("The part 1,000-2,000B is left.", "The part 1,000-2,000B is left."),
+    ],
+)
+def test_a_hyphen_between_grouped_numbers_that_rise_is_a_range(printed: str, said: str) -> None:
+    assert read_in(printed, "en") == said
+    assert read_in(said, "en") == said
 
 
 @pytest.mark.parametrize(

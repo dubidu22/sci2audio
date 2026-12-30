@@ -16740,3 +16740,24 @@ expected = [
     "Das dritte Fachsemester im Wintersemester hat 20 Semesterwochenstunden.",
     "Klasse 10b, fünfte Stunde, Raum 204.",
 ]
+
+[[case]]
+id = "de-sei-x-verteilt"
+audit = 0
+issue = 3109
+language = "de"
+goal = "Nach 'Sei' steht vor einer Verteilung und einer Definition kein 'ist', nach 'Setze' heißt ':=' gleich"
+blocks = [
+    { kind = "paragraph", text = "Sei X ~ N(0, 1) gegeben." },
+    { kind = "paragraph", text = "Seien X, Y ~ N(0, 1) gegeben." },
+    { kind = "paragraph", text = "Sei x := 5 fest." },
+    { kind = "paragraph", text = "Setze x := 5 ein." },
+    { kind = "paragraph", text = "Hier gilt X ~ N(0, 1) immer." },
+]
+expected = [
+    "Sei X verteilt wie N(0, 1) gegeben.",
+    "Seien X, Y verteilt wie N(0, 1) gegeben.",
+    "Sei x definiert als 5 fest.",
+    "Setze x gleich 5 ein.",
+    "Hier gilt X ist verteilt wie N(0, 1) immer.",
+]
