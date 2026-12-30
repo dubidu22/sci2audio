@@ -38,8 +38,11 @@ _CITED_AFTER = re.compile(rf"\s{_YEAR}[a-z]?\s?[);]")
 _WINDOW = 96
 # "late Nov.", "mid-Sept.", "Ende Jun.", "Anf. Okt.": a part of a month is a date too (#2935)
 _PART_BEFORE = {
-    "en": re.compile(r"\b(?:[Ee]arly\s|[Mm]id[\s-]|[Ll]ate\s)\Z"),
-    "de": re.compile(r"\b(?:Anfang|Anf\.|Mitte|Ende)\s\Z"),
+    # ... and after a word of time, at the sentence's end too: "in Feb." (#3056)
+    "en": re.compile(
+        r"\b(?:[Ee]arly\s|[Mm]id[\s-]|[Ll]ate\s|(?:[Ii]n|[Ss]ince|[Uu]ntil|[Dd]uring|[Ll]ast|[Nn]ext)\s)\Z"
+    ),
+    "de": re.compile(r"\b(?:Anfang|Anf\.|Mitte|Ende|[Ii]m|[Ss]eit|[Aa]b)\s\Z"),
 }
 
 

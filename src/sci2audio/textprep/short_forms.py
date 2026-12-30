@@ -14,7 +14,7 @@ from functools import cache
 from itertools import pairwise
 from typing import NamedTuple
 
-from sci2audio.textprep import adverts, classics
+from sci2audio.textprep import adverts, classics, laboratories
 from sci2audio.textprep.declension import declined
 from sci2audio.textprep.fraction_units import IN_A_BOWL
 from sci2audio.textprep.notation import roman_value
@@ -179,17 +179,42 @@ _SUN_BEFORE_A_STAR: dict[str, tuple[tuple[re.Pattern[str], str], ...]] = {
     ),
     "de": (),
 }
+_AFTER_MORE_THAN_ONE = r"(?<=[\d\u2070\u00b9\u00b2\u00b3\u2074-\u2079])(?<!(?<![\d.,])1)"
+_SUN, _EARTH = r"[\u2609\u2299]", r"\u2295"
 _SUNS = {
     language: (
         *_SUN_BEFORE_A_STAR[language],
+        # "1 M\u2609 = 1.99 \u00d7 10\u00b3\u2070 kg", "5 M\u2295" (#3056)
         *(
-            (re.compile(rf"(?<=\d)(?P<short>\s?{letter}[\u2609\u2299])(?!\w)"), f" {words}")
-            for letter, words in said
+            (re.compile(rf"(?<![\d.,])1(?P<short>\s?{letter}{body})(?!\w)"), f" {one}")
+            for letter, body, one, _ in said
+        ),
+        *(
+            (re.compile(rf"{_AFTER_MORE_THAN_ONE}(?P<short>\s?{letter}{body})(?!\w)"), f" {many}")
+            for letter, body, _, many in said
         ),
     )
     for language, said in (
-        ("en", (("M", "solar masses"), ("R", "solar radii"), ("L", "solar luminosities"))),
-        ("de", (("M", "Sonnenmassen"), ("R", "Sonnenradien"), ("L", "Sonnenleuchtkr\u00e4fte"))),
+        (
+            "en",
+            (
+                ("M", _SUN, "solar mass", "solar masses"),
+                ("R", _SUN, "solar radius", "solar radii"),
+                ("L", _SUN, "solar luminosity", "solar luminosities"),
+                ("M", _EARTH, "Earth mass", "Earth masses"),
+                ("R", _EARTH, "Earth radius", "Earth radii"),
+            ),
+        ),
+        (
+            "de",
+            (
+                ("M", _SUN, "Sonnenmasse", "Sonnenmassen"),
+                ("R", _SUN, "Sonnenradius", "Sonnenradien"),
+                ("L", _SUN, "Sonnenleuchtkraft", "Sonnenleuchtkr\u00e4fte"),
+                ("M", _EARTH, "Erdmasse", "Erdmassen"),
+                ("R", _EARTH, "Erdradius", "Erdradien"),
+            ),
+        ),
     )
 }
 # "the ratio of men : women was 2 : 1": each colon with spaces to the end of the sentence (#2939)
@@ -5332,6 +5357,7 @@ def _lettered(rules: str) -> tuple[tuple[tuple[str, ...], re.Pattern[str], str],
         **{"adverts en": adverts.ENGLISH, "adverts de": adverts.GERMAN},
         **{"adverts before the list": adverts.CERTAIN_GERMAN, "homes": adverts.HOMES},
         "adverts en before the list": adverts.CERTAIN_ENGLISH,
+        **{"laboratories en": laboratories.ENGLISH, "laboratories de": laboratories.GERMAN},
     }[rules]
     return tuple((printed_ways(pattern), pattern, words) for pattern, words in table)
 
@@ -5738,7 +5764,7 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
     if language == "en":
         found += [
             ShortForm(*match.span("short"), words)
-            for rules in ("adverts en", "en")
+            for rules in ("adverts en", "laboratories en", "en")
             for match, words in _matches(rules, text)
         ]
         found += [
@@ -5775,6 +5801,7 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
         found += _strings(text, language)
         found += _settled_units(text, language)
         found += _hyphens_read_to(text, language)
+        found += [ShortForm(*form) for form in laboratories.of_a_field(text, language)]
         found += _typed_dashes(text)
         found += _typed_ranges(text, language)
         for match in _SECTIONS.finditer(text):
@@ -5785,7 +5812,12 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
         days = tuple(found)  # "am Fr. Danach": the day, no person
         found += [
             ShortForm(*match.span("short"), words)
-            for rules in ("adverts de", *(("homes",) if adverts.lets_a_home(text) else ()), "de")
+            for rules in (
+                "adverts de",
+                *(("homes",) if adverts.lets_a_home(text) else ()),
+                "laboratories de",
+                "de",
+            )
             for match, words in _matches(rules, text)
             if not any(day.start < match.end() and match.start() < day.end for day in days)
         ]

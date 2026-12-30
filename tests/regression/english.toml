@@ -17430,7 +17430,7 @@ blocks = [
     { kind = "paragraph", text = "The 10-yr yield fell 12 bp to 4.05%, and a 12 bp deletion was seen." },
 ]
 expected = [
-    "The galaxy lies at RA 12 hours 29 minutes 06.7 seconds, and a run took 2 hours 5 minutes 3 seconds.",
+    "The galaxy lies at right ascension 12 hours 29 minutes 06.7 seconds, and a run took 2 hours 5 minutes 3 seconds.",
     "The 10-year yield fell 12 basis points to 4.05%, and a 12 bp deletion was seen.",
 ]
 
@@ -17731,4 +17731,58 @@ expected = [
     "A flat with 1 bedroom, 1 bathroom.",
     "The barley was stored at 14% moisture content.",
     "The patient was alert and oriented times 3 on 400 milligrams by mouth twice daily as needed.",
+]
+
+[[case]]
+id = "stars-and-telescopes"
+audit = 0
+issue = 3056
+language = "en"
+goal = "the short forms of astronomy and oceanography are read in words"
+blocks = [
+    { kind = "paragraph", text = "The star (V = 12.3 mag, B−V = 0.65) lies at RA 05h 34m 32s, Dec +22° 00′ 52″ (J2000)." },
+    { kind = "paragraph", text = "At z ≈ 2.3 the galaxy has log(M*/M☉) = 10.8 and an SFR of 50 M☉ yr⁻¹." },
+    { kind = "paragraph", text = "We used the 8.2-m VLT with a 1″ slit and a seeing of 0.8″." },
+    { kind = "paragraph", text = "The planet orbits at 0.05 AU with P = 3.52 d and Rp = 1.2 RJ." },
+    { kind = "paragraph", text = "CTD casts to 4,000 dbar gave S = 34.7 psu and T = 2.1 °C." },
+    { kind = "paragraph", text = "The mixed layer deepened from ~20 m in Aug. to >200 m in Feb." },
+]
+expected = [
+    "The star (V equals 12.3 magnitudes, B−V equals 0.65) lies at right ascension 05 hours 34 minutes 32 seconds, declination +22 degrees 00 minutes 52 seconds (J2000).",
+    "At z approximately 2.3 the galaxy has log(M*/M☉) equals 10.8 and an SFR of 50 solar masses per year.",
+    "We used the 8.2-metre VLT with a 1 arcsecond slit and a seeing of 0.8 arcseconds.",
+    "The planet orbits at 0.05 astronomical units with P equals 3.52 days and Rp equals 1.2 Jupiter radii.",
+    "CTD casts to 4,000 decibars gave S equals 34.7 practical salinity units and T equals 2.1 degrees Celsius.",
+    "The mixed layer deepened from about 20 metres in August to greater than 200 metres in February.",
+]
+
+[[case]]
+id = "laboratories-and-colliders"
+audit = 0
+issue = 3056
+language = "en"
+goal = "the short forms of synthesis, ecology and particle physics are read in words"
+blocks = [
+    { kind = "paragraph", text = "To a solution of 1 (1.20 g, 5.0 mmol, 1.0 equiv) in dry THF (20 mL) at −78 °C was added n-BuLi (2.5 M in hexanes)." },
+    { kind = "paragraph", text = "Anal. calcd for C12H10: C, 93.46; H, 6.54." },
+    { kind = "paragraph", text = "Pit F.23 (ø 1.2 m, d. 0.6 m) held 14 sherds of LBA ware." },
+    { kind = "paragraph", text = "The site (alt. 1,250 m a.s.l., MAP 850 mm, MAT 7.4 °C) is a beech forest." },
+    { kind = "paragraph", text = "Species richness (S) and Shannon's H′ differed among plots (ANOVA, F2,27 = 4.9, P = 0.015)." },
+    { kind = "paragraph", text = "The LD50 was 25 mg/kg (p.o.) and the NOAEL 5 mg/kg/d." },
+    { kind = "paragraph", text = "Samples were spun at 12,000 × g for 10 min and the sup. was kept." },
+    { kind = "paragraph", text = "The bound at 90% C.L. is BR(μ → eγ) < 4.2 × 10⁻¹³." },
+    { kind = "paragraph", text = "The cross section is 55.0 ± 0.5 (stat.) ± 1.2 (syst.) fb at √s = 13 TeV." },
+    { kind = "paragraph", text = "Item 3 (“I feel safe”) loaded at .72 on Factor 1 (eigenvalue 3.4; 34% of var.)." },
+]
+expected = [
+    "To a solution of 1 (1 point 2 0 grams, 5 point 0 millimoles, 1 point 0 equivalents) in dry THF (20 millilitres) at minus 78 degrees Celsius was added n-BuLi (2.5 molar in hexanes).",
+    "Analysis calculated for C12H10: C, 93.46; H, 6.54.",
+    "Pit F.23 (diameter 1.2 metres, depth 0.6 metres) held 14 sherds of LBA ware.",
+    "The site (altitude 1,250 metres above sea level, MAP 850 millimetres, MAT 7.4 degrees Celsius) is a beech forest.",
+    "Species richness (S) and Shannon's H prime differed among plots (ANOVA, F of 2 and 27 equals 4.9, P equals 0.015).",
+    "The LD50 was 25 milligrams per kilogram (by mouth) and the NOAEL 5 milligrams per kilogram per day.",
+    "Samples were spun at 12,000 times g for 10 minutes and the supernatant was kept.",
+    "The bound at 90% confidence level is BR(μ → eγ) less than 4.2 times 10 to the power of minus 13.",
+    "The cross section is 55 point 0 plus or minus 0.5 (statistical) plus or minus 1.2 (systematic) femtobarns at √s equals 13 teraelectronvolts.",
+    "Item 3 (“I feel safe”) loaded at .72 on Factor 1 (eigenvalue 3.4; 34% of variance).",
 ]

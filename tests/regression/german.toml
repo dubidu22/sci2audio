@@ -15731,3 +15731,52 @@ expected = [
     "Er kommt am fünfzehnten Januar an.",
     "Er kam am dritten April 2019. Danach ging er.",
 ]
+
+[[case]]
+id = "de-sterne-labore-und-grabungen"
+audit = 0
+issue = 3056
+language = "de"
+goal = "Kurzformen der Astronomie, der Labore und der Grabungen werden gelesen"
+blocks = [
+    { kind = "paragraph", text = "Der Stern (V = 12,3 mag) liegt bei RA 05h 34m 32s, Dek. +22° 00′ 52″." },
+    { kind = "paragraph", text = "Die Galaxie bei z ≈ 2,3 hat 10¹¹ M☉ und bildet 50 M☉ pro Jahr." },
+    { kind = "paragraph", text = "Die Deckschicht wuchs von ca. 20 m im Aug. auf >200 m im Febr." },
+    { kind = "paragraph", text = "Die Wirksamkeit lag bei 67 % (95 %-KI: 54–76) ≥14 d nach der 2. Dosis." },
+    { kind = "paragraph", text = "Zu einer Lsg. von 1 (1,20 g, 5,0 mmol, 1,0 Äq.) in abs. THF (20 ml) wurde bei −78 °C n-BuLi getropft." },
+    { kind = "paragraph", text = "Holzkohle aus Schicht IV ergab 3450 ± 40 BP (1870–1690 cal BC, 2σ)." },
+    { kind = "paragraph", text = "Die Grube Bef. 23 (Dm. 1,2 m, T. 0,6 m) enthielt 14 Scherben." },
+    { kind = "paragraph", text = "Das Beil (L. 12,4 cm, B. 5,1 cm, D. 2,2 cm) besteht aus Basalt." },
+    { kind = "paragraph", text = "Die Proben wurden 10 min bei 12.000 × g zentrifugiert, der Überstand abgen." },
+    { kind = "paragraph", text = "Der Wirkungsquerschnitt beträgt 55,0 ± 0,5 (stat.) ± 1,2 (syst.) fb bei √s = 13 TeV." },
+    { kind = "paragraph", text = "Item 3 („Ich fühle mich sicher“) lud mit .72 auf Faktor 1 (EW 3,4; 34 % d. Var.)." },
+    { kind = "paragraph", text = "Die Stichprobe umfasste N = 312 Pbn. (M = 24,1 J., SD = 3,2; 61 % w.)." },
+    { kind = "paragraph", text = "Der Beton (C30/37, w/z = 0,45) wurde 28 d unter Wasser gelagert." },
+    { kind = "paragraph", text = "Das Tief zog mit 985 hPa von NW nach SO." },
+    { kind = "paragraph", text = "Pkw mit Euro 6d stoßen < 80 mg NOx/km aus." },
+    { kind = "paragraph", text = "Die Anlage (Pel = 2,5 MW, ηel = 42 %) lief 6.500 Vbh." },
+    { kind = "paragraph", text = "Der Heizwert Hi beträgt 10,4 kWh/m³ i. N." },
+    { kind = "paragraph", text = "Th.: Amoxicillin 3 × 1 g p. o. über 7 d, Kontrolle in 1 Wo." },
+    { kind = "paragraph", text = "Das Ms. (Perg., 214 Bl., 32 × 23 cm) entstand um 1230 in St. Gallen." },
+]
+expected = [
+    "Der Stern (V gleich 12 Komma 3 Magnituden) liegt bei Rektaszension 05 Stunden 34 Minuten 32 Sekunden, Deklination +22 Grad 00 Minuten 52 Sekunden.",
+    "Die Galaxie bei z ungefähr 2 Komma 3 hat 10 hoch 11 Sonnenmassen und bildet 50 Sonnenmassen pro Jahr.",
+    "Die Deckschicht wuchs von zirka 20 Meter im August auf mehr als 200 Meter im Februar.",
+    "Die Wirksamkeit lag bei 67 Prozent (95 Prozent Konfidenzintervall: 54 bis 76) größer oder gleich 14 Tage nach der zweiten Dosis.",
+    "Zu einer Lösung von 1 (1 Komma 2 0 Gramm, 5 Komma 0 Millimol, 1 Komma 0 Äquivalente) in absolutem THF (20 Milliliter) wurde bei −78 Grad Celsius n-BuLi getropft.",
+    "Holzkohle aus Schicht IV ergab 3450 plus minus 40 BP (1870 bis 1690 kalibriert vor Christus, 2σ).",
+    "Die Grube Befund 23 (Durchmesser 1 Komma 2 Meter, Tiefe 0 Komma 6 Meter) enthielt 14 Scherben.",
+    "Das Beil (Länge 12 Komma 4 Zentimeter, Breite 5 Komma 1 Zentimeter, Dicke 2 Komma 2 Zentimeter) besteht aus Basalt.",
+    "Die Proben wurden 10 Minuten bei 12000 mal g zentrifugiert, der Überstand abgenommen.",
+    "Der Wirkungsquerschnitt beträgt 55 Komma 0 plus minus 0 Komma 5 (statistisch) plus minus 1 Komma 2 (systematisch) Femtobarn bei √s gleich 13 Teraelektronenvolt.",
+    "Item 3 („Ich fühle mich sicher“) lud mit 0 Komma 7 2 auf Faktor 1 (Eigenwert 3 Komma 4; 34 Prozent der Varianz).",
+    "Die Stichprobe umfasste N gleich 312 Probanden (M gleich 24 Komma 1 Jahre, SD gleich 3 Komma 2; 61 Prozent weiblich).",
+    "Der Beton (C30/37, w/z gleich 0 Komma 4 5) wurde 28 Tage unter Wasser gelagert.",
+    "Das Tief zog mit 985 Hektopascal von Nordwest nach Südost.",
+    "Pkw mit Euro 6d stoßen kleiner als 80 Milligramm NOx pro Kilometer aus.",
+    "Die Anlage (Pel gleich 2 Komma 5 Megawatt, ηel gleich 42 Prozent) lief 6500 Vollbenutzungsstunden.",
+    "Der Heizwert Hi beträgt 10 Komma 4 Kilowattstunden pro Kubikmeter im Normzustand.",
+    "Therapie: Amoxicillin 3 mal ein Gramm per os über 7 Tage, Kontrolle in einer Woche.",
+    "Das Manuskript (Pergament, 214 Blatt, 32 mal 23 Zentimeter) entstand um 12 hundert 30 in Sankt Gallen.",
+]

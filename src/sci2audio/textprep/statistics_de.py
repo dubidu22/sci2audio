@@ -31,6 +31,7 @@ from types import MappingProxyType
 from sci2audio.textprep.acronyms import defines_short_form
 from sci2audio.textprep.notation import (
     BEFORE_CI_THING,
+    DF_OF_A_LOST_INDEX,
     MAX_JOINED_INTERVALS,
     OVER_DE,
     TEST_STATISTIC,
@@ -321,7 +322,11 @@ def _number(printed: str) -> str:
 
 def _degrees_of_freedom(text: str, plain: str) -> list[Candidate]:
     found = []
-    for match in (*_DF.finditer(plain), *_DF_SPACED.finditer(plain)):
+    for match in (
+        *_DF.finditer(plain),
+        *_DF_SPACED.finditer(plain),
+        *DF_OF_A_LOST_INDEX.finditer(plain),
+    ):
         start, end = match.span("paren")
         if match.groupdict().get("gap"):
             start = match.start("gap")  # "t (34)" reads "t mit 34 …", one space

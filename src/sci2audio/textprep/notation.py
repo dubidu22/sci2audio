@@ -1139,6 +1139,12 @@ _ODDS_RATIO = re.compile(r"(?<![\w′'])OR(?![\w′'])" + THEN_OPERATOR)
 # a bracket, "=" or ":" after "CI" makes it a confidence interval
 BEFORE_CI_THING = re.compile(r"\s*[\[(=:]")
 MAX_JOINED_INTERVALS = 8  # intervals read after one "CIs", so a long list costs linear time
+# the degrees of freedom of an index a PDF lost: "F2,27 = 4.9" (#3056);
+# "F1,2 = 0" may be an entry of a matrix
+DF_OF_A_LOST_INDEX = re.compile(
+    r"(?<![\w.,/-])F(?P<paren>(?P<a>\d{1,2}),\s?(?P<b>[4-9]|\d{2,4})(?P<n>(?!))?)"
+    r"(?=\s?[=<>\u2264\u2265]\s?\d)"
+)
 
 
 def squared(text: str, plain: str, names: Mapping[str, str], partial: str) -> list[Candidate]:
@@ -1251,6 +1257,8 @@ _BETWEEN = re.compile(
     # a letter's mark, loose or combined, stands between it and the sign ("x\u00af \u00f7 2", #2860)
     r"(?:(?<=[\w)\]}\u27e9\u2032\u2033|\u2016\u2225\u2309\u230b\u22a4\u00d7])"
     r"|(?<=[^\W\d_][\u02c6\u00af\u02dc\u0302-\u0304\u0307]))\s?"
+    # "5 M\u2295 of rock": the sign of the Earth (#3056)
+    r"(?!(?:(?<=\d[MR])|(?<=\d\s[MR]))\u2295)"
     r"(?P<sign>[\u2227\u2228\u2218\u00f7\u2272\u2273\u2243\u2245\u2295\u2297\u2299\u21a6\u27fc\u2254\u225c\u225d"
     r"\u227b\u227a\u2ab0\u2aaf\u227d\u227c]|:=(?!\s?\[))"
     rf"(?:(?=\s?\[)|\s?{_AFTER_OPERATOR})"
