@@ -379,6 +379,8 @@ def signs_before_nx(draw: st.DrawFn) -> str:
 @example("A \u2212 3x", "en")  # #997
 @example("A \u21d2 \u2212 3x", "en")  # #997
 @example("\u2212 3x", "en")  # #997
+@example("2 s minus 3x", "de")  # the unit of a number is no variable before the minus
+@example("2 s minus 3x", "en")
 def test_a_sign_before_nx_reads_the_same_on_a_second_run(text: str, language: str) -> None:
     """D-577 for #988 and #997: a sign before "Nx", "<", ">" and "\u2212" among them, makes it a
     variable or "N times" the same way on both runs."""

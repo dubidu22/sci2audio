@@ -1454,7 +1454,10 @@ def _source_page(language: str, range_to: str) -> re.Pattern[str]:
 
 # a minus typed as a hyphen is read before the units step: `typed_minus`
 _MINUS_AFTER = re.compile(r" minus (?:\d|[a-zA-Z](?!\w)|\()")
-_MINUS_BEFORE = re.compile(r"(?:[\d)\]]|(?<!\w)[a-zA-Z]) minus \Z")
+# ... but not the unit of a number: German "2 s minus 3x" is "2 Sekunden minus 3 mal"
+_MINUS_BEFORE = re.compile(
+    r"(?:[\d)\]]|(?<!\w)(?:(?<!\d[ \u00a0])[a-zA-Z]|[eijknpqrvwxyz])) minus \Z"
+)
 
 
 @cache
