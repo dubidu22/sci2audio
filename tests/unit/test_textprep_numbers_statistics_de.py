@@ -862,7 +862,9 @@ def _abbreviations_seconds(text: str) -> float:
     [
         ("Siehe Kap. https://x.org/a dazu. ", 1_000),
         ("Kap. https://x.org/a Kap. x ", 1_000),
-        ("Siehe Kap. dazu. ", 4_000),  # faster per character: more of it, for a fair timing
+        # faster per character: more of it, for a fair timing; 4,000 took a slow runner over
+        # the 30 s limit of a fast test (#2952, #3017)
+        ("Siehe Kap. dazu. ", 2_000),
     ],
     ids=["link-after-label", "dense", "no-link"],
 )
