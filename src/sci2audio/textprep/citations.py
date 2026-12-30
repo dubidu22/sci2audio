@@ -4629,6 +4629,8 @@ class _Rules:
         degrees Celsius", "ein Kilogramm"): a bare year after a measurement is content
         (D-57, #1329)."""
         stripped = before.rstrip()
+        if not stripped.endswith(self.measures):  # over a thousand, asked at once (#3022)
+            return False
         for measure in self.measures:
             if not stripped.endswith(measure):
                 continue

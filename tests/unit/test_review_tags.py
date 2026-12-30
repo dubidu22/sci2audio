@@ -72,10 +72,19 @@ def joined(comments: Iterable[tuple[int, str]]) -> Iterator[tuple[int, str]]:
         yield first, "\n".join(lines)
 
 
+def statements(tree: ast.AST) -> Iterator[ast.AST]:
+    """`tree` and the statements in it, not the expressions: no docstring is in one."""
+    yield tree
+    for child in ast.iter_child_nodes(tree):
+        if isinstance(child, (ast.stmt, ast.excepthandler, ast.match_case)):
+            yield from statements(child)
+
+
 def python_texts(source: str) -> Iterator[tuple[int, str]]:
     tokens = tokenize.generate_tokens(io.StringIO(source).readline)
     yield from joined((t.start[0], t.string) for t in tokens if t.type == tokenize.COMMENT)
-    for node in ast.walk(ast.parse(source)):
+    lines = source.split("\n")  # `ast.get_source_segment` splits the file once per docstring
+    for node in statements(ast.parse(source)):
         kinds = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
         if isinstance(node, kinds) and node.body:
             first = node.body[0]
@@ -84,7 +93,7 @@ def python_texts(source: str) -> Iterator[tuple[int, str]]:
                 and isinstance(first.value, ast.Constant)
                 and isinstance(first.value.value, str)
             ):
-                yield first.lineno, ast.get_source_segment(source, first) or ""
+                yield first.lineno, "\n".join(lines[first.lineno - 1 : first.end_lineno])
 
 
 def toml_texts(source: str) -> Iterator[tuple[int, str]]:
