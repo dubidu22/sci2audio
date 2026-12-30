@@ -3189,6 +3189,7 @@ def find_numbers_de(
         + unsaid_unit_powers(text, "de")
     )
     dates = _dates(text, after)
+    rulers = list(rulers_de(plain, ordinal))
     found = pick(
         [
             *numbered_maths(after.printed, "de"),
@@ -3225,7 +3226,7 @@ def find_numbers_de(
             *_ordinal_lists(text, footnote),
             *_ordinals(text, after, footnote),
             *_roman_numerals(plain),
-            *rulers_de(plain, ordinal),
+            *rulers,
             *amounts_de(text, _ordinals),
             *labelled,
             *powers,
@@ -3245,7 +3246,7 @@ def find_numbers_de(
     # arrows rule would only join its pieces
     return pick(
         [
-            *_arrows_read_after_dates(text, after, found, dates),
+            *_arrows_read_after_dates(text, after, found, [*dates, *rulers]),
             *found,
             *tildes_read_after(after.printed, found, "de"),
         ]
@@ -3259,8 +3260,9 @@ def _arrows_read_after_dates(
     this step reads in words, where the statistics step leaves it after the date's full stop:
     a second run reads it after the month ("am 3.4. ⇒ Mai" is "am dritten April daraus folgt
     Mai", as "am 3. April ⇒ Mai" is), so this run does too, with the statistics step's words
-    (#1383). A named arrow ("am 3.4. ⇒ bezeichnet") is left after the month too. Borrowing
-    the statistics step's words is bound by "A step that proposes another step's reading" in
+    (#1383). A ruler's number read in words is one such, too ("Ludwig XIV.=⇒1", #3055).
+    A named arrow ("am 3.4. ⇒ bezeichnet") is left after the month too. Borrowing the
+    statistics step's words is bound by "A step that proposes another step's reading" in
     `readings.py`."""
     read_dates = set(dates)
     arrows = []
@@ -3274,7 +3276,7 @@ def _arrows_read_after_dates(
             continue
         start, end, words = read
         printed = after.printed[start:end]
-        reason = f'arrow "{printed}" after a date read in words read as "{words}"'
+        reason = f'arrow "{printed}" after a number read in words read as "{words}"'
         arrows.append(Candidate(start, end, words, reason))
     return arrows
 

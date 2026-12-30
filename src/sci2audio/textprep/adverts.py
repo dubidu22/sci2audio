@@ -14,8 +14,8 @@ from sci2audio.textprep.notation import Candidate
 
 Rule = tuple[re.Pattern[str], str]
 
-_GOES_ON = r"(?=\s[a-zäöüß(\d]|[,;:)/])"
-_ENDS = r"(?=\.(?:\s*\Z|\s+[A-ZÄÖÜ]))"
+_GOES_ON = r"(?=\s[a-zäöüß(\d=]|[,;:)/])"
+_ENDS = r"(?=\.(?:\s*\Z|\s+[A-ZÄÖÜ]|\s\[\d))"
 
 
 def _shortened(before: str, short: str, words: str, after: str = _GOES_ON) -> Iterator[Rule]:
@@ -24,7 +24,7 @@ def _shortened(before: str, short: str, words: str, after: str = _GOES_ON) -> It
     yield re.compile(rf"{before}(?P<short>{short}){_ENDS}"), words
 
 
-_FREE = r"(?<![\w./-])"
+_FREE = r"(?<![\w.-])"
 _ORDINAL = r"\d(?:st|nd|rd|th)\s"
 _ARMS = (
     *(("Inf", "Infantry"), ("Cav", "Cavalry"), ("Armd", "Armored"), ("Abn", "Airborne")),
@@ -207,14 +207,9 @@ GERMAN: tuple[Rule, ...] = (
         ),
         "Kommando",
     ),
-    (re.compile(r"\b[Dd](?:er|ie)\s\d{1,2}\.\s(?P<short>Div\.)(?=\s[a-z(]|[,;)])"), "Division"),
-    (re.compile(r"\b[Dd](?:er|ie)\s\d{1,2}\.\s(?P<short>Div)(?=\.(?:\s*\Z|\s[A-Z]))"), "Division"),
+    *_shortened(r"\b[Dd](?:er|ie)\s\d{1,2}\.\s", "Div", "Division"),
     (re.compile(rf"{_FREE}(?P<short>Rm\.)(?=\s\d)"), "Raum"),
-    (re.compile(rf"{_FREE}(?P<short>o\.\s?n\.\s?V\.)(?=\s[a-z(]|[,;)])"), "oder nach Vereinbarung"),
-    (
-        re.compile(rf"{_FREE}(?P<short>o\.\s?n\.\s?V)(?=\.(?:\s*\Z|\s[A-Z]))"),
-        "oder nach Vereinbarung",
-    ),
+    *_shortened(_FREE, r"o\.\s?n\.\s?V", "oder nach Vereinbarung"),
     (re.compile(rf"{_ROAD}(?P<short>Ri\.\s)(?={_NAME})"), "Richtung "),
     (
         re.compile(
@@ -242,7 +237,7 @@ GERMAN: tuple[Rule, ...] = (
             *(("s\u00f6", "s\u00fcd\u00f6stlich"), ("n\u00f6", "nord\u00f6stlich")),
         )
     ),
-    (re.compile(r"\d\.\s(?P<short>H[l]?bbd\.)(?=\s[a-z(]|[,;)])"), "Halbband"),
+    *_shortened(r"\d\.\s", "Hl?bbd", "Halbband"),
     *(
         (re.compile(rf"{_FREE}(?P<short>{town}\.)(?=\s(?:1[5-9]|20)\d\d(?!\d))"), name)
         for town, name in (

@@ -281,8 +281,8 @@ _SPAN_BEFORE = {
     ),
     "de": re.compile(
         r"(?:\b(?:in|binnen|innerhalb\svon|brauchte?n?|ben\u00f6tigte?n?|dauer\w*)"
-        r"|(?:Fahr|Flug|Lauf|Reise|Geh|Gesamt|Spiel|Best|Sieger|Betriebs|OP-)[Zz]eit|\w*[Dd]auer)"
-        r"(?!\w)[^.;:!?(\d]{0,30}:?\s\Z"
+        r"|(?:Fahr|Flug|Lauf|Reise|Geh|Gesamt|Spiel|Best|Sieger|Betriebs|OP-)[Zz]eit|\w*[Dd]auer"
+        r"|\bGz\.)(?!\w)[^.;:!?(\d]{0,30}:?\s\Z"
     ),
 }
 _AT_A_TIME = re.compile(

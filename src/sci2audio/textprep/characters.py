@@ -485,7 +485,10 @@ def _after_accents(
     on a symbol then; #1350)."""
     while k >= 0 and text[k] in ACCENTS:
         k = _skip_back(text, k - 1)
-    run = _accent(text[: k + 1] + text[i:], k + 1, language, editions)
+    past = text[: k + 1] + text[i:]
+    if text[i] == _ACUTE and is_typed_prime(past, k + 1):
+        return _Run("stray", i, i + 1, "")  # "x¸´ = 3": no step saw a prime there (#3055)
+    run = _accent(past, k + 1, language, editions)
     if run is None:
         return None
     shift = i - (k + 1)

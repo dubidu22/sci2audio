@@ -603,6 +603,8 @@ _LONE = re.compile("[" + "".join(ACCENTS) + "](?![^\\W_])")
 @example(("https://a.org/x[2]\u00b4(Marasovic\u00b4, 2019)", "en"))  # #2860
 @example(("R\u00b4(Marasovic\u00b4, 2019)Marasovic\u00b4 (2019) ", "en"))  # #3030
 @example(("R\u00b4(Marasovic\u00b4, 2019)Smith\u00b4's (2019) ", "en"))  # #3030
+@example(("x\u00b8\u00b4 = ", "en"))  # #3055: a prime only without the accent before it
+@example(("x\u00b8\u00b4 = 3", "en"))  # #3055
 @settings(deadline=None)  # two full runs of every step per example
 def test_a_lone_accent_never_makes_a_second_run_read_differently(case: tuple[str, str]):
     text, language = case
