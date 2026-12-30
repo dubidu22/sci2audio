@@ -17165,3 +17165,22 @@ expected = [
     "HLA-A*02, the x/y plane, S/N, A/2, w/o, 9/e, 1/2n, x^k and a**2/8 stay; 5 * p less than 0.05.",
 >>>>>>> 1953d48 (textprep: formulas typed in plain text are said with their signs ("n/2", "2^n", "a * b", "5 +/- 2") (#3038))
 ]
+
+[[case]]
+id = "en-volumes-standards-and-pages-of-a-source"
+audit = 0
+issue = 3039
+language = "en"
+goal = "A volume 71B, a source's year 2005k and a title's A are no billion, thousand or ampere, a standard's year no range, and page forms of sources are read (#3039)"
+blocks = [
+    { kind = "paragraph", text = "See J. Res. Bur. Standards 71B (1967), the course 308-250B, winter, and Newman. 2001 A Fast Algorithm." },
+    { kind = "paragraph", text = "IEEE Std 754-2008 and ANSI/IEEE 754-1985 define it, on pg. 8 and pgs. 5-8." },
+    { kind = "paragraph", text = "It is in Social Networks 30(2):136-145, pp. 75--174, 11:366--369 and No.5 of the set. Call (212) 555-1234 or +1 212 555-1234." },
+    { kind = "paragraph", text = "The Dx operator takes 0-d or 1-d arrays in a 5-d trial; the dx of flu came later." },
+]
+expected = [
+    "See J. Res. Bur. Standards 71B (1967), the course 308-250B, winter, and Newman. 2001 A Fast Algorithm.",
+    "IEEE Std 754-2008 and ANSI/IEEE 754-1985 define it, on page 8 and pages 5 to 8.",
+    "It is in Social Networks 30(2): 136 to 145, pages 75 to 174, 11:366 to 369 and Number 5 of the set. Call (212) 555-1234 or +1 212 555-1234.",
+    "The Dx operator takes 0-d or 1-d arrays in a 5-day trial; the diagnosis of flu came later.",
+]

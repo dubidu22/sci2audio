@@ -15423,3 +15423,16 @@ expected = [
     "Es braucht 2 hoch n Schritte, oder n durch 2, wenn a mal b gleich 3 mal 4 und x Quadrat gilt.",
     "Mit d y nach d x gleich e hoch minus x fällt eine m mal n-Matrix um 1 durch n auf 5 Komma 2 plus minus 0 Komma 3 Millimeter.",
 ]
+
+[[case]]
+id = "de-standards-and-pages-of-a-source"
+audit = 0
+issue = 3039
+language = "de"
+goal = "A standard's year is no range, and ranges typed as in a source are read (#3039)"
+blocks = [
+    { kind = "paragraph", text = "Nach DIN 276-2008 und IEEE 754-2008 gilt es, siehe S. 75--174 und 30(2):136-145." },
+]
+expected = [
+    "Nach DIN 276-2008 und IEEE 754-2008 gilt es, siehe Seite 75 bis 174 und 30(2): 136 bis 145.",
+]

@@ -394,9 +394,17 @@ _PHONE = re.compile(
 )
 
 
+# ... or whose groups say so: "(212) 555-1234", "+1 212 555-1234", "+44 20 7946 0958" (#3039)
+_PHONE_BY_GROUPS = re.compile(
+    r"(?<![\w.,/-])(?:\(\d{3}\)\s?\d{3}-\d{4}|\+\d{1,3}[ .-]\(?\d{2,4}\)?[ .-]\d{3,4}[.-]\d{4}"
+    r"|\+\d{1,3} \d{2,4} \d{4} ?\d{3,4})(?![\w%-]|[.,]\d)"
+)
+
+
 def phone_numbers(text: str) -> list[tuple[int, int]]:
     """The spans of the telephone numbers in `text`, where no range or grouped number is read."""
-    return [match.span("number") for match in _PHONE.finditer(text)]
+    named = [match.span("number") for match in _PHONE.finditer(text)]
+    return named + [match.span() for match in _PHONE_BY_GROUPS.finditer(text)]
 
 
 # "12,500 cal BP", "4500 cal yr BP", "3200 cal BC": a calibrated age, no calories (#2923)
@@ -574,7 +582,7 @@ _COMMA_LIST = re.compile(
 )
 _LIST_PAIR = re.compile(r"(?P<a>\d+)(?P<dash>[-‒–—])(?P<b>\d+)")
 _WORD_BEFORE = re.compile(r"(?<![\w.])(?P<word>[^\W\d_][\w.]*) \Z")
-_PAGES = frozenset({"p.", "pp."})
+_PAGES = frozenset({"p.", "pp.", "pg.", "pgs.", "no."})
 
 
 # A range glued to a word's full stop ("own.5–8", "bedrooms.9,11–13") is a superscript
@@ -617,8 +625,8 @@ def _is_abbreviation(text: str, stop: int, language: str) -> bool:
 
 
 def _is_glued_label(text: str, stop: int) -> bool:
-    """True if the English text up to `stop` ends in a listed abbreviation or in "p." or "pp.",
-    after which a glued range is a figure's or a page's (#1839, #1883)."""
+    """True if the English text up to `stop` ends in a listed abbreviation or in one of `_PAGES`,
+    after which a glued range is a figure's or a page's (#1839, #1883, #3039)."""
     return _is_abbreviation(text, stop, "en") or any(
         text[max(0, stop - len(form)) : stop].lower() == form
         and not text[max(0, stop - len(form) - 1) : stop - len(form)].isalpha()
@@ -705,6 +713,8 @@ def english_ranges(text: str, unit_at: Callable[[int], bool] = lambda _: False) 
     for match in _HYPHEN_RANGE.finditer(text):
         if match.end() in cases or in_a_glued_run(scores, match.start("dash")):
             continue
+        if standard_year(text, match):
+            continue  # "IEEE Std 754-2008" (#3039)
         first = float(match["a"])
         if first >= float(match["b"]) and not short_year_range(
             text, match.start(), first, match["b"]
@@ -1518,7 +1528,7 @@ _TIME_AFTER = re.compile(
 _TIME_RANGE_BEFORE = re.compile(r"(?<![\w.:,/-])(?:[01]?\d|2[0-4]):[0-5]\d\s*[\u2013\u2014]\s*\Z")
 # a range after "8:64" makes it a volume and its pages; "to" is how the numbers step reads
 # that range
-_RANGE_AFTER = re.compile(r"\s*(?:[\u2013\u2012\u2014-]|\s+to\s)\s*\d")
+_RANGE_AFTER = re.compile(r"\s*(?:[\u2013\u2012\u2014-]|--|\s+to\s)\s*\d")
 # ... but "1:1,000\u20131:5,000" is a range of scales, both read
 _SCALE_RANGE_AFTER = re.compile(r"\s*[\u2013\u2014]\s*1:(?:\d{3}|\d{1,3},\d{3})")
 
@@ -1578,7 +1588,9 @@ def ratios(text: str, x_read: Callable[[str, int], bool] | None = None) -> list[
 # "ISO 9001:2015", "DIN EN ISO 13485:2016", "ISO/IEC 27001:2022": a standard's number and its
 # year, which are no ratio (#2658)
 _STANDARD_BODY = r"(?:ISO|IEC|DIN|EN|IEEE|ASTM|ANSI|BS|NF|VDE|ÖNORM)"
-_STANDARD_BEFORE = re.compile(rf"(?<![\w-]){_STANDARD_BODY}(?:[ /-]{_STANDARD_BODY})*[ \n]\Z")
+_STANDARD_BEFORE = re.compile(
+    rf"(?<![\w-]){_STANDARD_BODY}(?:[ /-]{_STANDARD_BODY})*[ \n](?:(?:Std\.?|[Ss]tandard)[ \n])?\Z"
+)
 _STANDARD_NUMBER = re.compile(
     rf"(?<![\w-]){_STANDARD_BODY}(?:[ /-]{_STANDARD_BODY})*[ \n]{UNSIGNED}:\Z"
 )
@@ -1586,7 +1598,7 @@ _STANDARD_YEAR = re.compile(r"(?:19|20)\d\d")
 
 
 def standard_year(text: str, match: re.Match[str]) -> bool:
-    """True if the ratio matched is the number of a standard and its year."""
+    """True if the ratio or the hyphen range matched is a standard's number and its year."""
     return bool(
         _STANDARD_YEAR.fullmatch(match["b"])
         and _STANDARD_BEFORE.search(text_before(text, match.start()))

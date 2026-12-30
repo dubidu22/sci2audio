@@ -1120,7 +1120,12 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\d\s(?P<short>gtts?)(?![\w.])"), "drops"),
     (re.compile(r"(?<![\w.])(?P<short>Hx)(?=\sof\s)"), "History"),
     (re.compile(r"(?<![\w.])(?P<short>hx)(?=\sof\s)"), "history"),
-    (re.compile(r"\b(?:[Tt]he|[Aa]|[Hh]is|[Hh]er|[Ff]inal)\s(?P<short>[Dd]x)(?!\w)"), "diagnosis"),
+    (
+        re.compile(
+            r"\b(?:[Tt]he|[Aa]|[Hh]is|[Hh]er|[Ff]inal)\s(?P<short>[Dd]x)(?!\w)(?!\s(?:operator|argument|term|notation|factor|direction|part|integra))"
+        ),
+        "diagnosis",
+    ),
     (
         re.compile(
             r"(?<![\w.])(?P<short>conc\.\s)(?=(?:HCl|HNO|HF|HBr|H2SO|H\u2082SO|H3PO|NH3|NH4OH|hydrochloric|nitric|sul(?:f|ph)uric|acetic|aqueous|ammonia))"
@@ -1688,6 +1693,9 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"(?<![\w.])(?P<short>Dept\.)(?=\sof\s)"), "Department"),
     (re.compile(r"(?<![\w.])(?P<short>dept\.)(?=\sof\s)"), "department"),
     (re.compile(r"(?<![\w.])(?P<short>No\.)(?=\sof\s)"), "Number"),
+    # glued to its number the voice says the word "no" (#3039)
+    (re.compile(r"(?<![\w.])(?P<short>No\.)(?=[1-9]\d{0,4}(?![\w/]|\.\d))"), "Number "),
+    (re.compile(r"(?<=,\s)(?P<short>no\.)(?=[1-9]\d{0,4}(?![\w/]|\.\d))"), "number "),
     (re.compile(r"(?<![\w.])(?P<short>Vit\.\s)(?=[A-EK]\d{0,2}(?!\w))"), "Vitamin "),
     (re.compile(r"(?<![\w.])(?P<short>vit\.\s)(?=[A-EK]\d{0,2}(?!\w))"), "vitamin "),
     # "excl. VAT", "1.2 bn euros", "2-3x per week" (#2824)
@@ -5162,6 +5170,29 @@ _TYPED_DASH = re.compile(
 )
 
 
+# "pp. 75--174" (#3039), as TeX sources and BibTeX print a range
+_TYPED_RANGE = re.compile(
+    r"(?<![\w,/-])(?<!\d\.)(?<!(?<!\d):)(?P<a>\d{1,5})(?P<dash>--)(?P<b>\d{1,5})(?![\w/:-]|[.,]\d)"
+)
+# "Social Networks 30(2):136-145" (#3039): glued to its colon the voice says a page digit by digit
+_ISSUE_PAGES = re.compile(
+    r"(?<![\w.])\d{1,4}\(\d{1,3}(?:[-\u2013]\d{1,3})?\)(?P<colon>:)(?P<a>\d{1,5})"
+    r"(?:(?P<dash>[-\u2013])(?P<b>\d{1,5}))?(?![\w/:-]|[.,]\d)"
+)
+
+
+def _typed_ranges(text: str, language: str) -> Iterator[ShortForm]:
+    """The ranges of pages a source prints glued or with two hyphens."""
+    to = " to " if language == "en" else " bis "
+    for match in (*_TYPED_RANGE.finditer(text), *_ISSUE_PAGES.finditer(text)):
+        if match["dash"] and int(match["a"]) >= int(match["b"]):
+            continue
+        if match.re is _ISSUE_PAGES:
+            yield ShortForm(*match.span("colon"), ": ")
+        if match["dash"]:
+            yield ShortForm(*match.span("dash"), to)
+
+
 def _typed_dashes(text: str) -> Iterator[ShortForm]:
     """The dashes typed as two or three hyphens between words, as the dash they stand for."""
     for match in _TYPED_DASH.finditer(text):
@@ -5198,10 +5229,13 @@ _SCENE = re.compile(
 # ("p. 05"), no "5 p. 10", and a Roman number only in small or only in capital letters
 _ROMAN = r"(?:x{0,3}(?:ix|iv|v?i{1,3}|v)|x{1,3}|X{0,3}(?:IX|IV|V?I{1,3}|V)|X{1,3})"
 _PAGE = re.compile(
-    r"(?<![\w.])(?<!\d\s)(?P<short>(?P<word>pp?|[Pp]p|[Vv]ols?)\.(?P<gap>\s?)"
+    r"(?<![\w.])(?<!\d\s)(?P<short>(?P<word>pp?|[Pp]p|[Pp]gs?|[Vv]ols?)\.(?P<gap>\s?)"
     rf"(?:(?P<roman>{_ROMAN})(?:\s?[\u2013-]\s?(?P<last>{_ROMAN}))?(?![\w.\u2013-]*\w)|(?=[1-9]\d{{0,3}}(?!\d|\s?%|\.\d|/\d{{1,2}}/\d|\s[A-Z][a-z]+\s\d{{4}}))))"
 )
-_PAGE_WORDS = {"p": "page", "pp": "pages", "vol": "volume", "vols": "volumes"}
+_PAGE_WORDS = {
+    **{"p": "page", "pp": "pages", "pg": "page", "pgs": "pages"},
+    **{"vol": "volume", "vols": "volumes"},
+}
 _AND_ON = re.compile(r"(?:\bpp?\.\s?|\bpages?\s)\d{1,4}(?P<short>\s?ff?\.)(?!\w)")
 
 
@@ -5382,6 +5416,7 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
         found += _settled_units(text, language)
         found += _hyphens_read_to(text, language)
         found += _typed_dashes(text)
+        found += _typed_ranges(text, language)
         for match in _SECTIONS.finditer(text):
             starts = _SENTENCE_START.search(text[max(0, match.start() - 2) : match.start()])
             words = "Paragrafen " if language == "de" else "Sections " if starts else "sections "

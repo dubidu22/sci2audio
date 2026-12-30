@@ -933,7 +933,7 @@ _HYPHEN_LEFT = re.compile(r"(?<![\d.,])\d[\d.,]*-\n?\Z")  # a number and a hyphe
 def _hyphen_range_at(text: str, start: int) -> bool:
     """True if `_ranges` reads the hyphen range that starts at `start`."""
     match = _HYPHEN_RANGE.match(text, start)
-    if match is None or _x_left_alone(text, match.end()):
+    if match is None or _x_left_alone(text, match.end()) or standard_year(text, match):
         return False
     end = match.end()
     if GLUED_LETTER.match(text, end) and text[end] not in "xX" and not unit_glued(text, end, "de"):

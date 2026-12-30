@@ -1575,6 +1575,10 @@ def _unit_after_quantity(
         and _POPULATION.search(text, max(0, number.start() - 16), number.start())
     ):
         return None
+    if _LABEL_LETTER.match(text, number.start()) or (
+        text[start : start + 1] == "d" and _DIMENSIONS.match(text, number.start())
+    ):
+        return None
     if table.language == "de" and _OF_A_CHILD.match(text, max(0, number.start() - 1)):
         return None
     if (years := _years_after(text, number, start, end, table)) is not None:
@@ -2027,6 +2031,20 @@ def _starts_compound(text: str, start: int, stop: int, language: str) -> bool:
     pattern = _LETTER_COMPOUND.get(language)
     return stop - start == 1 and pattern is not None and pattern.match(text, start) is not None
 
+
+# "Standards 71B (1967)", "2004, 2005k)", "SOCS 308-250B" and "Newman. 2001 A Fast Algorithm"
+# (#3039): a journal's volume, a source's year, a course and a title, no billion and no ampere
+_LABEL_LETTER = re.compile(
+    r"\d{1,3}[A-Z]\s?\((?:1[5-9]|20)\d\d\)"
+    r"|(?<=,\s)(?:19|20)(?!00)\d\dk(?=[.;)\]}]|\Z)"
+    r"|(?<=\d\d-)\d{3}[A-Z](?!\w)"
+    r"|(?:1[5-9]|20)\d\d\sA\s[A-Z][a-z]"
+)
+# "a 1-d array", "0-d or 1-d": dimensions, no days (#3039)
+_DIMENSIONS = re.compile(
+    r"0-d(?!\w)|(?<=0-d\sor\s)1-d(?!\w)|[1-4]-d(?:(?:,|,?\s(?:and|or|to))\s[1-4]-d)*\s(?:\w+\s)?(?:arrays?|vectors?|tensors?"
+    r"|convolutions?|histograms?|lattices?|grids?|spaces?|objects?|sequences?|signals?|images?)(?!\w)"
+)
 
 # "It took 0.2s", "a 5.2V supply", "2h later", "within 30s" (#3034): a letter glued to a number
 # names a part ("Fig. 2h") or a decade ("the 30s") unless the number has a decimal point, or a
