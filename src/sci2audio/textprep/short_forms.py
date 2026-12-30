@@ -16,6 +16,7 @@ from typing import NamedTuple
 
 from sci2audio.textprep import classics
 from sci2audio.textprep.declension import declined
+from sci2audio.textprep.fraction_units import IN_A_BOWL
 from sci2audio.textprep.notation import roman_value
 from sci2audio.textprep.printed_ways import printed_ways, without_spaces
 from sci2audio.textprep.verses import verses
@@ -137,11 +138,6 @@ _BELOW_A_SPECIES = (
 )
 _TAKEN = r"(?=\s(?:[bt]\.i|q|p\.o|daily|twice|once|every))"
 # what a cook measures by the cup and the spoon: "1 c. flour, 2 T. oil" (#2970)
-_IN_A_BOWL = (
-    r"(?=\s(?:(?:of|chopped|grated|brown|white|warm|cold|hot|olive|dried|fresh)\s)*(?:flour|sugar|milk|water|butter|rice|oil|c"
-    r"ream|broth|stock|salt|pepper|oats|honey|vinegar|cocoa|yeast|cinnamon|vanilla|juice|cheese|"
-    r"nuts|raisins|onions?|parsley|soda|starch|yog(?:h)?urt)(?!\w))"
-)
 # what a workshop names by its size: "a 1/2\" bolt", "the 5 in. pipe" (#2968)
 _PARTS_BY_INCH = (
     r"(?:bolts?|screws?|pipes?|holes?|nails?|rods?|tubes?|plates?|drills?|screens?|displays?|gaps?"
@@ -338,6 +334,26 @@ _A_WORD_OF_IT = (
     r"(?:(?<=[(,;=<]\s)|(?<=\()|(?<=\bfrom\s)|(?<=\bcf\.\s)|(?<=\bcompare\s)|(?<=\band\s))"
     r"(?P<short>{name}\.)(?=\s(?!(?:and|or|of|is|was|by|in|at|to|from|long|north|south)(?!\w))[a-z])"
 )
+_MONTHS_EN = (
+    *(("Jan", "January"), ("Feb", "February"), ("Mar", "March"), ("Apr", "April"), ("Jun", "June")),
+    *(("Jul", "July"), ("Aug", "August"), ("Sept?", "September"), ("Oct", "October")),
+    *(("Nov", "November"), ("Dec", "December")),
+)
+_MONTHS_DE = (
+    *(("Jan", "Januar"), ("Febr?", "Februar"), ("Apr", "April"), ("Jun", "Juni"), ("Jul", "Juli")),
+    *(("Aug", "August"), ("Sept?", "September"), ("Okt", "Oktober"), ("Nov", "November")),
+    ("Dez", "Dezember"),
+)
+_COMPASS_EN = (
+    *(("N", "north"), ("S", "south"), ("E", "east"), ("W", "west")),
+    *(("NE", "northeast"), ("NW", "northwest"), ("SE", "southeast"), ("SW", "southwest")),
+    *(("NNE", "north-northeast"), ("NNW", "north-northwest"), ("SSE", "south-southeast")),
+    *(("SSW", "south-southwest"), ("ENE", "east-northeast"), ("ESE", "east-southeast")),
+    *(("WNW", "west-northwest"), ("WSW", "west-southwest")),
+)
+# more than one exercise: "Aufg. 3-5", "Aufg. 3 und 4" (#3028)
+_MORE_OF_IT = r"(?:\s?[\u2013-]\s?\d|\s(?:und|u\.|bis)\s\d|,\s\d+[a-z]?(?:,|\s(?:und|u\.))\s\d)"
+
 _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
     # editions (#3029)
     (re.compile(r"\d(?:st|nd|rd|th)\s(?:rev\.\s)?(?P<short>ed\.)(?!\w)"), "edition"),
@@ -348,6 +364,65 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\brev\.\s(?:&|and)\s(?P<short>enl\.)(?!\w)"), "enlarged"),
     (re.compile(r"\brev\.\s(?:&|and)\s(?P<short>exp\.)(?!\w)"), "expanded"),
     (re.compile(r"\brev\.\s(?:&|and)\s(?P<short>corr\.)(?!\w)"), "corrected"),
+    # screens, kitchens, homes and roads (#3028)
+    *(
+        (re.compile(rf"(?<![\w.])(?P<short>{short}\.?)(?=\s['\u2019]\d\d(?!\w))"), month)
+        for short, month in _MONTHS_EN
+    ),
+    *(
+        (
+            re.compile(
+                r"\d\s?(?:mi\.|mi|miles?|km|kilomet(?:er|re)s?|m|met(?:er|re)s?|yards|yd|ft|feet)"
+                rf"\s(?P<short>{short})(?=\sof\s(?:the\s)?[A-Za-z])"
+            ),
+            said,
+        )
+        for short, said in _COMPASS_EN
+    ),
+    (
+        re.compile(
+            r"\d[\u00bc-\u00be]?\s?[\u00d7x]\s?\d{1,3}[\u00bc-\u00be]?\s(?P<short>in\.)"
+            r"(?=\s[a-z(]|[,;:)])"
+        ),
+        "inches",
+    ),
+    (
+        re.compile(rf"\d(?:\s\d/\d|[\u00bc-\u00be\u2150-\u215e])\s(?P<short>[cC]\.){IN_A_BOWL}"),
+        "cups",
+    ),
+    *(
+        (
+            re.compile(
+                r"(?:\b[tbq]\.\s?i\.\s?d\.|\bdaily|\b[ap]\.c\.|\btablets?|\bcapsules?|\bdoses?|\dmg|\smg)"
+                rf",?\s(?:and\s)?(?P<short>{short})(?!\w)"
+            ),
+            said,
+        )
+        for short, said in (
+            ("p\\.c\\.", "after meals"),
+            ("a\\.c\\.", "before meals"),
+            ("h\\.s\\.", "at bedtime"),
+        )
+    ),
+    (re.compile(r"(?<=\d\s)(?P<short>bdrms\.)"), "bedrooms"),
+    (re.compile(r"(?<=\d\s)(?P<short>bdrm\.)"), "bedroom"),
+    (
+        re.compile(
+            r"(?<=\d\s)(?P<short>pt\.\s)(?=(?:type|fonts?|bold|italics?|letters|Garamond|Times|Arial"
+            r"|Helvetica|Courier|Calibri|Palatino|Georgia|Verdana|Baskerville)(?!\w))"
+        ),
+        "point ",
+    ),
+    (re.compile(r"\b(?:1st|2nd|First|Second)\s(?P<short>Lt\.)(?=\s[a-z])"), "Lieutenant"),
+    (re.compile(r"\b(?:1st|2nd|First|Second)\s(?P<short>Lt\.\s)(?=[A-Z])"), "Lieutenant "),
+    (re.compile(r"(?<![\w.])(?<!\d\s)(?P<short>Ft\.\s)(?=[A-Z][a-z]{2})"), "Fort "),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>Pt\.\s)(?=(?:Reyes|Pleasant|Barrow|Arena|Lobos|Loma|Roberts|Judith"
+            r"|Pelee|Conception|Dume|Mugu|Sur|Lookout)(?!\w))"
+        ),
+        "Point ",
+    ),
     # medicine, manuscripts and calendars (#3027)
     (re.compile(r"\b(?:[Ii]n|of)\s\d+/\d+\s(?P<short>pts)(?!\w)"), "patients"),
     (re.compile(r"\b[Tt]he\s(?P<short>(?:MS|ms)\.)(?=\s\((?:fols?|ff?|p|pp)\.)"), "manuscript"),
@@ -777,12 +852,12 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"(?<![\w.])(?P<short>Assn\.)(?=\s(?:of|for)\s)"), "Association"),
     (re.compile(r"(?<![\w.])(?P<short>Natl\.\s)(?=[A-Z])"), "National "),
     (re.compile(r"\b[Tt]he\s(?P<short>Comm\.)(?=\son\s)"), "Committee"),
-    (re.compile(rf"(?<![\w.,/])1\s(?P<short>[cC]\.){_IN_A_BOWL}"), "cup"),
-    (re.compile(rf"(?<![\w.,/])(?:[2-9]|1\d)\s(?P<short>[cC]\.){_IN_A_BOWL}"), "cups"),
-    (re.compile(rf"(?<![\w.,/])1\s(?P<short>T\.){_IN_A_BOWL}"), "tablespoon"),
-    (re.compile(rf"(?<![\w.,/])(?:[2-9]|1\d)\s(?P<short>T\.){_IN_A_BOWL}"), "tablespoons"),
-    (re.compile(rf"(?<![\w.,/])1\s(?P<short>t\.){_IN_A_BOWL}"), "teaspoon"),
-    (re.compile(rf"(?<![\w.,/])(?:[2-9]|1\d)\s(?P<short>t\.){_IN_A_BOWL}"), "teaspoons"),
+    (re.compile(rf"(?<![\w.,/])1\s(?P<short>[cC]\.){IN_A_BOWL}"), "cup"),
+    (re.compile(rf"(?<![\w.,/])(?:[2-9]|1\d)\s(?P<short>[cC]\.){IN_A_BOWL}"), "cups"),
+    (re.compile(rf"(?<![\w.,/])1\s(?P<short>T\.){IN_A_BOWL}"), "tablespoon"),
+    (re.compile(rf"(?<![\w.,/])(?:[2-9]|1\d)\s(?P<short>T\.){IN_A_BOWL}"), "tablespoons"),
+    (re.compile(rf"(?<![\w.,/])1\s(?P<short>t\.){IN_A_BOWL}"), "teaspoon"),
+    (re.compile(rf"(?<![\w.,/])(?:[2-9]|1\d)\s(?P<short>t\.){IN_A_BOWL}"), "teaspoons"),
     (
         re.compile(
             r"(?<![\w.,])(?:[2-9]|\d\d+)\s(?P<short>sts\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d]|[,;:)])"
@@ -2077,6 +2152,62 @@ _OF_A_MAN = (
 )
 _WHO_PRINTS = "(?:Wissensch|Akadem|Univers|Autor|Buch|Kunst|Zeitschr|Nation)"
 _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
+    # screens, homes, roads and school (#3028)
+    *(
+        (re.compile(rf"(?<![\w.])(?P<short>{short}\.?)(?=\s['\u2019]\d\d(?!\w))"), month)
+        for short, month in _MONTHS_DE
+    ),
+    (
+        re.compile(
+            r"\b[Dd](?:ie|er)\s(?:(?:fr\u00fchen|sp\u00e4ten|mittleren|goldenen|wilden)\s)?"
+            r"(?:(?:1\d)?\d0er\s(?:u\.|und)\s)?(?:1\d)?\d0er\s(?P<short>J\.)(?=\s[a-z\u00e4\u00f6\u00fc(]|[,;:)])"
+        ),
+        "Jahre",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Zi\.)(?=\s\d{1,4}(?![\w.,\u2013-]))"), "Zimmer"),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>Ausf\.)(?=\s\d{1,3}[a-z]?\s(?:(?:auf|an|von)\s)?der\s(?:A\s?\d|Autobahn))"
+        ),
+        "Ausfahrt",
+    ),
+    (re.compile(r"\bA\s?\d{1,3},?\s(?P<short>Ausf\.)(?=\s)"), "Ausfahrt"),
+    *(
+        (re.compile(rf"(?<![\w.])(?P<short>{short}\.)(?=\s\d{{1,3}}[a-z]?{after})"), said)
+        for short, one, many in (
+            ("Aufg", "Aufgabe", "Aufgaben"),
+            ("\u00dcb", "\u00dcbung", "\u00dcbungen"),
+        )
+        for after, said in ((_MORE_OF_IT, many), (f"(?!{_MORE_OF_IT})", one))
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>insges\.)"), "insgesamt"),
+    (re.compile(r"(?<![\w.])(?P<short>Insges\.)"), "Insgesamt"),
+    (re.compile(r"(?<![\w.])(?P<short>Luftdr\.)"), "Luftdruck"),
+    (
+        re.compile(
+            r"\b(?:[Dd]er|[Dd]en|[Dd]em|[Ii]m|[Bb]eim|[Vv]om|[Zz]um)\s(?P<short>Ums\.)(?!\w)"
+        ),
+        "Umsatz",
+    ),
+    (
+        re.compile(
+            r"(?:\b(?:[Ii]m|[Dd]em|[Vv]om|[Zz]um|[Bb]eim|[Gg]egen\u00fcber|[Dd]as)|(?<!\w)[Gg]g\u00fc\.)\s"
+            r"(?P<short>Vorj\.)(?!\w)"
+        ),
+        "Vorjahr",
+    ),
+    (re.compile(r"\b[Dd]es\s(?P<short>Vorj\.)(?!\w)"), "Vorjahres"),
+    (
+        re.compile(r"\b[Ii]n\s(?P<short>Vertr\.\sv\.\s)(?=[A-Z\u00c4\u00d6\u00dc])"),
+        "Vertretung von ",
+    ),
+    (
+        re.compile(
+            r"\b[Bb]is\s(?P<short>z\.\s)(?=\d{1,2}\.\s|(?:Jahres|Monats|Wochen|Quartals|Semester)?"
+            r"(?:[Ee]nde|[Aa]nfang|[Ss]chluss|[Bb]eginn|[Mm]itte))"
+        ),
+        "zum ",
+    ),
     # medicine, manuscripts and calendars (#3027)
     (
         re.compile(
@@ -3816,11 +3947,18 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
     ),
     (re.compile(r"(?<=\d\.\s)(?P<short>Abschn\.)(?!\s\d)"), "Abschnitt"),
     (
-        re.compile(r"\b[Dd]en\s(?:(?:1\d)?\d0er\s(?:u\.|und)\s)?(?:1\d)?\d0er\s(?P<short>J\.)"),
+        re.compile(
+            r"\b[Dd]en\s(?:(?:frühen|späten|mittleren|goldenen|wilden)\s)?"
+            r"(?:(?:1\d)?\d0er\s(?:u\.|und)\s)?(?:1\d)?\d0er\s(?P<short>J\.)"
+        ),
         "Jahren",
     ),
     (
-        re.compile(r"(?<!\b[Dd]en\s)(?<!0er\su\.\s)(?<!0er\sund\s)(?<!\w)\d0er\s(?P<short>J\.)"),
+        re.compile(
+            r"(?<!\b[Dd]en\s)(?<!en\sfr\u00fchen\s)(?<!en\ssp\u00e4ten\s)(?<!en\smittleren\s)"
+            r"(?<!en\sgoldenen\s)(?<!en\swilden\s)(?<!0er\su\.\s)(?<!0er\sund\s)(?<!\w)\d0er\s"
+            r"(?P<short>J\.)"
+        ),
         "Jahre",
     ),
     (re.compile(r"\b[Dd]es\s[12]\.\s(?P<short>WK)(?!\w)"), "Weltkriegs"),
@@ -4291,6 +4429,20 @@ _DOCTORS = (
     (r"phil\.\shabil", "phil habil"),
 )
 _BEFORE_THE_LIST = (
+    # "(Geb. 12)" is a building, "Geb. 12 \u20ac" a fee; "Geb. 12. Mai", "Geb. 1802" a birth (#3028)
+    (
+        re.compile(r"(?<![\w.])(?P<short>Geb\.)(?=:?\s\d+(?:,\d\d)?\s?(?:\u20ac|Euro|EUR))"),
+        "Geb\u00fchr",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>Geb\.)(?=\s\d{1,3}(?:[a-zA-Z](?!\w))?"
+            r"(?![\w\u2013/-]|[.,]\d|\s?[\u20ac$]"
+            r"|\.\s?(?:\d|Jan|Feb|M\u00e4r|Apr|Mai|Jun|Jul|Aug|Sep|Okt|Nov|Dez)"
+            r"|\s(?:Euro|EUR)))"
+        ),
+        "Geb\u00e4ude",
+    ),
     # where a picture is signed, before the list reads "u." as "und" (#2988)
     (re.compile(r"(?<![\w.])(?P<short>Sign\.\s(?:u\.|und)\sdat\.)(?!\w)"), "Signiert und datiert"),
     (

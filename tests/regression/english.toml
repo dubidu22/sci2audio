@@ -14840,7 +14840,7 @@ id = "miles-northwest-and-suns"
 audit = 0
 issue = 2939
 language = "en"
-goal = "A unit's full stop before a compass point ends no sentence, and the sign of the sun after M, R or L is the sun's own unit (#2939)."
+goal = "A unit's full stop before a compass point ends no sentence (the point itself is read since #3028), and the sign of the sun after M, R or L is the sun's own unit (#2939)."
 blocks = [
     { kind = "paragraph", text = "It lies 5 mi. NW of Bonn." },
     { kind = "paragraph", text = "It is 12 mi. N of here." },
@@ -14850,8 +14850,8 @@ blocks = [
     { kind = "paragraph", text = "The tank holds 5 L." },
 ]
 expected = [
-    "It lies 5 miles NW of Bonn.",
-    "It is 12 miles N of here.",
+    "It lies 5 miles northwest of Bonn.",
+    "It is 12 miles north of here.",
     "Its luminosity is 5 solar luminosities.",
     "It has 12 solar masses and 3 solar radii.",
     "A 10 solar mass star explodes.",
@@ -17058,4 +17058,25 @@ expected = [
     "See volume 2, pages 12 to 15, and volume 3, page 5.",
     "The 2nd edition says so, and the 3rd revised edition (revised and enlarged) sold well. Smith, ed., and one ed. by Lee stay.",
     "It was significant (p. 05), 5 p. 10 were lost, and he took it p.o. at 5 p.m. each day. He stayed 3 to 4 years at most, from 3 to 4 years on.",
+]
+
+[[case]]
+id = "en-screens-kitchens-and-roads"
+audit = 0
+issue = 3028
+language = "en"
+goal = "A screen's 4K is no thousand, and short forms of cooking, housing, print and travel are read (#3028)"
+blocks = [
+    { kind = "paragraph", text = "A 4K display, 8K video and a file at 60 fps in 4K. The salary was 4K, and 12K came." },
+    { kind = "paragraph", text = "Add 1/2 c. sugar and 2 c. flour. The page is 8½ × 11 in. at 300 dpi, the record 33⅓ rpm." },
+    { kind = "paragraph", text = "It rained until Dec. '25 and in Oct. '19. The town lies 5 mi. SW of Bath and 3 km NE of York; SW is a code." },
+    { kind = "paragraph", text = "The house has 3 bdrms. and a 12 pt. Garamond sign. The 2nd Lt. left Ft. Worth for Pt. Reyes." },
+    { kind = "paragraph", text = "Take 1 tablet t.i.d. p.c. and h.s. with 1 1/2 c. milk after a 5K run." },
+]
+expected = [
+    "A 4K display, 8K video and a file at 60 frames per second in 4K. The salary was 4 thousand, and 12 thousand came.",
+    "Add half a cup sugar and 2 cups flour. The page is 8 and a half times 11 inches at 300 dpi, the record 33 and a third revolutions per minute.",
+    "It rained until December '25 and in October '19. The town lies 5 miles southwest of Bath and 3 kilometres northeast of York; SW is a code.",
+    "The house has 3 bedrooms and a 12 point Garamond sign. The 2nd Lieutenant left Fort Worth for Point Reyes.",
+    "Take 1 tablet three times daily after meals and at bedtime with 1 and a half cups milk after a 5K run.",
 ]

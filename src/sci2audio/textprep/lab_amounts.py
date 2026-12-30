@@ -20,9 +20,14 @@ _TIMES_G = re.compile(
 )
 _SENTENCE_END = re.compile(r"(?<!\d-yr)[.!?][ \u00a0\n]+(?=[^\W\d_a-z])")
 _SPEED = {
-    "en": (re.compile(r"(?<=\d)(?P<speed>[ \u00a0]?rpm)(?!\w)"), "revolutions per minute"),
+    "en": (
+        re.compile(r"(?<=[\d\u00bc-\u00be\u2150-\u215e])(?P<speed>[ \u00a0]?rpm)(?!\w)"),
+        "revolutions per minute",
+    ),
     "de": (
-        re.compile(r"(?<=\d)(?P<speed>[ \u00a0]?(?:rpm|U/[Mm]in))(?!\w)"),
+        re.compile(
+            r"(?<=[\d\u00bc-\u00be\u2150-\u215e])(?P<speed>[ \u00a0]?(?:rpm|U/[Mm]in))(?!\w)"
+        ),
         "Umdrehungen pro Minute",
     ),
 }
