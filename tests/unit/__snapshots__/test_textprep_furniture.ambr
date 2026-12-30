@@ -2,7 +2,7 @@
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[acl2023-chi-plue]
   dict({
     'abbreviations: accepted': 23,
-    'abbreviations: set-aside': 1,
+    'abbreviations: set-aside': 9,
     'acronyms: accepted': 84,
     'characters: accepted': 108,
     'characters: set-aside': 64,
@@ -22,7 +22,7 @@
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[acl2023-hardt-ellipsis]
   dict({
     'abbreviations: accepted': 10,
-    'abbreviations: set-aside': 2,
+    'abbreviations: set-aside': 8,
     'acronyms: accepted': 6,
     'characters: accepted': 80,
     'characters: set-aside': 14,
@@ -41,7 +41,7 @@
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[acl2023-nowak-prefix-probabilities]
   dict({
     'abbreviations: accepted': 46,
-    'abbreviations: set-aside': 2,
+    'abbreviations: set-aside': 27,
     'acronyms: accepted': 43,
     'characters: accepted': 43,
     'characters: set-aside': 44,
@@ -101,7 +101,7 @@
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[arxiv2024-arsiwalla-qualia-meaning]
   dict({
     'abbreviations: accepted': 15,
-    'abbreviations: set-aside': 36,
+    'abbreviations: set-aside': 41,
     'acronyms: accepted': 1,
     'characters: accepted': 62,
     'characters: set-aside': 27,
@@ -140,7 +140,7 @@
 # ---
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[arxiv2026-qiu-bilevel]
   dict({
-    'abbreviations: accepted': 47,
+    'abbreviations: accepted': 49,
     'abbreviations: set-aside': 53,
     'acronyms: accepted': 324,
     'characters: accepted': 94,
@@ -196,7 +196,7 @@
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[joss2021-waskom-seaborn]
   dict({
     'abbreviations: accepted': 1,
-    'abbreviations: set-aside': 1,
+    'abbreviations: set-aside': 2,
     'characters: accepted': 11,
     'citations: accepted': 10,
     'code: accepted': 1,
