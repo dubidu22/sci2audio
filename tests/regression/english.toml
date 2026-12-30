@@ -18435,3 +18435,22 @@ expected = [
     "The Clean Air Act (1970) set limits.",
     "Table 2 Smith shows it.",
 ]
+
+[[case]]
+id = "transposed-brackets-and-strengths"
+audit = 0
+issue = 3094
+language = "en"
+goal = "\"(1, 2)ᵀ\", the strength of a stock solution, and short forms of grammar, history and statistics (#3094)"
+blocks = [
+    { kind = "paragraph", text = "The vector v = (1, 2, 3)ᵀ is given." },
+    { kind = "paragraph", text = "The r² was .85 (adj. r² = .83)." },
+    { kind = "paragraph", text = "We used 1× PBS and 0.05% Tween-20." },
+    { kind = "paragraph", text = "The verb is 3rd pers. sg. pres. indic. here." },
+]
+expected = [
+    "The vector v equals (1, 2, 3) transposed is given.",
+    "The r squared was .85 (adjusted r squared equals .83).",
+    "We used 1 X PBS and 0.05% Tween-20.",
+    "The verb is 3rd person singular present indicative here.",
+]

@@ -1368,8 +1368,8 @@ _DOT = re.compile(
     rf"|(?<=(?<![^\W_])(?<!\d\s)[^\W\d_])\s?[\u22c5\u2219]\s?(?=[^\W\d_][{_INDEXES}\u1d40\u22a4]"
     rf"|[|\u2016\u2225\u2207]))"
 )
-# "x\u22a4y", "(AB)\u22a4", "A\u1d40"
-_TRANSPOSED = re.compile(r"(?<=[^\W_)\]])[\u22a4\u1d40]")
+# "x\u22a4y", "(AB)\u22a4", "A\u1d40", "(1, 2)\u1d40"
+_TRANSPOSED = re.compile(r"(?<=[^\W_])[\u22a4\u1d40]|(?<=[)\]])[\u22a4\u1d40]")
 
 
 def marked_symbols(language: str) -> str:
@@ -1430,6 +1430,15 @@ def _is_initial(plain: str, start: int, end: int, language: str) -> bool:
     return not opens_sentence(plain, end + 1, language)
 
 
+# a letter of a language, no symbol with a hat: "Mhd. \u00e2", "the long vowel \u014d" (#3094)
+_A_SOUND_BEFORE = re.compile(
+    r"(?:(?<!\w)(?:[AaMmNnFf]hd|[Ll]at|[Gg]erm|[Ii]dg|[Gg]ot|[Ss]kr|[Ss]kt|[Ff]rz|[Rr]um|[Pp]ort)\."
+    r"|(?:[Hh]ochdeutsch|(?<!\w)(?:Lateinisch|lateinisch|Germanisch|germanisch|Latin|Romanian|Sanskrit"
+    r"|[Vv]okals?|[Ll]auts?|[Bb]uchstaben?|[Ll]ange[ns]?|[Kk]urze[ns]?|[Ll]etters?|[Vv]owels?|[Ss]ounds?"
+    r"|[Ll]ong|[Ss]hort))(?!\w))\s\Z"
+)
+
+
 def _marks_over(plain: str, said: SilentMarks) -> Iterator[tuple[int, int, str]]:
     """The marks over a symbol, each with the words that replace it. A raised number after
     one goes with it: no other rule sees a power of a word ("\u03a3\u0302\u207b\u00b9")."""
@@ -1455,6 +1464,8 @@ def _marks_over(plain: str, said: SilentMarks) -> Iterator[tuple[int, int, str]]
     for m in _MARKED_LETTER.finditer(plain):
         letter, *marks = unicodedata.normalize("NFD", m.group())
         initial = letter.isupper() and _is_initial(plain, *m.span(), said.language)
+        if _A_SOUND_BEFORE.search(plain, max(0, m.start() - 24), m.start()):
+            continue
         if letter.isascii() and len(marks) == 1 and marks[0] in said.over and not initial:
             yield m.start(), *after(m.end(), f"{letter}-{said.over[marks[0]]}")
 

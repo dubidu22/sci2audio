@@ -706,6 +706,11 @@ _POINT_DECIMAL = re.compile(
 )
 # the same printed with a comma, only right after a comparison sign: "p < ,05", "r = −,45"
 # (#2656); a comma anywhere else is no decimal's
+# "lag bei ,85 und ,91" (#3094)
+_VALUE_BEFORE = re.compile(
+    r"(?:(?<!\w)(?:bei|von|auf|unter|\u00fcber|war|betrug|betr\u00e4gt|lag|ist|etwa|rund|nur)"
+    r"|(?<!\w),\d{1,3}\s(?:und|bis|oder))\s\Z"
+)
 _LEADING_COMMA = re.compile(r"(?<![\w.,/:^×]),(?P<fraction>\d+)(?![\d_]|[⁺⁻^]|[.,:/]\d|-\n?\d)")
 _X_AFTER = re.compile(r" ?[xX]")
 _LINE_END_HYPHEN = re.compile(r"[-\u2010\u2011]\n\Z")
@@ -794,7 +799,8 @@ def _decimals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
     for match in _LEADING_COMMA.finditer(text):
         if _x_left_alone(text, match.end()) or _unit_left_alone(text, match.end()):
             continue
-        if _sign_before().search(text_before(text, match.start())):
+        before = text_before(text, match.start())
+        if _sign_before().search(before) or _VALUE_BEFORE.search(before):
             words = f"0 {_DECIMAL_WORD} {' '.join(match['fraction'])}"
             found.append(Candidate(*match.span(), words, _decimal_reason(match.group(), words)))
     return found

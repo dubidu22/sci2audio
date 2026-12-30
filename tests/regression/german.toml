@@ -16437,3 +16437,24 @@ expected = [
     "Die Miete beträgt 850 Euro bei 3 Zimmer, Küche, Bad.",
     "Rund 5000 Einwohner (2022) leben dort.",
 ]
+
+[[case]]
+id = "de-laute-werte-und-parteien"
+audit = 0
+issue = 3094
+language = "de"
+goal = "\"Mhd. â\", a value without its zero, laboratory counts and the parties of a lawsuit (#3094)"
+blocks = [
+    { kind = "paragraph", text = "Mhd. â wurde zu nhd. a." },
+    { kind = "paragraph", text = "Das R² lag bei ,85." },
+    { kind = "paragraph", text = "Labor: Leukos 12,3 Gpt/l." },
+    { kind = "paragraph", text = "Die Kosten trägt der Bekl." },
+    { kind = "paragraph", text = "Die Form ist 3. Pers. Sg. Präs. Ind. Akt." },
+]
+expected = [
+    "Mittelhochdeutsch â wurde zu neuhochdeutsch a.",
+    "Das R Quadrat lag bei 0 Komma 8 5.",
+    "Labor: Leukos 12 Komma 3 Gigapartikel pro Liter.",
+    "Die Kosten trägt der Beklagte.",
+    "Die Form ist dritte Person Singular Präsens Indikativ Aktiv.",
+]

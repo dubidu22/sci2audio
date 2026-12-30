@@ -252,6 +252,29 @@ GERMAN: tuple[Rule, ...] = (
 _LATER = r"(?:Cir|Sess|Dist|Dep|ed|ser|Div|Cong|Inf|Cav|Regt|Ave|St)\."
 _COURT = r"\d(?:st|nd|rd|th|d)\s"
 CERTAIN_ENGLISH: tuple[Rule, ...] = (
+    # grammar, history, sport and statistics (#3094)
+    (
+        re.compile(r"(?<![\w.])(?P<short>pres\.)(?=\s(?:indic|subj|imper|act|pass|part)\.)"),
+        "present",
+    ),
+    (
+        re.compile(r"\b(?:pres\.|imperf\.|perf\.|present|imperfect|perfect)\s(?P<short>indic\.)"),
+        "indicative",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>Rom\.\s)(?=(?:law|emperors?|army|numerals?|coins?|times|period|history"
+            r"|Empire|Republic|Emperor|Britain|Law)(?!\w))"
+        ),
+        "Roman ",
+    ),
+    (re.compile(r"(?<=\()(?P<short>agg\.)(?=\s\d)"), "aggregate"),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>c\.\s?v\.)(?=\s(?:(?:was|is|of|were|=|<)\s)?\d+(?:\.\d+)?\s?%)"
+        ),
+        "coefficient of variation",
+    ),
     # "+0.4% q-o-q", "in Bk. II", "the vol. from 1523" (#3092)
     (re.compile(r"(?:(?<=\d%\s)|(?<=percent\s))(?P<short>q-o-q)(?!\w)"), "quarter over quarter"),
     (re.compile(r"(?<![\w.])(?P<short>Bk\.[ \u00a0])(?=[IVX]{1,6}(?!\w))"), "Book "),
@@ -349,7 +372,40 @@ _VESSELS = (
 _WITH_A = r"\b(?:[Mm]it|[Bb]ei|[Ee]iner|[Vv]on|[Uu]nter|[Zz]ur?|[Aa]n|[Aa]us)\s(?:\w+er\s)?"
 _LAST_YEARS = {"J": "Vorjahr", "Q": "Vorquartal", "M": "Vormonat"}
 _A_PLACE = r"(?:Ort|Dorf|Stadt|Siedlung|Weiler|Flecken|Name|Familie|Geschlecht)"
+_NOMINATIVE = (
+    r"\b(?:tr\u00e4gt|hat|ist|zahlt|muss|schuldet|haftet|unterliegt|kann|darf|soll|beantragt|r\u00fcgt|meint)"
+    r"\s(?:auch\s|hier\s|nun\s)?der\s"
+)
 CERTAIN_GERMAN: tuple[Rule, ...] = (
+    # "Pr\u00e4s. Ind. Akt.", "12,3 Gpt/l", "; a. A. M\u00fcller", "der Kl. nicht" (#3094)
+    (re.compile(r"(?<![\w.])(?P<short>Ind\.\s)(?=(?:Akt|Pass)\.)"), "Indikativ "),
+    (re.compile(r"(?:\bInd\.|\bKonj\.|\bIndikativ|\bKonjunktiv)\s(?P<short>Akt\.)"), "Aktiv"),
+    (re.compile(r"(?:\bInd\.|\bKonj\.|\bIndikativ|\bKonjunktiv)\s(?P<short>Pass\.)"), "Passiv"),
+    *(
+        (
+            re.compile(
+                rf"(?<![\w.])(?P<short>{short}\.\s)(?=[a-z\u00e0-\u00ff\u0101-\u017f*]+(?!\w|\.))"
+            ),
+            f"{words} ",
+        )
+        for short, words in (
+            ("Ahd", "Althochdeutsch"),
+            ("Mhd", "Mittelhochdeutsch"),
+            ("Nhd", "Neuhochdeutsch"),
+            ("Fnhd", "Fr\u00fchneuhochdeutsch"),
+        )
+    ),
+    (re.compile(r"(?<=\d\s)(?P<short>Gpt)(?=/[lL](?!\w))"), "Gigapartikel"),
+    (re.compile(r"(?<=\d\s)(?P<short>Tpt)(?=/[lL](?!\w))"), "Terapartikel"),
+    (
+        re.compile(
+            r"(?<=[;,]\s)(?P<short>a\.\s?A\.\s)(?=[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df]{2})"
+        ),
+        "anderer Ansicht ",
+    ),
+    (re.compile(r"\bBekl\.[^.;:!?]*\sder\s(?P<short>Kl\.)(?!\w)"), "Kl\u00e4ger"),
+    (re.compile(rf"{_NOMINATIVE}(?P<short>Bekl\.)(?!\w)"), "Beklagte"),
+    (re.compile(rf"{_NOMINATIVE}(?P<short>Kl\.)(?!\w)"), "Kl\u00e4ger"),
     (
         re.compile(rf"\b(?:[Ee]in|[Dd]er|[Dd]ieser)\s{_OF_AN_AGE}(?P<short>Pat\.){_WARD}"),
         "Patient",

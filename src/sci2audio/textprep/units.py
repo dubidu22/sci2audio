@@ -323,6 +323,14 @@ def _sides_of_a_thing(text: str, start: int, stop: int) -> bool:
 _AN_X = re.compile(r"(?<=[\d \u2033\"])[xX\u00d7](?=[ \d])")
 
 
+# the strength of a stock solution, "1\u00d7 PBS", "10x TBS buffer": the letter, no "times" (#3094)
+_STRENGTH = re.compile(
+    r"(?<![\w.,/-])\d{1,3}(?:\.\d)?[ \u00a0]?(?P<x>[xX\u00d7])[ \u00a0]"
+    r"(?=(?:PBST?|TBST?|SSCT?|SSPE|TAE|TBE|TE|HBSS|HBS|RIPA|Laemmli|MOPS|SYBR"
+    r"|(?:\w+[ \u00a0])?(?:buffer|master mix|loading dye))(?!\w))"
+)
+
+
 def _size_xs(text: str) -> set[int]:
     """Where an "x" or a times sign stands between the sides of a thing: English reads it "by"."""
     sizes = {match.start("x") for match in _GLUED_SIZE.finditer(text)}
@@ -1087,7 +1095,9 @@ def _found(text: str, table: _Table, editions: bool = False) -> Iterator[Reading
     words = table.words.words
     english = table.language == "en"
     sizes = _size_xs(text) if english else set()
+    strengths = {match.start("x") for match in _STRENGTH.finditer(text)} if english else set()
     letter_x = _letter_x(text, table, sizes, editions)
+    letter_x.update({x: "X" for x in strengths if text[x] in "xX"})
     if english:
         # a ratio by a number's glued x only where this step reads the x, as the numbers step
         # judges it: "5x86:1 mg" is "5 times 86 to 1 milligram" on both runs (#1850, #1875)
@@ -1149,7 +1159,8 @@ def _found(text: str, table: _Table, editions: bool = False) -> Iterator[Reading
         yield _reads(start, end, lead + table.by_form[match.group()].plural)
     for position, char in enumerate(text):
         if char == "\u00d7" and _single(text, position, "\u00d7"):
-            yield _symbol(text, position, _BY if position in sizes else words["times"])
+            said = _BY if position in sizes else "X" if position in strengths else words["times"]
+            yield _symbol(text, position, said)
         elif char == "\u2248" and _single(text, position, "\u2248"):
             yield _symbol(text, position, words["approximately"])
         elif char == MICRO_SIGN and not any(s <= position < e for s, e in units_found):
