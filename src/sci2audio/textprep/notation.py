@@ -1218,7 +1218,7 @@ _AFTER_OPERATOR = (
 )
 _BETWEEN = re.compile(
     # a letter's mark, loose or combined, stands between it and the sign ("x\u00af \u00f7 2", #2860)
-    r"(?:(?<=[\w)\]}\u27e9\u2032\u2033|\u2016\u2225\u22a4])"
+    r"(?:(?<=[\w)\]}\u27e9\u2032\u2033|\u2016\u2225\u22a4\u00d7])"
     r"|(?<=[^\W\d_][\u02c6\u00af\u02dc\u0302-\u0304\u0307]))\s?"
     r"(?P<sign>[\u2227\u2228\u2218\u00f7\u2272\u2273\u2243\u2245\u2295\u2297\u2299\u21a6\u27fc\u2254\u225c\u225d"
     r"\u227b\u227a\u2ab0\u2aaf\u227d\u227c]|:=(?!\s?\[))"

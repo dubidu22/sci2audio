@@ -1,0 +1,93 @@
+"""Formulas typed in plain text (#3038), beside the regression cases."""
+
+import pytest
+
+from sci2audio.core import BlockKind
+from sci2audio.testing import make_document, rebuilt_from_script
+from sci2audio.textprep import StepContext, run_steps, spoken_text
+
+
+def runs(text: str, language: str) -> tuple[str, str]:
+    """The text's first and second reading."""
+    document = make_document([(BlockKind.PARAGRAPH, text)], language)
+    context = StepContext(language)
+    first = run_steps(document, context, strict=True).script()
+    second = run_steps(rebuilt_from_script(document, first), context, strict=True).script()
+    return spoken_text(first), spoken_text(second)
+
+
+@pytest.mark.parametrize(
+    ("printed", "spoken"),
+    [
+        ("3*4", "3 times 4"),
+        ("10*100*5", "10 times 100 times 5"),
+        ("(a + b) * (c + d)", "(a + b) times (c + d)"),
+        ("x*y", "x times y"),
+        ("10**6", "10 to the power of 6"),
+        ("x**3", "x cubed"),
+        ("e^x", "e to the power of x"),
+        ("2^{n}", "2 to the power of n"),
+        ("e^(-t)", "e to the power of minus t"),
+        ("X^T y", "X transpose y"),
+        ("2^T", "2 to the power of T"),
+        ("(n+1)/2", "(n+1) over 2"),
+        ("2\u03c0/3", "2\u03c0 over 3"),
+        ("n/2, n/3", "n over 2, n over 3"),
+        ("1/x^2", "1 over x squared"),
+        ("d/dt", "d by d t"),
+        ("\u2202f/\u2202x", "partial f by partial x"),
+        ("5 +- 2", "5 plus or minus 2"),
+        ("a 1 x N matrix", "a 1 times N matrix"),
+        ("the n x n x n grid", "the n times n times n grid"),
+    ],
+)
+def test_a_formula_typed_in_plain_text_is_read(printed: str, spoken: str) -> None:
+    assert runs(printed, "en") == (spoken, spoken)
+
+
+@pytest.mark.parametrize(
+    "printed",
+    [
+        "HLA-A*02",
+        "2*x",
+        "the *x* axis",
+        "R^n",
+        "x^k",
+        "2^(n+1)",
+        "a^2/8",
+        "a**2/8",
+        "x/y plane",
+        "S/N",
+        "w/2 eggs",
+        "Unit A/2",
+        "Principles, 9/e",
+        "src/n/2",
+        "x/2/3",
+        "1/2n",
+        "x/2.5",
+        "1/T1",
+        "and/or",
+        "a letter x here",
+        "1/x-bar",
+    ],
+)
+def test_a_sign_with_another_meaning_stays_as_printed(printed: str) -> None:
+    assert runs(printed, "en") == (printed, printed)
+
+
+def test_a_star_of_a_legend_is_no_product() -> None:
+    assert runs("n = 5 * p < 0.05", "en")[0] == "n equals 5 * p less than 0.05"
+
+
+@pytest.mark.parametrize(
+    ("printed", "spoken"),
+    [
+        ("2^n", "2 hoch n"),
+        ("n/2", "n durch 2"),
+        ("dy/dx", "d y nach d x"),
+        ("A^T", "A transponiert"),
+        ("5 +/- 2", "5 plus minus 2"),
+    ],
+)
+def test_german_has_its_own_words(printed: str, spoken: str) -> None:
+    assert runs(printed, "de") == (spoken, spoken)

@@ -1027,6 +1027,8 @@ def test_the_abbreviations_step_assembles_no_unread_spans_and_maps_no_positions(
             # words only: an adjective's ending (#2665), month and Bible book names (#2669, #2668)
             # #3033: the boxes a Markdown block starts with, no removal and no position
             "sci2audio.textprep.boxes.boxes",
+            # #3038: the signs of formulas typed in plain text, no removal and no position
+            "sci2audio.textprep.plain_maths.plain_maths",
             "sci2audio.textprep.declension.declined",
             "sci2audio.textprep.months.month_readings",
             "sci2audio.textprep.verses.verses",

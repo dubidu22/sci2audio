@@ -1,0 +1,127 @@
+"""Formulas typed in plain text (#3038): "a * b", "x**2", "2^n", "A^T", "n/2", "dy/dx", "5 +/- 2"
+and "an m x n matrix". The voices are silent on "*", "^" and "/", so "n/2" was heard as "n two".
+
+Only a sign whose neighbours leave one meaning is read: a letter or a number on its own on each
+side. "HLA-A*02", "x/y plane", "S/N", "w/o", "x^k" (often the k-th step) and "R^n" stay as
+printed."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterator
+
+from sci2audio.textprep.notation import unit_follows
+from sci2audio.textprep.short_forms import ShortForm
+
+_WORDS = {
+    "en": {
+        **{"times": " times ", "over": " over ", "power": " to the power of ", "minus": "minus "},
+        **{
+            "transpose": " transpose",
+            "either": "plus or minus",
+            "by": " by ",
+            "partial": "partial",
+        },
+    },
+    "de": {
+        **{"times": " mal ", "over": " durch ", "power": " hoch ", "minus": "minus "},
+        **{"transpose": " transponiert", "either": "plus minus", "by": " nach ", "partial": "del"},
+    },
+}
+_SQUARES = {"en": {"2": " squared", "3": " cubed"}, "de": {"2": " Quadrat"}}
+
+_GREEK = "\u03b1-\u03c9"
+# no "w" ("w/2 eggs") nor "c", and of the capitals none that numbers a unit or a flu ("A/2")
+_DIVIDED = rf"(?:pi|[abdghkmnpqrtxyz{_GREEK}NLT])"
+_DIVISOR = rf"(?:[nkpqxyzrftNKT{_GREEK}]|(?<=\b1/)e)"  # but "Principles, 9/e" is an edition
+_NOT_IN_A_WORD = r"(?<![\w/.^*\\|\])}'\u2019-])"
+
+_TIMES = re.compile(
+    # "3 * 4", "3*4"; "a * b", "2 * (n + 1)"; but "5 * p < 0.05" is a legend's star
+    r"(?<![\w.,])(?<!(?<!\d)\*)\d+(?:[.,]\d+)?(?P<numbers>\s?\*\s?)(?=\d)"
+    r"|(?:(?<!\w)[^\W_]{1,2}|\d|[)\]])(?P<spaced>\s\*\s)"
+    r"(?!p\s?(?:[<=\u2264]|less|equals|kleiner|gleich))(?=[^\W\d_]{1,2}(?!\w)|\d|\()"
+    r"|(?<![\w*-])[a-zA-Z](?P<letters>\*)(?=[a-zA-Z](?![\w*]))"
+)
+_POWER = re.compile(
+    r"(?:(?<![\w^*.])(?P<letter>[a-zA-Z])|(?<![\w^*])\d+)"
+    r"(?P<power>\*\*(?P<sign>[\u2212-]?)(?P<exponent>\d{1,3}|[a-zA-Z]))(?![\w*^(/]|[.,]\d)"
+)
+_LETTER_POWER = re.compile(
+    r"(?:(?<![\w^*.,])(?:\d{1,3}|[aeqrxyz])|\))"
+    r"(?P<power>\^(?:\{(?P<braced>[\u2212-]?[a-zA-Z])\}|\((?P<paren>[\u2212-]?[a-zA-Z])\)"
+    r"|(?P<bare>[\u2212-]?[a-zA-Z])))(?![\w^({/]|[.,]\d|\s(?:squared|cubed|to\sthe\spower|Quadrat|hoch)\b)"
+)
+_TRANSPOSE = re.compile(r"(?:(?<![\w^*.])[A-Zuvwxyb]|[)\]])(?P<short>\^(?:T|\{T\}))(?![\w^({])")
+_OVER_A_NUMBER = re.compile(
+    rf"(?:{_NOT_IN_A_WORD}(?:\d{{0,2}}(?=\u03c0))?{_DIVIDED}|(?<=[\w)][)\]]))(?P<over>/)"
+    r"(?=(?:[2-9]|[1-9]\d{1,2})(?P<end>)(?![\w/%\u00b0^*(]|[.,:-]\d|,\s?(?:\.\.|\u2026)))"
+)
+_NUMBER_OVER = re.compile(
+    rf"(?<![\w/.,:^*\u2013-])\d{{1,2}}(?P<over>/)(?={_DIVISOR}(?!\w|[/(.]\S|-(?!noise|Rauschen)|\*))"
+)
+_LETTERS_OVER = re.compile(
+    rf"{_NOT_IN_A_WORD}(?:k(?=/[nN])|n(?=/[kNK])|K(?=/N)|p(?=/q))(?P<over>/)"
+)
+_DERIVATIVE = re.compile(
+    rf"(?<![\w/])(?P<d>[d\u2202])(?P<of>[a-zA-Z{_GREEK}]?)/(?P=d)(?P<by>[a-zA-Z{_GREEK}])(?![\w/])"
+)
+_PLUS_OR_MINUS = re.compile(
+    r"(?<![^\s(\[])(?P<short>\+/?[\u2212-])(?=\s?\d|\s(?:SD|SEM|SE|CI|[a-z](?!\w)))"
+)
+_ANY_SIGN = re.compile(r"[*^/]|\+[\u2212-]| x ")
+_THINGS = (
+    r"(?:matri(?:x|ces|zen)|arrays?|grids?|tables?|tensors?|identity|blocks?|sub-?matri(?:x|ces)"
+    r"|Matri(?:x|zen)|Tabellen?|Gitter|Einheitsmatrix)"
+)
+_SIDE = r"(?:[a-zA-Z]|\d{1,4})"
+_SIZE = re.compile(rf"(?<![\w.*/^-]){_SIDE}(?: x {_SIDE})+(?=[ -](?:[a-z]+ )?{_THINGS}(?!\w))")
+
+
+def plain_maths(text: str, language: str) -> list[ShortForm]:
+    """The signs of the formulas typed in `text`, in words, none over another."""
+    if not _ANY_SIGN.search(text):
+        return []
+    kept: list[ShortForm] = []
+    for form in sorted(_read(text, language)):
+        if not kept or kept[-1].end <= form.start:
+            kept.append(form)
+    return kept
+
+
+def _read(text: str, language: str) -> Iterator[ShortForm]:
+    words = _WORDS[language]
+    for match in _TIMES.finditer(text):
+        yield ShortForm(*match.span(match.lastgroup or 0), words["times"])
+    for match in _POWER.finditer(text):
+        square = _SQUARES[language].get(match["exponent"]) if match["letter"] else None
+        plain = words["power"] + words["minus"] * bool(match["sign"]) + match["exponent"]
+        yield ShortForm(*match.span("power"), plain if match["sign"] or not square else square)
+    for match in _LETTER_POWER.finditer(text):
+        exponent = match["braced"] or match["paren"] or match["bare"]
+        base, letter = match.group()[0], exponent[-1]
+        if not base.isdigit() and base not in "e)" and letter not in "nmp":
+            continue
+        if letter == "T" and not base.isdigit():
+            continue
+        minus = words["minus"] * (len(exponent) > 1)
+        yield ShortForm(*match.span("power"), words["power"] + minus + letter)
+    for match in _TRANSPOSE.finditer(text):
+        yield ShortForm(*match.span("short"), words["transpose"])
+    for match in _OVER_A_NUMBER.finditer(text):
+        if not unit_follows(text, match.end("end"), language):
+            yield ShortForm(*match.span("over"), words["over"])
+    for pattern in (_NUMBER_OVER, _LETTERS_OVER):
+        for match in pattern.finditer(text):
+            yield ShortForm(*match.span("over"), words["over"])
+    for match in _DERIVATIVE.finditer(text):
+        d = "d" if match["d"] == "d" else words["partial"]
+        of = f"{d} {match['of']}".strip()
+        yield ShortForm(*match.span(), f"{of}{words['by']}{d} {match['by']}")
+    for match in _PLUS_OR_MINUS.finditer(text):
+        glued = text[match.end() : match.end() + 1].isdigit()
+        yield ShortForm(*match.span("short"), words["either"] + " " * glued)
+    for match in _SIZE.finditer(text):
+        for sign in re.finditer(r" x ", match.group()):
+            at = match.start() + sign.start()
+            yield ShortForm(at, at + 3, words["times"])

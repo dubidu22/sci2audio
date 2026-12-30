@@ -15408,3 +15408,18 @@ blocks = [
 expected = [
     "Die Methode – wie andere – scheitert mit --help.",
 ]
+
+[[case]]
+id = "de-formulas-typed-in-plain-text"
+audit = 0
+issue = 3038
+language = "de"
+goal = "\"*\", \"**\", \"^\", \"/\" and \"+/-\" typed in a formula are said, where their neighbours leave one meaning (#3038)"
+blocks = [
+    { kind = "paragraph", text = "Es braucht 2^n Schritte, oder n/2, wenn a * b = 3*4 und x**2 gilt." },
+    { kind = "paragraph", text = "Mit dy/dx = e^{-x} fällt eine m x n-Matrix um 1/n auf 5,2 +/- 0,3 mm." },
+]
+expected = [
+    "Es braucht 2 hoch n Schritte, oder n durch 2, wenn a mal b gleich 3 mal 4 und x Quadrat gilt.",
+    "Mit d y nach d x gleich e hoch minus x fällt eine m mal n-Matrix um 1 durch n auf 5 Komma 2 plus minus 0 Komma 3 Millimeter.",
+]

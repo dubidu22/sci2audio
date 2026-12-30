@@ -13216,7 +13216,7 @@ expected = [
     "In CD8 minus cells and knock-out (minus minus) mice, Cl minus and SO₄ 2 minus fell.",
     "The Cl minus efflux follows Ca 2 plus dependent currents.",
     "An ER+/PR+/HER2 minus tumour, by its minus log10(p) value.",
-    "CD4- and CD8-positive cells, Cl-containing salts and a mean of 5 +/- 2 stay.",
+    "CD4- and CD8-positive cells, Cl-containing salts and a mean of 5 plus or minus 2 stay.",
 ]
 
 [[case]]
@@ -17135,6 +17135,7 @@ expected = [
 ]
 
 [[case]]
+<<<<<<< HEAD
 id = "en-name-after-a-prime-and-a-removed-citation"
 audit = 0
 issue = 3030
@@ -17145,4 +17146,22 @@ blocks = [
 ]
 expected = [
     "We follow R prime Smith here, and O'Neil (2019) there.",
+=======
+id = "en-formulas-typed-in-plain-text"
+audit = 0
+issue = 3038
+language = "en"
+goal = "\"*\", \"**\", \"^\", \"/\" and \"+/-\" typed in a formula are said, where their neighbours leave one meaning (#3038)"
+blocks = [
+    { kind = "paragraph", text = "The sum takes O(2^n) steps, or n/2 if a * b = 3*4 and x**2 < 10**-3." },
+    { kind = "paragraph", text = "With dy/dx = e^{-x}, the 1/f noise of an m x n matrix A^T falls by 1/n at π/2." },
+    { kind = "paragraph", text = "The mean was 5.2 +/- 0.3 mm (+/- SD), +/-5% in all." },
+    { kind = "paragraph", text = "HLA-A*02, the x/y plane, S/N, A/2, w/o, 9/e, 1/2n, x^k and a**2/8 stay; 5 * p < 0.05." },
+]
+expected = [
+    "The sum takes O(2 to the power of n) steps, or n over 2 if a times b equals 3 times 4 and x squared less than 10 to the power of minus 3.",
+    "With d y by d x equals e to the power of minus x, the 1 over f noise of an m times n matrix A transpose falls by 1 over n at π over 2.",
+    "The mean was 5.2 plus or minus 0.3 millimetres (plus or minus SD), plus or minus 5% in all.",
+    "HLA-A*02, the x/y plane, S/N, A/2, w/o, 9/e, 1/2n, x^k and a**2/8 stay; 5 * p less than 0.05.",
+>>>>>>> 1953d48 (textprep: formulas typed in plain text are said with their signs ("n/2", "2^n", "a * b", "5 +/- 2") (#3038))
 ]

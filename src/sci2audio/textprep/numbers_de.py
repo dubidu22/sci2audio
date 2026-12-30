@@ -1406,6 +1406,8 @@ _ABBREVIATED_NOUNS = _abbreviated_nouns() | {
     "Kl": "Klasse",
     "Jgst": "Jahrgangsstufe",
 }
+# those nouns as `_stops_as_read` puts them before a second full stop: "Jht" for "Jh.."
+_STOP_TAKEN = {short + noun[-1]: noun for short, noun in _ABBREVIATED_NOUNS.items()}
 # "13 Uhr 30. Jahr" is a second run of "13:30. Jahr": the number after "Uhr" is the minutes.
 # Not after a clock time's own "Uhr" ("13:30 Uhr 3. Mai", any space between): there "3." is
 # a day, read as a second run reads it after "13 Uhr 30" (#557, #593)
@@ -2149,6 +2151,8 @@ def _ordinals(
         ahead = None  # where the digits of an ordinal read right after this one start
         if following is not None:
             noun, noun_dot = following["word"], bool(following["dot"])
+            if noun in _STOP_TAKEN:  # "3. Jh..45" is "3. Jht.45" here (`_stops_as_read`)
+                noun, noun_dot = _STOP_TAKEN[noun], False
         else:
             # "am 3. < 1" is "am 3. kleiner als 1" after the first run, whose "3." a second
             # run reads "dritten"; a sign the statistics step leaves is no word (#970)
