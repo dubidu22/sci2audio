@@ -14,6 +14,7 @@ from functools import cache
 from itertools import pairwise
 from typing import NamedTuple
 
+from sci2audio.textprep import classics
 from sci2audio.textprep.declension import declined
 from sci2audio.textprep.notation import roman_value
 from sci2audio.textprep.printed_ways import printed_ways, without_spaces
@@ -338,6 +339,12 @@ _A_WORD_OF_IT = (
     r"(?P<short>{name}\.)(?=\s(?!(?:and|or|of|is|was|by|in|at|to|from|long|north|south)(?!\w))[a-z])"
 )
 _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
+    # medicine, manuscripts and calendars (#3027)
+    (re.compile(r"\b(?:[Ii]n|of)\s\d+/\d+\s(?P<short>pts)(?!\w)"), "patients"),
+    (re.compile(r"\b[Tt]he\s(?P<short>(?:MS|ms)\.)(?=\s\((?:fols?|ff?|p|pp)\.)"), "manuscript"),
+    (re.compile(r"\b1[4-9]\d\d\s\((?P<short>O\.\s?S\.)(?=[),;])"), "Old Style"),
+    (re.compile(r"\b1[4-9]\d\d\s\((?P<short>N\.\s?S\.)(?=[),;])"), "New Style"),
+    (re.compile(r"\d\s?[ck]?m\s(?P<short>b\.\s?s\.\s?f\.)(?!\w)"), "below the sea floor"),
     # law, finance and engineering (#3026)
     (re.compile(r"(?<![\w.])(?P<short>Pub\.\s?L\.)(?=\s(?:No\.\s)?\d{2,3}-\d)"), "Public Law"),
     (re.compile(r"(?<![\w.])(?P<short>P\.\s?L\.)(?=\s(?:No\.\s)?\d{2,3}-\d)"), "Public Law"),
@@ -2055,7 +2062,60 @@ _TENSES = (
     ("Perf", "Perfekt"),
     ("Fut", "Futur"),
 )
+_OF_A_MAN = (
+    r"\b(?:[Dd]er|[Dd]e[nm]|[Ii]m|[Vv]om|[Zz]um|[Bb]eim|[Ee]in|[Ee]ine[nm]|[Aa]m|[Dd]iese[rnm]"
+    r"|[Aa]nderen)\s"
+)
+_WHO_PRINTS = "(?:Wissensch|Akadem|Univers|Autor|Buch|Kunst|Zeitschr|Nation)"
 _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
+    # medicine, manuscripts and calendars (#3027)
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>art\.\s)(?=(?:Hypertonie|Hypertension|Hypotonie|Verschluss|Embolie|Thrombose|Blut|Druck)[a-z]*)"
+        ),
+        "arterielle ",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>ven\.\s)(?=(?:Thrombose|Embolie|Insuffizienz|Thromboembolie)[a-z]*)"
+        ),
+        "ven\u00f6se ",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>(?:Leuk|Leuko)\.)(?=\s\d)"), "Leukozyten"),
+    (re.compile(r"(?<![\w.])(?P<short>(?:Thr|Thrombo)\.)(?=\s\d)"), "Thrombozyten"),
+    (re.compile(r"(?<=\d\s)(?P<short>Tg\.)(?=\s[a-z\u00e4\u00f6\u00fc]|[,;)])"), "Tage"),
+    (
+        re.compile(r"\b(?:wurde|wurden|wird|werden|und|,)\s(?P<short>zentrif\.)(?!\w)"),
+        "zentrifugiert",
+    ),
+    (
+        re.compile(r"(?:-mal|\bmal|fach|\bwurden?|\bnicht)\s(?P<short>wiederh\.)(?!\w)"),
+        "wiederholt",
+    ),
+    (re.compile(r"\b1[4-9]\d\d,?\s\(?(?P<short>a\.\s?St\.)(?!\w)"), "alten Stils"),
+    (re.compile(r"\b1[4-9]\d\d,?\s\(?(?P<short>n\.\s?St\.)(?!\w)"), "neuen Stils"),
+    (re.compile(r"\b[Dd]ie\s(?P<short>Hs\.)(?=\s\((?:Bl|fol|S)\.)"), "Handschrift"),
+    (
+        re.compile(
+            r"\b(?:[Dd](?:ie|er|en|iese[rn]?)|\d)\s(?P<short>Hss\.\s)(?=[A-Z](?:,|\s(?:und|bis|sowie)))"
+        ),
+        "Handschriften ",
+    ),
+    # the course of an illness or a day, else the publisher
+    (re.compile(r"\b[Ii]m\sweiteren\s(?P<short>Verl\.)(?!\w)"), "Verlauf"),
+    (
+        re.compile(
+            rf"{_OF_A_MAN}(?P<short>Verl\.)(?=\s(?:de[rs]|dieser|einer|eines|von)\s(?!{_WHO_PRINTS}))"
+        ),
+        "Verlauf",
+    ),
+    (
+        re.compile(
+            rf"{_OF_A_MAN}(?P<short>Verl\.)(?=\s[a-z\u00e4\u00f6\u00fc(]|[,;)])"
+            rf"(?!\s(?:de[rs]|dieser|einer|eines|von)\s(?!{_WHO_PRINTS}))"
+        ),
+        "Verlag",
+    ),
     # law, housing, places and engineering (#3026)
     (re.compile(r"(?<=\d\.\s)(?P<short>Ps\.\s)(?=(?:Sg|Pl)\.|Singular|Plural)"), "Person "),
     (re.compile(r"\d\.\sPs\.\s(?P<short>Sg\.)(?!\w)"), "Singular"),
@@ -2436,7 +2496,12 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
     ),
     (re.compile(r"\b[Dd](?:ie|er|iese[rn]?)\s(?P<short>Hs\.)(?=\s[a-z])"), "Handschrift"),
     (re.compile(r"\b[Dd](?:ie|er|iese[rn]?)\s(?P<short>Hs\.\s)(?=Cod\.)"), "Handschrift "),
-    (re.compile(r"\b(?:[Dd](?:ie|er|en|iese[rn]?)|\d)\s(?P<short>Hss\.)(?!\w)"), "Handschriften"),
+    (
+        re.compile(
+            r"\b(?:[Dd](?:ie|er|en|iese[rn]?)|\d)\s(?P<short>Hss\.)(?!\w|\s[A-Z](?:,|\s(?:und|bis|sowie)))"
+        ),
+        "Handschriften",
+    ),
     # music and ball games (#2975)
     (
         re.compile(
@@ -2936,7 +3001,6 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
             ("Stellv", "Stellvertreter"),
             ("Sekr", "Sekret\u00e4r"),
             ("Zeitr", "Zeitraum"),
-            ("Verl", "Verlag"),
             ("Schriftst", "Schriftsteller"),
         )
     ),
@@ -4739,7 +4803,10 @@ def _bynames(text: str) -> Iterator[ShortForm]:
 @cache
 def _lettered(rules: str) -> tuple[tuple[tuple[str, ...], re.Pattern[str], str], ...]:
     """The rules of a table, each with the ways its short form can be printed."""
-    table = {"en": _ENGLISH, "de": _GERMAN, "before the list": _BEFORE_THE_LIST}[rules]
+    table = {
+        **{"en": _ENGLISH, "de": _GERMAN, "before the list": _BEFORE_THE_LIST},
+        **{"classics en": classics.names("en"), "classics de": classics.names("de")},
+    }[rules]
     return tuple((printed_ways(pattern), pattern, words) for pattern, words in table)
 
 
@@ -4817,12 +4884,34 @@ def _apart(found: list[ShortForm]) -> Iterator[ShortForm]:
             end = form.end
 
 
+# "Resp. rate was 16/min", no "respectively" (#3027)
+_BREATHS = re.compile(
+    r"(?<![\w.])(?P<short>[Rr]esp\.)(?=\s(?:rate|failure|distress|tract|infection|system|depression|symptoms|acidosis|alkalosis)s?(?!\w))"
+)
+
+
 def certain_forms(text: str, language: str) -> Iterator[ShortForm]:
     """The short forms read before the word list's own reading of them, in text order."""
+    if language not in ("en", "de"):
+        return
+    ancient = [
+        ShortForm(*match.span("short"), words)
+        for match, words in _matches(f"classics {language}", text)
+    ]
     if language == "en":
-        for match in _APPROXIMATE.finditer(text):
-            words = "Approximate" if match["short"][0] == "A" else "approximate"
-            yield ShortForm(*match.span("short"), words)
+        ancient += [
+            ShortForm(
+                *match.span("short"), "Approximate" if match["short"][0] == "A" else "approximate"
+            )
+            for match in _APPROXIMATE.finditer(text)
+        ]
+        ancient += [
+            ShortForm(
+                *match.span("short"), "Respiratory" if match["short"][0] == "R" else "respiratory"
+            )
+            for match in _BREATHS.finditer(text)
+        ]
+        yield from _apart(ancient)
     if language == "de":
         not_significant = (match.span("short") for match in _NOT_SIGNIFICANT.finditer(text))
         found = [
@@ -4885,7 +4974,7 @@ def certain_forms(text: str, language: str) -> Iterator[ShortForm]:
             ShortForm(*match.span("short"), words)
             for match, words in _matches("before the list", text)
         )
-        yield from _apart(found)
+        yield from _apart(found + ancient)
 
 
 # "428-348 BC": the years before an era count down, so nothing else reads their hyphen (#2826)
@@ -5136,7 +5225,8 @@ def _unit_stop() -> re.Pattern[str]:
     # ... before a comma, and before any noun after a hyphen: "10-yr. Treasuries" (#2941);
     # before a bracket that ends inside the sentence, and in a rate: "850 mm/yr. in" (#2954)
     return re.compile(
-        rf"(?:(?:(?<=\d)[\s-]?|(?<=\d/))(?:{names})(?=\.(?:\)?\s[a-z]|[,;]))"
+        rf"(?:(?:(?<=\d)[\s-]?|(?<=\d/))(?:{names})(?=\.(?:\)?\s[a-z]|[,;]"
+        r"|\s\((?:[a-z][^()]{0,60}|(?:IQR|SD|SE|CI|95)[^()]{0,60})\)(?:[.,;]|\s[a-z])))"
         rf"|(?<=[A-Za-z\u00b2\u00b3]/)(?:{names}|dec|[smhd])(?=\.\s[a-z])"
         r"|(?<=\d)\s?(?:[br]pm|kts?)(?=\.\s[a-z])"
         r"|(?<=\d)\sm(?=\.\s(?:long|wide|high|tall|deep|thick|away|across|above|below)\b)"

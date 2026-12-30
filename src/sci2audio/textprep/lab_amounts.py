@@ -174,8 +174,10 @@ _LONE_POWER = re.compile(
 # "aged at 540 \u00b0C/4 h", "a 5 V/2 A supply" (#2986)
 _FOR_A_TIME = re.compile(
     r"(?<=\d[ \u00a0]\u00b0C)(?P<all>[ \u00a0]?/[ \u00a0]?(?P<n>\d+(?:[.,]\d+)?)"
-    r"[ \u00a0]?(?P<unit>h|min))(?![\w/])"
+    r"[ \u00a0]?(?P<unit>h|min|s))(?![\w/])"
 )
+# blood cells: "150 K/\u00b5L", no kelvin (#3027)
+_CELLS = re.compile(r"(?<=\d)(?P<all>[ \u00a0]?(?P<many>[KkM])/(?:[\u00b5\u03bcu][lL]))(?![\w/^])")
 _VOLTS_AMPERES = re.compile(
     r"(?<=\d[ \u00a0]V)(?P<all>[ \u00a0]?/[ \u00a0]?(?P<n>\d+(?:[.,]\d+)?)"
     r"[ \u00a0]?(?P<unit>m?A))(?![\w/])"
@@ -183,11 +185,11 @@ _VOLTS_AMPERES = re.compile(
 _A_NUMBER_OF_VOLTS = re.compile(r"(?<!\w)[Aa]n?[ \u00a0][\d.,]+[ \u00a0]V\Z")
 _BESIDE = {
     "en": {
-        **{"h": ("hour", "hours"), "min": ("minute", "minutes")},
+        **{"h": ("hour", "hours"), "min": ("minute", "minutes"), "s": ("second", "seconds")},
         **{"A": ("ampere", "amperes"), "mA": ("milliampere", "milliamperes")},
     },
     "de": {
-        **{"h": ("Stunde", "Stunden"), "min": ("Minute", "Minuten")},
+        **{"h": ("Stunde", "Stunden"), "min": ("Minute", "Minuten"), "s": ("Sekunde", "Sekunden")},
         **{"A": ("Ampere", "Ampere"), "mA": ("Milliampere", "Milliampere")},
     },
 }
@@ -259,6 +261,13 @@ def _everyday(text: str, language: str) -> Iterator[Candidate]:
         yield _read(match, "all", "pro 100 Kilometer" if german else "per 100 kilometres")
     for match in _AT_HUMIDITY.finditer(text):
         yield _read(match, "all", f"bei {match['n']} Prozent" if german else f"at {match['n']}%")
+    for match in _CELLS.finditer(text):
+        thousand = match["many"] in "Kk"
+        if german:
+            words = f"{'Tausend' if thousand else 'Millionen'} pro Mikroliter"
+        else:
+            words = f"{'thousand' if thousand else 'million'} per microlitre"
+        yield _read(match, "all", words)
     yield from _emissions(text, language)
     for match in _LONE_POWER.finditer(text):
         exponent = match["low"] or match["molar"] or match["hyphen"]

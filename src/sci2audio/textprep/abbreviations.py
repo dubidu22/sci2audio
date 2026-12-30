@@ -408,6 +408,8 @@ def _short_forms(
     for start, end, words in forms:
         printed = text[start:end]
         ends = _ends_sentence(text, end, any_capital) and not _ERA.match(text, end)
+        if ends and _BRACKET_INSIDE.match(text, end):
+            ends = False
         if words in _BEFORE_A_NOUN:
             ends = not text[end:].strip() or opens_sentence(text, end, "de")
         if words and printed.endswith(".") and ends and words not in _GOES_ON:
@@ -423,6 +425,12 @@ def _short_forms(
         )
 
 
+# "der Verl. (K\u00f6ln) druckte", "12 mo. (IQR 6\u201318).": the sentence goes on past the bracket,
+# or ends after it. A bracket with a source may be removed: its number, year or link (#3027)
+_BRACKET_INSIDE = re.compile(
+    r"\s\((?!\s?[\d,;\s\u2013-]+\)|[^()]*(?:\d{4}|https?:|www\.|\bdoi))"
+    r"[^()]{1,80}\)(?:[.,;:]|\s[a-z\u00e4\u00f6\u00fc\u00df])"
+)
 _AROUND = 96  # how far a rule reads on past a citation: more than any form and what follows
 
 

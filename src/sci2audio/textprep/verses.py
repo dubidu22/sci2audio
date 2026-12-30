@@ -13,6 +13,8 @@ from collections.abc import Iterator
 from functools import cache
 from typing import NamedTuple
 
+from sci2audio.textprep.classics import places
+
 _SHORT = {
     "en": {
         **{"Gen": "Genesis", "Exod": "Exodus", "Lev": "Leviticus", "Deut": "Deuteronomy"},
@@ -121,9 +123,21 @@ def _pattern(language: str) -> re.Pattern[str]:
     )
 
 
+@cache
+def _in_a_classic(language: str) -> re.Pattern[str]:
+    pair = r"[1-9]\d{0,2}[.,:][1-9]\d{0,3}"
+    return re.compile(
+        rf"(?<![\w.])(?:{places(language)})\s(?P<first>{pair})"
+        rf"(?:\s?[\u2013-]\s?(?P<second>{pair}))?(?![\d%:]|[.,]\d)"
+    )
+
+
 def verses(text: str, language: str) -> Iterator[Verse]:
     if language not in _SHORT:
         return
+    for match in _in_a_classic(language).finditer(text):  # "Hom. Il. 1.1" (#3027)
+        second = (match.span("second"),) if match["second"] else ()
+        yield Verse((-1, -1), "", (match.span("first"), *second))
     names = _SHORT[language] | _PARTS[language] | _DOTTED[language]
     for match in _pattern(language).finditer(text):
         kinds = ("short", "dotted", "referred", "ranged", "part")
@@ -137,5 +151,5 @@ def verses(text: str, language: str) -> Iterator[Verse]:
 
 
 def read_pair(printed: str) -> str:
-    """ "3:16" or "3,16" as chapter and verse."""
-    return re.sub(r"[:,]", ", ", printed)
+    """ "3:16", "3,16" or "1.1" as chapter and verse."""
+    return re.sub(r"[:,.]", ", ", printed)

@@ -21,7 +21,12 @@ _PIXELS_PER = re.compile(
 )  # "96 px/cm" (#2982)
 # the voice says "two zero one"; "1.2.3-4" is left, its parts are no plain numbers
 _VERSION = re.compile(r"(?i:\bversion|\bver\.|\brelease) (?P<n>\d+(?:\.\d+){2,3})(?![\w-]|\.\w)")
-_V = re.compile(r"(?<![\w.\-/])v(?P<n>\d+(?:\.\d+){1,3})(?![\w-]|\.\w)")
+_V = re.compile(r"(?<![\w.\-/])(?P<all>v(?P<n>\d+(?:\.\d+){1,3}))(?![\w-]|\.\w)")
+# "SPSS v. 25.0", but "Roe v. 5 others" (#3027)
+_V_OF_A_PROGRAM = re.compile(
+    r"\b(?:SPSS|Stata|STATA|R|SAS|MATLAB|Matlab|Python|ImageJ|Prism|Fiji|QGIS|ArcGIS|NVivo)\s"
+    r"(?P<all>[Vv]\.\s?(?P<n>\d+(?:\.\d+){0,3}))(?![\w-]|\.\w)"
+)
 # a program's version, whose points are said too (#2740)
 _PROGRAM = re.compile(
     r"(?<![\w.\-/])(?:Python|R|SPSS|MATLAB|Matlab|Stata|SAS|Julia|Java|PyTorch|TensorFlow|Keras|NumPy"
@@ -97,19 +102,32 @@ _FLOWS = {
 }  # fmt: skip
 _JOINT = "[ \u00a0\u00b7\u22c5*]?"
 _AREAS = {
+    # "5 t ha\u207b\u00b9 a\u207b\u00b9": before the hectare alone (#3027)
+    "haa": r"(?:/ha|[ \u00a0\u00b7]ha(?:\u207b\u00b9|[-\u2212]1))"
+    r"(?:/a|[ \u00a0\u00b7]a(?:\u207b\u00b9|[-\u2212]1))"
+    rf"|/\(ha{_JOINT}a\)",
     "ha": r"/ha|[ \u00a0\u00b7]ha(?:\u207b\u00b9|[-\u2212]1)",
     "a": r"/a",
     "m2a": rf"/(?:m\u00b2{_JOINT}a|\(m\u00b2{_JOINT}a\))",
     "m2K": rf"/(?:m\u00b2{_JOINT}K|\(m\u00b2{_JOINT}K\))",
     "mK": rf"/(?:\(m{_JOINT}K\)|m{_JOINT}K)",
 }
-_BEARS = {"ha": "t Mg dt kg g", "a": "t kWh MWh mm", "m2a": "kWh kg", "m2K": "W", "mK": "W"}
+_BEARS = {
+    "haa": "t Mg dt kg g",
+    "ha": "t Mg dt kg g",
+    "a": "t kWh MWh mm",
+    "m2a": "kWh kg",
+    "m2K": "W",
+    "mK": "W",
+}
 _AREA_WORDS = {
     "en": {
+        "haa": "per hectare per year",
         "ha": "per hectare", "a": "per year", "m2a": "per square {metre} per year",
         "m2K": "per square {metre} per kelvin", "mK": "per {metre} per kelvin",
     },
     "de": {
+        "haa": "pro Hektar pro Jahr",
         "ha": "pro Hektar", "a": "pro Jahr", "m2a": "pro Quadratmeter und Jahr",
         "m2K": "pro Quadratmeter und Kelvin", "mK": "pro Meter und Kelvin",
     },
@@ -189,7 +207,7 @@ def primes_read(text: str, language: str) -> Iterator[Candidate]:
         yield from _points(match, "Punkt" if language == "de" else "point")
     if language != "en":
         return
-    for match in _V.finditer(text):
+    for match in (*_V.finditer(text), *_V_OF_A_PROGRAM.finditer(text)):
         parts = match["n"].split(".")
         # as a second run reads "version 2.0" and "version 0.10", with its zeros
         if len(parts) > 2 or (parts[0] != "0" and parts[-1].endswith("0")):
@@ -199,7 +217,9 @@ def primes_read(text: str, language: str) -> Iterator[Candidate]:
         else:
             number = match["n"]
         yield Candidate(
-            *match.span(), f"version {number}", f'"{match[0]}" read as "version {number}"'
+            *match.span("all"),
+            f"version {number}",
+            f'"{match["all"]}" read as "version {number}"',
         )
     for match in _VERSION.finditer(text):
         yield from _points(match, "point")

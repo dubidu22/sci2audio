@@ -15321,3 +15321,28 @@ expected = [
     "Der Zins stieg um 25 Basispunkte auf 3 Prozent. Das Fragment hatte 25 Bp. Länge.",
     "Ein Stab mit 12 Millimeter Durchmesser wurde benutzt.",
 ]
+
+[[case]]
+id = "de-classics-courses-and-yields"
+audit = 0
+issue = 3027
+language = "de"
+goal = "An ancient author and work are read by name with book and verse, a course is no publisher, and a yield per hectare and year is read whole (#3027)"
+blocks = [
+    { kind = "paragraph", text = "Vgl. Pl. Resp. 514a und Platon, Resp. 520a. Männer resp. Frauen kamen." },
+    { kind = "paragraph", text = "Hom. Il. 1,1–7, Verg. Aen. 1,1 und Ov. met. 1,5 sowie Hdt. 1,1, Thuk. 2,37 und Cic. off. 1,20 werden zitiert." },
+    { kind = "paragraph", text = "Der Verl. der Krankheit war mild, im Verl. des Tages auch. Der Verl. (Köln) druckte es." },
+    { kind = "paragraph", text = "Der Ertrag lag bei 5 t ha−1 a−1 und 3 kg ha⁻¹ a⁻¹, danach bei 4 t/ha/a und 6 t ha−1." },
+    { kind = "paragraph", text = "Die Hss. B und C stammen aus Köln. Die Hs. (Bl. 12r) fehlt." },
+    { kind = "paragraph", text = "Die art. Hypertonie und die ven. Thrombose bestanden 10 Tg. lang. Leuk. 12,3/nl, Thr. 150/nl." },
+    { kind = "paragraph", text = "Die Proben wurden zentrif. und 3-mal wiederh., bei 95 °C/30 s. Er starb am 12. Okt. 1492 a. St. in Rom." },
+]
+expected = [
+    "Vergleiche Platon, Politeia 514a und Platon, Politeia 520a. Männer respektive Frauen kamen.",
+    "Homer, Ilias 1, 1 bis 7, Vergil, Aeneis 1, 1 und Ovid, Metamorphosen 1, 5 sowie Herodot 1, 1, Thukydides 2, 37 und Cicero, De officiis 1, 20 werden zitiert.",
+    "Der Verlauf der Krankheit war mild, im Verlauf des Tages auch. Der Verlag (Köln) druckte es.",
+    "Der Ertrag lag bei 5 Tonnen pro Hektar pro Jahr und 3 Kilogramm pro Hektar pro Jahr, danach bei 4 Tonnen pro Hektar pro Jahr und 6 Tonnen pro Hektar.",
+    "Die Handschriften B und C stammen aus Köln. Die Handschrift (Blatt 12r) fehlt.",
+    "Die arterielle Hypertonie und die venöse Thrombose bestanden 10 Tage lang. Leukozyten 12 Komma 3 pro Nanoliter, Thrombozyten 150 pro Nanoliter.",
+    "Die Proben wurden zentrifugiert und 3-mal wiederholt, bei 95 Grad Celsius, 30 Sekunden. Er starb am zwölften Oktober 14 hundert 92 alten Stils in Rom.",
+]
