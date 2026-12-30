@@ -283,6 +283,8 @@ CERTAIN_GERMAN: tuple[Rule, ...] = (
 # a home to let: "KM", "NK" and "MM" mean other things elsewhere
 _HOME = re.compile(
     r"\b(?:Whg\.?|\w*[Ww]ohnung|Zi\.|\w*[Zz]immer|Kaltmiete|Warmmiete|Kaution|Miete)(?!\w)"
+    # "KM 850 \u20ac, NK 150 \u20ac" (#3113)
+    r"|(?<![\w-])KM\s\d[\d.,]*\s?(?:\u20ac|Euro),?\s(?:\+\s)?NK(?!\w)"
     r"|\d\sMM\sKt(?!\w)"
 )
 _RENT = re.compile(

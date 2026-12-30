@@ -16809,3 +16809,48 @@ expected = [
     "Öl kostet 80 Dollar pro Barrel.",
     "Der Club hat 34 Spiele, 78 Punkte.",
 ]
+
+[[case]]
+id = "de-formulare-briefe-und-kleinanzeigen"
+audit = 0
+issue = 3113
+language = "de"
+goal = "Kurzformen eines Formulars, eines Briefs und einer Anzeige werden gelesen, wo das Wort oder die Zahl daneben sie festlegt; 'Miete 03/24' ist der Monat"
+blocks = [
+    { kind = "paragraph", text = "Geb.-Dat.: 3.4.1980." },
+    { kind = "paragraph", text = "Verw.-Zweck: Miete 03/24." },
+    { kind = "paragraph", text = "Fam.-Stand: verh., 2 Kd." },
+    { kind = "paragraph", text = "Staatsangeh.: dt." },
+    { kind = "paragraph", text = "Mitgl.-Nr. 12345." },
+    { kind = "paragraph", text = "100 g enth. 5 g Fett u. 10 g KH." },
+    { kind = "paragraph", text = "Whg., 3 Zi., Kü., Bad, Blk., 75 m²." },
+    { kind = "paragraph", text = "KM 850 €, NK 150 €, KT 3 MM." },
+    { kind = "paragraph", text = "Mo.-Fr. 9-17 Uhr, Sa. n. V." },
+    { kind = "paragraph", text = "Hbf., Ausg. Süd, dann re." },
+    { kind = "paragraph", text = "Postf. 12 34, 53113 Bonn." },
+    { kind = "paragraph", text = "Betr.: Ihr Schr. v. 3. April." },
+    { kind = "paragraph", text = "Anl.: 2 Formulare." },
+    { kind = "paragraph", text = "Mit frdl. Grüßen, i. A. Müller." },
+    { kind = "paragraph", text = "Lief. frei Haus ab 50 €." },
+    { kind = "paragraph", text = "Größe M, Fb. blau." },
+    { kind = "paragraph", text = "Brennwert: 450 kcal/1.884 kJ pro Port." },
+]
+expected = [
+    "Geburtsdatum: dritter April 19 hundert 80.",
+    "Verwendungszweck: Miete März 2024.",
+    "Familienstand: verheiratet, 2 Kinder.",
+    "Staatsangehörigkeit: deutsch.",
+    "Mitgliedsnummer 12345.",
+    "100 Gramm enthalten 5 Gramm Fett und 10 Gramm Kohlenhydrate.",
+    "Wohnung, 3 Zimmer, Küche, Bad, Balkon, 75 Quadratmeter.",
+    "Kaltmiete 850 Euro, Nebenkosten 150 Euro, Kaution 3 Monatsmieten.",
+    "Montag bis Freitag 9 bis 17 Uhr, Samstag nach Vereinbarung.",
+    "Hauptbahnhof, Ausgang Süd, dann rechts.",
+    "Postfach 12 34, 53113 Bonn.",
+    "Betreff: Ihr Schreiben vom dritten April.",
+    "Anlagen: 2 Formulare.",
+    "Mit freundlichen Grüßen, im Auftrag Müller.",
+    "Lieferung frei Haus ab 50 Euro.",
+    "Größe M, Farbe blau.",
+    "Brennwert: 450 Kilokalorien, 1884 Kilojoule pro Portion.",
+]

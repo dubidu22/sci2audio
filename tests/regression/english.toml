@@ -18922,3 +18922,48 @@ expected = [
     "1 bedroom apartment, $900 per month + utilities.",
     "References required.",
 ]
+
+[[case]]
+id = "forms-letters-and-small-ads"
+audit = 0
+issue = 3113
+language = "en"
+goal = "The short forms of an advert, a form and a letter are read where the word or number beside them names the thing; 'exp.' before a date is 'expires', no experiment"
+blocks = [
+    { kind = "paragraph", text = "Offer exp. 12/31/24." },
+    { kind = "paragraph", text = "Dear Sir/Madam, thank you." },
+    { kind = "paragraph", text = "Avail. now. No pets." },
+    { kind = "paragraph", text = "Rent $1,200/mo incl. utils." },
+    { kind = "paragraph", text = "Call btwn 9 and 5." },
+    { kind = "paragraph", text = "Qty.: 3 items." },
+    { kind = "paragraph", text = "Reg. $49.99, now $39.99." },
+    { kind = "paragraph", text = "Reg. No. 123 applies." },
+    { kind = "paragraph", text = "Min. order $25; max. 3 per cust." },
+    { kind = "paragraph", text = "See pp. 12-15 and chs. 3-5." },
+    { kind = "paragraph", text = "Elev. 5,280 ft." },
+    { kind = "paragraph", text = "Pop. 12,345 (2020 est.)." },
+    { kind = "paragraph", text = "Est. delivery: Mon., Mar. 4." },
+    { kind = "paragraph", text = "Ht. 5'11\", Wt. 170 lbs." },
+    { kind = "paragraph", text = "The mtg. is Tues. @ 3pm." },
+    { kind = "paragraph", text = "She is Asst. Mgr., Mktg. Dept." },
+    { kind = "paragraph", text = "Thank you for your ltr. of May 3." },
+]
+expected = [
+    "Offer expires 12/31/24.",
+    "Dear Sir or Madam, thank you.",
+    "Available now. No pets.",
+    "Rent $1,200 per month including utilities.",
+    "Call between 9 and 5.",
+    "Quantity: 3 items.",
+    "Regular $49.99, now $39.99.",
+    "Registration No. 123 applies.",
+    "Minimum order $25; maximum 3 per customer.",
+    "See pages 12 to 15 and chapters 3 to 5.",
+    "Elevation 5,280 feet.",
+    "Population 12,345 (2020 estimate).",
+    "Estimated delivery: Monday, March 4.",
+    "Height 5 feet 11 inches, Weight 170 pounds.",
+    "The meeting is Tuesday at 3pm.",
+    "She is Assistant Manager, Marketing Department.",
+    "Thank you for your letter of May 3.",
+]

@@ -83,7 +83,7 @@ _LAST_MONTH = {
     ),
     "de": re.compile(
         r"(?<!\w)(?:HU(?:/AU|\s(?:und|u\.|\+)\sAU)?|AU|T\u00dcV|EZ|Erstzulassung|MHD|Bj\.|Baujahr"
-        r"|[Hh]altbar|[Gg]\u00fcltig)(?:\s(?:neu|bis|bis\sEnde|ca\.))?:?\s"
+        r"|[Hh]altbar|[Gg]\u00fcltig|Miete|Gehalt|Abrechnung|Lohn)(?:\s(?:neu|bis|bis\sEnde|ca\.))?:?\s"
         r"(?P<all>(?P<m>0?[1-9]|1[0-2])/(?P<y>(?:19|20)?\d\d))(?![\w/-]|[.,]\d)"
     ),
 }

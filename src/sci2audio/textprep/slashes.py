@@ -89,7 +89,7 @@ WORDS = {
         either="or",
         opposites=frozenset({
             frozenset({"yes", "no"}), frozenset({"true", "false"}), frozenset({"pass", "fail"}),
-            frozenset({"on", "off"}), frozenset({"present", "absent"}),
+            frozenset({"on", "off"}), frozenset({"present", "absent"}), frozenset({"sir", "madam"}),
             # one person, of whom one pronoun holds (#2761)
             frozenset({"he", "she"}), frozenset({"his", "her"}), frozenset({"him", "her"}),
             frozenset({"his", "hers"}), frozenset({"himself", "herself"}),

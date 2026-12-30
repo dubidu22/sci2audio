@@ -719,7 +719,10 @@ _COUNT_LETTER = r"(?<![\w′'])[Nn]\s*(?:=|{equals})\s*\Z"
 # a letter after the number does not stop these: "1.234x" and "1.234Å" are read when the units
 # step reads the "x" or the unit, and left as printed when it does not
 _THOUSANDS = re.compile(
-    r"(?<![,/:^])" + _STOP_OR_SYMBOL + r"(?<![^\WxX])\d{1,3}(?:\.\d{3})+(?![\d_]|[⁺⁻^]|[.,:/]\d)"
+    # "450 kcal/1.884 kJ", where the slash parts two amounts (#3113)
+    r"(?:(?<![,/:^])|(?<=\d\skcal/)|(?<=\d\skJ/)|(?<=\dkcal/)|(?<=\dkJ/))"
+    + _STOP_OR_SYMBOL
+    + r"(?<![^\WxX])\d{1,3}(?:\.\d{3})+(?![\d_]|[⁺⁻^]|[.,:/]\d)"
 )
 
 # words after which a point between numbers is read "Punkt": "Abschnitt 2.5", "Abb. 3.1"
