@@ -5834,7 +5834,7 @@ expected = [
     "Some cases, for example less than 3 times and for example greater than 3 times, were left out.",
     "It is greater than 3 times faster.",
     "We have y greater than 3x and (a) less than 3x.",
-    "So A << 3x and A <= 3x.",
+    "So A << 3x and A less than or equal to 3x.",
 ]
 
 [[case]]
@@ -5934,7 +5934,7 @@ expected = [
     "So 3x minus 2 and 3x minus 2 here.",
     "It was 3x minus 2 here.",
     "It was 3 times minus the rest.",
-    "So 3x >= 2, 3x greater than or equal to 2, 3x >y and 3x − y.",
+    "So 3x greater than or equal to 2, 3x greater than or equal to 2, 3x >y and 3x − y.",
 ]
 
 [[case]]
@@ -10990,7 +10990,7 @@ expected = [
     "− →",
     "⇐ ⇒",
     "x is implied by implies y",
-    "<= [1]=>",
+    "less than or equal to [1]=>",
     "⇐.",
 ]
 
@@ -17079,4 +17079,21 @@ expected = [
     "It rained until December '25 and in October '19. The town lies 5 miles southwest of Bath and 3 kilometres northeast of York; SW is a code.",
     "The house has 3 bedrooms and a 12 point Garamond sign. The 2nd Lieutenant left Fort Worth for Point Reyes.",
     "Take 1 tablet three times daily after meals and at bedtime with 1 and a half cups milk after a 5K run.",
+]
+
+[[case]]
+id = "en-signs-typed-on-a-keyboard"
+audit = 0
+issue = 3032
+language = "en"
+goal = "A typed >=, <= or != is read like the printed sign, on which the voices are silent too (#3032)"
+blocks = [
+    { kind = "paragraph", text = "The effect was gone (p >= 0.05) in the n>=3 trials with x <= 5, and a != b." },
+    { kind = "paragraph", text = "It needs Python >=3.9 and gcc >= 7; patients were aged >= 65 y with 0 <= x <= 1." },
+    { kind = "paragraph", text = "Here x == 5, while n!=120, x >>= 2, y <<= 3 and A ==> B are code." },
+]
+expected = [
+    "The effect was gone (p greater than or equal to 0.05) in the n greater than or equal to 3 trials with x less than or equal to 5, and a not equal to b.",
+    "It needs Python greater than or equal to 3.9 and gcc greater than or equal to 7; patients were aged greater than or equal to 65 years with 0 less than or equal to x less than or equal to 1.",
+    "Here x equals 5, while n!=120, x >>= 2, y <<= 3 and A ==> B are code.",
 ]

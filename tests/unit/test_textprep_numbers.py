@@ -1358,7 +1358,7 @@ def test_a_slash_date_beside_an_arrow_in_pieces_keeps_the_contract(printed: str)
         ("A ⇐ 03/02/2019 here.", "A is implied by March 2, 2019 here."),
         ("A ⇐=⇒ 03/02/2019 here.", "A if and only if March 2, 2019 here."),
         ("A = 03/02/2019 here.", "A equals 03/02/2019 here."),
-        ("A <= 03/02/2019 here.", "A <= 03/02/2019 here."),
+        ("A <= 03/02/2019 here.", "A less than or equal to 03/02/2019 here."),
     ],
 )
 def test_a_slash_date_distinguishes_arrow_pieces_from_signs(printed: str, said: str) -> None:

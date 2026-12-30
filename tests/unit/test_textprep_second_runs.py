@@ -41,7 +41,7 @@ def _both_runs(text: str, language: str, kind: BlockKind = BlockKind.PARAGRAPH) 
         ("Also A <=> 3x.", "de", "Also A genau dann, wenn 3 mal."),
         # ... while an "=" that is no arrow keeps "Nx" a variable, as before
         ("So 3x = A and y = 2x + 1.", "en", "So 3x equals A and y equals 2x + 1."),
-        ("So 3x>=A.", "en", "So 3x>=A."),
+        ("So 3x>=A.", "en", "So 3x greater than or equal to A."),
         ("So 3x ==> A.", "en", "So 3x ==> A."),  # no arrow of logic: left as printed
         # ... nor after "<", ">" or "=", where the statistics step reads none either
         ("A ==> 3x and B", "en", "A ==> 3x and B"),
@@ -195,7 +195,7 @@ def _both_runs(text: str, language: str, kind: BlockKind = BlockKind.PARAGRAPH) 
         ("So 3x > y.", "en", "So 3x greater than y."),
         ("So 3x >\ny.", "en", "So 3x greater than y."),
         ("So 3x < (a).", "en", "So 3x less than (a)."),
-        ("So 3x >> 2 and 3x >= 2.", "en", "So 3x >> 2 and 3x >= 2."),
+        ("So 3x >> 2 and 3x >= 2.", "en", "So 3x >> 2 and 3x greater than or equal to 2."),
         ("So 3x >y.", "en", "So 3x >y."),
         ("So 3x − 2.", "en", "So 3x minus 2."),
         ("So 3x −2.", "en", "So 3x minus 2."),

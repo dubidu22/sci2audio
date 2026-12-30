@@ -262,7 +262,7 @@ def test_a_bracket_after_a_pieced_left_arrow_is_judged_on_the_one_arrow(
         ("en", "⇐ [1] ⇒", "⇐ ⇒"),
         ("en", "⇐[1] ⇒", "⇐ ⇒"),
         ("en", "x ⇐ [1]⇒ y", "x is implied by implies y"),
-        ("en", "<= [1]=>", "<= [1]=>"),
+        ("en", "<= [1]=>", "less than or equal to [1]=>"),  # a typed sign is read (#3032)
         ("en", "⇐ [1].", "⇐."),
         ("en", "A [1]⇒ B", "A implies B"),
     ],

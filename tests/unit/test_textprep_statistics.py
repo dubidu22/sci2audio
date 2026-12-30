@@ -110,8 +110,10 @@ def test_statistics_read_as_words(printed: str, said: str) -> None:
 @pytest.mark.parametrize(
     "printed",
     [
-        # "=>" between two operands is read "implies" since #796; "==>" is no arrow of it
-        "X -> Y and a <- b and a ==> b and a == b and a <= b and a != b",
+        # "=>" between two operands is read "implies" since #796; "==>" is no arrow of it;
+        # "<=", "!=" and "==" are read since #3032
+        "X -> Y and a <- b and a ==> b and a >>= b and a<==b",
+        "n!=120 and a==b and ==marked==",
         "<i>x</i> and <sup>2</sup>",
         "a<b",  # no space, a letter after: not read as a comparison
         "= 5",  # nothing before "="

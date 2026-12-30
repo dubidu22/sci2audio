@@ -1169,7 +1169,7 @@ _TYPED_PRIME = re.compile(
     # "p´<.05" is a p value with a stray accent
     r"(?![pP]['\u2019\u00b4]{1,2} ?[=<>\u2264\u2265])[A-Za-z\u0391-\u03c9]"
     r"(?P<mark>['\u2019\u00b4]{1,2})(?=\([^\W_][^()]{0,15}(?:\([^()]{0,10}\)[^()]{0,6})?\)"
-    r"|[ \u00a0]?[=<>\u2264\u2265](?![=<>])|[ \u00a0][+\u2212-][ \u00a0][^\W_])"
+    r"|[ \u00a0]?(?:[<>]=|[=<>\u2264\u2265])(?![=<>])|[ \u00a0][+\u2212-][ \u00a0][^\W_])"
 )
 # the ends of a strand of DNA: "5′-end", "3′ UTR", "5′ to 3′"; "6′" alone is feet or minutes
 _STRAND_END = re.compile(

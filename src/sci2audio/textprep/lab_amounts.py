@@ -73,7 +73,7 @@ _YEARS_OLD = re.compile(
 # "aged \u226565 y", printed or with the sign's words, as a second run sees it (#2816)
 _AGED_BEYOND = re.compile(
     r"(?<!\w)[Aa]ged?[ \u00a0]?"
-    r"(?:[<>\u2264\u2265\u2a7d\u2a7e]|(?:greater|less) than(?: or equal to)?)"
+    r"(?:[<>]=?|[\u2264\u2265\u2a7d\u2a7e]|(?:greater|less) than(?: or equal to)?)"
     r"[ \u00a0]?(?P<n>\d{1,3})(?P<y>[ \u00a0]?y)(?![\w/^\u00b2\u00b3\u207a\u207b-])"
 )
 # "5.7 \u00d7 10\u00b3 y", printed or with the power's words: years where a time is told (#2816)

@@ -77,7 +77,7 @@ _EACH = r"(?:hour|day|night|week|month|year)(?!\w)"
 _JE = r"(?:Stunde|Tag|Nacht|Woche|Monat|Jahr)(?!\w)"
 _ONE_SQUARE = {"ft": "foot", "m": "metre", "mi": "mile", "km": "kilometre", "yd": "yard"}
 _COUNTS = ("two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "few", "several")
-_SIGN_AND_NUMBER = r"[<>\u2264\u2265\u2a7d\u2a7e~\u2248\u00b1\u2213]\s?\.?\d"
+_SIGN_AND_NUMBER = r"(?:[<>]=|[<>\u2264\u2265\u2a7d\u2a7e~\u2248\u00b1\u2213])\s?\.?\d"
 _AFTER_A_COUNT = "|".join(rf"(?<=\b(?i:{count})\s)" for count in _COUNTS)
 # "aged 18+", "50+ countries": two digits or more, as "Ca2+" is a charge (#2862)
 _AND_MORE = (
