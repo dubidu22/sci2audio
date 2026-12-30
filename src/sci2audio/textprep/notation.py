@@ -186,6 +186,9 @@ def to_edits(block: int, candidates: Iterable[Candidate], step: str) -> list[Edi
     ]
 
 
+_MATHS_LETTER = re.compile("[\U0001d400-\U0001d7ff\u2100-\u214f]")  # all `_plain` changes
+
+
 def _plain(char: str) -> str:
     code = ord(char)
     if 0x1D400 <= code <= 0x1D7FF or 0x2100 <= code <= 0x214F:
@@ -252,7 +255,7 @@ def _upright_char(char: str) -> str:
 
 def fold(text: str) -> str:
     """The text with math and letterlike letters as plain letters; same length, same digits."""
-    if text.isascii():
+    if text.isascii() or _MATHS_LETTER.search(text) is None:
         return text
     return "".join(_plain(char) for char in text)
 

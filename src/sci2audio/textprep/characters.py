@@ -82,11 +82,9 @@ _INFORMATION_SOURCE = "\u2139"  # ℹ: a letterlike symbol, but not a letter in 
 # "it´s", "we´re": an acute used as an apostrophe, not an accent on the letter after it
 _CONTRACTION = re.compile(r"(?:s|t|d|m|re|ve|ll)(?![^\W\d_])")
 
-_CANDIDATE = re.compile(
-    "[\ufb00-\ufb06\U0001d400-\U0001d7ff\u2100-\u214f"
-    + re.escape(SOFT_HYPHEN + "".join(sorted(INVISIBLE)) + "".join(ACCENTS))
-    + "]"
-)
+_CLEAN_UP = re.escape(SOFT_HYPHEN + "".join(sorted(INVISIBLE)) + "".join(ACCENTS))
+MAY_GO = re.compile(f"[{_CLEAN_UP}]")  # what a second run may read a text without
+_CANDIDATE = re.compile(f"[\ufb00-\ufb06\U0001d400-\U0001d7ff\u2100-\u214f{_CLEAN_UP}]")
 
 
 def clear_of_soft_line_end(text: str, start: int, end: int) -> int:

@@ -1185,7 +1185,7 @@ class BlockView:
         found: dict[str, Iterable[tuple[int, int]]] = dict(spans.by_kind)
         if spans.absorb:
             found[Unread.CLEAN_UP] = _LeftOut(len(text), kept, skipped)
-        read = "".join(text[at] for at in kept)
+        read = text if len(kept) == len(text) else "".join(text[at] for at in kept)
         accent_at = {end: start for start, end in spans.joined}
         return _Made(read, [*kept, len(text)], sorted(spans.cut), accent_at, found)
 
@@ -1350,9 +1350,10 @@ def _kept(text: str, skipped: frozenset[int], absorb: bool) -> list[int]:
     zero-width space inside "3:\u00ad4", or a stray accent in "x <¯ 3", would otherwise hide
     what a second run, after the clean-up, finds. A stray accent is judged by what is read
     beside it, as `characters.is_stray` judges it, without the readings of other steps."""
-    if not absorb:
-        return [at for at in range(len(text)) if at not in skipped]
-    producers = _producers()
+    producers = _producers() if absorb else None
+    if producers is None or producers.may_go.search(text) is None:  # most texts (#3020)
+        every = range(len(text))
+        return [at for at in every if at not in skipped] if skipped else list(every)
     invisible, soft_hyphen, is_stray = (
         producers.invisible,
         producers.soft_hyphen,
@@ -1388,7 +1389,11 @@ def _kept(text: str, skipped: frozenset[int], absorb: bool) -> list[int]:
             read += text[kept[n + 2]]
         return read
 
-    return [at for n, at in enumerate(kept) if not is_stray(text, at, before(n), after(n))]
+    return [
+        at
+        for n, at in enumerate(kept)
+        if text[at] not in accents or not is_stray(text, at, before(n), after(n))
+    ]
 
 
 def _together(positions: Sequence[int], skipped: frozenset[int]) -> bool:
@@ -1474,6 +1479,7 @@ class _Producers:
     invisible: frozenset[str]
     soft_hyphen: str
     accents: frozenset[str]
+    may_go: re.Pattern[str]  # any character of these three kinds
     is_stray: Callable[[str, int, str, str], bool]
 
 
@@ -1495,5 +1501,6 @@ def _producers() -> _Producers:
         invisible=characters.INVISIBLE,
         soft_hyphen=characters.SOFT_HYPHEN,
         accents=frozenset(characters.ACCENTS),
+        may_go=characters.MAY_GO,
         is_stray=characters.is_stray,
     )

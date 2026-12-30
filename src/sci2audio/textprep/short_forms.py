@@ -16,6 +16,7 @@ from typing import NamedTuple
 
 from sci2audio.textprep.declension import declined
 from sci2audio.textprep.notation import roman_value
+from sci2audio.textprep.printed_ways import printed_ways, without_spaces
 from sci2audio.textprep.verses import verses
 from sci2audio.textprep.wordlists import units
 
@@ -4564,25 +4565,24 @@ def _bynames(text: str) -> Iterator[ShortForm]:
         yield ShortForm(*match.span("short"), f"{article} {_BYNAMES[match['which']]}{ending}")
 
 
-# a "short" group that is plain letters and stops, with at most a space after them
-_PLAIN_SHORT = re.compile(
-    r"\(\?P<short>(?P<letters>(?:[^\W\d_]|\\\.|-)+)(?:\\s|\[ \\u00a0\]|\[ \u00a0\])?\)"
-)
-
-
 @cache
-def _printed(pattern: re.Pattern[str]) -> str:
-    """The letters each match of `pattern` has in its "short" group, "" if they are not plain."""
-    plain = _PLAIN_SHORT.search(pattern.pattern)
-    if plain is None or pattern.flags & (re.IGNORECASE | re.VERBOSE) or "(?i" in pattern.pattern:
-        return ""
-    return plain["letters"].replace("\\.", ".")
+def _lettered(rules: str) -> tuple[tuple[tuple[str, ...], re.Pattern[str], str], ...]:
+    """The rules of a table, each with the ways its short form can be printed."""
+    table = {"en": _ENGLISH, "de": _GERMAN, "before the list": _BEFORE_THE_LIST}[rules]
+    return tuple((printed_ways(pattern), pattern, words) for pattern, words in table)
 
 
-def _matches(pattern: re.Pattern[str], text: str) -> Iterator[re.Match[str]]:
-    """The matches of `pattern`. Hundreds of rules each scan the whole text, and few of their
-    short forms are in it: looking for the letters first is many times faster (#2952)."""
-    return pattern.finditer(text) if _printed(pattern) in text else iter(())
+def _matches(rules: str, text: str) -> Iterator[tuple[re.Match[str], str]]:
+    """Each match of a table's rules with the words it is read as, rule by rule. Hundreds of
+    rules each scan the whole text, and few of their short forms are in it: looking for the
+    letters first is many times faster (#2952, #3020)."""
+    letters = without_spaces(text)
+    for ways, pattern, words in _lettered(rules):
+        for way in ways:  # a plain loop: `any` takes three times as long
+            if way in letters:
+                for match in pattern.finditer(text):
+                    yield match, words
+                break
 
 
 # adjectives read after an article and before a noun: "the std. value", "a rel. increase" (#2960)
@@ -4712,8 +4712,7 @@ def certain_forms(text: str, language: str) -> Iterator[ShortForm]:
         )
         found += (
             ShortForm(*match.span("short"), words)
-            for pattern, words in _BEFORE_THE_LIST
-            for match in _matches(pattern, text)
+            for match, words in _matches("before the list", text)
         )
         yield from _apart(found)
 
@@ -4871,11 +4870,7 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
     and the words read, in text order."""
     found = list(_weekdays(text, language)) if language in _DAYS else []
     if language == "en":
-        found += [
-            ShortForm(*match.span("short"), words)
-            for pattern, words in _ENGLISH
-            for match in _matches(pattern, text)
-        ]
+        found += [ShortForm(*match.span("short"), words) for match, words in _matches("en", text)]
         found += [
             ShortForm(
                 *match.span("short"),
@@ -4917,8 +4912,7 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
         days = tuple(found)  # "am Fr. Danach": the day, no person
         found += [
             ShortForm(*match.span("short"), words)
-            for pattern, words in _GERMAN
-            for match in _matches(pattern, text)
+            for match, words in _matches("de", text)
             if not any(day.start < match.end() and match.start() < day.end for day in days)
         ]
         found += [
