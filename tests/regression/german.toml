@@ -16854,3 +16854,28 @@ expected = [
     "Größe M, Farbe blau.",
     "Brennwert: 450 Kilokalorien, 1884 Kilojoule pro Portion.",
 ]
+
+[[case]]
+id = "de-umkehrfunktionen-betraege-und-standardwerte"
+audit = 0
+issue = 3114
+language = "de"
+goal = "Das hochgestellte minus 1 einer Funktion wird gelesen, zwei Beträge nebeneinander sind ein Produkt, '°' nach ΔG ist 'Null'"
+blocks = [
+    { kind = "paragraph", text = "Nimm sin⁻¹(x) und cos^{-1}(y)." },
+    { kind = "paragraph", text = "Es gilt a = 5, b² = 4." },
+    { kind = "paragraph", text = "Es gilt a · b = |a||b| cos θ." },
+    { kind = "paragraph", text = "Der Grenzwert von sin x / x ist 1." },
+    { kind = "paragraph", text = "Die Spalte Pr(>|t|) ist klein." },
+    { kind = "paragraph", text = "Hier ist ΔG° = 5 und E° = 6." },
+    { kind = "paragraph", text = "Dann stieg [Ca²⁺]ᵢ an." },
+]
+expected = [
+    "Nimm sin hoch minus 1 (x) und cos hoch minus 1 (y).",
+    "Es gilt a gleich 5, b Quadrat gleich 4.",
+    "Es gilt a mal b gleich Betrag von a mal Betrag von b cos θ.",
+    "Der Grenzwert von sin x durch x ist 1.",
+    "Die Spalte Pr(größer als Betrag von t) ist klein.",
+    "Hier ist ΔG Null gleich 5 und E Null gleich 6.",
+    "Dann stieg [C.A 2 plus] i an.",
+]

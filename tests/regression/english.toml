@@ -18967,3 +18967,36 @@ expected = [
     "She is Assistant Manager, Marketing Department.",
     "Thank you for your letter of May 3.",
 ]
+
+[[case]]
+id = "inverse-functions-products-of-values-and-standard-energies"
+audit = 0
+issue = 3114
+language = "en"
+goal = "The raised minus 1 of a function is its inverse, bars side by side are a product of values, a function over a letter keeps its 'over', '°' after ΔG is 'naught'; a power before '=' is a power"
+blocks = [
+    { kind = "paragraph", text = "Take sin⁻¹(x) and tan^{-1}(y) here." },
+    { kind = "paragraph", text = "We define f⁻¹(x) as its inverse." },
+    { kind = "paragraph", text = "Here a = 5 and σ² = 4." },
+    { kind = "paragraph", text = "Here a = 5, b² = 4." },
+    { kind = "paragraph", text = "Then a · b = |a||b| cos θ." },
+    { kind = "paragraph", text = "The limit of sin x / x is 1." },
+    { kind = "paragraph", text = "The column Pr(>|t|) is small." },
+    { kind = "paragraph", text = "Here ΔG° = 5 and ΔH°f = 6." },
+    { kind = "paragraph", text = "Here E° = 1.23 V." },
+    { kind = "paragraph", text = "Then [Ca²⁺]ᵢ rose." },
+    { kind = "paragraph", text = "We found OR 1.5 (95% CI 1.1-2.0)." },
+]
+expected = [
+    "Take inverse sin(x) and inverse tan(y) here.",
+    "We define f inverse(x) as its inverse.",
+    "Here a equals 5 and σ squared equals 4.",
+    "Here a equals 5, b squared equals 4.",
+    "Then a times b equals the absolute value of a times the absolute value of b cos θ.",
+    "The limit of sin x over x is 1.",
+    "The column Pr(greater than the absolute value of t) is small.",
+    "Here ΔG naught equals 5 and ΔH naught f equals 6.",
+    "Here E naught equals 1.23 volts.",
+    "Then [C.A 2 plus] i rose.",
+    "We found odds ratio 1.5 (95% confidence interval 1.1 to 2.0).",
+]

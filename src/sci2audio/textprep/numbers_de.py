@@ -2830,11 +2830,10 @@ _TIMES_TEN = re.compile(r"(?<=\d)\s*[×x]\s*(?P<base>10)(?P<exp>[\u2212-]\d{1,3}
 # not after a number and a space ("5 m²", the units step's), but after a time ("24:00 n²",
 # which reads "24 Uhr n²", #253)
 _LETTER_POWER = re.compile(
-    r"(?<![\w/])(?<!(?<!\^)(?<!:\d)\d\s)(?<!,\s)(?P<base>[^\W\d_"
-    + SUPERSCRIPTS
-    + r"])(?P<exp>"
+    r"(?<![\w/])(?<!(?<!\^)(?<!:\d)\d\s)(?:(?<!,\s)|(?=[^\W\d_]"
     + SUPER
-    + r")"
+    + r"\s?=(?![=>])))"  # "a = 5, b\u00b2 = 4" (#3114)
+    r"(?P<base>[^\W\d_" + SUPERSCRIPTS + r"])(?P<exp>" + SUPER + r")"
     r"(?![\w" + SUPERSCRIPTS + "])"
 )
 _UNIT_CHAIN = re.compile(

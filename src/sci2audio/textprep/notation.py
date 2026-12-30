@@ -1164,7 +1164,12 @@ _SQUARED = re.compile(
     r"(?<![\w′'])(?P<name>[Rrηωεχ])(?P<p1>p)?(?:(?P<sup>²)|(?P<two>2))(?P<p2>p)?(?![\w²])"
 )
 _THEN_OPERATOR_OR_DF = re.compile(f"(?:{OPERATOR_AHEAD}|\\s*\\()")
-_ODDS_RATIO = re.compile(r"(?<![\w′'])OR(?![\w′'])" + THEN_OPERATOR)
+_ODDS_RATIO = re.compile(
+    r"(?<![\w′'])OR(?![\w′'])(?:"
+    + THEN_OPERATOR
+    # "OR 1.5 (95% CI 1.1-2.0)" (#3114)
+    + r"|(?=\s\d{1,2}[.,]\d{1,2}[,;]?\s\(?9[059]\s?%[\s-]?[CK]I(?!\w)))"
+)
 # a bracket, "=" or ":" after "CI" makes it a confidence interval
 BEFORE_CI_THING = re.compile(r"\s*[\[(=:]")
 MAX_JOINED_INTERVALS = 8  # intervals read after one "CIs", so a long list costs linear time

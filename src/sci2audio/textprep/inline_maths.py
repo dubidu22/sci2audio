@@ -41,6 +41,11 @@ _WORDS = {
         "up": " rounded up",
         "down": " rounded down",
         "inverse": " to the power of minus 1 ",
+        "inverse of": "inverse {0}",
+        "inverse one": " inverse",
+        "values": " times the absolute value of ",
+        "above": "greater than ",
+        "standard": " naught",
         "by": " over ",
         "of": " of ",
         "infinity": "infinity",
@@ -74,6 +79,11 @@ _WORDS = {
         "up": " aufgerundet",
         "down": " abgerundet",
         "inverse": " hoch minus 1 ",
+        "inverse of": "{0} hoch minus 1 ",
+        "inverse one": " hoch minus 1 ",
+        "values": " mal Betrag von ",
+        "above": "gr\u00f6\u00dfer als ",
+        "standard": " Null",
         "by": " durch ",
         "of": " von ",
         "infinity": "Unendlich",
@@ -143,6 +153,11 @@ _REST = rf"(?:\s?[\u2212+*-]\s?[\w{_LOW}()^.]{{1,12}}){{0,3}}"
 _OPENED = r"(?<![\w|\]}\u27e9])(?P<open>\|)"
 _CLOSED = r"(?P<close>\|)(?P<power>[\u00b2\u00b3\u2074-\u2079])?(?![\w|\u27e8\u27e9])"
 _VALUE = re.compile(rf"{_OPENED}(?=(?:[\u2212-]?{_ONE}{_REST}|[\u2212-]\d[\d.,]*){_CLOSED})")
+# "|a||b| cos \u03b8", a product; "|a||b|" alone may be the cells of a table (#3114)
+_VALUES = re.compile(
+    rf"(?<=[=\u2264\u2265<>\u2248]\s)(?P<some>(?:\|[a-z{_GREEK}][{_LOW}]?\|){{2,3}})(?![\w|])"
+    rf"|(?<![\w|])(?P<more>(?:\|[a-z{_GREEK}][{_LOW}]?\|){{2,3}})(?=\s?(?:[=\u2264\u2265<>\u2248]|cos|sin))"
+)
 _POWER = r"(?:[\u00b2\u00b3\u2074-\u2079]|\^(?:\{\d\}|\d))?"
 _ONE_SIZE = rf"\|[A-Z\u0393-\u03a9][\w{_LOW}]?\|{_POWER}"
 # one size, or a product of them beside its factor: "O(|V||E|)", "O(n|V|)", "2|E|" (#3070)
@@ -220,13 +235,27 @@ _SUM = re.compile(
     rf"\s?(?={_OPERAND})"
 )
 _INDEX = re.compile(
-    rf"(?<=[A-Za-z{_GREEK}\u00b2\u00b3])(?P<index>[{_LOW_LETTERS}](?:[{_LOW_LETTERS}]|[\u208a\u208b\u208c]?[\u2080-\u2089]+)*)"
+    rf"(?<=[A-Za-z{_GREEK}\u00b2\u00b3\])])(?P<index>[{_LOW_LETTERS}](?:[{_LOW_LETTERS}]|[\u208a\u208b\u208c]?[\u2080-\u2089]+)*)"
 )
 _LIM = re.compile(
     rf"\blim\s?(?:_\{{?)?(?P<of>[a-zA-Z{_GREEK}{_LOW_LETTERS}])\s?(?:\u2192|->)\s?(?P<to>[+\u2212-]?\u221e|0|[a-z]\u2080?)"
     rf"\}}?\s?(?={_OPERAND})"
 )
 _ROUNDED = re.compile(r"[\u2308\u230a][^\u2308-\u230b]{1,40}(?P<end>[\u2309\u230b])")
+_MINUS_ONE = r"(?:\u207b\u00b9|\^\{[\u2212-]1\}|\^\([\u2212-]1\)|\^[\u2212-]1(?!\d))"
+_FUNCTION = r"(?:sinh?|cosh?|tanh?|coth?|sec|csc)"
+_INVERSE_FUNCTION = re.compile(rf"(?<![\w.])(?P<name>{_FUNCTION}){_MINUS_ONE}(?=\s?[(\w])")
+_INVERSE_OF_ONE = re.compile(rf"(?<![\w.])[fgh\u03c6\u03c8](?P<short>{_MINUS_ONE})(?=\()")
+_FUNCTION_OVER = re.compile(
+    rf"(?<!\w)(?:{_FUNCTION}|ln|log|exp)\s?(?:\([a-z{_GREEK}]\)|[a-z{_GREEK}]\)?)(?P<short>\s?/\s?)"
+    rf"(?=(?:[a-z{_GREEK}]|ln|log|sin|cos)(?!\w))"
+)
+# R's column "Pr(>|t|)"
+_TAIL = re.compile(r"(?<!\w)Pr?\((?P<short>>\s?)(?=\|?[tzFTZ\u03c7]\|?\s?[)\u00b2])")
+# "\u0394G\u00b0", "\u0394H\u00b0f": the value under standard conditions, no degrees
+_STANDARD = re.compile(
+    r"(?<!\w)(?:[\u0394\u2206][a-z]{0,3}[GHSE][a-z]{0,3}|E(?=\u00b0\s?=))(?P<short>\u00b0)(?![\dCFK])"
+)
 _INVERSE_BESIDE = re.compile(r"(?<![\w.])(?<!\d )[A-Z](?P<short>\u207b\u00b9)(?=[a-zA-Z](?!\w))")
 _SQUARE_BESIDE = re.compile(r"(?<=[\u03c3\u03a3])(?P<short>\u00b2)(?=I(?!\w))")
 # "N(0, \u03c3\u00b2)": the numbers step takes a power after a comma for a note's number
@@ -244,7 +273,11 @@ def inline_maths(text: str, language: str) -> list[ShortForm]:
 
 
 def _numbered(text: str, form: ShortForm) -> bool:
-    return bool(_DIGIT.search(form.words) or _ANY_DIGIT.search(text, form.start, form.end))
+    return bool(
+        _DIGIT.search(form.words)
+        or _ANY_DIGIT.search(text, form.start, form.end)
+        or "\u207b\u00b9" in text[form.start : form.end]
+    )
 
 
 def _all_signs(text: str, language: str) -> list[ShortForm]:
@@ -314,6 +347,17 @@ def _read(text: str, language: str) -> Iterator[ShortForm]:
         if up == (match["end"] == "\u2309"):
             yield ShortForm(match.start(), match.start() + 1, "")
             yield ShortForm(*match.span("end"), words["up" if up else "down"])
+    for match in _INVERSE_FUNCTION.finditer(text):
+        yield ShortForm(*match.span(), words["inverse of"].format(match["name"]))
+    for match in _INVERSE_OF_ONE.finditer(text):
+        yield ShortForm(*match.span("short"), words["inverse one"])
+    for match in _FUNCTION_OVER.finditer(text):
+        yield ShortForm(*match.span("short"), words["by"])
+    for match in _TAIL.finditer(text):
+        yield ShortForm(*match.span("short"), words["above"])
+    for match in _STANDARD.finditer(text):
+        after = text[match.end() : match.end() + 1]
+        yield ShortForm(*match.span("short"), words["standard"] + " " * after.isalnum())
     for match in _INVERSE_BESIDE.finditer(text):
         yield ShortForm(*match.span("short"), words["inverse"])
     for match in _VARIANCE.finditer(text):
@@ -383,6 +427,17 @@ def _bars(text: str, language: str) -> Iterator[ShortForm]:
         yield _once(text, *match.span("open"), words["value"], language)
         # its power is the numbers step's ("|N|\u00b3", `closed_powers`)
         yield ShortForm(*match.span("close"), "")
+    for match in _VALUES.finditer(text):
+        bars = [bar.start() for bar in _BAR.finditer(text, *match.span(match.lastgroup or 0))]
+        for opened, closed in zip(bars[::2], bars[1::2], strict=True):
+            first = opened == bars[0]
+            said = words["value" if first else "values"]
+            yield (
+                _once(text, opened, opened + 1, said, language)
+                if first
+                else ShortForm(opened, opened + 1, said)
+            )
+            yield ShortForm(closed, closed + 1, "")
     for match in _GIVEN.finditer(text):
         yield ShortForm(*match.span("bar" if match["bar"] else "spaced"), words["given"])
     for match in _SUCH_THAT.finditer(text):
