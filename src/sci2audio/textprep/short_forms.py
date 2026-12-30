@@ -5850,7 +5850,8 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
             words = "Paragrafen " if language == "de" else "Sections " if starts else "sections "
             found.append(ShortForm(*match.span("short"), words))
     if language == "de":
-        days = tuple(found)  # "am Fr. Danach": the day, no person
+        # "am Fr. Danach": the day, no person
+        read = {at for form in found for at in range(form.start, form.end)}
         found += [
             ShortForm(*match.span("short"), words)
             for rules in (
@@ -5862,7 +5863,7 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
                 "de",
             )
             for match, words in _matches(rules, text)
-            if not any(day.start < match.end() and match.start() < day.end for day in days)
+            if read.isdisjoint(range(*match.span()))
         ]
         found += [
             ShortForm(*match.span(), _BOOK[match[0]])
