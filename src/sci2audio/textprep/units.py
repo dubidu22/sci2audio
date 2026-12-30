@@ -315,6 +315,16 @@ _SIZE_WITH_UNIT = re.compile(
     r"|(?<![\w.,])\d+(?:\.\d+)?(?:[ \u00a0]?[\u2032\u2033'\"] ?[xX\u00d7] ?\d+(?:\.\d+)?){1,2}"
     r"[ \u00a0]?[\u2032\u2033'\"]"
 )
+# "a 2 \u00d7 2 mixed design", "a 3\u00d73 kernel": the shape of the thing named (#3117)
+_SHAPE_NAMED = re.compile(
+    r"(?<![\w.,\u00d7/-])\d{1,4}(?:[ \u00a0]?[xX\u00d7][ \u00a0]?\d{1,4}){1,3}(?=[ \u00a0-]"
+    r"(?:(?:mixed|factorial|contingency|repeated-measures|between-subjects?|within-subjects?|full|full-rank"
+    r"|convolutional|confusion|covariance|correlation|identity|rotation|diagonal|square|sparse|dense"
+    r"|random|real|complex|regular|small|large)[ \u00a0]){0,2}"
+    r"(?:designs?|factorials?|matri(?:x|ces)|grids?|tables?|kernels?|filters?|conv(?:olutions?)?|patch(?:es)?"
+    r"|block|window|arrays?|image|crossover|lattices?|checkerboard|neighbou?rhoods?|determinants?"
+    r"|tensors?|(?:max-?|average[ -])?pooling|ANOVAs?)(?!\w))"
+)
 # "a 4 x 6 ft. rug" is "a 4 by 6 foot rug", as "a 6 ft rug" is
 _A_THING_OF = re.compile(
     r"\b(?:an?|the|this|that|each|every|one)\s(?:\d+(?:\.\d+)?\s?[xX\u00d7]\s?){1,2}\Z",
@@ -349,7 +359,7 @@ def _size_xs(text: str) -> set[int]:
     """Where an "x" or a times sign stands between the sides of a thing: English reads it "by"."""
     sizes = {match.start("x") for match in _GLUED_SIZE.finditer(text)}
     sizes.update(match.start(match.lastgroup or 0) for match in _A_BEAM.finditer(text))
-    for match in _SIZE_WITH_UNIT.finditer(text):
+    for match in (*_SIZE_WITH_UNIT.finditer(text), *_SHAPE_NAMED.finditer(text)):
         sizes.update(x.start() for x in _AN_X.finditer(text, *match.span()))
     return sizes
 

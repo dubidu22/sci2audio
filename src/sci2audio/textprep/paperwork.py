@@ -20,7 +20,27 @@ def _labels(*pairs: tuple[str, str]) -> Iterator[Rule]:
         yield re.compile(rf"{_FREE}(?P<short>{short})(?=:)"), words
 
 
+# short forms of a paper (#3117)
+_A_WORK = (
+    r"(?:Studien?|Arbeit|Buch|Artikel|Aufsatz|Untersuchung|Werk|Roman|Gedicht|Theorie|Modell|Definition|Ansatz"
+    r"|Methode|Beitrag|Text|Film|Idee|Messungen|Daten|Ergebnisse)"
+)
+_KEPT_AT = (
+    r"\b(?:lag|liegt|lagen|liegen|gelagert|ger\u00fchrt|inkubiert|gehalten|wurden?|bleibt|blieb)"
+)
+_CLEARLY = r"\b(?:war|waren|ist|sind|nicht|hoch|stat\.|statistisch|sehr|sich|wurden?|jeweils)\s"
+_SUBJECTS = (
+    *(("Soz", "Soziologie"), ("Psychol", "Psychologie"), ("P\u00e4d", "P\u00e4dagogik")),
+    *(("Gesch", "Geschichte"), ("Phil", "Philosophie")),
+)
+
 ENGLISH: tuple[Rule, ...] = (
+    (
+        re.compile(r"\b(?:were|was|is|are|remained)\s(?P<short>n\.\s?s\.)(?=[,;)]|\s[a-z(])"),
+        "not significant",
+    ),
+    (re.compile(rf"\b(?:were|was|is|are|remained)\s(?P<short>n\.\s?s){_ENDS}"), "not significant"),
+    (re.compile(rf"{_FREE}(?P<short>Corresp\.)(?=\s[Aa]uthor)"), "Corresponding"),
     (
         re.compile(
             r"\b(?:[Oo]ffer|[Cc]oupon|[Vv]oucher|[Dd]eal|[Cc]ode|[Cc]ard|[Ll]icen[cs]e|[Pp]olicy)\s"
@@ -121,6 +141,52 @@ ENGLISH: tuple[Rule, ...] = (
 )
 
 GERMAN: tuple[Rule, ...] = (
+    (
+        re.compile(
+            rf"\b{_A_WORK}\s(?P<short>v\.\s)(?=[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df]+)"
+        ),
+        "von ",
+    ),
+    (re.compile(rf"{_KEPT_AT}\s(?P<short>b\.)(?=\s(?:ca\.\s|etwa\s)?\d)"), "bei"),
+    (
+        re.compile(r"(?<![\w.])(?P<short>b(?:\.|ei)\sRT)(?=[,;.)]|\s[a-z\u00e4\u00f6\u00fc(])"),
+        "bei Raumtemperatur",
+    ),
+    (
+        re.compile(rf"{_CLEARLY}(?P<short>sign\.)(?=[,;)]|\s[a-z\u00e4\u00f6\u00fc(])"),
+        "signifikant",
+    ),
+    (
+        re.compile(
+            rf"{_CLEARLY}(?P<short>sign)(?=\.(?:\s*\Z|\s(?:Der|Die|Das|Es|Im|In|Ein|Eine|Dies|Diese|Bei)\s))"
+        ),
+        "signifikant",
+    ),
+    (
+        re.compile(
+            r"\b(?:[Dd]ie|[Dd]er|[Dd]iese|[Ee]ine|[Kk]eine)\s(?P<short>Korr\.)(?=\s[a-z\u00e4\u00f6\u00fc(])"
+        ),
+        "Korrelation",
+    ),
+    *(
+        (
+            re.compile(rf"{_FREE}(?P<short>Zeitschr\.\sf(?:\.|\u00fcr)\s{short}\.)(?=\s\d|[,;)])"),
+            f"Zeitschrift f\u00fcr {words}",
+        )
+        for short, words in _SUBJECTS
+    ),
+    (
+        re.compile(rf"{_FREE}(?P<short>m\.\se\.\sNachw\.\sv(?:\.|on)\s)(?=[A-Z])"),
+        "mit einem Nachwort von ",
+    ),
+    (
+        re.compile(rf"{_FREE}(?P<short>m\.\se\.\sVorw\.\sv(?:\.|on)\s)(?=[A-Z])"),
+        "mit einem Vorwort von ",
+    ),
+    (
+        re.compile(rf"{_FREE}(?P<short>m\.\se\.\sEinl\.\sv(?:\.|on)\s)(?=[A-Z])"),
+        "mit einer Einleitung von ",
+    ),
     *_labels(
         *(("Geb\\.[ -]?Dat\\.", "Geburtsdatum"), ("Verw\\.[ -]?[Zz]weck", "Verwendungszweck")),
         *(("Fam\\.[ -]?[Ss]tand", "Familienstand"), ("Staatsangeh\\.", "Staatsangeh\u00f6rigkeit")),

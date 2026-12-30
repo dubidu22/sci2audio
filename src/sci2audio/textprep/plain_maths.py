@@ -17,6 +17,7 @@ from sci2audio.textprep.short_forms import ShortForm
 
 _WORDS = {
     "en": {
+        **{"sized": " by "},
         **{"times": " times ", "over": " over ", "power": " to the power of ", "minus": "minus "},
         **{
             "transpose": " transposed",
@@ -26,6 +27,7 @@ _WORDS = {
         },
     },
     "de": {
+        **{"sized": " mal "},
         **{"times": " mal ", "over": " durch ", "power": " hoch ", "minus": "minus "},
         **{"transpose": " transponiert", "either": "plus minus", "by": " nach ", "partial": "del"},
     },
@@ -233,7 +235,7 @@ def _read(text: str, language: str) -> Iterator[ShortForm]:
     for match in _SIZE.finditer(text):
         for sign in re.finditer(r" x ", match.group()):
             at = match.start() + sign.start()
-            yield ShortForm(at, at + 3, words["times"])
+            yield ShortForm(at, at + 3, words["sized"])
 
 
 def _holds_maths(text: str, end: int) -> bool:

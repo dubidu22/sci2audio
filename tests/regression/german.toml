@@ -16923,3 +16923,30 @@ expected = [
     "Röntgen-Thorax ohne Befund, EKG gut.",
     "Die Reaktion wird gerührt.",
 ]
+
+[[case]]
+id = "de-kurzformen-einer-arbeit"
+audit = 0
+issue = 3117
+language = "de"
+goal = "Kurzformen einer wissenschaftlichen Arbeit werden gelesen, wo das Wort daneben sie festlegt; ein Design bleibt '2 mal 2'"
+blocks = [
+    { kind = "paragraph", text = "Die Studie v. Müller zeigt dies." },
+    { kind = "paragraph", text = "Der Anteil lag b. 76,5 %." },
+    { kind = "paragraph", text = "Sie wurden b. RT gelagert." },
+    { kind = "paragraph", text = "Der Effekt war sign. (d = 0,5)." },
+    { kind = "paragraph", text = "Die Korr. betrug 0,3." },
+    { kind = "paragraph", text = "In: Zeitschr. f. Soz. 12." },
+    { kind = "paragraph", text = "Übers. v. A. Weber, m. e. Nachw. v. B. Klein." },
+    { kind = "paragraph", text = "Ein 2 × 2-Design wurde verwendet." },
+]
+expected = [
+    "Die Studie von Müller zeigt dies.",
+    "Der Anteil lag bei 76 Komma 5 Prozent.",
+    "Sie wurden bei Raumtemperatur gelagert.",
+    "Der Effekt war signifikant (d gleich 0 Komma 5).",
+    "Die Korrelation betrug 0 Komma 3.",
+    "In: Zeitschrift für Soziologie 12.",
+    "Übersetzt von A. Weber, mit einem Nachwort von B. Klein.",
+    "Ein 2 mal 2-Design wurde verwendet.",
+]

@@ -17163,7 +17163,7 @@ blocks = [
 ]
 expected = [
     "The sum takes O(2 to the power of n) steps, or n over 2 if a times b equals 3 times 4 and x squared less than 10 to the power of minus 3.",
-    "With d y by d x equals e to the power of minus x, the 1 over f noise of an m times n matrix A transposed falls by 1 over n at π over 2.",
+    "With d y by d x equals e to the power of minus x, the 1 over f noise of an m by n matrix A transposed falls by 1 over n at π over 2.",
     "The mean was 5.2 plus or minus 0.3 millimetres (plus or minus SD), plus or minus 5% in all.",
     "HLA-A*02, the x/y plane, S/N, A/2, w/o, 9/e, 1/2n, x^k and a**2/8 stay; 5 * p less than 0.05.",
 ]
@@ -18756,7 +18756,7 @@ expected = [
     "Revenue grew 12% year over year.",
     "Louis the Fourteenth reigned 1643 to 1715.",
     "See pages 23 and following, note 4.",
-    "The 4 times 4 matrix is full.",
+    "The 4 by 4 matrix is full.",
     "Reverend Brown spoke by 5 out of 12 of the vote.",
 ]
 
@@ -19067,4 +19067,27 @@ expected = [
     "Mass (grams) and entropy (joules per mole per kelvin) are given.",
     "It ran at kilometres per hour (km/h) then.",
     "We used MS/MS in GB (GB).",
+]
+
+[[case]]
+id = "the-shape-of-a-design-and-a-paper-s-short-forms"
+audit = 0
+issue = 3117
+language = "en"
+goal = "A pair of numbers right before a design, a matrix or a kernel is its shape, 'by'; a pair that names no thing keeps 'times'"
+blocks = [
+    { kind = "paragraph", text = "A 2 × 2 design was used." },
+    { kind = "paragraph", text = "We ran a 2 x 3 mixed factorial design." },
+    { kind = "paragraph", text = "A 3×3 kernel and a 2 × 2 × 2 table are shown." },
+    { kind = "paragraph", text = "It costs 3 x 5 euros." },
+    { kind = "paragraph", text = "Post hoc tests were n.s." },
+    { kind = "paragraph", text = "Corresp. author: J. Doe." },
+]
+expected = [
+    "A 2 by 2 design was used.",
+    "We ran a 2 by 3 mixed factorial design.",
+    "A 3 by 3 kernel and a 2 by 2 by 2 table are shown.",
+    "It costs 3 times 5 euros.",
+    "Post hoc tests were not significant.",
+    "Corresponding author: J. Doe.",
 ]
