@@ -15780,3 +15780,22 @@ expected = [
     "Therapie: Amoxicillin 3 mal ein Gramm per os über 7 Tage, Kontrolle in einer Woche.",
     "Das Manuskript (Pergament, 214 Blatt, 32 mal 23 Zentimeter) entstand um 12 hundert 30 in Sankt Gallen.",
 ]
+
+[[case]]
+id = "de-zoll"
+audit = 0
+issue = 3058
+language = "de"
+goal = "Zollangaben werden bei Bildschirmen, Rädern und Rohren gesprochen"
+blocks = [
+    { kind = "paragraph", text = "Der 27″ Monitor steht auf einem 19″ Schrank." },
+    { kind = "paragraph", text = "Ein 1/2\" Schlauch passt auf das 3/4″ Gewinde." },
+    { kind = "paragraph", text = "Laufräder in 28″ und Reifen von 26″ x 2,1″ sind lieferbar." },
+    { kind = "paragraph", text = "Zwischen den Läufen lagen 30″ Pause." },
+]
+expected = [
+    "Der 27 Zoll Monitor steht auf einem 19 Zoll Schrank.",
+    "Ein ein halb Zoll Schlauch passt auf das 3 Viertel Zoll Gewinde.",
+    "Laufräder in 28 Zoll und Reifen von 26 Zoll mal 2 Komma 1 Zoll sind lieferbar.",
+    "Zwischen den Läufen lagen 30″ Pause.",
+]

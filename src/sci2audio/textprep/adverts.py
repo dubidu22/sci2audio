@@ -8,6 +8,7 @@ only in a text that lets a home."""
 from __future__ import annotations
 
 import re
+from bisect import bisect_left
 from collections.abc import Iterator
 
 from sci2audio.textprep.notation import Candidate
@@ -318,3 +319,56 @@ def road_directions(text: str) -> Iterator[Candidate]:
     for match in _ROAD_AND_WAY.finditer(text):
         way, words = match["way"], _WINDS[match["way"]]
         yield Candidate(*match.span("way"), words, f'way of a road "{way}" read as "{words}"')
+
+
+# "ein 27\u2033 Monitor", "Laufr\u00e4der in 28\u2033", "ein 1/2\" Schlauch" (#3058): a
+# training plan's "30\u2033 Pause" is seconds, so a thing measured in inches has to be named
+_THING = (
+    r"(?:Monitore?|Bildschirme?|Displays?|Fernseher|Laptops?|Notebooks?|Tablets?|MacBooks?|iPads?|iMacs?|Panels?"
+    r"|R[a\u00e4]d(?:er)?|Laufr[a\u00e4]d(?:er)?|Fahrr[a\u00e4]d(?:er)?|Felgen?|Reifen|Rahmen|Schl[a\u00e4]uche?"
+    r"|Rohre?n?|Gewinden?|Schrauben?|Bolzen|Muttern?|N[\u00fcu]sse?|Flansche?|Kugelh[a\u00e4]hne?|Anschl[u\u00fc]sse?"
+    r"|Schr[a\u00e4]nke?|Racks?|Festplatten?|Disketten?|Schallplatten?|Singles?|Wafer|Pfannen?|Pizzen|Pizza"
+    r"|Teleskope?|Refraktor|Okulare?|Bretter|Brett|Zolls?|Bildschirmdiagonale|Diagonale)(?!\w)"
+)
+_NAMED_THING = re.compile(rf"(?<![^\W\d]){_THING}")
+_INCHES_DE = re.compile(
+    r"(?<![\w.,'\u2019\u2032\u00b0/])(?<![\u2032'\u00b0]\s)(?:\d{1,2}\s)?"
+    r"(?:\d{1,3}(?:[.,]\d+)?|\d/\d{1,2}|\d{0,2}[\u00bc-\u00be\u2150-\u215e])"
+    r"(?P<sign>[\"\u2033\u201d])(?P<thing>"
+    r"(?=(?:[ \u00a0]?[x\u00d7][ \u00a0]?\d{1,3}(?:,\d+)?[\"\u2033\u201d])?"
+    rf"[ \u00a0](?:\w+e[rnms]?[ \u00a0])?{_THING}))?"
+    r"(?![\w-])"
+)
+
+
+_BY_DE = re.compile(r"(?<=\d[\"\u2033\u201d][ \u00a0])(?P<by>x)(?=[ \u00a0]\d)")
+
+
+def _quoted_from(text: str) -> tuple[list[int], list[int]]:
+    """Where the quotation marks of `text` stand and how many are open after each. A plain one
+    after a space opens; one more than are open is an inch sign or a stray mark."""
+    places, still = [], []
+    opened = 0
+    for mark in re.finditer('["\u201e\u201c]', text):
+        left = text[mark.start() - 1 : mark.start()]
+        opens = mark[0] == "\u201e" or (mark[0] == '"' and (not left.strip() or left in "(["))
+        opened = max(0, opened + (1 if opens else -1))
+        places.append(mark.start())
+        still.append(opened)
+    return places, still
+
+
+def inches_in_german(text: str) -> Iterator[tuple[int, int, str]]:
+    """The inch signs of a German text that names a thing measured in inches. A plain quotation
+    mark is one only right before that thing, with no quotation open."""
+    if not any(sign in text for sign in '"\u2033\u201d') or not _NAMED_THING.search(text):
+        return
+    places, still = _quoted_from(text)
+    for match in _INCHES_DE.finditer(text):
+        before = bisect_left(places, match.start())
+        if match["sign"] == "\u2033" or (
+            match["thing"] is not None and not (before and still[before - 1])
+        ):
+            yield *match.span("sign"), " Zoll"
+            if (by := _BY_DE.match(text, match.end() + 1)) is not None:
+                yield *by.span("by"), "mal"

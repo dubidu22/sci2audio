@@ -1190,9 +1190,11 @@ class SilentMarks:
 
 # a prime is a symbol's: after one or two letters, or up to four characters with a capital, a
 # Greek letter or a digit among them ("Eq′", "um′q", "x1′"), before no word. It is an apostrophe
-# in "don′t", "Einstein′s", "authors′" and "l′homme", a quote in "′a′"
+# in "don′t", "Einstein′s", "authors′" and "l′homme", a quote in "′a′";
+# "\u00bd\u2033" is an inch (#3058)
 _PRIME = re.compile(
-    r"(?<![\w\u2032\u2033])(?P<symbol>[^\W\d_][^\W_]{0,3})(?P<mark>\u2032{1,2}|\u2033)"
+    r"(?<![\w\u2032\u2033])(?![\u00bc-\u00be\u2150-\u215e])(?P<symbol>[^\W\d_][^\W_]{0,3})"
+    r"(?P<mark>\u2032{1,2}|\u2033)"
     r"(?![\u2032\u2033])(?!(?:[a-z]{2}|[A-Z][a-z]|[stmd]\b))"
 )
 # the same typed with an apostrophe or, as Word does, with an acute ("f'(x)", "y'' + y = 0",

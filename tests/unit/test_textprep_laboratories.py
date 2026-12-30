@@ -27,7 +27,7 @@ def runs(text: str, language: str) -> tuple[str, str]:
     [
         ("F1,12=3.4, P < 0.05", "F of 1 and 12 equals 3.4, P less than 0.05"),
         ("F1,2 = 0", "F1,2 equals 0"),
-        ("a 2\u2033 slit", "a 2 arcsecond slit"),
+        ("a 2\u2033 slit of the VLT", "a 2 arcsecond slit of the VLT"),
         ("a 5\u2033 pipe", "a 5 inch pipe"),
         ("10\u00b9\u00b9 M\u2609 and", "10 to the power of 11 solar masses and"),
         ("1 equiv) of 2.0 equiv.;", "1 equivalent) of 2 point 0 equivalents;"),
@@ -61,7 +61,7 @@ def test_an_english_form_is_read(printed: str, spoken: str) -> None:
         ("in abs. Ethanol", "in absolutem Ethanol"),
         ("die abs. H\u00e4ufigkeit", "die abs. H\u00e4ufigkeit"),
         ("nach 28 d unter Wasser", "nach 28 Tagen unter Wasser"),
-        ("ein Spalt von 2\u2033", "ein Spalt von 2 Bogensekunden"),
+        ("Spektrograph, Spalt von 2\u2033", "Spektrograph, Spalt von 2 Bogensekunden"),
         ("ein 5\u2033-Rohr", "ein 5 Zoll-Rohr"),
         ("von N nach S", "von Nord nach S\u00fcd"),
         ("Es fiel im Febr. Der Rest", "Es fiel im Februar. Der Rest"),

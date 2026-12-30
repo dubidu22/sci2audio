@@ -5802,6 +5802,8 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
         found += _settled_units(text, language)
         found += _hyphens_read_to(text, language)
         found += [ShortForm(*form) for form in laboratories.of_a_field(text, language)]
+        if language == "de":
+            found += [ShortForm(*form) for form in adverts.inches_in_german(text)]
         found += _typed_dashes(text)
         found += _typed_ranges(text, language)
         for match in _SECTIONS.finditer(text):

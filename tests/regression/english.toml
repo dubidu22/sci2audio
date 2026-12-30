@@ -17786,3 +17786,20 @@ expected = [
     "The cross section is 55 point 0 plus or minus 0.5 (statistical) plus or minus 1.2 (systematic) femtobarns at √s equals 13 teraelectronvolts.",
     "Item 3 (“I feel safe”) loaded at .72 on Factor 1 (eigenvalue 3.4; 34% of variance).",
 ]
+
+[[case]]
+id = "inches-and-pictures"
+audit = 0
+issue = 3058
+language = "en"
+goal = "fractions of an inch and the size of a picture are read in words"
+blocks = [
+    { kind = "paragraph", text = "Drill a ½″ hole, then fit the 1½″ pipe with a ¼\" bolt." },
+    { kind = "paragraph", text = "The camera films in 4K and 8K at a resolution of 4K." },
+    { kind = "paragraph", text = "The slit in the door is 2″ wide." },
+]
+expected = [
+    "Drill a half inch hole, then fit the 1 and a half inch pipe with a quarter inch bolt.",
+    "The camera films in 4K and 8K at a resolution of 4K.",
+    "The slit in the door is 2 inches wide.",
+]

@@ -12,10 +12,12 @@ Rule = tuple[re.Pattern[str], str]
 
 _FREE = r"(?<![\w./-])"
 _ERROR = r"[\u00b1+\u2212\u2013-]\s?\d+(?:[.,]\d+)?\s?(?:\w+\s)?\("
+# words of the sky: alone, "slit", "aperture" and "resolution" may be a workshop's or a screen's
 _SKY = re.compile(
-    r"\b(?:[Ss]eeing|[Ss]lits?|[Ss]eparations?|[Bb]eams?|[Aa]pertures?|[Ff]ibres?|[Ff]ibers?"
-    r"|[Pp]ixels?|[Tt]elescopes?|[Pp]arallax|[Pp]roper\smotions?|[Rr]esolution|[Aa]nnul\w+|FWHM|PSF"
-    r"|VLT|HST|ALMA|JWST|[Ff]ields?\sof\sview|[Ss]patzugl\w+|[Ss]palt\w*|[Aa]ufl\u00f6sung)(?!\w)"
+    r"\b(?:[Ss]eeing(?=[ \u00a0](?:of|was|is|von|betrug|lag|conditions)\b)"
+    r"|[Pp]arallax\w*|[Pp]roper\smotions?"
+    r"|[Pp]hotomet\w+|[Ss]pectrograph\w*|[Ss]pektrograph\w*|[Aa]stronom\w+|[Gg]alax(?:y|ies)|[Gg]alaxien?"
+    r"|[Qq]uasars?|FWHM|PSF|VLT|HST|ALMA|JWST|VLA|SDSS)(?!\w)"
 )
 _BARNS = re.compile(
     r"\b(?:[Cc]ross[\s-]sections?|[Ll]uminosit(?:y|ies)|TeV|[Ww]irkungsquerschnitte?s?"
@@ -183,7 +185,11 @@ GERMAN: tuple[Rule, ...] = (
     ),
 )
 
-_ARCSECONDS = re.compile(r"(?<![\w.,\u2032'\u00b0])(?P<n>\d+(?:[.,]\d+)?)(?P<sign>\u2033)(?!\w)")
+_ARCSECONDS = re.compile(
+    r"(?<![\w.,\u2032'\u00b0])(?P<n>\d+(?:[.,]\d+)?)(?P<sign>\u2033)(?!\w|-?[ \u00a0]?-?"
+    r"(?:telescopes?|refractors?|reflectors?|mirrors?|eyepieces?|tubes?|pipes?|screens?|displays?"
+    r"|monitors?|lens(?:es)?|Teleskope?|Refraktor|Spiegel|Okular|Rohr|Monitor|Bildschirm|Display)\b)"
+)
 # "a 2\u2033 slit" is "a 2 arcsecond slit"
 _OF_SO_MANY = re.compile(
     r"\s(?:slits?|apertures?|beams?|fib(?:re|er)s?|pixels?|radius|resolution|field)\b"
