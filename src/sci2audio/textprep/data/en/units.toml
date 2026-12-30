@@ -769,17 +769,17 @@ singular = "kelvin"
 plural = "kelvin"
 
 [[unit]]
-printed = ["°C", "℃", "˚C", "ºC"]
+printed = ["°C", "℃", "˚C", "ºC", "◦C", "∘C", "° C", "º C", "◦ C"]
 singular = "degree Celsius"
 plural = "degrees Celsius"
 
 [[unit]]
-printed = ["°F", "℉", "˚F", "ºF"]
+printed = ["°F", "℉", "˚F", "ºF", "◦F", "∘F", "° F", "º F", "◦ F"]
 singular = "degree Fahrenheit"
 plural = "degrees Fahrenheit"
 
 [[unit]]
-printed = ["°"]
+printed = ["°", "◦", "∘"]
 singular = "degree"
 plural = "degrees"
 

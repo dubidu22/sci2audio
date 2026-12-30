@@ -121,6 +121,7 @@ from sci2audio.textprep.notation import (
     slanted_letter,
     upright,
 )
+from sci2audio.textprep.quantities_de import FILLED, YEARS_SPENT
 from sci2audio.textprep.readings import (
     BlockView,
     Reading,
@@ -370,7 +371,10 @@ _COMPARED_AFTER_EN = r"\s*(?:{compared})\s+(?:(?![aAI]\b)[A-Za-z](?!\w|\.\w)|\()
 # (#230, D-646)
 _PER_WORDS = {"en": ("per",), "de": ("pro", "je")}
 # degree temperature symbols unambiguous without a number before them (#2382)
-_STANDALONE_DEGREES = ("°C", "℃", "˚C", "ºC", "°F", "℉", "˚F", "ºF")
+_STANDALONE_DEGREES = (
+    *("°C", "℃", "˚C", "ºC", "◦C", "∘C"),
+    *("°F", "℉", "˚F", "ºF", "◦F", "∘F"),
+)
 _DOUBT = "unit-or-variable"
 _UNIT, _VARIABLE = "a", "b"
 _VARIABLE_OPTION = Option(_VARIABLE, "a variable or symbol, read as printed")
@@ -1350,7 +1354,13 @@ def _compiled(language: str) -> _Table | None:
         return None
     by_form = {form: unit for unit in listed.units for form in unit.printed}
     forms = sorted(by_form, key=len, reverse=True)
-    pattern = re.compile("|".join(map(re.escape, forms)))
+    # "a 90\u00b0 C\u2013H angle": a bond, no degrees Celsius (#3067)
+    pattern = re.compile(
+        "|".join(
+            re.escape(form) + (r"(?![\u2013\u2014=-][A-Z])" if form[1:2] == " " else "")
+            for form in forms
+        )
+    )
     magnitudes = sorted(listed.magnitudes, key=len, reverse=True)
     magnitude = re.compile("|".join(map(re.escape, magnitudes)) or r"(?!)")
     number = _NUMBER_DECIMAL_COMMA if listed.decimal == "," else _NUMBER
@@ -1696,6 +1706,8 @@ def _unit_after_quantity(
             and not _in_address(text, number.start(), magnitude.end())
             and not _PICTURE_SIZE.match(text, number.start())
             and not _is_a_run(text, number.start())
+            # "3k\u00b2" is "3k squared" to a second run: a letter with a power, no thousand
+            and not _POWER_SAID.match(text, magnitude.end())
         ):
             words = table.words.magnitudes[magnitude.group()]
             return end, magnitude.end(), f" {words}", ""
@@ -1739,13 +1751,7 @@ _DATIVE_BEFORE = re.compile(
 # "mit 60 fps": the one unit whose plural takes an "n" there (#3028)
 _FRAMES = re.compile(r"fps(?!\w)")
 # "nach 30 J. Krieg": what filled the years, where no new sentence starts (#2947)
-_YEARS_FILLED = re.compile(
-    r"J\.(?=\s(?!(?:Der|Die|Das|Dem|Den|Des|Er|Sie|Es|Wir|Ich|Man|Dann|Danach|Dort|Da|Dabei|Damit|Hier"
-    r"|In|Im|Am|An|Auf|Ein|Eine|Einen|Einem|Einer|Auch|Doch|Und|Aber|Als|Nach|Von|Vom|Mit|F\u00fcr|Bei"
-    r"|Beim|Seit|Sein|Seine|Ihr|Ihre|Diese[rsnm]?|Alle|Wenn|Weil|So|Nun|Heute|Sp\u00e4ter|Zu|Zum|Zur|Um"
-    r"|Bis|Ab|Aus|Unter|\u00dcber|Vor|Zwischen|W\u00e4hrend|Dieses|Jede[rsnm]?|Beide|Nur|Kein\w*|Insgesamt)"
-    r"(?!\w))[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df]+(?!\w|\s(?:ist|sind|war|waren|wurden?|haben|hatten?)(?!\w)))"
-)
+_YEARS_FILLED = re.compile(rf"J\.(?={FILLED})")
 
 
 # "5;11 J.": years and months, which the abbreviations step reads (#2986)
@@ -1807,8 +1813,12 @@ def _years_after(
     if aged is None and re.fullmatch(r"\d{1,2}(?:,\d+)?", number.group()):
         aged = _AGE_LIKELY.search(text, max(0, number.start() - 24), number.start())
         aged = None if _ENERGY.search(text, max(0, number.start() - 64), start + 16) else aged
-    years = _YEARS_DE.match(text, start) or (
-        aged and (_YEARS_FILLED.match(text, start) or re.compile(r"J(?=\.)").match(text, start))
+    years = (
+        _YEARS_DE.match(text, start)
+        or YEARS_SPENT.match(text, start)
+        or (
+            aged and (_YEARS_FILLED.match(text, start) or re.compile(r"J(?=\.)").match(text, start))
+        )
     )
     if not years:
         return None
@@ -2123,11 +2133,13 @@ _GLUED_BEFORE = {
     "en": re.compile(
         r"(?<!\w)(?:[Ww]ithin|[Aa]fter|[Ee]very|took|takes?|lasted|lasts?|lasting|waited|waits?"
         r"|(?:at|for)[ \u00a0](?:least|most|about|up[ \u00a0]to)"
-        r"|(?P<loose>[Ff]or|[Aa]bout))[ \u00a0]\Z"
+        # "after ~5h": the sign is read "about", which a second run finds there (#3059)
+        r"|(?P<loose>[Ff]or|[Aa]bout))[ \u00a0]\Z|(?<!\d)(?P<sign>[~\u223c])[ \u00a0]?\Z"
     ),
     "de": re.compile(
         r"(?<!\w)(?:[Nn]ach|[Ff]ür|[Aa]lle|[Bb]innen|[Ii]nnerhalb[ \u00a0]von|[Dd]auert(?:e|en)?"
         r"|[Ss]eit|[Vv]or|[Uu]nter|[Üü]ber|[Mm]indestens|[Hh]öchstens|etwa|rund|ca\.)[ \u00a0]\Z"
+        r"|(?<!\d)[~\u223c][ \u00a0]?\Z"
     ),
 }
 _DECADE = re.compile(r"(?:1[5-9]|20)?[1-9]0")
@@ -2146,7 +2158,7 @@ def _glued_unit(text: str, number: re.Match[str], start: int, stop: int, table: 
     if before is None:
         return False
     decade = table.language == "en" and letter == "s" and _DECADE.fullmatch(number.group())
-    return not (decade and before["loose"])
+    return not (decade and (before["loose"] or before["sign"]))
 
 
 def _single_letter(printed: str, unit: Unit) -> bool:
@@ -2515,6 +2527,10 @@ def _said_patterns(words: str) -> tuple[re.Pattern[str], re.Pattern[str]]:
     return re.compile(rf"(?<!\w)(?:{words}) *\Z"), re.compile(rf" *(?:{words})(?!\w)")
 
 
+# "2x\u00b3" as the numbers step reads it, "2x cubed" (#3060)
+_POWER_SAID = re.compile(r" (?:squared|cubed|to the power of|Quadrat|hoch)(?!\w)")
+
+
 def _in_algebra(
     text: str,
     start: int,
@@ -2538,6 +2554,8 @@ def _in_algebra(
     if found is not None and _in_algebra(
         text, found.start(), end, times, said, compared, english=english, editions=editions
     ):
+        return True
+    if _POWER_SAID.match(text, end):
         return True
     head = text[max(0, start - len(times) - 3) : start].rstrip(" ")
     if head.endswith(times) and not head[: -len(times)][-1:].isalnum():

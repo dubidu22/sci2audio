@@ -133,17 +133,18 @@ def test_a_superscript_mark_after_a_word_is_left_out(text: str, mark: str, spoke
 
 
 @pytest.mark.parametrize(
-    ("text", "mark"),
+    ("text", "mark", "spoken"),
     [
-        ("in time N3 on dense grammars", "3"),  # a one-letter variable: maths
-        ("in time O(|N |3) overall", "3"),  # after a maths sign
-        ("the sum x2", "2"),
-        ("the cube of size3 + 1", "3"),  # an operator follows
-        ("5 is first", "5"),  # nothing before it
+        # a one-letter variable: maths, and since #3060 a power
+        ("in time N3 on dense grammars", "3", "in time N cubed on dense grammars"),
+        ("in time O(|N |3) overall", "3", "in time O(|N |3) overall"),  # after a maths sign
+        ("the sum x2", "2", "the sum x squared"),
+        ("the cube of size3 + 1", "3", "the cube of size3 + 1"),  # an operator follows
+        ("5 is first", "5", "5 is first"),  # nothing before it
     ],
 )
-def test_a_superscript_that_looks_like_maths_is_kept(text: str, mark: str) -> None:
-    assert read(marked(text, mark))[0] == spoken_text_of(text)
+def test_a_superscript_that_looks_like_maths_is_kept(text: str, mark: str, spoken: str) -> None:
+    assert read(marked(text, mark))[0] == spoken_text_of(spoken)
 
 
 def spoken_text_of(text: str) -> str:

@@ -49,7 +49,7 @@ def test_parallel_lines_and_a_divergence_stay(text: str) -> None:
     [
         ("|x| < 1", "the absolute value of x < 1"),
         ("|a \u2212 b|", "the absolute value of a \u2212 b"),
-        ("|f(x)|²", "the absolute value of f(x) squared"),
+        ("|f(x)|²", "the absolute value of f(x)²"),  # its power is the numbers step's
         ("|\u22123|", "the absolute value of \u22123"),
         ("the absolute value |x| is", "the absolute value of x is"),
         ("|S| is the number of states", "the size of S is the number of states"),
@@ -117,7 +117,7 @@ def test_an_arrow_is_said_where_one_meaning_is_left(text: str, said: str) -> Non
         ("⌈n/2⌉ or ⌊n/2⌋", "n/2 rounded up or n/2 rounded down"),
         ("A⁻¹b", "A to the power of minus 1 b"),
         ("N(0, \u03c3²I)", "N(0, \u03c3 squared I)"),
-        ("\u03c3²/n", "\u03c3² over n"),
+        ("\u03c3²/n", "\u03c3 squared over n"),
         ("Σ₁ and x₁", "Σ₁ and x₁"),
         ("5 W⁻¹m and cm²/N", "5 W⁻¹m and cm²/N"),
     ],

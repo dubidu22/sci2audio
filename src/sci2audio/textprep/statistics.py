@@ -39,7 +39,7 @@ from __future__ import annotations
 import bisect
 import re
 from collections.abc import Callable, Iterator, Mapping
-from functools import cache, partial
+from functools import cache, lru_cache, partial
 from types import MappingProxyType
 
 from sci2audio.core import Document, Edit
@@ -48,6 +48,7 @@ from sci2audio.textprep.characters import ACCENTS, INVISIBLE, SOFT_HYPHEN
 from sci2audio.textprep.charges import signs_read
 from sci2audio.textprep.citations import WORDS as CITATION_WORDS
 from sci2audio.textprep.citations import author_year_bracket
+from sci2audio.textprep.dropped_signs import dropped_signs, ends_marked_symbol
 from sci2audio.textprep.hyphens import (
     SKIPPED_KINDS,
     LineEndHyphenStep,
@@ -106,6 +107,7 @@ from sci2audio.textprep.statistics_de import (
     find_statistics_de,
 )
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
+from sci2audio.textprep.typed_formulas import ends_typed_mark
 from sci2audio.textprep.wording import wording_for
 from sci2audio.textprep.wordlists import units as unit_list
 
@@ -137,10 +139,26 @@ OPERATORS = {
     "∉": "not element of",
     "⊂": "subset of",
     "⊆": "subset of or equal to",
+    # the rest of them (#3063)
+    "⊃": "superset of",
+    "⊇": "superset of or equal to",
+    "⊄": "not subset of",
+    "⊈": "not subset of or equal to",
+    "⊊": "proper subset of",
+    "⊋": "proper superset of",
+    "∋": "contains",
+    "∌": "does not contain",
+    "≢": "not identical to",
+    "≉": "not approximately equal to",
+    "≰": "not less than or equal to",
+    "≱": "not greater than or equal to",
+    "≮": "not less than",
+    "≯": "not greater than",
     "∪": "union",
     "∩": "intersected with",
     "∀": "for all",
     "∃": "there exists",
+    "∄": "there does not exist",
     "∇": "nabla",
 }
 # a typed sign is no part of a longer run ("<=>", ">>=", "=="), and "n!= 6" may be a factorial
@@ -160,7 +178,7 @@ _SIGNS = "".join(sorted({key[0] for key in OPERATORS if key not in _TYPED} | {"\
 # maths symbols that stand for a quantity: increment, nabla, infinity, the empty set, angle
 # brackets
 # ("∆ = 0.88", "W = ⟨A, ⊕⟩", "⟨x⟩ = 1"; #132)
-_QUANTITY_SIGNS = "∆∇∞∅∑∏¬⊤"
+_QUANTITY_SIGNS = "∆∇∞∅∑∏¬⊤⊥∠△∂⋃⋂⨁⨂⋀⋁∮∄℘"
 # signs the units step (#68) reads as words ("times", "approximately"), so they are words to
 # this step on a second run too
 _UNIT_SIGNS = "×≈~"
@@ -170,7 +188,7 @@ _UNIT_SIGNS = "×≈~"
 # dash or an en dash before a number is a minus sign, which the numbers step reads "minus"
 # (#1034, #2887)
 _OPERAND = re.compile(
-    r"[\w(\[{|\u2016\u2225\u222b\u2308\u230a√+\-−⟨"
+    r"[\w(\[{|\u2016\u2225\u222b\u2308\u230a√∛+\-−⟨"
     + _QUANTITY_SIGNS
     + _UNIT_SIGNS
     + re.escape(_SIGNS)
@@ -201,7 +219,7 @@ _WORD_START = re.compile(r"[^\W\d_]{2}")
 _ARROW_AHEAD = re.compile(DOUBLE_ARROW)
 _STARRED_ARROW_AHEAD = re.compile(f"[∗*]?(?:{DOUBLE_ARROW})")
 _LEFT_OF_EQUALS = re.compile(
-    r"[\w)\]}%'′″|\u2609\u2016\u2225\u2309\u230b⟩\u0300-\u036f\u20d7ˆ¯˜"
+    r"[\w)\]}%°'′″|\u2609\u2016\u2225\u2309\u230b⟩\u0300-\u036f\u20d7ˆ¯˜"
     + _QUANTITY_SIGNS
     + _UNIT_SIGNS
     + re.escape(_SIGNS)
@@ -314,6 +332,18 @@ _SILENT_MARKS = SilentMarks(
         "⊕": "circled plus",
         "⊗": "circled times",
         "⊙": "circled dot",
+        "⊖": "circled minus",
+        "◦": "composed with",
+        "⋆": "star",
+        "⊢": "proves",
+        "⊨": "models",
+        "∖": "without",
+        "⊎": "disjoint union",
+        "⊔": "square union",
+        "⊓": "square intersection",
+        "⋈": "joined with",
+        "⋉": "semidirect product with",
+        "⋊": "semidirect product with",
         "↦": "maps to",
         "⟼": "maps to",
         "≔": "is defined as",
@@ -327,7 +357,18 @@ _SILENT_MARKS = SilentMarks(
         "⪯": "precedes or equals",
         "≼": "precedes or equals",
     },
-    before={"¬": "not", "∑": "sum", "∏": "product"},
+    before={
+        "¬": "not",
+        "∑": "sum",
+        "∏": "product",
+        "⋃": "union",
+        "⋂": "intersection",
+        "⨁": "direct sum",
+        "⨂": "tensor product",
+        "⋀": "conjunction",
+        "⋁": "disjunction",
+        "∮": "contour integral",
+    },
     over=OVER_EN,
     h_bar="h-bar",
     powers={"²": "squared", "³": "cubed", "^": "to the power of"},
@@ -375,7 +416,7 @@ class StatisticsStep(TextStep):
         edits = []
         # an accent dropped after a unit or a power read as words ("5 m\u00b8 = 3" as "5
         # metres = 3") is gone on a second run, so it hides no sign on the first (#1333)
-        for view in run.blocks():
+        for view in run.blocks_with_powers():
             if not view.block.text:
                 continue
             index = view.index
@@ -648,6 +689,7 @@ def _english(
             *odds_ratios(plain, _ODDS_RATIO_WORDS),
             *empty_sets(plain, _EMPTY_SET_WORDS),
             *silent_marks(plain, _SILENT_MARKS),
+            *dropped_signs(plain, "en"),
             *_operators(
                 text,
                 plain,
@@ -1018,6 +1060,12 @@ def _unit_sign(language: str) -> re.Pattern[str]:
     return re.compile(f"(?:{'|'.join(map(re.escape, forms))})(?!\\w)" if forms else "(?!)")
 
 
+@lru_cache(maxsize=8)
+def _charge_ends(plain: str) -> frozenset[int]:
+    """Where the charges and the like of `plain` end, found once for all its "="."""
+    return frozenset(sign.end for sign in signs_read(plain))
+
+
 def _operand_before_equals(
     plain: str,
     left: int,
@@ -1035,7 +1083,9 @@ def _operand_before_equals(
         or _EARTHS.search(plain, max(0, left - 4), left) is not None
         or _read_abbreviation_before(plain, left, language, abbreviations)
         # "Ca\u00b2\u207a = 5": a charge is read as words, so a second run sees a word there (#2736)
-        or any(sign.end == left for sign in signs_read(plain))
+        or left in _charge_ends(plain)
+        or ends_marked_symbol(plain, left)
+        or ends_typed_mark(plain, left)
     )
 
 
@@ -1153,9 +1203,9 @@ def _seen_after_sign(plain: str, end: int, removed: Removed | None) -> str:
 
 def _one_arrow(glyphs: str) -> str:
     """The arrow a printed run stands for: "⇐=⇒" and "<=>" are "⇔", "=⇒" and "=>" "⇒"."""
-    if glyphs in ("⇔", "<=>") or (glyphs[0] == "⇐" and glyphs[-1] == "⇒"):
+    if glyphs in ("⇔", "⟺", "<=>") or (glyphs[0] == "⇐" and glyphs[-1] == "⇒"):
         return "⇔"
-    return "⇒" if glyphs[-1] in "⇒>" else "⇐"
+    return "⇒" if glyphs[-1] in "⇒⟹>" else "⇐"
 
 
 def _starred(plain: str, start: int) -> bool:
@@ -1304,7 +1354,8 @@ def _operand_before_arrow(
         return word_stop is False or _LINE_BREAKS.isdisjoint(plain[left:start])
     if not left or not _LINE_BREAKS.isdisjoint(plain[left:start]):
         return False
-    return bool(_LEFT_OF_ARROW.match(plain, left - 1))
+    # "A\u2217=>A": the star is read as a word, which a second run sees there
+    return bool(_LEFT_OF_ARROW.match(plain, left - 1)) or ends_marked_symbol(plain, left)
 
 
 def _read_abbreviation_before(

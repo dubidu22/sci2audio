@@ -1549,7 +1549,7 @@ sections = [
 ]
 expected = [
     "1 Einleitung",
-    "Lärm stört den Schlaf. Er sinkt. Er steigt. Die Fläche misst 5 Meter² und sin² x.",
+    "Lärm stört den Schlaf. Er sinkt. Er steigt. Die Fläche misst 5 Meter² und sin Quadrat x.",
     "Sie gilt für cos2 θ.",
 ]
 
@@ -4530,7 +4530,7 @@ expected = [
 id = "de-a-range-of-part-numbers-in-roman-numerals"
 audit = 0
 issue = 1010
-goal = "A range of Roman numerals after a part keyword joined by 'bis' ('Kapitel I bis III') is left as printed as a whole, as 'Kapitel I. bis III.' is (#996): never only its first numeral. A list joined by 'und' reads both, as before (#1010)."
+goal = "A range of Roman numerals after a part keyword joined by 'bis' ('Kapitel I bis III') is read whole since #3068 (before, #1010, left whole): never only its first numeral. A list joined by 'und' reads both, as before."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "Kapitel I bis III" },
@@ -4539,9 +4539,9 @@ blocks = [
     { kind = "paragraph", text = "Kapitel I und II" },
 ]
 expected = [
-    "Kapitel I bis III",
-    "Siehe Kapitel II bis IV hier.",
-    "Kapitel I bis III",
+    "Kapitel 1 bis 3",
+    "Siehe Kapitel 2 bis 4 hier.",
+    "Kapitel 1 bis 3",
     "Kapitel 1 und 2",
 ]
 
@@ -6732,7 +6732,7 @@ expected = [
     "Es waren 5 Quadratmeter und 1234 t.",
     "m Quadrat t 1234 t",
     "Es wog 1234 t, seit 1234 t mehr.",
-    "Die Halbwertszeit ist 1234 a und die Datei 1234 kB groß.",
+    "Die Halbwertszeit ist 1234 Jahre und die Datei 1234 kB groß.",
     "Es waren 5 Quadratmeter und 1234 Kilogramm.",
     "Erst 12 hundert 34 tat er es.",
 ]
@@ -11227,7 +11227,7 @@ blocks = [
 expected = [
     '''Es liegt bei 52 Grad 31 Minuten Nord, 13 Grad 24 Minuten Ost und 52 Komma 5 Grad Nord.''',
     '''Das Netz hat 110/230 Volt, 50/60 Hertz und 100 Megabit pro Sekunde.''',
-    '''Bei 20 Grad C blieb 3 Viertel der Probe.''',
+    '''Bei 20 Grad Celsius blieb 3 Viertel der Probe.''',
 ]
 
 [[case]]
@@ -15288,7 +15288,7 @@ expected = [
     "Die Proben von Station 14 wurden datiert, die Stat. nicht. Die Klinik öffnet Montag und Donnerstag und Dienstag, Mittwoch und Freitag, nicht So/Woche.",
     "Die Gabe erfolgte 2 mal pro Woche über 6 Wochen. Die Tabletten wurden 1 mal wöchentlich gegeben, 2 Tabletten am Abend.",
     "Die Takte 12 bis 16 wiederholen das Thema (Takt 5 bis 8). Der Ton Gis 4 ist zu hoch, Fis und Es sind es nicht, X♭ auch.",
-    "König Ludwig der Zweite ließ das Schloss bauen, Königin Luise starb früh, und Kaiser Karl der Fünfte dankte ab. Er wog 80 Kg. Danach nahm er ab.",
+    "König Ludwig der Zweite ließ das Schloss bauen, Königin Luise starb früh, und Kaiser Karl der Fünfte dankte ab. Er wog 80 Kilogramm. Danach nahm er ab.",
     "Die Kette hatte 12 Fäden pro Zentimeter, der Schuss 10 Fäden pro Zentimeter.",
     "Kaiser Franz Joseph der Erste regierte. Ein 27 Zoll-Monitor stand dort, und er sagte \"Raum 12\" -Ende.",
 ]
@@ -15361,7 +15361,7 @@ blocks = [
     { kind = "paragraph", text = "Aufg. 3 und Üb. 12 dauern insges. 3 Std.; der Luftdr. fiel, der Ums. stieg ggü. Vorj. um 5 %." },
 ]
 expected = [
-    "Das Labor (Gebäude 12) ist zu, Gebäude 5 offen, Gebühr 12 Euro am Tag. Er (geboren zwölfter Mai 18 hundert 2) starb 18 hundert 70, sie (geboren 18 hundert 2) lebte.",
+    "Das Labor (Gebäude 12) ist zu, Gebäude 5 offen, Gebühr 12 Euro am Tag. Er (geboren am zwölften Mai 18 hundert 2) starb 18 hundert 70, sie (geboren 18 hundert 2) lebte.",
     "Die 19 hundert 20er Jahre waren laut, die 80er Jahre auch, und in den 19 hundert 90er Jahren war Ruhe. Bis zum Jahresende, in den frühen 80er Jahren schon, half er in Vertretung von Doktor Meier.",
     "Mit 60 Bildern pro Sekunde wurde gefilmt; der Film hat 24 Bilder pro Sekunde.",
     "Zimmer 12 ist frei. Nehmen Sie die Ausfahrt 12 der A 9. Es war im Dezember '25 so.",
@@ -15765,7 +15765,7 @@ expected = [
     "Die Deckschicht wuchs von zirka 20 Meter im August auf mehr als 200 Meter im Februar.",
     "Die Wirksamkeit lag bei 67 Prozent (95 Prozent Konfidenzintervall: 54 bis 76) größer oder gleich 14 Tage nach der zweiten Dosis.",
     "Zu einer Lösung von 1 (1 Komma 2 0 Gramm, 5 Komma 0 Millimol, 1 Komma 0 Äquivalente) in absolutem THF (20 Milliliter) wurde bei −78 Grad Celsius n-BuLi getropft.",
-    "Holzkohle aus Schicht IV ergab 3450 plus minus 40 BP (1870 bis 1690 kalibriert vor Christus, 2σ).",
+    "Holzkohle aus Schicht 4 ergab 3450 plus minus 40 BP (1870 bis 1690 kalibriert vor Christus, 2σ).",
     "Die Grube Befund 23 (Durchmesser 1 Komma 2 Meter, Tiefe 0 Komma 6 Meter) enthielt 14 Scherben.",
     "Das Beil (Länge 12 Komma 4 Zentimeter, Breite 5 Komma 1 Zentimeter, Dicke 2 Komma 2 Zentimeter) besteht aus Basalt.",
     "Die Proben wurden 10 Minuten bei 12000 mal g zentrifugiert, der Überstand abgenommen.",
@@ -15798,4 +15798,343 @@ expected = [
     "Ein ein halb Zoll Schlauch passt auf das 3 Viertel Zoll Gewinde.",
     "Laufräder in 28 Zoll und Reifen von 26 Zoll mal 2 Komma 1 Zoll sind lieferbar.",
     "Zwischen den Läufen lagen 30″ Pause.",
+]
+
+[[case]]
+id = "de-gericht-und-kueche"
+audit = 0
+issue = 3059
+language = "de"
+goal = "Kurzformen vor Gericht, in der Küche und in der Klinik werden gelesen"
+blocks = [
+    { kind = "paragraph", text = "Vgl. BGH NJW 2015, 1234 Rn. 12 f.; a. A. Palandt/Grüneberg, § 280 Rz. 5." },
+    { kind = "paragraph", text = "Die StA erhob Ankl. wg. Betrugs gem. § 263 StGB in 3 Fällen." },
+    { kind = "paragraph", text = "Der Ofen wird auf 180 °C O/U (160 °C Umluft) vorgeheizt." },
+    { kind = "paragraph", text = "Pro Port. ca. 450 kcal, 12 g E, 20 g F, 50 g KH." },
+    { kind = "paragraph", text = "Der FCB gewann 3:1 (2:0) durch Tore in der 12., 34. und 90.+2 Min." },
+    { kind = "paragraph", text = "54-j. Pat. m. Z. n. Myokardinfarkt u. art. Hypertonie, V. a. LE." },
+    { kind = "paragraph", text = "Die Rendite 10-j. Bundesanl. fiel um 5 BP auf 2,12 %." },
+    { kind = "paragraph", text = "Offb 21,1–4 und 1 Kor 13,4–7 wurden im Gottesd. gelesen." },
+    { kind = "paragraph", text = "Ps 23; vgl. Jes 40,11 u. Joh 10,11–16." },
+]
+expected = [
+    "Vergleiche BGH NJW 2015, 1234 Randnummer 12 folgende; anderer Ansicht Palandt und Grüneberg, § 280 Randziffer 5.",
+    "Die Staatsanwaltschaft erhob Anklage wegen Betrugs gemäß § 263 StGB in 3 Fällen.",
+    "Der Ofen wird auf 180 Grad Celsius Ober- und Unterhitze (160 Grad Celsius Umluft) vorgeheizt.",
+    "Pro Portion zirka 450 Kilokalorien, 12 Gramm Eiweiß, 20 Gramm Fett, 50 Gramm Kohlenhydrate.",
+    "Der FCB gewann 3 zu 1 (2 zu 0) durch Tore in der 12., 34. und 90.+2 Minute.",
+    "54-jährige Pat. m. Zustand nach Myokardinfarkt und arterielle Hypertonie, Verdacht auf LE.",
+    "Die Rendite 10-jährige Bundesanleihen fiel um 5 Basispunkte auf 2 Komma 1 2 Prozent.",
+    "Offenbarung 21, 1 bis 4 und 1 Korinther 13, 4 bis 7 wurden im Gottesdienst gelesen.",
+    "Psalm 23; vergleiche Jesaja 40, 11 und Johannes 10, 11 bis 16.",
+]
+
+[[case]]
+id = "de-reise-wetter-und-wohnung"
+audit = 0
+issue = 3059
+language = "de"
+goal = "Kurzformen von Reisen, Wetter und Wohnungen werden gelesen"
+blocks = [
+    { kind = "paragraph", text = "Akt II, 2. Sz., V. 33–36 ist die Balkonszene." },
+    { kind = "paragraph", text = "Das Stück moduliert in T. 45 von B-Dur nach Es-Dur (♩ = 120)." },
+    { kind = "paragraph", text = "Flug LH 456, Abfl. FRA 10:15 Uhr, Ank. LAX 13:05 Uhr Ortsz., Terminal 1, Flugst. B42." },
+    { kind = "paragraph", text = "ICE 599 nach München Hbf fährt heute 10 Min. später von Gl. 7." },
+    { kind = "paragraph", text = "Mo.–Fr. 9–17 Uhr, Sa. 10–14 Uhr, So. u. Feiert. geschl." },
+    { kind = "paragraph", text = "Ein 1,78 m gr. Mann mit 81 kg hat einen BMI von 25,6 kg/m²." },
+    { kind = "paragraph", text = "Geogr. Lage: 50° 56′ N, 6° 57′ O; 53 m ü. NHN." },
+    { kind = "paragraph", text = "Wind NW 5–6 Bft, in Böen 8; See 2–3 m." },
+    { kind = "paragraph", text = "Tiefstw. 3 °C, Höchstw. 12 °C, Regenwahrsch. 40 %." },
+    { kind = "paragraph", text = "Er wurde 1845 in Bath geb., heir. 1870 Anna Hügel u. verst. 1901." },
+    { kind = "paragraph", text = "Zi. 12, Whg. 3, EG li., Kaltm. 650 € zzgl. NK." },
+    { kind = "paragraph", text = "Die Sitzung beginnt um 9 h c. t. im HS 3, Geb. 12." },
+]
+expected = [
+    "Akt 2, 2. Szene, Vers 33 bis 36 ist die Balkonszene.",
+    "Das Stück moduliert in Takt 45 von B-Dur nach Es-Dur (Viertelnote gleich 120).",
+    "Flug LH 456, Abflug FRA 10 Uhr 15, Ankunft LAX 13 Uhr 5 Ortszeit, Terminal 1, Flugsteig B42.",
+    "ICE 599 nach München Hauptbahnhof fährt heute 10 Minuten später von Gleis 7.",
+    "Montag bis Freitag 9 bis 17 Uhr, Samstag 10 bis 14 Uhr, Sonntag und Feiertag geschlossen.",
+    "Ein 1 Komma 7 8 Meter großer Mann mit 81 Kilogramm hat einen BMI von 25 Komma 6 Kilogramm pro Quadratmeter.",
+    "Geografische Lage: 50 Grad 56 Minuten Nord, 6 Grad 57 Minuten Ost; 53 Meter über NHN.",
+    "Wind Nordwest 5 bis 6 Beaufort, in Böen 8; See 2 bis 3 Meter.",
+    "Tiefstwert 3 Grad Celsius, Höchstwert 12 Grad Celsius, Regenwahrscheinlichkeit 40 Prozent.",
+    "Er wurde 18 hundert 45 in Bath geboren, heiratete 1870 Anna Hügel und verstarb 19 hundert 1.",
+    "Zimmer 12, Wohnung 3, EG links, Kaltmiete 650 Euro zuzüglich Nebenkosten.",
+    "Die Sitzung beginnt um 9 Uhr cum tempore im Hörsaal 3, Gebäude 12.",
+]
+
+[[case]]
+id = "de-hochzahlen-nach-buchstabe-klammer-und-strich"
+audit = 0
+issue = 3060
+language = "de"
+goal = "eine hochgestellte Potenz wird wie eine getippte gelesen"
+blocks = [
+    { kind = "paragraph", runs = ["Es gilt E = mc", { sup = "2" }, " und x", { sup = "2" }, " + y", { sup = "3" }, " = 1."] },
+    { kind = "paragraph", runs = ["Das Modell erreicht ein R", { sup = "2" }, " von 0,91, und (a + b)", { sup = "2" }, " ist nie negativ."] },
+    { kind = "paragraph", runs = ["Sie nahmen Vitamin C", { sup = "2" }, " wie die Gruppe A", { sup = "3" }, "."] },
+]
+expected = [
+    "Es gilt E gleich mc Quadrat und x Quadrat + y hoch 3 gleich 1.",
+    "Das Modell erreicht ein R Quadrat von 0 Komma 9 1, und (a + b) Quadrat ist nie negativ.",
+    "Sie nahmen Vitamin C2 wie die Gruppe A3.",
+]
+
+[[case]]
+id = "de-lesungen-die-sich-beim-zweiten-lauf-aenderten"
+audit = 0
+issue = 3061
+language = "de"
+goal = "eine Zeit nach einer Tilde wird beim ersten Lauf gelesen, eine Phase zählt keine Abbildungen"
+blocks = [
+    { kind = "paragraph", text = "Das Fieber sank nach ~5h wieder." },
+    { kind = "paragraph", text = "In Phase I Abb. 3 ansehen." },
+]
+expected = [
+    "Das Fieber sank nach etwa 5 Stunden wieder.",
+    "In Phase 1 Abbildung 3 ansehen.",
+]
+
+[[case]]
+id = "de-wortgeschichten-gesteine-und-philosophen"
+audit = 0
+issue = 3062
+language = "de"
+goal = "Kurzformen von Wortgeschichten, Gesteinen und Philosophen werden gelesen"
+blocks = [
+    { kind = "paragraph", text = "Die Fm. (Oberkreide, ca. 90–85 Ma) besteht aus feink. Sandst. und Tonst." },
+    { kind = "paragraph", text = "Streichen N45°O, Einfallen 30° SO; die Störung schneidet den Ob. Jura." },
+    { kind = "paragraph", text = "Idg. *ph₂tḗr > lat. pater, got. fadar, ahd. fater ‚Vater‘." },
+    { kind = "paragraph", text = "Das Verb (3. Pers. Sg. Präs. Ind.) verlangt ein Akk.-Obj." },
+    { kind = "paragraph", text = "Mhd. wîp > nhd. Weib, vgl. engl. wife." },
+    { kind = "paragraph", text = "Aristoteles, Metaph. Γ 3, 1005b19–20; Platon, Pol. 514a–520a." },
+    { kind = "paragraph", text = "Kant, KrV A51/B75; Hegel, PhG § 20." },
+    { kind = "paragraph", text = "Der Koeff. beträgt −0,7 (Standardf. 0,12), sign. auf dem 1-%-Niveau." },
+]
+expected = [
+    "Die Formation (Oberkreide, zirka 90 bis 85 Millionen Jahre) besteht aus feinkörnigem Sandstein und Tonstein.",
+    "Streichen Nord 45 Grad Ost, Einfallen 30 Grad Südost; die Störung schneidet den Oberen Jura.",
+    "Indogermanisch *ph₂tḗr wird zu lateinisch pater, gotisch fadar, althochdeutsch fater ‚Vater‘.",
+    "Das Verb (dritte Person Singular Präsens Indikativ) verlangt ein Akkusativobjekt.",
+    "Mittelhochdeutsch wîp wird zu neuhochdeutsch Weib, vergleiche englisch wife.",
+    "Aristoteles, Metaphysik Γ 3, 1005b19 bis 20; Platon, Politeia 514a bis 520a.",
+    "Kant, Kritik der reinen Vernunft A51/B75; Hegel, Phänomenologie des Geistes § 20.",
+    "Der Koeffizient beträgt −0 Komma 7 (Standardfehler 0 Komma 1 2), signifikant auf dem Ein-Prozent-Niveau.",
+]
+
+[[case]]
+id = "de-schule-und-kleingedrucktes"
+audit = 0
+issue = 3062
+language = "de"
+goal = "Kurzformen aus Schule, Amt, Anzeige und Beipackzettel werden gelesen"
+blocks = [
+    { kind = "paragraph", text = "Nährwerte je 100 g: 1.550 kJ/370 kcal, Fett 3 g, dav. ges. Fetts. 1 g." },
+    { kind = "paragraph", text = "Schüler der Kl. 9–12 mit Notendurchschn. ≤2,5 (max. 25 TN)." },
+    { kind = "paragraph", text = "2 M re, 2 M li, ab * stets wdh. bis R-Ende (24 M)." },
+    { kind = "paragraph", text = "Pflanzabst. 60 cm, sonn. Standort, pH 6,0–6,5." },
+    { kind = "paragraph", text = "Der Gesetzentw. (BT-Drs. 20/1234) wurde am 5.4.2023 angen." },
+    { kind = "paragraph", text = "Das Museum (gegr. 1870; Eintr. 12 €, erm. 8 €, Ki. bis 12 J. frei) ist tägl. geöffn." },
+    { kind = "paragraph", text = "A 9 Ri. München, Ausf. 12, dann B 2 ca. 3 km bis zum Parkpl." },
+    { kind = "paragraph", text = "Aufg. 12: Wenn x = 3, was ist y? (2 P.)" },
+    { kind = "paragraph", text = "Tab. 3 (Forts.); k. A. = keine Angabe; n. n. = nicht nachgewiesen." },
+    { kind = "paragraph", text = "In den 60er u. 70er Jahren, d. h. ca. 1960–79, stieg der Abs. um das 3-Fache." },
+    { kind = "paragraph", text = "Bek. d. BMI v. 12.3.2020, GMBl S. 123." },
+    { kind = "paragraph", text = "Antragst. ist die Gem. Neustadt, vertr. d. d. Bgm." },
+    { kind = "paragraph", text = "Die Sitzg. des Gemeinder. am Do., 12.10., 19 Uhr, ist öffentl." },
+    { kind = "paragraph", text = "Nicht einn. bei Überempfindl. gg. Ibuprofen; Erw.: 1–2 Tbl. bis zu 3× tgl." },
+    { kind = "paragraph", text = "Verk. gut erh. Kinderwg., VB 80 €, Selbstabh., Nichtraucherhaush." },
+    { kind = "paragraph", text = "Suche 3-Zi.-Whg. ab 1.4., bis 900 € WM, gern m. Blk." },
+    { kind = "paragraph", text = "Zeugnis: Dt. 2, Ma. 1, Engl. 2+, Sp. befr." },
+]
+expected = [
+    "Nährwerte je 100 Gramm: 1550 Kilojoule, 370 Kilokalorien, Fett 3 Gramm, davon gesättigte Fettsäuren ein Gramm.",
+    "Schüler der Klassen 9 bis 12 mit Notendurchschnitt kleiner oder gleich 2 Komma 5 (maximal 25 Teilnehmer).",
+    "2 Maschen rechts, 2 Maschen links, ab * stets wiederholen bis R-Ende (24 M).",
+    "Pflanzabstand 60 Zentimeter, sonniger Standort, pH 6 Komma 0 bis 6 Komma 5.",
+    "Der Gesetzentwurf (Bundestagsdrucksache 20/1234) wurde am fünften April 2023 angenommen.",
+    "Das Museum (gegründet 18 hundert 70; Eintritt 12 Euro, ermäßigt 8 Euro, Kinder bis 12 Jahre frei) ist täglich geöffnet.",
+    "A 9 Richtung München, Ausfahrt 12, dann B 2 zirka 3 Kilometer bis zum Parkplatz.",
+    "Aufgabe 12: Wenn x gleich 3, was ist y? (2 Punkte)",
+    "Tabelle 3 (Fortsetzung); k. A. gleich keine Angabe; n. n. gleich nicht nachgewiesen.",
+    "In den 60er und 70er Jahren, das heißt zirka 1960 bis 79, stieg der Absatz um das 3-Fache.",
+    "Bekanntmachung des BMI vom zwölften März 2020, GMBl Seite 123.",
+    "Antragst. ist die Gemeinde Neustadt, vertreten durch den Bürgermeister.",
+    "Die Sitzung des Gemeinderats am Donnerstag, zwölften Oktober, 19 Uhr, ist öffentlich.",
+    "Nicht einnehmen bei Überempfindlichkeit gegen Ibuprofen; Erwachsene: 1 bis 2 Tabletten bis zu 3 mal täglich.",
+    "Verkaufe gut erhaltenen Kinderwagen, VB 80 Euro, Selbstabholer, Nichtraucherhaush.",
+    "Suche 3-Zimmer-Wohnung ab erstem April, bis 900 Euro Warmmiete, gern mit Balkon.",
+    "Zeugnis: Deutsch 2, Mathematik 1, Englisch 2+, Sport befriedigend.",
+]
+
+[[case]]
+id = "de-formelzeichen-die-die-stimmen-auslassen"
+audit = 0
+issue = 3063
+language = "de"
+goal = "The signs both voices drop without a word are said in German (#3063)"
+blocks = [
+    { kind = "paragraph", text = "Die Probe wurde bei 30◦C gehalten und um 90◦ gedreht." },
+    { kind = "paragraph", text = "Aus Γ ⊢ φ folgt A ∖ B ⊊ C, und ∄ x ∈ A." },
+    { kind = "paragraph", text = "Das Optimum x* = 3 und der Operator a† sind bekannt." },
+    { kind = "paragraph", text = "Im △ABC gilt AB ⊥ CD und ∠ABC = 30°." },
+    { kind = "paragraph", text = "Es gilt P(A ∣ B) < 1 und 3 ∣ 12." },
+    { kind = "paragraph", text = "Der A*-Algorithmus nutzt Vitamin C* nicht." },
+]
+expected = [
+    "Die Probe wurde bei 30 Grad Celsius gehalten und um 90 Grad gedreht.",
+    "Aus Γ beweist φ folgt A ohne B echte Teilmenge von C, und es gibt kein x Element von A.",
+    "Das Optimum x Stern gleich 3 und der Operator a Kreuz sind bekannt.",
+    "Im Dreieck ABC gilt AB senkrecht zu CD und Winkel ABC gleich 30 Grad.",
+    "Es gilt P(A gegeben B) kleiner als 1 und 3 teilt 12.",
+    "Der A Stern-Algorithmus nutzt Vitamin C* nicht.",
+]
+
+[[case]]
+id = "de-geburt-und-tod"
+audit = 0
+issue = 3064
+language = "de"
+goal = "The signs of birth and death before a day or a year are said, with the day in its case (#3064); a note's star stays"
+blocks = [
+    { kind = "paragraph", text = "Johann Wolfgang von Goethe (* 28. August 1749 in Frankfurt; † 22. März 1832 in Weimar) war Dichter." },
+    { kind = "paragraph", text = "Seine Tochter Maria, geb. 12.3.1901 in Köln, gest. 4.5.1980, schrieb viel." },
+    { kind = "paragraph", text = "* 2019 wurden 12 Fälle gezählt." },
+]
+expected = [
+    "Johann Wolfgang von Goethe (geboren am achtundzwanzigsten August 17 hundert 49 in Frankfurt; gestorben am zweiundzwanzigsten März 18 hundert 32 in Weimar) war Dichter.",
+    "Seine Tochter Maria, geboren am zwölften März 19 hundert 1 in Köln, gestorben am vierten Mai 19 hundert 80, schrieb viel.",
+    "* 2019 wurden 12 Fälle gezählt.",
+]
+
+[[case]]
+id = "de-potenz-vor-einem-buchstaben"
+audit = 0
+issue = 3060
+language = "de"
+goal = "A power with a letter glued after it is said in German (#3060)"
+blocks = [
+    { kind = "paragraph", text = "Die Fläche z = x²y und x³y ist glatt." },
+    { kind = "paragraph", text = "Der I²C-Bus und σ²ₓ = 2 sind bekannt." },
+]
+expected = [
+    "Die Fläche z gleich x Quadrat y und x hoch drei y ist glatt.",
+    "Der I Quadrat C-Bus und σ Quadrat x gleich 2 sind bekannt.",
+]
+
+[[case]]
+id = "de-formeln-mit-klammern-und-grenzen"
+audit = 0
+issue = 3066
+language = "de"
+goal = "Bounds, braces, second derivatives and factorials are said in German (#3066)"
+blocks = [
+    { kind = "paragraph", text = "Die Summe ∑_{i=1}^n x_i wächst." },
+    { kind = "paragraph", text = "Die Ableitung ∂²f/∂x² verschwindet." },
+    { kind = "paragraph", text = "Der Faktor e^{iπ} und x^{n+1} wachsen." },
+    { kind = "paragraph", text = "Die Norm ||x|| ist kleiner als n! für große n." },
+    { kind = "paragraph", text = "Die Gleichung ∂_t u = Δu braucht ∇²φ." },
+]
+expected = [
+    "Die Summe von i gleich 1 bis n über x_i wächst.",
+    "Die Ableitung del zwei f nach del x Quadrat verschwindet.",
+    "Der Faktor e hoch iπ und x hoch n+1 wachsen.",
+    "Die Norm von x ist kleiner als n Fakultät für große n.",
+    "Die Gleichung del t u gleich Δu braucht Nabla Quadrat φ.",
+]
+
+[[case]]
+id = "de-roemische-zahlen-nach-mehr-woertern"
+audit = 0
+issue = 3068
+language = "de"
+goal = "A Roman numeral after more German nouns, and before them as an ordinal (#3068)"
+blocks = [
+    { kind = "paragraph", text = "In Akt II sinkt der Faktor VIII." },
+    { kind = "paragraph", text = "Hartz IV und das SGB XII gelten für die Steuerklasse III hier." },
+    { kind = "paragraph", text = "Der II. Akt ist kurz, und der XII. Zivilsenat entschied." },
+    { kind = "paragraph", text = "Verbrennungen II. Grades und eine Umwandlung II. Ordnung kommen vor." },
+    { kind = "paragraph", text = "Kupfer(II)-sulfat ist blau." },
+]
+expected = [
+    "In Akt 2 sinkt der Faktor VIII.",
+    "Hartz 4 und das SGB 12 gelten für die Steuerklasse 3 hier.",
+    "Der zweite Akt ist kurz, und der zwölfte Zivilsenat entschied.",
+    "Verbrennungen zweiten Grades und eine Umwandlung zweiter Ordnung kommen vor.",
+    "Kupfer(2)-sulfat ist blau.",
+]
+
+[[case]]
+id = "de-mengen-mit-punkt"
+audit = 0
+issue = 3067
+language = "de"
+goal = "German quantities shortened with a full stop are said in words, without a stray stop (#3067)"
+blocks = [
+    { kind = "paragraph", text = "Er bekam 5 J. Haft und hatte 4 J. Berufserfahrung." },
+    { kind = "paragraph", text = "Man nehme 2 Pfd. Mehl, 1 Pfd. Butter und 3 EL. Öl." },
+    { kind = "paragraph", text = "Sie siegten mit 2 Pkt. Vorsprung und brauchten 3 Dtzd. Eier." },
+    { kind = "paragraph", text = "Er zahlte 5 Thlr. und 10 Gr. dafür, später 3 Mk. 50 Pf. im Laden." },
+    { kind = "paragraph", text = "Er zahlte 20 Fr. Eintritt und eine Busse von 100 Fr. für das Auto." },
+    { kind = "paragraph", text = "Das Heft kostet Fr. 3.50 im Laden." },
+    { kind = "paragraph", text = "Um 12 Fr. Meier anrufen." },
+    { kind = "paragraph", text = "Er kaufte 5 Ztr. Danach fuhr er." },
+]
+expected = [
+    "Er bekam 5 Jahre Haft und hatte 4 Jahre Berufserfahrung.",
+    "Man nehme 2 Pfund Mehl, 1 Pfund Butter und 3 Esslöffel Öl.",
+    "Sie siegten mit 2 Punkten Vorsprung und brauchten 3 Dutzend Eier.",
+    "Er zahlte 5 Taler und 10 Groschen dafür, später 3 Mark 50 Pfennig im Laden.",
+    "Er zahlte 20 Franken Eintritt und eine Busse von 100 Franken für das Auto.",
+    "Das Heft kostet 3 Franken 50 im Laden.",
+    "Um 12 Frau Meier anrufen.",
+    "Er kaufte 5 Zentner. Danach fuhr er.",
+]
+
+[[case]]
+id = "de-gewinde-grad-und-halbwertszeit"
+audit = 0
+issue = 3067
+language = "de"
+goal = "A thread's pitch, a degree sign apart from its letter and the years of a half-life (#3067)"
+blocks = [
+    { kind = "paragraph", text = "Die Schraube M8 x 1,25 passt." },
+    { kind = "paragraph", text = "Es ist 30° C warm." },
+    { kind = "paragraph", text = "Die Halbwertszeit beträgt 5,27 a." },
+]
+expected = [
+    "Die Schraube M8 mal 1 Komma 2 5 passt.",
+    "Es ist 30 Grad Celsius warm.",
+    "Die Halbwertszeit beträgt 5 Komma 2 7 Jahre.",
+]
+
+[[case]]
+id = "de-verhaeltnis-mit-bruch-und-herrscher"
+audit = 0
+issue = 3066
+language = "de"
+goal = "Gemischte Zahl nach einem Verhältnis und ein Herrscher vor plus minus (#3066)"
+blocks = [
+    { kind = "paragraph", text = "Mische 1:1 ¼ an." },
+    { kind = "paragraph", text = "Das war Ludwig IV±1." },
+]
+expected = [
+    "Mische 1 zu 1 und ein Viertel an.",
+    "Das war Ludwig der Vierte plus minus 1.",
+]
+
+[[case]]
+id = "de-ein-k-mit-potenz-ist-kein-tausend"
+audit = 0
+issue = 3066
+language = "de"
+goal = "Ein k mit einer Potenz ist in beiden Läufen ein Buchstabe, kein Tausend (#3066)"
+blocks = [
+    { kind = "paragraph", text = "Der Aufwand ist 3k² + 1 hier." },
+    { kind = "paragraph", text = "Es hat 3k Parameter und 5k Quadratmeter." },
+]
+expected = [
+    "Der Aufwand ist 3k Quadrat + 1 hier.",
+    "Es hat 3 Tausend Parameter und 5 Tausend Quadratmeter.",
 ]

@@ -59,6 +59,7 @@ from itertools import pairwise
 
 from sci2audio.textprep.amounts_de import amounts_de
 from sci2audio.textprep.charges import signs_read
+from sci2audio.textprep.daily_life import amounts_of_a_day
 from sci2audio.textprep.day_pairs import months_of_a_year
 from sci2audio.textprep.fraction_units import (
     fractions_in_compounds,
@@ -68,6 +69,7 @@ from sci2audio.textprep.fraction_units import (
 from sci2audio.textprep.inline_maths import numbered_maths
 from sci2audio.textprep.lab_amounts import emission_at, lab_amounts
 from sci2audio.textprep.list_dots import list_dots
+from sci2audio.textprep.lives import LIFE_SIGNS
 from sci2audio.textprep.measure_ranges import measure_ranges
 from sci2audio.textprep.measures import per_body_surface, primes_read, rates_by_area, running_times
 from sci2audio.textprep.money import amounts_before_de
@@ -119,9 +121,12 @@ from sci2audio.textprep.notation import (
     unit_starts_at,
     verse_candidates,
 )
+from sci2audio.textprep.numeral_nouns import named_by_custom, numbered_names, numbers_things
 from sci2audio.textprep.paired_amounts import paired_amounts
 from sci2audio.textprep.plain_maths import typed_powers
 from sci2audio.textprep.prices_de import prices_de
+from sci2audio.textprep.quantities_de import francs_before
+from sci2audio.textprep.raised_powers import closed_powers
 from sci2audio.textprep.readings import (
     Reading,
     Removed,
@@ -135,6 +140,7 @@ from sci2audio.textprep.readings import (
 )
 from sci2audio.textprep.rulers import rulers_de
 from sci2audio.textprep.slash_pairs import decimal_scores, pair_unit_de
+from sci2audio.textprep.tongues import bearings_de
 from sci2audio.textprep.wording import wording_for
 from sci2audio.textprep.wordlists import abbreviations, opens_sentence, units
 
@@ -520,6 +526,8 @@ def _bare_year(
     offset = len(seen_before) - len(before)
     if _number_joined_on(text, before, offset, worded):
         return False
+    if before.rstrip()[-1:] in LIFE_SIGNS and _read_before(text, start) is not None:
+        return True  # "* 1749" is "geboren 1749" to a second run (#3064)
     previous = _PREVIOUS_WORD.search(before)
     if previous is None:
         return at_start or _SENTENCE_END.search(before) is not None
@@ -1512,12 +1520,16 @@ def _count_letter() -> re.Pattern[str]:
     return re.compile(_COUNT_LETTER.replace("{equals}", re.escape(said)))
 
 
+# what a short form read before a number ends in: its full stop, or it is a life's sign (#3064)
+_READ_BEFORE = frozenset({".", *LIFE_SIGNS})
+
+
 def _read_before(text: str, start: int) -> tuple[int, str] | None:
     """Where an abbreviation the abbreviations step reads ends right before `start`, with
     only white space between, its start and its reading: "i. V. m. 2. Alternative" gives the
     start of "i. V. m." and "in Verbindung mit". The reading is the word before an ordinal,
     as a second run sees it ("mit zweiter", #264)."""
-    if text[:start].rstrip()[-1:] != ".":
+    if text[:start].rstrip()[-1:] not in _READ_BEFORE:
         return None
     found = last_before(readings_of("abbreviations", text, "de"), start)
     if found is None or text[found.end : start].strip():
@@ -2816,6 +2828,14 @@ def _powers(text: str, plain: str) -> list[Candidate]:
     for match in bracket_powers(text):
         words = f" hoch {exponent_words(match['exp'])}"
         found.append((_power(text, match, words), None))
+    for match in closed_powers(text):
+        exponent = "".join(SUPER_DIGIT[c] for c in match["exp"])
+        words = _letter_power(exponent) or f" hoch {exponent}"
+        if text[match.end("exp") : match.end("exp") + 1].isalnum():
+            # "x\u00b3m" is "x hoch drei m": "3 m" would be metres on a second run
+            words = f" hoch {_ONES[int(exponent)]} " if words[-1:].isdigit() else f"{words} "
+        reason = f'power "{match.group()}" read with "{words.strip()}"'
+        found.append((Candidate(*match.span("exp"), words, reason), None))
     for match in _CARET.finditer(plain):
         exponent = match["braced"] or match["paren"] or match["bare"]
         if match["unit"] is not None and not unit_glued(plain, match.end(), "de"):
@@ -2893,7 +2913,7 @@ def _powers(text: str, plain: str) -> list[Candidate]:
             and _DASH_DIGIT.match(text, c.end)
             and not _DASH_RANGE.match(text, c.end)
         )
-        and not _unit_left_alone(text, c.end)
+        and (c.replacement.endswith(" ") or not _unit_left_alone(text, c.end))
         # "× 10-2 x1": "hoch minus 2 x1" would read "mal" on a second run ("x^2 x^2" is read)
         and not (c.replacement[-1:].isdigit() and _x_left_alone(text, c.end))
         and (
@@ -3076,7 +3096,9 @@ def _roman_numerals(plain: str) -> list[Candidate]:
     for match in _roman_run().finditer(plain):
         keyword = match["keyword"]
         known = _ABBREVIATED_KEYWORDS if match["dot"] else _KEYWORDS
-        if keyword.lower() not in known:
+        if keyword.lower() not in known and (
+            match["dot"] or not numbers_things(plain, keyword, match.span("run"), "de")
+        ):
             continue
         keyword += match["dot"] or ""
         offset = match.start("run")
@@ -3097,7 +3119,10 @@ def _roman_numerals(plain: str) -> list[Candidate]:
             if all(r is None or r.start != stop + 1 for r in (sign, unit)):
                 continue  # "Kapitel IV.==1": the sign stays as printed, so does the numeral
         if plain[stop : stop + 1] == "." and (
-            match["keyword"].lower() not in _PART_KEYWORDS
+            not (
+                match["keyword"].lower() in _PART_KEYWORDS
+                or named_by_custom(match["keyword"], "de")
+            )
             or len(parts) > 1
             or _LIST_AFTER_STOP.match(plain, stop)
             or _ordinal_on_a_second_run(plain, offset, stop, str(roman_value(run)))
@@ -3193,6 +3218,7 @@ def find_numbers_de(
     found = pick(
         [
             *numbered_maths(after.printed, "de"),
+            *numbered_names(after.printed, "de"),
             *found_arrows,
             *verse_candidates(text, "de"),
             *decimal_scores(text, "de"),
@@ -3204,6 +3230,7 @@ def find_numbers_de(
             *mixed_with_units(text, "de"),
             *_whole_prices(text),
             *prices_de(text),
+            *francs_before(text),
             *signs_read(text),
             *primes_read(text, "de"),
             *running_times(text, "de"),
@@ -3218,6 +3245,8 @@ def find_numbers_de(
             *paired_amounts(text, "de"),
             *part_numbers(text, "de"),
             *amounts_before_de(text),
+            *amounts_of_a_day(text, "de"),
+            *bearings_de(text),
             *_quarters(text),
             *e_numbers(text, "de", "mal", "hoch", "bis"),
             *dates,

@@ -29,6 +29,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from types import MappingProxyType
 
 from sci2audio.textprep.acronyms import defines_short_form
+from sci2audio.textprep.dropped_signs import dropped_signs
 from sci2audio.textprep.notation import (
     BEFORE_CI_THING,
     DF_OF_A_LOST_INDEX,
@@ -74,10 +75,25 @@ OPERATORS_DE = {
     "∉": "nicht Element von",
     "⊂": "Teilmenge von",
     "⊆": "Teilmenge von oder gleich",
+    "⊃": "Obermenge von",
+    "⊇": "Obermenge von oder gleich",
+    "⊄": "nicht Teilmenge von",
+    "⊈": "nicht Teilmenge von oder gleich",
+    "⊊": "echte Teilmenge von",
+    "⊋": "echte Obermenge von",
+    "∋": "enthält",
+    "∌": "enthält nicht",
+    "≢": "nicht identisch mit",
+    "≉": "nicht ungefähr gleich",
+    "≰": "nicht kleiner oder gleich",
+    "≱": "nicht größer oder gleich",
+    "≮": "nicht kleiner als",
+    "≯": "nicht größer als",
     "∪": "vereinigt mit",
     "∩": "geschnitten mit",
     "∀": "für alle",
     "∃": "es gibt",
+    "∄": "es gibt kein",
     "∇": "Nabla",
 }
 
@@ -162,6 +178,18 @@ _SILENT_MARKS = SilentMarks(
         "⊕": "Plus im Kreis",
         "⊗": "Mal im Kreis",
         "⊙": "Punkt im Kreis",
+        "⊖": "Minus im Kreis",
+        "◦": "verknüpft mit",
+        "⋆": "Stern",
+        "⊢": "beweist",
+        "⊨": "erfüllt",
+        "∖": "ohne",
+        "⊎": "disjunkt vereinigt mit",
+        "⊔": "eckig vereinigt mit",
+        "⊓": "eckig geschnitten mit",
+        "⋈": "verbunden mit",
+        "⋉": "semidirektes Produkt mit",
+        "⋊": "semidirektes Produkt mit",
         "↦": "wird abgebildet auf",
         "⟼": "wird abgebildet auf",
         "≔": "ist definiert als",
@@ -175,7 +203,18 @@ _SILENT_MARKS = SilentMarks(
         "⪯": "kommt vor oder ist gleich",
         "≼": "kommt vor oder ist gleich",
     },
-    before={"¬": "nicht", "∑": "Summe", "∏": "Produkt"},
+    before={
+        "¬": "nicht",
+        "∑": "Summe",
+        "∏": "Produkt",
+        "⋃": "Vereinigung",
+        "⋂": "Durchschnitt",
+        "⨁": "direkte Summe",
+        "⨂": "Tensorprodukt",
+        "⋀": "Konjunktion",
+        "⋁": "Disjunktion",
+        "∮": "Ringintegral",
+    },
     over=OVER_DE,
     h_bar="h-quer",
     powers={"²": "Quadrat", "³": "hoch 3", "^": "hoch"},
@@ -263,6 +302,7 @@ def find_statistics_de(
         *odds_ratios(plain, _ODDS_RATIO_WORDS),
         *empty_sets(plain, _EMPTY_SET_WORDS),
         *silent_marks(plain, _SILENT_MARKS),
+        *dropped_signs(plain, "de"),
     ]
 
 

@@ -63,6 +63,7 @@ from sci2audio.textprep.adverts import road_directions
 from sci2audio.textprep.characters import ACCENTS
 from sci2audio.textprep.charges import signs_read
 from sci2audio.textprep.citations import edition_readings, edition_signal
+from sci2audio.textprep.daily_life import amounts_of_a_day
 from sci2audio.textprep.day_pairs import day_pairs, months_of_a_year
 from sci2audio.textprep.doubts import Doubt, Findings, Option, doubt_id
 from sci2audio.textprep.footnotes import as_superscripts, raised_exponents
@@ -128,8 +129,10 @@ from sci2audio.textprep.numbers_de import (
     unsaid_unit_powers,
     x_read_after,
 )
+from sci2audio.textprep.numeral_nouns import numbered_names, numbers_things
 from sci2audio.textprep.paired_amounts import paired_amounts
 from sci2audio.textprep.plain_maths import typed_powers
+from sci2audio.textprep.raised_powers import closed_powers
 from sci2audio.textprep.readings import (
     BlockView,
     Reading,
@@ -401,7 +404,8 @@ _DATES_JOINED = re.compile(_DATE_JOIN + r"|\s+")
 # a number right before a slash date: the rules read what it ends ("1/2" as "1 out of 2")
 # otherwise before a number than before a word, so whether the date reads would depend on
 # the run; in figures on both runs, it keeps the date as printed
-_NUMBER_BEFORE_DATE = re.compile(r"\d\s+\Z")
+# but a typed power is read in words before it ("x^2 03/02/2019")
+_NUMBER_BEFORE_DATE = re.compile(r"(?<!\w\^)\d\s+\Z")
 
 # --- N10 grouped digits ----------------------------------------------------------------------
 _GROUPED = re.compile(
@@ -432,7 +436,7 @@ _ABBREVIATED_KEYWORDS = {
     "exp": "experiment",
     "app": "appendix",
 }
-_LIST_JOINT = r"(?:" + RUN_SEP + r"|,\s*|\s+(?:and|or|&)\s+)"
+_LIST_JOINT = r"(?:" + RUN_SEP + r"|,\s*|\s+(?:and|or|&|to|through)\s+)"
 # a full stop between a numeral and a slash, a comma or a lower-case list word, where the next
 # numeral has a full stop too, as "Chapters I. and II." prints a list: it goes with the
 # numeral's reading, as before a dash (#2089). A numeral after the joint with no full stop of
@@ -612,14 +616,16 @@ def _placed(view: BlockView, rules: Callable[[str], list[Candidate]], step: str)
 def _written(
     printed: str, text: str, raised: list[tuple[int, int]], found: list[Candidate], language: str
 ) -> list[Candidate]:
-    """A raised exponent that neither this step nor the units step reads is written in
+    """A raised exponent that no step reads is written in
     superscript characters, as it is printed ("2⁸", "(I − P)⁻⁰"): its raise is in no run of
     the script, and "28" is another number, which a second run may read so ("2⁸K" is no
     "28 thousand"). The voice reads it as it reads it printed so (#576, #589)."""
     taken = [(c.start, c.end) for c in found]
     left = [(s, e) for s, e in raised if not any(a < e and s < b for a, b in taken)]
-    if left:
-        taken = [(r.start, r.end) for r in readings_of("units", text, language)]
+    for step in ("units", "statistics", "abbreviations"):
+        if not left:
+            break
+        taken = [(r.start, r.end) for r in readings_of(step, text, language)]
         left = [(s, e) for s, e in left if not any(a < e and s < b for a, b in taken)]
     return [
         Candidate(
@@ -711,6 +717,7 @@ def find_numbers(
         found = pick(
             [
                 *numbered_maths(text, "en"),
+                *numbered_names(text, "en"),
                 *found_arrows,
                 *signs_read(text),
                 *primes_read(text, "en"),
@@ -725,7 +732,7 @@ def find_numbers(
                 *verse_candidates(text, "en"),
                 *decimal_scores(text, "en"),
                 *bracket_ranges(text, RANGE_TO_EN),
-                *measure_ranges(text, language),
+                *measure_ranges(text, "en"),
                 *typed_powers(text, "en"),
                 *_numeral_sections(text, romans),
                 *fraction_powers(text, "en", words("en").signs["^"]),
@@ -737,7 +744,8 @@ def find_numbers(
                 *slash_dates,
                 *day_pairs(text),
                 *road_directions(text),
-                *months_of_a_year(text, language),
+                *amounts_of_a_day(text, "en"),
+                *months_of_a_year(text, "en"),
                 *fine_prices_en(text),
                 *romans,
                 *_grouped_digits(text),
@@ -1205,7 +1213,11 @@ def _roman_numerals(plain: str, text: str) -> list[Candidate]:
             base = keyword.lower()
             base = _PLURAL_KEYWORDS.get(base, base[:-1] if base.endswith("s") else base)
             plural = keyword.lower() not in _KEYWORDS
-            if plural and base not in _KEYWORDS:
+            if (
+                plural
+                and base not in _KEYWORDS
+                and not numbers_things(plain, keyword, match.span("run"), "en")
+            ):
                 continue
         offset = match.start("run")
         parts = list(ROMAN_PART.finditer(match["run"]))
@@ -1288,6 +1300,15 @@ def _powers(text: str, plain: str, x_read: Callable[[str, int], bool]) -> list[C
         start, end = match.span("exp")
         words = f" to the power of {exponent_words(match['exp'])}"
         found.append((Candidate(start, end, words, _power_reason(text, match, words)), None))
+    for match in closed_powers(text):
+        start, end = match.span("exp")
+        words = _power_words("".join(SUPER_DIGIT[c] for c in match["exp"]))
+        if text[end : end + 1].isalnum():
+            # "x\u2074m" is "x to the power of four m": "4 m" would be metres on a second run
+            digit = words[-1:]
+            words = f"{words[:-1]}{_DIGIT_WORDS[int(digit)] if digit.isdigit() else digit} "
+        reason = f'power "{match.group()}" read with "{words.strip()}"'
+        found.append((Candidate(start, end, words, reason), None))
     for match in _CARET.finditer(plain):
         if _x_unread_before(text, match.start("base"), x_read):
             continue  # "0x10^3": the x is left as printed, so is the power after it
@@ -1422,6 +1443,9 @@ def _power_said_before() -> re.Pattern[str]:
 
 def _letter_power(exponent: str) -> str | None:
     return {"2": " squared", "3": " cubed"}.get(exponent)
+
+
+_DIGIT_WORDS = ("", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
 
 
 def _power_words(exponent: str) -> str:

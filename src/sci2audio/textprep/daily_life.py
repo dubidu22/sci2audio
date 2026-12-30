@@ -1,0 +1,342 @@
+"""Short forms of courts, kitchens, matches, clinics and journeys (#3059): "$310mm", "123 N. Main
+St.", "dep. FRA 10:15", "c/o SOB"; German "180 \u00b0C O/U", "von Gl. 7", "um 9 h c. t.". Each is
+read only where the words beside it settle it."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterator
+
+from sci2audio.textprep.notation import Candidate
+
+Rule = tuple[re.Pattern[str], str]
+
+_FREE = r"(?<![\w./-])"
+_GOES_ON = r"(?=\s[a-z\u00e4\u00f6\u00fc(\d=]|[,;:)])"
+_ENDS = r"(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc\[]))"
+
+
+def _shortened(before: str, short: str, words: str, after: str = _GOES_ON) -> Iterator[Rule]:
+    """A short form with its full stop inside a sentence, and without it where one ends."""
+    yield re.compile(rf"{before}(?P<short>{short}\.){after}"), words
+    yield re.compile(rf"{before}(?P<short>{short}){_ENDS}"), words
+
+
+_SUIT = r"\b(?:[Tt]he|[Aa]n?|[Hh]is|[Hh]er|[Tt]heir|[Aa]mended|[Vv]erified|and)\s"
+_FILED = (
+    r"(?=\s(?:to|for|in|of|was|were|is|and|with|filed|moved|argued|opposed|opposes"
+    r"|denied|denies|granted"
+    r"|appealed|testified|claims?|alleges?|did|had|has)(?!\w)|[,;:)])"
+)
+_MOVED = (
+    r"(?=\s(?:to\s(?:dismiss|compel|strike|suppress|stay|quash|vacate|amend|intervene|transfer"
+    r"|remand|seal|reconsider|exclude|certify)|for\s(?:summary|reconsideration|leave|a\snew"
+    r"|sanctions|judgment|recusal|class)|in\slimine|was\s(?:denied|granted|filed|heard))(?!\w))"
+)
+_PATIENT = (
+    r"(?:\b(?:[Pp]t\.?|[Pp]atient|y/?o|yo|year-old|[Hh]x|[Ff]emale|[Mm]ale|woman|man|M"
+    r"|F)(?!\w)[^.;\n]{0,60}\s)"
+)
+_SCORED = r"\d[\u2013-]\d+\s"
+_AIRPORT = r"(?:[A-Z]{3}|[A-Z][a-z]+(?:\s[A-Z][a-z]+)?)"
+
+ENGLISH: tuple[Rule, ...] = (
+    *_shortened(_SUIT, "[Cc]ompl", "complaint", _FILED),
+    *_shortened(_SUIT, "[Mm]ot", "motion", _MOVED),
+    *_shortened(_SUIT, "[Dd]eft", "defendant", _FILED),
+    *_shortened(_SUIT, "[Dd]efts", "defendants", _FILED),
+    *_shortened(_SUIT, "[Pp]l(?:tf|ff)", "plaintiff", _FILED),
+    *_shortened(_SUIT, "[Pp]l(?:tf|ff)s", "plaintiffs", _FILED),
+    (re.compile(rf"{_SCORED}at\s(?P<short>HT)(?!\w)"), "half-time"),
+    (re.compile(rf"{_SCORED}at\s(?P<short>FT)(?!\w)"), "full-time"),
+    (re.compile(r"(?<=\()(?P<short>QF)(?=:\s\d)"), "quarter-final"),
+    (re.compile(r"(?<=\()(?P<short>SF)(?=:\s\d)"), "semi-final"),
+    (re.compile(r"\b\d{1,3}(?:-|\s)?(?:y/?o|year-old)\s(?P<short>M)(?=\sw(?:/|ith\s))"), "male"),
+    (re.compile(r"\b\d{1,3}(?:-|\s)?(?:y/?o|year-old)\s(?P<short>F)(?=\sw(?:/|ith\s))"), "female"),
+    (
+        re.compile(
+            r"(?:Sp|S[ap])O(?:2|\u2082)\s(?:was\s|of\s)?\d{2,3}\s?%\son\s(?P<short>RA)(?!\w)"
+        ),
+        "room air",
+    ),
+    (
+        re.compile(
+            r"\d\s?(?:mg|mcg|g|mL|units?|tabs?)\s(?:PO|by\smouth|orally|IV|SC"
+            r"|IM)\s(?P<short>BID)(?!\w)"
+        ),
+        "twice a day",
+    ),
+    (
+        re.compile(
+            r"\d\s?(?:mg|mcg|g|mL|units?|tabs?)\s(?:PO|by\smouth|orally|IV|SC"
+            r"|IM)\s(?P<short>TID)(?!\w)"
+        ),
+        "three times a day",
+    ),
+    (
+        re.compile(
+            r"\d\s?(?:mg|mcg|g|mL|units?|tabs?)\s(?:PO|by\smouth|orally|IV|SC"
+            r"|IM)\s(?P<short>QID)(?!\w)"
+        ),
+        "four times a day",
+    ),
+    *_shortened(
+        r"\b(?:[Tt]he|[Aa]t|[Ee]vening|[Mm]orning|[Mm]emorial|[Cc]hurch)\s", "svc", "service"
+    ),
+    (re.compile(r"\bclosed\s(?:on\s)?(?P<short>Sun\.)(?!\w)"), "Sunday"),
+    *_shortened(
+        r"\b(?:Sun(?:days?|\.)|Sat(?:urdays?|\.)|public|bank|federal|and)\s(?:&\s|and\s)?",
+        "hols",
+        "holidays",
+    ),
+    (re.compile(rf"{_FREE}(?P<short>Bldg\.\s)(?=(?:[A-Z]|\d{{1,4}})(?!\w))"), "Building "),
+    (
+        re.compile(rf"{_FREE}(?P<short>arr\.\s)(?=(?:{_AIRPORT}\s)?(?:at\s)?\d{{1,2}}:\d\d)"),
+        "arriving ",
+    ),
+    (
+        re.compile(rf"{_FREE}(?P<short>Arr\.\s)(?=(?:{_AIRPORT}\s)?(?:at\s)?\d{{1,2}}:\d\d)"),
+        "Arriving ",
+    ),
+    (
+        re.compile(rf"{_FREE}(?P<short>dep\.\s)(?=(?:{_AIRPORT}\s)?(?:at\s)?\d{{1,2}}:\d\d)"),
+        "departing ",
+    ),
+    (
+        re.compile(rf"{_FREE}(?P<short>Dep\.\s)(?=(?:{_AIRPORT}\s)?(?:at\s)?\d{{1,2}}:\d\d)"),
+        "Departing ",
+    ),
+    (re.compile(rf"{_FREE}(?P<short>Tel\.)(?=\s?[+(\d])"), "Telephone"),
+    (re.compile(r"\bmpg\scity(?P<short>/)(?=\d+\smpg)"), " and "),
+    (
+        re.compile(r"\d\s(?P<short>mpg)(?=\s(?:hwy|highway|city|combined)(?!\w))"),
+        "miles per gallon",
+    ),
+    (re.compile(r"\bmpg\s(?P<short>hwy\.?)(?=[,;)]|\s[a-z]|\.?\s*\Z)"), "highway"),
+    *_shortened(
+        r"\b(?:of|for|in|no|heavy|light|annual|total|mm|in\.)\s", "precip", "precipitation"
+    ),
+    (re.compile(r"\d(?:st|nd|rd|th)\s(?P<short>Mar\.\sRegt\.)"), "Marine Regiment"),
+    (re.compile(r"\d(?:st|nd|rd|th)\s(?P<short>Mar\.\sDiv\.)"), "Marine Division"),
+    (
+        re.compile(
+            r"\bp(?:p\.|ages)\s[\d\u2013-]+(?:,\s\d+"
+            r"(?:[\u2013-]\d+)?)*,\s\d+(?P<short>f\.)(?=\s*\Z|[,;)])"
+        ),
+        " and following",
+    ),
+)
+
+_SENAT = (
+    r"(?:[A-Z\u00c4\u00d6\u00dc]{2,}[A-Za-z]*|h\.\s?M\.|noch|wohl|etwa|aber|insoweit"
+    r"|[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df]+"
+    r"(?:/[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df]+)?,)"
+)
+_HEAT = r"\d\s?\u00b0\s?C\s\(?"
+_TRAIN = r"\b(?:\w*[Zz]\u00fcge?|ICE|IC|EC|RE|RB|S-Bahn|Bahnhof|Bf\.|Hbf\.?|Uhr|Min\.|Abf\w*)(?!\w)"
+
+GERMAN: tuple[Rule, ...] = (
+    (
+        re.compile(r"\bheir\.[^;\n]{0,60}(?P<short>verst\.)(?=\s(?:am\s\d|im\s|um\s|\d{4}))"),
+        "verstarb",
+    ),
+    (
+        re.compile(r"(?<!heir)\.?(?<![\w.])(?P<short>verst\.)(?=\s(?:am\s\d|im\s|um\s|\d{4}))"),
+        "verstorben",
+    ),
+    (
+        re.compile(
+            r"(?:\bRn\.|\bRz\.|\bRdnr\.|\bRandnummer|\bRandziffer)\s\d+(?P<short>\sf\.)(?=;|,|\))"
+        ),
+        " folgende",
+    ),
+    (re.compile(rf"(?<=;\s)(?P<short>a\.\s?A\.\s)(?={_SENAT})"), "anderer Ansicht "),
+    (
+        re.compile(r"\b[Dd]ie\s(?P<short>StA)(?=\s[a-z\u00e4\u00f6\u00fc\d(=]|[,;)])"),
+        "Staatsanwaltschaft",
+    ),
+    *_shortened(
+        r"\b(?:erhob|erhebt|erhoben|zur|die|der)\s",
+        "Ankl",
+        "Anklage",
+        r"(?=\s(?:wegen|wg\.|gegen|gem\.|gem\u00e4\u00df|nach|und|in|zu)(?!\w)|[,;:)])",
+    ),
+    (
+        re.compile(rf"{_HEAT}(?P<short>O(?:/|-/|\.\s?u\.\s?|\+)U(?:-?[Hh]itze)?)(?!\w)"),
+        "Ober- und Unterhitze",
+    ),
+    *_shortened(r"\b[Pp]ro\s", "Port", "Portion"),
+    (re.compile(r"\bkcal[^.;]{0,30}\d\s?g\s(?P<short>E)(?=[,;)]|\s(?:und|,))"), "Eiwei\u00df"),
+    (re.compile(r"\bkcal[^.;]{0,40}\d\s?g\s(?P<short>F)(?=[,;)]|\s(?:und|,))"), "Fett"),
+    (re.compile(r"\bkcal[^.;]{0,50}\d\s?g\s(?P<short>KH)(?!\w)"), "Kohlenhydrate"),
+    *_shortened(
+        r"\b(?:[Ii]m|[Dd]em|[Dd]er|[Zz]um|[Dd]en|[Nn]ach\sdem|[Vv]or\sdem)\s",
+        "Gottesd",
+        "Gottesdienst",
+    ),
+    (re.compile(r"\b\d{1,2}\.\s(?P<short>Sz\.)(?!\w)"), "Szene"),
+    (
+        re.compile(
+            r"\b(?:[Ii]n|[Aa]b|[Bb]is|[Vv]on|[Zz]u)\s(?P<short>T\.)"
+            r"(?=\s\d{1,3}(?:\s(?:von|nach|bis|in|setzt|beginnt|steht|erklingt"
+            r"|moduliert)|[,;)]|[\u2013-]\d))"
+        ),
+        "Takt",
+    ),
+    (
+        re.compile(rf"{_FREE}(?P<short>Abfl\.\s)(?=(?:{_AIRPORT}\s)?(?:um\s)?\d{{1,2}}[:.]\d\d)"),
+        "Abflug ",
+    ),
+    (
+        re.compile(rf"{_FREE}(?P<short>Abf\.\s)(?=(?:{_AIRPORT}\s)?(?:um\s)?\d{{1,2}}[:.]\d\d)"),
+        "Abfahrt ",
+    ),
+    (
+        re.compile(rf"{_FREE}(?P<short>Ank\.\s)(?=(?:{_AIRPORT}\s)?(?:um\s)?\d{{1,2}}[:.]\d\d)"),
+        "Ankunft ",
+    ),
+    *_shortened(r"\bUhr\s\(?", "Ortsz", "Ortszeit", r"(?=\s[a-z\u00e4\u00f6\u00fc(\d]|[,;:)])"),
+    (re.compile(rf"{_FREE}(?P<short>Flugst\.\s)(?=[A-Z]?\d)"), "Flugsteig "),
+    (re.compile(r"(?<![\w.])(?P<short>So\.)(?=\s(?:u\.|und|&)\sFeiert)"), "Sonntag"),
+    *_shortened(r"\b(?:u\.|und|&|an|[Ss]onn-\sund|gesetzl\.)\s", "Feiert", "Feiertag"),
+    (
+        re.compile(rf"{_FREE}(?P<short>Geogr\.\s)(?=(?:Lage|Breite|L\u00e4nge)(?!\w))"),
+        "Geografische ",
+    ),
+    (
+        re.compile(rf"{_FREE}(?P<short>geogr\.\s)(?=(?:Lage|Breite|L\u00e4nge)(?!\w))"),
+        "geografische ",
+    ),
+    (re.compile(r"\bWind\s(?:aus\s)?(?P<short>NW)(?=\s\d|[,;])"), "Nordwest"),
+    (re.compile(r"\bWind\s(?:aus\s)?(?P<short>SW)(?=\s\d|[,;])"), "S\u00fcdwest"),
+    (re.compile(r"\bWind\s(?:aus\s)?(?P<short>NO)(?=\s\d|[,;])"), "Nordost"),
+    (re.compile(r"\bWind\s(?:aus\s)?(?P<short>SO)(?=\s\d|[,;])"), "S\u00fcdost"),
+    (re.compile(rf"{_FREE}(?P<short>Tiefstw\.)(?!\w)"), "Tiefstwert"),
+    (re.compile(rf"{_FREE}(?P<short>H\u00f6chstw\.)(?!\w)"), "H\u00f6chstwert"),
+    (re.compile(rf"{_FREE}(?P<short>Regenwahrsch\.)(?!\w)"), "Regenwahrscheinlichkeit"),
+    (re.compile(rf"{_FREE}(?P<short>Zi\.)(?=\s\d)"), "Zimmer"),
+    (
+        re.compile(
+            r"\b(?:EG|OG|DG|UG|Erdgeschoss|Obergeschoss"
+            r"|Dachgeschoss)\s(?P<short>li\.)(?=[,;)]|\s[a-z\d(])"
+        ),
+        "links",
+    ),
+    (
+        re.compile(
+            r"\b(?:EG|OG|DG|UG|Erdgeschoss|Obergeschoss"
+            r"|Dachgeschoss)\s(?P<short>re\.)(?=[,;)]|\s[a-z\d(])"
+        ),
+        "rechts",
+    ),
+    (re.compile(rf"{_FREE}(?P<short>Kaltm\.)(?=:?\s\d)"), "Kaltmiete"),
+    (re.compile(rf"{_FREE}(?P<short>Warmm\.)(?=:?\s\d)"), "Warmmiete"),
+    (
+        re.compile(
+            r"\b(?:Rendite|Zins(?:en|s\u00e4tze|satz)?|Spread|Kupon"
+            r"|Leitzins)\b[^;\n]{0,80}\d\s(?P<short>BP)(?!\w)"
+        ),
+        "Basispunkte",
+    ),
+    *_shortened(
+        r"\b(?:\d+-j\w*\.?|[Dd]eutsche[rn]?|[Dd]ie|[Dd]er)\s", "Bundesanl", "Bundesanleihen"
+    ),
+    (
+        re.compile(r"(?:\A|(?<=[.;(]\s)|(?<=\())(?P<short>Ps)(?=\s\d{1,3}(?:,\s?\d+|[;.)]))"),
+        "Psalm",
+    ),
+    (re.compile(r"\d\s(?:h|Uhr)\s(?P<short>c\.\s?t\.)(?!\w)"), "cum tempore"),
+)
+
+# read before the word list, whose reading would win
+CERTAIN_ENGLISH: tuple[Rule, ...] = (
+    (re.compile(rf"{_PATIENT}(?P<short>c/o)(?=\s)"), "complaining of"),
+)
+CERTAIN_GERMAN: tuple[Rule, ...] = (
+    (re.compile(r"\d\s(?:h|Uhr)\s(?P<short>s\.\s?t\.)(?!\w)"), "sine tempore"),
+    (
+        re.compile(rf"{_TRAIN}[^.;:!?]{{0,50}}\b(?:auf|von|an|am|zu)\s(?P<short>Gl\.)(?=\s\d)"),
+        "Gleis",
+    ),
+    (
+        re.compile(
+            r"\bauf\s(?P<short>Gl\.)"
+            r"(?=\s\d{1,2}(?:\s(?:ein|ab|steht|bereit|f\u00e4hrt|h\u00e4lt)(?!\w)|[,;)]|\.?\s*\Z))"
+        ),
+        "Gleis",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>V\.\s?a\.\s)"
+            r"(?=(?:LE|TVT|KHK|MI|ACS|TIA|TBC|Tbc|COPD|MS|HWI|TVT|pAVK|NSTEMI|STEMI|SAB|SHT)(?!\w))"
+        ),
+        "Verdacht auf ",
+    ),
+    # "ein 1,78 m gr. Mann": the ending follows the article
+    *(
+        (
+            re.compile(
+                rf"\b(?i:{article})\s\d(?:,\d+)?\s(?:m|cm)\s(?P<short>gr\.\s)"
+                rf"(?=(?:{nouns})(?!\w))"
+            ),
+            f"{words} ",
+        )
+        for article, nouns, words in (
+            ("ein", "Mann|Baum|Junge|Kerl|Zaun|Hund|Fisch|Turm|Stein", "gro\u00dfer"),
+            ("ein", "Kind|M\u00e4dchen|Tier|Bild|Kreuz|Loch|Modell", "gro\u00dfes"),
+            ("eine|die|der|das", r"[A-Z\u00c4\u00d6\u00dc]\w+", "gro\u00dfe"),
+            ("einen|einem|einer|den|dem|des", r"[A-Z\u00c4\u00d6\u00dc]\w+", "gro\u00dfen"),
+        )
+    ),
+)
+
+_WINDS = {"N": "North", "S": "South", "E": "East", "W": "West"}
+_STREET = re.compile(
+    r"(?<![\w.$\u20ac\u00a3-])\d{1,5}\s(?P<way>(?P<wind>[NSEW])\.)"
+    r"(?=\s(?:[A-Z][a-z]+|\d{1,3}(?:st|nd|rd|th))"
+    r"(?:\s[A-Z][a-z]+)?\s(?:St|Ave|Rd|Blvd|Dr|Ln|Pl|Ct|Pkwy|Hwy|Street|Avenue|Road|Boulevard|Drive"
+    r"|Lane|Place|Court|Way)(?![a-z]))"
+)
+_SUM = re.compile(r"(?:US|C|A|HK)?[$\u20ac\u00a3]\s?\d[\d,]*(?:\.\d+)?(?P<short>\s?mm)(?!\w)")
+_FOOT_AND_INCH = re.compile(r"(?<![\w.,-])\d(?P<foot>-ft\.)\s\d{1,2}(?P<inch>-in\.)(?=\s[a-z])")
+_FOR_DAYS = re.compile(
+    rf"{_PATIENT}?\b(?:c/o|complain\w*\sof|SOB|pain|cough|fever|nausea|vomiting"
+    rf"|headaches?|symptoms|dyspnea)"
+    r"(?!\w)[^.;\n]{0,40}\s(?P<short>[\u00d7x])"
+    r"(?=\s?\d+\s?(?:days?|d|weeks?|wks?|months?|hours?|hrs?|h)(?!\w))"
+)
+_AT_NINE = re.compile(
+    r"\b[Uu]m\s(?:[01]?\d|2[0-4])(?P<short>\s?h)"
+    r"(?=\s(?:c\.\s?t\.|s\.\s?t\.|im\s(?:HS|H\u00f6rsaal|Saal|Raum))|\sin\s(?:Raum|Saal))"
+)
+_SENTENCE_ENDS = re.compile(r"\s*\Z|\s+[A-Z\u00c4\u00d6\u00dc]")
+_IN_THE_MINUTE = re.compile(
+    r"\b(?:in|ab|bis)\s(?:zu\s)?der\s(?:\d+\.,?\s(?:und\s"
+    r"|,\s)?)*\d+\.(?:\+\d+)?\s(?P<short>Min\.)(?!\w)"
+)
+
+
+def amounts_of_a_day(text: str, language: str) -> Iterator[Candidate]:
+    """Forms beside a number that the units would take for theirs."""
+    if language == "de":
+        for match in _AT_NINE.finditer(text):
+            yield _said(match, "short", " Uhr")
+        for match in _IN_THE_MINUTE.finditer(text):
+            ends = _SENTENCE_ENDS.match(text, match.end()) is not None
+            yield _said(match, "short", "Minute." if ends else "Minute")
+        return
+    for match in _SUM.finditer(text):
+        yield _said(match, "short", " million")
+    for match in _STREET.finditer(text):
+        yield _said(match, "way", _WINDS[match["wind"]])
+    for match in _FOOT_AND_INCH.finditer(text):
+        yield _said(match, "foot", "-foot")
+        yield _said(match, "inch", "-inch")
+    for match in _FOR_DAYS.finditer(text):
+        yield _said(match, "short", "for")
+
+
+def _said(match: re.Match[str], group: str, words: str) -> Candidate:
+    return Candidate(
+        *match.span(group), words, f'"{match[group].strip()}" read as "{words.strip()}"'
+    )

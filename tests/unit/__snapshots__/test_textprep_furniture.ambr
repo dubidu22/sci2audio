@@ -40,7 +40,7 @@
 # ---
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[acl2023-nowak-prefix-probabilities]
   dict({
-    'abbreviations: accepted': 69,
+    'abbreviations: accepted': 93,
     'abbreviations: set-aside': 27,
     'acronyms: accepted': 43,
     'characters: accepted': 43,
@@ -50,8 +50,8 @@
     'footnotes: accepted': 36,
     'formulas: accepted': 34,
     'links: accepted': 2,
-    'numbers-and-units: accepted': 158,
-    'numbers-and-units: set-aside': 25,
+    'numbers-and-units: accepted': 269,
+    'numbers-and-units: set-aside': 27,
     'page-furniture: accepted': 14,
     'references: accepted': 33,
     'tables-and-figures: accepted': 5,
@@ -113,6 +113,7 @@
     'formulas: accepted': 9,
     'links: accepted': 2,
     'links: set-aside': 16,
+    'numbers-and-units: accepted': 2,
     'numbers-and-units: set-aside': 86,
     'page-furniture: accepted': 40,
     'references: accepted': 141,
@@ -131,8 +132,8 @@
     'footnotes: accepted': 3,
     'formulas: accepted': 8,
     'links: set-aside': 2,
-    'numbers-and-units: accepted': 151,
-    'numbers-and-units: set-aside': 15,
+    'numbers-and-units: accepted': 166,
+    'numbers-and-units: set-aside': 17,
     'page-furniture: accepted': 6,
     'references: accepted': 79,
     'tables-and-figures: accepted': 3,
@@ -140,7 +141,7 @@
 # ---
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[arxiv2026-qiu-bilevel]
   dict({
-    'abbreviations: accepted': 119,
+    'abbreviations: accepted': 113,
     'abbreviations: set-aside': 53,
     'acronyms: accepted': 324,
     'characters: accepted': 94,
@@ -150,7 +151,7 @@
     'formulas: accepted': 87,
     'links: accepted': 3,
     'links: set-aside': 5,
-    'numbers-and-units: accepted': 349,
+    'numbers-and-units: accepted': 382,
     'numbers-and-units: set-aside': 42,
     'page-furniture: accepted': 28,
     'references: accepted': 49,
@@ -159,7 +160,7 @@
 # ---
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[computo2025-alquier-regmmd]
   dict({
-    'abbreviations: accepted': 26,
+    'abbreviations: accepted': 27,
     'abbreviations: set-aside': 2,
     'acronyms: accepted': 57,
     'characters: accepted': 426,

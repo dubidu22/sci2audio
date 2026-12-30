@@ -28,7 +28,7 @@ _RHYTHM = (
 # "So 10\u201312 h schlief er" is no Sunday (#2882)
 _SUNDAY = r"\.?:? [\d:.]+ ?[\u2013-] ?[\d:.]+ ?(?:h|Uhr)(?:[.,;)]|\s*\Z|\s?[\[(])"
 _SHORT = [
-    (re.compile(rf"{_NUMBER}(?P<short> ?k)(?= [A-ZÄÖÜ][a-zäöüß])"), " Tausend"),
+    (re.compile(rf"{_NUMBER}(?P<short> ?k)(?= (?!Quadrat(?!\w))[A-ZÄÖÜ][a-zäöüß])"), " Tausend"),
     (re.compile(rf"{_NUMBER}(?P<short> ?B){_SIZE}"), " Milliarden"),
     (re.compile(rf"{_NUMBER}(?P<short> ?M){_SIZE}"), " Millionen"),
     (re.compile(rf"\d(?P<short> x)(?= {_RHYTHM}(?!\w))"), " mal"),
@@ -77,7 +77,21 @@ _NUMBERED_AFTER = re.compile(
     rf"(?P<number>{ROMAN})\."
     r"(?= (?:Armeekorps|Korps|Reichs?|Jahrhunderts?|Jhs?\.|Parteitage?s?|Kongress(?:es)?"
     r"|Internationalen?|Dynastie|Olympischen?|Bataillons?|Btl\.|Regiments?|Rgt\.|Kompanie"
-    r"|Division|Brigade)(?!\w))"
+    r"|Division|Brigade|Akte?s?|Aufzuge?s?|Szene|Satz(?:es)?|Hauptsatz(?:es)?|Quartals?|Semesters?"
+    r"|(?:Zivil|Straf|Fach)?[Ss]enate?s?|(?:Ober|Unter)?[Gg]eschoss(?:es)?|Stocke?s?|Stockwerke?s?"
+    r"|Rang(?:es)?|Vatikanums?|Buche?s?|Teile?s?|Abschnitte?s?|Kapitels?|Bande?s?|Klasse|Instanz"
+    r"|Abteilung|Armee|Flottille)(?!\w))"
+    # "Verbrennungen II. Grades"
+    rf"|(?<=[a-z\u00e4\u00f6\u00fc\u00df,] )(?P<degree>{ROMAN})\.(?= (?:Grades|Ordnung|Wahl)(?!\w))"
+)
+
+
+# "II.-III. Grades", "der I. und II. Akt": each takes the ending it has alone
+_PAIR = re.compile(
+    rf"(?<![\w.])(?P<first>{ROMAN})\.(?P<joint> ?[-\u2013] ?| (?:und|oder|bis) )(?P<last>{ROMAN})\."
+    r"(?= (?:Grades|Ordnung|Wahl|Weltkriege?s?|Akte?s?|Aufzuge?s?|Szene|Satz(?:es)?|Quartals?"
+    r"|(?:Zivil|Straf)?[Ss]enate?s?|Stocke?s?|Stockwerke?s?|Teile?s?|Bande?s?|Klasse|Instanz"
+    r"|Abteilung|Armee|Republik|Jahrhunderts?|Internationalen?|Hauptsatz(?:es)?)(?!\w))"
 )
 
 
@@ -126,14 +140,35 @@ def amounts_de(text: str, ordinals: Callable[[str], list[Candidate]]) -> Iterato
         yield _short(match, f" {many} Jahren")
     for match in _MANY_YEARS.finditer(text):
         yield _short(match, " Jahren" if match["before"] else " Jahre")
+    paired: set[int] = set()
+    for match in _PAIR.finditer(text):
+        values = [roman_value(match[group]) for group in ("first", "last")]
+        said = [_ordinal_said(text, match.span(), value, ordinals) for value in values]
+        if 0 < values[0] < values[1] and all(said):
+            paired.add(match.start("last"))
+            joint = match["joint"] if match["joint"].strip().isalpha() else " bis "
+            words = f"{said[0]}{joint}{said[1]}"
+            yield Candidate(*match.span(), words, f'"{match[0]}" read as "{words}"')
     for match in (*_NUMBERED.finditer(text), *_NUMBERED_AFTER.finditer(text)):
-        value = roman_value(match["number"])
-        at = max(0, match.start() - 40)
-        window = f"{text[at : match.start()]}{value}.{text[match.end() : match.end() + 40]}"
-        for read in ordinals(window):
-            if read.start == match.start() - at:
-                said = read.replacement
-                yield Candidate(*match.span(), said, f'"{match[0]}" read as "{said}"')
+        if match.start() in paired:
+            continue
+        value = roman_value(match["number"] or match["degree"])
+        word = _ordinal_said(text, match.span(), value, ordinals)
+        if word:
+            yield Candidate(*match.span(), word, f'"{match[0]}" read as "{word}"')
+
+
+def _ordinal_said(
+    text: str,
+    span: tuple[int, int],
+    value: int,
+    ordinals: Callable[[str], list[Candidate]],
+) -> str | None:
+    """The word of the ordinal `value` in the place of `span`, with the ending it has there."""
+    start, end = span
+    at = max(0, start - 40)
+    window = f"{text[at:start]}{value}.{text[end : end + 40]}"
+    return next((read.replacement for read in ordinals(window) if read.start == start - at), None)
 
 
 def _short(match: re.Match[str], words: str) -> Candidate:

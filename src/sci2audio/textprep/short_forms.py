@@ -14,11 +14,12 @@ from functools import cache
 from itertools import pairwise
 from typing import NamedTuple
 
-from sci2audio.textprep import adverts, classics, laboratories
+from sci2audio.textprep import adverts, classics, daily_life, laboratories, lives, tongues
 from sci2audio.textprep.declension import declined
 from sci2audio.textprep.fraction_units import IN_A_BOWL
 from sci2audio.textprep.notation import roman_value
 from sci2audio.textprep.printed_ways import printed_ways, without_spaces
+from sci2audio.textprep.quantities_de import quantities_de
 from sci2audio.textprep.verses import verses
 from sci2audio.textprep.wordlists import units
 
@@ -2391,7 +2392,8 @@ _NO_COUNT = re.compile(
     r"\b(?:hoch|Quellen?|Konfidenzintervalle?)"
     r"(?:,? (?:\d+|minus|Komma|bis|und|oder|beziehungsweise))+ \Z"
     r"|(?<!\d )\b(?:Kapitel|Kap\.|Abschnitt|Tabelle|Tab\.|Abbildung|Abb\.|Teil|Band|Bd\.|Nummer"
-    r"|Nr\.) \d+(?:(?:,| und| oder| bis|,? beziehungsweise) \d+)* \Z"
+    r"|Phase|Stufe|Stadium|Typ|Grad|Klasse|Gruppe|Serie|Fall|Nr\.)"
+    r" \d+(?:(?:,| und| oder| bis|,? beziehungsweise) \d+)* \Z"
     r"|(?<!\d )\b(?:Seiten?|S\.) \d+(?: ?[\u2013-] ?\d+| bis \d+)? \Z"
 )
 
@@ -5356,8 +5358,12 @@ def _lettered(rules: str) -> tuple[tuple[tuple[str, ...], re.Pattern[str], str],
         **{"classics en": classics.names("en"), "classics de": classics.names("de")},
         **{"adverts en": adverts.ENGLISH, "adverts de": adverts.GERMAN},
         **{"adverts before the list": adverts.CERTAIN_GERMAN, "homes": adverts.HOMES},
-        "adverts en before the list": adverts.CERTAIN_ENGLISH,
+        "adverts en before the list": (*adverts.CERTAIN_ENGLISH, *daily_life.CERTAIN_ENGLISH),
+        "daily life before the list": daily_life.CERTAIN_GERMAN,
         **{"laboratories en": laboratories.ENGLISH, "laboratories de": laboratories.GERMAN},
+        **{"daily life en": daily_life.ENGLISH, "daily life de": daily_life.GERMAN},
+        **{"tongues en": tongues.ENGLISH, "tongues de": tongues.GERMAN},
+        **{"lives en": lives.ENGLISH, "lives de": lives.GERMAN},
     }[rules]
     return tuple((printed_ways(pattern), pattern, words) for pattern, words in table)
 
@@ -5448,8 +5454,10 @@ def certain_forms(text: str, language: str) -> Iterator[ShortForm]:
         return
     ancient = [
         ShortForm(*match.span("short"), words)
-        for match, words in _matches(f"classics {language}", text)
+        for rules in (f"classics {language}", f"lives {language}")
+        for match, words in _matches(rules, text)
     ]
+    ancient += [ShortForm(*word) for word in tongues.cited_words(text, language)]
     if language == "en":
         ancient += [
             ShortForm(
@@ -5469,6 +5477,7 @@ def certain_forms(text: str, language: str) -> Iterator[ShortForm]:
         ]
         yield from _apart(ancient)
     if language == "de":
+        yield from _apart([ShortForm(*quantity) for quantity in quantities_de(text)])
         not_significant = (match.span("short") for match in _NOT_SIGNIFICANT.finditer(text))
         found = [
             ShortForm(start, end, declined("nicht signifikante", text, start, end - 1) + " ")
@@ -5528,7 +5537,11 @@ def certain_forms(text: str, language: str) -> Iterator[ShortForm]:
         )
         found += (
             ShortForm(*match.span("short"), words)
-            for rules in ("before the list", "adverts before the list")
+            for rules in (
+                "before the list",
+                "adverts before the list",
+                "daily life before the list",
+            )
             for match, words in _matches(rules, text)
         )
         yield from _apart(found + ancient)
@@ -5764,7 +5777,7 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
     if language == "en":
         found += [
             ShortForm(*match.span("short"), words)
-            for rules in ("adverts en", "laboratories en", "en")
+            for rules in ("adverts en", "laboratories en", "daily life en", "tongues en", "en")
             for match, words in _matches(rules, text)
         ]
         found += [
@@ -5818,6 +5831,8 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
                 "adverts de",
                 *(("homes",) if adverts.lets_a_home(text) else ()),
                 "laboratories de",
+                "daily life de",
+                "tongues de",
                 "de",
             )
             for match, words in _matches(rules, text)

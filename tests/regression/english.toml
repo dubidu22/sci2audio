@@ -473,7 +473,7 @@ blocks = [
     { kind = "paragraph", runs = ["It runs in time N", { sup = "3" }, " on dense grammars."] },
     { kind = "footnote", text = "3 Sparse ones are faster.", label = "3" },
 ]
-expected = ["It runs in time N3 on dense grammars.", "Footnote 3. Sparse ones are faster."]
+expected = ["It runs in time N cubed on dense grammars.", "Footnote 3. Sparse ones are faster."]
 
 # Footnotes read at their mark (#213, D-558, plan Q4/Q5): a note is read right after the
 # sentence that holds its mark, found by the utterance cutter's own sentence rule; when the
@@ -1730,12 +1730,12 @@ blocks = [
 ]
 sections = [{ title = "References", level = 1, start = 10, end = 25 }]
 expected = [
-    "The area is 10 to the power of 2 square metres or 5 cubic centimetres, and x squared and (a+b)² grow; it spans 100 square degrees and 5 cubic megaparsecs.",
+    "The area is 10 to the power of 2 square metres or 5 cubic centimetres, and x squared and (a+b) squared grow; it spans 100 square degrees and 5 cubic megaparsecs.",
     "The ¹⁴C and Ca 2 plus levels rose on the 1ˢᵗ day.",
     "2Then the effect (3) was small.",
-    "It runs in time N3, grows as mc2, as 10 to the power of 4 and as 5 square kilometres in total.",
+    "It runs in time N cubed, grows as mc squared, as 10 to the power of 4 and as 5 square kilometres in total.",
     "It grows with size2 + 1 and as time3x in total.",
-    "It runs in O(n log² n) time; sin² x plus cos² x is one, as in a chi² test.",
+    "It runs in O(n log squared n) time; sin squared x plus cos squared x is one, as in a chi² test.",
     "It holds for cos2 θ and for tanh2 x.",
     "It spans 5 metres² or 3 seconds³ and 2 metres per sec² here.",
     "It spans 5 metres2 here.",
@@ -1788,7 +1788,7 @@ blocks = [
     { kind = "paragraph", text = "4. Loe, L. A fourth study. J. Examples 4, 30–39 (2023)." },
 ]
 sections = [{ title = "References", level = 1, start = 1, end = 6 }]
-expected = ["Noise affects sleep. It lasts for years. It was seen again. It grows as n log² n, sin² x and 5 metres²."]
+expected = ["Noise affects sleep. It lasts for years. It was seen again. It grows as n log squared n, sin squared x and 5 metres²."]
 
 [[case]]
 id = "superscript-citations-keep-the-white-space-between-words"
@@ -2647,7 +2647,7 @@ audit = 0
 issue = 130
 goal = "An x glued to a number with a superscript after it is the variable with its power, not 'times': '2x²' was '2 times ²', '3x⁻²' was '3 times ⁻²' (German second-run property, #130; PR #242)."
 blocks = [{ kind = "paragraph", text = "The 2x² term, 3x⁻² slope and 1x⁶ grew 3x faster." }]
-expected = ["The 2x² term, 3x⁻² slope and 1x⁶ grew 3 times faster."]
+expected = ["The 2x squared term, 3x⁻² slope and 1x to the power of 6 grew 3 times faster."]
 
 [[case]]
 id = "powers-after-an-abbreviation-or-a-unit"
@@ -2699,7 +2699,7 @@ audit = 0
 issue = 68
 goal = "A glued x next to an operator is the variable, not 'times'; '10x speedup' still reads 'times' (D-242, PR #116); '=' reads 'equals' (#67, D-177)."
 blocks = [{ kind = "paragraph", text = "We set y = 2x + 1. The term 3x^2 dominates. Let f(x) = 4x. It gives a 10x speedup." }]
-expected = ["We set y equals 2x + 1. The term 3x^2 dominates. Let f(x) equals 4x. It gives a 10 times speedup."]
+expected = ["We set y equals 2x + 1. The term 3x squared dominates. Let f(x) equals 4x. It gives a 10 times speedup."]
 
 [[case]]
 id = "units-sub-figure-labels-in-lists"
@@ -2990,7 +2990,7 @@ blocks = [
 ]
 expected = [
     "with g-factor gL equals 1 and Bohr-magneton μB equals e h-bar 2me . The Berry connection is defined as above.",
-    "is ⟨umq |v-hat|um prime q⟩ equals 1 h-bar ∂Emq ∂q δm,m prime + i h-bar Emq. Only the z-component of OAM survives.",
+    "is ⟨umq |v-hat|um prime q⟩ equals 1 h-bar partial Emq partial q δm,m prime + i h-bar Emq. Only the z-component of OAM survives.",
     "the intrinsic driving term Dmm′Eq equals eE h-bar · iRmm prime q with f(0) the Fermi function.",
 ]
 
@@ -4273,7 +4273,7 @@ blocks = [
     { kind = "paragraph", runs = ["The effect was small.", { sup = "1" }] },
     { kind = "paragraph", runs = [{ sup = "5" }, " is first."] },
 ]
-expected = ["The cost grows as x2 here.", "The effect was small.1", "5 is first."]
+expected = ["The cost grows as x squared here.", "The effect was small.1", "5 is first."]
 
 [[case]]
 id = "affiliation-marks-only-before-the-first-heading"
@@ -8785,7 +8785,7 @@ expected = [
     "5 % minus 3",
     "5′ minus 3",
     "$ minus 3",
-    "x* minus 3",
+    "x star minus 3",
     "x+ minus 3",
     "x' minus 3",
     "x/minus 3",
@@ -12932,7 +12932,7 @@ blocks = [
 ]
 expected = [
     "A value of 3·4 was seen in Nature · Science papers.",
-    "Take x1 to xn and V⊥ and |A| now.",
+    "Take x1 to xn and V perpendicular and |A| now.",
     "A torque of 5 newtons · m was seen by A · B. Smith.",
 ]
 
@@ -13258,7 +13258,7 @@ expected = [
     '''He is 6 feet 2 inches tall, or 6 feet 2 inches tall, with a 3.5 inch disk 5 inches long.''',
     '''It lies at 52 degrees 31 minutes north, 13 degrees 24 minutes east, near 52.5 degrees north and 1 degree 1 minute south.''',
     '''The line has 10 gigabits per second or 100 megabits per second for 1920 by 1080 pixels.''',
-    '''He said "in 1995" that f prime (x) at 20 degrees C and the 45 degrees N-terminal stay.''',
+    '''He said "in 1995" that f prime (x) at 20 degrees Celsius and the 45 degrees N-terminal stay.''',
 ]
 
 [[case]]
@@ -15138,7 +15138,7 @@ expected = [
     "Table 5 Köhler and 3 Müller agree.",
     "See part 1.05 and Section 2.3 of it.",
     "The set A implies where B holds.",
-    "It rose from 2 to 5 square metres and 3x² here.",
+    "It rose from 2 to 5 square metres and 3x squared here.",
     "The mean x-bar divided by 2 is small.",
     "We take x-bar divided by 2 and A-bar circled plus B.",
     "The follow-up took 3 and 4 years in both trials.",
@@ -16002,7 +16002,7 @@ expected = [
     "He put 5 in. Pipes were laid.",
     "He works per op-ed and per op.",
     "O. J. Simpson and J. O. O. Smith came.",
-    "Tel. 555 works.",
+    "Telephone 555 works.",
 ]
 
 [[case]]
@@ -16605,7 +16605,7 @@ blocks = [
     { kind = "paragraph", text = "The room is 12' x 15' and a 45-y/o man lives there." },
 ]
 expected = [
-    "Tel. 555-1234 is for sales.",
+    "Telephone 555-1234 is for sales.",
     "The approximate date is circa AD 79, approximately 5 kilometres away.",
     "The president met General Petraeus, Senator McCain and Lieutenant Colonel Smith.",
     "It is in Phys. Rev. Lett. and in Gen. Psychiatry 62 too.",
@@ -16940,7 +16940,7 @@ expected = [
     "It cost €3.4 million per year in total and $3 million per year there.",
     "It was significant at the 5% level, was significant (p less than .05) and not significantly different, with a significant effect at a significance level.",
     "The Gini coefficient and the coefficients of variation rose within days.",
-    "In Act 3, Scene 2, line 56, and Act 4, scene 1, he speaks, as in Act III, not in Act IIX, scene ii.",
+    "In Act 3, Scene 2, line 56, and Act 4, scene 1, he speaks, as in Act 3, not in Act IIX, scene ii.",
 ]
 
 [[case]]
@@ -17448,7 +17448,7 @@ blocks = [
 ]
 expected = [
     "Under section 2(1) of the Act and regulation 5, see Smith v. Jones (9th Circuit 1997), at 455 note 12.",
-    "PIE *ph₂tḗr becomes Latin pater, English father; but x greater than y.",
+    "Proto-Indo-European *ph₂tḗr becomes Latin pater, English father; but x greater than y.",
     "She laughed (line 112), see Virgil, Aeneid 4, 700 and following and Psalm 23 with 1 Corinthians 13, 4.",
     "He flourished 350 BC at a site, elevation 1,200 feet.",
 ]
@@ -17749,7 +17749,7 @@ blocks = [
 ]
 expected = [
     "The star (V equals 12.3 magnitudes, B−V equals 0.65) lies at right ascension 05 hours 34 minutes 32 seconds, declination +22 degrees 00 minutes 52 seconds (J2000).",
-    "At z approximately 2.3 the galaxy has log(M*/M☉) equals 10.8 and an SFR of 50 solar masses per year.",
+    "At z approximately 2.3 the galaxy has log(M star/M☉) equals 10.8 and an SFR of 50 solar masses per year.",
     "We used the 8.2-metre VLT with a 1 arcsecond slit and a seeing of 0.8 arcseconds.",
     "The planet orbits at 0.05 astronomical units with P equals 3.52 days and Rp equals 1.2 Jupiter radii.",
     "CTD casts to 4,000 decibars gave S equals 34.7 practical salinity units and T equals 2.1 degrees Celsius.",
@@ -17802,4 +17802,304 @@ expected = [
     "Drill a half inch hole, then fit the 1 and a half inch pipe with a quarter inch bolt.",
     "The camera films in 4K and 8K at a resolution of 4K.",
     "The slit in the door is 2 inches wide.",
+]
+
+[[case]]
+id = "courts-and-companies"
+audit = 0
+issue = 3059
+language = "en"
+goal = "short forms of a suit, a sum and an address are read in words"
+blocks = [
+    { kind = "paragraph", text = "Pursuant to Fed. R. Civ. P. 12(b)(6), the court dismissed the compl. with prejudice." },
+    { kind = "paragraph", text = "The deft. filed a mot. to dismiss on Mar. 3 and pltf. opposed it." },
+    { kind = "paragraph", text = "EBITDA rose 8% to $4.2bn; capex was flat at $310mm." },
+    { kind = "paragraph", text = "Rm. 204, 2nd fl., Bldg. C, 123 N. Main St., Apt. 5B." },
+    { kind = "paragraph", text = "Tel. +1 (555) 010-1234 ext. 12, fax -1235." },
+    { kind = "paragraph", text = "The novel (London: Faber, 1954; repr. 1996), pp. 12–15, 34f." },
+    { kind = "paragraph", text = "Mon.–Fri. 9 a.m.–5 p.m., Sat. 10–2, closed Sun. & hols." },
+]
+expected = [
+    "Pursuant to Federal Rule of Civil Procedure 12(b)(6), the court dismissed the complaint with prejudice.",
+    "The defendant filed a motion to dismiss on March 3 and plaintiff opposed it.",
+    "EBITDA rose 8% to $4.2 billion; capex was flat at $310 million.",
+    "Room 204, 2nd floor, Building C, 123 North Main Street, Apartment 5B.",
+    "Telephone +1 (555) 010-1234 extension 12, fax -1235.",
+    "The novel (London: Faber, 1954; reprinted 1996), pages 12 to 15, 34 and following.",
+    "Monday to Friday 9 a.m. to 5 p.m., Saturday 10 to 2, closed Sunday & holidays.",
+]
+
+[[case]]
+id = "matches-clinics-and-journeys"
+audit = 0
+issue = 3059
+language = "en"
+goal = "short forms of a match, a patient and a flight are read in words"
+blocks = [
+    { kind = "paragraph", text = "The team won 3–1 (2–0 at HT) with goals in the 12th, 34th and 90+2 min." },
+    { kind = "paragraph", text = "She won 6–4, 7–6(5) in the final (QF: 6–2, 6–1)." },
+    { kind = "paragraph", text = "BP 120/80 mmHg, HR 72 bpm, RR 16/min, SpO2 98% on RA." },
+    { kind = "paragraph", text = "Pt. is a 54 y/o M w/ hx of HTN and T2DM, c/o SOB × 3 days." },
+    { kind = "paragraph", text = "Rx: metformin 500 mg PO BID, #60, refills × 2." },
+    { kind = "paragraph", text = "Rev. 21:1–4 and 1 Cor. 13:4–7 were read at the svc." },
+    { kind = "paragraph", text = "Flight LH 456 dep. FRA 10:15, arr. LAX 13:05 (local), T1, Gate B42." },
+    { kind = "paragraph", text = "The car does 0–60 mph in 3.2 s and gets 32 mpg city/40 mpg hwy." },
+    { kind = "paragraph", text = "A 5-ft. 10-in. man weighing 180 lbs. has a BMI of 25.8." },
+    { kind = "paragraph", text = "Temps. in the low 60s; 40% chance of precip." },
+]
+expected = [
+    "The team won 3 to 1 (2 to 0 at half-time) with goals in the 12th, 34th and 90+2 minutes.",
+    "She won 6 to 4, 7 to 6(5) in the final (quarter-final: 6 to 2, 6 to 1).",
+    "BP 120 over 80 millimetres of mercury, HR 72 beats per minute, RR 16 per minute, SpO2 98% on room air.",
+    "Patient is a 54-year-old male with history of HTN and T2DM, complaining of SOB for 3 days.",
+    "Rx: metformin 500 milligrams by mouth twice a day, number 60, refills times 2.",
+    "Revelation 21, 1 to 4 and 1 Corinthians 13, 4 to 7 were read at the service.",
+    "Flight LH 456 departing FRA 10:15, arriving LAX 13:05 (local), T1, Gate B42.",
+    "The car does 0 to 60 miles per hour in 3.2 seconds and gets 32 miles per gallon city and 40 miles per gallon highway.",
+    "A 5-foot 10-inch man weighing 180 pounds has a BMI of 25.8.",
+    "Temperatures in the low 60s; 40% chance of precipitation.",
+]
+
+[[case]]
+id = "raised-powers-after-a-letter-a-bracket-or-a-bar"
+audit = 0
+issue = 3060
+language = "en"
+goal = "a raised power is read as a typed one, a raised mark after a name is not"
+blocks = [
+    { kind = "paragraph", runs = ["Its original runtime is O(N", { sup = "3" }, "|N|", { sup = "3" }, " + |N|", { sup = "4" }, "), where N is the length."] },
+    { kind = "paragraph", runs = ["We know that E = mc", { sup = "2" }, " and x", { sup = "2" }, " + y", { sup = "2" }, " = r", { sup = "2" }, "."] },
+    { kind = "paragraph", runs = ["The model reached an R", { sup = "2" }, " of 0.91, and (x + y)", { sup = "2" }, " is never negative."] },
+    { kind = "paragraph", runs = ["They took vitamin C", { sup = "2" }, " daily, as group A", { sup = "3" }, " did (see above)", { sup = "4" }, " before."] },
+]
+expected = [
+    "Its original runtime is O(N cubed|N| cubed + the size of N to the power of 4), where N is the length.",
+    "We know that E equals mc squared and x squared + y squared equals r squared.",
+    "The model reached an R squared of 0.91, and (x + y) squared is never negative.",
+    "They took vitamin C2 daily, as group A3 did (see above)4 before.",
+]
+
+[[case]]
+id = "readings-that-changed-on-a-second-run"
+audit = 0
+issue = 3061
+language = "en"
+goal = "a time after a tilde is read on the first run"
+blocks = [
+    { kind = "paragraph", text = "The fever fell after ~5h and rose after ~30 s." },
+]
+expected = [
+    "The fever fell after about 5 hours and rose after about 30 seconds.",
+]
+
+[[case]]
+id = "word-histories-rocks-and-philosophers"
+audit = 0
+issue = 3062
+language = "en"
+goal = "short forms of word histories, grammars, rocks and philosophers are read in words"
+blocks = [
+    { kind = "paragraph", text = "The Fm. (Upper Cret., ca. 90–85 Ma) consists of f.-gr. ss. and sh." },
+    { kind = "paragraph", text = "Strike N45°E, dip 30° SE; the fault cuts the U. Jurassic lst." },
+    { kind = "paragraph", text = "Core 12, 34.5–36.0 m: med. gy. siltst., slightly calc." },
+    { kind = "paragraph", text = "PIE *ph₂tḗr > Lat. pater, Goth. fadar, OE fæder 'father'." },
+    { kind = "paragraph", text = "The verb (3sg. pres. ind.) takes an acc. obj. and a dat. of interest." },
+    { kind = "paragraph", text = "The vowel [æ] is raised to /ɛ/ before /ŋ/ in AmE but not BrE." },
+    { kind = "paragraph", text = "Aristotle, Metaph. Γ.3, 1005b19–20; Plato, Rep. 514a–520a." },
+    { kind = "paragraph", text = "Kant, KrV A51/B75; Hegel, PhG §20." },
+]
+expected = [
+    "The Formation (Upper Cretaceous, circa 90 to 85 million years) consists of fine-grained sandstone and shale.",
+    "Strike north 45 degrees east, dip 30 degrees southeast; the fault cuts the Upper Jurassic limestone.",
+    "Core 12, 34.5 to 36.0 metres: med. gy. siltstone, slightly calc.",
+    "Proto-Indo-European *ph₂tḗr becomes Latin pater, Gothic fadar, Old English fæder 'father'.",
+    "The verb (third person singular present indicative) takes an accusative object and a dative of interest.",
+    "The vowel [æ] is raised to /ɛ/ before /ŋ/ in American English but not British English.",
+    "Aristotle, Metaphysics Γ.3, 1005b19 to 20; Plato, Republic 514a to 520a.",
+    "Kant, Critique of Pure Reason A51/B75; Hegel, Phenomenology of Spirit §20.",
+]
+
+[[case]]
+id = "schools-and-small-print"
+audit = 0
+issue = 3062
+language = "en"
+goal = "short forms of schools, tickets, knitting and labels are read in words"
+blocks = [
+    { kind = "paragraph", text = "Per serving (30 g): 120 kcal, 3 g fat (1 g sat.), 0.2 g salt, 5% DV." },
+    { kind = "paragraph", text = "The hw. is due Wed., Oct. 5 @ 11:59 pm." },
+    { kind = "paragraph", text = "K1, p2tog, rep. from * to end (24 sts.)." },
+    { kind = "paragraph", text = "Cast on 40 sts. w/ 4 mm needles; work in st. st. for 10 cm." },
+    { kind = "paragraph", text = "Torque to 25 N·m (18 ft·lbf); use Gr. 8.8 bolts, M10×1.5." },
+    { kind = "paragraph", text = "The ship (LOA 120 m, beam 18 m, 5,200 GT) left at 0600Z." },
+    { kind = "paragraph", text = "The bill (H.R. 1234, 117th Cong.) passed 218–212 on 5/4/2023." },
+    { kind = "paragraph", text = "The museum (est. 1870; adm. $12, srs. $8, under 12 free) is open daily." },
+    { kind = "paragraph", text = "Q. 12: If x = 3, what is y? A: 7. (2 pts.)" },
+    { kind = "paragraph", text = "The boiling pt. is 78.4 °C at 1 atm.; mp. −114 °C." },
+]
+expected = [
+    "Per serving (30 grams): 120 kilocalories, 3 grams fat (1 gram saturated), 0.2 grams salt, 5% of the daily value.",
+    "The homework is due Wednesday, October 5 at 11:59 pm.",
+    "K1, p2tog, repeat from * to end (24 stitches).",
+    "Cast on 40 stitches with 4 millimetre needles; work in stocking stitch for 10 centimetres.",
+    "Torque to 25 newton metres (18 foot-pounds); use grade 8.8 bolts, M10 by 1.5.",
+    "The ship (LOA 120 metres, beam 18 metres, 5,200 GT) left at 0600 Zulu.",
+    "The bill (H.R. 1234, 117th Congress) passed 218 to 212 on 5/4/2023.",
+    "The museum (established 1870; admission $12, seniors $8, under 12 free) is open daily.",
+    "Question 12: If x equals 3, what is y? A: 7. (2 points)",
+    "The boiling point is 78.4 degrees Celsius at 1 atmosphere; melting point minus 114 degrees Celsius.",
+]
+
+[[case]]
+id = "signs-of-formulas-the-voices-drop"
+audit = 0
+issue = 3063
+language = "en"
+goal = "The signs both voices drop without a word are said (#3063); a note's mark on a label and a sign between what a function is given stay"
+blocks = [
+    { kind = "paragraph", text = "The sample was held at 30◦C, then turned by 90◦." },
+    { kind = "paragraph", text = "If Γ ⊢ φ and M ⊨ φ, then A ∖ B ⊊ C, and ∄ x ∈ A." },
+    { kind = "paragraph", text = "The optimum x* = 3 and y∗(x) differ from the operator a†." },
+    { kind = "paragraph", text = "In △ABC we have AB ⊥ CD and ∠ABC = 30°." },
+    { kind = "paragraph", text = "Here ⋃ᵢ Aᵢ has P(A ∣ B) < 1, and 3 ∣ 12." },
+    { kind = "paragraph", text = "Group A† and vitamin C* carry a note's mark." },
+    { kind = "paragraph", text = "X ⊥ Y | Z, while k⊥ and KL(p ∥ q) are given." },
+]
+expected = [
+    "The sample was held at 30 degrees Celsius, then turned by 90 degrees.",
+    "If Γ proves φ and M models φ, then A without B proper subset of C, and there does not exist x element of A.",
+    "The optimum x star equals 3 and y star (x) differ from the operator a dagger.",
+    "In triangle ABC we have AB perpendicular to CD and angle ABC equals 30 degrees.",
+    "Here the union over i of A i has P(A given B) less than 1, and 3 divides 12.",
+    "Group A† and vitamin C* carry a note's mark.",
+    "X independent of Y given Z, while k perpendicular and KL(p ∥ q) are given.",
+]
+
+[[case]]
+id = "signs-of-birth-and-death"
+audit = 0
+issue = 3064
+language = "en"
+goal = "The signs of birth and death before a day or a year are said (#3064)"
+blocks = [
+    { kind = "paragraph", text = "Charles Darwin (* 12 February 1809; † 19 April 1882) wrote on barnacles." },
+    { kind = "paragraph", text = "Marie Curie (b. 7 November 1867, d. 4 July 1934) won twice." },
+]
+expected = [
+    "Charles Darwin (born 12 February 1809; died 19 April 1882) wrote on barnacles.",
+    "Marie Curie (born 7 November 1867, died 4 July 1934) won twice.",
+]
+
+[[case]]
+id = "powers-before-a-letter"
+audit = 0
+issue = 3060
+language = "en"
+goal = "A power with a letter or an index glued after it is said (#3060); a unit's stays the unit's"
+blocks = [
+    { kind = "paragraph", text = "The surface z = x²y has a slope of 3x²y + 2." },
+    { kind = "paragraph", text = "The variance σ²ₓ = 2 and R²adj = 0.5 are given." },
+    { kind = "paragraph", text = "The I²C bus moves 5 W/m²K." },
+    { kind = "paragraph", text = "It takes n²log n steps, or log²n." },
+]
+expected = [
+    "The surface z equals x squared y has a slope of 3x squared y + 2.",
+    "The variance σ squared x equals 2 and R squared adj equals 0.5 are given.",
+    "The I squared C bus moves 5 watts per square metre per kelvin.",
+    "It takes n squared log n steps, or log squared n.",
+]
+
+[[case]]
+id = "formulas-typed-with-braces-and-bounds"
+audit = 0
+issue = 3066
+language = "en"
+goal = "Bounds, braces, second derivatives and factorials of formulas typed in plain text are said (#3066)"
+blocks = [
+    { kind = "paragraph", text = "The sum ∑_{i=1}^n x_i grows, and so does ∏_{k} a_k." },
+    { kind = "paragraph", text = "We solve ∂u/∂t = D ∂²u/∂x² with d²x/dt² = −g." },
+    { kind = "paragraph", text = "The factor e^{iπ} is −1, and x^{n+1} grows." },
+    { kind = "paragraph", text = "The equation ∂_t u = Δu needs ∇·F and ∇²φ." },
+    { kind = "paragraph", text = "The value sqrt(2) is below n! for large n." },
+    { kind = "paragraph", text = "The norm ||x|| is at most 1, and X ⊥ Y | Z holds." },
+    { kind = "paragraph", text = "We take min_{x∈X} f(x) if a && b." },
+    { kind = "paragraph", text = "The terms x_{i,j} and V_{out} and x_i^2 are zero." },
+]
+expected = [
+    "The sum from i equals 1 to n of x_i grows, and so does the product over k of a_k.",
+    "We solve partial u by partial t equals D partial squared u by partial x squared with d squared x by d t squared equals −g.",
+    "The factor e to the power of iπ is minus 1, and x to the power of n+1 grows.",
+    "The equation partial t u equals Δu needs nabla dot F and nabla squared φ.",
+    "The value the square root of 2 is below n factorial for large n.",
+    "The norm of x is at most 1, and X independent of Y given Z holds.",
+    "We take the minimum over x element of X of f(x) if a and b.",
+    "The terms x i,j and V out and x_i squared are zero.",
+]
+
+[[case]]
+id = "roman-numerals-after-more-nouns"
+audit = 0
+issue = 3068
+language = "en"
+goal = "A Roman numeral after a noun that is numbered so is read as its number (#3068)"
+blocks = [
+    { kind = "paragraph", text = "The factor VIII level fell, and in lead II the wave is high." },
+    { kind = "paragraph", text = "The cranial nerves III, IV and VI were intact." },
+    { kind = "paragraph", text = "Act II begins, and Article V and Title IX follow." },
+    { kind = "paragraph", text = "Apollo XI landed, Saturn V flew, and Super Bowl LIV was played." },
+    { kind = "paragraph", text = "Copper(II) sulfate and Fe(III) oxide are salts." },
+    { kind = "paragraph", text = "The Act I cited, factor V and group X stay, and so does case XXX." },
+]
+expected = [
+    "The factor 8 level fell, and in lead 2 the wave is high.",
+    "The cranial nerves 3, 4 and 6 were intact.",
+    "Act 2 begins, and Article 5 and Title 9 follow.",
+    "Apollo 11 landed, Saturn 5 flew, and Super Bowl 54 was played.",
+    "Copper(2) sulfate and Fe(3) oxide are salts.",
+    "The Act I cited, factor V and group X stay, and so does case XXX.",
+]
+
+[[case]]
+id = "threads-degrees-and-half-lives"
+audit = 0
+issue = 3067
+language = "en"
+goal = "A thread's pitch, a degree sign apart from its letter and the years of a half-life (#3067)"
+blocks = [
+    { kind = "paragraph", text = "Use an M8 x 1.25 bolt or an M10 × 1.5 thread." },
+    { kind = "paragraph", text = "It is 30° C today and 98.6 ° F there, and a 90° C–H angle is bent." },
+    { kind = "paragraph", text = "The half-life is 5.27 y, and another half-life of 30.2 a is long." },
+]
+expected = [
+    "Use an M8 by 1.25 bolt or an M10 by 1.5 thread.",
+    "It is 30 degrees Celsius today and 98.6 degrees Fahrenheit there, and a 90 degree C–H angle is bent.",
+    "The half-life is 5.27 years, and another half-life of 30.2 years is long.",
+]
+
+[[case]]
+id = "ratios-with-a-fraction-and-a-star-before-an-arrow"
+audit = 0
+issue = 3066
+language = "en"
+goal = "A mixed number after a ratio and an arrow after a star read the same on a second run (#3066)"
+blocks = [
+    { kind = "paragraph", text = "Mix them 1:1 ¼ and note that A∗=>B." },
+]
+expected = [
+    "Mix them 1 to 1 and a quarter and note that A star implies B.",
+]
+
+[[case]]
+id = "a-squared-k-is-no-thousand"
+audit = 0
+issue = 3066
+language = "en"
+goal = "A k with a power is a letter on both runs, no thousand (#3066)"
+blocks = [
+    { kind = "paragraph", text = "The cost is 3k² + 1 here." },
+    { kind = "paragraph", text = "It has 3k parameters." },
+]
+expected = [
+    "The cost is 3k squared + 1 here.",
+    "It has 3 thousand parameters.",
 ]

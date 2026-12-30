@@ -119,7 +119,7 @@ class AbbreviationStep(TextStep):
         # a page pair goes as a citation where the document cites two editions (D-812)
         editions = run.editions
         markdown = document.content.source.format is SourceFormat.MARKDOWN
-        for view in run.blocks():
+        for view in run.blocks_with_powers():
             block = view.block
             edits += view.edits(
                 lambda read, index=view.index, block=block: _found(

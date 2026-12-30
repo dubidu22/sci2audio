@@ -963,6 +963,7 @@ def digits(text: str) -> str:
 
 _PART = r"(?:[ \u00a0]?([\u00bc-\u00be\u2153-\u215e]|\d+/\d+))"
 # "3\u00bc", or a range with a fraction at one end or both: "3\u20133\u00bc", "2\u00bd-3" (#2895)
+_DIGIT_WORDS = ("", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
 _MIXED = re.compile(
     rf"(\d+){_PART}|(\d+){_PART}?[ \u00a0]?[-\u2013\u2014][ \u00a0]?(\d+){_PART}"
     rf"|(\d+){_PART}[ \u00a0]?[-\u2013\u2014][ \u00a0]?(\d+)"
@@ -993,6 +994,9 @@ def test_the_step_keeps_every_digit_except_where_it_says_why(document: Document)
         elif re.search(r'read with "(?:squared|cubed)"', edit.reason):  # "x²": "x squared"
             assert digits(printed) in ("2", "3")
             assert digits(edit.replacement) == ""
+        # "t\u2076t": "t to the power of six t", since a second run would join "6 t"
+        elif in_words := re.fullmatch(r" to the power of ([a-z]+) ", edit.replacement):
+            assert int(digits(read)) == _DIGIT_WORDS.index(in_words[1])
         elif edit.reason.startswith("date"):  # "2019-03-12": the same year and day, a month name
             year, _, day = read.split("-")
             assert edit.replacement.startswith(f"{int(day)} ")
@@ -1419,7 +1423,7 @@ def test_a_slash_date_distinguishes_arrow_pieces_from_signs(printed: str, said: 
         ("Type II 03/02/2019 here.", "en-US", "Type II 03/02/2019 here."),
         ("It is 2.50 03/02/2019 here.", "en-US", "It is 2.50 03/02/2019 here."),
         ("It is 10⁶ 03/02/2019 here.", "en-US", "It is 10⁶ 03/02/2019 here."),
-        ("It is x^2 03/02/2019 here.", "en-US", "It is x^2 03/02/2019 here."),
+        ("It is x^2 03/02/2019 here.", "en-US", "It is x squared March 2, 2019 here."),
         ("Phase I 03/02/2019 here.", "en-GB", "Phase I 3 February 2019 here."),
         # accepted: a date after a word cannot be told from a date
         (

@@ -56,6 +56,7 @@ _WORDS = {
     "|(?<=[\u00bc-\u00be\u2153\u2154])(?:\u2033"
     r"|[\"\u201d](?=\s(?:pipe|bolt|screw|hole|drill|bit|hose|board|nail|plywood)))",
     "de": r"Stunden?|Std\.(?=\s[a-z\u00e4\u00f6\u00fc])|Liter|Meter|Tage?|Jahre?|Kilogramm"
+    r"|Pfd\.(?=\s[A-Z\u00c4\u00d6\u00dc])"
     "|Tasse|Flasche|Packung|Dose|Zwiebel|Zitrone|Gurke|Glas|Pfund|Becher|Apfel|Bund|Teel\u00f6ffel|Essl\u00f6ffel|TL|EL",
 }
 _GENDERS = {
@@ -244,7 +245,7 @@ def _named(match: re.Match[str], listed: UnitList) -> Unit | None:
     if word is None:
         return _unit(match["unit"], listed)
     said = {"Stunden": "Stunde", "Std.": "Stunde", "Tage": "Tag", "Jahre": "Jahr", "in.": "inch"}
-    said |= {"TL": "Teel\u00f6ffel", "EL": "Essl\u00f6ffel"}
+    said |= {"TL": "Teel\u00f6ffel", "EL": "Essl\u00f6ffel", "Pfd.": "Pfund"}
     said |= {"c.": "cup", "C.": "cup", '"': "inch", "\u2033": "inch", "\u201d": "inch"}
     said |= {"tsp": "teaspoon", "tsp.": "teaspoon", "tbsp": "tablespoon", "tbsp.": "tablespoon"}
     one = said.get(word, word)

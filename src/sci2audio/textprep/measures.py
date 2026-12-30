@@ -195,8 +195,34 @@ def per_body_surface(text: str, language: str) -> Iterator[Candidate]:
             yield _read(match, "all", f" {listed.words['per']} {length}")
 
 
+# "M8 x 1.25", "M10 \u00d7 1.5": a thread and its pitch
+_THREAD = re.compile(
+    r"(?<![\w.-])M\d{1,2}(?P<by>\s?[x\u00d7]\s?)(?=\d{1,3}(?:[.,]\d{1,2})?(?![\w^]))"
+)
+# "a half-life of 30.2 a", "Halbwertszeit: 5,27 a"
+_HALF_LIFE = re.compile(
+    r"(?i:half-?\s?li(?:fe|ves)|halbwertszeit(?:en)?)\b(?P<of>[^\n;]{0,40}?)"
+    r"(?<![\w.,])(?P<n>\d+(?:[.,]\d+)?)(?P<years>\s?(?:y|a|yr))(?![\w/^-]|\.\w)"
+)
+
+
+def threads_and_half_lives(text: str, language: str) -> Iterator[Candidate]:
+    """The sign between a thread and its pitch, and the years of a half-life (#3067)."""
+    for match in _THREAD.finditer(text):
+        yield _read(match, "by", "by" if language == "en" else "mal", " ")
+    for match in _HALF_LIFE.finditer(text):
+        words = "years"
+        if language == "de":
+            words = "Jahren" if re.search(r"\bvon\s(?:\w+\s)?\Z", match["of"]) else "Jahre"
+            whole, comma, decimals = match["n"].partition(",")
+            if comma:  # the decimal rule leaves one before a letter it does not know
+                yield _read(match, "n", f"{whole} Komma {' '.join(decimals)}", before="")
+        yield _read(match, "years", words)
+
+
 def primes_read(text: str, language: str) -> Iterator[Candidate]:
     """The measures of `text` whose primes, signs and compass letters are said in words."""
+    yield from threads_and_half_lives(text, language)
     towards = _TOWARDS[language]
     for match in _COORDINATE.finditer(text):
         to = match["to"] if match["to"] in towards else None

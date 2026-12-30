@@ -80,7 +80,7 @@ LEFT_ARROW_TAIL = re.compile("←\u2212+\\Z")
 # the double arrows of logic the statistics step reads (#796): printed in pieces (#590), or in
 # ASCII, but not as part of a longer ASCII run ("=>>"). The units step shares it: an "=" of
 # an arrow is no operator around "2x" (#843)
-DOUBLE_ARROW = r"⇐=*⇒|⇐=+|=+⇒|[⇒⇐⇔]|(?:<=>|=>)(?![<>=])"
+DOUBLE_ARROW = r"⇐=*⇒|⇐=+|=+⇒|[⇒⇐⇔⟹⟸⟺]|(?:<=>|=>)(?![<>=])"
 # every arrow a later step reads from pieces: the single (#593) and double ones (#590), and the
 # ASCII ones; a removal must not glue two signs into one of them (#2166)
 PIECED_ARROW = re.compile(f"{_TWO_GLYPH_ARROW.pattern}|{DOUBLE_ARROW}")
@@ -256,7 +256,9 @@ def _plain_letters() -> dict[int, str]:
         *map(ord, "\u2102\u210d\u2115\u2119\u211a\u211d\u2124\u2113"),
     ]
     folded = ((code, unicodedata.normalize("NFKC", chr(code))) for code in codes)
-    return {code: letter for code, letter in folded if len(letter) == 1}
+    # a relation's bar and the long arrows are the short ones to a rule (#3063)
+    signs = {0x2223: "|", 0x27F6: "\u2192", 0x27F5: "\u2190"}
+    return {code: letter for code, letter in folded if len(letter) == 1} | signs
 
 
 @cache
@@ -843,7 +845,8 @@ _FRACTION_SIGNS = {
     "\u2154": (2, 3),
 }
 _MIXED = re.compile(
-    r"(?<![\w.,/:^\u2013\u2212-])(?<!\d )(?<!\d hundert )(?P<whole>[1-9]\d?)"
+    # after the colon of a ratio, which is read "to" ("1:1 \u00bc"), but after no other
+    r"(?<![\w.,/^\u2013\u2212-])(?<!(?<!\d):)(?<!\d )(?<!\d hundert )(?P<whole>[1-9]\d?)"
     rf"(?:[ \u00a0]?(?P<sign>[{''.join(_FRACTION_SIGNS)}])|[ \u00a0](?P<n>[1-7])/(?P<d>[2348]))"
     # before a hyphen in "2 1/2-year-old", "2\u00bd-j\u00e4hrig" (#2898)
     r"(?![\w/:\u207a\u207b^]|-(?!(?:year|month|week|day|hour|minute|mile|inch|foot|fold)(?!\w)"
@@ -1252,7 +1255,7 @@ _EXPECTATION = re.compile(r"(?<!\w)[E\U0001d53c][^\W_]{1,5}\Z")
 # before a square bracket it is left to the citations step as "=" is. A sign that is read as
 # words may follow: "6 \u00f7 ~2" is "6 divided by about 2" (#2860)
 _AFTER_OPERATOR = (
-    r"(?=[\w(\[{\u27e8|\u2016\u2225\u2308\u230a\u222b\u00ac\u2200\u2203\u2211\u220f\u2207\u2202\u221a\u221e"
+    r"(?=[\w(\[{\u27e8|\u2016\u2225\u2308\u230a\u222b\u00ac\u2200\u2203\u2204\u2211\u220f\u2207\u2202\u221a\u221e\u22a4\u22a5\u2220\u25b3\u22c2\u22c3"
     r"\u2205+\u2212-]|[.,]\d|[~\u2248\u2264\u2265\u00d7]|[$\u00a3\u20ac\u00a5]\d)"
 )
 _BETWEEN = re.compile(
@@ -1261,7 +1264,8 @@ _BETWEEN = re.compile(
     r"|(?<=[^\W\d_][\u02c6\u00af\u02dc\u0302-\u0304\u0307]))\s?"
     # "5 M\u2295 of rock": the sign of the Earth (#3056)
     r"(?!(?:(?<=\d[MR])|(?<=\d\s[MR]))\u2295)"
-    r"(?P<sign>[\u2227\u2228\u2218\u00f7\u2272\u2273\u2243\u2245\u2295\u2297\u2299\u21a6\u27fc\u2254\u225c\u225d"
+    r"(?!(?<=\d)[\u25e6\u2218]|[\u25e6\u2218][CF](?!\w))(?P<sign>[\u2227\u2228\u2218\u00f7\u2272\u2273\u2243\u2245\u2295\u2297\u2299\u21a6\u27fc\u2254\u225c\u225d"
+    r"\u2296\u25e6\u22c6\u22a2\u22a8\u2216\u228e\u2294\u2293\u22c8\u22c9\u22ca"
     r"\u227b\u227a\u2ab0\u2aaf\u227d\u227c]|:=(?!\s?\[))"
     rf"(?:(?=\s?\[)|\s?{_AFTER_OPERATOR})"
     r"|(?P<about>[\u2272\u2273\u2243\u2245])\s?(?=[+\u2212-]?[.,]?\d)"
@@ -1331,7 +1335,7 @@ _BEFORE = re.compile(
     rf"(?<!(?<![-=])[<>])(?P<sign>\u00ac)(?=\u00ac{{0,9}}(?:{_CITED}(?:\s{_CITED})*)*(?:[{_HATTED}](?=\d)|[^\W\d_]"
     r"(?![^\W\u00b2\u00b3\u00b9\u2070-\u209c])))"
     # one with its index is read whole ("the sum over i of", `inline_maths`)
-    r"|(?P<large>[\u2211\u220f])(?![\u1d62-\u1d65\u2090-\u209c\u2c7c][\s\u208c\w(|])"
+    r"|(?P<large>[\u2211\u220f\u22c2\u22c3\u2a01\u2a02\u22c0\u22c1\u222e])(?!_[{A-Za-z])(?![\u1d62-\u1d65\u2090-\u209c\u2c7c][\s\u208c\w(|])"
     r"(?:(?=\s?=)|\s?(?=[\w(\[{\u27e8|\u2200\u2203]))"
 )
 # a dot is a product between two numbers or single letters with a space on each side: "3·4" is a
@@ -1339,14 +1343,14 @@ _BEFORE = re.compile(
 # "5 N · m" a unit and "A · B. Smith" two names
 _INDEXES = "\u00b2\u00b3\u2080-\u2089\u1d62-\u1d65\u2090-\u209c\u2c7c"
 _DOT = re.compile(
-    r"(?:(?:(?<=\d)|(?<=(?<![^\W_])(?<!\d\s)[^\W\d_]))(?: [\u00b7\u22c5] |\u22c5)"
+    r"(?:(?:(?<=\d)|(?<=(?<![^\W_])(?<!\d\s)[^\W\d_]))(?: [\u00b7\u22c5\u2219] |[\u22c5\u2219])"
     r"(?=\d|[^\W\d_](?!\w|\.\s?[^\W\d_]))"
     # an index, a norm or a value beside it (#3051)
     rf"|(?:(?<=[^\W\d_][{_INDEXES}])|(?<=[\u22a4\u1d40])"
     # ... but "\u2016 \u22c5 \u2016" is the norm itself
-    r"|(?<=[^\s(,;][|\u2016\u2225]))\s?\u22c5\s?(?=[^\W\d_](?![^\W\d_])"
+    r"|(?<=[^\s(,;][|\u2016\u2225]))\s?[\u22c5\u2219]\s?(?=[^\W\d_](?![^\W\d_])"
     rf"|[^\W\d_][{_INDEXES}]|[|\u2016\u2225\u2207])"
-    rf"|(?<=(?<![^\W_])(?<!\d\s)[^\W\d_])\s?\u22c5\s?(?=[^\W\d_][{_INDEXES}\u1d40\u22a4]|[|\u2016\u2225\u2207]))"
+    rf"|(?<=(?<![^\W_])(?<!\d\s)[^\W\d_])\s?[\u22c5\u2219]\s?(?=[^\W\d_][{_INDEXES}\u1d40\u22a4]|[|\u2016\u2225\u2207]))"
 )
 # "x\u22a4y", "(AB)\u22a4", "A\u1d40"
 _TRANSPOSED = re.compile(r"(?<=[^\W_)\]])[\u22a4\u1d40]")
@@ -1379,7 +1383,7 @@ _OVER = re.compile(
 # ... or loose between a number or a slash and a symbol: "3 ¯x" is no "3 bars x", "2/¯x" no "2
 # per bar". A hat there may be a power sign ("2ˆn")
 _AFTER_NUMBER = re.compile(
-    r"(?<=[\d/])(?:(?<=\d) )?(?P<over>[\u00af\u02dc])(?P<letter>[A-Za-z\u0391-\u03c9])"
+    r"(?<=[\d/])(?:(?<=\d)[ \n])?(?P<over>[\u00af\u02dc])(?P<letter>[A-Za-z\u0391-\u03c9])"
     r"(?![\w\u0300-\u036f])"
 )
 # not a name's initial ("Â. Smith"), nor "ñ", which is a letter of its own
@@ -1501,7 +1505,10 @@ def silent_marks(plain: str, said: SilentMarks) -> list[Candidate]:
             sign = "\u2243"  # "x ≅ 3" is no congruence
         add(*m.span(), said.between[sign], operator=True)
     for m in _BEFORE.finditer(plain):
-        add(*m.span(), said.before[m["sign"] or m["large"]], operator=True)
+        words = said.before[m["sign"] or m["large"]]
+        if m["large"] and plain[: m.start()].endswith(f"{words} "):
+            words = "von" if said.language == "de" else "of"  # "the sum \u2211 x" names it already
+        add(*m.span(), words, operator=True)
     for m in _DOT.finditer(plain):
         add(*m.span(), said.times, operator=True)
     for m in _H_BAR.finditer(plain):
@@ -1563,6 +1570,8 @@ _RATIO = re.compile(
 )
 _TIME_BEFORE = re.compile(
     r"(?i:\b(?:at|from|until|till|by|before|after|around|between|and|to)\s+)\Z"
+    # "dep. FRA 10:15" and, as a second run sees it, "departing FRA 10:15" (#3059)
+    r"|\b(?i:dep\.|arr\.|depart(?:s|ing|ure)|arriv(?:es|ing|al)):?\s(?:[A-Z]{3}\s)?\Z"
 )
 _TIME_AFTER = re.compile(
     r"\s*(?:[ap]\.?m\b\.?|h\b|hrs?\b|hours?\b|o'clock|(?:UTC|GMT|CES?T|E[SD]T|P[SD]T)\b)",
