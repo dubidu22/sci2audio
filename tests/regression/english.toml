@@ -17235,3 +17235,16 @@ blocks = [
 expected = [
     "The owner is or are liable, and he or she has or have an answer.",
 ]
+
+[[case]]
+id = "en-hours-and-minutes-of-a-duration"
+audit = 0
+issue = 3043
+language = "en"
+goal = "A colon pair before hours is a duration unless a word before it tells a time of day (#3043)"
+blocks = [
+    { kind = "paragraph", text = "The trip took 2:43 h, the talk lasted 1:05 hours, and it began at 14:30 hours." },
+]
+expected = [
+    "The trip took 2 hours 43 minutes, the talk lasted 1 hour 5 minutes, and it began at 14:30 hours.",
+]

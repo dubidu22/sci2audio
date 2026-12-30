@@ -4471,6 +4471,48 @@ _DOCTORS = (
     (r"phil\.\shabil", "phil habil"),
 )
 _BEFORE_THE_LIST = (
+    # a dose's adults, while "erw. Aufl." is "erweiterte Auflage" (#3043)
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>Erw\.)(?=:|\s(?:u\.|und|/)\s(?:Jgdl|Jugendl|Kdr|Kinder)|\sab\s\d+\s(?:J\.|Jahr))"
+        ),
+        "Erwachsene",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Jgdl\.)(?!\w)"), "Jugendliche"),
+    # a bound book, not a birth: "456 S., geb., 29,90 \u20ac"
+    (re.compile(r"\d(?P<short>\sS\.)(?=,\s(?:geb|kart|brosch|br|ISBN|\d+\sAbb))"), " Seiten"),
+    (
+        re.compile(
+            r"(?:\d\s(?:S\.|Seiten)|Hardcover|Leinen|Abb\.|Abbildungen),\s(?P<short>geb\.)(?!\s\d)"
+        ),
+        "gebunden",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>geb\.)(?=,\s\d+,\d\d\s?(?:\u20ac|EUR|Euro))"), "gebunden"),
+    (re.compile(r"(?<![\w.])(?P<short>dh\.)(?=\s[a-z\u00e4\u00f6\u00fc])"), "das hei\u00dft"),
+    (re.compile(r"(?<![\w.])(?P<short>So\.)(?=\s(?:u\.|und)\s[Ff]eiertag)"), "sonntags"),
+    (re.compile(r"(?<![\w.])(?P<short>jew\.)(?=\s[a-z\u00e4\u00f6\u00fc])"), "jeweils"),
+    (re.compile(r"(?<![\w.])(?P<short>Wdh\.)(?=\s(?:am|im|der|des|vom|um|in)\s)"), "Wiederholung"),
+    (
+        re.compile(r"[a-z\u00e4\u00f6\u00fc\u00df](?P<short>\sn\.\s?B\.)(?=\s[a-z]|[,;)])"),
+        " nach Bedarf",
+    ),
+    (re.compile(r"\((?P<short>li\.)(?=\)|,\s)"), "links"),
+    (re.compile(r"\((?P<short>re\.)(?=\)|,\s)"), "rechts"),
+    (
+        re.compile(r"\b(?:wohnt|wohnhaft|klingeln|arbeitet|angestellt)\s(?P<short>b\.\s)(?=[A-Z])"),
+        "bei ",
+    ),
+    # a wind's direction and a part of a land, while "NO" alone is nitric oxide
+    *(
+        (re.compile(before + rf"(?P<short>{sign})" + after), words + ending)
+        for before, after, ending in (
+            (r"\b[Ww]ind[^.;:!?]{0,30}?\s(?:aus|nach|von)\s", r"(?![\w\u2080-\u2089])", ""),
+            (r"\bim\s", r"(?=\s(?:der|des|von)\s)", "en"),
+        )
+        for sign, words in (
+            *(("NW", "Nordwest"), ("NO", "Nordost"), ("SW", "S\u00fcdwest"), ("SO", "S\u00fcdost")),
+        )
+    ),
     # "(Geb. 12)" is a building, "Geb. 12 \u20ac" a fee; "Geb. 12. Mai", "Geb. 1802" a birth (#3028)
     (
         re.compile(r"(?<![\w.])(?P<short>Geb\.)(?=:?\s\d+(?:,\d\d)?\s?(?:\u20ac|Euro|EUR))"),

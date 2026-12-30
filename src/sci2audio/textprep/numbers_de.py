@@ -1766,7 +1766,75 @@ def _dates(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
                 at = match.start() - 1
                 reason = range_reason(text, at, match.start(), "bis")
                 found.append(Candidate(at, match.start(), " bis ", reason))
-    return found + _short_dates(text) + _spaced_dates(text)
+    return [
+        *found,
+        *_dates_in_a_sentence(text, {read.end for read in found}),
+        *_short_dates(text),
+        *_spaced_dates(text),
+    ]
+
+
+# a date without its year in the middle of a sentence (#3043): "ab 1.3. frei", "bis 30.4., jeweils",
+# "am 12.1., um 18 Uhr", "Dienstag, 12.1.". At a sentence's end "ab 3.9." may be a version
+_GOES_ON_AFTER = (
+    r"(?=,\s(?:[a-z\u00e4\u00f6\u00fc]|\d{1,2}(?:[.:]\d\d)?\s?(?:Uhr|h)(?!\w))|[;)]"
+    # no "1/4" or "1 kg" as a second run sees it: "seit 1.3. 1/4 Std."
+    r"|\s(?!(?:und|oder|bis|zum)\s(?:zum\s)?\d+\.\s|eine?\s(?:halbe?\b|[A-Z\u00c4\u00d6\u00dc]))"
+    r"[a-z\u00e4\u00f6\u00fc])"
+)
+_DAY_IN_A_SENTENCE = re.compile(
+    r"(?:\b(?P<cue>[Aa]b|[Bb]is|[Ss]eit|[Zz]wischen|[Aa]m|[Vv]om|[Zz]um|[Dd]em|[Dd]en)\s"
+    r"|\b(?P<weekday>(?:Mon|Diens|Donners|Frei|Sams|Sonn)tag|Mittwoch|Sonnabend|(?:Mo|Di|Mi|Do|Fr|Sa|So)\.),\s"
+    r"|(?<=\d\.)\s(?P<joined>und|oder)\s(?:am\s|dem\s|den\s)?)"
+    r"(?P<d>0?[1-9]|[12]\d|3[01])\.(?P<m>0?[1-9]|1[0-2])\." + _GOES_ON_AFTER
+)
+_BEFORE_THE_WEEKDAY = re.compile(r"(?<!\w)(?:am|vom|zum|bis|den|ab)\s\Z", re.IGNORECASE)
+
+
+# "Version 2.1., wie gesagt, bis 2.3. und": the numbers of a version or a chapter
+_NUMBERED = re.compile(
+    r"(?:Version|Release|Kapitel|Abschnitt|Unterabschnitt|Punkt|Ziffer|Anlage|Tabelle|Abbildung)(?:e?n|e)?\b"
+    r"[^;:!?]{0,30}\Z|(?:\bKap|\bAbschn|\bNr|\bZiff|\bTab|\bAbb|\bVers)\.[^;:!?]{0,30}\Z|\u00a7[^;:!?]{0,30}\Z"
+)
+_JOINED_TO_A_DAY = re.compile(r",?\s(?:und|oder|bis)\s\Z")
+
+
+def _dates_in_a_sentence(text: str, read: set[int]) -> list[Candidate]:
+    """The dates without a year that a word before them and the sentence's going on tell."""
+    found = []
+    endings: dict[int, str] = {}  # of the dates read here, by where they end
+    for match in _DAY_IN_A_SENTENCE.finditer(text):
+        day, month = int(match["d"]), int(match["m"])
+        if day > calendar.monthrange(2000, month)[1]:
+            continue
+        before = text[max(0, match.start() - 50) : match.start()]
+        cue = (match["cue"] or "").lower()
+        if not match["joined"] and _NUMBERED.search(before):
+            continue
+        if match["joined"]:
+            if match.start() not in read | endings.keys():
+                continue  # "1.2. und 1.4.": sections
+            ending = endings.get(match.start(), "en")
+        elif match["weekday"]:
+            joint = _JOINED_TO_A_DAY.search(before)
+            day_before = endings.get(match.start() - len(joint[0])) if joint else None
+            ending = "en" if day_before == "en" or _BEFORE_THE_WEEKDAY.search(before) else "er"
+        elif cue in ("ab", "seit", "zwischen"):
+            ending = "em"
+        else:
+            ending = "en"
+        first = match.start() - 1  # where a date before "bis" ends
+        if cue == "bis" and before[-2:] == ". " and before[-3:-2].isdigit() and first not in read:
+            continue  # "1.2. bis 1.4."
+        endings[match.end()] = ending
+        if match.end() not in read:
+            words = f"{ordinal(day, ending)} {MONTHS[month - 1]}"
+            found.append(Candidate(match.start("d"), match.end(), words, _day_reason(match, words)))
+    return found
+
+
+def _day_reason(match: re.Match[str], words: str) -> str:
+    return f'date "{match["d"]}.{match["m"]}." read as "{words}"'
 
 
 # a date with its year in two digits, not in a run of numbers; "15 000" and "15 %" go together

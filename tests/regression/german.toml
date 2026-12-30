@@ -11015,7 +11015,7 @@ blocks = [
     { kind = "paragraph", text = "Er kam am Fr. Danach ging Fr. Müller." },
 ]
 expected = [
-    "Montag, 5.3., und Dienstag ist zu.",
+    "Montag, fünfter März, und Dienstag ist zu.",
     "Montag bis Freitag ist auf, am Donnerstag zu.",
     "Er kam am Freitag. Danach ging Frau Müller.",
 ]
@@ -11429,7 +11429,7 @@ blocks = [
 expected = [
     "Die Zinsen stiegen um 25 Basispunkte auf 4 Prozent.",
     "Mäuse lebten im 12 zu 12 Stunden Hell-Dunkel-Zyklus.",
-    "Um 14 Uhr 5 fuhr der Zug, die Fahrt dauerte 1:30 h.",
+    "Um 14 Uhr 5 fuhr der Zug, die Fahrt dauerte 1 Stunde 30 Minuten.",
 ]
 
 [[case]]
@@ -11976,7 +11976,7 @@ blocks = [
 ]
 expected = [
     "Es dauerte 23 Minuten 45 Sekunden.",
-    "Es dauerte 2:15 Stunden.",
+    "Es dauerte 2 Stunden 15 Minuten.",
     "Er erreichte 7 von 10 Punkten.",
     "Dabei starben 7 von 10 Patienten.",
     "Es sind 3 Fünftel der Punkte.",
@@ -15488,4 +15488,63 @@ blocks = [
 expected = [
     "Der oder die Lizenzgeber ist oder sind verantwortlich, ebenso dessen oder deren Vertreter, in dem oder der du wohnst.",
     "Nach 48 C.F.R. § 2 Punkt 101 und §12 Punkt 212 gilt es; § 5 mit 2101 Fällen auch.",
+]
+
+[[case]]
+id = "de-dates-without-a-year-in-a-sentence"
+audit = 0
+issue = 3043
+language = "de"
+goal = "A date without its year is read after ab, bis, seit and zwischen, after a weekday and before a comma; a version or a section stays (#3043)"
+blocks = [
+    { kind = "paragraph", text = "Das Büro ist ab 1.3. frei und bis 30.4., jeweils mittwochs, offen; seit 1.2. gilt das." },
+    { kind = "paragraph", text = "Der Kurs dauert vom 1.2. bis 30.4. und beginnt am 12.1., um 18 Uhr." },
+    { kind = "paragraph", text = "Er tagt am Dienstag, 12.1., um 18 Uhr, am 1.3. und 5.4. sowie zwischen 1.6. und 5.7. nicht." },
+    { kind = "paragraph", text = "Das Programm läuft ab 3.9. Die Liste nennt 1.2. bis 1.4. und ebenso 2.3., wie gesagt." },
+]
+expected = [
+    "Das Büro ist ab erstem März frei und bis dreißigsten April, jeweils mittwochs, offen; seit erstem Februar gilt das.",
+    "Der Kurs dauert vom ersten Februar bis dreißigsten April und beginnt am zwölften Januar, um 18 Uhr.",
+    "Er tagt am Dienstag, zwölften Januar, um 18 Uhr, am ersten März und fünften April sowie zwischen erstem Juni und fünftem Juli nicht.",
+    "Das Programm läuft ab 3.9. Die Liste nennt 1.2. bis 1.4. und ebenso 2.3., wie gesagt.",
+]
+
+[[case]]
+id = "de-half-hours-and-durations"
+audit = 0
+issue = 3043
+language = "de"
+goal = "A fraction before Std. is an amount of hours, a colon pair before hours a duration, and a count before tägl. reads mal on both runs (#3043)"
+blocks = [
+    { kind = "paragraph", text = "Er kam in 1/2 Std. an, nach 1/4 Std. war es aus." },
+    { kind = "paragraph", text = "Die Fahrzeit beträgt 2:43 h, sie dauerte 1:05 Std. im Mittel; um 14:30 h war Schluss." },
+    { kind = "paragraph", text = "Er nimmt 3 x tägl. 1 Tbl. nach dem Essen." },
+]
+expected = [
+    "Er kam in einer halben Stunde an, nach einer Viertelstunde war es aus.",
+    "Die Fahrzeit beträgt 2 Stunden 43 Minuten, sie dauerte 1 Stunde 5 Minuten im Mittel; um 14 Uhr 30 war Schluss.",
+    "Er nimmt 3 mal täglich 1 Tablette nach dem Essen.",
+]
+
+[[case]]
+id = "de-everyday-short-forms"
+audit = 0
+issue = 3043
+language = "de"
+goal = "Adults of a dose, a bound book, winds and more everyday forms are read; Az. stays, since the file number is found by it (#3043)"
+blocks = [
+    { kind = "paragraph", text = "Erw. und Jgdl. ab 12 J. nehmen 2 Tbl., Erw.: 3 Tbl. am Tag." },
+    { kind = "paragraph", text = "Das Buch hat 456 S., geb., 29,90 €; die 2., erw. Aufl. von Hans Meier (geb. 1950) folgt." },
+    { kind = "paragraph", text = "Das Urteil (Az. 3 U 45/19) liegt vor, dh. es gilt." },
+    { kind = "paragraph", text = "Der Wind weht aus NW mit 20 km/h, im SO des Landes schwach; NO entsteht aus NO und O2." },
+    { kind = "paragraph", text = "Offen ist jew. mittwochs, So. u. feiertags nicht; Wdh. am Sonntag." },
+    { kind = "paragraph", text = "Zu sehen sind Köln (li.) und Bonn (re.), Salz n. B. zugeben; er wohnt b. Meier." },
+]
+expected = [
+    "Erwachsene und Jugendliche ab 12 Jahren nehmen 2 Tabletten, Erwachsene: 3 Tabletten am Tag.",
+    "Das Buch hat 456 Seiten, gebunden, 29 Euro 90; die zweite, erweiterte Auflage von Hans Meier (geboren 19 hundert 50) folgt.",
+    "Das Urteil (Az. 3 U 45/19) liegt vor, das heißt es gilt.",
+    "Der Wind weht aus Nordwest mit 20 Kilometer pro Stunde, im Südosten des Landes schwach; NO entsteht aus NO und O2.",
+    "Offen ist jeweils mittwochs, sonntags und feiertags nicht; Wiederholung am Sonntag.",
+    "Zu sehen sind Köln (links) und Bonn (rechts), Salz nach Bedarf zugeben; er wohnt bei Meier.",
 ]

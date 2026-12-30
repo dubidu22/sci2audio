@@ -52,8 +52,8 @@ _WORDS = {
     r"|pound|ounce|foot|cup|teaspoon|tablespoon|tsp\.?|tbsp\.?"
     r"|in\.(?=\s(?:dia|diam|thick|long|wide|high|deep|tall)(?!\w))"
     rf"|[cC]\.{IN_A_BOWL}",
-    "de": "Stunden?|Liter|Meter|Tage?|Jahre?|Kilogramm|Tasse|Flasche|Packung|Dose|Zwiebel|Zitrone"
-    "|Gurke|Glas|Pfund|Becher|Apfel|Bund|Teel\u00f6ffel|Essl\u00f6ffel|TL|EL",
+    "de": r"Stunden?|Std\.(?=\s[a-z\u00e4\u00f6\u00fc])|Liter|Meter|Tage?|Jahre?|Kilogramm"
+    "|Tasse|Flasche|Packung|Dose|Zwiebel|Zitrone|Gurke|Glas|Pfund|Becher|Apfel|Bund|Teel\u00f6ffel|Essl\u00f6ffel|TL|EL",
 }
 _GENDERS = {
     **dict.fromkeys(("Liter", "Meter", "Tag", "Becher", "Apfel", "Bund"), "m"),
@@ -234,7 +234,7 @@ def _named(match: re.Match[str], listed: UnitList) -> Unit | None:
     word = match["word"]
     if word is None:
         return _unit(match["unit"], listed)
-    said = {"Stunden": "Stunde", "Tage": "Tag", "Jahre": "Jahr", "in.": "inch"}
+    said = {"Stunden": "Stunde", "Std.": "Stunde", "Tage": "Tag", "Jahre": "Jahr", "in.": "inch"}
     said |= {"TL": "Teel\u00f6ffel", "EL": "Essl\u00f6ffel"}
     said |= {"c.": "cup", "C.": "cup"}
     said |= {"tsp": "teaspoon", "tsp.": "teaspoon", "tbsp": "tablespoon", "tbsp.": "tablespoon"}
