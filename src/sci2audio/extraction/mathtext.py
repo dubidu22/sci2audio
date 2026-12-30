@@ -311,8 +311,10 @@ def _first(node: _Node | _Text) -> str:
 def _divides(over: _Node | _Text, under: _Node | _Text) -> bool:
     """True if a "/" between the two is heard only when it is said: not in "1/2", "km/h" or
     "\u2202f/\u2202x", which the steps read as they stand."""
+    if not isinstance(over, _Node) or not isinstance(under, _Node):
+        return False
     for side in (over, under):
-        if not isinstance(side, _Node) or side.name == "mtext":
+        if side.name == "mtext":
             return False
         text = "".join(piece.text for piece in _texts(side)).strip()
         upright = (side.attrs.get("mathvariant") or "").strip().lower() == "normal"
