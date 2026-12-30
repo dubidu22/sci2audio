@@ -15580,3 +15580,22 @@ expected = [
     "Es gilt E gleich mc Quadrat, die Fläche ist πr Quadrat und es wächst wie x hoch 0 Komma 5.",
     "Der SNP (T zu C) auf Chromosom 19 und 0 Komma 2 4 Gigaelektronenvolt pro c Quadrat sind genannt, I Quadrat gleich 43 Prozent.",
 ]
+
+[[case]]
+id = "de-kurzformen-der-klinik-und-der-geschichte"
+audit = 0
+issue = 3049
+language = "de"
+goal = "Seiten, Tafeln, Semester, Zeilen und Gaben am Tag werden gelesen (#3049)"
+blocks = [
+    { kind = "paragraph", text = "Verdacht auf Pneumonie re., danach 500 mg 2×/d. Das Knie li. war frei." },
+    { kind = "paragraph", text = "Die Zellen wuchsen bei 37 °C/5 % CO₂ und r = –,32 war gering." },
+    { kind = "paragraph", text = "Siehe Abb. 3 u. Taf. IV; das Studium hat 6 Sem." },
+    { kind = "paragraph", text = "Die Interviews (I1–I12) dauerten Ø 52 Min. (P7, Z. 112–118), seit 04/2020." },
+]
+expected = [
+    "Verdacht auf Pneumonie rechts, danach 500 Milligramm 2 mal pro Tag. Das Knie links war frei.",
+    "Die Zellen wuchsen bei 37 Grad Celsius und 5 Prozent CO₂ und r gleich minus 0 Komma 3 2 war gering.",
+    "Siehe Abbildung 3 und Tafel 4; das Studium hat 6 Semester.",
+    "Die Interviews (I1 bis I12) dauerten im Durchschnitt 52 Minuten (P7, Zeilen 112 bis 118), seit April 2020.",
+]

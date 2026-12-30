@@ -59,6 +59,7 @@ from itertools import pairwise
 
 from sci2audio.textprep.amounts_de import amounts_de
 from sci2audio.textprep.charges import signs_read
+from sci2audio.textprep.day_pairs import months_of_a_year
 from sci2audio.textprep.fraction_units import (
     fractions_in_compounds,
     fractions_with_units,
@@ -667,7 +668,7 @@ def _sign_before() -> re.Pattern[str]:
                 reverse=True,
             )
         )
-        + r")\s*[\u2212-]?\Z"
+        + r")\s*[\u2212\u2013-]?\Z"
     )
 
 
@@ -2880,8 +2881,9 @@ _KEYWORDS = frozenset(
     {"kapitel", "teil", "teile", "band", "bände", "phase", "phasen", "typ", "typen", "klasse"}
     | {"klassen", "stufe", "stufen", "studie", "studien", "experiment", "experimente"}
     | {"anhang", "abschnitt", "tabelle", "tabellen", "abbildung", "abbildungen", "weltkrieg"}
+    | {"tafel", "tafeln"}
 )
-_ABBREVIATED_KEYWORDS = frozenset({"abb", "tab", "kap", "abschn", "bd", "anh"})
+_ABBREVIATED_KEYWORDS = frozenset({"abb", "tab", "taf", "kap", "abschn", "bd", "anh"})
 # the keywords that number a part of a text: their one numeral is read before a full stop too
 # ("Kapitel I. Einleitung" as "Kapitel I, Einleitung" is, #976); after any other keyword
 # ("Typ I.", "Phase II.") such a numeral is left as printed, as is "Ludwig XIV.", and so is a
@@ -3161,6 +3163,7 @@ def find_numbers_de(
             *decimal_scores(text, "de"),
             *bracket_ranges(text, "bis"),
             *measure_ranges(text, "de"),
+            *months_of_a_year(text, "de"),
             *fraction_powers(text, "de", "hoch"),
             *mixed_with_units(text, "de"),
             *_whole_prices(text),

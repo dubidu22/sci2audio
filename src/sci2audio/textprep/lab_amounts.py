@@ -520,8 +520,32 @@ _LEVELS = re.compile(
 )
 
 
+# "participants P1\u2013P7": a row of three or more, as "H1\u2013H2" are two (#3049)
+_ROW = re.compile(
+    r"(?<![\w\u2013-])(?P<letter>[A-BD-KM-RU-Z])(?P<a>\d{1,3})(?P<all>\u2013)"
+    r"(?P=letter)(?P<b>\d{1,3})"
+    r"(?![\w\u2013-]|[.,]\d|[ \u00a0](?:bonds?|linkages?|Bindung))"
+)
+# "37 \u00b0C/5% CO\u2082" in an incubator (#3049)
+_IN_A_GAS = re.compile(
+    r"(?:(?<=\d[ \u00a0]\u00b0C)|(?<=\d\u00b0C))(?P<all>[ \u00a0]?/[ \u00a0]?)"
+    r"(?P<n>\d+(?:[.,]\d+)?)"
+    r"(?P<percent>[ \u00a0]?%)(?=[ \u00a0](?:CO|O|N)[2\u2082](?!\w))"
+)
+
+
 def _levels(text: str, language: str) -> Iterator[Candidate]:
     said = " bis " if language == "de" else " to "
+    for match in _ROW.finditer(text):
+        if int(match["b"]) - int(match["a"]) >= 2:
+            yield Candidate(*match.span("all"), said, "a range")
+    for match in _IN_A_GAS.finditer(text):
+        if language == "de":  # no step reads "5 %" right after "/"
+            whole, _, broken = match["n"].partition(",")
+            percent = f" und {whole}{' Komma ' + ' '.join(broken) if broken else ''} Prozent"
+            yield Candidate(*match.span(), percent, f'"{match[0]}" read as "{percent.strip()}"')
+        else:
+            yield Candidate(*match.span("all"), " and ", f'"{match["all"]}" read as "and"')
     for pattern in (_LEVELS, _CLOCK_RANGE) if language == "en" else (_LEVELS,):
         for match in pattern.finditer(text):
             yield Candidate(*match.span("all"), said, "a range")

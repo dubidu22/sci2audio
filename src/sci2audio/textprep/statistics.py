@@ -750,6 +750,29 @@ def _interval(text: str, plain: str, interval: re.Match[str]) -> list[Candidate]
     ]
 
 
+# a word's history: "PIE *ph\u2082t\u1e17r > Lat. pater" is no comparison (#3049)
+_BECOMES = {
+    "en": {">": "becomes", "<": "from"},
+    "de": {">": "wird zu", "<": "aus"},
+}
+# ... and "*p < 0.05" is a legend's star
+_STARRED_FORM = re.compile(r"(?<![\w*])\*[^\W\d_][^\s*<>\d]+\s?\Z")
+_A_WORD = re.compile(r"\s?\*?[^\W\d_]{2}")
+_LANGUAGE_NAMED = re.compile(
+    r"\s?(?:(?:Lat|Eng|Gk|Skt|Ger|Fr|Goth|Gmc|Sp|Ital|lat|griech|dt|frz|engl|got|ahd|mhd|nhd|idg|germ)\."
+    r"|PIE|PGmc|OE|ME|OHG|MHG|OFr|VL|(?:Old|Middle|Proto|Vulgar)[ -][A-Z]\w+|Latin|Greek|\*)"
+    r"[ \u00a0]?\*?[^\W\d_]"
+)
+
+
+def _of_a_word_history(plain: str, start: int, end: int) -> bool:
+    """True if a reconstructed form, "*wer", or a language stands beside the "<" or ">"."""
+    if _LANGUAGE_NAMED.match(plain, end):
+        return True
+    starred = _STARRED_FORM.search(plain, max(0, start - 30), start)
+    return starred is not None and _A_WORD.match(plain, end) is not None
+
+
 def _operators(
     text: str,
     plain: str,
@@ -945,6 +968,8 @@ def _operators(
         span_start, span_end = _span(plain, left, start, end, right_start, taken, word_stop, cut)
         taken, read_end = span_end, end
         words = said[op]
+        if op in "<>" and _of_a_word_history(plain, start, end):
+            words = _BECOMES[language][op]
         # no space goes before a comma but one that starts a number: "p<,05" (#2656)
         apart = " " if word_stop and plain[span_end : span_end + 1] == "," else ""
         found.append(

@@ -1,5 +1,7 @@
 """Two days printed as month and day, "from 2/1 to 4/30" (#3044).
 
+"04/2020" after a word of time is a month of a year (#3049).
+
 One such pair is a fraction or a score ("4/5"). Two of them with a dash or "to" between are
 days where one names a day that is no month (over 12), both are days of the calendar and a word
 before them tells of time; "from 1/4 to 3/16" are parts of an inch."""
@@ -46,3 +48,46 @@ def day_pairs(text: str) -> Iterator[Candidate]:
             yield Candidate(*match.span(side), said, f'day "{match[side]}" read as "{said}"')
         if match["joint"].strip() in ("-", "\u2013"):
             yield Candidate(*match.span("joint"), " to ", f'range "{match[0]}" read with "to"')
+
+
+_MONTH = r"(?P<{0}>(?:0[1-9]|1[0-2])/)(?:19|20)\d\d"
+_MONTHS = re.compile(
+    r"(?<![\w.,/\u2013-])"
+    + _MONTH.format("first")
+    + r"(?:(?P<joint>[ \u00a0]?[\u2013-][ \u00a0]?)"
+    + _MONTH.format("second")
+    + r")?(?![\w/\u2013-]|[.,]\d)"
+)
+# no "Heft 04/2020", "Nr. 04/2020" nor "Directive 04/2020"
+_SINCE = re.compile(
+    r"\b(?:in|since|until|till?|from|to|by|of|and|before|after|during|as\sof|seit|bis|ab|von|vom|im"
+    r"|vor|nach|und|Stand:?)\s\Z"
+)
+_IN = re.compile(r"\bin\s\Z")
+_NAMES = {
+    "en": tuple(calendar.month_name),
+    "de": (
+        *("", "Januar", "Februar", "M\u00e4rz", "April", "Mai", "Juni", "Juli", "August"),
+        *("September", "Oktober", "November", "Dezember"),
+    ),
+}
+
+
+def months_of_a_year(text: str, language: str) -> Iterator[Candidate]:
+    """The month of "since 04/2020" and both of "04/2020\u201306/2021" by name."""
+    for match in _MONTHS.finditer(text):
+        before = text[max(0, match.start() - 12) : match.start()]
+        if not (match["joint"] or _SINCE.search(before)):
+            continue
+        for side in ("first", "second"):
+            if match[side]:
+                said = f"{_NAMES[language][int(match[side][:2])]} "
+                start, end = match.span(side)
+                if language == "de" and side == "first" and _IN.search(before):
+                    start, said = start - 3, f"im {said}"  # "in 04/2020" is "im April 2020"
+                yield Candidate(start, end, said, f'"{text[start:end]}" read as "{said.strip()}"')
+        if match["joint"]:
+            said = " bis " if language == "de" else " to "
+            yield Candidate(
+                *match.span("joint"), said, f'range "{match[0]}" read with "{said.strip()}"'
+            )

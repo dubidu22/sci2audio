@@ -17433,3 +17433,39 @@ expected = [
     "The galaxy lies at RA 12 hours 29 minutes 06.7 seconds, and a run took 2 hours 5 minutes 3 seconds.",
     "The 10-year yield fell 12 basis points to 4.05%, and a 12 bp deletion was seen.",
 ]
+
+[[case]]
+id = "en-short-forms-of-law-classics-and-linguistics"
+audit = 0
+issue = 3049
+language = "en"
+goal = "Sections, notes, circuits, lines and pages that follow, and a form that becomes another (#3049)"
+blocks = [
+    { kind = "paragraph", text = "Under s 2(1) of the Act and reg. 5, see Smith v. Jones (9th Cir. 1997), at 455 n.12." },
+    { kind = "paragraph", text = "PIE *ph₂tḗr > Lat. pater, Eng. father; but x > y." },
+    { kind = "paragraph", text = "She laughed (l. 112), see Verg. Aen. 4.700ff. and Ps 23 with 1 Cor. 13:4." },
+    { kind = "paragraph", text = "He fl. 350 BC at a site, elev. 1,200 ft." },
+]
+expected = [
+    "Under section 2(1) of the Act and regulation 5, see Smith v. Jones (9th Circuit 1997), at 455 note 12.",
+    "PIE *ph₂tḗr becomes Latin pater, English father; but x greater than y.",
+    "She laughed (line 112), see Virgil, Aeneid 4, 700 and following and Psalm 23 with 1 Corinthians 13, 4.",
+    "He flourished 350 BC at a site, elevation 1,200 feet.",
+]
+
+[[case]]
+id = "en-a-scale-of-points-and-participants-in-a-row"
+audit = 0
+issue = 3049
+language = "en"
+goal = "A 7-pt. scale has no full stop inside, and P1 to P7 is a range (#3049)"
+blocks = [
+    { kind = "paragraph", text = "We used a 7-pt. Likert scale and a 5-pt. Likert item with P1–P7 and H1–H2." },
+    { kind = "paragraph", text = "EPS was $1.27 vs. $1.15 est.; the slope is 0.45 (s.e. 0.11) from 04/2020 to 06/2021." },
+    { kind = "paragraph", text = "Cells were kept at 37 °C/5% CO₂ and fed 3×/wk." },
+]
+expected = [
+    "We used a 7-point Likert scale and a 5-point Likert item with P1 to P7 and H1–H2.",
+    "EPS was $1.27 vs. $1.15 estimated; the slope is 0.45 (standard error 0.11) from April 2020 to June 2021.",
+    "Cells were kept at 37 degrees Celsius and 5% CO₂ and fed 3 times per week.",
+]

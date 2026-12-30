@@ -354,7 +354,77 @@ _COMPASS_EN = (
 # more than one exercise: "Aufg. 3-5", "Aufg. 3 und 4" (#3028)
 _MORE_OF_IT = r"(?:\s?[\u2013-]\s?\d|\s(?:und|u\.|bis)\s\d|,\s\d+[a-z]?(?:,|\s(?:und|u\.))\s\d)"
 
+
+def _each_time(language: str) -> Iterator[tuple[re.Pattern[str], str]]:
+    """ "3\u00d7/wk", "2x/d": the "\u00d7" is the units step's, the "x" none's (#3049)."""
+    times, per, each = {
+        "en": ("times", "per", {"d": "day", "wk": "week", "mo": "month", "yr": "year"}),
+        "de": ("mal", "pro", {"d": "Tag", "Wo": "Woche"}),
+    }[language]
+    for short, period in each.items():
+        end = rf"/{short}(?![\w/]|\.\s)" if short == "Wo" else rf"/{short}(?![\w/])"
+        yield (
+            re.compile(rf"(?:(?<=\d\u00d7)|(?<=\d[ \u00a0]\u00d7))(?P<short>{end})"),
+            f"{per} {period}",
+        )
+        yield (
+            re.compile(rf"(?<![\w.,/^])\d{{1,2}}(?P<short>[ \u00a0]?x{end})"),
+            f" {times} {per} {period}",
+        )
+
+
 _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
+    # law, classics, linguistics and economics (#3049)
+    (
+        re.compile(
+            r"\b(?:[Uu]nder|[Ii]n|[Bb]y|[Oo]f|[Ss]ee|[Ww]ith|[Tt]o|[Aa]nd)\s(?P<short>s\.?)"
+            r"(?=\s\d+[A-Z]?(?:\(\d+\)|(?:\([a-z]\))?\sof\sthe\s(?:[A-Z]\w+\s){0,6}Act(?!\w)))"
+        ),
+        "section",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>reg\.)(?=\s\d)"), "regulation"),
+    (re.compile(r"(?<![\w.])(?P<short>regs\.)(?=\s\d)"), "regulations"),
+    (re.compile(r"\b\d{1,2}(?:th|st|nd|rd|d)\s(?P<short>Cir\.)(?=\s(?:1[89]|20)\d\d)"), "Circuit"),
+    (re.compile(r"(?<=\bD\.C\.\s)(?P<short>Cir\.)(?=\s(?:1[89]|20)\d\d)"), "Circuit"),
+    (re.compile(r"(?<=\d\s)(?P<short>n\.\s?)(?=\d{1,3}(?!\w|[.,]\d))"), "note "),
+    (re.compile(r"(?<=\d\s)(?P<short>nn\.\s?)(?=\d{1,3}(?!\w|[.,]\d))"), "notes "),
+    (re.compile(r"\((?P<short>l\.)(?=\s\d+[),;])"), "line"),
+    # "210 ff." are folios; "4.70ff." with no author before it a decimal to a second run
+    (re.compile(r"(?<![\w.,])\d{1,4}(?P<short>ff\.)(?![\w.])"), " and following"),
+    (
+        re.compile(rf"(?:{classics.places('en')})\s\d+\.\d{{1,4}}(?P<short>\s?ff\.)(?![\w.])"),
+        " and following",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.(])(?P<short>Ps)(?=\s\d{1,3}(?!\w|[:.]\d)"
+            r"(?!\s(?:trials?|participants?|was|were|saw|did|had)))"
+        ),
+        "Psalm",
+    ),
+    (
+        re.compile(r"(?<!\d\s)(?<![\w.])(?P<short>fl\.)(?=\s(?:ca?\.\s?)?\d{2,4}(?!\w|[.,]\d))"),
+        "flourished",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>elev\.)(?=\s(?:ca?\.\s?|~)?\d)"), "elevation"),
+    (re.compile(r"(?<![\w.])(?P<short>anom\.)(?=\s[+\u2212-]?\d)"), "anomaly"),
+    (re.compile(r"(?<![\w.])(?P<short>idx\.)(?=\s[+\u2212-]?\d)"), "index"),
+    (re.compile(r"[$\u00a3\u20ac]\d+(?:\.\d+)?\s(?P<short>est\.)(?!\s?[\dc])"), "estimated"),
+    (re.compile(r"(?<![\w.])(?P<short>s\.e\.)(?=\s?(?:=\s?)?[.\d])"), "standard error"),
+    *(
+        # no "J. Eng. mech."
+        (
+            re.compile(
+                rf"(?<![\w.])(?<![A-Z]\.\s)(?P<short>{short}\.)(?!\s(?:and|or)\s)(?=\s\*?[a-z\u00e0-\u024f])"
+            ),
+            name,
+        )
+        for short, name in (
+            *(("Lat", "Latin"), ("Eng", "English"), ("Gk", "Greek"), ("Skt", "Sanskrit")),
+            *(("Ger", "German"), ("Fr", "French")),
+        )
+    ),
+    *_each_time("en"),
     # a mass in GeV/c\u00b2 (#3047)
     (re.compile(r"[kMGT]?eV(?P<short>/c)(?![\w\u00b2^])"), " per c"),
     (re.compile(r"[kMGT]?eV(?P<short>/c(?:\u00b2|\^2))(?!\w)"), " per c squared"),
@@ -1552,7 +1622,8 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
         re.compile(r"(?<![\w.])(?P<short>Pts\.)(?=\s(?:with|without|who|were|received|aged|on)\s)"),
         "Patients",
     ),
-    (re.compile(r"(?<=\d-)(?P<short>pt\.)(?=\s(?:scale|Likert|rating|font|type)(?!\w))"), "point"),
+    # with its space, or the full stop would stay before the capital of "Likert" (#3049)
+    (re.compile(r"(?<=\d-)(?P<short>pt\.\s)(?=(?:scale|Likert|rating|font|type)(?!\w))"), "point "),
     (re.compile(r"\d\s[a-z]{3,}s(?P<short>/d)(?![\w/])"), " per day"),
     # ships, genes, offices and family trees (#2944)
     (re.compile(r"(?<=\bper\s)(?:yr|hr|sec|min|wk|mo)(?P<short>\.)(?=\s[a-z])"), ""),
@@ -2298,6 +2369,43 @@ _OF_A_MAN = (
 )
 _WHO_PRINTS = "(?:Wissensch|Akadem|Univers|Autor|Buch|Kunst|Zeitschr|Nation)"
 _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
+    # clinic, history and interviews (#3049)
+    (
+        re.compile(
+            r"\b[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df]{2,}\s(?P<short>re\.)(?=[,;:)]|\s[a-z\u00e4\u00f6\u00fc(])"
+        ),
+        "rechts",
+    ),
+    (
+        re.compile(
+            r"\b[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df]{2,}\s(?P<short>li\.)(?=[,;:)]|\s[a-z\u00e4\u00f6\u00fc(])"
+        ),
+        "links",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Taf\.\s?)(?=\d|[IVXL]+(?!\w))"), "Tafel "),
+    (re.compile(r"\d\.?\s(?P<short>Sem\.)(?!\w)"), "Semester"),
+    *(
+        (
+            re.compile(
+                r"(?<!\d,\s)(?<![\w.])(?P<short>Z\.)(?=\s?\d{2,}\s?(?:[\u2013-]|bis|und|u\.)\s?\d)"
+                if many
+                else r"(?<!\d,\s)(?<![\w.])(?P<short>Z\.)(?=\s?\d{2,}[),;])"
+            ),
+            "Zeilen" if many else "Zeile",
+        )
+        for many in (True, False)
+    ),
+    (re.compile(r"[A-Z]\d+,\s(?P<short>Z\.)(?=\s?\d+\s?[\u2013-]\s?\d)"), "Zeilen"),
+    (re.compile(r"[A-Z]\d+,\s(?P<short>Z\.)(?=\s?\d+[),;])"), "Zeile"),
+    (
+        re.compile(
+            r"(?<!\b[Ii]m\s)(?<!\w)(?P<short>\u00d8)(?=\s?\d+(?:,\d+)?\s?(?:Min(?:\.|uten)|min|Std\.|h"
+            r"|Stunden|Tagen?|Jahren?|Sek(?:\.|unden)|Punkten?|\u20ac|Euro|%|Prozent|Personen|kg|km/h"
+            r"|\u00b0C)(?!\w))"
+        ),
+        "im Durchschnitt",
+    ),
+    *_each_time("de"),
     # a mass in GeV/c\u00b2 (#3047)
     (re.compile(r"[kMGT]?eV(?P<short>/c)(?![\w\u00b2^])"), " pro c"),
     (re.compile(r"[kMGT]?eV(?P<short>/c(?:\u00b2|\^2))(?!\w)"), " pro c Quadrat"),
