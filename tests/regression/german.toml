@@ -15269,3 +15269,26 @@ expected = [
     "Vergleiche Takt 33 folgende des ersten Satzes.",
     "Johannes 3, 16 ist bekannt. Markus gewann 3 zu 1. Der Film kam auf 4 Komma 5 von 5 Punkte, der Schmerz nahm um 3 Zehntel ab.",
 ]
+
+[[case]]
+id = "de-stations-doses-bars-and-kings"
+audit = 0
+issue = 3024
+language = "de"
+goal = "Short forms of shipping, nursing, music, crafts and history are read in full (#3024)"
+blocks = [
+    { kind = "paragraph", text = "Die Proben von Stat. 14 wurden datiert, die Stat. nicht. Die Klinik öffnet Mo/Do und Di/Mi/Fr, nicht So/Woche." },
+    { kind = "paragraph", text = "Die Gabe erfolgte 2x/Wo. über 6 Wochen. Die Tabl. wurden 1x wö. gegeben, 2 Tabl. am Abend." },
+    { kind = "paragraph", text = "Die T. 12–16 wiederholen das Thema (T. 5–8). Der Ton G♯4 ist zu hoch, F♯ und E♭ sind es nicht, X♭ auch." },
+    { kind = "paragraph", text = "Kg. Ludwig II. ließ das Schloss bauen, Kgn. Luise starb früh, und Ks. Karl V. dankte ab. Er wog 80 Kg. Danach nahm er ab." },
+    { kind = "paragraph", text = "Die Kette hatte 12 Fd./cm, der Schuss 10 Fd. pro Zentimeter." },
+    { kind = "paragraph", text = "Ks. Franz Joseph I. regierte. Ein 27\"-Monitor stand dort, und er sagte \"Raum 12\" -Ende." },
+]
+expected = [
+    "Die Proben von Station 14 wurden datiert, die Stat. nicht. Die Klinik öffnet Montag und Donnerstag und Dienstag, Mittwoch und Freitag, nicht So/Woche.",
+    "Die Gabe erfolgte 2 mal pro Woche über 6 Wochen. Die Tabletten wurden 1 mal wöchentlich gegeben, 2 Tabletten am Abend.",
+    "Die Takte 12 bis 16 wiederholen das Thema (Takt 5 bis 8). Der Ton Gis 4 ist zu hoch, Fis und Es sind es nicht, X♭ auch.",
+    "König Ludwig der Zweite ließ das Schloss bauen, Königin Luise starb früh, und Kaiser Karl der Fünfte dankte ab. Er wog 80 Kg. Danach nahm er ab.",
+    "Die Kette hatte 12 Fäden pro Zentimeter, der Schuss 10 Fäden pro Zentimeter.",
+    "Kaiser Franz Joseph der Erste regierte. Ein 27 Zoll-Monitor stand dort, und er sagte \"Raum 12\" -Ende.",
+]

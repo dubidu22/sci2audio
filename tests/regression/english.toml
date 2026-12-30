@@ -15539,7 +15539,7 @@ expected = [
     "The verb take (third person singular takes, past tense took) is irregular.",
     "In Greek and Latin the noun is masculine singular.",
     "It measures 24 times 18 centimetres and has 312 folios.",
-    "In the 3rd c. BCE the city had circa 100,000 inhabitants.",
+    "In the 3rd century BCE the city had circa 100,000 inhabitants.",
     "The app got 4.5 out of 5 stars from 1.2 thousand users.",
     "Approximately 1 in 10 adults (10.5%, 95% credible interval 9.8 to 11.2) has it.",
     "See pp. 12 ff. for more.",
@@ -16966,4 +16966,27 @@ expected = [
     "Muscle strength was 4 out of 5 in both legs, and the team won 9 out of 10 games.",
     "About 7 tenths of the area was flooded, and pain was gone in 4 fifths of the group.",
     "Pain (NRS) was 7 out of 10 (SD 2 out of 10); scores of 4.5 out of 5 and 4.7 out of 5 were given, and pain rose by 3 tenths.",
+]
+
+[[case]]
+id = "en-shipping-dosing-music-and-crafts"
+audit = 0
+issue = 3024
+language = "en"
+goal = "Short forms of shipping, nursing, music, crafts and history are read in full (#3024)"
+blocks = [
+    { kind = "paragraph", text = "The island lies 200 nmi off the coast, in a 12-nmi zone. Sediment from Stn. 14 and stns. 3–7 was dated, not the Stn. itself." },
+    { kind = "paragraph", text = "The class met Mon/Wed/Fri, the clinic opens Tue/Thu, and Sun/Moon is a game." },
+    { kind = "paragraph", text = "Methotrexate was given b.i.w. for 6 weeks, then t.i.w. or q.o.d. as a tablet q.a.m. and two q.h.s. Pembrolizumab was given q3w and later q6wk, not q3x." },
+    { kind = "paragraph", text = "The theme returns in bb. 5–8 on G♯4, and F♯7 resolves to B♭. The key of B♭ major is not X♭." },
+    { kind = "paragraph", text = "Oak planks of 2\" × 4\" × 8' were joined to a 2\"-pipe, 8' high and 12'6\" long. The gauge was 28 sts × 36 rows. She drifted 200 nmi/day past a 6' + 2' long wall." },
+    { kind = "paragraph", text = "The temple dates to the 5th c. BCE and was fired at c. 900 °C over a length of c. 12 km. Add a. 3 g, b. 4 g and c. 5 g." },
+]
+expected = [
+    "The island lies 200 nautical miles off the coast, in a 12 nautical mile zone. Sediment from Station 14 and stations 3 to 7 was dated, not the Stn. itself.",
+    "The class met Monday, Wednesday and Friday, the clinic opens Tuesday and Thursday, and Sun and Moon is a game.",
+    "Methotrexate was given twice a week for 6 weeks, then three times a week or every other day as a tablet every morning and two at bedtime. Pembrolizumab was given every 3 weeks and later every 6 weeks, not q3x.",
+    "The theme returns in bars 5 to 8 on G sharp 4, and F sharp 7 resolves to B flat. The key of B flat major is not X♭.",
+    "Oak planks of 2 inches times 4 inches times 8 feet were joined to a 2 inch-pipe, 8 feet high and 12 feet 6 inches long. The gauge was 28 stitches times 36 rows. She drifted 200 nautical miles per day past a 6' + 2' long wall.",
+    "The temple dates to the 5th century BCE and was fired at circa 900 degrees Celsius over a length of circa 12 kilometres. Add a. 3 grams, b. 4 grams and c. 5 grams.",
 ]

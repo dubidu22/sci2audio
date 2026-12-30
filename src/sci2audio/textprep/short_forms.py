@@ -9,7 +9,7 @@ Alone such a form stays as printed: "Sun" and "Sat" are words, "b. Smith" is a n
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from functools import cache
 from itertools import pairwise
 from typing import NamedTuple
@@ -338,6 +338,34 @@ _A_WORD_OF_IT = (
     r"(?P<short>{name}\.)(?=\s(?!(?:and|or|of|is|was|by|in|at|to|from|long|north|south)(?!\w))[a-z])"
 )
 _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
+    # shipping, music, crafts and history (#3024)
+    (re.compile(r"(?<=\d\s)(?P<short>nmi)(?![\w/])"), "nautical miles"),
+    (re.compile(r"(?<=\d\s)(?P<short>nmi/d(?:ay)?)(?!\w)"), "nautical miles per day"),
+    (re.compile(r"(?<=\d)(?P<short>-nmi)(?=\s[a-z])"), " nautical mile"),
+    (re.compile(r"(?<![\w.])(?P<short>Stn\.)(?=\s\d)"), "Station"),
+    (re.compile(r"(?<![\w.])(?P<short>stn\.)(?=\s\d)"), "station"),
+    (re.compile(r"(?<![\w.])(?P<short>Stns\.)(?=\s\d)"), "Stations"),
+    (re.compile(r"(?<![\w.])(?P<short>stns\.)(?=\s\d)"), "stations"),
+    (re.compile(r"(?<![\w.])(?P<short>bb\.)(?=\s\d{1,3}\s?[\u2013-]\s?\d)"), "bars"),
+    (re.compile(r"(?<=\b[A-G])(?P<short>\u266f)(?=\w)"), " sharp "),
+    (re.compile(r"(?<=\b[A-G])(?P<short>\u266f)(?!\w)"), " sharp"),
+    (re.compile(r"(?<=\b[A-G])(?P<short>\u266d)(?=\w)"), " flat "),
+    (re.compile(r"(?<=\b[A-G])(?P<short>\u266d)(?!\w)"), " flat"),
+    (
+        re.compile(
+            r"(?<=\d\s)(?P<short>sts\.?)(?=[,;)]|\s(?:[\u00d7x=]|and|per|to|wide|on|over)(?!\w))"
+        ),
+        "stitches",
+    ),
+    (re.compile(r"(?<=\d(?:st|nd|rd|th)[\s-])(?P<short>c(?:ent)?\.)(?=\s?BCE(?!\w))"), "century"),
+    # after a preposition or a verb: "a. 3 g, b. 4 g and c. 5 g" is a list
+    (
+        re.compile(
+            r"(?:\b(?:of|at|to|from|is|was|were|by|for|some|over|with|lies|about|after)\s|[(\u2248~])(?P<short>c\.\s?)"
+            r"(?=\d[\d,.]*\s?(?:\u00b0\s?[CF]|[km\u00b5\u03bc]?g|[kcm]?m[\u00b2\u00b3]?|[mM]?[lL]|ha|h|min|days|weeks|months|hours|minutes|ft|feet|miles?|acres|hectares|tonnes|tons|(?:kilo|centi|milli)?met(?:re|er)s)(?![\w/]))"
+        ),
+        "circa ",
+    ),
     # climate, music, art and sport (#2988)
     (re.compile(r"(?:\A|[.!?]\s)(?P<short>Op\.)(?=\s?\d)"), "Opus"),
     (re.compile(r"(?<!\w)(?P<short>\u266a\s?=\s?)(?=\d)"), "eighth note equals "),
@@ -1980,6 +2008,66 @@ _TENSES = (
     ("Fut", "Futur"),
 )
 _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
+    # shipping, nursing, music, crafts and history (#3024)
+    (
+        re.compile(
+            r"(?<![\w.,])\d{1,3}(?:,\d+)?(?P<short>[\"\u2033\u201d])(?=-[A-Z\u00c4\u00d6\u00dc][a-z])"
+        ),
+        " Zoll",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Stat\.)(?=\s\d{1,3}(?!\d))"), "Station"),
+    (re.compile(r"\b[Dd]ie\s(?P<short>Tabl\.)(?!\w)"), "Tabletten"),
+    (re.compile(r"(?<![\w.,])1\s(?P<short>Tabl\.)(?!\s?\d|\w)"), "Tablette"),
+    (
+        re.compile(r"(?<![\w.,])(?:[02-9]|\d{2,}|\d+[.,]\d+)\s(?P<short>Tabl\.)(?!\s?\d|\w)"),
+        "Tabletten",
+    ),
+    (
+        re.compile(r"(?<=\dx\s)(?P<short>w\u00f6\.)(?=\s[a-z\u00e4\u00f6\u00fc(\d]|[,;:)])"),
+        "w\u00f6chentlich",
+    ),
+    (
+        re.compile(r"(?<=\dx\s)(?P<short>w\u00f6)(?=\.\s*(?:\Z|[A-Z\u00c4\u00d6\u00dc]))"),
+        "w\u00f6chentlich",
+    ),
+    (
+        re.compile(
+            r"\b[Dd]ie\s(?P<short>T\.)(?=\s\d{1,3}(?:\s?[\u2013-]\s?|\s(?:bis|und)\s)\d{1,3}(?![\d.,]\d|\w))"
+        ),
+        "Takte",
+    ),
+    (
+        re.compile(
+            r"\b(?:Thema|Motiv|Melodie|Akkord|Coda|Reprise|Exposition|Durchf\u00fchrung|Kadenz)\s\((?P<short>T\.)(?=\s\d{1,3}(?:\s?[\u2013-]\s?\d{1,3})?\s?\))"
+        ),
+        "Takt",
+    ),
+    *(
+        (re.compile(rf"(?<![\w-])(?P<short>{sign})(?={after})"), said + gap)
+        for sign, said in (
+            *{"C\u266f": "Cis", "D\u266f": "Dis", "E\u266f": "Eis", "F\u266f": "Fis"}.items(),
+            *{"G\u266f": "Gis", "A\u266f": "Ais", "H\u266f": "His"}.items(),
+            *{"C\u266d": "Ces", "D\u266d": "Des", "E\u266d": "Es", "F\u266d": "Fes"}.items(),
+            *{"G\u266d": "Ges", "A\u266d": "As", "B\u266d": "B"}.items(),
+        )
+        for after, gap in ((r"\w", " "), (r"\W|\Z", ""))
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?<!\d\s)(?P<short>Kg\.\s)(?=[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df]+\s(?:[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df]+\s)?(?:[IVX]+\.|v\.\s|von\s|der\s))"
+        ),
+        "K\u00f6nig ",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>Ks\.\s)(?=[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df]+\s(?:[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df]+\s)?(?:[IVX]+\.|v\.\s|von\s|der\s))"
+        ),
+        "Kaiser ",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Kgn\.\s)(?=[A-Z][a-z])"), "K\u00f6nigin "),
+    (re.compile(r"(?<![\w.])(?P<short>Ksn\.\s)(?=[A-Z][a-z])"), "Kaiserin "),
+    (re.compile(r"(?<=\d\s)(?P<short>Fd\./cm)(?![\w\u00b2\u00b3/])"), "F\u00e4den pro Zentimeter"),
+    (re.compile(r"(?<=\d\s)(?P<short>Fd\.)(?=\s(?:pro|je|auf|in|und)\s)"), "F\u00e4den"),
     # "Anf. Mai", "Anf. 2020", "Anf. der 1990er Jahre"; "bes. für Kinder" (#2935)
     (
         re.compile(
@@ -2095,7 +2183,7 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"(?<=\d)(?P<short>\s(?:E|En)%)(?!\w|\s?\[)"), " Energieprozent"),
     (
         re.compile(
-            r"\b(?:an|in|mit|nach|von)\s\d\s(?P<short>Tg\./Wo\.)(?=\s[a-z(\d\u2669\u266a]|\s?\[[^\]]*\]\s?[a-z(\d,;\u2669\u266a]|[,;:)])"
+            r"\b(?:an|in|mit|nach|von)\s\d\s(?P<short>Tg\./Wo\.)(?=\s[a-z\u00e4\u00f6\u00fc(\d\u2669\u266a]|\s?\[[^\]]*\]\s?[a-z\u00e4\u00f6\u00fc(\d,;\u2669\u266a]|[,;:)])"
         ),
         "Tagen pro Woche",
     ),
@@ -2107,7 +2195,7 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
     ),
     (
         re.compile(
-            r"(?<!\ban\s)(?<!\bin\s)(?<!\bmit\s)(?<!\bnach\s)(?<!\bvon\s)\b[2-7]\s(?P<short>Tg\./Wo\.)(?=\s[a-z(\d\u2669\u266a]|\s?\[[^\]]*\]\s?[a-z(\d,;\u2669\u266a]|[,;:)])"
+            r"(?<!\ban\s)(?<!\bin\s)(?<!\bmit\s)(?<!\bnach\s)(?<!\bvon\s)\b[2-7]\s(?P<short>Tg\./Wo\.)(?=\s[a-z\u00e4\u00f6\u00fc(\d\u2669\u266a]|\s?\[[^\]]*\]\s?[a-z\u00e4\u00f6\u00fc(\d,;\u2669\u266a]|[,;:)])"
         ),
         "Tage pro Woche",
     ),
@@ -2119,7 +2207,7 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
     ),
     (
         re.compile(
-            r"\d(?P<short>\s?x/Wo\.)(?=\s[a-z(\d\u2669\u266a]|\s?\[[^\]]*\]\s?[a-z(\d,;\u2669\u266a]|[,;:)])"
+            r"\d(?P<short>\s?x/Wo\.)(?=\s[a-z\u00e4\u00f6\u00fc(\d\u2669\u266a]|\s?\[[^\]]*\]\s?[a-z\u00e4\u00f6\u00fc(\d,;\u2669\u266a]|[,;:)])"
         ),
         " mal pro Woche",
     ),
@@ -4988,21 +5076,41 @@ def _join(language: str) -> re.Pattern[str]:
     )
 
 
+def _runs(slashes: Sequence[int]) -> list[list[int]]:
+    """The slashes of each list of days: two or three characters apart ("Di/Mi/Fr")."""
+    runs: list[list[int]] = []
+    for at in slashes:
+        if runs and at - runs[-1][-1] <= 4:
+            runs[-1].append(at)
+        else:
+            runs.append([at])
+    return runs
+
+
 def _weekdays(text: str, language: str) -> Iterator[ShortForm]:
     names, join = _DAYS[language], _join(language)
     days = list(_day(language).finditer(text))
     together: set[int] = set()
+    slashes: list[int] = []
     for first, second in pairwise(days):
         between = join.fullmatch(text, first.end(), second.start())
         if between is None:
             continue
         dash = between["dash"] is not None
-        # "Do, so" and "Sat and Sun" may be words: two full stops, or a dash, make days of them
-        if not (dash or (first["stop"] and second["stop"])):
+        slash = between[0] == "/"  # "Mon/Wed/Fri" (#3024)
+        # "Do, so" and "Sat and Sun" may be words: two full stops, a dash or a slash make days
+        if not (dash or slash or (first["stop"] and second["stop"])):
             continue
+        if slash and language == "de":
+            slashes.append(first.end())
         together |= {first.start(), second.start()}
         if dash:
             yield ShortForm(first.end(), second.start(), _TO[language])
+    # the slashes step reads "Mo/Do", and in German no list of three so short: "Di/Mi/Fr"
+    for chain in _runs(slashes):
+        if len(chain) > 1:
+            yield from (ShortForm(at, at + 1, ", ") for at in chain[:-1])
+            yield ShortForm(chain[-1], chain[-1] + 1, " und ")
     if together:  # "Mo-Fr um 7 Uhr, Sa u. So": the text names days already (#2786)
         for first, second in pairwise(days):
             between = text[first.end() : second.start()]

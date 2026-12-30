@@ -58,7 +58,21 @@ _FT_IN = re.compile(
 _INCHES = re.compile(
     rf"(?<![\w.,'′’°])(?P<inches>\d{{1,2}}(?:\.\d+)?)(?P<i>[\"″”])(?=(?P<tall>{_TALL})"
     r"| (?:disks?|disc|floppy|screens?|displays?|monitors?|pipes?|wafers?|tablets?|laptops?|TVs?"
-    r"|nails?|plates?|telescopes?|tubes?|drives?|wheels?|diameter)(?!\w))"
+    r"|nails?|plates?|telescopes?|tubes?|drives?|wheels?|diameter|valves?|bolts?|planks?|boards?"
+    r"|rods?|hoses?|layers?)(?!\w)|-[a-z]{3})"
+)
+# "planks of 2\" \u00d7 4\" \u00d7 8'", "a wall 8' high", "12'6\" long" (#3024)
+_SIDES = re.compile(
+    rf"(?<![\w.,'\u2019\u2032\u00b0])(?:\d{{1,3}}(?:\.\d+)?[\"\u2033\u201d] ?[x\u00d7] ?)+"
+    rf"\d{{1,3}}(?:\.\d+)?(?P<last>[\"\u2033\u201d]|{_ONE})(?![\w'\u2019\u2032\"])"
+)
+_INCH_SIGN = re.compile('["\u2033\u201d](?= ?[x\u00d7])')
+_FEET_TALL = re.compile(
+    rf"(?<![\w.,'\u2019\u2032\u00b0\"\u2033])(?<![+\u2212x\u00d7] )"
+    rf"(?P<feet>\d{{1,3}})(?P<f>{_ONE})(?={_TALL})"
+)
+_FEET_INCHES_TALL = re.compile(
+    rf"(?<![\w.,\u00b0])\d\d(?P<f>{_ONE} ?)(?P<inches>\d|1[01])(?P<i> ?{_TWO})(?={_TALL})"
 )
 
 
@@ -201,6 +215,16 @@ def primes_read(text: str, language: str) -> Iterator[Candidate]:
         yield _read(match, "i", "inch" if match["inches"] == "1" else "inches")
     for match in _INCHES.finditer(text):
         yield _read(match, "i", "inches" if match["tall"] and match["inches"] != "1" else "inch")
+    for match in _SIDES.finditer(text):
+        for sign in _INCH_SIGN.finditer(text, *match.span()):
+            yield Candidate(*sign.span(), " inches", f'"{sign[0]}" read as "inches"')
+        if not _INCHES.match(text, match.start("last") - 1):
+            yield _read(match, "last", "feet" if re.match(_ONE, match["last"]) else "inches")
+    for match in _FEET_TALL.finditer(text):
+        yield _read(match, "f", "foot" if match["feet"] == "1" else "feet")
+    for match in _FEET_INCHES_TALL.finditer(text):
+        yield _read(match, "f", "feet", " ")
+        yield _read(match, "i", "inch" if match["inches"] == "1" else "inches")
 
 
 # "45:30 min", "1:02:30 h": a duration, no time of day (#2878)
