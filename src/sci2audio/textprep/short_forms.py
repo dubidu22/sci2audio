@@ -938,7 +938,10 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\b1[5-9]\d\d\s\(?(?P<short>N\.\s?S\.)(?!\w)"), "New Style"),
     (re.compile(r"\b1[5-9]\d\d\s\(?(?P<short>O\.\s?S\.)(?!\w)"), "Old Style"),
     *((re.compile(_A_WORD_OF_IT.format(name=name)), said) for name, said in _LANGUAGES.items()),
-    (re.compile(r"\b\d+(?:st|nd|rd|th)\s(?P<short>St\.)(?=\s[a-z]|,|\Z)"), "Street"),  # "42nd St."
+    (
+        re.compile(r"\b\d+(?:st|nd|rd|th|d)\s(?P<short>St\.)(?=\s[a-z]|,|\Z)"),
+        "Street",
+    ),  # "42nd St."
     # studies, regiments, kitchens and farms (#2939)
     (re.compile(r"(?:(?<=\bperson-)|(?<=\bpatient-))(?P<short>yrs\.?)(?!\w)"), "years"),
     (re.compile(r"(?:(?<=\bperson-)|(?<=\bpatient-))(?P<short>yr\.?)(?!\w)"), "year"),

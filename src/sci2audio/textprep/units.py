@@ -2034,6 +2034,8 @@ _PICTURE_SIZE = re.compile(
     r"|movies?|stream(?:s|ing)?|recordings?|projectors?|images?|pictures?|UHD|Blu-ray|content)(?!\w)"
     r"|(?<=(?<!\d)5K)[ \u00a0-](?:run|runs|race|races|walk)(?!\w)"  # and a run of 5 kilometres
     r"|(?<=10K)[ \u00a0-](?:run|runs|race|races|walk)(?!\w)"
+    r"|[ \u00a0]at[ \u00a0]\d{2,3}[ \u00a0]?"  # "4K at 60 hertz" (#3081)
+    r"(?:Hz|hertz|fps|frames[ \u00a0]per[ \u00a0]second)(?!\w)"
     r"|(?:(?<=\b[Ii]n[ \u00a0][48]K)|(?<=\b[Rr]esolution[ \u00a0]of[ \u00a0][458]K)"  # (#3058)
     r"|(?<=\b[Ii]n[ \u00a0][48]K[ \u00a0]and[ \u00a0][48]K)"
     r"|(?<=\b[Ii]n[ \u00a0][48]K[ \u00a0]or[ \u00a0][48]K))"

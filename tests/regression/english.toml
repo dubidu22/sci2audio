@@ -18287,3 +18287,34 @@ expected = [
     "The film (Released 2019) was good.",
     "The study shows it.",
 ]
+
+[[case]]
+id = "epistles-eyes-and-timber"
+audit = 0
+issue = 3081
+language = "en"
+goal = "a chapter of a letter is no corollary, an eye test no fraction, and a stud is two by four"
+blocks = [
+    { kind = "paragraph", text = "Read 1 Cor. 13 and Rom. 8." },
+    { kind = "paragraph", text = "By Thm. 2 and Cor. 13 the claim holds." },
+    { kind = "paragraph", text = "Output is 4K@60Hz or 4K@60fps." },
+    { kind = "paragraph", text = "Her vision is 20/20." },
+    { kind = "paragraph", text = "Visual acuity improved from 20/200 to 20/40." },
+    { kind = "paragraph", text = "In 20/40 patients it worked." },
+    { kind = "paragraph", text = "A 2x4 stud and a 4x4 post." },
+    { kind = "paragraph", text = "Set the studs 16\" o.c." },
+    { kind = "paragraph", text = "She lives at 1420 3d Ave., Apt. 4B." },
+    { kind = "paragraph", text = "Born c. 1450, d. 1516." },
+]
+expected = [
+    "Read 1 Corinthians 13 and Romans 8.",
+    "By Theorem 2 and Corollary 13 the claim holds.",
+    "Output is 4K at 60 hertz or 4K at 60 frames per second.",
+    "Her vision is 20 20.",
+    "Visual acuity improved from 20 200 to 20 40.",
+    "In 20 out of 40 patients it worked.",
+    "A 2 by 4 stud and a 4 by 4 post.",
+    "Set the studs 16 inches on centre.",
+    "She lives at 1420 3rd Avenue, Apartment 4B.",
+    "Born circa 1450, died 1516.",
+]

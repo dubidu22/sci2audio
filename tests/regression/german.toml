@@ -10757,7 +10757,7 @@ blocks = [
     { kind = "paragraph", text = "Es kostet 1.250,– € im Jahr." },
 ]
 expected = [
-    "Es waren Personen ü. 60 Jahre.",
+    "Es waren Personen über 60 Jahre.",
     "Bücher, Hefte und anderes mehr sind da.",
     "Es kostet 1250 Euro im Jahr.",
 ]
@@ -16276,4 +16276,43 @@ expected = [
     "Der Wagen (Baujahr 2010) fährt gut.",
     "Das Haus (Umbau 1998) und die Anlage (Inbetriebnahme 2012) stehen.",
     "Die Studie zeigt es.",
+]
+
+[[case]]
+id = "de-laufzeit-altersgrenze-und-miete"
+audit = 0
+issue = 3081
+language = "de"
+goal = "a term has years, an age limit is under six, a place is mentioned, and a rent advert is read"
+blocks = [
+    { kind = "paragraph", text = "Zinsen 3,5 % p. a., Lfz. 10 J." },
+    { kind = "paragraph", text = "Die Laufzeit beträgt 10 J." },
+    { kind = "paragraph", text = "Eine Energie von 10 J." },
+    { kind = "paragraph", text = "Eintritt 12 €, Kinder u. 6 J. frei." },
+    { kind = "paragraph", text = "Personen ü. 65 J. erhalten Rabatt." },
+    { kind = "paragraph", text = "Der Ort wurde erw. 1480." },
+    { kind = "paragraph", text = "2. erw. Aufl. 1990." },
+    { kind = "paragraph", text = "Matth. 5,3–12 sagt es." },
+    { kind = "paragraph", text = "Die Dosis: 1-0-1 Tbl. tgl., b. Bed. mehr." },
+    { kind = "paragraph", text = "Std. 3/4 fällt aus." },
+    { kind = "paragraph", text = "Anfahrt: A 4, Ausf. Köln-Ost, dann B 55." },
+    { kind = "paragraph", text = "Die Rg.-Nr. 4711 und die Vers.-Nr. 123." },
+    { kind = "paragraph", text = "Zimmer m. Frühst. ab 45 € p. P./Nacht." },
+    { kind = "paragraph", text = "Wohnung, BJ 1975, KM 850 €, NK 200 €, WM 1.050 €." },
+]
+expected = [
+    "Zinsen 3 Komma 5 Prozent pro Jahr, Laufzeit 10 Jahre.",
+    "Die Laufzeit beträgt 10 Jahre.",
+    "Eine Energie von 10 Joule.",
+    "Eintritt 12 Euro, Kinder unter 6 Jahren frei.",
+    "Personen über 65 Jahre erhalten Rabatt.",
+    "Der Ort wurde erwähnt 14 hundert 80.",
+    "2. erweiterte Auflage 19 hundert 90.",
+    "Matthäus 5, 3 bis 12 sagt es.",
+    "Die Dosis: 1-0-1 Tabletten täglich, bei Bedarf mehr.",
+    "Stunde 3 und 4 fällt aus.",
+    "Anfahrt: A 4, Ausfahrt Köln-Ost, dann B 55.",
+    "Die Rechnungs-Nummer 4711 und die Versicherungs-Nummer 123.",
+    "Zimmer mit Frühstück ab 45 Euro pro Person und Nacht.",
+    "Wohnung, Baujahr 1975, Kaltmiete 850 Euro, Nebenkosten 200 Euro, Warmmiete 1050 Euro.",
 ]

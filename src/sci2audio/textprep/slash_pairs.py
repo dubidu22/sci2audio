@@ -164,6 +164,52 @@ def _of_a_share(text: str, match: re.Match[str]) -> bool:
     return text[match.end() : match.end() + 1] == ")" and _SHARE_BEFORE.search(before) is not None
 
 
+# "vision is 20/20", "20/40 OD": an eye test's distance over the eye's, no share (#3081)
+_AN_EYE = re.compile(r"\b(?:[Vv]ision|[Aa]cuity|VA|BCVA|UCVA)(?!\w)(?:[^.;!?\n]|\.(?=\d)){0,60}\Z")
+_WHICH_EYE = re.compile(
+    r"\s(?:OD|OS|OU|in\s(?:the|his|her|each|both)\s(?:left\s|right\s)?eyes?)(?!\w)"
+)
+_ACUITY = (
+    10,
+    12,
+    13,
+    15,
+    16,
+    20,
+    25,
+    30,
+    32,
+    40,
+    50,
+    60,
+    63,
+    70,
+    80,
+    100,
+    125,
+    150,
+    160,
+    200,
+    250,
+    300,
+    400,
+)
+
+
+def _is_an_acuity(text: str, match: re.Match[str]) -> bool:
+    return (
+        int(match["n"]) == 20
+        and int(match["d"]) in _ACUITY
+        and (
+            _WHICH_EYE.match(text, match.end()) is not None
+            or (
+                _AN_EYE.search(text, max(0, match.start() - 80), match.start()) is not None
+                and _COUNTED.match(text, match.end()) is None
+            )
+        )
+    )
+
+
 def slash_pair(text: str, match: re.Match[str]) -> list[Candidate] | None:
     """What to read for the pair `match` ("n" and "d"), or None if it is a fraction."""
     n, d, slash = int(match["n"]), int(match["d"]), match.end("n")
@@ -193,8 +239,9 @@ def slash_pair(text: str, match: re.Match[str]) -> list[Candidate] | None:
         )
     ):
         return [Candidate(slash, slash + 1, " ", '"9/11" read as "9 11"')]
-    if n == d and (
-        _EVEN.match(text, match.end()) or (n == 7 and _BOMBINGS.match(text, match.end()))
+    if _is_an_acuity(text, match) or (
+        n == d
+        and (_EVEN.match(text, match.end()) or (n == 7 and _BOMBINGS.match(text, match.end())))
     ):
         return [Candidate(slash, slash + 1, " ", f'"{match[0]}" read as "{n} {d}"')]
     if (
