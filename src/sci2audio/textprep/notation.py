@@ -1526,6 +1526,16 @@ _ORDERED = re.compile(
 
 # not "equals", which the other steps know as the reading of "=" on a second run
 _A_RELATION = ("is ", "ist ", "less ", "greater ", "element ")
+# "Let A \u2208 S be a matrix" has its "be" further on
+_BE_AHEAD = re.compile(
+    r"(?:[^.;]|\.(?=\d)){0,80}?(?<!\bmay)(?<!\bcan)(?<!\bmust)(?<!\bwill)(?<!\bto)(?<!\bshould)(?<!\bcould)"
+    r"(?<!\bwould)(?<!\bmight)\sbe(?!\w)"
+)
+
+
+def _in_a_bracket(text: str) -> bool:
+    """True if a bracket opened in `text` is still open at its end."""
+    return any(text.count(a) > text.count(b) for a, b in ("()", "[]", "{}"))
 
 
 def in_an_order(plain: str, start: int, words: str, language: str) -> str:
@@ -1541,6 +1551,10 @@ def in_an_order(plain: str, start: int, words: str, language: str) -> str:
             return words.removeprefix("ist ")
         return "gleich" if defined and verb.startswith("setze") else words
     if verb == "let":
+        if _in_a_bracket(plain[order.start() : start]):
+            return words
+        if _BE_AHEAD.match(plain, start):
+            return words.removeprefix("is ")
         if words.startswith("element "):
             several = "," in plain[order.start("last") : start]
             return "be elements of" if several else "be an element of"
