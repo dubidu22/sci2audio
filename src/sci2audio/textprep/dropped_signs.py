@@ -81,6 +81,11 @@ _OPERATOR = (
 _STARRED = re.compile(
     rf"{_SYMBOL}(?P<mark>[{_STARS}])(?![\w{_STARS}\u2020^\u2191]|\s?[\u21d2\u21d0\u21d4\u27f9])"
 )
+# "f(x)\u2217"; after a citation in brackets too, which leaves "A\u2217" to a second run
+_STARRED_CALL = re.compile(
+    rf"(?<![\w.'\u2019])[A-Za-z{_GREEK}](?:\([^()\n]{{1,60}}\)|\[[^\[\]\n]{{1,60}}\])+"
+    rf"(?P<mark>[{_STARS}])(?![\w{_STARS}\u2020^\u2191(\[]|\s?[\u21d2\u21d0\u21d4\u27f9])"
+)
 # "a\u2020", "y\u2020(x)", "A\u2020A"
 _DAGGERED = re.compile(rf"{_SYMBOL}(?P<mark>\u2020)(?![{_STARS}\u2020\u2021])")
 _IN_A_FORMULA = re.compile(rf"\s?{_OPERATOR}|\(|\s?[^\W\d_](?![^\W\d_])|-?(?:algebra|Algebra)")
@@ -169,6 +174,8 @@ def _read(plain: str, words: Mapping[str, str]) -> Iterator[tuple[int, int, str]
     for match in _STARRED.finditer(plain):
         if not _is_label(plain, match):
             yield _after(plain, match, words["star"])
+    for match in _STARRED_CALL.finditer(plain):
+        yield _after(plain, match, words["star"])
     for match in _DAGGERED.finditer(plain):
         formula = _IN_A_FORMULA.match(plain, match.end()) or _AFTER_A_SIGN.search(
             plain, max(0, match.start() - 3), match.start()

@@ -579,7 +579,7 @@ def test_a_german_job_reads_numbers_and_statistics(printed: str, said: str) -> N
         ("x.2,5", "x.2,5"),
         ("x⁴–1", "x⁴–1"),  # "x hoch 4–1" would be a range
         ("r = 1.234-1998", "r gleich 1.234-1998"),
-        ("1x⁶", "1x⁶"),  # no "1 mal ⁶"
+        ("1x⁶", "1x hoch 6"),  # no "1 mal ⁶", and since #3060 a power
         ("1:1-3", "1:1-3"),
         ("am 12.03.2019:1", "am 12.03.2019:1"),
         ("Abschnitt 2.5 und 2.612-1", "Abschnitt 2.5 und 2.612-1"),

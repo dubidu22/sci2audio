@@ -154,3 +154,14 @@ def test_a_macron_after_a_line_break_is_read(printed: str, english: str, german:
 )
 def test_a_power_before_a_letter_is_no_units(text, exponents):
     assert [match["exp"] for match in closed_powers(text)] == exponents
+
+
+@pytest.mark.parametrize("text", ["x\u2076Phase I", "x\u2076Kapitel I", "\u03b7\u00b2p1\u20131"])
+def test_a_power_before_a_glued_word_or_number_is_none(text: str) -> None:
+    # reading it would part the word from the digit, and the next run would find "Phase I"
+    assert list(closed_powers(text)) == []
+
+
+@pytest.mark.parametrize("text", ["x\u00b2y", "\u03c3\u00b2sin \u03b8", "x\u00b2dx", "R\u00b2adj"])
+def test_a_power_before_a_variable_or_a_function_is_one(text: str) -> None:
+    assert [match["exp"] for match in closed_powers(text)] == ["\u00b2"]

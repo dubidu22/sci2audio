@@ -52,7 +52,10 @@ _OF_A_FUNCTION = re.compile(r"\b(?:sin|cos|tan|log|ln)(?P<exp>[\u00b2\u00b3])(?=
 _BEFORE_A_LETTER = re.compile(
     rf"(?:(?<![\w.,/^\u00b7\u22c5])|(?<=[\u00b2\u00b3])|(?<![\w.,^])\d{{1,3}})"
     rf"(?!H\u00b2O)[a-ln-zA-Z{_GREEK}](?P<exp>[\u00b2\u00b3\u2074-\u2079])"
-    rf"(?=[a-zA-Z{_GREEK}\u2090-\u209c\u1d62-\u1d65\u2c7c])"
+    # one letter, a product of variables or a function, and no word: the rules for "Phase I" and
+    # "Kapitel I" find none glued to a digit on the first run
+    rf"(?=(?:[a-zA-Z{_GREEK}]|[abcnuvxyz{_GREEK}]{{2,3}}|sin|cos|tan|log|ln|exp|adj|d[xtyrz])"
+    rf"(?![a-zA-Z{_GREEK}\d_])|[\u2090-\u209c\u1d62-\u1d65\u2c7c])"
 )
 _AFTER_AN_AMOUNT = re.compile(r"\d\s[A-Zdhs]\Z")
 
