@@ -104,6 +104,10 @@ _HALF_AFTER = {
 _WORD_BEFORE = re.compile(r"([^\W\d_]+)[ \u00a0]\Z")
 
 
+# "Apgar scores of 8/9 at 1/5 min": the first and the fifth minute (#3099)
+_APGAR_BEFORE = re.compile(r"\bA(?:pgar|PGAR)(?!\w)[^.;\n]{0,50}\Z")
+
+
 def fractions_with_units(text: str, language: str) -> Iterator[Candidate]:
     """Each fraction in `text` with its unit; `language` is the job's whole tag, whose region
     spells the unit."""
@@ -119,6 +123,8 @@ def fractions_with_units(text: str, language: str) -> Iterator[Candidate]:
         if n > 9 and (d not in _INCHES or n % 2 == 0):
             continue
         if slash_labels(text, match.start(), short):
+            continue
+        if _APGAR_BEFORE.search(text, max(0, match.start() - 60), match.start()):
             continue
         if match["unit"] and not _PROSE_AFTER.match(text, match.end()):
             continue  # "3/4 kg m²", "1/2 m v²"

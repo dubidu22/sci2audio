@@ -167,7 +167,7 @@ _TYPED = {
     # after an arrow's own "=" it stands alone ("A \u21d0=<=3x")
     "<=": r"(?:(?<![<>=!-])|(?<=\u21d0=))<=(?![=>])",
     "!=": r"(?<=[ \u00a0])!=(?![=>])",
-    "==": r"(?<=[ \u00a0])==(?=[ \u00a0])",
+    "==": r"(?<=[ \u00a0])==(?=[ \u00a0\u00ac])",  # "A ==\u00acB": "\u00ac" is read " not" (#3101)
 }
 _OPERATOR = re.compile(
     "|".join(_TYPED.get(key, re.escape(key)) for key in sorted(OPERATORS, key=len, reverse=True))
@@ -472,6 +472,10 @@ def _after_removals(
         next_at = original.get(kept[at])
         if next_at is None or not view.read[end:next_at].strip():
             continue
+        # the links step leaves no stop after a bracket that ends in one: "= (Lee in Vorb.) LINK.
+        # Die" is "= Die" (#3101)
+        if plain[at] == "." and ".)" in view.read[end:next_at]:
+            at = _SPACE.match(plain, at + 1).end()  # type: ignore[union-attr]
         # A join before a retained bracket counts just as in the original text.
         if _join_word_goes(plain, sign.end(), None, language):
             result[end] = True

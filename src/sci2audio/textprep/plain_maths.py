@@ -78,7 +78,7 @@ _PRODUCT_POWER = re.compile(
 _FUNCTION = r"(?:sin|cos|tan|cot|sec|csc|sinh|cosh|tanh|log|ln)"
 # "(a + b)^2", "f(x)^2", "sin^2 x"; what a note's mark may follow is no base: "(Smith)^2" (#3090)
 _CLOSED_POWER = re.compile(
-    rf"(?:(?P<bracket>[)\]])|(?<![\w\\]){_FUNCTION})"
+    rf"(?:(?P<bracket>[)\]])|(?<![\w\\])(?!(?<=[a-z]/)sec){_FUNCTION})"
     r"(?P<power>\^(?:\{(?P<braced>[\u2212-]?\d{1,3})\}|\((?P<paren>[\u2212-]?\d{1,3})\)"
     r"|(?P<bare>[\u2212-]?\d{1,3})))"
     r"(?![\w^({]|[.,]\d|\s(?:squared|cubed|to\sthe\spower|Quadrat|hoch)\b)"
@@ -86,7 +86,7 @@ _CLOSED_POWER = re.compile(
 # "sin\u00b2 2x", "tan\u00b3 x"
 _FUNCTION_POWER = re.compile(
     # "2 m per sec\u00b2 here" is a second's
-    rf"(?<![\w\\])(?!(?<=per )sec|(?<=/)sec|sec.\s[^\W\d_]{{2}})"
+    rf"(?<![\w\\])(?!(?<=per )sec|(?<=[a-z]/)sec|sec.\s[^\W\d_]{{2}})"
     rf"{_FUNCTION}(?P<power>[\u00b2\u00b3])"
     r"(?=\s?[\w(])"
 )

@@ -1911,7 +1911,14 @@ _SHORT_DATE = re.compile(
     r"(?<![\w.,:/^\u2212\u2013-])(?P<d>0?[1-9]|[12]\d|3[01])\.(?P<m>0?[1-9]|1[0-2])\.(?P<y>\d\d)"
     r"(?=\Z|\s|[,;:.!?)](?:[\s)]|\Z))(?!\s*(?:\d{3}(?!\d)|[%‰°]|Uhr\b))"
 )
-_ON_A_DAY = re.compile(r"(?<!\w)(?:am|vom|zum)\s\Z", re.IGNORECASE)
+_ON_A_DAY = re.compile(r"(?<!\w)(?:am|vom|v\.|zum)\s\Z", re.IGNORECASE)
+# "v. 1.1.24\u201331.12.28" (#3099)
+_SHORT_DATES = re.compile(
+    r"(?<![\w.,:/^\u2212\u2013-])(?P<d>0?[1-9]|[12]\d|3[01])\.(?P<m>0?[1-9]|1[0-2])\.(?P<y>\d\d)"
+    r"\s?[\u2013\u2014-]\s?"
+    r"(?P<d2>0?[1-9]|[12]\d|3[01])\.(?P<m2>0?[1-9]|1[0-2])\.(?P<y2>\d\d)"
+    r"(?=\Z|\s|[,;:.!?)](?:[\s)]|\Z))(?!\s*(?:\d{3}(?!\d)|[%‰°]|Uhr\b))"
+)
 
 
 def _short_dates(text: str) -> list[Candidate]:
@@ -1919,6 +1926,14 @@ def _short_dates(text: str) -> list[Candidate]:
     or a chapter elsewhere; with one digit for the day or the month only after "am", "vom" and
     "zum". The year stays as printed: the text does not say its century (#2892)."""
     found = []
+    for match in _SHORT_DATES.finditer(text):
+        if not _ON_A_DAY.search(text, max(0, match.start() - 5), match.start()):
+            continue
+        days = [(int(match["d"]), int(match["m"])), (int(match["d2"]), int(match["m2"]))]
+        both = [_date_words(text, match.start(), d, m, "2000") for d, m in days]
+        if all(both) and all(d <= calendar.monthrange(2000, m)[1] for d, m in days):
+            said = [(words or "").removesuffix(year_words(2000)) for words in both]
+            found.append(_date(match, f"{said[0]}{match['y']} bis {said[1]}{match['y2']}"))
     for match in _SHORT_DATE.finditer(text):
         day, month = int(match["d"]), int(match["m"])
         if day > calendar.monthrange(2000, month)[1]:

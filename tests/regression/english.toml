@@ -1737,7 +1737,7 @@ expected = [
     "It grows with size2 + 1 and as time3x in total.",
     "It runs in O(n log squared n) time; sin squared x plus cos squared x is one, as in a chi² test.",
     "It holds for cos2 θ and for tanh2 x.",
-    "It spans 5 metres² or 3 seconds³ and 2 metres per sec² here.",
+    "It spans 5 metres² or 3 seconds³ and 2 metres per second squared here.",
     "It spans 5 metres2 here.",
     "Noise matters. Then more. Again.",
 ]
@@ -18508,4 +18508,25 @@ blocks = [
 expected = [
     "The bound is σ squared U-hat plus a term.",
     "Here x squared x-bar is the product.",
+]
+
+[[case]]
+id = "seconds-rates-and-catalogue-notes"
+audit = 0
+issue = 3099
+language = "en"
+goal = "'sec' is a second, 'BTU/hr' a rate, and a coin, a museum's number, a plant's months, a wound's size and an Apgar score are read as printed in catalogues and records (#3099)"
+blocks = [
+    { kind = "paragraph", text = "We waited 5 sec, then 10 sec. It fell at 9.8 m/sec²." },
+    { kind = "paragraph", text = "It has 12,000 BTU/hr, rose 5 ppm/yr and grew 2 in./yr at 500 cfs." },
+    { kind = "paragraph", text = "The coin (obv.: head; rev.: eagle; inv. no. 1234) is 1.5 in. (3.8 cm) wide." },
+    { kind = "paragraph", text = "The subsp. alba grows 3–5 ft. tall, fl. May–June." },
+    { kind = "paragraph", text = "The wound was 3 x 2 x 1 cm and the APGAR 8/9 at 1/5 min." },
+]
+expected = [
+    "We waited 5 seconds, then 10 seconds. It fell at 9.8 metres per second squared.",
+    "It has 12,000 BTU per hour, rose 5 ppm per year and grew 2 inches per year at 500 cubic feet per second.",
+    "The coin (obverse: head; reverse: eagle; inventory no. 1234) is 1.5 inches (3.8 centimetres) wide.",
+    "The subspecies alba grows 3 to 5 feet tall, flowering May to June.",
+    "The wound was 3 by 2 by 1 centimetres and the APGAR 8 and 9 at 1 and 5 minutes.",
 ]

@@ -175,6 +175,7 @@ def cited_arrow_texts(draw: st.DrawFn) -> str:
 @example("A (Smith, 2019)\u2217", "de")
 @example("\u00ac[1]&[1]A", "en")  # #3087
 @example("A [12, p. 3]\u2217", "en")  # #3098
+@example("A ==\u00acb", "en")  # #3101
 @example(",[1][1]\u2217,", "en")  # the star is alone then, in no bracket
 def test_an_arrow_before_citations_reads_the_same_on_a_second_run(text: str, language: str) -> None:
     """D-577 for #1302: whether the citations after an arrow leave it an operand depends on

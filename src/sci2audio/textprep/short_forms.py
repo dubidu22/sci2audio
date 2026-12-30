@@ -2386,8 +2386,6 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
         re.compile(r"(?<![\w.])(?<!\d\s)(?<!\b[Aa]t\s)(?<!\bper\s)(?P<short>min\.)(?=\s\d)"),
         "minimum",
     ),
-    (re.compile(r"(?<=\b1\s)(?P<short>sec\.)(?=\s[a-z])"), "second"),
-    (re.compile(r"(?<=\d\s)(?<!\b1\s)(?P<short>secs?\.)(?=\s[a-z])"), "seconds"),
     (
         re.compile(
             r"(?:(?<=[%\d]\s)|(?<=percent\s)|(?<=per\scent\s)"

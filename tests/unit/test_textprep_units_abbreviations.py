@@ -746,6 +746,7 @@ def _digits(text: str) -> str:
 @example(make_document([(BlockKind.PARAGRAPH, "5 mg/kg, e.g. 5^21,000 x**3 10**6")]))  # #3047
 @example(make_document([(BlockKind.PARAGRAPH, "Per 100 g: 389 kcal/1628 kJ")]))  # #2979
 @example(make_document([(BlockKind.PARAGRAPH, "A⁻¹x of ∑ᵢ₌₁ⁿ ‖x‖₂")]))  # #3051
+@example(make_document([(BlockKind.PARAGRAPH, "5 5 mg/kg, e.g. 5/mg⁻¹")]))  # #3101
 def test_no_step_adds_or_moves_a_digit(document: Document) -> None:
     """Replacements hold no digit but those of a power above 3, which `units` reads with its
     number ("to the power of 25", #2176); `units` removes only the digits of a unit's power,
@@ -755,7 +756,9 @@ def test_no_step_adds_or_moves_a_digit(document: Document) -> None:
         if edit.step == "abbreviations":
             assert not _digits(removed) + _digits(edit.replacement), edit
         else:
-            assert _digits(edit.replacement) in ("", _digits(removed)), edit
+            # a raised one too: "/mg⁻¹" holds the "1" of its words (#3101)
+            printed = _digits(unicodedata.normalize("NFKC", removed))
+            assert _digits(edit.replacement) in ("", printed), edit
             assert removed[:1] not in "0123456789", edit  # never the number itself
 
 

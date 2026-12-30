@@ -857,12 +857,20 @@ _INITIALS = re.compile(r"(?P<name>[EGMPT]J|MN|PB)(?=\s[A-Z][a-z])")
 
 # "para. 2 cl. 1" is a clause, "50 fl. und 3 kr." guilders and kreuzers (#2962)
 _CLAUSE = re.compile(r"cls?\.\s\d")
+# "y = 2 sec x", "3 sec(x)" is a secant and "In 2010 sec. 4 changed" a section (#3099)
+_NO_SECOND = re.compile(
+    r"sec(?:\.\s\d|(?:[\u00b2\u00b3]|\^\d|\s(?:squared|cubed))?(?:\(|\s?[b-z\u03b1-\u03c9](?!\w)|\s\d?[xt](?!\w)))"
+)
 _REFERENCE = re.compile(
     r"(?:\u00a7|(?<!\w)(?:para|art|sec|sched|abs|s)(?:s?\.|agraphs?|icles?|tions?|ule|atz)|Artikel)"
     r"\s\Z",
     re.IGNORECASE,
 )
 _GUILDERS = re.compile(r"fl\.\s(?:[a-z\u00e4\u00f6\u00fc]|\d+\s(?:kr|Kr|x|\u00df))")
+
+
+_IN_A_SIZE = re.compile(r"\d\s?(?:[x\u00d7]|by)\s?\Z")
+_HIGH = re.compile(r"(?P<unit>[mcdk]?m)\sh\.(?!\w)")  # "12 cm h." is high, no hours (#3099)
 
 
 # "5 nm off the coast" (#2972)
@@ -873,7 +881,7 @@ _AT_SEA = re.compile(
 
 def _is_no_unit(text: str, number: int, start: int, language: str) -> bool:
     """True if the letters at `start` are a clause, old money or miles at sea."""
-    if language == "en" and _AT_SEA.match(text, start):
+    if language == "en" and (_AT_SEA.match(text, start) or _NO_SECOND.match(text, start)):
         return True
     if _CLAUSE.match(text, start):
         return _REFERENCE.search(text, max(0, number - 12), number) is not None
@@ -1662,6 +1670,8 @@ def _unit_after_quantity(
     if not apart and (rate := _rate_after(text, number, end, table)) is not None:
         return rate
     parsed = _expression(text, start, table)
+    if table.language == "de" and (high := _HIGH.match(text, start)):
+        parsed = _expression(text[: high.end("unit")], start, table)
     if parsed is not None:
         terms, stop = parsed
         first = terms[0].unit
@@ -1691,6 +1701,10 @@ def _unit_after_quantity(
                 )
             )
             one = _exactly_one(text, number)
+            if table.language == "en" and _IN_A_SIZE.search(
+                text, max(0, number.start() - 8), number.start()
+            ):
+                one = False  # "3 \u00d7 2 \u00d7 1 cm" ends in "1 centimetres" (#3099)
             plural = not attributive and not one
             if text[stop - 1] == "." and (
                 not text[stop:].strip() or opens_sentence(text, stop, table.language)

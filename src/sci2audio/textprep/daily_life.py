@@ -249,9 +249,71 @@ GERMAN: tuple[Rule, ...] = (
 )
 
 # read before the word list, whose reading would win
+_RATES = (("yr", "year"), ("hr", "hour"), ("min", "minute"), ("day", "day"), ("sec", "second"))
+# "inv. no. 7 is due" is an invoice's
+_TO_PAY = r"[^;\n]{0,40}\b(?:due|paid|unpaid|overdue|payable|billed|payment)\b"
 _LATER = r"(?:Cir|Sess|Dist|Dep|ed|ser|Div|Cong|Inf|Cav|Regt|Ave|St)\."
 _COURT = r"\d(?:st|nd|rd|th|d)\s"
 CERTAIN_ENGLISH: tuple[Rule, ...] = (
+    # rates, a size in inches, a coin, a museum's number, a plant and seconds (#3099)
+    *(
+        (
+            re.compile(
+                rf"(?:(?<=\bBTU)|(?<=\bBtu)|(?<=\bpp[mbt])|(?<=\bcfu)|(?<=\bCFU))"
+                rf"(?P<short>/{short}\.)(?=\s[a-z(\[]|[,;:)])"
+            ),
+            f" per {one}",
+        )
+        for short, one in _RATES
+    ),
+    *(
+        (
+            re.compile(
+                rf"(?:(?<=\bBTU)|(?<=\bBtu)|(?<=\bpp[mbt])|(?<=\bcfu)|(?<=\bCFU))"
+                rf"(?P<short>/{short})(?![\w/^\u00b2\u00b3\u207a\u207b-])"
+            ),
+            f" per {one}",
+        )
+        for short, one in _RATES
+    ),
+    *(
+        (
+            re.compile(rf"(?<=\d\s)(?P<short>in\./{short})(?![\w/^\u00b2\u00b3\u207a\u207b-])"),
+            f"inches per {one}",
+        )
+        for short, one in _RATES
+    ),
+    (
+        re.compile(
+            r"(?<=\d\s)(?P<short>in\.)(?=\s\(\d[\d.,]*(?:\s(?:\u00d7|x|by)\s\d[\d.]*)?"
+            r"\s?(?:[cm]?m|(?:centi|milli)?met(?:re|er)s?)\))"
+        ),
+        "inches",
+    ),
+    (re.compile(r"(?<=\d\s)(?P<short>cfs)(?![\w/-]|\.\w)"), "cubic feet per second"),
+    (re.compile(r"(?<![\w.])(?P<short>obv\.)(?!\w)"), "obverse"),
+    (re.compile(r"(?<![\w.])(?P<short>Obv\.)(?!\w)"), "Obverse"),
+    (re.compile(r"\b[Oo]bv(?:\.|erse)[^()\n]{1,120}?(?P<short>(?<!\w)rev\.)(?!\w)"), "reverse"),
+    (re.compile(r"\b[Oo]bv(?:\.|erse)[^()\n]{1,120}?(?P<short>(?<!\w)Rev\.)(?!\w)"), "Reverse"),
+    (
+        re.compile(rf"(?<![\w.])(?P<short>inv\.)(?=\s(?:no\.|number)\s(?!{_TO_PAY}))"),
+        "inventory",
+    ),
+    (
+        re.compile(rf"(?<![\w.])(?P<short>Inv\.)(?=\s(?:no\.|number)\s(?!{_TO_PAY}))"),
+        "Inventory",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>fl\.\s)(?=(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)"
+            r"(?:uary|ruary|ch|il|e|y|ust|tember|ober|ember)?(?:\sto\s|[\u2013/.,;-]|\s*\Z))"
+        ),
+        "flowering ",
+    ),
+    (
+        re.compile(r"\b(?:[Tt]he|[Aa]nd|or|of|from|to)\s(?P<short>(?:subsp|ssp)\.)(?=\s[a-z]{3})"),
+        "subspecies",
+    ),
     # recipes, notes and catalogues (#3096)
     (
         re.compile(
@@ -415,6 +477,8 @@ _VESSELS = (
     r"(?=(?:Hypertonie|Hypertension|Hypotonie|Verschlusskrankheit|Embolie|Thrombose|Insuffizienz"
     r"|Thromboembolie|Blutung)(?!\w))"
 )
+# "mit 28 SuS", "den SuS", "von allen SuS"
+_TO_PEOPLE = r"\b(?:[Dd]en|[Mm]it|[Vv]on|[Bb]ei|[Zz]u|[Aa]us)\s(?:\d+\s|(?:den|allen|vielen)\s)?"
 _WITH_A = r"\b(?:[Mm]it|[Bb]ei|[Ee]iner|[Vv]on|[Uu]nter|[Zz]ur?|[Aa]n|[Aa]us)\s(?:\w+er\s)?"
 _LAST_YEARS = {"J": "Vorjahr", "Q": "Vorquartal", "M": "Vormonat"}
 _A_PLACE = r"(?:Ort|Dorf|Stadt|Siedlung|Weiler|Flecken|Name|Familie|Geschlecht)"
@@ -424,6 +488,46 @@ _NOMINATIVE = (
     r"\s(?:auch\s|hier\s|nun\s)?der\s"
 )
 CERTAIN_GERMAN: tuple[Rule, ...] = (
+    # a coin's sides, a verse, a chromosome, "at once" and a school's people (#3099)
+    (re.compile(r"(?<![\w.])(?P<short>Vs\.)(?=:|\s\(|\s(?:und|u\.)\sRs\.)"), "Vorderseite"),
+    (
+        re.compile(r"(?<![\w.])V(?:s\.|orderseite)[^()\n]{1,120}?(?P<short>(?<!\w)Rs\.)(?!\w)"),
+        "R\u00fcckseite",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Vs\.)(?=\s\d+(?!\d|\s?[\u2013-]\s?\d|\sbis\s))"), "Vers"),
+    (re.compile(r"(?<![\w.])(?P<short>Vs\.)(?=\s\d+(?:\s?[\u2013-]\s?\d|\sbis\s\d))"), "Verse"),
+    (re.compile(r"(?<![\w.])(?P<short>Chr\.)(?=\s(?:\d{1,2}|[XY])[pq]\d)"), "Chromosom"),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>sof\.)(?=\s(?:f\u00e4llig|lieferbar|verf\u00fcgbar|frei|beziehbar"
+            r"|zahlbar|gesucht|zu|ab)(?!\w))"
+        ),
+        "sofort",
+    ),
+    *_shortened(r"(?<=\d\s[mcdk]m\s)", "h", "hoch"),
+    *_shortened(r"(?<=\d\sm\s)", "h", "hoch"),
+    *(
+        rule
+        for short, women, men in (
+            ("SuS", "Sch\u00fclerinnen", "Sch\u00fcler"),
+            ("LuL", "Lehrerinnen", "Lehrer"),
+            ("KuK", "Kolleginnen", "Kollegen"),
+        )
+        for rule in (
+            (
+                re.compile(rf"{_TO_PEOPLE}(?P<short>{short})(?!\w|\s?[()/-])"),
+                f"{women} und {men.removesuffix('n')}n",
+            ),
+            (
+                re.compile(
+                    r"(?<!\b[Mm]it\s)(?<!\b[Vv]on\s)(?<!\b[Bb]ei\s)(?<!\b[Zz]u\s)(?<!\b[Aa]us\s)"
+                    r"(?<!\w)(?:\d\d?|[Dd]ie|[Vv]iele|[Aa]lle|[Ee]inige|und|[Dd]er)\s"
+                    rf"(?P<short>{short})(?!\w|\s?[()/-])"
+                ),
+                f"{women} und {men}",
+            ),
+        )
+    ),
     # a floor, a book's pages, an edition, a time to pay, a recipe and a telephone (#3096)
     (re.compile(r"\b(?:[Ii]m|[Dd]as)\s(?P<short>EG)(?=\s(?:li|re|mi)\.)"), "Erdgeschoss"),
     (re.compile(r"(?<=\d\sS\.\s)(?P<short>u\.)(?=\s\d)"), "und"),
@@ -789,6 +893,19 @@ _ODDS = re.compile(
     r"\b[Oo]dds\s(?:of|were|are|at|was|stood at|fell to|rose to)\s"
     r"(?:[1-9]\d{0,2})(?P<short>/)[1-9]\d?(?![\w/]|[.,]\d)"
 )
+# "Apgar scores were 8/9 at 1/5 min": the scores and their minutes (#3099)
+_APGAR = re.compile(
+    r"\b(?:Apgar|APGAR)(?!\w)[^.;\n]{0,40}?(?<![\w/.])(?!\d{1,2}/10(?!\sat|\safter))(?:\d{1,2})(?P<a>/)\d{1,2}(?:(?P<b>/)\d{1,2})?"
+    r"(?:\s(?:at|after)\s1(?P<c>/)5(?:(?P<d>/)10)?(?:(?P<min>\s?mins?)(?!\w)|(?=\smin)))?"
+    r"(?![\w/]|[.,]\d)"
+)
+_HALF_BEFORE = re.compile(
+    r"(?:\bJh\.|\bJahrhunderts?|\bJhs?\.)[,\s]{0,2}\(?(?P<short>(?P<n>[12])\.\sH\.)(?=\s*[,;)]|\s*\Z)"
+)
+_HALF_OF = re.compile(
+    r"(?<![\w.])(?P<the>[Dd]er\s|[Dd]ie\s)?(?P<short>(?P<n>[12])\.\sH\.)"
+    r"(?=\sdes\s\d{1,2}\.\s?(?:Jh|Jahrh))"
+)
 _TIMBER = re.compile(
     r"(?<![\w.,/])(?:1|2|4|6|8)(?P<short>\s?[x\u00d7]\s?)(?=(?:2|3|4|6|8|10|12)\s(?:[a-z]+\s)?"
     r"(?:studs?|posts?|boards?|beams?|joists?|rafters?|planks?|lumber|timbers?|headers?)(?!\w))"
@@ -851,6 +968,11 @@ def amounts_of_a_day(text: str, language: str) -> Iterator[Candidate]:
         for match in _IN_THE_MINUTE.finditer(text):
             ends = _SENTENCE_ENDS.match(text, match.end()) is not None
             yield _said(match, "short", "Minute." if ends else "Minute")
+        for pattern in (_HALF_BEFORE, _HALF_OF):
+            for match in pattern.finditer(text):
+                first = "erste" if match["n"] == "1" else "zweite"
+                der = (match.groupdict().get("the") or "").lower() == "der "
+                yield _said(match, "short", f"{first}{'n' if der else ''} H\u00e4lfte")
         for match in _YEARS_OF.finditer(text):
             yield _said(match, "short", "-Jahres-")
         for match in _DRIVEN.finditer(text) if _A_CAR.search(text) else ():
@@ -869,6 +991,13 @@ def amounts_of_a_day(text: str, language: str) -> Iterator[Candidate]:
         return
     for match in _STREAMED.finditer(text):
         yield _said(match, "short", f"{match['what']} at ")
+    for match in _APGAR.finditer(text):
+        ends = [slash for slash in "abcd" if match[slash]]
+        for slash, after in zip(ends, [*ends[1:], ""], strict=True):
+            listed = slash + after in ("ab", "cd")
+            yield _said(match, slash, ", " if listed else " and ")
+        if match["min"]:
+            yield _said(match, "min", " minutes")
     for match in _TIMBER.finditer(text):
         yield _said(match, "short", " by ")
     for match in _ODDS.finditer(text):
