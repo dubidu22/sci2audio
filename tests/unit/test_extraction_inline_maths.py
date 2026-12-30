@@ -47,6 +47,9 @@ def _token(text: str) -> str:
     return el("mi" if text.isalpha() else "mo", text.replace("<", "&lt;"))
 
 
+UPRIGHT_K = '<mi mathvariant="normal">K</mi>'
+
+
 def frac(over: str, under: str, **attributes: str) -> str:
     return el("mfrac", row(over), row(under), **attributes)
 
@@ -93,7 +96,12 @@ E_IS = row("E=m") + sup("c", "2")
         (row("f(x,y)"), "f(x, y)"),
         (row("0,05"), "0,05"),  # a German decimal typed in TeX
         (row("n!"), "n!"),
-        (row("a/b"), "a/b"),
+        # a typed "/" between letters is a fraction's too: the voices leave out "/" (#3089)
+        (row("a/b"), "a\u2215b"),
+        (row("n/2"), "n\u22152"),
+        (row("1/2"), "1/2"),
+        ("<mi>km</mi><mo>/</mo>" + '<mi mathvariant="normal">h</mi>', "km/h"),
+        (row("\\sin 2 x"), "sin 2x"),
         (row("x→0"), "x → 0"),
         # function application, invisible times, plus and comma
         (row("f") + "<mo>&#x2061;</mo>" + row("(x)"), "f(x)"),
@@ -104,12 +112,17 @@ E_IS = row("E=m") + sup("c", "2")
         (row("3") + frac("1", "2"), "3 1/2"),
         (row("x") + frac("1", "2"), "x 1/2"),
         (frac("1", "2") + row("x"), "1/2 x"),
-        (frac("a+b", "2 c"), "(a + b)/(2c)"),
+        (frac("a+b", "2 c"), "(a + b)\u2215(2c)"),
         (frac("\u22121", "2"), "\u22121/2"),
-        (frac("(a+b)", "c"), "(a + b)/c"),
-        (el("mfrac", sup("x", "2"), row("2")), "(x^2)/2"),
-        (el("mfrac", frac("1", "2"), row("3")), "(1/2)/3"),
+        (frac("(a+b)", "c"), "(a + b)\u2215c"),
+        (el("mfrac", sup("x", "2"), row("2")), "(x^2)\u22152"),
+        (el("mfrac", frac("1", "2"), row("3")), "(1/2)\u22153"),
         ("<mo>(</mo>" + frac("n", "k", linethickness="0") + "<mo>)</mo>", "(n k)"),
+        (row("2") + frac("a", "b"), "2(a\u2215b)"),
+        # a derivative keeps the "/" the steps read "by", a unit its own
+        (frac("d y", "d x"), "dy/dx"),
+        (frac("\u2202 L", "\u2202 \u03b8"), "\u2202L/\u2202\u03b8"),
+        (frac("d", "d x") + row("f"), "d/dx f"),
         # an exponent
         (E_IS, "E = m c^2"),
         (sup("10", "\u22123"), "10^\u22123"),
@@ -139,11 +152,11 @@ E_IS = row("E=m") + sup("c", "2")
         (el("msubsup", row("x"), row("1"), row("2")), "x 1^2"),
         (sub("\\log", "2") + row("x"), "log2 x"),
         # a sum and an integral keep their limits apart
-        (el("munderover", row("∑"), row("i=1"), row("n")) + sub("x", "i"), "∑ (i = 1) n x i"),
-        (el("msubsup", row("∫"), row("0"), row("1")) + row("x"), "∫ 0 (1) x"),
-        (el("msubsup", row("∫"), row("0"), row("∞")) + row("x"), "∫ 0 ∞ x"),
-        (el("munderover", row("∫"), row("0"), row("1")) + row("k d k"), "∫ 0 (1) k d k"),
-        (el("munder", row("\\lim"), row("x→0")) + row("f(x)"), "lim (x → 0) f(x)"),
+        (el("munderover", row("∑"), row("i=1"), row("n")) + sub("x", "i"), "∑_{i = 1}^{n} x i"),
+        (el("msubsup", row("∫"), row("0"), row("1")) + row("x"), "∫_{0}^{1} x"),
+        (el("msubsup", row("∫"), row("0"), row("∞")) + row("x"), "∫_{0}^{∞} x"),
+        (el("munderover", row("∫"), row("0"), row("1")) + row("k d k"), "∫_{0}^{1} k d k"),
+        (el("munder", row("\\lim"), row("x→0")) + row("f(x)"), "lim_{x → 0} f(x)"),
         (el("mover", row("x"), "<mo>¯</mo>") + row("2"), "x ¯ 2"),
         # a root
         (el("msqrt", row("2")), "√2"),
@@ -172,6 +185,13 @@ E_IS = row("E=m") + sup("c", "2")
         # a wide space between two statements; a thin one is none
         (row("x=a") + '<mspace width="2em"/>' + row("y=2"), "x = a y = 2"),
         (row("5") + '<mspace width="0.167em"/>' + row("m"), "5m"),
+        # an upright letter after a space is a unit, and the Sun's sign stays on its letter
+        (row("5") + '<mspace width="0.5em"/>' + UPRIGHT_K, "5 K"),
+        (row("5") + '<mspace width="0.5em"/>' + row("K"), "5K"),
+        (sup("10", "6") + el("msub", row("M"), "<mo>\u2299</mo>"), "10^6 M\u2299"),
+        # a norm's index
+        (row("\u2016x") + el("msub", "<mo>\u2016</mo>", row("2")), "\u2016x\u2016_2"),
+        (row("\u2016f") + el("msub", "<mo>\u2016</mo>", sup("L", "2")), "\u2016f\u2016_{L^2}"),
         # a matrix
         (el("mtable", el("mtr", el("mtd", row("1")), el("mtd", row("0"))) * 2), "1 0 1 0"),
     ],
@@ -249,7 +269,7 @@ def heard(written: str, language: str) -> str:
         (el("msubsup", row("x"), row("i"), row("2")), "x i squared", "x i Quadrat"),
         # an operand in brackets is no unit's number, and a limit no quantity
         (el("msqrt", row("2")) + row("m"), "√(2) m", "√(2) m"),
-        (el("munderover", row("∑"), row("i=1"), row("m")), "sum (i equals 1) m", None),
+        (el("munderover", row("∑"), row("i=1"), row("m")), "the sum from i equals 1 to m of", None),
     ],
 )
 def test_a_formula_is_heard_as_its_parts(maths: str, english: str, german: str | None) -> None:
@@ -280,8 +300,13 @@ LETTERS = string.ascii_letters + "αβγδελμνπρσφωΓΔΣΩΦ"
 WORD = re.compile(r"[^\W\d_]{2,}")
 # words that say what the formula prints
 SAID = {
-    "en": WORD.findall("one half equals plus minus squared cubed to the power of less than bar"),
-    "de": WORD.findall("ein halb gleich plus minus Quadrat hoch quer"),
+    "en": WORD.findall(
+        "one half equals plus minus squared cubed to the power of less than bar "
+        "over sum from integral"
+    ),
+    "de": WORD.findall(
+        "ein halb gleich plus minus Quadrat hoch quer durch Summe Integral von bis über"
+    ),
 }
 
 
@@ -329,7 +354,7 @@ def test_the_runs_keep_the_tags_of_their_elements() -> None:
         ("So ", "p"),
         ("(a ", "mi"),
         ("+ ", "mo"),
-        ("b)/", "mi"),
+        ("b)\u2215", "mi"),
         ("2", "mn"),
         (".", "p"),
     ]
@@ -340,7 +365,7 @@ def test_a_page_marker_inside_maths_stands_before_the_same_character() -> None:
     body = f"<p>So <math>{row('a=')}{marker}{frac('b+c', '2')}</math> holds.</p>"
     page = read_epub(make_epub(body), "b").pages[0]
     (found,) = page.markers
-    assert page.lines[0].text[found.offset :] == "(b + c)/2 holds."
+    assert page.lines[0].text[found.offset :] == "(b + c)\u22152 holds."
 
 
 @pytest.mark.parametrize("cut", ["<br/>", "<p></p>"])

@@ -18385,3 +18385,24 @@ expected = [
     "It was stirred at room temperature for 2 hours.",
     "The mean RT was 512 milliseconds.",
 ]
+
+[[case]]
+id = "a-power-after-a-bracket"
+audit = 0
+issue = 3090
+language = "en"
+goal = "A power after a bracket or a function is read, and \"2x\" after a function is no \"2 times\" (#3090)"
+blocks = [
+    { kind = "paragraph", text = "The identity (a + b)^2 = a^2 + 2ab + b^2 is old." },
+    { kind = "paragraph", text = "We know that sin^2 θ + cos^2 θ = 1." },
+    { kind = "paragraph", text = "The volume grows as (1 + x)^3, and sin 2x stays small." },
+    { kind = "paragraph", text = "The ratio a∕b is fixed." },
+    { kind = "paragraph", text = "See the remark (Smith)^2 there." },
+]
+expected = [
+    "The identity (a + b) squared equals a squared + 2ab + b squared is old.",
+    "We know that sin squared θ + cos squared θ equals 1.",
+    "The volume grows as (1 + x) cubed, and sin 2x stays small.",
+    "The ratio a over b is fixed.",
+    "See the remark (Smith)^2 there.",
+]

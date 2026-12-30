@@ -2531,6 +2531,11 @@ def _said_patterns(words: str) -> tuple[re.Pattern[str], re.Pattern[str]]:
 
 # "2x\u00b3" as the numbers step reads it, "2x cubed" (#3060)
 _POWER_SAID = re.compile(r" (?:squared|cubed|to the power of|Quadrat|hoch)(?!\w)")
+# what a function is of: "sin 2x", "cos\u00b2 2x", "f(2x)" (#3090)
+_FUNCTION_BEFORE = re.compile(
+    r"(?<![^\W\d_])(?:(?:sin|cos|tan|cot|ln|exp|sinh|cosh|tanh)"
+    r"(?:\u00b2|\u00b3|\^[23]| squared| cubed| Quadrat| hoch 3)? ?\(?|(?:log|[^\W\d_])\()\Z"
+)
 
 
 def _in_algebra(
@@ -2548,6 +2553,8 @@ def _in_algebra(
     ("y = 2x + 1", "3x^2", "= 4x."), so the x is the variable, not "times". The word this
     step reads for "×" counts as that operator, on either side, so "×5x" and its reading
     "times 5x" agree, and "5x×" and "5x times" (#253)."""
+    if _FUNCTION_BEFORE.search(text, max(0, start - 16), start):
+        return True
     # a number that ends a power the numbers step read in words ("= 10 to the power of 3x")
     # is judged by what stands before the power's base too, as it was before the power was
     # read ("= 10³x", #2073)

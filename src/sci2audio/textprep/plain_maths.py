@@ -75,6 +75,18 @@ _PRODUCT_POWER = re.compile(
     rf"(?<![a-zA-Z{_GREEK}/])(?!yr|hr|ly|ft|pt|kt|ct|cc|ac|qt)"
     rf"[a-zM{_GREEK}][crtvxyz](?P<power>[\u00b2\u00b3])(?!\w)"
 )
+_FUNCTION = r"(?:sin|cos|tan|cot|sec|csc|sinh|cosh|tanh|log|ln)"
+# "(a + b)^2", "f(x)^2", "sin^2 x"; what a note's mark may follow is no base: "(Smith)^2" (#3090)
+_CLOSED_POWER = re.compile(
+    rf"(?:(?P<bracket>[)\]])|(?<![\w\\]){_FUNCTION})"
+    r"(?P<power>\^(?:\{(?P<braced>[\u2212-]?\d{1,3})\}|\((?P<paren>[\u2212-]?\d{1,3})\)"
+    r"|(?P<bare>[\u2212-]?\d{1,3})))"
+    r"(?![\w^({]|[.,]\d|\s(?:squared|cubed|to\sthe\spower|Quadrat|hoch)\b)"
+)
+# "sin\u00b2 2x", "tan\u00b3 x"
+_FUNCTION_POWER = re.compile(rf"(?<![\w\\]){_FUNCTION}(?P<power>[\u00b2\u00b3])(?=\s?[\w(])")
+_OPERATOR = re.compile(r"[+\u2212\u00b1\u00b7*/\u2215\u221a^]|\s-\s|[=<>]")
+_LOOK_BRACKET = 120
 _TRANSPOSE = re.compile(r"(?:(?<![\w^*.])[A-Zuvwxyb]|[)\]])(?P<short>\^(?:T|\{T\}))(?![\w^({])")
 _OVER_A_NUMBER = re.compile(
     rf"(?:{_NOT_IN_A_WORD}(?:\d{{0,2}}(?=\u03c0))?{_DIVIDED}|(?<=[\w)][)\]]))(?P<over>/)"
@@ -89,10 +101,13 @@ _LETTERS_OVER = re.compile(
 _DERIVATIVE = re.compile(
     rf"(?<![\w/])(?P<d>[d\u2202])(?P<of>[a-zA-Z{_GREEK}]?)/(?P=d)(?P<by>[a-zA-Z{_GREEK}])(?![\w/])"
 )
+_DIVISION = re.compile(
+    r"(?<=[\w)\]}'\u2032])\s?\u2215\s?(?=[\w(\[{\u221a\u2202-])"
+)  # a fraction (#3089)
 _PLUS_OR_MINUS = re.compile(
     r"(?<![^\s(\[])(?P<short>\+/?[\u2212-])(?=\s?\d|\s(?:SD|SEM|SE|CI|[a-z](?!\w)))"
 )
-_ANY_SIGN = re.compile(r"[*^/\u00b2\u00b3]|\+[\u2212-]| x ")
+_ANY_SIGN = re.compile(r"[*^/\u2215\u00b2\u00b3]|\+[\u2212-]| x ")
 _THINGS = (
     r"(?:matri(?:x|ces|zen)|arrays?|grids?|tables?|tensors?|identity|blocks?|sub-?matri(?:x|ces)"
     r"|Matri(?:x|zen)|Tabellen?|Gitter|Einheitsmatrix)"
@@ -134,6 +149,18 @@ def typed_powers(text: str, language: str) -> Iterator[Candidate]:
             minus = words["minus"] * bool(match["sign"])
             said = f"{words['power']}{minus}{whole} Komma {' '.join(broken)}"
             found.append((match.start("power"), match.end("exponent"), said))
+    for match in _CLOSED_POWER.finditer(text):
+        if match["bracket"] and not _holds_maths(text, match.start()):
+            continue
+        exponent = match["braced"] or match["paren"] or match["bare"]
+        number = exponent.lstrip("\u2212-")
+        plain = words["power"] + words["minus"] * (number != exponent) + number
+        found.append((*match.span("power"), squares.get(exponent) or plain))
+    for match in _FUNCTION_POWER.finditer(text):
+        raised = "2" if match["power"] == "\u00b2" else "3"
+        said = squares.get(raised) or words["power"] + raised
+        glued = text[match.end() : match.end() + 1].isalnum()
+        found.append((*match.span("power"), said + " " * glued))
     for match in _PRODUCT_POWER.finditer(text):
         if match["power"] == "\u00b3" and "3" not in squares:
             found.append((*match.span("power"), f"{words['power']}3"))
@@ -171,6 +198,8 @@ def _read(text: str, language: str) -> Iterator[ShortForm]:
     for pattern in (_NUMBER_OVER, _LETTERS_OVER):
         for match in pattern.finditer(text):
             yield ShortForm(*match.span("over"), words["over"])
+    for match in _DIVISION.finditer(text):
+        yield ShortForm(*match.span(), words["over"])
     for match in _DERIVATIVE.finditer(text):
         d = "d" if match["d"] == "d" else words["partial"]
         of = f"{d} {match['of']}".strip()
@@ -182,3 +211,15 @@ def _read(text: str, language: str) -> Iterator[ShortForm]:
         for sign in re.finditer(r" x ", match.group()):
             at = match.start() + sign.start()
             yield ShortForm(at, at + 3, words["times"])
+
+
+def _holds_maths(text: str, end: int) -> bool:
+    """True if the bracket that closes at `end` holds an operator or one letter."""
+    opened, closing = 0, text[end]
+    opening = "(" if closing == ")" else "["
+    for at in range(end, max(-1, end - _LOOK_BRACKET), -1):
+        opened += (text[at] == closing) - (text[at] == opening)
+        if not opened:
+            inside = text[at + 1 : end].strip()
+            return (len(inside) == 1 and inside.isalpha()) or _OPERATOR.search(inside) is not None
+    return False

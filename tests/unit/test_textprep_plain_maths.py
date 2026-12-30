@@ -1,10 +1,12 @@
 """Formulas typed in plain text (#3038), beside the regression cases."""
 
 import pytest
+from linear_time import assert_linear
 
 from sci2audio.core import BlockKind
 from sci2audio.testing import make_document, rebuilt_from_script
 from sci2audio.textprep import StepContext, run_steps, spoken_text
+from sci2audio.textprep.plain_maths import plain_maths
 
 
 def runs(text: str, language: str) -> tuple[str, str]:
@@ -40,6 +42,22 @@ def runs(text: str, language: str) -> tuple[str, str]:
         ("a 1 x N matrix", "a 1 times N matrix"),
         ("the n x n x n grid", "the n times n times n grid"),
         ("2^(n+1)", "2 to the power of (n+1)"),  # #3066
+        # a power after a bracket or a function (#3090)
+        ("(a + b)^2", "(a + b) squared"),
+        ("((a + b)/2)^2", "((a + b) over 2) squared"),
+        ("(1 + x)^3", "(1 + x) cubed"),
+        ("(x + 1)^{10}", "(x + 1) to the power of 10"),
+        ("(n + 1)^\u22121", "(n + 1) to the power of minus 1"),
+        ("f(x)^2", "f(x) squared"),
+        ("[1 \u2212 x]^2", "[1 \u2212 x] squared"),
+        ("sin^2 \u03b8 + cos^2 \u03b8", "sin squared \u03b8 + cos squared \u03b8"),
+        ("sin\u00b2\u03b8", "sin squared \u03b8"),
+        ("sin\u00b2 2x", "sin squared 2x"),
+        ("cos 3x and f(2x)", "cos 3x and f(2x)"),
+        # the sign that the MathML writer puts between letters (#3089)
+        ("a\u2215b", "a over b"),
+        ("(a + b)\u22152", "(a + b) over 2"),
+        ("(\u221a\u03c0)\u22152", "(\u221a\u03c0) over 2"),
     ],
 )
 def test_a_formula_typed_in_plain_text_is_read(printed: str, spoken: str) -> None:
@@ -69,6 +87,11 @@ def test_a_formula_typed_in_plain_text_is_read(printed: str, spoken: str) -> Non
         "and/or",
         "a letter x here",
         "1/x-bar",
+        "(Smith)^2",  # a note's mark, as after "(see above)" and "(2)" (#3090)
+        "(see above)^2",
+        "(2)^3",
+        "[a, b]^2",
+        "(a + b)^2^3",
     ],
 )
 def test_a_sign_with_another_meaning_stays_as_printed(printed: str) -> None:
@@ -91,7 +114,20 @@ def test_a_star_of_a_legend_is_no_product() -> None:
         ("dy/dx", "d y nach d x"),
         ("A^T", "A transponiert"),
         ("5 +/- 2", "5 plus minus 2"),
+        ("(a + b)^2", "(a + b) Quadrat"),  # #3090
+        ("(1 + x)^3", "(1 + x) hoch 3"),
+        ("tan\u00b3 x", "tan hoch 3 x"),
+        ("sin 2x", "sin 2x"),
+        ("a\u2215b", "a durch b"),
     ],
 )
 def test_german_has_its_own_words(printed: str, spoken: str) -> None:
     assert runs(printed, "de") == (spoken, spoken)
+
+
+@pytest.mark.parametrize("piece", ["(a + b)^2 ", ")^2", "(", "sin\u00b2 2x, ", "a\u2215b "])
+def test_many_powers_and_fractions_take_linear_time(piece: str) -> None:
+    def written(size: int) -> str:
+        return piece * (size // len(piece))
+
+    assert_linear(lambda text: plain_maths(text, "en"), written, 5_000)

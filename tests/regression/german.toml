@@ -16381,3 +16381,22 @@ expected = [
     "Es wurde 2 Stunden bei Raumtemperatur gerührt.",
     "Kurse im Wintersemester 2019/20 und Sommersemester 2020 fielen aus.",
 ]
+
+[[case]]
+id = "de-potenz-nach-einer-klammer"
+audit = 0
+issue = 3090
+language = "de"
+goal = "A power after a bracket or a function is read, and \"2x\" after a function is no \"2 mal\" (#3090)"
+blocks = [
+    { kind = "paragraph", text = "Die Formel (a + b)^2 ist alt." },
+    { kind = "paragraph", text = "Es gilt sin^2 θ + cos^2 θ = 1." },
+    { kind = "paragraph", text = "Das Volumen wächst mit (1 + x)^3, und sin 2x bleibt klein." },
+    { kind = "paragraph", text = "Das Verhältnis a∕b ist fest." },
+]
+expected = [
+    "Die Formel (a + b) Quadrat ist alt.",
+    "Es gilt sin Quadrat θ + cos Quadrat θ gleich 1.",
+    "Das Volumen wächst mit (1 + x) hoch 3, und sin 2x bleibt klein.",
+    "Das Verhältnis a durch b ist fest.",
+]
