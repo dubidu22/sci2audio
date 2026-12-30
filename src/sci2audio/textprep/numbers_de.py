@@ -119,6 +119,7 @@ from sci2audio.textprep.notation import (
     unit_starts_at,
     verse_candidates,
 )
+from sci2audio.textprep.plain_maths import typed_powers
 from sci2audio.textprep.prices_de import prices_de
 from sci2audio.textprep.readings import (
     Reading,
@@ -3166,6 +3167,7 @@ def find_numbers_de(
             *measure_ranges(text, "de"),
             *limits(text, "de"),
             *months_of_a_year(text, "de"),
+            *typed_powers(text, "de"),
             *fraction_powers(text, "de", "hoch"),
             *mixed_with_units(text, "de"),
             *_whole_prices(text),

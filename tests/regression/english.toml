@@ -17135,7 +17135,6 @@ expected = [
 ]
 
 [[case]]
-<<<<<<< HEAD
 id = "en-name-after-a-prime-and-a-removed-citation"
 audit = 0
 issue = 3030
@@ -17146,7 +17145,9 @@ blocks = [
 ]
 expected = [
     "We follow R prime Smith here, and O'Neil (2019) there.",
-=======
+]
+
+[[case]]
 id = "en-formulas-typed-in-plain-text"
 audit = 0
 issue = 3038
@@ -17163,7 +17164,6 @@ expected = [
     "With d y by d x equals e to the power of minus x, the 1 over f noise of an m times n matrix A transposed falls by 1 over n at π over 2.",
     "The mean was 5.2 plus or minus 0.3 millimetres (plus or minus SD), plus or minus 5% in all.",
     "HLA-A*02, the x/y plane, S/N, A/2, w/o, 9/e, 1/2n, x^k and a**2/8 stay; 5 * p less than 0.05.",
->>>>>>> 1953d48 (textprep: formulas typed in plain text are said with their signs ("n/2", "2^n", "a * b", "5 +/- 2") (#3038))
 ]
 
 [[case]]

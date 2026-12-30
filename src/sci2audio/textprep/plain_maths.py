@@ -11,7 +11,7 @@ import re
 from collections.abc import Iterator
 
 from sci2audio.textprep.fractions_in_context import fractions_in_context
-from sci2audio.textprep.notation import unit_follows
+from sci2audio.textprep.notation import Candidate, unit_follows
 from sci2audio.textprep.short_forms import ShortForm
 
 _WORDS = {
@@ -61,6 +61,8 @@ _BROKEN_POWER = re.compile(
     r"(?P<power>\^(?P<sign>[\u2212-]?))"
     r"(?P<exponent>\d{1,2}[.,]\d{1,3})(?![\w^*(/:\u00b7\u22c5\u2013-]|[.,]\d)"
 )
+# "2 kg m^-1,5" and "2 m/s^1,5" are one unit
+_UNITS_BEFORE = re.compile(r"\d[ \u00a0]?(?:[^\W\d_]{1,3}[ \u00a0\u00b7\u22c5/])+\Z")
 _FLOW_POWER = re.compile(
     rf"(?<![\w^*.,\\]){_NUMBERS_OF_A_FLOW}(?P<power>\^(?P<sign>[\u2212-]?))"
     r"(?P<exponent>\d)(?![\w^*(/]|[.,]\d)"
@@ -107,14 +109,37 @@ def plain_maths(text: str, language: str) -> list[ShortForm]:
     return kept
 
 
+def typed_powers(text: str, language: str) -> Iterator[Candidate]:
+    """The powers whose exponent is read with its sign ("x**2", "x^0,5"), for the numbers step:
+    the abbreviations step never touches a digit."""
+    if not _ANY_SIGN.search(text):
+        return
+    words, squares = _WORDS[language], _SQUARES[language]
+    found = []
+    for match in _POWER.finditer(text):
+        square = squares.get(match["exponent"]) if match["letter"] and not match["sign"] else None
+        plain = words["power"] + words["minus"] * bool(match["sign"]) + match["exponent"]
+        found.append((*match.span("power"), square or plain))
+    for match in _BROKEN_POWER.finditer(text):
+        whole, comma, broken = match["exponent"].partition(",")
+        if not comma or language != "de":
+            continue  # "0,5" is no number right after "^" on the first run
+        units = _UNITS_BEFORE.search(text, max(0, match.start() - 16), match.start())
+        if not (units and unit_follows(text, units.start() + 1, language)):
+            minus = words["minus"] * bool(match["sign"])
+            said = f"{words['power']}{minus}{whole} Komma {' '.join(broken)}"
+            found.append((match.start("power"), match.end("exponent"), said))
+    for match in _PRODUCT_POWER.finditer(text):
+        if match["power"] == "\u00b3" and "3" not in squares:
+            found.append((*match.span("power"), f"{words['power']}3"))
+    for start, end, said in found:
+        yield Candidate(start, end, said, f'power "{text[start:end]}" read as "{said.strip()}"')
+
+
 def _read(text: str, language: str) -> Iterator[ShortForm]:
     words = _WORDS[language]
     for match in _TIMES.finditer(text):
         yield ShortForm(*match.span(match.lastgroup or 0), words["times"])
-    for match in _POWER.finditer(text):
-        square = _SQUARES[language].get(match["exponent"]) if match["letter"] else None
-        plain = words["power"] + words["minus"] * bool(match["sign"]) + match["exponent"]
-        yield ShortForm(*match.span("power"), plain if match["sign"] or not square else square)
     for match in _LETTER_POWER.finditer(text):
         exponent = match["braced"] or match["paren"] or match["bare"]
         base, letter = match.group()[0], exponent[-1]
@@ -127,15 +152,12 @@ def _read(text: str, language: str) -> Iterator[ShortForm]:
     for pattern in (_BROKEN_POWER, _FLOW_POWER):
         for match in pattern.finditer(text):
             said = words["power"] + words["minus"] * bool(match["sign"])
-            whole, comma, broken = match["exponent"].partition(",")
-            if comma:  # which no step reads right after "^" on the first run
-                said += f"{whole} Komma {' '.join(broken)}"
-            end = match.end("exponent" if comma else "power")
-            yield ShortForm(match.start("power"), end, said)
+            if "," not in match["exponent"]:
+                yield ShortForm(*match.span("power"), said)
     for match in _PRODUCT_POWER.finditer(text):
-        exponent = "2" if match["power"] == "\u00b2" else "3"
-        said = _SQUARES[language].get(exponent, words["power"] + exponent)
-        yield ShortForm(*match.span("power"), said)
+        square = _SQUARES[language].get("2" if match["power"] == "\u00b2" else "3")
+        if square:
+            yield ShortForm(*match.span("power"), square)
     for match in _TRANSPOSE.finditer(text):
         yield ShortForm(*match.span("short"), words["transpose"])
     for match in _OVER_A_NUMBER.finditer(text):

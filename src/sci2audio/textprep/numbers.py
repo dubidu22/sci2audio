@@ -126,6 +126,7 @@ from sci2audio.textprep.numbers_de import (
     unsaid_unit_powers,
     x_read_after,
 )
+from sci2audio.textprep.plain_maths import typed_powers
 from sci2audio.textprep.readings import (
     BlockView,
     Reading,
@@ -709,6 +710,7 @@ def find_numbers(
                 *bracket_ranges(text, RANGE_TO_EN),
                 *measure_ranges(text, language),
                 *limits(text, language),
+                *typed_powers(text, "en"),
                 *fraction_powers(text, "en", words("en").signs["^"]),
                 *list_dots(text, "en"),
                 *mixed_with_units(text, "en"),

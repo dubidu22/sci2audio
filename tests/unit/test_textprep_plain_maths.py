@@ -83,6 +83,10 @@ def test_a_star_of_a_legend_is_no_product() -> None:
     ("printed", "spoken"),
     [
         ("2^n", "2 hoch n"),
+        ("2 und x^0,5", "2 und x hoch 0 Komma 5"),
+        ("2,5x10^3,5", "2 Komma 5 mal 10 hoch 3 Komma 5"),
+        ("2 J m^-1,5", "2 Joule pro Meter hoch 1 Komma 5"),
+        ("E = mc³", "E gleich mc hoch 3"),
         ("n/2", "n durch 2"),
         ("dy/dx", "d y nach d x"),
         ("A^T", "A transponiert"),
