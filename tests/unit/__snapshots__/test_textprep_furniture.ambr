@@ -22,6 +22,7 @@
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[acl2023-hardt-ellipsis]
   dict({
     'abbreviations: accepted': 10,
+    'abbreviations: set-aside': 2,
     'acronyms: accepted': 6,
     'characters: accepted': 80,
     'characters: set-aside': 14,
@@ -40,7 +41,7 @@
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[acl2023-nowak-prefix-probabilities]
   dict({
     'abbreviations: accepted': 46,
-    'abbreviations: set-aside': 1,
+    'abbreviations: set-aside': 2,
     'acronyms: accepted': 43,
     'characters: accepted': 43,
     'characters: set-aside': 44,
@@ -79,7 +80,7 @@
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[arxiv2021-jones-scaling-laws]
   dict({
     'abbreviations: accepted': 18,
-    'abbreviations: set-aside': 5,
+    'abbreviations: set-aside': 28,
     'characters: accepted': 23,
     'characters: set-aside': 13,
     'citations: accepted': 46,
@@ -100,7 +101,7 @@
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[arxiv2024-arsiwalla-qualia-meaning]
   dict({
     'abbreviations: accepted': 15,
-    'abbreviations: set-aside': 1,
+    'abbreviations: set-aside': 36,
     'acronyms: accepted': 1,
     'characters: accepted': 62,
     'characters: set-aside': 27,
@@ -140,6 +141,7 @@
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[arxiv2026-qiu-bilevel]
   dict({
     'abbreviations: accepted': 47,
+    'abbreviations: set-aside': 53,
     'acronyms: accepted': 324,
     'characters: accepted': 94,
     'characters: set-aside': 96,
@@ -158,6 +160,7 @@
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[computo2025-alquier-regmmd]
   dict({
     'abbreviations: accepted': 7,
+    'abbreviations: set-aside': 2,
     'acronyms: accepted': 57,
     'characters: accepted': 426,
     'characters: set-aside': 111,
@@ -193,6 +196,7 @@
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[joss2021-waskom-seaborn]
   dict({
     'abbreviations: accepted': 1,
+    'abbreviations: set-aside': 1,
     'characters: accepted': 11,
     'citations: accepted': 10,
     'code: accepted': 1,
