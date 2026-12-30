@@ -1880,12 +1880,21 @@ def _range_to_fraction(text: str, end: int) -> bool:
     )
 
 
+# "RSVP by 5/12": a day, whichever of the two is the month (#3107)
+_DUE_BY = re.compile(
+    r"\b(?:RSVP|[Rr]espond|[Rr]eply|[Dd]ue|[Ss]ubmit\w*|[Rr]egister|[Aa]pply|[Pp]ay|[Rr]eturn|[Dd]eadline)"
+    r"(?:\s(?:by|on|before|until)|:|\sis)\s\Z"
+)
+
+
 def _fractions(text: str) -> list[Candidate]:
     found = []
     for match in _FRACTION.finditer(text):
         n, d = int(match["n"]), int(match["d"])
         if n > d or d == 0:
             continue  # "24/7", "3/2": no reading that is right everywhere
+        if _DUE_BY.search(text, max(0, match.start() - 24), match.start()):
+            continue
         start = match.start("n") + len(match["n"])
         if d == n + 1 and slash_labels(text, match.start(), "en"):
             words = " and "

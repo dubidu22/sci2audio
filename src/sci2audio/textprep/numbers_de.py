@@ -1578,6 +1578,11 @@ _ON_A_WEEKDAY = re.compile(
 )
 
 
+# "im 1. Jh. v. Chr. und 2. Jh. n. Chr.": the second takes the case of the first (#3107)
+_CENTURY_AND = re.compile(
+    r"(?<![\w.,])\d{1,2}\.\sJ(?:h\.|ahrhundert)\s(?:(?:[vn]\.\s?Chr\.|(?:vor|nach)\sChristus)\s)?"
+    r"(?:und|oder|bis)\s\Z"
+)
 # "a. d. 12. Jh.": "aus dem" (#2954)
 _OUT_OF_THE = re.compile(r"(?<![\w.])a\.\s?d\.\s\Z")
 
@@ -1585,6 +1590,8 @@ _OUT_OF_THE = re.compile(r"(?<![\w.])a\.\s?d\.\s\Z")
 def _ending(text: str, start: int, *, day: bool = False) -> str | None:
     """The ending an ordinal at `start` takes from the word before it, if one decides it."""
     before = _before_read(text, start)
+    if first := _CENTURY_AND.search(before):
+        return _ending(before, first.start())
     if day and _RANGE_DASH_BEFORE.search(before):
         return "en"  # "1.3.2020–11.3.2020": the dash is read "bis", as in "bis 11.3.2020"
     if day and (first := _DATE_AND.search(before)):
@@ -2559,7 +2566,13 @@ _TIME_AHEAD = re.compile(
     # "8:30\u201310 Uhr": the second may be a full hour (#2950)
     + r"(?:[01]?\d|2[0-4])(?:[:.][0-5]\d)?\s+Uhr\b"
 )
-_TIME_BEFORE = re.compile(r"\b(?:um|ab|gegen|von|bis|zwischen|seit|und)\s+\Z", re.IGNORECASE)
+_TIME_BEFORE = re.compile(
+    r"\b(?:um|ab|gegen|von|bis|zwischen|seit|und)\s+\Z"
+    # "ab FRA 10:50" (#3107)
+    r"|\b(?:ab|an|von|nach|abflug|ankunft|abfahrt)\s(?-i:[A-Z]{3})\s\Z"
+    r"|\b(?:(?-i:HW|NW)|hochwasser|niedrigwasser|sonnenaufgang|sonnenuntergang):?\s\Z",
+    re.IGNORECASE,
+)
 
 
 # a letter power after the number: "1/5 m⁶" is left as printed, since "m⁶" after "5 " is

@@ -18724,3 +18724,38 @@ expected = [
     "The rate was 10 kilograms per metre there.",
     "A 3-D model of a T-cell stands.",
 ]
+
+[[case]]
+id = "tides-dates-odds-and-trucks"
+audit = 0
+issue = 3107
+language = "en"
+goal = "A time after 'HW' or 'LW' is no ratio, a date after 'RSVP by' no share, a '4x4 truck' four by four; pints, betting odds, a reign and a note after pages are read"
+blocks = [
+    { kind = "paragraph", text = "Tide: HW 06:12 (4.8 m), LW 12:30 (0.9 m)." },
+    { kind = "paragraph", text = "RSVP by 5/12 to J. Smith." },
+    { kind = "paragraph", text = "He drove a 4x4 truck there." },
+    { kind = "paragraph", text = "Temp. in °F = °C × 9/5 + 32." },
+    { kind = "paragraph", text = "The verb be, 3sg pres. ind." },
+    { kind = "paragraph", text = "The recipe needs 1/2 pt. cream." },
+    { kind = "paragraph", text = "The odds were 5/2 against." },
+    { kind = "paragraph", text = "Rev. grew 12% y/y." },
+    { kind = "paragraph", text = "Louis XIV r. 1643–1715." },
+    { kind = "paragraph", text = "See pp. 23 f., n. 4." },
+    { kind = "paragraph", text = "The 4x4 matrix is full." },
+    { kind = "paragraph", text = "Rev. Brown spoke by 5/12 of the vote." },
+]
+expected = [
+    "Tide: high water 06:12 (4.8 metres), low water 12:30 (0.9 metres).",
+    "RSVP by 5/12 to J. Smith.",
+    "He drove a 4 by 4 truck there.",
+    "Temperature in degrees Fahrenheit equals degrees Celsius times 9/5 + 32.",
+    "The verb be, third person singular present indicative.",
+    "The recipe needs 1 half pint cream.",
+    "The odds were 5 to 2 against.",
+    "Revenue grew 12% year over year.",
+    "Louis the Fourteenth reigned 1643 to 1715.",
+    "See pages 23 and following, note 4.",
+    "The 4 times 4 matrix is full.",
+    "Reverend Brown spoke by 5 out of 12 of the vote.",
+]

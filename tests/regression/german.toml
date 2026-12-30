@@ -16662,3 +16662,36 @@ expected = [
     "Die Tafeln (a-c) zeigen es.",
     "Er übt 2x - 3x pro Woche.",
 ]
+
+[[case]]
+id = "de-flugzeiten-gezeiten-und-jahrhunderte"
+audit = 0
+issue = 3107
+language = "de"
+goal = "Eine Zeit nach 'ab FRA' ist kein Verhältnis, 'Lat. aqua > span. agua' eine Wortgeschichte, und das zweite Jahrhundert folgt dem Fall des ersten; dazu Gezeiten, Laufzeiten, Apparat, 'U. A. w. g.' und Wohnungskürzel"
+blocks = [
+    { kind = "paragraph", text = "Flug LH 400 ab FRA 10:50, an JFK 13:25." },
+    { kind = "paragraph", text = "Lat. aqua > span. agua, frz. eau." },
+    { kind = "paragraph", text = "Im 1. Jh. v. Chr. und 2. Jh. n. Chr. entstand es." },
+    { kind = "paragraph", text = "Er lief 1500 m in 3:38,2 min." },
+    { kind = "paragraph", text = "HW 06:12 Uhr (4,8 m), NW 12:30 Uhr (0,9 m)." },
+    { kind = "paragraph", text = "Tel. +49 30 123456, App. 12." },
+    { kind = "paragraph", text = "U. A. w. g. bis 5.12. an J. Schmidt jun." },
+    { kind = "paragraph", text = "3-Zi.-Whg., 78 m², EG, Blk., ab 1.3." },
+    { kind = "paragraph", text = "Die Sperre liegt bei km 12,5." },
+    { kind = "paragraph", text = "NW 12:30, Sonnenaufgang 6:14." },
+    { kind = "paragraph", text = "Im 3. Jh. und 4. Jh. war das so." },
+]
+expected = [
+    "Flug LH 400 ab FRA 10 Uhr 50, an JFK 13 Uhr 25.",
+    "Lateinisch aqua wird zu spanisch agua, französisch eau.",
+    "Im ersten Jahrhundert vor Christus und zweiten Jahrhundert nach Christus entstand es.",
+    "Er lief 1500 Meter in 3 Minuten 38 Komma 2 Sekunden.",
+    "Hochwasser 6 Uhr 12 (4 Komma 8 Meter), Niedrigwasser 12 Uhr 30 (0 Komma 9 Meter).",
+    "Telefon +49 30 123456, Apparat 12.",
+    "Um Antwort wird gebeten bis fünften Dezember an J. Schmidt junior.",
+    "3-Zimmer-Wohnung, 78 Quadratmeter, Erdgeschoss, Balkon, ab 1.3.",
+    "Die Sperre liegt bei Kilometer 12 Komma 5.",
+    "Niedrigwasser 12 Uhr 30, Sonnenaufgang 6 Uhr 14.",
+    "Im dritten Jahrhundert und vierten Jahrhundert war das so.",
+]

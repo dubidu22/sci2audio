@@ -266,6 +266,36 @@ _TO_PAY = r"[^;\n]{0,40}\b(?:due|paid|unpaid|overdue|payable|billed|payment)\b"
 _LATER = r"(?:Cir|Sess|Dist|Dep|ed|ser|Div|Cong|Inf|Cav|Regt|Ave|St)\."
 _COURT = r"\d(?:st|nd|rd|th|d)\s"
 CERTAIN_ENGLISH: tuple[Rule, ...] = (
+    # tides, a pint, an income statement, a reign and a formula of degrees (#3107)
+    (re.compile(r"(?<!\w)(?P<short>HW)(?=:?\s\d\d?:\d\d(?!\d))"), "high water"),
+    (re.compile(r"(?<!\w)(?P<short>LW)(?=:?\s\d\d?:\d\d(?!\d))"), "low water"),
+    (re.compile(r"(?<![\d.,/])1(?:/2|\shalf)\s(?P<short>pt\.)(?=\s[a-z(]|[,;)])"), "pint"),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>Rev\.)(?=\s(?:grew|rose|fell|was|were|declined|increased|decreased|growth|up|down|of\s[$\u20ac\u00a3])(?!\w))"
+        ),
+        "Revenue",
+    ),
+    (
+        re.compile(
+            r"\b(?:[IVX]{1,6}|the\s[A-Z][a-z]+)\s(?P<short>r\.)(?=\s\d{3,4}[\u2013-]\d{2,4})"
+        ),
+        "reigned",
+    ),
+    (re.compile(r"\bpp?\.\s\d+\sff?\.,\s(?P<short>n\.)(?=\s\d)"), "note"),
+    (re.compile(r"\bpages?\s\d+\sand\sfollowing,\s(?P<short>n\.)(?=\s\d)"), "note"),
+    (
+        re.compile(r"\u00b0[CF]\s(?P<short>=)(?=\s(?:\(?\d[\d.]*\s?[\u00d7*]\s)?\(?\u00b0[CF])"),
+        "equals",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>3\s?sg)(?=\s(?:pres|past|pret|perf|fut|aor|impf|ind)\b)"),
+        "third person singular",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>3\s?pl)(?=\s(?:pres|past|pret|perf|fut|aor|impf|ind)\b)"),
+        "third person plural",
+    ),
     # "TID x 10 d": how often a dose is taken, before how long (#3104)
     *(
         (
@@ -590,6 +620,26 @@ _NOMINATIVE = (
     r"\s(?:auch\s|hier\s|nun\s)?der\s"
 )
 CERTAIN_GERMAN: tuple[Rule, ...] = (
+    # tides, an extension, an invitation and a flat (#3107)
+    (re.compile(r"(?<!\w)(?P<short>HW)(?=:?\s\d\d?:\d\d(?!\d))"), "Hochwasser"),
+    (re.compile(r"(?<!\w)(?P<short>NW)(?=:?\s\d\d?:\d\d(?!\d))"), "Niedrigwasser"),
+    (re.compile(r"\b(?:Tel\.|Telefon)[^.\n]{4,30},\s(?P<short>App\.)(?=\s\d)"), "Apparat"),
+    (re.compile(r"(?<![\w.])(?P<short>U\.\s?A\.\s?w\.\s?g\.)(?!\w)"), "Um Antwort wird gebeten"),
+    (re.compile(r"(?<![\w.])(?P<short>u\.\s?A\.\s?w\.\s?g\.)(?!\w)"), "um Antwort wird gebeten"),
+    (
+        re.compile(
+            r"\b[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df-]+\s(?P<short>jun)(?=\.\s*\Z)"
+        ),
+        "junior",
+    ),
+    (re.compile(r"(?:(?<=\d\sm\u00b2,\s)|(?<=Quadratmeter,\s))(?P<short>EG)(?!\w)"), "Erdgeschoss"),
+    (
+        re.compile(
+            r"\b(?:EG|OG|DG|Erdgeschoss|Obergeschoss|Zi\.|Zimmer),\s(?P<short>Blk\.)(?=[,;)]|\s[a-z])"
+        ),
+        "Balkon",
+    ),
+    (re.compile(r"\b(?:bei|ab|bis|nach|von|am)\s(?P<short>km)(?=\s\d)"), "Kilometer"),
     # a station, a lecture, a match, a practice and a meal (#3104)
     (
         re.compile(

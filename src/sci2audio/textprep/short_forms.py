@@ -2275,8 +2275,12 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"(?<=\b[Tt]he\s)(?P<short>m\.\s?p\.)(?=\s[a-z\d])"), "melting point"),
     (re.compile(r"(?<=\b[Tt]he\s)(?P<short>b\.\s?p\.)(?=\s[a-z\d])"), "boiling point"),
     (
-        re.compile(r"(?<![\w.])(?P<short>[Tt]emp\.)(?=\s(?:of|was|is|were|at|range|in)(?!\w))"),
+        re.compile(r"(?<![\w.])(?P<short>temp\.)(?=\s(?:of|was|is|were|at|range|in)(?!\w))"),
         "temperature",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>Temp\.)(?=\s(?:of|was|is|were|at|range|in)(?!\w))"),
+        "Temperature",
     ),
     # a mountain, a street, a country's people, a founding year (#2785)
     (re.compile(r"(?<![\w.])(?P<short>Mt\.\s)(?=[A-Z][a-z])"), "Mount "),

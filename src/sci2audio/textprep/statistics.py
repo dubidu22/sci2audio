@@ -827,7 +827,7 @@ _BECOMES = {
 _STARRED_FORM = re.compile(r"(?<![\w*])\*[^\W\d_][^\s*<>\d]+\s?\Z")
 _A_WORD = re.compile(r"\s?\*?[^\W\d_]{2}")
 _LANGUAGE_NAMED = re.compile(
-    r"\s?(?:(?:Lat|Eng|Gk|Skt|Ger|Fr|Goth|Gmc|Sp|Ital|lat|griech|dt|frz|engl|got|ahd|mhd|nhd|idg|germ)\."
+    r"\s?(?:(?:Lat|Eng|Gk|Skt|Ger|Fr|Goth|Gmc|Sp|Ital|lat|griech|dt|frz|engl|got|ahd|mhd|nhd|idg|germ|span|ital|port|rum|kat)\."
     r"|PIE|PGmc|OE|ME|OHG|MHG|OFr|VL|(?:Old|Middle|Proto|Vulgar)[ -][A-Z]\w+|Latin|Greek|\*)"
     r"[ \u00a0]?\*?[^\W\d_]"
 )

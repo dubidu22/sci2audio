@@ -427,7 +427,8 @@ _RACE_WORDS = (
 )
 _RACE = re.compile(
     rf"{_RACE_WORDS}[^.;:!?]{{0,50}}(?<!\w)"
-    r"(?P<m>\d{1,2})(?P<colon>:)(?P<s>[0-5]\d)[.,](?P<rest>\d{1,2})(?![\w:/]|[.,]\d|\s?(?:min|h|s)(?!\w))"
+    r"(?P<m>\d{1,2})(?P<colon>:)(?P<s>[0-5]\d)[.,](?P<rest>\d{1,2})(?![\w:/]|[.,]\d|\s?(?:h|s)(?!\w))"
+    r"(?P<unit>\s?min(?!\w))?"
 )
 
 
@@ -464,12 +465,18 @@ def _race_times(text: str, language: str) -> Iterator[Candidate]:
         one, many = _RUNNING_WORDS[language][1]
         said = one if match["m"] == "1" else many
         end = match.end("colon")
-        if match["s"][0] == "0":  # "1:01.25" is "1 minute 1.25"
-            end += 1
+        if match["unit"]:  # "in 3:38,2 min" (#3107)
+            yield Candidate(
+                *match.span("unit"), f" {_RUNNING_WORDS[language][2][1]}", "a race time"
+            )
+        if match["s"][0] == "0" or (
+            match["unit"] and language == "de"
+        ):  # "1:01.25" is "1 minute 1.25"
+            end += match["s"][0] == "0"
             if language == "de":  # which no other rule reads right after the colon
                 seconds = f"{int(match['s'])} Komma {' '.join(match['rest'])}"
-                end, said = match.end(), f"{said} {seconds}"
-        after = "" if end == match.end() else " "
+                end, said = match.end("rest"), f"{said} {seconds}"
+        after = "" if end == match.end("rest") else " "
         yield Candidate(match.start("colon"), end, f" {said}{after}", "a race time")
     yield from _paces(text, language)
     for match in _RACE_IN.finditer(text):
