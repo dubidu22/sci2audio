@@ -125,6 +125,7 @@ from sci2audio.textprep.numeral_nouns import named_by_custom, numbered_names, nu
 from sci2audio.textprep.paired_amounts import paired_amounts
 from sci2audio.textprep.plain_maths import typed_powers
 from sci2audio.textprep.prices_de import prices_de
+from sci2audio.textprep.quantities_de import francs_before
 from sci2audio.textprep.raised_powers import closed_powers
 from sci2audio.textprep.readings import (
     Reading,
@@ -3229,6 +3230,7 @@ def find_numbers_de(
             *mixed_with_units(text, "de"),
             *_whole_prices(text),
             *prices_de(text),
+            *francs_before(text),
             *signs_read(text),
             *primes_read(text, "de"),
             *running_times(text, "de"),

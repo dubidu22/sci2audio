@@ -19,6 +19,7 @@ from sci2audio.textprep.declension import declined
 from sci2audio.textprep.fraction_units import IN_A_BOWL
 from sci2audio.textprep.notation import roman_value
 from sci2audio.textprep.printed_ways import printed_ways, without_spaces
+from sci2audio.textprep.quantities_de import quantities_de
 from sci2audio.textprep.verses import verses
 from sci2audio.textprep.wordlists import units
 
@@ -5476,6 +5477,7 @@ def certain_forms(text: str, language: str) -> Iterator[ShortForm]:
         ]
         yield from _apart(ancient)
     if language == "de":
+        yield from _apart([ShortForm(*quantity) for quantity in quantities_de(text)])
         not_significant = (match.span("short") for match in _NOT_SIGNIFICANT.finditer(text))
         found = [
             ShortForm(start, end, declined("nicht signifikante", text, start, end - 1) + " ")

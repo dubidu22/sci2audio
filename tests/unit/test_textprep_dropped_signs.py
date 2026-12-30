@@ -18,7 +18,7 @@ def _said(text: str, language: str) -> str:
 
 _ENGLISH = [
     # the degree as LaTeX prints it
-    ("at 30\u25e6 C and 90\u25e6", "at 30 degrees C and 90 degrees"),
+    ("at 30\u25e6 C and 90\u25e6", "at 30 degrees Celsius and 90 degrees"),
     ("held at 30 \u25e6C", "held at 30 degrees Celsius"),
     ("an angle of 45\u2218 here", "an angle of 45 degrees here"),
     ("30\u00b0 = \u03c0/6", "30 degrees equals \u03c0 over 6"),
@@ -65,7 +65,7 @@ _ENGLISH = [
     ("both k\u2225 and q\u2225 are", "both k parallel and q parallel are"),
 ]
 _GERMAN = [
-    ("bei 30\u25e6 C und 30 \u25e6C", "bei 30 Grad C und 30 Grad Celsius"),
+    ("bei 30\u25e6 C und 30 \u25e6C", "bei 30 Grad Celsius und 30 Grad Celsius"),
     ("\u0393 \u22a2 \u03c6 und M \u22a8 \u03c6", "\u0393 beweist \u03c6 und M erf\u00fcllt \u03c6"),
     ("A \u2216 B und A \u2283 B", "A ohne B und A Obermenge von B"),
     ("g \u2225 h und g \u22a5 h", "g parallel zu h und g senkrecht zu h"),

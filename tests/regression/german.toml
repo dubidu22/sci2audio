@@ -6732,7 +6732,7 @@ expected = [
     "Es waren 5 Quadratmeter und 1234 t.",
     "m Quadrat t 1234 t",
     "Es wog 1234 t, seit 1234 t mehr.",
-    "Die Halbwertszeit ist 1234 a und die Datei 1234 kB groß.",
+    "Die Halbwertszeit ist 1234 Jahre und die Datei 1234 kB groß.",
     "Es waren 5 Quadratmeter und 1234 Kilogramm.",
     "Erst 12 hundert 34 tat er es.",
 ]
@@ -11227,7 +11227,7 @@ blocks = [
 expected = [
     '''Es liegt bei 52 Grad 31 Minuten Nord, 13 Grad 24 Minuten Ost und 52 Komma 5 Grad Nord.''',
     '''Das Netz hat 110/230 Volt, 50/60 Hertz und 100 Megabit pro Sekunde.''',
-    '''Bei 20 Grad C blieb 3 Viertel der Probe.''',
+    '''Bei 20 Grad Celsius blieb 3 Viertel der Probe.''',
 ]
 
 [[case]]
@@ -15288,7 +15288,7 @@ expected = [
     "Die Proben von Station 14 wurden datiert, die Stat. nicht. Die Klinik öffnet Montag und Donnerstag und Dienstag, Mittwoch und Freitag, nicht So/Woche.",
     "Die Gabe erfolgte 2 mal pro Woche über 6 Wochen. Die Tabletten wurden 1 mal wöchentlich gegeben, 2 Tabletten am Abend.",
     "Die Takte 12 bis 16 wiederholen das Thema (Takt 5 bis 8). Der Ton Gis 4 ist zu hoch, Fis und Es sind es nicht, X♭ auch.",
-    "König Ludwig der Zweite ließ das Schloss bauen, Königin Luise starb früh, und Kaiser Karl der Fünfte dankte ab. Er wog 80 Kg. Danach nahm er ab.",
+    "König Ludwig der Zweite ließ das Schloss bauen, Königin Luise starb früh, und Kaiser Karl der Fünfte dankte ab. Er wog 80 Kilogramm. Danach nahm er ab.",
     "Die Kette hatte 12 Fäden pro Zentimeter, der Schuss 10 Fäden pro Zentimeter.",
     "Kaiser Franz Joseph der Erste regierte. Ein 27 Zoll-Monitor stand dort, und er sagte \"Raum 12\" -Ende.",
 ]
@@ -16063,4 +16063,48 @@ expected = [
     "Der zweite Akt ist kurz, und der zwölfte Zivilsenat entschied.",
     "Verbrennungen zweiten Grades und eine Umwandlung zweiter Ordnung kommen vor.",
     "Kupfer(2)-sulfat ist blau.",
+]
+
+[[case]]
+id = "de-mengen-mit-punkt"
+audit = 0
+issue = 3067
+language = "de"
+goal = "German quantities shortened with a full stop are said in words, without a stray stop (#3067)"
+blocks = [
+    { kind = "paragraph", text = "Er bekam 5 J. Haft und hatte 4 J. Berufserfahrung." },
+    { kind = "paragraph", text = "Man nehme 2 Pfd. Mehl, 1 Pfd. Butter und 3 EL. Öl." },
+    { kind = "paragraph", text = "Sie siegten mit 2 Pkt. Vorsprung und brauchten 3 Dtzd. Eier." },
+    { kind = "paragraph", text = "Er zahlte 5 Thlr. und 10 Gr. dafür, später 3 Mk. 50 Pf. im Laden." },
+    { kind = "paragraph", text = "Er zahlte 20 Fr. Eintritt und eine Busse von 100 Fr. für das Auto." },
+    { kind = "paragraph", text = "Das Heft kostet Fr. 3.50 im Laden." },
+    { kind = "paragraph", text = "Um 12 Fr. Meier anrufen." },
+    { kind = "paragraph", text = "Er kaufte 5 Ztr. Danach fuhr er." },
+]
+expected = [
+    "Er bekam 5 Jahre Haft und hatte 4 Jahre Berufserfahrung.",
+    "Man nehme 2 Pfund Mehl, 1 Pfund Butter und 3 Esslöffel Öl.",
+    "Sie siegten mit 2 Punkten Vorsprung und brauchten 3 Dutzend Eier.",
+    "Er zahlte 5 Taler und 10 Groschen dafür, später 3 Mark 50 Pfennig im Laden.",
+    "Er zahlte 20 Franken Eintritt und eine Busse von 100 Franken für das Auto.",
+    "Das Heft kostet 3 Franken 50 im Laden.",
+    "Um 12 Frau Meier anrufen.",
+    "Er kaufte 5 Zentner. Danach fuhr er.",
+]
+
+[[case]]
+id = "de-gewinde-grad-und-halbwertszeit"
+audit = 0
+issue = 3067
+language = "de"
+goal = "A thread's pitch, a degree sign apart from its letter and the years of a half-life (#3067)"
+blocks = [
+    { kind = "paragraph", text = "Die Schraube M8 x 1,25 passt." },
+    { kind = "paragraph", text = "Es ist 30° C warm." },
+    { kind = "paragraph", text = "Die Halbwertszeit beträgt 5,27 a." },
+]
+expected = [
+    "Die Schraube M8 mal 1 Komma 2 5 passt.",
+    "Es ist 30 Grad Celsius warm.",
+    "Die Halbwertszeit beträgt 5 Komma 2 7 Jahre.",
 ]

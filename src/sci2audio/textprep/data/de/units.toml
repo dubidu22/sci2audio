@@ -813,13 +813,13 @@ plural = "Kelvin"
 gender = "n"
 
 [[unit]]
-printed = ["°C", "℃", "˚C", "ºC", "◦C", "∘C"]
+printed = ["°C", "℃", "˚C", "ºC", "◦C", "∘C", "° C", "º C", "◦ C"]
 singular = "Grad Celsius"
 plural = "Grad Celsius"
 gender = "m"
 
 [[unit]]
-printed = ["°F", "℉", "˚F", "ºF", "◦F", "∘F"]
+printed = ["°F", "℉", "˚F", "ºF", "◦F", "∘F", "° F", "º F", "◦ F"]
 singular = "Grad Fahrenheit"
 plural = "Grad Fahrenheit"
 gender = "m"

@@ -121,6 +121,7 @@ from sci2audio.textprep.notation import (
     slanted_letter,
     upright,
 )
+from sci2audio.textprep.quantities_de import FILLED, YEARS_SPENT
 from sci2audio.textprep.readings import (
     BlockView,
     Reading,
@@ -1353,7 +1354,13 @@ def _compiled(language: str) -> _Table | None:
         return None
     by_form = {form: unit for unit in listed.units for form in unit.printed}
     forms = sorted(by_form, key=len, reverse=True)
-    pattern = re.compile("|".join(map(re.escape, forms)))
+    # "a 90\u00b0 C\u2013H angle": a bond, no degrees Celsius (#3067)
+    pattern = re.compile(
+        "|".join(
+            re.escape(form) + (r"(?![\u2013\u2014=-][A-Z])" if form[1:2] == " " else "")
+            for form in forms
+        )
+    )
     magnitudes = sorted(listed.magnitudes, key=len, reverse=True)
     magnitude = re.compile("|".join(map(re.escape, magnitudes)) or r"(?!)")
     number = _NUMBER_DECIMAL_COMMA if listed.decimal == "," else _NUMBER
@@ -1742,13 +1749,7 @@ _DATIVE_BEFORE = re.compile(
 # "mit 60 fps": the one unit whose plural takes an "n" there (#3028)
 _FRAMES = re.compile(r"fps(?!\w)")
 # "nach 30 J. Krieg": what filled the years, where no new sentence starts (#2947)
-_YEARS_FILLED = re.compile(
-    r"J\.(?=\s(?!(?:Der|Die|Das|Dem|Den|Des|Er|Sie|Es|Wir|Ich|Man|Dann|Danach|Dort|Da|Dabei|Damit|Hier"
-    r"|In|Im|Am|An|Auf|Ein|Eine|Einen|Einem|Einer|Auch|Doch|Und|Aber|Als|Nach|Von|Vom|Mit|F\u00fcr|Bei"
-    r"|Beim|Seit|Sein|Seine|Ihr|Ihre|Diese[rsnm]?|Alle|Wenn|Weil|So|Nun|Heute|Sp\u00e4ter|Zu|Zum|Zur|Um"
-    r"|Bis|Ab|Aus|Unter|\u00dcber|Vor|Zwischen|W\u00e4hrend|Dieses|Jede[rsnm]?|Beide|Nur|Kein\w*|Insgesamt)"
-    r"(?!\w))[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df]+(?!\w|\s(?:ist|sind|war|waren|wurden?|haben|hatten?)(?!\w)))"
-)
+_YEARS_FILLED = re.compile(rf"J\.(?={FILLED})")
 
 
 # "5;11 J.": years and months, which the abbreviations step reads (#2986)
@@ -1810,8 +1811,12 @@ def _years_after(
     if aged is None and re.fullmatch(r"\d{1,2}(?:,\d+)?", number.group()):
         aged = _AGE_LIKELY.search(text, max(0, number.start() - 24), number.start())
         aged = None if _ENERGY.search(text, max(0, number.start() - 64), start + 16) else aged
-    years = _YEARS_DE.match(text, start) or (
-        aged and (_YEARS_FILLED.match(text, start) or re.compile(r"J(?=\.)").match(text, start))
+    years = (
+        _YEARS_DE.match(text, start)
+        or YEARS_SPENT.match(text, start)
+        or (
+            aged and (_YEARS_FILLED.match(text, start) or re.compile(r"J(?=\.)").match(text, start))
+        )
     )
     if not years:
         return None

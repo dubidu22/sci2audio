@@ -13258,7 +13258,7 @@ expected = [
     '''He is 6 feet 2 inches tall, or 6 feet 2 inches tall, with a 3.5 inch disk 5 inches long.''',
     '''It lies at 52 degrees 31 minutes north, 13 degrees 24 minutes east, near 52.5 degrees north and 1 degree 1 minute south.''',
     '''The line has 10 gigabits per second or 100 megabits per second for 1920 by 1080 pixels.''',
-    '''He said "in 1995" that f prime (x) at 20 degrees C and the 45 degrees N-terminal stay.''',
+    '''He said "in 1995" that f prime (x) at 20 degrees Celsius and the 45 degrees N-terminal stay.''',
 ]
 
 [[case]]
@@ -17942,7 +17942,7 @@ expected = [
     "The homework is due Wednesday, October 5 at 11:59 pm.",
     "K1, p2tog, repeat from * to end (24 stitches).",
     "Cast on 40 stitches with 4 millimetre needles; work in stocking stitch for 10 centimetres.",
-    "Torque to 25 newton metres (18 foot-pounds); use grade 8.8 bolts, M10 times 1.5.",
+    "Torque to 25 newton metres (18 foot-pounds); use grade 8.8 bolts, M10 by 1.5.",
     "The ship (LOA 120 metres, beam 18 metres, 5,200 GT) left at 0600 Zulu.",
     "The bill (H.R. 1234, 117th Congress) passed 218 to 212 on 5/4/2023.",
     "The museum (established 1870; admission $12, seniors $8, under 12 free) is open daily.",
@@ -18057,4 +18057,21 @@ expected = [
     "Apollo 11 landed, Saturn 5 flew, and Super Bowl 54 was played.",
     "Copper(2) sulfate and Fe(3) oxide are salts.",
     "The Act I cited, factor V and group X stay, and so does case XXX.",
+]
+
+[[case]]
+id = "threads-degrees-and-half-lives"
+audit = 0
+issue = 3067
+language = "en"
+goal = "A thread's pitch, a degree sign apart from its letter and the years of a half-life (#3067)"
+blocks = [
+    { kind = "paragraph", text = "Use an M8 x 1.25 bolt or an M10 × 1.5 thread." },
+    { kind = "paragraph", text = "It is 30° C today and 98.6 ° F there, and a 90° C–H angle is bent." },
+    { kind = "paragraph", text = "The half-life is 5.27 y, and another half-life of 30.2 a is long." },
+]
+expected = [
+    "Use an M8 by 1.25 bolt or an M10 by 1.5 thread.",
+    "It is 30 degrees Celsius today and 98.6 degrees Fahrenheit there, and a 90 degree C–H angle is bent.",
+    "The half-life is 5.27 years, and another half-life of 30.2 years is long.",
 ]
