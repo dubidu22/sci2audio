@@ -94,3 +94,10 @@ def test_a_star_left_by_a_citation_and_a_marked_exponent_read_the_same_twice(
     printed: str, said: str
 ) -> None:
     assert _both_runs(printed, "en") == (said, said)
+
+
+def test_many_finds_in_one_block_take_linear_time() -> None:
+    """The later German rules were compared with every find before them, one by one (#3084)."""
+    assert_linear(
+        lambda text: list(short_forms(text, "de")), lambda n: ("1 U, 2 M re, " * n)[:n], 40_000
+    )
