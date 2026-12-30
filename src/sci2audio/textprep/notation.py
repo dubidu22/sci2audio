@@ -845,7 +845,8 @@ _FRACTION_SIGNS = {
     "\u2154": (2, 3),
 }
 _MIXED = re.compile(
-    r"(?<![\w.,/:^\u2013\u2212-])(?<!\d )(?<!\d hundert )(?P<whole>[1-9]\d?)"
+    # after the colon of a ratio, which is read "to" ("1:1 \u00bc"), but after no other
+    r"(?<![\w.,/^\u2013\u2212-])(?<!(?<!\d):)(?<!\d )(?<!\d hundert )(?P<whole>[1-9]\d?)"
     rf"(?:[ \u00a0]?(?P<sign>[{''.join(_FRACTION_SIGNS)}])|[ \u00a0](?P<n>[1-7])/(?P<d>[2348]))"
     # before a hyphen in "2 1/2-year-old", "2\u00bd-j\u00e4hrig" (#2898)
     r"(?![\w/:\u207a\u207b^]|-(?!(?:year|month|week|day|hour|minute|mile|inch|foot|fold)(?!\w)"

@@ -404,7 +404,8 @@ _DATES_JOINED = re.compile(_DATE_JOIN + r"|\s+")
 # a number right before a slash date: the rules read what it ends ("1/2" as "1 out of 2")
 # otherwise before a number than before a word, so whether the date reads would depend on
 # the run; in figures on both runs, it keeps the date as printed
-_NUMBER_BEFORE_DATE = re.compile(r"\d\s+\Z")
+# but a typed power is read in words before it ("x^2 03/02/2019")
+_NUMBER_BEFORE_DATE = re.compile(r"(?<!\w\^)\d\s+\Z")
 
 # --- N10 grouped digits ----------------------------------------------------------------------
 _GROUPED = re.compile(

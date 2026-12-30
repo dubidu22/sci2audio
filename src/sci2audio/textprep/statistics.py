@@ -1354,7 +1354,8 @@ def _operand_before_arrow(
         return word_stop is False or _LINE_BREAKS.isdisjoint(plain[left:start])
     if not left or not _LINE_BREAKS.isdisjoint(plain[left:start]):
         return False
-    return bool(_LEFT_OF_ARROW.match(plain, left - 1))
+    # "A\u2217=>A": the star is read as a word, which a second run sees there
+    return bool(_LEFT_OF_ARROW.match(plain, left - 1)) or ends_marked_symbol(plain, left)
 
 
 def _read_abbreviation_before(

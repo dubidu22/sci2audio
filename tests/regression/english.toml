@@ -18075,3 +18075,16 @@ expected = [
     "It is 30 degrees Celsius today and 98.6 degrees Fahrenheit there, and a 90 degree C–H angle is bent.",
     "The half-life is 5.27 years, and another half-life of 30.2 years is long.",
 ]
+
+[[case]]
+id = "ratios-with-a-fraction-and-a-star-before-an-arrow"
+audit = 0
+issue = 3066
+language = "en"
+goal = "A mixed number after a ratio and an arrow after a star read the same on a second run (#3066)"
+blocks = [
+    { kind = "paragraph", text = "Mix them 1:1 ¼ and note that A∗=>B." },
+]
+expected = [
+    "Mix them 1 to 1 and a quarter and note that A star implies B.",
+]
