@@ -1,8 +1,7 @@
 """Signs of a formula inside a sentence that the voices drop or misread (#3051)."""
 
-import time
-
 import pytest
+from linear_time import assert_linear
 
 from sci2audio.core import BlockKind
 from sci2audio.testing import make_document, rebuilt_from_script
@@ -174,17 +173,11 @@ def test_a_second_run_changes_nothing(language: str) -> None:
     ],
 )
 def test_the_rules_take_time_in_step_with_the_length(piece: str) -> None:
-    def seconds(length: int) -> float:
-        text = piece * (length // len(piece))
-        best = float("inf")
-        for _ in range(3):
-            start = time.perf_counter()
-            inline_maths(text, "en")
-            list(numbered_maths(text, "en"))
-            best = min(best, time.perf_counter() - start)
-        return best
+    def run(text: str) -> None:
+        inline_maths(text, "en")
+        list(numbered_maths(text, "en"))
 
-    assert seconds(40_000) < 0.02 + 8 * seconds(10_000)
+    assert_linear(run, lambda n: piece * (n // len(piece)), 80_000)
 
 
 @pytest.mark.parametrize(

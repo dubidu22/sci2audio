@@ -1,8 +1,7 @@
 """The dash between two measures that each carry their unit or sign (#3045)."""
 
-import time
-
 import pytest
+from linear_time import assert_linear
 
 from sci2audio.textprep.measure_ranges import measure_ranges
 
@@ -69,13 +68,4 @@ def test_what_is_no_range_keeps_its_dash(printed: str) -> None:
     "piece", ["5 kg\u2013", "1.", "5 ", "1:", "5 mg/mg/", "$5", "ab", "5 kg - "]
 )
 def test_a_long_run_is_read_in_linear_time(piece: str) -> None:
-    def seconds(times: int) -> float:
-        text = piece * times
-        best = float("inf")
-        for _ in range(3):
-            start = time.perf_counter()
-            list(measure_ranges(text, "en"))
-            best = min(best, time.perf_counter() - start)
-        return best
-
-    assert seconds(4_000) < 0.05 + 12 * seconds(1_000)
+    assert_linear(lambda text: list(measure_ranges(text, "en")), lambda n: piece * n, 8_000)
