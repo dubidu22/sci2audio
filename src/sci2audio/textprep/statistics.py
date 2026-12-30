@@ -1249,7 +1249,10 @@ def _derivation_step(
         before = before[:_SYMBOL_REACH]
     else:
         end = left if read_before is None else _left_end(plain, read_before)
-        before = _words_beside(plain, _before_citations(plain, end, language), -1)
+        end = _before_citations(plain, end, language)
+        if ends_marked_symbol(plain, end):
+            end -= 1  # "A\u2217 \u2217\u21d2 B" is "A star \u2217\u21d2 B" then
+        before = _words_beside(plain, end, -1)
     after = _words_beside(plain, _past_signs(plain, right_start, language), 1)
     if not before or not after:
         return False

@@ -78,3 +78,19 @@ def test_a_long_block_is_read_in_linear_time(piece: str) -> None:
             list(short_forms(text, language))
 
     assert_linear(run, lambda n: (piece * n)[:n], 40_000)
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        (",[1][1]\u2217,", ",\u2217,"),
+        ("We saw this,[3]\u2217, too.", "We saw this,\u2217, too."),
+        ("(G, \u2217, e) is a group.", "(G, star, e) is a group."),
+        ("0^\u00c2 is it", "0^A-hat is it"),
+        ("2^x is it", "2 to the power of x is it"),
+    ],
+)
+def test_a_star_left_by_a_citation_and_a_marked_exponent_read_the_same_twice(
+    printed: str, said: str
+) -> None:
+    assert _both_runs(printed, "en") == (said, said)

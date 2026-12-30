@@ -11,7 +11,7 @@ import re
 from collections.abc import Iterator
 
 from sci2audio.textprep.fractions_in_context import fractions_in_context
-from sci2audio.textprep.notation import Candidate, plain_letters, unit_follows
+from sci2audio.textprep.notation import OVER_DE, OVER_EN, Candidate, plain_letters, unit_follows
 from sci2audio.textprep.short_forms import ShortForm
 
 _WORDS = {
@@ -48,10 +48,13 @@ _POWER = re.compile(
     r"(?:(?<![\w^*.])(?P<letter>[a-zA-Z])|(?<![\w^*])\d+)"
     r"(?P<power>\*\*(?P<sign>[\u2212-]?)(?P<exponent>\d{1,3}|[a-zA-Z]))(?![\w*^(/]|[.,]\d)"
 )
+# "0^\u00c2" is "0^A-hat" after a first run
+_MARKS_SAID = "|".join(sorted({*OVER_EN.values(), *OVER_DE.values()}))
 _LETTER_POWER = re.compile(
     r"(?:(?<![\w^*.,])(?:\d{1,3}|[aeqrxyz])|\))"
     r"(?P<power>\^(?:\{(?P<braced>[\u2212-]?[a-zA-Z])\}|\((?P<paren>[\u2212-]?[a-zA-Z])\)"
-    r"|(?P<bare>[\u2212-]?[a-zA-Z])))(?![\w^({/]|[.,]\d|\s(?:squared|cubed|to\sthe\spower|Quadrat|hoch)\b)"
+    rf"|(?P<bare>[\u2212-]?[a-zA-Z])))(?!-(?:{_MARKS_SAID})(?!\w))"
+    r"(?![\w^({/]|[.,]\d|\s(?:squared|cubed|to\sthe\spower|Quadrat|hoch)\b)"
 )
 # "x^0.5", "Re^0.5", "t^-1.5": the exponent is left as printed for the numbers step (#3047)
 _NUMBERS_OF_A_FLOW = r"(?:Re|Nu|Pr|Ra|Gr|Pe|Sc|Sh|We)"
