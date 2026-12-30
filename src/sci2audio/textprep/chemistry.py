@@ -31,19 +31,22 @@ _SAID = frozenset(
 # a word to a voice before a number: "NO2", "SO4", "PO4", "NOx", in German "KNO3", and the
 # oxygen of a patient, "SaO2" and "FiO2"
 _WORDS = re.compile(
-    r"(?<![\w.@/\\_-])(?P<short>NO|SO|PO|KNO|SaO|FiO)(?=(?:[2-4]|[\u2082-\u2084]|x)(?![a-zA-Z0-9_]))"
+    r"(?<![\w.@/\\_-])(?P<short>NO|SO|PO|KNO|SaO|FiO)(?=(?:[2-4]|[\u2082-\u2084]"
+    r"|x)(?![a-zA-Z0-9_]))"
 )
 # an element's charge: "Na+", "Ca2+", "Fe\u00b3\u207a"
 _ION = re.compile(
     r"(?<![\w.@/\\_-])(?P<short>Na|Ca|Fe|Cu|Co|Ni|Al|Li|Ti|Ag|Au|Ba|La|Ga|Ra|Pa|Mo|Se|Si|Sn|In)"
-    r"(?=\d?[+\u207a]|[\u00b2-\u00b3\u2074]\u207a|[\u2070\u00b9\u00b2\u00b3\u2074]?[\u207a])(?![+]{2})"
+    r"(?=\d?[+\u207a]|[\u00b2-\u00b3\u2074]\u207a"
+    r"|[\u2070\u00b9\u00b2\u00b3\u2074]?[\u207a])(?![+]{2})"
 )
 # an element that a noun names: "the Fe content", "Na-Kan\u00e4le"
 _ELEMENT_OF = re.compile(
     r"(?<![\w.@/\\_-])(?P<short>Na|Ca|Fe|Cu|Ni|Ti|Ag|Ga|Mo|Si)"
     r"(?=[ -](?:ions?|atoms?|contents?|concentrations?|doping|vacanc(?:y|ies)|oxides?|electrodes?"
     r"|nanoparticles?|surfaces?|films?|wafers?|substrates?|alloys?|Ionen|Atomen?|Gehalte?"
-    r"|Konzentration(?:en)?|Elektroden?|Oberfl\u00e4chen?|Kan\u00e4len?|Schicht(?:en)?|Legierung(?:en)?)(?!\w))"
+    r"|Konzentration(?:en)?|Elektroden?|Oberfl\u00e4chen?|Kan\u00e4len?|Schicht(?:en)?"
+    r"|Legierung(?:en)?)(?!\w))"
 )
 _SIGNS = {
     "en": {"\u2640": "female", "\u2642": "male"},
@@ -58,7 +61,8 @@ _HALF = re.compile(
 )
 # "10^\u22123 M, i.e.": of a solution
 _MOLAR = re.compile(
-    r"(?<![\w.,])10(?:\^\{?[\u2212-]\d{1,2}\}?|\u207b[\u2070\u00b9\u00b2\u00b3\u2074-\u2079]{1,2})"
+    r"(?<![\w.,])10(?:\^\{?[\u2212-][1-9]\d?\}?"
+    r"|\u207b[\u00b9\u00b2\u00b3\u2074-\u2079][\u2070\u00b9\u00b2\u00b3\u2074-\u2079]?)"
     r"(?P<short>\s?M)(?![\w/-]|\.\w)"
 )
 _YEARS = re.compile(r"\u00b1\s?\d+(?:[.,]\d+)?\s(?P<short>y)(?=[,;)])")

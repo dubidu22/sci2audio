@@ -55,10 +55,10 @@ _TYPED_AFTER_BARS = re.compile(
 _AFTER_NUMBER = re.compile(rf"(?<![\w.,^/])\d{{1,3}}[abcknpqrtuvwxyz](?P<exp>{_RAISED}){_END}")
 _OF_A_FUNCTION = re.compile(r"\b(?:sin|cos|tan|log|ln)(?P<exp>[\u00b2\u00b3])(?=\s?[(\w])")
 # "x\u00b2y", "2x\u00b3z", "\u03c3\u00b2y": a letter follows, so the power stands inside a product
-# or before an index. No unit's: "W/m\u00b2K", "5 A\u00b2s"
+# or before an index. No unit's: "W/m\u00b2K", "5 A\u00b2s"; "\u03b7\u00b2" is an effect's size
 _BEFORE_A_LETTER = re.compile(
     rf"(?:(?<![\w.,/^\u00b7\u22c5])|(?<=[\u00b2\u00b3])|(?<![\w.,^])\d{{1,3}})"
-    rf"(?!H\u00b2O)[a-ln-zA-Z{_GREEK}](?P<exp>[\u00b2\u00b3\u2074-\u2079])"
+    rf"(?!H\u00b2O|\u03b7\u00b2)[a-ln-zA-Z{_GREEK}](?P<exp>[\u00b2\u00b3\u2074-\u2079])"
     # one letter, a product of variables or a function, and no word: the rules for "Phase I" and
     # "Kapitel I" find none glued to a digit on the first run
     rf"(?=(?:[a-zA-Z{_GREEK}]|[abcnuvxyz{_GREEK}]{{2,3}}|sin|cos|tan|log|ln|exp|adj|d[xtyrz])"

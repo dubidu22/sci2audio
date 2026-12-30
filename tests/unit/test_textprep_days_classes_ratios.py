@@ -103,3 +103,34 @@ def test_a_long_block_is_read_in_linear_time(piece: str) -> None:
         list(closed_powers(text))
 
     assert_linear(run, lambda n: (piece * n)[:n], 80_000)
+
+
+@pytest.mark.parametrize(
+    ("printed", "said", "language"),
+    [
+        ("0\u00b1~A (", "0 plus or minus ~A (", "en"),
+        ("x \u2264 ~N(0, 1)", "x less than or equal to ~N(0, 1)", "en"),
+        ("x \u00d7 \u223cN(0, 1)", "x times \u223cN(0, 1)", "en"),
+        ("0\u00b0\u223cA (", "0 degrees\u223cA (", "en"),
+        ("x \u2264 ~N(0, 1)", "x kleiner oder gleich ~N(0, 1)", "de"),
+        ("x \u00d7 \u223cN(0, 1)", "x mal \u223cN(0, 1)", "de"),
+        ("A or \u223cB is false.", "A or tilde B is false.", "en"),
+        ("X ~ N(0, 1)", "X is distributed as N(0, 1)", "en"),
+        ("x\u00b2 ~ N(0, 1)", "x squared is distributed as N(0, 1)", "en"),
+    ],
+)
+def test_no_sign_said_in_words_is_a_variable_before_the_tilde(
+    printed: str, said: str, language: str
+) -> None:
+    assert _both_runs(printed, language) == (said, said)
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_an_effect_size_and_a_molar_amount_read_the_same_on_a_second_run(language: str) -> None:
+    for printed in (
+        "\u03b7\u00b2\u03b7\u00b2",
+        "At 10\u207b\u2070 M stars.",
+        "At 10\u207b\u00b3 M stars.",
+    ):
+        first, second = _both_runs(printed, language)
+        assert first == second
