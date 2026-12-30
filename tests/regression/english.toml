@@ -18088,3 +18088,18 @@ blocks = [
 expected = [
     "Mix them 1 to 1 and a quarter and note that A star implies B.",
 ]
+
+[[case]]
+id = "a-squared-k-is-no-thousand"
+audit = 0
+issue = 3066
+language = "en"
+goal = "A k with a power is a letter on both runs, no thousand (#3066)"
+blocks = [
+    { kind = "paragraph", text = "The cost is 3k² + 1 here." },
+    { kind = "paragraph", text = "It has 3k parameters." },
+]
+expected = [
+    "The cost is 3k squared + 1 here.",
+    "It has 3 thousand parameters.",
+]

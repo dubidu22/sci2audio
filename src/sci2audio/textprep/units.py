@@ -1706,6 +1706,8 @@ def _unit_after_quantity(
             and not _in_address(text, number.start(), magnitude.end())
             and not _PICTURE_SIZE.match(text, number.start())
             and not _is_a_run(text, number.start())
+            # "3k\u00b2" is "3k squared" to a second run: a letter with a power, no thousand
+            and not _POWER_SAID.match(text, magnitude.end())
         ):
             words = table.words.magnitudes[magnitude.group()]
             return end, magnitude.end(), f" {words}", ""

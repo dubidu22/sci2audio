@@ -28,7 +28,7 @@ _RHYTHM = (
 # "So 10\u201312 h schlief er" is no Sunday (#2882)
 _SUNDAY = r"\.?:? [\d:.]+ ?[\u2013-] ?[\d:.]+ ?(?:h|Uhr)(?:[.,;)]|\s*\Z|\s?[\[(])"
 _SHORT = [
-    (re.compile(rf"{_NUMBER}(?P<short> ?k)(?= [A-ZÄÖÜ][a-zäöüß])"), " Tausend"),
+    (re.compile(rf"{_NUMBER}(?P<short> ?k)(?= (?!Quadrat(?!\w))[A-ZÄÖÜ][a-zäöüß])"), " Tausend"),
     (re.compile(rf"{_NUMBER}(?P<short> ?B){_SIZE}"), " Milliarden"),
     (re.compile(rf"{_NUMBER}(?P<short> ?M){_SIZE}"), " Millionen"),
     (re.compile(rf"\d(?P<short> x)(?= {_RHYTHM}(?!\w))"), " mal"),

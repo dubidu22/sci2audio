@@ -16123,3 +16123,18 @@ expected = [
     "Mische 1 zu 1 und ein Viertel an.",
     "Das war Ludwig der Vierte plus minus 1.",
 ]
+
+[[case]]
+id = "de-ein-k-mit-potenz-ist-kein-tausend"
+audit = 0
+issue = 3066
+language = "de"
+goal = "Ein k mit einer Potenz ist in beiden Läufen ein Buchstabe, kein Tausend (#3066)"
+blocks = [
+    { kind = "paragraph", text = "Der Aufwand ist 3k² + 1 hier." },
+    { kind = "paragraph", text = "Es hat 3k Parameter und 5k Quadratmeter." },
+]
+expected = [
+    "Der Aufwand ist 3k Quadrat + 1 hier.",
+    "Es hat 3 Tausend Parameter und 5 Tausend Quadratmeter.",
+]
