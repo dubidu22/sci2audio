@@ -252,6 +252,12 @@ GERMAN: tuple[Rule, ...] = (
 _LATER = r"(?:Cir|Sess|Dist|Dep|ed|ser|Div|Cong|Inf|Cav|Regt|Ave|St)\."
 _COURT = r"\d(?:st|nd|rd|th|d)\s"
 CERTAIN_ENGLISH: tuple[Rule, ...] = (
+    # a child's age, soil and a library's shelf mark (#3095)
+    (re.compile(r"\d\s(?:yrs?\.?|years?)\s\d{1,2}\s(?P<short>mos\.?)(?![\w-])"), "months"),
+    (re.compile(r"(?i:\baged?\s)\d{1,2}\s(?P<short>mos\.?)(?![\w-])"), "months"),
+    (re.compile(r"(?<=%\s)(?P<short>org\.\s)(?=[CNPS](?!\w))"), "organic "),
+    (re.compile(r"(?<![\w.])(?P<short>Bodl\.\sLib\.)"), "Bodleian Library"),
+    (re.compile(r"(?<![\w.])(?P<short>Brit\.\sLib\.)"), "British Library"),
     # grammar, history, sport and statistics (#3094)
     (
         re.compile(r"(?<![\w.])(?P<short>pres\.)(?=\s(?:indic|subj|imper|act|pass|part)\.)"),
@@ -377,6 +383,33 @@ _NOMINATIVE = (
     r"\s(?:auch\s|hier\s|nun\s)?der\s"
 )
 CERTAIN_GERMAN: tuple[Rule, ...] = (
+    # a table's least and most, a plot of land and a size (#3095)
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>Min\.)(?=\s[^\s,;/]{1,8}(?:,\d{1,3})?(?:\s?[^\s\d,;]{1,4})?[,;/]\s?Max(?:\.|imum|imal)\s\d)"
+        ),
+        "Minimum",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])Min(?:\.|imum)\s[^\s,;/]{1,8}(?:,\d{1,3})?(?:\s?[^\s\d,;]{1,4})?[,;/]\s?(?P<short>Max\.)(?=\s\d)"
+        ),
+        "Maximum",
+    ),
+    (
+        re.compile(
+            r"\bJ(?:\.|ahren?)\s\d{1,2}\s(?P<short>M\.)(?=\s(?:alt|altes?|alter)(?!\w)|[,;)])"
+        ),
+        "Monate",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Flst\.)(?=\s(?:Nr\.\s?|Nummer\s)?\d)"), "Flurst\u00fcck"),
+    (re.compile(r"(?<![\w.])(?P<short>Flste\.)(?=\s(?:Nr\.\s?|Nummer\s)?\d)"), "Flurst\u00fccke"),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>Gr\.\s)(?=(?:X{0,3}[SL]|M|[2-6]\d(?:/[2-6]\d)?)(?:\s?[,;)]|\s(?:und|u\.|oder|bis)\s))"
+        ),
+        "Gr\u00f6\u00dfe ",
+    ),
     # "Pr\u00e4s. Ind. Akt.", "12,3 Gpt/l", "; a. A. M\u00fcller", "der Kl. nicht" (#3094)
     (re.compile(r"(?<![\w.])(?P<short>Ind\.\s)(?=(?:Akt|Pass)\.)"), "Indikativ "),
     (re.compile(r"(?:\bInd\.|\bKonj\.|\bIndikativ|\bKonjunktiv)\s(?P<short>Akt\.)"), "Aktiv"),
@@ -456,9 +489,9 @@ CERTAIN_GERMAN: tuple[Rule, ...] = (
         "Zimmer, K\u00fcche, Bad, Balkon",
     ),
     (re.compile(r"\d\s?%\s\([^()]{1,60}\)\s(?P<short>d\.\s?Th\.)"), "der Theorie"),
-    # "1,2 Mio. Einw. (Stand: 2022)": no sentence ends before the bracket
+    # "1,2 Mio. Einw. (Stand: 2022)", "3.400 Ew. (Stand": no sentence ends before the bracket
     (
-        re.compile(r"(?:(?<=\d\s)|(?<=Mio\.\s)|(?<=Millionen\s))(?P<short>Einw\.\s)(?=\()"),
+        re.compile(r"(?:(?<=\d\s)|(?<=Mio\.\s)|(?<=Millionen\s))(?P<short>(?:Einw|Ew)\.\s)(?=\()"),
         "Einwohner ",
     ),
     # "erw. 1480" of a place or a person is "erw\u00e4hnt", of a house "erweitert" (#3081)
@@ -682,6 +715,51 @@ _TIMBER = re.compile(
 _ON_CENTRE = re.compile(
     r"(?<![\w.,])\d{1,2}(?P<short>\s?(?:[\"\u2033\u201d]|in\.|inches)\s?o\.\s?c\.)(?!\w)"
 )
+
+
+# "a lone "t" stays" (#2748) but where the text names a weight, a load or a harvest (#3095)
+_TONNES = re.compile(
+    r"(?P<of>\b[Aa]n?\s)?(?<![\w.,/^+*\u00b7\u00d7\u2212-])(?P<number>\d[\d.,]{0,12}|\d{1,4}\sKomma(?:\s\d){1,3})"
+    r"[ \u00a0](?P<short>k?t)(?![\w/^_\u00b2\u00b3\u207b(\[\u00b7\u00d7'\u2032-]"
+    r"|\.\w|\s?[=<>\u2264\u2265+*\u00b7\u00d7\u2212/^]|\s-)"
+)
+_WEIGHED = {
+    "en": re.compile(
+        r"(?i:\b(?:weigh(?:s|ed|ing|t|ts)?|displac(?:es|ed|ement)|tonnage|cargo(?:es)?|payloads?|tonnes?|lorr(?:y|ies)"
+        r"|trucks?|freight(?:ers?)?|ships?|vessels?|tankers?|harvest(?:s|ed)?|crops?|coal|steel|wheat|grain|cement|gravel|landfill)\b)"
+        r"|\d\sk?t\sof\s|\d\st\s(?:CO|carbon|loads?\b|cranes?\b|press(?:es)?\b)"
+    ),
+    "de": re.compile(
+        r"\b(?:wiegt|wiegen|wog|wogen|gewogen|Tonnen?|Tonnage|Lkws?|LKWs?|zGG|zGM|Nutzlast|Tragf\u00e4higkeit|Traglast"
+        r"|verdr\u00e4ngte?n?|Verdr\u00e4ngung|[Gg]eerntet|Kohle|Stahl|Weizen|Getreide|Zement|Kies|[Kk]ran|Schiff|Tanker|laden|beladen|M\u00fcll|Abfall|Schrott"
+        r"|\w*(?:[Gg]ewicht|[Mm]asse|[Ll]adung|[Ee]rnte|[Ff]racht|[Ff]rachter))\b"
+        r"|\d\sk?t\s(?:CO|[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df]{3})"
+    ),
+}
+_A_LOAD = re.compile(
+    r"\s(?:(?:heavy|steel|mobile)\s)?(?:trucks?|lorr(?:y|ies)|loads?|cranes?|vans?|ships?|vehicles?|press(?:es)?"
+    r"|excavators?|containers?|limits?|payloads?)(?!\w)"
+)
+
+
+def tonnes(text: str, language: str) -> Iterator[tuple[int, int, str]]:
+    """Each "t" and "kt" after a number in a text that names a weight, a load or a harvest."""
+    if not re.search(r"\d[ \u00a0]k?t(?!\w)", text) or not _WEIGHED[language].search(text):
+        return
+    for match in _TONNES.finditer(text):
+        kilo = match["short"] == "kt"
+        if kilo and language == "en" and not text.startswith(" of ", match.end()):
+            continue  # knots
+        one = match["number"] == "1" or (
+            language == "en" and (match["of"] or _A_LOAD.match(text, match.end())) and not kilo
+        )
+        words = (
+            ("tonne" if one else "tonnes") if language == "en" else ("Tonne" if one else "Tonnen")
+        )
+        yield (
+            *match.span("short"),
+            ("kilo" + words if language == "en" else "Kilot" + words[1:]) if kilo else words,
+        )
 
 
 def amounts_of_a_day(text: str, language: str) -> Iterator[Candidate]:

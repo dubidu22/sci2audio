@@ -62,7 +62,7 @@ from sci2audio.core import Document, Edit, Span
 from sci2audio.textprep.adverts import road_directions
 from sci2audio.textprep.characters import ACCENTS
 from sci2audio.textprep.charges import signs_read
-from sci2audio.textprep.chemistry import formula_amounts, molar_signs
+from sci2audio.textprep.chemistry import formula_amounts, molar_signs, reactions
 from sci2audio.textprep.citations import edition_readings, edition_signal
 from sci2audio.textprep.daily_life import amounts_of_a_day
 from sci2audio.textprep.day_pairs import day_pairs, months_of_a_year
@@ -727,6 +727,7 @@ def find_numbers(
             [
                 *numbered_maths(text, "en"),
                 *numbered_names(text, "en"),
+                *reactions(text, "en"),
                 *found_arrows,
                 *signs_read(text),
                 *primes_read(text, "en"),

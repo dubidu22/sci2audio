@@ -18454,3 +18454,24 @@ expected = [
     "We used 1 X PBS and 0.05% Tween-20.",
     "The verb is 3rd person singular present indicative here.",
 ]
+
+[[case]]
+id = "reaction-arrows-and-tonnes"
+audit = 0
+issue = 3095
+language = "en"
+goal = "The arrow of a chemical reaction, tonnes of a ship and a load, and a child's age in years and months (#3095)"
+blocks = [
+    { kind = "paragraph", text = "The reaction 2H₂ + O₂ → 2H₂O is exothermic." },
+    { kind = "paragraph", text = "In water, CO₂ + H₂O ⇌ H₂CO₃ is slow." },
+    { kind = "paragraph", text = "The ship displaced 12,000 t and made 18 kn." },
+    { kind = "paragraph", text = "The child (3 yrs 4 mos) weighed 15 kg." },
+    { kind = "paragraph", text = "The camera has a 24–70 mm f/2.8 lens." },
+]
+expected = [
+    "The reaction 2H₂ + O₂ gives 2H₂O is exothermic.",
+    "In water, CO₂ + H₂O in equilibrium with H₂CO₃ is slow.",
+    "The ship displaced 12,000 tonnes and made 18 knots.",
+    "The child (3 years 4 months) weighed 15 kilograms.",
+    "The camera has a 24 to 70 millimetre f/2.8 lens.",
+]

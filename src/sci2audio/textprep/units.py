@@ -1741,7 +1741,10 @@ _POPULATION = re.compile(r"\b[Pp]op(?:\.|ulation)\s(?:of\s)?\Z")
 _UNDER_THE_SKIN = re.compile(r"s\.\s?c\.(?!\s?\w\.)")
 # "J." with its full stop where the sentence goes on is "Jahre", no joule: "12 J., 52 % w",
 # "5 J. beobachtet" (#2664)
-_YEARS_DE = re.compile(r"J\.(?=\s*[,;:)\]]|/\d|\s?[\u2013-]\s?\d+\s?J\.|\s+[(\u2013a-zäöüß])")
+_YEARS_DE = re.compile(
+    r"J\.(?=\s*[,;:)\]]|/\d|\s?[\u2013-]\s?\d+\s?J\.|\s+[(\u2013a-zäöüß]"
+    r"|\s\d{1,2}\s?(?:Mon\.|Mo\.|M\.|Wo\.|Wochen?(?!\w)|Monaten?(?!\w)|Monat(?!\w)))"  # #3095
+)
 # ... and anywhere after a word that tells an age: "ü. 60 J.", "Alter 60 J." (#2687)
 _AGE_BEFORE = re.compile(
     r"(?:(?<!\w)[üÜ]\.|(?<!\w)i\.\s?A\.\s?v\."
@@ -1782,7 +1785,7 @@ _OF_A_CHILD = re.compile(r"(?<=\d);\d\d?\sJ\.")
 # the singular then; a time only before a word for a span, since "after 5 min samples were
 # taken" says how long, and none right after "at 5 cm", "within", "to" or "by" (#3026)
 _THING = re.compile(
-    r"\s(?:thick\s|long\s|wide\s|steel\s|glass\s|plastic\s|copper\s|light\s|dark\s)?"
+    r"\s(?:f/\d(?:[.,]\d)?\s)?(?:thick\s|long\s|wide\s|steel\s|glass\s|plastic\s|copper\s|light\s|dark\s)?"
     r"(?:bar|rod|plate|tube|pipe|wire|cable|slab|beam|disc|disk|block|cube|sphere|bead|needle"
     r"|syringe|flask|vial|bottle|beaker|cuvette|column|filter|pellet|aliquot|sample|tablet"
     r"|capsule|scanner|magnet|objective|slice|hole|board|plank|nail|screw|bolt|mirror|laser"

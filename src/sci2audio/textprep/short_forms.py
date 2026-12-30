@@ -5534,7 +5534,14 @@ def certain_forms(text: str, language: str) -> Iterator[ShortForm]:
     if language not in ("en", "de"):
         return
     yield from _apart(
-        [ShortForm(*form) for form in (*spelled_formulas(text), *sexes(text, language))]
+        [
+            ShortForm(*form)
+            for form in (
+                *spelled_formulas(text),
+                *sexes(text, language),
+                *daily_life.tonnes(text, language),
+            )
+        ]
     )
     ancient = [
         ShortForm(*match.span("short"), words)

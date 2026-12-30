@@ -16458,3 +16458,24 @@ expected = [
     "Die Kosten trägt der Beklagte.",
     "Die Form ist dritte Person Singular Präsens Indikativ Aktiv.",
 ]
+
+[[case]]
+id = "de-reaktionspfeile-und-tonnen"
+audit = 0
+issue = 3095
+language = "de"
+goal = "The arrow of a chemical reaction, tonnes, a child's age, a table's least and most, and a plot of land (#3095)"
+blocks = [
+    { kind = "paragraph", text = "Die Reaktion 2H₂ + O₂ → 2H₂O ist exotherm." },
+    { kind = "paragraph", text = "Das Kind (3 J. 4 Mon.) wog 15 kg." },
+    { kind = "paragraph", text = "Der Mittelwert war 12,3 (Min. 8, Max. 17)." },
+    { kind = "paragraph", text = "Der Lkw (zGG 7,5 t) fuhr mit 80 km/h." },
+    { kind = "paragraph", text = "Das Grundstück (Flst. 12/3) ist 500 m² groß." },
+]
+expected = [
+    "Die Reaktion 2H₂ + O₂ ergibt 2H₂O ist exotherm.",
+    "Das Kind (3 Jahre 4 Monate) wog 15 Kilogramm.",
+    "Der Mittelwert war 12 Komma 3 (Minimum 8, Maximum 17).",
+    "Der Lkw (zGG 7 Komma 5 Tonnen) fuhr mit 80 Kilometer pro Stunde.",
+    "Das Grundstück (Flurstück 12/3) ist 500 Quadratmeter groß.",
+]
