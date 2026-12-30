@@ -78,6 +78,11 @@ _PER_ONE = {
 }
 
 
+def molar_signs(text: str) -> set[int]:
+    """Where an "M" that `formula_amounts` reads as molar starts, its space counted."""
+    return {match.start("short") for match in _MOLAR.finditer(text)}
+
+
 def formula_amounts(text: str, language: str) -> Iterator[Candidate]:
     """A half-life's index, a concentration after a power of ten, and an amount per atom."""
     german = language == "de"

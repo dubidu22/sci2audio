@@ -2736,6 +2736,12 @@ _SIGNED_POWER = re.compile(
     + SUPERSCRIPTS
     + "]+)(?![⁺⁻^])"
 )
+# "10\u207b\u00b3M", "10^-3M": the letter is read as "Molar" (`formula_amounts`), so the
+# power is read too
+_BEFORE_MOLAR = re.compile(
+    r"(?<![\w,.^])" + STOP_DE + r"(?P<base>10)(?P<exp>\u207b[" + SUPERSCRIPTS + "]{1,2}"
+    r"|\^\{?[\u2212-]\d{1,2}\}?)(?=M(?![\w/-]|\.\w))"
+)
 _CARET = re.compile(
     # after an x glued to a number too, which the units step reads "mal": "1x1^1"
     r"(?:(?<![\w,])|(?<=\d[xX])|(?<=\d [xX]))"
@@ -2836,9 +2842,10 @@ def _joined_before(text: str, at: int) -> bool:
 
 def _powers(text: str, plain: str) -> list[Candidate]:
     found: list[tuple[Candidate, int | None]] = []
-    for pattern in (_POWER_OF_TEN, _SIGNED_POWER, _TIMES_TEN):
+    molar = {match.end() for match in _BEFORE_MOLAR.finditer(text)}
+    for pattern in (_POWER_OF_TEN, _SIGNED_POWER, _TIMES_TEN, _BEFORE_MOLAR):
         for match in pattern.finditer(text):
-            words = f" hoch {exponent_words(match['exp'])}"
+            words = f" hoch {exponent_words(match['exp'].strip('^{}'))}"
             found.append((_power(text, match, words), match.start("base")))
     for match in bracket_powers(text):
         words = f" hoch {exponent_words(match['exp'])}"
@@ -2929,7 +2936,7 @@ def _powers(text: str, plain: str) -> list[Candidate]:
             and _DASH_DIGIT.match(text, c.end)
             and not _DASH_RANGE.match(text, c.end)
         )
-        and (c.replacement.endswith(" ") or not _unit_left_alone(text, c.end))
+        and (c.replacement.endswith(" ") or c.end in molar or not _unit_left_alone(text, c.end))
         # "× 10-2 x1": "hoch minus 2 x1" would read "mal" on a second run ("x^2 x^2" is read)
         and not (c.replacement[-1:].isdigit() and _x_left_alone(text, c.end))
         and (

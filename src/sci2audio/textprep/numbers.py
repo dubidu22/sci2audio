@@ -62,7 +62,7 @@ from sci2audio.core import Document, Edit, Span
 from sci2audio.textprep.adverts import road_directions
 from sci2audio.textprep.characters import ACCENTS
 from sci2audio.textprep.charges import signs_read
-from sci2audio.textprep.chemistry import formula_amounts
+from sci2audio.textprep.chemistry import formula_amounts, molar_signs
 from sci2audio.textprep.citations import edition_readings, edition_signal
 from sci2audio.textprep.daily_life import amounts_of_a_day
 from sci2audio.textprep.day_pairs import day_pairs, months_of_a_year
@@ -1312,6 +1312,7 @@ def _powers(text: str, plain: str, x_read: Callable[[str, int], bool]) -> list[C
             words = f"{words[:-1]}{_DIGIT_WORDS[int(digit)] if digit.isdigit() else digit} "
         reason = f'power "{match.group()}" read with "{words.strip()}"'
         found.append((Candidate(start, end, words, reason), None))
+    molar = molar_signs(plain)  # "10^-3M"
     for match in _CARET.finditer(plain):
         if _x_unread_before(text, match.start("base"), x_read):
             continue  # "0x10^3": the x is left as printed, so is the power after it
@@ -1329,7 +1330,7 @@ def _powers(text: str, plain: str, x_read: Callable[[str, int], bool]) -> list[C
             continue
         if match["base"].isalpha() and _unit_after_a_power_read(text, match.start("base"), end):
             continue
-        if match["unit"] is not None and not unit_glued(plain, match.end(), "en"):
+        if match["unit"] is not None and not (end in molar or unit_glued(plain, match.end(), "en")):
             continue  # "10^2m": the letter may go on the power, so it is left as printed
         words = (
             _power_words(exponent)

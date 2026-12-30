@@ -66,3 +66,24 @@ def test_a_long_block_is_read_in_linear_time(piece: str) -> None:
         list(formula_amounts(text, "en"))
 
     assert_linear(run, lambda n: (piece * n)[:n], 80_000)
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        ("5 \u00d7 10\u207b\u00b3M war", "5 mal 10 hoch minus 3 Molar war"),
+        ("10^-3M war", "10 hoch minus 3 Molar war"),
+        ("10^{-3}M war", "10 hoch minus 3 Molar war"),
+        ("10^3M war", "10^3M war"),
+        ("Im I. und II. Jh. war", "Im ersten und zweiten Jahrhundert war"),
+        ("des II. und III. Jhs. v. Chr.", "des zweiten und dritten Jahrhunderts vor Christus."),
+    ],
+)
+def test_a_glued_molar_sign_and_two_centuries_in_german(printed: str, said: str) -> None:
+    assert runs(printed, "de") == (said, said)
+
+
+@pytest.mark.parametrize("printed", ["10\u207b\u00b3M was", "10^-3M was", "10^{-3}M was"])
+def test_a_glued_molar_sign_in_english(printed: str) -> None:
+    said = "10 to the power of minus 3 molar was"
+    assert runs(printed, "en") == (said, said)
