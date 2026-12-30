@@ -1228,7 +1228,8 @@ _DASH_RANGE = re.compile(
     + r")[-\u2212]\n?(?=10[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]))"
 )
 _HYPHEN_RANGE = re.compile(
-    r"(?<![^\WxX])(?<![,/:^\u2212-])"
+    # "VDE 0100-410", a standard and its part (#3116)
+    r"(?<!\bVDE )(?<!\bDIN )(?<!\bISO )(?<!\bIEC )(?<!\bEN )(?<![^\WxX])(?<![,/:^\u2212-])"
     + _STOP_OR_SYMBOL
     + r"(?<!-\n)(?P<a>\d{1,3}(?:\.\d{3})+|\d{1,4}(?:,\d+)?)(?P<dash>-\n?)"
     r"(?P<b>\d{1,3}(?:\.\d{3})+|\d{1,4}(?:,\d+)?)"
@@ -2520,7 +2521,8 @@ def _ordinal_ahead(text: str, end: int, read_at: Container[int]) -> int | None:
 
 # --- N-de-7 fractions, N-de-8 ratios and times ----------------------------------------------
 _FRACTION = re.compile(
-    r"(?<![^\WxX])(?<![,/:^\u221a\u2212-])"
+    # "\u00d8 12/15": steel 12 mm thick every 15 cm (#3116)
+    r"(?<!\u00d8)(?<!\u00d8 )(?<![^\WxX])(?<![,/:^\u221a\u2212-])"
     + _STOP_OR_SYMBOL
     + r"(?<!-\n)(?P<n>\d{1,3})/(?P<d>\d{1,3})(?![^\WxX]|[/:⁺⁻^-]|[.,]\d)"
 )

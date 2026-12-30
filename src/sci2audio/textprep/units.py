@@ -36,7 +36,8 @@ expression, magnitude letter or symbol, with the words of `data/<language>/units
   capital letter after a space is not joined unless it has an exponent ("5 m A" stays apart).
 - **Degrees:** "°" after a number reads "degree(s)", "°C" "degree(s) Celsius", a spaced "K"
   "kelvin". "°C" and "°F" read as words even with no number before them ("in degrees Celsius",
-  "in Grad Celsius", #2382), while every other unit symbol stays as printed without a number.
+  "in Grad Celsius", #2382). Another unit reads without a number after "in" or in brackets
+  (`units_alone`, #3116) and stays as printed elsewhere.
 - **Magnitudes:** a glued "K"/"k", "M", "B"/"bn" reads "thousand", "million", "billion"
   ("441K apps"); so does plain "40K", which nothing tells from "a 40K run". After a mass
   number set small and raised ("⁴⁰K" as a `sup` run, `footnotes.raised_numbers`) the letter is
@@ -138,6 +139,7 @@ from sci2audio.textprep.readings import (
 )
 from sci2audio.textprep.statistics_de import under_an_age
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
+from sci2audio.textprep.units_alone import before_a_thing, said_beside, units_alone
 from sci2audio.textprep.wording import wording_for
 from sci2audio.textprep.wordlists import Unit, UnitList, opens_sentence, units
 
@@ -1161,6 +1163,17 @@ def _found(text: str, table: _Table, editions: bool = False) -> Iterator[Reading
             # that only a second run reads as the unit (#2178)
             units_found.append(found_per[:2])
             yield from _around_decimals(text, *found_per, table)
+    for start, end in units_alone(text):
+        # "in kg/m\u00b3", "BMI (kg/m\u00b2)" (#3116)
+        if any(start < taken_end and taken < end for taken, taken_end in units_found):
+            continue
+        whole = _expression(text, start, table)
+        if whole is None or whole[1] != end:
+            continue
+        said = _reading(whole[0], not before_a_thing(text, start, end), table)
+        if not said_beside(text, start, end, said):
+            units_found.append((start, end))
+            yield _reads(start, end, said)
     occupied = sorted(units_found)
     u = 0
     unsaid = UNSAID_UNIT_POWER[table.words.decimal]

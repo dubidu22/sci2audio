@@ -49,7 +49,13 @@ _PATIENT = (
     r"(?:\b(?:[Pp]t\.?|[Pp]atient|y/?o|yo|year-old|[Hh]x|[Ff]emale|[Mm]ale|woman|man|M"
     r"|F)(?!\w)[^.;\n]{0,60}\s)"
 )
+_YEARS_OLD = r"\b\d{1,3}(?:-|\s)?(?:y/?o|y(?:ea)?r-old)\s"
+_A_CLAUSE = r"[,;]|\.(?:\s*\Z|\s[A-Z])|\s(?:who|was|is|presented|presents|admitted)(?!\w)"
+# "13,000 rpm (4 \u00b0C, 10')" (#3115)
+_SPUN = r"\d\s?\u00b0C(?:,|\sfor|\sf\u00fcr)\s\d{1,3}(?<!\D1)"
 _SCORED = r"\d[\u2013-]\d+\s"
+_TAKEN_OFTEN = r"(?:[qbt]\.?\s?[di]\.?\s?[d.]?|q\.?\s?\d|daily|prn|p\.r\.n\.|once|twice)(?!\w)"
+_TAKEN_AS = rf"(?:[Pp]\.?[Oo]\.?(?!\w)|{_TAKEN_OFTEN})"
 _AIRPORT = r"(?:[A-Z]{3}|[A-Z][a-z]+(?:\s[A-Z][a-z]+)?)"
 
 ENGLISH: tuple[Rule, ...] = (
@@ -60,11 +66,18 @@ ENGLISH: tuple[Rule, ...] = (
     *_shortened(_SUIT, "[Pp]l(?:tf|ff)", "plaintiff", _FILED),
     *_shortened(_SUIT, "[Pp]l(?:tf|ff)s", "plaintiffs", _FILED),
     (re.compile(rf"{_SCORED}at\s(?P<short>HT)(?!\w)"), "half-time"),
+    # "1 tab p.o. b.i.d." (#3115)
+    (re.compile(rf"(?<![\w.,])1\s(?P<short>tab)(?=\s{_TAKEN_AS})"), "tablet"),
+    (re.compile(rf"(?<![\w.])(?!1\s)\d{{1,2}}\s(?P<short>tabs?)(?=\s{_TAKEN_AS})"), "tablets"),
+    (
+        re.compile(rf"\d\s(?:tab|cap)s?\.?\s(?P<short>[Pp]\.?[Oo]\.?)(?=\s{_TAKEN_OFTEN})"),
+        "by mouth",
+    ),
     (re.compile(rf"{_SCORED}at\s(?P<short>FT)(?!\w)"), "full-time"),
     (re.compile(r"(?<=\()(?P<short>QF)(?=:\s\d)"), "quarter-final"),
     (re.compile(r"(?<=\()(?P<short>SF)(?=:\s\d)"), "semi-final"),
-    (re.compile(r"\b\d{1,3}(?:-|\s)?(?:y/?o|year-old)\s(?P<short>M)(?=\sw(?:/|ith\s))"), "male"),
-    (re.compile(r"\b\d{1,3}(?:-|\s)?(?:y/?o|year-old)\s(?P<short>F)(?=\sw(?:/|ith\s))"), "female"),
+    (re.compile(rf"{_YEARS_OLD}(?P<short>M)(?=\sw(?:/|ith\s)|{_A_CLAUSE})"), "male"),
+    (re.compile(rf"{_YEARS_OLD}(?P<short>F)(?=\sw(?:/|ith\s)|{_A_CLAUSE})"), "female"),
     (
         re.compile(
             r"(?:Sp|S[ap])O(?:2|\u2082)\s(?:was\s|of\s)?\d{2,3}\s?%\son\s(?P<short>RA)(?!\w)"
@@ -287,6 +300,7 @@ def _keys(names: dict[str, str]) -> tuple[Rule, ...]:
 
 
 CERTAIN_ENGLISH: tuple[Rule, ...] = (
+    (re.compile(rf"{_SPUN}(?P<short>['\u2032\u2019])(?=[);,]|\.(?:\s|\Z)|\s[a-z])"), " minutes"),
     # sports, roads, hours, letters and adverts (#3111)
     (
         re.compile(
@@ -767,6 +781,22 @@ _NOMINATIVE = (
     r"\s(?:auch\s|hier\s|nun\s)?der\s"
 )
 CERTAIN_GERMAN: tuple[Rule, ...] = (
+    # a clinic's and a laboratory's notes (#3116)
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>f\.)(?=\s\d{1,2}\s(?:d|h|min|Tg\.?|Tage|Wo\.|Wochen|Mon\.|Monate)(?!\w))"
+        ),
+        "f\u00fcr",
+    ),
+    (
+        re.compile(r"(?<!\w)(?P<short>R\u00f6)(?=-(?:Thorax|Bild|Aufnahme|Kontrolle))"),
+        "R\u00f6ntgen",
+    ),
+    (
+        re.compile(r"\b(?:[Dd]ie|[Dd]er|[Dd]iese|[Ee]ine|[Jj]ede)\s(?P<short>Rk\.)(?=\s[a-z])"),
+        "Reaktion",
+    ),
+    (re.compile(rf"{_SPUN}(?P<short>['\u2032\u2019])(?=[);,]|\.(?:\s|\Z)|\s[a-z])"), " Minuten"),
     (
         re.compile(r"\d\s(?P<short>Sp\.)(?=,?\s\d+\s(?:Pkt|Punkte|Tore|Siege|S\.))"),
         "Spiele",

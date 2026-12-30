@@ -16879,3 +16879,47 @@ expected = [
     "Hier ist ΔG Null gleich 5 und E Null gleich 6.",
     "Dann stieg [C.A 2 plus] i an.",
 ]
+
+[[case]]
+id = "de-ein-bruch-aus-buchstaben"
+audit = 0
+issue = 3115
+language = "de"
+goal = "Beide Stimmen lassen den Schrägstrich zwischen Buchstaben weg; nach einem Gleichheitszeichen oder 'Verhältnis' heißt er 'durch'"
+blocks = [
+    { kind = "paragraph", text = "Es gilt v = d/t und R = U/I." },
+    { kind = "paragraph", text = "Das Verhältnis a/b steigt." },
+]
+expected = [
+    "Es gilt v gleich d durch t und R gleich U durch I.",
+    "Das Verhältnis a durch b steigt.",
+]
+
+[[case]]
+id = "de-einheiten-ohne-zahl-und-normen"
+audit = 0
+issue = 3116
+language = "de"
+goal = "Eine Einheit ohne Zahl nach 'in' oder in Klammern wird ausgeschrieben gelesen; die Nummer einer Norm ist kein Bereich, 'Ø 12/15' keine Teilmenge"
+blocks = [
+    { kind = "paragraph", text = "Die Dichte in kg/m³ ist hoch." },
+    { kind = "paragraph", text = "Wir geben den BMI (kg/m²) an." },
+    { kind = "paragraph", text = "Angaben in µg/l und km/h." },
+    { kind = "paragraph", text = "Der Druck in kPa steigt." },
+    { kind = "paragraph", text = "Vgl. VDE 0100-410." },
+    { kind = "paragraph", text = "Bewehrung Ø 12/15 einlegen." },
+    { kind = "paragraph", text = "Amoxicillin 3 x 500 mg tgl. f. 7 d." },
+    { kind = "paragraph", text = "Rö-Thorax o. B., EKG gut." },
+    { kind = "paragraph", text = "Die Rk. wird gerührt." },
+]
+expected = [
+    "Die Dichte in Kilogramm pro Kubikmeter ist hoch.",
+    "Wir geben den BMI (Kilogramm pro Quadratmeter) an.",
+    "Angaben in Mikrogramm pro Liter und Kilometer pro Stunde.",
+    "Der Druck in Kilopascal steigt.",
+    "Vergleiche VDE 0100-410.",
+    "Bewehrung Ø 12/15 einlegen.",
+    "Amoxicillin 3 mal 500 Milligramm täglich für 7 Tage.",
+    "Röntgen-Thorax ohne Befund, EKG gut.",
+    "Die Reaktion wird gerührt.",
+]

@@ -72,7 +72,7 @@ _ON_A_DAY = re.compile(
 )
 _EURO = re.compile(r"(?<=\d)(?P<short> ?(?:T€|k€|M€|TEUR))(?!\w)")
 _DAYS = re.compile(
-    r"(?<!\w)(?:(?P<dative>nach|seit|vor|in|binnen|innerhalb von|von|bei|mit)|alle|für|über"
+    r"(?<!\w)(?:(?P<dative>nach|seit|vor|in|binnen|innerhalb von|von|bei|mit)|alle|für|f\.|über"
     r"|etwa|ca\.|dauerte?(?: es)?|beträgt|betrug|brauchte?|dafür|nur|rund|zirka)"
     r" (?P<n>\d+(?:,\d+)?(?: ?(?:bis|und|[-\u2013]) ?\d+(?:,\d+)?)?)(?P<short> d)(?!\w|\. ?\w)",
     re.IGNORECASE,

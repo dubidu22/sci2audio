@@ -19000,3 +19000,71 @@ expected = [
     "Then [C.A 2 plus] i rose.",
     "We found odds ratio 1.5 (95% confidence interval 1.1 to 2.0).",
 ]
+
+[[case]]
+id = "a-division-of-letters-and-a-clinic-s-shorthand"
+audit = 0
+issue = 3115
+language = "en"
+goal = "Both voices drop the slash between letters, so after an equals sign or 'ratio' it is said 'over'; codes, words and units keep it; a patient's F and M, tablets and kilobases are read"
+blocks = [
+    { kind = "paragraph", text = "We know v = d/t." },
+    { kind = "paragraph", text = "So T = 2π/ω and F = Gm₁m₂/r² hold." },
+    { kind = "paragraph", text = "So x = -b/2a holds." },
+    { kind = "paragraph", text = "The ratio a/b is small." },
+    { kind = "paragraph", text = "The code sex = M/F is n/a." },
+    { kind = "paragraph", text = "Samples were spun (4 °C, 10')." },
+    { kind = "paragraph", text = "A 3-yr-old F with fever came." },
+    { kind = "paragraph", text = "She saw a 45 y/o M." },
+    { kind = "paragraph", text = "Take 1 tab p.o. b.i.d." },
+    { kind = "paragraph", text = "A 1.5 kb band is seen." },
+]
+expected = [
+    "We know v equals d over t.",
+    "So T equals 2π over ω and F equals Gm₁m₂ over r squared hold.",
+    "So x equals minus b over 2a holds.",
+    "The ratio a over b is small.",
+    "The code sex equals M/F is n/a.",
+    "Samples were spun (4 degrees Celsius, 10 minutes).",
+    "A 3-year-old female with fever came.",
+    "She saw a 45-year-old male.",
+    "Take 1 tablet by mouth twice daily.",
+    "A 1.5-kilobase band is seen.",
+]
+
+[[case]]
+id = "units-named-without-a-number"
+audit = 0
+issue = 3116
+language = "en"
+goal = "A unit named without a number after 'in' or in brackets is read in full, as after a number; one whose words stand beside it, and codes that look like units, stay"
+blocks = [
+    { kind = "paragraph", text = "The density in kg/m³ is high." },
+    { kind = "paragraph", text = "We report BMI (kg/m²) and age." },
+    { kind = "paragraph", text = "The speed is given in m/s." },
+    { kind = "paragraph", text = "Speed (km/h) and time (min) are shown." },
+    { kind = "paragraph", text = "Glucose was measured in mg/dL." },
+    { kind = "paragraph", text = "The flux in W m⁻² was low." },
+    { kind = "paragraph", text = "Pressure in kPa, mass in kg." },
+    { kind = "paragraph", text = "Doses in mg/kg/day are listed." },
+    { kind = "paragraph", text = "The mg/kg dose and rates (mL/min/1.73 m²) fell." },
+    { kind = "paragraph", text = "Lengths in mm and cm are given." },
+    { kind = "paragraph", text = "Mass (g) and entropy (J/(mol·K)) are given." },
+    { kind = "paragraph", text = "It ran at kilometres per hour (km/h) then." },
+    { kind = "paragraph", text = "We used MS/MS in GB (GB)." },
+]
+expected = [
+    "The density in kilograms per cubic metre is high.",
+    "We report BMI (kilograms per square metre) and age.",
+    "The speed is given in metres per second.",
+    "Speed (kilometres per hour) and time (minutes) are shown.",
+    "Glucose was measured in milligrams per decilitre.",
+    "The flux in watts per square metre was low.",
+    "Pressure in kilopascals, mass in kilograms.",
+    "Doses in milligrams per kilogram per day are listed.",
+    "The milligram per kilogram dose and rates (millilitres per minute per 1.73 square metres) fell.",
+    "Lengths in millimetres and centimetres are given.",
+    "Mass (grams) and entropy (joules per mole per kelvin) are given.",
+    "It ran at kilometres per hour (km/h) then.",
+    "We used MS/MS in GB (GB).",
+]

@@ -296,6 +296,13 @@ _SETTLED: dict[str, tuple[tuple[re.Pattern[str], re.Pattern[str], str], ...]] = 
             re.compile(r"(?<=\d)\skb(?![\w/])"),
             " kilobases",
         ),
+        (
+            re.compile(
+                r"\d\skb\s(?:band|fragment|insert|amplicon|product|region|deletion)s?(?!\w)"
+            ),
+            re.compile(r"(?<=\d)\skb(?=\s)"),
+            "-kilobase",
+        ),
     ),
     "de": (
         (re.compile(r"\bAlter(?!\w)[^;!?\n]{0,80}"), re.compile(r"(?<=\)\s)J\.(?!\w)"), "Jahre"),
@@ -3464,13 +3471,13 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
     ),
     (
         re.compile(
-            r"\b(?:war|waren|ist|sind|weiter|Befund|weitgehend|klinisch|sonst)\s(?P<short>o\.\s?B\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d]|[,;)])"
+            r"\b(?:war|waren|ist|sind|weiter|Befund|weitgehend|klinisch|sonst|Thorax|Abdomen|EKG|Sono|CT|MRT)\s(?P<short>o\.\s?B\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d]|[,;)])"
         ),
         "ohne Befund",
     ),
     (
         re.compile(
-            r"\b(?:war|waren|ist|sind|weiter|Befund|weitgehend|klinisch|sonst)\s(?P<short>o\.\s?B)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"
+            r"\b(?:war|waren|ist|sind|weiter|Befund|weitgehend|klinisch|sonst|Thorax|Abdomen|EKG|Sono|CT|MRT)\s(?P<short>o\.\s?B)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"
         ),
         "ohne Befund",
     ),
