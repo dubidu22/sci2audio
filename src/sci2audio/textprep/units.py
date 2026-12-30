@@ -292,6 +292,8 @@ _GLUED_SIZE = re.compile(
 # ... or with a length after it: "24 x 36 in.", "24 x 34 x 24 cm", "a 5 \u00d7 3 cm piece"; "3 x
 # 10 cm" may be three of them, so a pair in centimetres needs an article or a verb before it (#3044)
 _SIDES = r"(?<![\w.,\u00d7])\d+(?:\.\d+)?(?:[ \u00a0]?[xX\u00d7][ \u00a0]?\d+(?:\.\d+)?)"
+# a steel beam's name: "W12\u00d726" (#3104)
+_A_BEAM = re.compile(r"(?<!\w)(?:W|HSS|HP|MC)\d{1,2}(?P<x>[x\u00d7])\d{1,3}(?![\w\u00d7]|[.,]\d)")
 _SIZE_WITH_UNIT = re.compile(
     rf"{_SIDES}{{1,2}}[ \u00a0]?(?:in\.|inch(?:es)?|ft|feet|foot)(?!\w)"
     rf"|{_SIDES}{{2}}[ \u00a0]?(?:cm|mm|m)(?!\w)"
@@ -334,6 +336,7 @@ _STRENGTH = re.compile(
 def _size_xs(text: str) -> set[int]:
     """Where an "x" or a times sign stands between the sides of a thing: English reads it "by"."""
     sizes = {match.start("x") for match in _GLUED_SIZE.finditer(text)}
+    sizes.update(match.start("x") for match in _A_BEAM.finditer(text))
     for match in _SIZE_WITH_UNIT.finditer(text):
         sizes.update(x.start() for x in _AN_X.finditer(text, *match.span()))
     return sizes

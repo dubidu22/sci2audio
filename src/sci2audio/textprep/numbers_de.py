@@ -1822,6 +1822,7 @@ _DAY_IN_A_SENTENCE = re.compile(
     r"(?:\b(?P<cue>[Aa]b|[Bb]is|[Ss]eit|[Zz]wischen|[Aa]m|[Vv]om|[Zz]um|[Dd]em|[Dd]en)\s"
     r"|\b(?P<weekday>(?:Mon|Diens|Donners|Frei|Sams|Sonn)tag|Mittwoch|Sonnabend|(?:Mo|Di|Mi|Do|Fr|Sa|So)\.),\s"
     r"|(?:(?<=tag,\s)|(?<=woch,\s)|(?<=abend,\s)|(?<=\b[MDFS][oiar]\.,\s))d\.\s"  # "Di., d. 5.3."
+    r"|\bget\.\s"  # "getauft am 5.4., gest. 1890" (#3104)
     r"|(?<=\d\.)\s(?P<joined>und|oder)\s(?:am\s|dem\s|den\s)?)"
     r"(?P<d>0?[1-9]|[12]\d|3[01])\.(?P<m>0?[1-9]|1[0-2])\." + _GOES_ON_AFTER
 )

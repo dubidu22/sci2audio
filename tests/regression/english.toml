@@ -12872,16 +12872,18 @@ expected = [
 id = "silent-marks-that-stay"
 audit = 0
 issue = 2701
-goal = "A prime used as an apostrophe, a quote, minutes or feet stays as printed."
+goal = "A prime used as an apostrophe, a quote or minutes stays as printed; a fence's is feet (#3103)."
 blocks = [
     { kind = "paragraph", text = "They don′t know Einstein′s and the authors′ work." },
     { kind = "paragraph", text = "He says ′a′ here." },
     { kind = "paragraph", text = "A 6′ fence stands." },
+    { kind = "paragraph", text = "A 6′ pause follows." },
 ]
 expected = [
     "They don′t know Einstein′s and the authors′ work.",
     "He says ′a′ here.",
-    "A 6′ fence stands.",
+    "A 6 foot fence stands.",
+    "A 6′ pause follows.",
 ]
 
 [[case]]
@@ -18613,4 +18615,43 @@ expected = [
     "They found Acer species indeterminate there.",
     "The sample (N equals 120; 60% female) was small.",
     "The 1.5 tesla scanner ran 10 thousand simulations.",
+]
+
+[[case]]
+id = "crochet-clinics-courts-and-family-trees"
+audit = 0
+issue = 3104
+language = "en"
+goal = "Shorthand of a field is read where the text shows the field: crochet stitches, a clinic's 'w/ h/o', 's/p', 'r/o fx' and 'TID x 10 d', a court's 'd/b/a' and 'slip op.', a family tree's 'b.', 'm.' and 'd.' before years, an oven's gas mark, a steel beam's size and a dotted note"
+blocks = [
+    { kind = "paragraph", text = "Ch 3, turn; dc in 2nd ch from hook, sk 1 st, rep from * to end." },
+    { kind = "paragraph", text = "Work 5 sc in next ch-2 sp, sl st in last st." },
+    { kind = "paragraph", text = "The pt. was a 45 y/o M w/ h/o HTN." },
+    { kind = "paragraph", text = "The MRI was s/p fall, r/o fx." },
+    { kind = "paragraph", text = "He takes amoxicillin TID x 10 d." },
+    { kind = "paragraph", text = "The bridge carries 40,000 vpd now." },
+    { kind = "paragraph", text = "The defendant, d/b/a Acme, a/k/a Ace, appealed." },
+    { kind = "paragraph", text = "Smith v. Jones, No. 12-3456, slip op. at 7." },
+    { kind = "paragraph", text = "It lists John Doe, b. ca. 1820, m. 1845, d. 1890." },
+    { kind = "paragraph", text = "The symphony has 4 mvts. in all." },
+    { kind = "paragraph", text = "Preheat to 180°C/350°F/gas 4 and bake." },
+    { kind = "paragraph", text = "The beam is a W12×26 of steel." },
+    { kind = "paragraph", text = "The piece is in 6/8 at ♩. = 60." },
+    { kind = "paragraph", text = "We need 16+ GB of memory." },
+]
+expected = [
+    "Chain 3, turn; double crochet in 2nd chain from hook, skip 1 stitch, repeat from * to end.",
+    "Work 5 single crochet in next chain 2 space, slip stitch in last stitch.",
+    "The patient was a 45-year-old male with history of HTN.",
+    "The MRI was status post fall, rule out fracture.",
+    "He takes amoxicillin three times a day for 10 days.",
+    "The bridge carries 40,000 vehicles per day now.",
+    "The defendant, doing business as Acme, also known as Ace, appealed.",
+    "Smith v. Jones, No. 12-3456, slip opinion at 7.",
+    "It lists John Doe, born circa 1820, married 1845, died 1890.",
+    "The symphony has 4 movements in all.",
+    "Preheat to 180 degrees Celsius or 350 degrees Fahrenheit or gas mark 4 and bake.",
+    "The beam is a W12 by 26 of steel.",
+    "The piece is in six-eight at dotted quarter note equals 60.",
+    "We need 16 plus gigabytes of memory.",
 ]

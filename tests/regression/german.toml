@@ -16586,3 +16586,38 @@ expected = [
     "Der Flug dauert 3 Tage 4 Stunden insgesamt.",
     "Das Modell hat 1 Komma 5 Billionen Parameter.",
 ]
+
+[[case]]
+id = "de-bahnhof-praxis-haekeln-und-stammbaum"
+audit = 0
+issue = 3104
+language = "de"
+goal = "Kurzformen eines Fachs werden gelesen, wo der Text das Fach zeigt: 'Hbf. Gl. 5' ist ein Gleis, 's. t. um 10 h' sine tempore, '∞' zwischen Geburt und Tod eine Heirat, dazu Sprechzeiten, Kaution, Patienten, Häkelmaschen und Portionen"
+blocks = [
+    { kind = "paragraph", text = "Abfahrt Hbf. Gl. 5, an 14.32 Uhr." },
+    { kind = "paragraph", text = "Die Vorlesung ist s. t. um 10 h im HS 3." },
+    { kind = "paragraph", text = "Johann Müller, * um 1820, ∞ 1845, † 1890." },
+    { kind = "paragraph", text = "Geb. am 3.4.1820 in Köln, get. 5.4., gest. 1890." },
+    { kind = "paragraph", text = "Es gab Gelb f. Müller und Rot f. Maier." },
+    { kind = "paragraph", text = "Sprechz. Mo.–Fr. 8–12 Uhr, Mi. nachm. geschl." },
+    { kind = "paragraph", text = "KM 650 €, NK 150 €, 2 MM Kt. und mehr." },
+    { kind = "paragraph", text = "Pat. m., 45 J., Z. n. Sturz." },
+    { kind = "paragraph", text = "Es sind 420 kcal/Port. im Schnitt." },
+    { kind = "paragraph", text = "Die Div.-Rendite liegt bei 3 %." },
+    { kind = "paragraph", text = "2 M re, 2 M li, 2 M re zus. str., ab * wdh." },
+    { kind = "paragraph", text = "3 Lm, 1 fM in die 2. M, 2 Stb, 1 Km." },
+]
+expected = [
+    "Abfahrt Hauptbahnhof Gleis 5, an 14 Uhr 32.",
+    "Die Vorlesung ist sine tempore um 10 Uhr im Hörsaal 3.",
+    "Johann Müller, geboren um 18 hundert 20, verheiratet seit 18 hundert 45, gestorben 18 hundert 90.",
+    "Geboren am dritten April 18 hundert 20 in Köln, getauft am fünften April, gestorben 18 hundert 90.",
+    "Es gab Gelb für Müller und Rot für Maier.",
+    "Sprechzeiten Montag bis Freitag 8 bis 12 Uhr, Mittwoch nachmittags geschlossen.",
+    "Kaltmiete 650 Euro, Nebenkosten 150 Euro, 2 Monatsmieten Kaution und mehr.",
+    "Patient männlich, 45 Jahre, Zustand nach Sturz.",
+    "Es sind 420 Kilokalorien pro Portion im Schnitt.",
+    "Die Dividendenrendite liegt bei 3 Prozent.",
+    "2 Maschen rechts, 2 Maschen links, 2 Maschen rechts zusammenstricken, ab * wiederholen.",
+    "3 Luftmaschen, eine feste Masche in die zweite Masche, 2 Stäbchen, eine Kettmasche.",
+]

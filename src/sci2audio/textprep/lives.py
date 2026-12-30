@@ -12,7 +12,7 @@ import re
 from collections.abc import Iterator
 
 Rule = tuple[re.Pattern[str], str]
-LIFE_SIGNS = frozenset("*\u2020\u271d\u26ad")
+LIFE_SIGNS = frozenset("*\u2020\u271d\u26ad\u221e")
 
 _MONTH_DE = (
     r"(?:Jan(?:uar|\.)|J\u00e4nner|Feb(?:ruar|r?\.)|M\u00e4r(?:z|\.)|Apr(?:il|\.)|Mai|Jun[i.]|Jul[i.]"
@@ -76,10 +76,31 @@ _SAID = {
         "\u26ad": ("verheiratet seit dem ", "verheiratet seit "),
     },
 }
+_ABOUT_EN = r"(?:(?:ca?\.|circa|abt\.|about|before|after|bef\.|aft\.)\s)?"
 ENGLISH: tuple[Rule, ...] = (
     *_signs("en"),
     (re.compile(rf"[(;,]\s?(?P<short>b\.\s)(?={_DAY_EN})"), "born "),
     (re.compile(rf"[(;,]\s?(?P<short>d\.\s)(?={_DAY_EN})"), "died "),
+    # "b. ca. 1820, m. 1845, d. 1890": a family tree's row (#3104)
+    (
+        re.compile(
+            rf"(?<![\w.])(?P<short>b\.\s)(?={_ABOUT_EN}\d{{4}}[,;]\s(?:m|d|bur|bapt|married|died)\b)"
+        ),
+        "born ",
+    ),
+    (
+        re.compile(
+            rf"(?<!\w)(?:b\.|born)\s{_ABOUT_EN}\d{{4}}[,;]\s(?P<short>m\.\s)(?={_ABOUT_EN}\d{{4}}(?!\d))"
+        ),
+        "married ",
+    ),
+    (
+        re.compile(
+            rf"(?<!\w)(?:[bm]\.|born|married)\s{_ABOUT_EN}\d{{4}}[,;]\s(?P<short>d\.\s)"
+            rf"(?={_ABOUT_EN}\d{{4}}(?!\d))"
+        ),
+        "died ",
+    ),
     # "b. 1952 in St. Louis, Mo., and d. 2011" (#3074)
     (
         re.compile(
@@ -90,6 +111,19 @@ ENGLISH: tuple[Rule, ...] = (
 )
 GERMAN: tuple[Rule, ...] = (
     *_signs("de"),
+    # the infinity sign for two rings, between a birth and a death; "get. 5.4." after a birth
+    (
+        re.compile(
+            r"(?:[*\u2020]\s?|\bgeb(?:\.|oren)\s)[^\n]{3,60}[,;]\s(?P<short>\u221e\s?)(?=\d{4}(?!\d))"
+        ),
+        "verheiratet seit ",
+    ),
+    (
+        re.compile(
+            r"\b[Gg]eb(?:\.|oren)\s[^\n]{4,80}[,;]\s(?P<short>get\.\s)(?=\d{1,2}\.\s?\d{1,2}\.(?!\d))"
+        ),
+        "getauft am ",
+    ),
     *(
         (
             re.compile(
