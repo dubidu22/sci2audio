@@ -1526,10 +1526,12 @@ _ORDERED = re.compile(
 
 # not "equals", which the other steps know as the reading of "=" on a second run
 _A_RELATION = ("is ", "ist ", "less ", "greater ", "element ")
-# "Let A \u2208 S be a matrix" has its "be" further on
-_BE_AHEAD = re.compile(
-    r"(?:[^.;]|\.(?=\d)){0,80}?(?<!\bmay)(?<!\bcan)(?<!\bmust)(?<!\bwill)(?<!\bto)(?<!\bshould)(?<!\bcould)"
-    r"(?<!\bwould)(?<!\bmight)\sbe(?!\w)"
+# "Let A \u2208 S be a matrix", "Let y \u2208 S denote the weights": the verb is further on
+_VERB_AHEAD = re.compile(
+    r"(?:[^.;]|\.(?=\d)){0,80}?(?:(?<!\bmay)(?<!\bcan)(?<!\bmust)(?<!\bwill)(?<!\bto)(?<!\bshould)"
+    r"(?<!\bcould)(?<!\bwould)(?<!\bmight)\sbe"
+    r"|\s(?:denote|represent|stand|satisfy|index|indicate|describe|have|contain|minimi[sz]e|maximi[sz]e"
+    r"|parametri[sz]e|parameteri[sz]e|correspond|consist))(?!\w)"
 )
 
 
@@ -1553,7 +1555,7 @@ def in_an_order(plain: str, start: int, words: str, language: str) -> str:
     if verb == "let":
         if _in_a_bracket(plain[order.start() : start]):
             return words
-        if _BE_AHEAD.match(plain, start):
+        if _VERB_AHEAD.match(plain, start):
             return words.removeprefix("is ")
         if words.startswith("element "):
             several = "," in plain[order.start("last") : start]
