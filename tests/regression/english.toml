@@ -18573,3 +18573,44 @@ expected = [
     "Group A† had n/a² here.",
     "Take it twice (2 times) here.",
 ]
+
+[[case]]
+id = "stones-shillings-spoons-and-a-5k"
+audit = 0
+issue = 3103
+language = "en"
+goal = "What is printed beside an everyday number is read: stone and pounds, feet and inches by feet, old money without its stops, spoons after a mixed number, days and hours, trillions of parameters, a run of 5 K, parts of an inch, extra time, an undetermined species and a share of women after the number of people; '1.5T scanner', 'the 1st 4 lb bag' and '10k simulations' stay what they are"
+blocks = [
+    { kind = "paragraph", text = "She weighs 9 st 4 lb and he weighs 13 st now." },
+    { kind = "paragraph", text = "The room is 12'6\" by 10' here." },
+    { kind = "paragraph", text = "A 10' pole stood there." },
+    { kind = "paragraph", text = "The price was £3 10s 6d then." },
+    { kind = "paragraph", text = "It cost £3 10s 6d." },
+    { kind = "paragraph", text = "Add 1½ tbsp of oil and 2½ tsp of salt." },
+    { kind = "paragraph", text = "The flight takes 3d 4h in total." },
+    { kind = "paragraph", text = "The model has 1.5T parameters." },
+    { kind = "paragraph", text = "He ran 5k in May and ran a 5k and a 10k in June." },
+    { kind = "paragraph", text = "The pipe is 9/16\" thick." },
+    { kind = "paragraph", text = "The pipe is 3/4\" thick." },
+    { kind = "paragraph", text = "They won 3–2 a.e.t. there and 2-1 (aet) here." },
+    { kind = "paragraph", text = "They found Acer sp. indet. there." },
+    { kind = "paragraph", text = "The sample (N = 120; 60% f) was small." },
+    { kind = "paragraph", text = "The 1.5T scanner ran 10k simulations." },
+]
+expected = [
+    "She weighs 9 stone 4 pounds and he weighs 13 stone now.",
+    "The room is 12 feet 6 inches by 10 feet here.",
+    "A 10 foot pole stood there.",
+    "The price was £3, 10 shillings and 6 pence then.",
+    "It cost £3, 10 shillings and 6 pence.",
+    "Add 1 and a half tablespoons of oil and 2 and a half teaspoons of salt.",
+    "The flight takes 3 days 4 hours in total.",
+    "The model has 1.5 trillion parameters.",
+    "He ran 5k in May and ran a 5k and a 10k in June.",
+    "The pipe is 9 sixteenths of an inch thick.",
+    "The pipe is 3 quarters of an inch thick.",
+    "They won 3 to 2 after extra time there and 2-1 (after extra time) here.",
+    "They found Acer species indeterminate there.",
+    "The sample (N equals 120; 60% female) was small.",
+    "The 1.5 tesla scanner ran 10 thousand simulations.",
+]

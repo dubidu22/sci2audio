@@ -57,6 +57,16 @@ _FEET = re.compile(
 _FEET_BY_FEET = re.compile(
     r"(?<![\w.,/])\d{1,3}(?P<by>['\u2019\u2032]\s?[x\u00d7])\s?\d{1,3}(?P<f>['\u2019\u2032])(?![\w'\"\u2019\u2032\u2033])"
 )
+# "12'6\" by 10'", "a 10' pole" (#3103); the inches of a side with one digit are read above
+_FEET_BY = re.compile(
+    rf"(?<![\w.,\u00b0])(?P<feet>\d{{1,3}})(?P<f>{_ONE})(?:\s?(?P<inches>\d|1[01])(?P<i>\s?{_TWO}))?"
+    rf"\sby\s(?P<feet2>\d{{1,3}})(?P<f2>{_ONE})(?:\s?(?P<inches2>\d|1[01])(?P<i2>\s?{_TWO}))?"
+    "(?![\\w'\"\u2019\u2032\u2033])"
+)
+_FEET_OF_A_THING = re.compile(
+    rf"(?<=\b[Aa]\s)\d{{1,3}}(?P<f>{_ONE})(?=\s(?:pole|ladder|wall|fence|board|ceiling|rope|boat|tree"
+    r"|snake|shark|gap|drop|trailer|table|hose|pipe|beam|plank|statue|cable)(?!\w))"
+)
 # "a 6 ft. 2 in. man" (#3070)
 _FT_IN_OF_ONE = re.compile(
     r"(?<=\b[Aa]\s)\d(?P<f>\s(?:ft\.?|foot))\s(?:\d|1[01])(?P<i>\sin\.?)"
@@ -271,12 +281,24 @@ def primes_read(text: str, language: str) -> Iterator[Candidate]:
     for match in _FEET_BY_FEET.finditer(text):
         yield _read(match, "by", "feet by", " ")
         yield _read(match, "f", "feet")
+    for match in _FEET_BY.finditer(text):
+        for number in ("", "2"):
+            if not _FEET.match(text, match.start(f"feet{number}")):
+                inches = match[f"inches{number}"]
+                one = match[f"feet{number}"] == "1"
+                yield _read(match, f"f{number}", "foot" if one else "feet", " " * bool(inches))
+                if inches:
+                    yield _read(match, f"i{number}", "inch" if inches == "1" else "inches")
+    for match in _FEET_OF_A_THING.finditer(text):
+        yield _read(match, "f", "foot")
     for match in _FT_IN_OF_ONE.finditer(text):
         yield _read(match, "f", "foot")
         yield _read(match, "i", "inch")
     for match in _FT_IN.finditer(text):
         yield _read(match, "i", "inch" if match["inches"] == "1" else "inches")
     for match in _INCHES.finditer(text):
+        if match["tall"] and text[match.start() - 1 : match.start()] == "/":
+            continue  # "9/16\" thick" is "9 sixteenths of an inch" (`fraction_units`)
         yield _read(match, "i", "inches" if match["tall"] and match["inches"] != "1" else "inch")
     for match in _PART_OF_AN_INCH.finditer(text):
         if not _INCHES.match(text, match.start()):

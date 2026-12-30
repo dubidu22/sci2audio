@@ -16563,3 +16563,26 @@ expected = [
     "Der Zustand Ket ψ ist rein, und Bra φ Ket ψ ist null.",
     "Es waren 5 Meter pro Quadratsekunde hier.",
 ]
+
+[[case]]
+id = "de-loeffel-zoll-und-tage"
+audit = 0
+issue = 3103
+language = "de"
+goal = "Löffel nach einer gemischten Zahl, Teile eines Zolls, Räder mit einem Zollzeichen, Tage und Stunden und Billionen von Parametern werden gelesen"
+blocks = [
+    { kind = "paragraph", text = "Das Rezept braucht 1½ EL Öl und 2½ TL Salz." },
+    { kind = "paragraph", text = "Das Rohr ist 9/16\" dick." },
+    { kind = "paragraph", text = "Das Rohr ist 3/4\" dick." },
+    { kind = "paragraph", text = "Das Fahrrad hat 27,5\"-Räder." },
+    { kind = "paragraph", text = "Der Flug dauert 3d 4h insgesamt." },
+    { kind = "paragraph", text = "Das Modell hat 1,5T Parameter." },
+]
+expected = [
+    "Das Rezept braucht eineinhalb Esslöffel Öl und zweieinhalb Teelöffel Salz.",
+    "Das Rohr ist 9 Sechzehntel Zoll dick.",
+    "Das Rohr ist 3 Viertel Zoll dick.",
+    "Das Fahrrad hat 27 Komma 5 Zoll-Räder.",
+    "Der Flug dauert 3 Tage 4 Stunden insgesamt.",
+    "Das Modell hat 1 Komma 5 Billionen Parameter.",
+]

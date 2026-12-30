@@ -949,7 +949,7 @@ _SHARE_LETTER = re.compile(r"(?<=[%\s])[A-Za-z](?![A-Za-z])")
 _STOP_WITHIN = re.compile(r"\.(?=[,;)]|\s[a-zäöü])")
 _PEOPLE = re.compile(
     r"\b(?:adults?|patients?|participants?|people|students?|children|volunteers?|respondents?"
-    r"|subjects?|men|women|persons|teachers?|workers?|[Nn]\s?=)(?!\w)[^.;:!?]{0,60}\Z"
+    r"|subjects?|men|women|persons|teachers?|workers?|[Nn]\s?=)(?!\w)(?:[^.;:!?]|(?<=\d);){0,60}\Z"
 )
 _WINDOW_OF_PEOPLE = 90
 # "(w, 8 J.)", "(F, 34 y)"
@@ -2051,9 +2051,10 @@ _STREET = re.compile(
 _A_RUN_BEFORE = re.compile(
     r"\b(?:ran|runs?|running|won|wins?|finish(?:ed|es)?|jogged|raced?|completed?|walked|entered|PB|PR)"
     r"\s(?:(?:an?|the|his|her|their|my|our|first|second|another|last|local|annual|charity|for)\s){0,3}\Z"
+    r"|\ba\s\d{1,2}[kK]\s(?:and|or)\s(?:an?\s)?\Z"  # "a 5k and a 10k" (#3103)
 )
 _A_RUN = re.compile(
-    r"(?:[358]|1[05]|2[05]|50|100)K(?=[.,;:)!?]|\s*\Z"
+    r"(?:[358]|1[05]|2[05]|50|100)[kK](?=[.,;:)!?]|\s*\Z"
     r"|\s(?:in|on|at|and|or|for|with|by|last|this|yesterday|today|every|before|after|then)(?!\w))"
 )
 

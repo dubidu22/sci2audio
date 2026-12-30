@@ -54,14 +54,16 @@ _WORDS = {
     rf"|[cC]\.{IN_A_BOWL}"
     # "a \u00bd\u2033 pipe" (#3058)
     "|(?<=[\u00bc-\u00be\u2153\u2154])(?:\u2033"
-    r"|[\"\u201d](?=\s(?:pipe|bolt|screw|hole|drill|bit|hose|board|nail|plywood)))",
+    r"|[\"\u201d](?=\s(?:pipe|bolt|screw|hole|drill|bit|hose|board|nail|plywood)))"
+    r"|(?<=\d)[\"\u2033\u201d](?=\s(?:thick|wide|long|deep|high|tall|diameter)(?!\w))",  # #3103
     "de": r"Stunden?|Std\.(?=\s[a-z\u00e4\u00f6\u00fc])|Liter|Meter|Tage?|Jahre?|Kilogramm"
     r"|Pfd\.(?=\s[A-Z\u00c4\u00d6\u00dc])"
+    r"|(?<=\d)[\"\u2033\u201d](?=\s(?:dick|breit|lang|tief|hoch|stark)(?!\w))"
     "|Tasse|Flasche|Packung|Dose|Zwiebel|Zitrone|Gurke|Glas|Pfund|Becher|Apfel|Bund|Teel\u00f6ffel|Essl\u00f6ffel|TL|EL",
 }
 _GENDERS = {
     **dict.fromkeys(("Liter", "Meter", "Tag", "Becher", "Apfel", "Bund"), "m"),
-    **dict.fromkeys(("Teel\u00f6ffel", "Essl\u00f6ffel"), "m"),
+    **dict.fromkeys(("Teel\u00f6ffel", "Essl\u00f6ffel", "Zoll"), "m"),
     **dict.fromkeys(("Stunde", "Tasse", "Flasche", "Packung", "Dose", "Zwiebel", "Zitrone"), "f"),
     **dict.fromkeys(("Gurke",), "f"),
     **dict.fromkeys(("Jahr", "Kilogramm", "Glas", "Pfund"), "n"),
@@ -131,7 +133,7 @@ def fractions_with_units(text: str, language: str) -> Iterator[Candidate]:
         before = text[max(0, match.start() - 3) : match.start()]
         if match["letter"] and _FORMULA_BEFORE.search(before):
             continue
-        name = _named(match, listed)
+        name = _named(match, listed, short)
         if name is None:
             continue
         words = (
@@ -246,7 +248,7 @@ def _unit(printed: str, listed: UnitList) -> Unit | None:
     return next((unit for unit in listed.units if printed in unit.printed), None)
 
 
-def _named(match: re.Match[str], listed: UnitList) -> Unit | None:
+def _named(match: re.Match[str], listed: UnitList, language: str) -> Unit | None:
     word = match["word"]
     if word is None:
         return _unit(match["unit"], listed)
@@ -254,8 +256,8 @@ def _named(match: re.Match[str], listed: UnitList) -> Unit | None:
     said |= {"TL": "Teel\u00f6ffel", "EL": "Essl\u00f6ffel", "Pfd.": "Pfund"}
     said |= {"c.": "cup", "C.": "cup", '"': "inch", "\u2033": "inch", "\u201d": "inch"}
     said |= {"tsp": "teaspoon", "tsp.": "teaspoon", "tbsp": "tablespoon", "tbsp.": "tablespoon"}
-    one = said.get(word, word)
-    return Unit((), one, word, gender=_GENDERS.get(one, ""))
+    one = "Zoll" if language == "de" and word in '"\u2033\u201d' else said.get(word, word)
+    return Unit((), one, one if one == "Zoll" else word, gender=_GENDERS.get(one, ""))
 
 
 def _said_en(text: str, match: re.Match[str], n: int, d: int, unit: Unit) -> str:

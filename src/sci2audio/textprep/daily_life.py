@@ -16,6 +16,16 @@ _GOES_ON = r"(?=\s[a-z\u00e4\u00f6\u00fc(\d=]|[,;:)])"
 _ENDS = r"(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc\[]))"
 
 
+def _days_and_hours(one: str, more: str, hour: str, hours: str) -> Iterator[Rule]:
+    """ "3d 4h", as "1h 45m" is read; "3d" alone may be "3D" (#3103)."""
+    after = r"(?=\s\d{1,2}\s?(?:h|hrs?|hours?|Std\.)(?!\w))"
+    yield re.compile(rf"(?<![\w.,/-])1(?P<short>d){after}"), one
+    yield re.compile(rf"(?<![\w.,/-])(?!1d)\d{{1,3}}(?P<short>d){after}"), more
+    before = rf"(?<![\w.,/-])\d{{1,3}}(?:d|{one}|{more})\s"
+    yield re.compile(rf"{before}1(?P<short>h)(?!\w)"), hour
+    yield re.compile(rf"{before}(?!1h)\d{{1,2}}(?P<short>h)(?!\w)"), hours
+
+
 def _shortened(before: str, short: str, words: str, after: str = _GOES_ON) -> Iterator[Rule]:
     """A short form with its full stop inside a sentence, and without it where one ends."""
     yield re.compile(rf"{before}(?P<short>{short}\.){after}"), words
@@ -291,6 +301,44 @@ CERTAIN_ENGLISH: tuple[Rule, ...] = (
         "inches",
     ),
     (re.compile(r"(?<=\d\s)(?P<short>cfs)(?![\w/-]|\.\w)"), "cubic feet per second"),
+    *_days_and_hours(" day", " days", " hour", " hours"),
+    # "Acer sp. indet.": the stop goes before a small letter, a comma or a bracket
+    *(
+        (
+            re.compile(rf"(?<![\w.])(?P<short>{short}\.\s?indet(?:\.(?=\s[a-z(]|[,;:)])|(?=\.)))"),
+            f"{words} indeterminate",
+        )
+        for short, words in ((r"gen\.\set\ssp", "genus and species"), ("sp", "species"))
+    ),
+    # "9 st 4 lb", "weighs 13 st", "3\u20132 a.e.t.", "1.5T parameters" (#3103); "the 1st 4 lb bag"
+    (
+        re.compile(
+            r"(?<![\w.,/])(?:\d{1,2}(?=\s)|\d?[02-9]|11)(?P<short>\s?st\.?\s)"
+            r"(?=\d{1,2}(?:\.\d)?\s?(?:lbs?|pounds?)(?!\w))"
+        ),
+        " stone ",
+    ),
+    (
+        re.compile(
+            r"\b(?:weigh(?:s|ed|ing|t)?|lost|gained)\s(?:(?:about|around|only|nearly|over|under|almost"
+            r"|just|was|of|is|at)\s){0,2}\d{1,2}(?:\.\d|\u00bd)?(?P<short>\sst\.(?=\s[a-z])|\sst)(?!\w)"
+        ),
+        " stone",
+    ),
+    (
+        re.compile(
+            r"\d(?:\s?[-\u2013]\s?|\sto\s)\d\s\(?(?P<short>a\.e\.t\.(?=\s[a-z(]|[,;:)])|a\.e\.t(?=\.)"
+            r"|aet|AET)(?!\w)"
+        ),
+        "after extra time",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.,/])\d{1,3}(?:\.\d+)?(?P<short>T)"
+            r"(?=[ -](?:param(?:eter)?s?|tokens?|weights)(?!\w))"
+        ),
+        " trillion",
+    ),
     (re.compile(r"(?<![\w.])(?P<short>obv\.)(?!\w)"), "obverse"),
     (re.compile(r"(?<![\w.])(?P<short>Obv\.)(?!\w)"), "Obverse"),
     (re.compile(r"\b[Oo]bv(?:\.|erse)[^()\n]{1,120}?(?P<short>(?<!\w)rev\.)(?!\w)"), "reverse"),
@@ -488,6 +536,7 @@ _NOMINATIVE = (
     r"\s(?:auch\s|hier\s|nun\s)?der\s"
 )
 CERTAIN_GERMAN: tuple[Rule, ...] = (
+    *_days_and_hours(" Tag", " Tage", " Stunde", " Stunden"),
     # a coin's sides, a verse, a chromosome, "at once" and a school's people (#3099)
     (re.compile(r"(?<![\w.])(?P<short>Vs\.)(?=:|\s\(|\s(?:und|u\.)\sRs\.)"), "Vorderseite"),
     (
@@ -865,6 +914,11 @@ _AT_NINE = re.compile(
     r"(?=\s(?:c\.\s?t\.|s\.\s?t\.|im\s(?:HS|H\u00f6rsaal|Saal|Raum))|\sin\s(?:Raum|Saal))"
 )
 _SENTENCE_ENDS = re.compile(r"\s*\Z|\s+[A-Z\u00c4\u00d6\u00dc]")
+# "1,5T Parameter" (#3103)
+_TRILLIONS = re.compile(
+    r"(?<![\w.,/])(?P<short>(?P<n>\d{1,3}(?:,\d+)?)T)"
+    r"(?=[ -](?:Parametern?|Tokens?|Gewichten?)(?!\w))"
+)
 _IN_THE_MINUTE = re.compile(
     r"\b(?:in|ab|bis)\s(?:zu\s)?der\s(?:\d+\.,?\s(?:und\s"
     r"|,\s)?)*\d+\.(?:\+\d+)?\s(?P<short>Min\.)(?!\w)"
@@ -965,6 +1019,11 @@ def amounts_of_a_day(text: str, language: str) -> Iterator[Candidate]:
     if language == "de":
         for match in _AT_NINE.finditer(text):
             yield _said(match, "short", " Uhr")
+        for match in _TRILLIONS.finditer(text):
+            whole, comma, broken = match["n"].partition(",")
+            number = whole + (f" Komma {' '.join(broken)}" if comma else "")
+            one = match["n"] == "1"
+            yield _said(match, "short", "eine Billion" if one else f"{number} Billionen")
         for match in _IN_THE_MINUTE.finditer(text):
             ends = _SENTENCE_ENDS.match(text, match.end()) is not None
             yield _said(match, "short", "Minute." if ends else "Minute")
