@@ -15548,3 +15548,20 @@ expected = [
     "Offen ist jeweils mittwochs, sonntags und feiertags nicht; Wiederholung am Sonntag.",
     "Zu sehen sind Köln (links) und Bonn (rechts), Salz nach Bedarf zugeben; er wohnt bei Meier.",
 ]
+
+[[case]]
+id = "de-a-range-with-its-unit-on-both-sides"
+audit = 0
+issue = 3045
+language = "de"
+goal = "The dash between two measures of one kind is read bis (#3045)"
+blocks = [
+    { kind = "paragraph", text = "Es sind 2,5 %–3,5 % der Fälle, 2%–3% der Kosten, 5 €–10 € je Stück." },
+    { kind = "paragraph", text = "Bei 20 °C–25 °C und 5 kg–10 kg, 5 mm - 10 mm breit, 10°–20° Nord." },
+    { kind = "paragraph", text = "Es dauert 3 Tage–5 Tage, die Pause 30 s–5 min; die 1H–1H-Kopplung bleibt." },
+]
+expected = [
+    "Es sind 2 Komma 5 Prozent bis 3 Komma 5 Prozent der Fälle, 2% bis 3% der Kosten, 5 Euro bis 10 Euro je Stück.",
+    "Bei 20 Grad Celsius bis 25 Grad Celsius und 5 Kilogramm bis 10 Kilogramm, 5 Millimeter bis 10 Millimeter breit, 10 Grad bis 20 Grad Nord.",
+    "Es dauert 3 Tage bis 5 Tage, die Pause 30 Sekunden bis 5 Minuten; die 1H–1H-Kopplung bleibt.",
+]

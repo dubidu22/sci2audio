@@ -17248,3 +17248,37 @@ blocks = [
 expected = [
     "The trip took 2 hours 43 minutes, the talk lasted 1 hour 5 minutes, and it began at 14:30 hours.",
 ]
+
+[[case]]
+id = "en-a-range-with-its-unit-on-both-sides"
+audit = 0
+issue = 3045
+language = "en"
+goal = "The dash between two measures of one kind is read to, whatever sign or unit stands on both sides (#3045)"
+blocks = [
+    { kind = "paragraph", text = "Tickets cost $5–$10 each, and 2.5%–3.5% of buyers paid €1.5m–€2m." },
+    { kind = "paragraph", text = "Use 5 kg–10 kg at 20 °C–25 °C, a film 5 μm–10 μm thick, 10°–20° north." },
+    { kind = "paragraph", text = "Open 8 am–6 pm, or 8:00 am - 5:00 pm; it takes 3 days–5 days, a rest 30 s–5 min." },
+    { kind = "paragraph", text = "It was 1.5x–2x faster with 5K–10K samples at −5 °C–10 °C." },
+]
+expected = [
+    "Tickets cost $5 to $10 each, and 2.5% to 3.5% of buyers paid €1.5 million to €2 million.",
+    "Use 5 kilograms to 10 kilograms at 20 degrees Celsius to 25 degrees Celsius, a film 5 micrometres to 10 micrometres thick, 10 degrees to 20 degrees north.",
+    "Open 8 am to 6 pm, or 8:00 am to 5:00 pm; it takes 3 days to 5 days, a rest 30 seconds to 5 minutes.",
+    "It was 1.5 times to 2 times faster with 5 thousand to 10 thousand samples at minus 5 degrees Celsius to 10 degrees Celsius.",
+]
+
+[[case]]
+id = "en-a-dash-between-measures-that-is-no-range"
+audit = 0
+issue = 3045
+language = "en"
+goal = "A formula, nuclei and a dash between two thoughts keep their dash (#3045)"
+blocks = [
+    { kind = "paragraph", text = "The 1H–1H and 13C–15N couplings and the terms 2n–3n + 1 stay." },
+    { kind = "paragraph", text = "It rose 5% – 3% less than before." },
+]
+expected = [
+    "The 1H–1H and 13C–15N couplings and the terms 2n–3n + 1 stay.",
+    "It rose 5% – 3% less than before.",
+]

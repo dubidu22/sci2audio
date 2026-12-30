@@ -1668,7 +1668,7 @@ _POPULATION = re.compile(r"\b[Pp]op(?:\.|ulation)\s(?:of\s)?\Z")
 _UNDER_THE_SKIN = re.compile(r"s\.\s?c\.(?!\s?\w\.)")
 # "J." with its full stop where the sentence goes on is "Jahre", no joule: "12 J., 52 % w",
 # "5 J. beobachtet" (#2664)
-_YEARS_DE = re.compile(r"J\.(?=\s*[,;:)\]]|/\d|\s+[(\u2013a-zäöüß])")
+_YEARS_DE = re.compile(r"J\.(?=\s*[,;:)\]]|/\d|\s?[\u2013-]\s?\d+\s?J\.|\s+[(\u2013a-zäöüß])")
 # ... and anywhere after a word that tells an age: "ü. 60 J.", "Alter 60 J." (#2687)
 _AGE_BEFORE = re.compile(
     r"(?:(?<!\w)[üÜ]\.|(?<!\w)i\.\s?A\.\s?v\."
@@ -1684,7 +1684,7 @@ _PEOPLE_BEFORE = re.compile(
 _AGE_LIKELY = re.compile(
     r"(?:(?<!\w)(?:[Aa]b|[Uu]nter|[Üü]ber|[Bb]is|[Mm]it|[Nn]ach|[Ss]eit|[Vv]or)\s+|(?<!\w)(?:M|MW|Mdn)\s?=\s?"
     r"|(?<!\w)(?:Median|Mittel|Durchschnitt|Schnitt)\s"
-    r"|(?<![\w.,])[1-9]\d\s?[\u2013-]\s?)\Z"
+    r"|(?<![\w.,])(?:[1-9]\d|\d{1,2}\s?J\.)\s?[\u2013-]\s?)\Z"
 )
 _ENERGY = re.compile(
     r"(?i:energie|schock|puls|stoß|defibrill|laser|dosis|dosen|arbeit|wärme|joule)"

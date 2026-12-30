@@ -66,6 +66,7 @@ from sci2audio.textprep.fraction_units import (
 )
 from sci2audio.textprep.lab_amounts import emission_at, lab_amounts
 from sci2audio.textprep.list_dots import list_dots
+from sci2audio.textprep.measure_ranges import measure_ranges
 from sci2audio.textprep.measures import per_body_surface, primes_read, rates_by_area, running_times
 from sci2audio.textprep.money import amounts_before_de
 from sci2audio.textprep.notation import (
@@ -3159,6 +3160,7 @@ def find_numbers_de(
             *verse_candidates(text, "de"),
             *decimal_scores(text, "de"),
             *bracket_ranges(text, "bis"),
+            *measure_ranges(text, "de"),
             *fraction_powers(text, "de", "hoch"),
             *mixed_with_units(text, "de"),
             *_whole_prices(text),

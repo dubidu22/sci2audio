@@ -67,6 +67,7 @@ from sci2audio.textprep.footnotes import as_superscripts, raised_exponents
 from sci2audio.textprep.fraction_units import fractions_with_units, time_signatures
 from sci2audio.textprep.lab_amounts import lab_amounts, years_told
 from sci2audio.textprep.list_dots import list_dots
+from sci2audio.textprep.measure_ranges import measure_ranges
 from sci2audio.textprep.measures import per_body_surface, primes_read, rates_by_area, running_times
 from sci2audio.textprep.money import CURRENCIES, short_amounts_en
 from sci2audio.textprep.notation import (
@@ -704,6 +705,7 @@ def find_numbers(
                 *verse_candidates(text, "en"),
                 *decimal_scores(text, "en"),
                 *bracket_ranges(text, RANGE_TO_EN),
+                *measure_ranges(text, language),
                 *fraction_powers(text, "en", words("en").signs["^"]),
                 *list_dots(text, "en"),
                 *mixed_with_units(text, "en"),
