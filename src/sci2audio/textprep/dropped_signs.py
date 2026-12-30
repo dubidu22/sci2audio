@@ -159,9 +159,10 @@ _ANY = re.compile(
 # "\u27e8a, b | c\u27e9" is no state (#3102)
 _STATE = r"[^\s|\u27e8\u27e9,;]{1,12}"
 _KET = re.compile(
-    rf"(?:(?P<bra>\u27e8){_STATE}(?P<bar>\|)(?:{_STATE}(?P<second>\|))?|(?P<alone>\|)){_STATE}"
-    r"(?P<ket>\u27e9)"
+    rf"(?:(?P<bra>\u27e8){_STATE}(?:(?P<first>\s?\|\s?){_STATE}(?P<second>\s?\|\s?)|(?P<bar>\|))"
+    rf"|(?P<alone>\|)){_STATE}(?P<ket>\u27e9)"
 )
+_LEFT_OPEN = re.compile(r"\u27e8[^\u27e8\u27e9]{0,40}\Z")
 _BRA = re.compile(rf"(?P<bra>\u27e8){_STATE}(?P<bar>\|)(?![\w(|])")
 
 _MARKS = re.compile(rf"[{_STARS}\u2020\u2032\u2034\u22a5]")
@@ -233,11 +234,13 @@ def _states(plain: str, words: Mapping[str, str]) -> Iterator[tuple[int, int, st
     read = set()
     for match in _KET.finditer(plain):
         bar = "alone" if match["alone"] else "second" if match["second"] else "bar"
+        if match["alone"] and _LEFT_OPEN.search(plain, max(0, match.start() - 41), match.start()):
+            continue  # the end of a product that is not read whole
         if match["bra"]:
             read.add(match.start())
             yield (*match.span("bra"), padded(plain, *match.span("bra"), words["bra"]))
         if bar == "second":
-            yield (*match.span("bar"), " ")
+            yield (*match.span("first"), " ")
         yield (*match.span(bar), padded(plain, *match.span(bar), words["ket"]))
         yield (*match.span("ket"), " " * plain[match.end() : match.end() + 1].isalnum())
     for match in _BRA.finditer(plain):

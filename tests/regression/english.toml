@@ -2990,7 +2990,7 @@ blocks = [
 ]
 expected = [
     "with g-factor gL equals 1 and Bohr-magneton μB equals e h-bar 2me . The Berry connection is defined as above.",
-    "is ⟨umq |v-hat|um prime q⟩ equals 1 h-bar partial Emq partial q δm,m prime + i h-bar Emq. Only the z-component of OAM survives.",
+    "is bra umq v-hat ket um prime q equals 1 h-bar partial Emq partial q δm,m prime + i h-bar Emq. Only the z-component of OAM survives.",
     "the intrinsic driving term Dmm′Eq equals eE h-bar · iRmm prime q with f(0) the Fermi function.",
 ]
 

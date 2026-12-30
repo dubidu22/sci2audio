@@ -473,8 +473,9 @@ def _after_removals(
         if next_at is None or not view.read[end:next_at].strip():
             continue
         # the links step leaves no stop after a bracket that ends in one: "= (Lee in Vorb.) LINK.
-        # Die" is "= Die" (#3101)
-        if plain[at] == "." and ".)" in view.read[end:next_at]:
+        # Die" is "= Die" (#3101); one right after the bracket stays: "= (Lee, o. J.). Die"
+        gone = view.read[end:next_at].rstrip()
+        if plain[at : at + 1] == "." and ".)" in gone and not gone.endswith(")"):
             at = _SPACE.match(plain, at + 1).end()  # type: ignore[union-attr]
         # A join before a retained bracket counts just as in the original text.
         if _join_word_goes(plain, sign.end(), None, language):
