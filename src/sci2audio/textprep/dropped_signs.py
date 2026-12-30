@@ -109,6 +109,8 @@ _DIRECTED = re.compile(
     r"(?=\s(?!\s?[\u2225\u2016])|[,;.:)\]]|\Z)"
 )
 _NORM = re.compile("[\u2225\u2016]")
+_LONGEST_NORM = 80
+_ON_A_LETTER = re.compile(rf"(?:(?<=[^\w])|\A)[A-Za-z{_GREEK}]\Z")
 _GIVEN = re.compile(r"[^|\u2223]{0,20}[|\u2223]")
 _BEFORE_A_THING = (
     r"=\u2260\u2264\u2265\u2227\u2228\u22a2\u22a8\u2192\u21d2\u21d4\u00ac\u222a\u2208\u2291"
@@ -124,13 +126,14 @@ _SHAPE = re.compile(
 )
 # "\u2202E", "\u2202\u03a9"; "\u2202E/\u2202x" is read whole (`plain_maths`)
 _PARTIAL = re.compile(
-    rf"(?<![/\d\u2202])(?<!\u2202.)(?P<mark>(?P<sign>\u2202)\s?)"
+    rf"(?<![/\d\u2202])(?<!\u2202.)(?<!\u2202.[\u00b2\u00b3])(?P<mark>(?P<sign>\u2202)\s?)"
     rf"(?=[A-Za-z{_GREEK}][A-Za-z\d\u2080-\u2089]{{0,3}}(?![\w\u2080-\u2089])(?!\s?/))"
 )
 _POWER_SET = re.compile(rf"(?P<sign>\u2118)(?=\s?\([A-Z{_GREEK}])")
 # a sign named as a thing: "(G, \u2218)", "\u27e8A, \u2295, \u2297, 0, 1\u27e9"
 _LISTED = re.compile(
-    r"(?:(?<=[(\u27e8\[{,;])|(?<=[,;]\s))(?P<sign>[\u2295\u2297\u2299\u2296\u2218\u25e6*\u2217\u22c6])"
+    r"(?:(?<=[(\u27e8\[{,;])(?<!\^\{)|(?<=[,;]\s))"
+    r"(?P<sign>[\u2295\u2297\u2299\u2296\u2218\u25e6*\u2217\u22c6])"
     r"(?=\s?[,;)\u27e9\]}])"
 )
 _ANY = re.compile(
@@ -180,8 +183,8 @@ def _read(plain: str, words: Mapping[str, str]) -> Iterator[tuple[int, int, str]
             yield (*match.span("mark"), padded(plain, *match.span("mark"), said))
     bars = [bar.start() for bar in _NORM.finditer(plain)]
     for match in _DIRECTED.finditer(plain):
-        if match["mark"] == "\u2225" and bisect_left(bars, match.start("mark")) % 2:
-            continue  # the closing bar of a norm: "\u2225Ax \u2212 b\u2225"
+        if match["mark"] == "\u2225" and _is_of_a_norm(plain, bars, match.start("mark")):
+            continue
         yield _after(plain, match, words["across" if match["mark"] == "\u22a5" else "along"])
     for pattern in (_THING, _POWER_SET, _LISTED):
         for match in pattern.finditer(plain):
@@ -191,6 +194,18 @@ def _read(plain: str, words: Mapping[str, str]) -> Iterator[tuple[int, int, str]
     for pattern in (_SHAPE, _PARTIAL):
         for match in pattern.finditer(plain):
             yield (*match.span("mark"), padded(plain, *match.span("mark"), words[match["sign"]]))
+
+
+def _is_of_a_norm(plain: str, bars: list[int], at: int) -> bool:
+    """True for the closing bar of a norm ("\u2225Ax \u2212 b\u2225") and for an opening one after a
+    letter ("E h\u2225 nabla f(x)\u2225"): its other bar is on no letter alone, as in
+    "k\u2225 and q\u2225"."""
+    index = bisect_left(bars, at)
+    other = index - 1 if index % 2 else index + 1
+    if other == len(bars) or abs(bars[other] - at) > _LONGEST_NORM:
+        return False
+    apart = plain[bars[other] + 1 : bars[other] + 2].strip() in ("", *",;.:)]")
+    return not (apart and _ON_A_LETTER.search(plain, max(0, bars[other] - 2), bars[other]))
 
 
 def _after(plain: str, match: re.Match[str], said: str) -> tuple[int, int, str]:

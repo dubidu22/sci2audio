@@ -62,6 +62,7 @@ _ENGLISH = [
     ("(G, \u2218)", "(G, ring operator)"),
     ("\u2202E is", "partial E is"),
     ("\u2202f/\u2202x", "partial f by partial x"),
+    ("both k\u2225 and q\u2225 are", "both k parallel and q parallel are"),
 ]
 _GERMAN = [
     ("bei 30\u25e6 C und 30 \u25e6C", "bei 30 Grad C und 30 Grad Celsius"),
@@ -98,6 +99,12 @@ def test_a_text_without_such_a_sign_has_none():
 )
 def test_a_marked_symbol_ends_an_operand(text, ends):
     assert ends_marked_symbol(text, len(text)) is ends
+
+
+def test_a_bar_that_opens_a_norm_is_no_direction():
+    # the word a first run left there ("\u2207" read as "nabla") does not make it one
+    assert dropped_signs("E h\u2225 nabla f(x)\u2225 is", "en") == []
+    assert dropped_signs("E h\u2225\u2207f(x)\u2225 is", "en") == []
 
 
 def test_each_sign_names_what_was_printed():
