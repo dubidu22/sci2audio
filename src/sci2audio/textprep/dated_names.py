@@ -105,6 +105,8 @@ _COUNT = re.compile(
     r"(?P<n>\d{1,3}(?:[.,\u202f\u00a0 ]\d{3})+|\d+(?:[.,]\d+)?)\Z"
 )
 _YEAR_LIKE = re.compile(r"(?:1[89]|20)\d\d")
+_YEAR_WORD = re.compile(r"\b(?:year|Jahr(?:e[ns]?)?)\Z")
+_SAID_YEAR = re.compile(r"(?<![\w.,])1[1-9] hundert(?: \d\d?)?\Z")  # "Im Jahr 16 hundert 87"
 _IN_A_YEAR = re.compile(
     r"\b(?:in|since|by|from|until|till|to|after|before|during|of|and|jahr(?:e[ns]?)?|seit|ab|bis|von"
     r"|nach|vor|und|um)\Z",
@@ -118,16 +120,22 @@ def _is_counted(said: str, language: str) -> bool:
     if word is None:
         return False
     before = said[: word.start()].rstrip()
+    if language == "de" and _SAID_YEAR.search(before):
+        return False
     if re.search(rf"(?<![\w-]){_COUNTED[language]}\Z", before):
         return True
     number = _COUNT.search(before)
     if number is None or number["label"]:
         return False
     lead = before[: number.start("n")].rstrip()
-    if not lead or lead[-1] in ".:;!?":
-        return False  # a list's own number: "3 Smith (2020) shows"
     # "1.900" and "1900" alike, as a second run sees the number (D-577)
-    year = _YEAR_LIKE.fullmatch(re.sub(r"\D", "", number["n"]))
+    digits = re.sub(r"\D", "", number["n"])
+    year = _YEAR_LIKE.fullmatch(digits)
+    if not lead or lead[-1] in ".:;!?":
+        # not a list's own number, "3 Smith (2020) shows", nor "2019 Smith (2020)"
+        return len(digits) > 2 and year is None
+    if _YEAR_WORD.search(lead):
+        return False
     return year is None or _IN_A_YEAR.search(lead) is None
 
 

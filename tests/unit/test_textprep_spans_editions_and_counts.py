@@ -69,6 +69,8 @@ def runs(text: str, language: str) -> tuple[str, str]:
             "Mit 1 Komma 2 Millionen Einwohner (2022) war sie gro\u00df.",
         ),
         ("In 1.500 Haushalten (2020) war es so.", "In 1500 Haushalten (2020) war es so."),
+        ("1.700 Haushalte (2020) kamen.", "1700 Haushalte (2020) kamen."),
+        ("Im Jahr 1687 Newton (1687).", "Im Jahr 16 hundert 87 Newton."),
         ("In Tabelle 2 M\u00fcller (2020) steht es.", "In Tabelle 2 M\u00fcller steht es."),
         ("Im Jahr 2019 M\u00fcller (2020) zeigte es.", "Im Jahr 2019 M\u00fcller zeigte es."),
     ],

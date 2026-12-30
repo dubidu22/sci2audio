@@ -7731,7 +7731,7 @@ expected = [
     "Take x^2.e here.",
     "It weighs 10^2m.",
     "It is 3 times 10−410^2.",
-    "Set f(x)^2.",
+    "Set f(x) squared.",
 ]
 
 [[case]]
@@ -16987,7 +16987,7 @@ expected = [
     "The class met Monday, Wednesday and Friday, the clinic opens Tuesday and Thursday, and Sun and Moon is a game.",
     "Methotrexate was given twice a week for 6 weeks, then three times a week or every other day as a tablet every morning and two at bedtime. Pembrolizumab was given every 3 weeks and later every 6 weeks, not q3x.",
     "The theme returns in bars 5 to 8 on G sharp 4, and F sharp 7 resolves to B flat. The key of B flat major is not X♭.",
-    "Oak planks of 2 inches times 4 inches times 8 feet were joined to a 2 inch-pipe, 8 feet high and 12 feet 6 inches long. The gauge was 28 stitches times 36 rows. She drifted 200 nautical miles per day past a 6' + 2' long wall.",
+    "Oak planks of 2 inches by 4 inches by 8 feet were joined to a 2 inch-pipe, 8 feet high and 12 feet 6 inches long. The gauge was 28 stitches times 36 rows. She drifted 200 nautical miles per day past a 6' + 2' long wall.",
     "The temple dates to the 5th century BCE and was fired at circa 900 degrees Celsius over a length of circa 12 kilometres. Add a. 3 grams, b. 4 grams and c. 5 grams.",
 ]
 
