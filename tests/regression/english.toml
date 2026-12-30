@@ -18475,3 +18475,22 @@ expected = [
     "The child (3 years 4 months) weighed 15 kilograms.",
     "The camera has a 24 to 70 millimetre f/2.8 lens.",
 ]
+
+[[case]]
+id = "odds-recipes-and-catalogue-notes"
+audit = 0
+issue = 3096
+language = "en"
+goal = "Odds, the measures of a recipe, and the notes of a catalogue (#3096)"
+blocks = [
+    { kind = "paragraph", text = "The horse won at odds of 7/2." },
+    { kind = "paragraph", text = "Mix 1 pt. cream with 2 qt. milk." },
+    { kind = "paragraph", text = "See pp. 12–15, esp. n. 3." },
+    { kind = "paragraph", text = "Trans. J. Smith; ed. A. Brown." },
+]
+expected = [
+    "The horse won at odds of 7 to 2.",
+    "Mix 1 pint cream with 2 quarts milk.",
+    "See pages 12 to 15, especially note 3.",
+    "Translated by J. Smith; edited by A. Brown.",
+]

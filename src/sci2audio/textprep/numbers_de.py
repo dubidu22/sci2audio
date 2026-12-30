@@ -1812,7 +1812,7 @@ def _dates(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
 # a date without its year in the middle of a sentence (#3043): "ab 1.3. frei", "bis 30.4., jeweils",
 # "am 12.1., um 18 Uhr", "Dienstag, 12.1.". At a sentence's end "ab 3.9." may be a version
 _GOES_ON_AFTER = (
-    r"(?=,\s(?:[a-z\u00e4\u00f6\u00fc]|\d{1,2}(?:[.:]\d\d)?\s?(?:Uhr|h)(?!\w))|[;)]"
+    r"(?=,\s(?:[a-z\u00e4\u00f6\u00fc]|\d{1,2}(?:[.:]\d\d)?(?:(?:\s?[\u2013-]\s?|\sbis\s)\d{1,2}(?:[.:]\d\d)?)?\s?(?:Uhr|h)(?!\w))|[;)]"
     # no "1/4" or "1 kg" as a second run sees it: "seit 1.3. 1/4 Std."
     r"|\s(?!(?:und|oder|bis|zum)\s(?:zum\s)?\d+\.\s|eine?\s(?:halbe?\b|[A-Z\u00c4\u00d6\u00dc]))"
     r"[a-z\u00e4\u00f6\u00fc])"

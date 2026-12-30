@@ -252,6 +252,46 @@ GERMAN: tuple[Rule, ...] = (
 _LATER = r"(?:Cir|Sess|Dist|Dep|ed|ser|Div|Cong|Inf|Cav|Regt|Ave|St)\."
 _COURT = r"\d(?:st|nd|rd|th|d)\s"
 CERTAIN_ENGLISH: tuple[Rule, ...] = (
+    # recipes, notes and catalogues (#3096)
+    (
+        re.compile(
+            r"\b(?:[Rr]atio|proportion)s?\sof\s(?:M|F|males?|females?)(?P<short>:)(?=[MF](?!\w))"
+        ),
+        " to ",
+    ),
+    (re.compile(r"(?<![\w:])[MF](?P<short>:)(?=[MF]\sratio(?!\w))"), " to "),
+    (re.compile(r"(?<![\d.,/])1\s(?P<short>pt\.)(?=\s[a-z(]|[,;)])"), "pint"),
+    (re.compile(r"(?<![\d.,/])1\s(?P<short>qt\.)(?=\s[a-z(]|[,;)])"), "quart"),
+    (re.compile(r"(?<![\d.,/])(?!1\s)\d[\d.]{0,4}\s(?P<short>qts?\.)(?=\s[a-z(]|[,;)])"), "quarts"),
+    (
+        re.compile(
+            r"\b(?:esp\.|especially|and|see|See)\s(?P<short>n\.)(?=\s\d{1,3}(?![\w.,]\w|\s[=<>]))"
+        ),
+        "note",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>opp\.)(?=\s(?:p\.|page)\s?\d)"), "opposite"),
+    (
+        re.compile(r"(?<=[.;,(]\s)(?P<short>trans\.\s)(?=[A-Z]\.\s?(?:[A-Z]\.\s?)?[A-Z][a-z])"),
+        "translated by ",
+    ),
+    (
+        re.compile(
+            r"(?:\A|(?<=[.;]\s))(?P<short>Trans\.\s)(?=[A-Z]\.\s?(?:[A-Z]\.\s?)?[A-Z][a-z])"
+        ),
+        "Translated by ",
+    ),
+    (
+        re.compile(r"(?<=[.;,(]\s)(?P<short>ed\.\s)(?=[A-Z]\.\s?(?:[A-Z]\.\s?)?[A-Z][a-z])"),
+        "edited by ",
+    ),
+    (
+        re.compile(
+            r"\d(?:\.\d)?\s?(?:[MBK]|million|billion|thousand|%)?(?:\sin\s\d{4})?\s\((?P<short>est\.)(?=\))"
+        ),
+        "estimated",
+    ),
+    (re.compile(r"(?<=\()(?P<short>min\.)(?=\s[$\u00a3\u20ac]\d)"), "minimum"),
+    (re.compile(r"\bProf(?:\.|essor)\s(?P<short>em\.\s)(?=[A-Z])"), "emeritus "),
     # a child's age, soil and a library's shelf mark (#3095)
     (re.compile(r"\d\s(?:yrs?\.?|years?)\s\d{1,2}\s(?P<short>mos\.?)(?![\w-])"), "months"),
     (re.compile(r"(?i:\baged?\s)\d{1,2}\s(?P<short>mos\.?)(?![\w-])"), "months"),
@@ -378,11 +418,45 @@ _VESSELS = (
 _WITH_A = r"\b(?:[Mm]it|[Bb]ei|[Ee]iner|[Vv]on|[Uu]nter|[Zz]ur?|[Aa]n|[Aa]us)\s(?:\w+er\s)?"
 _LAST_YEARS = {"J": "Vorjahr", "Q": "Vorquartal", "M": "Vormonat"}
 _A_PLACE = r"(?:Ort|Dorf|Stadt|Siedlung|Weiler|Flecken|Name|Familie|Geschlecht)"
+_EDITION = r"(?:(?:u\.|und)\s)?(?:\w+\.\s)?(?:Aufl|Ausg)(?:\.|age|abe)"
 _NOMINATIVE = (
     r"\b(?:tr\u00e4gt|hat|ist|zahlt|muss|schuldet|haftet|unterliegt|kann|darf|soll|beantragt|r\u00fcgt|meint)"
     r"\s(?:auch\s|hier\s|nun\s)?der\s"
 )
 CERTAIN_GERMAN: tuple[Rule, ...] = (
+    # a floor, a book's pages, an edition, a time to pay, a recipe and a telephone (#3096)
+    (re.compile(r"\b(?:[Ii]m|[Dd]as)\s(?P<short>EG)(?=\s(?:li|re|mi)\.)"), "Erdgeschoss"),
+    (re.compile(r"(?<=\d\sS\.\s)(?P<short>u\.)(?=\s\d)"), "und"),
+    *(
+        (
+            re.compile(rf"(?<![\w.])(?P<short>{short}\.{gap})(?={goes_on}{_EDITION})"),
+            f"{words}{space}",
+        )
+        for short, words in (("verb", "verbesserte"), ("erg", "erg\u00e4nzte"))
+        for gap, goes_on, space in ((r"\s", "", " "), ("", r",\s", ""))
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>innerh\.)(?=\s\d+\s(?:Tg\.|Tage[ns]?|Wo\.|Wochen|Mon\.|Monaten?))"
+        ),
+        "innerhalb von",
+    ),
+    (
+        re.compile(r"(?:\binnerh\.|\binnerhalb(?:\svon)?|\bbinnen)\s\d+\s(?P<short>Tg\.)(?!\w)"),
+        "Tagen",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>Zub\.)(?=:?\s(?:ca\.\s|zirka\s)?\d+\s(?:Min|Std|h\b))"),
+        "Zubereitung",
+    ),
+    (re.compile(r"(?<=\()(?P<short>App\.)(?=\s\d)"), "Apparat"),
+    (
+        re.compile(
+            r"\d(?:\sMio\.|\sMrd\.|\s%|\sMillionen|\sMilliarden|\sProzent)?\s\((?P<short>gesch\.)(?=\))"
+        ),
+        "gesch\u00e4tzt",
+    ),
+    (re.compile(r"\bProf(?:\.|essor(?:in)?)\s(?P<short>em\.\s)(?=[A-Z])"), "emeritus "),
     # a table's least and most, a plot of land and a size (#3095)
     (
         re.compile(
@@ -675,10 +749,10 @@ _MILLIBARS = re.compile(
 _YEARS_OF = re.compile(
     r"(?<![\w.,-])\d{1,3}(?P<short>-J\.-)(?=[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc])"
 )
-_DRIVEN = re.compile(r"(?<![\w,.])\d{1,3}(?P<short>\s?tkm)(?!\w)")
+_DRIVEN = re.compile(r"(?<![\w,.])\d{1,3}(?P<short>\s?[tT]km)(?!\w)")
 _A_CAR = re.compile(
     r"\b(?:Bj\.|Baujahr|EZ|Erstzulassung|T\u00dcV|Laufleistung|Kilometerstand|km-Stand"
-    r"|Tachostand|gelaufen)(?!\w)"
+    r"|Tachostand|gelaufen|Autos?|Wagen|Gebrauchtwagen|Pkws?|PKWs?)(?!\w)"
 )
 _AT_NINE = re.compile(
     r"\b[Uu]m\s(?:[01]?\d|2[0-4])(?P<short>\s?h)"
@@ -707,6 +781,11 @@ _LESSONS = re.compile(
 )
 _STREAMED = re.compile(
     r"(?<![\w.,])(?P<short>(?P<what>[248]K|\d{3,4}p)\s?@\s?)(?=\d{2,3}\s?(?:Hz|fps)(?!\w))"
+)
+# "the odds were 5/1", "at odds of 7/2" (#3096)
+_ODDS = re.compile(
+    r"\b[Oo]dds\s(?:of|were|are|at|was|stood at|fell to|rose to)\s"
+    r"(?:[1-9]\d{0,2})(?P<short>/)[1-9]\d?(?![\w/]|[.,]\d)"
 )
 _TIMBER = re.compile(
     r"(?<![\w.,/])(?:1|2|4|6|8)(?P<short>\s?[x\u00d7]\s?)(?=(?:2|3|4|6|8|10|12)\s(?:[a-z]+\s)?"
@@ -790,6 +869,8 @@ def amounts_of_a_day(text: str, language: str) -> Iterator[Candidate]:
         yield _said(match, "short", f"{match['what']} at ")
     for match in _TIMBER.finditer(text):
         yield _said(match, "short", " by ")
+    for match in _ODDS.finditer(text):
+        yield _said(match, "short", " to ")
     for match in _ON_CENTRE.finditer(text):
         yield _said(match, "short", _stopped(text, match, " inches on centre"))
     for match in _MILLIBARS.finditer(text):

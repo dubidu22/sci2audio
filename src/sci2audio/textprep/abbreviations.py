@@ -100,7 +100,10 @@ _KEPT_DE = re.compile(SEE_CHAIN_DE + r"|s\.\sa\.\s*\Z")
 # the word right before an abbreviation: "before_year" is read only after a name
 _NAME_BEFORE = re.compile(r"([^\W\d_])[^\W\d_]*[.,]?\s+\Z")
 # a year after an abbreviation, maybe in brackets or after a comma: "u. a. (2019)", "u. a., 2019"
-_YEAR_AFTER = re.compile(r"\s*(?:\(\s*|,\s*)?(?:1[5-9]|20)\d\d(?!\d)")
+_YEAR_AFTER = re.compile(
+    r"\s*(?:\(\s*|,\s*)?(?:1[5-9]|20)\d\d(?!\d)"
+    r"|\s?\((?:im\sDruck|in\sDruck|i\.\s?Dr\.|im\sErscheinen|in\sVorb\w*\.?|eingereicht)\)"  # #3096
+)
 
 
 class AbbreviationStep(TextStep):

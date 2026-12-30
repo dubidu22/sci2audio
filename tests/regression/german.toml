@@ -16479,3 +16479,24 @@ expected = [
     "Der Lkw (zGG 7 Komma 5 Tonnen) fuhr mit 80 Kilometer pro Stunde.",
     "Das Grundstück (Flurstück 12/3) ist 500 Quadratmeter groß.",
 ]
+
+[[case]]
+id = "de-stockwerke-uhrzeiten-und-auflagen"
+audit = 0
+issue = 3096
+language = "de"
+goal = "A floor, the time of a day after its date, authors in print, and an edition (#3096)"
+blocks = [
+    { kind = "paragraph", text = "Die Praxis ist im EG li. neben der Tür." },
+    { kind = "paragraph", text = "Wir treffen uns Di., 3.3., 14–16 h." },
+    { kind = "paragraph", text = "Müller u. a. (im Druck) widersprechen." },
+    { kind = "paragraph", text = "Das Buch hat 320 S. u. 24 Abb." },
+    { kind = "paragraph", text = "Zahlbar innerh. 14 Tg. netto." },
+]
+expected = [
+    "Die Praxis ist im Erdgeschoss links neben der Tür.",
+    "Wir treffen uns Dienstag, dritter März, 14 bis 16 Uhr.",
+    "Müller und andere widersprechen.",
+    "Das Buch hat 320 Seiten und 24 Abbildungen.",
+    "Zahlbar innerhalb von 14 Tagen netto.",
+]

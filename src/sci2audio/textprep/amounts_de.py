@@ -64,6 +64,12 @@ _OPEN = re.compile(
     rf" (?:von )?{_HOUR}(?:[:.][0-5]\d)?(?: ?[\u2013-] ?| bis )"
     rf"(?P<last>(?P<hour>{_HOUR})(?:[:.](?P<minutes>[0-5]\d))?(?P<short> ?h))(?![\w/]|\.\w)"
 )
+# "Di., 3.3., 14\u201316 h", "am 5.10. um 18 h": the time of a day (#3096)
+_ON_A_DAY = re.compile(
+    r"(?<![\w.,])(?:0?[1-9]|[12]\d|3[01])\.\s?(?:0?[1-9]|1[0-2])\.(?:\s?(?:19|20)?\d\d)?,?"
+    rf" (?:um |von |ab )?(?:{_HOUR}(?:[:.][0-5]\d)?(?: ?[\u2013-] ?| bis ))?"
+    rf"(?P<last>(?P<hour>{_HOUR})(?:[:.](?P<minutes>[0-5]\d))?(?P<short> ?h))(?![\w/]|\.\w)"
+)
 _EURO = re.compile(r"(?<=\d)(?P<short> ?(?:T€|k€|M€|TEUR))(?!\w)")
 _DAYS = re.compile(
     r"(?<!\w)(?:(?P<dative>nach|seit|vor|in|binnen|innerhalb von|von|bei|mit)|alle|für|über"
@@ -127,7 +133,7 @@ def amounts_de(text: str, ordinals: Callable[[str], list[Candidate]]) -> Iterato
     for pattern, words in _SHORT:
         for match in pattern.finditer(text):
             yield _short(match, words)
-    for match in _OPEN.finditer(text):
+    for match in (*_OPEN.finditer(text), *_ON_A_DAY.finditer(text)):
         if match["minutes"] is None:
             yield _short(match, " Uhr")
         else:  # as a second run reads "17:30 Uhr" (#3091)
