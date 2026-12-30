@@ -298,6 +298,9 @@ _SIZE_WITH_UNIT = re.compile(
     r"|(?:(?<=\ba )|(?<=\bthe )|(?<=\beach )|(?<=\bis )|(?<=\bmeasured )|(?<=\bmeasures )"
     r"|(?<=\bmeasuring )|(?<=\bcanvas, )|(?<=\bpanel, )|(?<=\bpaper, )|(?<=\bboard, ))"
     rf"{_SIDES}[ \u00a0]?(?:cm|mm)(?!\w)"
+    # "3.5\u2033 \u00d7 5\u2033" (#3092)
+    r"|(?<![\w.,])\d+(?:\.\d+)?(?:[ \u00a0]?[\u2033\"] ?[xX\u00d7] ?\d+(?:\.\d+)?){1,2}"
+    r"[ \u00a0]?[\u2033\"]"
 )
 # "a 4 x 6 ft. rug" is "a 4 by 6 foot rug", as "a 6 ft rug" is
 _A_THING_OF = re.compile(
@@ -317,7 +320,7 @@ def _sides_of_a_thing(text: str, start: int, stop: int) -> bool:
     )
 
 
-_AN_X = re.compile(r"(?<=[\d ])[xX\u00d7](?=[ \d])")
+_AN_X = re.compile(r"(?<=[\d \u2033\"])[xX\u00d7](?=[ \d])")
 
 
 def _size_xs(text: str) -> set[int]:
@@ -1218,7 +1221,13 @@ def _letter_x(
     for match in _X_AFTER_UNIT.finditer(text):
         if match["unit"] in table.by_form:
             read[match.start("x")] = times
+    for x in sizes:
+        if text[x] in "xX" and _INCH_BEFORE.search(text, max(0, x - 3), x):
+            read[x] = _BY  # "8.5\" x 11\"" (#3092)
     return dict(sorted(read.items()))
+
+
+_INCH_BEFORE = re.compile(r"[\u2033\"] ?\Z")
 
 
 # the "x" of a size after its first unit, "4 m x 5 m" (#2812)

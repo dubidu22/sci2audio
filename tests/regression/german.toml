@@ -16400,3 +16400,40 @@ expected = [
     "Das Volumen wächst mit (1 + x) hoch 3, und sin 2x bleibt klein.",
     "Das Verhältnis a durch b ist fest.",
 ]
+
+[[case]]
+id = "de-spannen-auflagen-und-gezaehltes"
+audit = 0
+issue = 3091
+language = "de"
+goal = "Ranges of hours, decades and centuries, parts of a law, patients, and the year of a counted noun (#3091, #3093)"
+blocks = [
+    { kind = "paragraph", text = "Die Fahrt dauerte 2:15 bis 3:30 Std." },
+    { kind = "paragraph", text = "Die Klausur findet am Di., d. 5.3., statt." },
+    { kind = "paragraph", text = "Die Stadt hat 1,2 Mio. Einw. (Stand: 2022)." },
+    { kind = "paragraph", text = "In den 1920er/30er Jahren wuchs die Stadt." },
+    { kind = "paragraph", text = "Ein 54-j. Pat. mit art. Hypertonie wurde aufgenommen." },
+    { kind = "paragraph", text = "Im I./II. Jh. n. Chr. entstand der Bau." },
+    { kind = "paragraph", text = "Der Anspruch folgt aus § 812 I 1 1. Alt. BGB." },
+    { kind = "paragraph", text = "Die 2. Aufl. erschien 1987, die 3. 1994." },
+    { kind = "paragraph", text = "Die Ausbeute betrug 85 % (2,3 g) d. Th." },
+    { kind = "paragraph", text = "Der Umsatz stieg ggü. VJ um 3 % (Vm.: 2 %)." },
+    { kind = "paragraph", text = "Die Norm des Art. 3 I GG gilt." },
+    { kind = "paragraph", text = "Die Miete beträgt 850 € bei 3 ZKB." },
+    { kind = "paragraph", text = "Rund 5000 Einwohner (2022) leben dort." },
+]
+expected = [
+    "Die Fahrt dauerte 2 Stunden 15 Minuten bis 3 Stunden 30 Minuten.",
+    "Die Klausur findet am Dienstag, dem fünften März, statt.",
+    "Die Stadt hat 1 Komma 2 Millionen Einwohner (Stand: 2022).",
+    "In den 19 hundert 20er und 30er Jahren wuchs die Stadt.",
+    "Ein 54-jähriger Patient mit arterieller Hypertonie wurde aufgenommen.",
+    "Im ersten und zweiten Jahrhundert nach Christus entstand der Bau.",
+    "Der Anspruch folgt aus § 812 Absatz 1 Satz 1 erste Alternative BGB.",
+    "Die zweite Auflage erschien 19 hundert 87, die dritte 19 hundert 94.",
+    "Die Ausbeute betrug 85 Prozent (2 Komma 3 Gramm) der Theorie.",
+    "Der Umsatz stieg gegenüber Vorjahr um 3 Prozent (Vormonat: 2 Prozent).",
+    "Die Norm des Artikels 3 Absatz 1 GG gilt.",
+    "Die Miete beträgt 850 Euro bei 3 Zimmer, Küche, Bad.",
+    "Rund 5000 Einwohner (2022) leben dort.",
+]

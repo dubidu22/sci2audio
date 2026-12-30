@@ -252,6 +252,17 @@ GERMAN: tuple[Rule, ...] = (
 _LATER = r"(?:Cir|Sess|Dist|Dep|ed|ser|Div|Cong|Inf|Cav|Regt|Ave|St)\."
 _COURT = r"\d(?:st|nd|rd|th|d)\s"
 CERTAIN_ENGLISH: tuple[Rule, ...] = (
+    # "+0.4% q-o-q", "in Bk. II", "the vol. from 1523" (#3092)
+    (re.compile(r"(?:(?<=\d%\s)|(?<=percent\s))(?P<short>q-o-q)(?!\w)"), "quarter over quarter"),
+    (re.compile(r"(?<![\w.])(?P<short>Bk\.[ \u00a0])(?=[IVX]{1,6}(?!\w))"), "Book "),
+    (re.compile(r"(?<![\w.])(?P<short>bk\.[ \u00a0])(?=(?:[ivx]{1,6}|[IVX]{1,6})(?!\w))"), "book "),
+    (
+        re.compile(
+            r"\b(?:[Tt]he|[Tt]his|[Ee]ach|[Aa])\s(?:\w+\s)?(?P<short>vol\.)"
+            r"(?=\s(?:from|of|is|was|by|in|on|contains|has|appeared|dates|covers)\s)"
+        ),
+        "volume",
+    ),
     # "2d Cir.", "3d ed.": the ordinals of American courts and books (#3079)
     (re.compile(rf"(?<![\w.,/-])(?:\d*[02-9])?2(?P<short>d)(?=\s{_LATER})"), "nd"),
     (re.compile(rf"(?<![\w.,/-])(?:\d*[02-9])?3(?P<short>d)(?=\s{_LATER})"), "rd"),
@@ -328,8 +339,72 @@ _TO_THE = {
 }
 _DAY_SHORT = r"(?:Mo|Di|Mi|Do|Fr|Sa|So)(?:\.|(?=\s))"
 
+# "Ein 54-j. Pat. mit art. Hypertonie", "bei einer 34-j. Pat. mit ven. Thrombose" (#3091)
+_OF_AN_AGE = r"(?:\d{1,3}-?\s?(?:j\.|j\u00e4hr(?:ig\w*|\.))\s)"
+_WARD = r"(?=\s[a-z\u00e4\u00f6\u00fc(\d]|[,;:)])"
+_VESSELS = (
+    r"(?=(?:Hypertonie|Hypertension|Hypotonie|Verschlusskrankheit|Embolie|Thrombose|Insuffizienz"
+    r"|Thromboembolie|Blutung)(?!\w))"
+)
+_WITH_A = r"\b(?:[Mm]it|[Bb]ei|[Ee]iner|[Vv]on|[Uu]nter|[Zz]ur?|[Aa]n|[Aa]us)\s(?:\w+er\s)?"
+_LAST_YEARS = {"J": "Vorjahr", "Q": "Vorquartal", "M": "Vormonat"}
 _A_PLACE = r"(?:Ort|Dorf|Stadt|Siedlung|Weiler|Flecken|Name|Familie|Geschlecht)"
 CERTAIN_GERMAN: tuple[Rule, ...] = (
+    (
+        re.compile(rf"\b(?:[Ee]in|[Dd]er|[Dd]ieser)\s{_OF_AN_AGE}(?P<short>Pat\.){_WARD}"),
+        "Patient",
+    ),
+    (
+        re.compile(
+            rf"\b(?:[Ee]iner?|[Dd]ie|[Dd]iese|(?:[Bb]ei|[Mm]it|[Vv]on|zu)\s(?:d|dies)er)\s"
+            rf"{_OF_AN_AGE}(?P<short>Pat\.){_WARD}"
+        ),
+        "Patientin",
+    ),
+    (
+        re.compile(
+            rf"\b(?:[Ee]ine[mns]|[Dd]e[mns]|[Dd]iese[mns]|[Bb]eim|[Vv]om|[Zz]um)\s{_OF_AN_AGE}"
+            rf"(?P<short>Pat\.){_WARD}"
+        ),
+        "Patienten",
+    ),
+    (re.compile(rf"{_WITH_A}(?P<short>art\.\s){_VESSELS}"), "arterieller "),
+    (re.compile(rf"{_WITH_A}(?P<short>ven\.\s){_VESSELS}"), "ven\u00f6ser "),
+    # "gg\u00fc. VJ um 3 %", "(Vm.: 2,1 %)"
+    *(
+        rule
+        for letter, words in _LAST_YEARS.items()
+        for rule in (
+            (
+                re.compile(
+                    r"\b(?:[Gg]g\u00fc\.|[Gg]egen\u00fcber(?:\sdem)?|[Ii]m|[Vv]om|[Zz]um)\s"
+                    rf"(?P<short>V{letter}(?:\.(?=\s[a-z\u00e4\u00f6\u00fc(\d]|[,;:)]))?)(?![\w-])"
+                ),
+                words,
+            ),
+            (
+                re.compile(
+                    rf"(?:(?<=\()|(?<=;\s))(?P<short>V[{letter}{letter.lower()}]\.?)(?=:?\s?[+\u2212-]?\d)"
+                ),
+                words,
+            ),
+        )
+    ),
+    (re.compile(r"\b[Dd]es\s(?P<short>Art\.)(?=\s?\d)"), "Artikels"),
+    (
+        re.compile(r"(?<=\d\s)(?P<short>ZKB)(?=\.?(?:\s*\Z|\s[a-z\u00e4\u00f6\u00fc(]|[,;)]))"),
+        "Zimmer, K\u00fcche, Bad",
+    ),
+    (
+        re.compile(r"(?<=\d\s)(?P<short>ZKBB)(?=\.?(?:\s*\Z|\s[a-z\u00e4\u00f6\u00fc(]|[,;)]))"),
+        "Zimmer, K\u00fcche, Bad, Balkon",
+    ),
+    (re.compile(r"\d\s?%\s\([^()]{1,60}\)\s(?P<short>d\.\s?Th\.)"), "der Theorie"),
+    # "1,2 Mio. Einw. (Stand: 2022)": no sentence ends before the bracket
+    (
+        re.compile(r"(?:(?<=\d\s)|(?<=Mio\.\s)|(?<=Millionen\s))(?P<short>Einw\.\s)(?=\()"),
+        "Einwohner ",
+    ),
     # "erw. 1480" of a place or a person is "erw\u00e4hnt", of a house "erweitert" (#3081)
     (
         re.compile(

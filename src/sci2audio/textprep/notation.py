@@ -1218,7 +1218,8 @@ _TYPED_PRIME = re.compile(
 # the ends of a strand of DNA: "5′-end", "3′ UTR", "5′ to 3′"; "6′" alone is feet or minutes
 _STRAND_END = re.compile(
     r"(?<![\w.,\u00b0])(?<!\u00b0 )[2-5](?P<mark>\u2032)"
-    r"(?=\s?(?:-\s?[^\W\d_]|\u2192|(?:ends?|Enden?|UTRs?|cap|Cap|(?:to|nach"
+    r"(?=\s?(?:-\s?[^\W\d_]|\u2192|(?:ends?|Enden?|UTRs?|cap|Cap|overhangs?|terminus|termini"
+    r"|flank\w*|splice|untranslated|exonuclease|phosphates?|hydroxyl|\u00dcberh\u00e4ng\w*|(?:to|nach"
     r"|zu)\s[2-5]\u2032)(?!\w)))"
     r"|(?<=[2-5]\u2032 to )[2-5](?P<last>\u2032)|(?<=[2-5]\u2032\u2192)[2-5](?P<after>\u2032)"
     # typed with an apostrophe (#2720), where neither feet nor a quoted number can stand

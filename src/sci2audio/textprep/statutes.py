@@ -26,6 +26,36 @@ _PARAGRAPH = re.compile(
 )
 
 
+# "S. 1 1. Alt.", "Abs. 2 2. Hs.": a part named after its number (#3091)
+_PARTS_NAMED = {
+    "Alt": ("e", "Alternative"),
+    "Var": ("e", "Variante"),
+    "Hs": ("er", "Halbsatz"),
+    "Halbs": ("er", "Halbsatz"),
+}
+_ORDINALS = ("", "erst", "zweit", "dritt", "viert", "f\u00fcnft", "sechst")
+_PART_BEFORE_ITS_NAME = re.compile(
+    r"(?:\u00a7|(?<!\w)(?:Paragrafen|Art(?:\.|ikeln?)))[^;:!?()]{0,60}?\d,?\s"
+    r"(?P<part>(?P<n>[1-6])\.\s(?P<name>Alt|Var|Hs|Halbs)\.)"
+)
+
+
+_PART_BEFORE_ITS_NUMBER = re.compile(
+    r"(?:\u00a7|(?<!\w)(?:Paragrafen|Art(?:\.|ikeln?)))[^;:!?()]{0,60}?\d,?\s"
+    r"(?P<part>(?P<name>Alt|Var|Hs|Halbs)\.)(?=\s[1-9](?!\d))"
+)
+
+
+def parts_of_a_sentence(text: str) -> Iterator[Candidate]:
+    for match in _PART_BEFORE_ITS_NUMBER.finditer(text):
+        name = _PARTS_NAMED[match["name"]][1]
+        yield Candidate(*match.span("part"), name, f'"{match["part"]}" read as "{name}"')
+    for match in _PART_BEFORE_ITS_NAME.finditer(text):
+        ending, name = _PARTS_NAMED[match["name"]]
+        words = f"{_ORDINALS[int(match['n'])]}{ending} {name}"
+        yield Candidate(*match.span("part"), words, f'"{match["part"]}" read as "{words}"')
+
+
 def paragraphs_of_a_statute(text: str) -> Iterator[Candidate]:
     """Each Roman numeral after a section's number, and the sentence's number after it."""
     for cited in _CITED.finditer(text):

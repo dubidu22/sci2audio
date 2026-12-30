@@ -18406,3 +18406,32 @@ expected = [
     "The ratio a over b is fixed.",
     "See the remark (Smith)^2 there.",
 ]
+
+[[case]]
+id = "sizes-in-inches-and-counted-years"
+audit = 0
+issue = 3092
+language = "en"
+goal = "Sides in inches are joined by \"by\", a scale by a power of ten is read, and a counted noun keeps its year (#3092, #3093)"
+blocks = [
+    { kind = "paragraph", text = "The print measures 3.5″ × 5″ and was framed." },
+    { kind = "paragraph", text = "The map scale is 1:10⁶ in the overview." },
+    { kind = "paragraph", text = "A 5′ primer with a 3′ overhang was used." },
+    { kind = "paragraph", text = "The Q3 GDP print of +0.4% q-o-q surprised." },
+    { kind = "paragraph", text = "It is in Bk. II, ch. 3 of the poem." },
+    { kind = "paragraph", text = "The vol. from 1523 is lost." },
+    { kind = "paragraph", text = "About 300 Germans (2020) took part." },
+    { kind = "paragraph", text = "The Clean Air Act (1970) set limits." },
+    { kind = "paragraph", text = "Table 2 Smith (2020) shows it." },
+]
+expected = [
+    "The print measures 3.5 inches by 5 inches and was framed.",
+    "The map scale is 1 to 10 to the power of 6 in the overview.",
+    "A 5′ primer with a 3 prime overhang was used.",
+    "The Q3 GDP print of +0.4% quarter over quarter surprised.",
+    "It is in Book 2, chapter 3 of the poem.",
+    "The volume from 1523 is lost.",
+    "About 300 Germans (2020) took part.",
+    "The Clean Air Act (1970) set limits.",
+    "Table 2 Smith shows it.",
+]

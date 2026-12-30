@@ -74,7 +74,13 @@ from sci2audio.textprep.lab_amounts import emission_at, lab_amounts
 from sci2audio.textprep.list_dots import list_dots
 from sci2audio.textprep.lives import LIFE_SIGNS
 from sci2audio.textprep.measure_ranges import measure_ranges
-from sci2audio.textprep.measures import per_body_surface, primes_read, rates_by_area, running_times
+from sci2audio.textprep.measures import (
+    per_body_surface,
+    primes_read,
+    rates_by_area,
+    running_times,
+    scales_of_ten,
+)
 from sci2audio.textprep.money import amounts_before_de
 from sci2audio.textprep.notation import (
     AFTER_A_POWER,
@@ -143,7 +149,7 @@ from sci2audio.textprep.readings import (
 )
 from sci2audio.textprep.rulers import rulers_de
 from sci2audio.textprep.slash_pairs import decimal_scores, nine_eleven_de, pair_unit_de
-from sci2audio.textprep.statutes import paragraphs_of_a_statute
+from sci2audio.textprep.statutes import paragraphs_of_a_statute, parts_of_a_sentence
 from sci2audio.textprep.tongues import bearings_de
 from sci2audio.textprep.wording import wording_for
 from sci2audio.textprep.wordlists import abbreviations, opens_sentence, units
@@ -1123,7 +1129,7 @@ _YEAR = re.compile(
     r"(?![^\WxX]|/|:(?!=)|[.,]\d|-\d+,\d|\s+zu\s+[.,]?\d|\s+" + _DECIMAL_WORD + r"\s+\d)"
 )
 _DECADE = re.compile(
-    r"(?<![^\WxX])(?<![,/:^\u2212])" + STOP_DE + r"(?P<year>1[1-9]\d0)er(?![^\W\d_])"
+    r"(?<![^\WxX])(?:(?<![,/:^\u2212])|(?<=\der/))" + STOP_DE + r"(?P<year>1[1-9]\d0)er(?![^\W\d_])"
 )
 
 
@@ -1808,6 +1814,7 @@ _GOES_ON_AFTER = (
 _DAY_IN_A_SENTENCE = re.compile(
     r"(?:\b(?P<cue>[Aa]b|[Bb]is|[Ss]eit|[Zz]wischen|[Aa]m|[Vv]om|[Zz]um|[Dd]em|[Dd]en)\s"
     r"|\b(?P<weekday>(?:Mon|Diens|Donners|Frei|Sams|Sonn)tag|Mittwoch|Sonnabend|(?:Mo|Di|Mi|Do|Fr|Sa|So)\.),\s"
+    r"|(?:(?<=tag,\s)|(?<=woch,\s)|(?<=abend,\s)|(?<=\b[MDFS][oiar]\.,\s))d\.\s"  # "Di., d. 5.3."
     r"|(?<=\d\.)\s(?P<joined>und|oder)\s(?:am\s|dem\s|den\s)?)"
     r"(?P<d>0?[1-9]|[12]\d|3[01])\.(?P<m>0?[1-9]|1[0-2])\." + _GOES_ON_AFTER
 )
@@ -1854,6 +1861,22 @@ def _dates_in_a_sentence(text: str, read: set[int]) -> list[Candidate]:
             words = f"{ordinal(day, ending)} {MONTHS[month - 1]}"
             found.append(Candidate(match.start("d"), match.end(), words, _day_reason(match, words)))
     return found
+
+
+# "die 1. Aufl. erschien 1980, die 2. 1985": the other editions, the noun left out (#3091)
+_OTHER_EDITION = re.compile(
+    r"\bAufl(?:\.|age)\s[^.;!?]{0,40}\d(?P<others>(?:(?:,|\sund)\sdie\s(?P<n>[1-9]\d?)\."
+    r"(?=\s(?:1[5-9]|20)\d\d(?!\d))\s\d{4}){1,4})"
+)
+_EDITION_NUMBER = re.compile(r"\bdie\s(?P<n>\d\d?)\.(?=\s\d{4})")
+
+
+def _other_editions(text: str) -> Iterator[Candidate]:
+    for match in _OTHER_EDITION.finditer(text):
+        for number in _EDITION_NUMBER.finditer(text, *match.span("others")):
+            words = ordinal(int(number["n"]), "e")
+            start = number.start("n")
+            yield Candidate(start, number.end(), words, f'"{number["n"]}." read as "{words}"')
 
 
 # "Anmeldung bis 15.1.": what is due by a day, at the sentence's end too (#3053)
@@ -3275,6 +3298,7 @@ def find_numbers_de(
             *francs_before(text),
             *signs_read(text),
             *primes_read(text, "de"),
+            *scales_of_ten(text, "de"),
             *running_times(text, "de"),
             *time_signatures(text, "de"),
             *fractions_with_units(text, "de"),
@@ -3289,6 +3313,8 @@ def find_numbers_de(
             *amounts_before_de(text),
             *amounts_of_a_day(text, "de"),
             *paragraphs_of_a_statute(text),
+            *parts_of_a_sentence(text),
+            *_other_editions(text),
             *bearings_de(text),
             *_quarters(text),
             *e_numbers(text, "de", "mal", "hoch", "bis"),

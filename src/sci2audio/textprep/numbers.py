@@ -73,7 +73,13 @@ from sci2audio.textprep.inline_maths import numbered_maths
 from sci2audio.textprep.lab_amounts import lab_amounts, years_told
 from sci2audio.textprep.list_dots import list_dots
 from sci2audio.textprep.measure_ranges import measure_ranges
-from sci2audio.textprep.measures import per_body_surface, primes_read, rates_by_area, running_times
+from sci2audio.textprep.measures import (
+    per_body_surface,
+    primes_read,
+    rates_by_area,
+    running_times,
+    scales_of_ten,
+)
 from sci2audio.textprep.money import CURRENCIES, fine_prices_en, short_amounts_en
 from sci2audio.textprep.notation import (
     GLUED_MINUS,
@@ -435,6 +441,7 @@ _ABBREVIATED_KEYWORDS = {
     "sects": "section",
     "ch": "chapter",
     "chap": "chapter",
+    "bk": "book",
     "exp": "experiment",
     "app": "appendix",
 }
@@ -723,6 +730,7 @@ def find_numbers(
                 *found_arrows,
                 *signs_read(text),
                 *primes_read(text, "en"),
+                *scales_of_ten(text, "en"),
                 *running_times(text, "en"),
                 *time_signatures(text, "en"),
                 *fractions_with_units(text, language),

@@ -80,7 +80,55 @@ _BUILDINGS = "Tower|Bridge|Cathedral|Museum|Palace|Castle|Stadium|Dam|Canal|Monu
 
 
 # the last word of a law, a treaty or an event: "(Clean Air Act, 1970)" (#2803)
-_ACTS = "Act|Treaty|Convention|Agreement|War|Olympics"
+_ACTS = (
+    "Act|Treaty|Convention|Agreement|War|Olympics|Protocol|Accords?|Directive|Charter|Constitution"
+    "|Declaration|Census|Revolution|Summit|Pact|Crisis|Games"
+)
+
+
+# what is counted is no author: "5000 Einwohner (2022)", "300 Germans (2020)" (#3093); a number
+# that labels ("Table 2 Smith (2020)"), a year or a list's own number counts nothing
+_COUNTED = {
+    "en": r"(?:[Hh]undred|[Tt]housand|[Mm]illion|[Bb]illion|[Tt]rillion)",
+    "de": r"(?:[Hh]undert|[Tt]ausend|Million(?:en)?|Mio\.|Milliarden?|Mrd\.|Billion(?:en)?|[Zz]wei"
+    r"|[Dd]rei|[Vv]ier|[Ff]\u00fcnf|[Ss]echs|[Ss]ieben|[Aa]cht|[Nn]eun|[Zz]ehn|[Ee]lf|[Zz]w\u00f6lf"
+    r"|[Vv]iele[nr]?|[Ee]inigen?|[Mm]ehreren?|[Aa]llen?|[Bb]eiden?|[Ww]enigen?|[Mm]anchen?|[Kk]einen?)",
+}
+_LABELS = (
+    r"(?i:tab(?:le|elle)?|fig(?:ure)?|abb(?:ildung)?|chapter|ch|kap(?:itel)?|sect?(?:ion)?"
+    r"|abschn(?:itt)?|pages?|pp?|seiten?|s|vol(?:ume)?|band|bd|n[ro]|nummer|number|eq(?:uation)?"
+    r"|gl(?:eichung)?|ref(?:erence)?|note|anm(?:erkung)?|study|studie|experiment|part|teil|step"
+    r"|schritt|box|appendix|anhang|version|phase|stage|group|gruppe|model|modell)"
+)
+_COUNT = re.compile(
+    rf"(?P<label>(?<!\w){_LABELS}\.?\s)?(?<![\w.,:/(\[-])"
+    r"(?P<n>\d{1,3}(?:[.,\u202f\u00a0 ]\d{3})+|\d+(?:[.,]\d+)?)\Z"
+)
+_YEAR_LIKE = re.compile(r"(?:1[89]|20)\d\d")
+_IN_A_YEAR = re.compile(
+    r"\b(?:in|since|by|from|until|till|to|after|before|during|of|and|jahr(?:e[ns]?)?|seit|ab|bis|von"
+    r"|nach|vor|und|um)\Z",
+    re.IGNORECASE,
+)
+
+
+def _is_counted(said: str, language: str) -> bool:
+    """True if the last word of `said` stands right after a number that counts it."""
+    word = re.search(r"\s(?P<word>[^\W\d_][\w-]*)\Z", said)
+    if word is None:
+        return False
+    before = said[: word.start()].rstrip()
+    if re.search(rf"(?<![\w-]){_COUNTED[language]}\Z", before):
+        return True
+    number = _COUNT.search(before)
+    if number is None or number["label"]:
+        return False
+    lead = before[: number.start("n")].rstrip()
+    if not lead or lead[-1] in ".:;!?":
+        return False  # a list's own number: "3 Smith (2020) shows"
+    # "1.900" and "1900" alike, as a second run sees the number (D-577)
+    year = _YEAR_LIKE.fullmatch(re.sub(r"\D", "", number["n"]))
+    return year is None or _IN_A_YEAR.search(lead) is None
 
 
 def _place(language: str) -> str:
@@ -116,6 +164,7 @@ def _compiled(language: str) -> tuple[re.Pattern[str], ...]:
         patterns += [
             rf"(?<!\w){word}{_SPACE}(?:{_BUILDINGS})\Z",
             rf"(?<!\w)[A-Z]\w+['\u2019]s{_SPACE}{title}\Z",
+            rf"(?<!\w)[Tt]he{_SPACE}(?:{word}{_SPACE}){{1,5}}(?:{_ACTS})\Z",
         ]
     return tuple(re.compile(pattern) for pattern in patterns)
 
@@ -127,6 +176,8 @@ def names_no_author(before: str, language: str) -> bool:
     """True if `before`, the text up to a bracket of years, ends with the name of a work, an
     event or a place, as the words before the name say."""
     said = before[-300:].rstrip()
+    if _is_counted(said, language):
+        return True
     return any(pattern.search(said) for pattern in _PATTERNS[language])
 
 
