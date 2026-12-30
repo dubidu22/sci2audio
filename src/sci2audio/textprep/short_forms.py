@@ -339,6 +339,15 @@ _A_WORD_OF_IT = (
     r"(?P<short>{name}\.)(?=\s(?!(?:and|or|of|is|was|by|in|at|to|from|long|north|south)(?!\w))[a-z])"
 )
 _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
+    # editions (#3029)
+    (re.compile(r"\d(?:st|nd|rd|th)\s(?:rev\.\s)?(?P<short>ed\.)(?!\w)"), "edition"),
+    (re.compile(r"\d(?:st|nd|rd|th)\s(?P<short>rev\.)(?=\sed\.)"), "revised"),
+    (re.compile(r"\b[Rr]ev(?:\.|ised)\s(?P<short>ed\.)(?!\w)"), "edition"),
+    (re.compile(r"\((?P<short>rev\.)(?=\s(?:&|and)\s(?:enl|exp|corr)\.)"), "revised"),
+    (re.compile(r"\brev\.\s(?P<short>&)(?=\s(?:enl|exp|corr)\.)"), "and"),
+    (re.compile(r"\brev\.\s(?:&|and)\s(?P<short>enl\.)(?!\w)"), "enlarged"),
+    (re.compile(r"\brev\.\s(?:&|and)\s(?P<short>exp\.)(?!\w)"), "expanded"),
+    (re.compile(r"\brev\.\s(?:&|and)\s(?P<short>corr\.)(?!\w)"), "corrected"),
     # medicine, manuscripts and calendars (#3027)
     (re.compile(r"\b(?:[Ii]n|of)\s\d+/\d+\s(?P<short>pts)(?!\w)"), "patients"),
     (re.compile(r"\b[Tt]he\s(?P<short>(?:MS|ms)\.)(?=\s\((?:fols?|ff?|p|pp)\.)"), "manuscript"),
@@ -5006,6 +5015,34 @@ _SCENE = re.compile(
 )
 
 
+# "see p. 5", "pp. 12 ff.", "vol. ii": the voice says "pee" and "vol" (#3029). No p-value
+# ("p. 05"), no "5 p. 10", and a Roman number only in small or only in capital letters
+_ROMAN = r"(?:x{0,3}(?:ix|iv|v?i{1,3}|v)|x{1,3}|X{0,3}(?:IX|IV|V?I{1,3}|V)|X{1,3})"
+_PAGE = re.compile(
+    r"(?<![\w.])(?<!\d\s)(?P<short>(?P<word>pp?|[Pp]p|[Vv]ols?)\.(?P<gap>\s?)"
+    rf"(?:(?P<roman>{_ROMAN})(?:\s?[\u2013-]\s?(?P<last>{_ROMAN}))?(?![\w.\u2013-]*\w)|(?=[1-9]\d{{0,3}}(?!\d|\s?%|\.\d|/\d{{1,2}}/\d|\s[A-Z][a-z]+\s\d{{4}}))))"
+)
+_PAGE_WORDS = {"p": "page", "pp": "pages", "vol": "volume", "vols": "volumes"}
+_AND_ON = re.compile(r"(?:\bpp?\.\s?|\bpages?\s)\d{1,4}(?P<short>\s?ff?\.)(?!\w)")
+
+
+def _pages(text: str) -> Iterator[ShortForm]:
+    for match in _PAGE.finditer(text):
+        word = _PAGE_WORDS[match["word"].lower()]
+        if match["word"][0].isupper():
+            word = word.capitalize()
+        if match["roman"]:
+            last = f" to {roman_value(match['last'].upper())}" if match["last"] else ""
+            first = roman_value(match["roman"].upper())
+            yield ShortForm(*match.span("short"), f"{word} {first}{last}")
+        else:
+            yield ShortForm(
+                match.start(), match.end("word") + 1, word + (" " if not match["gap"] else "")
+            )
+    for match in _AND_ON.finditer(text):
+        yield ShortForm(*match.span("short"), " and following")
+
+
 def _scenes(text: str) -> Iterator[ShortForm]:
     for match in _SCENE.finditer(text):
         numerals = [part for part in ("act", "scene") if not match[part].isdecimal()]
@@ -5152,6 +5189,7 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
             for match in pattern.finditer(text)
         ]
         found += _scenes(text)
+        found += _pages(text)
         found += _old_money(text)
         found += [ShortForm(*match.span("stop"), "") for match in _unit_stop().finditer(text)]
         for match in _ARTICLE.finditer(text):

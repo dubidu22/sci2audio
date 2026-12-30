@@ -468,8 +468,8 @@ def test_an_english_hyphen_range_after_a_word_ending_like_a_page_abbreviation_is
 @pytest.mark.parametrize(
     ("printed", "said"),
     [
-        ("See pp.5-8 here.", "See pp.5 to 8 here."),
-        ("See p.5-8 and pp.1-3,5–8 here.", "See p.5 to 8 and pp.1 to 3,5 to 8 here."),
+        ("See pp.5-8 here.", "See pages 5 to 8 here."),
+        ("See p.5-8 and pp.1-3,5–8 here.", "See page 5 to 8 and pages 1 to 3,5 to 8 here."),
     ],
 )
 def test_the_whole_chain_reads_a_hyphen_range_glued_to_a_page_abbreviation_the_same_twice(
@@ -601,7 +601,7 @@ def test_a_comma_list_of_hyphen_ranges_but_a_label_s_is_left(printed: str) -> No
             "See Fig. 1-3,5-8 and Sec. 2-4,6 here.",
             "See Figure 1 to 3,5 to 8 and Section 2 to 4,6 here.",
         ),
-        ("See pp. 1-3,5-8 here.", "See pp. 1 to 3,5 to 8 here."),
+        ("See pp. 1-3,5-8 here.", "See pages 1 to 3,5 to 8 here."),
     ],
 )
 def test_the_whole_chain_reads_a_comma_list_of_hyphen_ranges_the_same_on_a_second_run(

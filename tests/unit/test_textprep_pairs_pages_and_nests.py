@@ -139,9 +139,9 @@ def test_a_pair_of_listed_keys_reads_as_one(printed: str, said: str) -> None:
         ("de", "Wie in [12, Seite 3] steht es.", "Wie in Quelle 12, Seite 3 steht es."),
         ("de", "Das gilt [12, S. 3].", "Das gilt."),
         # several sources, a page that is no number, or a key the document does not list
-        ("en", "This holds [12, p. 3; 14] here.", "This holds [12, p. 3; 14] here."),
-        ("en", "In [12, p. 3a] it is.", "In [12, p. 3a] it is."),
-        ("en", "In [MH17, p. 3] it is.", "In [MH17, p. 3] it is."),
+        ("en", "This holds [12, p. 3; 14] here.", "This holds [12, page 3; 14] here."),
+        ("en", "In [12, p. 3a] it is.", "In [12, page 3a] it is."),
+        ("en", "In [MH17, p. 3] it is.", "In [MH17, page 3] it is."),
     ],
 )
 def test_a_numeric_citation_with_a_page(language: str, printed: str, said: str) -> None:
@@ -322,12 +322,12 @@ def test_a_list_of_citation_brackets_is_one_citation(
         (
             "en",
             "Figure [2], [12, p. 3] and [4] show it.",
-            "Figure [2], [12, p. 3] and [4] show it.",
+            "Figure [2], [12, page 3] and [4] show it.",
         ),
         (
             "en",
             "Figure [2], [4] and [12, p. 3] show it.",
-            "Figure [2], [4] and [12, p. 3] show it.",
+            "Figure [2], [4] and [12, page 3] show it.",
         ),
         (
             "de",
@@ -570,7 +570,7 @@ def test_a_lead_word_nest_with_a_flat_part_reads_its_names_once(
         (
             "en",
             "Figure [2], [12, p. 3] and [4] show it.",
-            "Figure [2], [12, p. 3] and [4] show it.",
+            "Figure [2], [12, page 3] and [4] show it.",
         ),
         # an interval first: the bracket after it reads as before (#151)
         (

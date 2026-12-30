@@ -2,8 +2,8 @@
 # Written for sci2audio, GPL-3.0-or-later; no list is copied.
 #
 # Only abbreviations the voice reads wrongly are here (D-227): misaki already says "doctor",
-# "mister", "versus", "number five", "etcetera" and "et al" (D-231, D-232). Abbreviations that
-# occur only in reference lists (p., pp., vol., ed.) are left out (D-233).
+# "mister", "versus", "number five", "etcetera" and "et al" (D-231, D-232). Pages, volumes
+# and editions ("p. 5", "vol. ii", "2nd ed.") are read by `short_forms.py` (#3029).
 #
 # Each entry:
 #   printed  the forms as printed, in lower or title case as usually written; the step also

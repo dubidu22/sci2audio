@@ -3853,7 +3853,7 @@ expected = [
     "In reference 12, page 3 it is.",
     "As shown in reference 12, pages 3 to 5 it is.",
     "This holds.",
-    "This holds [12, p. 3; 14] here.",
+    "This holds [12, page 3; 14] here.",
 ]
 
 [[case]]
@@ -7120,7 +7120,7 @@ expected = [
     "x less than or equal to [1 to 3], [4] and [5].",
     "It holds[1, 2 to 4] and [5] here.",
     "It rose 50% [1 to 3] and [4].",
-    "Table [1, pp. 3 to 5] and [4] show it.",
+    "Table [1, pages 3 to 5] and [4] show it.",
 ]
 
 [[case]]
@@ -7749,7 +7749,7 @@ expected = [
     "The house is our own.5–8 What matters is the street.",
     "Children share bedrooms.9,11–13 Larger rooms help.",
     "The day ended. 5 to 8 people stayed.",
-    "See Figure 5 to 8 and pp.5 to 8 here.",
+    "See Figure 5 to 8 and pages 5 to 8 here.",
 ]
 
 [[case]]
@@ -8046,7 +8046,7 @@ expected = [
     "See Figures 1 to 3,5 to 8 here.",
     "See Figures 1 to 3,5 to 8 here.",
     "See Figure 1 to 3,5 to 8 and Sections 2 to 4,6 here.",
-    "See pp. 100 to 120,130 to 145 here.",
+    "See pages 100 to 120,130 to 145 here.",
     "It cost 1,000-2,000 and pages 1,000-2,000 here.",
     "See Figures 1.5-3,5-8 and Figure 3-1,5-8 here.",
     "The values 1-3,5-8 were taken.",
@@ -8400,9 +8400,9 @@ blocks = [
     { kind = "paragraph", text = "So said Krupp.5-8 What matters is the street." },
 ]
 expected = [
-    "See pp.5 to 8 and p.12 to 14 here.",
-    "See pp.1 to 3,5 to 8 here.",
-    "See pp.1 to 3,5 to 8 here.",
+    "See pages 5 to 8 and page 12 to 14 here.",
+    "See pages 1 to 3,5 to 8 here.",
+    "See pages 1 to 3,5 to 8 here.",
     "So said Krupp.5-8 What matters is the street.",
 ]
 
@@ -9328,7 +9328,7 @@ expected = [
     "It holds.",
     "It holds.",
     "As Feldmann shows.",
-    "It holds (p. 153/150).",
+    "It holds (page 153/150).",
 ]
 
 [[case]]
@@ -9352,7 +9352,7 @@ expected = [
     "It holds (1998, page 195 to 197; 2019, page 150).",
     "It holds (1998/2019; Smith, 2001).",
     "As Feldmann (1988/2019, Preface) shows.",
-    "It holds (p. 153/150).",
+    "It holds (page 153/150).",
 ]
 
 [[case]]
@@ -10774,7 +10774,7 @@ expected = [
     "As shown in [1], [5]2.",
     "Between [1] and [3]2 it lies.",
     "See references 1 and 5 2 here.",
-    "It holds [1, p. 3] or [5]2 here.",
+    "It holds [1, page 3] or [5]2 here.",
     "See reference 1, page 3 or reference 5 2 here.",
     "It holds here.",
 ]
@@ -10903,7 +10903,7 @@ expected = [
     "See reference 12x here.",
     "See reference 12, page 3 x here.",
     "See page 3 times here.",
-    "See p. 3 times here.",
+    "See page 3 times here.",
     "It grew 3 times here.",
     "In reference 12, page 3 5 times faster.",
     "See Smith 5 times here.",
@@ -14643,7 +14643,7 @@ expected = [
     "He got 500 milligrams by mouth daily and 2 grams intravenously once.",
     "The note is on folio 12r of the book.",
     "The psalter fills folios 12r to 13v and folio 20v.",
-    "See Smith, p. 12 f. for this.",
+    "See Smith, page 12 and following for this.",
 ]
 
 [[case]]
@@ -15369,7 +15369,7 @@ expected = [
     "It cost £3, 4 shillings and 6 pence and £1, 12 shillings, or 5 shillings and 6 pence each.",
     "Wages were 12 shillings a week and 6 pence a day; 1 shilling and 1 penny a pound.",
     "The delay was 5s. and 12s. in all.",
-    "See vol. 712, columns 45 to 50, folio 12r and folios 12 to 14.",
+    "See volume 712, columns 45 to 50, folio 12r and folios 12 to 14.",
     "The 2nd Battalion and the 1st Regiment fought; the regiment lost.",
 ]
 
@@ -15542,7 +15542,7 @@ expected = [
     "In the 3rd century BCE the city had circa 100,000 inhabitants.",
     "The app got 4.5 out of 5 stars from 1.2 thousand users.",
     "Approximately 1 in 10 adults (10.5%, 95% credible interval 9.8 to 11.2) has it.",
-    "See pp. 12 ff. for more.",
+    "See pages 12 and following for more.",
     "The alloy has 5% Ga in it.",
     "Ages of 1.2 billion years and 2.7 billion years were found.",
 ]
@@ -15697,7 +15697,7 @@ blocks = [
     { kind = "paragraph", text = "It is in Smith (pers. comm.). Then he left." },
 ]
 expected = [
-    "See p. 5, note 3 and notes 4 to 5.",
+    "See page 5, note 3 and notes 4 to 5.",
     "See footnote 3 and footnotes 4 and 5.",
     "See appendix A and appendices B and C.",
     "See supplementary table 3 and Supplementary Figure 2.",
@@ -15706,7 +15706,7 @@ expected = [
     "See column 3 and columns 4 to 5.",
     "Reprinted 1990, originally published 1950.",
     "Translated by J. Smith in 1990.",
-    "Forthcoming in J. Lang. Vol. 5, issue 3.",
+    "Forthcoming in J. Lang. Volume 5, issue 3.",
     "Smith, personal communication, 1990.",
     "Smith, unpublished data, 1990.",
     "Smith, in preparation, and Lee, in press.",
@@ -16633,7 +16633,7 @@ expected = [
     "See the 2nd movement, measures 1 to 8, of it.",
     "The bolt is 5 millimetres. It fits.",
     "Meet in Room 204 then.",
-    "In vol. 2, part 3, he adds this.",
+    "In volume 2, part 3, he adds this.",
     "It is due by Friday, March 5.",
     "The fair is on January 12 to 14 in Leeds.",
 ]
@@ -16713,7 +16713,7 @@ expected = [
     "A 2 to 3 times gain and a 5 to 10 times speedup.",
     "Edited by J. Smith in 1990, edited by him.",
     "Quantity 5 was sent.",
-    "The 2nd ed. by Smith is out.",
+    "The 2nd edition by Smith is out.",
 ]
 
 [[case]]
@@ -17037,4 +17037,25 @@ expected = [
     "Follow-up was 6 months (range 2 to 9), then 2 years (IQR 1 to 3) in all. It lasted 5 minutes. (See the note.)",
     "PCR ran at 95 degrees Celsius, 30 seconds and 72 degrees Celsius, 1 minute. Responses occurred in 12 out of 150 patients. We used SPSS version 25 point 0, R version 4 point 0 point 2 and Stata version 16 throughout.",
     "The manuscript (folio 12r) is lost. He sailed on 12 October 1492 (Old Style), and mud lay 5 metres below the sea floor there.",
+]
+
+[[case]]
+id = "en-pages-volumes-and-editions"
+audit = 0
+issue = 3029
+language = "en"
+goal = "Pages, volumes and editions named in a sentence are read in full, no p-value and no editor (#3029, replacing D-233 for them)"
+blocks = [
+    { kind = "paragraph", text = "See p. 5 and pp. 12–14, or pp. 12 ff. and p. 20 f. in it. See pp. 12ff. The rest follows." },
+    { kind = "paragraph", text = "It is in vol. 2, p. 5, in vols. 3–4 and in Vol. IV, p. xii." },
+    { kind = "paragraph", text = "See vol. ii, pp. xii–xv, and vol. iii, p. 5." },
+    { kind = "paragraph", text = "The 2nd ed. says so, and the 3rd rev. ed. (rev. & enl.) sold well. Smith, ed., and one ed. by Lee stay." },
+    { kind = "paragraph", text = "It was significant (p. 05), 5 p. 10 were lost, and he took it p.o. at 5 p.m. each day. He stayed 3-4y at most, from 3-4y on." },
+]
+expected = [
+    "See page 5 and pages 12 to 14, or pages 12 and following and page 20 and following in it. See pages 12 and following. The rest follows.",
+    "It is in volume 2, page 5, in volumes 3 to 4 and in Volume 4, page 12.",
+    "See volume 2, pages 12 to 15, and volume 3, page 5.",
+    "The 2nd edition says so, and the 3rd revised edition (revised and enlarged) sold well. Smith, ed., and one ed. by Lee stay.",
+    "It was significant (p. 05), 5 p. 10 were lost, and he took it p.o. at 5 p.m. each day. He stayed 3 to 4 years at most, from 3 to 4 years on.",
 ]

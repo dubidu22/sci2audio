@@ -65,7 +65,7 @@ from sci2audio.textprep.citations import edition_readings, edition_signal
 from sci2audio.textprep.doubts import Doubt, Findings, Option, doubt_id
 from sci2audio.textprep.footnotes import as_superscripts, raised_exponents
 from sci2audio.textprep.fraction_units import fractions_with_units, time_signatures
-from sci2audio.textprep.lab_amounts import lab_amounts
+from sci2audio.textprep.lab_amounts import lab_amounts, years_told
 from sci2audio.textprep.list_dots import list_dots
 from sci2audio.textprep.measures import per_body_surface, primes_read, rates_by_area, running_times
 from sci2audio.textprep.money import CURRENCIES, short_amounts_en
@@ -1509,7 +1509,17 @@ def _hours_of_a_clock(text: str, run: list[re.Match[str]]) -> bool:
 def _unit_glued_at(text: str) -> Callable[[int], bool]:
     """Whether the units step reads a unit from a position in `text`, glued to the number
     before it ("1-3cm" is "1-3 centimetres" after it): a range before it is read (#1932)."""
-    return lambda at: unit_glued(text, at, "en")
+    years: set[int] | None = None
+
+    def glued(at: int) -> bool:
+        nonlocal years
+        if text.startswith("y", at):  # this step's own: "3-4y" is "3 to 4 years" (#3029)
+            if years is None:
+                years = {told.start for told in years_told(text)}
+            return at in years
+        return unit_glued(text, at, "en")
+
+    return glued
 
 
 def _ranged(text: str) -> list[list[re.Match[str]]]:
