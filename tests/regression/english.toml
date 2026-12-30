@@ -15081,7 +15081,7 @@ expected = [
     "It was the 1-in-50-year event.",
     "The manuscript has 212 folios.",
     "The treaty was signed on 24 October 1648 New Style.",
-    "Compare Plato, Rep. 514a to 520a.",
+    "Compare Plato, Republic 514a to 520a.",
     "Luke 6, 20 to 23 differs in several points.",
 ]
 
@@ -15625,7 +15625,7 @@ expected = [
     "See article 5 clause 2 of the Act.",
     "See paragraphs 3 to 5.",
     "It has registration no. 12345.",
-    "The 33 centilitres bottle and 5 centilitres of rum.",
+    "The 33 centilitre bottle and 5 centilitres of rum.",
     "The bottle holds 33 centilitres. It is full.",
     "It was given subcutaneously and intravenously twice.",
     "It was given intravenously. Then he slept.",
@@ -16989,4 +16989,52 @@ expected = [
     "The theme returns in bars 5 to 8 on G sharp 4, and F sharp 7 resolves to B flat. The key of B flat major is not X♭.",
     "Oak planks of 2 inches times 4 inches times 8 feet were joined to a 2 inch-pipe, 8 feet high and 12 feet 6 inches long. The gauge was 28 stitches times 36 rows. She drifted 200 nautical miles per day past a 6' + 2' long wall.",
     "The temple dates to the 5th century BCE and was fired at circa 900 degrees Celsius over a length of circa 12 kilometres. Add a. 3 grams, b. 4 grams and c. 5 grams.",
+]
+
+[[case]]
+id = "en-laws-parts-points-and-bars"
+audit = 0
+issue = 3026
+language = "en"
+goal = "A law's and a case's number is one number, no range; short forms of law, finance and engineering are read; a unit before a thing is read in the singular, and \"bar\" after a length is the thing, no pressure (#3026)"
+blocks = [
+    { kind = "paragraph", text = "The Act (Pub. L. 111-148) was signed, as Public Law 94-142 and P.L. 104-191 were. Case no. 12-345 was filed; see cases nos. 12-14. In this case no. 5 won." },
+    { kind = "paragraph", text = "He appealed under Fed. R. Civ. P. 12(b)(6) and Fed. R. Evid. 702. See 28 C.F.R. pt. 35, supra n. 14 and ibid., n. 9. A sample of n. 14 was lost." },
+    { kind = "paragraph", text = "The court heard App. no. 5029/71 in 1978." },
+    { kind = "paragraph", text = "The index fell by 120 pts, and accuracy rose (+2.3 pts). We saw 120 pts in the clinic, and lost 12 pts to follow-up." },
+    { kind = "paragraph", text = "Columns stood at 6 m c/c, with bars of 16 mm Ø at 150 mm c/c. A 32-ch coil was used." },
+    { kind = "paragraph", text = "The 5 cm bar marks it, two 12 mm bars broke, and every 12 mm rod held. The tank held 12 bar, and the 5 cm were lost." },
+    { kind = "paragraph", text = "We filled 50 mL tubes and the 5 cm plate over the 12 h light cycle. The 5 mL were removed, and 5 mL samples followed. After 5 min samples were taken; at 5 cm plates were placed." },
+]
+expected = [
+    "The Act (Public Law 111-148) was signed, as Public Law 94-142 and Public Law 104-191 were. Case number 12-345 was filed; see cases numbers 12 to 14. In this case no. 5 won.",
+    "He appealed under Federal Rule of Civil Procedure 12(b)(6) and Federal Rule of Evidence 702. See 28 C.F.R. part 35, supra note 14 and ibid., note 9. A sample of n. 14 was lost.",
+    "The court heard Application number 5029/71 in 1978.",
+    "The index fell by 120 points, and accuracy rose (+2.3 points). We saw 120 pts in the clinic, and lost 12 pts to follow-up.",
+    "Columns stood at 6 metres centre to centre, with bars of 16 millimetres diameter at 150 millimetres centre to centre. A 32-channel coil was used.",
+    "The 5 centimetre bar marks it, two 12 millimetre bars broke, and every 12 millimetre rod held. The tank held 12 bars, and the 5 centimetres were lost.",
+    "We filled 50 millilitre tubes and the 5 centimetre plate over the 12 hour light cycle. The 5 millilitres were removed, and 5 millilitre samples followed. After 5 minutes samples were taken; at 5 centimetres plates were placed.",
+]
+
+[[case]]
+id = "en-classics-counts-and-follow-up"
+audit = 0
+issue = 3027
+language = "en"
+goal = "An ancient author and work are read by name, a count per microlitre is no temperature, and a unit's full stop before a bracket ends no sentence (#3027)"
+blocks = [
+    { kind = "paragraph", text = "Cf. Pl. Resp. 514a and Plato, Resp. 520a; Arist., Eth. Nic. 1094a1. Men and women had 12 and 15 resp. in all." },
+    { kind = "paragraph", text = "Hom. Il. 1.1–7, Verg. Aen. 1.1 and Ov. Met. 1.5 are quoted, as are Hdt. 1.1, Thuc. 2.37 and Cic. Off. 1.20." },
+    { kind = "paragraph", text = "Resp. rate was 16/min, WBC 12 K/µL and Plt 250 K/uL. The slope was 0.5 K/km." },
+    { kind = "paragraph", text = "Follow-up was 6 mo. (range 2–9), then 2 yr. (IQR 1–3) in all. It lasted 5 min. (See the note.)" },
+    { kind = "paragraph", text = "PCR ran at 95 °C/30 s and 72 °C/1 min. Responses occurred in 12/150 pts. We used SPSS v. 25.0, R v. 4.0.2 and Stata v. 16 throughout." },
+    { kind = "paragraph", text = "The MS. (fol. 12r) is lost. He sailed on 12 Oct. 1492 (O.S.), and mud lay 5 m b.s.f. there." },
+]
+expected = [
+    "Compare Plato, Republic 514a and Plato, Republic 520a; Aristotle, Nicomachean Ethics 1094a1. Men and women had 12 and 15 respectively in all.",
+    "Homer, Iliad 1, 1 to 7, Virgil, Aeneid 1, 1 and Ovid, Metamorphoses 1, 5 are quoted, as are Herodotus 1, 1, Thucydides 2, 37 and Cicero, De officiis 1, 20.",
+    "Respiratory rate was 16 per minute, WBC 12 thousand per microlitre and Plt 250 thousand per microlitre. The slope was 0.5 kelvin per kilometre.",
+    "Follow-up was 6 months (range 2 to 9), then 2 years (IQR 1 to 3) in all. It lasted 5 minutes. (See the note.)",
+    "PCR ran at 95 degrees Celsius, 30 seconds and 72 degrees Celsius, 1 minute. Responses occurred in 12 out of 150 patients. We used SPSS version 25 point 0, R version 4 point 0 point 2 and Stata version 16 throughout.",
+    "The manuscript (folio 12r) is lost. He sailed on 12 October 1492 (Old Style), and mud lay 5 metres below the sea floor there.",
 ]
