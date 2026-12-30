@@ -15346,3 +15346,24 @@ expected = [
     "Die arterielle Hypertonie und die venöse Thrombose bestanden 10 Tage lang. Leukozyten 12 Komma 3 pro Nanoliter, Thrombozyten 150 pro Nanoliter.",
     "Die Proben wurden zentrifugiert und 3-mal wiederholt, bei 95 Grad Celsius, 30 Sekunden. Er starb am zwölften Oktober 14 hundert 92 alten Stils in Rom.",
 ]
+
+[[case]]
+id = "de-buildings-decades-and-exercises"
+audit = 0
+issue = 3028
+language = "de"
+goal = "Building 12 is not born 12, a decade reads the same on both runs, and short forms of travel and school are read (#3028)"
+blocks = [
+    { kind = "paragraph", text = "Das Labor (Geb. 12) ist zu, Geb. 5 offen, Geb. 12 € am Tag. Er (geb. 12. Mai 1802) starb 1870, sie (geb. 1802) lebte." },
+    { kind = "paragraph", text = "Die 1920er J. waren laut, die 80er J. auch, und in den 1990er J. war Ruhe. Bis z. Jahresende, in den frühen 80er J. schon, half er in Vertr. v. Dr. Meier." },
+    { kind = "paragraph", text = "Mit 60 fps wurde gefilmt; der Film hat 24 fps." },
+    { kind = "paragraph", text = "Zi. 12 ist frei. Nehmen Sie die Ausf. 12 der A 9. Es war im Dez. '25 so." },
+    { kind = "paragraph", text = "Aufg. 3 und Üb. 12 dauern insges. 3 Std.; der Luftdr. fiel, der Ums. stieg ggü. Vorj. um 5 %." },
+]
+expected = [
+    "Das Labor (Gebäude 12) ist zu, Gebäude 5 offen, Gebühr 12 Euro am Tag. Er (geboren zwölfter Mai 18 hundert 2) starb 18 hundert 70, sie (geboren 18 hundert 2) lebte.",
+    "Die 19 hundert 20er Jahre waren laut, die 80er Jahre auch, und in den 19 hundert 90er Jahren war Ruhe. Bis zum Jahresende, in den frühen 80er Jahren schon, half er in Vertretung von Doktor Meier.",
+    "Mit 60 Bildern pro Sekunde wurde gefilmt; der Film hat 24 Bilder pro Sekunde.",
+    "Zimmer 12 ist frei. Nehmen Sie die Ausfahrt 12 der A 9. Es war im Dezember '25 so.",
+    "Aufgabe 3 und Übung 12 dauern insgesamt 3 Stunden; der Luftdruck fiel, der Umsatz stieg gegenüber Vorjahr um 5 Prozent.",
+]

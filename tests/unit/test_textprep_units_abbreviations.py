@@ -400,7 +400,8 @@ def test_articles_may_be_left_out_and_german_keys_parse() -> None:
             "Dr. Kim et al. compared No. 5 vs. No. 6, etc.",
             "Dr. Kim et al. compared No. 5 vs. No. 6, etc.",
         ),
-        ("see p. 8 and pp. 3-5, vol. 2", "see p. 8 and pp. 3-5, vol. 2"),
+        # read since #3029, which replaces D-233 for them
+        ("see p. 8 and pp. 3-5, vol. 2", "see page 8 and pages 3-5, volume 2"),
         # not part of a longer word or dotted chain
         ("Piantadosi, S.T., and I.E. Smith", "Piantadosi, S.T., and I.E. Smith"),
         ("the gifs. and e.g.x and preFig. 2", "the gifs. and e.g.x and preFig. 2"),

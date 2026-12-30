@@ -1579,6 +1579,13 @@ def _unit_after_quantity(
         return None
     if (years := _years_after(text, number, start, end, table)) is not None:
         return years
+    if (
+        table.language == "de"
+        and _FRAMES.match(text, start)
+        and not _exactly_one(text, number)
+        and _DATIVE_BEFORE.search(text, max(0, number.start() - 24), number.start())
+    ):
+        return start, start + 3, (" " if start == end else "") + "Bildern pro Sekunde", ""
     if not apart and (rate := _rate_after(text, number, end, table)) is not None:
         return rate
     parsed = _expression(text, start, table)
@@ -1643,6 +1650,7 @@ def _unit_after_quantity(
             and _boundary(text, magnitude.end())
             and not _starts_with_joint(text, magnitude.end())
             and not _in_address(text, number.start(), magnitude.end())
+            and not _PICTURE_SIZE.match(text, number.start())
         ):
             words = table.words.magnitudes[magnitude.group()]
             return end, magnitude.end(), f" {words}", ""
@@ -1683,6 +1691,8 @@ _DATIVE_BEFORE = re.compile(
 )
 
 
+# "mit 60 fps": the one unit whose plural takes an "n" there (#3028)
+_FRAMES = re.compile(r"fps(?!\w)")
 # "nach 30 J. Krieg": what filled the years, where no new sentence starts (#2947)
 _YEARS_FILLED = re.compile(
     r"J\.(?=\s(?!(?:Der|Die|Das|Dem|Den|Des|Er|Sie|Es|Wir|Ich|Man|Dann|Danach|Dort|Da|Dabei|Damit|Hier"
@@ -1945,6 +1955,16 @@ def _in_address(text: str, start: int, end: int) -> bool:
     return bool(_ROOM.search(text, max(0, start - 16), start) or _STREET.match(text, end))
 
 
+# "a 4K display", "filmed in 8K": how fine a picture is, no thousand (#3028)
+_PICTURE_SIZE = re.compile(
+    r"(?<![\w$\u20ac\u00a3.,-])(?:[24568]|1[026])K(?:"
+    r"[ \u00a0-](?:(?:Ultra|UHD|HDR|OLED|LED|LCD|native|external|curved|and|or|[24568]K)[ \u00a0])*"
+    r"(?:displays?|screens?|monitors?|televisions?|TVs?|videos?|cameras?|resolutions?|footage|films?"
+    r"|movies?|stream(?:s|ing)?|recordings?|projectors?|images?|pictures?|UHD|Blu-ray|content)(?!\w)"
+    r"|(?<=(?<!\d)5K)[ \u00a0-](?:run|runs|race|races|walk)(?!\w)"  # and a run of 5 kilometres
+    r"|(?<=10K)[ \u00a0-](?:run|runs|race|races|walk)(?!\w)"
+    r"|(?<=\b[Ii]n[ \u00a0][48]K)(?=[.,;:)]|\Z|[ \u00a0](?:at|and|or|with|on)[ \u00a0]))"
+)
 # "in 2019 Ma et al.", "12 Ma J, Li K": the surname, no million years (#2923)
 _SURNAME = re.compile(
     r"Ma(?:,?\s(?:et\sal|[A-ZÄÖÜ](?!P(?!\w))|(?:and|und|&)\s[A-ZÄÖÜ])|,\s[A-Z]\.|\s?\((?:19|20)\d\d)"

@@ -40,11 +40,18 @@ _PRINTED = (
 _INCHES = (16, 32, 64)  # "3/16 inch", while "5/15 mL" is a pair
 _LETTERS = "mghsLlV"  # a unit of one letter may be a variable, so more is asked around it
 _PER = ("kg", "mL", "ml", "L", "l", "min", "h", "g", "day", "d", "Tag")
+# what a cook measures by the cup: "1/2 c. sugar", "2 c. flour"
+IN_A_BOWL = (
+    r"(?=\s(?:(?:of|chopped|grated|brown|white|warm|cold|hot|olive|dried|fresh)\s)*(?:flour|sugar|milk|water|butter|rice|oil|c"
+    r"ream|broth|stock|salt|pepper|oats|honey|vinegar|cocoa|yeast|cinnamon|vanilla|juice|cheese|"
+    r"nuts|raisins|onions?|parsley|soda|starch|yog(?:h)?urt)(?!\w))"
+)
 # a unit written out, which a fraction leaves alone in digits only: "1/2 hour", "a 1/2-inch pipe"
 _WORDS = {
     "en": r"inch|(?<=-)in\.(?=\s[a-z])|hour|mile|minute|second|litre|liter|metre|meter"
     r"|pound|ounce|foot|cup|teaspoon|tablespoon|tsp\.?|tbsp\.?"
-    r"|in\.(?=\s(?:dia|diam|thick|long|wide|high|deep|tall)(?!\w))",
+    r"|in\.(?=\s(?:dia|diam|thick|long|wide|high|deep|tall)(?!\w))"
+    rf"|[cC]\.{IN_A_BOWL}",
     "de": "Stunden?|Liter|Meter|Tage?|Jahre?|Kilogramm|Tasse|Flasche|Packung|Dose|Zwiebel|Zitrone"
     "|Gurke|Glas|Pfund|Becher|Apfel|Bund|Teel\u00f6ffel|Essl\u00f6ffel|TL|EL",
 }
@@ -229,6 +236,7 @@ def _named(match: re.Match[str], listed: UnitList) -> Unit | None:
         return _unit(match["unit"], listed)
     said = {"Stunden": "Stunde", "Tage": "Tag", "Jahre": "Jahr", "in.": "inch"}
     said |= {"TL": "Teel\u00f6ffel", "EL": "Essl\u00f6ffel"}
+    said |= {"c.": "cup", "C.": "cup"}
     said |= {"tsp": "teaspoon", "tsp.": "teaspoon", "tbsp": "tablespoon", "tbsp.": "tablespoon"}
     one = said.get(word, word)
     return Unit((), one, word, gender=_GENDERS.get(one, ""))

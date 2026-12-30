@@ -20,9 +20,14 @@ _TIMES_G = re.compile(
 )
 _SENTENCE_END = re.compile(r"(?<!\d-yr)[.!?][ \u00a0\n]+(?=[^\W\d_a-z])")
 _SPEED = {
-    "en": (re.compile(r"(?<=\d)(?P<speed>[ \u00a0]?rpm)(?!\w)"), "revolutions per minute"),
+    "en": (
+        re.compile(r"(?<=[\d\u00bc-\u00be\u2150-\u215e])(?P<speed>[ \u00a0]?rpm)(?!\w)"),
+        "revolutions per minute",
+    ),
     "de": (
-        re.compile(r"(?<=\d)(?P<speed>[ \u00a0]?(?:rpm|U/[Mm]in))(?!\w)"),
+        re.compile(
+            r"(?<=[\d\u00bc-\u00be\u2150-\u215e])(?P<speed>[ \u00a0]?(?:rpm|U/[Mm]in))(?!\w)"
+        ),
         "Umdrehungen pro Minute",
     ),
 }
@@ -86,7 +91,7 @@ _YEARS = re.compile(
     rf"(?:(?<!\w)(?<!power )(?P<before>{_AGE_WORD}(?:[ \u00a0](?:was|is))?)[ \u00a0]?"
     # signs read "about", "approximately" and "is implied by": "~3.5y" (#2860)
     r"|(?P<sign>[~\u223c\u2248\u21d0])[ \u00a0]?)?"
-    r"(?<![\w.,])(?:\d+(?:\.\d+)?(?P<to> ?[\u2013-] ?"
+    r"(?<![\w.,])(?:\d+(?:\.\d+)?(?P<to> ?[\u2012-\u2014-] ?"
     r"| to | and | or ))?(?P<n>\d+(?:\.\d+)?)(?P<y>[ \u00a0]?y)(?![\w/^\u00b2\u00b3\u207a\u207b-])"
     r"(?P<after> (?:old|follow|of (?:age|follow|treatment)|later|ago|earlier|duration|survival)"
     r"|(?=\Z|[.,;:)](?!\w)| (?:https?://|[(\[])"  # a bracket, or a link or citation that goes
@@ -566,6 +571,11 @@ def lab_amounts(text: str, language: str) -> Iterator[Candidate]:
         yield Candidate(
             *match.span("all"), said, f'"{match["all"].strip(" -")}" read as "{said.strip(" -")}"'
         )
+    yield from years_told(text)
+
+
+def years_told(text: str) -> Iterator[Candidate]:
+    """Each lone "y" that is years, where the text tells an age or a time."""
     read = set()  # "aged ≥65 y old" is told twice, and read once
     for match in _AGED_BEYOND.finditer(text):
         read.add(match.start("y"))
