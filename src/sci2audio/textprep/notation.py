@@ -305,11 +305,12 @@ SEE_CHAIN_DE = r"s\.\s?u\.\s?a\.(?!\w|\s?a\.\s?O\.)"
 # that reads no unit after its day ("2019-03-12 W" is no "12 Watt", #2057), so the two never
 # disagree on where a date is.
 _ISO_DATES = {
+    # "2024/12/16" as well, as the year first has one meaning, but not inside a path (#3034);
     # after an en dash too, which the range rule reads "to": a second run sees "to 2019-03-05"
     # ("2019-03-01–2019-03-05", "3–1999-02-01", #957)
     "en": re.compile(
-        r"(?<![\w.:/-])(?P<y>1[5-9]\d\d|20\d\d)-\n?(?P<m>0[1-9]|1[0-2])-\n?"
-        r"(?P<d>0[1-9]|[12]\d|3[01])"
+        r"(?<![\w.:/-])(?P<y>1[5-9]\d\d|20\d\d)(?P<by>[-/])\n?(?P<m>0[1-9]|1[0-2])(?P=by)"
+        r"\n?(?P<d>0[1-9]|[12]\d|3[01])(?!(?<=/\d\d)/)"
         r"(?![\w⁺⁻^-]|[.,]\d)"  # not before a power: "2019-03-12⁻⁴" is no date
     ),
     # after an en dash too, which the range rule reads "bis": a second run sees
@@ -317,7 +318,8 @@ _ISO_DATES = {
     "de": re.compile(
         r"(?<![^\WxX])(?<![:/-])(?<!\d,)"
         + STOP_DE
-        + r"(?P<y>1[5-9]\d\d|20\d\d)-\n?(?P<m>0[1-9]|1[0-2])-\n?(?P<d>0[1-9]|[12]\d|3[01])"
+        + r"(?P<y>1[5-9]\d\d|20\d\d)(?P<by>[-/])\n?(?P<m>0[1-9]|1[0-2])(?P=by)\n?"
+        r"(?P<d>0[1-9]|[12]\d|3[01])(?!(?<=/\d\d)/)"
         # a letter after it: the numbers step decides (`numbers_de._year_left_alone`)
         r"(?![\d_]|[⁺⁻^-]|[.,:/]\d)"
     ),

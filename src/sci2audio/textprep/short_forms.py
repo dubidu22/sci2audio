@@ -1674,7 +1674,8 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
         "folios",
     ),
     (re.compile(rf"(?<!\w){_LEAF}(?P<short>\s?[\u2013-]\s?)(?={_LEAF})"), " to "),
-    (re.compile(r"(?<![\w.])(?P<short>a\.\s?k\.\s?a\.|aka)(?!\w)"), "also known as"),
+    (re.compile(r"(?<![\w.])(?P<short>a\.\s?k\.\s?a\.|aka\.?)(?!\w)"), "also known as"),
+    (re.compile(r"(?<=\d(?:st|nd|rd|th)\s)(?P<short>[Gg]en\.?)(?=\s[a-zA-Z])"), "generation"),
     (re.compile(r"(?<=\()(?P<short>trans\.\s)(?=[A-Z])"), "translated by "),
     # "the #1 cause", "1st-3rd grade" (#2832)
     (re.compile(r"(?<![\w&#/])(?P<short>#)(?=[1-9]\d{0,2}(?![\w.,/-]\w|\w))"), "number "),
@@ -2109,6 +2110,11 @@ _EXTENT = re.compile(
     r"(?<=\d )(?P<short>(?:Abb|Tab)\.)(?!\s?\d)"
     rf"|(?<=\d )(?P<pages>S\.)(?=,? (?:(?:m\.|mit|u\.|und) )?{_COUNTED})"
     rf"|(?<=\d S\. )(?P<with>m\.)(?= {_COUNTED})"
+)
+
+# "11 Kapitel I Abb.": the numeral is read "1", and a second run counts by it (#3034)
+_EXTENT_AFTER_ROMAN = re.compile(
+    r"\d (?:Kapitel|Abschnitt|Teil|Band) [IVXLC]+ (?P<short>(?:Abb|Tab)\.)(?!\s?\d)"
 )
 
 # ... but the number of a power, a source or a label counts nothing: "10 hoch 2 Abb.", "Quelle 1
@@ -5369,6 +5375,10 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
             ShortForm(*match.span(), _BOOK[match[0]])
             for match in _EXTENT.finditer(text)
             if not _NO_COUNT.search(text, max(0, match.start() - 40), match.start())
+        ]
+        found += [
+            ShortForm(*match.span("short"), _BOOK[match["short"]])
+            for match in _EXTENT_AFTER_ROMAN.finditer(text)
         ]
         found += [
             ShortForm(
