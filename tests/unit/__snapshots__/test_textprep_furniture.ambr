@@ -40,7 +40,7 @@
 # ---
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[acl2023-nowak-prefix-probabilities]
   dict({
-    'abbreviations: accepted': 93,
+    'abbreviations: accepted': 163,
     'abbreviations: set-aside': 27,
     'acronyms: accepted': 43,
     'characters: accepted': 43,
@@ -122,7 +122,7 @@
 # ---
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[arxiv2024-liu-orbital-hall]
   dict({
-    'abbreviations: accepted': 7,
+    'abbreviations: accepted': 9,
     'abbreviations: set-aside': 5,
     'acronyms: accepted': 42,
     'characters: accepted': 74,

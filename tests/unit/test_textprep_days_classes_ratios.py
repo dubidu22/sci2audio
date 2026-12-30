@@ -4,10 +4,13 @@ beside them, each with what must stay as it was."""
 from __future__ import annotations
 
 import pytest
+from linear_time import assert_linear
 
 from sci2audio.core import BlockKind
 from sci2audio.testing import make_document, rebuilt_from_script
 from sci2audio.textprep import StepContext, run_steps, spoken_text
+from sci2audio.textprep.raised_powers import closed_powers, function_classes
+from sci2audio.textprep.slash_pairs import nine_eleven_de
 
 
 def _both_runs(text: str, language: str) -> tuple[str, str]:
@@ -90,3 +93,13 @@ def test_an_english_form_is_read(printed: str, said: str) -> None:
 )
 def test_a_german_form_is_read(printed: str, said: str) -> None:
     assert _both_runs(printed, "de") == (said, said)
+
+
+@pytest.mark.parametrize("piece", ["(9/11) ", "seit 9/11 ", "C\u00b2 ", "C^{1,", "|x|^2", "|^"])
+def test_a_long_block_is_read_in_linear_time(piece: str) -> None:
+    def run(text: str) -> None:
+        list(nine_eleven_de(text))
+        list(function_classes(text, "de"))
+        list(closed_powers(text))
+
+    assert_linear(run, lambda n: (piece * n)[:n], 80_000)

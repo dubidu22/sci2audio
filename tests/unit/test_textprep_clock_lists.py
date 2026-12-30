@@ -1,13 +1,12 @@
 """Clock times in a list, a card's last month, sizes in bars and rows of amounts (#3070), beside
 the regression cases."""
 
-import time
-
 import pytest
+from linear_time import assert_linear
 
 from sci2audio.core import BlockKind
 from sci2audio.testing import make_document, rebuilt_from_script
-from sci2audio.textprep import StepContext, run_steps, spoken_text
+from sci2audio.textprep import AbbreviationStep, StepContext, run_steps, spoken_text
 from sci2audio.textprep.clock_lists import clock_lists
 from sci2audio.textprep.inline_maths import inline_maths
 from sci2audio.textprep.paired_amounts import paired_amounts
@@ -82,12 +81,20 @@ def test_german(printed: str, spoken: str) -> None:
     assert runs(printed, "de") == (spoken, spoken)
 
 
-@pytest.mark.parametrize(
-    "text", ["7:35, " * 20_000, "|V|" * 20_000, "O(" + "n|V|" * 20_000, "8 GB/" * 20_000]
-)
-def test_a_long_block_is_read_in_linear_time(text: str) -> None:
-    start = time.perf_counter()
-    clock_lists(text, "en")
-    inline_maths(text, "en")
-    list(paired_amounts(text, "en"))
-    assert time.perf_counter() - start < 3
+@pytest.mark.parametrize("piece", ["7:35, ", "|V|", "n|V|", "8 GB/"])
+def test_a_long_block_is_read_in_linear_time(piece: str) -> None:
+    def run(text: str) -> None:
+        clock_lists.__wrapped__(text, "en")  # past the cache
+        list(inline_maths(text, "en"))
+        list(paired_amounts(text, "en"))
+
+    assert_linear(run, lambda n: ("O(" + piece * n)[:n], 80_000)
+
+
+def test_a_bar_that_is_not_said_has_its_own_reason() -> None:
+    document = make_document([(BlockKind.PARAGRAPH, "It takes O(|V|) steps.")], "en")
+    edits = AbbreviationStep().find(document, StepContext("en"))
+    assert [edit.reason for edit in edits] == [
+        'short form "|" read as "the size of"',
+        '"|" belongs to the words read beside it',
+    ]

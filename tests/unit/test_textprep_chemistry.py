@@ -1,8 +1,7 @@
 """Chemical formulas letter by letter (#3072), beside the regression cases."""
 
-import time
-
 import pytest
+from linear_time import assert_linear
 
 from sci2audio.core import BlockKind
 from sci2audio.testing import make_document, rebuilt_from_script
@@ -59,12 +58,11 @@ def test_a_full_stop_after_a_formula_ends_its_sentence() -> None:
     assert runs(printed, "en")[0] == "Dissolve the N.A.C.L. Then wait."
 
 
-@pytest.mark.parametrize(
-    "text", ["NaCl" * 20_000, "Na" * 40_000, "(NaCl)2" * 20_000, "10^-3 " * 20_000]
-)
-def test_a_long_block_is_read_in_linear_time(text: str) -> None:
-    start = time.perf_counter()
-    list(spelled_formulas(text))
-    list(sexes(text, "en"))
-    list(formula_amounts(text, "en"))
-    assert time.perf_counter() - start < 3
+@pytest.mark.parametrize("piece", ["NaCl", "Na", "(NaCl)2", "10^-3 ", "LeGo-BiO "])
+def test_a_long_block_is_read_in_linear_time(piece: str) -> None:
+    def run(text: str) -> None:
+        list(spelled_formulas(text))
+        list(sexes(text, "en"))
+        list(formula_amounts(text, "en"))
+
+    assert_linear(run, lambda n: (piece * n)[:n], 80_000)
