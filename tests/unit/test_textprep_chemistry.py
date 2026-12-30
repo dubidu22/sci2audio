@@ -1,0 +1,62 @@
+"""Chemical formulas letter by letter (#3072), beside the regression cases."""
+
+import time
+
+import pytest
+
+from sci2audio.core import BlockKind
+from sci2audio.testing import make_document, rebuilt_from_script
+from sci2audio.textprep import StepContext, run_steps, spoken_text
+from sci2audio.textprep.chemistry import formula_amounts, sexes, spelled_formulas
+
+
+def runs(text: str, language: str) -> tuple[str, str]:
+    """The text's first and second reading."""
+    document = make_document([(BlockKind.PARAGRAPH, text)], language)
+    context = StepContext(language)
+    first = run_steps(document, context, strict=True).script()
+    second = run_steps(rebuilt_from_script(document, first), context, strict=True).script()
+    return spoken_text(first), spoken_text(second)
+
+
+@pytest.mark.parametrize(
+    ("printed", "spoken"),
+    [
+        ("LiFePO4 and SrTiO3", "L.I.F.E.P.O4 and S.R.T.I.O3"),
+        ("Ca(OH)2 and YBa2Cu3O7", "C.A(OH)2 and Y.B.A2C.U3O7"),
+        ("an AlGaAs/GaAs layer", "an A.L.G.A.A.S/G.A.A.S layer"),
+        ("NOx, SO4 and PO4", "N.O.x, S.O4 and P.O4"),
+        ("the Na+ and Fe3+ ions", "the N.A+ and F.E3+ ions"),
+        ("the Fe content", "the F.E content"),
+        # the voices spell these as they stand
+        ("H2SO4, HCl, MgCl2 and CO2", "H2SO4, HCl, MgCl2 and CO2"),
+        # words, names and files
+        ("HeLa cells and SARS-CoV-2", "HeLa cells and SARS-CoV-2"),
+        ("the value NaN", "the value NaN"),
+        ("In 3 cases No 2 was as it is", "In 3 cases No 2 was as it is"),
+        ("run NaCl_2.py and NaCl.py", "run NaCl_2.py and NaCl.py"),
+        ("the CoNLL and PyTorch data", "the CoNLL and PyTorch data"),
+        ("NO one came", "NO one came"),
+        ("two SAs and three PCs", "two SAs and three PCs"),
+        ("the 95% CrI", "the 95% credible interval"),
+        ("the rate t1/20", "the rate t1/20"),
+    ],
+)
+def test_a_formula_is_spelled_and_a_word_is_not(printed: str, spoken: str) -> None:
+    assert runs(printed, "en") == (spoken, spoken)
+
+
+def test_a_full_stop_after_a_formula_ends_its_sentence() -> None:
+    printed = "Dissolve the NaCl. Then wait."
+    assert runs(printed, "en")[0] == "Dissolve the N.A.C.L. Then wait."
+
+
+@pytest.mark.parametrize(
+    "text", ["NaCl" * 20_000, "Na" * 40_000, "(NaCl)2" * 20_000, "10^-3 " * 20_000]
+)
+def test_a_long_block_is_read_in_linear_time(text: str) -> None:
+    start = time.perf_counter()
+    list(spelled_formulas(text))
+    list(sexes(text, "en"))
+    list(formula_amounts(text, "en"))
+    assert time.perf_counter() - start < 3

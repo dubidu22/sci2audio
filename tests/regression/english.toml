@@ -1731,7 +1731,7 @@ blocks = [
 sections = [{ title = "References", level = 1, start = 10, end = 25 }]
 expected = [
     "The area is 10 to the power of 2 square metres or 5 cubic centimetres, and x squared and (a+b) squared grow; it spans 100 square degrees and 5 cubic megaparsecs.",
-    "The ¹⁴C and Ca 2 plus levels rose on the 1ˢᵗ day.",
+    "The ¹⁴C and C.A 2 plus levels rose on the 1ˢᵗ day.",
     "2Then the effect (3) was small.",
     "It runs in time N cubed, grows as mc squared, as 10 to the power of 4 and as 5 square kilometres in total.",
     "It grows with size2 + 1 and as time3x in total.",
@@ -12810,7 +12810,7 @@ blocks = [
     { kind = "paragraph", text = "It cost 5 M USD, a 2 M loss." },
 ]
 expected = [
-    "We used 1 molar NaOH and 0.5 molar Tris-HCl.",
+    "We used 1 molar N.A.O.H and 0.5 molar Tris-HCl.",
     "It cost 5 million US dollars, a 2 M loss.",
 ]
 
@@ -13213,8 +13213,8 @@ blocks = [
 expected = [
     "The CD8- and CD4+CD25 minus cells of p53 minus minus and Trp53 plus minus mice grew.",
     "The CD8 minus cells and the CD4 minus CD8 minus thymocytes grew.",
-    "In CD8 minus cells and knock-out (minus minus) mice, Cl minus and SO₄ 2 minus fell.",
-    "The Cl minus efflux follows Ca 2 plus dependent currents.",
+    "In CD8 minus cells and knock-out (minus minus) mice, Cl minus and S.O₄ 2 minus fell.",
+    "The Cl minus efflux follows C.A 2 plus dependent currents.",
     "An ER+/PR+/HER2 minus tumour, by its minus log10(p) value.",
     "CD4- and CD8-positive cells, Cl-containing salts and a mean of 5 plus or minus 2 stay.",
 ]
@@ -13586,7 +13586,7 @@ blocks = [
     { kind = "paragraph", text = "1 cm²⁻¹" },
     { kind = "paragraph", text = "1 Ca²⁺" },
 ]
-expected = ["1 centimetre 2 plus", "2 centimetres 3 minus", "1 square centimetre", "1 cm²⁻¹", "1 Ca 2 plus"]
+expected = ["1 centimetre 2 plus", "2 centimetres 3 minus", "1 square centimetre", "1 cm²⁻¹", "1 C.A 2 plus"]
 
 [[case]]
 id = "symbols-a-charge-before-an-equals-sign"
@@ -13601,7 +13601,7 @@ blocks = [
     { kind = "paragraph", text = "Then 2 x²⁺ is left." },
 ]
 expected = [
-    "The buffer had Ca 2 plus equals 5 millimolar and Cl minus equals 7 millimolar.",
+    "The buffer had C.A 2 plus equals 5 millimolar and Cl minus equals 7 millimolar.",
     "We used p53 minus minus equals 5 mice.",
     "Here a¹²⁺ =1 holds.",
     "Then 2 x²⁺ is left.",
@@ -14570,7 +14570,7 @@ expected = [
     "Homer (translated by Fagles) is quoted.",
     "Adults aged 18 plus took part.",
     "It sold in 50 plus countries and to 1,000 plus schools.",
-    "The Ca2+ ion moves.",
+    "The C.A2+ ion moves.",
     "The word trans. is short.",
 ]
 
@@ -14906,7 +14906,7 @@ expected = [
     "He was given 10 milligrams as needed for pain.",
     "The telescope is 8.2 metres in diameter.",
     "They made 500 hectolitres of wine, about 60 hectolitres per hectare.",
-    "The pH was adjusted with 1 normal NaOH.",
+    "The pH was adjusted with 1 normal N.A.O.H.",
     "The version 2 point 0 point 1 release fixes this.",
     "Highway 101 is closed between exits 5 and 9.",
     "He works on the 5th Floor of the tower.",
@@ -16062,7 +16062,7 @@ blocks = [
 expected = [
     "We added 5 millilitres concentrated HCl dropwise.",
     "The aqueous phase and the organic phase were split.",
-    "The saturated NaCl solution was cold.",
+    "The saturated N.A.C.L solution was cold.",
     "He sat. The dog ran.",
     "The molecular weight is 180 grams per mole.",
     "It melts at 120 degrees Celsius (with decomposition).",
@@ -18055,7 +18055,7 @@ expected = [
     "The cranial nerves 3, 4 and 6 were intact.",
     "Act 2 begins, and Article 5 and Title 9 follow.",
     "Apollo 11 landed, Saturn 5 flew, and Super Bowl 54 was played.",
-    "Copper(2) sulfate and Fe(3) oxide are salts.",
+    "Copper(2) sulfate and F.E(3) oxide are salts.",
     "The Act I cited, factor V and group X stay, and so does case XXX.",
 ]
 
@@ -18159,4 +18159,38 @@ expected = [
     "Choose 8 gigabytes, 16 gigabytes, 32 gigabytes of memory at 60 frames per second, 1080p.",
     "The performance per watt and performance per dollar are better.",
     "A 6 foot 2 inch man came in.",
+]
+
+[[case]]
+id = "chemical-formulas-are-spelled"
+audit = 0
+issue = 3072
+language = "en"
+goal = "A chemical formula a voice would say as a word is spelled (#3072)"
+blocks = [
+    { kind = "paragraph", text = "CaCO3, NaOH and Al2O3 were added to H2SO4." },
+    { kind = "paragraph", text = "NO2 and SO2 emissions fell, and NOx rose." },
+    { kind = "paragraph", text = "Na+ and Ca2+ channels opened in HeLa cells." },
+]
+expected = [
+    "C.A.C.O3, N.A.O.H and A.L2O3 were added to H2SO4.",
+    "N.O2 and S.O2 emissions fell, and N.O.x rose.",
+    "N.A+ and C.A2+ channels opened in HeLa cells.",
+]
+
+[[case]]
+id = "half-lives-molar-powers-and-sexes"
+audit = 0
+issue = 3072
+language = "en"
+goal = "A half-life's index, a concentration after a power of ten, the signs of the sexes and amounts per atom (#3072)"
+blocks = [
+    { kind = "paragraph", text = "The half-life t₁/₂ is 3.2 h at 10⁻⁶ M." },
+    { kind = "paragraph", text = "Patients (65 ± 8 y, 54% ♀) came." },
+    { kind = "paragraph", text = "The energy is 1.2 eV/atom." },
+]
+expected = [
+    "The half-life t one half is 3.2 hours at 10 to the power of minus 6 molar.",
+    "Patients (65 plus or minus 8 years, 54% female) came.",
+    "The energy is 1.2 electronvolts per atom.",
 ]

@@ -15,6 +15,7 @@ from itertools import pairwise
 from typing import NamedTuple
 
 from sci2audio.textprep import adverts, classics, daily_life, laboratories, lives, tongues
+from sci2audio.textprep.chemistry import sexes, spelled_formulas
 from sci2audio.textprep.declension import declined
 from sci2audio.textprep.fraction_units import IN_A_BOWL
 from sci2audio.textprep.notation import roman_value
@@ -5468,6 +5469,9 @@ def certain_forms(text: str, language: str) -> Iterator[ShortForm]:
     """The short forms read before the word list's own reading of them, in text order."""
     if language not in ("en", "de"):
         return
+    yield from _apart(
+        [ShortForm(*form) for form in (*spelled_formulas(text), *sexes(text, language))]
+    )
     ancient = [
         ShortForm(*match.span("short"), words)
         for rules in (f"classics {language}", f"lives {language}")

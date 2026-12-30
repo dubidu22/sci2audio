@@ -9518,7 +9518,7 @@ blocks = [
     { kind = "paragraph", text = "Tabelle 3 pM und Gruppe 2 nM, dazu 5 MM und 5 M." },
 ]
 expected = [
-    "Mit 5 Millimolar NaCl, 5 Mikromolar oder 5 Mikromolar ATP, 20 Nanomolar und 3 Pikomolar.",
+    "Mit 5 Millimolar N.A.C.L, 5 Mikromolar oder 5 Mikromolar ATP, 20 Nanomolar und 3 Pikomolar.",
     "Es war ein Millimolar, danach eine 10-Millimolar-Lösung mit 2 Komma 5 Millimolar.",
     "Zwischen 5 und 10 Millimolar, 3 mal 10 hoch minus 3 Millimolar und 5 Mikromolar pro Minute.",
     "Tabelle 3 pM und Gruppe 2 nM, dazu 5 MM und 5 M.",
@@ -10882,7 +10882,7 @@ blocks = [
     { kind = "paragraph", text = "Es kostet 5 M CHF." },
 ]
 expected = [
-    "Mit 1 molar NaOH und 0 Komma 5 molar HCl.",
+    "Mit 1 molar N.A.O.H und 0 Komma 5 molar HCl.",
     "Es kostet 5 M CHF.",
 ]
 
@@ -11194,7 +11194,7 @@ blocks = [
     { kind = "paragraph", text = "1 cm²⁻¹" },
     { kind = "paragraph", text = "1 Ca²⁺" },
 ]
-expected = ["ein Zentimeter 2 plus", "2 Zentimeter 3 minus", "ein Quadratzentimeter", "1 cm²⁻¹", "1 Ca 2 plus"]
+expected = ["ein Zentimeter 2 plus", "2 Zentimeter 3 minus", "ein Quadratzentimeter", "1 cm²⁻¹", "1 C.A 2 plus"]
 
 [[case]]
 id = "de-numbers-the-sign-of-a-cell-a-genotype-or-an-ion"
@@ -11209,7 +11209,7 @@ blocks = [
 ]
 expected = [
     "CD8 minus Zellen, CD8 minus Zellen und p53 minus minus Mäuse wuchsen.",
-    "Der Ca 2 plus Einstrom und der Cl minus Ausstrom sanken.",
+    "Der C.A 2 plus Einstrom und der Cl minus Ausstrom sanken.",
     "Der minus log10(p)-Wert und CD4- und CD8-positive Zellen.",
 ]
 
@@ -13918,7 +13918,7 @@ expected = [
     "Nach der Operation am Knie ging es ihm gut.",
     "Die Untersuchung war normal.",
     "Mit verdünnter Salzsäure und wässriger Lösung.",
-    "Die gesättigte NaCl-Lösung war kalt.",
+    "Die gesättigte N.A.C.L-Lösung war kalt.",
     "Die ges. Menge stimmt.",
 ]
 
@@ -14803,7 +14803,7 @@ expected = [
     "Sie gewann in 1 Minute 1 Komma 2 5.",
     "Es kamen 6 Personen (2 männlich, 3 weiblich, 1 divers) dazu.",
     "Die Ausbeute betrug 78 Prozent der Theorie.",
-    "Dazu kamen 2 Äquivalente NaOH.",
+    "Dazu kamen 2 Äquivalente N.A.O.H.",
     "Der Schmelzpunkt liegt bei 156 Grad Celsius.",
 ]
 
@@ -15774,7 +15774,7 @@ expected = [
     "Die Stichprobe umfasste N gleich 312 Probanden (M gleich 24 Komma 1 Jahre, SD gleich 3 Komma 2; 61 Prozent weiblich).",
     "Der Beton (C30/37, w/z gleich 0 Komma 4 5) wurde 28 Tage unter Wasser gelagert.",
     "Das Tief zog mit 985 Hektopascal von Nordwest nach Südost.",
-    "Pkw mit Euro 6d stoßen kleiner als 80 Milligramm NOx pro Kilometer aus.",
+    "Pkw mit Euro 6d stoßen kleiner als 80 Milligramm N.O.x pro Kilometer aus.",
     "Die Anlage (Pel gleich 2 Komma 5 Megawatt, ηel gleich 42 Prozent) lief 6500 Vollbenutzungsstunden.",
     "Der Heizwert Hi beträgt 10 Komma 4 Kilowattstunden pro Kubikmeter im Normzustand.",
     "Therapie: Amoxicillin 3 mal ein Gramm per os über 7 Tage, Kontrolle in einer Woche.",
@@ -16177,4 +16177,23 @@ expected = [
     "Geöffnet dienstags bis freitags 9 bis 17 Uhr, außer montags auch abends.",
     "Die Rendite 10-jähriger Anleihen stieg.",
     "Der Algorithmus läuft in O(Größe von V mal Größe von E) Zeit.",
+]
+
+[[case]]
+id = "de-chemische-formeln"
+audit = 0
+issue = 3072
+language = "de"
+goal = "Chemische Formeln buchstabiert, Geschlechter und Mengen pro Atom (#3072)"
+blocks = [
+    { kind = "paragraph", text = "Die NaCl-Lösung und das CaCO3-Pulver wurden gemischt." },
+    { kind = "paragraph", text = "Die NO2- und SO2-Werte sanken." },
+    { kind = "paragraph", text = "Von 80 Ratten waren 54 % ♀." },
+    { kind = "paragraph", text = "Die Bindungsenergie beträgt 1,2 eV/Atom." },
+]
+expected = [
+    "Die N.A.C.L-Lösung und das C.A.C.O3-Pulver wurden gemischt.",
+    "Die N.O2- und S.O2-Werte sanken.",
+    "Von 80 Ratten waren 54 Prozent weiblich.",
+    "Die Bindungsenergie beträgt 1 Komma 2 Elektronenvolt pro Atom.",
 ]
