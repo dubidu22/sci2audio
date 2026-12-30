@@ -76,6 +76,7 @@ from sci2audio.core import (
     TextRun,
 )
 from sci2audio.textprep.furniture import HiddenRunStep, removed_span
+from sci2audio.textprep.raised_powers import is_power
 from sci2audio.textprep.references import numbered_entries
 from sci2audio.textprep.steps import ANY_LANGUAGE, Category, Stage, StepContext, TextStep
 from sci2audio.textprep.utterances import sentence_end
@@ -1282,7 +1283,8 @@ def raised_exponents(document: Document) -> dict[int, list[tuple[int, int]]]:
     glued after a digit ("10" and a raised "4", "10⁴", #576), a superscript one too, whose
     exponent it goes on with ("10¹" and a raised "12" is "10¹¹²", #1897), or of a sign and one
     to three digits glued after a digit, a letter, ")" or "]" ("(I - P)" and a raised "-1",
-    #589).
+    #589), or of digits that are a power of a letter, a bracket or bars ("x" and a raised "2",
+    #3060).
     A raised run after a space or a word's first letter is no exponent: a mass number ("⁴⁰K",
     #449) or a footnote mark."""
     items = document.content.items()
@@ -1304,8 +1306,11 @@ def raised_exponents(document: Document) -> dict[int, list[tuple[int, int]]]:
         for start, end in spans:
             before = text[start - 1 : start]
             if (_EXPONENT.fullmatch(text, start, end) and before.isdigit()) or (
-                _SIGNED_EXPONENT.fullmatch(text, start, end)
-                and (before.isalnum() or before in (")", "]"))
+                (
+                    _SIGNED_EXPONENT.fullmatch(text, start, end)
+                    and (before.isalnum() or before in (")", "]"))
+                )
+                or is_power(text, start, end)
             ):
                 found.setdefault(index, []).append((start, end))
     return found

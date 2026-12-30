@@ -55,8 +55,9 @@ def read_twice(document: Document, language: str = "en") -> tuple[str, str]:
 
 def test_an_exponent_is_a_raised_run_glued_after_a_digit_or_a_signed_one_after_a_term() -> None:
     document = tagged(
-        "10", ("4",), "K, ", ("40",), "K, x", ("2",), ", (I − P)", ("−1",), ", [A]", ("-2",),
-        ", A", ("+1",), ", 10", ("−", ), ("3",), ", ", ("−1",), " and 10", ("1234",),
+        "10", ("4",), "K, ", ("40",), "K, vitamin C", ("2",), ", (I − P)", ("−1",),
+        ", [A]", ("-2",), ", A", ("+1",), ", 10", ("−", ), ("3",), ", ", ("−1",),
+        " and 10", ("1234",),
     )  # fmt: skip
     text = document.blocks[0].text
     found = [text[start:end] for start, end in raised_exponents(document)[0]]

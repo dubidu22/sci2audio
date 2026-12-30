@@ -1044,6 +1044,19 @@ class SecondRun:
             if prose(block, self.context):
                 yield BlockView(self, index, block.text, None)
 
+    def blocks_with_powers(self) -> Iterator[BlockView]:
+        """`blocks`, a raised power written in superscripts in each, as it is printed ("x" and
+        a raised "2" is "x\u00b2"), so its step reads it as a typed one (#3060). A mark that is
+        cut from the text is no power."""
+        raised = _producers().raised(self.document)
+        for view in self.blocks():
+            spans = raised.get(view.index, ())
+            if spans:
+                cut = view.cut()
+                spans = [(s, e) for s, e in spans if not any(a < e and s < b for a, b in cut)]
+                view = view.standing_in(_producers().superscripts(view.block.text, spans))
+            yield view
+
     def block(self, index: int) -> BlockView:
         """The block at `index`, whatever its kind."""
         return BlockView(self, index, self.document.blocks[index].text, None)
@@ -1481,6 +1494,8 @@ class _Producers:
     accents: frozenset[str]
     may_go: re.Pattern[str]  # any character of these three kinds
     is_stray: Callable[[str, int, str, str], bool]
+    raised: Callable[[Document], dict[int, list[tuple[int, int]]]]
+    superscripts: Callable[[str, Iterable[tuple[int, int]]], str]
 
 
 @cache
@@ -1503,4 +1518,6 @@ def _producers() -> _Producers:
         accents=frozenset(characters.ACCENTS),
         may_go=characters.MAY_GO,
         is_stray=characters.is_stray,
+        raised=footnotes.raised_exponents,
+        superscripts=footnotes.as_superscripts,
     )

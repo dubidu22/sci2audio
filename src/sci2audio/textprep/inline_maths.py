@@ -116,7 +116,7 @@ _ONE = (
 )
 _REST = rf"(?:\s?[\u2212+*-]\s?[\w{_LOW}()^.]{{1,12}}){{0,3}}"
 _OPENED = r"(?<![\w|\]}\u27e9])(?P<open>\|)"
-_CLOSED = r"(?P<close>\|)(?P<power>\u00b2)?(?![\w|\u27e8\u27e9])"
+_CLOSED = r"(?P<close>\|)(?P<power>[\u00b2\u00b3\u2074-\u2079])?(?![\w|\u27e8\u27e9])"
 _VALUE = re.compile(rf"{_OPENED}(?=(?:[\u2212-]?{_ONE}{_REST}|[\u2212-]\d[\d.,]*){_CLOSED})")
 _SIZE = re.compile(rf"{_OPENED}(?=[A-Z][\w{_LOW}]?{_CLOSED})")
 _OF_A_SIZE = re.compile(
@@ -313,8 +313,8 @@ def _bars(text: str, language: str) -> Iterator[ShortForm]:
     for match in values:
         kind = "size" if match.re is _SIZE else "value"
         yield _once(text, *match.span("open"), words[kind], language)
-        end = match.end("power") if match["power"] else match.end("close")
-        yield ShortForm(match.start("close"), end, words["squared"] if match["power"] else "")
+        # its power is the numbers step's ("|N|\u00b3", `closed_powers`)
+        yield ShortForm(*match.span("close"), "")
     for match in _GIVEN.finditer(text):
         yield ShortForm(*match.span("bar" if match["bar"] else "spaced"), words["given"])
     for match in _SUCH_THAT.finditer(text):

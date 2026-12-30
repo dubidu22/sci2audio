@@ -1379,7 +1379,7 @@ _OVER = re.compile(
 # ... or loose between a number or a slash and a symbol: "3 ¯x" is no "3 bars x", "2/¯x" no "2
 # per bar". A hat there may be a power sign ("2ˆn")
 _AFTER_NUMBER = re.compile(
-    r"(?<=[\d/])(?:(?<=\d) )?(?P<over>[\u00af\u02dc])(?P<letter>[A-Za-z\u0391-\u03c9])"
+    r"(?<=[\d/])(?:(?<=\d)[ \n])?(?P<over>[\u00af\u02dc])(?P<letter>[A-Za-z\u0391-\u03c9])"
     r"(?![\w\u0300-\u036f])"
 )
 # not a name's initial ("Â. Smith"), nor "ñ", which is a letter of its own

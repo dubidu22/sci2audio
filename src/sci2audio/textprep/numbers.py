@@ -131,6 +131,7 @@ from sci2audio.textprep.numbers_de import (
 )
 from sci2audio.textprep.paired_amounts import paired_amounts
 from sci2audio.textprep.plain_maths import typed_powers
+from sci2audio.textprep.raised_powers import closed_powers
 from sci2audio.textprep.readings import (
     BlockView,
     Reading,
@@ -613,14 +614,16 @@ def _placed(view: BlockView, rules: Callable[[str], list[Candidate]], step: str)
 def _written(
     printed: str, text: str, raised: list[tuple[int, int]], found: list[Candidate], language: str
 ) -> list[Candidate]:
-    """A raised exponent that neither this step nor the units step reads is written in
+    """A raised exponent that no step reads is written in
     superscript characters, as it is printed ("2⁸", "(I − P)⁻⁰"): its raise is in no run of
     the script, and "28" is another number, which a second run may read so ("2⁸K" is no
     "28 thousand"). The voice reads it as it reads it printed so (#576, #589)."""
     taken = [(c.start, c.end) for c in found]
     left = [(s, e) for s, e in raised if not any(a < e and s < b for a, b in taken)]
-    if left:
-        taken = [(r.start, r.end) for r in readings_of("units", text, language)]
+    for step in ("units", "statistics", "abbreviations"):
+        if not left:
+            break
+        taken = [(r.start, r.end) for r in readings_of(step, text, language)]
         left = [(s, e) for s, e in left if not any(a < e and s < b for a, b in taken)]
     return [
         Candidate(
@@ -1290,6 +1293,11 @@ def _powers(text: str, plain: str, x_read: Callable[[str, int], bool]) -> list[C
         start, end = match.span("exp")
         words = f" to the power of {exponent_words(match['exp'])}"
         found.append((Candidate(start, end, words, _power_reason(text, match, words)), None))
+    for match in closed_powers(text):
+        start, end = match.span("exp")
+        words = _power_words("".join(SUPER_DIGIT[c] for c in match["exp"]))
+        reason = f'power "{match.group()}" read with "{words.strip()}"'
+        found.append((Candidate(start, end, words, reason), None))
     for match in _CARET.finditer(plain):
         if _x_unread_before(text, match.start("base"), x_read):
             continue  # "0x10^3": the x is left as printed, so is the power after it

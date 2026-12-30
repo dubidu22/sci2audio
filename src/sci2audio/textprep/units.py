@@ -2517,6 +2517,10 @@ def _said_patterns(words: str) -> tuple[re.Pattern[str], re.Pattern[str]]:
     return re.compile(rf"(?<!\w)(?:{words}) *\Z"), re.compile(rf" *(?:{words})(?!\w)")
 
 
+# "2x\u00b3" as the numbers step reads it, "2x cubed" (#3060)
+_POWER_SAID = re.compile(r" (?:squared|cubed|to the power of|Quadrat|hoch)(?!\w)")
+
+
 def _in_algebra(
     text: str,
     start: int,
@@ -2540,6 +2544,8 @@ def _in_algebra(
     if found is not None and _in_algebra(
         text, found.start(), end, times, said, compared, english=english, editions=editions
     ):
+        return True
+    if _POWER_SAID.match(text, end):
         return True
     head = text[max(0, start - len(times) - 3) : start].rstrip(" ")
     if head.endswith(times) and not head[: -len(times)][-1:].isalnum():

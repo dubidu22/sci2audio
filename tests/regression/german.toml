@@ -1549,7 +1549,7 @@ sections = [
 ]
 expected = [
     "1 Einleitung",
-    "Lärm stört den Schlaf. Er sinkt. Er steigt. Die Fläche misst 5 Meter² und sin² x.",
+    "Lärm stört den Schlaf. Er sinkt. Er steigt. Die Fläche misst 5 Meter² und sin Quadrat x.",
     "Sie gilt für cos2 θ.",
 ]
 
@@ -15862,4 +15862,36 @@ expected = [
     "Er wurde 18 hundert 45 in Bath geboren, heiratete 1870 Anna Hügel und verstarb 19 hundert 1.",
     "Zimmer 12, Wohnung 3, EG links, Kaltmiete 650 Euro zuzüglich Nebenkosten.",
     "Die Sitzung beginnt um 9 Uhr cum tempore im Hörsaal 3, Gebäude 12.",
+]
+
+[[case]]
+id = "de-hochzahlen-nach-buchstabe-klammer-und-strich"
+audit = 0
+issue = 3060
+language = "de"
+goal = "eine hochgestellte Potenz wird wie eine getippte gelesen"
+blocks = [
+    { kind = "paragraph", runs = ["Es gilt E = mc", { sup = "2" }, " und x", { sup = "2" }, " + y", { sup = "3" }, " = 1."] },
+    { kind = "paragraph", runs = ["Das Modell erreicht ein R", { sup = "2" }, " von 0,91, und (a + b)", { sup = "2" }, " ist nie negativ."] },
+    { kind = "paragraph", runs = ["Sie nahmen Vitamin C", { sup = "2" }, " wie die Gruppe A", { sup = "3" }, "."] },
+]
+expected = [
+    "Es gilt E gleich mc Quadrat und x Quadrat + y hoch 3 gleich 1.",
+    "Das Modell erreicht ein R Quadrat von 0 Komma 9 1, und (a + b) Quadrat ist nie negativ.",
+    "Sie nahmen Vitamin C2 wie die Gruppe A3.",
+]
+
+[[case]]
+id = "de-lesungen-die-sich-beim-zweiten-lauf-aenderten"
+audit = 0
+issue = 3061
+language = "de"
+goal = "eine Zeit nach einer Tilde wird beim ersten Lauf gelesen, eine Phase zählt keine Abbildungen"
+blocks = [
+    { kind = "paragraph", text = "Das Fieber sank nach ~5h wieder." },
+    { kind = "paragraph", text = "In Phase I Abb. 3 ansehen." },
+]
+expected = [
+    "Das Fieber sank nach etwa 5 Stunden wieder.",
+    "In Phase 1 Abbildung 3 ansehen.",
 ]

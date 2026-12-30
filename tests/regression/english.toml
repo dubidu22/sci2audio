@@ -473,7 +473,7 @@ blocks = [
     { kind = "paragraph", runs = ["It runs in time N", { sup = "3" }, " on dense grammars."] },
     { kind = "footnote", text = "3 Sparse ones are faster.", label = "3" },
 ]
-expected = ["It runs in time N3 on dense grammars.", "Footnote 3. Sparse ones are faster."]
+expected = ["It runs in time N cubed on dense grammars.", "Footnote 3. Sparse ones are faster."]
 
 # Footnotes read at their mark (#213, D-558, plan Q4/Q5): a note is read right after the
 # sentence that holds its mark, found by the utterance cutter's own sentence rule; when the
@@ -1730,12 +1730,12 @@ blocks = [
 ]
 sections = [{ title = "References", level = 1, start = 10, end = 25 }]
 expected = [
-    "The area is 10 to the power of 2 square metres or 5 cubic centimetres, and x squared and (a+b)² grow; it spans 100 square degrees and 5 cubic megaparsecs.",
+    "The area is 10 to the power of 2 square metres or 5 cubic centimetres, and x squared and (a+b) squared grow; it spans 100 square degrees and 5 cubic megaparsecs.",
     "The ¹⁴C and Ca 2 plus levels rose on the 1ˢᵗ day.",
     "2Then the effect (3) was small.",
-    "It runs in time N3, grows as mc2, as 10 to the power of 4 and as 5 square kilometres in total.",
+    "It runs in time N cubed, grows as mc squared, as 10 to the power of 4 and as 5 square kilometres in total.",
     "It grows with size2 + 1 and as time3x in total.",
-    "It runs in O(n log² n) time; sin² x plus cos² x is one, as in a chi² test.",
+    "It runs in O(n log squared n) time; sin squared x plus cos squared x is one, as in a chi² test.",
     "It holds for cos2 θ and for tanh2 x.",
     "It spans 5 metres² or 3 seconds³ and 2 metres per sec² here.",
     "It spans 5 metres2 here.",
@@ -1788,7 +1788,7 @@ blocks = [
     { kind = "paragraph", text = "4. Loe, L. A fourth study. J. Examples 4, 30–39 (2023)." },
 ]
 sections = [{ title = "References", level = 1, start = 1, end = 6 }]
-expected = ["Noise affects sleep. It lasts for years. It was seen again. It grows as n log² n, sin² x and 5 metres²."]
+expected = ["Noise affects sleep. It lasts for years. It was seen again. It grows as n log squared n, sin squared x and 5 metres²."]
 
 [[case]]
 id = "superscript-citations-keep-the-white-space-between-words"
@@ -2647,7 +2647,7 @@ audit = 0
 issue = 130
 goal = "An x glued to a number with a superscript after it is the variable with its power, not 'times': '2x²' was '2 times ²', '3x⁻²' was '3 times ⁻²' (German second-run property, #130; PR #242)."
 blocks = [{ kind = "paragraph", text = "The 2x² term, 3x⁻² slope and 1x⁶ grew 3x faster." }]
-expected = ["The 2x² term, 3x⁻² slope and 1x⁶ grew 3 times faster."]
+expected = ["The 2x squared term, 3x⁻² slope and 1x to the power of 6 grew 3 times faster."]
 
 [[case]]
 id = "powers-after-an-abbreviation-or-a-unit"
@@ -4273,7 +4273,7 @@ blocks = [
     { kind = "paragraph", runs = ["The effect was small.", { sup = "1" }] },
     { kind = "paragraph", runs = [{ sup = "5" }, " is first."] },
 ]
-expected = ["The cost grows as x2 here.", "The effect was small.1", "5 is first."]
+expected = ["The cost grows as x squared here.", "The effect was small.1", "5 is first."]
 
 [[case]]
 id = "affiliation-marks-only-before-the-first-heading"
@@ -15138,7 +15138,7 @@ expected = [
     "Table 5 Köhler and 3 Müller agree.",
     "See part 1.05 and Section 2.3 of it.",
     "The set A implies where B holds.",
-    "It rose from 2 to 5 square metres and 3x² here.",
+    "It rose from 2 to 5 square metres and 3x squared here.",
     "The mean x-bar divided by 2 is small.",
     "We take x-bar divided by 2 and A-bar circled plus B.",
     "The follow-up took 3 and 4 years in both trials.",
@@ -17858,4 +17858,36 @@ expected = [
     "The car does 0 to 60 miles per hour in 3.2 seconds and gets 32 miles per gallon city and 40 miles per gallon highway.",
     "A 5-foot 10-inch man weighing 180 pounds has a BMI of 25.8.",
     "Temperatures in the low 60s; 40% chance of precipitation.",
+]
+
+[[case]]
+id = "raised-powers-after-a-letter-a-bracket-or-a-bar"
+audit = 0
+issue = 3060
+language = "en"
+goal = "a raised power is read as a typed one, a raised mark after a name is not"
+blocks = [
+    { kind = "paragraph", runs = ["Its original runtime is O(N", { sup = "3" }, "|N|", { sup = "3" }, " + |N|", { sup = "4" }, "), where N is the length."] },
+    { kind = "paragraph", runs = ["We know that E = mc", { sup = "2" }, " and x", { sup = "2" }, " + y", { sup = "2" }, " = r", { sup = "2" }, "."] },
+    { kind = "paragraph", runs = ["The model reached an R", { sup = "2" }, " of 0.91, and (x + y)", { sup = "2" }, " is never negative."] },
+    { kind = "paragraph", runs = ["They took vitamin C", { sup = "2" }, " daily, as group A", { sup = "3" }, " did (see above)", { sup = "4" }, " before."] },
+]
+expected = [
+    "Its original runtime is O(N cubed|N| cubed + the size of N to the power of 4), where N is the length.",
+    "We know that E equals mc squared and x squared + y squared equals r squared.",
+    "The model reached an R squared of 0.91, and (x + y) squared is never negative.",
+    "They took vitamin C2 daily, as group A3 did (see above)4 before.",
+]
+
+[[case]]
+id = "readings-that-changed-on-a-second-run"
+audit = 0
+issue = 3061
+language = "en"
+goal = "a time after a tilde is read on the first run"
+blocks = [
+    { kind = "paragraph", text = "The fever fell after ~5h and rose after ~30 s." },
+]
+expected = [
+    "The fever fell after about 5 hours and rose after about 30 seconds.",
 ]

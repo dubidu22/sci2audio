@@ -375,7 +375,7 @@ class StatisticsStep(TextStep):
         edits = []
         # an accent dropped after a unit or a power read as words ("5 m\u00b8 = 3" as "5
         # metres = 3") is gone on a second run, so it hides no sign on the first (#1333)
-        for view in run.blocks():
+        for view in run.blocks_with_powers():
             if not view.block.text:
                 continue
             index = view.index

@@ -123,6 +123,7 @@ from sci2audio.textprep.notation import (
 from sci2audio.textprep.paired_amounts import paired_amounts
 from sci2audio.textprep.plain_maths import typed_powers
 from sci2audio.textprep.prices_de import prices_de
+from sci2audio.textprep.raised_powers import closed_powers
 from sci2audio.textprep.readings import (
     Reading,
     Removed,
@@ -2817,6 +2818,11 @@ def _powers(text: str, plain: str) -> list[Candidate]:
     for match in bracket_powers(text):
         words = f" hoch {exponent_words(match['exp'])}"
         found.append((_power(text, match, words), None))
+    for match in closed_powers(text):
+        exponent = "".join(SUPER_DIGIT[c] for c in match["exp"])
+        words = _letter_power(exponent) or f" hoch {exponent}"
+        reason = f'power "{match.group()}" read with "{words.strip()}"'
+        found.append((Candidate(*match.span("exp"), words, reason), None))
     for match in _CARET.finditer(plain):
         exponent = match["braced"] or match["paren"] or match["bare"]
         if match["unit"] is not None and not unit_glued(plain, match.end(), "de"):
