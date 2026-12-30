@@ -18345,3 +18345,20 @@ expected = [
     "The term e^2x is small.",
     "A coefficient of 5 watts per square metre per kelvin is high.",
 ]
+
+[[case]]
+id = "a-price-after-a-sign"
+audit = 0
+issue = 3087
+language = "en"
+goal = "A comparison sign or a tilde before a currency sign is read on the first run"
+blocks = [
+    { kind = "paragraph", text = "Tickets for <$20 sell fast." },
+    { kind = "paragraph", text = "Firms with sales >$1 million pay more." },
+    { kind = "paragraph", text = "It cost ~$5 per unit, then <¥500." },
+]
+expected = [
+    "Tickets for less than $20 sell fast.",
+    "Firms with sales greater than $1 million pay more.",
+    "It cost about $5 per unit, then less than 500 yen.",
+]

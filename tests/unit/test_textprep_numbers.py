@@ -794,6 +794,7 @@ def test_a_letter_that_is_no_unit_keeps_its_power_after_a_number(printed: str) -
 
 
 @given(notation_documents())
+@example(make_document([(BlockKind.PARAGRAPH, "3^1999-02-01")]))  # #3087
 @example(make_document([(BlockKind.PARAGRAPH, "3\u20133\u20131999-02-01")]))  # #957
 @example(make_document([(BlockKind.PARAGRAPH, "3-3-1999-02-01")]))  # #957
 @example(make_document([(BlockKind.PARAGRAPH, "3\u20143\u20141999-02-01")]))  # #957
@@ -971,6 +972,7 @@ _MIXED = re.compile(
 
 
 @given(notation_documents())
+@example(make_document([(BlockKind.PARAGRAPH, "\u03b7\u00b2/3")]))  # #3087
 @example(make_document([(BlockKind.PARAGRAPH, "03/02/19\u00ad18")], "en-GB"))  # #1810
 @example(make_document([(BlockKind.PARAGRAPH, "1\u00ad999-02-0\u200b1")]))  # #1810
 @example(make_document([(BlockKind.PARAGRAPH, "t(3)=3\u00bc and 3\u2154 and 2 1/2")]))  # #2673
@@ -991,7 +993,9 @@ def test_the_step_keeps_every_digit_except_where_it_says_why(document: Document)
         elif edit.reason.startswith("Roman numeral"):  # "III" read "3": digits only added
             assert digits(printed) == ""
             assert re.fullmatch(r"\d+", edit.replacement)
-        elif re.search(r'read (?:with|as) "(?:squared|cubed)"', edit.reason):  # "x²": "x squared"
+        elif re.search(
+            r'read (?:with|as) "(?:squared|cubed)(?: over)?"', edit.reason
+        ):  # "x²", "p²/2"
             assert digits(printed) in ("2", "3")
             assert digits(edit.replacement) == ""
         # "t\u2076t": "t to the power of six t", since a second run would join "6 t"

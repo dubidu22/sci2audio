@@ -16343,3 +16343,18 @@ expected = [
     "Der Term a hoch drei b hoch 3 ist klein.",
     "Der Term e^2x ist klein.",
 ]
+
+[[case]]
+id = "de-ein-preis-nach-einem-zeichen"
+audit = 0
+issue = 3087
+language = "de"
+goal = "A comparison sign or a tilde before a currency sign is read on the first run"
+blocks = [
+    { kind = "paragraph", text = "Es kostete ~$5 pro Stück." },
+    { kind = "paragraph", text = "Wir zahlten <€300 dafür." },
+]
+expected = [
+    "Es kostete etwa 5 Dollar pro Stück.",
+    "Wir zahlten kleiner als 300 Euro dafür.",
+]

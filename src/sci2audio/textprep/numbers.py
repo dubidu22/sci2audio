@@ -216,6 +216,7 @@ _PLURALS = frozenset(
     {"people", "ppl", "children", "men", "women", "mice", "data", "persons", "feet"}
 )
 _MONTHS = {name.lower() for name in calendar.month_name[1:] + calendar.month_abbr[1:]}
+_MONTH_AND_YEAR = re.compile(rf" (?:{'|'.join(calendar.month_name[1:])}) \d{{4}}(?!\d)")
 _YEAR_WORDS = frozenset(
     {"in", "since", "from", "until", "till", "to", "by", "during", "of", "before", "after"}
     | {"around", "circa", "c", "ca", "the", "this", "that", "these", "those"}
@@ -1316,6 +1317,8 @@ def _powers(text: str, plain: str, x_read: Callable[[str, int], bool]) -> list[C
     for match in _CARET.finditer(plain):
         if _x_unread_before(text, match.start("base"), x_read):
             continue  # "0x10^3": the x is left as printed, so is the power after it
+        if _MONTH_AND_YEAR.match(plain, match.end()):
+            continue  # "3^1999-02-01" is "3^1 February 1999" after a first run (#3087)
         start, end = match.span("exp")
         grouped = match["grouped"]
         exponent = (
