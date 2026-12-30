@@ -236,9 +236,9 @@ def _both_runs(text: str, language: str, kind: BlockKind = BlockKind.PARAGRAPH) 
         ("Kapitel IV.⇒1", "de", "Kapitel IV.⇒1"),
         ("Typ II.=1", "de", "Typ II. gleich 1"),
         # #1010: a range joined by "bis" is read none, as with full stops (#996)
-        ("Kapitel I bis III", "de", "Kapitel I bis III"),
-        ("Kapitel II bis IV folgen.", "de", "Kapitel II bis IV folgen."),
-        ("Teil I bis II", "de", "Teil I bis II"),
+        ("Kapitel I bis III", "de", "Kapitel 1 bis 3"),  # whole since #3068
+        ("Kapitel II bis IV folgen.", "de", "Kapitel 2 bis 4 folgen."),
+        ("Teil I bis II", "de", "Teil 1 bis 2"),
         ("Kapitel I und II", "de", "Kapitel 1 und 2"),
         ("Kapitel I bis 3", "de", "Kapitel 1 bis 3"),
         # #870, #871: a four-digit number before an "x" read as "times"
@@ -381,7 +381,7 @@ def test_a_bracket_after_an_accent_dropped_after_nx_is_judged_as_a_second_run_se
         ("Typ I.", "Typ I."),
         ("Kapitel I. und II.", "Kapitel I. und II."),  # #996
         ("Kapitel IV.=1", "Kapitel 4. gleich 1"),  # #1010
-        ("Kapitel I bis III", "Kapitel I bis III"),  # #1010
+        ("Kapitel I bis III", "Kapitel 1 bis 3"),  # #1010, whole since #3068
     ],
 )
 def test_a_heading_reads_a_part_number_as_a_paragraph_does(printed: str, said: str) -> None:

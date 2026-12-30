@@ -39,6 +39,7 @@ def runs(text: str, language: str) -> tuple[str, str]:
         ("5 +- 2", "5 plus or minus 2"),
         ("a 1 x N matrix", "a 1 times N matrix"),
         ("the n x n x n grid", "the n times n times n grid"),
+        ("2^(n+1)", "2 to the power of (n+1)"),  # #3066
     ],
 )
 def test_a_formula_typed_in_plain_text_is_read(printed: str, spoken: str) -> None:
@@ -53,7 +54,6 @@ def test_a_formula_typed_in_plain_text_is_read(printed: str, spoken: str) -> Non
         "the *x* axis",
         "R^n",
         "x^k",
-        "2^(n+1)",
         "a^2/8",
         "a**2/8",
         "x/y plane",

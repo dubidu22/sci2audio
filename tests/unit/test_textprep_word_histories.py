@@ -21,7 +21,7 @@ def runs(text: str, language: str) -> tuple[str, str]:
 @pytest.mark.parametrize(
     ("printed", "spoken"),
     [
-        ("O\u0113 f\u00e6der < PIE *patar", "O\u0113 f\u00e6der from PIE *patar"),
+        ("O\u0113 f\u00e6der < PIE *patar", "O\u0113 f\u00e6der from Proto-Indo-European *patar"),
         ("Lat. pater > Fr. pere", "Latin pater becomes French pere"),
         ("*wer > war", "*wer becomes war"),
         ("by 11/2020", "by November 2020"),
