@@ -1334,7 +1334,7 @@ _BEFORE = re.compile(
     rf"(?<!(?<![-=])[<>])(?P<sign>\u00ac)(?=\u00ac{{0,9}}(?:{_CITED}(?:\s{_CITED})*)*(?:[{_HATTED}](?=\d)|[^\W\d_]"
     r"(?![^\W\u00b2\u00b3\u00b9\u2070-\u209c])))"
     # one with its index is read whole ("the sum over i of", `inline_maths`)
-    r"|(?P<large>[\u2211\u220f\u22c2\u22c3\u2a01\u2a02\u22c0\u22c1\u222e])(?![\u1d62-\u1d65\u2090-\u209c\u2c7c][\s\u208c\w(|])"
+    r"|(?P<large>[\u2211\u220f\u22c2\u22c3\u2a01\u2a02\u22c0\u22c1\u222e])(?!_[{A-Za-z])(?![\u1d62-\u1d65\u2090-\u209c\u2c7c][\s\u208c\w(|])"
     r"(?:(?=\s?=)|\s?(?=[\w(\[{\u27e8|\u2200\u2203]))"
 )
 # a dot is a product between two numbers or single letters with a space on each side: "3·4" is a
@@ -1504,7 +1504,10 @@ def silent_marks(plain: str, said: SilentMarks) -> list[Candidate]:
             sign = "\u2243"  # "x ≅ 3" is no congruence
         add(*m.span(), said.between[sign], operator=True)
     for m in _BEFORE.finditer(plain):
-        add(*m.span(), said.before[m["sign"] or m["large"]], operator=True)
+        words = said.before[m["sign"] or m["large"]]
+        if m["large"] and plain[: m.start()].endswith(f"{words} "):
+            words = "von" if said.language == "de" else "of"  # "the sum \u2211 x" names it already
+        add(*m.span(), words, operator=True)
     for m in _DOT.finditer(plain):
         add(*m.span(), said.times, operator=True)
     for m in _H_BAR.finditer(plain):

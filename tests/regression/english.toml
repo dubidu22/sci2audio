@@ -2699,7 +2699,7 @@ audit = 0
 issue = 68
 goal = "A glued x next to an operator is the variable, not 'times'; '10x speedup' still reads 'times' (D-242, PR #116); '=' reads 'equals' (#67, D-177)."
 blocks = [{ kind = "paragraph", text = "We set y = 2x + 1. The term 3x^2 dominates. Let f(x) = 4x. It gives a 10x speedup." }]
-expected = ["We set y equals 2x + 1. The term 3x^2 dominates. Let f(x) equals 4x. It gives a 10 times speedup."]
+expected = ["We set y equals 2x + 1. The term 3x squared dominates. Let f(x) equals 4x. It gives a 10 times speedup."]
 
 [[case]]
 id = "units-sub-figure-labels-in-lists"
@@ -17972,7 +17972,7 @@ expected = [
     "In triangle ABC we have AB perpendicular to CD and angle ABC equals 30 degrees.",
     "Here the union over i of A i has P(A given B) less than 1, and 3 divides 12.",
     "Group A† and vitamin C* carry a note's mark.",
-    "X independent of Y | Z, while k perpendicular and KL(p ∥ q) are given.",
+    "X independent of Y given Z, while k perpendicular and KL(p ∥ q) are given.",
 ]
 
 [[case]]
@@ -18007,4 +18007,31 @@ expected = [
     "The variance σ squared x equals 2 and R squared adj equals 0.5 are given.",
     "The I squared C bus moves 5 watts per square metre per kelvin.",
     "It takes n squared log n steps, or log squared n.",
+]
+
+[[case]]
+id = "formulas-typed-with-braces-and-bounds"
+audit = 0
+issue = 3066
+language = "en"
+goal = "Bounds, braces, second derivatives and factorials of formulas typed in plain text are said (#3066)"
+blocks = [
+    { kind = "paragraph", text = "The sum ∑_{i=1}^n x_i grows, and so does ∏_{k} a_k." },
+    { kind = "paragraph", text = "We solve ∂u/∂t = D ∂²u/∂x² with d²x/dt² = −g." },
+    { kind = "paragraph", text = "The factor e^{iπ} is −1, and x^{n+1} grows." },
+    { kind = "paragraph", text = "The equation ∂_t u = Δu needs ∇·F and ∇²φ." },
+    { kind = "paragraph", text = "The value sqrt(2) is below n! for large n." },
+    { kind = "paragraph", text = "The norm ||x|| is at most 1, and X ⊥ Y | Z holds." },
+    { kind = "paragraph", text = "We take min_{x∈X} f(x) if a && b." },
+    { kind = "paragraph", text = "The terms x_{i,j} and V_{out} and x_i^2 are zero." },
+]
+expected = [
+    "The sum from i equals 1 to n of x_i grows, and so does the product over k of a_k.",
+    "We solve partial u by partial t equals D partial squared u by partial x squared with d squared x by d t squared equals −g.",
+    "The factor e to the power of iπ is minus 1, and x to the power of n+1 grows.",
+    "The equation partial t u equals Δu needs nabla dot F and nabla squared φ.",
+    "The value the square root of 2 is below n factorial for large n.",
+    "The norm of x is at most 1, and X independent of Y given Z holds.",
+    "We take the minimum over x element of X of f(x) if a and b.",
+    "The terms x i,j and V out and x_i squared are zero.",
 ]

@@ -107,6 +107,7 @@ from sci2audio.textprep.statistics_de import (
     find_statistics_de,
 )
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
+from sci2audio.textprep.typed_formulas import ends_typed_mark
 from sci2audio.textprep.wording import wording_for
 from sci2audio.textprep.wordlists import units as unit_list
 
@@ -187,7 +188,7 @@ _UNIT_SIGNS = "×≈~"
 # dash or an en dash before a number is a minus sign, which the numbers step reads "minus"
 # (#1034, #2887)
 _OPERAND = re.compile(
-    r"[\w(\[{|\u2016\u2225\u222b\u2308\u230a√+\-−⟨"
+    r"[\w(\[{|\u2016\u2225\u222b\u2308\u230a√∛+\-−⟨"
     + _QUANTITY_SIGNS
     + _UNIT_SIGNS
     + re.escape(_SIGNS)
@@ -1084,6 +1085,7 @@ def _operand_before_equals(
         # "Ca\u00b2\u207a = 5": a charge is read as words, so a second run sees a word there (#2736)
         or left in _charge_ends(plain)
         or ends_marked_symbol(plain, left)
+        or ends_typed_mark(plain, left)
     )
 
 

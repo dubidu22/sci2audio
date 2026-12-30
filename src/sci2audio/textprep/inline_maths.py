@@ -12,6 +12,7 @@ from collections.abc import Iterator
 
 from sci2audio.textprep.notation import Candidate, plain_letters
 from sci2audio.textprep.short_forms import ShortForm
+from sci2audio.textprep.typed_formulas import typed_formulas
 
 _WORDS = {
     "en": {
@@ -118,11 +119,17 @@ _HIGH = "".join(_RAISED)
 
 _OPERAND = r"[\w(\[{|\u2016\u2225\u2308\u230a\u2207\u2202\u222b\u2211\u220f\u221a\u2212-]"
 _DIGIT = re.compile(r"[0-9]")
-_NORM = re.compile("[\u2016\u2225]")
+_ANY_DIGIT = re.compile(r"\d|.[\u00b2\u00b3]|[\u00b2\u00b3].")
+_NORM = re.compile(r"[\u2016\u2225]|(?<!\|)\|\|(?!\|)")
 # the square after a lowered digit is the numbers step's
 _NORM_END = re.compile(
     r"(?P<index>[\u2081\u2082\u2083\u209a](?![a-zA-Z0-9]))|(?P<infinity>\u221e)?(?P<power>\u00b2)?"
 )
+# typed: "||x||_2", "||x||^2", "||x||_{2}^{2}"
+_TYPED_NORM_END = re.compile(
+    r"(?:_\{?(?:(?P<index>[12pF])|(?P<infinity>\u221e))\}?)?(?P<power>\^\{?2\}?)?(?!\w)|"
+)
+_TYPED_NORM = re.compile(r"(?<![\w|])\|\|(?=[^\s|])")
 _SAID = re.compile(r"\s(?:[a-z]{2,}|[A-Z][a-z]+)\s|,\s")
 _COMPUTED = re.compile(r"[(+\u2212\u22c5\u00b7\u2207-]")
 # the inside of bars: a small or Greek letter, or a difference; no word ("|name|"), no table cell
@@ -203,7 +210,11 @@ _SQUARE_OVER = re.compile(rf"(?<!\w)[a-zA-Z{_GREEK}]\u00b2(?P<short>/)(?=[nNkKmT
 def inline_maths(text: str, language: str) -> list[ShortForm]:
     """The signs of the formulas inside `text`, in words, none over another. Those said with a
     digit are the numbers step's (`numbered_maths`): no other step adds one."""
-    return [form for form in _all_signs(text, language) if not _DIGIT.search(form.words)]
+    return [form for form in _all_signs(text, language) if not _numbered(text, form)]
+
+
+def _numbered(text: str, form: ShortForm) -> bool:
+    return bool(_DIGIT.search(form.words) or _ANY_DIGIT.search(text, form.start, form.end))
 
 
 def _all_signs(text: str, language: str) -> list[ShortForm]:
@@ -233,7 +244,7 @@ def _before_the_space(text: str, form: ShortForm) -> ShortForm:
 
 def _read(text: str, language: str) -> Iterator[ShortForm]:
     words = _WORDS[language]
-    if "\u2016" in text or "\u2225" in text:
+    if _NORM.search(text):
         yield from _norms(text, language)
     if "|" in text or "{" in text:
         yield from _bars(text, language)
@@ -281,24 +292,34 @@ def _read(text: str, language: str) -> Iterator[ShortForm]:
         yield ShortForm(*match.span("short"), words["squared"] + " ")
     for match in _SQUARE_OVER.finditer(text):
         yield ShortForm(*match.span("short"), words["by"])
+    for start, end, said in typed_formulas(text, language):
+        if said.startswith("the ") and text[max(0, start - 4) : start].lower() == "the ":
+            said = said.removeprefix("the ")  # "the max_{x} f(x)"
+        whole = said[:1].isalpha() and said not in ("th", "te", "ter", "ten")
+        yield _once(text, start, end, said, language) if whole else ShortForm(start, end, said)
 
 
 def _norms(text: str, language: str) -> Iterator[ShortForm]:
     words = _WORDS[language]
     start = 0
     for stop in (*(end.end() for end in _SENTENCE.finditer(text)), len(text)):
-        signs = [match.start() for match in _NORM.finditer(text, start, stop)]
+        signs = [match.span() for match in _NORM.finditer(text, start, stop)]
         start = stop
         if len(signs) % 2:
             continue  # "KL(p \u2225 q)", "a \u2225 b"
-        for opened, closed in zip(signs[::2], signs[1::2], strict=True):
-            inside = text[opened + 1 : closed]
+        for (opened, begins), (closed, ends) in zip(signs[::2], signs[1::2], strict=True):
+            inside = text[begins:closed]
             if not inside.strip() or len(inside) > 80:
                 continue
+            typed = begins - opened == 2
+            if typed and not _TYPED_NORM.search(text, max(0, opened - 1), begins + 1):
+                continue  # "a || b", code's "or"
             spaced = inside[0].isspace() and inside[-1].isspace()
             if spaced and (_SAID.search(inside) or not _COMPUTED.search(inside)):
                 continue  # "a \u2225 b and c \u2225 d" are parallel
-            end = _NORM_END.match(text, closed + 1)
+            end = (_TYPED_NORM_END if text[ends : ends + 1] in "_^" else _NORM_END).match(
+                text, ends
+            )
             if end is None:  # it matches the empty string too
                 continue
             index = words["infinity"] if end["infinity"] else _plain(end["index"] or "", _LOWERED)
@@ -306,12 +327,12 @@ def _norms(text: str, language: str) -> Iterator[ShortForm]:
             named = words["norm"].format(kind)
             if inside.strip() in "\u22c5\u00b7\u2022":  # "let \u2016 \u22c5 \u2016 denote"
                 bare = named.removesuffix(words["of"])
-                follows = text[closed + 1 : closed + 2]
-                yield _once(text, opened, closed + 1, bare + " " * follows.isalnum(), language)
+                follows = text[ends : ends + 1]
+                yield _once(text, opened, ends, bare + " " * follows.isalnum(), language)
                 continue
             # a PDF sets the signs apart: "\u2225 \u2207f(x) \u2225"
             named = named.rstrip() if inside[0].isspace() else named
-            yield _once(text, opened, opened + 1, named, language)
+            yield _once(text, opened, begins, named, language)
             said = words["squared"] if end["power"] else ""
             follows = text[end.end() : end.end() + 1]
             yield ShortForm(closed, end.end(), said + " " * follows.isalnum())
@@ -342,7 +363,7 @@ def numbered_maths(text: str, language: str) -> Iterator[Candidate]:
     numbers step would else join out of its pieces."""
     plain = plain_letters(text)
     for form in _all_signs(text, language):
-        if _DIGIT.search(form.words):
+        if _numbered(text, form):
             yield _candidate(text, form)
     for match in _BECOMES.finditer(plain) if "\u2190" in plain else ():
         span = match.span("arrow" if match["arrow"] else "glued")

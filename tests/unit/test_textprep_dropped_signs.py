@@ -37,7 +37,7 @@ _ENGLISH = [
     ("\u22c3\u1d62 A\u1d62", "the union over i of A i"),
     # relations
     ("AB \u22a5 CD", "AB perpendicular to CD"),
-    ("X \u22a5 Y | Z", "X independent of Y | Z"),
+    ("X \u22a5 Y | Z", "X independent of Y given Z"),
     ("AB \u2225 CD", "AB parallel to CD"),
     ("KL(p \u2225 q)", "KL(p \u2225 q)"),
     ("k\u22a5 and k\u2225.", "k perpendicular and k parallel."),

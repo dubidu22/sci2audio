@@ -16022,3 +16022,24 @@ expected = [
     "Die Fläche z gleich x Quadrat y und x hoch drei y ist glatt.",
     "Der I Quadrat C-Bus und σ Quadrat x gleich 2 sind bekannt.",
 ]
+
+[[case]]
+id = "de-formeln-mit-klammern-und-grenzen"
+audit = 0
+issue = 3066
+language = "de"
+goal = "Bounds, braces, second derivatives and factorials are said in German (#3066)"
+blocks = [
+    { kind = "paragraph", text = "Die Summe ∑_{i=1}^n x_i wächst." },
+    { kind = "paragraph", text = "Die Ableitung ∂²f/∂x² verschwindet." },
+    { kind = "paragraph", text = "Der Faktor e^{iπ} und x^{n+1} wachsen." },
+    { kind = "paragraph", text = "Die Norm ||x|| ist kleiner als n! für große n." },
+    { kind = "paragraph", text = "Die Gleichung ∂_t u = Δu braucht ∇²φ." },
+]
+expected = [
+    "Die Summe von i gleich 1 bis n über x_i wächst.",
+    "Die Ableitung del zwei f nach del x Quadrat verschwindet.",
+    "Der Faktor e hoch iπ und x hoch n+1 wachsen.",
+    "Die Norm von x ist kleiner als n Fakultät für große n.",
+    "Die Gleichung del t u gleich Δu braucht Nabla Quadrat φ.",
+]
