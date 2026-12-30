@@ -10007,8 +10007,8 @@
         'original': 'Art.',
         'page': 11,
         'printed_page': '11',
-        'reason': 'abbreviation "Art." read as "Artikel"',
-        'said': 'Artikel',
+        'reason': 'short form "Art." read as "Artikels"',
+        'said': 'Artikels',
         'spoken': True,
         'start': 1758,
         'status': 'accepted',
@@ -10567,8 +10567,8 @@
         'original': 'Art.',
         'page': 12,
         'printed_page': '12',
-        'reason': 'abbreviation "Art." read as "Artikel"',
-        'said': 'Artikel',
+        'reason': 'short form "Art." read as "Artikels"',
+        'said': 'Artikels',
         'spoken': True,
         'start': 410,
         'status': 'accepted',
@@ -12790,7 +12790,7 @@
   - page 11, chapter 7, applied: “Art.” → read as “Artikel”. Reason: abbreviation "Art." read as "Artikel". Step: abbreviations.
   - page 11, chapter 7, applied: “Abs.” → read as “Absatz”. Reason: abbreviation "Abs." read as "Absatz". Step: abbreviations.
   - page 11, chapter 7, applied: “lit.” → read as “Buchstabe”. Reason: abbreviation "lit." read as "Buchstabe". Step: abbreviations.
-  - page 11, chapter 7, applied: “Art.” → read as “Artikel”. Reason: abbreviation "Art." read as "Artikel". Step: abbreviations.
+  - page 11, chapter 7, applied: “Art.” → read as “Artikels”. Reason: short form "Art." read as "Artikels". Step: abbreviations.
   - page 11, chapter 7, applied: “Abs.” → read as “Absatz”. Reason: abbreviation "Abs." read as "Absatz". Step: abbreviations.
   - page 10, chapter 7, applied: “v.” → read as “vom”. Reason: abbreviation "v." read as "vom". Step: abbreviations.
   - page 10, chapter 7, applied: “v.” → read as “vom”. Reason: abbreviation "v." read as "vom". Step: abbreviations.
@@ -12825,7 +12825,7 @@
   - page 12, chapter 7, applied: “lit.” → read as “Buchstabe”. Reason: abbreviation "lit." read as "Buchstabe". Step: abbreviations.
   - page 12, chapter 7, applied: “Art.” → read as “Artikel”. Reason: abbreviation "Art." read as "Artikel". Step: abbreviations.
   - page 12, chapter 7, applied: “Abs.” → read as “Absatz”. Reason: abbreviation "Abs." read as "Absatz". Step: abbreviations.
-  - page 12, chapter 7, applied: “Art.” → read as “Artikel”. Reason: abbreviation "Art." read as "Artikel". Step: abbreviations.
+  - page 12, chapter 7, applied: “Art.” → read as “Artikels”. Reason: short form "Art." read as "Artikels". Step: abbreviations.
   - page 12, chapter 7, applied: “Abs.” → read as “Absatz”. Reason: abbreviation "Abs." read as "Absatz". Step: abbreviations.
   - page 12, chapter 7, applied: “Art.” → read as “Artikel”. Reason: abbreviation "Art." read as "Artikel". Step: abbreviations.
   - page 12, chapter 7, applied: “Abs.” → read as “Absatz”. Reason: abbreviation "Abs." read as "Absatz". Step: abbreviations.
@@ -15525,7 +15525,7 @@
   Neben der Pseudonymisierung nennt der Normgeber in Artikel 32 Absatz 1 Buchstabe a DSGVO auch die Verschlüsselung als eine der bevorzugten Maßnahmen.
   Ebenso wie die Pseudonymisierung, ist die Verschlüsselung jedoch nicht in jedem Einzelfall zwingend geboten.
   Welche Maßnahmen sich als erforderlich und angemessen erweisen, um ein „dem Risiko angemessenes Schutzniveau zu gewährleisten“, muss vielmehr im Rahmen einer Gesamtabwägung an das Einzelfallrisiko angepasst werden.
-  Hierfür ist im Rahmen des Artikel 32 Absatz 1 DSGVO neben der Schwere und Eintrittswahrscheinlichkeit des Risikos für die Rechte und Freiheiten der von der Verarbeitung Betroffenen,
+  Hierfür ist im Rahmen des Artikels 32 Absatz 1 DSGVO neben der Schwere und Eintrittswahrscheinlichkeit des Risikos für die Rechte und Freiheiten der von der Verarbeitung Betroffenen,
   das sich insbesondere an der Schutzbedürftigkeit der einzelnen gespeicherten personenbezogenen Daten orientiert, auf der anderen Seite sowohl das technisch Machbare nach dem „Stand der Technik“ als auch die wirtschaftliche Belastung des Verarbeiters, insbesondere die Implementierungskosten, mit einzubeziehen.
   Lediglich das wirtschaftlich Zumutbare wird erwartet.
   Dies kann im Einzelfall auch dazu führen, dass ein Verantwortlicher keine Maßnahmen ergreifen muss.
@@ -15571,7 +15571,7 @@
   Eine Risikoreduzierung für den Betroffenen könnte in diesen Fällen dadurch erreicht werden, dass die Ergebnisse nur einem beschränkten Adressatenkreis zur Verfügung zu stellen.
   
   Aus Artikel 17 Absatz 1 DSGVO könnte dem Betroffenen in diesem Zusammenhang ein Löschungsanspruch zustehen, soweit die gespeicherten Daten personenbezogen sind und deren Speicherung unzulässig ist.
-  Eine Datenverarbeitung ist gemäß Artikel 5 Absatz 1 Buchstabe a und Artikel 6 Absatz 1 DSGVO dann rechtmäßig, wenn eine Einwilligung des Betroffenen vorliegt, was regelmäßig nicht der Fall sein wird, oder eine andere Bedingung des Artikel 6 Absatz 1 DSGVO erfüllt ist.
+  Eine Datenverarbeitung ist gemäß Artikel 5 Absatz 1 Buchstabe a und Artikel 6 Absatz 1 DSGVO dann rechtmäßig, wenn eine Einwilligung des Betroffenen vorliegt, was regelmäßig nicht der Fall sein wird, oder eine andere Bedingung des Artikels 6 Absatz 1 DSGVO erfüllt ist.
   In Betracht käme als Erlaubnistatbestand Artikel 6 Absatz 1 Unterabsatz 1 Buchstabe f DSGVO.
   Dazu müsste die Verarbeitung der Daten „zur Wahrung der berechtigten Interessen des Verantwortlichen oder eines Dritten erforderlich“ sein, „sofern nicht die Interessen oder Grundrechte der betroffenen Person überwiegen“.
   Im Rahmen der durchzuführenden Interessenabwägung kann aufgrund der eben angeführten Argumente regelmäßig ein Überwiegen des Kommunikationsinteresses gegenüber dem Recht des Betroffenen auf informationelle Selbstbestimmung angenommen und ein Löschungsanspruch verneint werden.

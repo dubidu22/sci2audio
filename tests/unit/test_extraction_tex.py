@@ -18,6 +18,8 @@ from sci2audio.extraction.tex import MAX_DEPTH, mathml
 from sci2audio.testing import make_document
 from sci2audio.textprep import StepContext, run_steps, spoken_text
 
+pytestmark = pytest.mark.timeout(60)
+
 
 def line(tex: str) -> str:
     """The line the page reader writes for "So $tex$ holds.", without the words around it."""
