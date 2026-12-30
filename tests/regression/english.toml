@@ -18530,3 +18530,46 @@ expected = [
     "The subspecies alba grows 3 to 5 feet tall, flowering May to June.",
     "The wound was 3 by 2 by 1 centimetres and the APGAR 8 and 9 at 1 and 5 minutes.",
 ]
+
+[[case]]
+id = "fractions-over-a-power-daggers-and-kets"
+audit = 0
+issue = 3102
+language = "en"
+goal = "A slash before a letter's power or index is a fraction's (1/n², k/r², x/y², GMm/r², 1/λ₁), so is one after a root (√2/2), '(2x)' under a slash holds the variable x, a dagger after the word operator is one, and '|ψ⟩' and '⟨φ|' are a ket and a bra; units, 'n/a' and 'Group A†' stay"
+blocks = [
+    { kind = "paragraph", text = "The error falls as 1/n² here." },
+    { kind = "paragraph", text = "The force falls as 1/r² here." },
+    { kind = "paragraph", text = "The terms are 1/x² + 1/y² and 2/x³ here." },
+    { kind = "paragraph", text = "The force is GMm/r² here." },
+    { kind = "paragraph", text = "The ratio is x/y² here." },
+    { kind = "paragraph", text = "The bias is O(1/N²) here." },
+    { kind = "paragraph", text = "The time is 1/λ₁ here." },
+    { kind = "paragraph", text = "The value is √2/2 or √3/2 here." },
+    { kind = "paragraph", text = "The slope is 1/(2x) here." },
+    { kind = "paragraph", text = "The operator A† is the adjoint." },
+    { kind = "paragraph", text = "The state |ψ⟩ is pure and ⟨φ|ψ⟩ is zero." },
+    { kind = "paragraph", text = "The value ⟨ψ|H|ψ⟩ is real." },
+    { kind = "paragraph", text = "A qubit is α|0⟩ + β|1⟩ here." },
+    { kind = "paragraph", text = "It fell at 5 m/s² under 3 N/m² here." },
+    { kind = "paragraph", text = "Group A† had n/a² here." },
+    { kind = "paragraph", text = "Take it twice (2x) here." },
+]
+expected = [
+    "The error falls as 1 over n squared here.",
+    "The force falls as 1 over r squared here.",
+    "The terms are 1 over x squared + 1 over y squared and 2 over x cubed here.",
+    "The force is GMm over r squared here.",
+    "The ratio is x over y squared here.",
+    "The bias is O(1 over N squared) here.",
+    "The time is 1 over λ₁ here.",
+    "The value is √2 over 2 or √3 over 2 here.",
+    "The slope is 1 over (2x) here.",
+    "The operator A dagger is the adjoint.",
+    "The state ket ψ is pure and bra φ ket ψ is zero.",
+    "The value bra ψ H ket ψ is real.",
+    "A qubit is α ket 0 + β ket 1 here.",
+    "It fell at 5 metres per second squared under 3 newtons per square metre here.",
+    "Group A† had n/a² here.",
+    "Take it twice (2 times) here.",
+]

@@ -1883,7 +1883,12 @@ def _may_be_maths(text: str, number: re.Match[str], start: int) -> bool:
     """True if the letters at `start`, after the slash, may be constants of a formula: a lone
     letter or a mu's, unless a power stands before the slash ("10^9/L") or a number of two
     digits or more ("24/h")."""
-    if not (text[start] in "\u00b5\u03bc" or _boundary(text, start + 1)):
+    if not (
+        text[start] in "\u00b5\u03bc"
+        or _boundary(text, start + 1)
+        # "O(1/N\u00b2)", "1/L\u00b2": no one squares a newton, a litre or a day (#3102)
+        or text.startswith(("N\u00b2", "l\u00b2", "L\u00b2", "d\u00b2"), start)
+    ):
         return False
     if number["exponent"]:
         return False
@@ -2573,6 +2578,8 @@ _FUNCTION_BEFORE = re.compile(
     r"(?<![^\W\d_])(?:(?:sin|cos|tan|cot|ln|exp|sinh|cosh|tanh)"
     r"(?:\u00b2|\u00b3|\^[23]| squared| cubed| Quadrat| hoch 3)? ?\(?|(?:log|[^\W\d_])\()\Z"
 )
+# "1/(2x)", also as the slash is read (#3102)
+_SLASH_BEFORE = re.compile(r"(?:[\w)]/|\b(?:over|durch) )\(\Z")
 
 
 def _in_algebra(
@@ -2591,6 +2598,8 @@ def _in_algebra(
     step reads for "×" counts as that operator, on either side, so "×5x" and its reading
     "times 5x" agree, and "5x×" and "5x times" (#253)."""
     if _FUNCTION_BEFORE.search(text, max(0, start - 16), start):
+        return True
+    if text[end : end + 1] == ")" and _SLASH_BEFORE.search(text, max(0, start - 8), start):
         return True
     # a number that ends a power the numbers step read in words ("= 10 to the power of 3x")
     # is judged by what stands before the power's base too, as it was before the power was

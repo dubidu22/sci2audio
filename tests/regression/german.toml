@@ -16536,3 +16536,30 @@ expected = [
     "Mit 28 Schülerinnen und Schülern begann es, die Schülerinnen und Schüler blieben.",
     "Der Vertrag läuft vom ersten Januar 24 bis einunddreißigsten Dezember 28.",
 ]
+
+[[case]]
+id = "de-brueche-ueber-einer-potenz-kreuze-und-kets"
+audit = 0
+issue = 3102
+language = "de"
+goal = "Ein Schrägstrich vor der Potenz oder dem Index eines Buchstabens gehört zu einem Bruch (1/n², k/r², 1/λ₁), auch der nach einer Wurzel (√2/2); '(2x)' unter dem Strich hält die Variable, ein Kreuz nach 'Operator' ist eines, und '|ψ⟩' und '⟨φ|' sind Ket und Bra; Einheiten bleiben Einheiten"
+blocks = [
+    { kind = "paragraph", text = "Der Fehler fällt wie 1/n² hier." },
+    { kind = "paragraph", text = "Die Kraft ist k/r² hier." },
+    { kind = "paragraph", text = "Die Zeit ist 1/λ₁ hier." },
+    { kind = "paragraph", text = "Der Wert ist √2/2 hier." },
+    { kind = "paragraph", text = "Die Steigung ist 1/(2x) hier." },
+    { kind = "paragraph", text = "Der Operator A† ist adjungiert." },
+    { kind = "paragraph", text = "Der Zustand |ψ⟩ ist rein, und ⟨φ|ψ⟩ ist null." },
+    { kind = "paragraph", text = "Es waren 5 m/s² hier." },
+]
+expected = [
+    "Der Fehler fällt wie 1 durch n Quadrat hier.",
+    "Die Kraft ist k durch r Quadrat hier.",
+    "Die Zeit ist 1 durch λ₁ hier.",
+    "Der Wert ist √2 durch 2 hier.",
+    "Die Steigung ist 1 durch (2x) hier.",
+    "Der Operator A Kreuz ist adjungiert.",
+    "Der Zustand Ket ψ ist rein, und Bra φ Ket ψ ist null.",
+    "Es waren 5 Meter pro Quadratsekunde hier.",
+]

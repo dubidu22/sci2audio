@@ -353,7 +353,7 @@ _UNIT_CHAIN = re.compile(
 # printed as two glyphs it is read, as a second run reads it after the one arrow ("←1/2");
 # never after a caret, whose number is a power: "x^2/3" is "x squared/3" (#2673)
 _FRACTION = re.compile(
-    r"(?<![\w.,/:^*-])(?<!\^[\u2212-])(?<![\w.,)\]}]\u2212)(?<!-\n)(?P<n>\d{1,3})/(?P<d>\d{1,3})"
+    r"(?<![\w.,/:^*\u221a-])(?<!\^[\u2212-])(?<![\w.,)\]}]\u2212)(?<!-\n)(?P<n>\d{1,3})/(?P<d>\d{1,3})"
     r"(?![\w/:⁺⁻^-]|[.,]\d)"
 )
 _FRACTION_WORDS = {

@@ -21,6 +21,8 @@ _WORDS: Mapping[str, Mapping[str, str]] = MappingProxyType(
         "en": {
             "star": "star",
             "dagger": "dagger",
+            "ket": "ket",
+            "bra": "bra",
             "third": "triple prime",
             "at right angles": "perpendicular to",
             "parallel": "parallel to",
@@ -45,6 +47,8 @@ _WORDS: Mapping[str, Mapping[str, str]] = MappingProxyType(
         "de": {
             "star": "Stern",
             "dagger": "Kreuz",
+            "ket": "Ket",
+            "bra": "Bra",
             "third": "drei Strich",
             "at right angles": "senkrecht zu",
             "parallel": "parallel zu",
@@ -91,6 +95,9 @@ _STARRED_CALL = re.compile(
 # "a\u2020", "y\u2020(x)", "A\u2020A"
 _DAGGERED = re.compile(rf"{_SYMBOL}(?P<mark>\u2020)(?![{_STARS}\u2020\u2021])")
 _IN_A_FORMULA = re.compile(rf"\s?{_OPERATOR}|\(|\s?[^\W\d_](?![^\W\d_])|-?(?:algebra|Algebra)")
+_OF_AN_OPERATOR = re.compile(
+    r"(?i:\b(?:operators?|matri(?:x|ces|zen)|adjoint|conjugate|operatoren|adjungierten?))\s\Z"
+)
 _AFTER_A_SIGN = re.compile(rf"(?:{_OPERATOR}\s?|[(\[{{\u27e8])\Z")
 # a capital with a mark after one of these is a label with a note's mark ("vitamin C*",
 # "Group A\u2020")
@@ -145,8 +152,17 @@ _LISTED = re.compile(
 )
 _ANY = re.compile(
     rf"[{_STARS}\u2020\u2034\u22a5\u22a4\u2225\u2223\u2224\u2aeb\u25b3\u2220\u2221\u2202\u2118"
-    r"\u2295\u2297\u2299\u2296\u2218\u25e6]|\u2032{3}"
+    r"\u27e8\u27e9\u2295\u2297\u2299\u2296\u2218\u25e6]|\u2032{3}"
 )
+
+# "|\u03c8\u27e9", "\u27e8\u03c6|\u03c8\u27e9", "\u27e8\u03c8|H|\u03c8\u27e9", "\u27e8\u03c6|";
+# "\u27e8a, b | c\u27e9" is no state (#3102)
+_STATE = r"[^\s|\u27e8\u27e9,;]{1,12}"
+_KET = re.compile(
+    rf"(?:(?P<bra>\u27e8){_STATE}(?P<bar>\|)(?:{_STATE}(?P<second>\|))?|(?P<alone>\|)){_STATE}"
+    r"(?P<ket>\u27e9)"
+)
+_BRA = re.compile(rf"(?P<bra>\u27e8){_STATE}(?P<bar>\|)(?![\w(|])")
 
 _MARKS = re.compile(rf"[{_STARS}\u2020\u2032\u2034\u22a5]")
 _LOOK_BRACKET = 200  # characters before a sign looked through for the bracket it stands in
@@ -183,8 +199,12 @@ def _read(plain: str, words: Mapping[str, str]) -> Iterator[tuple[int, int, str]
         formula = _IN_A_FORMULA.match(plain, match.end()) or _AFTER_A_SIGN.search(
             plain, max(0, match.start() - 3), match.start()
         )
+        formula = formula or _OF_AN_OPERATOR.search(
+            plain, max(0, match.start() - 16), match.start()
+        )
         if (formula or match["symbol"].islower()) and not _is_label(plain, match):
             yield _after(plain, match, words["dagger"])
+    yield from _states(plain, words)
     for match in _THIRD.finditer(plain):
         yield _after(plain, match, words["third"])
     for match in _RELATED.finditer(plain):
@@ -206,6 +226,24 @@ def _read(plain: str, words: Mapping[str, str]) -> Iterator[tuple[int, int, str]
     for pattern in (_SHAPE, _PARTIAL):
         for match in pattern.finditer(plain):
             yield (*match.span("mark"), padded(plain, *match.span("mark"), words[match["sign"]]))
+
+
+def _states(plain: str, words: Mapping[str, str]) -> Iterator[tuple[int, int, str]]:
+    """The kets and bras of quantum mechanics; what stands inside them stays as printed."""
+    read = set()
+    for match in _KET.finditer(plain):
+        bar = "alone" if match["alone"] else "second" if match["second"] else "bar"
+        if match["bra"]:
+            read.add(match.start())
+            yield (*match.span("bra"), padded(plain, *match.span("bra"), words["bra"]))
+        if bar == "second":
+            yield (*match.span("bar"), " ")
+        yield (*match.span(bar), padded(plain, *match.span(bar), words["ket"]))
+        yield (*match.span("ket"), " " * plain[match.end() : match.end() + 1].isalnum())
+    for match in _BRA.finditer(plain):
+        if match.start() not in read:
+            yield (*match.span("bra"), padded(plain, *match.span("bra"), words["bra"]))
+            yield (*match.span("bar"), "")
 
 
 def _opened(plain: str, at: int) -> bool:
