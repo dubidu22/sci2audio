@@ -114,3 +114,19 @@ def test_the_rules_take_time_in_step_with_the_length(
         return best
 
     assert seconds(40_000) < 0.02 + 8 * seconds(10_000)
+
+
+@pytest.mark.parametrize(
+    ("text", "language", "said"),
+    [
+        ("see part VIII.5\u20137", "en", "see part 8.5 to 7"),
+        ("see chapters II.5\u20137", "en", "see chapters 2.5 to 7"),
+        ("A \u21d0=<=3x", "en", "A is implied by less than or equal to 3x"),
+        ("am 3.4. 1998:1", "de", "am 3.4. 1998:1"),
+        ("95 %-KI [1; 1] Abb.", "de", "95 Prozent Konfidenzintervall 1 bis 1 Abb."),
+        ("x\u2032(2019)", "de", "x Strich (2019)"),
+    ],
+)
+def test_what_a_first_run_says_a_second_run_leaves(text: str, language: str, said: str) -> None:
+    """D-577: six readings that the nightly property tests found to change (#3052)."""
+    assert runs(text, language) == (said, said)

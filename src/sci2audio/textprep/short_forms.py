@@ -2363,7 +2363,8 @@ _EXTENT_AFTER_ROMAN = re.compile(
 # ... but the number of a power, a source or a label counts nothing: "10 hoch 2 Abb.", "Quelle 1
 # Abb.", "Kapitel 2 Abb.", "Kapitel 2 und 3 Abb.", "S. 3 Abb." (#2860)
 _NO_COUNT = re.compile(
-    r"\b(?:hoch|Quellen?)(?:,? (?:\d+|minus|Komma|bis|und|oder|beziehungsweise))+ \Z"
+    r"\b(?:hoch|Quellen?|Konfidenzintervalle?)"
+    r"(?:,? (?:\d+|minus|Komma|bis|und|oder|beziehungsweise))+ \Z"
     r"|(?<!\d )\b(?:Kapitel|Kap\.|Abschnitt|Tabelle|Tab\.|Abbildung|Abb\.|Teil|Band|Bd\.|Nummer"
     r"|Nr\.) \d+(?:(?:,| und| oder| bis|,? beziehungsweise) \d+)* \Z"
     r"|(?<!\d )\b(?:Seiten?|S\.) \d+(?: ?[\u2013-] ?\d+| bis \d+)? \Z"

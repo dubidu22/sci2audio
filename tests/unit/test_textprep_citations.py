@@ -1109,7 +1109,12 @@ def without_joins_of_removed_citations(text: str, placed: list[str], found: list
         if goes and runs and runs[-1][2] and not text[runs[-1][1] : start].strip(" ,;\t\n"):
             start, _, _ = runs.pop()
         runs.append((start, end, goes))
+    opens, closes = re.compile(r"\(\s*\Z"), re.compile(r"\s*\)")
     for start, end, goes in runs:
+        # a bracket that goes whole with its citation is no edge: "Then and ( [12]) and [12]."
+        opened, closed = opens.search(text, 0, start), closes.match(text, end)
+        if opened and closed and {opened.start(), closed.end() - 1} <= gone:
+            start, end = opened.start(), closed.end()
         if goes and join_after.match(text, end) and (match := join_before.search(text, 0, start)):
             text = text[: match.start(1)] + " " * len(match[1]) + text[match.end(1) :]
     # a join word between a bracket whose edges stay and an author-year bracket that goes
@@ -1263,6 +1268,7 @@ def first_word_lost(text: str, placed: list[str], spoken: str, found: list[Edit]
     )
 )
 # #1285, #628: the two "and"s around a removed aside are one join word
+@example(("[12]. [12]. Then and ( [12]) and [12].", ["[12]"] * 4))  # #3052
 @example(("noise and (see also [48, 135]) and [12].", ["(see also [48, 135])", "[12]"]))
 # #2074: the filler "Smith" joins the citation's name run, and the bracket goes whole
 @example(("[12]. ( Smith Smith (2019). ) [12].", ["[12]", "Smith (2019)", "[12]"]))

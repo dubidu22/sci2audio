@@ -2645,6 +2645,9 @@ def _slanted_plain(text: str) -> str:
     )
 
 
+_DAY_BEFORE_YEAR = re.compile(r"(?<![\d.,])\d{1,2}\.\s?\d{1,2}\.\s\Z")
+
+
 def _ratios(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
     found = []
     # a unit's slanted letter as the plain one a second run finds: "1:1 𝑝M" is "1:1 pM" (#2843)
@@ -2658,6 +2661,8 @@ def _ratios(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
             continue  # "3:1 N": "1 N" would be the units step's on a second run
         if standard_year(text, match) or is_duration(text, match.end(), "de"):
             continue
+        if len(match["a"]) == 4 and _DAY_BEFORE_YEAR.search(text_before(text, match.start())):
+            continue  # "3.4. 1998:1": the year of a date a second run reads (#3052)
         start = match.end("a")
         words = f"{match['a']} zu {match['b'].replace('.', '')}"
         reason = f'ratio "{match.group()}" read as "{words}"'

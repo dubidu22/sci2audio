@@ -145,7 +145,8 @@ OPERATORS = {
 # a typed sign is no part of a longer run ("<=>", ">>=", "=="), and "n!= 6" may be a factorial
 _TYPED = {
     ">=": r"(?<![<>=!-])>=(?![=>])",
-    "<=": r"(?<![<>=!-])<=(?![=>])",
+    # after an arrow's own "=" it stands alone ("A \u21d0=<=3x")
+    "<=": r"(?:(?<![<>=!-])|(?<=\u21d0=))<=(?![=>])",
     "!=": r"(?<=[ \u00a0])!=(?![=>])",
     "==": r"(?<=[ \u00a0])==(?=[ \u00a0])",
 }

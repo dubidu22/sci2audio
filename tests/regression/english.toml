@@ -17614,3 +17614,31 @@ expected = [
     "It is 3 to 5 times in all, or 2 to 3 times.",
     "Step 3: x becomes x + 1.",
 ]
+
+[[case]]
+id = "section-ranges-after-a-roman-numeral"
+audit = 0
+issue = 3052
+language = "en"
+goal = "a chapter in Roman numerals and its sections read as one range"
+blocks = [
+    { kind = "paragraph", text = "The law of chapters II.5–7 differs from that of part VIII.5–7." },
+]
+expected = [
+    "The law of chapters 2.5 to 7 differs from that of part 8.5 to 7.",
+]
+
+[[case]]
+id = "formula-signs-beside-italic-maths-letters"
+audit = 0
+issue = 3051
+language = "en"
+goal = "a PDF's italic maths letters count as plain ones beside a formula's signs"
+blocks = [
+    { kind = "paragraph", text = "Let 𝜙 ∶ 𝑋 → 𝐻. As 𝑛 → 0 it converges." },
+    { kind = "paragraph", text = "If |𝑥| < 1 and 𝜀 ∼ 𝑁(0, 𝜎²), then 𝑛/2 points stay." },
+]
+expected = [
+    "Let φ from X to H. As n goes to 0 it converges.",
+    "If the absolute value of x less than 1 and ε is distributed as N(0, σ squared), then n over 2 points stay.",
+]

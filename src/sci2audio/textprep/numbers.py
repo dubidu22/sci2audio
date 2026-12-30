@@ -103,6 +103,7 @@ from sci2audio.textprep.notation import (
     part_numbers,
     phone_numbers,
     pick,
+    range_reason,
     ratios,
     roman_candidates,
     roman_value,
@@ -455,6 +456,10 @@ _ROMAN_RUN = re.compile(
     + r")*)(?![\w⁺⁻]|\s+(?:squared|cubed|to the power of)\b)"
 )
 
+_SECTIONS_AFTER = re.compile(
+    r"\.\d{1,3}(?P<dash>\s?[\u2012\u2013]\s?|\u2014)(?=\d{1,3}(?!\d|\.\d))"
+)
+
 
 class NumbersStep(TextStep):
     """Read the numbers the voice gets wrong; one edit per number or sign."""
@@ -688,7 +693,7 @@ def find_numbers(
     date_xs = _xs_read_after_dates(text, dates)
     # ... and the "x" after a Roman numeral it reads as a number (#2532), whose ratio or power
     # glued after it those rules find only with a number before the x, as a second run has it
-    romans = _unjoined(text, [*_roman_numerals(plain, text), *rulers_en(plain)])
+    romans = _unjoined(text, [*_roman_numerals(plain, text), *rulers_en(plain)], _SECTIONS_AFTER)
     roman_xs = _xs_read_after_romans(text, romans)
     numbered = _numbers_for_numerals(text, [numeral for numeral, _ in roman_xs])
     numbered_plain = plain if numbered == text else fold(numbered)
@@ -721,6 +726,7 @@ def find_numbers(
                 *measure_ranges(text, language),
                 *limits(text, language),
                 *typed_powers(text, "en"),
+                *_numeral_sections(text, romans),
                 *fraction_powers(text, "en", words("en").signs["^"]),
                 *list_dots(text, "en"),
                 *mixed_with_units(text, "en"),
@@ -1212,6 +1218,18 @@ def _roman_numerals(plain: str, text: str) -> list[Candidate]:
         if match["run"][: parts[-1].end("numeral")] == "I" and keyword[0].islower():
             continue  # "the part I think": a lone "I" after a lowercase word is the pronoun
         found += roman_candidates(parts, offset, keyword, " and ", " to ")
+    return found
+
+
+def _numeral_sections(text: str, romans: list[Candidate]) -> list[Candidate]:
+    """The dash of "chapters II.5\u20137", whose numeral is read "2": "2.5 to 7" (#3052)."""
+    found = []
+    for roman in romans:
+        sections = _SECTIONS_AFTER.match(text, roman.end)
+        if sections is not None:
+            start, end = sections.span("dash")
+            reason = range_reason(text, start, end, RANGE_TO_EN)
+            found.append(Candidate(start, end, f" {RANGE_TO_EN} ", reason))
     return found
 
 

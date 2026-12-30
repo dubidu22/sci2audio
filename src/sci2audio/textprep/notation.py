@@ -657,6 +657,8 @@ def glued_to_a_word(text: str, language: str) -> list[tuple[int, int]]:
         match.span("numbers")
         for match in _GLUED_TO_A_WORD[language].finditer(text)
         if not _is_abbreviation(text, match.end("word"), language)
+        # "part VIII.5\u20137" numbers a section, as "part II.5\u20137" does (#3052)
+        and not _NUMERAL_END.search(match["word"])
     ]
 
 
@@ -1025,6 +1027,7 @@ RUN_SEP = r"\s*[/\u2010-\u2015\u2212-]\s*"
 # a full stop between a numeral and a dash, as "Chapters I. — II." prints a range: it goes
 # with the numeral's reading, so the run reads as "Chapters I — II" does (#1300); only the
 # English run admits it, German leaves "Kapitel I. — II." as printed whole (#996)
+_NUMERAL_END = re.compile(rf"(?:\A|[a-z]){ROMAN}\.\Z")  # "VIII." and "partVIII."
 STOP_DASH = r"\.(?=\s*[\u2010-\u2015\u2212-])"
 # a run never ends in a full stop, so one after a numeral inside it is a stop the English run
 # admits before a dash (`STOP_DASH`) or a list joint (#2089), read with the numeral
