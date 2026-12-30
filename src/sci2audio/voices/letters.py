@@ -23,7 +23,8 @@ writes one to make the voice spell a term it would say as a word (#1704), and bo
 spell it (measured). Mixed case ("RoBERTa"), single letters, small dotted letters ("i.i.d.")
 and letters with digits ("GPT-4") are not slowed.
 
-It also makes mathematical letters plain ones a voice can say (`plain_letters`, #1087).
+It also makes mathematical letters plain ones a voice can say (`plain_letters`, #1087) and sets
+Greek letters apart from what they are glued to (`greek_apart`, #3100).
 """
 # ruff: noqa: RUF002, RUF003 (the docstrings and comments name the letters made plain)
 
@@ -33,6 +34,7 @@ import math
 import re
 import unicodedata
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from itertools import pairwise
 from typing import Any
 
 from sci2audio.voices.errors import InvalidInputError
@@ -80,7 +82,7 @@ def _plain_letter(char: str) -> str:
 
 # part of both Kokoro voices' versions in the chunk cache key: raised when a change here makes a
 # text sound different
-KNOWN_LETTERS = 2
+KNOWN_LETTERS = 3
 
 # a Latin letter with a mark Unicode does not take apart ("LATIN SMALL LETTER B WITH STROKE")
 _MARKED_LATIN = re.compile(r"LATIN (?P<case>SMALL|CAPITAL) LETTER (?P<letter>[A-Z]) WITH ")
@@ -115,6 +117,60 @@ def _known_letter(char: str) -> str:
     if marked is None:
         return char
     return marked["letter"] if marked["case"] == "CAPITAL" else marked["letter"].lower()
+
+
+_NAMES = [
+    "Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta", "Eta", "Theta", "Iota", "Kappa", "Lambda",
+    "Mü", "Nü", "Xi", "Omikron", "Pi", "Rho", "Sigma", "Sigma", "Tau", "Ypsilon", "Phi", "Chi",
+    "Psi", "Omega",
+]  # fmt: skip
+# espeak-ng's German voice says a Greek letter as modern Greek does: "β" as "vita", "μ" as "mi".
+# From alpha to omega, the sigma at a word's end before the other
+GERMAN_GREEK = {chr(0x3B1 + n): name for n, name in enumerate(_NAMES)}
+_ALPHABET = "".join(GERMAN_GREEK).replace("\u03c2", "")
+ENGLISH_GREEK = {"\u03c7": "chi"}  # misaki says "χ" as "chai"
+_GREEK = re.compile("[\u0370-\u03ff\u1f00-\u1fff\u00b5\u2126]+")
+
+
+def greek_apart(text: str, names: Mapping[str, str]) -> str:
+    """`text` with a space between a Greek letter of a formula and a letter it is glued to, and
+    the letters in `names` as their names. Both voices run the two together: "ΔH" was said
+    "delta", "2πr" "two pier" and "Aβ" "abeta" (#3100). Greek words stay as they are."""
+    runs = list(_GREEK.finditer(text))
+    if not runs:
+        return text
+    parts: list[str] = []
+    done = 0
+    for run, is_word in zip(runs, _in_greek_words(text, runs), strict=True):
+        before, after = text[: run.start()][-1:], text[run.end() : run.end() + 1]
+        if is_word or (run[0] == "\u00b5" and after.isalpha()):  # "µF" is a unit's prefix
+            continue
+        letters = [unicodedata.normalize("NFKC", char) for char in run[0]]
+        said = [names.get(char.lower(), char) for char in letters]
+        named = said != letters  # a name needs its space beside a digit too: "2 Pi"
+        parts += [text[done : run.start()], _gap(before, named), " ".join(said), _gap(after, named)]
+        done = run.end()
+    return "".join(parts) + text[done:]
+
+
+def _gap(beside: str, named: bool) -> str:
+    return " " if beside.isalpha() or (named and beside.isdecimal()) else ""
+
+
+def _in_greek_words(text: str, runs: Sequence[re.Match[str]]) -> list[bool]:
+    """For each run of Greek letters, whether it is a word of Greek: three letters or more that
+    are no piece of the alphabet ("αβγ"), one with an accent, or a short one beside such."""
+    words = [
+        any(char not in GERMAN_GREEK for char in unicodedata.normalize("NFKC", run[0]).lower())
+        or (len(run[0]) > 2 and run[0].lower() not in _ALPHABET)
+        for run in runs
+    ]
+    near = [text[one.end() : two.start()] in (" ", ", ") for one, two in pairwise(runs)]
+    for order in (range(len(near)), range(len(near) - 1, -1, -1)):
+        for n in order:
+            if near[n] and (words[n] or words[n + 1]):
+                words[n] = words[n + 1] = True
+    return words
 
 
 def letter_speed(value: Any) -> float:

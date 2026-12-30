@@ -115,7 +115,7 @@ def _installed(package: str) -> str:
 
 def kokoro_version() -> str:
     """The pinned Kokoro model revision, the installed kokoro and misaki versions, and those
-    of the corrected tags (#2705) and the letters it is given (#2707)."""
+    of the corrected tags (#2705) and the letters it is given (#2707, #3100)."""
     return (
         f"kokoro-82m@{KOKORO_REVISION[:12]};"
         f"kokoro {_installed('kokoro')};misaki {_installed('misaki')};tags {ENGLISH_TAGS};"

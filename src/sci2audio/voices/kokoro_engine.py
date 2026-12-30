@@ -71,7 +71,9 @@ from sci2audio.voices.english_tags import no_markup, sounding_pipeline
 from sci2audio.voices.errors import EngineError, InvalidInputError, ModelNotFoundError
 from sci2audio.voices.espeak import hand_espeak_data
 from sci2audio.voices.letters import (
+    ENGLISH_GREEK,
     english_spans,
+    greek_apart,
     known_letters,
     letter_speed,
     per_sound,
@@ -365,7 +367,7 @@ class KokoroSession:
             code = engine_language(voice.language)
             pipeline = self._engine.pipeline_for(code)
             if _PACK_OF_CODE[code] == ENGLISH:
-                text = no_markup(text)
+                text = no_markup(greek_apart(text, ENGLISH_GREEK))
             voice_file = str(self._engine.voice_file(voice.id))
             audio_parts: list[np.ndarray] = []
             segments: list[AudioSegment] = []
