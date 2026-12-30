@@ -80,14 +80,15 @@ def _plain_letter(char: str) -> str:
 
 # part of both Kokoro voices' versions in the chunk cache key: raised when a change here makes a
 # text sound different
-KNOWN_LETTERS = 1
+KNOWN_LETTERS = 2
 
 # a Latin letter with a mark Unicode does not take apart ("LATIN SMALL LETTER B WITH STROKE")
 _MARKED_LATIN = re.compile(r"LATIN (?P<case>SMALL|CAPITAL) LETTER (?P<letter>[A-Z]) WITH ")
 # letters with no such name: the dotless i and j, the florin sign, and the half rings of
 # Arabic names ("Qur\u02bean"), an apostrophe in plain type
 _KNOWN = str.maketrans(
-    {"\u0131": "i", "\u0237": "j", "\u0192": "f"} | dict.fromkeys("\u02bb\u02bd\u02be\u02bf", "'")
+    {"\u0131": "i", "\u0237": "j", "\u0192": "f", "\u2206": "\u0394"}
+    | dict.fromkeys("\u02bb\u02bd\u02be\u02bf", "'")
 )
 
 

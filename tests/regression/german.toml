@@ -15967,3 +15967,26 @@ expected = [
     "Suche 3-Zimmer-Wohnung ab erstem April, bis 900 Euro Warmmiete, gern mit Balkon.",
     "Zeugnis: Deutsch 2, Mathematik 1, Englisch 2+, Sport befriedigend.",
 ]
+
+[[case]]
+id = "de-formelzeichen-die-die-stimmen-auslassen"
+audit = 0
+issue = 3063
+language = "de"
+goal = "The signs both voices drop without a word are said in German (#3063)"
+blocks = [
+    { kind = "paragraph", text = "Die Probe wurde bei 30◦C gehalten und um 90◦ gedreht." },
+    { kind = "paragraph", text = "Aus Γ ⊢ φ folgt A ∖ B ⊊ C, und ∄ x ∈ A." },
+    { kind = "paragraph", text = "Das Optimum x* = 3 und der Operator a† sind bekannt." },
+    { kind = "paragraph", text = "Im △ABC gilt AB ⊥ CD und ∠ABC = 30°." },
+    { kind = "paragraph", text = "Es gilt P(A ∣ B) < 1 und 3 ∣ 12." },
+    { kind = "paragraph", text = "Der A*-Algorithmus nutzt Vitamin C* nicht." },
+]
+expected = [
+    "Die Probe wurde bei 30 Grad Celsius gehalten und um 90 Grad gedreht.",
+    "Aus Γ beweist φ folgt A ohne B echte Teilmenge von C, und es gibt kein x Element von A.",
+    "Das Optimum x Stern gleich 3 und der Operator a Kreuz sind bekannt.",
+    "Im Dreieck ABC gilt AB senkrecht zu CD und Winkel ABC gleich 30 Grad.",
+    "Es gilt P(A gegeben B) kleiner als 1 und 3 teilt 12.",
+    "Der A Stern-Algorithmus nutzt Vitamin C* nicht.",
+]

@@ -370,7 +370,10 @@ _COMPARED_AFTER_EN = r"\s*(?:{compared})\s+(?:(?![aAI]\b)[A-Za-z](?!\w|\.\w)|\()
 # (#230, D-646)
 _PER_WORDS = {"en": ("per",), "de": ("pro", "je")}
 # degree temperature symbols unambiguous without a number before them (#2382)
-_STANDALONE_DEGREES = ("°C", "℃", "˚C", "ºC", "°F", "℉", "˚F", "ºF")
+_STANDALONE_DEGREES = (
+    *("°C", "℃", "˚C", "ºC", "◦C", "∘C"),
+    *("°F", "℉", "˚F", "ºF", "◦F", "∘F"),
+)
 _DOUBT = "unit-or-variable"
 _UNIT, _VARIABLE = "a", "b"
 _VARIABLE_OPTION = Option(_VARIABLE, "a variable or symbol, read as printed")

@@ -2990,7 +2990,7 @@ blocks = [
 ]
 expected = [
     "with g-factor gL equals 1 and Bohr-magneton μB equals e h-bar 2me . The Berry connection is defined as above.",
-    "is ⟨umq |v-hat|um prime q⟩ equals 1 h-bar ∂Emq ∂q δm,m prime + i h-bar Emq. Only the z-component of OAM survives.",
+    "is ⟨umq |v-hat|um prime q⟩ equals 1 h-bar partial Emq partial q δm,m prime + i h-bar Emq. Only the z-component of OAM survives.",
     "the intrinsic driving term Dmm′Eq equals eE h-bar · iRmm prime q with f(0) the Fermi function.",
 ]
 
@@ -8785,7 +8785,7 @@ expected = [
     "5 % minus 3",
     "5′ minus 3",
     "$ minus 3",
-    "x* minus 3",
+    "x star minus 3",
     "x+ minus 3",
     "x' minus 3",
     "x/minus 3",
@@ -12932,7 +12932,7 @@ blocks = [
 ]
 expected = [
     "A value of 3·4 was seen in Nature · Science papers.",
-    "Take x1 to xn and V⊥ and |A| now.",
+    "Take x1 to xn and V perpendicular and |A| now.",
     "A torque of 5 newtons · m was seen by A · B. Smith.",
 ]
 
@@ -17749,7 +17749,7 @@ blocks = [
 ]
 expected = [
     "The star (V equals 12.3 magnitudes, B−V equals 0.65) lies at right ascension 05 hours 34 minutes 32 seconds, declination +22 degrees 00 minutes 52 seconds (J2000).",
-    "At z approximately 2.3 the galaxy has log(M*/M☉) equals 10.8 and an SFR of 50 solar masses per year.",
+    "At z approximately 2.3 the galaxy has log(M star/M☉) equals 10.8 and an SFR of 50 solar masses per year.",
     "We used the 8.2-metre VLT with a 1 arcsecond slit and a seeing of 0.8 arcseconds.",
     "The planet orbits at 0.05 astronomical units with P equals 3.52 days and Rp equals 1.2 Jupiter radii.",
     "CTD casts to 4,000 decibars gave S equals 34.7 practical salinity units and T equals 2.1 degrees Celsius.",
@@ -17948,4 +17948,29 @@ expected = [
     "The museum (established 1870; admission $12, seniors $8, under 12 free) is open daily.",
     "Question 12: If x equals 3, what is y? A: 7. (2 points)",
     "The boiling point is 78.4 degrees Celsius at 1 atmosphere; melting point minus 114 degrees Celsius.",
+]
+
+[[case]]
+id = "signs-of-formulas-the-voices-drop"
+audit = 0
+issue = 3063
+language = "en"
+goal = "The signs both voices drop without a word are said (#3063); a note's mark on a label and a sign between what a function is given stay"
+blocks = [
+    { kind = "paragraph", text = "The sample was held at 30◦C, then turned by 90◦." },
+    { kind = "paragraph", text = "If Γ ⊢ φ and M ⊨ φ, then A ∖ B ⊊ C, and ∄ x ∈ A." },
+    { kind = "paragraph", text = "The optimum x* = 3 and y∗(x) differ from the operator a†." },
+    { kind = "paragraph", text = "In △ABC we have AB ⊥ CD and ∠ABC = 30°." },
+    { kind = "paragraph", text = "Here ⋃ᵢ Aᵢ has P(A ∣ B) < 1, and 3 ∣ 12." },
+    { kind = "paragraph", text = "Group A† and vitamin C* carry a note's mark." },
+    { kind = "paragraph", text = "X ⊥ Y | Z, while k⊥ and KL(p ∥ q) are given." },
+]
+expected = [
+    "The sample was held at 30 degrees Celsius, then turned by 90 degrees.",
+    "If Γ proves φ and M models φ, then A without B proper subset of C, and there does not exist x element of A.",
+    "The optimum x star equals 3 and y star (x) differ from the operator a dagger.",
+    "In triangle ABC we have AB perpendicular to CD and angle ABC equals 30 degrees.",
+    "Here the union over i of A i has P(A given B) less than 1, and 3 divides 12.",
+    "Group A† and vitamin C* carry a note's mark.",
+    "X independent of Y | Z, while k perpendicular and KL(p ∥ q) are given.",
 ]

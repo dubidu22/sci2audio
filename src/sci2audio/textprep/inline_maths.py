@@ -32,6 +32,10 @@ _WORDS = {
         "row": "the {0} from {1} equals {2} to {3} of ",
         "sum": "sum",
         "product": "product",
+        "union": "union",
+        "intersection": "intersection",
+        "direct sum": "direct sum",
+        "tensor product": "tensor product",
         "up": " rounded up",
         "down": " rounded down",
         "inverse": " to the power of minus 1 ",
@@ -60,6 +64,10 @@ _WORDS = {
         "row": "{0} von {1} gleich {2} bis {3} \u00fcber ",
         "sum": "Summe",
         "product": "Produkt",
+        "union": "Vereinigung",
+        "intersection": "Durchschnitt",
+        "direct sum": "direkte Summe",
+        "tensor product": "Tensorprodukt",
         "up": " aufgerundet",
         "down": " abgerundet",
         "inverse": " hoch minus 1 ",
@@ -77,6 +85,14 @@ _NAMED = {
     "de": re.compile(r"\b(?P<word>[A-Z\u00d6]\w+)\s\Z"),
 }
 
+_KINDS = {
+    **dict.fromkeys("\u2211\u03a3", "sum"),
+    **dict.fromkeys("\u220f\u03a0", "product"),
+    "\u22c3": "union",
+    "\u22c2": "intersection",
+    "\u2a01": "direct sum",
+    "\u2a02": "tensor product",
+}
 _GREEK = "\u0391-\u03c9\u03d5\u03f5"
 _DIGITS = "0123456789"
 _LOWERED = dict(
@@ -163,7 +179,7 @@ _INTEGRAL = re.compile(
     rf"\u222b(?:(?P<low>[{_LOW}]+)(?P<high>[{_HIGH}]+)|_(?:{_LIMIT.format('a')})\^(?:{_LIMIT.format('b')}))\s?"
 )
 _SUM = re.compile(
-    rf"(?P<sign>[\u2211\u03a3\u220f\u03a0])(?P<index>[{_LOW_LETTERS}])(?:\u208c(?P<first>[\u2080-\u2089]+)(?P<last>[{_HIGH}]+))?"
+    rf"(?P<sign>[\u2211\u03a3\u220f\u03a0\u22c2\u22c3\u2a01\u2a02])(?P<index>[{_LOW_LETTERS}])(?:\u208c(?P<first>[\u2080-\u2089]+)(?P<last>[{_HIGH}]+))?"
     rf"\s?(?={_OPERAND})"
 )
 _INDEX = re.compile(
@@ -234,7 +250,7 @@ def _read(text: str, language: str) -> Iterator[ShortForm]:
         for match in _MAPS_TO.finditer(text):
             yield ShortForm(*match.span("arrow"), words["maps"])
     for match in _SUM.finditer(text):
-        kind = words["sum" if match["sign"] in "\u2211\u03a3" else "product"]
+        kind = words[_KINDS[match["sign"]]]
         index = _LOWERED[match["index"]]
         if match["first"]:
             first, last = _plain(match["first"], _LOWERED), _plain(match["last"], _RAISED)
