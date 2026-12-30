@@ -129,7 +129,7 @@
       <p class="where"><code>pytest_report_collectionfinish</code> in <code>tests/conftest.py</code></p>
     </article>
     <article data-step="Read each PDF once">
-      <p>Reading a PDF happens in a child process and costs about 0.2 s. The autouse fixture <code>_each_pdf_read_once</code> does each distinct read once per worker and hands later tests a deep copy. Tests marked <code>every_pdf_read</code> or <code>benchmark</code> always use the real reader.</p>
+      <p>Reading a PDF happens in a child process and costs about 0.2 s. The autouse fixture <code>_each_pdf_read_once</code> does each distinct read, and that of its page labels, once per run: the test processes share the results in the run's temporary folder, and each test gets a copy of its own. Tests marked <code>every_pdf_read</code> or <code>benchmark</code> always use the real reader.</p>
       <p class="where"><code>_each_pdf_read_once</code> in <code>tests/conftest.py</code></p>
     </article>
     <article data-step="Run the tests">
