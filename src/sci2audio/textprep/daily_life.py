@@ -249,7 +249,25 @@ GERMAN: tuple[Rule, ...] = (
 )
 
 # read before the word list, whose reading would win
+_LATER = r"(?:Cir|Sess|Dist|Dep|ed|ser|Div|Cong|Inf|Cav|Regt)\."
+_COURT = r"\d(?:st|nd|rd|th|d)\s"
 CERTAIN_ENGLISH: tuple[Rule, ...] = (
+    # "2d Cir.", "3d ed.": the ordinals of American courts and books (#3079)
+    (re.compile(rf"(?<![\w.,/-])(?:\d*[02-9])?2(?P<short>d)(?=\s{_LATER})"), "nd"),
+    (re.compile(rf"(?<![\w.,/-])(?:\d*[02-9])?3(?P<short>d)(?=\s{_LATER})"), "rd"),
+    *(
+        rule
+        for short, words in (("Sess", "Session"), ("Cir", "Circuit"), ("ed", "edition"))
+        for rule in (
+            (re.compile(rf"{_COURT}(?P<short>{short}\.){_GOES_ON}"), words),
+            (re.compile(rf"{_COURT}(?P<short>{short}){_ENDS}"), words),
+        )
+    ),
+    (re.compile(r"\d\s?k\s(?P<short>mi\.?)(?=[,;]|\s[a-z(]|\s*\Z)"), "miles"),
+    (
+        re.compile(r"[$\u00a3\u20ac]\s?\d[\d,.]*k?\s(?P<short>OBO|obo|o\.b\.o\.)(?!\w)"),
+        "or best offer",
+    ),
     # a card's or a medicine's last month: "Exp. 03/27" (#3070)
     (
         re.compile(
@@ -279,6 +297,39 @@ _TO_THE = {
 _DAY_SHORT = r"(?:Mo|Di|Mi|Do|Fr|Sa|So)(?:\.|(?=\s))"
 
 CERTAIN_GERMAN: tuple[Rule, ...] = (
+    (re.compile(r"\b(?:\u00fcber|\u00fc\.)\s(?P<short>NHN)(?!\w)"), "Normalh\u00f6hennull"),
+    (re.compile(r"(?:\u20ac|\bEuro|\bEUR)\s(?P<short>VH?B)(?!\w)"), "Verhandlungsbasis"),
+    (re.compile(r"(?<!\w)(?P<short>VH?B)(?=:?\s\d[\d.]*\s?(?:\u20ac|Euro))"), "Verhandlungsbasis"),
+    (
+        re.compile(
+            r"(?<!\w)(?P<short>K\u00fc\.)(?=,\s(?:Bad|Diele|Du\.|WC|Balkon|Blk|Flur)|\s(?:u\."
+            r"|und|neu)(?!\w))"
+        ),
+        "K\u00fcche",
+    ),
+    (re.compile(r"(?<=\d\s)(?P<short>bpm)(?!\w)"), "Schl\u00e4ge pro Minute"),
+    (
+        re.compile(r"(?<!\w)(?<!\dm\s)(?<!\d\sm\s)(?P<short>\u00fc\.\s)(?=(?:NN|NHN)(?!\w))"),
+        "\u00fcber ",
+    ),
+    (re.compile(r"\b[Ii][mn]\s(?P<short>M\.)(?=\s1\s?:\s?\d)"), "Ma\u00dfstab"),
+    *(
+        (
+            re.compile(
+                rf"(?:^|[,;(]\s?)(?P<short>{short})(?=\s(?:ab|bis)\s\d\d?(?:[.:]\d\d)?\s(?:Uhr"
+                rf"|h)(?!\w))"
+            ),
+            day,
+        )
+        for short, day in (
+            *(("Mo", "Montag"), ("Di", "Dienstag"), ("Mi", "Mittwoch"), ("Do", "Donnerstag")),
+            *(("Fr", "Freitag"), ("Sa", "Samstag")),
+        )
+    ),
+    (
+        re.compile(r",\s(?P<short>So)(?=\s(?:ab|bis)\s\d\d?(?:[.:]\d\d)?\s(?:Uhr|h)(?!\w))"),
+        "Sonntag",
+    ),
     # "Pat. (m, 45 J.)", "v. 1.1. b. 31.12.", "a. d. Schweiz" (#3074)
     (re.compile(r"(?<![\w.])(?P<short>Pat\.)(?=\s\(m[\u00e4,.\s])"), "Patient"),
     (re.compile(r"(?<![\w.])(?P<short>Pat\.)(?=\s\([wf][e,.\s])"), "Patientin"),
@@ -288,8 +339,10 @@ CERTAIN_GERMAN: tuple[Rule, ...] = (
     ),
     (
         re.compile(
-            r"(?<![\w.])(?P<short>a\.\s?d\.\s)(?=(?:Schweiz|T\u00fcrkei|Ukraine|Slowakei|Mongolei|Steiermark"
-            r"|Lausitz|Toskana|Bretagne|Normandie|Provence|Karibik|Region|Umgebung|Stadt|Gegend)(?!\w))"
+            r"(?<![\w.])(?P<short>a\.\s?d\.\s)(?=(?:Schweiz|T\u00fcrkei|Ukraine|Slowakei"
+            r"|Mongolei|Steiermark"
+            r"|Lausitz|Toskana|Bretagne|Normandie|Provence|Karibik|Region|Umgebung|Stadt"
+            r"|Gegend)(?!\w))"
         ),
         "aus der ",
     ),
@@ -376,6 +429,21 @@ _FOR_DAYS = re.compile(
     r"(?!\w)[^.;\n]{0,40}\s(?P<short>[\u00d7x])"
     r"(?=\s?\d+\s?(?:days?|d|weeks?|wks?|months?|hours?|hrs?|h)(?!\w))"
 )
+# "965 mb" is millibars of a low or a weather map, a file's size anywhere else (#3079)
+_MILLIBARS = re.compile(
+    r"(?:\b(?:[Pp]ressures?|[Ll]ow|[Hh]igh|[Hh]urricane|[Ss]torm|[Cc]yclone|[Tt]rough|[Rr]idge)\b"
+    r"(?![^.,;\n]{0,40}\b(?:log|file|data|disk|memory|image|backup|download)\b)"
+    r"[^.,;\n]{0,40}\s)?(?<![\w.,-])(?P<n>[1-9]\d\d|10\d\d)(?P<short>[\s-]mb)(?!\w)"
+    r"(?P<map>\s(?:chart|map|level|surface|heights?|winds?|flow|ridge|trough|low|high)(?!\w))?"
+)
+_YEARS_OF = re.compile(
+    r"(?<![\w.,-])\d{1,3}(?P<short>-J\.-)(?=[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc])"
+)
+_DRIVEN = re.compile(r"(?<![\w,.])\d{1,3}(?P<short>\s?tkm)(?!\w)")
+_A_CAR = re.compile(
+    r"\b(?:Bj\.|Baujahr|EZ|Erstzulassung|T\u00dcV|Laufleistung|Kilometerstand|km-Stand"
+    r"|Tachostand|gelaufen)(?!\w)"
+)
 _AT_NINE = re.compile(
     r"\b[Uu]m\s(?:[01]?\d|2[0-4])(?P<short>\s?h)"
     r"(?=\s(?:c\.\s?t\.|s\.\s?t\.|im\s(?:HS|H\u00f6rsaal|Saal|Raum))|\sin\s(?:Raum|Saal))"
@@ -395,7 +463,19 @@ def amounts_of_a_day(text: str, language: str) -> Iterator[Candidate]:
         for match in _IN_THE_MINUTE.finditer(text):
             ends = _SENTENCE_ENDS.match(text, match.end()) is not None
             yield _said(match, "short", "Minute." if ends else "Minute")
+        for match in _YEARS_OF.finditer(text):
+            yield _said(match, "short", "-Jahres-")
+        for match in _DRIVEN.finditer(text) if _A_CAR.search(text) else ():
+            yield _said(match, "short", " tausend Kilometer")
         return
+    for match in _MILLIBARS.finditer(text):
+        if match["map"] or match.start() < match.start("n"):
+            # "a 700 mb trough" is a "700 millibar trough"; "1,032" as other units write it
+            hyphen, n = match["short"][0] == "-", int(match["n"])
+            words = f"{n:,}{'-' if hyphen else ' '}millibar{'' if hyphen or match['map'] else 's'}"
+            printed = text[match.start("n") : match.end("short")]
+            reason = f'"{printed}" read as "{words}"'
+            yield Candidate(match.start("n"), match.end("short"), words, reason)
     for match in _SUM.finditer(text):
         yield _said(match, "short", " million")
     for match in _STREET.finditer(text):

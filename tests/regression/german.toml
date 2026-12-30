@@ -15963,7 +15963,7 @@ expected = [
     "Antragst. ist die Gemeinde Neustadt, vertreten durch den Bürgermeister.",
     "Die Sitzung des Gemeinderats am Donnerstag, zwölften Oktober, 19 Uhr, ist öffentlich.",
     "Nicht einnehmen bei Überempfindlichkeit gegen Ibuprofen; Erwachsene: 1 bis 2 Tabletten bis zu 3 mal täglich.",
-    "Verkaufe gut erhaltenen Kinderwagen, VB 80 Euro, Selbstabholer, Nichtraucherhaush.",
+    "Verkaufe gut erhaltenen Kinderwagen, Verhandlungsbasis 80 Euro, Selbstabholer, Nichtraucherhaush.",
     "Suche 3-Zimmer-Wohnung ab erstem April, bis 900 Euro Warmmiete, gern mit Balkon.",
     "Zeugnis: Deutsch 2, Mathematik 1, Englisch 2+, Sport befriedigend.",
 ]
@@ -16234,4 +16234,46 @@ expected = [
     "Bei 180 Grad Ober- und Unterhitze zirka 25 Minuten backen.",
     "Patient (männlich, 45 Jahre) kam aus der Schweiz.",
     "Der Vertrag gilt vom ersten Januar bis einunddreißigsten Dezember 2024.",
+]
+
+[[case]]
+id = "de-jahresrenditen-karten-und-anzeigen"
+audit = 0
+issue = 3079
+language = "de"
+goal = "\"10-J.-Rendite\" hat Jahre, ein Auto tausend Kilometer, und Karten und Anzeigen stehen in Worten"
+blocks = [
+    { kind = "paragraph", text = "Die 10-J.-Rendite stieg, bei einer 3-J.-Garantie." },
+    { kind = "paragraph", text = "VW Golf, Bj. 2015, 120 tkm, 7.500 € VB." },
+    { kind = "paragraph", text = "Der Güterverkehr leistete 120 Mrd. tkm." },
+    { kind = "paragraph", text = "Die Karte im M. 1:25 000 zeigt Höhen ü. NN." },
+    { kind = "paragraph", text = "Geöffnet Mo–Do 9–16 Uhr, Fr bis 14 Uhr." },
+    { kind = "paragraph", text = "3 Zi., Kü., Bad; das Lied hat 120 bpm." },
+    { kind = "paragraph", text = "Dann 1 U, 2 M re, 1 U, wdh." },
+]
+expected = [
+    "Die 10-Jahres-Rendite stieg, bei einer 3-Jahres-Garantie.",
+    "VW Golf, Baujahr 2015, 120 tausend Kilometer, 7500 Euro Verhandlungsbasis.",
+    "Der Güterverkehr leistete 120 Milliarden Tonnenkilometer.",
+    "Die Karte im Maßstab 1 zu 25 000 zeigt Höhen über Normalnull.",
+    "Geöffnet Montag bis Donnerstag 9 bis 16 Uhr, Freitag bis 14 Uhr.",
+    "3 Zimmer, Küche, Bad; das Lied hat 120 Schläge pro Minute.",
+    "Dann 1 Umschlag, 2 Maschen rechts, 1 Umschlag, wiederholen.",
+]
+
+[[case]]
+id = "de-klammer-mit-baujahr-ist-keine-quelle"
+audit = 0
+issue = 3080
+language = "de"
+goal = "ein Nomen und ein Jahr in einer Klammer bleiben, Autor und Jahr fallen weg"
+blocks = [
+    { kind = "paragraph", text = "Der Wagen (Bj. 2010) fährt gut." },
+    { kind = "paragraph", text = "Das Haus (Umbau 1998) und die Anlage (Inbetriebnahme 2012) stehen." },
+    { kind = "paragraph", text = "Die Studie (Müller 2010) zeigt es." },
+]
+expected = [
+    "Der Wagen (Baujahr 2010) fährt gut.",
+    "Das Haus (Umbau 1998) und die Anlage (Inbetriebnahme 2012) stehen.",
+    "Die Studie zeigt es.",
 ]

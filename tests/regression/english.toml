@@ -17940,7 +17940,7 @@ blocks = [
 expected = [
     "Per serving (30 grams): 120 kilocalories, 3 grams fat (1 gram saturated), 0.2 grams salt, 5% of the daily value.",
     "The homework is due Wednesday, October 5 at 11:59 pm.",
-    "K1, p2tog, repeat from * to end (24 stitches).",
+    "Knit 1, purl 2 together, repeat from * to end (24 stitches).",
     "Cast on 40 stitches with 4 millimetre needles; work in stocking stitch for 10 centimetres.",
     "Torque to 25 newton metres (18 foot-pounds); use grade 8.8 bolts, M10 by 1.5.",
     "The ship (LOA 120 metres, beam 18 metres, 5,200 GT) left at 0600 Zulu.",
@@ -18231,4 +18231,59 @@ expected = [
     "Mice were randomised 1 to 1 to 1 to three groups.",
     "Turn left, then go 0.5 miles north on I-95.",
     "Her GPA was 3.8 out of 4 point 0.",
+]
+
+[[case]]
+id = "adverts-weather-maps-and-later-courts"
+audit = 0
+issue = 3079
+language = "en"
+goal = "a car's miles, a weather map's millibars and an ordinal in \"2d\" are read in words"
+blocks = [
+    { kind = "paragraph", text = "The low deepened to 965 mb overnight, and the file is 965 mb." },
+    { kind = "paragraph", text = "The 850-mb level is moist." },
+    { kind = "paragraph", text = "The bill passed in the 117th Cong., 2d Sess." },
+    { kind = "paragraph", text = "He sits on the 2d Cir. and wrote the 3d ed. of it." },
+    { kind = "paragraph", text = "VW Golf, 85 hp, 75k mi., $7,500 OBO." },
+]
+expected = [
+    "The low deepened to 965 millibars overnight, and the file is 965 mb.",
+    "The 850-millibar level is moist.",
+    "The bill passed in the 117th Congress, 2nd Session.",
+    "He sits on the 2nd Circuit and wrote the 3rd edition of it.",
+    "VW Golf, 85 horsepower, 75 thousand miles, $7,500 or best offer.",
+]
+
+[[case]]
+id = "knitting-stitches"
+audit = 0
+issue = 3079
+language = "en"
+goal = "stitches are read in words where the row is one of knitting"
+blocks = [
+    { kind = "paragraph", text = "Row 1 (RS): k3, p2, yo, k2tog." },
+    { kind = "paragraph", text = "Then sl1, k2tog, psso, k1." },
+    { kind = "paragraph", text = "The levels k3 and p2 stay." },
+]
+expected = [
+    "Row 1 (right side): knit 3, purl 2, yarn over, knit 2 together.",
+    "Then slip 1, knit 2 together, pass slipped stitch over, knit 1.",
+    "The levels k3 and p2 stay.",
+]
+
+[[case]]
+id = "a-bracket-that-dates-something-is-no-source"
+audit = 0
+issue = 3080
+language = "en"
+goal = "a noun and a year in a bracket stay, an author and a year are left out"
+blocks = [
+    { kind = "paragraph", text = "The house (Built 1998) is empty." },
+    { kind = "paragraph", text = "The film (Released 2019) was good." },
+    { kind = "paragraph", text = "The study (Miller 2010) shows it." },
+]
+expected = [
+    "The house (Built 1998) is empty.",
+    "The film (Released 2019) was good.",
+    "The study shows it.",
 ]

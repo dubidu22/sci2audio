@@ -14,7 +14,15 @@ from functools import cache
 from itertools import pairwise
 from typing import NamedTuple
 
-from sci2audio.textprep import adverts, classics, daily_life, laboratories, lives, tongues
+from sci2audio.textprep import (
+    adverts,
+    classics,
+    daily_life,
+    laboratories,
+    lives,
+    stitches,
+    tongues,
+)
 from sci2audio.textprep.chemistry import sexes, spelled_formulas
 from sci2audio.textprep.declension import declined
 from sci2audio.textprep.fraction_units import IN_A_BOWL
@@ -5832,6 +5840,7 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
         found += _settled_units(text, language)
         found += _hyphens_read_to(text, language)
         found += [ShortForm(*form) for form in laboratories.of_a_field(text, language)]
+        found += [ShortForm(*form) for form in stitches.stitches(text, language)]
         if language == "de":
             found += [ShortForm(*form) for form in adverts.inches_in_german(text)]
         found += _typed_dashes(text)

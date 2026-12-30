@@ -377,6 +377,12 @@ WORDS: dict[str, CitationWords] = {
         articles=frozenset(["the", "a", "an"]),
         periods=frozenset((
             "summer", "spring", "fall", "autumn", "winter", "semester", "term", "quarter",
+            # what is built, opened or released: "(Built 1998)" (#3080); no word that is a
+            # surname too, as "Born" and "Bond"
+            "built", "rebuilt", "renovated", "restored", "refurbished", "completed", "opened",
+            "reopened", "closed", "demolished", "founded", "established", "incorporated",
+            "launched", "released", "published", "revised", "updated", "amended", "adopted",
+            "ratified", "elected", "retired", "vintage", "model", "premiere", "edition",
         )),
         pair_words=frozenset(["between", "both", "either"]),
         spans=(("between", "and"), ("from", "to")),
@@ -609,6 +615,18 @@ WORDS: dict[str, CitationWords] = {
             "saison", "spielzeit", "welle", "erhebung", "erhebungswelle", "zensus", "mikrozensus",
             "haushaltsjahr", "geschäftsjahr", "berichtsjahr", "kalenderjahr", "schuljahr",
             "studienjahr",
+            # what is built, opened or released: "(Baujahr 2010)" (#3080); no word that is a
+            # surname too, as "Wahl" and "Weihe"
+            "baujahr", "modelljahr", "erstzulassung", "neubau", "umbau", "anbau", "wiederaufbau",
+            "ausbau", "abriss", "fertigstellung", "inbetriebnahme", "stilllegung", "einweihung",
+            "eröffnung", "wiedereröffnung", "schließung", "sanierung", "renovierung",
+            "modernisierung", "restaurierung", "erweiterung", "gründung", "gründungsjahr",
+            "auflösung", "übernahme", "einführung", "markteinführung", "erscheinungsjahr",
+            "erstausgabe", "neuauflage", "veröffentlichung", "erstveröffentlichung", "kinostart",
+            "erstausstrahlung", "uraufführung", "premiere", "verfilmung", "erstflug",
+            "stapellauf", "abitur", "promotion", "habilitation", "staatsexamen", "approbation",
+            "amtsantritt", "beitritt", "geburtsjahr", "todesjahr", "erstbeschreibung",
+            "erstbesteigung", "novellierung", "inkrafttreten",
         )),
         pair_words=frozenset(["zwischen", "beide", "beiden", "sowohl", "entweder"]),
         spans=(("zwischen", "und"), ("von", "bis")),
