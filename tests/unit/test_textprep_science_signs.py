@@ -1,8 +1,7 @@
 """Signs of methods and results sections (#3047), beside the regression cases."""
 
-import time
-
 import pytest
+from linear_time import assert_linear
 
 from sci2audio.core import BlockKind
 from sci2audio.testing import make_document, rebuilt_from_script
@@ -88,11 +87,4 @@ def test_a_unit_beside_these_signs_keeps_its_reading(printed: str, spoken: str) 
     ["chr1:1,000-", "x^0.5 ", "1h 5m ", "2\u00b0 and ", "yields fell ", "A>C ", "mc\u00b2 "],
 )
 def test_a_long_run_of_these_signs_takes_linear_time(piece: str) -> None:
-    def seconds(count: int) -> float:
-        start = time.perf_counter()
-        runs(piece * count, "en")
-        return time.perf_counter() - start
-
-    seconds(10)
-    short = min(seconds(1000) for _ in range(3))
-    assert seconds(4000) < 8 * short + 0.1
+    assert_linear(lambda text: runs(text, "en"), lambda n: piece * n, 8_000)

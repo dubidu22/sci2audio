@@ -1,9 +1,9 @@
 """A power whose raise only its run shows, after a letter, a bracket or a bar (#3060)."""
 
 import re
-import time
 
 import pytest
+from linear_time import assert_linear
 
 from sci2audio.core import BlockKind, Document
 from sci2audio.testing import make_document, rebuilt_from_script
@@ -115,16 +115,11 @@ def test_a_typed_power_after_a_bracket_is_read(printed: str, spoken: str) -> Non
 
 @pytest.mark.parametrize("piece", ["(x + ", "|N", "2x\u00b3 ", "(((", "|x|\u00b2"])
 def test_the_rules_take_time_in_step_with_the_length(piece: str) -> None:
-    def seconds(length: int) -> float:
-        text = piece * (length // len(piece)) + ")\u00b2"
-        best = float("inf")
-        for _ in range(3):
-            start = time.perf_counter()
-            list(closed_powers(text))
-            best = min(best, time.perf_counter() - start)
-        return best
-
-    assert seconds(40_000) < 0.02 + 8 * seconds(10_000)
+    assert_linear(
+        lambda text: list(closed_powers(text)),
+        lambda n: piece * (n // len(piece)) + ")\u00b2",
+        80_000,
+    )
 
 
 @pytest.mark.parametrize(

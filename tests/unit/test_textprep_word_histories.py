@@ -1,8 +1,7 @@
 """Word histories, months of a year, rows and short forms of law and wards (#3049)."""
 
-import time
-
 import pytest
+from linear_time import assert_linear
 
 from sci2audio.core import BlockKind
 from sci2audio.testing import make_document, rebuilt_from_script
@@ -96,11 +95,4 @@ def test_a_neighbour_stays_as_printed(printed: str, language: str) -> None:
     "piece", ["*wer > ", "04/2020\u2013", "P1\u2013P9 ", "Ps 23 ", "s 2(1) ", "700ff. "]
 )
 def test_a_long_run_of_these_forms_takes_linear_time(piece: str) -> None:
-    def seconds(count: int) -> float:
-        start = time.perf_counter()
-        runs(piece * count, "en")
-        return time.perf_counter() - start
-
-    seconds(10)
-    short = min(seconds(500) for _ in range(3))
-    assert seconds(2000) < 8 * short + 0.1
+    assert_linear(lambda text: runs(text, "en"), lambda n: piece * n, 4_000)

@@ -1,9 +1,9 @@
 """Courts, kitchens, matches, clinics and journeys (#3059), beside the regression cases."""
 
-import time
 from collections.abc import Callable
 
 import pytest
+from linear_time import assert_linear
 
 from sci2audio.core import BlockKind
 from sci2audio.testing import make_document, rebuilt_from_script
@@ -81,13 +81,4 @@ def test_a_german_form_is_read(printed: str, spoken: str) -> None:
 def test_the_rules_take_time_in_step_with_the_length(
     rule: Callable[[str], object], piece: str
 ) -> None:
-    def seconds(length: int) -> float:
-        text = piece * (length // len(piece))
-        best = float("inf")
-        for _ in range(3):
-            start = time.perf_counter()
-            rule(text)
-            best = min(best, time.perf_counter() - start)
-        return best
-
-    assert seconds(40_000) < 0.02 + 8 * seconds(10_000)
+    assert_linear(rule, lambda n: piece * (n // len(piece)), 80_000)

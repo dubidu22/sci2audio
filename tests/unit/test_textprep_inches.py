@@ -1,8 +1,7 @@
 """Inches with a fraction, German inches and arcseconds (#3058, #3056)."""
 
-import time
-
 import pytest
+from linear_time import assert_linear
 
 from sci2audio.core import BlockKind
 from sci2audio.testing import make_document, rebuilt_from_script
@@ -65,13 +64,6 @@ def test_an_english_inch_is_said(printed: str, spoken: str) -> None:
 
 @pytest.mark.parametrize("piece", ['Rad 24" x 36" ', '"Rad 5 ', "Rad 24\u2033 x "])
 def test_long_runs_of_inch_signs_take_time_in_step_with_the_length(piece: str) -> None:
-    def seconds(length: int) -> float:
-        text = piece * (length // len(piece))
-        best = float("inf")
-        for _ in range(3):
-            start = time.perf_counter()
-            list(inches_in_german(text))
-            best = min(best, time.perf_counter() - start)
-        return best
-
-    assert seconds(40_000) < 0.02 + 8 * seconds(10_000)
+    assert_linear(
+        lambda text: list(inches_in_german(text)), lambda n: piece * (n // len(piece)), 80_000
+    )
