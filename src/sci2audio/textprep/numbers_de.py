@@ -119,6 +119,7 @@ from sci2audio.textprep.notation import (
     unit_starts_at,
     verse_candidates,
 )
+from sci2audio.textprep.paired_amounts import paired_amounts
 from sci2audio.textprep.plain_maths import typed_powers
 from sci2audio.textprep.prices_de import prices_de
 from sci2audio.textprep.readings import (
@@ -3183,6 +3184,7 @@ def find_numbers_de(
             *dash_minuses(text),
             *list_dots(text, "de"),
             *lab_amounts(text, "de"),
+            *paired_amounts(text, "de"),
             *part_numbers(text, "de"),
             *amounts_before_de(text),
             *_quarters(text),

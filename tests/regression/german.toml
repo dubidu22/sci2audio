@@ -15631,3 +15631,24 @@ blocks = [
 expected = [
     "Man nimmt n durch 2 aufgerundet oder x abgerundet Punkte.",
 ]
+
+[[case]]
+id = "de-datenblaetter"
+audit = 0
+issue = 3052
+language = "de"
+goal = "Raten, Preise und Mengenpaare aus Datenblättern werden gesagt (#3052)"
+blocks = [
+    { kind = "paragraph", text = "Das Auto braucht 15 kWh/100 km und kostet 5 €/Nutzer/Monat." },
+    { kind = "paragraph", text = "Mit 8 Kernen, 8 Kerne/16 Threads, 8GB/256GB und 5V/2A." },
+    { kind = "paragraph", text = "Eine 24-MP-Kamera mit 24 MP und ein Widerstand mit 1/4 W." },
+    { kind = "paragraph", text = "Er leistet 3 kW/Einheit und ist 2x–3x schneller." },
+    { kind = "paragraph", text = "Schritt 3: x ← x + 1." },
+]
+expected = [
+    "Das Auto braucht 15 Kilowattstunden pro 100 Kilometer und kostet 5 Euro pro Nutzer pro Monat.",
+    "Mit 8 Kernen, 8 Kerne, 16 Threads, 8 Gigabyte, 256 Gigabyte und 5 Volt, 2 Ampere.",
+    "Eine 24-Megapixel-Kamera mit 24 Megapixel und ein Widerstand mit einem Viertel Watt.",
+    "Er leistet 3 Kilowatt pro Einheit und ist 2 bis 3 mal schneller.",
+    "Schritt 3: x wird zu x + 1.",
+]

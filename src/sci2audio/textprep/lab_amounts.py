@@ -185,7 +185,10 @@ _POINT_TIME = re.compile(
 
 # "230 V/50 Hz", "7.5 L/100 km"
 _MAINS = re.compile(r"(?<=\d[ \u00a0]V)(?P<all>/(?P<n>[56]0)[ \u00a0]?Hz)(?!\w)")
-_USED_UP = re.compile(r"(?<=\d[ \u00a0](?:l|L))(?P<all>/100[ \u00a0]?km)(?![\w/])")
+_USED_UP = re.compile(
+    r"(?:(?<=\d[ \u00a0][lL])|(?<=\d[ \u00a0]kWh))"
+    r"(?P<all>[ \u00a0]?/[ \u00a0]?100[ \u00a0]?km)(?![\w/])"
+)
 # "25 \u00b0C/60% RH" (#2835)
 _AT_HUMIDITY = re.compile(
     r"(?<=\u00b0C)(?P<all>[ \u00a0]?/[ \u00a0]?(?P<n>\d\d?)[ \u00a0]?%)"

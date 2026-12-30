@@ -38,7 +38,7 @@ _PRINTED = (
     "µl", "μl", "min", "kV", "mV",
 )  # fmt: skip
 _INCHES = (16, 32, 64)  # "3/16 inch", while "5/15 mL" is a pair
-_LETTERS = "mghsLlV"  # a unit of one letter may be a variable, so more is asked around it
+_LETTERS = "mghsLlVW"  # a unit of one letter may be a variable, so more is asked around it
 _PER = ("kg", "mL", "ml", "L", "l", "min", "h", "g", "day", "d", "Tag")
 # what a cook measures by the cup: "1/2 c. sugar", "2 c. flour"
 IN_A_BOWL = (
@@ -50,7 +50,7 @@ IN_A_BOWL = (
 _WORDS = {
     "en": r"inch|acre|(?<=-)in\.(?=\s[a-z])|hour|mile|minute|second|litre|liter|metre|meter"
     r"|pound|ounce|foot|cup|teaspoon|tablespoon|tsp\.?|tbsp\.?"
-    r"|in\.(?=\s(?:dia|diam|thick|long|wide|high|deep|tall)(?!\w))"
+    r"|in\.(?=\sto\s\d|\)|\s(?:dia|diam|thick|long|wide|high|deep|tall)(?!\w))"
     rf"|[cC]\.{IN_A_BOWL}",
     "de": r"Stunden?|Std\.(?=\s[a-z\u00e4\u00f6\u00fc])|Liter|Meter|Tage?|Jahre?|Kilogramm"
     "|Tasse|Flasche|Packung|Dose|Zwiebel|Zitrone|Gurke|Glas|Pfund|Becher|Apfel|Bund|Teel\u00f6ffel|Essl\u00f6ffel|TL|EL",
@@ -224,6 +224,12 @@ def fractions_in_compounds(text: str) -> Iterator[Candidate]:
             yield Candidate(*match.span(), said, f'"{match[0]}" read as "{said}"')
     for match in _PERCENT_IGE.finditer(text):
         yield Candidate(*match.span(), "-prozent", f'"{match[0].strip()}" read as "prozent"')
+
+
+def before_a_noun(text: str, start: int, end: int) -> bool:
+    """True where the amount stands between an article and its noun: "a 1/2 mm gap"."""
+    article = _ARTICLE.search(text, max(0, start - 8), start)
+    return article is not None and _NOUN_AFTER.match(text, end) is not None
 
 
 def _unit(printed: str, listed: UnitList) -> Unit | None:

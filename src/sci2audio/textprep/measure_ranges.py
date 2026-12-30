@@ -52,6 +52,13 @@ def _between(first: str, second: str, after: str = _END) -> re.Pattern[str]:
     )
 
 
+# "2x\u20133x" is "2 to 3 times", but "3x-5x = 4" is algebra (#3052)
+_TIMES_OVER = re.compile(
+    rf"{_START}(?<!-)(?P<a>\d{{1,3}}(?:[.,]\d)?)[x\u00d7][\u2013\u2012-]"
+    r"(?P<b>\d{1,3}(?:[.,]\d)?)[x\u00d7](?![\w^]|\s?[=+*/\u2212<>-]"
+    r"|\s(?:equals|plus|minus|times|less\sthan|greater\sthan|gleich|mal|kleiner|gr\u00f6\u00dfer)(?!\w))"
+)
+_EQUATION = re.compile(r"(?:[=+*\u2212<>]|\b(?:equals|plus|minus|times|than|gleich|mal|als))\s?\Z")
 _RANGES = (
     _between(f"(?P<unit>{_SAME})", "(?P=unit)"),
     _between(f"(?P<unit>{_ONE_LETTER})", "(?P=unit)"),
@@ -60,8 +67,20 @@ _RANGES = (
 )
 
 
+def _times_over(text: str, language: str) -> Iterator[Candidate]:
+    for match in _TIMES_OVER.finditer(text):
+        first, second = match["a"], match["b"]
+        before = text[max(0, match.start() - 8) : match.start()]
+        if _value(first) < _value(second) and not _EQUATION.search(before):
+            if language == "de":
+                first, second = (n.replace(",", " Komma ") for n in (first, second))
+            words = f"{first} {_WORD[language]} {second} {'mal' if language == 'de' else 'times'}"
+            yield Candidate(*match.span(), words, f'range "{match[0]}" read as "{words}"')
+
+
 def measure_ranges(text: str, language: str) -> Iterator[Candidate]:
     """Each dash between two measures of one kind, read "to" or "bis"."""
+    yield from _times_over(text, language)
     seen: set[int] = set()
     for pattern in (_MONEY, *_RANGES):
         at = 0

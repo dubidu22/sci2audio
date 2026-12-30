@@ -74,6 +74,8 @@ _OFTEN = (
     r"|improvements?|speed-?ups?)(?!\w))"
 )
 _EACH = r"(?:hour|day|night|week|month|year)(?!\w)"
+_A_PRICE = r"(?:[$\u00a3\u20ac]\d[\d,.]*|\d\s?\u20ac)"
+_PAID_FOR = r"(?:user|seat|unit|device|copy|licen[cs]e|bag|box|ticket|class|session|core|GB|token)"
 _JE = r"(?:Stunde|Tag|Nacht|Woche|Monat|Jahr)(?!\w)"
 _ONE_SQUARE = {"ft": "foot", "m": "metre", "mi": "mile", "km": "kilometre", "yd": "yard"}
 _COUNTS = ("two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "few", "several")
@@ -374,6 +376,36 @@ def _each_time(language: str) -> Iterator[tuple[re.Pattern[str], str]]:
 
 
 _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
+    # data sheets, benchmarks and price lists (#3052)
+    (re.compile(r"\d[kKM]?\s?(?P<short>reqs?/min)(?!\w)"), "requests per minute"),
+    (re.compile(r"\d[kKM]?\s?(?P<short>reqs?/h)(?!\w)"), "requests per hour"),
+    (re.compile(rf"{_A_PRICE}(?P<short>/)(?={_PAID_FOR}(?!\w))"), " per "),
+    (re.compile(rf"{_A_PRICE}/{_PAID_FOR}(?P<short>/)(?={_EACH})"), " per "),
+    (re.compile(r"\bby\s(?P<short>vol\.)(?=\s[a-z(]|[,;)])"), "volume"),
+    (re.compile(r"\bby\s(?P<short>vol)(?=\.(?:\s*\Z|\s[A-Z]))"), "volume"),
+    (re.compile(r"\bby\s(?P<short>wt\.)(?=\s[a-z(]|[,;)])"), "weight"),
+    (re.compile(r"\bby\s(?P<short>wt)(?=\.(?:\s*\Z|\s[A-Z]))"), "weight"),
+    (
+        re.compile(
+            r"\d(?P<short>\s?MP)(?=\s(?:main\s|front\s|rear\s|full-frame\s)?"
+            r"(?:cameras?|sensors?|images?|photos?|stills?|resolution|files?)(?!\w))"
+        ),
+        " megapixel",
+    ),
+    # a whole number of them may be patients ("12 pts. were seen")
+    (re.compile(r"\d\.\d+\s(?P<short>pts\.)(?=\s[a-z(]|[,;)])"), "points"),
+    (re.compile(r"\d\.\d+\s(?P<short>pts)(?=\.(?:\s*\Z|\s[A-Z]))"), "points"),
+    (re.compile(r"\(1\s(?P<short>in\.)(?=\))"), "inch"),
+    (re.compile(r"\(\d+(?:\.\d+)?\s(?P<short>in\.)(?=\))"), "inches"),
+    (re.compile(r"\bin\.\sto\s1\s(?P<short>in)(?=\.(?:\s*\Z|\s[A-Z]))"), "inch"),
+    # a whole number may end its sentence with the word "in" ("He put 5 in. Pipes were laid.")
+    (
+        re.compile(
+            r"(?:\bin\.\sto\s\d+|(?<![\w.,/-])\d{1,3}\.\d+)\s(?P<short>in)(?=\.(?:\s*\Z|\s[A-Z]))"
+        ),
+        "inches",
+    ),
+    (re.compile(r"(?<![\w.,/-])\d{1,3}(?:\.\d+)?\s(?P<short>in\.)(?=\sto\s\d)"), "inches"),
     # law, classics, linguistics and economics (#3049)
     (
         re.compile(
@@ -2369,6 +2401,25 @@ _OF_A_MAN = (
 )
 _WHO_PRINTS = "(?:Wissensch|Akadem|Univers|Autor|Buch|Kunst|Zeitschr|Nation)"
 _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
+    # Datenbl\u00e4tter und Preislisten (#3052)
+    (
+        re.compile(r"\d\s?(?:\u20ac|Euro)(?P<short>/)(?=(?:Nutzer|Person|Sitzplatz|Lizenz)(?!\w))"),
+        " pro ",
+    ),
+    (
+        re.compile(
+            rf"\d\s?(?:\u20ac|Euro)/(?:Nutzer|Person|Sitzplatz|Lizenz)(?P<short>/)(?={_JE})"
+        ),
+        " pro ",
+    ),
+    (re.compile(r"\d-(?P<short>MP)(?=-[A-Z\u00c4\u00d6\u00dc][a-z])"), "Megapixel"),
+    (
+        re.compile(
+            r"\b(?:[Kk]amera|[Ss]ensor|[Ff]oto|[Aa]ufl\u00f6sung|[Bb]ild)[^.!?]{0,60}?\d(?P<short>\s?MP)(?![\w-])"
+        ),
+        " Megapixel",
+    ),
+    (re.compile(r"\d(?P<short>\s?MP)(?=\s(?:Aufl\u00f6sung|Kamera))"), " Megapixel"),
     # clinic, history and interviews (#3049)
     (
         re.compile(

@@ -17265,7 +17265,7 @@ expected = [
     "Tickets cost $5 to $10 each, and 2.5% to 3.5% of buyers paid €1.5 million to €2 million.",
     "Use 5 kilograms to 10 kilograms at 20 degrees Celsius to 25 degrees Celsius, a film 5 micrometres to 10 micrometres thick, 10 degrees to 20 degrees north.",
     "Open 8 am to 6 pm, or 8:00 am to 5:00 pm; it takes 3 days to 5 days, a rest 30 seconds to 5 minutes.",
-    "It was 1.5 times to 2 times faster with 5 thousand to 10 thousand samples at minus 5 degrees Celsius to 10 degrees Celsius.",
+    "It was 1.5 to 2 times faster with 5 thousand to 10 thousand samples at minus 5 degrees Celsius to 10 degrees Celsius.",
 ]
 
 [[case]]
@@ -17547,4 +17547,70 @@ blocks = [
 ]
 expected = [
     "Take n over 2 rounded up or n over 2 rounded down points.",
+]
+
+[[case]]
+id = "en-a-version-after-a-comparison"
+audit = 0
+issue = 3052
+language = "en"
+goal = "The parts of a version are whole numbers after a comparison sign too (#3052)"
+blocks = [
+    { kind = "paragraph", text = "It needs Python ≥3.10, numpy>=1.20 and PyTorch 2.10, and x ≥ 3.10." },
+]
+expected = [
+    "It needs Python greater than or equal to 3 point 10, numpy greater than or equal to 1 point 20 and PyTorch 2 point 10, and x greater than or equal to 3 point 1 0.",
+]
+
+[[case]]
+id = "en-rates-and-prices-per-something"
+audit = 0
+issue = 3052
+language = "en"
+goal = "Rates of benchmarks and prices per user are said (#3052)"
+blocks = [
+    { kind = "paragraph", text = "It serves 100k docs/s, or 500 req/min, at 10 ms/request." },
+    { kind = "paragraph", text = "It costs $5/user/month, 5 €/user, 3 kW/unit and 20 kg/bag." },
+    { kind = "paragraph", text = "The car uses 15.1 kWh/100 km on 10% by vol. ethanol." },
+]
+expected = [
+    "It serves 100 thousand docs per second, or 500 requests per minute, at 10 milliseconds per request.",
+    "It costs $5 per user per month, 5 € per user, 3 kilowatts per unit and 20 kilograms per bag.",
+    "The car uses 15.1 kilowatt hours per 100 kilometres on 10% by volume ethanol.",
+]
+
+[[case]]
+id = "en-two-amounts-over-a-slash"
+audit = 0
+issue = 3052
+language = "en"
+goal = "Two amounts of different kinds over a slash are said one after the other (#3052)"
+blocks = [
+    { kind = "paragraph", text = "The chip has 8 cores/16 threads and 16GB/512GB, at 3.2 GHz/4 cores." },
+    { kind = "paragraph", text = "A 5V/2A supply and 350 hp/400 lb-ft of torque." },
+]
+expected = [
+    "The chip has 8 cores, 16 threads and 16 gigabytes, 512 gigabytes, at 3.2 gigahertz, 4 cores.",
+    "A 5 volt, 2 ampere supply and 350 horsepower, 400 pound-feet of torque.",
+]
+
+[[case]]
+id = "en-watts-megapixels-and-inches"
+audit = 0
+issue = 3052
+language = "en"
+goal = "Fractions of a watt, megapixels, points and inches at the end of a sentence are said (#3052)"
+blocks = [
+    { kind = "paragraph", text = "Use a 1/4 W resistor and a 24.2 MP camera with 12 MP sensors." },
+    { kind = "paragraph", text = "The gap was 0.5 in. It grew from 1/2 in. to 1 in." },
+    { kind = "paragraph", text = "The index rose 2.3 pts. to 34.1 and 12 pts. were seen." },
+    { kind = "paragraph", text = "It is 3x-5x in all, or 2x–3x." },
+    { kind = "paragraph", text = "Step 3: x ← x + 1." },
+]
+expected = [
+    "Use a quarter watt resistor and a 24.2 megapixel camera with 12 megapixel sensors.",
+    "The gap was 0.5 inches. It grew from half an inch to 1 inch.",
+    "The index rose 2.3 points to 34.1 and 12 pts. were seen.",
+    "It is 3 to 5 times in all, or 2 to 3 times.",
+    "Step 3: x becomes x + 1.",
 ]

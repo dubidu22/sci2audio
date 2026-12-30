@@ -126,6 +126,7 @@ from sci2audio.textprep.numbers_de import (
     unsaid_unit_powers,
     x_read_after,
 )
+from sci2audio.textprep.paired_amounts import paired_amounts
 from sci2audio.textprep.plain_maths import typed_powers
 from sci2audio.textprep.readings import (
     BlockView,
@@ -268,6 +269,14 @@ _STRUCTURAL = frozenset(
 _SOFTWARE = frozenset(
     {"Python", "MATLAB", "Matlab", "Stata", "SPSS", "SAS", "Julia", "Java", "Perl", "Ruby"}
     | {"PHP", "Mplus", "JASP", "jamovi", "Octave", "Mathematica", "Ubuntu", "macOS"}
+    | {"NumPy", "numpy", "SciPy", "scipy", "pandas", "PyTorch", "torch", "TensorFlow"}
+    | {"tensorflow", "Django", "CUDA", "CMake", "GCC", "gcc", "Android", "iOS", "PostgreSQL"}
+    | {"MySQL", "SQLite", "Kubernetes", "Docker", "Scala", "Kotlin", "Rust", "Clang"}
+)
+# "Python ≥3.10", "numpy>=1.20" (#3052)
+_SOFTWARE_COMPARED = re.compile(
+    r"(?<![\w.])(?P<word>[^\W\d_][\w.]*)\s?(?:[<>~=!]=|[<>=\u2264\u2265])\s?"
+    r"(?:\d[\d.]*,\s?(?:[<>~=!]=|[<>=\u2264\u2265])\s?)?\Z"
 )
 _LONGEST_LIST = 8  # numbers looked back over, so a long list stays quick
 
@@ -704,6 +713,7 @@ def find_numbers(
                 *per_body_surface(text, language),
                 *rates_by_area(text, language),
                 *lab_amounts(text, "en"),
+                *paired_amounts(text, "en"),
                 *short_amounts_en(text),
                 *verse_candidates(text, "en"),
                 *decimal_scores(text, "en"),
@@ -1760,6 +1770,9 @@ def _labelled(text: str, start: int, joins: frozenset[tuple[int, int]]) -> bool:
         listed = _LISTED_AFTER.search(text, max(0, start - WINDOW), start)
         if listed is None:
             word = _LABEL_WORD.search(text, max(0, start - WINDOW), start)
+            if word is None:
+                word = _SOFTWARE_COMPARED.search(text, max(0, start - WINDOW), start)
+                return word is not None and word["word"] in _SOFTWARE
             return word is not None and (
                 word["word"] in _SOFTWARE or word["word"].lower() in _structural_labels()
             )

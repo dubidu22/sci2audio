@@ -25,6 +25,7 @@ _WORDS = {
         "from": " from ",
         "into": " to ",
         "maps": " maps to ",
+        "becomes": " becomes ",
         "limit": "the limit as {0} goes to {1} of ",
         "integral": "the integral from {0} to {1} of ",
         "over": "the {0} over {1} of ",
@@ -52,6 +53,7 @@ _WORDS = {
         "from": " von ",
         "into": " nach ",
         "maps": " wird abgebildet auf ",
+        "becomes": " wird zu ",
         "limit": "Limes f\u00fcr {0} gegen {1} von ",
         "integral": "Integral von {0} bis {1} \u00fcber ",
         "over": "{0} \u00fcber {1} von ",
@@ -138,6 +140,11 @@ _MAP = re.compile(
 )
 # PDF fonts give the arrow with a foot as "7" and "\u2192"
 _MAPS_TO = re.compile(r"(?<=[\w)])(?P<arrow>\s7\u2192\s?)(?=\w)")
+# an algorithm's step, "x \u2190 x + 1", "S \u2190 0"; "A \u2190 B" may be a reaction (#3052)
+_BECOMES = re.compile(
+    rf"(?<![\w.])(?P<name>[A-Za-z{_GREEK}][\w{_LOW}\u2032]{{0,2}})(?P<arrow>\s?\u2190\s?)"
+    r"(?=(?P=name)(?!\w)|[01\u2205]\s?(?:[.,;)]|\Z))"
+)
 _LIMIT = r"\{{(?P<{0}b>[^{{}}]{{1,8}})\}}|(?P<{0}w>[\w\u221e])"
 _INTEGRAL = re.compile(
     rf"\u222b(?:(?P<low>[{_LOW}]+)(?P<high>[{_HIGH}]+)|_(?:{_LIMIT.format('a')})\^(?:{_LIMIT.format('b')}))\s?"
@@ -186,6 +193,9 @@ def _read(text: str, language: str) -> Iterator[ShortForm]:
             yield ShortForm(*match.span("arrow"), words["into"])
         for match in _MAPS_TO.finditer(text):
             yield ShortForm(*match.span("arrow"), words["maps"])
+    if "\u2190" in text:
+        for match in _BECOMES.finditer(text):
+            yield ShortForm(*match.span("arrow"), words["becomes"])
     for match in _SUM.finditer(text):
         kind = words["sum" if match["sign"] in "\u2211\u03a3" else "product"]
         index = _LOWERED[match["index"]]
