@@ -22,6 +22,7 @@ _FORMULA = re.compile(
     r"(?![a-zA-Z_@\\]|\d|\.(?:\w|\d)|\()"
 )
 _LETTERS = re.compile(r"[A-Za-z]{2,}")
+_NAME_BEFORE = re.compile(r"(?<![a-zA-Z])(?P<name>[A-Z][a-zA-Z]+)-\Z")
 _VOWEL = re.compile(r"[aeiouAEIOU]")
 # names and short forms said as words, and "SARS-CoV-2"
 _SAID = frozenset(
@@ -102,6 +103,10 @@ def spelled_formulas(text: str) -> Iterator[tuple[int, int, str]]:
         name = match[0]
         # "SAs" and "PCs" are plurals of capitals
         if name in _SAID or name.removesuffix("s").isupper():
+            continue
+        # the end of a name, "LeGo-BiO"; "GaAs-AlAs" and "n-GaAs" are of formulas
+        first = _NAME_BEFORE.search(text, max(0, match.start() - 24), match.start())
+        if first and name.isalpha() and not _FORMULA.fullmatch(first["name"]):
             continue
         for run in _LETTERS.finditer(text, *match.span()):
             # "HCl" and "MgCl2" are spelled as they stand
