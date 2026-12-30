@@ -26,9 +26,10 @@ from sci2audio.textprep import (
 from sci2audio.textprep.chemistry import sexes, spelled_formulas
 from sci2audio.textprep.declension import declined
 from sci2audio.textprep.fraction_units import IN_A_BOWL
-from sci2audio.textprep.notation import roman_value
+from sci2audio.textprep.notation import plain_letters, roman_value
 from sci2audio.textprep.printed_ways import printed_ways, without_spaces
 from sci2audio.textprep.quantities_de import quantities_de
+from sci2audio.textprep.typed_minus import typed_minus
 from sci2audio.textprep.verses import verses
 from sci2audio.textprep.wordlists import units
 
@@ -5914,6 +5915,7 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
         found += _hyphens_read_to(text, language)
         found += [ShortForm(*form) for form in laboratories.of_a_field(text, language)]
         found += [ShortForm(*form) for form in stitches.stitches(text, language)]
+        found += [ShortForm(*form) for form in typed_minus(plain_letters(text))]
         if language == "de":
             found += [ShortForm(*form) for form in adverts.inches_in_german(text)]
         found += _typed_dashes(text)

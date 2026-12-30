@@ -1445,6 +1445,11 @@ def _source_page(language: str, range_to: str) -> re.Pattern[str]:
     return re.compile(rf"(?<![\w.,])(?P<source>\d+),\s+(?i:{page}|{pages}(?:\s+\d+\s+{to})?)\s+\Z")
 
 
+# a minus typed as a hyphen is read before the units step: `typed_minus`
+_MINUS_AFTER = re.compile(r" minus (?:\d|[a-zA-Z](?!\w)|\()")
+_MINUS_BEFORE = re.compile(r"(?:[\d)\]]|(?<!\w)[a-zA-Z]) minus \Z")
+
+
 @cache
 def _minus_said_en() -> re.Pattern[str]:
     minus = re.escape(words_of("numbers", "en").signs["\u2212"])
@@ -2636,6 +2641,8 @@ def _in_algebra(
         _minus_said_after_en().match(text, past) or _compared_after_en().match(text, past)
     ):
         return True  # "3x minus 2", "3x greater than y": the readings of signs after "3x"
+    if _MINUS_AFTER.match(text, past) or _MINUS_BEFORE.search(text, max(0, start - 12), start):
+        return True  # "2x - 3 = 0" is "2x minus 3 gleich 0" to a second run (#3105)
     before = head[-1:]
     before_at = max(0, start - len(times) - 3) + len(head) - 1
     ahead = text[past : past + 3]

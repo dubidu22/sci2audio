@@ -16621,3 +16621,44 @@ expected = [
     "2 Maschen rechts, 2 Maschen links, 2 Maschen rechts zusammenstricken, ab * wiederholen.",
     "3 Luftmaschen, eine feste Masche in die zweite Masche, 2 Stäbchen, eine Kettmasche.",
 ]
+
+[[case]]
+id = "de-ein-minus-als-bindestrich"
+audit = 0
+issue = 3105
+language = "de"
+goal = "Ein Bindestrich oder Gedankenstrich zwischen den Gliedern einer Formel ist ein Minus, das die Stimme weglässt; ein Bereich, ein Gedankenstrich und ein zusammengesetztes Wort behalten ihren Strich"
+blocks = [
+    { kind = "paragraph", text = "Wir setzen y = a - b ein." },
+    { kind = "paragraph", text = "Wir nehmen (x - y)^2 hier." },
+    { kind = "paragraph", text = "Es gibt n - 1 Freiheitsgrade." },
+    { kind = "paragraph", text = "Es gibt n-1 Freiheitsgrade." },
+    { kind = "paragraph", text = "Die Power ist 1 - β im Test." },
+    { kind = "paragraph", text = "Wir nehmen (x-y)/2 hier." },
+    { kind = "paragraph", text = "Die Summe a - b + c ist ungerade." },
+    { kind = "paragraph", text = "Der Abstand f(x) - g(x) sinkt." },
+    { kind = "paragraph", text = "Wir lösen 2x - 3 = 0 jetzt." },
+    { kind = "paragraph", text = "Hier gilt y = -x immer." },
+    { kind = "paragraph", text = "Die Spuren A - B sind leer." },
+    { kind = "paragraph", text = "Die x-y-Ebene ist flach." },
+    { kind = "paragraph", text = "Vitamin D - ein Überblick." },
+    { kind = "paragraph", text = "Die Tafeln (a-c) zeigen es." },
+    { kind = "paragraph", text = "Er übt 2x - 3x pro Woche." },
+]
+expected = [
+    "Wir setzen y gleich a minus b ein.",
+    "Wir nehmen (x minus y) Quadrat hier.",
+    "Es gibt n minus 1 Freiheitsgrade.",
+    "Es gibt n minus 1 Freiheitsgrade.",
+    "Die Power ist 1 minus β im Test.",
+    "Wir nehmen (x minus y) durch 2 hier.",
+    "Die Summe a minus b + c ist ungerade.",
+    "Der Abstand f(x) minus g(x) sinkt.",
+    "Wir lösen 2x minus 3 gleich 0 jetzt.",
+    "Hier gilt y gleich minus x immer.",
+    "Die Spuren A - B sind leer.",
+    "Die x-y-Ebene ist flach.",
+    "Vitamin D - ein Überblick.",
+    "Die Tafeln (a-c) zeigen es.",
+    "Er übt 2x - 3x pro Woche.",
+]
