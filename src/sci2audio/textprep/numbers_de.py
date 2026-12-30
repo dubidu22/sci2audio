@@ -137,6 +137,7 @@ from sci2audio.textprep.readings import (
 )
 from sci2audio.textprep.rulers import rulers_de
 from sci2audio.textprep.slash_pairs import decimal_scores, pair_unit_de
+from sci2audio.textprep.tongues import bearings_de
 from sci2audio.textprep.wording import wording_for
 from sci2audio.textprep.wordlists import abbreviations, opens_sentence, units
 
@@ -3226,6 +3227,7 @@ def find_numbers_de(
             *part_numbers(text, "de"),
             *amounts_before_de(text),
             *amounts_of_a_day(text, "de"),
+            *bearings_de(text),
             *_quarters(text),
             *e_numbers(text, "de", "mal", "hoch", "bis"),
             *dates,

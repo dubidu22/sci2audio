@@ -17448,7 +17448,7 @@ blocks = [
 ]
 expected = [
     "Under section 2(1) of the Act and regulation 5, see Smith v. Jones (9th Circuit 1997), at 455 note 12.",
-    "PIE *ph₂tḗr becomes Latin pater, English father; but x greater than y.",
+    "Proto-Indo-European *ph₂tḗr becomes Latin pater, English father; but x greater than y.",
     "She laughed (line 112), see Virgil, Aeneid 4, 700 and following and Psalm 23 with 1 Corinthians 13, 4.",
     "He flourished 350 BC at a site, elevation 1,200 feet.",
 ]
@@ -17890,4 +17890,62 @@ blocks = [
 ]
 expected = [
     "The fever fell after about 5 hours and rose after about 30 seconds.",
+]
+
+[[case]]
+id = "word-histories-rocks-and-philosophers"
+audit = 0
+issue = 3062
+language = "en"
+goal = "short forms of word histories, grammars, rocks and philosophers are read in words"
+blocks = [
+    { kind = "paragraph", text = "The Fm. (Upper Cret., ca. 90–85 Ma) consists of f.-gr. ss. and sh." },
+    { kind = "paragraph", text = "Strike N45°E, dip 30° SE; the fault cuts the U. Jurassic lst." },
+    { kind = "paragraph", text = "Core 12, 34.5–36.0 m: med. gy. siltst., slightly calc." },
+    { kind = "paragraph", text = "PIE *ph₂tḗr > Lat. pater, Goth. fadar, OE fæder 'father'." },
+    { kind = "paragraph", text = "The verb (3sg. pres. ind.) takes an acc. obj. and a dat. of interest." },
+    { kind = "paragraph", text = "The vowel [æ] is raised to /ɛ/ before /ŋ/ in AmE but not BrE." },
+    { kind = "paragraph", text = "Aristotle, Metaph. Γ.3, 1005b19–20; Plato, Rep. 514a–520a." },
+    { kind = "paragraph", text = "Kant, KrV A51/B75; Hegel, PhG §20." },
+]
+expected = [
+    "The Formation (Upper Cretaceous, circa 90 to 85 million years) consists of fine-grained sandstone and shale.",
+    "Strike north 45 degrees east, dip 30 degrees southeast; the fault cuts the Upper Jurassic limestone.",
+    "Core 12, 34.5 to 36.0 metres: med. gy. siltstone, slightly calc.",
+    "Proto-Indo-European *ph₂tḗr becomes Latin pater, Gothic fadar, Old English fæder 'father'.",
+    "The verb (third person singular present indicative) takes an accusative object and a dative of interest.",
+    "The vowel [æ] is raised to /ɛ/ before /ŋ/ in American English but not British English.",
+    "Aristotle, Metaphysics Γ.3, 1005b19 to 20; Plato, Republic 514a to 520a.",
+    "Kant, Critique of Pure Reason A51/B75; Hegel, Phenomenology of Spirit §20.",
+]
+
+[[case]]
+id = "schools-and-small-print"
+audit = 0
+issue = 3062
+language = "en"
+goal = "short forms of schools, tickets, knitting and labels are read in words"
+blocks = [
+    { kind = "paragraph", text = "Per serving (30 g): 120 kcal, 3 g fat (1 g sat.), 0.2 g salt, 5% DV." },
+    { kind = "paragraph", text = "The hw. is due Wed., Oct. 5 @ 11:59 pm." },
+    { kind = "paragraph", text = "K1, p2tog, rep. from * to end (24 sts.)." },
+    { kind = "paragraph", text = "Cast on 40 sts. w/ 4 mm needles; work in st. st. for 10 cm." },
+    { kind = "paragraph", text = "Torque to 25 N·m (18 ft·lbf); use Gr. 8.8 bolts, M10×1.5." },
+    { kind = "paragraph", text = "The ship (LOA 120 m, beam 18 m, 5,200 GT) left at 0600Z." },
+    { kind = "paragraph", text = "The bill (H.R. 1234, 117th Cong.) passed 218–212 on 5/4/2023." },
+    { kind = "paragraph", text = "The museum (est. 1870; adm. $12, srs. $8, under 12 free) is open daily." },
+    { kind = "paragraph", text = "Q. 12: If x = 3, what is y? A: 7. (2 pts.)" },
+    { kind = "paragraph", text = "The boiling pt. is 78.4 °C at 1 atm.; mp. −114 °C." },
+]
+expected = [
+    "Per serving (30 grams): 120 kilocalories, 3 grams fat (1 gram saturated), 0.2 grams salt, 5% of the daily value.",
+    "The homework is due Wednesday, October 5 at 11:59 pm.",
+    "K1, p2tog, repeat from * to end (24 stitches).",
+    "Cast on 40 stitches with 4 millimetre needles; work in stocking stitch for 10 centimetres.",
+    "Torque to 25 newton metres (18 foot-pounds); use grade 8.8 bolts, M10 times 1.5.",
+    "The ship (LOA 120 metres, beam 18 metres, 5,200 GT) left at 0600 Zulu.",
+    "The bill (H.R. 1234, 117th Congress) passed 218 to 212 on 5/4/2023.",
+    "The museum (established 1870; admission $12, seniors $8, under 12 free) is open daily.",
+    "Question 12: If x equals 3, what is y? A: 7. (2 points)",
+    "The boiling point is 78.4 degrees Celsius at 1 atmosphere; melting point minus 114 degrees Celsius.",
 ]

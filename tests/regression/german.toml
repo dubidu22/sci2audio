@@ -15895,3 +15895,75 @@ expected = [
     "Das Fieber sank nach etwa 5 Stunden wieder.",
     "In Phase 1 Abbildung 3 ansehen.",
 ]
+
+[[case]]
+id = "de-wortgeschichten-gesteine-und-philosophen"
+audit = 0
+issue = 3062
+language = "de"
+goal = "Kurzformen von Wortgeschichten, Gesteinen und Philosophen werden gelesen"
+blocks = [
+    { kind = "paragraph", text = "Die Fm. (Oberkreide, ca. 90–85 Ma) besteht aus feink. Sandst. und Tonst." },
+    { kind = "paragraph", text = "Streichen N45°O, Einfallen 30° SO; die Störung schneidet den Ob. Jura." },
+    { kind = "paragraph", text = "Idg. *ph₂tḗr > lat. pater, got. fadar, ahd. fater ‚Vater‘." },
+    { kind = "paragraph", text = "Das Verb (3. Pers. Sg. Präs. Ind.) verlangt ein Akk.-Obj." },
+    { kind = "paragraph", text = "Mhd. wîp > nhd. Weib, vgl. engl. wife." },
+    { kind = "paragraph", text = "Aristoteles, Metaph. Γ 3, 1005b19–20; Platon, Pol. 514a–520a." },
+    { kind = "paragraph", text = "Kant, KrV A51/B75; Hegel, PhG § 20." },
+    { kind = "paragraph", text = "Der Koeff. beträgt −0,7 (Standardf. 0,12), sign. auf dem 1-%-Niveau." },
+]
+expected = [
+    "Die Formation (Oberkreide, zirka 90 bis 85 Millionen Jahre) besteht aus feinkörnigem Sandstein und Tonstein.",
+    "Streichen Nord 45 Grad Ost, Einfallen 30 Grad Südost; die Störung schneidet den Oberen Jura.",
+    "Indogermanisch *ph₂tḗr wird zu lateinisch pater, gotisch fadar, althochdeutsch fater ‚Vater‘.",
+    "Das Verb (dritte Person Singular Präsens Indikativ) verlangt ein Akkusativobjekt.",
+    "Mittelhochdeutsch wîp wird zu neuhochdeutsch Weib, vergleiche englisch wife.",
+    "Aristoteles, Metaphysik Γ 3, 1005b19 bis 20; Platon, Politeia 514a bis 520a.",
+    "Kant, Kritik der reinen Vernunft A51/B75; Hegel, Phänomenologie des Geistes § 20.",
+    "Der Koeffizient beträgt −0 Komma 7 (Standardfehler 0 Komma 1 2), signifikant auf dem Ein-Prozent-Niveau.",
+]
+
+[[case]]
+id = "de-schule-und-kleingedrucktes"
+audit = 0
+issue = 3062
+language = "de"
+goal = "Kurzformen aus Schule, Amt, Anzeige und Beipackzettel werden gelesen"
+blocks = [
+    { kind = "paragraph", text = "Nährwerte je 100 g: 1.550 kJ/370 kcal, Fett 3 g, dav. ges. Fetts. 1 g." },
+    { kind = "paragraph", text = "Schüler der Kl. 9–12 mit Notendurchschn. ≤2,5 (max. 25 TN)." },
+    { kind = "paragraph", text = "2 M re, 2 M li, ab * stets wdh. bis R-Ende (24 M)." },
+    { kind = "paragraph", text = "Pflanzabst. 60 cm, sonn. Standort, pH 6,0–6,5." },
+    { kind = "paragraph", text = "Der Gesetzentw. (BT-Drs. 20/1234) wurde am 5.4.2023 angen." },
+    { kind = "paragraph", text = "Das Museum (gegr. 1870; Eintr. 12 €, erm. 8 €, Ki. bis 12 J. frei) ist tägl. geöffn." },
+    { kind = "paragraph", text = "A 9 Ri. München, Ausf. 12, dann B 2 ca. 3 km bis zum Parkpl." },
+    { kind = "paragraph", text = "Aufg. 12: Wenn x = 3, was ist y? (2 P.)" },
+    { kind = "paragraph", text = "Tab. 3 (Forts.); k. A. = keine Angabe; n. n. = nicht nachgewiesen." },
+    { kind = "paragraph", text = "In den 60er u. 70er Jahren, d. h. ca. 1960–79, stieg der Abs. um das 3-Fache." },
+    { kind = "paragraph", text = "Bek. d. BMI v. 12.3.2020, GMBl S. 123." },
+    { kind = "paragraph", text = "Antragst. ist die Gem. Neustadt, vertr. d. d. Bgm." },
+    { kind = "paragraph", text = "Die Sitzg. des Gemeinder. am Do., 12.10., 19 Uhr, ist öffentl." },
+    { kind = "paragraph", text = "Nicht einn. bei Überempfindl. gg. Ibuprofen; Erw.: 1–2 Tbl. bis zu 3× tgl." },
+    { kind = "paragraph", text = "Verk. gut erh. Kinderwg., VB 80 €, Selbstabh., Nichtraucherhaush." },
+    { kind = "paragraph", text = "Suche 3-Zi.-Whg. ab 1.4., bis 900 € WM, gern m. Blk." },
+    { kind = "paragraph", text = "Zeugnis: Dt. 2, Ma. 1, Engl. 2+, Sp. befr." },
+]
+expected = [
+    "Nährwerte je 100 Gramm: 1550 Kilojoule, 370 Kilokalorien, Fett 3 Gramm, davon gesättigte Fettsäuren ein Gramm.",
+    "Schüler der Klassen 9 bis 12 mit Notendurchschnitt kleiner oder gleich 2 Komma 5 (maximal 25 Teilnehmer).",
+    "2 Maschen rechts, 2 Maschen links, ab * stets wiederholen bis R-Ende (24 M).",
+    "Pflanzabstand 60 Zentimeter, sonniger Standort, pH 6 Komma 0 bis 6 Komma 5.",
+    "Der Gesetzentwurf (Bundestagsdrucksache 20/1234) wurde am fünften April 2023 angenommen.",
+    "Das Museum (gegründet 18 hundert 70; Eintritt 12 Euro, ermäßigt 8 Euro, Kinder bis 12 Jahre frei) ist täglich geöffnet.",
+    "A 9 Richtung München, Ausfahrt 12, dann B 2 zirka 3 Kilometer bis zum Parkplatz.",
+    "Aufgabe 12: Wenn x gleich 3, was ist y? (2 Punkte)",
+    "Tabelle 3 (Fortsetzung); k. A. gleich keine Angabe; n. n. gleich nicht nachgewiesen.",
+    "In den 60er und 70er Jahren, das heißt zirka 1960 bis 79, stieg der Absatz um das 3-Fache.",
+    "Bekanntmachung des BMI vom zwölften März 2020, GMBl Seite 123.",
+    "Antragst. ist die Gemeinde Neustadt, vertreten durch den Bürgermeister.",
+    "Die Sitzung des Gemeinderats am Donnerstag, zwölften Oktober, 19 Uhr, ist öffentlich.",
+    "Nicht einnehmen bei Überempfindlichkeit gegen Ibuprofen; Erwachsene: 1 bis 2 Tabletten bis zu 3 mal täglich.",
+    "Verkaufe gut erhaltenen Kinderwagen, VB 80 Euro, Selbstabholer, Nichtraucherhaush.",
+    "Suche 3-Zimmer-Wohnung ab erstem April, bis 900 Euro Warmmiete, gern mit Balkon.",
+    "Zeugnis: Deutsch 2, Mathematik 1, Englisch 2+, Sport befriedigend.",
+]

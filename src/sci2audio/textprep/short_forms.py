@@ -14,7 +14,7 @@ from functools import cache
 from itertools import pairwise
 from typing import NamedTuple
 
-from sci2audio.textprep import adverts, classics, daily_life, laboratories
+from sci2audio.textprep import adverts, classics, daily_life, laboratories, tongues
 from sci2audio.textprep.declension import declined
 from sci2audio.textprep.fraction_units import IN_A_BOWL
 from sci2audio.textprep.notation import roman_value
@@ -5361,6 +5361,7 @@ def _lettered(rules: str) -> tuple[tuple[tuple[str, ...], re.Pattern[str], str],
         "daily life before the list": daily_life.CERTAIN_GERMAN,
         **{"laboratories en": laboratories.ENGLISH, "laboratories de": laboratories.GERMAN},
         **{"daily life en": daily_life.ENGLISH, "daily life de": daily_life.GERMAN},
+        **{"tongues en": tongues.ENGLISH, "tongues de": tongues.GERMAN},
     }[rules]
     return tuple((printed_ways(pattern), pattern, words) for pattern, words in table)
 
@@ -5453,6 +5454,7 @@ def certain_forms(text: str, language: str) -> Iterator[ShortForm]:
         ShortForm(*match.span("short"), words)
         for match, words in _matches(f"classics {language}", text)
     ]
+    ancient += [ShortForm(*word) for word in tongues.cited_words(text, language)]
     if language == "en":
         ancient += [
             ShortForm(
@@ -5771,7 +5773,7 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
     if language == "en":
         found += [
             ShortForm(*match.span("short"), words)
-            for rules in ("adverts en", "laboratories en", "daily life en", "en")
+            for rules in ("adverts en", "laboratories en", "daily life en", "tongues en", "en")
             for match, words in _matches(rules, text)
         ]
         found += [
@@ -5826,6 +5828,7 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
                 *(("homes",) if adverts.lets_a_home(text) else ()),
                 "laboratories de",
                 "daily life de",
+                "tongues de",
                 "de",
             )
             for match, words in _matches(rules, text)
