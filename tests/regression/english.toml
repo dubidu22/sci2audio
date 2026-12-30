@@ -17133,3 +17133,16 @@ expected = [
     "Version 0 point 5 point 14, 16 December 2024 rose by 5% – a lot.",
     "Use slugify --help, 5 -- 8 of xn--a, and a--b.",
 ]
+
+[[case]]
+id = "en-name-after-a-prime-and-a-removed-citation"
+audit = 0
+issue = 3030
+language = "en"
+goal = "A name glued after a prime sign and a removed citation is judged as the second run sees it, so its year goes too (#3030)"
+blocks = [
+    { kind = "paragraph", text = "We follow R′(Lee, 2019)Smith (2019) here, and O'Neil (2019) there." },
+]
+expected = [
+    "We follow R prime Smith here, and O'Neil (2019) there.",
+]

@@ -769,6 +769,7 @@ _SEPARATORS_ONLY = re.compile(r"[\s,;]+")  # what two removals may both take alo
 _DECIMAL_COMMA = re.compile(r"\d,\d")
 _SQUARE = re.compile(r"\[([^\[\]]*)\]")  # what a square bracket holds
 _UNREAD = re.compile(r"[\s.,;:!?]*")  # what a removal may leave to a link's
+_PRIME_BEFORE_A_NAME = re.compile(r"[\u2032\u2033\u00b4'](?=[^\W\d_])")
 _NUMBER_GLUED_AFTER = re.compile(r"[.,]?\d")  # a number glued to a bracket's end
 # a round bracket right after a word holding only a short form as the acronyms step defines
 # one ("(MLP)", "(RNNGs)", "(LeGo-BiO)"), never a one-letter function call "f(XY)" (#2065);
@@ -4592,7 +4593,7 @@ class _Rules:
         found = re.search(rf"({_LETTER}+-\n)?(\S+)\s*\Z", before)
         if not found:
             return ""
-        word = found.group(2)
+        word = self._past_a_prime(found.group(2), position - len(before) + found.end(2))
         others = self.others_end.search(before)
         if others:  # "Smith et al. (2019)"
             return _printed(before[others.start() :])
@@ -4623,6 +4624,18 @@ class _Rules:
         if self.words.name_leads is not None and not self._led_to_a_name(before[: found.start()]):
             return ""
         return joined
+
+    def _past_a_prime(self, word: str, end: int) -> str:
+        """`word`, which ends at `end`, from after a prime sign and a citation this run removed
+        there: "R\u2032(Lee, 2019)Smith" is "R prime Smith" for a second run (#3030)."""
+        if self._origin is None:
+            return word
+        for prime in _PRIME_BEFORE_A_NAME.finditer(word):
+            at = end - len(word) + prime.end()
+            here, before = self._origin(at), self._origin(at - 1)
+            if here is not None and before is not None and here - before > 1:
+                return word[prime.end() :]
+        return word
 
     def _after_a_measure(self, before: str) -> bool:
         """True if `before` ends with a unit as the units step reads it after a number ("5

@@ -601,6 +601,8 @@ _LONE = re.compile("[" + "".join(ACCENTS) + "](?![^\\W_])")
 @example(("\u00b4i.e.\u02c6 here", "en"))  # #2194
 @example(("3x\u00b8[2]", "en"))  # #2192: an accent dropped between "Nx" and a bracket
 @example(("https://a.org/x[2]\u00b4(Marasovic\u00b4, 2019)", "en"))  # #2860
+@example(("R\u00b4(Marasovic\u00b4, 2019)Marasovic\u00b4 (2019) ", "en"))  # #3030
+@example(("R\u00b4(Marasovic\u00b4, 2019)Smith\u00b4's (2019) ", "en"))  # #3030
 @settings(deadline=None)  # two full runs of every step per example
 def test_a_lone_accent_never_makes_a_second_run_read_differently(case: tuple[str, str]):
     text, language = case
