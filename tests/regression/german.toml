@@ -5581,7 +5581,7 @@ blocks = [
 expected = [
     "Ruthard beschreibt die Werkstatt als Lernort.",
     "Ein Teil (ein halb) und ein größerer (3 Viertel der Befragten) kamen (n gleich 12 von 15).",
-    "Es gilt x gleich (a/b) seit dem 12/05/2019 und dem 3/4/2020.",
+    "Es gilt x gleich (a durch b) seit dem 12/05/2019 und dem 3/4/2020.",
     "Zwölf kamen (12 von 15), der Druck lag bei (120/80) im Semester (2019/2020).",
 ]
 
@@ -9383,7 +9383,7 @@ id = "de-units-standalone-celsius-and-fahrenheit"
 audit = 0
 issue = 2382
 language = "de"
-goal = "Standalone °C and °F (and their Unicode/ring/ordinal variants) read 'Grad Celsius' / 'Grad Fahrenheit' with no number before them, while m, J, K, W, kg and ° stay as printed; preceded by a number or 'pro'/'je' they keep their existing readings on both runs (ruling of 14 Dec 2026, #2382)."
+goal = "Standalone °C and °F (and their Unicode/ring/ordinal variants) read 'Grad Celsius' / 'Grad Fahrenheit' with no number before them, while m, J, K and W are read only right after the quantity they measure ('Energie in J', #3116) and ° stays; preceded by a number or 'pro'/'je' they keep their existing readings on both runs (ruling of 14 Dec 2026, #2382)."
 blocks = [
     { kind = "paragraph", text = "Die Temperatur in °C reicht." },
     { kind = "paragraph", text = "°C reicht." },
@@ -9398,7 +9398,7 @@ expected = [
     "Werte in Grad Fahrenheit und (Grad Celsius).",
     "Gemessen in Grad Celsius, Grad Celsius, Grad Celsius, Grad Fahrenheit, Grad Fahrenheit und Grad Fahrenheit.",
     "Bei einem Grad Celsius, 37 Grad Celsius, 98 Grad Fahrenheit und pro Grad Celsius.",
-    "Länge in m, Energie in J, Temperatur in K, Leistung in W, Masse in kg, Winkel in °.",
+    "Länge in Meter, Energie in Joule, Temperatur in Kelvin, Leistung in Watt, Masse in Kilogramm, Winkel in °.",
 ]
 
 [[case]]
@@ -16949,4 +16949,31 @@ expected = [
     "In: Zeitschrift für Soziologie 12.",
     "Übersetzt von A. Weber, mit einem Nachwort von B. Klein.",
     "Ein 2 mal 2-Design wurde verwendet.",
+]
+
+[[case]]
+id = "de-roemischer-monat-geschichte-und-geschaeft"
+audit = 0
+issue = 3118
+language = "de"
+goal = "Ein Datum mit römischem Monat wird als Datum gelesen; Kurzformen aus Geschichte und Geschäftsberichten werden gelesen"
+blocks = [
+    { kind = "paragraph", text = "Hl. Elisabeth v. Thüringen und Otto I. v. Freising." },
+    { kind = "paragraph", text = "Der Vertrag wurde am 7.IV.1949 unterz." },
+    { kind = "paragraph", text = "Das Haus wurde 1850 erb. und 1998/99 san." },
+    { kind = "paragraph", text = "Er diente im Inf.-Rgt. 5." },
+    { kind = "paragraph", text = "Einw.: 450; die Bev.-Dichte ist klein." },
+    { kind = "paragraph", text = "Er schloss bei 14.512 Pkt. (+8 % z. Vj.)." },
+    { kind = "paragraph", text = "Im Q3/24 stieg er." },
+    { kind = "paragraph", text = "Mhd. „hûs“ ist alt." },
+]
+expected = [
+    "Heilige Elisabeth von Thüringen und Otto der Erste von Freising.",
+    "Der Vertrag wurde am siebten April 19 hundert 49 unterzeichnet.",
+    "Das Haus wurde 18 hundert 50 erbaut und 1998/99 saniert.",
+    "Er diente im Infanterie-Regiment 5.",
+    "Einwohner: 450; die Bevölkerungsdichte ist klein.",
+    "Er schloss bei 14512 Punkten (+8 Prozent zum Vorjahr).",
+    "Im dritten Quartal 2024 stieg er.",
+    "Mittelhochdeutsch „hûs“ ist alt.",
 ]

@@ -4206,7 +4206,7 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"(?<![\w.])(?P<short>Kpl\.\s)(?=[A-Z\u00c4\u00d6\u00dc][a-z])"), "Kaplan "),
     (
         re.compile(
-            r"\b(?:hl\.|[Hh]eilige[nr]?)\s[A-Z]\w+\s(?P<short>v\.\s)(?=[A-Z\u00c4\u00d6\u00dc][a-z])"
+            r"\b(?:[Hh]l\.|[Hh]eilige[nr]?)\s[A-Z]\w+\s(?P<short>v\.\s)(?=[A-Z\u00c4\u00d6\u00dc][a-z])"
         ),
         "von ",
     ),

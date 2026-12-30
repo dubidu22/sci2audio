@@ -2625,9 +2625,9 @@ expected = ["It gave approximately 95% of the effect, x approximately 3, about 5
 id = "symbols-times"
 audit = 0
 issue = 68
-goal = "'×' and the letter x between or glued after numbers read 'times'; '0x1F' and 'x86' stay (D-242)."
+goal = "'×' and the letter x between or glued after numbers read 'times', 'by' where the pair is a grid's shape (#3117); '0x1F' and 'x86' stay (D-242)."
 blocks = [{ kind = "paragraph", text = "A 3 × 4 grid, d × d matrices, 2× faster, a 10x speedup, 3 x 4, 0x1F and x86." }]
-expected = ["A 3 times 4 grid, d times d matrices, 2 times faster, a 10 times speedup, 3 times 4, 0x1F and x86."]
+expected = ["A 3 by 4 grid, d times d matrices, 2 times faster, a 10 times speedup, 3 times 4, 0x1F and x86."]
 
 [[case]]
 id = "power-after-raised-digit"
@@ -6980,7 +6980,7 @@ blocks = [
 expected = [
     "Ruthard describes the workshop as a place of learning.",
     "One part (1 half) and a larger one (2 thirds of the sample) came (n equals 12 out of 15).",
-    "It holds x equals (a/b) since 12/05/2019 and 3/4/2020.",
+    "It holds x equals (a over b) since 12/05/2019 and 3/4/2020.",
     "Twelve came (12 out of 15), the pressure was (120/80) in the season (2019/2020).",
 ]
 
@@ -9085,12 +9085,12 @@ expected = [
 ]
 
 [[case]]
-id = "abbreviations-not-significant-left-as-printed"
+id = "abbreviations-not-significant-after-was"
 audit = 0
 issue = 1343
-goal = "English 'n.s.' stays as printed: only the German list reads it (#1343)."
-blocks = [{ kind = "paragraph", text = "The effect was n.s. in both groups." }]
-expected = ["The effect was n.s. in both groups."]
+goal = "English 'n.s.' is read after 'was' and 'were' (#3117) and stays as printed elsewhere: only the German list reads it (#1343)."
+blocks = [{ kind = "paragraph", text = "The effect was n.s. in both groups, a value marked n.s. in Table 2." }]
+expected = ["The effect was not significant in both groups, a value marked n.s. in Table 2."]
 
 [[case]]
 id = "citations-bracket-after-between-before-a-pronoun-or-verb"
@@ -11153,7 +11153,7 @@ expected = [
 id = "units-standalone-celsius-and-fahrenheit"
 audit = 0
 issue = 2382
-goal = "Standalone °C and °F (and their Unicode/ring/ordinal variants) read as words even with no number before them ('in degrees Celsius', 'degrees Fahrenheit'), while symbols that could be a letter, word or quantity (m, J, K, W, kg, °) stay as printed; preceded by a number or 'per' they keep their existing singular/plural readings on both runs (ruling of 14 Dec 2026, #2382)."
+goal = "Standalone °C and °F (and their Unicode/ring/ordinal variants) read as words even with no number before them ('in degrees Celsius', 'degrees Fahrenheit'), while a symbol that could be a letter, word or quantity (m, J, K, W) is read only right after the quantity it measures ('energy in J', #3116) and ° stays; preceded by a number or 'per' they keep their existing singular/plural readings on both runs (ruling of 14 Dec 2026, #2382)."
 blocks = [
     { kind = "paragraph", text = "Temperature in °C." },
     { kind = "paragraph", text = "°C is enough." },
@@ -11168,7 +11168,7 @@ expected = [
     "Values in degrees Fahrenheit and (degrees Celsius).",
     "Measured in degrees Celsius, degrees Celsius, degrees Celsius, degrees Fahrenheit, degrees Fahrenheit and degrees Fahrenheit.",
     "At 1 degree Celsius, 20 degrees Celsius, 98 degrees Fahrenheit and per degree Celsius.",
-    "Length in m, energy in J, temperature in K, power in W, mass in kg, angle in °.",
+    "Length in metres, energy in joules, temperature in kelvin, power in watts, mass in kilograms, angle in °.",
 ]
 
 [[case]]
@@ -19090,4 +19090,27 @@ expected = [
     "It costs 3 times 5 euros.",
     "Post hoc tests were not significant.",
     "Corresponding author: J. Doe.",
+]
+
+[[case]]
+id = "a-roman-month-and-short-forms-of-history"
+audit = 0
+issue = 3118
+language = "en"
+goal = "A date with a Roman month is read with the month's name; short forms of history and geography are read where the next word settles them"
+blocks = [
+    { kind = "paragraph", text = "It was signed on 7/iv/1949." },
+    { kind = "paragraph", text = "One male, 12.vii.1998, leg. Smith." },
+    { kind = "paragraph", text = "The Rt. Hon. the Earl of Derby spoke." },
+    { kind = "paragraph", text = "Orig. pub. 1922 in London." },
+    { kind = "paragraph", text = "The mt. is high and the pop. density low." },
+    { kind = "paragraph", text = "See 7/iv for more." },
+]
+expected = [
+    "It was signed on 7 April 1949.",
+    "One male, 12 July 1998, leg. Smith.",
+    "The Right Honourable the Earl of Derby spoke.",
+    "Originally published 1922 in London.",
+    "The mountain is high and the population density low.",
+    "See 7/iv for more.",
 ]

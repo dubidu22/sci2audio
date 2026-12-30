@@ -41,24 +41,31 @@ _NAMED = re.compile(
 )
 # after "in" the words go on, in brackets the unit stands alone: "(mm)", "(cm, kg)"
 _NAMED_ONE = re.compile(
-    rf"(?:{_BEFORE_WORDS}(?P<one>{_SINGLE})(?=[\s)\],.;:]|\Z)(?!\sHg)"
+    rf"(?:{_BEFORE_WORDS}(?P<one>{_SINGLE})(?=[\s)\],.;:]|\Z)(?!\sHg|\.\s?\d)"
     rf"|[(\[](?P<only>{_SINGLE})(?=[)\],;]))"
 )
-# one letter in brackets, after the quantity it measures: "Mass (g)", "Zeit (s)"
+# one letter in brackets or after "in", next to the quantity it measures: "Mass (g)", "Zeit in s"
+_GAP = r"(?:\s[(\[]|\sin\s)"
 _MEASURED = re.compile(
-    r"\b(?:(?:[Tt]ime|[Dd]uration|[Dd]elay|[Ll]atency|Zeit|Dauer)\s[(\[](?P<time>min|h|s|ms|d)"
-    r"|(?:[Mm]ass|[Ww]eight|Masse|Gewicht)\s[(\[](?P<mass>g)"
+    rf"\b(?:(?:[Tt]ime|[Dd]uration|[Dd]elay|[Ll]atency|Zeit|Dauer){_GAP}(?P<time>min|h|s|ms|d)"
+    rf"|(?:[Mm]ass|[Ww]eight|Masse|Gewicht){_GAP}(?P<mass>g)"
     r"|(?:[Ll]ength|[Hh]eight|[Dd]epth|[Ww]idth|[Dd]istance|L\u00e4nge|H\u00f6he|Tiefe|Breite|Abstand)"
-    r"\s[(\[](?P<length>m)"
-    r"|(?:[Ff]orce|Kraft)\s[(\[](?P<force>N)|(?:[Pp]ower|Leistung)\s[(\[](?P<power>W)"
-    r"|(?:[Vv]oltage|Spannung)\s[(\[](?P<voltage>V)|(?:[Tt]emperature|Temperatur)\s[(\[](?P<heat>K)"
-    r"|(?:[Ee]nergy|Energie)\s[(\[](?P<energy>J))(?=[)\]])"
+    rf"{_GAP}(?P<length>m)"
+    rf"|(?:[Ff]orce|Kraft){_GAP}(?P<force>N)|(?:[Pp]ower|Leistung){_GAP}(?P<power>W)"
+    rf"|(?:[Vv]oltage|Spannung){_GAP}(?P<voltage>V)|(?:[Tt]emperature|Temperatur){_GAP}(?P<heat>K)"
+    rf"|(?:[Ee]nergy|Energie){_GAP}(?P<energy>J))"
+    r"(?=[)\],;]|\.(?:\s|\Z)|\s(?:and|or|und|oder|is|was|ist|war|vs\.?|versus|against|as|over|for)\s|\Z)"
 )
 _BEFORE_A_THING = re.compile(r"\b(?:[Tt]he|[Aa]n?|[Ee]ach|[Tt]his)\s\Z")
 _AND = re.compile(
     rf"(?:,|\s(?:and|or|und|oder))\s(?P<one>{_SINGLE})(?=\s?(?:[)\],.;:]|\Z)|\s[a-z(])"
 )
-_A_NUMBER = re.compile(r"\d[ \u00a0]?\Z")
+# "120 kg N/ha" is nitrogen, "3 quarters m s\u207b\u00b9" an amount
+_AN_AMOUNT_BEFORE = re.compile(
+    r"(?:\d[ \u00a0]?|\d[ \u00a0]?[A-Za-z\u00b5\u03bc]{1,4}[ \u00a0]"
+    r"|\b(?:hal(?:f|ves)|(?:quarter|third|fifth|sixth|seventh|eighth|ninth|tenth)s?|halbe?"
+    r"|[A-Z][a-z]+tel)[ \u00a0])\Z"
+)
 _NEAR = 60
 
 
@@ -66,7 +73,7 @@ def units_alone(text: str) -> Iterator[tuple[int, int]]:
     """The spans of the units named without a number, in text order within each kind."""
     for match in _NAMED.finditer(text):
         start, end = match.span("rate")
-        if _A_NUMBER.search(text, max(0, start - 2), start):
+        if _AN_AMOUNT_BEFORE.search(text, max(0, start - 12), start):
             continue
         rate = match["rate"]
         if _ONE_LETTER_EACH.match(rate) and not (match["context"] and rate in _PLAIN_PAIRS):

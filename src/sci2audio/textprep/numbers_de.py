@@ -1698,7 +1698,8 @@ def _whole_prices(text: str) -> list[Candidate]:
 
 # "Q2/2021", "Q3 1998"; not one end of a range ("Q1\u2013Q3/2021")
 _QUARTER = re.compile(
-    r"(?<![\w.,/:\u2013\u2014-])Q(?P<n>[1-4])(?:/|[ \u00a0])(?P<year>(?:19|20)\d\d)"
+    r"(?<![\w.,/:\u2013\u2014-])Q(?P<n>[1-4])(?:(?:/|[ \u00a0])(?P<year>(?:19|20)\d\d)"
+    r"|(?:/| ?['\u2019])(?P<short_year>[0-4]\d))"  # "Im Q3/24" (#3118)
     r"(?![\w/:\u2013\u2014-]|[.,]\d)"
 )
 
@@ -1719,7 +1720,8 @@ def _quarters(text: str) -> list[Candidate]:
         Candidate(*m.span(), words, f'quarter "{m.group()}" read as "{words}"')
         for m in _QUARTER.finditer(text)
         for ending in [_ending(text, m.start()) or _quarter_ending(text, m.start())]
-        for words in [f"{ordinal(int(m['n']), ending)} Quartal {year_words(int(m['year']))}"]
+        for year in [int(m["year"] or f"20{m['short_year']}")]
+        for words in [f"{ordinal(int(m['n']), ending)} Quartal {year_words(year)}"]
     ]
 
 
@@ -1744,9 +1746,24 @@ def _date_words(
     return f"{words} {year_words(int(year))}" if year else words
 
 
+# "am 7.IV.1949", the month in Roman capitals (#3118)
+_ROMAN_MONTHS = ("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII")
+_ROMAN_MONTH_DATE = re.compile(
+    r"(?<![\w.,/\u2013-])(?P<d>0?[1-9]|[12]\d|3[01])\.\s?(?P<m>"
+    + "|".join(_ROMAN_MONTHS)
+    + r")\.\s?"
+    r"(?P<y>1[5-9]\d\d|20\d\d)(?![\w/\u2013-]|[.,]\d)"
+)
+
+
 def _dates(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
     found = []
     after = after or _AfterNumber(text)
+    for match in _ROMAN_MONTH_DATE.finditer(text):
+        month = _ROMAN_MONTHS.index(match["m"]) + 1
+        words = _date_words(text, match.start(), int(match["d"]), month, match["y"])
+        if words:
+            found.append(_date(match, words))
     for match in iso_dates(text, "de"):
         day, month = int(match["d"]), int(match["m"])
         words = _date_words(text, match.start(), day, month, match["y"])

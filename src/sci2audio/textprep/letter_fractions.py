@@ -116,6 +116,8 @@ def _no_variables(text: str, match: re.Match[str]) -> bool:
     if match["count"] and _AN_AMOUNT.match(text, match.end("count") - 1):
         return True
     letters = match["side"][len(match["count"] or "") :]
+    if letters[:1] in ("\u00b5", "\u03bc") and letters[1:] in tuple("glmsMA"):
+        return True  # "1/\u03bcg"
     if not letters.isascii() or not letters.isalpha():
         return False
     return letters.lower() in _NO_VARIABLES or (len(letters) > 2 and letters.islower())

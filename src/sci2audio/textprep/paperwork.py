@@ -20,6 +20,27 @@ def _labels(*pairs: tuple[str, str]) -> Iterator[Rule]:
         yield re.compile(rf"{_FREE}(?P<short>{short})(?=:)"), words
 
 
+# "signed on 7/iv/1949", an insect's label "12.vii.1998" (#3118)
+_ROMAN_MONTHS = (
+    *(("i", "January"), ("ii", "February"), ("iii", "March"), ("iv", "April"), ("v", "May")),
+    *(("vi", "June"), ("vii", "July"), ("viii", "August"), ("ix", "September"), ("x", "October")),
+    *(("xi", "November"), ("xii", "December")),
+)
+_TROOPS = (("Inf", "Infanterie"), ("Art", "Artillerie"), ("Pz", "Panzer"), ("Kav", "Kavallerie"))
+_UNITS_OF_TROOPS = (
+    ("Rgt", "Regiment"),
+    ("Div", "Division"),
+    ("Btl", "Bataillon"),
+    ("Brig", "Brigade"),
+)
+_PEOPLE_S = (
+    ("D", "d", "ichte"),
+    ("W", "w", "achstum"),
+    ("Z", "z", "ahl"),
+    ("E", "e", "ntwicklung"),
+)
+_BUILT = (("erb", "erbaut"), ("san", "saniert"), ("ren", "renoviert"), ("gegr", "gegr\u00fcndet"))
+_A_YEAR = r"(?<!\d)(?:1\d|20)\d\d(?:/\d\d)?"
 # short forms of a paper (#3117)
 _A_WORK = (
     r"(?:Studien?|Arbeit|Buch|Artikel|Aufsatz|Untersuchung|Werk|Roman|Gedicht|Theorie|Modell|Definition|Ansatz"
@@ -35,6 +56,27 @@ _SUBJECTS = (
 )
 
 ENGLISH: tuple[Rule, ...] = (
+    *(
+        (
+            re.compile(
+                rf"(?<![\w.,/])(?:0?[1-9]|[12]\d|3[01])(?P<short>(?P<sep>[./-])(?:{short}|{short.upper()})(?P=sep))"
+                r"(?=(?:1[5-9]|20)\d\d(?![\w/]))"
+            ),
+            f" {month} ",
+        )
+        for short, month in _ROMAN_MONTHS
+    ),
+    (re.compile(rf"{_FREE}(?P<short>Rt\.?\sHon\.\s)(?=the\s|[A-Z])"), "Right Honourable "),
+    (re.compile(rf"{_FREE}(?P<short>Orig\.\spub\.)(?=\s(?:in|as|by|\d))"), "Originally published"),
+    (re.compile(rf"{_FREE}(?P<short>orig\.\spub\.)(?=\s(?:in|as|by|\d))"), "originally published"),
+    (
+        re.compile(
+            r"\b(?:[Tt]he|[Tt]his|[Aa])\s(?P<short>mt\.)(?=\s(?:is|was|rises|rose|stands|lies)\s)"
+        ),
+        "mountain",
+    ),
+    (re.compile(rf"{_FREE}(?P<short>pop\.)(?=\s(?:density|growth|size)(?!\w))"), "population"),
+    (re.compile(rf"{_FREE}(?P<short>Pop\.)(?=\s(?:density|growth|size)(?!\w))"), "Population"),
     (
         re.compile(r"\b(?:were|was|is|are|remained)\s(?P<short>n\.\s?s\.)(?=[,;)]|\s[a-z(])"),
         "not significant",
@@ -141,6 +183,41 @@ ENGLISH: tuple[Rule, ...] = (
 )
 
 GERMAN: tuple[Rule, ...] = (
+    *(
+        (
+            re.compile(rf"{_FREE}(?P<short>{troop}\.-{unit}\.)(?=\s\d|[,;)]|\s[a-z])"),
+            f"{troops}-{units}",
+        )
+        for troop, troops in _TROOPS
+        for unit, units in _UNITS_OF_TROOPS
+    ),
+    *(
+        (re.compile(rf"{_FREE}(?P<short>Bev\.-{capital})(?={rest})"), f"Bev\u00f6lkerungs{small}")
+        for capital, small, rest in _PEOPLE_S
+    ),
+    *(
+        (re.compile(rf"{_A_YEAR}\s(?P<short>{short}{stop}){after}"), words)
+        for short, words in _BUILT
+        for stop, after in (
+            (r"\.", r"(?=[,;)]|\s(?:und|von|als|im|in|f\u00fcr|durch)\s)"),
+            ("", _ENDS),
+        )
+    ),
+    (
+        re.compile(rf"{_FREE}(?P<short>unterz\.)(?=[,;)]|\s(?:und|wurde|am|von|in|durch)\s)"),
+        "unterzeichnet",
+    ),
+    (re.compile(rf"{_FREE}(?P<short>unterz){_ENDS}"), "unterzeichnet"),
+    (re.compile(rf"{_FREE}(?P<short>Einw\.)(?=:)"), "Einwohner"),
+    (re.compile(rf"{_FREE}(?P<short>z\.\s?Vj\.)(?!\w)"), "zum Vorjahr"),
+    (
+        re.compile(
+            r"\b[A-Z][a-z\u00e4\u00f6\u00fc\u00df]+\s[IVX]+\.\s(?P<short>v\.\s)(?=[A-Z\u00c4\u00d6\u00dc][a-z])"
+        ),
+        "von ",
+    ),
+    (re.compile(rf"{_FREE}(?P<short>Mhd\.)(?=\s[\u201e\u201a\u00bb*])"), "Mittelhochdeutsch"),
+    (re.compile(rf"{_FREE}(?P<short>mhd\.)(?=\s[\u201e\u201a\u00bb*])"), "mittelhochdeutsch"),
     (
         re.compile(
             rf"\b{_A_WORK}\s(?P<short>v\.\s)(?=[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df]+)"
@@ -153,7 +230,9 @@ GERMAN: tuple[Rule, ...] = (
         "bei Raumtemperatur",
     ),
     (
-        re.compile(rf"{_CLEARLY}(?P<short>sign\.)(?=[,;)]|\s[a-z\u00e4\u00f6\u00fc(])"),
+        re.compile(
+            rf"{_CLEARLY}(?P<short>sign\.)(?!\s(?:und|u\.)\s(?:dat|bez|num))(?=[,;)]|\s[a-z\u00e4\u00f6\u00fc(])"
+        ),
         "signifikant",
     ),
     (

@@ -61,7 +61,7 @@ _COUNTED_BEFORE_A_THING = {
     "Mt": ("Monat", "Monate", "Monaten"),
 }
 _N = (
-    r"(?<![\w.,/])(?P<n>\d+(?:[.,]\d+)?(?:\s?[/\u2013-]\s?\d+)?\s?[\u00bc-\u00be]?"
+    r"(?<![\w.,/])(?P<n>(?:\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?)(?:\s?[/\u2013-]\s?\d+)?\s?[\u00bc-\u00be]?"
     r"|[\u00bc-\u00be])\s?"
 )
 _SHORT = re.compile(rf"{_N}(?P<short>(?P<word>{'|'.join(_COUNTED)})\.)(?!\w|[-/\u2013])")
