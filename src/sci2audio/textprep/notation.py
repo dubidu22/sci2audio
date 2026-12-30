@@ -1164,7 +1164,12 @@ _SQUARED = re.compile(
     r"(?<![\w′'])(?P<name>[Rrηωεχ])(?P<p1>p)?(?:(?P<sup>²)|(?P<two>2))(?P<p2>p)?(?![\w²])"
 )
 _THEN_OPERATOR_OR_DF = re.compile(f"(?:{OPERATOR_AHEAD}|\\s*\\()")
-_ODDS_RATIO = re.compile(r"(?<![\w′'])OR(?![\w′'])" + THEN_OPERATOR)
+_ODDS_RATIO = re.compile(
+    r"(?<![\w′'])OR(?![\w′'])(?:"
+    + THEN_OPERATOR
+    # "OR 1.5 (95% CI 1.1-2.0)" (#3114)
+    + r"|(?=\s\d{1,2}[.,]\d{1,2}[,;]?\s\(?9[059]\s?%[\s-]?[CK]I(?!\w)))"
+)
 # a bracket, "=" or ":" after "CI" makes it a confidence interval
 BEFORE_CI_THING = re.compile(r"\s*[\[(=:]")
 MAX_JOINED_INTERVALS = 8  # intervals read after one "CIs", so a long list costs linear time
@@ -1370,8 +1375,9 @@ HATTED = "".join(
     if letter not in "\u00f1\u00d1"
     and re.fullmatch("[A-Za-z][\u0302\u0303\u0304\u0307]", unicodedata.normalize("NFD", letter))
 )
+_CITES_JOINED = r"(?:\s(?:(?:and|or|und|oder)\s)?|\s?&\s?)"
 _BEFORE = re.compile(
-    rf"(?<!(?<![-=])[<>])(?P<sign>\u00ac)(?=\u00ac{{0,9}}(?:{_CITED}(?:(?:\s|\s?&\s?){_CITED})*)*(?:[{HATTED}](?=\d)|[^\W\d_]"
+    rf"(?<!(?<![-=])[<>])(?P<sign>\u00ac)(?=\u00ac{{0,9}}(?:{_CITED}(?:{_CITES_JOINED}{_CITED})*)*(?:[{HATTED}](?=\d)|[^\W\d_]"
     r"(?![^\W\u00b2\u00b3\u00b9\u2070-\u209c])))"
     # one with its index is read whole ("the sum over i of", `inline_maths`)
     r"|(?P<large>[\u2211\u220f\u22c2\u22c3\u2a01\u2a02\u22c0\u22c1\u222e])(?!_[{A-Za-z])(?![\u1d62-\u1d65\u2090-\u209c\u2c7c][\s\u208c\w(|])"

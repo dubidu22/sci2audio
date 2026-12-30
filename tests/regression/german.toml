@@ -5581,7 +5581,7 @@ blocks = [
 expected = [
     "Ruthard beschreibt die Werkstatt als Lernort.",
     "Ein Teil (ein halb) und ein größerer (3 Viertel der Befragten) kamen (n gleich 12 von 15).",
-    "Es gilt x gleich (a/b) seit dem 12/05/2019 und dem 3/4/2020.",
+    "Es gilt x gleich (a durch b) seit dem 12/05/2019 und dem 3/4/2020.",
     "Zwölf kamen (12 von 15), der Druck lag bei (120/80) im Semester (2019/2020).",
 ]
 
@@ -9383,7 +9383,7 @@ id = "de-units-standalone-celsius-and-fahrenheit"
 audit = 0
 issue = 2382
 language = "de"
-goal = "Standalone °C and °F (and their Unicode/ring/ordinal variants) read 'Grad Celsius' / 'Grad Fahrenheit' with no number before them, while m, J, K, W, kg and ° stay as printed; preceded by a number or 'pro'/'je' they keep their existing readings on both runs (ruling of 14 Dec 2026, #2382)."
+goal = "Standalone °C and °F (and their Unicode/ring/ordinal variants) read 'Grad Celsius' / 'Grad Fahrenheit' with no number before them, while m, J, K and W are read only right after the quantity they measure ('Energie in J', #3116) and ° stays; preceded by a number or 'pro'/'je' they keep their existing readings on both runs (ruling of 14 Dec 2026, #2382)."
 blocks = [
     { kind = "paragraph", text = "Die Temperatur in °C reicht." },
     { kind = "paragraph", text = "°C reicht." },
@@ -9398,7 +9398,7 @@ expected = [
     "Werte in Grad Fahrenheit und (Grad Celsius).",
     "Gemessen in Grad Celsius, Grad Celsius, Grad Celsius, Grad Fahrenheit, Grad Fahrenheit und Grad Fahrenheit.",
     "Bei einem Grad Celsius, 37 Grad Celsius, 98 Grad Fahrenheit und pro Grad Celsius.",
-    "Länge in m, Energie in J, Temperatur in K, Leistung in W, Masse in kg, Winkel in °.",
+    "Länge in Meter, Energie in Joule, Temperatur in Kelvin, Leistung in Watt, Masse in Kilogramm, Winkel in °.",
 ]
 
 [[case]]
@@ -16789,4 +16789,222 @@ expected = [
     "Es gilt exp(minus x) auf [minus a, a].",
     "Der Schritt x t minus 1 kommt, der Betrag von a minus b ist klein.",
     "Für x gegen 0 gilt es.",
+]
+
+[[case]]
+id = "de-schwerefeld-puffer-und-barrel"
+audit = 0
+issue = 3111
+language = "de"
+goal = "'300 x g' ist das Vielfache der Erdbeschleunigung, '5x Puffer' die Stärke einer Lösung und '$/bbl' der Preis je Barrel"
+blocks = [
+    { kind = "paragraph", text = "Bei 300 x g für 5 min zentrifugieren." },
+    { kind = "paragraph", text = "10 µl 5x Puffer zugeben." },
+    { kind = "paragraph", text = "Öl kostet 80 $/bbl." },
+    { kind = "paragraph", text = "Der Club hat 34 Sp., 78 Pkt." },
+]
+expected = [
+    "Bei 300 mal g für 5 Minuten zentrifugieren.",
+    "10 Mikroliter 5 X Puffer zugeben.",
+    "Öl kostet 80 Dollar pro Barrel.",
+    "Der Club hat 34 Spiele, 78 Punkte.",
+]
+
+[[case]]
+id = "de-formulare-briefe-und-kleinanzeigen"
+audit = 0
+issue = 3113
+language = "de"
+goal = "Kurzformen eines Formulars, eines Briefs und einer Anzeige werden gelesen, wo das Wort oder die Zahl daneben sie festlegt; 'Miete 03/24' ist der Monat"
+blocks = [
+    { kind = "paragraph", text = "Geb.-Dat.: 3.4.1980." },
+    { kind = "paragraph", text = "Verw.-Zweck: Miete 03/24." },
+    { kind = "paragraph", text = "Fam.-Stand: verh., 2 Kd." },
+    { kind = "paragraph", text = "Staatsangeh.: dt." },
+    { kind = "paragraph", text = "Mitgl.-Nr. 12345." },
+    { kind = "paragraph", text = "100 g enth. 5 g Fett u. 10 g KH." },
+    { kind = "paragraph", text = "Whg., 3 Zi., Kü., Bad, Blk., 75 m²." },
+    { kind = "paragraph", text = "KM 850 €, NK 150 €, KT 3 MM." },
+    { kind = "paragraph", text = "Mo.-Fr. 9-17 Uhr, Sa. n. V." },
+    { kind = "paragraph", text = "Hbf., Ausg. Süd, dann re." },
+    { kind = "paragraph", text = "Postf. 12 34, 53113 Bonn." },
+    { kind = "paragraph", text = "Betr.: Ihr Schr. v. 3. April." },
+    { kind = "paragraph", text = "Anl.: 2 Formulare." },
+    { kind = "paragraph", text = "Mit frdl. Grüßen, i. A. Müller." },
+    { kind = "paragraph", text = "Lief. frei Haus ab 50 €." },
+    { kind = "paragraph", text = "Größe M, Fb. blau." },
+    { kind = "paragraph", text = "Brennwert: 450 kcal/1.884 kJ pro Port." },
+]
+expected = [
+    "Geburtsdatum: dritter April 19 hundert 80.",
+    "Verwendungszweck: Miete März 2024.",
+    "Familienstand: verheiratet, 2 Kinder.",
+    "Staatsangehörigkeit: deutsch.",
+    "Mitgliedsnummer 12345.",
+    "100 Gramm enthalten 5 Gramm Fett und 10 Gramm Kohlenhydrate.",
+    "Wohnung, 3 Zimmer, Küche, Bad, Balkon, 75 Quadratmeter.",
+    "Kaltmiete 850 Euro, Nebenkosten 150 Euro, Kaution 3 Monatsmieten.",
+    "Montag bis Freitag 9 bis 17 Uhr, Samstag nach Vereinbarung.",
+    "Hauptbahnhof, Ausgang Süd, dann rechts.",
+    "Postfach 12 34, 53113 Bonn.",
+    "Betreff: Ihr Schreiben vom dritten April.",
+    "Anlagen: 2 Formulare.",
+    "Mit freundlichen Grüßen, im Auftrag Müller.",
+    "Lieferung frei Haus ab 50 Euro.",
+    "Größe M, Farbe blau.",
+    "Brennwert: 450 Kilokalorien, 1884 Kilojoule pro Portion.",
+]
+
+[[case]]
+id = "de-umkehrfunktionen-betraege-und-standardwerte"
+audit = 0
+issue = 3114
+language = "de"
+goal = "Das hochgestellte minus 1 einer Funktion wird gelesen, zwei Beträge nebeneinander sind ein Produkt, '°' nach ΔG ist 'Null'"
+blocks = [
+    { kind = "paragraph", text = "Nimm sin⁻¹(x) und cos^{-1}(y)." },
+    { kind = "paragraph", text = "Es gilt a = 5, b² = 4." },
+    { kind = "paragraph", text = "Es gilt a · b = |a||b| cos θ." },
+    { kind = "paragraph", text = "Der Grenzwert von sin x / x ist 1." },
+    { kind = "paragraph", text = "Die Spalte Pr(>|t|) ist klein." },
+    { kind = "paragraph", text = "Hier ist ΔG° = 5 und E° = 6." },
+    { kind = "paragraph", text = "Dann stieg [Ca²⁺]ᵢ an." },
+]
+expected = [
+    "Nimm sin hoch minus 1 (x) und cos hoch minus 1 (y).",
+    "Es gilt a gleich 5, b Quadrat gleich 4.",
+    "Es gilt a mal b gleich Betrag von a mal Betrag von b cos θ.",
+    "Der Grenzwert von sin x durch x ist 1.",
+    "Die Spalte Pr(größer als Betrag von t) ist klein.",
+    "Hier ist ΔG Null gleich 5 und E Null gleich 6.",
+    "Dann stieg [C.A 2 plus] i an.",
+]
+
+[[case]]
+id = "de-ein-bruch-aus-buchstaben"
+audit = 0
+issue = 3115
+language = "de"
+goal = "Beide Stimmen lassen den Schrägstrich zwischen Buchstaben weg; nach einem Gleichheitszeichen oder 'Verhältnis' heißt er 'durch'"
+blocks = [
+    { kind = "paragraph", text = "Es gilt v = d/t und R = U/I." },
+    { kind = "paragraph", text = "Das Verhältnis a/b steigt." },
+]
+expected = [
+    "Es gilt v gleich d durch t und R gleich U durch I.",
+    "Das Verhältnis a durch b steigt.",
+]
+
+[[case]]
+id = "de-einheiten-ohne-zahl-und-normen"
+audit = 0
+issue = 3116
+language = "de"
+goal = "Eine Einheit ohne Zahl nach 'in' oder in Klammern wird ausgeschrieben gelesen; die Nummer einer Norm ist kein Bereich, 'Ø 12/15' keine Teilmenge"
+blocks = [
+    { kind = "paragraph", text = "Die Dichte in kg/m³ ist hoch." },
+    { kind = "paragraph", text = "Wir geben den BMI (kg/m²) an." },
+    { kind = "paragraph", text = "Angaben in µg/l und km/h." },
+    { kind = "paragraph", text = "Der Druck in kPa steigt." },
+    { kind = "paragraph", text = "Vgl. VDE 0100-410." },
+    { kind = "paragraph", text = "Bewehrung Ø 12/15 einlegen." },
+    { kind = "paragraph", text = "Amoxicillin 3 x 500 mg tgl. f. 7 d." },
+    { kind = "paragraph", text = "Rö-Thorax o. B., EKG gut." },
+    { kind = "paragraph", text = "Die Rk. wird gerührt." },
+]
+expected = [
+    "Die Dichte in Kilogramm pro Kubikmeter ist hoch.",
+    "Wir geben den BMI (Kilogramm pro Quadratmeter) an.",
+    "Angaben in Mikrogramm pro Liter und Kilometer pro Stunde.",
+    "Der Druck in Kilopascal steigt.",
+    "Vergleiche VDE 0100-410.",
+    "Bewehrung Ø 12/15 einlegen.",
+    "Amoxicillin 3 mal 500 Milligramm täglich für 7 Tage.",
+    "Röntgen-Thorax ohne Befund, EKG gut.",
+    "Die Reaktion wird gerührt.",
+]
+
+[[case]]
+id = "de-kurzformen-einer-arbeit"
+audit = 0
+issue = 3117
+language = "de"
+goal = "Kurzformen einer wissenschaftlichen Arbeit werden gelesen, wo das Wort daneben sie festlegt; ein Design bleibt '2 mal 2'"
+blocks = [
+    { kind = "paragraph", text = "Die Studie v. Müller zeigt dies." },
+    { kind = "paragraph", text = "Der Anteil lag b. 76,5 %." },
+    { kind = "paragraph", text = "Sie wurden b. RT gelagert." },
+    { kind = "paragraph", text = "Der Effekt war sign. (d = 0,5)." },
+    { kind = "paragraph", text = "Die Korr. betrug 0,3." },
+    { kind = "paragraph", text = "In: Zeitschr. f. Soz. 12." },
+    { kind = "paragraph", text = "Übers. v. A. Weber, m. e. Nachw. v. B. Klein." },
+    { kind = "paragraph", text = "Ein 2 × 2-Design wurde verwendet." },
+]
+expected = [
+    "Die Studie von Müller zeigt dies.",
+    "Der Anteil lag bei 76 Komma 5 Prozent.",
+    "Sie wurden bei Raumtemperatur gelagert.",
+    "Der Effekt war signifikant (d gleich 0 Komma 5).",
+    "Die Korrelation betrug 0 Komma 3.",
+    "In: Zeitschrift für Soziologie 12.",
+    "Übersetzt von A. Weber, mit einem Nachwort von B. Klein.",
+    "Ein 2 mal 2-Design wurde verwendet.",
+]
+
+[[case]]
+id = "de-roemischer-monat-geschichte-und-geschaeft"
+audit = 0
+issue = 3118
+language = "de"
+goal = "Ein Datum mit römischem Monat wird als Datum gelesen; Kurzformen aus Geschichte und Geschäftsberichten werden gelesen"
+blocks = [
+    { kind = "paragraph", text = "Hl. Elisabeth v. Thüringen und Otto I. v. Freising." },
+    { kind = "paragraph", text = "Der Vertrag wurde am 7.IV.1949 unterz." },
+    { kind = "paragraph", text = "Das Haus wurde 1850 erb. und 1998/99 san." },
+    { kind = "paragraph", text = "Er diente im Inf.-Rgt. 5." },
+    { kind = "paragraph", text = "Einw.: 450; die Bev.-Dichte ist klein." },
+    { kind = "paragraph", text = "Er schloss bei 14.512 Pkt. (+8 % z. Vj.)." },
+    { kind = "paragraph", text = "Im Q3/24 stieg er." },
+    { kind = "paragraph", text = "Mhd. „hûs“ ist alt." },
+]
+expected = [
+    "Heilige Elisabeth von Thüringen und Otto der Erste von Freising.",
+    "Der Vertrag wurde am siebten April 19 hundert 49 unterzeichnet.",
+    "Das Haus wurde 18 hundert 50 erbaut und 1998/99 saniert.",
+    "Er diente im Infanterie-Regiment 5.",
+    "Einwohner: 450; die Bevölkerungsdichte ist klein.",
+    "Er schloss bei 14512 Punkten (+8 Prozent zum Vorjahr).",
+    "Im dritten Quartal 2024 stieg er.",
+    "Mittelhochdeutsch „hûs“ ist alt.",
+]
+
+[[case]]
+id = "de-rezepte-aushaenge-und-bestellungen"
+audit = 0
+issue = 3123
+language = "de"
+goal = "Kurzformen aus Rezepten, Aushängen und Bestellungen werden gelesen; '15 h MEZ' ist eine Uhrzeit und 'Geb. C' ein Gebäude"
+blocks = [
+    { kind = "paragraph", text = "250 g Mehl m. 1 TL Salz mischen." },
+    { kind = "paragraph", text = "2 Std./über Nacht kühlen." },
+    { kind = "paragraph", text = "Mit S. u. Pf. abschm." },
+    { kind = "paragraph", text = "500 g Hackfl. (gem.) anbr." },
+    { kind = "paragraph", text = "Treffen um 15 h MEZ/14 h GMT." },
+    { kind = "paragraph", text = "Zi. 204, Geb. C." },
+    { kind = "paragraph", text = "Fr. Müller, Pers.-Abt." },
+    { kind = "paragraph", text = "Gr. 42½, 30 x 20 x 10 cm (BxHxT)." },
+    { kind = "paragraph", text = "Haltb. bis 12/26." },
+    { kind = "paragraph", text = "Vorauss.: 2 J. Erf." },
+]
+expected = [
+    "250 Gramm Mehl mit 1 Teelöffel Salz mischen.",
+    "2 Stunden oder über Nacht kühlen.",
+    "Mit Salz und Pfeffer abschmecken.",
+    "500 Gramm Hackfleisch (gemischt) anbraten.",
+    "Treffen um 15 Uhr MEZ/14 Uhr GMT.",
+    "Zimmer 204, Gebäude C.",
+    "Frau Müller, Personalabteilung.",
+    "Größe 42 und ein halb, 30 mal 20 mal 10 Zentimeter (Breite mal Höhe mal Tiefe).",
+    "Haltbar bis Dezember 2026.",
+    "Voraussetzung: 2 Jahre Erfahrung.",
 ]

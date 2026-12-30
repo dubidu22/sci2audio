@@ -39,8 +39,8 @@ def runs(text: str, language: str) -> tuple[str, str]:
         ("d/dt", "d by d t"),
         ("\u2202f/\u2202x", "partial f by partial x"),
         ("5 +- 2", "5 plus or minus 2"),
-        ("a 1 x N matrix", "a 1 times N matrix"),
-        ("the n x n x n grid", "the n times n times n grid"),
+        ("a 1 x N matrix", "a 1 by N matrix"),
+        ("the n x n x n grid", "the n by n by n grid"),
         ("2^(n+1)", "2 to the power of (n+1)"),  # #3066
         # a power after a bracket or a function (#3090)
         ("(a + b)^2", "(a + b) squared"),

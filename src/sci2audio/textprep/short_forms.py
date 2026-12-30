@@ -20,6 +20,8 @@ from sci2audio.textprep import (
     daily_life,
     laboratories,
     lives,
+    notices,
+    paperwork,
     stitches,
     tongues,
 )
@@ -294,6 +296,13 @@ _SETTLED: dict[str, tuple[tuple[re.Pattern[str], re.Pattern[str], str], ...]] = 
             ),
             re.compile(r"(?<=\d)\skb(?![\w/])"),
             " kilobases",
+        ),
+        (
+            re.compile(
+                r"\d\skb\s(?:band|fragment|insert|amplicon|product|region|deletion)s?(?!\w)"
+            ),
+            re.compile(r"(?<=\d)\skb(?=\s)"),
+            "-kilobase",
         ),
     ),
     "de": (
@@ -3412,12 +3421,14 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
     ),
     (
         re.compile(
-            r"(?:\u20ac|Euro)\s(?P<short>p\.\s?P\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d\u00b1=<>]|[,;:)])"
+            r"(?:\u20ac|Euro|St\.|St\u00fcck)\s(?P<short>p\.\s?P\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d\u00b1=<>]|[,;:)])"
         ),
         "pro Person",
     ),
     (
-        re.compile(r"(?:\u20ac|Euro)\s(?P<short>p\.\s?P)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"),
+        re.compile(
+            r"(?:\u20ac|Euro|St\.|St\u00fcck)\s(?P<short>p\.\s?P)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"
+        ),
         "pro Person",
     ),
     (
@@ -3463,13 +3474,13 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
     ),
     (
         re.compile(
-            r"\b(?:war|waren|ist|sind|weiter|Befund|weitgehend|klinisch|sonst)\s(?P<short>o\.\s?B\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d]|[,;)])"
+            r"\b(?:war|waren|ist|sind|weiter|Befund|weitgehend|klinisch|sonst|Thorax|Abdomen|EKG|Sono|CT|MRT)\s(?P<short>o\.\s?B\.)(?=\s[a-z\u00e4\u00f6\u00fc(\[\d]|[,;)])"
         ),
         "ohne Befund",
     ),
     (
         re.compile(
-            r"\b(?:war|waren|ist|sind|weiter|Befund|weitgehend|klinisch|sonst)\s(?P<short>o\.\s?B)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"
+            r"\b(?:war|waren|ist|sind|weiter|Befund|weitgehend|klinisch|sonst|Thorax|Abdomen|EKG|Sono|CT|MRT)\s(?P<short>o\.\s?B)(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc]))"
         ),
         "ohne Befund",
     ),
@@ -4198,7 +4209,7 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"(?<![\w.])(?P<short>Kpl\.\s)(?=[A-Z\u00c4\u00d6\u00dc][a-z])"), "Kaplan "),
     (
         re.compile(
-            r"\b(?:hl\.|[Hh]eilige[nr]?)\s[A-Z]\w+\s(?P<short>v\.\s)(?=[A-Z\u00c4\u00d6\u00dc][a-z])"
+            r"\b(?:[Hh]l\.|[Hh]eilige[nr]?)\s[A-Z]\w+\s(?P<short>v\.\s)(?=[A-Z\u00c4\u00d6\u00dc][a-z])"
         ),
         "von ",
     ),
@@ -5449,8 +5460,17 @@ def _lettered(rules: str) -> tuple[tuple[tuple[str, ...], re.Pattern[str], str],
         **{"classics en": classics.names("en"), "classics de": classics.names("de")},
         **{"adverts en": adverts.ENGLISH, "adverts de": adverts.GERMAN},
         **{"adverts before the list": adverts.CERTAIN_GERMAN, "homes": adverts.HOMES},
-        "adverts en before the list": (*adverts.CERTAIN_ENGLISH, *daily_life.CERTAIN_ENGLISH),
-        "daily life before the list": daily_life.CERTAIN_GERMAN,
+        "adverts en before the list": (
+            *notices.ENGLISH,
+            *paperwork.ENGLISH,
+            *adverts.CERTAIN_ENGLISH,
+            *daily_life.CERTAIN_ENGLISH,
+        ),
+        "daily life before the list": (
+            *notices.GERMAN,
+            *paperwork.GERMAN,
+            *daily_life.CERTAIN_GERMAN,
+        ),
         **{"laboratories en": laboratories.ENGLISH, "laboratories de": laboratories.GERMAN},
         **{"daily life en": daily_life.ENGLISH, "daily life de": daily_life.GERMAN},
         **{"tongues en": tongues.ENGLISH, "tongues de": tongues.GERMAN},
@@ -5927,6 +5947,7 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
         found += _hyphens_read_to(text, language)
         found += [ShortForm(*form) for form in laboratories.of_a_field(text, language)]
         found += [ShortForm(*form) for form in stitches.stitches(text, language)]
+        found += [ShortForm(*form) for form in notices.sides(text, language)]
         found += [ShortForm(*form) for form in typed_minus(plain_letters(text))]
         if language == "de":
             found += [ShortForm(*form) for form in adverts.inches_in_german(text)]

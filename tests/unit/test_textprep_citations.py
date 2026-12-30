@@ -2114,7 +2114,8 @@ def test_what_stands_before_a_page_reference_is_read_past_it_with_the_signal_els
         ("1998 (153/150).", "1998 (153/150)."),
         ("1998 (1998, 195; 2019, 150).", "1998 (1998, 195; 2019, 150)."),
         ("1998 (1998, 195–197; 2019, 150).", "1998 (1998, 195 bis 197; 2019, 150)."),
-        ("Es sind 20 (153/150) km/h.", "Es sind 20 (153/150) km/h."),
+        # the bracket stays; "km/h" is read without a number beside it too (#3116)
+        ("Es sind 20 (153/150) km/h.", "Es sind 20 (153/150) Kilometer pro Stunde."),
     ],
 )
 def test_without_the_signal_a_page_pair_is_no_reference_to_read_past(text: str, said: str) -> None:

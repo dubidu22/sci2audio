@@ -32,7 +32,7 @@ def runs(text: str, language: str) -> tuple[str, str]:
         ("a ratio of 10:15", "a ratio of 10 to 15"),
         ("c/o Jane Smith", "care of Jane Smith"),
         ("The pt. c/o cough x 3 d", "The patient complaining of cough for 3 days"),
-        ("a 3 x 5 grid", "a 3 times 5 grid"),
+        ("a 3 x 5 grid", "a 3 by 5 grid"),
         ("SpO2 of 91% on RA.", "SpO2 of 91% on room air."),
         ("He is on RA", "He is on RA"),
         ("the mot. of the engine", "the mot. of the engine"),

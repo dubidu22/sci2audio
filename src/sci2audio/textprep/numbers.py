@@ -336,6 +336,8 @@ _LETTER_POWER = re.compile(
     r"(?<![\w/])(?<!(?<!\^)\d\s)(?P<base>[^\W\d_" + SUPERSCRIPTS + r"])(?P<exp>" + SUPER + r")"
     r"(?![\w" + SUPERSCRIPTS + "])"
 )
+# a letter's power before an equals sign is no note's number
+_BEFORE_A_SIDE = re.compile(r"\s?=(?![=>])")
 # a unit chain after a number ("2 m s⁻¹", "3 W m⁻²"): the units step reads it (#68, D-178)
 # (the number is no caret exponent, and a unit is letters, not superscript digits: "x^2 x⁶x⁶")
 _UNIT_CHAIN = re.compile(
@@ -1358,6 +1360,14 @@ def _powers(text: str, plain: str, x_read: Callable[[str, int], bool]) -> list[C
     for match in _LETTER_POWER.finditer(plain):
         if match["base"] in SQUARED_STATISTICS and match["exp"] == "²":
             continue
+        if _BEFORE_A_SIDE.match(plain, match.end()) and not holding(
+            readings_of("units", text, "en"), match.start("base")
+        ):  # "a = 5, b\u00b2 = 4" (#3114)
+            exponent = "".join(SUPER_DIGIT.get(c, c) for c in match["exp"])
+            words = _letter_power(exponent) or f" to the power of {exponent_words(match['exp'])}"
+            reason = _power_reason(text, match, words)
+            found.append((Candidate(*match.span("exp"), words, reason), None))
+            continue
         if _after_sign(text, match.start("base")):
             continue
         if read_with_its_unit(text, match.start("base"), match.end("exp"), "en"):
@@ -1884,6 +1894,8 @@ def _range_to_fraction(text: str, end: int) -> bool:
 _DUE_BY = re.compile(
     r"\b(?:RSVP|[Rr]espond|[Rr]eply|[Dd]ue|[Ss]ubmit\w*|[Rr]egister|[Aa]pply|[Pp]ay|[Rr]eturn|[Dd]eadline)"
     r"(?:\s(?:by|on|before|until)|:|\sis)\s\Z"
+    # "on Mon., 3/4" (#3123)
+    r"|\b(?:Mon|Tues?|Wed|Thu(?:rs?)?|Fri|Sat|Sun)(?:day|nesday|urday)?(?:\.,?|,)\s\Z"
 )
 
 

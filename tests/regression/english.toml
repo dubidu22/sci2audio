@@ -2625,9 +2625,9 @@ expected = ["It gave approximately 95% of the effect, x approximately 3, about 5
 id = "symbols-times"
 audit = 0
 issue = 68
-goal = "'×' and the letter x between or glued after numbers read 'times'; '0x1F' and 'x86' stay (D-242)."
+goal = "'×' and the letter x between or glued after numbers read 'times', 'by' where the pair is a grid's shape (#3117); '0x1F' and 'x86' stay (D-242)."
 blocks = [{ kind = "paragraph", text = "A 3 × 4 grid, d × d matrices, 2× faster, a 10x speedup, 3 x 4, 0x1F and x86." }]
-expected = ["A 3 times 4 grid, d times d matrices, 2 times faster, a 10 times speedup, 3 times 4, 0x1F and x86."]
+expected = ["A 3 by 4 grid, d times d matrices, 2 times faster, a 10 times speedup, 3 times 4, 0x1F and x86."]
 
 [[case]]
 id = "power-after-raised-digit"
@@ -6980,7 +6980,7 @@ blocks = [
 expected = [
     "Ruthard describes the workshop as a place of learning.",
     "One part (1 half) and a larger one (2 thirds of the sample) came (n equals 12 out of 15).",
-    "It holds x equals (a/b) since 12/05/2019 and 3/4/2020.",
+    "It holds x equals (a over b) since 12/05/2019 and 3/4/2020.",
     "Twelve came (12 out of 15), the pressure was (120/80) in the season (2019/2020).",
 ]
 
@@ -9085,12 +9085,12 @@ expected = [
 ]
 
 [[case]]
-id = "abbreviations-not-significant-left-as-printed"
+id = "abbreviations-not-significant-after-was"
 audit = 0
 issue = 1343
-goal = "English 'n.s.' stays as printed: only the German list reads it (#1343)."
-blocks = [{ kind = "paragraph", text = "The effect was n.s. in both groups." }]
-expected = ["The effect was n.s. in both groups."]
+goal = "English 'n.s.' is read after 'was' and 'were' (#3117) and stays as printed elsewhere: only the German list reads it (#1343)."
+blocks = [{ kind = "paragraph", text = "The effect was n.s. in both groups, a value marked n.s. in Table 2." }]
+expected = ["The effect was not significant in both groups, a value marked n.s. in Table 2."]
 
 [[case]]
 id = "citations-bracket-after-between-before-a-pronoun-or-verb"
@@ -11153,7 +11153,7 @@ expected = [
 id = "units-standalone-celsius-and-fahrenheit"
 audit = 0
 issue = 2382
-goal = "Standalone °C and °F (and their Unicode/ring/ordinal variants) read as words even with no number before them ('in degrees Celsius', 'degrees Fahrenheit'), while symbols that could be a letter, word or quantity (m, J, K, W, kg, °) stay as printed; preceded by a number or 'per' they keep their existing singular/plural readings on both runs (ruling of 14 Dec 2026, #2382)."
+goal = "Standalone °C and °F (and their Unicode/ring/ordinal variants) read as words even with no number before them ('in degrees Celsius', 'degrees Fahrenheit'), while a symbol that could be a letter, word or quantity (m, J, K, W) is read only right after the quantity it measures ('energy in J', #3116) and ° stays; preceded by a number or 'per' they keep their existing singular/plural readings on both runs (ruling of 14 Dec 2026, #2382)."
 blocks = [
     { kind = "paragraph", text = "Temperature in °C." },
     { kind = "paragraph", text = "°C is enough." },
@@ -11168,7 +11168,7 @@ expected = [
     "Values in degrees Fahrenheit and (degrees Celsius).",
     "Measured in degrees Celsius, degrees Celsius, degrees Celsius, degrees Fahrenheit, degrees Fahrenheit and degrees Fahrenheit.",
     "At 1 degree Celsius, 20 degrees Celsius, 98 degrees Fahrenheit and per degree Celsius.",
-    "Length in m, energy in J, temperature in K, power in W, mass in kg, angle in °.",
+    "Length in metres, energy in joules, temperature in kelvin, power in watts, mass in kilograms, angle in °.",
 ]
 
 [[case]]
@@ -15320,7 +15320,7 @@ expected = [
     "Emissions were 36 gigatonnes CO2 per year, 10 gigatonnes carbon per year, 5 megatonnes CO2 equivalent and 2.1 tonnes CO2 per year.",
     "They emit 50 gigatonnes CO2 equivalent per year and 5 teragrams nitrogen per year at 2,500 decibars.",
     "Warming relative to 1850 to 1900 and to pre-industrial times.",
-    "The 4 times 100 metre relay and the 10 metre platform; the 100 metres was run.",
+    "The 4 by 100 metre relay and the 10 metre platform; the 100 metres was run.",
     "Fat gave 45 energy percent.",
     "He won 3 points, 5 rebounds and 7 assists in 30 minutes.",
     "She ran with +1.8 metres per second of wind, at Beaufort 6 or 3 Beaufort.",
@@ -17163,7 +17163,7 @@ blocks = [
 ]
 expected = [
     "The sum takes O(2 to the power of n) steps, or n over 2 if a times b equals 3 times 4 and x squared less than 10 to the power of minus 3.",
-    "With d y by d x equals e to the power of minus x, the 1 over f noise of an m times n matrix A transposed falls by 1 over n at π over 2.",
+    "With d y by d x equals e to the power of minus x, the 1 over f noise of an m by n matrix A transposed falls by 1 over n at π over 2.",
     "The mean was 5.2 plus or minus 0.3 millimetres (plus or minus SD), plus or minus 5% in all.",
     "HLA-A*02, the x/y plane, S/N, A/2, w/o, 9/e, 1/2n, x^k and a**2/8 stay; 5 * p less than 0.05.",
 ]
@@ -18756,7 +18756,7 @@ expected = [
     "Revenue grew 12% year over year.",
     "Louis the Fourteenth reigned 1643 to 1715.",
     "See pages 23 and following, note 4.",
-    "The 4 times 4 matrix is full.",
+    "The 4 by 4 matrix is full.",
     "Reverend Brown spoke by 5 out of 12 of the vote.",
 ]
 
@@ -18876,4 +18876,272 @@ expected = [
     "Set x equals 5 now.",
     "The set A equals {1, 2} is small.",
     "Let 0 less than x less than 1 hold.",
+]
+
+[[case]]
+id = "relays-pans-pulls-of-gravity-and-half-years"
+audit = 0
+issue = 3111
+language = "en"
+goal = "The shorthand of a laboratory, a market, sports, a recipe, a road and an advert is read where its neighbours name the field"
+blocks = [
+    { kind = "paragraph", text = "Spin at 300 x g for 5 min." },
+    { kind = "paragraph", text = "Brent at $80/bbl fell." },
+    { kind = "paragraph", text = "In FY24 and 1H24 sales fell." },
+    { kind = "paragraph", text = "The €/$ rate fell." },
+    { kind = "paragraph", text = "A 3-pt shot won it." },
+    { kind = "paragraph", text = "The 4x100m relay and the 200m free are next." },
+    { kind = "paragraph", text = "He hit .300 with 30 HR." },
+    { kind = "paragraph", text = "Add 1/2 c sugar in a 9x13 pan." },
+    { kind = "paragraph", text = "At the light, turn L." },
+    { kind = "paragraph", text = "Turn R at the church." },
+    { kind = "paragraph", text = "Open M-F 9am-5pm." },
+    { kind = "paragraph", text = "Open Tu-Th 10-4." },
+    { kind = "paragraph", text = "The game is at 7:30p ET." },
+    { kind = "paragraph", text = "Call Ext. 123 now." },
+    { kind = "paragraph", text = "Encl.: 2 forms." },
+    { kind = "paragraph", text = "1 BR apt., $900/mo + util." },
+    { kind = "paragraph", text = "Ref. req'd." },
+]
+expected = [
+    "Spin at 300 times g for 5 minutes.",
+    "Brent at $80 per barrel fell.",
+    "In fiscal year 2024 and the first half of 2024 sales fell.",
+    "The euro-dollar rate fell.",
+    "A 3-point shot won it.",
+    "The 4 by 100 metre relay and the 200 metres free are next.",
+    "He hit .300 with 30 home runs.",
+    "Add 1 half cup sugar in a 9 by 13 pan.",
+    "At the light, turn left.",
+    "Turn right at the church.",
+    "Open Monday to Friday 9am to 5pm.",
+    "Open Tuesday to Thursday 10 to 4.",
+    "The game is at 7:30 p.m. ET.",
+    "Call Extension 123 now.",
+    "Enclosures: 2 forms.",
+    "1 bedroom apartment, $900 per month + utilities.",
+    "References required.",
+]
+
+[[case]]
+id = "forms-letters-and-small-ads"
+audit = 0
+issue = 3113
+language = "en"
+goal = "The short forms of an advert, a form and a letter are read where the word or number beside them names the thing; 'exp.' before a date is 'expires', no experiment"
+blocks = [
+    { kind = "paragraph", text = "Offer exp. 12/31/24." },
+    { kind = "paragraph", text = "Dear Sir/Madam, thank you." },
+    { kind = "paragraph", text = "Avail. now. No pets." },
+    { kind = "paragraph", text = "Rent $1,200/mo incl. utils." },
+    { kind = "paragraph", text = "Call btwn 9 and 5." },
+    { kind = "paragraph", text = "Qty.: 3 items." },
+    { kind = "paragraph", text = "Reg. $49.99, now $39.99." },
+    { kind = "paragraph", text = "Reg. No. 123 applies." },
+    { kind = "paragraph", text = "Min. order $25; max. 3 per cust." },
+    { kind = "paragraph", text = "See pp. 12-15 and chs. 3-5." },
+    { kind = "paragraph", text = "Elev. 5,280 ft." },
+    { kind = "paragraph", text = "Pop. 12,345 (2020 est.)." },
+    { kind = "paragraph", text = "Est. delivery: Mon., Mar. 4." },
+    { kind = "paragraph", text = "Ht. 5'11\", Wt. 170 lbs." },
+    { kind = "paragraph", text = "The mtg. is Tues. @ 3pm." },
+    { kind = "paragraph", text = "She is Asst. Mgr., Mktg. Dept." },
+    { kind = "paragraph", text = "Thank you for your ltr. of May 3." },
+]
+expected = [
+    "Offer expires 12/31/24.",
+    "Dear Sir or Madam, thank you.",
+    "Available now. No pets.",
+    "Rent $1,200 per month including utilities.",
+    "Call between 9 and 5.",
+    "Quantity: 3 items.",
+    "Regular $49.99, now $39.99.",
+    "Registration No. 123 applies.",
+    "Minimum order $25; maximum 3 per customer.",
+    "See pages 12 to 15 and chapters 3 to 5.",
+    "Elevation 5,280 feet.",
+    "Population 12,345 (2020 estimate).",
+    "Estimated delivery: Monday, March 4.",
+    "Height 5 feet 11 inches, Weight 170 pounds.",
+    "The meeting is Tuesday at 3pm.",
+    "She is Assistant Manager, Marketing Department.",
+    "Thank you for your letter of May 3.",
+]
+
+[[case]]
+id = "inverse-functions-products-of-values-and-standard-energies"
+audit = 0
+issue = 3114
+language = "en"
+goal = "The raised minus 1 of a function is its inverse, bars side by side are a product of values, a function over a letter keeps its 'over', '°' after ΔG is 'naught'; a power before '=' is a power"
+blocks = [
+    { kind = "paragraph", text = "Take sin⁻¹(x) and tan^{-1}(y) here." },
+    { kind = "paragraph", text = "We define f⁻¹(x) as its inverse." },
+    { kind = "paragraph", text = "Here a = 5 and σ² = 4." },
+    { kind = "paragraph", text = "Here a = 5, b² = 4." },
+    { kind = "paragraph", text = "Then a · b = |a||b| cos θ." },
+    { kind = "paragraph", text = "The limit of sin x / x is 1." },
+    { kind = "paragraph", text = "The column Pr(>|t|) is small." },
+    { kind = "paragraph", text = "Here ΔG° = 5 and ΔH°f = 6." },
+    { kind = "paragraph", text = "Here E° = 1.23 V." },
+    { kind = "paragraph", text = "Then [Ca²⁺]ᵢ rose." },
+    { kind = "paragraph", text = "We found OR 1.5 (95% CI 1.1-2.0)." },
+]
+expected = [
+    "Take inverse sin(x) and inverse tan(y) here.",
+    "We define f inverse(x) as its inverse.",
+    "Here a equals 5 and σ squared equals 4.",
+    "Here a equals 5, b squared equals 4.",
+    "Then a times b equals the absolute value of a times the absolute value of b cos θ.",
+    "The limit of sin x over x is 1.",
+    "The column Pr(greater than the absolute value of t) is small.",
+    "Here ΔG naught equals 5 and ΔH naught f equals 6.",
+    "Here E naught equals 1.23 volts.",
+    "Then [C.A 2 plus] i rose.",
+    "We found odds ratio 1.5 (95% confidence interval 1.1 to 2.0).",
+]
+
+[[case]]
+id = "a-division-of-letters-and-a-clinic-s-shorthand"
+audit = 0
+issue = 3115
+language = "en"
+goal = "Both voices drop the slash between letters, so after an equals sign or 'ratio' it is said 'over'; codes, words and units keep it; a patient's F and M, tablets and kilobases are read"
+blocks = [
+    { kind = "paragraph", text = "A term ∝ τ (i.e. ∝ 1/n) is small." },
+    { kind = "paragraph", text = "We know v = d/t." },
+    { kind = "paragraph", text = "So T = 2π/ω and F = Gm₁m₂/r² hold." },
+    { kind = "paragraph", text = "So x = -b/2a holds." },
+    { kind = "paragraph", text = "The ratio a/b is small." },
+    { kind = "paragraph", text = "The code sex = M/F is n/a." },
+    { kind = "paragraph", text = "Samples were spun (4 °C, 10')." },
+    { kind = "paragraph", text = "A 3-yr-old F with fever came." },
+    { kind = "paragraph", text = "She saw a 45 y/o M." },
+    { kind = "paragraph", text = "Take 1 tab p.o. b.i.d." },
+    { kind = "paragraph", text = "A 1.5 kb band is seen." },
+]
+expected = [
+    "A term ∝ τ (that is ∝ 1 over n) is small.",
+    "We know v equals d over t.",
+    "So T equals 2π over ω and F equals Gm₁m₂ over r squared hold.",
+    "So x equals minus b over 2a holds.",
+    "The ratio a over b is small.",
+    "The code sex equals M/F is n/a.",
+    "Samples were spun (4 degrees Celsius, 10 minutes).",
+    "A 3-year-old female with fever came.",
+    "She saw a 45-year-old male.",
+    "Take 1 tablet by mouth twice daily.",
+    "A 1.5-kilobase band is seen.",
+]
+
+[[case]]
+id = "units-named-without-a-number"
+audit = 0
+issue = 3116
+language = "en"
+goal = "A unit named without a number after 'in' or in brackets is read in full, as after a number; one whose words stand beside it, and codes that look like units, stay"
+blocks = [
+    { kind = "paragraph", text = "The density in kg/m³ is high." },
+    { kind = "paragraph", text = "We report BMI (kg/m²) and age." },
+    { kind = "paragraph", text = "The speed is given in m/s." },
+    { kind = "paragraph", text = "Speed (km/h) and time (min) are shown." },
+    { kind = "paragraph", text = "Glucose was measured in mg/dL." },
+    { kind = "paragraph", text = "The flux in W m⁻² was low." },
+    { kind = "paragraph", text = "Pressure in kPa, mass in kg." },
+    { kind = "paragraph", text = "Doses in mg/kg/day are listed." },
+    { kind = "paragraph", text = "The mg/kg dose and rates (mL/min/1.73 m²) fell." },
+    { kind = "paragraph", text = "Lengths in mm and cm are given." },
+    { kind = "paragraph", text = "Mass (g) and entropy (J/(mol·K)) are given." },
+    { kind = "paragraph", text = "It ran at kilometres per hour (km/h) then." },
+    { kind = "paragraph", text = "We used MS/MS in GB (GB)." },
+]
+expected = [
+    "The density in kilograms per cubic metre is high.",
+    "We report BMI (kilograms per square metre) and age.",
+    "The speed is given in metres per second.",
+    "Speed (kilometres per hour) and time (minutes) are shown.",
+    "Glucose was measured in milligrams per decilitre.",
+    "The flux in watts per square metre was low.",
+    "Pressure in kilopascals, mass in kilograms.",
+    "Doses in milligrams per kilogram per day are listed.",
+    "The milligram per kilogram dose and rates (millilitres per minute per 1.73 square metres) fell.",
+    "Lengths in millimetres and centimetres are given.",
+    "Mass (grams) and entropy (joules per mole per kelvin) are given.",
+    "It ran at kilometres per hour (km/h) then.",
+    "We used MS/MS in GB (GB).",
+]
+
+[[case]]
+id = "the-shape-of-a-design-and-a-paper-s-short-forms"
+audit = 0
+issue = 3117
+language = "en"
+goal = "A pair of numbers right before a design, a matrix or a kernel is its shape, 'by'; a pair that names no thing keeps 'times'"
+blocks = [
+    { kind = "paragraph", text = "A 2 × 2 design was used." },
+    { kind = "paragraph", text = "We ran a 2 x 3 mixed factorial design." },
+    { kind = "paragraph", text = "A 3×3 kernel and a 2 × 2 × 2 table are shown." },
+    { kind = "paragraph", text = "It costs 3 x 5 euros." },
+    { kind = "paragraph", text = "Post hoc tests were n.s." },
+    { kind = "paragraph", text = "Corresp. author: J. Doe." },
+]
+expected = [
+    "A 2 by 2 design was used.",
+    "We ran a 2 by 3 mixed factorial design.",
+    "A 3 by 3 kernel and a 2 by 2 by 2 table are shown.",
+    "It costs 3 times 5 euros.",
+    "Post hoc tests were not significant.",
+    "Corresponding author: J. Doe.",
+]
+
+[[case]]
+id = "a-roman-month-and-short-forms-of-history"
+audit = 0
+issue = 3118
+language = "en"
+goal = "A date with a Roman month is read with the month's name; short forms of history and geography are read where the next word settles them"
+blocks = [
+    { kind = "paragraph", text = "It was signed on 7/iv/1949." },
+    { kind = "paragraph", text = "One male, 12.vii.1998, leg. Smith." },
+    { kind = "paragraph", text = "The Rt. Hon. the Earl of Derby spoke." },
+    { kind = "paragraph", text = "Orig. pub. 1922 in London." },
+    { kind = "paragraph", text = "The mt. is high and the pop. density low." },
+    { kind = "paragraph", text = "See 7/iv for more." },
+]
+expected = [
+    "It was signed on 7 April 1949.",
+    "One male, 12 July 1998, leg. Smith.",
+    "The Right Honourable the Earl of Derby spoke.",
+    "Originally published 1922 in London.",
+    "The mountain is high and the population density low.",
+    "See 7/iv for more.",
+]
+
+[[case]]
+id = "recipes-notices-and-orders"
+audit = 0
+issue = 3123
+language = "en"
+goal = "Short forms of recipes, notices and orders are read; a pair after a weekday is a day, never a fraction"
+blocks = [
+    { kind = "paragraph", text = "Chill 2 hrs./overnight." },
+    { kind = "paragraph", text = "Use an 8x8-in. pan on med.-low heat." },
+    { kind = "paragraph", text = "Add S&P to taste." },
+    { kind = "paragraph", text = "Pls. reply by Fri., 6/14." },
+    { kind = "paragraph", text = "Offer exp. 12/31." },
+    { kind = "paragraph", text = "Come on Mon., 3/4 at 7." },
+    { kind = "paragraph", text = "Exp. date: 12/26." },
+    { kind = "paragraph", text = "Approx. dims.: 12 cm (LxWxH)." },
+    { kind = "paragraph", text = "Ask the HR Dept." },
+]
+expected = [
+    "Chill 2 hours or overnight.",
+    "Use an 8 by 8-inch pan on medium-low heat.",
+    "Add salt and pepper to taste.",
+    "Please reply by Friday, June 14.",
+    "Offer expires December 31.",
+    "Come on Monday, 3/4 at 7.",
+    "Expiration date: December 2026.",
+    "Approximate dimensions: 12 centimetres (length by width by height).",
+    "Ask the HR Department.",
 ]

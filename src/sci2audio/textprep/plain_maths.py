@@ -11,11 +11,13 @@ import re
 from collections.abc import Iterator
 
 from sci2audio.textprep.fractions_in_context import fractions_in_context
+from sci2audio.textprep.letter_fractions import fractions_of_letters
 from sci2audio.textprep.notation import OVER_DE, OVER_EN, Candidate, plain_letters, unit_follows
 from sci2audio.textprep.short_forms import ShortForm
 
 _WORDS = {
     "en": {
+        **{"sized": " by "},
         **{"times": " times ", "over": " over ", "power": " to the power of ", "minus": "minus "},
         **{
             "transpose": " transposed",
@@ -25,6 +27,7 @@ _WORDS = {
         },
     },
     "de": {
+        **{"sized": " mal "},
         **{"times": " mal ", "over": " durch ", "power": " hoch ", "minus": "minus "},
         **{"transpose": " transponiert", "either": "plus minus", "by": " nach ", "partial": "del"},
     },
@@ -220,6 +223,8 @@ def _read(text: str, language: str) -> Iterator[ShortForm]:
             yield ShortForm(*match.span("over"), words["over"])
     for match in _DIVISION.finditer(text):
         yield ShortForm(*match.span(), words["over"])
+    for start, end, said in fractions_of_letters(text, language):
+        yield ShortForm(start, end, said)
     for match in _DERIVATIVE.finditer(text):
         d = "d" if match["d"] == "d" else words["partial"]
         of = f"{d} {match['of']}".strip()
@@ -230,7 +235,7 @@ def _read(text: str, language: str) -> Iterator[ShortForm]:
     for match in _SIZE.finditer(text):
         for sign in re.finditer(r" x ", match.group()):
             at = match.start() + sign.start()
-            yield ShortForm(at, at + 3, words["times"])
+            yield ShortForm(at, at + 3, words["sized"])
 
 
 def _holds_maths(text: str, end: int) -> bool:

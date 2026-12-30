@@ -719,7 +719,10 @@ _COUNT_LETTER = r"(?<![\w′'])[Nn]\s*(?:=|{equals})\s*\Z"
 # a letter after the number does not stop these: "1.234x" and "1.234Å" are read when the units
 # step reads the "x" or the unit, and left as printed when it does not
 _THOUSANDS = re.compile(
-    r"(?<![,/:^])" + _STOP_OR_SYMBOL + r"(?<![^\WxX])\d{1,3}(?:\.\d{3})+(?![\d_]|[⁺⁻^]|[.,:/]\d)"
+    # "450 kcal/1.884 kJ", where the slash parts two amounts (#3113)
+    r"(?:(?<![,/:^])|(?<=\d\skcal/)|(?<=\d\skJ/)|(?<=\dkcal/)|(?<=\dkJ/))"
+    + _STOP_OR_SYMBOL
+    + r"(?<![^\WxX])\d{1,3}(?:\.\d{3})+(?![\d_]|[⁺⁻^]|[.,:/]\d)"
 )
 
 # words after which a point between numbers is read "Punkt": "Abschnitt 2.5", "Abb. 3.1"
@@ -1225,7 +1228,8 @@ _DASH_RANGE = re.compile(
     + r")[-\u2212]\n?(?=10[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]))"
 )
 _HYPHEN_RANGE = re.compile(
-    r"(?<![^\WxX])(?<![,/:^\u2212-])"
+    # "VDE 0100-410", a standard and its part (#3116)
+    r"(?<!\bVDE )(?<!\bDIN )(?<!\bISO )(?<!\bIEC )(?<!\bEN )(?<![^\WxX])(?<![,/:^\u2212-])"
     + _STOP_OR_SYMBOL
     + r"(?<!-\n)(?P<a>\d{1,3}(?:\.\d{3})+|\d{1,4}(?:,\d+)?)(?P<dash>-\n?)"
     r"(?P<b>\d{1,3}(?:\.\d{3})+|\d{1,4}(?:,\d+)?)"
@@ -1694,7 +1698,8 @@ def _whole_prices(text: str) -> list[Candidate]:
 
 # "Q2/2021", "Q3 1998"; not one end of a range ("Q1\u2013Q3/2021")
 _QUARTER = re.compile(
-    r"(?<![\w.,/:\u2013\u2014-])Q(?P<n>[1-4])(?:/|[ \u00a0])(?P<year>(?:19|20)\d\d)"
+    r"(?<![\w.,/:\u2013\u2014-])Q(?P<n>[1-4])(?:(?:/|[ \u00a0])(?P<year>(?:19|20)\d\d)"
+    r"|(?:/| ?['\u2019])(?P<short_year>[0-4]\d))"  # "Im Q3/24" (#3118)
     r"(?![\w/:\u2013\u2014-]|[.,]\d)"
 )
 
@@ -1715,7 +1720,8 @@ def _quarters(text: str) -> list[Candidate]:
         Candidate(*m.span(), words, f'quarter "{m.group()}" read as "{words}"')
         for m in _QUARTER.finditer(text)
         for ending in [_ending(text, m.start()) or _quarter_ending(text, m.start())]
-        for words in [f"{ordinal(int(m['n']), ending)} Quartal {year_words(int(m['year']))}"]
+        for year in [int(m["year"] or f"20{m['short_year']}")]
+        for words in [f"{ordinal(int(m['n']), ending)} Quartal {year_words(year)}"]
     ]
 
 
@@ -1740,9 +1746,24 @@ def _date_words(
     return f"{words} {year_words(int(year))}" if year else words
 
 
+# "am 7.IV.1949", the month in Roman capitals (#3118)
+_ROMAN_MONTHS = ("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII")
+_ROMAN_MONTH_DATE = re.compile(
+    r"(?<![\w.,/\u2013-])(?P<d>0?[1-9]|[12]\d|3[01])\.\s?(?P<m>"
+    + "|".join(_ROMAN_MONTHS)
+    + r")\.\s?"
+    r"(?P<y>1[5-9]\d\d|20\d\d)(?![\w/\u2013-]|[.,]\d)"
+)
+
+
 def _dates(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
     found = []
     after = after or _AfterNumber(text)
+    for match in _ROMAN_MONTH_DATE.finditer(text):
+        month = _ROMAN_MONTHS.index(match["m"]) + 1
+        words = _date_words(text, match.start(), int(match["d"]), month, match["y"])
+        if words:
+            found.append(_date(match, words))
     for match in iso_dates(text, "de"):
         day, month = int(match["d"]), int(match["m"])
         words = _date_words(text, match.start(), day, month, match["y"])
@@ -2517,7 +2538,8 @@ def _ordinal_ahead(text: str, end: int, read_at: Container[int]) -> int | None:
 
 # --- N-de-7 fractions, N-de-8 ratios and times ----------------------------------------------
 _FRACTION = re.compile(
-    r"(?<![^\WxX])(?<![,/:^\u221a\u2212-])"
+    # "\u00d8 12/15": steel 12 mm thick every 15 cm (#3116)
+    r"(?<!\u00d8)(?<!\u00d8 )(?<![^\WxX])(?<![,/:^\u221a\u2212-])"
     + _STOP_OR_SYMBOL
     + r"(?<!-\n)(?P<n>\d{1,3})/(?P<d>\d{1,3})(?![^\WxX]|[/:⁺⁻^-]|[.,]\d)"
 )
@@ -2827,11 +2849,10 @@ _TIMES_TEN = re.compile(r"(?<=\d)\s*[×x]\s*(?P<base>10)(?P<exp>[\u2212-]\d{1,3}
 # not after a number and a space ("5 m²", the units step's), but after a time ("24:00 n²",
 # which reads "24 Uhr n²", #253)
 _LETTER_POWER = re.compile(
-    r"(?<![\w/])(?<!(?<!\^)(?<!:\d)\d\s)(?<!,\s)(?P<base>[^\W\d_"
-    + SUPERSCRIPTS
-    + r"])(?P<exp>"
+    r"(?<![\w/])(?<!(?<!\^)(?<!:\d)\d\s)(?:(?<!,\s)|(?=[^\W\d_]"
     + SUPER
-    + r")"
+    + r"\s?=(?![=>])))"  # "a = 5, b\u00b2 = 4" (#3114)
+    r"(?P<base>[^\W\d_" + SUPERSCRIPTS + r"])(?P<exp>" + SUPER + r")"
     r"(?![\w" + SUPERSCRIPTS + "])"
 )
 _UNIT_CHAIN = re.compile(

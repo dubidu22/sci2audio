@@ -36,7 +36,8 @@ expression, magnitude letter or symbol, with the words of `data/<language>/units
   capital letter after a space is not joined unless it has an exponent ("5 m A" stays apart).
 - **Degrees:** "°" after a number reads "degree(s)", "°C" "degree(s) Celsius", a spaced "K"
   "kelvin". "°C" and "°F" read as words even with no number before them ("in degrees Celsius",
-  "in Grad Celsius", #2382), while every other unit symbol stays as printed without a number.
+  "in Grad Celsius", #2382). Another unit reads without a number after "in" or in brackets
+  (`units_alone`, #3116) and stays as printed elsewhere.
 - **Magnitudes:** a glued "K"/"k", "M", "B"/"bn" reads "thousand", "million", "billion"
   ("441K apps"); so does plain "40K", which nothing tells from "a 40K run". After a mass
   number set small and raised ("⁴⁰K" as a `sup` run, `footnotes.raised_numbers`) the letter is
@@ -138,6 +139,7 @@ from sci2audio.textprep.readings import (
 )
 from sci2audio.textprep.statistics_de import under_an_age
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
+from sci2audio.textprep.units_alone import before_a_thing, said_beside, units_alone
 from sci2audio.textprep.wording import wording_for
 from sci2audio.textprep.wordlists import Unit, UnitList, opens_sentence, units
 
@@ -298,6 +300,10 @@ _A_BEAM = re.compile(
     # "a 4x4 truck", "a 2x4 board" (#3107)
     r"|(?<![\w.,])4(?P<x4>[xX\u00d7])4(?=\s(?:trucks?|vehicles?|cars?|pickups?|SUVs?|vans?|drive)(?!\w))"
     r"|(?<![\w.,])2(?P<x2>[xX\u00d7])[46](?=\s(?:studs?|boards?|lumber|beams?|planks?)(?!\w))"
+    # "a 9x13 pan", "the 4x100m relay" (#3111)
+    r"|(?<![\w.,])\d{1,2}(?P<pan>[xX\u00d7])\d{1,2}(?=(?:-inch|-in\.|[\"\u2033])?\s(?:baking\s)?(?:pans?|dish(?:es)?|tins?|trays?)(?!\w))"
+    r"|(?<![\w.,])4\s?(?P<legs>[xX\u00d7])\s?[1-8]00(?=\s?(?:-\s?)?m(?:et(?:er|re)s?)?\s"
+    r"(?:(?:mixed|medley|free|freestyle|women's|men's)\s){0,2}(?:relays?|teams?)(?!\w))"
 )
 _SIZE_WITH_UNIT = re.compile(
     rf"{_SIDES}{{1,2}}[ \u00a0]?(?:in\.|inch(?:es)?|ft|feet|foot)(?!\w)"
@@ -308,6 +314,16 @@ _SIZE_WITH_UNIT = re.compile(
     # "3.5\u2033 \u00d7 5\u2033", "8' x 10'" (#3092)
     r"|(?<![\w.,])\d+(?:\.\d+)?(?:[ \u00a0]?[\u2032\u2033'\"] ?[xX\u00d7] ?\d+(?:\.\d+)?){1,2}"
     r"[ \u00a0]?[\u2032\u2033'\"]"
+)
+# "a 2 \u00d7 2 mixed design", "a 3\u00d73 kernel": the shape of the thing named (#3117)
+_SHAPE_NAMED = re.compile(
+    r"(?<![\w.,\u00d7/-])\d{1,4}(?:[ \u00a0]?[xX\u00d7][ \u00a0]?\d{1,4}){1,3}(?=[ \u00a0-]"
+    r"(?:(?:mixed|factorial|contingency|repeated-measures|between-subjects?|within-subjects?|full|full-rank"
+    r"|convolutional|confusion|covariance|correlation|identity|rotation|diagonal|square|sparse|dense"
+    r"|random|real|complex|regular|small|large)[ \u00a0]){0,2}"
+    r"(?:designs?|factorials?|matri(?:x|ces)|grids?|tables?|kernels?|filters?|conv(?:olutions?)?|patch(?:es)?"
+    r"|block|window|arrays?|image|crossover|lattices?|checkerboard|neighbou?rhoods?|determinants?"
+    r"|tensors?|(?:max-?|average[ -])?pooling|ANOVAs?)(?!\w))"
 )
 # "a 4 x 6 ft. rug" is "a 4 by 6 foot rug", as "a 6 ft rug" is
 _A_THING_OF = re.compile(
@@ -332,9 +348,10 @@ _AN_X = re.compile(r"(?<=[\d \u2032\u2033'\"])[xX\u00d7](?=[ \d])")
 
 # the strength of a stock solution, "1\u00d7 PBS", "10x TBS buffer": the letter, no "times" (#3094)
 _STRENGTH = re.compile(
+    # "5x Puffer" in German (#3111)
     r"(?<![\w.,/-])\d{1,3}(?:\.\d)?[ \u00a0]?(?P<x>[xX\u00d7])[ \u00a0]"
     r"(?=(?:PBST?|TBST?|SSCT?|SSPE|TAE|TBE|TE|HBSS|HBS|RIPA|Laemmli|MOPS|SYBR"
-    r"|(?:\w+[ \u00a0])?(?:buffer|master mix|loading dye))(?!\w))"
+    r"|(?:\w+[ \u00a0])?(?:buffer|master mix|loading dye|Puffer|Ladepuffer|Mastermix))(?!\w))"
 )
 
 
@@ -342,7 +359,7 @@ def _size_xs(text: str) -> set[int]:
     """Where an "x" or a times sign stands between the sides of a thing: English reads it "by"."""
     sizes = {match.start("x") for match in _GLUED_SIZE.finditer(text)}
     sizes.update(match.start(match.lastgroup or 0) for match in _A_BEAM.finditer(text))
-    for match in _SIZE_WITH_UNIT.finditer(text):
+    for match in (*_SIZE_WITH_UNIT.finditer(text), *_SHAPE_NAMED.finditer(text)):
         sizes.update(x.start() for x in _AN_X.finditer(text, *match.span()))
     return sizes
 
@@ -1111,7 +1128,7 @@ def _found(text: str, table: _Table, editions: bool = False) -> Iterator[Reading
     words = table.words.words
     english = table.language == "en"
     sizes = _size_xs(text) if english else set()
-    strengths = {match.start("x") for match in _STRENGTH.finditer(text)} if english else set()
+    strengths = {match.start("x") for match in _STRENGTH.finditer(text)}
     letter_x = _letter_x(text, table, sizes, editions)
     letter_x.update({x: "X" for x in strengths if text[x] in "xX"})
     if english:
@@ -1156,6 +1173,17 @@ def _found(text: str, table: _Table, editions: bool = False) -> Iterator[Reading
             # that only a second run reads as the unit (#2178)
             units_found.append(found_per[:2])
             yield from _around_decimals(text, *found_per, table)
+    for start, end in units_alone(text):
+        # "in kg/m\u00b3", "BMI (kg/m\u00b2)" (#3116)
+        if any(start < taken_end and taken < end for taken, taken_end in units_found):
+            continue
+        whole = _expression(text, start, table)
+        if whole is None or whole[1] != end:
+            continue
+        said = _reading(whole[0], not before_a_thing(text, start, end), table)
+        if not said_beside(text, start, end, said):
+            units_found.append((start, end))
+            yield _reads(start, end, said)
     occupied = sorted(units_found)
     u = 0
     unsaid = UNSAID_UNIT_POWER[table.words.decimal]

@@ -77,13 +77,15 @@ _NAMES = {
 # "EZ 05/98" (#3070). In English only as printed on cards, since "expires 3/27" is a day
 _LAST_MONTH = {
     "en": re.compile(
-        r"\b(?i:expir(?:es|ed|y|ation)(?:\sdate)?|exp\.?|valid\s(?:thru|through|until)|use\sby"
+        # an offer ends on a day, "Offer exp. 12/31" (#3113)
+        r"(?<!\b[Oo]ffer )(?<!\b[Ss]ale )(?<!\b[Cc]oupon )(?<!\b[Dd]eal )"
+        r"\b(?i:expir(?:es|ed|y|ation)(?:\sdate)?|exp\.?(?:\sdate)?|valid\s(?:thru|through|until)|use\sby"
         r"|best\s(?:before|by))(?:\send)?:?\s(?P<all>(?P<m>0[1-9]|1[0-2])/(?P<y>(?:20)?[2-4]\d))"
         r"(?![\w/-]|[.,]\d)"
     ),
     "de": re.compile(
         r"(?<!\w)(?:HU(?:/AU|\s(?:und|u\.|\+)\sAU)?|AU|T\u00dcV|EZ|Erstzulassung|MHD|Bj\.|Baujahr"
-        r"|[Hh]altbar|[Gg]\u00fcltig)(?:\s(?:neu|bis|bis\sEnde|ca\.))?:?\s"
+        r"|[Hh]altb(?:ar|\.)|[Gg]\u00fcltig|Miete|Gehalt|Abrechnung|Lohn)(?:\s(?:neu|bis|bis\sEnde|ca\.))?:?\s"
         r"(?P<all>(?P<m>0?[1-9]|1[0-2])/(?P<y>(?:19|20)?\d\d))(?![\w/-]|[.,]\d)"
     ),
 }
@@ -91,7 +93,9 @@ _LAST_MONTH = {
 
 # "the offer expires 3/27 at noon", the American day (#3070)
 _LAST_DAY = re.compile(
-    r"\b(?i:expires?|expired|ends|ending|due|deadline(?:\sis)?|starts|starting|closes)(?:\son)?:?\s"
+    # "RSVP by Fri., 6/14" (#3123)
+    r"(?:\b(?i:expires?|expired|(?:offer|sale|coupon|deal)\sexp\.?|ends|ending|due|deadline(?:\sis)?|starts|starting|closes)(?:\son)?:?\s"
+    r"|\b(?:Mon|Tues?|Wed|Thu(?:rs?)?|Fri|Sat|Sun)(?:day|nesday|urday)?\.?,?\s)"
     r"(?P<all>(?P<m>[1-9]|1[0-2])/(?P<d>1[3-9]|2\d|3[01]))"
     r"(?=\s(?:at|and|in|for|unless|if|after)\s|[;!)]|[.,](?!\d)|\s*\Z)"
 )

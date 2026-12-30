@@ -177,6 +177,7 @@ def cited_arrow_texts(draw: st.DrawFn) -> str:
 @example("A [12, p. 3]\u2217", "en")  # #3098
 @example("A ==\u00acb", "en")  # #3101
 @example(",[1][1]\u2217,", "en")  # the star is alone then, in no bracket
+@example("\u00ac[1] und [1]A AAA", "de")  # #3122: a pair of citations after the sign
 def test_an_arrow_before_citations_reads_the_same_on_a_second_run(text: str, language: str) -> None:
     """D-577 for #1302: whether the citations after an arrow leave it an operand depends on
     nothing a first run changes."""
@@ -748,6 +749,7 @@ _NAMES = ["A derivation ends.", "A self-\nderivation ends.", "A deriv\u200bation
 @example("A deriv\u200bation ends.", "So S ∗⇒ NP.", "en")
 @example("Eine Ablei\u200btung endet.", "Also S ∗⇒ NP.", "de")
 @example("Eine Ablei\u200btung endet.", "A ∗⇒[1]=>⇒⇒[1]AAAA", "de")
+@example("A derivation ends.", "A⇒== A", "en")  # #3122
 def test_the_signal_reads_the_same_on_a_second_run(names: str, text: str, language: str) -> None:
     """The signal is searched as a second run reads the block (#845)."""
     first, second = runs_in_a_derivation(text, language, names)

@@ -169,7 +169,8 @@ _TYPED = {
     # after an arrow's own "=" it stands alone ("A \u21d0=<=3x")
     "<=": r"(?:(?<![<>=!-])|(?<=\u21d0=))<=(?![=>])",
     "!=": r"(?<=[ \u00a0])!=(?![=>])",
-    "==": r"(?<=[ \u00a0])==(?=[ \u00a0\u00ac])",  # "A ==\u00acB": "\u00ac" is read " not" (#3101)
+    # "A ==\u00acB": "\u00ac" is read " not" (#3101); so is the arrow in "A\u21d2== B" (#3122)
+    "==": r"(?<=[ \u00a0\u21d2\u21d0\u21d4\u27f9\u27f8\u27fa])==(?=[ \u00a0\u00ac])",
 }
 _OPERATOR = re.compile(
     "|".join(_TYPED.get(key, re.escape(key)) for key in sorted(OPERATORS, key=len, reverse=True))
