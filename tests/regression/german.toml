@@ -16197,3 +16197,18 @@ expected = [
     "Von 80 Ratten waren 54 Prozent weiblich.",
     "Die Bindungsenergie beträgt 1 Komma 2 Elektronenvolt pro Atom.",
 ]
+
+[[case]]
+id = "de-getippte-potenzen-nach-strichen"
+audit = 0
+issue = 3070
+language = "de"
+goal = "Eine getippte Potenz nach Betragsstrichen wird schon im ersten Lauf gelesen (#3070)"
+blocks = [
+    { kind = "paragraph", text = "Es gilt |x|^2 + |y|^{3} < 1." },
+    { kind = "paragraph", text = "Mit |x|^2,5 wächst es." },
+]
+expected = [
+    "Es gilt Betrag von x Quadrat + Betrag von y hoch 3 kleiner als 1.",
+    "Mit Betrag von x hoch 2 Komma 5 wächst es.",
+]

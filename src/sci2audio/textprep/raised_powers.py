@@ -7,6 +7,8 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 
+from sci2audio.textprep.notation import SUPER_DIGIT
+
 _GREEK = "\u03b1-\u03c9"
 _LETTERS = f"a-zA-Z{_GREEK}\u211d\u2102\u2124\u2115"
 _EXPONENT = re.compile(r"[2-9]|[1-9]\d")
@@ -45,6 +47,11 @@ _RAISED = f"(?:[{_NOT_ONE}]|[\u00b9{_NOT_ONE}][\u2070\u00b9{_NOT_ONE}])"
 _END = r"(?![\w\u207a\u207b^\u2070\u00b9\u00b2\u00b3\u2074-\u2079])"
 _AFTER_BRACKET = re.compile(rf"\)(?P<exp>{_RAISED}){_END}")
 _AFTER_BARS = re.compile(rf"{_BARRED}(?P<exp>{_RAISED}){_END}")
+# "|V|^2", "|x|^{-1}", "|x|^p": after bars no rule for a typed power has a letter to stand on
+_TYPED = r"[+\u2212-]?(?:\d{1,3}(?:[.,]\d{1,2})?|[a-z])"
+_TYPED_AFTER_BARS = re.compile(
+    rf"{_BARRED}(?P<exp>\^(?:\{{{_TYPED}\}}|{_TYPED}))(?![\w^{{\u207a\u207b]|[.,]\d)"
+)
 _AFTER_NUMBER = re.compile(rf"(?<![\w.,^/])\d{{1,3}}[abcknpqrtuvwxyz](?P<exp>{_RAISED}){_END}")
 _OF_A_FUNCTION = re.compile(r"\b(?:sin|cos|tan|log|ln)(?P<exp>[\u00b2\u00b3])(?=\s?[(\w])")
 # "x\u00b2y", "2x\u00b3z", "\u03c3\u00b2y": a letter follows, so the power stands inside a product
@@ -101,6 +108,12 @@ def _holds_maths(text: str, close: int) -> bool:
     return False
 
 
+def exponent_printed(match: re.Match[str]) -> str:
+    """The exponent of one of the `closed_powers`, its raised digits as plain ones."""
+    printed = match["exp"].removeprefix("^").strip("{}")
+    return "".join(SUPER_DIGIT.get(c, c) for c in printed)
+
+
 def closed_powers(text: str) -> Iterator[re.Match[str]]:
     """The typed powers after a bracket, bars, a number's letter or a function's name; the
     group `exp` is the exponent."""
@@ -109,6 +122,8 @@ def closed_powers(text: str) -> Iterator[re.Match[str]]:
             yield match
     for pattern in (_AFTER_BARS, _AFTER_NUMBER, _OF_A_FUNCTION):
         yield from pattern.finditer(text)
+    if "|^" in text:
+        yield from _TYPED_AFTER_BARS.finditer(text)
     for match in _BEFORE_A_LETTER.finditer(text):
         if not _AFTER_AN_AMOUNT.search(text, max(0, match.start("exp") - 4), match.start("exp")):
             yield match

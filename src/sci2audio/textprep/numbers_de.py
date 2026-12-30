@@ -128,7 +128,7 @@ from sci2audio.textprep.paired_amounts import paired_amounts
 from sci2audio.textprep.plain_maths import typed_powers
 from sci2audio.textprep.prices_de import prices_de
 from sci2audio.textprep.quantities_de import francs_before
-from sci2audio.textprep.raised_powers import closed_powers
+from sci2audio.textprep.raised_powers import closed_powers, exponent_printed
 from sci2audio.textprep.readings import (
     Reading,
     Removed,
@@ -2844,8 +2844,9 @@ def _powers(text: str, plain: str) -> list[Candidate]:
         words = f" hoch {exponent_words(match['exp'])}"
         found.append((_power(text, match, words), None))
     for match in closed_powers(text):
-        exponent = "".join(SUPER_DIGIT[c] for c in match["exp"])
-        words = _letter_power(exponent) or f" hoch {exponent}"
+        exponent = exponent_printed(match)
+        said = exponent_words(exponent).replace(",", " Komma ")  # as in "x^2,5"
+        words = _letter_power(exponent) or f" hoch {said}"
         if text[match.end("exp") : match.end("exp") + 1].isalnum():
             # "x\u00b3m" is "x hoch drei m": "3 m" would be metres on a second run
             words = f" hoch {_ONES[int(exponent)]} " if words[-1:].isdigit() else f"{words} "

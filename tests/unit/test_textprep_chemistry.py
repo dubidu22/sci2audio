@@ -39,6 +39,10 @@ def runs(text: str, language: str) -> tuple[str, str]:
         ("NO one came", "NO one came"),
         ("two SAs and three PCs", "two SAs and three PCs"),
         ("the 95% CrI", "the 95% credible interval"),
+        ("BeOS and InFO are names", "BeOS and InFO are names"),
+        ("an SaO2 of 95% and FiO₂ 0.4", "an S.A.O2 of 95% and F.I.O₂ 0.4"),
+        ("SpO2 fell", "SpO2 fell"),
+        ("KNO3 was added", "K.N.O3 was added"),
         ("the rate t1/20", "the rate t1/20"),
     ],
 )

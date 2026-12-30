@@ -18194,3 +18194,18 @@ expected = [
     "Patients (65 plus or minus 8 years, 54% female) came.",
     "The energy is 1.2 electronvolts per atom.",
 ]
+
+[[case]]
+id = "typed-powers-after-bars"
+audit = 0
+issue = 3070
+language = "en"
+goal = "A typed power after bars is read on the first run too (#3070)"
+blocks = [
+    { kind = "paragraph", text = "Floyd–Warshall takes O(|V|^3) time and O(|V|^{2}) space." },
+    { kind = "paragraph", text = "The bound is |x|^p + |y|^{-1}." },
+]
+expected = [
+    "Floyd–Warshall takes O(the size of V cubed) time and O(the size of V squared) space.",
+    "The bound is the absolute value of x to the power of p + the absolute value of y to the power of minus 1.",
+]

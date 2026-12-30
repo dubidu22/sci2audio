@@ -143,10 +143,11 @@ _REST = rf"(?:\s?[\u2212+*-]\s?[\w{_LOW}()^.]{{1,12}}){{0,3}}"
 _OPENED = r"(?<![\w|\]}\u27e9])(?P<open>\|)"
 _CLOSED = r"(?P<close>\|)(?P<power>[\u00b2\u00b3\u2074-\u2079])?(?![\w|\u27e8\u27e9])"
 _VALUE = re.compile(rf"{_OPENED}(?=(?:[\u2212-]?{_ONE}{_REST}|[\u2212-]\d[\d.,]*){_CLOSED})")
-_ONE_SIZE = rf"\|[A-Z\u0393-\u03a9][\w{_LOW}]?\|[\u00b2\u00b3\u2074-\u2079]?"
+_POWER = r"(?:[\u00b2\u00b3\u2074-\u2079]|\^(?:\{\d\}|\d))?"
+_ONE_SIZE = rf"\|[A-Z\u0393-\u03a9][\w{_LOW}]?\|{_POWER}"
 # one size, or a product of them beside its factor: "O(|V||E|)", "O(n|V|)", "2|E|" (#3070)
 _SIZES = re.compile(
-    rf"(?<![\w|\]}}\u27e9])(?P<factor>[a-zA-Z0-9]{{0,2}}[\u00b2\u00b3\u2074-\u2079]?)"
+    rf"(?<![\w|\]}}\u27e9])(?P<factor>[a-zA-Z0-9]{{0,2}}{_POWER})"
     rf"(?P<sizes>(?:{_ONE_SIZE})+)(?![\w|\u27e8\u27e9])"
 )
 _BAR = re.compile(r"\|")

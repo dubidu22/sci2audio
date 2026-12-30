@@ -24,10 +24,13 @@ _FORMULA = re.compile(
 _LETTERS = re.compile(r"[A-Za-z]{2,}")
 _VOWEL = re.compile(r"[aeiouAEIOU]")
 # names and short forms said as words, and "SARS-CoV-2"
-_SAID = frozenset({"HeLa", "HeNe", "NaN", "LiPo", "CoCo", "CoV", "BiP", "NiCo", "PoP", "CrI"})
-# all capitals, but a word to a voice before a number: "NO2", "SO4", "PO4", "NOx"
+_SAID = frozenset(
+    {"HeLa", "HeNe", "NaN", "LiPo", "CoCo", "CoV", "BiP", "NiCo", "PoP", "CrI", "BeOS", "InFO"}
+)
+# a word to a voice before a number: "NO2", "SO4", "PO4", "NOx", in German "KNO3", and the
+# oxygen of a patient, "SaO2" and "FiO2"
 _WORDS = re.compile(
-    r"(?<![\w.@/\\_-])(?P<short>NO|SO|PO)(?=(?:[2-4]|[\u2082-\u2084]|x)(?![a-zA-Z0-9_]))"
+    r"(?<![\w.@/\\_-])(?P<short>NO|SO|PO|KNO|SaO|FiO)(?=(?:[2-4]|[\u2082-\u2084]|x)(?![a-zA-Z0-9_]))"
 )
 # an element's charge: "Na+", "Ca2+", "Fe\u00b3\u207a"
 _ION = re.compile(

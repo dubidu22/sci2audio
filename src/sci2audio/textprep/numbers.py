@@ -133,7 +133,7 @@ from sci2audio.textprep.numbers_de import (
 from sci2audio.textprep.numeral_nouns import numbered_names, numbers_things
 from sci2audio.textprep.paired_amounts import paired_amounts
 from sci2audio.textprep.plain_maths import typed_powers
-from sci2audio.textprep.raised_powers import closed_powers
+from sci2audio.textprep.raised_powers import closed_powers, exponent_printed
 from sci2audio.textprep.readings import (
     BlockView,
     Reading,
@@ -1304,7 +1304,7 @@ def _powers(text: str, plain: str, x_read: Callable[[str, int], bool]) -> list[C
         found.append((Candidate(start, end, words, _power_reason(text, match, words)), None))
     for match in closed_powers(text):
         start, end = match.span("exp")
-        words = _power_words("".join(SUPER_DIGIT[c] for c in match["exp"]))
+        words = _power_words(exponent_printed(match))
         if text[end : end + 1].isalnum():
             # "x\u2074m" is "x to the power of four m": "4 m" would be metres on a second run
             digit = words[-1:]
