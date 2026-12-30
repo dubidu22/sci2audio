@@ -15455,3 +15455,37 @@ expected = [
     "Eine Drei-Halbe-Näherung braucht eine Zwei-Drittel-Mehrheit; die Steigung von minus 5 Drittel bleibt.",
     "Der 24/7-Dienst und k-1/2 bleiben.",
 ]
+
+[[case]]
+id = "de-prices-with-cents"
+audit = 0
+issue = 3042
+language = "de"
+goal = "A price with two decimals is said as a price, a range of prices too; other decimals stay decimals (#3042)"
+blocks = [
+    { kind = "paragraph", text = "Es kostet 50,00 €, 99,99 € oder 1.250,00 $, das Los 0,50 €." },
+    { kind = "paragraph", text = "Preis: 19,95 € pro Monat (1,00 € Pfand), dazu € 9,99 und 7,05 Euro." },
+    { kind = "paragraph", text = "Karten gibt es für 10,00–20,00 € oder zwischen 9,99 und 14,99 €, bei CHF 20,00 Gebühr." },
+    { kind = "paragraph", text = "Das sind 1,50 Mio. €, 12,5 € oder 0,123 € je Stück." },
+]
+expected = [
+    "Es kostet 50 Euro, 99 Euro 99 oder 1250 Dollar, das Los 50 Cent.",
+    "Preis: 19 Euro 95 pro Monat (ein Euro Pfand), dazu 9 Euro 99 und 7 Euro 5.",
+    "Karten gibt es für 10 bis 20 Euro oder zwischen 9 Euro 99 und 14 Euro 99, bei 20 Schweizer Franken Gebühr.",
+    "Das sind 1 Komma 5 0 Millionen Euro, 12 Komma 5 Euro oder 0 Komma 1 2 3 Euro je Stück.",
+]
+
+[[case]]
+id = "de-one-of-two-forms-and-sections"
+audit = 0
+issue = 3042
+language = "de"
+goal = "Two forms of one word of which one holds are joined by oder, and a number with a point after a section sign is no thousands number (#3042)"
+blocks = [
+    { kind = "paragraph", text = "Der/die Lizenzgeber ist/sind verantwortlich, ebenso dessen/deren Vertreter, in dem/der du wohnst." },
+    { kind = "paragraph", text = "Nach 48 C.F.R. § 2.101 und §12.212 gilt es; § 5 mit 2.101 Fällen auch." },
+]
+expected = [
+    "Der oder die Lizenzgeber ist oder sind verantwortlich, ebenso dessen oder deren Vertreter, in dem oder der du wohnst.",
+    "Nach 48 C.F.R. § 2 Punkt 101 und §12 Punkt 212 gilt es; § 5 mit 2101 Fällen auch.",
+]

@@ -17222,3 +17222,16 @@ expected = [
     "It is in Proceedings of the 5th International Conference on Maths and in Proceedings 22nd Symposium Theoretical Aspects.",
     "It was in Proceedings of the National Academy of Sciences USA and in ACM Transactions on Graphics.",
 ]
+
+[[case]]
+id = "en-one-of-two-forms"
+audit = 0
+issue = 3042
+language = "en"
+goal = "Two forms of one word of which one holds are joined by or (#3042)"
+blocks = [
+    { kind = "paragraph", text = "The owner is/are liable, and he or she has/have an answer." },
+]
+expected = [
+    "The owner is or are liable, and he or she has or have an answer.",
+]

@@ -65,6 +65,24 @@ class SlashWords:
     suffixes: frozenset[str] = frozenset()  # gender forms after a capital word: "Lehrer/innen"
 
 
+# two forms of one word, of which one holds: "der/die Lizenzgeber ist/sind" (#3042)
+_ONE_FORM_EN = [
+    frozenset(pair.split("/"))
+    for pair in ["is/are", "was/were", "has/have", "does/do", "this/these", "that/those"]
+]
+_ONE_FORM_DE = [
+    frozenset(pair.split("/"))
+    for pairs in (
+        "der/die der/die/das die/das den/die dem/der des/der dessen/deren ein/eine einen/eine",
+        "einem/einer eines/einer kein/keine keinen/keine keinem/keiner dieser/diese diesen/diese",
+        "diesem/dieser dieses/dieser jeder/jede jeden/jede jedem/jeder welcher/welche mein/meine",
+        "dein/deine zum/zur beim/bei ist/sind war/waren hat/haben wird/werden wurde/wurden",
+        "kann/k\u00f6nnen",
+    )
+    for pair in pairs.split()
+]
+
+
 WORDS = {
     "en": SlashWords(
         joined="and",
@@ -76,6 +94,7 @@ WORDS = {
             frozenset({"he", "she"}), frozenset({"his", "her"}), frozenset({"him", "her"}),
             frozenset({"his", "hers"}), frozenset({"himself", "herself"}),
             frozenset({"he", "she", "they"}),
+            *_ONE_FORM_EN,
         }),
         joins=frozenset({"and", "or", "nor", "either", "neither", "respectively"}),
         signs=frozenset({"plus", "minus"}),
@@ -121,6 +140,7 @@ WORDS = {
             frozenset({"seinen", "ihren"}), frozenset({"seinem", "ihrem"}),
             frozenset({"seiner", "ihrer"}), frozenset({"seines", "ihres"}),
             frozenset({"er", "sie", "es"}), frozenset({"ihm", "ihr"}), frozenset({"ihn", "sie"}),
+            *_ONE_FORM_DE,
         }),
         joins=frozenset({
             "und", "oder", "bzw", "beziehungsweise", "sowie", "entweder", "weder", "noch",

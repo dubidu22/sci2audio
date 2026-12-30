@@ -116,6 +116,7 @@ from sci2audio.textprep.notation import (
     unit_starts_at,
     verse_candidates,
 )
+from sci2audio.textprep.prices_de import prices_de
 from sci2audio.textprep.readings import (
     Reading,
     Removed,
@@ -703,7 +704,9 @@ _SHORT_LABELS = frozenset({"abb", "tab", "kap", "abschn", "gl", "nr", "anh", "bs
 _EXAMPLE_LABELS = frozenset({"beispiel", "bsp"})
 _ZUM_BEFORE = re.compile(r"(?<!\w)[Zz]um\s+\Z")
 _LABEL_RUN = re.compile(
-    r"(?<!\w)(?P<label>[^\W\d_]+)(?P<dot>\.)?(?(dot)\s*|\s+)(?P<run>\d+(?:\.\d+)+"
+    # "§ 2.101" is a section too, no thousands number (#3042)
+    r"(?:(?<!\w)(?P<label>[^\W\d_]+)(?P<dot>\.)?(?(dot)\s*|\s+)|(?<!§)§\s?(?=\d+\.\d{3}(?!\d)))"
+    r"(?P<run>\d+(?:\.\d+)+"
     r"(?:\s*(?:und|oder|bis|[\u2013-])\s*\d+(?:\.\d+)+)*)(?![^\WxX]|[.,]\d)"
 )
 _POINT = re.compile(r"\.")
@@ -981,6 +984,9 @@ def _decimal_reason(printed: str, words: str) -> str:
 def _label_runs(text: str) -> Iterator[re.Match[str]]:
     """The dotted numbers after a label ("Abschnitt 2.5", "Abb. 3.1"), with their label."""
     for match in _LABEL_RUN.finditer(text):
+        if match["label"] is None:
+            yield match
+            continue
         label = match["label"].lower()
         if label in _EXAMPLE_LABELS and _ZUM_BEFORE.search(text, 0, match.start()):
             # "zum Beispiel" is a phrase, not a label: "z. B. 3.5" reads "zum Beispiel 3.5"
@@ -3088,6 +3094,7 @@ def find_numbers_de(
             *fraction_powers(text, "de", "hoch"),
             *mixed_with_units(text, "de"),
             *_whole_prices(text),
+            *prices_de(text),
             *signs_read(text),
             *primes_read(text, "de"),
             *running_times(text, "de"),
