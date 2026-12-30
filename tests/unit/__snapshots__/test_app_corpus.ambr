@@ -5086,7 +5086,7 @@
         'switched_off': 0,
       }),
       'numbers-and-units': dict({
-        'applied': 29,
+        'applied': 30,
         'kept_short': 0,
         'label': 'Numbers, symbols, units and statistics',
         'not_spoken': 0,
@@ -7866,6 +7866,22 @@
         'said': 'vierundzwanzigsten Oktober 2012',
         'spoken': True,
         'start': 63,
+        'status': 'accepted',
+        'step': 'numbers',
+      }),
+      dict({
+        'block': 66,
+        'category': 'numbers-and-units',
+        'chapter': 6,
+        'end': 919,
+        'kind': 'replace',
+        'original': 'I',
+        'page': 9,
+        'printed_page': '9',
+        'reason': '"I" read as "Absatz 1"',
+        'said': 'Absatz 1',
+        'spoken': True,
+        'start': 918,
         'status': 'accepted',
         'step': 'numbers',
       }),
@@ -12430,7 +12446,7 @@
   | Reference list | 0 | 9 | 0 | 0 | 0 |
   | Abbreviations | 149 | 0 | 5 | 0 | 0 |
   | Acronyms | 4 | 0 | 0 | 0 | 0 |
-  | Numbers, symbols, units and statistics | 29 | 0 | 7 | 0 | 0 |
+  | Numbers, symbols, units and statistics | 30 | 0 | 7 | 0 | 0 |
   
   ## Page furniture (13)
   
@@ -12835,7 +12851,7 @@
   - page 5, chapter 5, applied: “(DNS)” → read as “, kurz DNS”. Reason: the definition "(DNS)" is read ", kurz DNS". Step: acronyms.
   - page 5, chapter 5, applied: “(CDNs)” → read as “, kurz CDNs”. Reason: the definition "(CDNs)" is read ", kurz CDNs". Step: acronyms.
   
-  ## Numbers, symbols, units and statistics (36)
+  ## Numbers, symbols, units and statistics (37)
   
   - page 7, chapter 7, applied: “28.08.2008” → read as “achtundzwanzigsten August 2008”. Reason: date "28.08.2008" read as "achtundzwanzigsten August 2008". Step: numbers.
   - page 7, chapter 7, applied: “25.08.2000” → read as “fünfundzwanzigsten August 2000”. Reason: date "25.08.2000" read as "fünfundzwanzigsten August 2000". Step: numbers.
@@ -12847,6 +12863,7 @@
   - page 7, chapter 7, applied: “05.03.2009” → read as “fünften März 2009”. Reason: date "05.03.2009" read as "fünften März 2009". Step: numbers.
   - page 7, chapter 7, applied: “05.03.2009” → read as “fünften März 2009”. Reason: date "05.03.2009" read as "fünften März 2009". Step: numbers.
   - page 7, chapter 7, applied: “24.10.2012” → read as “vierundzwanzigsten Oktober 2012”. Reason: date "24.10.2012" read as "vierundzwanzigsten Oktober 2012". Step: numbers.
+  - page 9, chapter 7, applied: “I” → read as “Absatz 1”. Reason: "I" read as "Absatz 1". Step: numbers.
   - page 8, chapter 7, applied: “29.02.2012” → read as “neunundzwanzigsten Februar 2012”. Reason: date "29.02.2012" read as "neunundzwanzigsten Februar 2012". Step: numbers.
   - page 8, chapter 7, applied: “08.03.2012” → read as “achten März 2012”. Reason: date "08.03.2012" read as "achten März 2012". Step: numbers.
   - page 8, chapter 7, applied: “27.06.2007” → read as “siebenundzwanzigsten Juni 2007”. Reason: date "27.06.2007" read as "siebenundzwanzigsten Juni 2007". Step: numbers.
@@ -15450,7 +15467,7 @@
   Andernfalls könnte unter der Voraussetzung der Mitbewerbereigenschaft im Sinne von § 2 Nummer 3 UWG eine unlautere Behinderung im Sinne von § 4 Nummer 4 UWG vorliegen.
   Wie bereits in Abschnitt 5 dargestellt, wird durch ein Rate-Limiting-System vermieden, dass die Untersuchung durch PrivacyScore negative Auswirkungen auf die Verfügbarkeit des Servers durch technische Überlastung für andere Nutzerinnen haben kann.
   Eine Störung der Funktionsfähigkeit im Sinne von § 4 Nummer 4 UWG soll damit ausgeschlossen werden.
-  Mit der gleichen Begründung kann auch ein deliktischer Anspruch, gestützt auf eine rechtswidrige Verletzung des Rechts am eingerichteten und ausgeübten Gewerbebetrieb im Sinne von § 823 I BGB, mangels eines betriebsbezogenen Eingriffs, der über eine bloße Belästigung hinausgeht, vermieden werden.
+  Mit der gleichen Begründung kann auch ein deliktischer Anspruch, gestützt auf eine rechtswidrige Verletzung des Rechts am eingerichteten und ausgeübten Gewerbebetrieb im Sinne von § 823 Absatz 1 BGB, mangels eines betriebsbezogenen Eingriffs, der über eine bloße Belästigung hinausgeht, vermieden werden.
   
   Sofern PrivacyScore zur Untersuchung der Webseite nicht eine vom Berechtigten errichtete „besondere Zugangssicherung“ überwindet, bestehen auch in strafrechtlicher Hinsicht keine Bedenken gegen dessen Einsatz.
   In Betracht käme allenfalls der Tatbestand des § 202a StGB, welcher Daten schützt, „die gegen unberechtigten Zugang besonders gesichert sind“, indem die Zugangsverschaffung gerade „unter Überwindung der Zugangssicherung“ unter Strafe gestellt wird.
