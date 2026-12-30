@@ -1737,7 +1737,7 @@ expected = [
     "It grows with size2 + 1 and as time3x in total.",
     "It runs in O(n log squared n) time; sin squared x plus cos squared x is one, as in a chi² test.",
     "It holds for cos2 θ and for tanh2 x.",
-    "It spans 5 metres² or 3 seconds³ and 2 metres per sec² here.",
+    "It spans 5 metres² or 3 seconds³ and 2 metres per second squared here.",
     "It spans 5 metres2 here.",
     "Noise matters. Then more. Again.",
 ]
@@ -2990,7 +2990,7 @@ blocks = [
 ]
 expected = [
     "with g-factor gL equals 1 and Bohr-magneton μB equals e h-bar 2me . The Berry connection is defined as above.",
-    "is ⟨umq |v-hat|um prime q⟩ equals 1 h-bar partial Emq partial q δm,m prime + i h-bar Emq. Only the z-component of OAM survives.",
+    "is bra umq v-hat ket um prime q equals 1 h-bar partial Emq partial q δm,m prime + i h-bar Emq. Only the z-component of OAM survives.",
     "the intrinsic driving term Dmm′Eq equals eE h-bar · iRmm prime q with f(0) the Fermi function.",
 ]
 
@@ -4982,10 +4982,10 @@ issue = 141
 goal = "A single capital after a maths symbol ends the sentence ('x ∈ N. This'); an initial before a name does not ('J. Smith')."
 blocks = [{ kind = "paragraph", text = "Let x ∈ N. This yields a bound. We write A ⊂ B. Then B is larger. The method of J. Smith is used here." }]
 expected = [
-    "Let x element of N. This yields a bound. We write A subset of B. Then B is larger. The method of J. Smith is used here.",
+    "Let x be an element of N. This yields a bound. We write A subset of B. Then B is larger. The method of J. Smith is used here.",
 ]
 utterances = [
-    "Let x element of N.",
+    "Let x be an element of N.",
     "This yields a bound.",
     "We write A subset of B.",
     "Then B is larger.",
@@ -8047,7 +8047,7 @@ expected = [
     "See Figures 1 to 3,5 to 8 here.",
     "See Figure 1 to 3,5 to 8 and Sections 2 to 4,6 here.",
     "See pages 100 to 120,130 to 145 here.",
-    "It cost 1,000-2,000 and pages 1,000-2,000 here.",
+    "It cost 1,000 to 2,000 and pages 1,000 to 2,000 here.",
     "See Figures 1.5-3,5-8 and Figure 3-1,5-8 here.",
     "The values 1-3,5-8 were taken.",
     "The house is our own.1-3,5-8 What matters is the street.",
@@ -12836,7 +12836,7 @@ expected = [
     "It holds for all x element of A, and there exists y element of B.",
     "The gradient nabla f is small.",
     "Then A intersected with B equals the empty set holds.",
-    "Let x element of N. This is new.",
+    "Let x be an element of N. This is new.",
     "We have x element of [0, 1], [2] and [3] here.",
 ]
 
@@ -12863,7 +12863,7 @@ expected = [
     "The 5 prime-end and the 3 prime UTR bind.",
     "check mark Did you cite it?",
     "cross Did you ask them?",
-    "Let X is distributed as N(0, 1) hold.",
+    "Let X be distributed as N(0, 1) hold.",
     "We draw x tilde D here.",
     "Take EX tilde P(x) and Y is distributed as Bin(n, p) and A tilde B (see above).",
 ]
@@ -12872,16 +12872,18 @@ expected = [
 id = "silent-marks-that-stay"
 audit = 0
 issue = 2701
-goal = "A prime used as an apostrophe, a quote, minutes or feet stays as printed."
+goal = "A prime used as an apostrophe, a quote or minutes stays as printed; a fence's is feet (#3103)."
 blocks = [
     { kind = "paragraph", text = "They don′t know Einstein′s and the authors′ work." },
     { kind = "paragraph", text = "He says ′a′ here." },
     { kind = "paragraph", text = "A 6′ fence stands." },
+    { kind = "paragraph", text = "A 6′ pause follows." },
 ]
 expected = [
     "They don′t know Einstein′s and the authors′ work.",
     "He says ′a′ here.",
-    "A 6′ fence stands.",
+    "A 6 foot fence stands.",
+    "A 6′ pause follows.",
 ]
 
 [[case]]
@@ -12908,11 +12910,11 @@ expected = [
     "Here A and B, A or B and not A hold.",
     "Take f composed with g and 6 divided by 2 now.",
     "Take 3 times 4 and a times b now.",
-    "Let x less than or about 3 and y greater than or about 4 hold.",
+    "Let x be less than or about 3 and y be greater than or about 4 hold.",
     "Let a approximately equal to b and G congruent to H hold.",
     "Take a circled plus b circled times c circled dot d now.",
     "The map x maps to y is new.",
-    "Let x is defined as 3 and y is defined as 4 and z is defined as 5 hold.",
+    "Let x be defined as 3 and y be defined as 4 and z be defined as 5 hold.",
     "Let a succeeds b and A succeeds or equals 0 and c precedes d and B precedes or equals 0 hold.",
     "Let θ equals sum xi and Z equals product xi hold.",
     "Then x transposed y equals 1 and X transposed equals Y hold.",
@@ -14452,7 +14454,7 @@ blocks = [
 ]
 expected = [
     "Let A := = B here.",
-    "Let A is defined as B here.",
+    "Let A be defined as B here.",
     "We set Ô0X here.",
     "We set O-hat 0 here.",
 ]
@@ -18508,4 +18510,370 @@ blocks = [
 expected = [
     "The bound is σ squared U-hat plus a term.",
     "Here x squared x-bar is the product.",
+]
+
+[[case]]
+id = "seconds-rates-and-catalogue-notes"
+audit = 0
+issue = 3099
+language = "en"
+goal = "'sec' is a second, 'BTU/hr' a rate, and a coin, a museum's number, a plant's months, a wound's size and an Apgar score are read as printed in catalogues and records (#3099)"
+blocks = [
+    { kind = "paragraph", text = "We waited 5 sec, then 10 sec. It fell at 9.8 m/sec²." },
+    { kind = "paragraph", text = "It has 12,000 BTU/hr, rose 5 ppm/yr and grew 2 in./yr at 500 cfs." },
+    { kind = "paragraph", text = "The coin (obv.: head; rev.: eagle; inv. no. 1234) is 1.5 in. (3.8 cm) wide." },
+    { kind = "paragraph", text = "The subsp. alba grows 3–5 ft. tall, fl. May–June." },
+    { kind = "paragraph", text = "The wound was 3 x 2 x 1 cm and the APGAR 8/9 at 1/5 min." },
+]
+expected = [
+    "We waited 5 seconds, then 10 seconds. It fell at 9.8 metres per second squared.",
+    "It has 12,000 BTU per hour, rose 5 ppm per year and grew 2 inches per year at 500 cubic feet per second.",
+    "The coin (obverse: head; reverse: eagle; inventory no. 1234) is 1.5 inches (3.8 centimetres) wide.",
+    "The subspecies alba grows 3 to 5 feet tall, flowering May to June.",
+    "The wound was 3 by 2 by 1 centimetres and the APGAR 8 and 9 at 1 and 5 minutes.",
+]
+
+[[case]]
+id = "fractions-over-a-power-daggers-and-kets"
+audit = 0
+issue = 3102
+language = "en"
+goal = "A slash before a letter's power or index is a fraction's (1/n², k/r², x/y², GMm/r², 1/λ₁), so is one after a root (√2/2), '(2x)' under a slash holds the variable x, a dagger after the word operator is one, and '|ψ⟩' and '⟨φ|' are a ket and a bra; units, 'n/a' and 'Group A†' stay"
+blocks = [
+    { kind = "paragraph", text = "The error falls as 1/n² here." },
+    { kind = "paragraph", text = "The force falls as 1/r² here." },
+    { kind = "paragraph", text = "The terms are 1/x² + 1/y² and 2/x³ here." },
+    { kind = "paragraph", text = "The force is GMm/r² here." },
+    { kind = "paragraph", text = "The ratio is x/y² here." },
+    { kind = "paragraph", text = "The bias is O(1/N²) here." },
+    { kind = "paragraph", text = "The time is 1/λ₁ here." },
+    { kind = "paragraph", text = "The value is √2/2 or √3/2 here." },
+    { kind = "paragraph", text = "The slope is 1/(2x) here." },
+    { kind = "paragraph", text = "The operator A† is the adjoint." },
+    { kind = "paragraph", text = "The state |ψ⟩ is pure and ⟨φ|ψ⟩ is zero." },
+    { kind = "paragraph", text = "The value ⟨ψ|H|ψ⟩ is real." },
+    { kind = "paragraph", text = "A qubit is α|0⟩ + β|1⟩ here." },
+    { kind = "paragraph", text = "It fell at 5 m/s² under 3 N/m² here." },
+    { kind = "paragraph", text = "Group A† had n/a² here." },
+    { kind = "paragraph", text = "Take it twice (2x) here." },
+]
+expected = [
+    "The error falls as 1 over n squared here.",
+    "The force falls as 1 over r squared here.",
+    "The terms are 1 over x squared + 1 over y squared and 2 over x cubed here.",
+    "The force is GMm over r squared here.",
+    "The ratio is x over y squared here.",
+    "The bias is O(1 over N squared) here.",
+    "The time is 1 over λ₁ here.",
+    "The value is √2 over 2 or √3 over 2 here.",
+    "The slope is 1 over (2x) here.",
+    "The operator A dagger is the adjoint.",
+    "The state ket ψ is pure and bra φ ket ψ is zero.",
+    "The value bra ψ H ket ψ is real.",
+    "A qubit is α ket 0 + β ket 1 here.",
+    "It fell at 5 metres per second squared under 3 newtons per square metre here.",
+    "Group A† had n/a² here.",
+    "Take it twice (2 times) here.",
+]
+
+[[case]]
+id = "stones-shillings-spoons-and-a-5k"
+audit = 0
+issue = 3103
+language = "en"
+goal = "What is printed beside an everyday number is read: stone and pounds, feet and inches by feet, old money without its stops, spoons after a mixed number, days and hours, trillions of parameters, a run of 5 K, parts of an inch, extra time, an undetermined species and a share of women after the number of people; '1.5T scanner', 'the 1st 4 lb bag' and '10k simulations' stay what they are"
+blocks = [
+    { kind = "paragraph", text = "She weighs 9 st 4 lb and he weighs 13 st now." },
+    { kind = "paragraph", text = "The room is 12'6\" by 10' here." },
+    { kind = "paragraph", text = "A 10' pole stood there." },
+    { kind = "paragraph", text = "The price was £3 10s 6d then." },
+    { kind = "paragraph", text = "It cost £3 10s 6d." },
+    { kind = "paragraph", text = "Add 1½ tbsp of oil and 2½ tsp of salt." },
+    { kind = "paragraph", text = "The flight takes 3d 4h in total." },
+    { kind = "paragraph", text = "The model has 1.5T parameters." },
+    { kind = "paragraph", text = "He ran 5k in May and ran a 5k and a 10k in June." },
+    { kind = "paragraph", text = "The pipe is 9/16\" thick." },
+    { kind = "paragraph", text = "The pipe is 3/4\" thick." },
+    { kind = "paragraph", text = "They won 3–2 a.e.t. there and 2-1 (aet) here." },
+    { kind = "paragraph", text = "They found Acer sp. indet. there." },
+    { kind = "paragraph", text = "The sample (N = 120; 60% f) was small." },
+    { kind = "paragraph", text = "The 1.5T scanner ran 10k simulations." },
+]
+expected = [
+    "She weighs 9 stone 4 pounds and he weighs 13 stone now.",
+    "The room is 12 feet 6 inches by 10 feet here.",
+    "A 10 foot pole stood there.",
+    "The price was £3, 10 shillings and 6 pence then.",
+    "It cost £3, 10 shillings and 6 pence.",
+    "Add 1 and a half tablespoons of oil and 2 and a half teaspoons of salt.",
+    "The flight takes 3 days 4 hours in total.",
+    "The model has 1.5 trillion parameters.",
+    "He ran 5k in May and ran a 5k and a 10k in June.",
+    "The pipe is 9 sixteenths of an inch thick.",
+    "The pipe is 3 quarters of an inch thick.",
+    "They won 3 to 2 after extra time there and 2-1 (after extra time) here.",
+    "They found Acer species indeterminate there.",
+    "The sample (N equals 120; 60% female) was small.",
+    "The 1.5 tesla scanner ran 10 thousand simulations.",
+]
+
+[[case]]
+id = "crochet-clinics-courts-and-family-trees"
+audit = 0
+issue = 3104
+language = "en"
+goal = "Shorthand of a field is read where the text shows the field: crochet stitches, a clinic's 'w/ h/o', 's/p', 'r/o fx' and 'TID x 10 d', a court's 'd/b/a' and 'slip op.', a family tree's 'b.', 'm.' and 'd.' before years, an oven's gas mark, a steel beam's size and a dotted note"
+blocks = [
+    { kind = "paragraph", text = "Ch 3, turn; dc in 2nd ch from hook, sk 1 st, rep from * to end." },
+    { kind = "paragraph", text = "Work 5 sc in next ch-2 sp, sl st in last st." },
+    { kind = "paragraph", text = "The pt. was a 45 y/o M w/ h/o HTN." },
+    { kind = "paragraph", text = "The MRI was s/p fall, r/o fx." },
+    { kind = "paragraph", text = "He takes amoxicillin TID x 10 d." },
+    { kind = "paragraph", text = "The bridge carries 40,000 vpd now." },
+    { kind = "paragraph", text = "The defendant, d/b/a Acme, a/k/a Ace, appealed." },
+    { kind = "paragraph", text = "Smith v. Jones, No. 12-3456, slip op. at 7." },
+    { kind = "paragraph", text = "It lists John Doe, b. ca. 1820, m. 1845, d. 1890." },
+    { kind = "paragraph", text = "The symphony has 4 mvts. in all." },
+    { kind = "paragraph", text = "Preheat to 180°C/350°F/gas 4 and bake." },
+    { kind = "paragraph", text = "The beam is a W12×26 of steel." },
+    { kind = "paragraph", text = "The piece is in 6/8 at ♩. = 60." },
+    { kind = "paragraph", text = "We need 16+ GB of memory." },
+]
+expected = [
+    "Chain 3, turn; double crochet in 2nd chain from hook, skip 1 stitch, repeat from * to end.",
+    "Work 5 single crochet in next chain 2 space, slip stitch in last stitch.",
+    "The patient was a 45-year-old male with history of HTN.",
+    "The MRI was status post fall, rule out fracture.",
+    "He takes amoxicillin three times a day for 10 days.",
+    "The bridge carries 40,000 vehicles per day now.",
+    "The defendant, doing business as Acme, also known as Ace, appealed.",
+    "Smith v. Jones, No. 12-3456, slip opinion at 7.",
+    "It lists John Doe, born circa 1820, married 1845, died 1890.",
+    "The symphony has 4 movements in all.",
+    "Preheat to 180 degrees Celsius, 350 degrees Fahrenheit, gas mark 4 and bake.",
+    "The beam is a W12 by 26 of steel.",
+    "The piece is in six-eight at dotted quarter note equals 60.",
+    "We need 16 plus gigabytes of memory.",
+]
+
+[[case]]
+id = "a-minus-typed-as-a-hyphen"
+audit = 0
+issue = 3105
+language = "en"
+goal = "A hyphen or an en dash between the operands of a formula is a minus, which a voice leaves out: after an equals sign, in a bracket of one formula, beside another operator, between two functions, and in 'n - 1' and '1 - p'; a range, a dash and a compound keep theirs"
+blocks = [
+    { kind = "paragraph", text = "We set y = a - b here." },
+    { kind = "paragraph", text = "We take (x - y)^2 here." },
+    { kind = "paragraph", text = "There are n - 1 degrees of freedom." },
+    { kind = "paragraph", text = "There are n-1 degrees of freedom." },
+    { kind = "paragraph", text = "The power is 1 - β in all trials." },
+    { kind = "paragraph", text = "It has probability 1-p there." },
+    { kind = "paragraph", text = "We take (x-y)/2 here." },
+    { kind = "paragraph", text = "The sum a - b + c is odd." },
+    { kind = "paragraph", text = "The gap f(x) - g(x) shrinks." },
+    { kind = "paragraph", text = "The gap E[X] - E[Y] shrinks." },
+    { kind = "paragraph", text = "We solve 2x - 3 = 0 now." },
+    { kind = "paragraph", text = "We take x^2 - 1 here." },
+    { kind = "paragraph", text = "The gap x_1 - x_2 is small." },
+    { kind = "paragraph", text = "The en dash in y = x – z counts too." },
+    { kind = "paragraph", text = "Here y = -x and f(-x) = -f(x) hold." },
+    { kind = "paragraph", text = "Lanes A - B were empty." },
+    { kind = "paragraph", text = "Pages 3 - 5 follow." },
+    { kind = "paragraph", text = "Vitamin D - a review of trials." },
+    { kind = "paragraph", text = "Panels (a - c) and (a-c) show it." },
+    { kind = "paragraph", text = "The p - value was low." },
+    { kind = "paragraph", text = "The x-y plane is flat." },
+    { kind = "paragraph", text = "We use the x - y plane here." },
+    { kind = "paragraph", text = "It took 2x - 3x per week." },
+    { kind = "paragraph", text = "Group A - n = 12 patients." },
+    { kind = "paragraph", text = "The scan (n = 12 - p = 0.03) was blind." },
+    { kind = "paragraph", text = "Figure 2(a-c) shows cells." },
+    { kind = "paragraph", text = "Parts (i - v) are new." },
+    { kind = "paragraph", text = "The rate was 10 kg m-1 there." },
+    { kind = "paragraph", text = "A 3-D model of a T-cell stands." },
+]
+expected = [
+    "We set y equals a minus b here.",
+    "We take (x minus y) squared here.",
+    "There are n minus 1 degrees of freedom.",
+    "There are n minus 1 degrees of freedom.",
+    "The power is 1 minus β in all trials.",
+    "It has probability 1 minus p there.",
+    "We take (x minus y) over 2 here.",
+    "The sum a minus b + c is odd.",
+    "The gap f(x) minus g(x) shrinks.",
+    "The gap E[X] minus E[Y] shrinks.",
+    "We solve 2x minus 3 equals 0 now.",
+    "We take x squared minus 1 here.",
+    "The gap x_1 minus x_2 is small.",
+    "The en dash in y equals x minus z counts too.",
+    "Here y equals minus x and f(minus x) equals minus f(x) hold.",
+    "Lanes A - B were empty.",
+    "Pages 3 - 5 follow.",
+    "Vitamin D - a review of trials.",
+    "Panels (a - c) and (a-c) show it.",
+    "The p - value was low.",
+    "The x-y plane is flat.",
+    "We use the x - y plane here.",
+    "It took 2x - 3x per week.",
+    "Group A - n equals 12 patients.",
+    "The scan (n equals 12 - p equals 0.03) was blind.",
+    "Figure 2(a-c) shows cells.",
+    "Parts (i - v) are new.",
+    "The rate was 10 kilograms per metre there.",
+    "A 3-D model of a T-cell stands.",
+]
+
+[[case]]
+id = "tides-dates-odds-and-trucks"
+audit = 0
+issue = 3107
+language = "en"
+goal = "A time after 'HW' or 'LW' is no ratio, a date after 'RSVP by' no share, a '4x4 truck' four by four; pints, betting odds, a reign and a note after pages are read"
+blocks = [
+    { kind = "paragraph", text = "Tide: HW 06:12 (4.8 m), LW 12:30 (0.9 m)." },
+    { kind = "paragraph", text = "RSVP by 5/12 to J. Smith." },
+    { kind = "paragraph", text = "He drove a 4x4 truck there." },
+    { kind = "paragraph", text = "Temp. in °F = °C × 9/5 + 32." },
+    { kind = "paragraph", text = "The verb be, 3sg pres. ind." },
+    { kind = "paragraph", text = "The recipe needs 1/2 pt. cream." },
+    { kind = "paragraph", text = "The odds were 5/2 against." },
+    { kind = "paragraph", text = "Rev. grew 12% y/y." },
+    { kind = "paragraph", text = "Louis XIV r. 1643–1715." },
+    { kind = "paragraph", text = "See pp. 23 f., n. 4." },
+    { kind = "paragraph", text = "The 4x4 matrix is full." },
+    { kind = "paragraph", text = "Rev. Brown spoke by 5/12 of the vote." },
+]
+expected = [
+    "Tide: high water 06:12 (4.8 metres), low water 12:30 (0.9 metres).",
+    "RSVP by 5/12 to J. Smith.",
+    "He drove a 4 by 4 truck there.",
+    "Temperature in degrees Fahrenheit equals degrees Celsius times 9/5 + 32.",
+    "The verb be, third person singular present indicative.",
+    "The recipe needs 1 half pint cream.",
+    "The odds were 5 to 2 against.",
+    "Revenue grew 12% year over year.",
+    "Louis the Fourteenth reigned 1643 to 1715.",
+    "See pages 23 and following, note 4.",
+    "The 4 times 4 matrix is full.",
+    "Reverend Brown spoke by 5 out of 12 of the vote.",
+]
+
+[[case]]
+id = "regularization-antibodies-and-a-fraction-in-an-exponent"
+audit = 0
+issue = 3108
+language = "en"
+goal = "'L2 reg.', an antibody, a drip rate and a patient at a note's start are read, and a fraction in an exponent keeps its square and its line"
+blocks = [
+    { kind = "paragraph", text = "We use L2 reg. and dropout." },
+    { kind = "paragraph", text = "Pr[X ≥ t] ≤ e^{−t²/2} holds." },
+    { kind = "paragraph", text = "Pt. NPO after midnight, IVF @ 75 cc/hr." },
+    { kind = "paragraph", text = "A 1:1000 dilution of anti-GAPDH Ab was used." },
+]
+expected = [
+    "We use L2 regularization and dropout.",
+    "Pr[X greater than or equal to t] less than or equal to e to the power of minus t squared over 2 holds.",
+    "Patient NPO after midnight, IVF at 75 cubic centimetres per hour.",
+    "A 1 to 1000 dilution of anti-GAPDH antibody was used.",
+]
+
+[[case]]
+id = "ranges-of-thousands-and-let-x-be"
+audit = 0
+issue = 3109
+language = "en"
+goal = "A hyphen between two grouped numbers that rise is a range, since the voice says '1,000-2,000' as a row of zeros; after 'Let' a distribution and a definition are 'be'; an x glued between inch signs stands apart"
+blocks = [
+    { kind = "paragraph", text = "Some 1,000-2,000 people came." },
+    { kind = "paragraph", text = "It takes 500-1,000 steps or 10,000-20,000." },
+    { kind = "paragraph", text = "It costs $1,000-2,000 a day." },
+    { kind = "paragraph", text = "It costs $1,000-$2,000 a day." },
+    { kind = "paragraph", text = "The code 2,000-1,000 stays." },
+    { kind = "paragraph", text = "Let X ~ N(0, 1) hold." },
+    { kind = "paragraph", text = "Let x := 5 now." },
+    { kind = "paragraph", text = "Set x := 5 now." },
+    { kind = "paragraph", text = "Here X ~ N(0, 1) holds." },
+    { kind = "paragraph", text = "The size is 5\"x7\" here." },
+]
+expected = [
+    "Some 1,000 to 2,000 people came.",
+    "It takes 500 to 1,000 steps or 10,000 to 20,000.",
+    "It costs $1,000 to 2,000 a day.",
+    "It costs $1,000 to $2,000 a day.",
+    "The code 2,000-1,000 stays.",
+    "Let X be distributed as N(0, 1) hold.",
+    "Let x be defined as 5 now.",
+    "Set x equal to 5 now.",
+    "Here X is distributed as N(0, 1) holds.",
+    "The size is 5 inches by 7 inches here.",
+]
+
+[[case]]
+id = "menus-keys-and-a-minus-before-a-letter"
+audit = 0
+issue = 3110
+language = "en"
+goal = "The sign between two menus is a pause, not 'greater than'; a hyphen before a letter in a function, an interval or an index is 'minus'; the signs on a Mac's keys are named; a limit typed with '->' is read as with the arrow"
+blocks = [
+    { kind = "paragraph", text = "Go to Settings > Privacy > Cookies." },
+    { kind = "paragraph", text = "Click File -> Save As and select Insert → Table." },
+    { kind = "paragraph", text = "Open \"File\" > \"Print\" now." },
+    { kind = "paragraph", text = "We rank Oslo > Bergen and quality > quantity here." },
+    { kind = "paragraph", text = "We use exp(-x) and cos(-θ) on [-a, a] and (-∞, 0]." },
+    { kind = "paragraph", text = "We have x = (-b ± √(b² - 4ac))/2a here." },
+    { kind = "paragraph", text = "The step x_{t-1} and the gap |a - b| are small." },
+    { kind = "paragraph", text = "The (1-x)^2 factor and the -log(p) value stay." },
+    { kind = "paragraph", text = "The limit lim_{x->0} f(x) is 1." },
+    { kind = "paragraph", text = "As x -> 0 it grows." },
+    { kind = "paragraph", text = "Press ⌘S or ⌘⇧P, then Cmd+C." },
+    { kind = "paragraph", text = "Hit Esc or ↵ now." },
+]
+expected = [
+    "Go to Settings, Privacy, Cookies.",
+    "Click File, Save As and select Insert, Table.",
+    "Open \"File\", \"Print\" now.",
+    "We rank Oslo greater than Bergen and quality greater than quantity here.",
+    "We use exp(minus x) and cos(minus θ) on [minus a, a] and (minus ∞, 0].",
+    "We have x equals (minus b plus or minus √(b² minus 4ac)) over 2a here.",
+    "The step x t minus 1 and the gap the absolute value of a minus b are small.",
+    "The (1 minus x) squared factor and the minus log(p) value stay.",
+    "The limit as x goes to 0 of f(x) is 1.",
+    "As x goes to 0 it grows.",
+    "Press Command S or Command Shift P, then Command+C.",
+    "Hit Escape or Enter now.",
+]
+
+[[case]]
+id = "let-n-be-greater-than-1"
+audit = 0
+issue = 3110
+language = "en"
+goal = "After 'Let' a sign is said as the verb wants it: 'be greater than', 'be an element of', 'be defined as'; an equals sign stays 'equals', which a second run knows"
+blocks = [
+    { kind = "paragraph", text = "Let x = 5 and y = 6 hold." },
+    { kind = "paragraph", text = "Let f(x, y) = 3, then z = 4 holds." },
+    { kind = "paragraph", text = "Let us assume x = 5 here." },
+    { kind = "paragraph", text = "Let n > 1 and m ≥ 2 hold." },
+    { kind = "paragraph", text = "Let x ∈ G and a, b ∈ H hold." },
+    { kind = "paragraph", text = "Let A ∈ S be a matrix and let (P, t ∈ T) be a model." },
+    { kind = "paragraph", text = "Let y ∈ S denote the weights." },
+    { kind = "paragraph", text = "Let p ≠ 0 hold." },
+    { kind = "paragraph", text = "Set x = 5 now." },
+    { kind = "paragraph", text = "The set A = {1, 2} is small." },
+    { kind = "paragraph", text = "Let 0 < x < 1 hold." },
+]
+expected = [
+    "Let x equals 5 and y equals 6 hold.",
+    "Let f(x, y) equals 3, then z equals 4 holds.",
+    "Let us assume x equals 5 here.",
+    "Let n be greater than 1 and m be greater than or equal to 2 hold.",
+    "Let x be an element of G and a, b be elements of H hold.",
+    "Let A element of S be a matrix and let (P, t element of T) be a model.",
+    "Let y element of S denote the weights.",
+    "Let p not equal to 0 hold.",
+    "Set x equals 5 now.",
+    "The set A equals {1, 2} is small.",
+    "Let 0 less than x less than 1 hold.",
 ]

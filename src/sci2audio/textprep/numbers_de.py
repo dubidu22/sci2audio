@@ -1578,6 +1578,11 @@ _ON_A_WEEKDAY = re.compile(
 )
 
 
+# "im 1. Jh. v. Chr. und 2. Jh. n. Chr.": the second takes the case of the first (#3107)
+_CENTURY_AND = re.compile(
+    r"(?<![\w.,])\d{1,2}\.\sJ(?:h\.|ahrhundert)\s(?:(?:[vn]\.\s?Chr\.|(?:vor|nach)\sChristus)\s)?"
+    r"(?:und|oder|bis)\s\Z"
+)
 # "a. d. 12. Jh.": "aus dem" (#2954)
 _OUT_OF_THE = re.compile(r"(?<![\w.])a\.\s?d\.\s\Z")
 
@@ -1585,6 +1590,8 @@ _OUT_OF_THE = re.compile(r"(?<![\w.])a\.\s?d\.\s\Z")
 def _ending(text: str, start: int, *, day: bool = False) -> str | None:
     """The ending an ordinal at `start` takes from the word before it, if one decides it."""
     before = _before_read(text, start)
+    if first := _CENTURY_AND.search(before):
+        return _ending(before, first.start())
     if day and _RANGE_DASH_BEFORE.search(before):
         return "en"  # "1.3.2020–11.3.2020": the dash is read "bis", as in "bis 11.3.2020"
     if day and (first := _DATE_AND.search(before)):
@@ -1822,6 +1829,7 @@ _DAY_IN_A_SENTENCE = re.compile(
     r"(?:\b(?P<cue>[Aa]b|[Bb]is|[Ss]eit|[Zz]wischen|[Aa]m|[Vv]om|[Zz]um|[Dd]em|[Dd]en)\s"
     r"|\b(?P<weekday>(?:Mon|Diens|Donners|Frei|Sams|Sonn)tag|Mittwoch|Sonnabend|(?:Mo|Di|Mi|Do|Fr|Sa|So)\.),\s"
     r"|(?:(?<=tag,\s)|(?<=woch,\s)|(?<=abend,\s)|(?<=\b[MDFS][oiar]\.,\s))d\.\s"  # "Di., d. 5.3."
+    r"|\bget\.\s"  # "getauft am 5.4., gest. 1890" (#3104)
     r"|(?<=\d\.)\s(?P<joined>und|oder)\s(?:am\s|dem\s|den\s)?)"
     r"(?P<d>0?[1-9]|[12]\d|3[01])\.(?P<m>0?[1-9]|1[0-2])\." + _GOES_ON_AFTER
 )
@@ -1911,7 +1919,14 @@ _SHORT_DATE = re.compile(
     r"(?<![\w.,:/^\u2212\u2013-])(?P<d>0?[1-9]|[12]\d|3[01])\.(?P<m>0?[1-9]|1[0-2])\.(?P<y>\d\d)"
     r"(?=\Z|\s|[,;:.!?)](?:[\s)]|\Z))(?!\s*(?:\d{3}(?!\d)|[%‰°]|Uhr\b))"
 )
-_ON_A_DAY = re.compile(r"(?<!\w)(?:am|vom|zum)\s\Z", re.IGNORECASE)
+_ON_A_DAY = re.compile(r"(?<!\w)(?:am|vom|v\.|zum)\s\Z", re.IGNORECASE)
+# "v. 1.1.24\u201331.12.28" (#3099)
+_SHORT_DATES = re.compile(
+    r"(?<![\w.,:/^\u2212\u2013-])(?P<d>0?[1-9]|[12]\d|3[01])\.(?P<m>0?[1-9]|1[0-2])\.(?P<y>\d\d)"
+    r"\s?[\u2013\u2014-]\s?"
+    r"(?P<d2>0?[1-9]|[12]\d|3[01])\.(?P<m2>0?[1-9]|1[0-2])\.(?P<y2>\d\d)"
+    r"(?=\Z|\s|[,;:.!?)](?:[\s)]|\Z))(?!\s*(?:\d{3}(?!\d)|[%‰°]|Uhr\b))"
+)
 
 
 def _short_dates(text: str) -> list[Candidate]:
@@ -1919,6 +1934,14 @@ def _short_dates(text: str) -> list[Candidate]:
     or a chapter elsewhere; with one digit for the day or the month only after "am", "vom" and
     "zum". The year stays as printed: the text does not say its century (#2892)."""
     found = []
+    for match in _SHORT_DATES.finditer(text):
+        if not _ON_A_DAY.search(text, max(0, match.start() - 5), match.start()):
+            continue
+        days = [(int(match["d"]), int(match["m"])), (int(match["d2"]), int(match["m2"]))]
+        both = [_date_words(text, match.start(), d, m, "2000") for d, m in days]
+        if all(both) and all(d <= calendar.monthrange(2000, m)[1] for d, m in days):
+            said = [(words or "").removesuffix(year_words(2000)) for words in both]
+            found.append(_date(match, f"{said[0]}{match['y']} bis {said[1]}{match['y2']}"))
     for match in _SHORT_DATE.finditer(text):
         day, month = int(match["d"]), int(match["m"])
         if day > calendar.monthrange(2000, month)[1]:
@@ -2494,7 +2517,7 @@ def _ordinal_ahead(text: str, end: int, read_at: Container[int]) -> int | None:
 
 # --- N-de-7 fractions, N-de-8 ratios and times ----------------------------------------------
 _FRACTION = re.compile(
-    r"(?<![^\WxX])(?<![,/:^\u2212-])"
+    r"(?<![^\WxX])(?<![,/:^\u221a\u2212-])"
     + _STOP_OR_SYMBOL
     + r"(?<!-\n)(?P<n>\d{1,3})/(?P<d>\d{1,3})(?![^\WxX]|[/:⁺⁻^-]|[.,]\d)"
 )
@@ -2543,7 +2566,13 @@ _TIME_AHEAD = re.compile(
     # "8:30\u201310 Uhr": the second may be a full hour (#2950)
     + r"(?:[01]?\d|2[0-4])(?:[:.][0-5]\d)?\s+Uhr\b"
 )
-_TIME_BEFORE = re.compile(r"\b(?:um|ab|gegen|von|bis|zwischen|seit|und)\s+\Z", re.IGNORECASE)
+_TIME_BEFORE = re.compile(
+    r"\b(?:um|ab|gegen|von|bis|zwischen|seit|und)\s+\Z"
+    # "ab FRA 10:50" (#3107)
+    r"|\b(?:ab|an|von|nach|abflug|ankunft|abfahrt)\s(?-i:[A-Z]{3})\s\Z"
+    r"|\b(?:(?-i:HW|NW)|hochwasser|niedrigwasser|sonnenaufgang|sonnenuntergang):?\s\Z",
+    re.IGNORECASE,
+)
 
 
 # a letter power after the number: "1/5 m⁶" is left as printed, since "m⁶" after "5 " is
@@ -2589,6 +2618,7 @@ _SEASON_BEFORE = re.compile(
 )
 
 
+_SHEET_BEFORE = re.compile(r"(?<!\w)(?:Bl\.|Blatt)\s\Z")  # "Bl. 3/7" (#3108)
 _PAPERS_BEFORE = re.compile(
     r"(?:Dr(?:uck)?s\.|[Dd]rucksache|Verordnung|VO|Richtlinie|RL)(?:\s\((?:EU|EG|EWG)\))?(?:\s(?:Nr\.|Nummer))?\s\Z"
 )
@@ -2606,6 +2636,11 @@ def _fractions(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
             continue  # "24/7", "3/2": no reading that is right everywhere
         if _PAPERS_BEFORE.search(text, max(0, match.start() - 28), match.start()):
             continue  # "BR-Drs. 7/18": a paper's number in its term (#2970)
+        if _SHEET_BEFORE.search(text, max(0, match.start() - 8), match.start()):
+            start, words = match.end("n"), " von "
+            reason = f'"{match.group()}" read as "{n}{words}{d}"'
+            found.append(Candidate(start, start + 1, words, reason))
+            continue
         if d == n + 1 and _SEASON_BEFORE.search(text, max(0, match.start() - 20), match.start()):
             continue  # "Saison 19/20", "im WS 19/20" (#2898)
         if n >= 100 and d == n + 1:

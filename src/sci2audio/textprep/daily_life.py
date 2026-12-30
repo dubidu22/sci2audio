@@ -8,12 +8,23 @@ import re
 from collections.abc import Iterator
 
 from sci2audio.textprep.notation import Candidate
+from sci2audio.textprep.stitches import one_stitch
 
 Rule = tuple[re.Pattern[str], str]
 
 _FREE = r"(?<![\w./-])"
 _GOES_ON = r"(?=\s[a-z\u00e4\u00f6\u00fc(\d=]|[,;:)])"
 _ENDS = r"(?=\.(?:\s*\Z|\s[A-Z\u00c4\u00d6\u00dc\[]))"
+
+
+def _days_and_hours(one: str, more: str, hour: str, hours: str) -> Iterator[Rule]:
+    """ "3d 4h", as "1h 45m" is read; "3d" alone may be "3D" (#3103)."""
+    after = r"(?=\s\d{1,2}\s?(?:h|hrs?|hours?|Std\.)(?!\w))"
+    yield re.compile(rf"(?<![\w.,/-])1(?P<short>d){after}"), one
+    yield re.compile(rf"(?<![\w.,/-])(?!1d)\d{{1,3}}(?P<short>d){after}"), more
+    before = rf"(?<![\w.,/-])\d{{1,3}}(?:d|{one}|{more})\s"
+    yield re.compile(rf"{before}1(?P<short>h)(?!\w)"), hour
+    yield re.compile(rf"{before}(?!1h)\d{{1,2}}(?P<short>h)(?!\w)"), hours
 
 
 def _shortened(before: str, short: str, words: str, after: str = _GOES_ON) -> Iterator[Rule]:
@@ -249,9 +260,262 @@ GERMAN: tuple[Rule, ...] = (
 )
 
 # read before the word list, whose reading would win
+_RATES = (("yr", "year"), ("hr", "hour"), ("min", "minute"), ("day", "day"), ("sec", "second"))
+# "inv. no. 7 is due" is an invoice's
+_TO_PAY = r"[^;\n]{0,40}\b(?:due|paid|unpaid|overdue|payable|billed|payment)\b"
 _LATER = r"(?:Cir|Sess|Dist|Dep|ed|ser|Div|Cong|Inf|Cav|Regt|Ave|St)\."
 _COURT = r"\d(?:st|nd|rd|th|d)\s"
+
+
+def _keys(names: dict[str, str]) -> tuple[Rule, ...]:
+    """The signs on a Mac's keys: "\u2318S", "\u2318\u21e7P", "the \u2318 key" (#3110)."""
+    signs = "\u2318\u21e7\u2325\u2303"
+    return tuple(
+        rule
+        for sign, name in names.items()
+        for rule in (
+            (
+                re.compile(
+                    rf"(?<!\w)(?<![A-Z]\s)(?P<short>{sign}\s?\+?\s?)(?=[{signs}A-Z\d](?![a-z]))"
+                ),
+                f"{name} ",
+            ),
+            (re.compile(rf"(?<![\w{signs}])(?P<short>{sign})(?=[\s.,;:)-]|\Z)"), name),
+        )
+    )
+
+
 CERTAIN_ENGLISH: tuple[Rule, ...] = (
+    *_keys(
+        {
+            **{"\u2318": "Command", "\u21e7": "Shift", "\u2325": "Option", "\u2303": "Control"},
+            **{
+                "\u21b5": "Enter",
+                "\u23ce": "Return",
+                "\u232b": "Delete",
+                "\u21e5": "Tab",
+                "\u238b": "Escape",
+            },
+        }
+    ),
+    (
+        re.compile(
+            r"(?<!\w)(?P<short>Cmd)(?=\s?[+-]\s?(?:[A-Z\d](?!\w)|Shift|Opt|Alt|Ctrl|Control|Option|Tab|Space|Enter)|\skey)"
+        ),
+        "Command",
+    ),
+    (
+        re.compile(r"(?:\b(?:[Pp]ress|[Hh]it)\s(?:[^.!?\n]{0,40}\s)?|\+\s?)(?P<short>Esc)(?!\w)"),
+        "Escape",
+    ),
+    (re.compile(r"(?<!\w)(?P<short>Esc)(?=\skey)"), "Escape"),
+    (re.compile(r"(?<!\w)(?P<short>PgUp)(?!\w)"), "Page Up"),
+    (re.compile(r"(?<!\w)(?P<short>PgDn)(?!\w)"), "Page Down"),
+    # a model's penalty, an antibody, a drip and a note on a patient (#3108)
+    (
+        re.compile(
+            r"(?<!\w)(?:L[12]|weight|ridge|lasso|entropy)\s(?P<short>reg\.(?=\s[a-z]|[,;)])|reg(?=\.\s*\Z|\.\s[A-Z]))"
+        ),
+        "regularization",
+    ),
+    (re.compile(r"\b[Aa]nti-[\w-]+\s(?P<short>Ab)(?!\w)"), "antibody"),
+    (re.compile(r"\b[Aa]nti-[\w-]+\s(?P<short>Abs)(?!\w)"), "antibodies"),
+    (re.compile(r"(?<=\d\s)(?P<short>cc/hr?)(?!\w)"), "cubic centimetres per hour"),
+    (
+        re.compile(
+            r"(?<=\d\s)(?P<short>cc)(?![\w/])"
+            r"(?:(?<=(?<![\d.,])1\scc)|(?=\s(?:engine|motor|bike|motorcycle|scooter|syringe|model|class)(?!\w)))"
+        ),
+        "cubic centimetre",
+    ),
+    (re.compile(r"(?<=\d\s)(?<!(?<!\d)1\s)(?P<short>cc)(?![\w/])"), "cubic centimetres"),
+    (
+        re.compile(
+            r"(?:\A|[.!?]\s)(?P<short>Pt\.\s)(?=(?:NPO|is|was|has|had|reports?|reported|denies|denied|states"
+            r"|stated|c/o|presents?|presented|complains?|w/|seen|tolerated)(?!\w))"
+        ),
+        "Patient ",
+    ),
+    # tides, a pint, an income statement, a reign and a formula of degrees (#3107)
+    (re.compile(r"(?<!\w)(?P<short>HW)(?=:?\s\d\d?:\d\d(?!\d))"), "high water"),
+    (re.compile(r"(?<!\w)(?P<short>LW)(?=:?\s\d\d?:\d\d(?!\d))"), "low water"),
+    (re.compile(r"(?<![\d.,/])1(?:/2|\shalf)\s(?P<short>pt\.)(?=\s[a-z(]|[,;)])"), "pint"),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>Rev\.)(?=\s(?:grew|rose|fell|was|were|declined|increased|decreased|growth|up|down|of\s[$\u20ac\u00a3])(?!\w))"
+        ),
+        "Revenue",
+    ),
+    (
+        re.compile(
+            r"\b(?:[IVX]{1,6}|the\s[A-Z][a-z]+)\s(?P<short>r\.)(?=\s\d{3,4}[\u2013-]\d{2,4})"
+        ),
+        "reigned",
+    ),
+    (re.compile(r"\bpp?\.\s\d+\sff?\.,\s(?P<short>n\.)(?=\s\d)"), "note"),
+    (re.compile(r"\bpages?\s\d+\sand\sfollowing,\s(?P<short>n\.)(?=\s\d)"), "note"),
+    (
+        re.compile(r"\u00b0[CF]\s(?P<short>=)(?=\s(?:\(?\d[\d.]*\s?[\u00d7*]\s)?\(?\u00b0[CF])"),
+        "equals",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>3\s?sg)(?=\s(?:pres|past|pret|perf|fut|aor|impf|ind)\b)"),
+        "third person singular",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>3\s?pl)(?=\s(?:pres|past|pret|perf|fut|aor|impf|ind)\b)"),
+        "third person plural",
+    ),
+    # "TID x 10 d": how often a dose is taken, before how long (#3104)
+    *(
+        (
+            re.compile(
+                rf"(?<!\w)(?P<short>{short})(?=\s(?:[\u00d7x]|for)\s?\d+\s?(?:days?|d|weeks?|wks?|months?)(?!\w))"
+            ),
+            words,
+        )
+        for short, words in (
+            ("BID", "twice a day"),
+            ("TID", "three times a day"),
+            ("QID", "four times a day"),
+        )
+    ),
+    # a clinic, a court, a road, an oven, a score and a note (#3104)
+    (
+        re.compile(
+            r"\b\d{1,3}(?:-|\s)?(?:y/?o|year-old)\s(?:M|F|male|female)\s(?P<short>w/)(?=\s)"
+        ),
+        "with",
+    ),
+    (re.compile(r"(?<![\w/])(?P<short>w/)(?=\sh/o\s)"), "with"),
+    (re.compile(r"(?<![\w/])(?P<short>s/p)(?=\s[A-Za-z])"), "status post"),
+    (re.compile(r"(?<![\w/])(?P<short>r/o)(?=\s[A-Za-z])"), "rule out"),
+    (
+        re.compile(
+            r"\b(?:r/o|rule\sout|hip|wrist|rib|femur|ankle|skull|clavicle|humerus|tibia|tibial|radius"
+            r"|vertebral|pelvic|pathologic|stress)\s(?P<short>fx)(?![\w(])"
+        ),
+        "fracture",
+    ),
+    (re.compile(r"(?<=\d\s)(?P<short>vpd)(?!\w)"), "vehicles per day"),
+    (re.compile(r"(?<![\w/])(?P<short>d/b/a)(?=\s[A-Z\"\u201c])"), "doing business as"),
+    (re.compile(r"(?<![\w/])(?P<short>a/k/a)(?=\s[A-Z\"\u201c])"), "also known as"),
+    (re.compile(r"(?<![\w/])(?P<short>f/k/a)(?=\s[A-Z\"\u201c])"), "formerly known as"),
+    (re.compile(r"\bslip\s(?P<short>op\.)(?=\sat\s\d|[,;)])"), "opinion"),
+    (re.compile(r"\d\s(?P<short>mvts\.(?=\s[a-z]|[,;)])|mvts(?!\w))"), "movements"),
+    (
+        re.compile(
+            r"(?:(?<=\d\u00b0C)|(?<=\d\u00b0F)|(?<=\d\s\u00b0C))(?P<short>/)(?=\d{3}\s?\u00b0?[CF](?!\w))"
+        ),
+        ", ",
+    ),
+    *(
+        (
+            re.compile(rf"\d(?:\u00b0F|\u00b0C|F|C|\sfan)(?P<short>/{printed}\s)(?=\d(?!\d|/))"),
+            words,
+        )
+        for printed, words in (("gas", ", gas mark "), ("gas mark", ", gas mark "))
+    ),
+    (re.compile(r"(?<!\w)(?P<short>\u2669\.\s?=\s?)(?=\d)"), "dotted quarter note equals "),
+    (re.compile(r"\d(?:\+|\splus)\s(?P<short>GB)(?![\w/])"), "gigabytes"),
+    (re.compile(r"\d(?:\+|\splus)\s(?P<short>TB)(?![\w/])"), "terabytes"),
+    # rates, a size in inches, a coin, a museum's number, a plant and seconds (#3099)
+    *(
+        (
+            re.compile(
+                rf"(?:(?<=\bBTU)|(?<=\bBtu)|(?<=\bpp[mbt])|(?<=\bcfu)|(?<=\bCFU))"
+                rf"(?P<short>/{short}\.)(?=\s[a-z(\[]|[,;:)])"
+            ),
+            f" per {one}",
+        )
+        for short, one in _RATES
+    ),
+    *(
+        (
+            re.compile(
+                rf"(?:(?<=\bBTU)|(?<=\bBtu)|(?<=\bpp[mbt])|(?<=\bcfu)|(?<=\bCFU))"
+                rf"(?P<short>/{short})(?![\w/^\u00b2\u00b3\u207a\u207b-])"
+            ),
+            f" per {one}",
+        )
+        for short, one in _RATES
+    ),
+    *(
+        (
+            re.compile(rf"(?<=\d\s)(?P<short>in\./{short})(?![\w/^\u00b2\u00b3\u207a\u207b-])"),
+            f"inches per {one}",
+        )
+        for short, one in _RATES
+    ),
+    (
+        re.compile(
+            r"(?<=\d\s)(?P<short>in\.)(?=\s\(\d[\d.,]*(?:\s(?:\u00d7|x|by)\s\d[\d.]*)?"
+            r"\s?(?:[cm]?m|(?:centi|milli)?met(?:re|er)s?)\))"
+        ),
+        "inches",
+    ),
+    (re.compile(r"(?<=\d\s)(?P<short>cfs)(?![\w/-]|\.\w)"), "cubic feet per second"),
+    *_days_and_hours(" day", " days", " hour", " hours"),
+    # "Acer sp. indet.": the stop goes before a small letter, a comma or a bracket
+    *(
+        (
+            re.compile(rf"(?<![\w.])(?P<short>{short}\.\s?indet(?:\.(?=\s[a-z(]|[,;:)])|(?=\.)))"),
+            f"{words} indeterminate",
+        )
+        for short, words in ((r"gen\.\set\ssp", "genus and species"), ("sp", "species"))
+    ),
+    # "9 st 4 lb", "weighs 13 st", "3\u20132 a.e.t.", "1.5T parameters" (#3103); "the 1st 4 lb bag"
+    (
+        re.compile(
+            r"(?<![\w.,/])(?:\d{1,2}(?=\s)|\d?[02-9]|11)(?P<short>\s?st\.?\s)"
+            r"(?=\d{1,2}(?:\.\d)?\s?(?:lbs?|pounds?)(?!\w))"
+        ),
+        " stone ",
+    ),
+    (
+        re.compile(
+            r"\b(?:weigh(?:s|ed|ing|t)?|lost|gained)\s(?:(?:about|around|only|nearly|over|under|almost"
+            r"|just|was|of|is|at)\s){0,2}\d{1,2}(?:\.\d|\u00bd)?(?P<short>\sst\.(?=\s[a-z])|\sst)(?!\w)"
+        ),
+        " stone",
+    ),
+    (
+        re.compile(
+            r"\d(?:\s?[-\u2013]\s?|\sto\s)\d\s\(?(?P<short>a\.e\.t\.(?=\s[a-z(]|[,;:)])|a\.e\.t(?=\.)"
+            r"|aet|AET)(?!\w)"
+        ),
+        "after extra time",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.,/])\d{1,3}(?:\.\d+)?(?P<short>T)"
+            r"(?=[ -](?:param(?:eter)?s?|tokens?|weights)(?!\w))"
+        ),
+        " trillion",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>obv\.)(?!\w)"), "obverse"),
+    (re.compile(r"(?<![\w.])(?P<short>Obv\.)(?!\w)"), "Obverse"),
+    (re.compile(r"\b[Oo]bv(?:\.|erse)[^()\n]{1,120}?(?P<short>(?<!\w)rev\.)(?!\w)"), "reverse"),
+    (re.compile(r"\b[Oo]bv(?:\.|erse)[^()\n]{1,120}?(?P<short>(?<!\w)Rev\.)(?!\w)"), "Reverse"),
+    (
+        re.compile(rf"(?<![\w.])(?P<short>inv\.)(?=\s(?:no\.|number)\s(?!{_TO_PAY}))"),
+        "inventory",
+    ),
+    (
+        re.compile(rf"(?<![\w.])(?P<short>Inv\.)(?=\s(?:no\.|number)\s(?!{_TO_PAY}))"),
+        "Inventory",
+    ),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>fl\.\s)(?=(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)"
+            r"(?:uary|ruary|ch|il|e|y|ust|tember|ober|ember)?(?:\sto\s|[\u2013/.,;-]|\s*\Z))"
+        ),
+        "flowering ",
+    ),
+    (
+        re.compile(r"\b(?:[Tt]he|[Aa]nd|or|of|from|to)\s(?P<short>(?:subsp|ssp)\.)(?=\s[a-z]{3})"),
+        "subspecies",
+    ),
     # recipes, notes and catalogues (#3096)
     (
         re.compile(
@@ -415,6 +679,8 @@ _VESSELS = (
     r"(?=(?:Hypertonie|Hypertension|Hypotonie|Verschlusskrankheit|Embolie|Thrombose|Insuffizienz"
     r"|Thromboembolie|Blutung)(?!\w))"
 )
+# "mit 28 SuS", "den SuS", "von allen SuS"
+_TO_PEOPLE = r"\b(?:[Dd]en|[Mm]it|[Vv]on|[Bb]ei|[Zz]u|[Aa]us)\s(?:\d+\s|(?:den|allen|vielen)\s)?"
 _WITH_A = r"\b(?:[Mm]it|[Bb]ei|[Ee]iner|[Vv]on|[Uu]nter|[Zz]ur?|[Aa]n|[Aa]us)\s(?:\w+er\s)?"
 _LAST_YEARS = {"J": "Vorjahr", "Q": "Vorquartal", "M": "Vormonat"}
 _A_PLACE = r"(?:Ort|Dorf|Stadt|Siedlung|Weiler|Flecken|Name|Familie|Geschlecht)"
@@ -424,6 +690,241 @@ _NOMINATIVE = (
     r"\s(?:auch\s|hier\s|nun\s)?der\s"
 )
 CERTAIN_GERMAN: tuple[Rule, ...] = (
+    *_keys(
+        {
+            **{"\u2318": "Befehl", "\u21e7": "Umschalt", "\u2325": "Option", "\u2303": "Control"},
+            **{
+                "\u21b5": "Enter",
+                "\u23ce": "Enter",
+                "\u232b": "L\u00f6schen",
+                "\u21e5": "Tab",
+                "\u238b": "Escape",
+            },
+        }
+    ),
+    (
+        re.compile(
+            r"(?<!\w)(?P<short>Cmd)(?=\s?[+-]\s?(?:[A-Z\d](?!\w)|Shift|Umschalt|Alt|Strg|Tab|Enter|Taste))"
+        ),
+        "Command",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Strg)(?![\w.])"), "Steuerung"),
+    (
+        re.compile(
+            r"(?:\b[Dd]r\u00fccken?\s(?:[^.!?\n]{0,40}\s)?|\bTaste\s|\+\s?)(?P<short>Esc)(?!\w)"
+        ),
+        "Escape",
+    ),
+    (re.compile(r"(?<!\w)(?P<short>Esc)(?=-Taste)"), "Escape"),
+    (
+        re.compile(
+            r"(?:\b[Dd]r\u00fccken?\s(?:[^.!?\n]{0,40}\s)?|\bTaste\s|\+\s?)(?P<short>Entf)(?!\w)"
+        ),
+        "Entfernen",
+    ),
+    (re.compile(r"(?<!\w)(?P<short>Entf)(?=-Taste)"), "Entfernen"),
+    (
+        re.compile(
+            r"(?:\b[Dd]r\u00fccken?\s(?:[^.!?\n]{0,40}\s)?|\bTaste\s|\+\s?)(?P<short>Einfg)(?!\w)"
+        ),
+        "Einf\u00fcgen",
+    ),
+    (re.compile(r"(?<!\w)(?P<short>Einfg)(?=-Taste)"), "Einf\u00fcgen"),
+    # a feast, a headword, a theorem, an account, an office and a school day (#3108)
+    *(
+        (
+            re.compile(
+                rf"(?<![\w.])(?P<short>{short}\.)(?=,\s\d{{1,2}}(?:[.:]\d\d)?\s?(?:h|Uhr)(?!\w))"
+            ),
+            day,
+        )
+        for short, day in (
+            *(("Mo", "Montag"), ("Di", "Dienstag"), ("Mi", "Mittwoch"), ("Do", "Donnerstag")),
+            *(("Fr", "Freitag"), ("Sa", "Samstag"), ("So", "Sonntag")),
+        )
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>s\.\s?v\.\s)(?=[\u201e\"\u00bb\u201c\u201a])"), "sub voce "),
+    (
+        re.compile(
+            r"\b(?:Mio\.|Mrd\.|Millionen|Milliarden|Tsd\.|Tausend)\s(?P<short>Param\.(?=\s[a-z]|[,;)])|Param(?=\.))"
+        ),
+        "Parameter",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Alg\.)(?=\s\d)"), "Algorithmus"),
+    (re.compile(r"\bAlg(?:\.|orithmus)\s\d+,\s(?P<short>Z\.)(?=\s\d)"), "Zeile"),
+    (re.compile(r"(?<![\w.])(?P<short>Lem\.)(?=\s\d)"), "Lemma"),
+    (
+        re.compile(r"(?<![\w.])(?<!\d\s)(?<!\d\.\s)(?P<short>Kor\.)(?=\s\d+(?![\d,:]|\sKomma))"),
+        "Korollar",
+    ),
+    (re.compile(r"(?:%|\bProzent)\s(?P<short>org\.\sC)(?!\w)"), "organischer Kohlenstoff"),
+    (re.compile(r"(?<!\w)(?P<short>T\u20ac|TEUR)(?!\w)"), "Tausend Euro"),
+    (re.compile(r"(?<!\w)(?P<short>BLZ)(?=:?\s\d)"), "Bankleitzahl"),
+    (re.compile(r"\bKfz-(?P<short>Kennz\.\s)(?=[A-Z\u00c4\u00d6\u00dc])"), "Kennzeichen "),
+    (re.compile(r"\bKfz-(?P<short>Kennz\.)(?=\s[a-z\u00e4\u00f6\u00fc]|[,;:)])"), "Kennzeichen"),
+    (re.compile(r"(?<![\w.])(?P<short>Inh\.\s(?:Fr\.|Frau)\s)"), "Inhaberin Frau "),
+    (re.compile(r"(?<!\w)(?P<short>WiSe)(?![\w-])"), "Wintersemester"),
+    (re.compile(r"(?<!\w)(?P<short>SoSe)(?![\w-])"), "Sommersemester"),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>Inh\.\s)(?=(?:(?:Hr\.|Herr|Dr\.)\s|[A-Z\u00c4\u00d6\u00dc]\.\s[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc]))"
+        ),
+        "Inhaber ",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Vors\.\s?Ri\.)(?=\sam\s)"), "Vorsitzender Richter"),
+    (
+        re.compile(
+            r"(?<![\w.])(?<!Vors\.\s)(?P<short>Ri\.)(?=\sam\s(?:AG|LG|OLG|KG|BGH|VG|OVG|SG)(?!\w))"
+        ),
+        "Richter",
+    ),
+    (
+        re.compile(
+            r"\b(?:Ri\.|Richter(?:in)?)\sam\s(?:AG|LG|OLG|KG|BGH|VG|OVG|SG)\s(?P<short>a\.\s?D\.)(?=\s[a-z\u00e4\u00f6\u00fc]|[,;)])"
+        ),
+        "au\u00dfer Dienst",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>Mitgl\.\sd\.\s)(?=[A-Z\u00c4\u00d6\u00dc][\w-]+s(?!\w))"),
+        "Mitglied des ",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Fs\.-Sem\.)(?=\s[a-z]|[,;)])"), "Fachsemester"),
+    (re.compile(r"(?<![\d.,])(?!1\s)\d+\s(?P<short>SWS)(?!\w)"), "Semesterwochenstunden"),
+    (re.compile(r"(?:\bStd\.|\bStunde),\s(?P<short>R\.)(?=\s\d)"), "Raum"),
+    (
+        re.compile(
+            r"\b(?:der|zur|die|jeder|erste|letzten?)\s\d{1,2}\.\s(?P<short>Std\.)(?=,|\s[a-z])"
+        ),
+        "Stunde",
+    ),
+    # tides, an extension, an invitation and a flat (#3107)
+    (re.compile(r"(?<!\w)(?P<short>HW)(?=:?\s\d\d?:\d\d(?!\d))"), "Hochwasser"),
+    (re.compile(r"(?<!\w)(?P<short>NW)(?=:?\s\d\d?:\d\d(?!\d))"), "Niedrigwasser"),
+    (re.compile(r"\b(?:Tel\.|Telefon)[^.\n]{4,30},\s(?P<short>App\.)(?=\s\d)"), "Apparat"),
+    (re.compile(r"(?<![\w.])(?P<short>U\.\s?A\.\s?w\.\s?g\.)(?!\w)"), "Um Antwort wird gebeten"),
+    (re.compile(r"(?<![\w.])(?P<short>u\.\s?A\.\s?w\.\s?g\.)(?!\w)"), "um Antwort wird gebeten"),
+    (
+        re.compile(
+            r"\b[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc\u00df-]+\s(?P<short>jun)(?=\.\s*\Z)"
+        ),
+        "junior",
+    ),
+    (re.compile(r"(?:(?<=\d\sm\u00b2,\s)|(?<=Quadratmeter,\s))(?P<short>EG)(?!\w)"), "Erdgeschoss"),
+    (
+        re.compile(
+            r"\b(?:EG|OG|DG|Erdgeschoss|Obergeschoss|Zi\.|Zimmer),\s(?P<short>Blk\.)(?=[,;)]|\s[a-z])"
+        ),
+        "Balkon",
+    ),
+    (re.compile(r"\b(?:bei|ab|bis|nach|von|am)\s(?P<short>km)(?=\s\d)"), "Kilometer"),
+    # a station, a lecture, a match, a practice and a meal (#3104)
+    (
+        re.compile(
+            r"\b(?:(?:Hbf|Bf|Bhf)\.?|(?:Haupt)?[Bb]ahnhof),?\s(?P<short>Gl\.)(?=\s\d{1,2}(?!\d))"
+        ),
+        "Gleis",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>s\.\s?t\.)(?=\sum\s\d)"), "sine tempore"),
+    (re.compile(r"(?<![\w.])(?P<short>c\.\s?t\.)(?=\sum\s\d)"), "cum tempore"),
+    (
+        re.compile(
+            r"\b(?:Gelb|Rot|Karte|Freisto\u00df|Ecke|Elfmeter|Tor|Einwurf)\s(?P<short>f\.)(?=\s[A-Z\u00c4\u00d6\u00dc])"
+        ),
+        "f\u00fcr",
+    ),
+    (
+        re.compile(r"(?<!\w)(?P<short>Sprechz\.\s)(?=(?:Mo|Di|Mi|Do|Fr|Sa|t\u00e4gl|n\.))"),
+        "Sprechzeiten ",
+    ),
+    (re.compile(r"(?<!\w)(?P<short>Sprechz\.)(?=:)"), "Sprechzeiten"),
+    *(
+        (
+            re.compile(
+                rf"(?<![\w.])(?P<short>{short}\.)(?=\s(?:nachm|vorm|nachmittags|vormittags)(?!\w))"
+            ),
+            day,
+        )
+        for short, day in (
+            *(("Mo", "Montag"), ("Di", "Dienstag"), ("Mi", "Mittwoch"), ("Do", "Donnerstag")),
+            *(("Fr", "Freitag"), ("Sa", "Samstag"), ("So", "Sonntag")),
+        )
+    ),
+    *(
+        (
+            re.compile(
+                r"\b(?:(?:Mo|Di|Mi|Do|Fr|Sa|So)\.?|\w+tags?|Mittwochs?)\s"
+                rf"(?P<short>{short}\.)(?=\s(?:geschl|ge\u00f6ffnet|nur|n\.|von|\d))"
+            ),
+            words,
+        )
+        for short, words in (("nachm", "nachmittags"), ("vorm", "vormittags"))
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>nachm\.)(?=\s[a-z\u00e4\u00f6\u00fc\d]|[,;)])"),
+        "nachmittags",
+    ),
+    (
+        re.compile(
+            r"\b(?:nachm\.|vorm\.|nachmittags|vormittags)\s(?P<short>geschl\.(?=\s[a-z]|[,;)])|geschl(?=\.))"
+        ),
+        "geschlossen",
+    ),
+    (
+        re.compile(
+            r"\d\s(?:MM|Monatsmieten|KM|Kaltmieten)\s(?P<short>Kt\.(?=\s[a-z]|[,;)])|Kt(?!\w))"
+        ),
+        "Kaution",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Pat\.\sm\.)(?=,)"), "Patient m\u00e4nnlich"),
+    (re.compile(r"(?<![\w.])(?P<short>Pat\.\sw\.)(?=,)"), "Patientin weiblich"),
+    (
+        re.compile(
+            r"\b(?:kcal|kJ|\w*kalorien|Gramm|g|\u20ac|Euro)(?P<short>/(?:Port\.(?=\s[a-z]|[,;)])|Port(?=\.)))"
+        ),
+        " pro Portion",
+    ),
+    (re.compile(r"(?<!\w)(?P<short>Div\.-R)(?=endite)"), "Dividendenr"),
+    *_days_and_hours(" Tag", " Tage", " Stunde", " Stunden"),
+    # a coin's sides, a verse, a chromosome, "at once" and a school's people (#3099)
+    (re.compile(r"(?<![\w.])(?P<short>Vs\.)(?=:|\s\(|\s(?:und|u\.)\sRs\.)"), "Vorderseite"),
+    (
+        re.compile(r"(?<![\w.])V(?:s\.|orderseite)[^()\n]{1,120}?(?P<short>(?<!\w)Rs\.)(?!\w)"),
+        "R\u00fcckseite",
+    ),
+    (re.compile(r"(?<![\w.])(?P<short>Vs\.)(?=\s\d+(?!\d|\s?[\u2013-]\s?\d|\sbis\s))"), "Vers"),
+    (re.compile(r"(?<![\w.])(?P<short>Vs\.)(?=\s\d+(?:\s?[\u2013-]\s?\d|\sbis\s\d))"), "Verse"),
+    (re.compile(r"(?<![\w.])(?P<short>Chr\.)(?=\s(?:\d{1,2}|[XY])[pq]\d)"), "Chromosom"),
+    (
+        re.compile(
+            r"(?<![\w.])(?P<short>sof\.)(?=\s(?:f\u00e4llig|lieferbar|verf\u00fcgbar|frei|beziehbar"
+            r"|zahlbar|gesucht|zu|ab)(?!\w))"
+        ),
+        "sofort",
+    ),
+    *_shortened(r"(?<=\d\s[mcdk]m\s)", "h", "hoch"),
+    *_shortened(r"(?<=\d\sm\s)", "h", "hoch"),
+    *(
+        rule
+        for short, women, men in (
+            ("SuS", "Sch\u00fclerinnen", "Sch\u00fcler"),
+            ("LuL", "Lehrerinnen", "Lehrer"),
+            ("KuK", "Kolleginnen", "Kollegen"),
+        )
+        for rule in (
+            (
+                re.compile(rf"{_TO_PEOPLE}(?P<short>{short})(?!\w|\s?[()/-])"),
+                f"{women} und {men.removesuffix('n')}n",
+            ),
+            (
+                re.compile(
+                    r"(?<!\b[Mm]it\s)(?<!\b[Vv]on\s)(?<!\b[Bb]ei\s)(?<!\b[Zz]u\s)(?<!\b[Aa]us\s)"
+                    r"(?<!\w)(?:\d\d?|[Dd]ie|[Vv]iele|[Aa]lle|[Ee]inige|und|[Dd]er)\s"
+                    rf"(?P<short>{short})(?!\w|\s?[()/-])"
+                ),
+                f"{women} und {men}",
+            ),
+        )
+    ),
     # a floor, a book's pages, an edition, a time to pay, a recipe and a telephone (#3096)
     (re.compile(r"\b(?:[Ii]m|[Dd]as)\s(?P<short>EG)(?=\s(?:li|re|mi)\.)"), "Erdgeschoss"),
     (re.compile(r"(?<=\d\sS\.\s)(?P<short>u\.)(?=\s\d)"), "und"),
@@ -735,6 +1236,11 @@ _STREET = re.compile(
 )
 _SUM = re.compile(r"(?:US|C|A|HK)?[$\u20ac\u00a3]\s?\d[\d,]*(?:\.\d+)?(?P<short>\s?mm)(?!\w)")
 _FOOT_AND_INCH = re.compile(r"(?<![\w.,-])\d(?P<foot>-ft\.)\s\d{1,2}(?P<inch>-in\.)(?=\s[a-z])")
+# "TID x 10 d", also as the dose is read: "three times a day x 10 days" (#3104)
+_DOSED_FOR_DAYS = re.compile(
+    r"\b(?:[BTQ]ID|[btq]id|QD|QHS|qhs|q\d{1,2}h|PRN|daily|(?:once|twice|times)\sa\sday)\s"
+    r"(?P<short>[\u00d7x])(?=\s?\d+\s?(?:days?|d|weeks?|wks?|months?)(?!\w))"
+)
 _FOR_DAYS = re.compile(
     rf"{_PATIENT}?\b(?:c/o|complain\w*\sof|SOB|pain|cough|fever|nausea|vomiting"
     rf"|headaches?|symptoms|dyspnea)"
@@ -760,7 +1266,24 @@ _AT_NINE = re.compile(
     r"\b[Uu]m\s(?:[01]?\d|2[0-4])(?P<short>\s?h)"
     r"(?=\s(?:c\.\s?t\.|s\.\s?t\.|im\s(?:HS|H\u00f6rsaal|Saal|Raum))|\sin\s(?:Raum|Saal))"
 )
+# "So., 10 h" (#3108)
+_ON_SUNDAY_AT = re.compile(
+    r"\b(?:(?:Mo|Di|Mi|Do|Fr|Sa|So)\.|(?:Mon|Diens|Donners|Frei|Sams|Sonn)tag|Mittwoch|Sonnabend),\s"
+    r"(?:[01]?\d|2[0-4])(?P<short>\s?h)(?!\w)(?!\s(?:lang|Dauer|Fahrt|Arbeit))"
+)
+_MAINS = re.compile(r"(?<![\w.,])\d+(?P<short>\s?V\s?~)(?![\w~])")
+# "Kl. 10b, 5. Std., R. 204"
+_NTH_LESSON = re.compile(r"(?<=,\s)(?P<short>(?P<n>[1-9]|1[0-2])\.\sStd\.)(?=[,;)])")
+_NTH = (
+    *("erste", "zweite", "dritte", "vierte", "f\u00fcnfte", "sechste", "siebte", "achte"),
+    *("neunte", "zehnte", "elfte", "zw\u00f6lfte"),
+)
 _SENTENCE_ENDS = re.compile(r"\s*\Z|\s+[A-Z\u00c4\u00d6\u00dc]")
+# "1,5T Parameter" (#3103)
+_TRILLIONS = re.compile(
+    r"(?<![\w.,/])(?P<short>(?P<n>\d{1,3}(?:,\d+)?)T)"
+    r"(?=[ -](?:Parametern?|Tokens?|Gewichten?)(?!\w))"
+)
 _IN_THE_MINUTE = re.compile(
     r"\b(?:in|ab|bis)\s(?:zu\s)?der\s(?:\d+\.,?\s(?:und\s"
     r"|,\s)?)*\d+\.(?:\+\d+)?\s(?P<short>Min\.)(?!\w)"
@@ -788,6 +1311,19 @@ _STREAMED = re.compile(
 _ODDS = re.compile(
     r"\b[Oo]dds\s(?:of|were|are|at|was|stood at|fell to|rose to)\s"
     r"(?:[1-9]\d{0,2})(?P<short>/)[1-9]\d?(?![\w/]|[.,]\d)"
+)
+# "Apgar scores were 8/9 at 1/5 min": the scores and their minutes (#3099)
+_APGAR = re.compile(
+    r"\b(?:Apgar|APGAR)(?!\w)[^.;\n]{0,40}?(?<![\w/.])(?!\d{1,2}/10(?!\sat|\safter))(?:\d{1,2})(?P<a>/)\d{1,2}(?:(?P<b>/)\d{1,2})?"
+    r"(?:\s(?:at|after)\s1(?P<c>/)5(?:(?P<d>/)10)?(?:(?P<min>\s?mins?)(?!\w)|(?=\smin)))?"
+    r"(?![\w/]|[.,]\d)"
+)
+_HALF_BEFORE = re.compile(
+    r"(?:\bJh\.|\bJahrhunderts?|\bJhs?\.)[,\s]{0,2}\(?(?P<short>(?P<n>[12])\.\sH\.)(?=\s*[,;)]|\s*\Z)"
+)
+_HALF_OF = re.compile(
+    r"(?<![\w.])(?P<the>[Dd]er\s|[Dd]ie\s)?(?P<short>(?P<n>[12])\.\sH\.)"
+    r"(?=\sdes\s\d{1,2}\.\s?(?:Jh|Jahrh))"
 )
 _TIMBER = re.compile(
     r"(?<![\w.,/])(?:1|2|4|6|8)(?P<short>\s?[x\u00d7]\s?)(?=(?:2|3|4|6|8|10|12)\s(?:[a-z]+\s)?"
@@ -845,12 +1381,29 @@ def tonnes(text: str, language: str) -> Iterator[tuple[int, int, str]]:
 
 def amounts_of_a_day(text: str, language: str) -> Iterator[Candidate]:
     """Forms beside a number that the units would take for theirs."""
+    for match in _MAINS.finditer(text):
+        yield _said(match, "short", " Volt Wechselspannung" if language == "de" else " volts AC")
     if language == "de":
-        for match in _AT_NINE.finditer(text):
-            yield _said(match, "short", " Uhr")
+        for pattern in (_AT_NINE, _ON_SUNDAY_AT):
+            for match in pattern.finditer(text):
+                yield _said(match, "short", " Uhr")
+        for match in _NTH_LESSON.finditer(text):
+            yield _said(match, "short", f"{_NTH[int(match['n']) - 1]} Stunde")
+        for match in _TRILLIONS.finditer(text):
+            whole, comma, broken = match["n"].partition(",")
+            number = whole + (f" Komma {' '.join(broken)}" if comma else "")
+            one = match["n"] == "1"
+            yield _said(match, "short", "eine Billion" if one else f"{number} Billionen")
         for match in _IN_THE_MINUTE.finditer(text):
             ends = _SENTENCE_ENDS.match(text, match.end()) is not None
             yield _said(match, "short", "Minute." if ends else "Minute")
+        for pattern in (_HALF_BEFORE, _HALF_OF):
+            for match in pattern.finditer(text):
+                first = "erste" if match["n"] == "1" else "zweite"
+                der = (match.groupdict().get("the") or "").lower() == "der "
+                yield _said(match, "short", f"{first}{'n' if der else ''} H\u00e4lfte")
+        for start, end, words in one_stitch(text):
+            yield Candidate(start, end, words, f'"{text[start:end]}" read as "{words}"')
         for match in _YEARS_OF.finditer(text):
             yield _said(match, "short", "-Jahres-")
         for match in _DRIVEN.finditer(text) if _A_CAR.search(text) else ():
@@ -869,6 +1422,13 @@ def amounts_of_a_day(text: str, language: str) -> Iterator[Candidate]:
         return
     for match in _STREAMED.finditer(text):
         yield _said(match, "short", f"{match['what']} at ")
+    for match in _APGAR.finditer(text):
+        ends = [slash for slash in "abcd" if match[slash]]
+        for slash, after in zip(ends, [*ends[1:], ""], strict=True):
+            listed = slash + after in ("ab", "cd")
+            yield _said(match, slash, ", " if listed else " and ")
+        if match["min"]:
+            yield _said(match, "min", " minutes")
     for match in _TIMBER.finditer(text):
         yield _said(match, "short", " by ")
     for match in _ODDS.finditer(text):
@@ -890,8 +1450,9 @@ def amounts_of_a_day(text: str, language: str) -> Iterator[Candidate]:
     for match in _FOOT_AND_INCH.finditer(text):
         yield _said(match, "foot", "-foot")
         yield _said(match, "inch", "-inch")
-    for match in _FOR_DAYS.finditer(text):
-        yield _said(match, "short", "for")
+    for pattern in (_FOR_DAYS, _DOSED_FOR_DAYS):
+        for match in pattern.finditer(text):
+            yield _said(match, "short", "for")
 
 
 def _stopped(text: str, match: re.Match[str], words: str) -> str:

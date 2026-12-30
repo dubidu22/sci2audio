@@ -54,6 +54,7 @@ from sci2audio.textprep.hyphens import (
     LineEndHyphenStep,
     kept_next_to_a_digit_or_mark,
 )
+from sci2audio.textprep.menu_paths import menu_joints
 from sci2audio.textprep.notation import (
     ARROW_JOINS,
     BEFORE_CI_THING,
@@ -71,6 +72,7 @@ from sci2audio.textprep.notation import (
     SilentMarks,
     empty_sets,
     fold,
+    in_an_order,
     in_ascii_run,
     is_typed_prime,
     odds_ratios,
@@ -167,7 +169,7 @@ _TYPED = {
     # after an arrow's own "=" it stands alone ("A \u21d0=<=3x")
     "<=": r"(?:(?<![<>=!-])|(?<=\u21d0=))<=(?![=>])",
     "!=": r"(?<=[ \u00a0])!=(?![=>])",
-    "==": r"(?<=[ \u00a0])==(?=[ \u00a0])",
+    "==": r"(?<=[ \u00a0])==(?=[ \u00a0\u00ac])",  # "A ==\u00acB": "\u00ac" is read " not" (#3101)
 }
 _OPERATOR = re.compile(
     "|".join(_TYPED.get(key, re.escape(key)) for key in sorted(OPERATORS, key=len, reverse=True))
@@ -472,6 +474,11 @@ def _after_removals(
         next_at = original.get(kept[at])
         if next_at is None or not view.read[end:next_at].strip():
             continue
+        # the links step leaves no stop after a bracket that ends in one: "= (Lee in Vorb.) LINK.
+        # Die" is "= Die" (#3101); one right after the bracket stays: "= (Lee, o. J.). Die"
+        gone = view.read[end:next_at].rstrip()
+        if plain[at : at + 1] == "." and ".)" in gone and not gone.endswith(")"):
+            at = _SPACE.match(plain, at + 1).end()  # type: ignore[union-attr]
         # A join before a retained bracket counts just as in the original text.
         if _join_word_goes(plain, sign.end(), None, language):
             result[end] = True
@@ -822,7 +829,7 @@ _BECOMES = {
 _STARRED_FORM = re.compile(r"(?<![\w*])\*[^\W\d_][^\s*<>\d]+\s?\Z")
 _A_WORD = re.compile(r"\s?\*?[^\W\d_]{2}")
 _LANGUAGE_NAMED = re.compile(
-    r"\s?(?:(?:Lat|Eng|Gk|Skt|Ger|Fr|Goth|Gmc|Sp|Ital|lat|griech|dt|frz|engl|got|ahd|mhd|nhd|idg|germ)\."
+    r"\s?(?:(?:Lat|Eng|Gk|Skt|Ger|Fr|Goth|Gmc|Sp|Ital|lat|griech|dt|frz|engl|got|ahd|mhd|nhd|idg|germ|span|ital|port|rum|kat)\."
     r"|PIE|PGmc|OE|ME|OHG|MHG|OFr|VL|(?:Old|Middle|Proto|Vulgar)[ -][A-Z]\w+|Latin|Greek|\*)"
     r"[ \u00a0]?\*?[^\W\d_]"
 )
@@ -861,7 +868,11 @@ def _operators(
     `links` no link after a sign's white space is looked past (`_seen_after_sign`), nor one
     ending before an English "=" (`_before_link`). With `line_ends` a "-" after a sign at a
     line end is judged as the line-end hyphens step leaves it (`_number_past_line_end`)."""
-    found = []
+    menus = menu_joints(plain)
+    found = [
+        Candidate(start, end, ", ", f'"{plain[start:end].strip()}" between menus read as a pause')
+        for start, end in menus
+    ]
     tags = [m.span() for m in _TAG.finditer(plain)]  # in text order, never overlapping
     tag_starts = [a for a, _ in tags]
     taken = 0  # where the last operator's span ended: two signs never share the space between
@@ -875,6 +886,8 @@ def _operators(
     for match in _SIGN.finditer(plain):
         op = match.group()
         start, end = match.span()
+        if any(first <= start < last for first, last in menus):
+            continue
         inside = bisect.bisect_right(tag_starts, start) - 1
         if inside >= 0 and start < tags[inside][1]:
             continue  # "<i>", "</sup>": markup left in the text, not a comparison
@@ -1031,7 +1044,7 @@ def _operators(
             continue  # "<(1, 2)>", "Array<[string, number]>": angle brackets, no comparison
         span_start, span_end = _span(plain, left, start, end, right_start, taken, word_stop, cut)
         taken, read_end = span_end, end
-        words = said[op]
+        words = in_an_order(plain, start, said[op], language)
         if op in "<>" and _of_a_word_history(plain, start, end):
             words = _BECOMES[language][op]
         # no space goes before a comma but one that starts a number: "p<,05" (#2656)

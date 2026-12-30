@@ -164,6 +164,24 @@ _OVER = re.compile(
     r"|(?<=\})(?P<braced>\s?/\s?)(?=[\w(\u221a\u2211\u220f\u222b])"
     rf"|(?<![\w.,/]){_RATIO_NUMBER}(?P<number>/)(?={_CALCULATED}|\u221a)"
 )
+# "1/n\u00b2", "k/r\u00b2", "GMm/r\u00b2", "1/\u03bb\u2081"; no unit ("m/s\u00b2"), and
+# after "n/a", "y/n", "S/N", "m/z", "b/c" and "w/v" the digit is a note's mark (#3102)
+_UNDER = (
+    r"(?:(?<!n/)a|(?<!y/)(?<!S/)[nN]|(?<!b/)c|(?<!m/)z|(?<![wv]/)[vw]"
+    rf"|[bdefklpqrtuxyDLRTZ{_GREEK}])"
+)
+_OVER_A_POWER = re.compile(
+    r"(?<![\w./\\^,])(?<!(?<!/)\d\s)"
+    rf"(?:\d{{1,3}}(?:[.,]\d{{1,3}})?|\d{{0,3}}(?:GMm?|Gm|\u210f|\u0127|{_LETTER}))"
+    # "1/(2x)", "Q/(4\u03c0\u03b5\u2080r\u00b2)"
+    rf"(?P<over>/)(?=\(\d{{1,3}}(?:{_LETTER}[\u2080-\u2089]?){{1,4}}[\u00b2\u00b3]?\)"
+    rf"|\d{{0,2}}(?:{_UNDER}[\u00b2\u00b3](?![\w^}}\u207a\u207b/]|[.,]\d)"
+    r"|[a-z\u03b1-\u03c9](?:_[a-z\d]|[\u2080-\u2089\u1d62-\u1d65\u2090-\u209c\u2c7c]+)(?![\w^/])))"
+)
+# "\u221a2/2": the numbers step leaves a pair after a root (#3102)
+_ROOT_OVER = re.compile(
+    rf"\u221a(?:\d{{1,3}}|{_LETTER})(?P<over>/)(?=(?:\d{{1,3}}|{_LETTER})(?![\w/^]|[.,]\d))"
+)
 # "p^2/2m", "x^n/n!", "v\u00b2/c\u00b2"; "in m^2/s" is a unit
 _POWER_OVER = re.compile(
     rf"(?<![\w.,/^\\])(?<!(?<!/)\d\s)(?:\d{{1,3}})?(?:(?![msglhdt](?:\^|\u00b2|\u00b3))[a-zA-Z{_GREEK}]"
@@ -253,6 +271,10 @@ def typed_formulas(text: str, language: str) -> Iterator[tuple[int, int, str]]:
             if match[group]:
                 yield (*match.span(group), words["over it"])
                 yield from _power_below(text, match.end(group), language)
+    for pattern in (_OVER_A_POWER, _ROOT_OVER):
+        for match in pattern.finditer(text):
+            yield (*match.span("over"), words["over it"])
+            yield from _power_below(text, match.end("over"), language)
     for match in _POWER_OVER.finditer(text):
         power = _POWERS[language].get(match["order"] or _order(match["raised"] or ""))
         said = power or f"{words['power']}{match['order']}"

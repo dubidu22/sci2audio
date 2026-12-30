@@ -292,6 +292,13 @@ _GLUED_SIZE = re.compile(
 # ... or with a length after it: "24 x 36 in.", "24 x 34 x 24 cm", "a 5 \u00d7 3 cm piece"; "3 x
 # 10 cm" may be three of them, so a pair in centimetres needs an article or a verb before it (#3044)
 _SIDES = r"(?<![\w.,\u00d7])\d+(?:\.\d+)?(?:[ \u00a0]?[xX\u00d7][ \u00a0]?\d+(?:\.\d+)?)"
+# a steel beam's name: "W12\u00d726" (#3104)
+_A_BEAM = re.compile(
+    r"(?<!\w)(?:W|HSS|HP|MC)\d{1,2}(?P<x>[x\u00d7])\d{1,3}(?![\w\u00d7]|[.,]\d)"
+    # "a 4x4 truck", "a 2x4 board" (#3107)
+    r"|(?<![\w.,])4(?P<x4>[xX\u00d7])4(?=\s(?:trucks?|vehicles?|cars?|pickups?|SUVs?|vans?|drive)(?!\w))"
+    r"|(?<![\w.,])2(?P<x2>[xX\u00d7])[46](?=\s(?:studs?|boards?|lumber|beams?|planks?)(?!\w))"
+)
 _SIZE_WITH_UNIT = re.compile(
     rf"{_SIDES}{{1,2}}[ \u00a0]?(?:in\.|inch(?:es)?|ft|feet|foot)(?!\w)"
     rf"|{_SIDES}{{2}}[ \u00a0]?(?:cm|mm|m)(?!\w)"
@@ -334,6 +341,7 @@ _STRENGTH = re.compile(
 def _size_xs(text: str) -> set[int]:
     """Where an "x" or a times sign stands between the sides of a thing: English reads it "by"."""
     sizes = {match.start("x") for match in _GLUED_SIZE.finditer(text)}
+    sizes.update(match.start(match.lastgroup or 0) for match in _A_BEAM.finditer(text))
     for match in _SIZE_WITH_UNIT.finditer(text):
         sizes.update(x.start() for x in _AN_X.finditer(text, *match.span()))
     return sizes
@@ -857,12 +865,20 @@ _INITIALS = re.compile(r"(?P<name>[EGMPT]J|MN|PB)(?=\s[A-Z][a-z])")
 
 # "para. 2 cl. 1" is a clause, "50 fl. und 3 kr." guilders and kreuzers (#2962)
 _CLAUSE = re.compile(r"cls?\.\s\d")
+# "y = 2 sec x", "3 sec(x)" is a secant and "In 2010 sec. 4 changed" a section (#3099)
+_NO_SECOND = re.compile(
+    r"sec(?:\.\s\d|(?:[\u00b2\u00b3]|\^\d|\s(?:squared|cubed))?(?:\(|\s?[b-z\u03b1-\u03c9](?!\w)|\s\d?[xt](?!\w)))"
+)
 _REFERENCE = re.compile(
     r"(?:\u00a7|(?<!\w)(?:para|art|sec|sched|abs|s)(?:s?\.|agraphs?|icles?|tions?|ule|atz)|Artikel)"
     r"\s\Z",
     re.IGNORECASE,
 )
 _GUILDERS = re.compile(r"fl\.\s(?:[a-z\u00e4\u00f6\u00fc]|\d+\s(?:kr|Kr|x|\u00df))")
+
+
+_IN_A_SIZE = re.compile(r"\d\s?(?:[x\u00d7]|by)\s?\Z")
+_HIGH = re.compile(r"(?P<unit>[mcdk]?m)\sh\.(?!\w)")  # "12 cm h." is high, no hours (#3099)
 
 
 # "5 nm off the coast" (#2972)
@@ -873,7 +889,7 @@ _AT_SEA = re.compile(
 
 def _is_no_unit(text: str, number: int, start: int, language: str) -> bool:
     """True if the letters at `start` are a clause, old money or miles at sea."""
-    if language == "en" and _AT_SEA.match(text, start):
+    if language == "en" and (_AT_SEA.match(text, start) or _NO_SECOND.match(text, start)):
         return True
     if _CLAUSE.match(text, start):
         return _REFERENCE.search(text, max(0, number - 12), number) is not None
@@ -941,7 +957,7 @@ _SHARE_LETTER = re.compile(r"(?<=[%\s])[A-Za-z](?![A-Za-z])")
 _STOP_WITHIN = re.compile(r"\.(?=[,;)]|\s[a-zäöü])")
 _PEOPLE = re.compile(
     r"\b(?:adults?|patients?|participants?|people|students?|children|volunteers?|respondents?"
-    r"|subjects?|men|women|persons|teachers?|workers?|[Nn]\s?=)(?!\w)[^.;:!?]{0,60}\Z"
+    r"|subjects?|men|women|persons|teachers?|workers?|[Nn]\s?=)(?!\w)(?:[^.;:!?]|(?<=\d);){0,60}\Z"
 )
 _WINDOW_OF_PEOPLE = 90
 # "(w, 8 J.)", "(F, 34 y)"
@@ -1336,7 +1352,9 @@ def _symbol(text: str, position: int, word: str, *, before_number: bool = False)
     number ("~.5") the space after it is always put in."""
     before = text[position - 1 : position]
     after = text[position + 1 : position + 2]
-    lead = " " if before and not before.isspace() and before not in _OPENING else ""
+    # what stands before a glued "by" is an inch sign, no opening quote: "5\"x7\"" (#3109)
+    opens = before in _OPENING and word != _BY
+    lead = " " if before and not before.isspace() and not opens else ""
     closing = "" if before_number else _CLOSING
     trail = " " if after and not after.isspace() and after not in closing else ""
     if _HYPHEN_LINE_END.match(text, max(0, position - 2), position):
@@ -1432,6 +1450,14 @@ def _source_page(language: str, range_to: str) -> re.Pattern[str]:
     page, pages = map(re.escape, cited.page_words)
     to = re.escape(range_to)
     return re.compile(rf"(?<![\w.,])(?P<source>\d+),\s+(?i:{page}|{pages}(?:\s+\d+\s+{to})?)\s+\Z")
+
+
+# a minus typed as a hyphen is read before the units step: `typed_minus`
+_MINUS_AFTER = re.compile(r" minus (?:\d|[a-zA-Z](?!\w)|\()")
+# ... but not the unit of a number: German "2 s minus 3x" is "2 Sekunden minus 3 mal"
+_MINUS_BEFORE = re.compile(
+    r"(?:[\d)\]]|(?<!\w)(?:(?<!\d[ \u00a0])[a-zA-Z]|[eijknpqrvwxyz])) minus \Z"
+)
 
 
 @cache
@@ -1662,6 +1688,8 @@ def _unit_after_quantity(
     if not apart and (rate := _rate_after(text, number, end, table)) is not None:
         return rate
     parsed = _expression(text, start, table)
+    if table.language == "de" and (high := _HIGH.match(text, start)):
+        parsed = _expression(text[: high.end("unit")], start, table)
     if parsed is not None:
         terms, stop = parsed
         first = terms[0].unit
@@ -1691,6 +1719,10 @@ def _unit_after_quantity(
                 )
             )
             one = _exactly_one(text, number)
+            if table.language == "en" and _IN_A_SIZE.search(
+                text, max(0, number.start() - 8), number.start()
+            ):
+                one = False  # "3 \u00d7 2 \u00d7 1 cm" ends in "1 centimetres" (#3099)
             plural = not attributive and not one
             if text[stop - 1] == "." and (
                 not text[stop:].strip() or opens_sentence(text, stop, table.language)
@@ -1869,7 +1901,12 @@ def _may_be_maths(text: str, number: re.Match[str], start: int) -> bool:
     """True if the letters at `start`, after the slash, may be constants of a formula: a lone
     letter or a mu's, unless a power stands before the slash ("10^9/L") or a number of two
     digits or more ("24/h")."""
-    if not (text[start] in "\u00b5\u03bc" or _boundary(text, start + 1)):
+    if not (
+        text[start] in "\u00b5\u03bc"
+        or _boundary(text, start + 1)
+        # "O(1/N\u00b2)", "1/L\u00b2": no one squares a newton, a litre or a day (#3102)
+        or text.startswith(("N\u00b2", "l\u00b2", "L\u00b2", "d\u00b2"), start)
+    ):
         return False
     if number["exponent"]:
         return False
@@ -2032,9 +2069,10 @@ _STREET = re.compile(
 _A_RUN_BEFORE = re.compile(
     r"\b(?:ran|runs?|running|won|wins?|finish(?:ed|es)?|jogged|raced?|completed?|walked|entered|PB|PR)"
     r"\s(?:(?:an?|the|his|her|their|my|our|first|second|another|last|local|annual|charity|for)\s){0,3}\Z"
+    r"|\ba\s\d{1,2}[kK]\s(?:and|or)\s(?:an?\s)?\Z"  # "a 5k and a 10k" (#3103)
 )
 _A_RUN = re.compile(
-    r"(?:[358]|1[05]|2[05]|50|100)K(?=[.,;:)!?]|\s*\Z"
+    r"(?:[358]|1[05]|2[05]|50|100)[kK](?=[.,;:)!?]|\s*\Z"
     r"|\s(?:in|on|at|and|or|for|with|by|last|this|yesterday|today|every|before|after|then)(?!\w))"
 )
 
@@ -2559,6 +2597,8 @@ _FUNCTION_BEFORE = re.compile(
     r"(?<![^\W\d_])(?:(?:sin|cos|tan|cot|ln|exp|sinh|cosh|tanh)"
     r"(?:\u00b2|\u00b3|\^[23]| squared| cubed| Quadrat| hoch 3)? ?\(?|(?:log|[^\W\d_])\()\Z"
 )
+# "1/(2x)", also as the slash is read (#3102)
+_SLASH_BEFORE = re.compile(r"(?:[\w)]/|\b(?:over|durch) )\(\Z")
 
 
 def _in_algebra(
@@ -2577,6 +2617,8 @@ def _in_algebra(
     step reads for "×" counts as that operator, on either side, so "×5x" and its reading
     "times 5x" agree, and "5x×" and "5x times" (#253)."""
     if _FUNCTION_BEFORE.search(text, max(0, start - 16), start):
+        return True
+    if text[end : end + 1] == ")" and _SLASH_BEFORE.search(text, max(0, start - 8), start):
         return True
     # a number that ends a power the numbers step read in words ("= 10 to the power of 3x")
     # is judged by what stands before the power's base too, as it was before the power was
@@ -2609,6 +2651,8 @@ def _in_algebra(
         _minus_said_after_en().match(text, past) or _compared_after_en().match(text, past)
     ):
         return True  # "3x minus 2", "3x greater than y": the readings of signs after "3x"
+    if _MINUS_AFTER.match(text, past) or _MINUS_BEFORE.search(text, max(0, start - 12), start):
+        return True  # "2x - 3 = 0" is "2x minus 3 gleich 0" to a second run (#3105)
     before = head[-1:]
     before_at = max(0, start - len(times) - 3) + len(head) - 1
     ahead = text[past : past + 3]

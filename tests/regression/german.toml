@@ -4091,7 +4091,7 @@ expected = [
 id = "de-a-citation-after-nx"
 audit = 0
 issue = 1233
-goal = "A round citation removed right after 'Nx', or two in a row, is gone on a second run, so what stands past it decides whether the x reads 'mal', as without the citation: '3 mal hier', '3 mal minus 2', and '3x größer als 2x' stays (#1233)."
+goal = "A round citation removed right after 'Nx', or two in a row, is gone on a second run, so what stands past it decides whether the x reads 'mal', as without the citation: '3 mal hier', '3x minus 2', and '3x größer als 2x' stays (#1233)."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "Es gilt 3x (Smith, 2019) hier." },
@@ -4102,7 +4102,7 @@ blocks = [
 expected = [
     "Es gilt 3 mal hier.",
     "Es gilt 3 mal hier.",
-    "Es gilt 3 mal minus 2 hier.",
+    "Es gilt 3x minus 2 hier.",
     "Es gilt 3x größer als 2x",
 ]
 
@@ -10932,7 +10932,7 @@ expected = [
     "Das 5 Strich-Ende bindet hier.",
     "Häkchen Haben Sie es zitiert?",
     "Kreuz Haben Sie gefragt?",
-    "Es sei X ist verteilt wie N(0, 1) gegeben.",
+    "Es sei X verteilt wie N(0, 1) gegeben.",
     "Wir ziehen x Tilde D hier.",
 ]
 
@@ -10979,7 +10979,7 @@ expected = [
     "Es sei a ungefähr gleich b und G kongruent zu H gegeben.",
     "Nimm a Plus im Kreis b Mal im Kreis c Punkt im Kreis d dazu.",
     "Die Abbildung x wird abgebildet auf y ist neu.",
-    "Es sei x ist definiert als 3 und y ist definiert als 4 gegeben.",
+    "Es sei x definiert als 3 und y definiert als 4 gegeben.",
     "Es sei a kommt nach b und A kommt nach oder ist gleich 0 gegeben.",
     "Es sei θ gleich Summe xi und Z gleich Produkt xi gegeben.",
     "Dann ist x transponiert y gleich 1 und X transponiert gleich Y richtig.",
@@ -12891,7 +12891,7 @@ blocks = [
 expected = [
     "Die Schüler der neunten Klasse lasen den Text.",
     "Schüler der fünften und sechsten Klasse nahmen teil.",
-    "Die SuS der neunten Klasse lasen den Text.",
+    "Die Schülerinnen und Schüler der neunten Klasse lasen den Text.",
     "In der neunten Klasse lernt man das.",
     "Der Text der dritten Strophe fehlt.",
     "Der Sieger der zweiten Etappe kam.",
@@ -16512,4 +16512,281 @@ blocks = [
 ]
 expected = [
     "Die Schranke ist σ Quadrat U-Dach plus ein Term.",
+]
+
+[[case]]
+id = "de-hoehen-muenzen-und-kurze-daten"
+audit = 0
+issue = 3099
+language = "de"
+goal = "'12 cm h.' is high, 'Vs.' and 'Rs.' are a coin's sides, '2. H.' half of a century, and two short dates after 'v.' are read on the first run (#3099)"
+blocks = [
+    { kind = "paragraph", text = "Die Vase ist 12,5 cm h., 8 cm br." },
+    { kind = "paragraph", text = "Die Münze (Vs.: Kopf; Rs.: Adler) ist aus dem 12. Jh. (2. H.)." },
+    { kind = "paragraph", text = "Vs. 3–5 lesen wir in der 2. H. des 5. Jh. nach." },
+    { kind = "paragraph", text = "Das Gen (Chr. 7q31) ist bekannt, die Rechnung sof. fällig." },
+    { kind = "paragraph", text = "Mit 28 SuS begann es, die SuS blieben." },
+    { kind = "paragraph", text = "Der Vertrag läuft v. 1.1.24–31.12.28." },
+]
+expected = [
+    "Die Vase ist 12 Komma 5 Zentimeter hoch, 8 Zentimeter breit.",
+    "Die Münze (Vorderseite: Kopf; Rückseite: Adler) ist aus dem zwölften Jahrhundert (zweite Hälfte).",
+    "Verse 3 bis 5 lesen wir in der zweiten Hälfte des fünften Jahrhunderts nach.",
+    "Das Gen (Chromosom 7q31) ist bekannt, die Rechnung sofort fällig.",
+    "Mit 28 Schülerinnen und Schülern begann es, die Schülerinnen und Schüler blieben.",
+    "Der Vertrag läuft vom ersten Januar 24 bis einunddreißigsten Dezember 28.",
+]
+
+[[case]]
+id = "de-brueche-ueber-einer-potenz-kreuze-und-kets"
+audit = 0
+issue = 3102
+language = "de"
+goal = "Ein Schrägstrich vor der Potenz oder dem Index eines Buchstabens gehört zu einem Bruch (1/n², k/r², 1/λ₁), auch der nach einer Wurzel (√2/2); '(2x)' unter dem Strich hält die Variable, ein Kreuz nach 'Operator' ist eines, und '|ψ⟩' und '⟨φ|' sind Ket und Bra; Einheiten bleiben Einheiten"
+blocks = [
+    { kind = "paragraph", text = "Der Fehler fällt wie 1/n² hier." },
+    { kind = "paragraph", text = "Die Kraft ist k/r² hier." },
+    { kind = "paragraph", text = "Die Zeit ist 1/λ₁ hier." },
+    { kind = "paragraph", text = "Der Wert ist √2/2 hier." },
+    { kind = "paragraph", text = "Die Steigung ist 1/(2x) hier." },
+    { kind = "paragraph", text = "Der Operator A† ist adjungiert." },
+    { kind = "paragraph", text = "Der Zustand |ψ⟩ ist rein, und ⟨φ|ψ⟩ ist null." },
+    { kind = "paragraph", text = "Es waren 5 m/s² hier." },
+]
+expected = [
+    "Der Fehler fällt wie 1 durch n Quadrat hier.",
+    "Die Kraft ist k durch r Quadrat hier.",
+    "Die Zeit ist 1 durch λ₁ hier.",
+    "Der Wert ist √2 durch 2 hier.",
+    "Die Steigung ist 1 durch (2x) hier.",
+    "Der Operator A Kreuz ist adjungiert.",
+    "Der Zustand Ket ψ ist rein, und Bra φ Ket ψ ist null.",
+    "Es waren 5 Meter pro Quadratsekunde hier.",
+]
+
+[[case]]
+id = "de-loeffel-zoll-und-tage"
+audit = 0
+issue = 3103
+language = "de"
+goal = "Löffel nach einer gemischten Zahl, Teile eines Zolls, Räder mit einem Zollzeichen, Tage und Stunden und Billionen von Parametern werden gelesen"
+blocks = [
+    { kind = "paragraph", text = "Das Rezept braucht 1½ EL Öl und 2½ TL Salz." },
+    { kind = "paragraph", text = "Das Rohr ist 9/16\" dick." },
+    { kind = "paragraph", text = "Das Rohr ist 3/4\" dick." },
+    { kind = "paragraph", text = "Das Fahrrad hat 27,5\"-Räder." },
+    { kind = "paragraph", text = "Der Flug dauert 3d 4h insgesamt." },
+    { kind = "paragraph", text = "Das Modell hat 1,5T Parameter." },
+]
+expected = [
+    "Das Rezept braucht eineinhalb Esslöffel Öl und zweieinhalb Teelöffel Salz.",
+    "Das Rohr ist 9 Sechzehntel Zoll dick.",
+    "Das Rohr ist 3 Viertel Zoll dick.",
+    "Das Fahrrad hat 27 Komma 5 Zoll-Räder.",
+    "Der Flug dauert 3 Tage 4 Stunden insgesamt.",
+    "Das Modell hat 1 Komma 5 Billionen Parameter.",
+]
+
+[[case]]
+id = "de-bahnhof-praxis-haekeln-und-stammbaum"
+audit = 0
+issue = 3104
+language = "de"
+goal = "Kurzformen eines Fachs werden gelesen, wo der Text das Fach zeigt: 'Hbf. Gl. 5' ist ein Gleis, 's. t. um 10 h' sine tempore, '∞' zwischen Geburt und Tod eine Heirat, dazu Sprechzeiten, Kaution, Patienten, Häkelmaschen und Portionen"
+blocks = [
+    { kind = "paragraph", text = "Abfahrt Hbf. Gl. 5, an 14.32 Uhr." },
+    { kind = "paragraph", text = "Die Vorlesung ist s. t. um 10 h im HS 3." },
+    { kind = "paragraph", text = "Johann Müller, * um 1820, ∞ 1845, † 1890." },
+    { kind = "paragraph", text = "Geb. am 3.4.1820 in Köln, get. 5.4., gest. 1890." },
+    { kind = "paragraph", text = "Es gab Gelb f. Müller und Rot f. Maier." },
+    { kind = "paragraph", text = "Sprechz. Mo.–Fr. 8–12 Uhr, Mi. nachm. geschl." },
+    { kind = "paragraph", text = "KM 650 €, NK 150 €, 2 MM Kt. und mehr." },
+    { kind = "paragraph", text = "Pat. m., 45 J., Z. n. Sturz." },
+    { kind = "paragraph", text = "Es sind 420 kcal/Port. im Schnitt." },
+    { kind = "paragraph", text = "Die Div.-Rendite liegt bei 3 %." },
+    { kind = "paragraph", text = "2 M re, 2 M li, 2 M re zus. str., ab * wdh." },
+    { kind = "paragraph", text = "3 Lm, 1 fM in die 2. M, 2 Stb, 1 Km." },
+]
+expected = [
+    "Abfahrt Hauptbahnhof Gleis 5, an 14 Uhr 32.",
+    "Die Vorlesung ist sine tempore um 10 Uhr im Hörsaal 3.",
+    "Johann Müller, geboren um 18 hundert 20, verheiratet seit 18 hundert 45, gestorben 18 hundert 90.",
+    "Geboren am dritten April 18 hundert 20 in Köln, getauft am fünften April, gestorben 18 hundert 90.",
+    "Es gab Gelb für Müller und Rot für Maier.",
+    "Sprechzeiten Montag bis Freitag 8 bis 12 Uhr, Mittwoch nachmittags geschlossen.",
+    "Kaltmiete 650 Euro, Nebenkosten 150 Euro, 2 Monatsmieten Kaution und mehr.",
+    "Patient männlich, 45 Jahre, Zustand nach Sturz.",
+    "Es sind 420 Kilokalorien pro Portion im Schnitt.",
+    "Die Dividendenrendite liegt bei 3 Prozent.",
+    "2 Maschen rechts, 2 Maschen links, 2 Maschen rechts zusammenstricken, ab * wiederholen.",
+    "3 Luftmaschen, eine feste Masche in die zweite Masche, 2 Stäbchen, eine Kettmasche.",
+]
+
+[[case]]
+id = "de-ein-minus-als-bindestrich"
+audit = 0
+issue = 3105
+language = "de"
+goal = "Ein Bindestrich oder Gedankenstrich zwischen den Gliedern einer Formel ist ein Minus, das die Stimme weglässt; ein Bereich, ein Gedankenstrich und ein zusammengesetztes Wort behalten ihren Strich"
+blocks = [
+    { kind = "paragraph", text = "Wir setzen y = a - b ein." },
+    { kind = "paragraph", text = "Wir nehmen (x - y)^2 hier." },
+    { kind = "paragraph", text = "Es gibt n - 1 Freiheitsgrade." },
+    { kind = "paragraph", text = "Es gibt n-1 Freiheitsgrade." },
+    { kind = "paragraph", text = "Die Power ist 1 - β im Test." },
+    { kind = "paragraph", text = "Wir nehmen (x-y)/2 hier." },
+    { kind = "paragraph", text = "Die Summe a - b + c ist ungerade." },
+    { kind = "paragraph", text = "Der Abstand f(x) - g(x) sinkt." },
+    { kind = "paragraph", text = "Wir lösen 2x - 3 = 0 jetzt." },
+    { kind = "paragraph", text = "Hier gilt y = -x immer." },
+    { kind = "paragraph", text = "Die Spuren A - B sind leer." },
+    { kind = "paragraph", text = "Die x-y-Ebene ist flach." },
+    { kind = "paragraph", text = "Vitamin D - ein Überblick." },
+    { kind = "paragraph", text = "Die Tafeln (a-c) zeigen es." },
+    { kind = "paragraph", text = "Er übt 2x - 3x pro Woche." },
+]
+expected = [
+    "Wir setzen y gleich a minus b ein.",
+    "Wir nehmen (x minus y) Quadrat hier.",
+    "Es gibt n minus 1 Freiheitsgrade.",
+    "Es gibt n minus 1 Freiheitsgrade.",
+    "Die Power ist 1 minus β im Test.",
+    "Wir nehmen (x minus y) durch 2 hier.",
+    "Die Summe a minus b + c ist ungerade.",
+    "Der Abstand f(x) minus g(x) sinkt.",
+    "Wir lösen 2x minus 3 gleich 0 jetzt.",
+    "Hier gilt y gleich minus x immer.",
+    "Die Spuren A - B sind leer.",
+    "Die x-y-Ebene ist flach.",
+    "Vitamin D - ein Überblick.",
+    "Die Tafeln (a-c) zeigen es.",
+    "Er übt 2x - 3x pro Woche.",
+]
+
+[[case]]
+id = "de-flugzeiten-gezeiten-und-jahrhunderte"
+audit = 0
+issue = 3107
+language = "de"
+goal = "Eine Zeit nach 'ab FRA' ist kein Verhältnis, 'Lat. aqua > span. agua' eine Wortgeschichte, und das zweite Jahrhundert folgt dem Fall des ersten; dazu Gezeiten, Laufzeiten, Apparat, 'U. A. w. g.' und Wohnungskürzel"
+blocks = [
+    { kind = "paragraph", text = "Flug LH 400 ab FRA 10:50, an JFK 13:25." },
+    { kind = "paragraph", text = "Lat. aqua > span. agua, frz. eau." },
+    { kind = "paragraph", text = "Im 1. Jh. v. Chr. und 2. Jh. n. Chr. entstand es." },
+    { kind = "paragraph", text = "Er lief 1500 m in 3:38,2 min." },
+    { kind = "paragraph", text = "HW 06:12 Uhr (4,8 m), NW 12:30 Uhr (0,9 m)." },
+    { kind = "paragraph", text = "Tel. +49 30 123456, App. 12." },
+    { kind = "paragraph", text = "U. A. w. g. bis 5.12. an J. Schmidt jun." },
+    { kind = "paragraph", text = "3-Zi.-Whg., 78 m², EG, Blk., ab 1.3." },
+    { kind = "paragraph", text = "Die Sperre liegt bei km 12,5." },
+    { kind = "paragraph", text = "NW 12:30, Sonnenaufgang 6:14." },
+    { kind = "paragraph", text = "Im 3. Jh. und 4. Jh. war das so." },
+]
+expected = [
+    "Flug LH 400 ab FRA 10 Uhr 50, an JFK 13 Uhr 25.",
+    "Lateinisch aqua wird zu spanisch agua, französisch eau.",
+    "Im ersten Jahrhundert vor Christus und zweiten Jahrhundert nach Christus entstand es.",
+    "Er lief 1500 Meter in 3 Minuten 38 Komma 2 Sekunden.",
+    "Hochwasser 6 Uhr 12 (4 Komma 8 Meter), Niedrigwasser 12 Uhr 30 (0 Komma 9 Meter).",
+    "Telefon +49 30 123456, Apparat 12.",
+    "Um Antwort wird gebeten bis fünften Dezember an J. Schmidt junior.",
+    "3-Zimmer-Wohnung, 78 Quadratmeter, Erdgeschoss, Balkon, ab 1.3.",
+    "Die Sperre liegt bei Kilometer 12 Komma 5.",
+    "Niedrigwasser 12 Uhr 30, Sonnenaufgang 6 Uhr 14.",
+    "Im dritten Jahrhundert und vierten Jahrhundert war das so.",
+]
+
+[[case]]
+id = "de-aemter-schule-saetze-und-blaetter"
+audit = 0
+issue = 3108
+language = "de"
+goal = "'Bl. 3/7' ist ein Blatt von sieben, 'So., 10 h' eine Uhrzeit, 's. v.' ein Stichwort; dazu Kurzformen von Sätzen und Algorithmen, Ämtern, Konten, Schule und Studium"
+blocks = [
+    { kind = "paragraph", text = "Maßstab 1:50, Bl. 3/7." },
+    { kind = "paragraph", text = "Hl. Abendmahl So., 10 h, in der Kirche." },
+    { kind = "paragraph", text = "Bd. II/1, Sp. 345, s. v. „Recht“." },
+    { kind = "paragraph", text = "Psalm 23,1-4 und Röm 8,28 ff." },
+    { kind = "paragraph", text = "Das Modell hat 7 Mrd. Param. und mehr." },
+    { kind = "paragraph", text = "Siehe Alg. 1, Z. 7." },
+    { kind = "paragraph", text = "Satz 2 und Lem. 3 ergeben Kor. 4." },
+    { kind = "paragraph", text = "Der Boden hatte 2 % org. C im Mittel." },
+    { kind = "paragraph", text = "Die Spannung beträgt 230 V~ im Netz." },
+    { kind = "paragraph", text = "Bilanz zum 31.12.24 in T€." },
+    { kind = "paragraph", text = "Kto.-Nr. 123 456, BLZ 100 500 00." },
+    { kind = "paragraph", text = "Kfz-Kennz. B-AB 123." },
+    { kind = "paragraph", text = "Inh. Fr. A. Klein und Inh. K. Groß." },
+    { kind = "paragraph", text = "Er war Vors. Ri. am OLG a. D. in Celle." },
+    { kind = "paragraph", text = "Mitgl. d. Bundestags seit 2017." },
+    { kind = "paragraph", text = "Das 3. Fs.-Sem. im WiSe hat 20 SWS." },
+    { kind = "paragraph", text = "Kl. 10b, 5. Std., R. 204." },
+]
+expected = [
+    "Maßstab 1 zu 50, Blatt 3 von 7.",
+    "Heiliges Abendmahl Sonntag, 10 Uhr, in der Kirche.",
+    "Band II/1, Spalte 345, sub voce „Recht“.",
+    "Psalm 23, 1 bis 4 und Römer 8, 28 folgende.",
+    "Das Modell hat 7 Milliarden Parameter und mehr.",
+    "Siehe Algorithmus 1, Zeile 7.",
+    "Satz 2 und Lemma 3 ergeben Korollar 4.",
+    "Der Boden hatte 2 Prozent organischer Kohlenstoff im Mittel.",
+    "Die Spannung beträgt 230 Volt Wechselspannung im Netz.",
+    "Bilanz zum einunddreißigsten Dezember 24 in Tausend Euro.",
+    "Kontonummer 123 456, Bankleitzahl 100 500 00.",
+    "Kfz-Kennzeichen B-AB 123.",
+    "Inhaberin Frau A. Klein und Inhaber K. Groß.",
+    "Er war Vorsitzender Richter am OLG außer Dienst in Celle.",
+    "Mitglied des Bundestags seit 2017.",
+    "Das dritte Fachsemester im Wintersemester hat 20 Semesterwochenstunden.",
+    "Klasse 10b, fünfte Stunde, Raum 204.",
+]
+
+[[case]]
+id = "de-sei-x-verteilt"
+audit = 0
+issue = 3109
+language = "de"
+goal = "Nach 'Sei' steht vor einer Verteilung und einer Definition kein 'ist', nach 'Setze' heißt ':=' gleich"
+blocks = [
+    { kind = "paragraph", text = "Sei X ~ N(0, 1) gegeben." },
+    { kind = "paragraph", text = "Seien X, Y ~ N(0, 1) gegeben." },
+    { kind = "paragraph", text = "Sei x := 5 fest." },
+    { kind = "paragraph", text = "Setze x := 5 ein." },
+    { kind = "paragraph", text = "Hier gilt X ~ N(0, 1) immer." },
+]
+expected = [
+    "Sei X verteilt wie N(0, 1) gegeben.",
+    "Seien X, Y verteilt wie N(0, 1) gegeben.",
+    "Sei x definiert als 5 fest.",
+    "Setze x gleich 5 ein.",
+    "Hier gilt X ist verteilt wie N(0, 1) immer.",
+]
+
+[[case]]
+id = "de-menues-tasten-und-ein-minus-vor-einem-buchstaben"
+audit = 0
+issue = 3110
+language = "de"
+goal = "Das Zeichen zwischen zwei Menüs ist eine Pause; ein Bindestrich vor einem Buchstaben in einer Formel ist ein Minus; 'Strg' ist die Steuerungstaste"
+blocks = [
+    { kind = "paragraph", text = "Gehen Sie zu Einstellungen > Datenschutz > Cookies." },
+    { kind = "paragraph", text = "Klicken Sie auf Datei -> Speichern unter." },
+    { kind = "paragraph", text = "Berlin > Hamburg gilt hier." },
+    { kind = "paragraph", text = "Drücken Sie Strg+S oder Esc." },
+    { kind = "paragraph", text = "Drücke ⌘S oder ⌘⇧P." },
+    { kind = "paragraph", text = "Die Entf-Taste klemmt." },
+    { kind = "paragraph", text = "Es gilt exp(-x) auf [-a, a]." },
+    { kind = "paragraph", text = "Der Schritt x_{t-1} kommt, der Betrag |a - b| ist klein." },
+    { kind = "paragraph", text = "Für x -> 0 gilt es." },
+]
+expected = [
+    "Gehen Sie zu Einstellungen, Datenschutz, Cookies.",
+    "Klicken Sie auf Datei, Speichern unter.",
+    "Berlin größer als Hamburg gilt hier.",
+    "Drücken Sie Steuerung+S oder Escape.",
+    "Drücke Befehl S oder Befehl Umschalt P.",
+    "Die Entfernen-Taste klemmt.",
+    "Es gilt exp(minus x) auf [minus a, a].",
+    "Der Schritt x t minus 1 kommt, der Betrag von a minus b ist klein.",
+    "Für x gegen 0 gilt es.",
 ]

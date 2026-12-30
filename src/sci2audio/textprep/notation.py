@@ -717,6 +717,13 @@ def _scores(text: str) -> list[tuple[int, int]]:
     return found
 
 
+# "1,000-2,000 people", "$500-1,000": the voice says the second number as a row of zeros (#3109)
+_GROUPED_RANGE = re.compile(
+    r"(?<![\w.,:/\u2212\u2013-])(?P<a>\d{1,3}(?:,\d{3})*)(?P<dash>-)"
+    r"[$\u20ac\u00a3]?(?P<b>\d{1,3}(?:,\d{3})+)(?![\w-]|[.,]\d)"
+)
+
+
 def english_ranges(text: str, unit_at: Callable[[int], bool] = lambda _: False) -> list[Candidate]:
     """Each English range's dash read as " to " ("3–5" as "3 to 5"), but in a run of numbers
     glued to a word's full stop (`glued_to_a_word`). A hyphen range with a letter glued to it
@@ -758,7 +765,12 @@ def english_ranges(text: str, unit_at: Callable[[int], bool] = lambda _: False) 
             Candidate(start, end, f" {RANGE_TO_EN} ", range_reason(text, start, end, RANGE_TO_EN))
         )
     read = {candidate.start for candidate in found}
-    for start in _label_list_hyphens(text):
+    grouped = (
+        match.start("dash")
+        for match in _GROUPED_RANGE.finditer(text)
+        if int(match["a"].replace(",", "")) < int(match["b"].replace(",", ""))
+    )
+    for start in (*grouped, *_label_list_hyphens(text)):
         if start not in read:
             found.append(
                 Candidate(
@@ -961,11 +973,23 @@ def _e_words(number: str, language: str, times: str, power: str) -> str:
     return ten if said == "1" else f"{said} {times} {ten}"
 
 
+# "Psalm 23,1-4": a hyphen before one digit, which the range rule leaves (#3108)
+_TO_A_VERSE = re.compile(r"-[1-9](?![\w,.:/-]\d|\w|-)")
+
+
 def verse_candidates(text: str, language: str) -> list[Candidate]:
     """The chapter and verse of each Bible verse, set apart by a comma (#2668)."""
-    return [
+    found = list(verses(text, language))
+    ranges = [
+        Candidate(end, end + 1, " bis ", f'"-" of verses "{text[start:end]}-" read as "bis"')
+        for verse in found
+        if language == "de"
+        for start, end in verse.pairs[:1]
+        if (_TO_A_VERSE.match(text, end) if len(verse.pairs) == 1 else text[end] == "-")
+    ]
+    return ranges + [
         Candidate(start, end, words, f'verse "{text[start:end]}" read as "{words}"')
-        for verse in verses(text, language)
+        for verse in found
         for start, end in verse.pairs
         if (words := read_pair(text[start:end]))
     ]
@@ -1485,6 +1509,63 @@ def is_typed_prime(text: str, at: int) -> bool:
     return False
 
 
+# "Let X ~ N(0, 1)", "Set x := 5", "Sei x := 5": no "is" after the verb (#3109)
+_NO_WORD = (
+    r"(?![a-z]{3,}(?!\w)|(?:us|be|is|of|to|so|we|it|if|or|as|at|by|in|on|no)(?!\w))"
+    r"[^\s.;:=<>~\u2254\u225c\u225d]{1,24}"
+)
+_NAMED = rf"(?:{_NO_WORD}\s){{0,4}}{_NO_WORD}"
+_ORDERED = re.compile(
+    # "the set A = {1, 2}" is a thing
+    r"\b(?P<verb>[Ll]et|Set|(?:[Ww]e|[Tt]hen|and|also|can)\sset|[Dd]efine|[Ss]ei(?:en)?|[Ss]etzen?|[Dd]efiniere)\s"
+    # "Let x := 3 and y := 4"
+    rf"(?:{_NAMED}\s?(?::?=|[~\u2254\u225c\u225d<>\u2264\u2265\u2260\u2208\u2272\u2273\u2248\u2282\u2286])\s?{_NAMED}(?:,\s|,?\s(?:and|und)\s)){{0,3}}"
+    rf"(?!\d)(?P<last>{_NAMED})\s?\Z"
+)
+
+
+# not "equals", which the other steps know as the reading of "=" on a second run
+_A_RELATION = ("is ", "ist ", "less ", "greater ", "element ")
+# "Let A \u2208 S be a matrix", "Let y \u2208 S denote the weights": the verb is further on
+_VERB_AHEAD = re.compile(
+    r"(?:[^.;]|\.(?=\d)){0,80}?(?:(?<!\bmay)(?<!\bcan)(?<!\bmust)(?<!\bwill)(?<!\bto)(?<!\bshould)"
+    r"(?<!\bcould)(?<!\bwould)(?<!\bmight)\sbe"
+    r"|\s(?:denote|represent|stand|satisfy|index|indicate|describe|have|contain|minimi[sz]e|maximi[sz]e"
+    r"|parametri[sz]e|parameteri[sz]e|correspond|consist))(?!\w)"
+)
+
+
+def _in_a_bracket(text: str) -> bool:
+    """True if a bracket opened in `text` is still open at its end."""
+    return any(text.count(a) > text.count(b) for a, b in ("()", "[]", "{}"))
+
+
+def in_an_order(plain: str, start: int, words: str, language: str) -> str:
+    """The words of a sign at `start` as they stand after "Let", "Set" and "Sei"."""
+    if not words.startswith(_A_RELATION):
+        return words
+    order = _ORDERED.search(plain, max(0, start - 120), start)
+    if order is None:
+        return words
+    verb, defined = order["verb"].lower(), words.endswith(("defined as", "definiert als"))
+    if language == "de":
+        if verb in ("sei", "seien"):
+            return words.removeprefix("ist ")
+        return "gleich" if defined and verb.startswith("setze") else words
+    if verb == "let":
+        if _in_a_bracket(plain[order.start() : start]):
+            return words
+        if _VERB_AHEAD.match(plain, start):
+            return words.removeprefix("is ")
+        if words.startswith("element "):
+            several = "," in plain[order.start("last") : start]
+            return "be elements of" if several else "be an element of"
+        return "be " + words.removeprefix("is ")
+    if verb.endswith("set") and defined:
+        return "equal to"
+    return "as" if defined and verb == "define" else words
+
+
 def silent_marks(plain: str, said: SilentMarks) -> list[Candidate]:
     """The marks both voices skip read as words (#2701): the prime of a symbol and of a strand's
     end, a check mark and a cross, and "\u223c" between two operands."""
@@ -1532,12 +1613,14 @@ def silent_marks(plain: str, said: SilentMarks) -> list[Candidate]:
         if m["sign"] == "~" and not (drawn and m["space"]):
             continue
         expected = _EXPECTATION.search(plain, max(0, m.start() - 8), m.start())
-        add(*m.span(), said.distributed if drawn and not expected else said.tilde)
+        words = said.distributed if drawn and not expected else said.tilde
+        add(*m.span(), in_an_order(plain, m.start(), words, said.language))
     for m in _BETWEEN.finditer(plain):
         sign = m["sign"] or m["about"]
         if sign == "\u2245" and _NUMBER_AHEAD.match(plain, m.end()):
             sign = "\u2243"  # "x ≅ 3" is no congruence
-        add(*m.span(), said.between[sign], operator=True)
+        words = in_an_order(plain, m.start(), said.between[sign], said.language)
+        add(*m.span(), words, operator=True)
     for m in _BEFORE.finditer(plain):
         words = said.before[m["sign"] or m["large"]]
         if m["large"] and plain[: m.start()].endswith(f"{words} "):
@@ -1606,6 +1689,8 @@ _TIME_BEFORE = re.compile(
     r"(?i:\b(?:at|from|until|till|by|before|after|around|between|and|to)\s+)\Z"
     # "dep. FRA 10:15" and, as a second run sees it, "departing FRA 10:15" (#3059)
     r"|\b(?i:dep\.|arr\.|depart(?:s|ing|ure)|arriv(?:es|ing|al)):?\s(?:[A-Z]{3}\s)?\Z"
+    # "HW 06:12", and "high water 06:12" on a second run (#3107)
+    r"|\b(?:HW|LW|[Hh]igh\s(?:water|tide)|[Ll]ow\s(?:water|tide)|[Ss]un(?:rise|set)):?\s\Z"
 )
 _TIME_AFTER = re.compile(
     r"\s*(?:[ap]\.?m\b\.?|h\b|hrs?\b|hours?\b|o'clock|(?:UTC|GMT|CES?T|E[SD]T|P[SD]T)\b)",

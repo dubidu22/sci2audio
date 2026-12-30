@@ -595,13 +595,13 @@ def test_the_units_step_follows_the_numbers_steps_words(monkeypatch: pytest.Monk
     def times(text: str) -> bool:
         return any(r.words.strip() == "times" for r in readings_of("units", text, "en"))
 
-    assert not times("So y minus 3x here.")
-    assert times("So y negative 3x here.")
+    assert not times("So it is minus 3x here.")
+    assert times("So it is negative 3x here.")
     cleared()
     monkeypatch.setitem(readings._finders(), "numbers", double)
     try:
-        assert not times("So y negative 3x here.")
-        assert times("So y minus 3x here.")
+        assert not times("So it is negative 3x here.")
+        assert times("So it is minus 3x here.")
     finally:
         monkeypatch.undo()
         cleared()

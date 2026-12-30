@@ -187,7 +187,7 @@ _SUCH_THAT = re.compile(
     r"\{[^{}|:]{1,40}?(?:(?P<bar>\s?\|\s?)|(?P<colon>\s:\s))(?=[^{}|]{0,80}?[=<>\u2264\u2265\u2208\u2260][^{}|]{0,80}\})"
 )
 _TO_A_LIMIT = re.compile(
-    rf"(?<![\w.])[A-Za-z{_GREEK}][{_LOW}]?(?P<arrow>\s?\u2192\s?)(?=[+\u2212-]?\u221e|0(?![\w.,]\d|\w)|[a-z{_GREEK}]\u2080)"
+    rf"(?<![\w.])[A-Za-z{_GREEK}][{_LOW}]?(?P<arrow>\s?(?:\u2192|->)\s?)(?=[+\u2212-]?\u221e|0(?![\w.,]\d|\w)|[a-z{_GREEK}]\u2080)"
 )
 _MAP = re.compile(
     rf"(?<!\w)[A-Za-z{_GREEK}](?:[\dA-Z{_LOW}]|\u2032)?(?P<colon>\s?[:\u2236]\s?)"
@@ -223,7 +223,7 @@ _INDEX = re.compile(
     rf"(?<=[A-Za-z{_GREEK}\u00b2\u00b3])(?P<index>[{_LOW_LETTERS}](?:[{_LOW_LETTERS}]|[\u208a\u208b\u208c]?[\u2080-\u2089]+)*)"
 )
 _LIM = re.compile(
-    rf"\blim\s?(?:_\{{?)?(?P<of>[a-zA-Z{_GREEK}{_LOW_LETTERS}])\s?\u2192\s?(?P<to>[+\u2212-]?\u221e|0|[a-z]\u2080?)"
+    rf"\blim\s?(?:_\{{?)?(?P<of>[a-zA-Z{_GREEK}{_LOW_LETTERS}])\s?(?:\u2192|->)\s?(?P<to>[+\u2212-]?\u221e|0|[a-z]\u2080?)"
     rf"\}}?\s?(?={_OPERAND})"
 )
 _ROUNDED = re.compile(r"[\u2308\u230a][^\u2308-\u230b]{1,40}(?P<end>[\u2309\u230b])")
@@ -278,7 +278,7 @@ def _read(text: str, language: str) -> Iterator[ShortForm]:
         yield from _norms(text, language)
     if "|" in text or "{" in text:
         yield from _bars(text, language)
-    if "\u2192" in text:
+    if "\u2192" in text or "->" in text:
         for match in _LIM.finditer(text):
             of = _plain(match["of"], _LOWERED)
             said = words["limit"].format(of, match["to"])

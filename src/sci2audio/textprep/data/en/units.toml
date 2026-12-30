@@ -226,7 +226,7 @@ region.US = { singular = "hectoliter", plural = "hectoliters" }
 
 # time
 [[unit]]
-printed = ["s"]
+printed = ["s", "sec"]
 singular = "second"
 plural = "seconds"
 

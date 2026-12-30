@@ -57,6 +57,7 @@ def runs(text: str, language: str) -> tuple[str, str]:
         # the sign that the MathML writer puts between letters (#3089)
         ("a\u2215b", "a over b"),
         ("(a + b)\u22152", "(a + b) over 2"),
+        ("a^2/8", "a squared over 8"),  # as "t\u00b2/2" is (#3108)
         ("(\u221a\u03c0)\u22152", "(\u221a\u03c0) over 2"),
     ],
 )
@@ -72,7 +73,6 @@ def test_a_formula_typed_in_plain_text_is_read(printed: str, spoken: str) -> Non
         "the *x* axis",
         "R^n",
         "x^k",
-        "a^2/8",
         "a**2/8",
         "x/y plane",
         "S/N",

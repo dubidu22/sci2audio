@@ -405,6 +405,11 @@ def test_a_bracket_that_keeps_a_word_after_a_join_word_and_a_citation_stays() ->
         [(BlockKind.PARAGRAPH, "https://example.org/daten, = (Müller, o. J.). Die")], "de"
     )
 )
+@example(
+    make_document(
+        [(BlockKind.PARAGRAPH, "= (Lindqvist in Vorb.) https://example.org/daten. Die")], "de"
+    )
+)  # #3101
 def test_a_german_job_with_links_and_citations_reads_the_same_on_a_second_run(
     document: Document,
 ) -> None:

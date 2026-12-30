@@ -26,9 +26,10 @@ from sci2audio.textprep import (
 from sci2audio.textprep.chemistry import sexes, spelled_formulas
 from sci2audio.textprep.declension import declined
 from sci2audio.textprep.fraction_units import IN_A_BOWL
-from sci2audio.textprep.notation import roman_value
+from sci2audio.textprep.notation import plain_letters, roman_value
 from sci2audio.textprep.printed_ways import printed_ways, without_spaces
 from sci2audio.textprep.quantities_de import quantities_de
+from sci2audio.textprep.typed_minus import typed_minus
 from sci2audio.textprep.verses import verses
 from sci2audio.textprep.wordlists import units
 
@@ -153,6 +154,11 @@ _REFERRED = (
 )
 # "B-flat min." (#2965)
 _IN_A_KEY = r"(?<![\w-])[A-G](?:[- ](?:flat|sharp)|[\u266d\u266f#b])?\s"
+# "1\u00bd tbsp", "1 1/2 tbsp", also as the number is read: "2 and a half", "eineinhalb" (#3103)
+_MIXED = (
+    r"(?:(?<![\w.,/])\d{1,2}\s?[\u00bc-\u00be\u2153\u2154]|(?<![\w.,/])\d{1,2}\s\d/\d"
+    r"|\band\sa\s(?:half|quarter|third)|\w*einhalb)"
+)
 # "Quercus robur subsp. robur and var. alba" (#2965)
 _BELOW_A_SPECIES = (
     r"\b[A-Z][a-z]+\.?\s[a-z]{3,}\s"
@@ -2269,8 +2275,12 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"(?<=\b[Tt]he\s)(?P<short>m\.\s?p\.)(?=\s[a-z\d])"), "melting point"),
     (re.compile(r"(?<=\b[Tt]he\s)(?P<short>b\.\s?p\.)(?=\s[a-z\d])"), "boiling point"),
     (
-        re.compile(r"(?<![\w.])(?P<short>[Tt]emp\.)(?=\s(?:of|was|is|were|at|range|in)(?!\w))"),
+        re.compile(r"(?<![\w.])(?P<short>temp\.)(?=\s(?:of|was|is|were|at|range|in)(?!\w))"),
         "temperature",
+    ),
+    (
+        re.compile(r"(?<![\w.])(?P<short>Temp\.)(?=\s(?:of|was|is|were|at|range|in)(?!\w))"),
+        "Temperature",
     ),
     # a mountain, a street, a country's people, a founding year (#2785)
     (re.compile(r"(?<![\w.])(?P<short>Mt\.\s)(?=[A-Z][a-z])"), "Mount "),
@@ -2279,6 +2289,8 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"(?<=\()(?P<short>[Ee]st\.\s)(?=(?:1\d|20)\d\d(?!\d))"), "established "),
     (re.compile(r"(?<=\()(?P<short>[Cc]ont['\u2019]d\.?)(?=\))"), "continued"),
     # a cook's measures, a table's column, a statistic (#2786)
+    (re.compile(rf"{_MIXED}\s(?P<short>tbsps?\.?)(?!\w)"), "tablespoons"),
+    (re.compile(rf"{_MIXED}\s(?P<short>tsps?\.?)(?!\w)"), "teaspoons"),
     (re.compile(r"(?<![\d.,/])(?:1|\d/\d)\s(?P<short>tbsp\.?)(?!\w)"), "tablespoon"),
     (re.compile(r"(?<![\d.,/])(?:1|\d/\d)\s(?P<short>tsp\.?)(?!\w)"), "teaspoon"),
     (re.compile(r"(?<![\d.,/])(?!1\s)\d[\d.]*\s(?P<short>tbsps?\.?)(?!\w)"), "tablespoons"),
@@ -2386,8 +2398,6 @@ _ENGLISH: tuple[tuple[re.Pattern[str], str], ...] = (
         re.compile(r"(?<![\w.])(?<!\d\s)(?<!\b[Aa]t\s)(?<!\bper\s)(?P<short>min\.)(?=\s\d)"),
         "minimum",
     ),
-    (re.compile(r"(?<=\b1\s)(?P<short>sec\.)(?=\s[a-z])"), "second"),
-    (re.compile(r"(?<=\d\s)(?<!\b1\s)(?P<short>secs?\.)(?=\s[a-z])"), "seconds"),
     (
         re.compile(
             r"(?:(?<=[%\d]\s)|(?<=percent\s)|(?<=per\scent\s)"
@@ -2677,10 +2687,13 @@ _GERMAN: tuple[tuple[re.Pattern[str], str], ...] = (
     # shipping, nursing, music, crafts and history (#3024)
     (
         re.compile(
-            r"(?<![\w.,])\d{1,3}(?:,\d+)?(?P<short>[\"\u2033\u201d])(?=-[A-Z\u00c4\u00d6\u00dc][a-z])"
+            r"(?<![\w.,])\d{1,3}(?:,\d+)?(?P<short>[\"\u2033\u201d])"
+            r"(?=-[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc])"
         ),
         " Zoll",
     ),
+    (re.compile(rf"{_MIXED}\s(?P<short>EL)(?!\w)"), "Essl\u00f6ffel"),
+    (re.compile(rf"{_MIXED}\s(?P<short>TL)(?!\w)"), "Teel\u00f6ffel"),
     (re.compile(r"(?<![\w.])(?P<short>Stat\.)(?=\s\d{1,3}(?!\d))"), "Station"),
     (re.compile(r"\b[Dd]ie\s(?P<short>Tabl\.)(?!\w)"), "Tabletten"),
     (re.compile(r"(?<![\w.,])1\s(?P<short>Tabl\.)(?!\s?\d|\w)"), "Tablette"),
@@ -5363,6 +5376,9 @@ _SPECIAL = re.compile(
     r"(?=[A-ZÄÖÜ][a-zäöüß]{3})"
 )
 # "der hl. Franz", "in dest. Wasser", but "5 hl. Wein" is hectolitres (#2941)
+# "Hl. Abendmahl So., 10 h": no article before it (#3108)
+_HOLY_ALONE = re.compile(r"(?:\A|[.:;,(]\s?|\n)\Z")
+_HOLY_THINGS = re.compile(r"\s?(?:Abendmahl|Land|Grab|Kreuz|Jahr)(?!\w)")
 _BEFORE_ITS_NOUN = re.compile(
     r"(?<![\w.])(?<!\d\s)(?P<short>(?:(?P<holy>[Hh]l\.)|dest\.)\s)(?=[A-Z\u00c4\u00d6\u00dc][a-z\u00e4\u00f6\u00fc])"
 )
@@ -5609,6 +5625,11 @@ def certain_forms(text: str, language: str) -> Iterator[ShortForm]:
             reads = "heilige" if match["holy"] else "destillierte"
             said = declined(reads, text, *match.span("short")) + " "
             capital = match["short"][0] == "H"
+            if said == "heilige " and _HOLY_ALONE.search(
+                text, max(0, match.start() - 3), match.start()
+            ):
+                neuter = _HOLY_THINGS.match(text, match.end("short"))
+                said = "heiliges " if neuter else said
             found.append(
                 ShortForm(*match.span("short"), said[0].upper() + said[1:] if capital else said)
             )
@@ -5754,8 +5775,8 @@ def _scenes(text: str) -> Iterator[ShortForm]:
 # "£3 4s. 6d.", "12s. a week", "6d. a day": shillings and pence (#2986)
 _A_TIME = r"(?=\s(?:an?|per|each|the)(?!\w))"
 _SHILLINGS = re.compile(
-    r"(?P<pounds>£\d[\d,]*(?P<gap>,?\s))?(?<![\w.,/])(?P<s>\d{1,2})(?P<shillings>s\.)"
-    r"(?:(?P<and>\s)(?P<d>\d{1,2})(?P<pence>d\.))?(?!\w)"
+    r"(?P<pounds>£\d[\d,]*(?P<gap>,?\s))?(?<![\w.,/])(?P<s>\d{1,2})(?P<shillings>s(?P<stop>\.)?)"
+    r"(?:(?P<and>\s)(?P<d>\d{1,2})(?P<pence>d(?(stop)\.)))?(?!\w)"
 )
 _PENCE = re.compile(rf"(?<![\w.,/])(?P<d>\d{{1,2}})(?P<pence>d\.){_A_TIME}")
 _A_RATE = re.compile(_A_TIME)
@@ -5765,6 +5786,8 @@ def _old_money(text: str) -> Iterator[ShortForm]:
     for match in _SHILLINGS.finditer(text):
         if not match["pounds"] and not match["d"] and not _A_RATE.match(text, match.end()):
             continue  # "12s." alone may be seconds
+        if not match["stop"] and not (match["pounds"] and match["d"]):
+            continue  # "2s 6d"
         if match["pounds"]:
             yield ShortForm(*match.span("gap"), ", ")
         yield ShortForm(
@@ -5904,6 +5927,7 @@ def short_forms(text: str, language: str) -> Iterator[ShortForm]:
         found += _hyphens_read_to(text, language)
         found += [ShortForm(*form) for form in laboratories.of_a_field(text, language)]
         found += [ShortForm(*form) for form in stitches.stitches(text, language)]
+        found += [ShortForm(*form) for form in typed_minus(plain_letters(text))]
         if language == "de":
             found += [ShortForm(*form) for form in adverts.inches_in_german(text)]
         found += _typed_dashes(text)

@@ -88,7 +88,7 @@ _SCORED = re.compile(
 # ("in 4/5 of the group"), after a word for one in the same sentence (#3023)
 _SCALE = (5, 7, 10)
 _SCORE_NAMED = re.compile(
-    r"(?<!\w)(?:[Ss]cor(?:e|es|ed|ing)|[Rr]at(?:ed|ings?)|VAS|NRS|Apgar|[Pp]ain"
+    r"(?<!\w)(?:[Ss]cor(?:e|es|ed|ing)|[Rr]at(?:ed|ings?)|VAS|NRS|Apgar|APGAR|[Pp]ain"
     r"|(?:[Mm]uscle|[Mm]otor)\s(?:strength|power))(?!\w)(?:[^.;!?\n]|\.(?=\d)){0,60}"
     r"(?<!\bby\s)(?<!\bon\s)(?<!\bthe\s)(?<!\banother\s)\Z"
 )
