@@ -297,7 +297,6 @@ _TO_THE = {
 _DAY_SHORT = r"(?:Mo|Di|Mi|Do|Fr|Sa|So)(?:\.|(?=\s))"
 
 CERTAIN_GERMAN: tuple[Rule, ...] = (
-    (re.compile(r"\b(?:\u00fcber|\u00fc\.)\s(?P<short>NHN)(?!\w)"), "Normalh\u00f6hennull"),
     (re.compile(r"(?:\u20ac|\bEuro|\bEUR)\s(?P<short>VH?B)(?!\w)"), "Verhandlungsbasis"),
     (re.compile(r"(?<!\w)(?P<short>VH?B)(?=:?\s\d[\d.]*\s?(?:\u20ac|Euro))"), "Verhandlungsbasis"),
     (

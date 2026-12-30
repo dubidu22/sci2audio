@@ -47,7 +47,7 @@ def test_english(printed: str, said: str) -> None:
     [
         ("Der 5-J.-Plan und 10 J. Garantie.", "Der 5-Jahres-Plan und 10 Jahre Garantie."),
         ("Der Zug leistet 120 tkm.", "Der Zug leistet 120 Tonnenkilometer."),
-        ("450 m \u00fc. NHN liegt er.", "450 Meter \u00fcber Normalh\u00f6hennull liegt er."),
+        ("450 m \u00fc. NHN liegt er.", "450 Meter \u00fcber NHN liegt er."),
         ("Er ist \u00fc. NN geplant.", "Er ist \u00fcber Normalnull geplant."),
         (
             "VB 3.500 \u20ac, K\u00fc. u. Bad neu.",
